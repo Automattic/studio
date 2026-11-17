@@ -575,6 +575,7 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.listAiSessions() ) as AiSessionSummary[];
 		},
 
+		searchMessages: ( query, sessionIds ) => ipcApi.searchAiSessionMessages( query, sessionIds ),
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},

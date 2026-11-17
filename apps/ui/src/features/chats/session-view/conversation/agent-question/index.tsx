@@ -10,6 +10,7 @@ import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conv
 
 export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	questions,
+	messageId,
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
@@ -19,13 +20,22 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	joinedBelow,
 }: {
 	questions: AgentQuestionRenderItem[];
+	messageId?: string;
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
 	freeFormQuestion: string | null;
 	onAnswer: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 } & Joined ) {
-	const [ page, setPage ] = useState< number | null >( null );
+	const pageForMessage = messageId
+		? questions.findIndex( ( question ) => question.entryId === messageId )
+		: -1;
+	const defaultPage = pageForMessage < 0 ? null : pageForMessage;
+	const [ pagination, setPagination ] = useState( { messageId, page: defaultPage } );
+	if ( pagination.messageId !== messageId ) {
+		setPagination( { messageId, page: defaultPage } );
+	}
+	const page = pagination.messageId === messageId ? pagination.page : defaultPage;
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
 	const prefersReducedMotion = useReducedMotion();
 	const activeQuestionRef = useRef< HTMLFieldSetElement | null >( null );
@@ -69,6 +79,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 				{ questions.map( ( question, index ) => (
 					<AgentQuestion
 						key={ question.key }
+						messageMatch={ !! messageId && question.entryId === messageId }
 						question={ question.question }
 						options={ question.options }
 						multiSelect={ question.multiSelect }
@@ -95,7 +106,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	const isLastQuestion = activeIndex === questions.length - 1;
 	const goToPage = ( index: number ) => {
 		shouldFocusActiveQuestionRef.current = true;
-		setPage( index );
+		setPagination( { messageId, page: index } );
 	};
 	const submit = ( answer: string ) => {
 		setDrafts( ( previous ) => {
@@ -110,6 +121,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	return (
 		<AgentQuestion
 			key={ question.key }
+			messageMatch={ !! messageId && question.entryId === messageId }
 			ref={ activeQuestionRef }
 			tabIndex={ -1 }
 			question={ question.question }

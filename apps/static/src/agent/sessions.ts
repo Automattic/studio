@@ -1,3 +1,4 @@
+import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { summarizeAiSessionEntries } from '@studio/agent/protocol/sessions/summarize-entries';
 import { kvGet, kvRange, kvSet, kvUpdate } from '../store';
 import type { AiSessionMetadata, AiSessionSummary, LoadedAiSession, SessionEntry } from '../types';
@@ -77,6 +78,19 @@ export class StaticSessions {
 	async read( id: string ): Promise< StoredSession | undefined > {
 		const record = await kvGet< SessionRecord >( sessionKey( id ) );
 		return record && { ...record, entries: await kvRange< SessionEntry >( entryPrefix( id ) ) };
+	}
+
+	async searchMessages( query: string, sessionIds: string[] ) {
+		const records = await Promise.all(
+			sessionIds.map( ( id ) => kvGet< SessionRecord >( sessionKey( id ) ) )
+		);
+		return searchMessagesInSessions(
+			query,
+			records.flatMap( ( record ) =>
+				record ? [ { id: record.id, archived: record.metadata.archived } ] : []
+			),
+			( { id } ) => kvRange< SessionEntry >( entryPrefix( id ) )
+		);
 	}
 
 	async load( id: string ): Promise< LoadedAiSession > {

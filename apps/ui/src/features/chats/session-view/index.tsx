@@ -81,6 +81,7 @@ import { useSessionCommands } from './use-session-commands';
 
 interface SessionViewProps {
 	sessionId?: string;
+	messageId?: string;
 	siteId?: string;
 	headerStart?: ReactNode;
 	hideHeader?: boolean;
@@ -97,6 +98,7 @@ export function SessionView( props: SessionViewProps ) {
 
 function SessionViewContent( {
 	sessionId,
+	messageId,
 	siteId,
 	headerStart,
 	hideHeader,
@@ -249,12 +251,21 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion ]
 	);
-	const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const { spacerRef, isScrolledAway, scrollToLatest, scrollToMessage } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
 		paused: pendingQuestions.length > 0,
 	} );
+	const sessionLoaded = !! data;
+	useEffect( () => {
+		if ( ! messageId || ! scrollNode || ! sessionLoaded ) return;
+		const frame = requestAnimationFrame( () => {
+			const target = scrollNode.querySelector< HTMLElement >( '[data-message-match]' );
+			if ( target ) scrollToMessage( target );
+		} );
+		return () => cancelAnimationFrame( frame );
+	}, [ messageId, sessionId, sessionLoaded, scrollNode, scrollToMessage ] );
 	useSessionCommands( sessionId );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
@@ -582,6 +593,7 @@ function SessionViewContent( {
 				{ data ? (
 					<Conversation
 						data={ data }
+						messageId={ messageId }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

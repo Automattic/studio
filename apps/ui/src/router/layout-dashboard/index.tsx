@@ -93,11 +93,15 @@ function DashboardLayout() {
 		select: ( state ) => ( {
 			pathname: state.location.pathname,
 			sessionId: getRouteSessionId( state.location.pathname ),
+			messageId:
+				typeof state.location.search.message === 'string'
+					? state.location.search.message
+					: undefined,
 			homeSiteId: getRouteHomeSiteId( state.location.pathname ),
 			newSessionSiteId: getNewSessionSiteId( state.location.pathname ),
 		} ),
 	} );
-	const { sessionId, homeSiteId, newSessionSiteId } = routePreviewContext;
+	const { sessionId, messageId, homeSiteId, newSessionSiteId } = routePreviewContext;
 	const { data: sites } = useSites();
 	const { data: sessionData } = useSession( sessionId );
 	const { data: sessions } = useSessions();
@@ -439,6 +443,7 @@ function DashboardLayout() {
 			<SiteWorkspace
 				key={ workspaceSiteId }
 				sessionId={ sessionId }
+				messageId={ messageId }
 				siteId={ workspaceSiteId }
 				hideHeader
 				panelVisible={ panelExpanded }

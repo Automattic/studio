@@ -210,5 +210,23 @@ export function useAnchoredScroll( {
 		} );
 	}, [ scrollNode ] );
 
-	return { spacerRef, isScrolledAway, scrollToLatest };
+	const scrollToMessage = useCallback(
+		( element: HTMLElement ) => {
+			if ( ! scrollNode ) return;
+			Object.assign( stateRef.current, { holding: false, following: false, jumping: false } );
+			const style = getComputedStyle( scrollNode );
+			const topInset = parseFloat( style.paddingTop ) || 0;
+			const bottomInset = parseFloat( style.paddingBottom ) || 0;
+			const offset = Math.max(
+				topInset,
+				( scrollNode.clientHeight + topInset - bottomInset - element.offsetHeight ) / 2
+			);
+			scrollTo( scrollNode, scrollNode.scrollTop + getViewTop( scrollNode, element ) - offset );
+			setIsScrolledAway( isScrolledAwayFromLatest( scrollNode ) );
+			element.focus( { preventScroll: true } );
+		},
+		[ scrollNode ]
+	);
+
+	return { spacerRef, isScrolledAway, scrollToLatest, scrollToMessage };
 }

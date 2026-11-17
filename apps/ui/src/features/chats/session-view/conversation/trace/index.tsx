@@ -129,11 +129,13 @@ export function formatElapsed( totalSeconds: number ) {
 export const TurnActivityLine = memo( function TurnActivityLine( {
 	activity: { startedAt, endedAt, status, items },
 	waitingOnUser,
+	revealMessageId,
 	progressMessage,
 	renderItems,
 }: {
 	activity: TurnActivity;
 	waitingOnUser: boolean;
+	revealMessageId?: string;
 	progressMessage: string | null;
 	renderItems?: (
 		items: TurnActivity[ 'items' ],
@@ -163,9 +165,25 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 		...( hasProgress ? [ `${ panelId }-progress` ] : [] ),
 	].join( ' ' );
 	const working = running && ! waiting;
-	const [ disclosure, setDisclosure ] = useState( { running, waiting, open: working } );
-	if ( disclosure.running !== running || disclosure.waiting !== waiting ) {
-		setDisclosure( { running, waiting, open: working } );
+	const reveal = items.find(
+		( item ) =>
+			item.kind === 'assistant-text' &&
+			item.entryId === revealMessageId &&
+			! isPersistentItem( item )
+	);
+	const revealId = reveal ? revealMessageId : undefined;
+	const [ disclosure, setDisclosure ] = useState( {
+		running,
+		waiting,
+		revealId,
+		open: working || !! revealId,
+	} );
+	if (
+		disclosure.running !== running ||
+		disclosure.waiting !== waiting ||
+		disclosure.revealId !== revealId
+	) {
+		setDisclosure( { running, waiting, revealId, open: working || !! revealId } );
 	}
 	const [ now, setNow ] = useState( Date.now );
 	useEffect( () => {
@@ -239,7 +257,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				<TraceTrigger
 					aria-expanded={ expanded }
 					aria-controls={ controls }
-					onClick={ () => setDisclosure( { running, waiting, open: ! expanded } ) }
+					onClick={ () => setDisclosure( { running, waiting, revealId, open: ! expanded } ) }
 				>
 					{ heading }
 				</TraceTrigger>
@@ -266,6 +284,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 					<CollapsiblePanel
 						key={ section.key }
 						open={ expanded }
+						className={ revealId ? styles.searchReveal : undefined }
 						id={ `${ panelId }-${ section.key }` }
 					>
 						{ content }

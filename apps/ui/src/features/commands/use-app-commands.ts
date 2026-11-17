@@ -19,10 +19,10 @@ import { useOpenWhatsNew } from '@/features/onboarding';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
 import { useHasOpenDialog } from '@/lib/ui';
-import type { PaletteCommand } from '@/features/commands/studio-commands';
+import type { AiSessionSummary } from '@/data/core';
 
 // The commands available everywhere: sites, chats, settings and the app's own.
-export function useAppCommands(): PaletteCommand[] {
+export function useAppCommands() {
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const openAddSite = useOpenAddSite();
@@ -47,25 +47,31 @@ export function useAppCommands(): PaletteCommand[] {
 	const openWhatsNew = useOpenWhatsNew();
 	const openFeedback = useOpenFeedback();
 
-	return getAppCommands( {
+	const chats = getPaletteChats( sessions, sites );
+	const openChat = ( session: AiSessionSummary, messageId?: string ) => {
+		const owner = findAiSessionOwnerSite( sites, session );
+		runLayoutTransition(
+			() => {
+				if ( owner ) preview?.setChatHidden( false, owner.id );
+				return navigate( {
+					to: '/sessions/$sessionId',
+					params: { sessionId: session.id },
+					search: { message: messageId },
+				} );
+			},
+			owner?.id
+		);
+	};
+	const commands = getAppCommands( {
 		sites,
-		chats: getPaletteChats( sessions, sites ),
+		chats,
 		colorScheme,
 		sidebarOpen,
 		settingCommands,
 		openAddSite: () => openAddSite(),
 		openSettings: () => openSettings(),
 		openSite,
-		openChat: ( session ) => {
-			const owner = findAiSessionOwnerSite( sites, session );
-			runLayoutTransition(
-				() => {
-					if ( owner ) preview?.setChatHidden( false, owner.id );
-					return navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
-				},
-				owner?.id
-			);
-		},
+		openChat,
 		savePreferences: ( preferences ) =>
 			savePreferences.mutate( preferences, {
 				onError: () => toast.error( __( 'Could not update settings. Please try again.' ) ),
@@ -75,4 +81,5 @@ export function useAppCommands(): PaletteCommand[] {
 		openFeedback,
 		collapseAll,
 	} );
+	return { commands, chats, openChat };
 }

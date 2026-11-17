@@ -17,11 +17,13 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 
 export const UserTurn = memo( function UserTurn( {
 	text,
+	messageMatch,
 	attachments,
 	annotation,
 	...joined
 }: {
 	text: string;
+	messageMatch?: boolean;
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
 } & Joined ) {
@@ -31,6 +33,8 @@ export const UserTurn = memo( function UserTurn( {
 	return (
 		<div
 			className={ styles.userTurn }
+			data-message-match={ messageMatch || undefined }
+			tabIndex={ messageMatch ? -1 : undefined }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
@@ -103,12 +107,14 @@ export const UserTurn = memo( function UserTurn( {
 
 export const AssistantText = memo( function AssistantText( {
 	text,
+	messageMatch,
 	messageText,
 	copyText,
 	streaming,
 	...joined
 }: {
 	text: string;
+	messageMatch?: boolean;
 	messageText: string;
 	copyText?: string;
 	streaming?: boolean;
@@ -116,6 +122,8 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			data-message-match={ messageMatch || undefined }
+			tabIndex={ messageMatch ? -1 : undefined }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
 				[ MESSAGE_TEXT_ATTRIBUTE ]: messageText,

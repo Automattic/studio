@@ -143,3 +143,10 @@
 .userAttachmentName {
 	composes: truncate from '@/lib/theme/recipes.module.css';
 }
+
+.userTurn[data-message-match] .userText,
+.assistantTurn[data-message-match] .assistantBubble {
+	outline: 2px solid var( --ring );
+	outline-offset: var( --space-2 );
+	border-radius: var( --radius-md );
+}

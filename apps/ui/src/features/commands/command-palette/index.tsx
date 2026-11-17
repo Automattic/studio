@@ -40,7 +40,7 @@ export function CommandPalette( {
 	panelShown?: boolean;
 } ) {
 	const open = useCommandPaletteOpen();
-	const commands = useAppCommands();
+	const appCommands = useAppCommands();
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -59,7 +59,7 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	const palette = { open, onOpenChange: setCommandPaletteOpen, commands };
+	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
 			key={ site.id }

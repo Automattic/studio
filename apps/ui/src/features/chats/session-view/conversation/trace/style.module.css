@@ -121,3 +121,7 @@
 .activityContent[data-first] {
 	padding-block-start: var( --space-4_5 );
 }
+
+.searchReveal {
+	transition: none;
+}

@@ -30,6 +30,7 @@ export const GROUPS = [
 	'settings',
 	'sites',
 	'chats',
+	'messages',
 ] as const;
 export type GroupId = ( typeof GROUPS )[ number ];
 
@@ -74,6 +75,7 @@ export function getGroupLabel( group: GroupId ) {
 		commands: __( 'Commands' ),
 		sites: __( 'Sites' ),
 		chats: __( 'Chats' ),
+		messages: __( 'In messages' ),
 	}[ group ];
 }
 

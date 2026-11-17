@@ -20,6 +20,7 @@ import {
 	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
+import { searchSessionMessages } from '@studio/agent/node/sessions/message-search';
 import { deleteAiSessionPlacement } from '@studio/agent/node/sessions/placement';
 import {
 	appendModelChangeEntry,
@@ -2174,6 +2175,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				...getAiTracksIdentity( summary.id ),
 				has_site: Boolean( site ),
 			} );
+		} )
+	);
+
+	api.post(
+		'/sessions/search-messages',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { query, sessionIds } = req.body ?? {};
+			res.json( await searchSessionMessages( sessionsRoot, query, sessionIds ) );
 		} )
 	);
 

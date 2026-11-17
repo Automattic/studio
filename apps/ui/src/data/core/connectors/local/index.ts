@@ -707,6 +707,11 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSessions(): Promise< AiSessionSummary[] > {
 			return api< AiSessionSummary[] >( '/sessions' );
 		},
+		searchMessages: ( query, sessionIds ) =>
+			api( '/sessions/search-messages', {
+				method: 'POST',
+				body: JSON.stringify( { query, sessionIds } ),
+			} ),
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return api< LoadedAiSession >( `/sessions/${ encodeURIComponent( sessionId ) }` );
 		},

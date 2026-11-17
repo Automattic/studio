@@ -1,7 +1,12 @@
+import { getMessageSearchQuery } from '@studio/agent/protocol/sessions/message-search';
+import { useQuery } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { SearchIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useConnector, type AiSessionSummary } from '@/data/core';
+import { getSessionTitle } from '@/features/chats';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
+import { ChatIcon } from '@/lib/icons';
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -13,19 +18,58 @@ import {
 	handleCommandKey,
 } from '@/lib/ui';
 import styles from './style.module.css';
-import type { PaletteCommand } from '@/features/commands/studio-commands';
+import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 
 export type PaletteProps = {
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
+	chats: PaletteChat[];
+	openChat: ( session: AiSessionSummary, messageId?: string ) => void;
 };
 
-export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) {
+export function PaletteDialog( { open, onOpenChange, commands, chats, openChat }: PaletteProps ) {
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
-	const matches = matchCommands( commands, query );
+	const connector = useConnector();
+	const term = getMessageSearchQuery( query );
+	const [ debounced, setDebounced ] = useState( '' );
+	useEffect( () => {
+		const timer = setTimeout( () => setDebounced( term ), 200 );
+		return () => clearTimeout( timer );
+	}, [ term ] );
+	const sessionIds = chats.map( ( { session } ) => session.id );
+	const searching = open && term === debounced && term.length >= 2 && !! sessionIds.length;
+	const {
+		data: results = [],
+		isFetching,
+		isError,
+	} = useQuery( {
+		queryKey: [ 'message-search', debounced, sessionIds ],
+		queryFn: () => connector.searchMessages( debounced, sessionIds ),
+		enabled: searching,
+		retry: false,
+	} );
+	const byId = new Map( chats.map( ( { session } ) => [ session.id, session ] ) );
+	const messages = searching
+		? results.flatMap< PaletteCommand >( ( { sessionId, entryId, snippet } ) => {
+				const session = byId.get( sessionId );
+				return session
+					? [
+							{
+								id: `message:${ sessionId }:${ entryId }`,
+								group: 'messages',
+								label: snippet,
+								description: getSessionTitle( session ),
+								icon: ChatIcon,
+								run: () => openChat( session, entryId ),
+							},
+					  ]
+					: [];
+		  } )
+		: [];
+	const matches = [ ...matchCommands( commands, query ), ...messages ];
 	const groups = groupCommands( matches );
 	const active = getActiveCommand( groups, highlight );
 
@@ -41,6 +85,7 @@ export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) 
 			onOpenChangeComplete={ ( isOpen ) => {
 				if ( ! isOpen ) {
 					setQuery( '' );
+					setDebounced( '' );
 				}
 			} }
 		>
@@ -82,7 +127,13 @@ export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) 
 					onSelect={ run }
 					empty={
 						<div className={ styles.empty }>
-							<p className={ styles.emptyLabel }>{ __( 'No commands found.' ) }</p>
+							<p role="status" className={ styles.emptyLabel }>
+								{ searching && isError
+									? __( 'Could not search messages.' )
+									: term.length >= 2 && sessionIds.length && ( term !== debounced || isFetching )
+									? __( 'Searching messages…' )
+									: __( 'No commands found.' ) }
+							</p>
 							<hr className={ styles.divider } aria-hidden="true" />
 							<p className={ styles.haiku }>
 								{ __( 'From many, one tool.\nFind strength in community\nfor a better web.' ) }

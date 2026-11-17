@@ -11,6 +11,13 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import {
+	assistantTextEntry,
+	assistantToolCallEntry,
+	promptEntry,
+	toolResultEntry,
+	turnClosedEntry,
+} from '@/test/session-entries';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -75,6 +82,58 @@ describe( 'command palette', () => {
 			);
 		}
 	);
+
+	it( 'finds saved messages and reveals a matching reply inside collapsed activity', async () => {
+		const result = assistantToolCallEntry( 'edit', {}, 'The card uses a **terracotta** accent.' );
+		const summary = makeSession( {
+			id: 'design-chat',
+			title: 'Homepage refresh',
+			ownerSiteId: testSite.id,
+		} );
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary,
+					entries: [
+						promptEntry( 'Refresh the cards' ),
+						result,
+						toolResultEntry( 'private-tool-output' ),
+						assistantTextEntry( 'The update is ready.' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+				{
+					summary: makeSession( {
+						id: 'archived',
+						title: 'Archived work',
+						archived: true,
+						ownerSiteId: testSite.id,
+					} ),
+					entries: [ promptEntry( 'terracotta was used before' ) ],
+				},
+			],
+		} );
+		const { history, user } = await renderPalette( { connector } );
+		await openPalette();
+		expect( screen.getByRole( 'group', { name: 'Recent chats' } ) ).toBeVisible();
+		search( 'terracotta accent' );
+		const section = await screen.findByRole( 'group', { name: 'In messages' } );
+		expect( within( section ).getAllByRole( 'option' ) ).toHaveLength( 1 );
+		expect(
+			within( section ).getByRole( 'option', { name: /terracotta accent.*Homepage refresh/ } )
+		).toBeVisible();
+		expect( connector.searchMessages ).toHaveBeenCalledWith( 'terracotta accent', [
+			'design-chat',
+		] );
+		await user.keyboard( '{Enter}' );
+		await paletteClosed();
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/design-chat' ) );
+		expect( searchParams( history ).message ).toBe( result.id );
+		const match = ( await screen.findByText( /accent\./ ) ).closest( '[data-message-match]' );
+		expect( match ).toBeVisible();
+		await waitFor( () => expect( match ).toHaveFocus() );
+	} );
 
 	it( 'opens a new chat for the current site from the application menu', async () => {
 		const connector = createFakeConnector( { sites: [ testSite ] } );

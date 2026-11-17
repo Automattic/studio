@@ -29,6 +29,7 @@ import {
 	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
+import { searchSessionMessages } from '@studio/agent/node/sessions/message-search';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
@@ -275,6 +276,14 @@ export async function recordAnalyticsEvent(
 
 export async function listAiSessions( _event: IpcMainInvokeEvent ): Promise< AiSessionSummary[] > {
 	return listHydratedAiSessions( getSessionsDirectory() );
+}
+
+export async function searchAiSessionMessages(
+	_event: IpcMainInvokeEvent,
+	query: string,
+	sessionIds: string[]
+) {
+	return searchSessionMessages( getSessionsDirectory(), query, sessionIds );
 }
 
 export async function loadAiSession(

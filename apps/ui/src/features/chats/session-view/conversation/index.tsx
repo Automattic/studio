@@ -118,6 +118,7 @@ function useStableItems< T >( value: T ): T {
 
 export const Conversation = memo( function Conversation( {
 	data,
+	messageId,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -127,6 +128,7 @@ export const Conversation = memo( function Conversation( {
 	onChooseFreeForm,
 }: {
 	data: LoadedAiSession;
+	messageId?: string;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -159,6 +161,7 @@ export const Conversation = memo( function Conversation( {
 						<UserTurn
 							key={ item.key }
 							text={ item.text }
+							messageMatch={ !! messageId && item.entryId === messageId }
 							attachments={ item.attachments }
 							annotation={ item.annotation }
 							{ ...joined }
@@ -169,6 +172,7 @@ export const Conversation = memo( function Conversation( {
 						<AssistantText
 							key={ item.key }
 							text={ item.text }
+							messageMatch={ !! messageId && item.entryId === messageId }
 							messageText={ item.messageText }
 							copyText={ item.copyText }
 							streaming={ item.streaming }
@@ -190,6 +194,7 @@ export const Conversation = memo( function Conversation( {
 						<AgentQuestionBatch
 							key={ item.key }
 							questions={ item.questions }
+							messageId={ messageId }
 							pendingQuestions={ pendingQuestions }
 							pendingAnswers={ pendingAnswers }
 							freeFormQuestion={ freeFormQuestion }
@@ -205,6 +210,7 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
+							revealMessageId={ messageId }
 							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (

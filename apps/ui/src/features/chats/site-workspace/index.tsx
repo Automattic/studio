@@ -4,12 +4,14 @@ import type { ReactNode } from 'react';
 
 export function SiteWorkspace( {
 	sessionId,
+	messageId,
 	siteId,
 	headerStart,
 	hideHeader,
 	panelVisible,
 }: {
 	sessionId?: string;
+	messageId?: string;
 	siteId: string;
 	headerStart?: ReactNode;
 	hideHeader?: boolean;
@@ -21,6 +23,7 @@ export function SiteWorkspace( {
 				<SessionView
 					key={ sessionId ?? siteId }
 					sessionId={ sessionId }
+					messageId={ messageId }
 					siteId={ siteId }
 					headerStart={ headerStart }
 					hideHeader={ hideHeader }

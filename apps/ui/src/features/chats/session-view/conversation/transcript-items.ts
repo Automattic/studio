@@ -1,3 +1,4 @@
+import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	isDesignSystemPreviewWidget,
 	isRenderableMediaWidget,
@@ -28,6 +29,7 @@ export interface AgentQuestionRenderItem {
 }
 
 type RenderItem =
+	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
 			key: string;
@@ -37,6 +39,7 @@ type RenderItem =
 	  }
 	| {
 			kind: 'assistant-text';
+			entryId?: string;
 			key: string;
 			text: string;
 			messageText: string;
@@ -180,8 +183,18 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	}
 
 	const items: RenderItem[] = [];
+	const branchOrigin = getBranchOrigin( entries );
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
+		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
+			items.push( {
+				kind: 'branch-origin',
+				key: `${ entryIndex }:branch`,
+				sessionId: branchOrigin.data.sessionId,
+				entryId: branchOrigin.data.entryId,
+			} );
+			continue;
+		}
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || data.source !== 'prompt' ) continue;
@@ -238,6 +251,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					if ( text ) {
 						items.push( {
 							kind: 'assistant-text',
+							entryId: entry.id,
 							key: `${ entryIndex }:${ blockIndex }:text`,
 							text,
 							messageText: fullMessageText,
@@ -471,5 +485,11 @@ export function getProgressMessage( entries: SessionEntry[] ): string | null {
 }
 
 export function getSender( item: TranscriptItem | undefined ) {
-	return item ? ( item.kind === 'user-text' ? 'user' : 'assistant' ) : undefined;
+	return item
+		? item.kind === 'branch-origin'
+			? 'marker'
+			: item.kind === 'user-text'
+			? 'user'
+			: 'assistant'
+		: undefined;
 }

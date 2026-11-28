@@ -6,6 +6,8 @@ import {
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
+import { loadHydratedAiSession, branchSession } from '@studio/agent/node/sessions/manage';
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
 	buildAttachedFilesPromptBlock,
@@ -854,6 +856,63 @@ export async function runCommand( options: {
 		persistThinking,
 		async readThinking() {
 			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
+		},
+
+		async branchChat() {
+			if ( ui.hasQueuedPrompts ) {
+				ui.showInfo( __( 'Finish queued messages before branching.' ) );
+				return;
+			}
+			const sm = await ensureSession();
+			const entries = sm.getEntries();
+			const seen = new Set< string >();
+			const targets = entries
+				.flatMap( ( entry ) => {
+					if ( entry.type !== 'message' || entry.message.role !== 'assistant' ) return [];
+					const boundary = getCompletedTurnBoundary( entries, entry.id );
+					const text = entry.message.content
+						.filter( ( block ) => block.type === 'text' )
+						.map( ( block ) => ( 'text' in block ? block.text : '' ) )
+						.join( ' ' )
+						.trim();
+					return boundary && text ? [ { entryId: entry.id, boundary, text } ] : [];
+				} )
+				.reverse()
+				.filter( ( target ) => {
+					if ( seen.has( target.boundary ) ) return false;
+					seen.add( target.boundary );
+					return true;
+				} );
+			if ( ! targets.length ) {
+				ui.showInfo( __( 'No completed turns to branch from yet.' ) );
+				return;
+			}
+			const options = targets.map( ( target, index ) => ( {
+				label: `${ target.text.replace( /\s+/g, ' ' ).slice( 0, 100 ) } (${ index + 1 })`,
+				description: '',
+			} ) );
+			const answer = await ui.chooseBranch( options );
+			const target = targets[ options.findIndex( ( option ) => option.label === answer ) ];
+			if ( ! target ) return;
+			const summary = await branchSession(
+				getSessionsDirectory(),
+				sm.getSessionId(),
+				target.entryId
+			);
+			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
+			session = await agent.sessions.open( summary.filePath );
+			const context = resolveResumeSessionContext( loaded );
+			if ( context.provider ) {
+				currentProvider = context.provider;
+				ui.currentProvider = currentProvider;
+			}
+			if ( context.model ) {
+				currentModel = context.model;
+				ui.currentModel = currentModel;
+			}
+			ui.clearTranscript();
+			replaySessionHistory( ui, loaded.entries );
+			ui.showInfo( __( 'Branched conversation · using the same site' ) );
 		},
 		async clearSession() {
 			session = await agent.sessions.create();

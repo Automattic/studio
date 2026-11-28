@@ -142,3 +142,11 @@
 	align-items: center;
 	gap: var( --space-2 );
 }
+
+.assistantTurn[data-highlighted] > .assistantBubble {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-0_5 );
+}
+.assistantTurn[data-highlighted] {
+	outline: none;
+}

@@ -1,7 +1,14 @@
-import { AttachmentChip } from '@studio/ds';
-import { AttachmentIcon, CodeIcon } from '@studio/ds/icons';
+import { AttachmentChip, IconButton, Menu } from '@studio/ds';
+import {
+	AttachmentIcon,
+	CodeIcon,
+	BranchIcon,
+	DuplicateIcon,
+	EllipsisVerticalIcon,
+} from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo } from 'react';
+import { useConnector } from '@/data/core';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
@@ -104,6 +111,8 @@ export const UserTurn = memo( function UserTurn( {
 } );
 
 export const AssistantText = memo( function AssistantText( {
+	entryId,
+	onBranch,
 	text,
 	messageText,
 	copyText,
@@ -112,12 +121,15 @@ export const AssistantText = memo( function AssistantText( {
 }: {
 	text: string;
 	messageText: string;
+	entryId?: string;
+	onBranch?: () => void;
 	copyText?: string;
 	streaming?: boolean;
 } & Joined ) {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
 				[ MESSAGE_TEXT_ATTRIBUTE ]: messageText,
@@ -127,7 +139,9 @@ export const AssistantText = memo( function AssistantText( {
 			<div className={ styles.assistantBubble } { ...joinedAttributes( joined ) }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
-			{ copyText ? (
+			{ onBranch ? (
+				<MessageMenu text={ copyText ?? messageText } onBranch={ onBranch } />
+			) : copyText ? (
 				<CopyButton
 					className={ styles.messageActions }
 					size="icon-2xs"
@@ -138,3 +152,33 @@ export const AssistantText = memo( function AssistantText( {
 		</div>
 	);
 } );
+
+function MessageMenu( { text, onBranch }: { text: string; onBranch: () => void } ) {
+	const connector = useConnector();
+	return (
+		<div className={ styles.messageActions }>
+			<Menu.Root modal={ false }>
+				<Menu.Trigger
+					render={
+						<IconButton
+							variant="muted-ghost"
+							size="icon-2xs"
+							icon={ <EllipsisVerticalIcon /> }
+							label={ __( 'More message actions' ) }
+						/>
+					}
+				/>
+				<Menu.Popup align="start">
+					<Menu.Item onClick={ () => void connector.copyText( text ) }>
+						<DuplicateIcon />
+						{ __( 'Copy' ) }
+					</Menu.Item>
+					<Menu.Item onClick={ onBranch }>
+						<BranchIcon />
+						{ __( 'Branch in new chat' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+		</div>
+	);
+}

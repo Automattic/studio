@@ -275,7 +275,37 @@ describe( 'createLocalConnector Connect contracts', () => {
 		} );
 	} );
 
+	it.each( [ undefined, { branchSession: true } ] )(
+		'negotiates branching on newer hosts (%j)',
+		async ( capabilities ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce( Response.json( { version: '2.4.0', capabilities } ) );
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			if ( ! capabilities ) {
+				expect( connector.branchSession ).toBeUndefined();
+				return;
+			}
+			fetchMock.mockResolvedValueOnce( Response.json( { id: 'branched' } ) );
+			await expect( connector.branchSession?.( 'source', 'message' ) ).resolves.toMatchObject( {
+				id: 'branched',
+			} );
+			expect( fetchMock ).toHaveBeenLastCalledWith(
+				'http://localhost:8081/api/sessions/source/branch',
+				expect.objectContaining( {
+					method: 'POST',
+					body: JSON.stringify( { entryId: 'message' } ),
+				} )
+			);
+		}
+	);
 	it( 'relays the sync activity on the local server event stream', async () => {
+		fetchMock.mockResolvedValueOnce( Response.json( { version: '2.4.0' } ) );
 		const stream: { onMessage?: ( event: MessageEvent ) => void } = {};
 		class MockEventSource {
 			set onmessage( listener: ( event: MessageEvent ) => void ) {

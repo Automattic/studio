@@ -36,7 +36,7 @@ export function TraceButton( { className, children, ...props }: ComponentProps< 
 		<Button
 			variant="inline-text"
 			size="inline"
-			data-toggle-highlight={ false }
+			highlightOnToggle={ false }
 			className={ clsx( styles.trigger, className ) }
 			{ ...props }
 		>

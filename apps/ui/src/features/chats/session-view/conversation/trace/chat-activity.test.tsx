@@ -155,7 +155,7 @@ describe( 'empty activity', () => {
 		view.rerender( line( { status: 'success', items: [], endedAt: 6000 } ) );
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );
-	it( 'allows live progress alone to expand but ignores empty progress', () => {
+	it( 'shows live progress once without an empty disclosure and ignores empty progress', () => {
 		const element = ( progressMessage: string, status: TurnActivity[ 'status' ] = 'running' ) => (
 			<TurnActivityLine
 				activity={ { ...activity, status, items: [] } }
@@ -165,8 +165,19 @@ describe( 'empty activity', () => {
 		);
 		const view = render( element( '   ' ) );
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( /^Working/ ) ).toBeVisible();
 		view.rerender( element( 'Uploading…' ) );
-		expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Uploading…' ) ).toBeVisible();
+		view.rerender(
+			<TurnActivityLine
+				activity={ activity }
+				waitingOnUser={ false }
+				progressMessage="Uploading…"
+			/>
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Uploading…' } ) );
+		expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'true' );
 		expect( screen.getByText( 'Uploading…' ) ).toBeVisible();
 		view.rerender( element( 'Uploading…', 'success' ) );
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();

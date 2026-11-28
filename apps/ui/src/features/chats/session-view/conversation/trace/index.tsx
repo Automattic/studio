@@ -151,7 +151,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	const running = status === 'running';
 	const waiting = running && waitingOnUser;
 	const hasProgress = running && Boolean( progressMessage?.trim() );
-	const hasContent = items.some( ( item ) => ! isPersistentItem( item ) ) || hasProgress;
+	const hasContent = items.some( ( item ) => ! isPersistentItem( item ) );
 	const panelId = useId();
 	const sections: Array< { key: string; items: TurnActivity[ 'items' ]; persistent: boolean } > =
 		[];
@@ -164,12 +164,10 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 			sections.push( { key: item.key, items: [ item ], persistent } );
 		}
 	}
-	const controls = [
-		...sections
-			.filter( ( section ) => ! section.persistent )
-			.map( ( section ) => `${ panelId }-${ section.key }` ),
-		...( hasProgress ? [ `${ panelId }-progress` ] : [] ),
-	].join( ' ' );
+	const controls = sections
+		.filter( ( section ) => ! section.persistent )
+		.map( ( section ) => `${ panelId }-${ section.key }` )
+		.join( ' ' );
 	const working = running && ! waiting;
 	const [ disclosure, setDisclosure ] = useState( { running, waiting, open: false } );
 	if ( disclosure.running !== running || disclosure.waiting !== waiting ) {
@@ -232,7 +230,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	const heading = (
 		<TraceLine status={ status === 'error' ? 'error' : undefined }>
 			<TraceTitle className={ clsx( running && ! waitingOnUser && 'studio-shimmer' ) }>
-				{ working && progressMessage ? progressMessage : label }
+				{ working && hasProgress ? progressMessage : label }
 			</TraceTitle>
 		</TraceLine>
 	);
@@ -275,13 +273,6 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 					</CollapsiblePanel>
 				);
 			} ) }
-			{ hasProgress ? (
-				<CollapsiblePanel open={ expanded } id={ `${ panelId }-progress` }>
-					<TraceDetails className={ styles.activityDetails }>
-						<span className={ styles.activityProgress }>{ progressMessage }</span>
-					</TraceDetails>
-				</CollapsiblePanel>
-			) : null }
 		</Trace>
 	);
 } );

@@ -30,6 +30,11 @@ async function seed() {
 		source: 'prompt',
 		text: 'Keep the language casual.',
 	} );
+	manager.appendMessage( {
+		role: 'user',
+		content: 'Keep the language casual.',
+		timestamp: Date.now(),
+	} );
 	const first = manager.appendMessage( {
 		role: 'assistant',
 		content: [ { type: 'text', text: 'Good food. Familiar faces.' } ],
@@ -58,6 +63,11 @@ async function seed() {
 		source: 'prompt',
 		text: 'This later turn stays out.',
 	} );
+	manager.appendMessage( {
+		role: 'user',
+		content: 'This later turn stays out.',
+		timestamp: Date.now(),
+	} );
 	return { root, source, manager, first, pending };
 }
 it( 'copies only through the completed turn, keeps the source unchanged and owns copied images', async () => {
@@ -75,9 +85,15 @@ it( 'copies only through the completed turn, keeps the source unchanged and owns
 	expect( text ).toContain( 'studio.branch_origin' );
 	expect( text ).toContain( branched.filePath.slice( 0, -6 ) + '.screenshots/header.png' );
 	expect( text ).not.toContain( stem + '.screenshots/header.png' );
-	expect( SessionManager.open( branched.filePath ).getHeader()?.parentSession ).toBe(
-		source.filePath
-	);
+	const manager = SessionManager.open( branched.filePath );
+	expect( manager.getHeader()?.parentSession ).toBe( source.filePath );
+	expect( manager.buildSessionContext().messages ).toEqual( [
+		expect.objectContaining( { role: 'user', content: 'Keep the language casual.' } ),
+		expect.objectContaining( {
+			role: 'assistant',
+			content: [ { type: 'text', text: 'Good food. Familiar faces.' } ],
+		} ),
+	] );
 	await deleteAiSession( root, source.id );
 	expect(
 		await fs.readFile( branched.filePath.slice( 0, -6 ) + '.screenshots/header.png', 'utf8' )

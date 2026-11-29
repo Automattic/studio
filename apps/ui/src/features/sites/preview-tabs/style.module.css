@@ -47,7 +47,7 @@
 
 .tab,
 .dragPreview {
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 }
 
 .tab {
@@ -60,20 +60,17 @@
 	transition: transform var( --motion-duration-quick ) ease-in-out;
 }
 
-.tab:not( [data-preview-selected] ) {
-	background-color: var( --chat );
-}
-
 .selected {
 	composes: floating from '@studio/ds/surface.module.css';
+	box-shadow: var( --shadow-floating );
 }
 .trigger {
 	width: 100%;
 	height: 100%;
 	gap: var( --space-1_5 );
 	padding-inline: var( --space-2 );
-	padding-inline-end: var( --control-size-sm );
-	border-radius: var( --radius-md );
+
+	border-radius: var( --radius-control );
 	font-size: var( --text-xs );
 	color: var( --muted-foreground );
 	transition: none;
@@ -81,12 +78,16 @@
 	touch-action: pan-x;
 	user-select: none;
 }
-.list:not( [data-tab-dragging] ) .tab:not( [data-preview-selected] ):hover,
 .tab[data-preview-multi-selected]:not( [data-preview-selected] ) {
 	--hover: inherit;
 	--surface: var( --hover );
 
 	background: var( --hover );
+}
+.list:not( [data-tab-dragging] )
+	.tab:not( [data-preview-tab-pair] ):is( :hover, :has( .close:focus-visible ) )
+	.trigger {
+	padding-inline-end: var( --control-size-sm );
 }
 .selected .trigger,
 .dragPreview.selected > :is( .icon, .title, .pairLabel ) {

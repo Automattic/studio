@@ -176,6 +176,7 @@ export function PreviewHeader( {
 				{ annotation }
 				{ canPreview && ( browserActions || adminBarActions || responsive || screenshot ) ? (
 					<BrowserMenu
+						runningSite={ ! live && site.running ? site : undefined }
 						themeStyle={ themeStyle }
 						actions={ browserActions }
 						adminBar={ adminBarActions }

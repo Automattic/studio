@@ -336,11 +336,11 @@ export function PreviewTabs( {
 		const closeButtons = group.map( ( member ) => (
 			<IconButton
 				key={ member.id }
-				variant="muted-ghost"
+				variant="ghost"
 				size="icon-2xs"
 				className={ styles.close }
 				data-tab-close
-				icon={ <XIcon width={ 14 } height={ 14 } /> }
+				icon={ <XIcon width={ 12 } height={ 12 } /> }
 				label={ sprintf( __( 'Close %s' ), getTitle( member ) ) }
 				onClick={ () => closeTabs( [ member.id ] ) }
 				tooltip={ false }
@@ -478,7 +478,7 @@ export function PreviewTabs( {
 						{ otherTabIds.length > 0 && (
 							<Menu.Item onClick={ () => closeTabs( otherTabIds ) }>
 								<X />
-								{ otherTabIds.length === 1 ? __( 'Close other tab' ) : __( 'Close other tabs' ) }
+								{ _n( 'Close other tab', 'Close other tabs', otherTabIds.length ) }
 							</Menu.Item>
 						) }
 						{ groups.length > 2 && (

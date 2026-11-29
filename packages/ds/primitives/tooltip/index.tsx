@@ -39,13 +39,16 @@ type PositionerProps = ComponentProps< typeof BaseTooltip.Positioner >;
 export function TooltipContent( {
 	className,
 	style,
+	motion = 'tooltip',
 	side = 'top',
 	sideOffset = 2,
 	align = 'center',
 	alignOffset = 0,
 	...props
 }: ComponentProps< typeof BaseTooltip.Popup > &
-	Pick< PositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset' > ) {
+	Pick< PositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset' > & {
+		motion?: 'tooltip' | 'popover';
+	} ) {
 	const appearance = useContext( TooltipAppearanceContext );
 	return (
 		<BaseTooltip.Portal>
@@ -59,7 +62,12 @@ export function TooltipContent( {
 				<BaseTooltip.Popup
 					data-slot="tooltip-content"
 					data-color-scheme={ appearance?.colorScheme }
-					className={ clsx( styles.content, appearance?.className, className ) }
+					className={ clsx(
+						styles.content,
+						motion === 'popover' ? styles.popoverMotion : styles.tooltipMotion,
+						appearance?.className,
+						className
+					) }
 					style={
 						appearance?.style
 							? typeof style === 'function'

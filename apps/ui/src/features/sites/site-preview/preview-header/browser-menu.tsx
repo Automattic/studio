@@ -1,6 +1,8 @@
 import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { useIsSiteBusy, useStopSite } from '@/data/queries/use-sites';
+import type { SiteDetails } from '@/data/core';
 import themeStyles from '../preview-theme.module.css';
 import type { PreviewColorScheme } from '../preview-surface/webview';
 import type { PreviewThemeStyle } from '../preview-theme';
@@ -28,6 +30,7 @@ export interface PreviewScreenshotActions {
 }
 
 interface BrowserMenuItemsProps {
+	runningSite?: SiteDetails;
 	actions?: PreviewBrowserActions;
 	adminBar?: ReturnType< typeof useFrontendAdminBar >;
 	responsive?: PreviewResponsiveActions;
@@ -36,7 +39,18 @@ interface BrowserMenuItemsProps {
 	themeStyle?: PreviewThemeStyle;
 }
 
+function StopSiteMenuItem( { site }: { site: SiteDetails } ) {
+	const stopSite = useStopSite();
+	const busy = useIsSiteBusy( site );
+	return (
+		<Menu.Item disabled={ busy } onClick={ () => stopSite.mutate( site.id ) }>
+			{ __( 'Stop site' ) }
+		</Menu.Item>
+	);
+}
+
 function BrowserMenuItems( {
+	runningSite,
 	actions,
 	adminBar,
 	responsive,
@@ -46,6 +60,12 @@ function BrowserMenuItems( {
 }: BrowserMenuItemsProps ) {
 	return (
 		<>
+			{ runningSite ? (
+				<>
+					<StopSiteMenuItem site={ runningSite } />
+					<Menu.Separator />
+				</>
+			) : null }
 			{ adminBar ? (
 				<Menu.Item
 					disabled={ disabled || adminBar.disabled }

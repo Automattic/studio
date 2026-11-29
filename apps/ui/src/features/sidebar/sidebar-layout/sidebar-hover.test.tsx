@@ -55,6 +55,17 @@ afterEach( () => {
 } );
 
 describe( 'sidebar hover overlay', () => {
+	it( 'navigates back and forward from the floating sidebar', async () => {
+		const { history, open } = await setup();
+		await act( () => history.push( '/sites/two' ) );
+		const sidebar = await open();
+		const nav = within( sidebar ).getByRole( 'group', { name: 'Workspace navigation' } );
+		fireEvent.click( within( nav ).getByRole( 'button', { name: 'Back' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
+		fireEvent.click( within( nav ).getByRole( 'button', { name: 'Forward' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
+	} );
+
 	it( 'keeps the flyout open while toggling sites and closes when a chat opens', async () => {
 		const { connector, history, open } = await setup( 1280, [
 			makeSession( {

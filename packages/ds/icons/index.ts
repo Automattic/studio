@@ -86,3 +86,6 @@ export * from './workspace-navigation-icon';
 export * from './reply-icon';
 export * from './checklist-icon';
 export * from './file-image-icon';
+
+export { PauseIcon } from './pause-icon';
+export { DragHandleIcon } from './drag-handle-icon';

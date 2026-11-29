@@ -190,6 +190,7 @@ interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
 export interface StudioAgentTurnHandle {
 	result: Promise< void >;
 	interrupt(): Promise< void >;
+	steer( text: string, images?: StudioChatImage[] ): Promise< boolean >;
 	/** Whether `name` is one of the turn's registered tools, not a name the model made up. */
 	hasTool( name: string ): boolean;
 }
@@ -200,6 +201,11 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
+	let finished = false;
+	let resolveReady!: ( session: AgentSession | undefined ) => void;
+	const ready = new Promise< AgentSession | undefined >( ( resolve ) => {
+		resolveReady = resolve;
+	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
@@ -208,10 +214,34 @@ export function runStudioAgentTurn(
 
 	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
 		activeSession = session;
+		resolveReady( session );
 	} );
 
+	void result.then(
+		() => {
+			finished = true;
+			resolveReady( undefined );
+		},
+		() => {
+			finished = true;
+			resolveReady( undefined );
+		}
+	);
 	return {
 		result,
+		async steer( text, images = [] ) {
+			const session = await ready;
+			if ( ! session || finished || controller.signal.aborted ) return false;
+			await session.steer(
+				text,
+				images.map( ( image ) => ( {
+					type: 'image' as const,
+					mimeType: image.mimeType,
+					data: image.dataBase64,
+				} ) )
+			);
+			return true;
+		},
 		async interrupt() {
 			controller.abort();
 			await activeSession?.abort();

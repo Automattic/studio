@@ -948,3 +948,56 @@ describe( 'AiChatUI.showTurnStats', () => {
 		expect( renderedContainerText( messages ) ).not.toContain( 'credits left' );
 	} );
 } );
+
+describe( 'terminal message queue', () => {
+	it( 'keeps explicit queued work separate from steering and holds it until Resume', async () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			manageQueue: ( command: string ) => Promise< void >;
+			[ key: string ]: unknown;
+		};
+		Object.assign( ui, {
+			queuedPrompts: [],
+			queuePaused: false,
+			_inAgentTurn: true,
+			reply: { sessionId: 'chat', entryId: 'source', excerpt: 'Earlier message' },
+			renderQueuedContainer: vi.fn(),
+			onSteer: vi.fn(),
+			showInfo: vi.fn(),
+		} );
+		await ui.manageQueue( '/queue A later instruction' );
+		expect( ui.onSteer ).not.toHaveBeenCalled();
+		expect( ui.queuedPrompts ).toHaveLength( 1 );
+		await ui.manageQueue( '/queue pause' );
+		expect( ui.queuePaused ).toBe( true );
+		ui._inAgentTurn = false;
+		const delivered = vi.fn();
+		ui.submitResolve = delivered;
+		await ui.manageQueue( '/queue resume' );
+		expect( delivered ).toHaveBeenCalledWith( 'A later instruction' );
+		expect( ui.reply ).toMatchObject( { entryId: 'source' } );
+		expect( ui.queuedPrompts ).toEqual( [] );
+	} );
+	it( 'holds a queued message being edited while a turn finishes', async () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			waitForInput: () => Promise< string >;
+			manageQueue: ( command: string ) => Promise< void >;
+			[ key: string ]: unknown;
+		};
+		const item = { id: 'editing', prompt: 'Original instruction' };
+		Object.assign( ui, {
+			queuedPrompts: [ item ],
+			queuePaused: false,
+			editingQueue: item.id,
+			_inAgentTurn: false,
+			hideLoader: vi.fn(),
+			showEditor: vi.fn(),
+			renderQueuedContainer: vi.fn(),
+		} );
+		const next = ui.waitForInput();
+		expect( ui.queuedPrompts ).toEqual( [ item ] );
+		item.prompt = 'Revised instruction';
+		ui.editingQueue = undefined;
+		await ui.manageQueue( '/queue resume' );
+		await expect( next ).resolves.toBe( 'Revised instruction' );
+	} );
+} );

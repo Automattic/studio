@@ -644,7 +644,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.get( '/version', ( _req: Request, res: Response ) => {
-		res.json( { version: options.version ?? null } );
+		res.json( { version: options.version ?? null, capabilities: { agentSteering: true } } );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -2802,6 +2802,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.json( runManager.listActiveAgentRuns() );
 	} );
 
+	api.post(
+		'/runs/:runId/steer',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body.id !== 'string' || typeof req.body.payload?.prompt !== 'string' ) {
+				res.status( 400 ).json( { error: 'A message and input ID are required.' } );
+				return;
+			}
+			try {
+				res.json(
+					await runManager.steerAgentRun( req.params.runId, req.body.id, req.body.payload )
+				);
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+			}
+		} )
+	);
 	api.post( '/runs/:runId/interrupt', ( req: Request, res: Response ) => {
 		runManager.interruptAgentRun( req.params.runId );
 		res.sendStatus( 204 );

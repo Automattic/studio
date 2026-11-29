@@ -347,6 +347,7 @@ export function createInMemoryConnector(
 			const session = findSession( id );
 			session.summary = { ...session.summary, activeEnvironment: environment };
 		},
+		steerAgentRun: async () => false,
 		interruptAgentRun: async () => {},
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),

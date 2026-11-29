@@ -592,7 +592,7 @@ describe( 'Chat composer', () => {
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
 		fireEvent.change( input, { target: { value: 'Follow up' } } );
-		expect( screen.queryByRole( 'button', { name: 'Stop response' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop response' } ) );

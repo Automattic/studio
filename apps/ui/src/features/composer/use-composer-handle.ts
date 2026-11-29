@@ -5,6 +5,7 @@ import {
 	type ComposerSendAttachments,
 } from '@/data/use-composer-attachments';
 import { toComposerDraftAttachments } from '@/features/composer/composer-submission';
+import type { ComposerDraftEdit } from './use-composer-draft-edit';
 import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
 
 /**
@@ -14,6 +15,7 @@ import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
  * SessionView (and the heavy Conversation tree) on every keystroke.
  */
 export interface ComposerHandle {
+	editDraft( edit: ComposerDraftEdit ): void;
 	setReply( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ): void;
 	appendDraft( text: string ): void;
 	replaceDraft(
@@ -48,6 +50,7 @@ export function useComposerHandle(
 		restoreAttachments,
 		textareaRef,
 		send,
+		editDraft,
 	}: {
 		setReply: (
 			reply: import('@studio/agent/protocol/reply-reference').ReplyReference | undefined
@@ -58,11 +61,16 @@ export function useComposerHandle(
 		restoreAttachments: ( attachments: ComposerAttachment[] ) => void;
 		textareaRef: { current: HTMLTextAreaElement | null };
 		send: () => Promise< void >;
+		editDraft: ( edit: ComposerDraftEdit ) => void;
 	}
 ) {
 	useImperativeHandle(
 		ref,
 		() => ( {
+			editDraft( edit ) {
+				editDraft( edit );
+				queueMicrotask( () => focusAtEnd( textareaRef.current ) );
+			},
 			setReply( reply ) {
 				setReply( reply );
 				queueMicrotask( () => focusAtEnd( textareaRef.current ) );
@@ -92,6 +100,6 @@ export function useComposerHandle(
 			},
 			send,
 		} ),
-		[ setReply, restoreAttachments, value, attachments, send, setValue, textareaRef ]
+		[ editDraft, setReply, restoreAttachments, value, attachments, send, setValue, textareaRef ]
 	);
 }

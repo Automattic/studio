@@ -1,5 +1,6 @@
 import {
 	formatReplyPrompt,
+	validateReplyReference,
 	getReplyMessages,
 	getMessagePreview,
 	type ReplyReference,
@@ -15,9 +16,14 @@ import {
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
 	buildAttachedFilesPromptBlock,
+	validateStudioChatFiles,
 	type StudioChatFileAttachment,
 } from '@studio/agent/protocol/chat-files';
-import { type StudioChatImage } from '@studio/agent/protocol/chat-images';
+import {
+	validateStudioChatImages,
+	type StudioChatImage,
+	type StudioAiSessionInputPayload,
+} from '@studio/agent/protocol/chat-images';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import {
@@ -697,6 +703,10 @@ export async function runCommand( options: {
 		let edits: number | undefined;
 		let statsComplete = true;
 
+		const steering = new Map<
+			string,
+			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
+		>();
 		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
 			images,
@@ -706,6 +716,43 @@ export async function runCommand( options: {
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			onEvent: ( event ) => {
+				if ( event.type === 'message_start' && event.message.role === 'user' ) {
+					const text =
+						typeof event.message.content === 'string'
+							? event.message.content
+							: event.message.content
+									.filter( ( block ) => block.type === 'text' )
+									.map( ( block ) => ( 'text' in block ? block.text : '' ) )
+									.join( '\n' );
+					const queued = steering.get( text );
+					if ( queued ) {
+						steering.delete( text );
+						const { payload, id } = queued;
+						const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
+							text: payload.displayMessage ?? payload.prompt,
+							source: 'steer',
+							inputId: id,
+							reply: payload.reply,
+							sitePath: site?.path,
+							attachments: buildChatAttachmentSummaries(
+								payload.images ?? [],
+								payload.files ?? []
+							),
+							visualAnnotations: payload.visualAnnotations,
+						};
+						appendStudioEntry( sm, 'studio.user_prompt', data );
+						if ( ui instanceof JsonAdapter )
+							emitEvent( {
+								type: 'steer.result',
+								timestamp: new Date().toISOString(),
+								id,
+								delivered: true,
+								prompt: data,
+							} );
+						else ui.addUserMessage( data.text );
+						queued.resolve( true );
+					}
+				}
 				ui.handleEvent( event );
 				try {
 					turnStats.handleEvent( event );
@@ -729,6 +776,32 @@ export async function runCommand( options: {
 			},
 		} );
 
+		ui.onSteer = async ( id, payload ) => {
+			const images = validateStudioChatImages( payload.images );
+			const files = validateStudioChatFiles( payload.files );
+			const text =
+				formatReplyPrompt( payload.prompt, validateReplyReference( payload.reply ) ) +
+				( files.length ? buildAttachedFilesPromptBlock( files ) : '' );
+			return new Promise< boolean >( ( resolve, reject ) => {
+				if ( steering.has( text ) ) {
+					resolve( false );
+					return;
+				}
+				steering.set( text, { id, payload, resolve } );
+				void agentQuery.steer( text, images ).then(
+					( accepted ) => {
+						if ( ! accepted ) {
+							steering.delete( text );
+							resolve( false );
+						}
+					},
+					( error ) => {
+						steering.delete( text );
+						reject( error );
+					}
+				);
+			} );
+		};
 		ui.onInterrupt = () => {
 			void agentQuery.interrupt();
 		};
@@ -752,6 +825,9 @@ export async function runCommand( options: {
 		try {
 			await consumeAgentTurnResult;
 		} finally {
+			ui.onSteer = null;
+			for ( const item of steering.values() ) item.resolve( false );
+			steering.clear();
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
@@ -777,6 +853,8 @@ export async function runCommand( options: {
 					edits,
 				};
 			} );
+			if ( ui instanceof AiChatUI && ui.hasQueuedMessages && turnState.status !== 'success' )
+				ui.pauseQueue();
 			ui.endAgentTurn();
 		}
 

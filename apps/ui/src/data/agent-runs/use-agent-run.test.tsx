@@ -19,7 +19,7 @@ import {
 } from '@/test/fake-connector';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
 import { useAgentRun, useSiteAgentActivity } from './use-agent-run';
-import type { AgentRunEvent, Connector, LoadedAiSession } from '@/data/core';
+import type { AgentRunEvent, Connector, LoadedAiSession, SessionEntry } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 
 type Runs = Awaited< ReturnType< Connector[ 'getActiveAgentRuns' ] > >;
@@ -31,13 +31,19 @@ function Harness() {
 		<>
 			<span data-testid="activity">{ activity }</span>
 			<span data-testid="phase">{ run.hasActiveRun ? 'active' : 'idle' }</span>
+			<span data-testid="queue-count">{ run.queuedPrompts.length }</span>
+			<span data-testid="queue-paused">{ String( run.queuePaused ) }</span>
 			<span data-testid="started-at">{ run.startedAt ?? 'none' }</span>
 			<button onClick={ () => void run.sendMessage( 'Queued follow-up' ).catch( () => {} ) }>
 				Queue
 			</button>
+			<button onClick={ () => void run.sendMessage( 'Queued follow-up', { delivery: 'steer' } ) }>
+				Steer
+			</button>
 			<button onClick={ () => run.answerQuestion( 'Q1', 'A1' ) }>Answer Q1</button>
 			<button onClick={ () => run.answerQuestion( 'Q2', SKIPPED_QUESTION ) }>Skip Q2</button>
 			<button onClick={ () => void run.interrupt() }>Stop</button>
+			<button onClick={ run.resumeQueue }>Resume</button>
 		</>
 	);
 }
@@ -833,4 +839,145 @@ it( 'does not cross attribution between overlapping sessions', async () => {
 		turn_id: idA,
 		completion_kind: 'ai_edit',
 	} );
+} );
+
+it( 'consumes a steering acknowledgement once without starting another turn', async () => {
+	const { connector, queryClient } = await setup();
+	const acknowledgement = deferred< boolean >();
+	connector.steerAgentRun.mockReturnValue( acknowledgement.promise );
+	act( () => connector.emit( 'onAgentEvent', started( 'steer-run' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+	const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
+	expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+	act( () =>
+		connector.emit(
+			'onAgentEvent',
+			event( 'steer-run', {
+				type: 'steer.result',
+				timestamp: new Date().toISOString(),
+				id,
+				delivered: true,
+				prompt: { source: 'steer', text: 'Queued follow-up' },
+			} )
+		)
+	);
+	await act( async () => acknowledgement.resolve( true ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'steer-run' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	expect(
+		queryClient
+			.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )
+			?.entries.some(
+				( entry ) =>
+					entry.type === 'custom' &&
+					entry.customType === 'studio.user_prompt' &&
+					( entry.data as { source?: string } )?.source === 'steer'
+			)
+	).toBe( true );
+} );
+
+it( 'returns an undelivered steer to the queue after a successful run without pausing it', async () => {
+	const { connector } = await setup();
+	connector.steerAgentRun.mockReturnValue( new Promise( () => {} ) );
+	act( () => connector.emit( 'onAgentEvent', started( 'pending-steer' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+	act( () => connector.emit( 'onAgentEvent', exited( 'pending-steer' ) ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'false' );
+} );
+
+it( 'keeps one saved correction when its acknowledgement arrives after a refetch', async () => {
+	const { connector, queryClient } = await setup();
+	const key = [ ...SESSIONS_QUERY_KEY, 'session-1' ];
+	const saved: SessionEntry = {
+		type: 'custom',
+		id: 'saved-correction',
+		parentId: null,
+		timestamp: new Date().toISOString(),
+		customType: 'studio.user_prompt',
+		data: { source: 'steer', inputId: 'correction-id', text: 'Use a shorter heading.' },
+	};
+	act( () => {
+		connector.emit( 'onAgentEvent', started( 'steer-run' ) );
+		queryClient.setQueryData( key, { ...session(), entries: [ saved ] } );
+		for ( let index = 0; index < 2; index++ )
+			connector.emit(
+				'onAgentEvent',
+				event( 'steer-run', {
+					type: 'steer.result',
+					timestamp: new Date().toISOString(),
+					id: 'correction-id',
+					delivered: true,
+					prompt: { source: 'steer', text: 'Use a shorter heading.' },
+				} )
+			);
+	} );
+	expect( queryClient.getQueryData< LoadedAiSession >( key )?.entries ).toEqual( [ saved ] );
+} );
+
+it( 'retains a failed queued submission and requires Resume instead of cascading failures', async () => {
+	const { connector } = await setup();
+	connector.continueSession.mockRejectedValue( new Error( 'Disconnected' ) );
+	act( () => connector.emit( 'onAgentEvent', started( 'queue-run' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '3' ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'queue-run' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' ) );
+	expect( connector.continueSession ).toHaveBeenCalledTimes( 1 );
+	expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '3' );
+} );
+
+it( 'recognizes a queued turn saved before its start acknowledgement was lost', async () => {
+	const { connector } = await setup();
+	connector.continueSession.mockImplementation( async ( _sessionId, prompt, options ) => {
+		connector.state.sessions[ 0 ].entries.push( {
+			type: 'custom',
+			id: 'saved-queued-turn',
+			parentId: null,
+			timestamp: new Date().toISOString(),
+			customType: 'studio.user_prompt',
+			data: { source: 'prompt', text: prompt, inputId: options?.turnId },
+		} as SessionEntry );
+		throw new Error( 'Connection lost after submission' );
+	} );
+	act( () => connector.emit( 'onAgentEvent', started( 'queue-run' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'queue-run' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+	expect( connector.continueSession ).toHaveBeenCalledOnce();
+} );
+
+it( 'does not resend a consumed correction after its HTTP acknowledgement was lost', async () => {
+	const { connector } = await setup();
+	let reject!: ( error: Error ) => void;
+	connector.steerAgentRun.mockReturnValue(
+		new Promise( ( _resolve, fail ) => {
+			reject = fail;
+		} )
+	);
+	act( () => connector.emit( 'onAgentEvent', started( 'lost-ack' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+	const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
+	connector.state.sessions[ 0 ].entries.push( {
+		type: 'custom',
+		id: 'saved-steer',
+		parentId: null,
+		timestamp: new Date().toISOString(),
+		customType: 'studio.user_prompt',
+		data: { source: 'steer', text: 'Queued follow-up', inputId: id },
+	} as SessionEntry );
+	await act( async () => reject( new Error( 'Connection lost' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'lost-ack' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
 } );

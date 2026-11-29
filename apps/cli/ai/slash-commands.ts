@@ -175,6 +175,7 @@ async function pickProvider< Id extends ProviderId >(
 }
 
 export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
+	{ name: 'queue', description: __( 'Queue a message or manage queued work' ) },
 	{
 		name: 'browser',
 		description: __( 'Open the active site in the browser' ),

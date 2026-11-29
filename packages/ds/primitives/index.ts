@@ -46,3 +46,9 @@ export * from './visually-hidden';
 export { StudioIcon } from './studio-icon';
 
 export * from './trace';
+
+export {
+	ReorderableList,
+	type ReorderableItemProps,
+	type ReorderableListProps,
+} from './reorderable-list';

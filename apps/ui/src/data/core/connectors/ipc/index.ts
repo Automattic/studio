@@ -632,6 +632,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionEnvironment( sessionId, environment );
 		},
 
+		async steerAgentRun( runId, id, payload ) {
+			return ( await ipcApi.steerAiAgentRun( runId, id, payload ) ) as boolean;
+		},
 		async interruptAgentRun( runId ) {
 			await ipcApi.interruptAiAgentRun( runId );
 		},

@@ -1,4 +1,4 @@
-import { IconButton } from '@studio/ds';
+import { Button, IconButton } from '@studio/ds';
 import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import styles from './style.module.css';
@@ -53,16 +53,41 @@ export function StartButton( {
 	);
 }
 
+export function QueueButton( {
+	canSend,
+	feedback,
+	onSend,
+}: {
+	canSend: boolean;
+	feedback: SubmitFeedback;
+	onSend: () => void;
+} ) {
+	return (
+		<Button
+			variant={ feedback ? 'destructive' : 'accent' }
+			className={ styles.edgeAction }
+			aria-label={ __( 'Queue message' ) }
+			aria-keyshortcuts="Enter"
+			disabled={ ! canSend }
+			onClick={ onSend }
+		>
+			{ __( 'Queue' ) }
+		</Button>
+	);
+}
+
 export function StopButton( {
 	isInterrupting,
 	onStop,
+	variant = 'accent',
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
+	variant?: 'accent' | 'ghost';
 } ) {
 	return (
 		<IconButton
-			variant="accent"
+			variant={ variant }
 			size="icon"
 			className={ styles.stopButton }
 			onClick={ onStop }

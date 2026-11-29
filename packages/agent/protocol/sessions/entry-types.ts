@@ -87,7 +87,7 @@ export interface StudioUserPromptData {
 	inputId?: string;
 	reply?: ReplyReference;
 	text: string;
-	source: 'prompt' | 'ask_user';
+	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];

@@ -18,6 +18,7 @@ import { AgentRunContext, type AgentRunStore } from './context';
 import { QueueDispatchers } from './queue-dispatchers';
 import {
 	createSessionStateStore,
+	getSubmittedInputIds,
 	initialAgentRunState,
 	type AgentRunAction,
 	type SendMessageOptions,
@@ -200,7 +201,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				payload.event.type === 'run.exited' || payload.event.type === 'run.interrupted';
 			if ( ignoredRunIdsRef.current.has( payload.runId ) ) {
 				if ( exited ) {
-					ignoredRunIdsRef.current.delete( payload.runId );
+					if ( payload.event.type === 'run.exited' )
+						ignoredRunIdsRef.current.delete( payload.runId );
 					if ( stateStore.getState()[ payload.sessionId ]?.runId === payload.runId ) {
 						endRun( payload.sessionId );
 					}
@@ -230,6 +232,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					toast.error( event.message, { id: `chat-error-${ payload.sessionId }` } );
 					return;
 				case 'turn.completed': {
+					if ( event.status === 'error' || event.status === 'max_turns' )
+						dispatchSession( payload.sessionId, {
+							type: 'queue_pause',
+							reason: 'error',
+						} );
 					const captured = accountJourneysRef.current.get( payload.sessionId );
 					if ( captured && event.turnId && event.turnId !== captured.turnId ) return;
 					if ( captured && event.turnId === captured.turnId ) {
@@ -255,6 +262,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				case 'run.exited':
 				case 'run.interrupted': {
 					accountJourneysRef.current.delete( payload.sessionId );
+					if ( event.type === 'run.interrupted' || event.status === 'error' )
+						dispatchSession( payload.sessionId, {
+							type: 'queue_pause',
+							reason: event.type === 'run.interrupted' ? 'stopped' : 'error',
+						} );
 					if ( event.type === 'run.interrupted' ) {
 						// Synthetic studio.turn_closed for immediate "Interrupted
 						// by you" rendering; the CLI also writes a real one.
@@ -385,6 +397,23 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					}
 					return;
 				}
+				case 'steer.result':
+					if ( event.delivered )
+						dispatchSession( payload.sessionId, { type: 'queue_remove', id: event.id } );
+					if ( event.delivered && event.prompt )
+						updateCache( payload.sessionId, ( entries ) =>
+							getSubmittedInputIds( entries ).has( event.id )
+								? entries
+								: replaceEntry( entries, {
+										type: 'custom',
+										id: event.id,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.user_prompt',
+										data: { ...event.prompt, inputId: event.id },
+								  } as SessionEntry )
+						);
+					return;
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
@@ -430,7 +459,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				sessionId,
 			] )?.summary;
 			const ownerSiteId = summary?.ownerSiteId;
-			const turnId = crypto.randomUUID();
+			const turnId = options.turnId ?? crypto.randomUUID();
 			accountJourneysRef.current.set( sessionId, {
 				turnId,
 				journeys: [

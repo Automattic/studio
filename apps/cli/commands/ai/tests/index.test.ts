@@ -133,6 +133,47 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 		);
 	} );
 
+	it( 'acknowledges a correction only after the runtime consumes and records it', async () => {
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		const adapter = new JsonAdapter();
+		let finish!: () => void;
+		const result = new Promise< void >( ( resolve ) => {
+			finish = resolve;
+		} );
+		const steer = vi.fn( async ( prompt: string ) => {
+			const config = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+			config.onEvent( {
+				type: 'message_start',
+				message: { role: 'user', content: prompt, timestamp: Date.now() },
+			} );
+			return true;
+		} );
+		vi.mocked( runStudioAgentTurn ).mockReturnValueOnce( {
+			result,
+			interrupt: vi.fn(),
+			hasTool: () => true,
+			steer,
+		} );
+		const command = runCommand( { adapter, initialMessage: 'Start working' } );
+		await vi.waitFor( () => expect( adapter.onSteer ).toBeTypeOf( 'function' ) );
+		await expect(
+			adapter.onSteer!( 'correction-id', { prompt: 'Make the heading shorter.' } )
+		).resolves.toBe( true );
+		const session = await ( createStudioSession as Mock ).mock.results.at( -1 )!.value;
+		expect( session.appendCustomEntry ).toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( {
+				text: 'Make the heading shorter.',
+				source: 'steer',
+				inputId: 'correction-id',
+			} )
+		);
+		expect( steer ).toHaveBeenCalledWith( 'Make the heading shorter.', [] );
+		finish();
+		await command;
+		expect( adapter.onSteer ).toBeNull();
+	} );
+
 	it( 'defaults to the wpcom provider on first run when none is configured', async () => {
 		( readSelectedAiProvider as Mock ).mockResolvedValue( undefined );
 		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );

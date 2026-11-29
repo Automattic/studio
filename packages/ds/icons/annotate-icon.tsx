@@ -1,23 +1,20 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function AnnotateIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			xmlns="http://www.w3.org/2000/svg"
-			aria-hidden="true"
-			{ ...props }
-		>
+		<StrokeIcon viewBox="0 0 16 16" { ...props }>
 			<path
-				d="M20 10V7C20 5.34315 18.6569 4 17 4H7C5.34315 4 4 5.34315 4 7V17C4 18.6569 5.34315 20 7 20H10M14.1879 20.8366L11.9746 12.5871C11.8748 12.2152 12.2152 11.8748 12.5871 11.9746L20.8366 14.1879C21.2665 14.3032 21.3428 14.8805 20.9576 15.1035L17.3077 17.2166C17.2699 17.2385 17.2385 17.2699 17.2166 17.3077L15.1035 20.9576C14.8805 21.3428 14.3032 21.2665 14.1879 20.8366Z"
-				stroke="currentColor"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
+				vectorEffect="non-scaling-stroke"
+				d="M13.5 6.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"
 			/>
-		</svg>
+			<g transform="translate(7.25 7.25) scale(.35)">
+				<path
+					vectorEffect="non-scaling-stroke"
+					d="M10.5275 2.99281L3.16496 19.5025C2.49789 20.9984 3.97914 22.5499 5.36689 21.809L11.2706 18.657C11.7298 18.4118 12.2702 18.4118 12.7294 18.657L18.6331 21.809C20.0209 22.5499 21.5021 20.9984 20.835 19.5025L13.4725 2.99281C12.8822 1.66906 11.1178 1.66906 10.5275 2.99281Z"
+					transform="rotate(-45) translate(-12 -2)"
+				/>
+			</g>
+		</StrokeIcon>
 	);
 }

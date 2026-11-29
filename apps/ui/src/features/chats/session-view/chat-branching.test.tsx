@@ -2,7 +2,13 @@ import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { promptEntry, assistantTextEntry, turnClosedEntry } from '@/test/session-entries';
+import {
+	promptEntry,
+	assistantTextEntry,
+	assistantToolCallEntry,
+	toolResultEntry,
+	turnClosedEntry,
+} from '@/test/session-entries';
 
 beforeEach( () => localStorage.clear() );
 function setup( supported = true ) {
@@ -10,6 +16,8 @@ function setup( supported = true ) {
 	const first = assistantTextEntry( 'Good food. Familiar faces.' );
 	const entries = [
 		promptEntry( 'Keep the language casual.' ),
+		assistantToolCallEntry( 'Read', { path: 'brief.md' } ),
+		toolResultEntry( 'Use a casual headline.' ),
 		first,
 		turnClosedEntry( 'success' ),
 		promptEntry( 'A later change' ),
@@ -32,6 +40,11 @@ function setup( supported = true ) {
 it( 'branches through a completed response and links back to the original message', async () => {
 	const { user, connector, first, entries } = setup();
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+	expect( await screen.findByText( 'Good food. Familiar faces.' ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Worked' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'false'
+	);
 	await user.click( screen.getAllByRole( 'button', { name: 'More message actions' } )[ 0 ] );
 	await user.click( screen.getByRole( 'menuitem', { name: 'Branch in new chat' } ) );
 	await waitFor( () =>
@@ -48,6 +61,10 @@ it( 'branches through a completed response and links back to the original messag
 	);
 	await user.click( link );
 	await screen.findByText( 'The later response' );
+	expect( screen.getByRole( 'button', { name: 'Worked' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'false'
+	);
 	await waitFor( () =>
 		expect( document.querySelector( '[data-highlighted]' ) ).toHaveAttribute(
 			'data-message-id',

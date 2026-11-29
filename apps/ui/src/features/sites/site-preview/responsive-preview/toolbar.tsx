@@ -137,7 +137,6 @@ export function ResponsiveToolbar( {
 					/>
 				</div>
 				<IconButton
-					className={ styles.rotate }
 					variant="ghost"
 					size="icon-xs"
 					label={

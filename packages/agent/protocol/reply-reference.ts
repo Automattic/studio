@@ -37,14 +37,22 @@ export function validateReplyReference( value: unknown ): ReplyReference | undef
 }
 
 export function getMessagePreview( text: string ): string {
-	return text
-		.replace( /```[^\n]*\n([\s\S]*?)```/g, '$1' )
-		.replace( /!?\[([^\]]*)\]\([^)]*\)/g, '$1' )
-		.replace( /^\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/gm, '' )
-		.replace( /(?:`{1,2}|\*\*|__|~~)/g, '' )
-		.replace( /(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2' )
-		.replace( /\s+/g, ' ' )
-		.trim();
+	const code: string[] = [];
+	return (
+		text
+			.replace(
+				/```[^\n]*\n([\s\S]*?)```|(`{1,2})([\s\S]*?)\2/g,
+				( _match, block, _ticks, span ) => `\u0000${ code.push( block ?? span ) - 1 }\u0000`
+			)
+			.replace( /!?\[([^\]]*)\]\([^)]*\)/g, '$1' )
+			.replace( /^\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/gm, '' )
+			.replace( /(\*\*|__|~~)(\S(?:[\s\S]*?\S)?)\1/g, '$2' )
+			.replace( /(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2' )
+			// eslint-disable-next-line no-control-regex -- Restore code after stripping Markdown around it.
+			.replace( /\u0000(\d+)\u0000/g, ( match, index ) => code[ Number( index ) ] ?? match )
+			.replace( /\s+/g, ' ' )
+			.trim()
+	);
 }
 
 export function getReplyMessages( entries: SessionEntry[] ) {

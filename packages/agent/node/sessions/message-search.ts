@@ -1,10 +1,72 @@
 import fs from 'fs/promises';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
-import { listSessionFilesRecursively, readPiFileEntries } from '@studio/agent/node/sessions/store';
+import {
+	listSessionFilesRecursively,
+	streamPiFileEntries,
+} from '@studio/agent/node/sessions/store';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import {
 	getMessageSearchQuery,
 	searchMessagesInSessions,
 } from '@studio/agent/protocol/sessions/message-search';
+import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+
+async function readSearchEntries( filePath: string, sessionId: string, signal?: AbortSignal ) {
+	const entries: SessionEntry[] = [];
+	try {
+		for await ( const entry of streamPiFileEntries( filePath, signal ) ) {
+			if ( ! entries.length ) {
+				const header = entry as { type?: string; id?: string };
+				if ( header.type !== 'session' || header.id !== sessionId ) return [];
+			}
+			// Keep entry boundaries for legacy question batches, without retaining media payloads.
+			if ( entry.type === 'message' ) {
+				if ( entry.message.role === 'assistant' ) {
+					entry.message.content = entry.message.content.filter(
+						( block ) => block.type === 'text'
+					);
+				} else if ( 'content' in entry.message ) {
+					entry.message.content = [];
+				}
+				if ( 'details' in entry.message ) delete entry.message.details;
+			} else if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) && entry.data ) {
+				entry.data = {
+					source: entry.data.source,
+					text: entry.data.text,
+					attachments: entry.data.attachments?.map( ( file ) => ( {
+						kind: 'file',
+						name: file.name,
+					} ) ),
+					visualAnnotations: entry.data.visualAnnotations?.map( ( note ) => ( {
+						comment: note.comment,
+					} ) ),
+				};
+			} else if ( isStudioCustomEntryOfType( entry, 'studio.agent_question' ) && entry.data ) {
+				entry.data = {
+					question: entry.data.question,
+					selectedLabel: entry.data.selectedLabel,
+					options: [],
+				};
+			} else if ( entry.type === 'custom' ) {
+				entry.data = undefined;
+			} else if ( entry.type === 'custom_message' ) {
+				entry.content = [];
+				delete entry.details;
+			} else if ( entry.type === 'context_edit' ) {
+				entry.replacement = null;
+			} else if ( entry.type === 'compaction' || entry.type === 'branch_summary' ) {
+				entry.summary = '';
+				delete entry.details;
+				if ( entry.type === 'compaction' ) delete entry.systemMessage;
+			}
+			entries.push( entry );
+		}
+	} catch ( error ) {
+		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return [];
+		throw error;
+	}
+	return entries;
+}
 
 async function readHeaderId( filePath: string ): Promise< string | undefined > {
 	let file;
@@ -57,11 +119,7 @@ export async function searchSessionMessages(
 	return searchMessagesInSessions(
 		term,
 		sessions,
-		async ( session ) => {
-			const entries = await readPiFileEntries( session.filePath, signal );
-			const header = entries[ 0 ] as { type?: string; id?: string } | undefined;
-			return header?.type === 'session' && header.id === session.id ? entries : [];
-		},
+		( session ) => readSearchEntries( session.filePath, session.id, signal ),
 		signal
 	);
 }

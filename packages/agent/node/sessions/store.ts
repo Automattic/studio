@@ -26,9 +26,13 @@ function isMissingFile( error: unknown ): boolean {
 
 // Migrates the file in place on first read, then streams the (now-pi-format)
 // JSONL as pi `SessionEntry` records.
-async function* streamPiFileEntries( filePath: string ): AsyncGenerator< SessionEntry > {
+export async function* streamPiFileEntries(
+	filePath: string,
+	signal?: AbortSignal
+): AsyncGenerator< SessionEntry > {
 	await migrateLegacyFileInPlace( filePath, '~/Studio' );
 	for await ( const line of readNonEmptyLines( filePath ) ) {
+		signal?.throwIfAborted();
 		let entry: SessionEntry;
 		try {
 			entry = JSON.parse( line ) as SessionEntry;
@@ -39,14 +43,10 @@ async function* streamPiFileEntries( filePath: string ): AsyncGenerator< Session
 	}
 }
 
-export async function readPiFileEntries(
-	filePath: string,
-	signal?: AbortSignal
-): Promise< SessionEntry[] > {
+export async function readPiFileEntries( filePath: string ): Promise< SessionEntry[] > {
 	const entries: SessionEntry[] = [];
 	try {
 		for await ( const entry of streamPiFileEntries( filePath ) ) {
-			signal?.throwIfAborted();
 			entries.push( entry );
 		}
 	} catch ( error ) {

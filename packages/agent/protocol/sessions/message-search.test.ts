@@ -12,6 +12,29 @@ const user = ( id: string, data: Record< string, unknown > ) =>
 const session = { id: 'chat' };
 
 describe( 'searching saved messages', () => {
+	it( 'preserves literal filenames in assistant text, code spans and blocks', async () => {
+		const entries = [
+			{
+				type: 'message',
+				id: 'answer',
+				message: {
+					role: 'assistant',
+					content: [
+						{
+							type: 'text',
+							text: 'Edit **`theme__draft.css`**, ``__init__.py``, raw__name.css, and:\n```css\n.button__icon {}\n```',
+						},
+					],
+				},
+			} as SessionEntry,
+		];
+		for ( const query of [ 'theme__draft.css', '__init__.py', 'raw__name.css', 'button__icon' ] ) {
+			expect( await searchMessagesInSessions( query, [ session ], async () => entries ) ).toEqual( [
+				{ sessionId: 'chat', snippet: expect.stringContaining( query ) },
+			] );
+		}
+	} );
+
 	it( 'matches visible text, notes and filenames without returning the rest of a message', async () => {
 		const entries = [
 			user( 'note', {

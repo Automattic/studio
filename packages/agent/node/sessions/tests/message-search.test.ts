@@ -86,6 +86,72 @@ describe( 'searching session files', () => {
 		] );
 	} );
 
+	it( 'keeps visible text and legacy question answers while streaming media entries', async () => {
+		const id = crypto.randomUUID();
+		const file = await writeSession( `${ id }.jsonl`, id, 'Try terracotta' );
+		const image = { type: 'image', mimeType: 'image/png', data: 'hidden-payload'.repeat( 5000 ) };
+		const entries = [
+			{ type: 'message', message: { role: 'user', content: [ image ] } },
+			{
+				type: 'message',
+				message: {
+					role: 'assistant',
+					content: [
+						{ type: 'thinking', thinking: 'hidden reasoning' },
+						{ type: 'text', text: 'Edit `theme__draft.css`' },
+						{ type: 'toolCall', name: 'screenshot', arguments: { image } },
+					],
+				},
+			},
+			{
+				type: 'custom',
+				customType: 'studio.agent_question',
+				data: {
+					question: 'Which color?',
+					options: [ { label: 'Lavender', image: image.data } ],
+				},
+			},
+			{ type: 'message', message: { role: 'toolResult', content: [ image ], details: { image } } },
+			{ type: 'custom', customType: 'studio.chat_artifact', data: { image } },
+			{
+				type: 'custom',
+				customType: 'studio.user_prompt',
+				data: {
+					source: 'ask_user',
+					text: 'Lavender',
+				},
+			},
+			{ type: 'custom', customType: 'studio.turn_closed', data: { status: 'success' } },
+			{
+				type: 'custom',
+				customType: 'studio.user_prompt',
+				data: {
+					source: 'prompt',
+					text: '1 annotation submitted',
+					visualAnnotations: [ { comment: 'Add terracotta texture' } ],
+					attachments: [
+						{ kind: 'image', name: 'texture__draft.png', previewDataUrl: image.data },
+					],
+				},
+			},
+		];
+		await fs.appendFile(
+			file,
+			entries.map( ( entry ) => JSON.stringify( entry ) ).join( '\n' ) + '\n'
+		);
+		for ( const [ query, snippet ] of [
+			[ 'theme__draft.css', 'Edit theme__draft.css' ],
+			[ 'lavender', 'Which color? Lavender' ],
+			[ 'terracotta', 'Add terracotta texture texture__draft.png' ],
+		] ) {
+			expect( await searchSessionMessages( root, query, [ id ] ) ).toEqual( [
+				{ sessionId: id, snippet },
+			] );
+		}
+		expect( await searchSessionMessages( root, 'hidden', [ id ] ) ).toEqual( [] );
+		expect( await fs.readFile( file, 'utf8' ) ).toContain( image.data );
+	} );
+
 	it( 'does not start a search that was already cancelled', async () => {
 		const controller = new AbortController();
 		controller.abort();

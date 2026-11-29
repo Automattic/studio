@@ -30,19 +30,13 @@ function anchorFor( element: Element, point: VisualAnnotationTarget[ 'point' ] )
 export function useDesignAnnotations( {
 	siteId,
 	root,
-	enabled = true,
+	path,
 	annotations,
 	onAnnotationPick,
 	onAnnotationAnchor,
-}: DesignAnnotationProps & { siteId: string; root: HTMLElement | null; enabled?: boolean } ) {
+}: DesignAnnotationProps & { siteId: string; root: HTMLElement | null; path: string } ) {
 	const siteAnnotations = useSiteAnnotations( siteId );
-	const {
-		active: annotationActive,
-		notes,
-		editingId,
-		blockedNavigation,
-	} = annotations ?? siteAnnotations;
-	const active = enabled && annotationActive;
+	const { active, notes, editingId, blockedNavigation } = annotations ?? siteAnnotations;
 	const targets = useRef( new Map< string, VisualAnnotationTarget >() );
 	const editing = notes.find( ( note ) => note.id === editingId && note.targetKey );
 
@@ -69,7 +63,7 @@ export function useDesignAnnotations( {
 			targetKey: key,
 			designToken: token,
 			nearbyText: value ? `${ label }: ${ value }` : label,
-			path: 'DESIGN.md',
+			path,
 		} );
 		return { [ TARGET_ATTRIBUTE ]: key };
 	};

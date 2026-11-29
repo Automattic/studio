@@ -44,7 +44,13 @@ import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
 import { SiteContextMenu } from '@/features/sites/stopped-site-preview';
-import { IconButton, ResizeHandle, ResizeOverlay, VisuallyHidden } from '@studio/ds';
+import {
+	IconButton,
+	ResizeHandle,
+	ResizeOverlay,
+	TooltipAppearanceProvider,
+	VisuallyHidden,
+} from '@studio/ds';
 import {
 	EMAIL_PREVIEW_PATH,
 	getPathFromPreviewUrl,
@@ -68,6 +74,8 @@ import {
 	subscribePreviewOpenLink,
 	type WebviewTag,
 } from './preview-surface/webview';
+import { getPreviewThemeStyle } from './preview-theme';
+import themeStyles from './preview-theme.module.css';
 import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
@@ -206,6 +214,10 @@ function SitePreviewContent( {
 		active: ! inactive,
 	} );
 	const siteDesign = useSiteDesign( site );
+	const onDesignReady = useCallback(
+		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
+		[ patchSurface ]
+	);
 	const annotations = useSiteAnnotations( site.id );
 	const pageAnnotationsActive = ! inactive && ! collapsed && activeSurfaceKey === 'site';
 	const ownsNote =
@@ -264,10 +276,7 @@ function SitePreviewContent( {
 		activeSurfaceKey !== 'database' &&
 		( connector.capabilities.annotatePreview || rendered );
 	const canAnnotate =
-		canAnnotateSurface &&
-		( activeSurfaceKey === 'design'
-			? !! siteDesign.data?.design
-			: activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
 		viewportRef,
@@ -580,8 +589,6 @@ function SitePreviewContent( {
 					isAnnotationsBusy( annotations ),
 				disabledReason: blank
 					? __( 'Open a project page to annotate.' )
-					: activeSurfaceKey === 'design' && ! siteDesign.data?.design
-					? __( 'Annotation is available for design systems created by Studio Code.' )
 					: activeSurfaceKey === 'database'
 					? __( 'Not available for Database' )
 					: ! canAnnotateSurface
@@ -594,6 +601,17 @@ function SitePreviewContent( {
 		  }
 		: undefined;
 
+	const themeStyle =
+		! responsiveEnabled && ! blank && canPreview && ! rendered && ! browserState.failed
+			? getPreviewThemeStyle( activeSurface?.themeColor ?? null )
+			: undefined;
+	const tooltipAppearance = themeStyle
+		? {
+				className: themeStyles.popup,
+				style: themeStyle,
+				colorScheme: themeStyle[ '--preview-theme-color-scheme' ],
+		  }
+		: undefined;
 	const closeTab = onCloseTab && (
 		<IconButton
 			variant="ghost"
@@ -605,11 +623,13 @@ function SitePreviewContent( {
 		/>
 	);
 	const annotationButton = ! inactive && ! collapsed && annotate && (
-		<AnnotateButton
-			{ ...annotate }
-			pageTools={ activeSurfaceKey === 'site' && canAnnotate }
-			shortcuts={ split ? annotationHost : focused }
-		/>
+		<TooltipAppearanceProvider value={ tooltipAppearance }>
+			<AnnotateButton
+				{ ...annotate }
+				pageTools={ activeSurfaceKey === 'site' && canAnnotate }
+				shortcuts={ split ? annotationHost : focused }
+			/>
+		</TooltipAppearanceProvider>
 	);
 	const hasBrowserHeader = showBrowserBar && activeSurfaceKey !== 'email';
 	const headerAnnotation = split
@@ -617,13 +637,19 @@ function SitePreviewContent( {
 				<span
 					ref={ attachAnnotationTarget }
 					className={ styles.annotationTarget }
+					data-site-header-annotation
 					data-preview-annotation-target
 				/>
 		  )
-		: annotationButton;
+		: annotationButton && (
+				<span className={ styles.annotationTarget } data-site-header-annotation>
+					{ annotationButton }
+				</span>
+		  );
 	const emailActions = showBrowserBar && activeSurfaceKey === 'email' && headerAnnotation;
 	const header = (
 		<PreviewHeader
+			themeStyle={ themeStyle }
 			site={ site }
 			siteUrl={ siteUrl }
 			path={ safePath }
@@ -659,26 +685,22 @@ function SitePreviewContent( {
 		/>
 	);
 
-	return (
-		<aside
-			className={ styles.root }
-			data-browser-bar={ showBrowserBar || !! closeTab || undefined }
-			aria-label={ paneLabel ?? __( 'Panel' ) }
+	const chrome = (
+		<div
+			className={ styles.chrome }
+			style={ themeStyle }
+			data-preview-theme={ !! themeStyle || undefined }
 		>
-			{ split &&
-				annotationHost &&
-				annotationTarget &&
-				createPortal( annotationButton, annotationTarget ) }
-			{ hasBrowserHeader
-				? sharedHeaderTarget === undefined
+			<TooltipAppearanceProvider value={ tooltipAppearance }>
+				{ hasBrowserHeader
 					? header
-					: focused && sharedHeaderTarget && createPortal( header, sharedHeaderTarget )
-				: ( closeTab || emailActions ) && (
-						<div className={ styles.closeTabBar }>
-							{ split ? headerAnnotation : emailActions }
-							{ closeTab }
-						</div>
-				  ) }
+					: ( closeTab || emailActions ) && (
+							<div className={ styles.closeTabBar }>
+								{ split ? headerAnnotation : emailActions }
+								{ closeTab }
+							</div>
+					  ) }
+			</TooltipAppearanceProvider>
 			{ showBrowserBar && responsiveEnabled ? (
 				<ResponsiveToolbar
 					siteId={ site.id }
@@ -688,6 +710,24 @@ function SitePreviewContent( {
 					active={ responsiveActive }
 				/>
 			) : null }
+		</div>
+	);
+	return (
+		<aside
+			className={ styles.root }
+			style={ themeStyle }
+			data-preview-theme={ !! themeStyle || undefined }
+			data-browser-bar={ showBrowserBar || !! closeTab || undefined }
+			aria-label={ paneLabel ?? __( 'Panel' ) }
+		>
+			{ split &&
+				annotationHost &&
+				annotationTarget &&
+				createPortal( annotationButton, annotationTarget ) }
+			{ hasBrowserHeader && sharedHeaderTarget !== undefined
+				? focused && sharedHeaderTarget && createPortal( chrome, sharedHeaderTarget )
+				: chrome }
+
 			<div className={ styles.body }>
 				<div
 					ref={ viewportRef }
@@ -715,6 +755,7 @@ function SitePreviewContent( {
 													annotations={ paneAnnotations }
 													siteId={ site.id }
 													siteDesign={ siteDesign.data ?? null }
+													onReadyChange={ onDesignReady }
 													error={ siteDesign.error }
 													onRetry={ () => void siteDesign.refetch() }
 													retrying={ siteDesign.isFetching }
@@ -784,6 +825,7 @@ function SitePreviewContent( {
 											clearSelection={ annotationTools.clearSelection }
 											onActivate={ onActivate }
 											browserCommand={ surface.browserCommand }
+											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onBrowserStateChange={ ( state ) => handleSurfaceBrowserState( key, state ) }
 											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
 											onAdminBarVisibilityChange={
@@ -803,6 +845,8 @@ function SitePreviewContent( {
 											src={ `${ siteUrl }${ surface.requestedPath }` }
 											title={ site.name }
 											browserCommand={ surface.browserCommand }
+											themeColorActive={ active && ! inactive && ! collapsed }
+											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live

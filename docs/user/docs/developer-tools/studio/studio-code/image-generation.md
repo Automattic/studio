@@ -2,48 +2,54 @@
 
 WordPress Studio Code can generate original images as it builds and edits your site.
 
-When a design calls for imagery — a cover background, feature or gallery images, team photos, product shots — the agent can create and use those images, so pages arrive with real pictures instead of grey placeholder boxes or broken image references.
+When a design needs pictures, such as a cover background, feature or gallery images, team photos, or product shots, WordPress Studio Code creates them and places them in the page. There’s no separate image mode or button. Ask for what you want, and the agent generates images when the design calls for them.
 
-Image generation is available in WordPress Studio 1.20.0 and later.
+**Applies to:** WordPress Studio Code in the WordPress Studio app and in the terminal, in WordPress Studio 1.20.0 or later. You need a connected provider that makes images.
 
-## [Requirements](#0-requirements)
+## Before you start
 
--   **WordPress Studio 1.20.0 or later**, whether using the desktop or terminal version.
--   **A provider that generates images.** Connect one of these in **Settings → Providers** or with `/connect` (see [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers)):
-    -   **WordPress.com**, which draws on the same AI credit balance as the rest of WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/).
-    -   **OpenAI** with an API key (not a ChatGPT plan), **Google Gemini**, **Meta**, or **xAI** with a Grok sign-in or an API key, each billed to that account.
+<span id="requirements"></span>Connect a provider that makes images, in **Settings → Providers** or with `/connect`. See [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers). These providers make images:
 
-**Default image provider**, in **Settings → Providers**, chooses which provider makes images. On **Auto**, the default, WordPress Studio Code generates images with the chat’s provider when it can, and otherwise with the first connected provider that can, in the order above. If none is connected — for example, when you use only Anthropic, GitHub Copilot, OpenRouter, or a local model — image generation is disabled.
+- **WordPress.com**, which uses the same AI credit balance as the rest of WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/).
+- **OpenAI** with an API key (not a ChatGPT plan), **Google Gemini**, **Meta**, or **xAI** with a Grok sign-in or an API key. Each one bills that account.
 
-When you use WordPress Studio through another agent over [MCP](https://wordpress.studio/docs/mcp-on-studio/), the agent gets the same image generation, from **Default image provider**, or otherwise the first connected provider that can. Codex is the exception: it makes site images with its own `image_gen` tool, on your plan with Codex.
+Anthropic, GitHub Copilot, OpenRouter, and local models don’t make images.
 
-## [Using it](#1-using-it)
+## Choose which provider makes images
 
-There is no separate image generation mode or button. Ask for what you want in natural language and the agent generates imagery when the design needs it:
+**Default image provider**, in **Settings → Providers**, sets which provider makes images. On **Auto**, the default, WordPress Studio Code uses the chat’s provider when it makes images. Otherwise it uses the first connected provider that does, in the order listed above. If no connected provider makes images, image generation is off.
 
-```
+When another agent uses WordPress Studio over [MCP](https://wordpress.studio/docs/mcp-on-studio/), it gets the same image generation, from **Default image provider** or the first connected provider that makes images. Codex is the exception: it makes site images with its own `image_gen` tool, on your Codex plan.
+
+## Ask for images
+
+<span id="using-it"></span>Describe what you want in the chat. For example:
+
+```text
 Build a homepage for a neighborhood bakery, with a full-width cover photo and a three-column section for the signature loaves.
 ```
 
-```
+```text
 The gallery images on the About page look generic. Regenerate them so they show the workshop itself, not stock-style close-ups.
 ```
 
-You can also steer the agent directly:
+You can also set the look of every image:
 
-```
+```text
 Use warm natural window light and soft, muted color for all the imagery.
 ```
 
-The agent plans every image a page needs **before** it writes the markup. It asks for them all at once and gets each image’s file path, and for media library images the attachment ID and URL, right away. The images are then generated in the background, five at a time, while the agent writes the markup that uses them. Screenshots and design previews wait for the images to finish, and if an image fails, the agent is told so it can generate it again or adapt the layout. Your pages never keep a reference to an image that doesn’t exist.
+## How WordPress Studio Code generates images
 
-A single request can cover up to 20 images, so a whole page — or a small site — is usually one batch.
+The agent plans every image a page needs before it writes the markup. It asks for them all at once, and right away gets each image’s file path, and for media library images, the attachment ID and URL. The images then generate in the background, five at a time, while the agent writes the markup that uses them.
 
-## [What gets produced](#2-what-gets-produced)
+Screenshots and design previews wait for the images to finish. If an image fails, the agent is told, so it can generate the image again or change the layout. Pages never keep a reference to an image that doesn’t exist.
 
-All generated images are **PNGs**. They come in three canvas sizes: 1024×1024 (square), 1536×1024 (landscape), and 1024×1536 (portrait).
+## What gets produced
 
-The agent asks for a shape to match the layout slot, and WordPress Studio renders it on the nearest canvas (Google Gemini and xAI render the shape’s own ratio instead). The page’s CSS then crops the image to its slot:
+Every generated image is a PNG, on one of three canvas sizes: 1024×1024 (square), 1536×1024 (landscape), or 1024×1536 (portrait).
+
+The agent asks for a shape that fits the layout slot. WordPress Studio renders it on the nearest canvas, except Google Gemini and xAI, which render the shape’s own ratio. The page’s CSS then crops the image to its slot:
 
 | Shape | Ratio | Typical use | Canvas |
 | --- | --- | --- | --- |
@@ -56,29 +62,46 @@ The agent asks for a shape to match the layout slot, and WordPress Studio render
 
 Images shown together in one row or grid always share a shape, so grids stay even.
 
-Eight rendering styles are available — `photorealistic` (the default), `digital-art`, `illustration`, `minimalist`, `flat-design`, `3d-render`, `abstract`, and `watercolor`. The agent normally holds one style across a site unless you ask it to mix.
+There are eight styles: `photorealistic` (the default), `digital-art`, `illustration`, `minimalist`, `flat-design`, `3d-render`, `abstract`, and `watercolor`. The agent keeps one style across a site unless you ask it to mix them.
 
-## [Where the files go](#3-where-the-files-go)
+## Where the files go
 
-Generated images are written inside your site directory, and where they land depends on where the image is shown:
+WordPress Studio Code saves generated images in your site’s folder. Where an image goes depends on where it shows:
 
--   **Theme imagery** — images shown by the theme’s own files: templates, template parts such as the header or footer, and `style.css` — is written to `wp-content/themes/<theme-slug>/assets/images/` and referenced from the markup by path. It travels with the theme when you export or sync it.
--   **Content imagery** — every image shown inside a page or post, including a page’s cover image, product shots, team photos, and gallery items — is imported into the **media library** as a real attachment. Blocks reference it by attachment ID and URL, exactly as they would an image you uploaded yourself, so you can swap, crop, or reuse it from the editor afterward.
+- **Theme images** show in the theme’s own files: templates, template parts such as the header or footer, and `style.css`. They’re saved in `wp-content/themes/<theme-slug>/assets/images/`, and the markup refers to them by path. They travel with the theme when you export or publish it.
+- **Content images** show inside a page or post, such as a page’s cover image, product shots, team photos, and gallery items. They’re imported into the **media library** as attachments. Blocks refer to them by attachment ID and URL, like an image you uploaded, so you can swap, crop, or reuse them in the editor.
 
-Every content image is given descriptive alt text in the markup. Cover backgrounds are treated as decorative and left with empty alt, which is the correct accessible behavior for a background image sitting behind its own heading.
+Every content image gets descriptive alt text. Cover backgrounds are decorative, so they get empty alt text, because the heading on top of them already describes the section.
 
-Files are only ever written inside your WordPress Studio sites directory.
+WordPress Studio Code only saves images inside your WordPress Studio sites folder.
 
-## [Getting better results](#4-getting-better-results)
+## Get better results
 
--   **Describe subject matter and mood, not file specs.** “A quiet workshop with morning light coming through high windows” gives the agent far more to work with than “a hero image.”
--   **Set a visual direction once.** Naming the light, color, and finish you want early keeps every image on the site consistent.
--   **Ask for text as content, not as a picture.** “Put the tagline over the cover image” produces real typography over the photo, which is what you want. “Generate an image with our tagline written on it” is the one request the feature will decline.
--   **Iterate per image.** You can ask the agent to regenerate a single image without touching the rest of the page.
--   **Check the result.** Ask the agent to screenshot the page — it can confirm the images render, fill their slots, and keep overlaid text legible.
+- <span id="getting-better-results"></span>**Describe the subject and mood, not file specs.** “A quiet workshop with morning light coming through high windows” gives the agent more to work with than “a hero image.”
+- **Set the look once.** Name the light, color, and finish you want early, and every image on the site matches.
+- **Ask for text as content, not as a picture.** “Put the tagline over the cover image” gives you real text over the photo. The agent declines “Generate an image with our tagline written on it.”
+- **Change one image at a time.** Ask the agent to regenerate a single image, and the rest of the page stays as it is.
+- **Check the result.** Ask the agent to take a screenshot of the page, so it can confirm the images show, fill their slots, and keep text on top of them readable.
 
-## [Related](#5-related)
+## Limits
 
--   [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/) — the imagery workflow ships as a built-in skill you can also invoke directly.
--   [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/) — how other agents use WordPress Studio, including image generation.
--   [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/)
+- One request can cover up to 20 images, so a whole page, or a small site, is usually one batch.
+- Images are PNGs, on the three canvas sizes above.
+- The agent doesn’t generate images with text written in them.
+
+## Troubleshooting
+
+### Why doesn’t WordPress Studio Code generate images?
+
+No connected provider makes images, for example when you use only Anthropic, GitHub Copilot, OpenRouter, or a local model. Connect WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Providers**.
+
+### Why did the agent use a different provider for images than for the chat?
+
+The chat’s provider doesn’t make images, or **Default image provider** names another provider. Change **Default image provider** in **Settings → Providers**.
+
+## Related
+
+- [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/)
+- [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/): how other agents use WordPress Studio, including image generation
+- [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/)
+- [Providers in WordPress Studio](https://wordpress.studio/docs/providers/)

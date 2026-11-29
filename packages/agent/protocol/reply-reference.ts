@@ -53,9 +53,32 @@ function stripCodeFences( text: string ): string {
 	return parts.join( '' );
 }
 
+function stripLinkDestinations( text: string ): string {
+	const parts: string[] = [];
+	let cursor = 0;
+	let scan = 0;
+	while ( scan < text.length ) {
+		const start = text.indexOf( '[', scan );
+		if ( start === -1 ) break;
+		const labelEnd = text.indexOf( ']', start + 1 );
+		if ( labelEnd === -1 ) break;
+		if ( text[ labelEnd + 1 ] !== '(' ) {
+			scan = labelEnd + 1;
+			continue;
+		}
+		const end = text.indexOf( ')', labelEnd + 2 );
+		if ( end === -1 ) break;
+		const imageStart = start > cursor && text[ start - 1 ] === '!' ? start - 1 : start;
+		parts.push( text.slice( cursor, imageStart ), text.slice( start + 1, labelEnd ) );
+		cursor = end + 1;
+		scan = cursor;
+	}
+	parts.push( text.slice( cursor ) );
+	return parts.join( '' );
+}
+
 export function getMessagePreview( text: string ): string {
-	return stripCodeFences( text )
-		.replace( /!?\[([^\]]*)\]\([^)]*\)/g, '$1' )
+	return stripLinkDestinations( stripCodeFences( text ) )
 		.replace( /^\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/gm, '' )
 		.replace( /(?:`{1,2}|\*\*|__|~~)/g, '' )
 		.replace( /(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2' )

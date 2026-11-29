@@ -53,3 +53,12 @@ it( 'keeps fenced code readable, including incomplete fences', () => {
 it( 'handles long strings of code fences without a newline', () => {
 	expect( getMessagePreview( '```'.repeat( 20_000 ) ) ).toBe( '' );
 } );
+
+it( 'keeps link and image labels while preserving incomplete links', () => {
+	expect( getMessagePreview( '[broken] and [site](url) ![thumbnail](image.png)' ) ).toBe(
+		'[broken] and site thumbnail'
+	);
+	for ( const text of [ '[\\'.repeat( 20_000 ), '[]('.repeat( 20_000 ) ] ) {
+		expect( getMessagePreview( text ) ).toBe( text );
+	}
+} );

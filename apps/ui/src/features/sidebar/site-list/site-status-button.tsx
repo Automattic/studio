@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
 	Button,
 	IconButton,
@@ -23,6 +24,7 @@ export function SiteStatusButton( {
 	isStarting: boolean;
 	isStopping: boolean;
 } ) {
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	const { site } = actions;
 	const {
 		activity,
@@ -55,7 +57,7 @@ export function SiteStatusButton( {
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
-			<Menu.Root modal={ false }>
+			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.Trigger
 					render={
 						<IconButton
@@ -70,7 +72,11 @@ export function SiteStatusButton( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems actions={ actions } showChatActions={ false } />
+					<SiteMenuItems
+						closeMenu={ () => setMenuOpen( false ) }
+						actions={ actions }
+						showChatActions={ false }
+					/>
 				</Menu.Popup>
 			</Menu.Root>
 		);

@@ -124,6 +124,11 @@ describe( 'Add site flow', () => {
 				'src',
 				expect.stringContaining( encodeURIComponent( remote.url ) )
 			);
+			const preview = screen.getByRole( 'img', { name: 'Site preview' } );
+			const source = preview.parentElement!.parentElement!;
+			fireEvent.error( preview );
+			expect( source.querySelector( '[data-slot="preview-frame"]' ) ).toBeNull();
+			expect( source.querySelector( 'svg' ) ).toBeInTheDocument();
 			await submit();
 			await waitFor( () =>
 				expect( connector.trackEvent ).toHaveBeenCalledWith(

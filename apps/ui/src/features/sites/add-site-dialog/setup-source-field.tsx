@@ -27,6 +27,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		useAddSite();
 	const connector = useConnector();
 	const [ choosing, setChoosing ] = useState( false );
+	const [ failedImage, setFailedImage ] = useState< string >();
 	const fileInput = useRef< HTMLInputElement >( null );
 	const blueprint = source.type === 'blueprint' ? source.blueprint : undefined;
 	const backup = source.type === 'import' ? source.backup : undefined;
@@ -99,13 +100,14 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			<div className={ styles.sourceArea }>
 				{ selected ? (
 					<div className={ styles.selectedSource }>
-						{ image ? (
+						{ image && image !== failedImage ? (
 							<PreviewFrame
 								className={ remote ? styles.sourceSiteThumbnail : styles.sourceThumbnail }
 							>
 								<PreviewImage
 									key={ image }
 									src={ image }
+									onError={ () => setFailedImage( image ) }
 									alt={ remote ? __( 'Site preview' ) : __( 'Blueprint preview' ) }
 									className={ remote ? undefined : styles.sourceScreenshot }
 								/>

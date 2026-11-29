@@ -42,3 +42,14 @@ it( 'shows readable references without changing their source Markdown', () => {
 		formatReplyPrompt( 'Continue', { sessionId: 'a', entryId: 'b', excerpt: source } )
 	).toContain( '**coral palette**' );
 } );
+
+it( 'keeps fenced code readable, including incomplete fences', () => {
+	expect( getMessagePreview( '```js\nconst x = 1;\n``` and ```css\n:root {}\n```' ) ).toBe(
+		'const x = 1; and :root {}'
+	);
+	expect( getMessagePreview( 'Before ```ts\nconst x = 1;' ) ).toBe( 'Before ts const x = 1;' );
+} );
+
+it( 'handles long strings of code fences without a newline', () => {
+	expect( getMessagePreview( '```'.repeat( 20_000 ) ) ).toBe( '' );
+} );

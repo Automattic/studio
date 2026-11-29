@@ -36,9 +36,25 @@ export function validateReplyReference( value: unknown ): ReplyReference | undef
 	return { sessionId: reply.sessionId, entryId: reply.entryId, excerpt: reply.excerpt };
 }
 
+function stripCodeFences( text: string ): string {
+	const parts: string[] = [];
+	let cursor = 0;
+	while ( cursor < text.length ) {
+		const start = text.indexOf( '```', cursor );
+		if ( start === -1 ) break;
+		const lineEnd = text.indexOf( '\n', start + 3 );
+		if ( lineEnd === -1 ) break;
+		const end = text.indexOf( '```', lineEnd + 1 );
+		if ( end === -1 ) break;
+		parts.push( text.slice( cursor, start ), text.slice( lineEnd + 1, end ) );
+		cursor = end + 3;
+	}
+	parts.push( text.slice( cursor ) );
+	return parts.join( '' );
+}
+
 export function getMessagePreview( text: string ): string {
-	return text
-		.replace( /```[^\n]*\n([\s\S]*?)```/g, '$1' )
+	return stripCodeFences( text )
 		.replace( /!?\[([^\]]*)\]\([^)]*\)/g, '$1' )
 		.replace( /^\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/gm, '' )
 		.replace( /(?:`{1,2}|\*\*|__|~~)/g, '' )

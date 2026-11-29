@@ -1,5 +1,5 @@
 import { IconButton, Menu } from '@studio/ds';
-import { ArrowLeftIcon, ArrowRightIcon } from '@studio/ds/icons';
+import { WorkspaceNavigationIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
 import {
@@ -42,7 +42,7 @@ export function BrowserHistoryButton( {
 	const trigger = (
 		<IconButton
 			size="icon-sm"
-			icon={ back ? <ArrowLeftIcon /> : <ArrowRightIcon /> }
+			icon={ <WorkspaceNavigationIcon glyph={ direction } viewBox="0 0 24 24" /> }
 			label={ label }
 			shortcut={ shortcut }
 			variant="ghost"

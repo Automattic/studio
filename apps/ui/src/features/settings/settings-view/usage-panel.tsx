@@ -16,10 +16,10 @@ import {
 	Button,
 	IconButton,
 } from '@studio/ds';
-import { CircleHelpIcon } from '@studio/ds/icons';
+import { CircleHelpIcon, EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { EllipsisIcon } from 'lucide-react';
+
 import { useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
@@ -359,7 +359,7 @@ function PreviewSitesRow( { userId }: { userId: number } ) {
 						render={
 							<IconButton
 								size="icon-sm"
-								icon={ <EllipsisIcon /> }
+								icon={ <EllipsisVerticalIcon /> }
 								label={ __( 'Preview site actions' ) }
 								disabled={ isDisabled }
 							/>

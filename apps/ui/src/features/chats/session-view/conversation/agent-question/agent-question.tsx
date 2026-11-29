@@ -1,3 +1,4 @@
+import { SearchIcon } from '@studio/ds/icons';
 import {
 	findOwnFreeFormOptionLabel,
 	SKIPPED_QUESTION,
@@ -14,7 +15,7 @@ import {
 	QuestionnaireTitle,
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
+
 import { useState, type ReactNode, type Ref } from 'react';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';

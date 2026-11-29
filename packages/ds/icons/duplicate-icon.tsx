@@ -1,21 +1,17 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function DuplicateIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="20"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M88 80V52a12 12 0 0 1 12-12H204a12 12 0 0 1 12 12V156a12 12 0 0 1-12 12H176" />
-			<rect x="40" y="88" width="128" height="128" rx="12" />
-		</svg>
+		<StrokeIcon viewBox="0 0 16 16" { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M5.5 10.5H4A2.5 2.5 0 0 1 1.5 8V4A2.5 2.5 0 0 1 4 1.5h4a2.5 2.5 0 0 1 2.5 2.5v1.5"
+			/>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M8 5.5h4a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H8a2.5 2.5 0 0 1-2.5-2.5V8A2.5 2.5 0 0 1 8 5.5Z"
+			/>
+		</StrokeIcon>
 	);
 }

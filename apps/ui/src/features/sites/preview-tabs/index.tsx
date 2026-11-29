@@ -273,7 +273,7 @@ export function PreviewTabs( {
 												size="icon-2xs"
 												className={ styles.close }
 												data-tab-close
-												icon={ <XIcon width={ 14 } height={ 14 } /> }
+												icon={ <XIcon width={ 12 } height={ 12 } /> }
 												label={ sprintf( __( 'Close %s' ), getTabTitle( tab, siteName ) ) }
 												onClick={ () => closeTabs( [ tab.id ] ) }
 												tooltip={ false }

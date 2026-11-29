@@ -18,10 +18,10 @@ import {
 	Switch,
 	VisuallyHidden,
 } from '@studio/ds';
-import { ChevronRightIcon, LinkIcon } from '@studio/ds/icons';
+import { CheckIcon, ChevronRightIcon, LinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { CheckIcon } from 'lucide-react';
+
 import { createContext, useContext, useId } from 'react';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { findSettingId } from '@/data/settings-sections';
@@ -251,7 +251,7 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger size="default" aria-label={ label } { ...control }>
+			<SelectTrigger size="sm" aria-label={ label } { ...control }>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }
@@ -289,7 +289,7 @@ export function SettingsLoadState( {
 			{ loadFailed ? (
 				<>
 					{ __( "Couldn't load your settings." ) }{ ' ' }
-					<Button variant="outline" onClick={ onRetry }>
+					<Button size="sm" variant="outline" onClick={ onRetry }>
 						{ __( 'Retry' ) }
 					</Button>
 				</>

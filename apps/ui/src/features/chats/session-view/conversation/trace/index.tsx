@@ -14,10 +14,10 @@ import {
 	TraceTitle,
 	TraceIcon,
 } from '@studio/ds';
-import { CircleStopIcon } from '@studio/ds/icons';
+import { CircleAlertIcon, CircleStopIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { CircleAlertIcon } from 'lucide-react';
+
 import { memo, useEffect, useId, useState, type ReactNode } from 'react';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { getToolDisplay } from '@/features/chats/session-view/conversation/trace/tool-display';

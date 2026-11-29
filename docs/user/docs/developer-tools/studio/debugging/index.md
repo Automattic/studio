@@ -1,63 +1,104 @@
 # Debugging in WordPress Studio
 
-WordPress Studio includes several built-in tools to help you find and fix issues in your local WordPress sites — without needing to install extra software or leave the app.
+WordPress Studio has a debug log, error display, phpMyAdmin, and Xdebug built in, so you can debug a local site without installing anything.
 
-## [Debug log](#0-debug-log)
+Most debug settings live on the **Debug** page of a site’s settings, and each one sets a WordPress constant for you. phpMyAdmin opens from the site preview, and Xdebug has its own page.
 
-Sometimes you just need to see what WordPress is logging. WordPress Studio makes that easy with a dedicated debug log toggle that configures `WP_DEBUG` and `WP_DEBUG_LOG` for your site automatically.
+**Applies to:** every local site, in the WordPress Studio app and WordPress Studio CLI. You don’t need a WordPress.com account.
 
-### [Enabling the debug log](#1-enabling-the-debug-log)
+## Open the Debug settings
 
-1.  Open the site’s settings: choose **Settings** from the site menu (click the **Site menu** button, which shows the site’s name, at the top left of the site’s header, or right-click the site in the sidebar).
+To open a site’s **Debug** page:
+
+1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
 2.  Select the **Debug** page.
-3.  Turn on **Debug log**.
-4.  Click **Save** at the top of the dialog.
 
-When the debug log is enabled, your site will capture PHP errors, notices, and warnings to `wp-content/debug.log`. Once the file exists, an **Open log file** button appears on the **Debug** page, so you can jump directly to the file without hunting for its path.
+Change any setting, then click **Save** at the top of the dialog. You can’t change these settings while a publish, pull, import, or export is running on the site.
 
-You can also write your own messages to the log using PHP’s `error_log()` function:
+The **Debug** page has these settings:
+
+| Setting | What it sets | What it does |
+| --- | --- | --- |
+| **Environment** | `WP_ENVIRONMENT_TYPE` | The value `wp_get_environment_type()` returns: **Local** (the default), **Development**, **Staging**, or **Production** |
+| **Xdebug** | Loads the Xdebug extension | Step-through debugging. See [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/) |
+| **Debug log** | `WP_DEBUG` and `WP_DEBUG_LOG` | Writes PHP errors to `wp-content/debug.log` |
+| **Script debugging** | `SCRIPT_DEBUG` | Loads unminified WordPress JavaScript and CSS |
+| **Show errors in browser** | `WP_DEBUG` and `WP_DEBUG_DISPLAY` | Prints PHP errors, warnings, and notices in the page |
+
+## Turn on the debug log
+
+<span id="debug-log"></span><span id="enabling-the-debug-log"></span>The debug log saves PHP errors, notices, and warnings to `wp-content/debug.log` in the site’s folder.
+
+1.  Open the site’s **Debug** page.
+2.  Turn on **Debug log**.
+3.  Click **Save**. Once the log file exists, an **Open log file** button appears under **Debug log**.
+
+To turn it on from the terminal, run `studio config set --debug-log` from the site’s directory.
+
+To write your own messages to the log, use PHP’s `error_log()` function:
 
 ```php
 error_log( 'My value: ' . print_r( $my_variable, true ) );
 ```
 
-### [Show errors in browser](#2-show-errors-in-browser)
+## Show errors in the browser
 
-The **Debug** page also includes a **Show errors in browser** toggle, which sets `WP_DEBUG_DISPLAY`. When enabled, PHP errors and warnings are printed inline in the page output rather than captured silently in the log file — useful when you want immediate feedback during active development.
+<span id="show-errors-in-browser"></span>**Show errors in browser** prints PHP errors and warnings in the page, so you see them as soon as you load it. Use it alongside the debug log, which keeps a record you can read later.
 
-Keep in mind:
+To turn it on, turn on **Show errors in browser** on the site’s **Debug** page and click **Save**, or run `studio config set --debug-display`.
 
--   **Show errors in browser** works best alongside the debug log, not as a replacement for it.
--   Turn it off on any site you share with clients — it can expose internal path information or other implementation details in the page output.
+Turn it off before you share the site, for example as a [preview](https://wordpress.studio/docs/preview-sites/). Error messages can show file paths and other details about your code.
 
-### [Script debug and environment type](#script-debug-and-environment-type)
+## Load unminified scripts and set the environment
 
-The **Debug** page also includes:
+<span id="script-debug-and-environment-type"></span>**Script debugging** sets `SCRIPT_DEBUG`, so WordPress loads the development versions of its core CSS and JavaScript instead of the minified files. Turn it on to read full React error messages in the block editor. From the terminal, run `studio config set --script-debug`.
 
--   **Script debugging**, which sets `SCRIPT_DEBUG`. WordPress then loads the development versions of core CSS and JavaScript instead of the minified files, which is useful for reading React errors in the block editor.
--   **Environment**, which sets the value returned by `wp_get_environment_type()`: **Local** (the default), **Development**, **Staging**, or **Production**. Plugins and themes use it to vary their behavior between environments.
+**Environment** sets the value `wp_get_environment_type()` returns. Plugins and themes read it to behave differently in each environment. From the terminal, run `studio config set --environment-type <type>`, where `<type>` is `local`, `development`, `staging`, or `production`.
 
-### [Using AI agents to interpret debug logs](#4-using-ai-agents-to-interpret-debug-logs)
+## Ask an AI agent to read the debug log
 
-Once your debug log is active, you can point an AI agent directly at it. Tell your agent — whether you’re using Claude Code, Cursor, or another tool — that error logs are available at `wp-content/debug.log`. From there, it can read the output, identify what’s going wrong, and suggest fixes without breaking your flow.
+<span id="using-ai-agents-to-interpret-debug-logs"></span>Once the debug log is on, an AI agent can read it and suggest fixes. Tell the agent, such as [WordPress Studio Code](https://wordpress.studio/docs/studio-code/), Claude Code, or Cursor, that the site’s errors are in `wp-content/debug.log`. For example:
 
-## [Database access with phpMyAdmin](#5-database-access-with-phpmyadmin)
+```text
+Read wp-content/debug.log and fix the errors from my plugin.
+```
 
-Inspecting or editing your local database used to mean a separate tool and a separate setup. WordPress Studio includes phpMyAdmin access directly in the app — so you can query tables, check data, and debug schema issues without leaving the app or configuring anything.
+## Open the database in phpMyAdmin
 
-To open phpMyAdmin for a running site, select the site and use either of these:
+<span id="database-access-with-phpmyadmin"></span>phpMyAdmin lets you browse tables, run queries, and edit data in a site’s database. To open it, select the site and do one of these:
 
--   Click **New tab** (**+**) above the site preview and choose **Database**, or choose **Tools → Database** from the site menu. phpMyAdmin opens in a tab of the preview.
--   Choose **Open in → phpMyAdmin** from the site menu to open it in your browser.
+- Click **New tab** (**+**) above the site preview and choose **Database**, or choose **Tools → Database** from the site menu. phpMyAdmin opens in a tab of the preview.
+- Choose **Open in → phpMyAdmin** from the site menu to open it in your browser.
 
-WordPress Studio’s phpMyAdmin supports SQLite only. If a site uses an external MySQL server (see [How can I use WordPress Studio with the MySQL server of my choice?](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice)), **Database** and **phpMyAdmin** are unavailable for it, and WordPress Studio suggests a separate database client instead.
+If the site is stopped, WordPress Studio starts it first.
 
 ![The New tab menu in WordPress Studio's site preview, open next to the preview tab, with Browser, Admin, Design System, Database, and Email log.](../../../../screenshots/images/preview-destinations.webp)
 
-## [Step-through debugging with Xdebug](#6-step-through-debugging-with-xdebug)
+WordPress Studio’s phpMyAdmin works with SQLite, the database WordPress Studio sites use by default. If a site uses an external MySQL server instead (see [How can I use WordPress Studio with the MySQL server of my choice?](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice)), **Database** and **phpMyAdmin** are unavailable for it. Use a separate database client for that site.
 
-For deeper investigation, WordPress Studio includes [Xdebug](https://xdebug.org/) support. Instead of scattering debug output through your code, you can set breakpoints, step through execution line by line, and inspect variables in real time — all from your editor.
+## Step through code with Xdebug
 
-Xdebug is available for all WordPress Studio sites and requires no system-level installation. When a request runs, Xdebug connects out to your editor or IDE on port `9003`, so your editor needs to be listening for debug connections on that port.
+<span id="step-through-debugging-with-xdebug"></span>[Xdebug](https://xdebug.org/) lets you set breakpoints, step through PHP line by line, and inspect variables from your code editor. It ships with WordPress Studio and runs on one site at a time. When it’s on, each request connects to your editor on port `9003`.
 
-For full setup instructions, including how to connect VS Code and PhpStorm, see [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/).
+To set it up with Visual Studio Code or PhpStorm, see [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/).
+
+## Troubleshooting
+
+### Why don’t my WP_DEBUG changes in wp-config.php stick?
+
+WordPress Studio writes `WP_DEBUG`, `WP_DEBUG_LOG`, `WP_DEBUG_DISPLAY`, `SCRIPT_DEBUG`, and `WP_ENVIRONMENT_TYPE` to the site’s `wp-config.php` each time the site starts, using the **Debug** page settings. Change them on the **Debug** page or with `studio config set` instead.
+
+### Why is there no Open log file button?
+
+The button appears once `wp-content/debug.log` exists. WordPress creates the file the first time it logs something. Load a page of the site, then check again.
+
+### Why are Database and phpMyAdmin unavailable?
+
+The site uses an external MySQL server. WordPress Studio’s phpMyAdmin works only with SQLite. Use a separate database client that connects to your MySQL server.
+
+## Related
+
+- [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/)
+- [PHP runtimes](https://wordpress.studio/docs/php-runtimes/)
+- [WordPress Studio sites](https://wordpress.studio/docs/sites/#site-settings)
+- [WordPress Studio CLI](https://wordpress.studio/docs/cli/)

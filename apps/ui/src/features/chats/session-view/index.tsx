@@ -615,6 +615,7 @@ function SessionViewContent( {
 							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
 						) : null }
 						<PreviewParticles
+							showDots={ ! panelVisible }
 							active={ siteLoading && ! panelVisible }
 							showLogo={ siteLoading && ! panelVisible }
 							selectionTime={ ownerSite?.running ? undefined : selectionTime }

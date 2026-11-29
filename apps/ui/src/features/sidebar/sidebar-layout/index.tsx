@@ -291,7 +291,9 @@ export function SidebarLayout( {
 							<div
 								className={ styles.root }
 								data-mac-title-bar={ hasMacTitleBar || undefined }
-								data-sidebar-below-header={ ( overlay && ! hasMacTitleBar ) || undefined }
+								data-sidebar-below-header={
+									( overlay && ( ! hasMacTitleBar || sidebarFlyoutOpen ) ) || undefined
+								}
 								style={ sidebarStyle }
 								onPointerEnter={ ( event ) => {
 									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
@@ -365,7 +367,6 @@ export function SidebarLayout( {
 											} }
 											aria-label={ __( 'Sidebar' ) }
 											className={ styles.sidebarFlyout }
-											style={ sidebarStyle }
 										>
 											<aside
 												ref={ flyoutContentsRef }
@@ -413,7 +414,7 @@ export function SidebarLayout( {
 								<main
 									ref={ workspaceRef }
 									className={ styles.main }
-									data-sidebar-flyout={ sidebarFlyoutVisible || undefined }
+									data-sidebar-flyout={ sidebarFlyoutVisible ? sidebarFlyoutState : undefined }
 								>
 									{ sidebarFlyoutState !== 'closed' ? (
 										<button

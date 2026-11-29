@@ -44,6 +44,9 @@ function Harness() {
 			<button onClick={ () => run.answerQuestion( 'Q2', SKIPPED_QUESTION ) }>Skip Q2</button>
 			<button onClick={ () => void run.interrupt() }>Stop</button>
 			<button onClick={ run.resumeQueue }>Resume</button>
+			<button onClick={ () => void run.sendQueuedPrompt( run.queuedPrompts[ 0 ] ) }>
+				Send queued
+			</button>
 		</>
 	);
 }
@@ -449,6 +452,9 @@ describe( 'useAgentRun queued handoff', () => {
 				event( 'run-old', { type: 'run.interrupted', timestamp: new Date().toISOString() } )
 			)
 		);
+		expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 1 ) );
 	} );
 
@@ -932,28 +938,33 @@ it( 'retains a failed queued submission and requires Resume instead of cascading
 	expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '3' );
 } );
 
-it( 'recognizes a queued turn saved before its start acknowledgement was lost', async () => {
-	const { connector } = await setup();
-	connector.continueSession.mockImplementation( async ( _sessionId, prompt, options ) => {
-		connector.state.sessions[ 0 ].entries.push( {
-			type: 'custom',
-			id: 'saved-queued-turn',
-			parentId: null,
-			timestamp: new Date().toISOString(),
-			customType: 'studio.user_prompt',
-			data: { source: 'prompt', text: prompt, inputId: options?.turnId },
-		} as SessionEntry );
-		throw new Error( 'Connection lost after submission' );
-	} );
-	act( () => connector.emit( 'onAgentEvent', started( 'queue-run' ) ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
-	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' ) );
-	act( () => connector.emit( 'onAgentEvent', exited( 'queue-run' ) ) );
-	await waitFor( () => expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
-	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
-	expect( connector.continueSession ).toHaveBeenCalledOnce();
-} );
+it.each( [ 'Resume', 'Send queued' ] )(
+	'recognizes a saved turn after a lost acknowledgement via %s',
+	async ( action ) => {
+		const { connector } = await setup();
+		connector.continueSession.mockImplementation( async ( _sessionId, prompt, options ) => {
+			connector.state.sessions[ 0 ].entries.push( {
+				type: 'custom',
+				id: 'saved-queued-turn',
+				parentId: null,
+				timestamp: new Date().toISOString(),
+				customType: 'studio.user_prompt',
+				data: { source: 'prompt', text: prompt, inputId: options?.turnId },
+			} as SessionEntry );
+			throw new Error( 'Connection lost after submission' );
+		} );
+		act( () => connector.emit( 'onAgentEvent', started( 'queue-run' ) ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' ) );
+		act( () => connector.emit( 'onAgentEvent', exited( 'queue-run' ) ) );
+		await waitFor( () =>
+			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: action } ) );
+		await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+		expect( connector.continueSession ).toHaveBeenCalledOnce();
+	}
+);
 
 it( 'does not resend a consumed correction after its HTTP acknowledgement was lost', async () => {
 	const { connector } = await setup();

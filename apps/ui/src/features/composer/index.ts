@@ -5,7 +5,7 @@ export {
 	saveComposerDraft,
 	type ComposerDraft,
 } from './draft-store';
-export { toComposerDraftAttachments } from './composer-submission';
+export { composerSubmission, toComposerDraftAttachments } from './composer-submission';
 export { pendingPromptSlot } from './pending-prompt';
 export { pendingComposerFilesSlot } from './pending-files';
 export { pendingComposerDraftSlot } from './pending-draft';

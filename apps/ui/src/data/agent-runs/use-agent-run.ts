@@ -102,8 +102,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 						: 'queue_append',
 					prompt: item,
 				} );
+				const { annotationDraft: _draft, ...payload } = options;
 				void connector
-					.steerAgentRun( live.runId, item.id, { ...options, prompt } )
+					.steerAgentRun( live.runId, item.id, { ...payload, prompt } )
 					.then( ( delivered ) => {
 						dispatchSession(
 							sessionId,
@@ -237,6 +238,15 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			)
 				return;
 			if ( live.phase === 'idle' ) {
+				if ( ! ( await reconcileQueue( sessionId ) ) ) return;
+				const current = stateStore.getState()[ sessionId ];
+				if (
+					current.phase !== 'idle' ||
+					current.queueSubmissionId ||
+					current.editingQueuedPromptId === item.id ||
+					! current.queuedPrompts.includes( item )
+				)
+					return;
 				await startRun( sessionId, item.prompt, { ...item, turnId: item.id } );
 				removeQueuedPrompt( item.id );
 			} else {

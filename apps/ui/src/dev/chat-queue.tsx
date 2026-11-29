@@ -6,6 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { buildAnnotationSubmission } from '@/features/annotations';
 import { AppProviders } from '@/app/app-providers';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { createAppRouter } from '@/router/router';
@@ -132,21 +133,36 @@ function SeedQueue() {
 			canvas.width = 240;
 			canvas.height = 150;
 			canvas.getContext( '2d' )!.drawImage( image, 0, 0, 240, 150 );
-			await run.sendMessage( 'Make the heading shorter.', {
-				images: [
+			const annotated = buildAnnotationSubmission(
+				'',
+				{
+					files: [],
+					images: [
+						{
+							id: 'heading',
+							name: 'Homepage.png',
+							mimeType: 'image/png',
+							size: 5000,
+							dataBase64: canvas.toDataURL( 'image/png' ).split( ',' )[ 1 ],
+						},
+					],
+				},
+				[
 					{
-						id: 'heading',
-						name: 'Homepage.png',
-						mimeType: 'image/png',
-						size: 5000,
-						dataBase64: canvas.toDataURL( 'image/png' ).split( ',' )[ 1 ],
+						id: 'heading-note',
+						number: 1,
+						comment: 'Make the heading shorter.',
+						images: [ { id: 'heading' } ],
 					},
-				],
-				visualAnnotations: [
-					{ comment: 'Make the heading shorter.' },
-					{ comment: 'Keep the navigation on one line.' },
-				],
-			} );
+					{
+						id: 'navigation-note',
+						number: 2,
+						comment: 'Keep the navigation on one line.',
+						images: [],
+					},
+				]
+			);
+			await run.sendMessage( annotated.prompt, annotated.options );
 			await run.sendMessage( 'Use sentence case for buttons.' );
 			await run.sendMessage( 'Keep the footer concise.' );
 			if ( params.has( 'paused' ) ) run.pauseQueue();

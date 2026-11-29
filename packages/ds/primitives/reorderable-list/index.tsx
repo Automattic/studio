@@ -116,7 +116,6 @@ export type ReorderableListProps< T > = {
 	handleSelector?: string;
 	/** Places the preview outside a floating surface's positioning container. */
 	portalPreview?: boolean;
-	onReorderingChange?: ( active: boolean ) => void;
 	/** No drag starts, e.g. while rows are being multi-selected. */
 	disabled?: boolean;
 	/** Names a dropped row when its new position is announced. */
@@ -138,7 +137,6 @@ export function ReorderableList< T >( {
 	excludeSelector,
 	handleSelector,
 	portalPreview = false,
-	onReorderingChange,
 	disabled = false,
 	getItemLabel,
 	onDragStart,
@@ -157,11 +155,6 @@ export function ReorderableList< T >( {
 	const autoScrollRef = useRef< { step: number; rafId: number } | null >( null );
 	const previewId = useId();
 	const reordering = activeDrag !== null;
-	const notifyReordering = useEffectEvent( ( active: boolean ) => onReorderingChange?.( active ) );
-	useEffect( () => {
-		notifyReordering( reordering );
-		return () => notifyReordering( false );
-	}, [ reordering ] );
 
 	// A dropped order shows until `items` changes: a parent reading its order
 	// from the query cache renders it a tick after the drop, and the landing

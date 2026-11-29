@@ -26,5 +26,9 @@ export {
 	subscribeAnnotationSend,
 	useSiteAnnotations,
 } from './store';
-export { annotationSubmission, getAnnotationsAttachment } from './submission';
+export {
+	annotationSubmission,
+	buildAnnotationSubmission,
+	getAnnotationsAttachment,
+} from './submission';
 export { AnnotationReviewChip } from './review-chip';

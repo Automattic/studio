@@ -1479,19 +1479,10 @@ export class AiChatUI implements AiOutputAdapter {
 	waitForInput(): Promise< string > {
 		this.hideLoader();
 		this.showEditor();
-		if (
-			! this.queuePaused &&
-			this.queuedPrompts.length > 0 &&
-			! this.queuedPrompts[ 0 ].pending &&
-			this.queuedPrompts[ 0 ].id !== this.editingQueue
-		) {
-			const next = this.queuedPrompts.shift()!;
-			this.renderQueuedContainer();
-			this.reply = next.reply;
-			return Promise.resolve( next.prompt );
-		}
 		return new Promise( ( resolve ) => {
 			this.submitResolve = resolve;
+			this.dispatchQueuedPrompt();
+			this.renderQueuedContainer();
 		} );
 	}
 

@@ -456,7 +456,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			? onAnswer
 			: undefined;
 	const hasContent =
-		value.trim().length > 0 || hasAttachments || ( ! draftEdit.editing && stagedNotes.length > 0 );
+		value.trim().length > 0 ||
+		hasAttachments ||
+		!! draftEdit.hasAnnotationComments ||
+		( ! draftEdit.editing && stagedNotes.length > 0 );
 	const canSteerDraft =
 		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
 
@@ -465,7 +468,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			const trimmed = value.trim();
 			// Read at send time: the preview may have staged notes a moment ago.
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
-			if ( sending || ( ! trimmed && attachments.length === 0 && sentNotes.length === 0 ) ) {
+			if (
+				sending ||
+				( ! trimmed &&
+					attachments.length === 0 &&
+					sentNotes.length === 0 &&
+					! draftEdit.hasAnnotationComments )
+			) {
 				return;
 			}
 			if ( ! draftEdit.editing && ( blockingNotice || isOutOfCredits ) ) {

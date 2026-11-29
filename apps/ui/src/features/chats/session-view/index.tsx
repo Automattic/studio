@@ -551,6 +551,9 @@ function SessionViewContent( {
 										editQueuedPrompt( item.id );
 										composerRef.current.editDraft( {
 											draft: getQueuedPromptDraft( item ),
+											hasAnnotationComments: item.annotationDraft?.notes.some(
+												( note ) => !! note.comment.trim()
+											),
 											onSave: ( draft ) =>
 												updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
 											onClose: () => finishEditingQueuedPrompt( item.id ),

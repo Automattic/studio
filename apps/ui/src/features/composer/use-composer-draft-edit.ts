@@ -3,6 +3,7 @@ import { saveComposerDraft, type ComposerDraft } from './draft-store';
 
 export interface ComposerDraftEdit {
 	draft: ComposerDraft;
+	hasAnnotationComments?: boolean;
 	onSave: ( draft: ComposerDraft ) => void;
 	onClose: () => void;
 }
@@ -27,6 +28,7 @@ export function useComposerDraftEdit( draftKey: string | undefined ) {
 
 	return {
 		editing: !! session,
+		hasAnnotationComments: session?.hasAnnotationComments,
 		originalDraft: session?.originalDraft,
 		begin( draft: ComposerDraft, edit: ComposerDraftEdit ) {
 			const previous = sessionRef.current;

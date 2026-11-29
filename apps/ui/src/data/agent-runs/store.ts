@@ -14,6 +14,10 @@ export interface PendingQuestion {
 export interface SendMessageOptions {
 	turnId?: string;
 	delivery?: 'steer' | 'queue';
+	annotationDraft?: {
+		text: string;
+		notes: import('@studio/agent/protocol/visual-annotations').VisualAnnotation[];
+	};
 	reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 	displayMessage?: string;
 	images?: StudioChatImage[];
@@ -176,7 +180,11 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		case 'batch_dispatched':
 			return { ...state, pendingQuestions: [], pendingAnswers: {} };
 		case 'queue_append':
-			return { ...state, queuedPrompts: [ ...state.queuedPrompts, action.prompt ] };
+			return {
+				...state,
+				queuePauseReason: state.queuePauseReason ?? ( state.isInterrupting ? 'stopped' : null ),
+				queuedPrompts: [ ...state.queuedPrompts, action.prompt ],
+			};
 		case 'queue_remove': {
 			const queuedPrompts = state.queuedPrompts.filter( ( q ) => q.id !== action.id );
 			return {

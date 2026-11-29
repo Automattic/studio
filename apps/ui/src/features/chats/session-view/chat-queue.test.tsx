@@ -194,24 +194,32 @@ it.each( [ false, true ] )(
 			stageAnnotations( 'one' );
 		} );
 		emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-		fireEvent.change( input, { target: { value: 'Make the heading shorter.' } } );
+		fireEvent.change( input, {
+			target: { value: removeImage ? '' : 'Make the heading shorter.' },
+		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 		expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
 		expect(
-			within( queue ).getByText( 'Make the heading shorter. · Keep the navigation on one line.', {
-				exact: true,
-			} )
+			within( queue ).getByText(
+				removeImage
+					? 'Make the heading shorter · Keep the navigation on one line.'
+					: 'Make the heading shorter. · Keep the navigation on one line.',
+				{
+					exact: true,
+				}
+			)
 		).toBeVisible();
 		expect(
 			within( queue ).queryByText( /<h1>|<nav>|annotations submitted/ )
 		).not.toBeInTheDocument();
 		expect( within( queue ).getByRole( 'button', { name: 'Preview heading.png' } ) ).toBeVisible();
 		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Edit queued message' } ) );
-		expect( input ).toHaveValue( 'Make the heading shorter.' );
+		expect( input ).toHaveValue( removeImage ? '' : 'Make the heading shorter.' );
 		if ( removeImage )
 			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
-		fireEvent.change( input, { target: { value: 'Use friendlier words.' } } );
+		if ( ! removeImage ) fireEvent.change( input, { target: { value: 'Use friendlier words.' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
 		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 		expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
 		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
@@ -222,7 +230,9 @@ it.each( [ false, true ] )(
 				expect.any( String ),
 				expect.objectContaining( {
 					visualAnnotations: [
-						expect.objectContaining( { comment: 'Use friendlier words.' } ),
+						...( removeImage
+							? []
+							: [ expect.objectContaining( { comment: 'Use friendlier words.' } ) ] ),
 						expect.objectContaining( { comment: 'Make the heading shorter', tag: 'h1' } ),
 						expect.objectContaining( { comment: 'Keep the navigation on one line.', tag: 'nav' } ),
 					],
@@ -231,6 +241,9 @@ it.each( [ false, true ] )(
 			)
 		);
 		const payload = connector.steerAgentRun.mock.calls[ 0 ][ 2 ];
+		expect( payload.prompt.includes( 'Attached images (in attachment order): 1' ) ).toBe(
+			! removeImage
+		);
 		expect( () =>
 			validateStudioVisualAnnotations( payload.visualAnnotations, payload.images )
 		).not.toThrow();

@@ -56,12 +56,7 @@ import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
-import {
-	QueueButton,
-	SendButton,
-	StartButton,
-	StopButton,
-} from '@/features/composer/submit-button';
+import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
 import { useAddCredits } from '@/features/composer/use-add-credits';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
@@ -805,17 +800,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									isStarting={ isSiteStarting }
 									onStart={ onStartSite }
 								/>
-							) : queueMessage ? (
-								<QueueButton
-									canSend={ canSend }
-									steeringAvailable={ canSteerDraft }
-									feedback={ submitFeedback }
-									onSend={ () => void send() }
-								/>
 							) : (
 								<SendButton
-									label={ sendLabel }
+									label={ queueMessage ? __( 'Queue message' ) : sendLabel }
 									canSend={ canSend }
+									steeringAvailable={ canSteerDraft }
 									feedback={ submitFeedback }
 									onSend={ () => void send() }
 								/>

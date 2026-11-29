@@ -1,4 +1,4 @@
-import { Button, IconButton, Kbd, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { IconButton, Kbd, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
@@ -8,25 +8,45 @@ import type { SubmitFeedback } from '@studio/ds/hooks';
 export function SendButton( {
 	label,
 	canSend,
+	steeringAvailable = false,
 	feedback,
 	onSend,
 }: {
 	label: string;
 	canSend: boolean;
+	steeringAvailable?: boolean;
 	feedback: SubmitFeedback;
 	onSend: () => void;
 } ) {
 	return (
-		<IconButton
-			variant={ feedback ? 'destructive' : 'accent' }
-			size="icon"
-			className={ styles.edgeAction }
-			onClick={ onSend }
-			disabled={ ! canSend }
-			label={ label }
-			shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
-			icon={ <ArrowUpIcon /> }
-		/>
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<IconButton
+						variant={ feedback ? 'destructive' : 'accent' }
+						size="icon"
+						className={ styles.edgeAction }
+						onClick={ onSend }
+						disabled={ ! canSend }
+						label={ label }
+						shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
+						icon={ <ArrowUpIcon /> }
+						tooltip={ false }
+					/>
+				}
+			/>
+			<TooltipContent>
+				{ label }
+				<Kbd>↵</Kbd>
+				{ steeringAvailable ? (
+					<>
+						<span aria-hidden="true">·</span>
+						{ __( 'Steer' ) }
+						<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
+					</>
+				) : null }
+			</TooltipContent>
+		</Tooltip>
 	);
 }
 
@@ -51,48 +71,6 @@ export function StartButton( {
 			disabled={ disabled }
 			onClick={ onStart }
 		/>
-	);
-}
-
-export function QueueButton( {
-	canSend,
-	steeringAvailable,
-	feedback,
-	onSend,
-}: {
-	canSend: boolean;
-	steeringAvailable: boolean;
-	feedback: SubmitFeedback;
-	onSend: () => void;
-} ) {
-	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						variant={ feedback ? 'destructive' : 'accent' }
-						className={ styles.edgeAction }
-						aria-label={ __( 'Queue message' ) }
-						aria-keyshortcuts="Enter"
-						disabled={ ! canSend }
-						onClick={ onSend }
-					/>
-				}
-			>
-				{ __( 'Queue' ) }
-			</TooltipTrigger>
-			<TooltipContent>
-				{ __( 'Queue' ) }
-				<Kbd>↵</Kbd>
-				{ steeringAvailable ? (
-					<>
-						<span aria-hidden="true">·</span>
-						{ __( 'Steer' ) }
-						<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-					</>
-				) : null }
-			</TooltipContent>
-		</Tooltip>
 	);
 }
 

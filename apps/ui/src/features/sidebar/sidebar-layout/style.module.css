@@ -88,31 +88,19 @@
 	transition: none;
 }
 
-/* Sticky positioning lets rows pass under the footer and reserves space at the end. */
+.sidebarScroll[data-scroll-bottom] {
+	mask-image: linear-gradient(
+		to bottom,
+		#000 calc( 100% - var( --scroll-fade-bottom ) ),
+		transparent
+	);
+}
+
 .sidebarFooter {
-	position: sticky;
-	inset-block-end: 0;
-	z-index: 1;
 	flex-shrink: 0;
-	margin-block-start: auto;
+	padding-inline: var( --space-3 );
 	padding-block-start: var( --space-1 );
 	-webkit-app-region: no-drag;
-}
-
-.sidebarScroll[data-scroll-bottom] .sidebarFooter::before {
-	content: '';
-	position: absolute;
-	inset-inline: 0;
-	inset-block-end: 0;
-	height: 60px;
-	background-color: color-mix( in oklab, var( --studio-sidebar-bg ) 60%, transparent );
-	backdrop-filter: blur( 4px );
-	mask-image: linear-gradient( to top, #000 50%, transparent 100% );
-	pointer-events: none;
-}
-
-.sidebarFooterControls {
-	position: relative;
 }
 
 /* The sidebar's full-height edge, in its own last column. It slides out
@@ -197,7 +185,7 @@
 }
 
 .sidebarCards {
-	padding: 0 var( --space-2 ) var( --space-2 );
+	padding-block-end: var( --space-2 );
 }
 
 .sidebarFlyoutAnchor {

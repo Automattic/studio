@@ -23,6 +23,7 @@ import {
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
 import { AppMessageCards, AppToasts } from '@/features/notifications';
+import { WorkspaceNavigation } from '@/features/sidebar/workspace-navigation';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
@@ -373,6 +374,9 @@ export function SidebarLayout( {
 												onPointerEnter={ clearHoverTimer }
 												onPointerLeave={ hoverLeave }
 											>
+												<div className={ styles.flyoutNavigation }>
+													<WorkspaceNavigation hidden={ ! sidebarFlyoutVisible } />
+												</div>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
 													hasMacTitleBar={ hasMacTitleBar }

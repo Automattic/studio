@@ -1,7 +1,8 @@
+import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { IconButton } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { MenuIcon } from 'lucide-react';
+
 import { useConnector } from '@/data/core';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
@@ -23,7 +24,7 @@ export function SidebarHeader( { action }: { action?: ReactNode } ) {
 				<IconButton
 					variant="ghost"
 					size="icon-sm"
-					icon={ <MenuIcon /> }
+					icon={ <EllipsisVerticalIcon /> }
 					label={ __( 'Menu' ) }
 					tabIndex={ collapsed ? -1 : undefined }
 					onClick={ handleOpenAppMenu }

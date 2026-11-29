@@ -1,9 +1,9 @@
 import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { clsx } from 'clsx';
-import { CheckIcon } from 'lucide-react';
+
 import { createContext, forwardRef, useContext } from 'react';
-import { ChevronDownIcon } from '../../icons';
+import { CheckIcon, ChevronDownIcon } from '../../icons';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
 import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';

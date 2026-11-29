@@ -2,7 +2,7 @@ import { PlusIcon, XIcon } from '@studio/ds/icons';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { Split, SquareSplitHorizontal, X } from 'lucide-react';
+import { Split, SquareSplitHorizontal } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
@@ -446,7 +446,7 @@ export function PreviewTabs( {
 								)
 							}
 						>
-							<X />
+							<XIcon />
 							{ __( 'Close tabs' ) }
 						</Menu.Item>
 					</Menu.ContextPopup>
@@ -471,19 +471,19 @@ export function PreviewTabs( {
 						{ otherTabIds.length > 0 && <Menu.Separator /> }
 						{ ! paired && (
 							<Menu.Item onClick={ () => closeTabs( [ tab.id ] ) }>
-								<X />
+								<XIcon />
 								{ __( 'Close tab' ) }
 							</Menu.Item>
 						) }
 						{ otherTabIds.length > 0 && (
 							<Menu.Item onClick={ () => closeTabs( otherTabIds ) }>
-								<X />
+								<XIcon />
 								{ _n( 'Close other tab', 'Close other tabs', otherTabIds.length ) }
 							</Menu.Item>
 						) }
 						{ groups.length > 2 && (
 							<Menu.Item onClick={ () => closeTabs( workspace.tabs.map( ( other ) => other.id ) ) }>
-								<X />
+								<XIcon />
 								{ __( 'Close all tabs' ) }
 							</Menu.Item>
 						) }

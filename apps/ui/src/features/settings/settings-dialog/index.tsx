@@ -23,12 +23,12 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { XIcon } from '@studio/ds/icons';
+import { ChevronLeftIcon, SearchIcon, XIcon } from '@studio/ds/icons';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut, isKeyboardEvent } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { ChevronLeftIcon, SearchIcon } from 'lucide-react';
+
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';

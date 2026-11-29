@@ -57,9 +57,8 @@ export function groupCommands( commands: PaletteCommand[] ): CommandGroup[] {
 		const item = {
 			value: command.id,
 			label: command.label,
-			labelContent: command.labelContent,
+			excerpt: command.excerpt,
 			description: command.description,
-			layout: command.layout,
 			icon: command.icon,
 		};
 		let group = byGroup.get( command.group );

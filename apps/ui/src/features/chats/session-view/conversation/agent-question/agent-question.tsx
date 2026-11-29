@@ -48,7 +48,6 @@ export function AgentQuestion( {
 	onChooseFreeForm,
 	ref,
 	tabIndex,
-	entryId,
 	...joined
 }: {
 	question: string;
@@ -67,7 +66,6 @@ export function AgentQuestion( {
 	onChooseFreeForm: () => void;
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
-	entryId?: string;
 } & Joined ) {
 	const answered =
 		!! pickedLabel &&
@@ -108,7 +106,6 @@ export function AgentQuestion( {
 	return (
 		<div
 			className={ styles.questionCard }
-			data-message-id={ entryId }
 			data-state={ inactive ? 'inactive' : undefined }
 			{ ...joinedAttributes( joined ) }
 		>

@@ -11,14 +11,7 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import {
-	agentQuestionEntry,
-	assistantTextEntry,
-	assistantToolCallEntry,
-	promptEntry,
-	toolResultEntry,
-	turnClosedEntry,
-} from '@/test/session-entries';
+import { assistantTextEntry, promptEntry } from '@/test/session-entries';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -84,194 +77,43 @@ describe( 'command palette', () => {
 		}
 	);
 
-	it( 'finds saved messages and opens a matching assistant reply', async () => {
-		const result = assistantToolCallEntry( 'edit', {}, 'The card uses a **terracotta** accent.' );
-		const summary = makeSession( {
-			id: 'design-chat',
-			title: 'Homepage refresh',
-			ownerSiteId: testSite.id,
-		} );
+	it( 'shows each matching chat once and opens the conversation', async () => {
 		const connector = createFakeConnector( {
 			sites: [ testSite ],
 			sessions: [
 				{
-					summary,
+					summary: makeSession( {
+						id: 'design',
+						title: 'Homepage refresh',
+						ownerSiteId: testSite.id,
+					} ),
 					entries: [
-						promptEntry( 'Refresh the cards' ),
-						result,
-						toolResultEntry( 'private-tool-output' ),
-						assistantTextEntry( 'The update is ready.' ),
-						turnClosedEntry( 'success' ),
+						promptEntry( 'Try terracotta' ),
+						assistantTextEntry( 'Use **terracotta** for the cards.' ),
 					],
 				},
 				{
-					summary: makeSession( {
-						id: 'archived',
-						title: 'Archived work',
-						archived: true,
-						ownerSiteId: testSite.id,
-					} ),
-					entries: [ promptEntry( 'terracotta was used before' ) ],
+					summary: makeSession( { id: 'archive', title: 'Terracotta ideas', archived: true } ),
+					entries: [ promptEntry( 'Terracotta samples' ) ],
 				},
 			],
 		} );
 		const { history, user } = await renderPalette( { connector } );
 		await openPalette();
-		expect( screen.getByRole( 'group', { name: 'Recent chats' } ) ).toBeVisible();
-		search( 'terracotta accent' );
-		const section = await screen.findByRole( 'group', { name: 'Chats' } );
-		expect( within( section ).getAllByRole( 'option' ) ).toHaveLength( 1 );
+		search( 'terracotta' );
+		const match = await screen.findByRole( 'option', {
+			name: /Homepage refresh.*Test site.*Use terracotta for the cards/,
+		} );
+		const group = screen.getByRole( 'group', { name: 'Chats' } );
+		expect( within( group ).getAllByRole( 'option' ) ).toHaveLength( 2 );
 		expect(
-			within( section ).getByRole( 'option', {
-				name: /terracotta accent.*Test site · Homepage refresh/,
+			within( group ).getByRole( 'option', {
+				name: /Terracotta ideas.*Archived.*Terracotta samples/,
 			} )
 		).toBeVisible();
-		expect( connector.searchMessages ).toHaveBeenCalledWith(
-			'terracotta accent',
-			expect.arrayContaining( [ 'design-chat', 'archived' ] ),
-			expect.any( AbortSignal )
-		);
-		await user.keyboard( '{Enter}' );
-		await paletteClosed();
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/design-chat' ) );
-		expect( searchParams( history ).message ).toBe( result.id );
-		const match = ( await screen.findByText( /accent\./ ) ).closest( '[data-message-id]' );
-		expect( match ).toBeVisible();
-		await waitFor( () => {
-			expect( match ).toHaveAttribute( 'data-highlighted' );
-			expect( match ).toHaveFocus();
-		} );
-	} );
-
-	it( 'shows matching chat titles and messages under one Chats heading', async () => {
-		const connector = createFakeConnector( {
-			sites: [ testSite ],
-			sessions: [
-				{
-					summary: makeSession( { id: 'wool-chat', title: 'Wool', ownerSiteId: testSite.id } ),
-					entries: [ promptEntry( 'Use wool texture' ) ],
-				},
-			],
-		} );
-		await renderPalette( { connector } );
-		await openPalette();
-		search( 'wool' );
-		const group = await screen.findByRole( 'group', { name: 'Chats' } );
-		await waitFor( () => expect( within( group ).getAllByRole( 'option' ) ).toHaveLength( 2 ) );
-		expect( within( group ).getByRole( 'option', { name: 'Wool Test site' } ) ).toBeVisible();
-		expect(
-			within( group ).getByRole( 'option', { name: 'Use wool texture Test site · Wool' } )
-		).toBeVisible();
-		expect( screen.getAllByRole( 'group', { name: 'Chats' } ) ).toHaveLength( 1 );
-	} );
-
-	it( 'finds archived and site-less chats and opens a matching message', async () => {
-		const siteLessPrompt = {
-			...promptEntry( 'Try a wool pattern' ),
-			data: { source: 'prompt', text: 'Try a wool pattern', inputId: 'original-input' },
-		} as ReturnType< typeof promptEntry >;
-		const connector = createFakeConnector( {
-			sites: [ testSite ],
-			sessions: [
-				{
-					summary: makeSession( {
-						id: 'archived-chat',
-						title: 'Old design',
-						ownerSiteId: testSite.id,
-						archived: true,
-					} ),
-					entries: [ promptEntry( 'Use a wool texture' ) ],
-				},
-				{
-					summary: makeSession( { id: 'site-less-chat', title: 'General ideas' } ),
-					entries: [ siteLessPrompt ],
-				},
-			],
-		} );
-		const { history, user, queryClient } = await renderPalette( { connector } );
-		await openPalette();
-		search( 'wool' );
-		const archived = await screen.findByRole( 'option', {
-			name: 'Use a wool texture Test site · Old design · Archived',
-		} );
-		expect( within( archived ).getByText( 'wool', { selector: 'mark' } ) ).toBeVisible();
-		const siteLess = screen.getByRole( 'option', { name: 'Try a wool pattern General ideas' } );
-		const cachedSearch = queryClient
-			.getQueryCache()
-			.getAll()
-			.find(
-				( query ) => query.queryKey[ 0 ] === 'message-search' && query.queryKey[ 1 ] === 'wool'
-			);
-		expect( cachedSearch?.meta ).toEqual( { persist: false } );
-		await user.click( siteLess );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/site-less-chat' ) );
-		expect( searchParams( history ).message ).toBe( 'original-input' );
-		const siteLessMatch = ( await screen.findByText( 'Try a wool pattern' ) ).closest(
-			'[data-message-id]'
-		);
-		await waitFor( () => expect( siteLessMatch ).toHaveAttribute( 'data-highlighted' ) );
-		await openPalette();
-		search( 'wool' );
-		await user.click(
-			await screen.findByRole( 'option', {
-				name: 'Use a wool texture Test site · Old design · Archived',
-			} )
-		);
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/archived-chat' ) );
-		const archivedMatch = ( await screen.findByText( 'Use a wool texture' ) ).closest(
-			'[data-message-id]'
-		);
-		await waitFor( () => expect( archivedMatch ).toHaveAttribute( 'data-highlighted' ) );
-	} );
-
-	it( 'opens a matching agent question', async () => {
-		const connector = createFakeConnector( {
-			sites: [ testSite ],
-			sessions: [
-				{
-					summary: makeSession( { id: 'questions', ownerSiteId: testSite.id } ),
-					entries: [ agentQuestionEntry( 'Which material?', [ 'Wool' ], 'question', 'Wool' ) ],
-				},
-			],
-		} );
-		const { history, user } = await renderPalette( { connector } );
-		await openPalette();
-		search( 'wool' );
-		await user.click( await screen.findByRole( 'option', { name: /Which material\?.*Wool/ } ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/questions' ) );
-		const question = ( await screen.findByText( 'Which material?' ) ).closest(
-			'[data-message-id]'
-		);
-		await waitFor( () => {
-			expect( question ).toHaveAttribute( 'data-highlighted' );
-			expect( question ).toHaveFocus();
-		} );
-	} );
-
-	it( 'says when there are more matches than the palette can show', async () => {
-		const connector = createFakeConnector( {
-			sites: [ testSite ],
-			sessions: [
-				{
-					summary: makeSession( {
-						id: 'many-matches',
-						title: 'Many notes',
-						ownerSiteId: testSite.id,
-					} ),
-					entries: Array.from( { length: 23 }, ( _, index ) =>
-						promptEntry( `Wool note ${ index }` )
-					),
-				},
-			],
-		} );
-		await renderPalette( { connector } );
-		await openPalette();
-		search( 'wool' );
-		const group = await screen.findByRole( 'group', { name: 'Chats' } );
-		expect( within( group ).getAllByRole( 'option' ) ).toHaveLength( 20 );
-		expect(
-			screen.getByText( 'More matches found. Refine your search to see them.' )
-		).toBeVisible();
+		await user.click( match );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/design' ) );
+		expect( searchParams( history ).message ).toBeUndefined();
 	} );
 
 	it( 'refreshes results when a chat receives a new message', async () => {

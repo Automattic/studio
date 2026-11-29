@@ -27,12 +27,6 @@
 	min-height: 0;
 }
 
-.match {
-	background: transparent;
-	color: inherit;
-	font-weight: var( --font-weight-semibold );
-}
-
 .moreResults {
 	margin: var( --space-2 ) var( --space-2 ) var( --space-1 );
 	color: var( --muted-foreground );

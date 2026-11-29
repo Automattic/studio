@@ -2,7 +2,6 @@ import {
 	getMessageSearchQuery,
 	MESSAGE_SEARCH_RESULT_LIMIT,
 } from '@studio/agent/protocol/sessions/message-search';
-import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -13,12 +12,11 @@ import {
 	getActiveCommand,
 	handleCommandKey,
 } from '@studio/ds';
-import { ChatIcon, SearchIcon } from '@studio/ds/icons';
+import { SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useState } from 'react';
-import { useConnector, type AiSessionSummary, type SiteDetails } from '@/data/core';
-import { getSessionTitle } from '@/features/chats';
+import { useConnector } from '@/data/core';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
@@ -28,45 +26,9 @@ export type PaletteProps = {
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
 	chats: PaletteChat[];
-	sites: SiteDetails[];
-	searchableSessions: AiSessionSummary[];
-	openChat: ( session: AiSessionSummary, messageId?: string ) => void;
 };
 
-function highlightMatches( text: string, query: string ) {
-	const words = query.split( /\s+/ ).filter( Boolean );
-	const normalized = text.toLowerCase();
-	const parts = [];
-	let position = 0;
-	while ( position < text.length ) {
-		const matches = words
-			.map( ( word ) => ( { word, index: normalized.indexOf( word, position ) } ) )
-			.filter( ( match ) => match.index >= 0 )
-			.sort( ( a, b ) => a.index - b.index || b.word.length - a.word.length );
-		const match = matches[ 0 ];
-		if ( ! match ) {
-			parts.push( text.slice( position ) );
-			break;
-		}
-		parts.push( text.slice( position, match.index ) );
-		parts.push(
-			<mark className={ styles.match } key={ match.index }>
-				{ text.slice( match.index, match.index + match.word.length ) }
-			</mark>
-		);
-		position = match.index + match.word.length;
-	}
-	return parts;
-}
-
-export function PaletteDialog( {
-	open,
-	onOpenChange,
-	commands,
-	sites,
-	searchableSessions,
-	openChat,
-}: PaletteProps ) {
+export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteProps ) {
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
@@ -83,13 +45,15 @@ export function PaletteDialog( {
 			void queryClient.cancelQueries( { queryKey: [ 'message-search' ] } );
 		}
 	}, [ open, term, debounced, queryClient ] );
-	const sessionIds = searchableSessions.map( ( session ) => session.id );
-	const sessionVersions = searchableSessions.map( ( session ) => [
+	const sessionIds = chats.map( ( { session } ) => session.id );
+	const sessionVersions = chats.map( ( { session } ) => [
 		session.id,
 		session.updatedAt,
 		session.eventCount,
 	] );
-	const searching = open && term === debounced && term.length >= 2 && !! sessionIds.length;
+	const canSearch =
+		connector.capabilities.localMachine && term.length >= 2 && sessionIds.length > 0;
+	const searching = open && canSearch && term === debounced;
 	const {
 		data: results = [],
 		isFetching,
@@ -102,35 +66,21 @@ export function PaletteDialog( {
 		gcTime: 0,
 		meta: { persist: false },
 	} );
-	const byId = new Map( searchableSessions.map( ( session ) => [ session.id, session ] ) );
-	const messages = searching
-		? results
-				.slice( 0, MESSAGE_SEARCH_RESULT_LIMIT )
-				.flatMap< PaletteCommand >( ( { sessionId, entryId, snippet } ) => {
-					const session = byId.get( sessionId );
-					return session
-						? [
-								{
-									id: `message:${ sessionId }:${ entryId }`,
-									group: 'chats',
-									label: snippet,
-									labelContent: highlightMatches( snippet, term ),
-									description: [
-										findAiSessionOwnerSite( sites, session )?.name,
-										getSessionTitle( session ),
-										session.archived ? __( 'Archived' ) : undefined,
-									]
-										.filter( Boolean )
-										.join( ' · ' ),
-									layout: 'stacked',
-									icon: ChatIcon,
-									run: () => openChat( session, entryId ),
-								},
-						  ]
-						: [];
-				} )
-		: [];
-	const matches = [ ...matchCommands( commands, query ), ...messages ];
+	const excerpts = new Map(
+		( searching ? results.slice( 0, MESSAGE_SEARCH_RESULT_LIMIT ) : [] ).map(
+			( { sessionId, snippet } ) => [ `chat-${ sessionId }`, snippet ]
+		)
+	);
+	const matches = matchCommands( commands, query ).map( ( command ) => {
+		const excerpt = excerpts.get( command.id );
+		if ( ! excerpt ) return command;
+		excerpts.delete( command.id );
+		return { ...command, excerpt };
+	} );
+	for ( const command of commands ) {
+		const excerpt = excerpts.get( command.id );
+		if ( excerpt ) matches.push( { ...command, excerpt } );
+	}
 	const groups = groupCommands( matches );
 	const active = getActiveCommand( groups, highlight );
 
@@ -190,9 +140,9 @@ export function PaletteDialog( {
 						<div className={ styles.empty }>
 							<p role="status" className={ styles.emptyLabel }>
 								{ searching && isError
-									? __( 'Could not search messages.' )
-									: term.length >= 2 && sessionIds.length && ( term !== debounced || isFetching )
-									? __( 'Searching messages…' )
+									? __( 'Could not search chats.' )
+									: canSearch && ( term !== debounced || isFetching )
+									? __( 'Searching chats…' )
 									: __( 'No commands found.' ) }
 							</p>
 							<hr className={ styles.divider } aria-hidden="true" />

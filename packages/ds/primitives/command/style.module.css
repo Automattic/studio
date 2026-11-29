@@ -141,32 +141,18 @@
 		text-align: end;
 	}
 
-	.list[data-size='default'] .menuItem[data-layout='stacked'] {
-		align-items: flex-start;
+	.menuItem[data-has-excerpt] {
+		display: grid;
+		grid-template-columns: auto minmax( 0, 1fr );
+		row-gap: var( --space-0_5 );
 		height: auto;
 		padding-block: var( --space-2 );
 	}
 
-	.list[data-size='default'] .menuItem[data-layout='stacked'] .icon {
-		margin-top: var( --space-0_5 );
-	}
-
-	.list[data-size='default'] .menuItem[data-layout='stacked'] .text {
-		flex-direction: column;
-		gap: var( --space-0_5 );
-		align-items: stretch;
-	}
-
-	.list[data-size='default'] .menuItem[data-layout='stacked'] .label {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		white-space: normal;
-	}
-
-	.list[data-size='default'] .menuItem[data-layout='stacked'] .description {
-		max-width: 100%;
-		margin-inline-start: 0;
-		text-align: start;
+	.excerpt {
+		composes: truncate from '../../theme/recipes.module.css';
+		grid-column: 2;
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
 	}
 }

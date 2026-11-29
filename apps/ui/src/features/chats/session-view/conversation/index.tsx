@@ -118,7 +118,6 @@ function useStableItems< T >( value: T ): T {
 
 export const Conversation = memo( function Conversation( {
 	data,
-	messageId,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -130,7 +129,6 @@ export const Conversation = memo( function Conversation( {
 	onOpenReply,
 }: {
 	data: LoadedAiSession;
-	messageId?: string;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -217,7 +215,6 @@ export const Conversation = memo( function Conversation( {
 						<AgentQuestionBatch
 							key={ item.key }
 							questions={ item.questions }
-							messageId={ messageId }
 							pendingQuestions={ pendingQuestions }
 							pendingAnswers={ pendingAnswers }
 							freeFormQuestion={ freeFormQuestion }

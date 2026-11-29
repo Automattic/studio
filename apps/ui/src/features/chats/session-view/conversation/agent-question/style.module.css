@@ -178,9 +178,3 @@
 		animation: none;
 	}
 }
-
-.questionCard[data-highlighted] {
-	outline: 2px solid var( --ring );
-	outline-offset: var( --space-2 );
-	border-radius: var( --radius-md );
-}

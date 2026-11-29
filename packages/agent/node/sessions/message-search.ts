@@ -4,12 +4,13 @@ import { listSessionFilesRecursively, readPiFileEntries } from '@studio/agent/no
 import {
 	getMessageSearchQuery,
 	prepareSearchableMessages,
-	SearchableMessageCache,
 	searchPreparedMessagesInSessions,
-	type SearchableMessage,
 } from '@studio/agent/protocol/sessions/message-search';
 
-const cachedMessages = new SearchableMessageCache();
+// Cache the most recent chats, with a per-chat bound for very long transcripts.
+const MAX_CACHED_CHATS = 32;
+const MAX_CACHED_CHARACTERS = 250_000;
+const cachedMessages = new Map< string, { version: string; messages: string[] } >();
 
 async function fileVersion( filePath: string ): Promise< string | undefined > {
 	try {
@@ -24,24 +25,34 @@ async function fileVersion( filePath: string ): Promise< string | undefined > {
 async function readMessages(
 	filePath: string,
 	id: string,
-	search: number
-): Promise< SearchableMessage[] > {
+	cacheable: boolean,
+	signal?: AbortSignal
+): Promise< string[] > {
 	const version = await fileVersion( filePath );
 	if ( ! version ) {
 		cachedMessages.delete( filePath );
 		return [];
 	}
 	const cacheVersion = `${ id }:${ version }`;
-	const cached = cachedMessages.get( filePath, cacheVersion, search );
-	if ( cached ) return cached;
-	const entries = await readPiFileEntries( filePath );
+	const cached = cachedMessages.get( filePath );
+	if ( cached?.version === cacheVersion ) return cached.messages;
+	cachedMessages.delete( filePath );
+	const entries = await readPiFileEntries( filePath, signal );
 	const header = entries.find( ( entry ) => ( entry as { type: string } ).type === 'session' ) as
 		| { id?: string }
 		| undefined;
 	if ( header?.id !== id ) return [];
 	const messages = prepareSearchableMessages( entries );
-	if ( ( await fileVersion( filePath ) ) === version ) {
-		cachedMessages.set( filePath, cacheVersion, messages, search );
+	if (
+		cacheable &&
+		messages.reduce( ( size, text ) => size + text.length + 1, 0 ) <= MAX_CACHED_CHARACTERS &&
+		( await fileVersion( filePath ) ) === version
+	) {
+		if ( cachedMessages.size >= MAX_CACHED_CHATS ) {
+			const oldest = cachedMessages.keys().next();
+			if ( ! oldest.done ) cachedMessages.delete( oldest.value );
+		}
+		cachedMessages.set( filePath, { version: cacheVersion, messages } );
 	}
 	return messages;
 }
@@ -90,15 +101,14 @@ export async function searchSessionMessages(
 			if ( paths.size === ids.length ) break;
 		}
 	}
-	const sessions = ids.flatMap( ( id ) => {
+	const sessions = ids.flatMap( ( id, index ) => {
 		const filePath = paths.get( id );
-		return filePath ? [ { id, filePath } ] : [];
+		return filePath ? [ { id, filePath, cacheable: index < MAX_CACHED_CHATS } ] : [];
 	} );
-	const search = cachedMessages.beginSearch();
 	return searchPreparedMessagesInSessions(
 		term,
 		sessions,
-		( session ) => readMessages( session.filePath, session.id, search ),
+		( session ) => readMessages( session.filePath, session.id, session.cacheable, signal ),
 		signal
 	);
 }

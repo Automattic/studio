@@ -38,7 +38,7 @@ describe( 'searching session files', () => {
 		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toHaveLength( 1 );
 		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toHaveLength( 1 );
 		expect( readEntries ).toHaveBeenCalledTimes( 1 );
-		expect( readEntries ).toHaveBeenCalledWith( file );
+		expect( readEntries ).toHaveBeenCalledWith( file, undefined );
 
 		await writeSession( path.basename( file ), id, 'Use violet' );
 		expect( await searchSessionMessages( root, 'violet', [ id ] ) ).toHaveLength( 1 );
@@ -55,7 +55,7 @@ describe( 'searching session files', () => {
 			} ) }\n`
 		);
 		expect( await searchSessionMessages( root, 'coral', [ id ] ) ).toEqual( [
-			{ sessionId: id, entryId: 'two', snippet: 'Use coral' },
+			{ sessionId: id, snippet: 'Use coral' },
 		] );
 		expect( readEntries ).toHaveBeenCalledTimes( 3 );
 
@@ -89,7 +89,7 @@ describe( 'searching session files', () => {
 		const id = crypto.randomUUID();
 		await writeSession( 'older-session.jsonl', id, 'A saved conversation' );
 		expect( await searchSessionMessages( root, 'saved', [ id ] ) ).toEqual( [
-			{ sessionId: id, entryId: 'one', snippet: 'A saved conversation' },
+			{ sessionId: id, snippet: 'A saved conversation' },
 		] );
 	} );
 

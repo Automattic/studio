@@ -623,7 +623,6 @@ function SessionViewContent( {
 				{ data ? (
 					<Conversation
 						data={ data }
-						messageId={ messageId }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

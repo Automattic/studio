@@ -19,7 +19,6 @@ import { useSettingCommands } from '@/features/commands/use-setting-commands';
 import { useOpenWhatsNew } from '@/features/onboarding';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
-import type { AiSessionSummary } from '@/data/core';
 
 // The commands available everywhere: sites, chats, settings and the app's own.
 export function useAppCommands() {
@@ -48,23 +47,6 @@ export function useAppCommands() {
 	const openFeedback = useOpenFeedback();
 
 	const chats = getPaletteChats( sessions, sites );
-	const searchableSessions = [ ...sessions ].sort(
-		( a, b ) => ( Date.parse( b.updatedAt ) || 0 ) - ( Date.parse( a.updatedAt ) || 0 )
-	);
-	const openChat = ( session: AiSessionSummary, messageId?: string ) => {
-		const owner = findAiSessionOwnerSite( sites, session );
-		runLayoutTransition(
-			() => {
-				if ( owner ) preview?.setChatHidden( false, owner.id );
-				return navigate( {
-					to: '/sessions/$sessionId',
-					params: { sessionId: session.id },
-					search: { message: messageId },
-				} );
-			},
-			owner?.id
-		);
-	};
 	const commands = getAppCommands( {
 		sites,
 		chats,
@@ -74,7 +56,16 @@ export function useAppCommands() {
 		openAddSite: () => openAddSite(),
 		openSettings: () => openSettings(),
 		openSite,
-		openChat,
+		openChat: ( session ) => {
+			const owner = findAiSessionOwnerSite( sites, session );
+			runLayoutTransition(
+				() => {
+					if ( owner ) preview?.setChatHidden( false, owner.id );
+					return navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
+				},
+				owner?.id
+			);
+		},
 		savePreferences: ( preferences ) =>
 			savePreferences.mutate( preferences, {
 				onError: () => toast.error( __( 'Could not update settings. Please try again.' ) ),
@@ -84,5 +75,5 @@ export function useAppCommands() {
 		openFeedback,
 		collapseAll,
 	} );
-	return { commands, chats, sites, searchableSessions, openChat };
+	return { commands, chats };
 }

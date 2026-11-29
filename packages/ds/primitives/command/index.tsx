@@ -8,9 +8,8 @@ import type { ComponentProps, ComponentType, KeyboardEvent, ReactNode, Ref } fro
 export interface Command {
 	value: string;
 	label: string;
-	labelContent?: ReactNode;
 	description?: string;
-	layout?: 'stacked';
+	excerpt?: string;
 	trailing?: ReactNode;
 	icon: ComponentType< { className?: string } >;
 	disabled?: boolean;
@@ -137,9 +136,8 @@ export function CommandList( {
 						( {
 							value,
 							label: itemLabel,
-							labelContent,
 							description,
-							layout,
+							excerpt,
 							trailing,
 							icon: Icon,
 							disabled,
@@ -149,11 +147,11 @@ export function CommandList( {
 								id={ optionId( value ) }
 								role="option"
 								data-marquee-row
+								data-has-excerpt={ excerpt ? '' : undefined }
 								aria-selected={ value === active?.value }
 								aria-disabled={ disabled || undefined }
 								data-highlighted={ value === active?.value ? '' : undefined }
 								data-disabled={ disabled ? '' : undefined }
-								data-layout={ layout }
 								className={ size === 'default' ? styles.menuItem : styles.item }
 								onPointerMove={ () => ! disabled && onHighlight( value, 'pointer' ) }
 								onMouseDown={ ( event ) => event.preventDefault() }
@@ -162,12 +160,13 @@ export function CommandList( {
 								<Icon className={ styles.icon } />
 								{ description ? (
 									<span className={ styles.text }>
-										<span className={ styles.label }>{ labelContent ?? itemLabel }</span>
+										<span className={ styles.label }>{ itemLabel }</span>
 										<MarqueeLabel className={ styles.description }>{ description }</MarqueeLabel>
 									</span>
 								) : (
-									<span className={ styles.label }>{ labelContent ?? itemLabel }</span>
+									<span className={ styles.label }>{ itemLabel }</span>
 								) }
+								{ excerpt && <span className={ styles.excerpt }>{ excerpt }</span> }
 								{ trailing }
 							</div>
 						)

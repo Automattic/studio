@@ -31,23 +31,6 @@ afterEach( async () => {
 } );
 
 describe( 'message search route', () => {
-	it( 'returns results from the shared search', async () => {
-		const results = [ { sessionId: 'chat', entryId: 'one', snippet: 'Use wool' } ];
-		search.mockResolvedValue( results );
-		const response = await fetch( `${ server.url }/api/sessions/search-messages`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify( { query: 'wool', sessionIds: [ 'chat' ] } ),
-		} );
-		expect( await response.json() ).toEqual( results );
-		expect( search ).toHaveBeenCalledWith(
-			path.join( root, 'sessions' ),
-			'wool',
-			[ 'chat' ],
-			expect.any( AbortSignal )
-		);
-	} );
-
 	it( 'stops the search when the client disconnects', async () => {
 		search.mockImplementation(
 			( _root: string, _query: string, _ids: string[], signal: AbortSignal ) =>

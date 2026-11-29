@@ -39,10 +39,14 @@ async function* streamPiFileEntries( filePath: string ): AsyncGenerator< Session
 	}
 }
 
-export async function readPiFileEntries( filePath: string ): Promise< SessionEntry[] > {
+export async function readPiFileEntries(
+	filePath: string,
+	signal?: AbortSignal
+): Promise< SessionEntry[] > {
 	const entries: SessionEntry[] = [];
 	try {
 		for await ( const entry of streamPiFileEntries( filePath ) ) {
+			signal?.throwIfAborted();
 			entries.push( entry );
 		}
 	} catch ( error ) {

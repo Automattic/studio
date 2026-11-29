@@ -116,6 +116,8 @@ export function ProviderConnectDialog( {
 									: __(
 											'Open the sign-in page in your browser. Make sure the codes match, then approve the connection.'
 									  )
+								: provider === 'openai'
+								? __( 'Sign in to ChatGPT in your browser, then return to Studio.' )
 								: __( 'Approve the connection in your browser.' ) }
 						</DialogDescription>
 					) : null }

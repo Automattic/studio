@@ -52,19 +52,19 @@ function SidebarContents( {
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
-		<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
-			<Menu.CollisionPaddingContext.Provider
-				value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
-			>
-				<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
-			</Menu.CollisionPaddingContext.Provider>
-			<div className={ styles.sidebarFooter }>
-				<div className={ styles.sidebarFooterControls }>
-					{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
-					<UserMenu />
-				</div>
+		<>
+			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
+				<Menu.CollisionPaddingContext.Provider
+					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
+				>
+					<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
+				</Menu.CollisionPaddingContext.Provider>
 			</div>
-		</div>
+			<div className={ styles.sidebarFooter } inert={ ! active }>
+				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
+				<UserMenu />
+			</div>
+		</>
 	);
 }
 

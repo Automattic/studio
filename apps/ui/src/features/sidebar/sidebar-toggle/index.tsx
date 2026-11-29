@@ -15,14 +15,14 @@ function SidebarToggle() {
 	const collapsed = ! useSidebarOpen();
 	const toggleSidebar = useToggleSidebar();
 	const hover = useSidebarHover();
-	const label = collapsed || hover.peek ? __( 'Show sidebar' ) : __( 'Hide sidebar' );
+	const label = collapsed ? __( 'Show sidebar' ) : __( 'Hide sidebar' );
 	const control = (
 		<Button
 			variant="ghost"
 			highlightOnToggle={ false }
 			size="icon-sm"
 			aria-label={ label }
-			aria-expanded={ ! collapsed || hover.peek }
+			aria-expanded={ ! collapsed }
 			data-sidebar-toggle
 			onClick={ toggleSidebar }
 		>

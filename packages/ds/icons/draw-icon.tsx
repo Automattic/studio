@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, type ComponentProps, type Ref } from 'react';
 import { useReducedMotion } from '../hooks';
 import { getMotionDuration } from '../theme';
+import { StrokeIcon } from './stroke-icon';
 
 const DRAW_PATH =
 	'M3 8.5C8 3.5 15 1 17.5 4C20 7 4.5 16 7 18.25C9.5 20.5 17.25 9.5 20 11.75C22.25 13.75 13.5 19 16.5 20.5C18 21.25 20 19.25 21 18';
@@ -50,8 +51,10 @@ export function DrawIcon( {
 			const duration = getMotionDuration( 'reveal' ) * 1.5;
 			if ( ! duration ) return;
 			animations.current.forEach( ( animation ) => animation.cancel() );
-			const length = rest.getTotalLength();
-			const distance = line.getTotalLength();
+			// Non-scaling strokes measure dash lengths in viewport pixels.
+			const scale = line.getCTM()?.a ?? 1;
+			const length = rest.getTotalLength() * scale;
+			const distance = line.getTotalLength() * scale;
 			// The full-route gap keeps a single fixed-length stroke visible.
 			line.setAttribute( 'stroke-dasharray', `${ length } ${ distance }` );
 			const options = { duration, easing: 'ease' };
@@ -70,32 +73,9 @@ export function DrawIcon( {
 		},
 	} ) );
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			overflow="visible"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path
-				ref={ still }
-				d={ DRAW_PATH }
-				stroke="currentColor"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-			<path
-				ref={ moving }
-				d={ TRAVEL_PATH }
-				opacity="0"
-				stroke="currentColor"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-		</svg>
+		<StrokeIcon overflow="visible" { ...props }>
+			<path vectorEffect="non-scaling-stroke" ref={ still } d={ DRAW_PATH } />
+			<path vectorEffect="non-scaling-stroke" ref={ moving } d={ TRAVEL_PATH } opacity="0" />
+		</StrokeIcon>
 	);
 }

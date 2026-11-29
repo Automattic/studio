@@ -688,16 +688,12 @@
 	gap: 6px;
 }
 
-/* Black stop button with a light square, matching the
-   real composer's busy state; shown alongside the send button. */
 .stopButton {
 	display: grid;
 	place-items: center;
 	width: 22px;
 	height: 22px;
 	border-radius: 999px;
-	background: var( --foreground );
-	color: var( --chrome );
 }
 
 .stopGlyph {
@@ -738,9 +734,10 @@
 	height: 15px;
 }
 
+.stopButton,
 .sendButtonActive {
-	background: var( --accent-text );
-	color: #fff;
+	background: var( --accent );
+	color: var( --accent-foreground );
 }
 
 @keyframes chatCaretBlink {

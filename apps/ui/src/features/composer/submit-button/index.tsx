@@ -17,7 +17,7 @@ export function SendButton( {
 } ) {
 	return (
 		<IconButton
-			variant={ feedback ? 'destructive' : 'default' }
+			variant={ feedback ? 'destructive' : 'accent' }
 			size="icon"
 			shape="round"
 			onClick={ onSend }
@@ -40,7 +40,7 @@ export function StartButton( {
 } ) {
 	return (
 		<IconButton
-			variant="default"
+			variant="accent"
 			size="icon"
 			shape="round"
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
@@ -62,7 +62,7 @@ export function StopButton( {
 } ) {
 	return (
 		<IconButton
-			variant="default"
+			variant="accent"
 			size="icon"
 			shape="round"
 			className={ styles.stopButton }

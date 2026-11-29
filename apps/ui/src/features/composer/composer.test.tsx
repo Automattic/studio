@@ -221,7 +221,7 @@ describe( 'Chat composer', () => {
 		expect( input ).toHaveValue( 'New draft written while waiting' );
 		expect( screen.getByText( 'first.txt' ) ).toBeVisible();
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
-		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'default' ), {
+		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
 			timeout: 2000,
 		} );
 	} );

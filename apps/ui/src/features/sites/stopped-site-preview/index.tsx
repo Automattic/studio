@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { IconButton, Menu } from '@studio/ds';
 import { PlayIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
@@ -37,13 +38,14 @@ function SiteActionsContextMenu( {
 	disabled: boolean;
 	children: ReactElement;
 } ) {
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	const actions = useSiteActions( site );
 	return (
 		<>
-			<Menu.ContextMenuRoot disabled={ disabled }>
+			<Menu.ContextMenuRoot disabled={ disabled } open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.ContextMenuTrigger render={ children } />
 				<Menu.ContextPopup { ...actions.shortcuts }>
-					<SiteMenuItems actions={ actions } />
+					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } />
 				</Menu.ContextPopup>
 			</Menu.ContextMenuRoot>
 			{ actions.dialogs }

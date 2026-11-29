@@ -8,10 +8,10 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { PlusIcon, XIcon } from '@studio/ds/icons';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { X } from 'lucide-react';
+
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
@@ -223,7 +223,7 @@ export function PreviewTabs( {
 					onClickCapture={ reorder.onClickCapture }
 					onDragStart={ ( event ) => event.preventDefault() }
 				>
-					{ workspace.tabs.map( ( tab, index ) => {
+					{ workspace.tabs.map( ( tab ) => {
 						const realm = tab.path === null ? 'frontend' : getPreviewRealm( tab.path );
 						const { Icon } = getSiteTool( realm );
 						const destination = realm === 'email' ? fileManager : browser;
@@ -273,7 +273,7 @@ export function PreviewTabs( {
 												size="icon-2xs"
 												className={ styles.close }
 												data-tab-close
-												icon={ <XIcon width={ 14 } height={ 14 } /> }
+												icon={ <XIcon width={ 12 } height={ 12 } /> }
 												label={ sprintf( __( 'Close %s' ), getTabTitle( tab, siteName ) ) }
 												onClick={ () => closeTabs( [ tab.id ] ) }
 												tooltip={ false }
@@ -286,17 +286,9 @@ export function PreviewTabs( {
 										<PlusIcon />
 										{ __( 'New tab' ) }
 									</Menu.Item>
-									<Menu.Item
-										disabled={ busy || tab.path === null || realm === 'design' }
-										onClick={ realm === 'email' ? openEmailFolder : () => openInBrowser( tab ) }
-									>
-										{ destination.logo }
-										{ /* translators: %s: the browser or system file manager name. */ }
-										{ sprintf( __( 'Open in %s' ), destination.label ) }
-									</Menu.Item>
-									<Menu.Separator />
+									{ workspace.tabs.length > 1 && <Menu.Separator /> }
 									<Menu.Item onClick={ () => closeTabs( [ tab.id ] ) }>
-										<X />
+										<XIcon />
 										{ __( 'Close tab' ) }
 									</Menu.Item>
 									{ workspace.tabs.length > 1 && (
@@ -309,28 +301,27 @@ export function PreviewTabs( {
 												)
 											}
 										>
-											<X />
-											{ __( 'Close other tabs' ) }
+											<XIcon />
+											{ _n( 'Close other tab', 'Close other tabs', workspace.tabs.length - 1 ) }
 										</Menu.Item>
 									) }
-									{ index > 0 && index < workspace.tabs.length - 1 && (
-										<Menu.Item
-											onClick={ () =>
-												closeTabs( workspace.tabs.slice( index + 1 ).map( ( other ) => other.id ) )
-											}
-										>
-											<X />
-											{ __( 'Close tabs to the right' ) }
-										</Menu.Item>
-									) }
-									{ workspace.tabs.length > 1 && (
+									{ workspace.tabs.length > 2 && (
 										<Menu.Item
 											onClick={ () => closeTabs( workspace.tabs.map( ( other ) => other.id ) ) }
 										>
-											<X />
+											<XIcon />
 											{ __( 'Close all tabs' ) }
 										</Menu.Item>
 									) }
+									<Menu.Separator />
+									<Menu.Item
+										disabled={ busy || tab.path === null || realm === 'design' }
+										onClick={ realm === 'email' ? openEmailFolder : () => openInBrowser( tab ) }
+									>
+										{ destination.logo }
+										{ /* translators: %s: the browser or system file manager name. */ }
+										{ sprintf( __( 'Open in %s' ), destination.label ) }
+									</Menu.Item>
 								</Menu.ContextPopup>
 							</Menu.ContextMenuRoot>
 						);

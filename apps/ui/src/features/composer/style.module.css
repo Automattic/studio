@@ -57,10 +57,6 @@
 	padding: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
 }
 
-.edgeAction {
-	--radius-button: var( --radius-composer-action );
-}
-
 .leftActions,
 .rightActions {
 	display: flex;
@@ -90,4 +86,20 @@
 
 .flyoutChevron:dir( rtl ) {
 	rotate: 90deg;
+}
+
+.replyContext {
+	max-width: none;
+	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
+	padding-inline-end: var( --space-8 );
+}
+.replyText {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	flex: 1;
+	min-width: 0;
+}
+.replyRemove {
+	opacity: 1;
+	transform: none;
+	pointer-events: auto;
 }

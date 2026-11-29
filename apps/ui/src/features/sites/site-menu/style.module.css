@@ -17,6 +17,18 @@
 	min-width: 180px;
 }
 
+.externalIndicator {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+}
+
+.stopLabel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	inset-inline-end: var( --control-size );
+}
+
 .databaseReason {
 	max-width: 260px;
 	margin: var( --space-2 ) var( --space-3 );

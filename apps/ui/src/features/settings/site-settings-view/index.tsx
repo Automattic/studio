@@ -334,7 +334,7 @@ export function SiteSettingsForm( {
 			{ ( control ) => (
 				<SiteSelect
 					{ ...control }
-					size="default"
+					size="sm"
 					aria-label={ title }
 					value={
 						key === 'wpVersion' && data[ key ] === '' ? AUTO_UPDATE_SELECT_VALUE : data[ key ]
@@ -358,7 +358,7 @@ export function SiteSettingsForm( {
 		</SettingsRow>
 	);
 	const copyButton = ( key: TextKey, label: string ) => (
-		<CopyButton text={ data[ key ] } label={ label } size="icon" />
+		<CopyButton text={ data[ key ] } label={ label } size="icon-sm" />
 	);
 
 	const resolvedPhpVersion = getClosestSupportedPhpVersion( data.phpVersion ) ?? data.phpVersion;
@@ -554,7 +554,7 @@ export function SiteSettingsForm( {
 							{ __( 'Write PHP errors to wp-content/debug.log.' ) }
 							{ logExists ? (
 								<span className={ styles.debugLogAction }>
-									<Button variant="outline" size="default" onClick={ handleOpenLog }>
+									<Button variant="outline" size="sm" onClick={ handleOpenLog }>
 										{ __( 'Open log file' ) }
 									</Button>
 								</span>

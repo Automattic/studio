@@ -83,8 +83,17 @@ it( 'copies only through the completed turn, keeps the source unchanged and owns
 	expect( text ).toContain( 'Good food. Familiar faces.' );
 	expect( text ).not.toContain( 'This later turn stays out.' );
 	expect( text ).toContain( 'studio.branch_origin' );
-	expect( text ).toContain( branched.filePath.slice( 0, -6 ) + '.screenshots/header.png' );
-	expect( text ).not.toContain( stem + '.screenshots/header.png' );
+	expect(
+		loaded.entries.find(
+			( entry ) => entry.type === 'custom' && entry.customType === 'studio.chat_artifact'
+		)
+	).toMatchObject( {
+		data: {
+			widgets: [
+				{ type: 'image', path: branched.filePath.slice( 0, -6 ) + '.screenshots/header.png' },
+			],
+		},
+	} );
 	const manager = SessionManager.open( branched.filePath );
 	expect( manager.getHeader()?.parentSession ).toBe( source.filePath );
 	expect( manager.buildSessionContext().messages ).toEqual( [

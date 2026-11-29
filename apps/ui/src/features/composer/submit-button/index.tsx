@@ -17,9 +17,9 @@ export function SendButton( {
 } ) {
 	return (
 		<IconButton
-			variant={ feedback ? 'destructive' : 'accent' }
+			variant={ feedback ? 'destructive' : 'default' }
 			size="icon"
-			className={ styles.edgeAction }
+			shape="round"
 			onClick={ onSend }
 			disabled={ ! canSend }
 			label={ label }
@@ -40,9 +40,9 @@ export function StartButton( {
 } ) {
 	return (
 		<IconButton
-			variant="accent"
+			variant="default"
 			size="icon"
-			className={ styles.edgeAction }
+			shape="round"
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
 			icon={ <PlayIcon filled /> }
 			loading={ isStarting }
@@ -62,8 +62,9 @@ export function StopButton( {
 } ) {
 	return (
 		<IconButton
-			variant="accent"
+			variant="default"
 			size="icon"
+			shape="round"
 			className={ styles.stopButton }
 			onClick={ onStop }
 			label={ isInterrupting ? __( 'Force stop' ) : __( 'Stop response' ) }

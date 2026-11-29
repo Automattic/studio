@@ -57,10 +57,6 @@
 	padding: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
 }
 
-.edgeAction {
-	--radius-button: var( --radius-composer-action );
-}
-
 .leftActions,
 .rightActions {
 	display: flex;

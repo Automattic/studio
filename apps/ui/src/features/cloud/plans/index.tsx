@@ -1,5 +1,6 @@
+import { CheckIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
+
 import styles from '../style.module.css';
 
 // Studio Cloud's plans, sold as WordPress.com products: `studio-<tier>-<period>`.

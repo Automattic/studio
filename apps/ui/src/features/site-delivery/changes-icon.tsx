@@ -1,7 +1,11 @@
-export function ChangesIcon() {
+import { StrokeIcon } from '@studio/ds/icons';
+import type { ComponentProps } from 'react';
+
+export function ChangesIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-			<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<circle cx="12" cy="12" r="10" vectorEffect="non-scaling-stroke" />
+			<path vectorEffect="non-scaling-stroke" d="M12 8V12L14.5 14.5" />
+		</StrokeIcon>
 	);
 }

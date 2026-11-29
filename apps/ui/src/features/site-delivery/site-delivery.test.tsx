@@ -1399,7 +1399,7 @@ it( 'keeps checklist choices live in the confirmation and publishes the selectio
 	);
 	const everything = screen.getByRole( 'checkbox', { name: 'Everything' } );
 	expect( everything ).toBePartiallyChecked();
-	expect( everything.querySelector( '.lucide-minus' ) ).toBeInTheDocument();
+	expect( everything.querySelector( '[data-icon="minus"]' ) ).toBeInTheDocument();
 	await actions.click( everything );
 	for ( const checkbox of screen.getAllByRole( 'checkbox' ) ) expect( checkbox ).toBeChecked();
 	expect( everything ).toHaveAttribute( 'aria-disabled', 'true' );

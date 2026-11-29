@@ -1,6 +1,7 @@
+import { ChevronLeftIcon } from '@studio/ds/icons';
 import { Button, Popover } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { ChevronLeftIcon } from 'lucide-react';
+
 import styles from './site-delivery-step.module.css';
 import type { ReactNode, Ref } from 'react';
 

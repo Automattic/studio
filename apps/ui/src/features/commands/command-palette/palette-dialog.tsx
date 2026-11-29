@@ -1,3 +1,4 @@
+import { SearchIcon } from '@studio/ds/icons';
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -9,7 +10,7 @@ import {
 	handleCommandKey,
 } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
+
 import { useId, useState } from 'react';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
 import styles from './style.module.css';

@@ -22,12 +22,12 @@ import {
 	Spinner,
 	Textarea,
 } from '@studio/ds';
-import { ExternalLinkIcon, PlusIcon } from '@studio/ds/icons';
+import { CheckIcon, ExternalLinkIcon, PlusIcon } from '@studio/ds/icons';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
+
 import { useId, useMemo, useState } from 'react';
 import { errorMessage } from '@/data/app-messages';
 import { useConnector } from '@/data/core';

@@ -1,6 +1,7 @@
 import '@studio/ds/theme/tokens.css';
 import '@studio/ds/theme/base.css';
 import '@/index.css';
+import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -61,9 +62,11 @@ const connector = createInMemoryConnector(
 						source: 'steer' as const,
 						text: payload.displayMessage ?? payload.prompt,
 						inputId: id,
+						reply: payload.reply,
+						attachments: buildChatAttachmentSummaries( payload.images, payload.files ),
 						visualAnnotations: payload.visualAnnotations,
 					};
-					connector.state.sessions[ 0 ].entries.push( {
+					appendEntries( {
 						...atNow( promptEntry( prompt.text ) ),
 						data: prompt,
 					} as SessionEntry );
@@ -81,17 +84,19 @@ const connector = createInMemoryConnector(
 				throw new Error( 'The connection was interrupted. Your message is still queued.' );
 			const runId = crypto.randomUUID();
 			activeRun = runId;
-			connector.state.sessions[ 0 ].entries.push( {
+			appendEntries( {
 				...atNow( promptEntry( options?.displayMessage ?? prompt ) ),
 				data: {
 					source: 'prompt',
 					text: options?.displayMessage ?? prompt,
 					inputId: options?.turnId,
 					reply: options?.reply,
+					attachments: buildChatAttachmentSummaries( options?.images, options?.files ),
+					visualAnnotations: options?.visualAnnotations,
 				},
 			} as SessionEntry );
 			setTimeout( () => {
-				connector.state.sessions[ 0 ].entries.push(
+				appendEntries(
 					atNow( assistantTextEntry( 'I’ll use that direction.' ) ),
 					atNow( turnClosedEntry( 'success' ) )
 				);
@@ -107,6 +112,11 @@ const connector = createInMemoryConnector(
 		},
 	}
 );
+
+function appendEntries( ...entries: SessionEntry[] ) {
+	const session = connector.state.sessions[ 0 ];
+	connector.state.sessions[ 0 ] = { ...session, entries: [ ...session.entries, ...entries ] };
+}
 
 function SeedQueue() {
 	const run = useAgentRun( summary.id );

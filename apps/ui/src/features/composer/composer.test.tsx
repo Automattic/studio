@@ -599,6 +599,18 @@ describe( 'Chat composer', () => {
 		expect( interrupt ).toHaveBeenCalledOnce();
 	} );
 
+	it( 'queues modified Enter when steering is unavailable', async () => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
+		const { input, onSend } = await setup( { busy: true } );
+		fireEvent.change( input, { target: { value: 'Wait for the current task' } } );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend ).toHaveBeenCalledWith( 'Wait for the current task', {
+			images: [],
+			files: [],
+		} );
+	} );
+
 	it( 'keeps force stop available with an empty input', async () => {
 		const { input, onSend } = await setup( { busy: true, isInterrupting: true } );
 		fireEvent.change( input, { target: { value: '   ' } } );
@@ -808,12 +820,18 @@ describe( 'Annotation attachments in the composer', () => {
 	);
 
 	it( 'answers the active question while preserving annotations for the next message', async () => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 		saveComposerDraft( 'test', { text: 'Keep my message', attachments: [] } );
 		stageNote( 'Make the heading shorter' );
 		const onAnswer = vi.fn();
-		const { input, onSend } = await setup( { busy: true, onAnswer, annotationSiteId: SITE } );
+		const { input, onSend } = await setup( {
+			busy: true,
+			steeringAvailable: true,
+			onAnswer,
+			annotationSiteId: SITE,
+		} );
 		fireEvent.change( input, { target: { value: 'The page title' } } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 		await waitFor( () => expect( onAnswer ).toHaveBeenCalledWith( 'The page title' ) );
 		expect( onSend ).not.toHaveBeenCalled();
 		expect( input ).toHaveValue( '' );
@@ -1188,6 +1206,8 @@ describe( 'Composer as a form field', () => {
 		expect( input ).toHaveAttribute( 'placeholder', 'Describe the site' );
 		fireEvent.change( input, { target: { value: 'A bright ceramics portfolio' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
+		fireEvent.keyDown( input, { key: 'Enter', ctrlKey: true } );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 		expect( onSend ).not.toHaveBeenCalled();
 
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {

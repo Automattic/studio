@@ -950,58 +950,95 @@ describe( 'AiChatUI.showTurnStats', () => {
 } );
 
 describe( 'terminal message queue', () => {
-	it( 'queues Enter submissions and only steers through an explicit queue action', async () => {
-		const ui = new AiChatUI();
-		const state = ui as unknown as {
-			_inAgentTurn: boolean;
-			editor: {
-				setText: ( text: string ) => void;
-				getText: () => string;
-				handleInput: ( input: string ) => void;
-				render: ( width: number ) => string[];
+	it.each( [ 'queue menu', 'Ctrl+Enter' ] )(
+		'queues Enter submissions and steers via %s',
+		async ( method ) => {
+			const ui = new AiChatUI();
+			const state = ui as unknown as {
+				_inAgentTurn: boolean;
+				editorVisible: boolean;
+				editingQueue?: string;
+				queueDraft: string;
+				editor: {
+					setText: ( text: string ) => void;
+					getText: () => string;
+					handleInput: ( input: string ) => void;
+					render: ( width: number ) => string[];
+				};
+				queuedPrompts: Array< { id: string; prompt: string; reply?: unknown; pending?: boolean } >;
+				renderQueuedContainer: () => void;
+				updateHints: () => void;
+				tui: {
+					requestRender: () => void;
+					inputListeners: Set< ( data: string ) => unknown >;
+				};
 			};
-			queuedPrompts: Array< { id: string; prompt: string; reply?: unknown; pending?: boolean } >;
-			renderQueuedContainer: () => void;
-			updateHints: () => void;
-			tui: { requestRender: () => void };
-		};
-		state._inAgentTurn = true;
-		state.renderQueuedContainer = vi.fn();
-		state.tui.requestRender = vi.fn();
-		const reply = { sessionId: 'chat', entryId: 'source', excerpt: 'Earlier message' };
-		ui.setReply( reply );
-		let acknowledge!: ( delivered: boolean ) => void;
-		ui.onSteer = vi.fn( () => new Promise< boolean >( ( resolve ) => ( acknowledge = resolve ) ) );
+			state._inAgentTurn = true;
+			state.editorVisible = true;
+			state.renderQueuedContainer = vi.fn();
+			state.tui.requestRender = vi.fn();
+			const reply = { sessionId: 'chat', entryId: 'source', excerpt: 'Earlier message' };
+			ui.setReply( reply );
+			let acknowledge!: ( delivered: boolean ) => void;
+			ui.onSteer = vi.fn(
+				() => new Promise< boolean >( ( resolve ) => ( acknowledge = resolve ) )
+			);
 
-		state.editor.setText( 'A correction' );
-		state.editor.handleInput( '\r' );
+			state.editor.setText( 'A correction' );
+			state.editor.handleInput( '\r' );
 
-		expect( ui.onSteer ).not.toHaveBeenCalled();
-		expect( state.queuedPrompts ).toEqual( [
-			{ id: expect.any( String ), prompt: 'A correction', reply },
-		] );
-		expect( state.editor.getText() ).toBe( '' );
-		state.updateHints();
-		const editorText = stripAnsi( state.editor.render( 120 ).join( '\n' ) );
-		expect( editorText ).toContain( 'enter queue' );
-		expect( editorText ).toContain( '/queue manage' );
-		const item = state.queuedPrompts[ 0 ];
-		vi.spyOn( ui, 'chooseReply' )
-			.mockResolvedValueOnce( '1. A correction' )
-			.mockResolvedValueOnce( 'Steer' );
-
-		state.editor.setText( '/queue' );
-		state.editor.handleInput( '\r' );
-		await vi.waitFor( () => {
-			expect( ui.onSteer ).toHaveBeenCalledWith( item.id, {
-				prompt: 'A correction',
-				reply,
+			expect( ui.onSteer ).not.toHaveBeenCalled();
+			expect( state.queuedPrompts ).toEqual( [
+				{ id: expect.any( String ), prompt: 'A correction', reply },
+			] );
+			expect( state.editor.getText() ).toBe( '' );
+			state.updateHints();
+			const editorText = stripAnsi( state.editor.render( 120 ).join( '\n' ) );
+			expect( editorText ).toContain( 'enter queue' );
+			expect( editorText ).toContain( 'ctrl+enter steer' );
+			expect( editorText ).toContain( '/queue manage' );
+			const item = state.queuedPrompts[ 0 ];
+			if ( method === 'queue menu' ) {
+				vi.spyOn( ui, 'chooseReply' )
+					.mockResolvedValueOnce( '1. A correction' )
+					.mockResolvedValueOnce( 'Steer' );
+				state.editor.setText( '/queue' );
+				state.editor.handleInput( '\r' );
+			} else {
+				ui.setReply( reply );
+				state.editor.setText( 'A correction' );
+				for ( const listener of state.tui.inputListeners ) listener( '\x1b[13;5u' );
+			}
+			const sent = state.queuedPrompts.at( -1 )!;
+			await vi.waitFor( () => {
+				expect( ui.onSteer ).toHaveBeenCalledWith( sent.id, {
+					prompt: 'A correction',
+					reply,
+				} );
 			} );
-		} );
-		expect( state.queuedPrompts ).toEqual( [ { ...item, pending: true } ] );
-		acknowledge( true );
-		await vi.waitFor( () => expect( state.queuedPrompts ).toEqual( [] ) );
-	} );
+			expect( sent.pending ).toBe( true );
+			acknowledge( true );
+			await vi.waitFor( () =>
+				expect( state.queuedPrompts ).toEqual( method === 'queue menu' ? [] : [ item ] )
+			);
+			if ( method === 'Ctrl+Enter' ) {
+				state.editingQueue = item.id;
+				state.queueDraft = 'Keep my draft';
+				state.editor.setText( 'Revised queued message' );
+				for ( const listener of state.tui.inputListeners ) listener( '\x1b[13;5u' );
+				expect( item.prompt ).toBe( 'Revised queued message' );
+				expect( state.editor.getText() ).toBe( 'Keep my draft' );
+				expect( ui.onSteer ).toHaveBeenCalledOnce();
+				state._inAgentTurn = false;
+				state.queuedPrompts = [];
+				const next = ui.waitForInput();
+				state.editor.setText( 'An idle request' );
+				for ( const listener of state.tui.inputListeners ) listener( '\x1b[13;5u' );
+				await expect( next ).resolves.toBe( 'An idle request' );
+				expect( state.editor.getText() ).toBe( '' );
+			}
+		}
+	);
 
 	it( 'keeps explicit queued work separate from steering and holds it until Resume', async () => {
 		const ui = Object.create( AiChatUI.prototype ) as {

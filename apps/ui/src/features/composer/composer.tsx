@@ -16,6 +16,7 @@ import { useSubmitFeedback } from '@studio/ds/hooks';
 import { GlobeIcon, PlusIcon, PlayIcon, ReplyIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
+import { isAppleOS } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
 import {
 	forwardRef,
@@ -69,7 +70,7 @@ import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { AiCreditsPurchaseDialog } from '@/features/credits';
-import { isImeComposing } from '@/lib/keyboard';
+import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { AiModelId, SessionEntry, StudioVisualAnnotationSummary } from '@/data/core';
 import type { ComposerAttachment, ComposerSendAttachments } from '@/data/use-composer-attachments';
@@ -93,11 +94,13 @@ export function ComposerSkeleton() {
 
 interface ComposerProps {
 	busy: boolean;
+	steeringAvailable?: boolean;
 	isInterrupting?: boolean;
 	model: AiModelId;
 	onSend: (
 		prompt: string,
 		options?: ComposerSendAttachments & {
+			delivery?: 'steer';
 			displayMessage?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			visualAnnotations?: StudioVisualAnnotationSummary[];
@@ -157,6 +160,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		steeringAvailable = false,
 		isInterrupting = false,
 		model,
 		onSend,
@@ -456,105 +460,114 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! resolveSkillFromPrompt( value )
 			? onAnswer
 			: undefined;
-	// Notes wait for the agent to finish: they point at the page as it is now.
 	const hasContent =
 		value.trim().length > 0 || hasAttachments || ( ! draftEdit.editing && stagedNotes.length > 0 );
+	const canSteerDraft =
+		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
 
-	const send = useCallback( async () => {
-		const trimmed = value.trim();
-		// Read at send time: the preview may have staged notes a moment ago.
-		const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
-		if ( sending || ( ! trimmed && attachments.length === 0 && sentNotes.length === 0 ) ) {
-			return;
-		}
-		if ( ! draftEdit.editing && ( blockingNotice || isOutOfCredits ) ) {
-			shake();
-			return;
-		}
-		if ( answerQuestion && trimmed ) {
-			setValue( '' );
-			answerQuestion( trimmed );
-			return;
-		}
-		let submission;
-		try {
-			submission = composerSubmission( trimmed, attachments, sentNotes );
-		} catch ( error ) {
-			setValidationError( {
-				message: ( error as Error ).message.replace( /\.$/, '' ),
-				value,
-				model,
-				attachments,
-				notes: stagedNotes,
-			} );
-			return;
-		}
-		if ( submission.options.images?.length && supportsImages === false ) {
-			setValidationError( {
-				message: __( 'Choose a model that supports images before sending these attachments' ),
-				value,
-				model,
-				attachments,
-				notes: stagedNotes,
-			} );
-			return;
-		}
-		if ( draftEdit.editing ) {
+	const send = useCallback(
+		async ( delivery?: 'steer' ) => {
+			const trimmed = value.trim();
+			// Read at send time: the preview may have staged notes a moment ago.
+			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
+			if ( sending || ( ! trimmed && attachments.length === 0 && sentNotes.length === 0 ) ) {
+				return;
+			}
+			if ( ! draftEdit.editing && ( blockingNotice || isOutOfCredits ) ) {
+				shake();
+				return;
+			}
+			if ( answerQuestion && trimmed ) {
+				setValue( '' );
+				answerQuestion( trimmed );
+				return;
+			}
+			let submission;
+			try {
+				submission = composerSubmission( trimmed, attachments, sentNotes );
+			} catch ( error ) {
+				setValidationError( {
+					message: ( error as Error ).message.replace( /\.$/, '' ),
+					value,
+					model,
+					attachments,
+					notes: stagedNotes,
+				} );
+				return;
+			}
+			if ( submission.options.images?.length && supportsImages === false ) {
+				setValidationError( {
+					message: __( 'Choose a model that supports images before sending these attachments' ),
+					value,
+					model,
+					attachments,
+					notes: stagedNotes,
+				} );
+				return;
+			}
+			if ( draftEdit.editing ) {
+				setValidationError( null );
+				finishDraftEdit( true );
+				return;
+			}
+			// Cleared up front so a composer remounted before the send is accepted
+			// doesn't bring the sent draft back; a failed send restores it.
 			setValidationError( null );
-			finishDraftEdit( true );
-			return;
-		}
-		// Cleared up front so a composer remounted before the send is accepted
-		// doesn't bring the sent draft back; a failed send restores it.
-		setValidationError( null );
-		setValue( '' );
-		restoreAttachments( [] );
-		setReply( undefined );
-		setSending( true );
-		try {
-			await onSend( submission.prompt, { ...submission.options, ...( reply ? { reply } : {} ) } );
-		} catch {
-			// The parent reports the failure in a toast. Keep the draft even if
-			// its site was closed while the request was pending.
-			const currentDraft = getComposerDraft( draftKey );
-			saveComposerDraft( draftKey, {
-				text: currentDraft.text || value,
-				attachments: [ ...attachments, ...currentDraft.attachments ],
-				reply: currentDraft.reply ?? reply,
-			} );
-			setValue( ( current ) => current || value );
-			restoreAttachments( ( current ) => [ ...attachments, ...current ] );
-			setReply( ( current ) => current ?? reply );
-			shake();
-			return;
-		} finally {
-			setSending( false );
-		}
-		if ( annotationSiteId && sentNotes.length ) {
-			removeAnnotations(
-				annotationSiteId,
-				sentNotes.map( ( note ) => note.id )
-			);
-		}
-	}, [
-		value,
-		draftKey,
-		sending,
-		attachments,
-		blockingNotice,
-		isOutOfCredits,
-		shake,
-		answerQuestion,
-		onSend,
-		reply,
-		restoreAttachments,
-		annotationSiteId,
-		model,
-		supportsImages,
-		stagedNotes,
-		draftEdit,
-		finishDraftEdit,
-	] );
+			setValue( '' );
+			restoreAttachments( [] );
+			setReply( undefined );
+			setSending( true );
+			try {
+				await onSend( submission.prompt, {
+					...submission.options,
+					...( reply ? { reply } : {} ),
+					...( delivery === 'steer' && canSteerDraft ? { delivery } : {} ),
+				} );
+			} catch {
+				// The parent reports the failure in a toast. Keep the draft even if
+				// its site was closed while the request was pending.
+				const currentDraft = getComposerDraft( draftKey );
+				saveComposerDraft( draftKey, {
+					text: currentDraft.text || value,
+					attachments: [ ...attachments, ...currentDraft.attachments ],
+					reply: currentDraft.reply ?? reply,
+				} );
+				setValue( ( current ) => current || value );
+				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
+				setReply( ( current ) => current ?? reply );
+				shake();
+				return;
+			} finally {
+				setSending( false );
+			}
+			if ( annotationSiteId && sentNotes.length ) {
+				removeAnnotations(
+					annotationSiteId,
+					sentNotes.map( ( note ) => note.id )
+				);
+			}
+		},
+		[
+			value,
+			draftKey,
+			sending,
+			attachments,
+			blockingNotice,
+			isOutOfCredits,
+			shake,
+			answerQuestion,
+			onSend,
+			canSteerDraft,
+			reply,
+			restoreAttachments,
+			annotationSiteId,
+			model,
+			supportsImages,
+			stagedNotes,
+			draftEdit,
+			finishDraftEdit,
+		]
+	);
 
 	useComposerHandle( ref, {
 		editDraft( edit ) {
@@ -652,6 +665,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							ref={ textareaRef }
 							className={ clsx( styles.input, placeholderBusy && styles.inputShimmering ) }
 							placeholder={ placeholder }
+							aria-keyshortcuts={
+								canSteerDraft ? ( isAppleOS() ? 'Meta+Enter' : 'Control+Enter' ) : undefined
+							}
 							aria-label={
 								ariaLabel ??
 								( answerQuestion
@@ -710,7 +726,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								}
 								if ( ! isField && event.key === 'Enter' && ! event.shiftKey ) {
 									event.preventDefault();
-									void send();
+									void send(
+										canSteerDraft && isShortcut( event.nativeEvent, 'Enter' ) ? 'steer' : undefined
+									);
 								}
 							} }
 							rows={ 1 }
@@ -790,6 +808,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							) : queueMessage ? (
 								<QueueButton
 									canSend={ canSend }
+									steeringAvailable={ canSteerDraft }
 									feedback={ submitFeedback }
 									onSend={ () => void send() }
 								/>

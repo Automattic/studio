@@ -78,6 +78,13 @@ const SITE_PICKER_TAB_LOCAL = 'local' as const;
 const SITE_PICKER_TAB_REMOTE = 'remote' as const;
 type SitePickerTab = typeof SITE_PICKER_TAB_LOCAL | typeof SITE_PICKER_TAB_REMOTE;
 
+type QueuedTerminalPrompt = {
+	id: string;
+	prompt: string;
+	reply?: ReplyReference;
+	pending?: boolean;
+};
+
 const sitePickerTheme: SelectListTheme = {
 	selectedPrefix: ( text ) => theme.fg( 'accent', text ),
 	selectedText: ( text ) => theme.bold( text ),
@@ -256,12 +263,7 @@ export class AiChatUI implements AiOutputAdapter {
 	private loader: Loader;
 	private messages: Container;
 	private queuedContainer: Container;
-	private queuedPrompts: Array< {
-		id: string;
-		prompt: string;
-		reply?: ReplyReference;
-		pending?: boolean;
-	} > = [];
+	private queuedPrompts: QueuedTerminalPrompt[] = [];
 	private queuePaused = false;
 	private reply: ReplyReference | undefined;
 	private editingQueue: string | undefined;
@@ -458,48 +460,7 @@ export class AiChatUI implements AiOutputAdapter {
 			new DescriptionAwareAutocompleteProvider( getActiveSlashCommands(), process.cwd() )
 		);
 
-		this.editor.onSubmit = async ( text ) => {
-			const trimmed = text.trim();
-			if ( ! trimmed ) {
-				return;
-			}
-			this.editor.addToHistory( trimmed );
-			if ( this.editingQueue ) {
-				const item = this.queuedPrompts.find( ( item ) => item.id === this.editingQueue );
-				if ( item ) item.prompt = trimmed;
-				this.editingQueue = undefined;
-				this.editor.setText( this.queueDraft );
-				this.dispatchQueuedPrompt();
-				this.renderQueuedContainer();
-				return;
-			}
-			try {
-				if ( /^\/queue(?:\s|$)/.test( trimmed ) ) {
-					await this.manageQueue( trimmed );
-					return;
-				}
-			} catch ( error ) {
-				this.showError( String( error ) );
-				this.showEditor();
-				return;
-			}
-			if ( this.submitResolve ) {
-				const resolve = this.submitResolve;
-				this.submitResolve = null;
-				resolve( trimmed );
-				return;
-			}
-			if ( this._inAgentTurn ) {
-				this.queuedPrompts.push( {
-					id: crypto.randomUUID(),
-					prompt: trimmed,
-					reply: this.reply,
-				} );
-				this.reply = undefined;
-				this.editor.setText( '' );
-				this.renderQueuedContainer();
-			}
-		};
+		this.editor.onSubmit = ( text ) => this.submitPrompt( text );
 		// Ctrl+C to exit, Escape to interrupt/close picker, arrow keys for picker
 		this.tui.addInputListener( ( data ) => {
 			// Ignore key release events (Kitty protocol sends press + release)
@@ -509,6 +470,17 @@ export class AiChatUI implements AiOutputAdapter {
 			if ( matchesKey( data, 'ctrl+c' ) ) {
 				this.stop();
 				process.exit( 0 );
+			}
+			if (
+				matchesKey( data, 'ctrl+enter' ) &&
+				this.editorVisible &&
+				! this.optionPickerSelectList &&
+				! this.sitePickerVisible
+			) {
+				const text = this.editor.getText();
+				this.editor.setText( '' );
+				void this.submitPrompt( text, true );
+				return { consume: true };
 			}
 			if ( matchesKey( data, 'escape' ) && this.editingQueue ) {
 				this.editingQueue = undefined;
@@ -1340,6 +1312,61 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! this._inAgentTurn ) this.hideLoader();
 		return answers[ question ];
 	}
+	private async submitPrompt( text: string, steer = false ): Promise< void > {
+		const trimmed = text.trim();
+		if ( ! trimmed ) return;
+		this.editor.addToHistory( trimmed );
+		if ( this.editingQueue ) {
+			const item = this.queuedPrompts.find( ( item ) => item.id === this.editingQueue );
+			if ( item ) item.prompt = trimmed;
+			this.editingQueue = undefined;
+			this.editor.setText( this.queueDraft );
+			this.dispatchQueuedPrompt();
+			this.renderQueuedContainer();
+			return;
+		}
+		try {
+			if ( /^\/queue(?:\s|$)/.test( trimmed ) ) {
+				await this.manageQueue( trimmed );
+				return;
+			}
+		} catch ( error ) {
+			this.showError( String( error ) );
+			this.showEditor();
+			return;
+		}
+		if ( this.submitResolve ) {
+			const resolve = this.submitResolve;
+			this.submitResolve = null;
+			resolve( trimmed );
+			return;
+		}
+		if ( this._inAgentTurn ) {
+			const item = { id: crypto.randomUUID(), prompt: trimmed, reply: this.reply };
+			this.queuedPrompts.push( item );
+			this.reply = undefined;
+			this.editor.setText( '' );
+			if ( steer && ! trimmed.startsWith( '/' ) ) this.steerQueuedPrompt( item );
+			this.renderQueuedContainer();
+		}
+	}
+	private steerQueuedPrompt( item: QueuedTerminalPrompt ): void {
+		if ( ! this._inAgentTurn || ! this.onSteer || this.wasInterrupted ) return;
+		item.pending = true;
+		void this.onSteer( item.id, { prompt: item.prompt, reply: item.reply } )
+			.then( ( delivered ) => {
+				if ( delivered )
+					this.queuedPrompts = this.queuedPrompts.filter( ( next ) => next !== item );
+				else item.pending = false;
+				this.dispatchQueuedPrompt();
+				this.renderQueuedContainer();
+			} )
+			.catch( ( error ) => {
+				item.pending = false;
+				this.pauseQueue();
+				this.showError( String( error ) );
+			} );
+	}
 	private dispatchQueuedPrompt(): void {
 		const next = this.queuedPrompts[ 0 ];
 		if (
@@ -1422,20 +1449,7 @@ export class AiChatUI implements AiOutputAdapter {
 			this.queuedPrompts.splice( index + 1, 0, this.queuedPrompts.splice( index, 1 )[ 0 ] );
 		else if ( action === __( 'Steer' ) ) {
 			if ( this._inAgentTurn && this.onSteer ) {
-				item.pending = true;
-				void this.onSteer( item.id, { prompt: item.prompt, reply: item.reply } )
-					.then( ( delivered ) => {
-						if ( delivered )
-							this.queuedPrompts = this.queuedPrompts.filter( ( next ) => next !== item );
-						else item.pending = false;
-						this.dispatchQueuedPrompt();
-						this.renderQueuedContainer();
-					} )
-					.catch( ( error ) => {
-						item.pending = false;
-						this.pauseQueue();
-						this.showError( String( error ) );
-					} );
+				this.steerQueuedPrompt( item );
 			} else if ( this.submitResolve ) {
 				this.queuedPrompts.splice( index, 1 );
 				this.reply = item.reply;
@@ -1578,7 +1592,10 @@ export class AiChatUI implements AiOutputAdapter {
 	private updateHints(): void {
 		const hints: string[] = [];
 		if ( this.editingQueue ) hints.push( __( 'enter save · esc cancel' ) );
-		else if ( this._inAgentTurn ) hints.push( __( 'enter queue' ) );
+		else if ( this._inAgentTurn ) {
+			hints.push( __( 'enter queue' ) );
+			if ( ! this.wasInterrupted ) hints.push( __( 'ctrl+enter steer' ) );
+		}
 		if ( ! this._inAgentTurn ) {
 			hints.push( __( '↓ select site' ) );
 		}

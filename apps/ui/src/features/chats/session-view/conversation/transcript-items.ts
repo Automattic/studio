@@ -186,7 +186,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 		const entry = entries[ entryIndex ];
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
-			if ( ! data || data.source !== 'prompt' ) continue;
+			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(

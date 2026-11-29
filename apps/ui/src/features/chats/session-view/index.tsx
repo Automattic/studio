@@ -560,6 +560,7 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
+						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }

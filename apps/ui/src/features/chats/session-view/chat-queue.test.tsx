@@ -100,7 +100,63 @@ async function setupQueue( entries: SessionEntry[] = [] ) {
 	return { connector, input };
 }
 
+it.each( [
+	{ platform: 'MacIntel', modifier: { metaKey: true } },
+	{ platform: 'Win32', modifier: { ctrlKey: true } },
+] )(
+	'keeps Enter queued and uses modified Enter to steer on $platform',
+	async ( { platform, modifier } ) => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( platform );
+		const { connector, input } = await setupQueue();
+		emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+		expect( input ).toHaveAttribute(
+			'aria-keyshortcuts',
+			platform === 'MacIntel' ? 'Meta+Enter' : 'Control+Enter'
+		);
+		fireEvent.change( input, { target: { value: 'A later change' } } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'A later change' ) ).toBeVisible();
+		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
+		await waitFor( () => expect( input ).toHaveValue( '' ) );
+		fireEvent.change( input, { target: { value: 'A correction for this task' } } );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'context' ], 'notes.txt', { type: 'text/plain' } ) ] },
+		} );
+		await screen.findByText( 'notes.txt' );
+		fireEvent.keyDown( input, { key: 'Enter', ...modifier, shiftKey: true } );
+		fireEvent.keyDown( input, { key: 'Enter', ...modifier, isComposing: true } );
+		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
+		fireEvent.keyDown( input, { key: 'Enter', ...modifier } );
+		await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+		expect( connector.steerAgentRun ).toHaveBeenCalledWith(
+			'queue-run',
+			expect.any( String ),
+			expect.objectContaining( {
+				prompt: 'A correction for this task',
+				delivery: 'steer',
+				files: [ expect.objectContaining( { name: 'notes.txt' } ) ],
+			} )
+		);
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		expect( within( queue ).getByText( 'A later change' ) ).toBeVisible();
+		const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
+		emitRun( connector, {
+			type: 'steer.result',
+			timestamp: new Date().toISOString(),
+			id,
+			delivered: true,
+			prompt: { source: 'steer', text: 'A correction for this task' },
+		} );
+		expect(
+			await screen.findByText( 'A correction for this task', { exact: true } )
+		).toBeVisible();
+		expect( within( queue ).queryByText( 'A correction for this task' ) ).not.toBeInTheDocument();
+	}
+);
+
 it( 'shows grouped annotations in one queue entry and preserves their delivery', async () => {
+	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 	const { connector, input } = await setupQueue( [
 		{
 			type: 'model_change',
@@ -151,8 +207,9 @@ it( 'shows grouped annotations in one queue entry and preserves their delivery',
 	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Edit queued message' } ) );
 	expect( input ).toHaveValue( 'Make the heading shorter.' );
 	fireEvent.change( input, { target: { value: 'Use friendlier words.' } } );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 	expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
+	expect( connector.steerAgentRun ).not.toHaveBeenCalled();
 	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 	await waitFor( () =>
 		expect( connector.steerAgentRun ).toHaveBeenCalledWith(

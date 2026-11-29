@@ -1,6 +1,7 @@
-import { Button, IconButton } from '@studio/ds';
+import { Button, IconButton, Kbd, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { displayShortcut } from '@wordpress/keycodes';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
 
@@ -55,24 +56,43 @@ export function StartButton( {
 
 export function QueueButton( {
 	canSend,
+	steeringAvailable,
 	feedback,
 	onSend,
 }: {
 	canSend: boolean;
+	steeringAvailable: boolean;
 	feedback: SubmitFeedback;
 	onSend: () => void;
 } ) {
 	return (
-		<Button
-			variant={ feedback ? 'destructive' : 'accent' }
-			className={ styles.edgeAction }
-			aria-label={ __( 'Queue message' ) }
-			aria-keyshortcuts="Enter"
-			disabled={ ! canSend }
-			onClick={ onSend }
-		>
-			{ __( 'Queue' ) }
-		</Button>
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<Button
+						variant={ feedback ? 'destructive' : 'accent' }
+						className={ styles.edgeAction }
+						aria-label={ __( 'Queue message' ) }
+						aria-keyshortcuts="Enter"
+						disabled={ ! canSend }
+						onClick={ onSend }
+					/>
+				}
+			>
+				{ __( 'Queue' ) }
+			</TooltipTrigger>
+			<TooltipContent>
+				{ __( 'Queue' ) }
+				<Kbd>↵</Kbd>
+				{ steeringAvailable ? (
+					<>
+						<span aria-hidden="true">·</span>
+						{ __( 'Steer' ) }
+						<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
+					</>
+				) : null }
+			</TooltipContent>
+		</Tooltip>
 	);
 }
 

@@ -554,9 +554,14 @@ it( 'shares one annotation trigger and drawing toolbar across both panes', async
 		screen.getByRole( 'complementary', { name: 'Second panel' } ),
 	];
 	const annotation = screen.getByRole( 'button', { name: 'Annotate' } );
-	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement( annotation );
+	expect( document.querySelector( '[data-site-header-actions]' ) ).not.toContainElement(
+		annotation
+	);
+	expect( panes[ 0 ] ).not.toContainElement( annotation );
+	expect(
+		within( panes[ 1 ] ).getByRole( 'toolbar', { name: 'Preview browser controls' } )
+	).toContainElement( annotation );
 	for ( const pane of panes ) {
-		expect( pane ).not.toContainElement( annotation );
 		expect( within( pane ).getByRole( 'button', { name: 'Browser options' } ) ).toBeVisible();
 		expect( within( pane ).getByRole( 'button', { name: 'Close tab' } ) ).toBeVisible();
 	}
@@ -574,10 +579,10 @@ it( 'shares one annotation trigger and drawing toolbar across both panes', async
 	await act( async () => {
 		inspectors.forEach( ( { onPage } ) => onPage() );
 	} );
-	fireEvent.pointerDown( panes[ 1 ] );
+	fireEvent.pointerDown( panes[ 0 ] );
 	await user.click( annotation );
 	expect( getSiteAnnotations( siteId ).active ).toBe( true );
-	expect( panes[ 1 ].closest( '[data-preview-pane-id]' ) ).toHaveAttribute( 'data-active-tab' );
+	expect( panes[ 0 ].closest( '[data-preview-pane-id]' ) ).toHaveAttribute( 'data-active-tab' );
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBe( annotation );
 	inspectors.forEach( ( { run } ) =>
 		expect( run ).toHaveBeenCalledWith( expect.stringContaining( INSPECTOR_PAGE_SCRIPT ), false )
@@ -585,6 +590,7 @@ it( 'shares one annotation trigger and drawing toolbar across both panes', async
 	const toolbar = screen.getByRole( 'group', { name: 'Annotation tools' } );
 	expect( panes[ 0 ] ).not.toContainElement( toolbar );
 	expect( panes[ 1 ] ).not.toContainElement( toolbar );
+	fireEvent.pointerDown( panes[ 1 ] );
 	for ( const { run } of inspectors ) {
 		expect( run ).toHaveBeenLastCalledWith( expect.stringContaining( '"active":true' ), false );
 		run.mockClear();
@@ -632,6 +638,7 @@ it( 'shares one annotation trigger and drawing toolbar across both panes', async
 	);
 	fireEvent.pointerDown( panes[ 0 ] );
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBe( annotation );
+	expect( panes[ 1 ] ).toContainElement( annotation );
 	expect( screen.getByRole( 'group', { name: 'Annotation tools' } ) ).toBe( toolbar );
 	expect(
 		within( panes[ 1 ] ).getByRole( 'textbox', { name: 'Describe the change' } )
@@ -645,6 +652,35 @@ it( 'shares one annotation trigger and drawing toolbar across both panes', async
 	expect( await screen.findByRole( 'group', { name: 'Split view' } ) ).toBeVisible();
 	expect( panes[ 1 ].closest( '[data-preview-pane-id]' ) ).toHaveAttribute( 'data-active-tab' );
 } );
+
+it.each( [ 'Database', 'Email log' ] )(
+	'keeps the shared annotation trigger in the rightmost %s pane',
+	async ( tool ) => {
+		Object.defineProperty( window.navigator, 'userAgent', {
+			value: `${ REAL_USER_AGENT } Electron/44.0.0`,
+			configurable: true,
+		} );
+		const { siteId } = await setup();
+		await addTab( tool );
+		const tabs = screen.getAllByRole( 'tab' );
+		await user.click( tabs[ 0 ] );
+		await split( tabs[ 1 ] );
+		const first = screen.getByRole( 'complementary', { name: 'First panel' } );
+		const last = screen.getByRole( 'complementary', { name: 'Second panel' } );
+		const annotation = within( last ).getByRole( 'button', { name: 'Annotate' } );
+		expect( annotation ).toBeEnabled();
+		fireEvent.pointerDown( first );
+		await user.click( annotation );
+		expect( getSiteAnnotations( siteId ).active ).toBe( true );
+		expect( first.closest( '[data-preview-pane-id]' ) ).toHaveAttribute( 'data-active-tab' );
+		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBe( annotation );
+		await user.click( within( last ).getByRole( 'button', { name: 'Close tab' } ) );
+		expect( screen.queryByRole( 'group', { name: 'Split view' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'toolbar', { name: 'Preview browser controls' } ) ).toContainElement(
+			screen.getByRole( 'button', { name: 'Annotate' } )
+		);
+	}
+);
 
 it( 'reorders a pair together with the keyboard without remounting its pages', async () => {
 	await setup();

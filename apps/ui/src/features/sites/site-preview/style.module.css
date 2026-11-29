@@ -22,6 +22,15 @@
 	-webkit-app-region: no-drag;
 }
 
+.annotationTarget {
+	display: flex;
+	align-items: center;
+}
+
+.annotationTarget:empty {
+	display: none;
+}
+
 .body {
 	flex: 1;
 	min-height: 0;

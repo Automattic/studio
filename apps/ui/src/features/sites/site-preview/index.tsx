@@ -42,7 +42,6 @@ import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
-import { useSiteHeader } from '@/features/sites/site-header-actions';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
 import { SiteContextMenu } from '@/features/sites/stopped-site-preview';
 import { IconButton, ResizeHandle, ResizeOverlay, VisuallyHidden } from '@studio/ds';
@@ -127,6 +126,8 @@ interface PreviewPaneProps extends SitePreviewProps {
 	focused: boolean;
 	split: boolean;
 	annotationHost: boolean;
+	annotationTarget: HTMLElement | null;
+	attachAnnotationTarget?: ( node: HTMLSpanElement | null ) => void;
 	annotationTool: AnnotationTool;
 	annotationPaneById: ReadonlyMap< string, string >;
 	registerAnnotationControls: ( paneId: string, controls: PaneAnnotationControls ) => () => void;
@@ -156,6 +157,8 @@ function SitePreviewContent( {
 	focused,
 	split,
 	annotationHost,
+	annotationTarget,
+	attachAnnotationTarget,
 	annotationTool,
 	annotationPaneById,
 	registerAnnotationControls,
@@ -166,7 +169,6 @@ function SitePreviewContent( {
 	onCloseTab,
 	sharedHeaderTarget,
 }: PreviewPaneProps ) {
-	const { annotationTarget } = useSiteHeader();
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
 	const startSite = useStartSite();
@@ -610,8 +612,16 @@ function SitePreviewContent( {
 		/>
 	);
 	const hasBrowserHeader = showBrowserBar && activeSurfaceKey !== 'email';
-	const emailActions =
-		! split && showBrowserBar && activeSurfaceKey === 'email' && annotationButton;
+	const headerAnnotation = split
+		? attachAnnotationTarget && (
+				<span
+					ref={ attachAnnotationTarget }
+					className={ styles.annotationTarget }
+					data-preview-annotation-target
+				/>
+		  )
+		: annotationButton;
+	const emailActions = showBrowserBar && activeSurfaceKey === 'email' && headerAnnotation;
 	const header = (
 		<PreviewHeader
 			site={ site }
@@ -633,7 +643,7 @@ function SitePreviewContent( {
 			onExternalNavigate={ ( url ) => void connector.openExternalUrl( url ) }
 			responsive={ responsive }
 			closeTab={ closeTab }
-			annotation={ ! split && annotationButton }
+			annotation={ headerAnnotation }
 			screenshot={
 				! rendered && ! blank && onAttachScreenshot
 					? {
@@ -665,7 +675,7 @@ function SitePreviewContent( {
 					: focused && sharedHeaderTarget && createPortal( header, sharedHeaderTarget )
 				: ( closeTab || emailActions ) && (
 						<div className={ styles.closeTabBar }>
-							{ emailActions }
+							{ split ? headerAnnotation : emailActions }
 							{ closeTab }
 						</div>
 				  ) }
@@ -881,12 +891,8 @@ export function SitePreview( props: SitePreviewProps ) {
 	const tabSplit = getPreviewTabSplit( workspace );
 	const [ annotationTool, setAnnotationTool ] = useState< AnnotationTool >( 'select' );
 	const [ browserHeaderTarget, setBrowserHeaderTarget ] = useState< HTMLDivElement | null >( null );
+	const [ annotationTarget, setAnnotationTarget ] = useState< HTMLSpanElement | null >( null );
 	const firstId = tabSplit?.tabIds[ 0 ];
-	const annotationHostId =
-		tabSplit?.tabIds.find( ( id ) => {
-			const tab = workspace.tabs.find( ( tab ) => tab.id === id );
-			return tab?.path != null && getPreviewRealm( tab.path ) !== 'database';
-		} ) ?? firstId;
 	const resizeSplit = ( weights: number[] ) => {
 		update( ( current ) => ( {
 			...current,
@@ -911,6 +917,13 @@ export function SitePreview( props: SitePreviewProps ) {
 		onResize: resizeSplit,
 		collapsed: props.collapsed,
 	} );
+	const visibleSplitTabIds = tabSplit?.tabIds.filter( ( _, index ) => sizes?.[ index ] !== 0 );
+	const annotationHostId =
+		visibleSplitTabIds?.find( ( id ) => {
+			const tab = workspace.tabs.find( ( tab ) => tab.id === id );
+			return tab?.path != null && getPreviewRealm( tab.path ) !== 'database';
+		} ) ?? visibleSplitTabIds?.[ 0 ];
+	const annotationTargetId = visibleSplitTabIds?.at( -1 );
 	const siteUrl = reviewLiveUrl ?? getSiteUrl( reviewSite );
 	const annotations = useSiteAnnotations( reviewSite.id );
 	const [ annotationControls, setAnnotationControls ] = useState(
@@ -1002,6 +1015,7 @@ export function SitePreview( props: SitePreviewProps ) {
 		let timer: ReturnType< typeof setTimeout >;
 		const activate = () => {
 			const element = document.activeElement;
+			if ( element?.closest( '[data-preview-annotation-target]' ) ) return false;
 			const pane =
 				element instanceof HTMLElement
 					? element.closest< HTMLElement >( '[data-visible-tab]' )
@@ -1151,8 +1165,14 @@ export function SitePreview( props: SitePreviewProps ) {
 					const hidden = ! visible || sizes?.[ paneIndex ] === 0;
 					const activate = ( event?: { currentTarget: HTMLElement; target: EventTarget } ) => {
 						if ( hidden || props.collapsed ) return;
-						// Shared controls are portaled outside the pane and should not change focus.
-						if ( event && ! event.currentTarget.contains( event.target as Node ) ) return;
+						// The shared annotation control should not select its host pane.
+						if (
+							event &&
+							( ! event.currentTarget.contains( event.target as Node ) ||
+								( event.target instanceof Element &&
+									event.target.closest( '[data-preview-annotation-target]' ) ) )
+						)
+							return;
 						select( tab.id );
 					};
 					return (
@@ -1177,6 +1197,10 @@ export function SitePreview( props: SitePreviewProps ) {
 								focused={ focused }
 								split={ inSplit }
 								annotationHost={ paneId === annotationHostId }
+								annotationTarget={ annotationTarget }
+								attachAnnotationTarget={
+									paneId === annotationTargetId ? setAnnotationTarget : undefined
+								}
 								annotationTool={ annotationTool }
 								annotationPaneById={ annotationPaneById }
 								registerAnnotationControls={ registerAnnotationControls }

@@ -22,16 +22,12 @@ interface SiteHeaderContextValue {
 	// chat fills the workspace.
 	host: 'chat' | 'panel' | null;
 	actionsWidth: number;
-	annotationTarget: HTMLElement | null;
-	attachAnnotationTarget: ( node: HTMLElement | null ) => void;
 	attachActions: ( node: HTMLElement | null ) => void;
 }
 
 const SiteHeaderContext = createContext< SiteHeaderContextValue >( {
 	host: null,
 	actionsWidth: 0,
-	annotationTarget: null,
-	attachAnnotationTarget: () => undefined,
 	attachActions: () => undefined,
 } );
 
@@ -47,7 +43,6 @@ export function SiteHeaderActionsProvider( {
 } ) {
 	const [ actions, attachActions ] = useState< HTMLElement | null >( null );
 	const [ actionsWidth, setActionsWidth ] = useState( 0 );
-	const [ annotationTarget, attachAnnotationTarget ] = useState< HTMLElement | null >( null );
 	useLayoutEffect( () => {
 		if ( ! actions ) return;
 		const measure = () => setActionsWidth( actions.getBoundingClientRect().width );
@@ -62,8 +57,6 @@ export function SiteHeaderActionsProvider( {
 			value={ {
 				host,
 				actionsWidth,
-				annotationTarget,
-				attachAnnotationTarget,
 				attachActions,
 			} }
 		>
@@ -80,7 +73,7 @@ export function SiteHeaderSpace() {
 
 /** Site actions stay in one place as the panel opens and closes. */
 export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
-	const { attachActions, attachAnnotationTarget } = useSiteHeader();
+	const { attachActions } = useSiteHeader();
 	const root = useRef< HTMLDivElement >( null );
 	const inset = useInlineEndControlsInset();
 	const start = useStartSiteWithChat();
@@ -102,7 +95,6 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 			data-site-header-actions
 		>
 			<div ref={ attachActions } className={ styles.actions }>
-				<span ref={ attachAnnotationTarget } className={ styles.annotation } />
 				<div data-site-header-delivery className={ styles.delivery }>
 					{ publishButton }
 					<IconButton

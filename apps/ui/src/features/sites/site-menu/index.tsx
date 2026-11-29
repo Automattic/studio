@@ -173,13 +173,16 @@ export function SiteMenuItems( {
 	actions,
 	current = false,
 	showChatActions = true,
+	closeMenu,
 }: {
 	actions: SiteActions;
 	// The menu of the current site, which ⌥⌘S starts or stops.
 	current?: boolean;
 	showChatActions?: boolean;
+	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
+	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
 	const panel = useContext( PanelCommandContext );
@@ -242,9 +245,20 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length > 1 ? (
 				<Menu.SubmenuRoot>
-					<Menu.SubmenuTrigger disabled={ busy }>
+					<Menu.SubmenuTrigger
+						disabled={ busy }
+						onClick={ ( event ) => {
+							if ( site.running && event.target === stopLabel.current ) {
+								event.preventBaseUIHandler();
+								closeMenu();
+								actions.toggleRunning();
+							}
+						} }
+					>
 						<SquareIcon />
-						{ __( 'Stop' ) }
+						<span ref={ stopLabel } className={ site.running ? styles.stopLabel : undefined }>
+							{ __( 'Stop' ) }
+						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						{ site.running ? (
@@ -349,10 +363,11 @@ export function SiteMenuItems( {
 // The site's control in the top band.
 export function SiteMenu( { site }: { site: SiteDetails } ) {
 	const actions = useSiteActions( site );
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	const label = __( 'Site menu' );
 	return (
 		<>
-			<Menu.Root key={ site.id } modal={ false }>
+			<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
 				<Tooltip>
 					<Menu.Trigger
 						render={
@@ -378,7 +393,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 					<TooltipContent side="bottom">{ label }</TooltipContent>
 				</Tooltip>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems actions={ actions } current />
+					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } current />
 				</Menu.Popup>
 			</Menu.Root>
 			{ actions.dialogs }

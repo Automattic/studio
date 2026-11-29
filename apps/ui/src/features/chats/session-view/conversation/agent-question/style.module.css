@@ -10,8 +10,7 @@
 }
 
 .questionCard {
-	composes: surface from '../bubble.module.css';
-	--bubble-border-width: 0;
+	composes: shape from '../bubble.module.css';
 	--surface: light-dark( var( --surface-1 ), var( --surface-2 ) );
 	display: flex;
 	flex-direction: column;
@@ -69,7 +68,7 @@
 }
 
 .questionOptionImage {
-	composes: imageOutline from '@/lib/theme/recipes.module.css';
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 }
 
@@ -112,7 +111,7 @@
 }
 
 .questionOptionZoomArtwork {
-	composes: imageOutline from '@/lib/theme/recipes.module.css';
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	display: block;
 	border-radius: inherit;
@@ -180,7 +179,7 @@
 	}
 }
 
-.questionCard[data-message-match] {
+.questionCard[data-highlighted] {
 	outline: 2px solid var( --ring );
 	outline-offset: var( --space-2 );
 	border-radius: var( --radius-md );

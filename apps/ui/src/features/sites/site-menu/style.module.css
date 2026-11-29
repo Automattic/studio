@@ -9,12 +9,24 @@
 }
 
 .siteName {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	min-width: 0;
 }
 
 .items {
 	min-width: 180px;
+}
+
+.externalIndicator {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+}
+
+.stopLabel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	inset-inline-end: var( --control-size );
 }
 
 .databaseReason {

@@ -12,6 +12,7 @@ import {
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import {
+	agentQuestionEntry,
 	assistantTextEntry,
 	assistantToolCallEntry,
 	promptEntry,
@@ -83,7 +84,7 @@ describe( 'command palette', () => {
 		}
 	);
 
-	it( 'finds saved messages and reveals a matching reply inside collapsed activity', async () => {
+	it( 'finds saved messages and opens a matching assistant reply', async () => {
 		const result = assistantToolCallEntry( 'edit', {}, 'The card uses a **terracotta** accent.' );
 		const summary = makeSession( {
 			id: 'design-chat',
@@ -134,9 +135,12 @@ describe( 'command palette', () => {
 		await paletteClosed();
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/design-chat' ) );
 		expect( searchParams( history ).message ).toBe( result.id );
-		const match = ( await screen.findByText( /accent\./ ) ).closest( '[data-message-match]' );
+		const match = ( await screen.findByText( /accent\./ ) ).closest( '[data-message-id]' );
 		expect( match ).toBeVisible();
-		await waitFor( () => expect( match ).toHaveFocus() );
+		await waitFor( () => {
+			expect( match ).toHaveAttribute( 'data-highlighted' );
+			expect( match ).toHaveFocus();
+		} );
 	} );
 
 	it( 'shows matching chat titles and messages under one Chats heading', async () => {
@@ -162,6 +166,10 @@ describe( 'command palette', () => {
 	} );
 
 	it( 'finds archived and site-less chats and opens a matching message', async () => {
+		const siteLessPrompt = {
+			...promptEntry( 'Try a wool pattern' ),
+			data: { source: 'prompt', text: 'Try a wool pattern', inputId: 'original-input' },
+		} as ReturnType< typeof promptEntry >;
 		const connector = createFakeConnector( {
 			sites: [ testSite ],
 			sessions: [
@@ -176,7 +184,7 @@ describe( 'command palette', () => {
 				},
 				{
 					summary: makeSession( { id: 'site-less-chat', title: 'General ideas' } ),
-					entries: [ promptEntry( 'Try a wool pattern' ) ],
+					entries: [ siteLessPrompt ],
 				},
 			],
 		} );
@@ -197,9 +205,11 @@ describe( 'command palette', () => {
 		expect( cachedSearch?.meta ).toEqual( { persist: false } );
 		await user.click( siteLess );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/site-less-chat' ) );
-		expect(
-			( await screen.findByText( 'Try a wool pattern' ) ).closest( '[data-message-match]' )
-		).toBeVisible();
+		expect( searchParams( history ).message ).toBe( 'original-input' );
+		const siteLessMatch = ( await screen.findByText( 'Try a wool pattern' ) ).closest(
+			'[data-message-id]'
+		);
+		await waitFor( () => expect( siteLessMatch ).toHaveAttribute( 'data-highlighted' ) );
 		await openPalette();
 		search( 'wool' );
 		await user.click(
@@ -208,9 +218,34 @@ describe( 'command palette', () => {
 			} )
 		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/archived-chat' ) );
-		expect(
-			( await screen.findByText( 'Use a wool texture' ) ).closest( '[data-message-match]' )
-		).toBeVisible();
+		const archivedMatch = ( await screen.findByText( 'Use a wool texture' ) ).closest(
+			'[data-message-id]'
+		);
+		await waitFor( () => expect( archivedMatch ).toHaveAttribute( 'data-highlighted' ) );
+	} );
+
+	it( 'opens a matching agent question', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'questions', ownerSiteId: testSite.id } ),
+					entries: [ agentQuestionEntry( 'Which material?', [ 'Wool' ], 'question', 'Wool' ) ],
+				},
+			],
+		} );
+		const { history, user } = await renderPalette( { connector } );
+		await openPalette();
+		search( 'wool' );
+		await user.click( await screen.findByRole( 'option', { name: /Which material\?.*Wool/ } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/questions' ) );
+		const question = ( await screen.findByText( 'Which material?' ) ).closest(
+			'[data-message-id]'
+		);
+		await waitFor( () => {
+			expect( question ).toHaveAttribute( 'data-highlighted' );
+			expect( question ).toHaveFocus();
+		} );
 	} );
 
 	it( 'says when there are more matches than the palette can show', async () => {
@@ -357,55 +392,50 @@ describe( 'command palette', () => {
 		await waitFor( () => expect( searchParams( history ).settings ).toBe( tab ) );
 	} );
 
-	it.each( [
-		[ 'Skills on this site', 'Skills', 'site-skills', 'WordPress skills', 'site-wordpress-skills' ],
-	] )(
-		'opens the canonical destination for %s without changing settings',
-		async ( query, label, section, setting, id ) => {
-			const { history, user, connector } = await renderPalette();
-			await openPalette();
-			search( query );
-			expect( screen.getAllByRole( 'option' ) ).toHaveLength( 1 );
-			await user.click( option( new RegExp( `^${ label }` ) ) );
-			await waitFor( () => expect( searchParams( history ).settings ).toBe( section ) );
-			await revealed( setting );
-			expect( document.querySelector( '[data-settings-match]' ) ).toHaveAttribute(
-				'data-setting-id',
-				id
-			);
-			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
-			expect( connector.installWordPressSkillToAllSites ).not.toHaveBeenCalled();
-			expect( connector.removeWordPressSkillFromAllSites ).not.toHaveBeenCalled();
-		}
-	);
+	it( "opens the site's skills library for Skills on this site without changing settings", async () => {
+		const { history, user, connector } = await renderPalette();
+		await openPalette();
+		search( 'Skills on this site' );
+		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 1 );
+		await user.click( option( /^Skills/ ) );
+		await waitFor( () => expect( searchParams( history ).settings ).toBe( 'site-skills' ) );
+		await waitFor( () =>
+			expect(
+				document.querySelector( '[data-settings-target="site-wordpress-skills"]' )
+			).toBeInTheDocument()
+		);
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		expect( connector.setSiteAgentFileEnabled ).not.toHaveBeenCalled();
+		expect( connector.removeSiteAgentFile ).not.toHaveBeenCalled();
+	} );
 
-	it( 'highlights the app Skills control through its consolidated destination', async () => {
+	it( 'opens the skills for all sites through the app Skills destination', async () => {
 		const connector = createFakeConnector( { sites: [ testSite ] } );
-		connector.getWordPressSkillsStatusAllSites.mockResolvedValue( [
+		connector.getGlobalSkills.mockResolvedValue( [
 			{
-				id: 'wp-test',
-				displayName: 'Test skill',
-				description: 'Test',
-				installed: true,
+				id: 'brand-voice',
+				displayName: 'Brand voice',
+				description: 'Write in the house voice.',
+				enabled: true,
+				source: 'studio',
+				directory: '/skills/brand-voice',
 			},
 		] );
 		const { user } = await renderPalette( { connector } );
 		await openPalette();
 		search( 'skills' );
 		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 2 );
-		expect(
-			screen.queryByRole( 'option', { name: /^(Enable|Disable) WordPress skills/ } )
-		).not.toBeInTheDocument();
 		await user.click(
 			within( screen.getByRole( 'group', { name: 'App settings' } ) ).getByRole( 'option', {
 				name: 'Skills',
 			} )
 		);
-		await revealed( 'WordPress skills' );
-		expect( document.querySelector( '[data-settings-match]' ) ).toHaveAttribute(
-			'data-setting-id',
-			'wordpress-skills'
+		await waitFor( () =>
+			expect( document.querySelector( '[data-settings-target="global-skills"]' ) ).toContainElement(
+				screen.getByText( '/brand-voice' )
+			)
 		);
+		expect( connector.setGlobalSkillEnabled ).not.toHaveBeenCalled();
 	} );
 
 	it( 'uses Rename site as the only Site name destination and focuses its stable target', async () => {

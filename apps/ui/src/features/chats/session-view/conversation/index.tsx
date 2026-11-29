@@ -126,6 +126,8 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
+	onReply,
+	onOpenReply,
 }: {
 	data: LoadedAiSession;
 	messageId?: string;
@@ -138,6 +140,8 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion: string | null;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	onReply?: ( entryId: string, text: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
 	const entries = data.entries;
 	const items = useStableItems(
@@ -159,9 +163,23 @@ export const Conversation = memo( function Conversation( {
 				case 'user-text':
 					return (
 						<UserTurn
+							entryId={ item.entryId }
+							reply={ item.reply }
+							onOpenReply={ onOpenReply }
+							onReply={
+								item.entryId && onReply
+									? () =>
+											onReply(
+												item.entryId!,
+												item.text ||
+													item.attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+													item.annotation?.elementLabel ||
+													__( 'Attachment' )
+											)
+									: undefined
+							}
 							key={ item.key }
 							text={ item.text }
-							messageMatch={ !! messageId && item.entryId === messageId }
 							attachments={ item.attachments }
 							annotation={ item.annotation }
 							{ ...joined }
@@ -170,9 +188,14 @@ export const Conversation = memo( function Conversation( {
 				case 'assistant-text':
 					return (
 						<AssistantText
+							entryId={ item.entryId }
+							onReply={
+								item.entryId && onReply && item.copyText && ! item.streaming
+									? () => onReply( item.entryId!, item.messageText )
+									: undefined
+							}
 							key={ item.key }
 							text={ item.text }
-							messageMatch={ !! messageId && item.entryId === messageId }
 							messageText={ item.messageText }
 							copyText={ item.copyText }
 							streaming={ item.streaming }
@@ -210,7 +233,6 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
-							revealMessageId={ messageId }
 							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (
@@ -235,7 +257,7 @@ export const Conversation = memo( function Conversation( {
 		}
 	}
 	return (
-		<div className={ styles.root }>
+		<div className={ styles.root } data-session-id={ data.summary.id }>
 			{ groups.map( ( group ) => (
 				<div
 					key={ group.items[ 0 ].key }

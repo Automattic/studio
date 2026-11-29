@@ -1,3 +1,4 @@
+import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useCallback,
 	useImperativeHandle,
@@ -7,8 +8,6 @@ import {
 	type Ref,
 } from 'react';
 import { ActiveChatShortcuts } from '@/features/chats/chat-actions';
-import { useScrollFade } from '@/lib/hooks';
-import { ScrollBlur } from '@/lib/ui';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 
@@ -35,7 +34,7 @@ export function SessionFrame( {
 	children,
 }: SessionFrameProps ) {
 	const scroller = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >( { inset: true } );
+	const setFadeElement = useScrollFade< HTMLDivElement >();
 	const setScroller = useCallback(
 		( node: HTMLDivElement | null ) => {
 			scroller.current = node;
@@ -106,7 +105,6 @@ export function SessionFrame( {
 				<div ref={ setScroller } className={ styles.scroll }>
 					{ children }
 				</div>
-				<ScrollBlur edge="top" className={ styles.topBlur } />
 				{ composer ? (
 					<div ref={ composerRef } className={ styles.composerOuter }>
 						{ composer }

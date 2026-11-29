@@ -1,8 +1,8 @@
+import { Button, IconButton, Input, Menu } from '@studio/ds';
+import { XIcon, ChevronDownIcon, DeviceRotateIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { updateResponsivePreview, type ResponsivePreviewSettings } from '@/data/responsive-preview';
-import { XIcon, ChevronDownIcon, DeviceRotateIcon } from '@/lib/icons';
-import { Button, IconButton, Input, Menu } from '@/lib/ui';
 import { devicePresets, parseDimension } from './settings';
 import styles from './style.module.css';
 import { useResponsivePreviewTracks } from './use-responsive-preview-tracks';
@@ -80,6 +80,7 @@ export function ResponsiveToolbar( {
 		<div
 			className={ styles.responsiveToolbar }
 			role="toolbar"
+			data-preview-device-controls
 			aria-label={ __( 'Responsive preview' ) }
 		>
 			<div className={ styles.responsiveControls }>
@@ -137,7 +138,6 @@ export function ResponsiveToolbar( {
 					/>
 				</div>
 				<IconButton
-					className={ styles.rotate }
 					variant="ghost"
 					size="icon-xs"
 					label={
@@ -154,7 +154,7 @@ export function ResponsiveToolbar( {
 				/>
 				<span className={ styles.divider } aria-hidden="true" />
 				<Menu.Root>
-					<Menu.Trigger render={ <Button variant="ghost" size="sm" /> }>
+					<Menu.Trigger render={ <Button variant="ghost" size="2xs" /> }>
 						{ settings.zoom === 'fit' ? __( 'Fit' ) : `${ settings.zoom * 100 }%` }
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>

@@ -5,8 +5,11 @@ import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/use
 import {
 	getColorTint,
 	INTERFACE_PREFERENCE_DEFAULTS,
+	isDefaultColorTint,
 } from '@studio/common/lib/user-settings/preferences';
 import { SUPPORTED_TERMINALS, terminalConfig } from '@studio/common/lib/user-settings/terminal';
+import { Input, Button } from '@studio/ds';
+import { ExternalLinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -23,9 +26,6 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { ExternalLinkIcon } from '@/lib/icons';
-import { isDefaultColorTint } from '@/lib/theme';
-import { Input, Button } from '@/lib/ui';
 import { ConnectionCard } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
@@ -117,7 +117,12 @@ function DefaultSiteDirectoryRow( {
 						value={ draft ?? value }
 						onChange={ ( event ) => setDraft( event.target.value ) }
 					/>
-					<Button type="submit" variant="outline" disabled={ ! directory || directory === value }>
+					<Button
+						size="sm"
+						type="submit"
+						variant="outline"
+						disabled={ ! directory || directory === value }
+					>
 						{ __( 'Save' ) }
 					</Button>
 				</form>
@@ -194,7 +199,7 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
-				{ connector.capabilities.nativeSites && (
+				{ connector.capabilities.localMachine && (
 					<>
 						<SettingsRow
 							title={ __( 'Default code editor' ) }
@@ -265,7 +270,7 @@ function PreferencesPanel( {
 				) }
 			</SettingsGroup>
 			<SettingsGroup title={ __( 'Interface' ) }>
-				{ connector.capabilities.nativeSites && (
+				{ connector.capabilities.localMachine && (
 					<SettingsRow
 						title={ __( 'When WordPress Studio quits' ) }
 						description={ __(
@@ -332,7 +337,12 @@ function PreferencesPanel( {
 						'Restore default panel widths, theme, colors, and interface settings.'
 					) }
 				>
-					<Button variant="outline" disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+					<Button
+						size="sm"
+						variant="outline"
+						disabled={ interfaceIsDefault }
+						onClick={ onResetInterface }
+					>
 						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
@@ -345,6 +355,7 @@ function PreferencesPanel( {
 					description={ __( 'Guides for building and managing sites with WordPress Studio.' ) }
 				>
 					<Button
+						size="sm"
 						variant="outline"
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -359,6 +370,7 @@ function PreferencesPanel( {
 					description={ __( 'Report a bug or request a feature.' ) }
 				>
 					<Button
+						size="sm"
 						variant="outline"
 						onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }
 					>
@@ -513,6 +525,7 @@ export function AppearanceSettings() {
 					) }
 				>
 					<Button
+						size="sm"
 						variant="outline"
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }

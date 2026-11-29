@@ -1,11 +1,8 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
-import { __, sprintf } from '@wordpress/i18n';
-import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
-import { getSessionTitle } from '@/features/chats';
 import {
 	SettingsIcon,
 	PlusIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
 	CollapseAllIcon,
@@ -16,7 +13,10 @@ import {
 	SidebarIcon,
 	UnpinIcon,
 	SparkleIcon,
-} from '@/lib/icons';
+} from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
+import { getSessionTitle } from '@/features/chats';
 import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
@@ -122,7 +122,7 @@ export function getAppCommands( {
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
 	toggleSidebar: () => void;
 	openWhatsNew: () => void;
-	openFeedback?: () => void;
+	openFeedback: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
 } ): PaletteCommand[] {
@@ -168,7 +168,7 @@ export function getAppCommands( {
 			id: 'color-scheme',
 			group: 'commands',
 			label: colorScheme === 'dark' ? __( 'Use light mode' ) : __( 'Use dark mode' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			aliases: [ __( 'Toggle theme' ) ],
 			keywords: [ __( 'Appearance' ), __( 'Theme' ), __( 'Dark mode' ), __( 'Light mode' ) ],
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),
@@ -190,23 +190,15 @@ export function getAppCommands( {
 			keywords: [ __( 'New features' ) ],
 			run: openWhatsNew,
 		},
-		...( openFeedback
-			? [
-					{
-						id: 'send-feedback',
-						group: 'commands' as const,
-						label: __( 'Send feedback' ),
-						icon: MessageSquareTextIcon,
-						aliases: [ __( 'Feedback' ) ],
-						keywords: [
-							__( 'Report a bug' ),
-							__( 'Feature request' ),
-							__( 'WordPress Studio team' ),
-						],
-						run: openFeedback,
-					},
-			  ]
-			: [] ),
+		{
+			id: 'send-feedback',
+			group: 'commands' as const,
+			label: __( 'Send feedback' ),
+			icon: MessageSquareTextIcon,
+			aliases: [ __( 'Feedback' ) ],
+			keywords: [ __( 'Report a bug' ), __( 'Feature request' ), __( 'WordPress Studio team' ) ],
+			run: openFeedback,
+		},
 		...( collapseAll
 			? [
 					{
@@ -244,7 +236,9 @@ export function getSettingCommands( {
 	scope,
 	site,
 	signedIn,
-	nativeSites,
+	localMachine,
+	loopbackSignIn,
+	globalSkills,
 	toggles,
 	actions = {},
 	openSettings,
@@ -252,7 +246,9 @@ export function getSettingCommands( {
 	scope: 'studio' | 'site';
 	site?: SiteDetails;
 	signedIn: boolean;
-	nativeSites?: boolean;
+	localMachine?: boolean;
+	loopbackSignIn?: boolean;
+	globalSkills?: boolean;
 	// The boolean preferences setting commands turn on or off in place, by the
 	// id of their row in Settings.
 	toggles: SettingToggles;
@@ -261,7 +257,12 @@ export function getSettingCommands( {
 } ): PaletteCommand[] {
 	const group = scope === 'site' ? 'site-settings' : 'settings';
 	if ( scope === 'site' && ! site ) return [];
-	return getSections( scope, { signedIn, nativeSites } ).flatMap( ( section ) => {
+	return getSections( scope, {
+		signedIn,
+		localMachine,
+		loopbackSignIn,
+		globalSkills,
+	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command
 			? [

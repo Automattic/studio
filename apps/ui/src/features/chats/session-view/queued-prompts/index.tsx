@@ -1,6 +1,6 @@
+import { Button } from '@studio/ds';
+import { PencilIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { PencilIcon, XIcon } from '@/lib/icons';
-import { Button } from '@/lib/ui';
 import styles from './style.module.css';
 import type { QueuedPrompt } from '@/data/agent-runs/use-agent-run';
 
@@ -23,7 +23,12 @@ export function QueuedPrompts( { prompts, onRemove, onEdit }: QueuedPromptsProps
 				return (
 					<li key={ item.id } className={ styles.item }>
 						<div className={ styles.row }>
-							<span className={ styles.text }>{ item.displayMessage ?? item.prompt }</span>
+							<span className={ styles.text }>
+								{ ( item.displayMessage ?? item.prompt ) ||
+									[ ...( item.images ?? [] ), ...( item.files ?? [] ) ]
+										.map( ( file ) => file.name )
+										.join( ', ' ) }
+							</span>
 							<span className={ styles.actions }>
 								<Button
 									variant="muted-ghost"

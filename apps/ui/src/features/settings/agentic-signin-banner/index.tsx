@@ -1,6 +1,6 @@
+import { Button } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useLogin } from '@/data/queries/use-auth-user';
-import { Button } from '@/lib/ui';
 import styles from './style.module.css';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 
@@ -26,7 +26,13 @@ export function SigninNotice( { source }: { source: TracksAuthSource } ) {
 				</ul>
 			</div>
 			<div className={ styles.actions }>
-				<Button type="button" variant="accent" ref={ promptRef } onClick={ () => login.mutate() }>
+				<Button
+					size="sm"
+					type="button"
+					variant="accent"
+					ref={ promptRef }
+					onClick={ () => login.mutate() }
+				>
 					{ __( 'Log in with WordPress.com' ) }
 				</Button>
 			</div>

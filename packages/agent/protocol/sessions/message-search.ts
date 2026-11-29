@@ -134,7 +134,12 @@ export function prepareSearchableMessages( entries: SessionEntry[] ): Searchable
 		const entry = entries[ index ];
 		if ( ! entry?.id ) continue;
 		const text = plainChatMessageText( searchableText( entries, index ) );
-		if ( text ) messages.push( { entryId: entry.id, text, normalized: text.toLowerCase() } );
+		if ( text ) {
+			const entryId = isStudioCustomEntryOfType( entry, 'studio.user_prompt' )
+				? entry.data?.inputId ?? entry.id
+				: entry.id;
+			messages.push( { entryId, text, normalized: text.toLowerCase() } );
+		}
 	}
 	return messages;
 }

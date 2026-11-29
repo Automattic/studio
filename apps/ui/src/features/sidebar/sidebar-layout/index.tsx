@@ -1,7 +1,11 @@
-import { __ } from '@wordpress/i18n';
+import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
+import { useMediaQuery, useScrollFade, useStoredFlag } from '@studio/ds/hooks';
+import { getMotionDuration } from '@studio/ds/theme';
+import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { useFullscreen } from '@/data/host/use-fullscreen';
 import { useSites } from '@/data/queries/use-sites';
 import {
 	PANEL_WIDTHS_RESET_EVENT,
@@ -19,41 +23,48 @@ import {
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
 import { AppMessageCards, AppToasts } from '@/features/notifications';
+import { WorkspaceNavigation } from '@/features/sidebar/workspace-navigation';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
-import { useScrollFade, useStoredFlag } from '@/lib/hooks';
-import { Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@/lib/ui';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
-import type { CSSProperties, ReactNode, RefCallback } from 'react';
+import { useSidebarWindowButtons } from './use-sidebar-window-buttons';
+import type { CSSProperties, PointerEvent, ReactNode, RefCallback } from 'react';
 
+const MAC_MENU_PADDING = { top: 48, right: 5, bottom: 5, left: 5 };
 const HOVER_OPEN_DELAY_MS = 180;
 const HOVER_CLOSE_DELAY_MS = 350;
 
 const findToggle = () =>
 	[ ...document.querySelectorAll< HTMLElement >( '[data-sidebar-toggle]' ) ].find(
-		( toggle ) => ! toggle.closest( '[inert]' )
+		( toggle ) => ! toggle.closest( '[inert], [aria-hidden="true"]' )
 	);
 
 function SidebarContents( {
 	active,
+	hasMacTitleBar,
 	onSiteOpen,
 	scrollRef,
 }: {
 	active: boolean;
+	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
-		<div ref={ scrollRef } className={ styles.sidebarScroll }>
-			<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
-			<div className={ styles.sidebarFooter }>
-				<div className={ styles.sidebarFooterControls }>
-					{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
-					<UserMenu />
-				</div>
+		<>
+			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
+				<Menu.CollisionPaddingContext.Provider
+					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
+				>
+					<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
+				</Menu.CollisionPaddingContext.Provider>
 			</div>
-		</div>
+			<div className={ styles.sidebarFooter } inert={ ! active }>
+				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
+				<UserMenu />
+			</div>
+		</>
 	);
 }
 
@@ -65,43 +76,44 @@ export function SidebarLayout( {
 	headerAction?: ReactNode;
 } ) {
 	const connector = useConnector();
+	const fullscreen = useFullscreen();
+	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
+	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
+	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
 	const sidebarResize = useResizablePanel( {
 		config: SIDEBAR_PANEL_CONFIG,
 		storageKey: SIDEBAR_PANEL_STORAGE_KEY,
+		onCollapse: () => setCollapsed( true ),
 	} );
 	const sites = useSites();
 	const emptyWorkspace = sites.isSuccess && sites.data.length === 0;
-	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
 
 	const [ sidebarFlyoutState, setSidebarFlyoutState ] = useState< 'closed' | 'hover' | 'open' >(
 		'closed'
 	);
 	const peek = sidebarFlyoutState === 'hover';
 	const sidebarFlyoutOpen = sidebarFlyoutState === 'open';
-	const [ instantSidebarDock, setInstantSidebarDock ] = useState( false );
+	const focusDockedSidebar = useRef( false );
+	const focusHeaderToggle = useRef( false );
+	// Keep the sidebar in place while the dock makes room for it.
+	const [ dockingFromPeek, setDockingFromPeek ] = useState( false );
+	useEffect( () => {
+		if ( ! dockingFromPeek ) return;
+		const timer = window.setTimeout(
+			() => setDockingFromPeek( false ),
+			getMotionDuration( 'layout' )
+		);
+		return () => window.clearTimeout( timer );
+	}, [ dockingFromPeek ] );
 	const dockedSidebarRef = useRef< HTMLElement >( null );
 	const setDockedFade = useScrollFade< HTMLDivElement >();
 	const setFlyoutFade = useScrollFade< HTMLElement >();
 	const dockedSidebarScrollRef = useRef< HTMLDivElement >( null );
 	const dockScrollTop = useRef( 0 );
-	useLayoutEffect( () => {
-		if ( ! instantSidebarDock ) return;
-		if ( dockedSidebarRef.current ) {
-			dockedSidebarRef.current
-				.querySelector< HTMLElement >( '[data-sidebar-toggle]' )
-				?.focus( { preventScroll: true } );
-		}
-		let secondFrame = 0;
-		const firstFrame = requestAnimationFrame( () => {
-			secondFrame = requestAnimationFrame( () => setInstantSidebarDock( false ) );
-		} );
-		return () => {
-			cancelAnimationFrame( firstFrame );
-			cancelAnimationFrame( secondFrame );
-		};
-	}, [ instantSidebarDock ] );
 	const hoverBlockedUntil = useRef( 0 );
+	const sidebarEdge = useRef< HTMLDivElement >( null );
+	const pointerOnSidebarEdge = useRef( false );
 	const restoreSidebarFlyoutFocus = useRef( false );
 	const restoreSidebarDialogFocus = useRef( false );
 	const sidebarFlyoutRef = useRef< HTMLElement >( null );
@@ -115,6 +127,8 @@ export function SidebarLayout( {
 	}, [ clearHoverTimer ] );
 	useEffect( () => {
 		if ( hasOpenDialog ) {
+			pointerOnSidebarEdge.current = false;
+			setDockingFromPeek( false );
 			if ( sidebarFlyoutState !== 'closed' ) restoreSidebarDialogFocus.current = true;
 			restoreSidebarFlyoutFocus.current = false;
 			closeSidebarFlyout();
@@ -154,19 +168,36 @@ export function SidebarLayout( {
 	const docked = ! overlay && ! collapsed;
 	const open = docked || sidebarFlyoutOpen;
 	const sidebarFlyoutVisible = sidebarFlyoutState !== 'closed';
+	const flyoutContentsRef = useSidebarWindowButtons( docked, sidebarFlyoutVisible );
 	useLayoutEffect( () => {
+		if ( docked && focusDockedSidebar.current ) {
+			focusDockedSidebar.current = false;
+			findToggle()?.focus( { preventScroll: true } );
+		}
 		if ( docked && dockedSidebarScrollRef.current ) {
 			dockedSidebarScrollRef.current.scrollTop = dockScrollTop.current;
 			dockScrollTop.current = 0;
 		}
 		if ( sidebarFlyoutVisible && sidebarFlyoutRef.current ) sidebarFlyoutRef.current.scrollTop = 0;
 	}, [ docked, sidebarFlyoutVisible ] );
+	useLayoutEffect( () => {
+		if (
+			! docked &&
+			( focusHeaderToggle.current || dockedSidebarRef.current?.contains( document.activeElement ) )
+		) {
+			focusHeaderToggle.current = false;
+			findToggle()?.focus( { preventScroll: true } );
+		}
+	}, [ docked ] );
 	const hoverEnter = useCallback( () => {
 		clearHoverTimer();
-		if ( ! hasOpenDialog && ! open && ! peek && performance.now() >= hoverBlockedUntil.current ) {
-			hoverTimer.current = setTimeout( () => {
-				setSidebarFlyoutState( 'hover' );
-			}, HOVER_OPEN_DELAY_MS );
+		if ( ! hasOpenDialog && ! open && ! peek ) {
+			hoverTimer.current = setTimeout(
+				() => {
+					setSidebarFlyoutState( 'hover' );
+				},
+				Math.max( HOVER_OPEN_DELAY_MS, hoverBlockedUntil.current - performance.now() )
+			);
 		}
 	}, [ clearHoverTimer, hasOpenDialog, open, peek ] );
 	const hoverLeave = useCallback( () => {
@@ -178,10 +209,57 @@ export function SidebarLayout( {
 			);
 		}
 	}, [ clearHoverTimer, peek ] );
+	const handleWindowLeave = ( event: PointerEvent ) => {
+		pointerOnSidebarEdge.current = false;
+		if (
+			open ||
+			hasOpenDialog ||
+			event.pointerType !== 'mouse' ||
+			event.buttons !== 0 ||
+			event.nativeEvent.relatedTarget
+		)
+			return;
+		const edge = sidebarEdge.current?.getBoundingClientRect();
+		if (
+			edge &&
+			event.clientY >= edge.top &&
+			event.clientY < edge.bottom &&
+			( isRTL() ? event.clientX >= edge.left : event.clientX <= edge.right )
+		) {
+			clearHoverTimer();
+			setSidebarFlyoutState( 'hover' );
+			hoverTimer.current = setTimeout(
+				() => setSidebarFlyoutState( 'closed' ),
+				HOVER_CLOSE_DELAY_MS
+			);
+		}
+	};
+	// The edge is transparent to touch, so track the mouse on the workspace instead.
+	const handleMouseMoveOnTouchDevice = ( event: PointerEvent ) => {
+		if ( event.pointerType !== 'mouse' || event.buttons !== 0 ) return;
+		const edge = sidebarEdge.current?.getBoundingClientRect();
+		const overEdge =
+			!! edge &&
+			event.clientX >= edge.left &&
+			event.clientX < edge.right &&
+			event.clientY >= edge.top &&
+			event.clientY < edge.bottom;
+		if ( overEdge === pointerOnSidebarEdge.current ) return;
+		pointerOnSidebarEdge.current = overEdge;
+		if ( overEdge ) hoverEnter();
+		else if (
+			! ( event.target instanceof Element && event.target.closest( `.${ styles.sidebarFlyout }` ) )
+		)
+			hoverLeave();
+	};
 	const toggleSidebar = useCallback( () => {
 		if ( hasOpenDialog ) return;
+		pointerOnSidebarEdge.current = false;
 		if ( peek && ! overlay ) dockScrollTop.current = sidebarFlyoutRef.current?.scrollTop ?? 0;
-		setInstantSidebarDock( peek && ! overlay );
+		const focusedToggle = document.activeElement?.hasAttribute( 'data-sidebar-toggle' );
+		focusDockedSidebar.current = ! overlay && ( peek || ( collapsed && !! focusedToggle ) );
+		focusHeaderToggle.current = ! overlay && ! collapsed && !! focusedToggle;
+		setDockingFromPeek( peek && ! overlay && getMotionDuration( 'layout' ) > 0 );
 		hoverBlockedUntil.current = performance.now() + HOVER_CLOSE_DELAY_MS;
 		clearHoverTimer();
 		if ( overlay ) {
@@ -213,13 +291,26 @@ export function SidebarLayout( {
 			<SidebarCollapsedContext.Provider value={ ! docked }>
 				<SidebarOpenContext.Provider value={ open }>
 					<SidebarToggleContext.Provider value={ toggleSidebar }>
-						<SidebarHoverContext.Provider
-							value={ { peek, onEnter: hoverEnter, onLeave: hoverLeave } }
-						>
+						<SidebarHoverContext.Provider value={ { peek } }>
 							<div
-								className={ clsx( styles.root, instantSidebarDock && styles.instantSidebarDock ) }
+								className={ styles.root }
+								data-mac-title-bar={ hasMacTitleBar || undefined }
+								data-sidebar-below-header={ ( overlay && ! hasMacTitleBar ) || undefined }
 								style={ sidebarStyle }
+								onPointerLeave={ handleWindowLeave }
+								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
 							>
+								{ ! docked && ! hasOpenDialog && (
+									<div
+										ref={ sidebarEdge }
+										className={ styles.sidebarEdge }
+										aria-hidden="true"
+										onPointerEnter={ ( event ) => {
+											if ( event.pointerType === 'mouse' && event.buttons === 0 ) hoverEnter();
+										} }
+										onPointerLeave={ hoverLeave }
+									/>
+								) }
 								<div className={ styles.windowDragStrip } aria-hidden="true" />
 								<div
 									className={ clsx( styles.windowDragStrip, styles.windowDragStripBottom ) }
@@ -230,7 +321,7 @@ export function SidebarLayout( {
 									className={ styles.sidebarFlyoutAnchor }
 									aria-hidden
 								/>
-								{ ! instantSidebarDock && (
+								{ ( ! docked || hasOpenDialog ) && (
 									<Popover.Root
 										open={ peek || sidebarFlyoutOpen }
 										onOpenChange={ ( next, details ) => {
@@ -278,12 +369,17 @@ export function SidebarLayout( {
 											style={ sidebarStyle }
 										>
 											<aside
+												ref={ flyoutContentsRef }
 												className={ styles.sidebarFlyoutContents }
 												onPointerEnter={ clearHoverTimer }
 												onPointerLeave={ hoverLeave }
 											>
+												<div className={ styles.flyoutNavigation }>
+													<WorkspaceNavigation hidden={ ! sidebarFlyoutVisible } />
+												</div>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
+													hasMacTitleBar={ hasMacTitleBar }
 													onSiteOpen={ closeSidebarFlyout }
 													scrollRef={ ( node ) => {
 														sidebarFlyoutRef.current = node;
@@ -298,14 +394,16 @@ export function SidebarLayout( {
 									className={ clsx(
 										styles.sidebarFrame,
 										! docked && styles.sidebarCollapsed,
+										dockingFromPeek && styles.sidebarDocking,
 										sidebarResize.isResizing && styles.sidebarResizing
 									) }
-									inert={ ! docked }
+									aria-hidden={ ! docked || undefined }
 								>
 									<aside ref={ dockedSidebarRef } className={ styles.sidebar }>
 										<SidebarHeader action={ docked ? headerAction : undefined } />
 										<SidebarContents
 											active={ docked }
+											hasMacTitleBar={ hasMacTitleBar }
 											scrollRef={ ( node ) => {
 												dockedSidebarScrollRef.current = node;
 												setDockedFade( node );

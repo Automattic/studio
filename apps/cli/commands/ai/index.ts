@@ -1,8 +1,13 @@
 import {
+	formatReplyPrompt,
+	getReplyMessages,
+	getMessagePreview,
+	type ReplyReference,
+} from '@studio/agent/protocol/reply-reference';
+import {
 	closeSharedBrowser,
 	createAgent,
 	createTurnStatsTracker,
-	nodeHostServices,
 	resolveResumeSessionContext,
 	type StudioAgentHost,
 	AskUserQuestion,
@@ -15,14 +20,23 @@ import {
 import { type StudioChatImage } from '@studio/agent/protocol/chat-images';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
-import { readRecordedSessionModel } from '@studio/agent/protocol/sessions/model';
+import {
+	readRecordedSessionModel,
+	resolveSessionThinking,
+} from '@studio/agent/protocol/sessions/model';
 import {
 	buildSkillInvocationPrompt,
 	resolveSkillFromPrompt,
 } from '@studio/agent/protocol/slash-commands';
+import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { changeAiSettings, getAiTurnTracksProps } from '@studio/common/lib/ai-provider-tracks';
-import { persistSelectedAiProvider, readSelectedAiProvider } from '@studio/common/lib/ai-settings';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import {
+	describeAccount,
+	persistSelectedAiProvider,
+	readSelectedAiProvider,
+} from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -35,6 +49,7 @@ import {
 	getConnectMethod,
 	getDefaultAiModel,
 	getProvider,
+	servesAiModel,
 	toStoredProviderId,
 	type AiModelId,
 	type AiProviderId,
@@ -75,10 +90,6 @@ import type {
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
-
-function servesModel( provider: AiProviderId, model: string ): boolean {
-	return getProvider( provider ).ai?.models.some( ( { id } ) => id === model ) ?? false;
-}
 
 const logger = new Logger< string >();
 
@@ -128,6 +139,13 @@ function getErrorMessage( error: unknown ): string {
 // can't block the first turn — the free-tier default is the safe floor.
 const QUOTA_FETCH_TIMEOUT_MS = 3_000;
 
+// The provider's default, among the models its account offers.
+async function readDefaultModel( provider: AiProviderId ): Promise< AiModelId > {
+	return getDefaultAiModel( provider, {
+		account: describeAccount( provider, await readProviderConfig( provider ) ),
+	} );
+}
+
 async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	const token = await readAuthToken();
 	const quota = token
@@ -147,6 +165,7 @@ export async function runCommand( options: {
 	adapter: AiOutputAdapter;
 	initialMessage?: string;
 	initialTurnId?: string;
+	initialReply?: ReplyReference;
 	initialDisplayMessage?: string;
 	initialImages?: StudioChatImage[];
 	initialFiles?: StudioChatFileAttachment[];
@@ -171,16 +190,14 @@ export async function runCommand( options: {
 		// so artifacts in the transcript keep rendering after OS temp cleanup;
 		// `deleteAiSession` removes the sidecar together with the session.
 		imageGenerator: () => resolveImageGenerator( currentProvider ),
-		...nodeHostServices( {
-			imagesDirectory: async () => {
-				const sm = await ensureSession();
-				const sessionFile = sm.getSessionFile();
-				if ( ! sessionFile?.endsWith( '.jsonl' ) ) {
-					return null;
-				}
-				return `${ sessionFile.slice( 0, -'.jsonl'.length ) }.screenshots`;
-			},
-		} ),
+		imagesDirectory: async () => {
+			const sm = await ensureSession();
+			const sessionFile = sm.getSessionFile();
+			if ( ! sessionFile?.endsWith( '.jsonl' ) ) {
+				return null;
+			}
+			return `${ sessionFile.slice( 0, -'.jsonl'.length ) }.screenshots`;
+		},
 		selectSite:
 			ui instanceof JsonAdapter
 				? async ( site ) => {
@@ -223,10 +240,10 @@ export async function runCommand( options: {
 	// The recorded model only sticks when the provider still serves it — old
 	// wpcom sessions snap to the provider default instead.
 	const recordedModel =
-		resumeContext.model && servesModel( currentProvider, resumeContext.model )
+		resumeContext.model && servesAiModel( currentProvider, resumeContext.model )
 			? resumeContext.model
 			: undefined;
-	let currentModel: AiModelId = recordedModel ?? getDefaultAiModel( currentProvider );
+	let currentModel: AiModelId = recordedModel ?? ( await readDefaultModel( currentProvider ) );
 	ui.currentProvider = currentProvider;
 	ui.currentModel = currentModel;
 
@@ -285,7 +302,7 @@ export async function runCommand( options: {
 						// Adopt the recorded model only when the provider still
 						// serves it; otherwise keep the (quota-based) default.
 						const sessionModel = readRecordedSessionModel( sm.getEntries() );
-						if ( sessionModel && servesModel( currentProvider, sessionModel ) ) {
+						if ( sessionModel && servesAiModel( currentProvider, sessionModel ) ) {
 							quotaDefaultApplicable = false;
 							currentModel = sessionModel;
 							ui.currentModel = currentModel;
@@ -331,6 +348,12 @@ export async function runCommand( options: {
 			appendStudioEntry( sm, 'studio.session_context', {
 				model: currentModel,
 			} )
+		);
+	}
+
+	async function persistThinking( thinking: ThinkingSetting ): Promise< void > {
+		await append( ( sm ) =>
+			appendStudioEntry( sm, 'studio.session_context', { model: currentModel, thinking } )
 		);
 	}
 
@@ -391,11 +414,11 @@ export async function runCommand( options: {
 		// (e.g. switching from wpcom → anthropic while a tier is selected).
 		// Fall back to the provider's default — the quota-based one for
 		// WordPress.com.
-		if ( ! servesModel( currentProvider, currentModel ) ) {
+		if ( ! servesAiModel( currentProvider, currentModel ) ) {
 			currentModel =
 				currentProvider === DEFAULT_PROVIDER_ID
 					? wpcomDefaultModel
-					: getDefaultAiModel( currentProvider );
+					: await readDefaultModel( currentProvider );
 			ui.currentModel = currentModel;
 		}
 
@@ -586,21 +609,23 @@ export async function runCommand( options: {
 		images: StudioChatImage[] = [],
 		files: StudioChatFileAttachment[] = [],
 		visualAnnotations?: StudioVisualAnnotationSummary[],
-		requestedTurnId?: string
+		requestedTurnId?: string,
+		reply?: ReplyReference
 	): Promise< { status: TurnStatus; sessionId: string; turnId: string; edits?: number } > {
 		// The quota-based default must land before the turn captures its model.
 		await wpcomDefaultModelResolution;
 		await maybeAutoSwitchProvider();
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
-		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId } );
+		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
+		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
 		ui.beginAgentTurn( sessionId );
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = prompt;
+		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
 		// The stored running flag can be absent or stale — the session event log
 		// carries no running state, replay hardcodes false, and the site can be
@@ -641,6 +666,7 @@ export async function runCommand( options: {
 			...getTracksOrigin(),
 			...getAiTracksIdentity( sessionId ),
 			...( await getAiTurnTracksProps( currentProvider, currentModel ) ),
+			thinking: thinking ?? 'default',
 		};
 		const turnStartedAt = Date.now();
 		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
@@ -656,6 +682,8 @@ export async function runCommand( options: {
 			appendStudioEntry( s, 'studio.user_prompt', {
 				text: displayMessage,
 				source: 'prompt',
+				inputId: tracksProps.turn_id,
+				reply,
 				sitePath: site?.path,
 				attachments: buildChatAttachmentSummaries( images, files ),
 				visualAnnotations,
@@ -673,6 +701,7 @@ export async function runCommand( options: {
 			prompt: enrichedPrompt,
 			images,
 			ai,
+			thinking,
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
@@ -770,7 +799,8 @@ export async function runCommand( options: {
 				options.initialImages,
 				options.initialFiles,
 				options.initialVisualAnnotations,
-				options.initialTurnId
+				options.initialTurnId,
+				options.initialReply
 			);
 			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
 			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, undefined, {
@@ -832,7 +862,40 @@ export async function runCommand( options: {
 		connect,
 		maybeAutoSwitchProvider,
 		persistSessionContext,
+		persistThinking,
+		async readThinking() {
+			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
+		},
+		async replyToMessage( query ) {
+			const sm = await ensureSession();
+			const messages = getReplyMessages( sm.getEntries() )
+				.reverse()
+				.filter(
+					( message ) =>
+						! query || message.text.toLocaleLowerCase().includes( query.toLocaleLowerCase() )
+				)
+				.slice( 0, 20 );
+			const choices = [
+				{ label: __( 'Clear reply' ), description: '' },
+				...messages.map( ( message, index ) => ( {
+					label: `${ getMessagePreview( message.text ).slice( 0, 90 ) } (${ index + 1 })`,
+					description: message.role === 'user' ? __( 'You' ) : __( 'WordPress Studio' ),
+				} ) ),
+			];
+			const selected = await ui.chooseReply( __( 'Reply to a message' ), choices );
+			if ( selected === choices[ 0 ].label ) ui.setReply( undefined );
+			else {
+				const index = choices.findIndex( ( choice ) => choice.label === selected ) - 1;
+				if ( messages[ index ] )
+					ui.setReply( {
+						sessionId: sm.getSessionId(),
+						entryId: messages[ index ].entryId,
+						excerpt: messages[ index ].text.slice( 0, 4000 ),
+					} );
+			}
+		},
 		async clearSession() {
+			ui.setReply( undefined );
 			session = await agent.sessions.create();
 			ui.clearTranscript();
 			ui.showWelcome();
@@ -879,7 +942,15 @@ export async function runCommand( options: {
 					// Skill command — no handler, route to agent
 					ui.addUserMessage( prompt );
 					try {
-						await runAgentTurn( buildSkillInvocationPrompt( cmd.name ) );
+						await runAgentTurn(
+							buildSkillInvocationPrompt( cmd.name ),
+							prompt,
+							[],
+							[],
+							undefined,
+							undefined,
+							ui.consumeReply()
+						);
 					} catch ( error ) {
 						handleAgentTurnError( error );
 					}
@@ -889,7 +960,7 @@ export async function runCommand( options: {
 
 			ui.addUserMessage( prompt );
 			try {
-				await runAgentTurn( prompt );
+				await runAgentTurn( prompt, prompt, [], [], undefined, undefined, ui.consumeReply() );
 			} catch ( error ) {
 				handleAgentTurnError( error );
 			}

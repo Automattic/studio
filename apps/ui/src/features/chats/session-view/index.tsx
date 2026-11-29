@@ -2,9 +2,13 @@ import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
 import {
 	getEffectiveSessionProvider,
 	resolveSessionModelForProvider,
+	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
+import { Button, IconButton, VisuallyHidden } from '@studio/ds';
+import { ArrowDownIcon } from '@studio/ds/icons';
+import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -30,6 +34,7 @@ import {
 	useSessionLiveSite,
 	useSessions,
 	useSetSessionEnvironment,
+	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import {
@@ -66,9 +71,6 @@ import {
 	type ComposerHandle,
 } from '@/features/composer';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
-import { ArrowDownIcon } from '@/lib/icons';
-import { getMotionDuration } from '@/lib/theme';
-import { Button, IconButton, VisuallyHidden } from '@/lib/ui';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { SessionFrame } from './session-frame';
@@ -78,10 +80,11 @@ import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
 import { useSessionCommands } from './use-session-commands';
+import { useReplyNavigation } from './use-reply-navigation';
 
 interface SessionViewProps {
-	sessionId?: string;
 	messageId?: string;
+	sessionId?: string;
 	siteId?: string;
 	headerStart?: ReactNode;
 	hideHeader?: boolean;
@@ -97,13 +100,14 @@ export function SessionView( props: SessionViewProps ) {
 }
 
 function SessionViewContent( {
-	sessionId,
 	messageId,
+	sessionId,
 	siteId,
 	headerStart,
 	hideHeader,
 	panelVisible = false,
 }: SessionViewProps ) {
+	const connector = useConnector();
 	const draftKey = sessionId ?? `site:${ siteId }`;
 	const { draft, update: updateDraft } = useSiteChatDraft( siteId );
 	const sendDraft = useSendSiteDraft( siteId );
@@ -161,8 +165,9 @@ function SessionViewContent( {
 		() =>
 			resolveSessionModelForProvider( data?.entries ?? [], sessionProvider, {
 				canUsePaidModels: canUsePaidAiModels( quota, authUser?.email ),
+				account: aiSettings?.accounts[ sessionProvider ],
 			} ),
-		[ data?.entries, sessionProvider, quota, authUser?.email ]
+		[ data?.entries, sessionProvider, quota, authUser?.email, aiSettings ]
 	);
 	const currentModel = ( ! sessionId && draft.model ) || defaultModel;
 	const sendMessage = useCallback(
@@ -197,6 +202,12 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const { openReply } = useReplyNavigation( {
+		messageId,
+		sessionId,
+		scrollNode,
+		loaded: !! data,
+	} );
 	const router = useRouter();
 	useEffect( () => {
 		if ( sessionId ) return;
@@ -209,10 +220,16 @@ function SessionViewContent( {
 	}, [ router, sessionId, siteId ] );
 	useEffect(
 		() =>
-			watchComposerTextQuote( ( text ) => {
+			watchComposerTextQuote( ( text, reply ) => {
+				if ( reply ) {
+					if ( reply.sessionId !== sessionId || ! connector.capabilities.messageReplies ) return;
+					setArmedFreeFormQuestion( null );
+					composerRef.current?.setReply( reply );
+					return;
+				}
 				composerRef.current?.appendDraft( formatComposerTextQuote( text ) );
 			} ),
-		[]
+		[ sessionId, connector ]
 	);
 	const chooseFreeFormAnswer = useCallback(
 		( question: string ) => {
@@ -251,21 +268,12 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion ]
 	);
-	const { spacerRef, isScrolledAway, scrollToLatest, scrollToMessage } = useAnchoredScroll( {
+	const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
 		paused: pendingQuestions.length > 0,
 	} );
-	const sessionLoaded = !! data;
-	useEffect( () => {
-		if ( ! messageId || ! scrollNode || ! sessionLoaded ) return;
-		const frame = requestAnimationFrame( () => {
-			const target = scrollNode.querySelector< HTMLElement >( '[data-message-match]' );
-			if ( target ) scrollToMessage( target );
-		} );
-		return () => cancelAnimationFrame( frame );
-	}, [ messageId, sessionId, sessionLoaded, scrollNode, scrollToMessage ] );
 	useSessionCommands( sessionId );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
@@ -274,6 +282,7 @@ function SessionViewContent( {
 		( queuedPrompt: ( typeof queuedPrompts )[ number ] ) => {
 			removeQueuedPrompt( queuedPrompt.id );
 			composerRef.current?.replaceDraft( queuedPrompt.prompt, {
+				reply: queuedPrompt.reply,
 				images: queuedPrompt.images,
 				files: queuedPrompt.files,
 			} );
@@ -301,7 +310,6 @@ function SessionViewContent( {
 	const isSiteStopping = useIsSiteStopping( ownerSite?.id );
 	const preview = useOptionalSessionPreviewUI();
 	const revealingSiteId = preview?.revealingSiteId;
-	const connector = useConnector();
 	const openSettings = useOpenSettings();
 	const beginAnnotating = () => {
 		if ( ! ownerSite || ! preview ) return;
@@ -332,6 +340,10 @@ function SessionViewContent( {
 	const { data: connectedSites } = useRemoteSites( 'wpcom', ownerSite?.id );
 	const liveSite = pickLiveSite( connectedSites ?? [] );
 	const { mutate: setEnvironment } = useSetSessionEnvironment( sessionId ?? '' );
+	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
+	const thinking = sessionId
+		? resolveSessionThinking( data?.entries ?? [], currentModel )
+		: draft.thinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
 			if (
@@ -532,11 +544,28 @@ function SessionViewContent( {
 						draftKey={ draftKey }
 						provider={ sessionProvider }
 						onModelChange={
-							sessionId ? undefined : ( model, provider ) => updateDraft( { model, provider } )
+							sessionId
+								? undefined
+								: ( model, provider ) => updateDraft( { model, provider, thinking: undefined } )
+						}
+						thinking={ thinking }
+						onThinkingChange={ ( picked ) =>
+							sessionId
+								? setThinking( { model: currentModel, thinking: picked } )
+								: updateDraft( { thinking: picked } )
 						}
 						autoFocus={ isEmpty }
 						entries={ data?.entries }
 						ownerSiteId={ ownerSite?.id }
+						onNewChat={
+							ownerSite
+								? () =>
+										void navigate( {
+											to: '/sites/$siteId/new',
+											params: { siteId: ownerSite.id },
+										} )
+								: undefined
+						}
 						onSwitchSession={ switchSession }
 						placeholder={ composerPlaceholder }
 						placeholderBusy={ isSiteStarting || isSiteStopping }
@@ -580,6 +609,7 @@ function SessionViewContent( {
 							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
 						) : null }
 						<PreviewParticles
+							showDots={ ! panelVisible }
 							active={ siteLoading && ! panelVisible }
 							showLogo={ siteLoading && ! panelVisible }
 							selectionTime={ ownerSite?.running ? undefined : selectionTime }
@@ -601,6 +631,29 @@ function SessionViewContent( {
 						freeFormQuestion={ freeFormQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
+						onOpenReply={ openReply }
+						onReply={
+							connector.capabilities.messageReplies
+								? ( entryId, text ) => {
+										setArmedFreeFormQuestion( null );
+										const selected = window.getSelection();
+										const host = Array.from(
+											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
+										).find( ( node ) => node.dataset.messageId === entryId );
+										const excerpt =
+											selected?.anchorNode &&
+											host?.contains( selected.anchorNode ) &&
+											selected.toString().trim()
+												? selected.toString().trim()
+												: text;
+										composerRef.current?.setReply( {
+											sessionId: sessionId!,
+											entryId,
+											excerpt: excerpt.slice( 0, 4000 ),
+										} );
+								  }
+								: undefined
+						}
 					/>
 				) : null }
 			</div>

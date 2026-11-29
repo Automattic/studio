@@ -3,14 +3,6 @@ import {
 	MESSAGE_SEARCH_RESULT_LIMIT,
 } from '@studio/agent/protocol/sessions/message-search';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { __ } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
-import { useConnector, type AiSessionSummary, type SiteDetails } from '@/data/core';
-import { getSessionTitle } from '@/features/chats';
-import { groupCommands, matchCommands } from '@/features/commands/command-search';
-import { ChatIcon } from '@/lib/icons';
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -20,7 +12,14 @@ import {
 	CommandList,
 	getActiveCommand,
 	handleCommandKey,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { ChatIcon, SearchIcon } from '@studio/ds/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { __ } from '@wordpress/i18n';
+import { useEffect, useId, useState } from 'react';
+import { useConnector, type AiSessionSummary, type SiteDetails } from '@/data/core';
+import { getSessionTitle } from '@/features/chats';
+import { groupCommands, matchCommands } from '@/features/commands/command-search';
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 

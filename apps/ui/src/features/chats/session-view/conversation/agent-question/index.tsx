@@ -1,10 +1,10 @@
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { useReducedMotion } from '@studio/ds/hooks';
 import { __, sprintf } from '@wordpress/i18n';
 import { memo, useEffect, useRef, useState } from 'react';
 import { AgentQuestion } from '@/features/chats/session-view/conversation/agent-question/agent-question';
 import { scrollElementIntoViewIfNeeded } from '@/features/chats/session-view/conversation/agent-question/scroll-into-view';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
-import { useReducedMotion } from '@/lib/hooks';
 import styles from './style.module.css';
 import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -79,7 +79,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 				{ questions.map( ( question, index ) => (
 					<AgentQuestion
 						key={ question.key }
-						messageMatch={ !! messageId && question.entryId === messageId }
+						entryId={ question.entryId }
 						question={ question.question }
 						options={ question.options }
 						multiSelect={ question.multiSelect }
@@ -121,7 +121,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	return (
 		<AgentQuestion
 			key={ question.key }
-			messageMatch={ !! messageId && question.entryId === messageId }
+			entryId={ question.entryId }
 			ref={ activeQuestionRef }
 			tabIndex={ -1 }
 			question={ question.question }

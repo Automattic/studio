@@ -1,9 +1,13 @@
+import { Button, Input, Menu } from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { ChevronDownIcon, ExternalLinkIcon } from '@studio/ds/icons';
 import {
-	getConnectFields,
+	getFormFields,
 	getProvider,
 	type AiProviderId,
 	type ConnectMethod,
 	type ProviderId,
+	needsHost,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useState } from 'react';
@@ -18,17 +22,16 @@ import {
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import { Markdown } from '@/features/chats';
 import { LearnMoreLink } from '@/features/onboarding';
-import { useOffline } from '@/lib/hooks';
-import { ChevronDownIcon, ExternalLinkIcon } from '@/lib/icons';
-import { Button, Input, Menu } from '@/lib/ui';
 import { ProviderLogo } from './provider-logo';
+import { ProviderModels } from './provider-models';
 import { connectedBadge, SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 
 export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boolean ) {
-	return getProvider( id ).account.methods.filter(
-		( { kind } ) =>
-			kind !== 'redirect' && ( loopbackSignIn || ( kind !== 'loopback' && kind !== 'device' ) )
+	return (
+		getProvider( id ).account?.methods.filter(
+			( method ) => method.kind !== 'redirect' && ( loopbackSignIn || ! needsHost( method ) )
+		) ?? []
 	);
 }
 
@@ -50,15 +53,13 @@ export function ProviderRow( {
 	const connectedMethod = account?.connected ? account.method : undefined;
 	const [ formMethod, setFormMethod ] = useState< ConnectMethod >();
 	const [ values, setValues ] = useState< Record< string, string > >( {} );
-	const fields = formMethod ? getConnectFields( formMethod ) : [];
+	const fields = formMethod?.kind === 'form' ? getFormFields( formMethod.input() ) : [];
 	const instructions = formMethod?.instructions?.();
-	// The account is connected with the form being shown.
-	const current = formMethod !== undefined && formMethod.id === connectedMethod;
 	const signingIn = connect.isPending && connect.pending !== null;
 	// A sign-in waiting on the browser doesn't block connecting another way.
 	const pending =
 		settings.isLoading || ( connect.isPending && ! signingIn ) || disconnect.isPending;
-	const filled = fields.every( ( field ) => values[ field.name ]?.trim() );
+	const filled = fields.every( ( field ) => ! field.required || values[ field.name ]?.trim() );
 	const [ onlyMethod ] = methods;
 	const error = ( connect.error ?? disconnect.error )?.message;
 
@@ -83,7 +84,7 @@ export function ProviderRow( {
 	if ( methods.length > 1 && ! formMethod ) {
 		control = (
 			<Menu.Root>
-				<Menu.Trigger render={ <Button variant="outline" disabled={ pending } /> }>
+				<Menu.Trigger render={ <Button size="sm" variant="outline" disabled={ pending } /> }>
 					{ account?.connected ? __( 'Manage' ) : __( 'Connect' ) }
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>
@@ -108,6 +109,7 @@ export function ProviderRow( {
 	} else if ( onlyMethod.kind === 'form' || formMethod ) {
 		control = (
 			<Button
+				size="sm"
 				className={ styles.providerFormToggle }
 				variant="outline"
 				aria-expanded={ !! formMethod }
@@ -121,6 +123,7 @@ export function ProviderRow( {
 	} else if ( account?.connected ) {
 		control = (
 			<Button
+				size="sm"
 				variant="outline"
 				disabled={ disconnect.isPending }
 				onClick={ () => disconnect.mutate() }
@@ -131,6 +134,7 @@ export function ProviderRow( {
 	} else {
 		control = (
 			<Button
+				size="sm"
 				className={ styles.externalConnect }
 				variant="outline"
 				disabled={ settings.isLoading || offline }
@@ -158,6 +162,8 @@ export function ProviderRow( {
 			__( 'Finish signing in to %s in your browser.' ),
 			descriptor.label
 		);
+	} else if ( account?.connected && account.summary ) {
+		description = account.summary;
 	} else {
 		description = descriptor.description?.();
 	}
@@ -210,10 +216,7 @@ export function ProviderRow( {
 									type={ field.secret ? 'password' : 'text' }
 									autoComplete="off"
 									aria-label={ field.title }
-									placeholder={
-										( field.secret && current && account?.connected && account.summary ) ||
-										field.placeholder
-									}
+									placeholder={ field.placeholder }
 									value={ values[ field.name ] ?? '' }
 									disabled={ pending }
 									onChange={ ( event ) =>
@@ -223,6 +226,7 @@ export function ProviderRow( {
 								{ index === fields.length - 1 ? (
 									<>
 										<Button
+											size="sm"
 											variant="accent"
 											type="submit"
 											disabled={ pending || ! filled }
@@ -233,6 +237,7 @@ export function ProviderRow( {
 										</Button>
 										{ account?.connected && methods.length === 1 ? (
 											<Button
+												size="sm"
 												variant="outline"
 												disabled={ pending }
 												onClick={ () => disconnect.mutate( undefined, { onSuccess: closeForm } ) }
@@ -240,7 +245,12 @@ export function ProviderRow( {
 												{ __( 'Disconnect' ) }
 											</Button>
 										) : (
-											<Button variant="outline" disabled={ pending } onClick={ closeForm }>
+											<Button
+												size="sm"
+												variant="outline"
+												disabled={ pending }
+												onClick={ closeForm }
+											>
 												{ __( 'Cancel' ) }
 											</Button>
 										) }
@@ -250,6 +260,11 @@ export function ProviderRow( {
 						</SettingsRow>
 					) ) }
 				</form>
+			) : null }
+			{ account?.connected && descriptor.ai?.catalog && ! formMethod ? (
+				<div className={ styles.providerModels }>
+					<ProviderModels provider={ provider } account={ account } />
+				</div>
 			) : null }
 		</>
 	);
@@ -305,7 +320,7 @@ export function AiProviders( {
 		>
 			{ settings.isError ? (
 				<SettingsRow title={ __( "Couldn't load providers." ) }>
-					<Button variant="outline" onClick={ () => void settings.refetch() }>
+					<Button size="sm" variant="outline" onClick={ () => void settings.refetch() }>
 						{ __( 'Retry' ) }
 					</Button>
 				</SettingsRow>
@@ -319,6 +334,7 @@ export function AiProviders( {
 				error={ login.error?.message }
 			>
 				<Button
+					size="sm"
 					className={ styles.externalConnect }
 					disabled={ userLoading || ( ! user && isOffline ) }
 					ref={ promptRef }

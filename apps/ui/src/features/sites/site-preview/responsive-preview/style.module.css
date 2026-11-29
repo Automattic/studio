@@ -1,5 +1,5 @@
 .toolbar {
-	--control-size: 32px;
+	--control-size: var( --control-size-sm );
 	display: flex;
 	align-items: center;
 	flex-shrink: 0;
@@ -30,6 +30,10 @@
 	gap: var( --band-gap );
 	min-width: 0;
 	overflow-x: auto;
+}
+
+.responsiveControls [data-dropdown-indicator] {
+	color: inherit;
 }
 
 .close {
@@ -71,13 +75,13 @@
 .dimensions {
 	display: flex;
 	align-items: center;
-	gap: var( --space-0_5 );
+	gap: var( --band-gap );
 	color: var( --muted-foreground );
 }
 
 .dimension {
 	width: 44px;
-	height: 28px;
+	height: var( --control-size-xs );
 	border-radius: var( --radius-sm );
 	padding: 0 var( --space-1 );
 	font-size: var( --text-xxs );
@@ -90,14 +94,9 @@
 
 .divider {
 	flex-shrink: 0;
-	margin-inline: var( --space-1 );
 	width: 1px;
 	height: var( --band-separator-height );
 	background: var( --border );
-}
-
-.rotate {
-	margin-inline-start: calc( -1 * var( --space-0_5 ) );
 }
 
 .viewport,

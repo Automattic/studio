@@ -80,6 +80,13 @@ describe( 'searching saved messages', () => {
 		] );
 	} );
 
+	it( 'uses a persisted prompt’s original input id for navigation', async () => {
+		const entries = [ user( 'stored-entry', { inputId: 'original-input', text: 'Find this' } ) ];
+		expect( await searchMessagesInSessions( 'find', [ session ], async () => entries ) ).toEqual( [
+			{ sessionId: 'chat', entryId: 'original-input', snippet: 'Find this' },
+		] );
+	} );
+
 	it( 'includes archived chats and returns one extra result to signal the limit', async () => {
 		const entries = Array.from( { length: 30 }, ( _, index ) =>
 			user( String( index ), { text: 'Find this' } )

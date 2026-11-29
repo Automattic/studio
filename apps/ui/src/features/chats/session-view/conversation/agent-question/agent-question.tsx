@@ -1,14 +1,9 @@
+import { SearchIcon } from '@studio/ds/icons';
 import {
 	findOwnFreeFormOptionLabel,
 	SKIPPED_QUESTION,
 	STOPPED_WITHOUT_ANSWER,
 } from '@studio/agent/protocol/tools';
-import { __, sprintf } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
-import { useState, type ReactNode, type Ref } from 'react';
-import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
-import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
-import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import {
 	Button,
 	IconButton,
@@ -18,7 +13,13 @@ import {
 	QuestionnaireChoices,
 	QuestionnaireDescription,
 	QuestionnaireTitle,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { __, sprintf } from '@wordpress/i18n';
+
+import { useState, type ReactNode, type Ref } from 'react';
+import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
+import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
 import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -47,7 +48,7 @@ export function AgentQuestion( {
 	onChooseFreeForm,
 	ref,
 	tabIndex,
-	messageMatch,
+	entryId,
 	...joined
 }: {
 	question: string;
@@ -66,7 +67,7 @@ export function AgentQuestion( {
 	onChooseFreeForm: () => void;
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
-	messageMatch?: boolean;
+	entryId?: string;
 } & Joined ) {
 	const answered =
 		!! pickedLabel &&
@@ -107,8 +108,7 @@ export function AgentQuestion( {
 	return (
 		<div
 			className={ styles.questionCard }
-			data-message-match={ messageMatch ? true : undefined }
-			tabIndex={ messageMatch ? -1 : undefined }
+			data-message-id={ entryId }
 			data-state={ inactive ? 'inactive' : undefined }
 			{ ...joinedAttributes( joined ) }
 		>

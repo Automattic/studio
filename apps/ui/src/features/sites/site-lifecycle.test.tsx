@@ -3,8 +3,14 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
 import { updateResponsivePreview } from '@/data/responsive-preview';
+import {
+	changeAnnotation,
+	discardAnnotations,
+	getSiteAnnotations,
+	pickAnnotation,
+	setAnnotating,
+} from '@/features/annotations';
 import { clearComposerDrafts } from '@/features/composer';
-import splitStyles from '@/features/sites/panel-split-frame/style.module.css';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { SiteDetails } from '@/data/core';
@@ -34,13 +40,13 @@ function setup( sites: SiteDetails[] = [ site() ], path = '/sites/one' ) {
 	return renderApp( { connector, path } );
 }
 
-async function restartFromPalette() {
+async function runSitePaletteCommand( command: 'Restart site' | 'Stop site' ) {
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { code: 'KeyK', key: 'k', metaKey: isApple, ctrlKey: ! isApple } );
-	fireEvent.change( await screen.findByLabelText( 'Search commands' ), {
-		target: { value: 'Restart site' },
+	fireEvent.change( await screen.findByRole( 'combobox', { name: 'Search commands' } ), {
+		target: { value: command },
 	} );
-	fireEvent.click( await screen.findByRole( 'option', { name: /^Restart site/ } ) );
+	fireEvent.click( await screen.findByRole( 'option', { name: new RegExp( `^${ command }` ) } ) );
 }
 
 function deferred() {
@@ -61,7 +67,7 @@ function lifecycle( siteName: string ) {
 
 const panelShown = () => screen.queryByRole( 'complementary', { name: 'Panel' } ) !== null;
 const frame = () => document.querySelector( 'iframe, webview' );
-const layoutMotion = () => document.querySelector( `.${ splitStyles.rootPreviewAnimating }` );
+const layoutMotion = () => document.querySelector( '[data-layout-moving]' );
 
 // jsdom's <webview> is a bare element; give it the guest id a loaded page reports.
 function loadWebview() {
@@ -284,7 +290,7 @@ describe( 'site lifecycle and preview', () => {
 	} );
 
 	it.each( [ 'split', 'panel', 'chat' ] )(
-		'returns to chat when stopped from the sidebar in %s',
+		'preserves the %s layout when stopped from the sidebar',
 		async ( layout ) => {
 			const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
 			await screen.findByRole( 'textbox', { name: 'Address' } );
@@ -305,18 +311,151 @@ describe( 'site lifecycle and preview', () => {
 			} else {
 				await waitFor( () => expect( composer.closest( '[aria-hidden="true"]' ) ).not.toBeNull() );
 			}
-			fireEvent.click( screen.getByRole( 'button', { name: 'Stop My site' } ) );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 			await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
 			connector.state.sites = [ site() ];
 			await act( async () => stop.resolve() );
 			await screen.findByRole( 'button', { name: 'Start My site' } );
-			await waitFor( () => expect( panelShown() ).toBe( false ) );
+			await waitFor( () => expect( panelShown() ).toBe( layout !== 'chat' ) );
 			expect( layoutMotion() ).toBeNull();
-			expect( composer ).toBeVisible();
-			expect( screen.queryByRole( 'button', { name: 'Show chat' } ) ).not.toBeInTheDocument();
+			if ( layout === 'panel' ) {
+				expect( composer.closest( '[aria-hidden="true"]' ) ).not.toBeNull();
+			} else {
+				expect( composer ).toBeVisible();
+			}
 			expect( composer ).toHaveValue( 'Keep this site draft' );
 			expect( screen.getByRole( 'combobox', { ...COMPOSER, hidden: true } ) ).toBe( composer );
 			expect( connector.createSession ).not.toHaveBeenCalled();
+		}
+	);
+
+	it.each( [ 'composer', 'palette', 'site menu' ] )(
+		'keeps the split layout when stopped from the %s',
+		async ( source ) => {
+			const path = '/sessions/one-chat';
+			const { connector, history } = setup( [ site( { running: true } ) ], path );
+			await screen.findByRole( 'textbox', { name: 'Address' } );
+			if ( source === 'composer' ) {
+				const input = screen.getByRole( 'combobox', COMPOSER );
+				fireEvent.change( input, { target: { value: 'Keep this draft /stop' } } );
+				await screen.findByRole( 'option', { name: 'Stop site' } );
+				fireEvent.keyDown( input, { key: 'Enter' } );
+				expect( input ).toHaveValue( 'Keep this draft ' );
+			} else if ( source === 'palette' ) {
+				await runSitePaletteCommand( 'Stop site' );
+			} else {
+				fireEvent.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
+			}
+			await screen.findByRole( 'button', { name: 'Start My site' } );
+			expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' );
+			expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
+			expect( screen.getByRole( 'combobox', COMPOSER ) ).toBeVisible();
+			expect( history.location.pathname ).toBe( path );
+		}
+	);
+
+	it( 'keeps the panel closed if it is hidden while a command is stopping the site', async () => {
+		const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
+		await screen.findByRole( 'textbox', { name: 'Address' } );
+		const stop = deferred();
+		connector.stopSite.mockImplementationOnce( () => stop.promise );
+		await runSitePaletteCommand( 'Stop site' );
+		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledOnce() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
+		await waitFor( () => expect( panelShown() ).toBe( false ) );
+		connector.state.sites = [ site() ];
+		await act( async () => stop.resolve() );
+		await screen.findByRole( 'button', { name: 'Start My site' } );
+		expect( panelShown() ).toBe( false );
+	} );
+
+	it.each( [ 'Stop site', 'Restart site' ] as const )(
+		'keeps draft notes through %s and exits annotation mode only on stop',
+		async ( command ) => {
+			const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
+			await screen.findByRole( 'textbox', { name: 'Address' } );
+			const stop = deferred();
+			const stopSite = connector.stopSite.getMockImplementation()!;
+			connector.stopSite.mockImplementationOnce( async ( id ) => {
+				await stop.promise;
+				return stopSite( id );
+			} );
+			act( () => {
+				setAnnotating( 'one', true );
+				const id = pickAnnotation( 'one', { selector: 'h1', path: '/' } )!;
+				changeAnnotation( 'one', id, { comment: 'Use a shorter heading' } );
+			} );
+
+			try {
+				await runSitePaletteCommand( command );
+				await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
+				await waitFor( () =>
+					expect( getSiteAnnotations( 'one' ).active ).toBe( command === 'Restart site' )
+				);
+				expect( getSiteAnnotations( 'one' ).notes ).toEqual( [
+					expect.objectContaining( { comment: 'Use a shorter heading' } ),
+				] );
+				await act( async () => stop.resolve() );
+				if ( command === 'Restart site' ) {
+					await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
+					expect( getSiteAnnotations( 'one' ).active ).toBe( true );
+				} else {
+					expect( getSiteAnnotations( 'one' ).editingId ).toBeNull();
+				}
+			} finally {
+				await act( async () => stop.resolve() );
+				act( () => discardAnnotations( 'one' ) );
+			}
+		}
+	);
+
+	it( 'keeps the panel open when the stopped event arrives before the command finishes', async () => {
+		const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
+		await screen.findByRole( 'textbox', { name: 'Address' } );
+		const stop = deferred();
+		connector.stopSite.mockImplementationOnce( () => stop.promise );
+		await runSitePaletteCommand( 'Stop site' );
+		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledOnce() );
+		connector.state.sites = [ site() ];
+		await act( async () =>
+			connector.emit( 'onSiteEvent', {
+				event: SITE_EVENTS.UPDATED,
+				siteId: 'one',
+				running: false,
+			} )
+		);
+		await screen.findByRole( 'button', { name: 'Start My site' } );
+		expect( panelShown() ).toBe( true );
+		await act( async () => stop.resolve() );
+		expect( panelShown() ).toBe( true );
+	} );
+
+	it.each( [ false, true ] )(
+		'keeps the panel open for a later sidebar stop after a command stop (first stop fails: %s)',
+		async ( fails ) => {
+			const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
+			await screen.findByRole( 'textbox', { name: 'Address' } );
+			if ( fails ) connector.stopSite.mockRejectedValueOnce( new Error( 'Stop failed' ) );
+			await runSitePaletteCommand( 'Stop site' );
+			await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledOnce() );
+			if ( fails ) {
+				await waitFor( () =>
+					expect(
+						getVisibleToasts().some( ( toast ) => toast.title === 'Failed to stop site' )
+					).toBe( true )
+				);
+			} else {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start My site' } ) );
+				await screen.findByRole( 'button', { name: 'Actions for My site' } );
+			}
+			expect( panelShown() ).toBe( true );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
+			await screen.findByRole( 'button', { name: 'Start My site' } );
+			expect( connector.stopSite ).toHaveBeenCalledTimes( 2 );
+			expect( panelShown() ).toBe( true );
 		}
 	);
 
@@ -383,7 +522,7 @@ describe( 'site lifecycle and preview', () => {
 				}
 			};
 			try {
-				await restartFromPalette();
+				await runSitePaletteCommand( 'Restart site' );
 				await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
 				expectPreserved();
 				await act( async () => stop.resolve() );
@@ -421,7 +560,7 @@ describe( 'site lifecycle and preview', () => {
 			if ( stage === 'stop' )
 				connector.stopSite.mockRejectedValueOnce( new Error( 'Restart failed' ) );
 			else connector.startSite.mockRejectedValueOnce( new Error( 'Restart failed' ) );
-			await restartFromPalette();
+			await runSitePaletteCommand( 'Restart site' );
 			await waitFor( () =>
 				expect( getVisibleToasts().some( ( notice ) => notice.intent === 'error' ) ).toBe( true )
 			);
@@ -438,27 +577,29 @@ describe( 'site lifecycle and preview', () => {
 		}
 	);
 
-	it( 'keeps preview visible until stopping completes without a sidebar loader', async () => {
+	it( 'keeps preview visible after stopping without a sidebar loader', async () => {
 		const { connector } = setup( [ site( { running: true } ) ] );
 		const stop = deferred();
 		connector.stopSite.mockImplementation( () => stop.promise );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		const action = lifecycle( 'My site' );
-		await waitFor( () => expect( panelShown() ).toBe( true ) );
-		expect( action ).not.toHaveAttribute( 'aria-busy' );
-		expect( action ).toHaveAttribute( 'aria-disabled', 'true' );
+		await waitFor( () =>
+			expect( lifecycle( 'My site' ) ).toHaveAttribute( 'aria-disabled', 'true' )
+		);
+		expect( panelShown() ).toBe( true );
+		expect( lifecycle( 'My site' ) ).not.toHaveAttribute( 'aria-busy' );
 		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
 		connector.state.sites = [ site() ];
 		await act( async () => stop.resolve() );
 		await waitFor( () => expect( lifecycle( 'My site' ) ).not.toHaveAttribute( 'aria-busy' ) );
-		await waitFor( () => expect( panelShown() ).toBe( false ) );
+		await waitFor( () => expect( panelShown() ).toBe( true ) );
 	} );
 
 	it.each( [ 'start', 'stop' ] as const )(
 		'allows concurrent %s actions on different sites',
 		async ( action ) => {
 			const running = action === 'stop';
+			const pendingAttribute = running ? 'aria-disabled' : 'aria-busy';
 			const { connector } = setup( [
 				site( { running } ),
 				site( { id: 'two', name: 'Second', path: '/sites/two', running } ),
@@ -471,12 +612,17 @@ describe( 'site lifecycle and preview', () => {
 						finish.set( id, resolve );
 					} )
 			);
-			const label = running ? 'Stop' : 'Start';
-			fireEvent.click( await screen.findByRole( 'button', { name: `${ label } My site` } ) );
+			if ( running ) {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop site' } ) );
+			} else {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start My site' } ) );
+			}
 			await waitFor( () =>
-				expect( lifecycle( 'My site' ) ).toHaveAttribute( 'aria-disabled', 'true' )
+				expect( lifecycle( 'My site' ) ).toHaveAttribute( pendingAttribute, 'true' )
 			);
-			expect( lifecycle( 'Second' ) ).not.toHaveAttribute( 'aria-disabled', 'true' );
+			expect( lifecycle( 'Second' ) ).not.toHaveAttribute( pendingAttribute, 'true' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Second' } ) );
 			await waitFor( () =>
 				expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toHaveTextContent( 'Second' )
@@ -492,13 +638,13 @@ describe( 'site lifecycle and preview', () => {
 			);
 			fireEvent.click( screen.getByRole( 'menuitem', { name: menuLabel } ) );
 			await waitFor( () => expect( method ).toHaveBeenCalledTimes( 2 ) );
-			expect( lifecycle( 'My site' ) ).toHaveAttribute( 'aria-disabled', 'true' );
-			expect( lifecycle( 'Second' ) ).toHaveAttribute( 'aria-disabled', 'true' );
+			expect( lifecycle( 'My site' ) ).toHaveAttribute( pendingAttribute, 'true' );
+			expect( lifecycle( 'Second' ) ).toHaveAttribute( pendingAttribute, 'true' );
 			await act( async () => finish.get( 'one' )!() );
 			await waitFor( () =>
-				expect( lifecycle( 'My site' ) ).not.toHaveAttribute( 'aria-disabled', 'true' )
+				expect( lifecycle( 'My site' ) ).not.toHaveAttribute( pendingAttribute, 'true' )
 			);
-			expect( lifecycle( 'Second' ) ).toHaveAttribute( 'aria-disabled', 'true' );
+			expect( lifecycle( 'Second' ) ).toHaveAttribute( pendingAttribute, 'true' );
 			await act( async () => finish.get( 'two' )!() );
 		}
 	);
@@ -644,7 +790,7 @@ describe( 'site lifecycle and preview', () => {
 			};
 			fireEvent.keyDown( screen.getByRole( 'button', { name: 'Second' } ), keys );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
-			await screen.findByRole( 'button', { name: 'Stop My site' } );
+			await screen.findByRole( 'button', { name: 'Actions for My site' } );
 			fireEvent.keyDown( document.body, keys );
 			await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 		}
@@ -690,7 +836,7 @@ describe( 'site lifecycle and preview', () => {
 		] );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Stop My site' } ) ).toBeEnabled()
+			expect( screen.getByRole( 'button', { name: 'Actions for My site' } ) ).toBeEnabled()
 		);
 		await act( () =>
 			connector.emit( 'onSiteEvent', { event: SITE_EVENTS.UPDATED, siteId: 'one', running: true } )
@@ -743,24 +889,23 @@ describe( 'site lifecycle and preview', () => {
 		const start = deferred();
 		connector.startSite.mockImplementationOnce( () => start.promise );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
-		await waitFor( () =>
-			expect( lifecycle( 'My site' ) ).toHaveAttribute( 'aria-disabled', 'true' )
-		);
+		await waitFor( () => expect( lifecycle( 'My site' ) ).toHaveAccessibleName( 'Stop My site' ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Another site' } ) );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
-		expect( lifecycle( 'My site' ) ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( lifecycle( 'My site' ) ).toHaveAccessibleName( 'Stop My site' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'My site' } ) );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		connector.state.sites = [ site( { running: true } ), connector.state.sites[ 1 ] ];
 		await act( async () => start.resolve() );
-		expect( await screen.findByRole( 'button', { name: 'Stop My site' } ) ).toBeEnabled();
+		expect( await screen.findByRole( 'button', { name: 'Actions for My site' } ) ).toBeEnabled();
 		await waitFor( () => expect( frame() ).toHaveAttribute( 'src', 'http://localhost:9010/' ) );
 		loadWebview();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Stop My site' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await screen.findByRole( 'button', { name: 'Start My site' } );
-		await waitFor( () => expect( panelShown() ).toBe( false ) );
+		await waitFor( () => expect( panelShown() ).toBe( true ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Start My site' } ) );
-		await screen.findByRole( 'button', { name: 'Stop My site' } );
+		await screen.findByRole( 'button', { name: 'Actions for My site' } );
 		expect( connector.startSite ).toHaveBeenCalledTimes( 2 );
 		expect( getVisibleToasts() ).toHaveLength( 0 );
 	} );
@@ -782,14 +927,17 @@ describe( 'site lifecycle and preview', () => {
 		connector.startSite.mockImplementationOnce( () => start.promise );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Start Another site' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'two' ) );
-		expect( lifecycle( 'Another site' ) ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( lifecycle( 'Another site' ) ).toHaveAccessibleName( 'Stop Another site' );
 		expect( lifecycle( 'Another site' ) ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( screen.getByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
 		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
 		connector.state.sites = [ site(), { ...other, running: true } ];
 		await act( async () => start.resolve() );
-		expect( await screen.findByRole( 'button', { name: 'Stop Another site' } ) ).toBeEnabled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Stop Another site' } ) );
+		expect(
+			await screen.findByRole( 'button', { name: 'Actions for Another site' } )
+		).toBeEnabled();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Another site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'two' ) );
 		await waitFor( () =>
 			expect( screen.getByRole( 'button', { name: 'Start Another site' } ) ).toBeEnabled()
@@ -808,7 +956,9 @@ describe( 'site lifecycle and preview', () => {
 		await act( () =>
 			connector.emit( 'onSiteEvent', { event: SITE_EVENTS.UPDATED, siteId: 'two', running: true } )
 		);
-		expect( await screen.findByRole( 'button', { name: 'Stop External site' } ) ).toBeEnabled();
+		expect(
+			await screen.findByRole( 'button', { name: 'Actions for External site' } )
+		).toBeEnabled();
 		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
 		await waitFor( () => expect( frame() ).toHaveAttribute( 'src', 'http://localhost:9010/' ) );
 		unmount();

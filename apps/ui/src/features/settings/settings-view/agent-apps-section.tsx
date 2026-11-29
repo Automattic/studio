@@ -1,9 +1,9 @@
+import { Badge, Button } from '@studio/ds';
+import { PlugIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useAgentApps, useConnectAgentApp } from '@/data/queries/use-agent-apps';
 import { getAgentAppConnectionName, getAgentAppDescription } from '@/data/settings-sections';
 import { AppIcon } from '@/features/sites';
-import { PlugIcon } from '@/lib/icons';
-import { Badge, Button } from '@/lib/ui';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 import type { AgentApp } from '@/data/core';
@@ -66,6 +66,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 				showAction ? (
 					<Button
 						{ ...control }
+						size="sm"
 						variant="outline"
 						disabled={ ! app.installed || pending }
 						disabledAppearance={ pending ? 'outline' : 'default' }
@@ -88,7 +89,7 @@ export function AgentAppsSection() {
 			{ apps.isPending ? <SettingsRow title={ __( 'Loading apps…' ) } /> : null }
 			{ apps.isError ? (
 				<SettingsRow title={ __( 'Couldn’t load apps.' ) }>
-					<Button variant="outline" onClick={ () => void apps.refetch() }>
+					<Button size="sm" variant="outline" onClick={ () => void apps.refetch() }>
 						{ __( 'Retry' ) }
 					</Button>
 				</SettingsRow>

@@ -8,8 +8,8 @@ function SessionDetail() {
 	const { message } = sessionDetailRoute.useSearch();
 	return (
 		<SessionView
-			sessionId={ sessionId }
 			messageId={ message }
+			sessionId={ sessionId }
 			headerStart={ <HeaderSidebarToggle /> }
 		/>
 	);
@@ -18,7 +18,7 @@ function SessionDetail() {
 export const sessionDetailRoute = createRoute( {
 	getParentRoute: () => dashboardLayoutRoute,
 	path: '/sessions/$sessionId',
-	validateSearch: ( search: Record< string, unknown > ): { message?: string } => ( {
+	validateSearch: ( search: Record< string, unknown > ) => ( {
 		message: typeof search.message === 'string' ? search.message : undefined,
 	} ),
 	component: SessionDetail,

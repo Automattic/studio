@@ -1,3 +1,12 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	reconcileSessionEnvironment,
+	setSessionEnvironment,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
 import {
@@ -22,14 +31,6 @@ import {
 	setGlobalInstructionsEnabled as writeGlobalInstructionsEnabled,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
-import {
-	createHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
@@ -305,6 +306,14 @@ export async function loadAiSession(
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
+}
+
+export async function branchAiSession(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	entryId: string
+): Promise< AiSessionSummary > {
+	return branchSession( getSessionsDirectory(), sessionId, entryId );
 }
 
 export async function createAiSession(

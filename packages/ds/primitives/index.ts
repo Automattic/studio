@@ -45,6 +45,7 @@ export * from './visually-hidden';
 
 export { StudioIcon } from './studio-icon';
 
+export * from './marker';
 export * from './trace';
 
 export {

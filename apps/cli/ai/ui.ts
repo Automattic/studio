@@ -489,31 +489,13 @@ export class AiChatUI implements AiOutputAdapter {
 				resolve( trimmed );
 				return;
 			}
-			// Enter steers during a turn; an unconsumed correction stays queued.
 			if ( this._inAgentTurn ) {
-				const item = {
+				this.queuedPrompts.push( {
 					id: crypto.randomUUID(),
 					prompt: trimmed,
 					reply: this.reply,
-					pending: !! this.onSteer,
-				};
+				} );
 				this.reply = undefined;
-				this.queuedPrompts.push( item );
-				if ( this.onSteer )
-					void this.onSteer( item.id, { prompt: trimmed, reply: item.reply } )
-						.then( ( delivered ) => {
-							if ( delivered )
-								this.queuedPrompts = this.queuedPrompts.filter( ( queued ) => queued !== item );
-							else item.pending = false;
-							this.dispatchQueuedPrompt();
-							this.renderQueuedContainer();
-						} )
-						.catch( ( error ) => {
-							item.pending = false;
-							this.queuePaused = true;
-							this.showError( String( error ) );
-							this.renderQueuedContainer();
-						} );
 				this.editor.setText( '' );
 				this.renderQueuedContainer();
 			}
@@ -1596,7 +1578,7 @@ export class AiChatUI implements AiOutputAdapter {
 	private updateHints(): void {
 		const hints: string[] = [];
 		if ( this.editingQueue ) hints.push( __( 'enter save · esc cancel' ) );
-		if ( this._inAgentTurn ) hints.push( __( 'enter steer · /queue for later' ) );
+		else if ( this._inAgentTurn ) hints.push( __( 'enter queue' ) );
 		if ( ! this._inAgentTurn ) {
 			hints.push( __( '↓ select site' ) );
 		}

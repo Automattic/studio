@@ -950,6 +950,59 @@ describe( 'AiChatUI.showTurnStats', () => {
 } );
 
 describe( 'terminal message queue', () => {
+	it( 'queues Enter submissions and only steers through an explicit queue action', async () => {
+		const ui = new AiChatUI();
+		const state = ui as unknown as {
+			_inAgentTurn: boolean;
+			editor: {
+				setText: ( text: string ) => void;
+				getText: () => string;
+				handleInput: ( input: string ) => void;
+				render: ( width: number ) => string[];
+			};
+			queuedPrompts: Array< { id: string; prompt: string; reply?: unknown; pending?: boolean } >;
+			renderQueuedContainer: () => void;
+			updateHints: () => void;
+			tui: { requestRender: () => void };
+		};
+		state._inAgentTurn = true;
+		state.renderQueuedContainer = vi.fn();
+		state.tui.requestRender = vi.fn();
+		const reply = { sessionId: 'chat', entryId: 'source', excerpt: 'Earlier message' };
+		ui.setReply( reply );
+		let acknowledge!: ( delivered: boolean ) => void;
+		ui.onSteer = vi.fn( () => new Promise< boolean >( ( resolve ) => ( acknowledge = resolve ) ) );
+
+		state.editor.setText( 'A correction' );
+		state.editor.handleInput( '\r' );
+
+		expect( ui.onSteer ).not.toHaveBeenCalled();
+		expect( state.queuedPrompts ).toEqual( [
+			{ id: expect.any( String ), prompt: 'A correction', reply },
+		] );
+		expect( state.editor.getText() ).toBe( '' );
+		state.updateHints();
+		const editorText = stripAnsi( state.editor.render( 120 ).join( '\n' ) );
+		expect( editorText ).toContain( 'enter queue' );
+		expect( editorText ).toContain( '/queue manage' );
+		const item = state.queuedPrompts[ 0 ];
+		vi.spyOn( ui, 'chooseReply' )
+			.mockResolvedValueOnce( '1. A correction' )
+			.mockResolvedValueOnce( 'Steer' );
+
+		state.editor.setText( '/queue' );
+		state.editor.handleInput( '\r' );
+		await vi.waitFor( () => {
+			expect( ui.onSteer ).toHaveBeenCalledWith( item.id, {
+				prompt: 'A correction',
+				reply,
+			} );
+		} );
+		expect( state.queuedPrompts ).toEqual( [ { ...item, pending: true } ] );
+		acknowledge( true );
+		await vi.waitFor( () => expect( state.queuedPrompts ).toEqual( [] ) );
+	} );
+
 	it( 'keeps explicit queued work separate from steering and holds it until Resume', async () => {
 		const ui = Object.create( AiChatUI.prototype ) as {
 			manageQueue: ( command: string ) => Promise< void >;

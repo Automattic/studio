@@ -1,3 +1,5 @@
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { BranchMarker } from './branch-marker';
 import {
 	getLocalMediaPath,
 	getMediaAltText,
@@ -125,6 +127,10 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
+	onBranch,
+	onOpenBranch,
+	branchTitle,
+	revealMessage,
 	onReply,
 	onOpenReply,
 }: {
@@ -138,6 +144,10 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion: string | null;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	onBranch?: ( entryId: string ) => void;
+	onOpenBranch?: ( origin: { sessionId: string; entryId: string } ) => void;
+	branchTitle?: string;
+	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
@@ -158,6 +168,17 @@ export const Conversation = memo( function Conversation( {
 				joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
 			};
 			switch ( item.kind ) {
+				case 'branch-origin':
+					return (
+						<BranchMarker
+							key={ item.key }
+							title={ branchTitle }
+							href={ `/sessions/${ encodeURIComponent(
+								item.sessionId
+							) }?message=${ encodeURIComponent( item.entryId ) }` }
+							onOpen={ onOpenBranch ? () => onOpenBranch( item ) : undefined }
+						/>
+					);
 				case 'user-text':
 					return (
 						<UserTurn
@@ -187,6 +208,15 @@ export const Conversation = memo( function Conversation( {
 					return (
 						<AssistantText
 							entryId={ item.entryId }
+							onBranch={
+								item.entryId &&
+								onBranch &&
+								item.copyText &&
+								! item.streaming &&
+								getCompletedTurnBoundary( entries, item.entryId )
+									? () => onBranch( item.entryId! )
+									: undefined
+							}
 							onReply={
 								item.entryId && onReply && item.copyText && ! item.streaming
 									? () => onReply( item.entryId!, item.messageText )
@@ -230,6 +260,7 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
+							revealMessage={ revealMessage }
 							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (

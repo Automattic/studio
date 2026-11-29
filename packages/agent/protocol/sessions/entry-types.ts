@@ -17,7 +17,8 @@ export type StudioCustomEntryType =
 	| 'studio.turn_closed'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
-	| 'studio.message_edited';
+	| 'studio.message_edited'
+	| 'studio.branch_origin';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -106,6 +107,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
+	'studio.branch_origin': { sessionId: string; entryId: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

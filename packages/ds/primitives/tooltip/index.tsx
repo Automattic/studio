@@ -1,8 +1,9 @@
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import { clsx } from 'clsx';
-import { createContext, useContext } from 'react';
+import { createContext, Fragment, useContext } from 'react';
+import { Kbd } from '../kbd';
 import styles from './style.module.css';
-import type { ComponentProps, CSSProperties, PropsWithChildren } from 'react';
+import type { ComponentProps, CSSProperties, PropsWithChildren, ReactNode } from 'react';
 
 type TooltipAppearance = {
 	className?: string;
@@ -79,5 +80,27 @@ export function TooltipContent( {
 				/>
 			</BaseTooltip.Positioner>
 		</BaseTooltip.Portal>
+	);
+}
+
+export function TooltipShortcutContent( {
+	shortcuts,
+	className,
+	...props
+}: Omit< ComponentProps< typeof TooltipContent >, 'children' > & {
+	shortcuts: readonly { label: ReactNode; shortcut: string }[];
+} ) {
+	return (
+		<TooltipContent { ...props } className={ clsx( styles.shortcutList, className ) }>
+			{ shortcuts.map( ( { label, shortcut }, index ) => (
+				<Fragment key={ shortcut }>
+					{ index > 0 && <span className={ styles.shortcutSeparator } aria-hidden="true" /> }
+					<span className={ styles.shortcutRow }>
+						{ label }
+						<Kbd>{ shortcut }</Kbd>
+					</span>
+				</Fragment>
+			) ) }
+		</TooltipContent>
 	);
 }

@@ -1,4 +1,4 @@
-import { IconButton, Kbd, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { IconButton, Tooltip, TooltipShortcutContent, TooltipTrigger } from '@studio/ds';
 import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
@@ -7,12 +7,14 @@ import type { SubmitFeedback } from '@studio/ds/hooks';
 
 export function SendButton( {
 	label,
+	tooltipLabel = label,
 	canSend,
 	steeringAvailable = false,
 	feedback,
 	onSend,
 }: {
 	label: string;
+	tooltipLabel?: string;
 	canSend: boolean;
 	steeringAvailable?: boolean;
 	feedback: SubmitFeedback;
@@ -35,17 +37,14 @@ export function SendButton( {
 					/>
 				}
 			/>
-			<TooltipContent>
-				{ label }
-				<Kbd>↵</Kbd>
-				{ steeringAvailable ? (
-					<>
-						<span aria-hidden="true">·</span>
-						{ __( 'Steer' ) }
-						<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-					</>
-				) : null }
-			</TooltipContent>
+			<TooltipShortcutContent
+				shortcuts={ [
+					{ label: tooltipLabel, shortcut: '↵' },
+					...( steeringAvailable
+						? [ { label: __( 'Steer' ), shortcut: displayShortcut.primary( '↵' ) } ]
+						: [] ),
+				] }
+			/>
 		</Tooltip>
 	);
 }

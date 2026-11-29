@@ -803,6 +803,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							) : (
 								<SendButton
 									label={ queueMessage ? __( 'Queue message' ) : sendLabel }
+									tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
 									canSend={ canSend }
 									steeringAvailable={ canSteerDraft }
 									feedback={ submitFeedback }

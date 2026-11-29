@@ -251,7 +251,7 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger size="default" aria-label={ label } { ...control }>
+			<SelectTrigger size="sm" aria-label={ label } { ...control }>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }
@@ -289,7 +289,7 @@ export function SettingsLoadState( {
 			{ loadFailed ? (
 				<>
 					{ __( "Couldn't load your settings." ) }{ ' ' }
-					<Button variant="outline" onClick={ onRetry }>
+					<Button size="sm" variant="outline" onClick={ onRetry }>
 						{ __( 'Retry' ) }
 					</Button>
 				</>

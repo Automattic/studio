@@ -176,4 +176,6 @@ export function ProviderConnectDialog( {
 	);
 }
 
-export const SpacefastConnectDialog = ProviderConnectDialog;
+export function SpacefastConnectDialog( props: Parameters< typeof ProviderConnectDialog >[ 0 ] ) {
+	return <ProviderConnectDialog { ...props } />;
+}

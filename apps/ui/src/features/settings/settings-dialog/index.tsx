@@ -418,7 +418,7 @@ export function SettingsDialog() {
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 		>
 			<DialogContent
-				className={ confirmingDiscard ? styles.confirmingDiscard : undefined }
+				className={ clsx( styles.dialog, confirmingDiscard && styles.confirmingDiscard ) }
 				layout="settings"
 				finalFocus={ spacefastOpen ? false : undefined }
 				motion={ spacefastOpen ? 'none' : 'default' }

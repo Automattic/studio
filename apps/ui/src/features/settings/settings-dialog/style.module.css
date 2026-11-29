@@ -1,3 +1,7 @@
+.dialog {
+	--control-size: var( --control-size-sm );
+}
+
 .scopes {
 	margin: var( --dialog-inset ) var( --dialog-inset ) 0;
 }

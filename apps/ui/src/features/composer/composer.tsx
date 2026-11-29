@@ -597,7 +597,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
 	const addButton = (
-		<Button variant="ghost" size="icon" className={ styles.edgeAction } aria-label={ __( 'Add' ) }>
+		<Button variant="ghost" size="icon" shape="round" aria-label={ __( 'Add' ) }>
 			<PlusIcon />
 		</Button>
 	);

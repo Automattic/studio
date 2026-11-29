@@ -198,6 +198,7 @@ function HostingProviders( {
 					>
 						{ ! auth.data ? (
 							<Button
+								size="sm"
 								className={ styles.externalConnect }
 								variant="outline"
 								aria-label={ __( 'Connect to WordPress.com' ) }

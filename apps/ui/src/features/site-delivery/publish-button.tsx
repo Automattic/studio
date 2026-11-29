@@ -119,10 +119,10 @@ function storePendingSignIn( pending?: PendingPublishSignIn ) {
 
 export function PublishButton( {
 	site,
-	variant = 'accent',
+	variant = 'default',
 }: {
 	site: SiteDetails;
-	variant?: 'accent' | 'outline';
+	variant?: 'default' | 'outline';
 } ) {
 	const connector = useConnector();
 	const client = useQueryClient();

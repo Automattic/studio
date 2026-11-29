@@ -4,7 +4,7 @@ Connect Claude Code, Codex, Cursor, Grok Build, or another AI agent to WordPress
 
 WordPress Studio has a Model Context Protocol (MCP) server, which is a standard way for AI agents to use outside tools. Agent instruction files in a site tell an agent how to work with it, but only the MCP server gives the agent direct access to your sites. The quickest way to connect is the WordPress Studio plugin. Any other agent that supports MCP can connect with a manual configuration.
 
-**Applies to:** the WordPress Studio app and WordPress Studio CLI, with an agent app that supports MCP. You don’t need a WordPress.com account to work on local sites. To work on WordPress.com sites or generate images through WordPress Studio, log in to WordPress.com or connect an AI provider that makes images.
+**Applies to:** the WordPress Studio app and WordPress Studio CLI, with an agent app that supports MCP. You don’t need a WordPress.com account to work on local sites. To work on WordPress.com sites, log in to WordPress.com. To generate images through WordPress Studio, log in to WordPress.com or connect another AI provider that makes images.
 
 ## Before you start
 
@@ -60,16 +60,18 @@ Use a manual configuration for an agent the plugin doesn’t cover, such as Clau
 2.  Under **Manual MCP setup**, click **Copy install command**.
 3.  Run the copied command in your terminal to install the WordPress Studio CLI.
 4.  Click **Copy MCP configuration**.
-5.  Paste the configuration into your agent’s MCP settings.
+5.  Add the copied server entry to your agent’s MCP settings. In Claude Desktop and Cursor, put it under the `mcpServers` key, as shown below. Other agents may use a different configuration format; see their setup guides below.
 6.  Start a new session in your agent, or restart it.
 
-The configuration runs `studio mcp`:
+For Claude Desktop and Cursor, a complete configuration looks like this. It runs `studio mcp`:
 
 ```json
 {
-  "wordpress-studio": {
-    "command": "studio",
-    "args": ["mcp"]
+  "mcpServers": {
+    "wordpress-studio": {
+      "command": "studio",
+      "args": ["mcp"]
+    }
   }
 }
 ```

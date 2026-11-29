@@ -106,10 +106,6 @@ The Blueprint sets a custom domain or a multisite, the default folder isn’t av
 
 If the form shows “This Blueprint requires a custom domain.”, the Blueprint sets up a multisite. Enter a **Domain name** under **Advanced**.
 
-### Why don’t the Blueprint’s wp-cli steps run on Windows?
-
-On Windows, `wp-cli` steps in Blueprints don’t run yet on native PHP. This is a known issue. See [PHP runtimes](https://wordpress.studio/docs/php-runtimes/#what-happened-to-the-sandbox-runtime).
-
 ## Related
 
 - [How to create custom WordPress Blueprints](https://wordpress.studio/docs/blueprints/how-to-create-custom-blueprints/)

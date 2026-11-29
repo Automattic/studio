@@ -12,7 +12,7 @@ Manage your site from the terminal with [WordPress Studio CLI](https://wordpress
 
 [Publish to WordPress.com and Pressable](https://wordpress.studio/docs/sync/) and pull changes back: bring an existing online site down to work on it locally, or publish any local site to production or staging when it’s ready. You can also [import from a backup](https://wordpress.studio/docs/import-export/) or export your local work as a ready-to-deploy archive. Use **Publish** to send anyone a temporary [preview site](https://wordpress.studio/docs/preview-sites/) with a public URL.
 
-**Applies to:** WordPress Studio on macOS, Windows, and Linux. You can create and run local sites without an account. Building with WordPress Studio Code on WordPress.com AI credits, sharing previews, and publishing need a free [WordPress.com account](https://wordpress.studio/docs/#connect-to-wordpresscom).
+**Applies to:** WordPress Studio on macOS, Windows, and Linux. You can create and run local sites without an account. Building with WordPress Studio Code on WordPress.com AI credits, sharing previews, and publishing to WordPress.com or Pressable need a free [WordPress.com account](https://wordpress.studio/docs/#connect-to-wordpresscom). Publishing a static copy to Spacefast needs a Spacefast account.
 
 ## Install WordPress Studio
 

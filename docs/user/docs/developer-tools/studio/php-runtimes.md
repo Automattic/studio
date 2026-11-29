@@ -93,7 +93,6 @@ After the move:
 - If you use Xdebug, you no longer need the `/wordpress` path mapping. Native PHP uses the real paths on disk, so remove any Sandbox path mappings from your editor. See [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/).
 - If you created a site with the experimental `pull-reprint` command while it was on the Sandbox runtime, you may need to pull it again.
 - Native PHP installs a site’s language pack if it’s missing, and WP-CLI can run as the root user, for example inside a Docker container.
-- On Windows, `wp-cli` steps in Blueprints don’t run yet on native PHP. This is a known issue.
 
 The WordPress Studio CLI no longer accepts the `--runtime` option for `studio create` or `studio config set`.
 

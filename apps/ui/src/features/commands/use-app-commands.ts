@@ -48,6 +48,9 @@ export function useAppCommands() {
 	const openFeedback = useOpenFeedback();
 
 	const chats = getPaletteChats( sessions, sites );
+	const searchableSessions = [ ...sessions ].sort(
+		( a, b ) => ( Date.parse( b.updatedAt ) || 0 ) - ( Date.parse( a.updatedAt ) || 0 )
+	);
 	const openChat = ( session: AiSessionSummary, messageId?: string ) => {
 		const owner = findAiSessionOwnerSite( sites, session );
 		runLayoutTransition(
@@ -81,5 +84,5 @@ export function useAppCommands() {
 		openFeedback,
 		collapseAll,
 	} );
-	return { commands, chats, openChat };
+	return { commands, chats, sites, searchableSessions, openChat };
 }

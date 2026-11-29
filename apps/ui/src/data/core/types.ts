@@ -428,7 +428,11 @@ export interface Connector {
 	// AI sessions (shared with the CLI — stored as JSONL on disk)
 	getSessions(): Promise< AiSessionSummary[] >;
 	getSession( sessionId: string ): Promise< LoadedAiSession >;
-	searchMessages( query: string, sessionIds: string[] ): Promise< MessageSearchResult[] >;
+	searchMessages(
+		query: string,
+		sessionIds: string[],
+		signal?: AbortSignal
+	): Promise< MessageSearchResult[] >;
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 
 	// Create an empty session file so it appears immediately. When `siteId`

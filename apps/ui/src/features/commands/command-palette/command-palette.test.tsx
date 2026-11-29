@@ -118,14 +118,18 @@ describe( 'command palette', () => {
 		await openPalette();
 		expect( screen.getByRole( 'group', { name: 'Recent chats' } ) ).toBeVisible();
 		search( 'terracotta accent' );
-		const section = await screen.findByRole( 'group', { name: 'In messages' } );
+		const section = await screen.findByRole( 'group', { name: 'Chats' } );
 		expect( within( section ).getAllByRole( 'option' ) ).toHaveLength( 1 );
 		expect(
-			within( section ).getByRole( 'option', { name: /terracotta accent.*Homepage refresh/ } )
+			within( section ).getByRole( 'option', {
+				name: /terracotta accent.*Test site · Homepage refresh/,
+			} )
 		).toBeVisible();
-		expect( connector.searchMessages ).toHaveBeenCalledWith( 'terracotta accent', [
-			'design-chat',
-		] );
+		expect( connector.searchMessages ).toHaveBeenCalledWith(
+			'terracotta accent',
+			expect.arrayContaining( [ 'design-chat', 'archived' ] ),
+			expect.any( AbortSignal )
+		);
 		await user.keyboard( '{Enter}' );
 		await paletteClosed();
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/design-chat' ) );
@@ -133,6 +137,148 @@ describe( 'command palette', () => {
 		const match = ( await screen.findByText( /accent\./ ) ).closest( '[data-message-match]' );
 		expect( match ).toBeVisible();
 		await waitFor( () => expect( match ).toHaveFocus() );
+	} );
+
+	it( 'shows matching chat titles and messages under one Chats heading', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'wool-chat', title: 'Wool', ownerSiteId: testSite.id } ),
+					entries: [ promptEntry( 'Use wool texture' ) ],
+				},
+			],
+		} );
+		await renderPalette( { connector } );
+		await openPalette();
+		search( 'wool' );
+		const group = await screen.findByRole( 'group', { name: 'Chats' } );
+		await waitFor( () => expect( within( group ).getAllByRole( 'option' ) ).toHaveLength( 2 ) );
+		expect( within( group ).getByRole( 'option', { name: 'Wool Test site' } ) ).toBeVisible();
+		expect(
+			within( group ).getByRole( 'option', { name: 'Use wool texture Test site · Wool' } )
+		).toBeVisible();
+		expect( screen.getAllByRole( 'group', { name: 'Chats' } ) ).toHaveLength( 1 );
+	} );
+
+	it( 'finds archived and site-less chats and opens a matching message', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( {
+						id: 'archived-chat',
+						title: 'Old design',
+						ownerSiteId: testSite.id,
+						archived: true,
+					} ),
+					entries: [ promptEntry( 'Use a wool texture' ) ],
+				},
+				{
+					summary: makeSession( { id: 'site-less-chat', title: 'General ideas' } ),
+					entries: [ promptEntry( 'Try a wool pattern' ) ],
+				},
+			],
+		} );
+		const { history, user, queryClient } = await renderPalette( { connector } );
+		await openPalette();
+		search( 'wool' );
+		const archived = await screen.findByRole( 'option', {
+			name: 'Use a wool texture Test site · Old design · Archived',
+		} );
+		expect( within( archived ).getByText( 'wool', { selector: 'mark' } ) ).toBeVisible();
+		const siteLess = screen.getByRole( 'option', { name: 'Try a wool pattern General ideas' } );
+		const cachedSearch = queryClient
+			.getQueryCache()
+			.getAll()
+			.find(
+				( query ) => query.queryKey[ 0 ] === 'message-search' && query.queryKey[ 1 ] === 'wool'
+			);
+		expect( cachedSearch?.meta ).toEqual( { persist: false } );
+		await user.click( siteLess );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/site-less-chat' ) );
+		expect(
+			( await screen.findByText( 'Try a wool pattern' ) ).closest( '[data-message-match]' )
+		).toBeVisible();
+		await openPalette();
+		search( 'wool' );
+		await user.click(
+			await screen.findByRole( 'option', {
+				name: 'Use a wool texture Test site · Old design · Archived',
+			} )
+		);
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/archived-chat' ) );
+		expect(
+			( await screen.findByText( 'Use a wool texture' ) ).closest( '[data-message-match]' )
+		).toBeVisible();
+	} );
+
+	it( 'says when there are more matches than the palette can show', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( {
+						id: 'many-matches',
+						title: 'Many notes',
+						ownerSiteId: testSite.id,
+					} ),
+					entries: Array.from( { length: 23 }, ( _, index ) =>
+						promptEntry( `Wool note ${ index }` )
+					),
+				},
+			],
+		} );
+		await renderPalette( { connector } );
+		await openPalette();
+		search( 'wool' );
+		const group = await screen.findByRole( 'group', { name: 'Chats' } );
+		expect( within( group ).getAllByRole( 'option' ) ).toHaveLength( 20 );
+		expect(
+			screen.getByText( 'More matches found. Refine your search to see them.' )
+		).toBeVisible();
+	} );
+
+	it( 'refreshes results when a chat receives a new message', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{ summary: makeSession( { id: 'chat', ownerSiteId: testSite.id } ), entries: [] },
+			],
+		} );
+		const { queryClient } = await renderPalette( { connector } );
+		await openPalette();
+		search( 'wool' );
+		await waitFor( () => expect( connector.searchMessages ).toHaveBeenCalled() );
+		connector.state.sessions[ 0 ].entries.push( promptEntry( 'Add wool texture' ) );
+		connector.state.sessions[ 0 ].summary = {
+			...connector.state.sessions[ 0 ].summary,
+			eventCount: connector.state.sessions[ 0 ].summary.eventCount + 1,
+		};
+		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ], exact: true } ) );
+		expect( await screen.findByRole( 'option', { name: /Add wool texture/ } ) ).toBeVisible();
+	} );
+
+	it( 'cancels an in-flight search as soon as the query changes', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{ summary: makeSession( { id: 'chat', ownerSiteId: testSite.id } ), entries: [] },
+			],
+		} );
+		connector.searchMessages.mockImplementation(
+			( _query, _ids, signal ) =>
+				new Promise( ( _resolve, reject ) => {
+					signal?.addEventListener( 'abort', () => reject( signal.reason ), { once: true } );
+				} )
+		);
+		await renderPalette( { connector } );
+		await openPalette();
+		search( 'first query' );
+		await waitFor( () => expect( connector.searchMessages ).toHaveBeenCalled() );
+		const signal = connector.searchMessages.mock.calls[ 0 ][ 2 ];
+		search( 'second query' );
+		await waitFor( () => expect( signal?.aborted ).toBe( true ) );
 	} );
 
 	it( 'opens a new chat for the current site from the application menu', async () => {

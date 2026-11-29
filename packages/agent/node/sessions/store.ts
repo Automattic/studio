@@ -5,7 +5,10 @@ import {
 	buildAiSessionFileName,
 	extractAiSessionIdFromFilePath,
 } from '@studio/agent/node/sessions/file-naming';
-import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration';
+import {
+	detectSessionFormat,
+	migrateLegacyFileInPlace,
+} from '@studio/agent/node/sessions/migration';
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -27,11 +30,14 @@ export async function readPiFileEntries( filePath: string ): Promise< SessionEnt
 	}
 	if ( ! content.trim() ) return [];
 
-	await migrateLegacyFileInPlace( filePath, '~/Studio' );
-	const refreshed = await fs.readFile( filePath, 'utf8' );
+	const firstLine = content.split( '\n' ).find( ( line ) => line.trim().length > 0 );
+	if ( detectSessionFormat( firstLine ) === 'legacy' ) {
+		await migrateLegacyFileInPlace( filePath, '~/Studio' );
+		content = await fs.readFile( filePath, 'utf8' );
+	}
 
 	const entries: SessionEntry[] = [];
-	for ( const line of refreshed.split( '\n' ) ) {
+	for ( const line of content.split( '\n' ) ) {
 		const trimmed = line.trim();
 		if ( ! trimmed ) continue;
 		try {
@@ -43,7 +49,7 @@ export async function readPiFileEntries( filePath: string ): Promise< SessionEnt
 	return entries;
 }
 
-async function listSessionFilesRecursively( directory: string ): Promise< string[] > {
+export async function listSessionFilesRecursively( directory: string ): Promise< string[] > {
 	try {
 		const entries = await fs.readdir( directory, { withFileTypes: true, encoding: 'utf8' } );
 

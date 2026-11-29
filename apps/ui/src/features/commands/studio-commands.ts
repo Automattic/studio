@@ -20,7 +20,7 @@ import {
 import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 export const GROUPS = [
 	'quick',
@@ -30,7 +30,6 @@ export const GROUPS = [
 	'settings',
 	'sites',
 	'chats',
-	'messages',
 ] as const;
 export type GroupId = ( typeof GROUPS )[ number ];
 
@@ -38,8 +37,10 @@ export type PaletteCommand = {
 	id: string;
 	group: GroupId;
 	label: string;
+	labelContent?: ReactNode;
 	icon: ComponentType< { className?: string } >;
 	description?: string;
+	layout?: 'stacked';
 	// Other names, ranked like the label.
 	aliases?: string[];
 	keywords?: string[];
@@ -75,7 +76,6 @@ export function getGroupLabel( group: GroupId ) {
 		commands: __( 'Commands' ),
 		sites: __( 'Sites' ),
 		chats: __( 'Chats' ),
-		messages: __( 'In messages' ),
 	}[ group ];
 }
 

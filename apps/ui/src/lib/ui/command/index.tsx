@@ -8,7 +8,9 @@ import type { ComponentProps, ComponentType, KeyboardEvent, ReactNode, Ref } fro
 export interface Command {
 	value: string;
 	label: string;
+	labelContent?: ReactNode;
 	description?: string;
+	layout?: 'stacked';
 	trailing?: ReactNode;
 	icon: ComponentType< { className?: string } >;
 	disabled?: boolean;
@@ -131,7 +133,16 @@ export function CommandList( {
 						</div>
 					) : null }
 					{ group.items.map(
-						( { value, label: itemLabel, description, trailing, icon: Icon, disabled } ) => (
+						( {
+							value,
+							label: itemLabel,
+							labelContent,
+							description,
+							layout,
+							trailing,
+							icon: Icon,
+							disabled,
+						} ) => (
 							<div
 								key={ value }
 								id={ optionId( value ) }
@@ -141,6 +152,7 @@ export function CommandList( {
 								aria-disabled={ disabled || undefined }
 								data-highlighted={ value === active?.value ? '' : undefined }
 								data-disabled={ disabled ? '' : undefined }
+								data-layout={ layout }
 								className={ size === 'default' ? styles.menuItem : styles.item }
 								onPointerMove={ () => ! disabled && onHighlight( value ) }
 								onMouseDown={ ( event ) => event.preventDefault() }
@@ -149,11 +161,11 @@ export function CommandList( {
 								<Icon className={ styles.icon } />
 								{ description ? (
 									<span className={ styles.text }>
-										<span className={ styles.label }>{ itemLabel }</span>
+										<span className={ styles.label }>{ labelContent ?? itemLabel }</span>
 										<MarqueeLabel className={ styles.description }>{ description }</MarqueeLabel>
 									</span>
 								) : (
-									<span className={ styles.label }>{ itemLabel }</span>
+									<span className={ styles.label }>{ labelContent ?? itemLabel }</span>
 								) }
 								{ trailing }
 							</div>

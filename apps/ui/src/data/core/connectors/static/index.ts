@@ -382,7 +382,8 @@ export function createStaticConnector(): Connector {
 		watchForPublishedSite: ( siteId ) => wpcom.watchForPublishedSite( siteId ),
 
 		getSessions: () => agent.getSessions(),
-		searchMessages: ( query, sessionIds ) => agent.searchMessages( query, sessionIds ),
+		searchMessages: ( query, sessionIds, signal ) =>
+			agent.searchMessages( query, sessionIds, signal ),
 		getSession: ( sessionId ) => agent.getSession( sessionId ),
 		updateSessionMetadata: ( sessionId, patch ) => agent.updateSessionMetadata( sessionId, patch ),
 		createSession: ( siteId ) => agent.createSession( siteId ),

@@ -11,8 +11,73 @@ export interface MessageSearchResult {
 	snippet: string;
 }
 
-const MAX_RESULTS = 20;
-const SNIPPET_LENGTH = 180;
+export const MESSAGE_SEARCH_RESULT_LIMIT = 20;
+const SNIPPET_LENGTH = 120;
+const SNIPPET_CONTEXT = 20;
+
+export interface SearchableMessage {
+	entryId: string;
+	text: string;
+	normalized: string;
+}
+
+export class SearchableMessageCache {
+	private readonly entries = new Map<
+		string,
+		{ version: string; messages: SearchableMessage[]; bytes: number; search?: number }
+	>();
+	private bytes = 0;
+	private search = 0;
+
+	constructor( private readonly limit = 16 * 1024 * 1024 ) {}
+
+	beginSearch() {
+		return ++this.search;
+	}
+
+	delete( key: string ) {
+		const entry = this.entries.get( key );
+		if ( entry ) this.bytes -= entry.bytes;
+		this.entries.delete( key );
+	}
+
+	get( key: string, version: string, search?: number ): SearchableMessage[] | undefined {
+		const entry = this.entries.get( key );
+		if ( ! entry ) return undefined;
+		if ( entry.version !== version ) {
+			this.delete( key );
+			return undefined;
+		}
+		entry.search = search;
+		this.entries.delete( key );
+		this.entries.set( key, entry );
+		return entry.messages;
+	}
+
+	set( key: string, version: string, messages: SearchableMessage[], search?: number ) {
+		this.delete( key );
+		const bytes = messages.reduce(
+			( total, message ) => total + 2 * ( message.text.length + message.normalized.length ) + 64,
+			128 + key.length * 2
+		);
+		if ( bytes > this.limit ) return;
+		while ( this.bytes + bytes > this.limit ) {
+			// A full-history scan should not evict the earlier chats it just cached.
+			let oldest: string | undefined;
+			for ( const [ candidate, entry ] of this.entries ) {
+				if ( search === undefined || entry.search !== search ) {
+					oldest = candidate;
+					break;
+				}
+			}
+			if ( ! oldest ) break;
+			this.delete( oldest );
+		}
+		if ( this.bytes + bytes > this.limit ) return;
+		this.entries.set( key, { version, messages, bytes, search } );
+		this.bytes += bytes;
+	}
+}
 
 export function plainChatMessageText( text: string ): string {
 	return text
@@ -63,37 +128,70 @@ export function getMessageSearchQuery( value: unknown ): string {
 	return typeof value === 'string' ? value.trim().slice( 0, 200 ).trimEnd().toLowerCase() : '';
 }
 
-export async function searchMessagesInSessions<
-	T extends Pick< AiSessionSummary, 'id' | 'archived' >,
->(
+export function prepareSearchableMessages( entries: SessionEntry[] ): SearchableMessage[] {
+	const messages: SearchableMessage[] = [];
+	for ( let index = entries.length - 1; index >= 0; index-- ) {
+		const entry = entries[ index ];
+		if ( ! entry?.id ) continue;
+		const text = plainChatMessageText( searchableText( entries, index ) );
+		if ( text ) messages.push( { entryId: entry.id, text, normalized: text.toLowerCase() } );
+	}
+	return messages;
+}
+
+export async function searchPreparedMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
 	query: string,
 	sessions: readonly T[],
-	loadEntries: ( session: T ) => Promise< SessionEntry[] >
+	loadMessages: ( session: T ) => Promise< SearchableMessage[] >,
+	signal?: AbortSignal
 ): Promise< MessageSearchResult[] > {
 	const normalizedQuery = getMessageSearchQuery( query );
 	if ( normalizedQuery.length < 2 ) return [];
 	const words = normalizedQuery.split( /\s+/ );
 	const results: MessageSearchResult[] = [];
+	let lastYield = performance.now();
+	let examined = 0;
 	for ( const session of sessions ) {
-		if ( session.archived ) continue;
-		const entries = await loadEntries( session );
-		for ( let index = entries.length - 1; index >= 0; index-- ) {
-			const entry = entries[ index ];
-			if ( ! entry?.id ) continue;
-			const text = plainChatMessageText( searchableText( entries, index ) );
-			const normalized = text.toLowerCase();
+		signal?.throwIfAborted();
+		const messages = await loadMessages( session );
+		signal?.throwIfAborted();
+		for ( const { entryId, text, normalized } of messages ) {
+			if ( ++examined % 128 === 0 && performance.now() - lastYield > 8 ) {
+				await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+				signal?.throwIfAborted();
+				lastYield = performance.now();
+			}
 			if ( ! words.every( ( word ) => normalized.includes( word ) ) ) continue;
-			const start = Math.max( 0, normalized.indexOf( words[ 0 ] ) - 60 );
+			const matchAt = normalized.indexOf( words[ 0 ] );
+			let start = matchAt > SNIPPET_CONTEXT * 2 ? matchAt - SNIPPET_CONTEXT : 0;
+			if ( start && ! /\s/.test( text[ start - 1 ] ) ) {
+				const nextSpace = text.indexOf( ' ', start );
+				start = nextSpace >= 0 && nextSpace < matchAt ? nextSpace + 1 : matchAt;
+			}
 			const end = start + SNIPPET_LENGTH;
 			results.push( {
 				sessionId: session.id,
-				entryId: entry.id,
+				entryId,
 				snippet: `${ start ? '…' : '' }${ text.slice( start, end ).trim() }${
 					text.length > end ? '…' : ''
 				}`,
 			} );
-			if ( results.length === MAX_RESULTS ) return results;
+			if ( results.length > MESSAGE_SEARCH_RESULT_LIMIT ) return results;
 		}
 	}
 	return results;
+}
+
+export async function searchMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
+	query: string,
+	sessions: readonly T[],
+	loadEntries: ( session: T ) => Promise< SessionEntry[] >,
+	signal?: AbortSignal
+): Promise< MessageSearchResult[] > {
+	return searchPreparedMessagesInSessions(
+		query,
+		sessions,
+		async ( session ) => prepareSearchableMessages( await loadEntries( session ) ),
+		signal
+	);
 }

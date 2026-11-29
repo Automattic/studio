@@ -1,9 +1,13 @@
-import { getMessageSearchQuery } from '@studio/agent/protocol/sessions/message-search';
-import { useQuery } from '@tanstack/react-query';
+import {
+	getMessageSearchQuery,
+	MESSAGE_SEARCH_RESULT_LIMIT,
+} from '@studio/agent/protocol/sessions/message-search';
+import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { SearchIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { useConnector, type AiSessionSummary } from '@/data/core';
+import { useConnector, type AiSessionSummary, type SiteDetails } from '@/data/core';
 import { getSessionTitle } from '@/features/chats';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
 import { ChatIcon } from '@/lib/icons';
@@ -25,49 +29,107 @@ export type PaletteProps = {
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
 	chats: PaletteChat[];
+	sites: SiteDetails[];
+	searchableSessions: AiSessionSummary[];
 	openChat: ( session: AiSessionSummary, messageId?: string ) => void;
 };
 
-export function PaletteDialog( { open, onOpenChange, commands, chats, openChat }: PaletteProps ) {
+function highlightMatches( text: string, query: string ) {
+	const words = query.split( /\s+/ ).filter( Boolean );
+	const normalized = text.toLowerCase();
+	const parts = [];
+	let position = 0;
+	while ( position < text.length ) {
+		const matches = words
+			.map( ( word ) => ( { word, index: normalized.indexOf( word, position ) } ) )
+			.filter( ( match ) => match.index >= 0 )
+			.sort( ( a, b ) => a.index - b.index || b.word.length - a.word.length );
+		const match = matches[ 0 ];
+		if ( ! match ) {
+			parts.push( text.slice( position ) );
+			break;
+		}
+		parts.push( text.slice( position, match.index ) );
+		parts.push(
+			<mark className={ styles.match } key={ match.index }>
+				{ text.slice( match.index, match.index + match.word.length ) }
+			</mark>
+		);
+		position = match.index + match.word.length;
+	}
+	return parts;
+}
+
+export function PaletteDialog( {
+	open,
+	onOpenChange,
+	commands,
+	sites,
+	searchableSessions,
+	openChat,
+}: PaletteProps ) {
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
 	const connector = useConnector();
+	const queryClient = useQueryClient();
 	const term = getMessageSearchQuery( query );
 	const [ debounced, setDebounced ] = useState( '' );
 	useEffect( () => {
 		const timer = setTimeout( () => setDebounced( term ), 200 );
 		return () => clearTimeout( timer );
 	}, [ term ] );
-	const sessionIds = chats.map( ( { session } ) => session.id );
+	useEffect( () => {
+		if ( ! open || term !== debounced ) {
+			void queryClient.cancelQueries( { queryKey: [ 'message-search' ] } );
+		}
+	}, [ open, term, debounced, queryClient ] );
+	const sessionIds = searchableSessions.map( ( session ) => session.id );
+	const sessionVersions = searchableSessions.map( ( session ) => [
+		session.id,
+		session.updatedAt,
+		session.eventCount,
+	] );
 	const searching = open && term === debounced && term.length >= 2 && !! sessionIds.length;
 	const {
 		data: results = [],
 		isFetching,
 		isError,
 	} = useQuery( {
-		queryKey: [ 'message-search', debounced, sessionIds ],
-		queryFn: () => connector.searchMessages( debounced, sessionIds ),
+		queryKey: [ 'message-search', debounced, sessionVersions ],
+		queryFn: ( { signal } ) => connector.searchMessages( debounced, sessionIds, signal ),
 		enabled: searching,
 		retry: false,
+		gcTime: 0,
+		meta: { persist: false },
 	} );
-	const byId = new Map( chats.map( ( { session } ) => [ session.id, session ] ) );
+	const byId = new Map( searchableSessions.map( ( session ) => [ session.id, session ] ) );
 	const messages = searching
-		? results.flatMap< PaletteCommand >( ( { sessionId, entryId, snippet } ) => {
-				const session = byId.get( sessionId );
-				return session
-					? [
-							{
-								id: `message:${ sessionId }:${ entryId }`,
-								group: 'messages',
-								label: snippet,
-								description: getSessionTitle( session ),
-								icon: ChatIcon,
-								run: () => openChat( session, entryId ),
-							},
-					  ]
-					: [];
-		  } )
+		? results
+				.slice( 0, MESSAGE_SEARCH_RESULT_LIMIT )
+				.flatMap< PaletteCommand >( ( { sessionId, entryId, snippet } ) => {
+					const session = byId.get( sessionId );
+					return session
+						? [
+								{
+									id: `message:${ sessionId }:${ entryId }`,
+									group: 'chats',
+									label: snippet,
+									labelContent: highlightMatches( snippet, term ),
+									description: [
+										findAiSessionOwnerSite( sites, session )?.name,
+										getSessionTitle( session ),
+										session.archived ? __( 'Archived' ) : undefined,
+									]
+										.filter( Boolean )
+										.join( ' · ' ),
+									layout: 'stacked',
+									icon: ChatIcon,
+									run: () => openChat( session, entryId ),
+								},
+						  ]
+						: [];
+				} )
 		: [];
 	const matches = [ ...matchCommands( commands, query ), ...messages ];
 	const groups = groupCommands( matches );
@@ -141,6 +203,11 @@ export function PaletteDialog( { open, onOpenChange, commands, chats, openChat }
 						</div>
 					}
 				/>
+				{ searching && results.length > MESSAGE_SEARCH_RESULT_LIMIT ? (
+					<p className={ styles.moreResults } role="status">
+						{ __( 'More matches found. Refine your search to see them.' ) }
+					</p>
+				) : null }
 			</DialogContent>
 		</Dialog>
 	);

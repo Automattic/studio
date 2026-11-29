@@ -1,4 +1,8 @@
-import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
+import {
+	prepareSearchableMessages,
+	SearchableMessageCache,
+	searchPreparedMessagesInSessions,
+} from '@studio/agent/protocol/sessions/message-search';
 import { summarizeAiSessionEntries } from '@studio/agent/protocol/sessions/summarize-entries';
 import { kvGet, kvRange, kvSet, kvUpdate } from '../store';
 import type { AiSessionMetadata, AiSessionSummary, LoadedAiSession, SessionEntry } from '../types';
@@ -52,6 +56,8 @@ function shortId(): string {
 }
 
 export class StaticSessions {
+	private readonly searchCache = new SearchableMessageCache();
+
 	async list(): Promise< AiSessionSummary[] > {
 		const records = await kvRange< SessionRecord >( SESSION_PREFIX );
 		const summaries = await Promise.all(
@@ -80,16 +86,25 @@ export class StaticSessions {
 		return record && { ...record, entries: await kvRange< SessionEntry >( entryPrefix( id ) ) };
 	}
 
-	async searchMessages( query: string, sessionIds: string[] ) {
-		const records = await Promise.all(
-			sessionIds.map( ( id ) => kvGet< SessionRecord >( sessionKey( id ) ) )
-		);
-		return searchMessagesInSessions(
+	async searchMessages( query: string, sessionIds: string[], signal?: AbortSignal ) {
+		signal?.throwIfAborted();
+		const records = await kvRange< SessionRecord >( SESSION_PREFIX );
+		const byId = new Map( records.map( ( record ) => [ record.id, record ] ) );
+		const search = this.searchCache.beginSearch();
+		return searchPreparedMessagesInSessions(
 			query,
-			records.flatMap( ( record ) =>
-				record ? [ { id: record.id, archived: record.metadata.archived } ] : []
-			),
-			( { id } ) => kvRange< SessionEntry >( entryPrefix( id ) )
+			sessionIds.flatMap( ( id ) => byId.get( id ) ?? [] ),
+			async ( record ) => {
+				const version = `${ record.entryCount }:${ record.lastEntryId }`;
+				const cached = this.searchCache.get( record.id, version, search );
+				if ( cached ) return cached;
+				const entries = await kvRange< SessionEntry >( entryPrefix( record.id ) );
+				signal?.throwIfAborted();
+				const messages = prepareSearchableMessages( entries );
+				this.searchCache.set( record.id, version, messages, search );
+				return messages;
+			},
+			signal
 		);
 	}
 

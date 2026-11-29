@@ -121,8 +121,8 @@ export class StaticAgentRuns {
 		return this.sessions.list();
 	}
 
-	searchMessages( query: string, sessionIds: string[] ) {
-		return this.sessions.searchMessages( query, sessionIds );
+	searchMessages( query: string, sessionIds: string[], signal?: AbortSignal ) {
+		return this.sessions.searchMessages( query, sessionIds, signal );
 	}
 
 	getSession( sessionId: string ): Promise< LoadedAiSession > {

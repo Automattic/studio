@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { searchMessagesInSessions } from './message-search';
+import {
+	MESSAGE_SEARCH_RESULT_LIMIT,
+	SearchableMessageCache,
+	searchMessagesInSessions,
+} from './message-search';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 const user = ( id: string, data: Record< string, unknown > ) =>
@@ -76,7 +80,7 @@ describe( 'searching saved messages', () => {
 		] );
 	} );
 
-	it( 'skips archived chats and caps results before reading more chats', async () => {
+	it( 'includes archived chats and returns one extra result to signal the limit', async () => {
 		const entries = Array.from( { length: 30 }, ( _, index ) =>
 			user( String( index ), { text: 'Find this' } )
 		);
@@ -86,8 +90,46 @@ describe( 'searching saved messages', () => {
 			[ { id: 'archived', archived: true }, session, { id: 'next' } ],
 			read
 		);
-		expect( results ).toHaveLength( 20 );
+		expect( results ).toHaveLength( MESSAGE_SEARCH_RESULT_LIMIT + 1 );
+		expect( results[ 0 ]?.sessionId ).toBe( 'archived' );
 		expect( results[ 0 ]?.entryId ).toBe( '29' );
-		expect( read ).toHaveBeenCalledExactlyOnceWith( session );
+		expect( read ).toHaveBeenCalledExactlyOnceWith( { id: 'archived', archived: true } );
+	} );
+
+	it( 'stops looking in other chats when a search is cancelled', async () => {
+		const controller = new AbortController();
+		const read = vi.fn( async () => {
+			controller.abort();
+			return [ user( 'one', { text: 'Find this' } ) ];
+		} );
+		await expect(
+			searchMessagesInSessions( 'find', [ session, { id: 'next' } ], read, controller.signal )
+		).rejects.toMatchObject( { name: 'AbortError' } );
+		expect( read ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'evicts old cached messages and discards a changed version', () => {
+		const cache = new SearchableMessageCache( 600 );
+		const messages = [ { entryId: 'one', text: 'A short message', normalized: 'a short message' } ];
+		cache.set( 'one', '1', messages );
+		cache.set( 'two', '1', messages );
+		expect( cache.get( 'one', '1' ) ).toBe( messages );
+		cache.set( 'three', '1', messages );
+		expect( cache.get( 'two', '1' ) ).toBeUndefined();
+		expect( cache.get( 'one', '2' ) ).toBeUndefined();
+		expect( cache.get( 'three', '1' ) ).toBe( messages );
+	} );
+
+	it( 'retains earlier chats when one search scans more than the cache can hold', () => {
+		const cache = new SearchableMessageCache( 600 );
+		const messages = [ { entryId: 'one', text: 'A short message', normalized: 'a short message' } ];
+		const first = cache.beginSearch();
+		cache.set( 'one', '1', messages, first );
+		cache.set( 'two', '1', messages, first );
+		cache.set( 'three', '1', messages, first );
+		const next = cache.beginSearch();
+		expect( cache.get( 'one', '1', next ) ).toBe( messages );
+		expect( cache.get( 'two', '1', next ) ).toBe( messages );
+		expect( cache.get( 'three', '1', next ) ).toBeUndefined();
 	} );
 } );

@@ -147,6 +147,5 @@
 .userTurn[data-message-match] .userText,
 .assistantTurn[data-message-match] .assistantBubble {
 	outline: 2px solid var( --ring );
-	outline-offset: var( --space-2 );
-	border-radius: var( --radius-md );
+	outline-offset: -2px;
 }

@@ -278,12 +278,32 @@ export async function listAiSessions( _event: IpcMainInvokeEvent ): Promise< AiS
 	return listHydratedAiSessions( getSessionsDirectory() );
 }
 
+const messageSearches = new Map< string, AbortController >();
+
 export async function searchAiSessionMessages(
-	_event: IpcMainInvokeEvent,
+	event: IpcMainInvokeEvent,
 	query: string,
-	sessionIds: string[]
+	sessionIds: string[],
+	requestId: string
 ) {
-	return searchSessionMessages( getSessionsDirectory(), query, sessionIds );
+	const key = `${ event.sender.id }:${ requestId }`;
+	messageSearches.get( key )?.abort();
+	const controller = new AbortController();
+	messageSearches.set( key, controller );
+	try {
+		return await searchSessionMessages(
+			getSessionsDirectory(),
+			query,
+			sessionIds,
+			controller.signal
+		);
+	} finally {
+		if ( messageSearches.get( key ) === controller ) messageSearches.delete( key );
+	}
+}
+
+export function cancelAiSessionMessageSearch( event: IpcMainInvokeEvent, requestId: string ) {
+	messageSearches.get( `${ event.sender.id }:${ requestId }` )?.abort();
 }
 
 export async function loadAiSession(

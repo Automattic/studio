@@ -300,13 +300,14 @@ export function createInMemoryConnector(
 		connectPreviewFrame: () => ( { run: () => {}, dispose: () => {} } ),
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
-		searchMessages: ( query, sessionIds ) =>
+		searchMessages: ( query, sessionIds, signal ) =>
 			searchMessagesInSessions(
 				query,
 				sessionIds.flatMap(
 					( id ) => state.sessions.find( ( session ) => session.summary.id === id )?.summary ?? []
 				),
-				async ( { id } ) => findSession( id ).entries
+				async ( { id } ) => findSession( id ).entries,
+				signal
 			),
 		updateSessionMetadata: async ( id, patch ) => {
 			const session = findSession( id );

@@ -2182,7 +2182,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions/search-messages',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const { query, sessionIds } = req.body ?? {};
-			res.json( await searchSessionMessages( sessionsRoot, query, sessionIds ) );
+			const controller = new AbortController();
+			const cancel = () => {
+				if ( ! res.writableEnded ) controller.abort();
+			};
+			res.on( 'close', cancel );
+			try {
+				const results = await searchSessionMessages(
+					sessionsRoot,
+					query,
+					sessionIds,
+					controller.signal
+				);
+				if ( ! controller.signal.aborted ) res.json( results );
+			} catch ( error ) {
+				if ( ! controller.signal.aborted ) throw error;
+			} finally {
+				res.off( 'close', cancel );
+			}
 		} )
 	);
 

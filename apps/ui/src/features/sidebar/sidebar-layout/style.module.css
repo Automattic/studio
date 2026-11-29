@@ -214,13 +214,6 @@
 	z-index: 4;
 }
 
-.main:has( :not( [hidden] ) > .sidebarFlyout )
-	[data-sidebar-flyout-header]
-	[data-sidebar-header-slot] {
-	position: relative;
-	z-index: calc( var( --z-sidebar ) + 1 );
-}
-
 .sidebarFlyout {
 	--surface: var( --chrome );
 

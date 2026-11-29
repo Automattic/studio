@@ -131,6 +131,8 @@ export const Conversation = memo( function Conversation( {
 	onOpenBranch,
 	branchTitle,
 	revealMessage,
+	onReply,
+	onOpenReply,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -146,6 +148,8 @@ export const Conversation = memo( function Conversation( {
 	onOpenBranch?: ( origin: { sessionId: string; entryId: string } ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
+	onReply?: ( entryId: string, text: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
 	const entries = data.entries;
 	const items = useStableItems(
@@ -178,6 +182,21 @@ export const Conversation = memo( function Conversation( {
 				case 'user-text':
 					return (
 						<UserTurn
+							entryId={ item.entryId }
+							reply={ item.reply }
+							onOpenReply={ onOpenReply }
+							onReply={
+								item.entryId && onReply
+									? () =>
+											onReply(
+												item.entryId!,
+												item.text ||
+													item.attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+													item.annotation?.elementLabel ||
+													__( 'Attachment' )
+											)
+									: undefined
+							}
 							key={ item.key }
 							text={ item.text }
 							attachments={ item.attachments }
@@ -196,6 +215,11 @@ export const Conversation = memo( function Conversation( {
 								! item.streaming &&
 								getCompletedTurnBoundary( entries, item.entryId )
 									? () => onBranch( item.entryId! )
+									: undefined
+							}
+							onReply={
+								item.entryId && onReply && item.copyText && ! item.streaming
+									? () => onReply( item.entryId!, item.messageText )
 									: undefined
 							}
 							key={ item.key }
@@ -261,7 +285,7 @@ export const Conversation = memo( function Conversation( {
 		}
 	}
 	return (
-		<div className={ styles.root }>
+		<div className={ styles.root } data-session-id={ data.summary.id }>
 			{ groups.map( ( group ) => (
 				<div
 					key={ group.items[ 0 ].key }

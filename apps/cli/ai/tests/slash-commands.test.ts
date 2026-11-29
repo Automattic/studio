@@ -49,6 +49,7 @@ function buildModelCtx(
 		persistSessionContext: persistMock,
 		readThinking: vi.fn().mockResolvedValue( undefined ),
 		persistThinking: vi.fn(),
+		replyToMessage: vi.fn(),
 		clearSession: vi.fn().mockResolvedValue( undefined ),
 		branchChat: vi.fn(),
 	};
@@ -208,6 +209,7 @@ describe( '/credits slash command', () => {
 			persistSessionContext: vi.fn().mockResolvedValue( undefined ),
 			readThinking: vi.fn().mockResolvedValue( undefined ),
 			persistThinking: vi.fn(),
+			replyToMessage: vi.fn(),
 			clearSession: vi.fn().mockResolvedValue( undefined ),
 			branchChat: vi.fn(),
 		};
@@ -375,6 +377,7 @@ describe( '/connect and /disconnect', () => {
 			persistSessionContext: vi.fn(),
 			readThinking: vi.fn().mockResolvedValue( undefined ),
 			persistThinking: vi.fn(),
+			replyToMessage: vi.fn(),
 			clearSession: vi.fn(),
 			branchChat: vi.fn(),
 		} satisfies SlashCommandContext;

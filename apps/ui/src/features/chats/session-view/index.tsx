@@ -111,6 +111,7 @@ function SessionViewContent( {
 }: SessionViewProps ) {
 	const queryClient = useQueryClient();
 	const [ branching, setBranching ] = useState( false );
+	const connector = useConnector();
 	const draftKey = sessionId ?? `site:${ siteId }`;
 	const { draft, update: updateDraft } = useSiteChatDraft( siteId );
 	const sendDraft = useSendSiteDraft( siteId );
@@ -225,10 +226,16 @@ function SessionViewContent( {
 	}, [ router, sessionId, siteId ] );
 	useEffect(
 		() =>
-			watchComposerTextQuote( ( text ) => {
+			watchComposerTextQuote( ( text, reply ) => {
+				if ( reply ) {
+					if ( reply.sessionId !== sessionId || ! connector.capabilities.messageReplies ) return;
+					setArmedFreeFormQuestion( null );
+					composerRef.current?.setReply( reply );
+					return;
+				}
 				composerRef.current?.appendDraft( formatComposerTextQuote( text ) );
 			} ),
-		[]
+		[ sessionId, connector ]
 	);
 	const chooseFreeFormAnswer = useCallback(
 		( question: string ) => {
@@ -281,6 +288,7 @@ function SessionViewContent( {
 		( queuedPrompt: ( typeof queuedPrompts )[ number ] ) => {
 			removeQueuedPrompt( queuedPrompt.id );
 			composerRef.current?.replaceDraft( queuedPrompt.prompt, {
+				reply: queuedPrompt.reply,
 				images: queuedPrompt.images,
 				files: queuedPrompt.files,
 			} );
@@ -308,7 +316,6 @@ function SessionViewContent( {
 	const isSiteStopping = useIsSiteStopping( ownerSite?.id );
 	const preview = useOptionalSessionPreviewUI();
 	const revealingSiteId = preview?.revealingSiteId;
-	const connector = useConnector();
 	const openSettings = useOpenSettings();
 	const beginAnnotating = () => {
 		if ( ! ownerSite || ! preview ) return;
@@ -651,6 +658,29 @@ function SessionViewContent( {
 												toast.error( error instanceof Error ? error.message : String( error ) )
 											)
 											.finally( () => setBranching( false ) );
+								  }
+								: undefined
+						}
+						onOpenReply={ openMessage }
+						onReply={
+							connector.capabilities.messageReplies
+								? ( entryId, text ) => {
+										setArmedFreeFormQuestion( null );
+										const selected = window.getSelection();
+										const host = Array.from(
+											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
+										).find( ( node ) => node.dataset.messageId === entryId );
+										const excerpt =
+											selected?.anchorNode &&
+											host?.contains( selected.anchorNode ) &&
+											selected.toString().trim()
+												? selected.toString().trim()
+												: text;
+										composerRef.current?.setReply( {
+											sessionId: sessionId!,
+											entryId,
+											excerpt: excerpt.slice( 0, 4000 ),
+										} );
 								  }
 								: undefined
 						}

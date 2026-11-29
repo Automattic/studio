@@ -20,3 +20,5 @@ Each page shows light and dark side by side, or one scheme from the header. To a
   Add `&rows=30` for a scrolling sidebar or `&chat=long` for a sample conversation.
 
 `chat-branching.html` opens completed turns with a Branch in new chat action and a parent marker. Add `?scheme=dark` or `?legacy=1` to review the older-host fallback. Branch creation is simulated in the in-memory connector.
+
+- `/chat-replies.html`: real chat reply controls, composer reference and sent source navigation. Use `?scheme=dark`, `?image=1` for an image-only message, or `?legacy=1` for an older server without reply support. Sends stay within the in-memory fixture.

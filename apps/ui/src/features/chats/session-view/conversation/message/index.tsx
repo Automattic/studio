@@ -1,6 +1,8 @@
-import { AttachmentChip, IconButton, Menu } from '@studio/ds';
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
+import { AttachmentChip, Button, IconButton, Menu } from '@studio/ds';
 import {
 	AttachmentIcon,
+	ReplyIcon,
 	CodeIcon,
 	BranchIcon,
 	DuplicateIcon,
@@ -21,12 +23,50 @@ import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
+function MessageActions( {
+	text,
+	onReply,
+	onBranch,
+}: {
+	text?: string;
+	onReply?: () => void;
+	onBranch?: () => void;
+} ) {
+	if ( ! text && ! onReply && ! onBranch ) return null;
+	return (
+		<div className={ styles.messageActions }>
+			{ onReply ? (
+				<IconButton
+					variant="muted-ghost"
+					size="icon-2xs"
+					icon={ <ReplyIcon className={ styles.replyIcon } /> }
+					label={ __( 'Reply' ) }
+					onClick={ onReply }
+				/>
+			) : null }
+			{ onBranch ? (
+				<MessageMenu text={ text ?? '' } onBranch={ onBranch } />
+			) : text ? (
+				<CopyButton size="icon-2xs" text={ text } label={ __( 'Copy message' ) } />
+			) : null }
+		</div>
+	);
+}
+
 export const UserTurn = memo( function UserTurn( {
+	entryId,
+	reply,
+	onReply,
+	onOpenReply,
 	text,
 	attachments,
 	annotation,
 	...joined
 }: {
+	entryId?: string;
+	reply?: ReplyReference;
+	onReply?: () => void;
+	onOpenReply?: ( reply: ReplyReference ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
@@ -40,9 +80,40 @@ export const UserTurn = memo( function UserTurn( {
 	return (
 		<div
 			className={ styles.userTurn }
+			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
+			{ reply ? (
+				<Button
+					variant="outline"
+					size="sm"
+					shape="round"
+					className={ styles.replyExcerpt }
+					nativeButton={ false }
+					role="link"
+					render={
+						<a
+							href={ `/sessions/${ encodeURIComponent(
+								reply.sessionId
+							) }?message=${ encodeURIComponent( reply.entryId ) }` }
+						/>
+					}
+					onClick={ ( event ) => {
+						if (
+							onOpenReply &&
+							! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						) {
+							event.preventDefault();
+							onOpenReply( reply );
+						}
+					} }
+					title={ getMessagePreview( reply.excerpt ) }
+				>
+					<span className={ styles.replyExcerptText }>{ getMessagePreview( reply.excerpt ) }</span>
+				</Button>
+			) : null }
+			{ ! text ? <MessageActions onReply={ onReply } /> : null }
 			{ attachments?.length ? (
 				<ul className={ styles.userAttachments }>
 					{ attachments.map( ( attachment, index ) =>
@@ -74,12 +145,7 @@ export const UserTurn = memo( function UserTurn( {
 			) : null }
 			{ text ? (
 				<>
-					<CopyButton
-						className={ styles.messageActions }
-						size="icon-2xs"
-						text={ text }
-						label={ __( 'Copy message' ) }
-					/>
+					<MessageActions text={ text } onReply={ onReply } />
 					<div
 						className={ styles.userText }
 						data-side="user"
@@ -113,15 +179,17 @@ export const UserTurn = memo( function UserTurn( {
 export const AssistantText = memo( function AssistantText( {
 	entryId,
 	onBranch,
+	onReply,
 	text,
 	messageText,
 	copyText,
 	streaming,
 	...joined
 }: {
+	entryId?: string;
+	onReply?: () => void;
 	text: string;
 	messageText: string;
-	entryId?: string;
 	onBranch?: () => void;
 	copyText?: string;
 	streaming?: boolean;
@@ -139,16 +207,7 @@ export const AssistantText = memo( function AssistantText( {
 			<div className={ styles.assistantBubble } { ...joinedAttributes( joined ) }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
-			{ onBranch ? (
-				<MessageMenu text={ copyText ?? messageText } onBranch={ onBranch } />
-			) : copyText ? (
-				<CopyButton
-					className={ styles.messageActions }
-					size="icon-2xs"
-					text={ copyText }
-					label={ __( 'Copy message' ) }
-				/>
-			) : null }
+			<MessageActions text={ copyText } onReply={ onReply } onBranch={ onBranch } />
 		</div>
 	);
 } );
@@ -156,29 +215,27 @@ export const AssistantText = memo( function AssistantText( {
 function MessageMenu( { text, onBranch }: { text: string; onBranch: () => void } ) {
 	const connector = useConnector();
 	return (
-		<div className={ styles.messageActions }>
-			<Menu.Root modal={ false }>
-				<Menu.Trigger
-					render={
-						<IconButton
-							variant="muted-ghost"
-							size="icon-2xs"
-							icon={ <EllipsisVerticalIcon /> }
-							label={ __( 'More message actions' ) }
-						/>
-					}
-				/>
-				<Menu.Popup align="start">
-					<Menu.Item onClick={ () => void connector.copyText( text ) }>
-						<DuplicateIcon />
-						{ __( 'Copy' ) }
-					</Menu.Item>
-					<Menu.Item onClick={ onBranch }>
-						<BranchIcon />
-						{ __( 'Branch in new chat' ) }
-					</Menu.Item>
-				</Menu.Popup>
-			</Menu.Root>
-		</div>
+		<Menu.Root modal={ false }>
+			<Menu.Trigger
+				render={
+					<IconButton
+						variant="muted-ghost"
+						size="icon-2xs"
+						icon={ <EllipsisVerticalIcon /> }
+						label={ __( 'More message actions' ) }
+					/>
+				}
+			/>
+			<Menu.Popup align="start">
+				<Menu.Item onClick={ () => void connector.copyText( text ) }>
+					<DuplicateIcon />
+					{ __( 'Copy' ) }
+				</Menu.Item>
+				<Menu.Item onClick={ onBranch }>
+					<BranchIcon />
+					{ __( 'Branch in new chat' ) }
+				</Menu.Item>
+			</Menu.Popup>
+		</Menu.Root>
 	);
 }

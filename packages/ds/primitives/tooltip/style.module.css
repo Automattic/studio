@@ -27,8 +27,8 @@
 	}
 
 	.shortcutSeparator {
-		composes: separator from '../surface/style.module.css';
-		margin: 0;
+		height: 1px;
+		background-color: var( --border );
 	}
 
 	.shortcutRow {

@@ -106,7 +106,7 @@
 	}
 
 	[data-variant='sidebar'] > .trigger {
-		height: var( --control-size );
+		height: var( --control-size-sm );
 		padding: var( --space-0_5 ) var( --space-2 );
 		text-align: start;
 	}

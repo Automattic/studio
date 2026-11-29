@@ -50,6 +50,7 @@ export function WapuuScore() {
 						<Progress value={ clamped } max={ MAX_SCORE } aria-label={ __( 'Wapuu score' ) } />
 					</FieldContent>
 					<Button
+						size="sm"
 						variant="outline"
 						onClick={ () => void connector.openExternalUrl( WAPUU_STUDIO_URL ) }
 					>

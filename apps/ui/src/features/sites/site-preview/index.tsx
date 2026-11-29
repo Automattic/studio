@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
-import { VisuallyHidden } from '@studio/ds';
+import { TooltipAppearanceProvider, VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -53,6 +53,13 @@ import {
 	SurfaceLayer,
 	WebviewSurface,
 } from './preview-surface';
+import {
+	getWebviewContentsId,
+	subscribePreviewOpenLink,
+	type WebviewTag,
+} from './preview-surface/webview';
+import { getPreviewThemeStyle } from './preview-theme';
+import themeStyles from './preview-theme.module.css';
 import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
@@ -96,6 +103,7 @@ interface SitePreviewProps {
 	blank?: boolean;
 	onThumbnail?: ( path: string, image: string ) => void;
 	onTitleChange?: ( title: string | null ) => void;
+	onOpenLinkInTab?: ( url: string ) => void;
 }
 
 function SitePreviewContent( {
@@ -112,6 +120,7 @@ function SitePreviewContent( {
 	blank = false,
 	onThumbnail,
 	onTitleChange,
+	onOpenLinkInTab,
 }: SitePreviewProps ) {
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
@@ -151,6 +160,10 @@ function SitePreviewContent( {
 		active: ! inactive,
 	} );
 	const siteDesign = useSiteDesign( site );
+	const onDesignReady = useCallback(
+		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
+		[ patchSurface ]
+	);
 	const annotations = useSiteAnnotations( site.id );
 	// Surfaces Studio draws itself, with no page to load.
 	const rendered = activeSurfaceKey === 'design' || activeSurfaceKey === 'email';
@@ -193,10 +206,7 @@ function SitePreviewContent( {
 		activeSurfaceKey !== 'database' &&
 		( connector.capabilities.annotatePreview || rendered );
 	const canAnnotate =
-		canAnnotateSurface &&
-		( activeSurfaceKey === 'design'
-			? !! siteDesign.data?.design
-			: activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
 		viewportRef,
@@ -466,8 +476,6 @@ function SitePreviewContent( {
 					isAnnotationsBusy( annotations ),
 				disabledReason: blank
 					? __( 'Open a project page to annotate.' )
-					: activeSurfaceKey === 'design' && ! siteDesign.data?.design
-					? __( 'Annotation is available for design systems created by Studio Code.' )
 					: activeSurfaceKey === 'database'
 					? __( 'Not available for Database' )
 					: ! canAnnotateSurface
@@ -480,9 +488,21 @@ function SitePreviewContent( {
 		  }
 		: undefined;
 
+	const themeStyle =
+		! responsiveEnabled && ! blank && canPreview && ! rendered && ! browserState.failed
+			? getPreviewThemeStyle( activeSurface?.themeColor ?? null )
+			: undefined;
+	const tooltipAppearance = themeStyle
+		? {
+				className: themeStyles.popup,
+				style: themeStyle,
+				colorScheme: themeStyle[ '--preview-theme-color-scheme' ],
+		  }
+		: undefined;
 	const header = (
 		<PreviewHeader
 			inactive={ inactive }
+			themeStyle={ themeStyle }
 			site={ site }
 			siteUrl={ siteUrl }
 			path={ safePath }
@@ -521,27 +541,34 @@ function SitePreviewContent( {
 		<aside
 			className={ styles.root }
 			data-browser-bar={ showBrowserBar || undefined }
+			style={ themeStyle }
 			aria-label={ __( 'Panel' ) }
 		>
 			{ ! inactive && annotate && annotationSpace
 				? createPortal(
-						<AnnotateButton
-							{ ...annotate }
-							annotationCount={ batchNotes.length }
-							pageTools={ activeSurfaceKey === 'site' && canAnnotate }
-						/>,
+						<TooltipAppearanceProvider value={ tooltipAppearance }>
+							<AnnotateButton
+								{ ...annotate }
+								annotationCount={ batchNotes.length }
+								pageTools={ activeSurfaceKey === 'site' && canAnnotate }
+							/>
+						</TooltipAppearanceProvider>,
 						annotationSpace
 				  )
 				: null }
-			{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
-			{ showBrowserBar && responsiveEnabled ? (
-				<ResponsiveToolbar
-					siteId={ site.id }
-					settings={ responsiveSettings }
-					fitScale={ fitScale }
-					active={ responsiveActive }
-				/>
-			) : null }
+			<div className={ styles.chrome } data-preview-theme={ !! themeStyle || undefined }>
+				<TooltipAppearanceProvider value={ tooltipAppearance }>
+					{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
+				</TooltipAppearanceProvider>
+				{ showBrowserBar && responsiveEnabled ? (
+					<ResponsiveToolbar
+						siteId={ site.id }
+						settings={ responsiveSettings }
+						fitScale={ fitScale }
+						active={ responsiveActive }
+					/>
+				) : null }
+			</div>
 			<div className={ styles.body }>
 				<div
 					ref={ viewportRef }
@@ -567,6 +594,7 @@ function SitePreviewContent( {
 												<DesignSystemView
 													siteId={ site.id }
 													siteDesign={ siteDesign.data ?? null }
+													onReadyChange={ onDesignReady }
 													error={ siteDesign.error }
 													onRetry={ () => void siteDesign.refetch() }
 													retrying={ siteDesign.isFetching }
@@ -633,6 +661,7 @@ function SitePreviewContent( {
 											annotationTool={ annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
+											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onBrowserStateChange={ ( state ) => handleSurfaceBrowserState( key, state ) }
 											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
 											onAdminBarVisibilityChange={
@@ -644,10 +673,15 @@ function SitePreviewContent( {
 										/>
 									) : (
 										<FrameSurface
+											onOpenLinkInTab={
+												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
+											}
 											key={ frameKey }
 											src={ `${ siteUrl }${ surface.requestedPath }` }
 											title={ site.name }
 											browserCommand={ surface.browserCommand }
+											themeColorActive={ active && ! inactive && ! collapsed }
+											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live
@@ -736,7 +770,7 @@ export function SitePreview( props: SitePreviewProps ) {
 		liveUrl: reviewLiveUrl,
 		onStartAnnotating: onReviewStart,
 	} = props;
-	const { workspace, selected, patch, select, update } = usePreviewTabs(
+	const { workspace, selected, patch, select, update, add } = usePreviewTabs(
 		previewTabsKey( props.site.id, props.liveUrl ),
 		hostPath
 	);
@@ -755,6 +789,32 @@ export function SitePreview( props: SitePreviewProps ) {
 		forwarded: string | null;
 	} >( { host: hostPath, selectedId: workspace.selectedId, forwarded: null } );
 	const root = useRef< HTMLDivElement >( null );
+	const siteUrl = props.liveUrl ?? getSiteUrl( props.site );
+	const openLinkInTab = useCallback(
+		( url: string ) => {
+			const path = getPathFromPreviewUrl( url, siteUrl );
+			if ( path ) add( path, { background: true } );
+		},
+		[ add, siteUrl ]
+	);
+	useEffect(
+		() =>
+			subscribePreviewOpenLink( ( _event, { guestId, url } ) => {
+				if ( props.collapsed ) return;
+				const views = root.current?.querySelectorAll< WebviewTag >(
+					'[data-active-tab]:not([inert]) webview'
+				);
+				const guest = Array.from( views ?? [] ).find( ( view ) => {
+					try {
+						return getWebviewContentsId( view ) === guestId;
+					} catch {
+						return false;
+					}
+				} );
+				if ( guest ) openLinkInTab( url );
+			} ),
+		[ openLinkInTab, props.collapsed ]
+	);
 	const lastFocusRequest = useRef( workspace.focusRequest );
 	const externalNavigation =
 		observed.host !== hostPath &&
@@ -875,6 +935,7 @@ export function SitePreview( props: SitePreviewProps ) {
 								} )
 							}
 							onTitleChange={ ( title ) => patch( tab.id, { title } ) }
+							onOpenLinkInTab={ openLinkInTab }
 						/>
 					</div>
 				);

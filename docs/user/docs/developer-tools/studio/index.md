@@ -4,7 +4,7 @@ WordPress Studio is the agentic local development tool for WordPress. It runs Wo
 
 Spin up [local sites](https://wordpress.studio/docs/sites/) in seconds and generate anything from plugins, themes, images and content to full site builds using [WordPress Studio Code](https://wordpress.studio/docs/studio-code/), our custom WordPress AI agent.
 
-Your sites and their WordPress Studio Code chats share one sidebar, with the live site preview right beside the chat. The preview opens the front end, WP Admin, the site database, and the site’s email log in tabs, without leaving the app. Batch smaller updates quickly and easily and dispatch them to the WordPress Studio Code agent with one click using the Annotate tool. 
+Your sites and their WordPress Studio Code chats share one sidebar, with the live site preview right beside the chat. The preview opens the front end, WP Admin, the site database, and the site’s email log in tabs, without leaving the app. With [Annotate](https://wordpress.studio/docs/studio-code/#annotate), you mark changes on the preview and send them to WordPress Studio Code together.
 
 WordPress Studio sites support [SSL](https://wordpress.studio/docs/ssl-in-studio/) and custom local domains to match your production environment. Use [Blueprints](https://wordpress.studio/docs/blueprints/) to define exactly which plugins, themes, and content each site starts with, so you can reproduce the same setup every time.
 
@@ -12,45 +12,48 @@ Manage your site from the terminal with [WordPress Studio CLI](https://wordpress
 
 [Publish to WordPress.com and Pressable](https://wordpress.studio/docs/sync/) and pull changes back: bring an existing online site down to work on it locally, or publish any local site to production or staging when it’s ready. You can also [import from a backup](https://wordpress.studio/docs/import-export/) or export your local work as a ready-to-deploy archive. Use **Publish** to send anyone a temporary [preview site](https://wordpress.studio/docs/preview-sites/) with a public URL.
 
-## [Quick start](#0-quick-start)
+**Applies to:** WordPress Studio on macOS, Windows, and Linux. You can create and run local sites without an account. Building with WordPress Studio Code on WordPress.com AI credits, sharing previews, and publishing to WordPress.com or Pressable need a free [WordPress.com account](https://wordpress.studio/docs/#connect-to-wordpresscom). Publishing a static copy to Spacefast needs a Spacefast account.
 
-To install WordPress Studio, visit the official [WordPress Studio page](https://wordpress.studio/download/) and download the installer for your operating system: macOS, Windows, or Linux. Alternatively, you can install WordPress Studio for Windows directly from the [Microsoft Store](https://apps.microsoft.com/detail/9pntbl35pzvs).
+## Install WordPress Studio
 
-### [Requirements](#1-requirements)
+<span id="quick-start"></span>Download the installer for your operating system from the [WordPress Studio download page](https://wordpress.studio/download/). On Windows, you can also install WordPress Studio from the [Microsoft Store](https://apps.microsoft.com/detail/9pntbl35pzvs).
 
--   Mac: macOS 13 (Ventura) or newer
--   Windows: 64-bit Windows
--   Linux: 64-bit Debian based.
+### Requirements
 
-### [Install WordPress Studio for macOS](#2-install-wordpress-studio-for-macos)
+WordPress Studio runs on:
 
-To install and start using WordPress Studio on macOS:
+-   **macOS:** macOS 13 (Ventura) or later
+-   **Windows:** 64-bit Windows
+-   **Linux:** 64-bit Debian-based distributions
 
-1.  [Download the correct installer](https://wordpress.studio/download/) for your computer’s specs: [Silicon or Intel](https://support.apple.com/en-us/116943).
+### Install WordPress Studio for macOS
+
+To install WordPress Studio on macOS:
+
+1.  [Download the installer](https://wordpress.studio/download/) for your Mac’s chip: [Apple silicon or Intel](https://support.apple.com/en-us/116943).
 2.  Open the downloaded file.
-3.  Drag the WordPress Studio application to your Applications folder.
-4.  Double-click the WordPress Studio icon to start the WordPress Studio app.
-5.  Follow the [first-run steps](#first-run) to add your first site.
+3.  Drag WordPress Studio to your Applications folder.
+4.  Double-click WordPress Studio in your Applications folder. WordPress Studio opens.
+5.  Follow the [first-run steps](https://wordpress.studio/docs/#first-run) to add your first site.
 
-### [Install WordPress Studio for Windows](#3-install-wordpress-studio-for-windows)
+### Install WordPress Studio for Windows
 
-To install and start using WordPress Studio on Windows from Microsoft Store:
+To install WordPress Studio from the Microsoft Store:
 
-1.  Access [WordPress Studio on the Microsoft Store](https://apps.microsoft.com/detail/9pntbl35pzvs) from your Windows computer.
-2.  Click Install.
-3.  Once installed, launch WordPress Studio from your Start menu.
-4.  Follow the [first-run steps](#first-run) to add your first site.
+1.  Open [WordPress Studio on the Microsoft Store](https://apps.microsoft.com/detail/9pntbl35pzvs) on your Windows computer.
+2.  Click **Install**.
+3.  Open WordPress Studio from your Start menu.
+4.  Follow the [first-run steps](https://wordpress.studio/docs/#first-run) to add your first site.
 
-To install and start using WordPress Studio on Windows from WordPress.com:
+To install WordPress Studio with the Windows installer:
 
 1.  [Download the Windows installer](https://wordpress.studio/download/).
-2.  Open the setup `.exe` file.
-3.  Wait for WordPress Studio to install, it will launch automatically once the installation is complete. 
-4.  Follow the [first-run steps](#first-run) to add your first site.
+2.  Open the setup `.exe` file. WordPress Studio installs and opens when it’s done.
+3.  Follow the [first-run steps](https://wordpress.studio/docs/#first-run) to add your first site.
 
-### [Install WordPress Studio for Linux](#install-wordpress-studio-for-linux)
+### Install WordPress Studio for Linux
 
-To install and start using WordPress Studio on a 64-bit Debian-based Linux system:
+To install WordPress Studio on a 64-bit Debian-based Linux system:
 
 1.  Download the Debian package for your computer: [x64](https://appscdn.wordpress.com/downloads/wordpress-com-studio/linux-x64/latest/update) or [ARM64](https://appscdn.wordpress.com/downloads/wordpress-com-studio/linux-arm64/latest/update).
 2.  Open your terminal and install the package with APT, replacing the path with the full path to the file you downloaded:
@@ -60,21 +63,22 @@ To install and start using WordPress Studio on a 64-bit Debian-based Linux syste
     ```
 
 3.  Launch WordPress Studio from your application menu.
-4.  Follow the [first-run steps](#first-run) to add your first site.
+4.  Follow the [first-run steps](https://wordpress.studio/docs/#first-run) to add your first site.
 
-### [First run](#first-run)
+## First run
 
 The first time you open WordPress Studio, it walks you through a short setup:
 
-1.  The **Welcome to WordPress Studio** dialog explains what a free WordPress.com account adds: building with the agent, sharing previews, and publishing. Click **Continue with WordPress.com** to log in or create a free account, or click **Not now** to go straight to creating your first local site. You can also choose whether to **Share anonymous usage statistics** here.
-2.  The **Add site** dialog opens. You can create a new site, start from a Blueprint, connect an existing WordPress.com or Pressable site, or import a backup or a Blueprint of your own. See [WordPress Studio Sites](https://wordpress.studio/docs/sites/) for each option.
-3.  Once your first site is ready, a short guide introduces the sidebar, building with WordPress Studio Code, and the live site preview. Click **Next** to step through it and **Let’s go** to finish, or **Skip** to close it.
+1.  In the **Welcome to WordPress Studio** dialog, choose whether to **Share anonymous usage statistics**.
+2.  Click **Continue with WordPress.com** to log in or create a free account, or click **Not now** to skip it. The dialog lists what a WordPress.com account adds: building with the agent, sharing previews, and publishing. The **Add site** dialog opens next.
+3.  Add your first site. You can create a new site, start from a Blueprint, connect an existing WordPress.com or Pressable site, or import a backup or a Blueprint of your own. See [WordPress Studio sites](https://wordpress.studio/docs/sites/) for each option.
+4.  When the site is ready, a short guide introduces the sidebar, building with WordPress Studio Code, and the live site preview. Click **Next** to step through it and **Let’s go** to finish, or click **Skip** to close it.
 
 If you’re upgrading from an earlier version of WordPress Studio, your existing sites carry over, and the same guide opens with **Welcome to WordPress Studio 2.0**. If you’ve already seen the guide, a short **What’s New** guide introduces what changed instead. To see either one again, choose **Help → Getting Started** or **Help → What’s New** in the menu bar (on Windows and Linux, click **Menu** at the top of the sidebar to open it).
 
 ![The Welcome to WordPress Studio dialog with the Continue with WordPress.com and Not now buttons and the Share anonymous usage statistics checkbox](../../../screenshots/images/welcome.webp)
 
-### [Find your way around](#find-your-way-around)
+## Find your way around
 
 The WordPress Studio window has three areas:
 
@@ -87,8 +91,6 @@ When WordPress Studio Code asks a question, a triangle with an exclamation mark 
 ![The WordPress Studio window with the Sites sidebar on the left, the WordPress Studio Code chat in the middle under the Site menu button, and the panel on the right with a preview tab, New tab, Publish, Expand panel and Hide panel, and below them Back, Forward, Reload, the address bar, Annotate, and Browser options](../../../screenshots/images/main-window-signed-in.webp)
 
 The header above the chat has the **Site menu** button, which shows the site’s name and opens the site’s actions menu. Above the panel are the preview’s tabs and **New tab** (**+**), followed by **Publish**, **Expand panel**, and **Hide panel**. Each tab has its own **Back**, **Forward**, and **Reload** buttons and address bar, with **Annotate** and **Browser options** (**⋮**) at the end.
-
-When WordPress Studio finds a new version, an update button appears at the bottom of the sidebar, next to the account menu. It shows **Downloading update…** while the update downloads, and **Update** when it’s ready to install: hover over it to see the new version, and click it to update WordPress Studio. The account menu shows **Update available** too. If the download fails, the button changes to **Download update**, which tries again. If the update can’t be installed, WordPress Studio shows “Couldn’t update Studio” with the reason. If you installed WordPress Studio from the Microsoft Store, the Store updates it instead.
 
 Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette, where you can jump to any site or chat, run a site action, or change a setting. Press ⌘, (Ctrl+, on Windows and Linux), or click **Settings** at the bottom of the sidebar, to open **Settings**, and ⌘B (Ctrl+B) to show or hide the sidebar. The full list of shortcuts is in **Settings → Keyboard**.
 
@@ -131,9 +133,19 @@ The menu bar of the desktop app has a few more:
 | View → Split view (the chat beside the panel) | ⌘2 | Ctrl+2 |
 | View → Panel (only the panel) | ⌘3 | Ctrl+3 |
 
-### App appearance
+## Update WordPress Studio
 
-Open **Settings → Appearance** to customize the WordPress Studio interface.
+When WordPress Studio finds a new version, an update button appears at the bottom of the sidebar, next to the account menu, and the account menu shows **Update available**. To update:
+
+1.  Wait while the button shows **Downloading update…**.
+2.  When the button shows **Update**, hover over it to see the new version.
+3.  Click **Update**.
+
+If you installed WordPress Studio from the Microsoft Store, the Store updates it instead.
+
+## Change the app’s appearance
+
+<span id="app-appearance"></span>To change how the WordPress Studio window looks, open **Settings → Appearance**.
 
 -   **Interface theme** switches the app between **Light**, **Dark**, and **System**.
 -   **Accent** sets the accent color. **Intensity** adjusts the strength of the tint, and **Contrast** adjusts how clearly app surfaces stand apart.
@@ -141,38 +153,53 @@ Open **Settings → Appearance** to customize the WordPress Studio interface.
 
 To change the color scheme of the site in the browser preview, open **Browser options → Appearance** in the preview toolbar. See [Browser options](https://wordpress.studio/docs/sites/#browser-options).
 
-### [Connect to WordPress.com](#connect-wordpress-com)
+## Connect to WordPress.com
 
-By connecting your WordPress.com account to WordPress Studio, you unlock features like preview sites, publishing to WordPress.com and Pressable, and access to WordPress Studio Code with WordPress.com AI credits. It also ensures you’re ready for upcoming improvements that rely on a WordPress.com connection.
-
-If you don’t already have a WordPress.com account, you can [create one for free](https://wordpress.com/start/).
+A WordPress.com account lets you share previews, publish to WordPress.com and Pressable, and use WordPress Studio Code with WordPress.com AI credits. If you don’t have an account, you can [create one for free](https://wordpress.com/start/).
 
 To connect WordPress Studio to WordPress.com:
 
-1.  Click the account button at the bottom of the sidebar, choose **Log in or create account**, and click **Log in** (or **Create account** if you don’t have one yet). You can also log in from the welcome dialog when you first open WordPress Studio, from **Connect** under **Do more with WordPress** in **Settings → General**, or from **Connect to publish** or **Connect to share previews** in the **Publish** panel while logged out.
-2.  A new browser window will open. Log into WordPress.com.
-3.  On the authorization screen, click **Approve** to connect WordPress Studio to your account.
-4.  Once approved, a popup will appear prompting you to open the WordPress Studio app. Click on the **Open Studio** button to finalize the process.
+1.  Click the account button at the bottom of the sidebar and choose **Log in or create account**.
+2.  Click **Log in**, or **Create account** if you don’t have one yet. A browser window opens.
+3.  Log in to WordPress.com.
+4.  On the authorization screen, click **Approve**.
+5.  When the browser asks to open WordPress Studio, click **Open Studio**.
 
-Once you’ve logged into WordPress.com, the account button at the bottom of the sidebar shows your profile picture, WordPress Studio Code can use your WordPress.com AI credits, and the **Publish** button above the site preview lets you publish your site and share preview links. If they still ask you to log in, you might need to *restart* the desktop application.
+Once you’re logged in, the account button at the bottom of the sidebar shows your profile picture, WordPress Studio Code can use your WordPress.com AI credits, and the **Publish** button above the site preview lets you publish your site and share preview links.
+
+You can also log in from other places in WordPress Studio:
+
+-   The welcome dialog the first time you open WordPress Studio
+-   **Connect** under **Do more with WordPress** in **Settings → General**
+-   **Connect to publish** or **Connect to share previews** in the **Publish** panel
 
 ![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Providers, Usage, Support, Settings, and Log out](../../../screenshots/images/account-menu.webp)
 
-## [Next steps and feedback](#7-next-steps-and-feedback)
+## Troubleshooting
 
-We hope WordPress Studio effortlessly fits into your local development workflow. Be sure to check out our other docs about specific WordPress Studio features:
+### Why does WordPress Studio still ask me to log in after I approved it?
 
--   [WordPress Studio Sites](https://wordpress.studio/docs/sites/)
--   [Preview Sites](https://wordpress.studio/docs/preview-sites/)
--   [WordPress Studio Sync](https://wordpress.studio/docs/sync/)
--   [Import & Export](https://wordpress.studio/docs/import-export/)
+The app may not have picked up the login. Quit WordPress Studio and open it again.
+
+### What do I do when WordPress Studio can’t update?
+
+If the download fails, the update button changes to **Download update**. Click it to try again. If the update can’t be installed, WordPress Studio shows `Couldn’t update Studio` with the reason. If you installed WordPress Studio from the Microsoft Store, update it from the Store.
+
+## Next steps and feedback
+
+To learn more about each part of WordPress Studio:
+
+-   [WordPress Studio sites](https://wordpress.studio/docs/sites/)
+-   [Share a preview of your site](https://wordpress.studio/docs/preview-sites/)
+-   [Publish and pull your site](https://wordpress.studio/docs/sync/)
+-   [Import and export sites](https://wordpress.studio/docs/import-export/)
 -   [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
 -   [Providers in WordPress Studio](https://wordpress.studio/docs/providers/)
 -   [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/)
 -   [WordPress Studio CLI](https://wordpress.studio/docs/cli/)
--   [WordPress Studio Frequently Asked Questions](https://wordpress.studio/docs/frequently-asked-questions/)
+-   [Frequently asked questions](https://wordpress.studio/docs/frequently-asked-questions/)
 
-WordPress Studio is an [open source project](https://github.com/Automattic/studio) that welcomes all contributions. If you spot a bug or the feature you need is missing, we have some options:
+WordPress Studio is an [open source project](https://github.com/Automattic/studio) that welcomes contributions. To get help or report a problem:
 
--   [Reach out to our Happiness Engineers](https://developer.wordpress.com/contact/) for specific questions about using WordPress Studio.
--   [Send feedback from inside WordPress Studio](https://wordpress.studio/docs/feedback/), or [open an issue in the repository](https://github.com/Automattic/studio/issues), to report bugs, suggest ideas, or request new features.
+-   [Contact our Happiness Engineers](https://developer.wordpress.com/contact/) with questions about using WordPress Studio.
+-   [Send feedback from inside WordPress Studio](https://wordpress.studio/docs/feedback/), or [open an issue in the repository](https://github.com/Automattic/studio/issues), to report bugs, suggest ideas, or request features.

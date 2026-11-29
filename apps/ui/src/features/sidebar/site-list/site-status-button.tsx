@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
 	Button,
 	IconButton,
@@ -23,6 +24,7 @@ export function SiteStatusButton( {
 	isStarting: boolean;
 	isStopping: boolean;
 } ) {
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	const { site } = actions;
 	const {
 		activity,
@@ -55,12 +57,12 @@ export function SiteStatusButton( {
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
-			<Menu.Root modal={ false }>
+			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.Trigger
 					render={
 						<IconButton
 							variant="muted-ghost"
-							size="icon-sm"
+							size="icon-inset"
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Actions for %s' ), site.name ) }
 							tooltipLabel={ __( 'Site menu' ) }
@@ -70,7 +72,11 @@ export function SiteStatusButton( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems actions={ actions } showChatActions={ false } />
+					<SiteMenuItems
+						closeMenu={ () => setMenuOpen( false ) }
+						actions={ actions }
+						showChatActions={ false }
+					/>
 				</Menu.Popup>
 			</Menu.Root>
 		);
@@ -83,7 +89,7 @@ export function SiteStatusButton( {
 					<Button
 						className={ styles.statusButton }
 						variant="muted-ghost"
-						size="icon-sm"
+						size="icon-inset"
 						aria-label={ visualBusy && ! canStopStart ? statusName : label }
 						aria-busy={ visualBusy || undefined }
 						disabled={ disabled }

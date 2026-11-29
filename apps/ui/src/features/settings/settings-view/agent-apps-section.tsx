@@ -66,6 +66,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 				showAction ? (
 					<Button
 						{ ...control }
+						size="sm"
 						variant="outline"
 						disabled={ ! app.installed || pending }
 						disabledAppearance={ pending ? 'outline' : 'default' }
@@ -88,7 +89,7 @@ export function AgentAppsSection() {
 			{ apps.isPending ? <SettingsRow title={ __( 'Loading apps…' ) } /> : null }
 			{ apps.isError ? (
 				<SettingsRow title={ __( 'Couldn’t load apps.' ) }>
-					<Button variant="outline" onClick={ () => void apps.refetch() }>
+					<Button size="sm" variant="outline" onClick={ () => void apps.refetch() }>
 						{ __( 'Retry' ) }
 					</Button>
 				</SettingsRow>

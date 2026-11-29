@@ -38,7 +38,7 @@ export function UserMenu() {
 							<Button
 								ref={ trigger }
 								variant="muted-ghost"
-								size="icon"
+								size="icon-sm"
 								aria-label={ user ? user.displayName || user.email : __( 'Account' ) }
 							/>
 						}
@@ -102,6 +102,7 @@ export function UserMenu() {
 				<IconButton
 					variant="muted-ghost"
 					icon={ <SettingsIcon /> }
+					size="icon-sm"
 					label={ __( 'Settings' ) }
 					onClick={ openSettings }
 				/>

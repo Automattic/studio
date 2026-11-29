@@ -55,6 +55,17 @@ afterEach( () => {
 } );
 
 describe( 'sidebar hover overlay', () => {
+	it( 'navigates back and forward from the floating sidebar', async () => {
+		const { history, open } = await setup();
+		await act( () => history.push( '/sites/two' ) );
+		const sidebar = await open();
+		const nav = within( sidebar ).getByRole( 'group', { name: 'Workspace navigation' } );
+		fireEvent.click( within( nav ).getByRole( 'button', { name: 'Back' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
+		fireEvent.click( within( nav ).getByRole( 'button', { name: 'Forward' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
+	} );
+
 	it( 'keeps the flyout open while toggling sites and closes when a chat opens', async () => {
 		const { connector, history, open } = await setup( 1280, [
 			makeSession( {
@@ -118,7 +129,7 @@ it( 'keeps focus and the saved preference while peeking, then closes on leave', 
 	trigger.focus();
 	const sidebar = await open();
 	expect( trigger ).toHaveFocus();
-	expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+	expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
 	expect( localStorage.getItem( 'studio-ui-sidebar-collapsed' ) ).toBe( 'true' );
 	expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
 	await user.unhover( trigger );
@@ -147,11 +158,11 @@ it( 'reveals the sidebar only when the mouse crosses its window edge below the h
 	expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument();
 	leave( -25, 44 );
 	expect( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) ).toBeVisible();
-	expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+	expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
 	fireEvent.pointerMove( screen.getByRole( 'main' ), { clientX: 600, clientY: 180 } );
 	await switcherClosed();
 	leave( -25, 44 );
-	expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+	expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
 	await switcherClosed();
 	leave( -25, 44 );
 	const sidebar = within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) ).getByRole(
@@ -161,7 +172,7 @@ it( 'reveals the sidebar only when the mouse crosses its window edge below the h
 	await act( async () => {
 		await new Promise( ( resolve ) => setTimeout( resolve, 400 ) );
 	} );
-	expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+	expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
 	await user.unhover( sidebar );
 	await switcherClosed();
 } );

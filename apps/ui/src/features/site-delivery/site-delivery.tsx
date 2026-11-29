@@ -1,5 +1,5 @@
 import { Button, Tooltip, TooltipTrigger, TooltipContent } from '@studio/ds';
-import { UploadIcon } from '@studio/ds/icons';
+import { ShareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { ShareStatusIcon, useShareStatus } from '@/features/sharing';
@@ -26,7 +26,7 @@ export function ShareButton( props: { site: SiteDetails; className?: string } ) 
 						/>
 					}
 				>
-					<ShareStatusIcon icon={ <UploadIcon /> } status={ status } />
+					<ShareStatusIcon icon={ <ShareIcon /> } status={ status } />
 				</TooltipTrigger>
 				<TooltipContent side="bottom">{ __( 'Share' ) }</TooltipContent>
 			</Tooltip>

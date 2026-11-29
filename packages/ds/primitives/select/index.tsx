@@ -1,7 +1,7 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
 import { clsx } from 'clsx';
-import { CheckIcon } from 'lucide-react';
-import { ChevronDownIcon } from '../../icons';
+
+import { CheckIcon, ChevronDownIcon } from '../../icons';
 import buttonStyles from '../button/style.module.css';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';

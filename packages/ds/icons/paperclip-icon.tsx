@@ -1,19 +1,13 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function PaperclipIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="currentColor"
-			stroke="currentColor"
-			strokeWidth="4"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M209.66,122.34a8,8,0,0,1,0,11.32l-82.05,82a56,56,0,0,1-79.2-79.21L147.67,35.73a40,40,0,1,1,56.61,56.55L105,193A24,24,0,1,1,71,159L154.3,74.38A8,8,0,1,1,165.7,85.6L82.39,170.31a8,8,0,1,0,11.27,11.36L192.93,81A24,24,0,1,0,159,47L59.76,147.68a40,40,0,1,0,56.53,56.62l82.06-82A8,8,0,0,1,209.66,122.34Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M7.9175 17.8068L15.8084 10.2535C16.7558 9.34668 16.7558 7.87637 15.8084 6.96951C14.861 6.06265 13.325 6.06265 12.3776 6.96951L4.54387 14.4681C2.74382 16.1911 2.74382 18.9847 4.54387 20.7077C6.34391 22.4308 9.26237 22.4308 11.0624 20.7077L19.0105 13.0997C21.6632 10.5605 21.6632 6.44362 19.0105 3.90441C16.3578 1.3652 12.0569 1.3652 9.40419 3.90441L3 10.0346"
+			/>
+		</StrokeIcon>
 	);
 }

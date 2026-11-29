@@ -44,6 +44,7 @@ export function AppUpdateButton( {
 					size="sm"
 					className={ styles.action }
 				>
+					<UpdateIcon data-icon="inline-start" />
 					{ install.isPending ? __( 'Updating…' ) : __( 'Update' ) }
 				</Button>
 			</Menu.Item>
@@ -67,7 +68,7 @@ export function AppUpdateButton( {
 		<IconButton
 			className={ clsx( styles.sidebarButton, className ) }
 			data-expandable={ status.state === 'ready' && ! install.isPending ? '' : undefined }
-			size="icon"
+			size="icon-sm"
 			variant="accent"
 			icon={ <UpdateIcon /> }
 			label={ label }

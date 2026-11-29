@@ -350,6 +350,19 @@ describe( 'Stop other sites', () => {
 		);
 	} );
 
+	it.each( [ false, true ] )(
+		'stops the selected site directly from the Stop label (%s)',
+		async ( contextMenu ) => {
+			const { open, connector } = setup( { contextMenu } );
+			await open();
+			const item = await screen.findByRole( 'menuitem', { name: 'Stop' } );
+			fireEvent.click( within( item ).getByText( 'Stop' ) );
+			await waitFor( () =>
+				expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'selected' )
+			);
+			expect( screen.queryByRole( 'menuitem', { name: 'Tools' } ) ).not.toBeInTheDocument();
+		}
+	);
 	it( 'stops only other running sites', async () => {
 		const { open, connector } = setup();
 		await open();

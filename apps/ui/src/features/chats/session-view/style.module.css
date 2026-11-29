@@ -1,9 +1,10 @@
 /* The chat column. The site preview panel lives in the dashboard layout's
    PanelSplitFrame, which hosts this view in its content column. */
 .root {
-	--column-inline-gutter: var( --space-4 );
+	--column-inline-gutter: var( --space-3 );
 	--column-max-width: 644px;
 	--header-height: var( --band-height );
+	--chat-top-inset: calc( var( --header-height ) + var( --workspace-header-height, 0px ) );
 	--composer-height: 0px;
 	/* The composer sits this far above the panel's bottom edge. */
 	--composer-bottom-gap: var( --column-inline-gutter );
@@ -57,14 +58,15 @@
 }
 
 .scroll {
+	--surface-fade-size: var( --space-5 );
+	--chat-bottom-inset: calc( var( --composer-height ) + var( --composer-bottom-gap ) );
 	position: absolute;
 	inset: 0;
 	height: 100%;
 	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
-	padding-block: calc( var( --header-height ) + var( --workspace-header-height, 0px ) )
-		calc( var( --composer-height ) + var( --composer-bottom-gap ) );
+	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
 	padding-inline: var( --column-inline-gutter );
 	container-type: inline-size;
 	z-index: 0;
@@ -75,13 +77,14 @@
 	scrollbar-width: thin;
 }
 
-.topBlur {
-	height: calc( var( --header-height ) + var( --workspace-header-height, 0px ) );
-	display: none;
-}
-
-.root:has( > .scroll[data-scroll-top] ) > .topBlur {
-	display: block;
+.scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent var( --chat-top-inset ),
+		#000 var( --chat-top-inset ),
+		#000 calc( 100% - var( --chat-bottom-inset ) - var( --scroll-fade-bottom ) ),
+		transparent calc( 100% - var( --chat-bottom-inset ) )
+	);
 }
 
 .headerLayer {
@@ -99,34 +102,6 @@
 	bottom: var( --composer-bottom-gap );
 	padding: 0 var( --column-inline-gutter );
 	z-index: 2;
-}
-
-.headerLayer::before,
-.composerOuter::before {
-	position: absolute;
-	inset-inline: 0;
-	z-index: -1;
-	background: var( --chat );
-	content: '';
-	pointer-events: none;
-	display: none;
-}
-
-.headerLayer::before {
-	top: calc( -1 * var( --workspace-header-height, 0px ) );
-	bottom: calc( -1 * var( --space-8 ) );
-	mask-image: linear-gradient( to top, var( --surface-strong-overlay-fade-stops ) );
-}
-
-.composerOuter::before {
-	top: calc( -1 * var( --space-8 ) );
-	bottom: calc( -1 * var( --composer-bottom-gap ) );
-	mask-image: linear-gradient( to bottom, var( --surface-strong-overlay-fade-stops ) );
-}
-
-.root:has( > .scroll[data-scroll-top] ) > .headerLayer::before,
-.root:has( > .scroll[data-scroll-bottom] ) > .composerOuter::before {
-	display: block;
 }
 
 /* The conversation and the composer share one reading column. As the preview
@@ -202,13 +177,12 @@
 .emptyState {
 	position: absolute;
 	z-index: 1;
-	inset: 0;
+	inset: var( --chat-top-inset ) 0 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	/* Centred between the header and the composer. */
-	padding: calc( var( --workspace-header-height, 0px ) + var( --header-height ) + var( --space-6 ) )
-		var( --space-6 )
+	padding: var( --space-6 ) var( --space-6 )
 		calc( var( --space-6 ) + var( --composer-height ) + 2 * var( --composer-bottom-gap ) );
 	transition: opacity var( --motion-duration-layout ) var( --motion-ease-layout );
 }

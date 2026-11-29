@@ -41,6 +41,7 @@ export function ThumbnailTooltip( {
 			<TooltipTrigger delay={ 150 } render={ trigger } />
 			{ /* Mount the popup while loading so a closed tooltip can unmount. */ }
 			<TooltipContent
+				motion="popover"
 				side={ side }
 				align="start"
 				sideOffset={ side === 'bottom' ? 6 : 12 }

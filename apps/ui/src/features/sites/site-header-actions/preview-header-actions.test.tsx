@@ -245,6 +245,14 @@ it( 'keeps the device toolbar available in browser options as the row compacts',
 	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
 	await user.keyboard( '{ArrowDown}' );
 	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Stop site' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{ArrowDown}' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Show admin bar' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{ArrowDown}' );
+	await waitFor( () =>
 		expect( screen.getByRole( 'menuitem', { name: 'Hide device toolbar' } ) ).toHaveFocus()
 	);
 	await user.keyboard( '{ArrowDown}' );

@@ -177,7 +177,7 @@ it( 'jumps to the original message every time the same reply reference is clicke
 	jump.mockRestore();
 } );
 
-it( 'opens collapsed work before following a reference to an earlier assistant message', async () => {
+it( 'follows an earlier assistant message without expanding its tool details', async () => {
 	const site = makeSite( { id: 'one', path: '/sites/one', running: true } );
 	const original = assistantToolCallEntry(
 		'Read',
@@ -214,9 +214,9 @@ it( 'opens collapsed work before following a reference to an earlier assistant m
 	const reference = await screen.findByRole( 'link', {
 		name: 'I will check the existing palette.',
 	} );
-	expect(
-		document.querySelector( `[data-message-id="${ original.id }"]` )
-	).not.toBeInTheDocument();
+	expect( document.querySelector( `[data-message-id="${ original.id }"]` ) ).toBeVisible();
+	const details = screen.getByRole( 'button', { name: 'Worked' } );
+	expect( details ).toHaveAttribute( 'aria-expanded', 'false' );
 	await user.click( reference );
 	await waitFor( () =>
 		expect( document.querySelector( `[data-message-id="${ original.id }"]` ) ).toHaveAttribute(
@@ -224,6 +224,7 @@ it( 'opens collapsed work before following a reference to an earlier assistant m
 		)
 	);
 	expect( document.querySelector( `[data-message-id="${ original.id }"]` ) ).toHaveFocus();
+	expect( details ).toHaveAttribute( 'aria-expanded', 'false' );
 } );
 
 it( 'uses the durable prompt identity after the entry is persisted', async () => {

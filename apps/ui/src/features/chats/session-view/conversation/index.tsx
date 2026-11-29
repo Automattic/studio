@@ -127,7 +127,6 @@ export const Conversation = memo( function Conversation( {
 	onChooseFreeForm,
 	onReply,
 	onOpenReply,
-	revealMessage,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -140,7 +139,6 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onReply?: ( entryId: string, text: string ) => void;
-	revealMessage?: { entryId: string; request: number };
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
 	const entries = data.entries;
@@ -232,7 +230,6 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
-							revealMessage={ revealMessage }
 							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (

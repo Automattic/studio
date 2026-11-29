@@ -1,11 +1,8 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { TRACKS_EVENTS, type TracksEventName } from '@studio/common/lib/record-tracks-event';
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
+	IconButton,
 	Popover,
-	Button,
 	Input,
 	CommandList,
 	handleCommandKey,
@@ -28,7 +25,7 @@ import { PREVIEW_HISTORY_CLEARED_EVENT } from './preview-browser-settings';
 import themeStyles from './preview-theme.module.css';
 import type { PreviewThemeStyle } from './preview-theme';
 import type { SiteDetails } from '@/data/core';
-import type { ComponentType, FormEvent, ReactNode } from 'react';
+import type { ComponentType, FormEvent } from 'react';
 
 export function getPathFromPreviewUrl( url: string, baseUrl: string ) {
 	try {
@@ -246,45 +243,6 @@ function getDisplayUrl( siteUrl: string, path: string ): string {
 	}
 }
 
-// Address actions share the field’s compact button treatment.
-function AddressAction( {
-	icon,
-	label,
-	tooltip = label,
-	hasPopup,
-	onClick,
-	disabled,
-}: {
-	icon: ReactNode;
-	label: string;
-	tooltip?: string;
-	hasPopup?: 'dialog';
-	onClick: () => void;
-	disabled?: boolean;
-} ) {
-	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						variant="ghost"
-						size="icon-2xs"
-						type="button"
-						className={ styles.action }
-						aria-haspopup={ hasPopup }
-						aria-label={ label }
-						disabled={ disabled }
-						onClick={ onClick }
-					/>
-				}
-			>
-				{ icon }
-			</TooltipTrigger>
-			<TooltipContent side="bottom">{ tooltip }</TooltipContent>
-		</Tooltip>
-	);
-}
-
 export function PreviewAddressBar( {
 	site,
 	siteUrl,
@@ -440,7 +398,6 @@ export function PreviewAddressBar( {
 				className={ styles.addressBar }
 				data-recent-open={ isRecentOpen || undefined }
 				data-compact={ compact || undefined }
-				data-site-settings={ onOpenExternal && onOpenSiteSettings ? true : undefined }
 				onSubmit={ handleSubmit }
 			>
 				<Popover.Trigger
@@ -511,18 +468,28 @@ export function PreviewAddressBar( {
 				{ onOpenExternal ? (
 					<span className={ styles.actions } data-address-action>
 						{ onOpenSiteSettings && (
-							<AddressAction
-								icon={ <SlidersVerticalIcon className={ styles.settingsIcon } /> }
+							<IconButton
+								type="button"
+								variant="muted-ghost"
+								size="icon-inset"
+								focusableWhenDisabled={ false }
+								tooltipSide="bottom"
+								icon={ <SlidersVerticalIcon width={ 12 } height={ 12 } /> }
 								label={ __( 'Site settings' ) }
-								hasPopup="dialog"
+								aria-haspopup="dialog"
 								onClick={ onOpenSiteSettings }
 								disabled={ disabled }
 							/>
 						) }
-						<AddressAction
+						<IconButton
+							type="button"
+							variant="muted-ghost"
+							size="icon-inset"
+							focusableWhenDisabled={ false }
+							tooltipSide="bottom"
 							icon={ <ExternalLinkIcon /> }
 							label={ __( 'Open this page in your browser' ) }
-							tooltip={ __( 'Open in browser' ) }
+							tooltipLabel={ __( 'Open in browser' ) }
 							onClick={ onOpenExternal }
 							disabled={ disabled }
 						/>

@@ -202,7 +202,7 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
-	const { openReply, revealMessage } = useReplyNavigation( {
+	const { openReply } = useReplyNavigation( {
 		messageId,
 		sessionId,
 		scrollNode,
@@ -630,7 +630,6 @@ function SessionViewContent( {
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						onOpenReply={ openReply }
-						revealMessage={ revealMessage }
 						onReply={
 							connector.capabilities.messageReplies
 								? ( entryId, text ) => {

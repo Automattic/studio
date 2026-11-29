@@ -950,6 +950,38 @@ describe( 'AiChatUI.showTurnStats', () => {
 } );
 
 describe( 'terminal message queue', () => {
+	it.each( [ 'selection', 'action' ] )(
+		'keeps the selected message when the queue drains during %s',
+		async ( step ) => {
+			const ui = new AiChatUI();
+			const state = ui as unknown as {
+				_inAgentTurn: boolean;
+				queuedPrompts: Array< { id: string; prompt: string } >;
+				manageQueue: ( command: string ) => Promise< void >;
+			};
+			const first = { id: 'first', prompt: 'First' };
+			const second = { id: 'second', prompt: 'Second' };
+			const third = { id: 'third', prompt: 'Third' };
+			state.queuedPrompts = [ first, second, third ];
+			state._inAgentTurn = true;
+			const finishRun = async () => {
+				state._inAgentTurn = false;
+				await expect( ui.waitForInput() ).resolves.toBe( 'First' );
+			};
+			vi.spyOn( ui, 'chooseReply' )
+				.mockImplementationOnce( async () => {
+					if ( step === 'selection' ) await finishRun();
+					return '2. Second';
+				} )
+				.mockImplementationOnce( async () => {
+					if ( step === 'action' ) await finishRun();
+					return 'Remove';
+				} );
+			await state.manageQueue( '/queue' );
+			expect( state.queuedPrompts ).toEqual( [ third ] );
+		}
+	);
+
 	it.each( [ 'queue menu', 'Ctrl+Enter' ] )(
 		'queues Enter submissions and steers via %s',
 		async ( method ) => {

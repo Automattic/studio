@@ -3,8 +3,21 @@ import {
 	formatReplyPrompt,
 	validateReplyReference,
 	getMessagePreview,
+	getReplyMessages,
 } from '@studio/agent/protocol/reply-reference';
+import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 describe( 'reply references', () => {
+	it( 'includes consumed steering messages in reply selection', () => {
+		const entry = {
+			type: 'custom',
+			id: 'entry',
+			customType: 'studio.user_prompt',
+			data: { source: 'steer', inputId: 'correction', text: 'Use warmer colors' },
+		} as SessionEntry;
+		expect( getReplyMessages( [ entry ] ) ).toEqual( [
+			{ entryId: 'correction', text: 'Use warmer colors', role: 'user' },
+		] );
+	} );
 	it( 'carries a quoted passage separately from the user instruction', () => {
 		const reference = {
 			sessionId: 'session',

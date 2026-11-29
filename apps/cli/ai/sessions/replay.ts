@@ -48,7 +48,7 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 
 			if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 				const data = entry.data;
-				if ( ! data || data.source !== 'prompt' ) continue;
+				if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 				if ( data.reply )
 					ui.showInfo(
 						sprintf(
@@ -56,11 +56,11 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 							getMessagePreview( data.reply.excerpt ).slice( 0, 160 )
 						)
 					);
-				if ( isTurnOpen ) {
-					flushPendingResults();
+				flushPendingResults();
+				if ( isTurnOpen && data.source === 'prompt' ) {
 					ui.endAgentTurn();
 				}
-				ui.beginAgentTurn();
+				if ( ! isTurnOpen || data.source === 'prompt' ) ui.beginAgentTurn();
 				isTurnOpen = true;
 				ui.addUserMessage( data.text );
 				continue;

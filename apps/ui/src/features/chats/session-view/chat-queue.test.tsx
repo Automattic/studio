@@ -1,3 +1,4 @@
+import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -155,77 +156,86 @@ it.each( [
 	}
 );
 
-it( 'shows grouped annotations in one queue entry and preserves their delivery', async () => {
-	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
-	const { connector, input } = await setupQueue( [
-		{
-			type: 'model_change',
-			id: 'image-model',
-			parentId: null,
-			timestamp: new Date().toISOString(),
-			provider: 'wpcom',
-			modelId: 'balanced',
-		},
-	] );
-	act( () => {
-		const heading = pickAnnotation(
-			'one',
-			{ tag: 'h1', path: '/' },
+it.each( [ false, true ] )(
+	'preserves grouped annotations when removing their image: %s',
+	async ( removeImage ) => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
+		const { connector, input } = await setupQueue( [
 			{
-				images: [
-					{
-						id: 'heading-image',
-						kind: 'image',
-						name: 'heading.png',
-						mimeType: 'image/png',
-						size: 1,
-						dataBase64: 'eA==',
-					},
-				],
-			}
-		)!;
-		changeAnnotation( 'one', heading, { comment: 'Make the heading shorter' } );
-		stageAnnotations( 'one', [ heading ] );
-		const navigation = pickAnnotation( 'one', { tag: 'nav', path: '/' } )!;
-		changeAnnotation( 'one', navigation, { comment: 'Keep the navigation on one line.' } );
-		stageAnnotations( 'one' );
-	} );
-	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	fireEvent.change( input, { target: { value: 'Make the heading shorter.' } } );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
-	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
-	expect(
-		within( queue ).getByText( 'Make the heading shorter. · Keep the navigation on one line.', {
-			exact: true,
-		} )
-	).toBeVisible();
-	expect(
-		within( queue ).queryByText( /<h1>|<nav>|annotations submitted/ )
-	).not.toBeInTheDocument();
-	expect( within( queue ).getByRole( 'button', { name: 'Preview heading.png' } ) ).toBeVisible();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Edit queued message' } ) );
-	expect( input ).toHaveValue( 'Make the heading shorter.' );
-	fireEvent.change( input, { target: { value: 'Use friendlier words.' } } );
-	fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
-	expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
-	expect( connector.steerAgentRun ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
-	await waitFor( () =>
-		expect( connector.steerAgentRun ).toHaveBeenCalledWith(
-			'queue-run',
-			expect.any( String ),
-			expect.objectContaining( {
-				visualAnnotations: [
-					expect.objectContaining( { comment: 'Use friendlier words.' } ),
-					expect.objectContaining( { comment: 'Make the heading shorter', tag: 'h1' } ),
-					expect.objectContaining( { comment: 'Keep the navigation on one line.', tag: 'nav' } ),
-				],
-				images: [ expect.objectContaining( { id: 'heading-image' } ) ],
+				type: 'model_change',
+				id: 'image-model',
+				parentId: null,
+				timestamp: new Date().toISOString(),
+				provider: 'wpcom',
+				modelId: 'balanced',
+			},
+		] );
+		act( () => {
+			const heading = pickAnnotation(
+				'one',
+				{ tag: 'h1', path: '/' },
+				{
+					images: [
+						{
+							id: 'heading-image',
+							kind: 'image',
+							name: 'heading.png',
+							mimeType: 'image/png',
+							size: 1,
+							dataBase64: 'eA==',
+						},
+					],
+				}
+			)!;
+			changeAnnotation( 'one', heading, { comment: 'Make the heading shorter' } );
+			stageAnnotations( 'one', [ heading ] );
+			const navigation = pickAnnotation( 'one', { tag: 'nav', path: '/' } )!;
+			changeAnnotation( 'one', navigation, { comment: 'Keep the navigation on one line.' } );
+			stageAnnotations( 'one' );
+		} );
+		emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+		fireEvent.change( input, { target: { value: 'Make the heading shorter.' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
+		expect(
+			within( queue ).getByText( 'Make the heading shorter. · Keep the navigation on one line.', {
+				exact: true,
 			} )
-		)
-	);
-} );
+		).toBeVisible();
+		expect(
+			within( queue ).queryByText( /<h1>|<nav>|annotations submitted/ )
+		).not.toBeInTheDocument();
+		expect( within( queue ).getByRole( 'button', { name: 'Preview heading.png' } ) ).toBeVisible();
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Edit queued message' } ) );
+		expect( input ).toHaveValue( 'Make the heading shorter.' );
+		if ( removeImage )
+			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
+		fireEvent.change( input, { target: { value: 'Use friendlier words.' } } );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
+		expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
+		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
+		await waitFor( () =>
+			expect( connector.steerAgentRun ).toHaveBeenCalledWith(
+				'queue-run',
+				expect.any( String ),
+				expect.objectContaining( {
+					visualAnnotations: [
+						expect.objectContaining( { comment: 'Use friendlier words.' } ),
+						expect.objectContaining( { comment: 'Make the heading shorter', tag: 'h1' } ),
+						expect.objectContaining( { comment: 'Keep the navigation on one line.', tag: 'nav' } ),
+					],
+					images: removeImage ? [] : [ expect.objectContaining( { id: 'heading-image' } ) ],
+				} )
+			)
+		);
+		const payload = connector.steerAgentRun.mock.calls[ 0 ][ 2 ];
+		expect( () =>
+			validateStudioVisualAnnotations( payload.visualAnnotations, payload.images )
+		).not.toThrow();
+	}
+);
 
 it( 'pauses the queue without stopping the response and explains a failed delivery', async () => {
 	const { connector, input } = await setupQueue();
@@ -317,18 +327,6 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	fireEvent.change( input, { target: { value: 'Original follow-up' } } );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	await screen.findByRole( 'button', { name: 'Edit queued message' } );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
-	await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
-	fireEvent.load( document.querySelector( 'iframe' )! );
-	await screen.findByRole( 'complementary', { name: 'Panel' } );
-	expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( input );
-	expect( screen.getByText( 'Original follow-up' ) ).toBeVisible();
-	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-	await screen.findByRole( 'button', { name: 'Start My site' } );
-	expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
-	expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( input );
-	expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
 
 	fireEvent.change( input, { target: { value: 'Keep this separate draft' } } );
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {

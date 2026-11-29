@@ -91,7 +91,7 @@ export function getReplyMessages( entries: SessionEntry[] ) {
 		( entry ) => {
 			if (
 				isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
-				entry.data?.source === 'prompt'
+				( entry.data?.source === 'prompt' || entry.data?.source === 'steer' )
 			) {
 				const text = [
 					entry.data.text,

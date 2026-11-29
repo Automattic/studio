@@ -1,63 +1,68 @@
 # WordPress Studio sites
 
-A WordPress Studio site is a WordPress instance running locally on your computer, and each of your sites will be listed in the WordPress Studio sidebar. 
+A WordPress Studio site is a WordPress site that runs on your computer. Each site is listed in the WordPress Studio sidebar, and you can create as many as you like.
 
-WordPress Studio allows you to create, maintain, and work on **unlimited local WordPress websites**.
+This page covers how to add, start, view, and manage local sites: the site preview, the site menu, site settings, and the sidebar. To build a site with the AI agent, see [WordPress Studio Code](https://wordpress.studio/docs/studio-code/). To put a site online, see [Publish and pull your site](https://wordpress.studio/docs/sync/).
 
-## [Add a new site](#0-add-a-new-site)
+**Applies to:** the WordPress Studio app on macOS, Windows, and Linux. You don’t need a WordPress.com account to create or run local sites. To manage sites from the terminal, see [WordPress Studio CLI](https://wordpress.studio/docs/cli/).
 
-To add a new site to WordPress Studio:
+## Add a new site
 
-1.  Click the **Add site** (**+**) button next to **Sites** at the top of the sidebar, or press ⌘N (Ctrl+N on Windows and Linux), to open the **Add site** dialog.
-2.  The dialog lists the ways to add a site on the left: **New**, **Connect** (see [WordPress Studio Sync](https://wordpress.studio/docs/sync/)), and **Import** (see [Import & export](https://wordpress.studio/docs/import-export/) and [Blueprints](https://wordpress.studio/docs/blueprints/)), followed by Blueprint **Categories**.
+To add a blank site:
+
+1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar, or press ⌘N (Ctrl+N on Windows and Linux). The **Add site** dialog opens on **New**.
+2.  Under **Create a new WordPress**, click **Blank site**. The **Add site** form opens.
+3.  Enter a **Site name**. WordPress Studio fills in the **Site folder** from the name, inside your default directory.
+4.  (Optional) To use another folder, type a folder name, or click **Change…** and choose one. The folder must be empty, or contain an existing WordPress site.
+5.  (Optional) Under **Start from**, click **Choose…** to start the site from an existing WordPress folder, a Blueprint, a backup, or a WordPress export.
+6.  (Optional) Click **Advanced** to change the settings listed below.
+7.  Click **Add site**. WordPress Studio creates the site, starts it, and opens it in the site preview.
 
 ![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Home + Living, Food + Drink, and Digital Goods, and Categories on the left.](../../../screenshots/images/add-site.webp)
 
-3.  For now, stay on **New**. Under **Create a new WordPress**, click **Blank site**. (To start from a Blueprint instead, click its card and then **Add site**: see [Blueprints](https://wordpress.studio/docs/blueprints/).)
-4.  On the **Add site** form, enter a **Site name**. WordPress Studio fills in the **Site folder** from the name, inside your default directory. You can type another folder name, or click **Change…** to choose a different folder. The folder must be empty, or contain an existing WordPress site.
-5.  (Optional) Under **Start from**, click **Choose…** to start the site from an existing WordPress folder, a Blueprint, a backup, or a WordPress export. See [Blueprints](https://wordpress.studio/docs/blueprints/) and [Import & export](https://wordpress.studio/docs/import-export/).
-6.  (Optional) Click **Advanced** to change the following settings:
-    -   **WordPress version**: keep **Auto-update** to let WordPress update itself, or pick a specific version
-    -   **PHP version**
-    -   **File access**: see [PHP runtimes](https://wordpress.studio/docs/php-runtimes/)
-    -   **WordPress credentials**: click **Change** to set the admin **Username**, **Password**, and **Email**
-    -   **Domain name** and **HTTPS**: see [Using a custom domain and SSL](#using-a-custom-domain-and-ssl)
-7.  Click **Add site**.
+The left side of the **Add site** dialog lists the other ways to add a site: **New**, **Connect** (see [Publish and pull your site](https://wordpress.studio/docs/sync/)), and **Import** (see [Import and export sites](https://wordpress.studio/docs/import-export/) and [Blueprints](https://wordpress.studio/docs/blueprints/)), followed by Blueprint **Categories**. To start from a Blueprint instead of a blank site, click its card and then **Add site**.
+
+**Advanced** has these settings:
+
+-   **WordPress version**: keep **Auto-update** to let WordPress update itself, or pick a specific version.
+-   **PHP version**: see [PHP runtimes](https://wordpress.studio/docs/php-runtimes/).
+-   **File access**: see [File access](https://wordpress.studio/docs/php-runtimes/#file-access).
+-   **WordPress credentials**: click **Change** to set the admin **Username**, **Password**, and **Email**.
+-   **Domain name** and **HTTPS**: see [Use a custom domain and HTTPS](https://wordpress.studio/docs/sites/#use-a-custom-domain-and-https).
 
 ![The Add site form in WordPress Studio with Advanced expanded, showing Site name, Site folder, Start from, WordPress version, PHP version, File access set to All files, WordPress credentials, and Domain name set to localhost with the HTTPS switch.](../../../screenshots/images/create-site-advanced.webp)
 
-Any new site is started by default and opens in the site preview. If the site can’t be created, the error stays on screen until you dismiss it.
-
-To go back to an earlier screen of the **Add site** dialog, click **Back** at its top left. WordPress Studio keeps what you entered.
+If the site can’t be created, the error stays on screen until you dismiss it. To go back to an earlier screen of the **Add site** dialog, click **Back** at its top left. WordPress Studio keeps what you entered.
 
 New sites are created in the **Default directory** set in **Settings → General**.
 
-### [Using a custom domain and SSL](#Using-a-custom-domain-and-SSL)
+### Use a custom domain and HTTPS
 
-By default, new WordPress Studio sites use `localhost`. If you prefer to use a custom domain, click **Advanced** when creating the site and enter it under **Domain name**. Custom domains must end in `.local`.
+<span id="using-a-custom-domain-and-ssl"></span>New WordPress Studio sites use `localhost` by default. To use a custom domain instead:
 
-After clicking **Add site**, you will be prompted to enter your system password. Once confirmed, the custom domain will then point to your WordPress Studio site.
+1.  On the **Add site** form, click **Advanced**.
+2.  Under **Domain name**, enter a domain that ends in `.local`, such as `my-site.local`.
+3.  (Optional) Turn on **HTTPS** next to the domain name.
+4.  Click **Add site**.
+5.  When your computer asks, enter your password. WordPress Studio adds the domain to your system’s hosts file, and the domain then points to your site.
 
-You can optionally enable HTTPS (SSL) for your custom domain by turning on **HTTPS** next to the domain name. Refer to the [“SSL in WordPress Studio” doc page](https://wordpress.studio/docs/ssl-in-studio/) to learn more about this functionality.
+To add a domain to an existing site, use **Local domain** in its [site settings](https://wordpress.studio/docs/sites/#site-settings). For how HTTPS works and how to trust the certificate, see [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/).
 
-### [Add a new site using an existing WordPress directory](#2-add-a-new-site-using-an-existing-wordpress-directory)
+### Add an existing WordPress folder
 
-You can also add a site to WordPress Studio using an existing WordPress directory:
+<span id="add-a-new-site-using-an-existing-wordpress-directory"></span>To add a WordPress site that’s already on your computer:
 
-1.  Remove `wp-config.php` file from the existing WordPress site directory.
-2.  Click the **Add site** (**+**) button and choose **Blank site**.
-3.  Under **Start from**, click **Choose…** and select the directory with the existing WordPress site. You can also click **Change…** next to **Site folder** and select it there. WordPress Studio shows “WordPress Studio will use this WordPress site in place. No files will be moved.”
-4.  Name your site and click **Add site**.
+1.  Move the site’s `wp-config.php` file out of its folder, and keep it as a backup. WordPress Studio then sets up the site’s database for you. To keep using the database settings in your own `wp-config.php` instead, see [How can I use WordPress Studio with the MySQL server of my choice?](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice)
+2.  Click **Add site** (**+**) and choose **Blank site**.
+3.  Under **Start from**, click **Choose…** and select the site’s folder. You can also click **Change…** next to **Site folder** and select it there. WordPress Studio shows “WordPress Studio will use this WordPress site in place. No files will be moved.”
+4.  Enter a **Site name**.
+5.  Click **Add site**.
 
-In the desktop app, you can also choose **File → Open Folder…** (⌘O, or Ctrl+O on Windows and Linux) and select the directory. Adding an existing WordPress folder isn’t available in the `studio ui` browser app.
+In the desktop app, you can also choose **File → Open Folder…** (⌘O, or Ctrl+O on Windows and Linux) and select the folder. Adding an existing WordPress folder isn’t available in the `studio ui` browser app.
 
-If you’d prefer to use an existing `wp-config.php` file, [you can follow these instructions](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice).
+## Start and stop a site
 
-## [Starting and stopping sites](#start-stop)
-
-A site needs to be running to show in the site preview. If you open a stopped site in your browser from the site menu’s **Open in** submenu, or open one of its **Tools**, WordPress Studio starts it first.
-
-Each site in the sidebar has a **Start site** or **Stop site** button next to its name. Click it to start or stop the site.
+<span id="starting-and-stopping-sites"></span>A site needs to be running to show in the site preview. Each site in the sidebar has a **Start site** or **Stop site** button next to its name. Click it to start or stop the site.
 
 ![A running site in the WordPress Studio sidebar, with the Stop site tooltip over the stop button next to the site's name.](../../../screenshots/images/site-status-button.webp)
 
@@ -65,15 +70,20 @@ When a site is stopped, WordPress Studio shows a saved image of the site’s hom
 
 ![A stopped site in WordPress Studio, with a saved image of the site and a start button over it, a Start site button next to the site in the sidebar, and Start site in place of the send button in the chat box.](../../../screenshots/images/site-stopped.webp)
 
-You can also start or stop a site from its [site menu](#site-menu), or press ⌥⌘S (Ctrl+Alt+S on Windows and Linux) to start or stop the active site. When several sites are running, the menu’s **Stop** item becomes a submenu with **Stop site**, **Stop other sites**, and **Stop all sites**. To restart a running site, search for **Restart site** in the command palette.
+Other ways to start and stop sites:
+
+-   Choose **Start** or **Stop** from the [site menu](https://wordpress.studio/docs/sites/#site-menu). When several sites are running, **Stop** is a submenu with **Stop site**, **Stop other sites**, and **Stop all sites**.
+-   Press ⌥⌘S (Ctrl+Alt+S on Windows and Linux) to start or stop the active site.
+-   To restart a running site, search for **Restart site** in the command palette.
+-   If you open a stopped site in your browser from the site menu’s **Open in** submenu, or open one of its **Tools**, WordPress Studio starts it first.
 
 When you quit WordPress Studio while sites are running, WordPress Studio asks what to do with them. To choose a default, open **Settings → General** and set **When WordPress Studio quits** to **Keep sites running**, **Stop, restart on next launch**, or **Stop sites**.
 
 To have WordPress Studio start a stopped site when you send it a WordPress Studio Code message, turn on **Start site when sending a prompt** in **Settings → General**, or click **+** in the chat box and choose **Auto-start**. To choose whether the chat shows beside the panel when you start a site, turn **Start sites with chat** on or off in the same place.
 
-### [View sites](#4-view-sites)
+## View a site in the preview
 
-The selected site is shown in the panel on the right of the WordPress Studio window. The panel works like a small browser: it has tabs, and each tab has **Back**, **Forward**, and **Reload** buttons, an address bar, **Annotate**, and **Browser options** (**⋮**). Above the tabs you’ll find **Publish**, **Expand panel**, and **Hide panel**.
+<span id="view-sites"></span>The selected site is shown in the panel on the right of the WordPress Studio window. The panel works like a small browser: it has tabs, and each tab has **Back**, **Forward**, and **Reload** buttons, an address bar, **Annotate**, and **Browser options** (**⋮**). Above the tabs you’ll find **Publish**, **Expand panel**, and **Hide panel**.
 
 To open something in a new tab, click **New tab** (**+**) next to the tabs and choose:
 
@@ -81,7 +91,7 @@ To open something in a new tab, click **New tab** (**+**) next to the tabs and c
 -   **Admin**: WP Admin, logged in
 -   **Design System**: the site’s design system, when it has one (see [Designing a site](https://wordpress.studio/docs/studio-code/#designing-a-site))
 -   **Database**: phpMyAdmin (see [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/))
--   **Email log**: the emails the site has sent (see [Site email](#site-email))
+-   **Email log**: the emails the site has sent (see [Site email](https://wordpress.studio/docs/sites/#site-email))
 
 Each one has a single-letter shortcut, shown in the menu (B, A, S, D, and E), which works when a new tab is open. The same list is in the site menu, under **Tools**.
 
@@ -100,18 +110,18 @@ To view a running site in your browser:
 
 Links in the site preview that open a new window, such as **View post** and the editor’s **Preview**, open in the preview. Links to other websites open in your system browser.
 
-To give the preview more room, click **Expand panel** in the header, which hides the chat. Click **Show chat**, or choose **Show chat** from the [site menu](#site-menu), to bring it back. To hide the panel instead, click **Hide panel** or press ⇧⌘B (Ctrl+Shift+B on Windows and Linux). In the desktop app, the **View** menu also switches between **Chat** (⌘1), **Split view** (⌘2), and **Panel** (⌘3). You can also drag the divider beside the sidebar, the chat, or the panel past its narrowest width to close it. When you open it again, it comes back at the width it had before. Each site remembers its layout and how wide the chat and panel are. To restore the defaults, click **Reset interface** in **Settings → General**.
+To give the preview more room, click **Expand panel** in the header, which hides the chat. Click **Show chat**, or choose **Show chat** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), to bring it back. To hide the panel instead, click **Hide panel** or press ⇧⌘B (Ctrl+Shift+B on Windows and Linux). In the desktop app, the **View** menu also switches between **Chat** (⌘1), **Split view** (⌘2), and **Panel** (⌘3). You can also drag the divider beside the sidebar, the chat, or the panel past its narrowest width to close it. When you open it again, it comes back at the width it had before. Each site remembers its layout and how wide the chat and panel are. To restore the defaults, click **Reset interface** in **Settings → General**.
 
-### [Browser options](#browser-options)
+### Browser options
 
 The **Browser options** (**⋮**) menu at the end of the address bar has:
 
--   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](#device-toolbar)
+-   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](https://wordpress.studio/docs/sites/#device-toolbar)
 -   **Show admin bar** or **Hide admin bar**: shows or hides the WordPress admin bar on the site’s front end, for this site. To hide it on all your local sites by default, turn on **Hide admin bar** in **Settings → General**.
 
 In the desktop app, the menu also has **Appearance** (**System**, **Light**, or **Dark**: the color scheme the previewed page is shown in), **Developer tools**, and **Clear browsing data**.
 
-### [Device toolbar](#responsive-mode)
+### Device toolbar
 
 The device toolbar shows the site preview at the size of another screen, such as a phone, a tablet, or a large desktop, so you can check how your site looks there.
 
@@ -129,8 +139,7 @@ To resize the page by hand, drag any of its edges. You can also click an edge an
 ![The device menu of WordPress Studio's device toolbar open, listing Responsive and device sizes such as iPhone 17, Pixel 10, iPad mini, and Desktop, each with its width and height.](../../../screenshots/images/responsive-mode-presets.webp)
 
 Each site keeps its device toolbar settings until you stop the site or quit WordPress Studio. The device toolbar isn’t available while the preview shows the **Database**, the **Email log**, or the **Design System**. To go back to the full-size preview, click **Hide device toolbar** (**×**) at the end of the toolbar, or choose **Hide device toolbar** from **Browser options**.
-
-## [Site menu](#site-menu)
+## Site menu
 
 Each site has a menu with quick access to everything you can do with it. To open it, click the **Site menu** button, which shows the site’s name, at the top left of the site’s header, or right-click the site in the sidebar.
 
@@ -141,12 +150,12 @@ The site menu groups its items:
 -   **New chat**: starts a new [WordPress Studio Code](https://wordpress.studio/docs/studio-code/) chat for the site, once you’ve logged in or connected an AI provider
 -   **Show chat**: brings back the chat when you’ve hidden it with **Expand panel**
 -   **Start** or **Stop**. When several sites are running, **Stop** is a submenu with **Stop site**, **Stop other sites**, and **Stop all sites**.
--   **Tools**: opens the site’s **Browser**, **Admin**, **Design System** (when it has one), **Database**, or **Email log** in the site preview (see [View sites](#view-sites))
+-   **Tools**: opens the site’s **Browser**, **Admin**, **Design System** (when it has one), **Database**, or **Email log** in the site preview (see [View sites](https://wordpress.studio/docs/sites/#view-a-site-in-the-preview))
 -   **Open in**: opens the site in other apps (see below)
 -   **Pin** or **Unpin**: keeps the site in the **Pinned** section at the top of the sidebar
 -   **Rename**
 -   **Duplicate**: a notice shows the progress while WordPress Studio copies the site
--   **Settings**: opens the site’s [settings](#site-settings)
+-   **Settings**: opens the site’s [settings](https://wordpress.studio/docs/sites/#site-settings)
 -   **Share**: **Create preview**, and **Copy links** and **Visit previews** once the site has previews. See [Preview sites](https://wordpress.studio/docs/preview-sites/)
 -   **Publish**: see [WordPress Studio Sync](https://wordpress.studio/docs/sync/)
 -   **Export** (**Export site** or **Export database**): see [Import & export](https://wordpress.studio/docs/import-export/)
@@ -156,7 +165,7 @@ Site actions are also available in the command palette: press ⌘K (Ctrl+K on Wi
 
 On macOS, you can also open a site from Spotlight: search for the site’s name and choose **Open** followed by the name. WordPress Studio starts the site if it’s stopped and shows it in the preview. **New WordPress Studio Site** opens the **Add site** dialog.
 
-### [Site email](#site-email)
+### Site email
 
 WordPress Studio saves the emails your site sends, such as password resets and notifications, instead of sending them. To read them, open the site menu and choose **Tools → Email log**, or click **New tab** (**+**) above the preview and choose **Email log**.
 
@@ -164,9 +173,9 @@ The **Email log** lists the site’s emails. Select one to read it: you’ll see
 
 Each email is saved as an `.eml` file, which opens in your mail app. The folder is in `~/.studio/email/`, not in the site’s files, so emails aren’t exported, published, or shared with the site. WordPress Studio keeps the 100 most recent emails for each site, and deletes the folder when you delete the site. In the terminal, `studio status` shows the folder as **Email**.
 
-### [“Open in” menu](#8--open-in-menu)
+### Open a site in other apps
 
-The **Open in** submenu lists the apps on your computer that can open the site:
+<span id="open-in-menu"></span>The **Open in** submenu in the site menu lists the apps on your computer that can open the site:
 
 -   **Browser**, or the name of your default browser: the site’s front end, in that browser
 -   **Finder** (macOS), **File Explorer** (Windows), or your **File manager** (Linux)
@@ -199,11 +208,11 @@ You can also open your sites with several terminal applications:
 
 To select a preferred code editor, browser, or terminal application, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, choose a **Default code editor**, **Default browser**, and **Default terminal app**. With **Default browser** set to **System**, sites open in your computer’s default browser. You can choose another installed browser instead, such as Google Chrome, Safari, Firefox, Microsoft Edge, Brave, Arc, or LibreWolf.
 
-## [Site settings](#site-settings)
+## Site settings
 
 WordPress Studio keeps the settings for the app and for each site in one **Settings** dialog. Use the **App** and **Site** switch at the top left to move between them, or search for a setting by name.
 
-To open a site’s settings, choose **Settings** from the [site menu](#site-menu), or search for **Site settings** in the command palette.
+To open a site’s settings, choose **Settings** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or search for **Site settings** in the command palette.
 
 ![The Settings page of a site's settings in WordPress Studio, with Site selected in the App and Site switch, showing Site name, Local path, WordPress version, Automatic updates, and Use custom domain under Local domain.](../../../screenshots/images/site-settings.webp)
 
@@ -214,7 +223,7 @@ A site’s settings are grouped into these pages:
 -   **Site name**: Your local site’s name, as shown in WordPress Studio.
 -   **Local path**: The folder where the site’s files are stored. You can’t change it here.
 -   **WordPress version**: The WordPress release for this site. Turn on **Automatic updates** to keep WordPress updated to the latest released version.
--   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](#using-a-custom-domain-and-ssl).
+-   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
 -   **WordPress credentials**: The **Username**, **Password**, and **Email** for the admin account, each with a copy button. You can use them to log into WP Admin on your local site and on your preview sites.
 
 **Debug:** **Environment**, **Xdebug**, **Debug log**, **Script debugging**, and **Show errors in browser**. See [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/).
@@ -223,15 +232,21 @@ A site’s settings are grouped into these pages:
 
 **Skills** and **Instructions:** the agent skills and instruction files installed on this site. See [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/).
 
-### [Edit a site](#10-edit-a-site)
+### Edit a site
 
-To edit a site, change any of its settings. **Save** and **Discard** buttons appear at the top of the dialog as soon as you change something; click **Save** to apply your changes. You can edit the site’s name, switch to different PHP and WordPress versions, and change the admin credentials and domain. Saving settings doesn’t overwrite the WordPress admin email, and changing only the admin username renames the admin user. You can also change the WordPress version of a site that has never been started.
+To change a site’s settings:
 
-Please note that when selecting different PHP and WordPress versions, ensure they are compatible with the plugins and themes installed on your site. If you encounter any errors on your WordPress Studio site after making these changes, reviewing your active plugins and themes is a good first step in troubleshooting.
+1.  Open the site’s settings.
+2.  Change any setting. **Save** and **Discard** buttons appear at the top of the dialog.
+3.  Click **Save**. If the change needs it, such as a new PHP or WordPress version or a new domain, the site restarts.
 
-Site actions such as starting, stopping, and editing a site are unavailable while a publish, pull, import, or export is running on that site.
+You can change the site’s name, PHP and WordPress versions, admin credentials, and domain. You can also change the WordPress version of a site that has never been started. Saving doesn’t overwrite the WordPress admin email, and changing only the admin username renames the admin user.
 
-### [Organize the sidebar](#organize-the-sidebar)
+Before you change the PHP or WordPress version, check that your plugins and themes support it.
+
+You can’t start, stop, or edit a site while a publish, pull, import, or export is running on it.
+
+## Organize the sidebar
 
 Each site in the sidebar can be expanded to show its WordPress Studio Code chats. To keep the sidebar tidy:
 
@@ -241,10 +256,43 @@ Each site in the sidebar can be expanded to show its WordPress Studio Code chats
 -   In **Settings → General**, turn on **Collapse sidebar groups** so that opening a site closes all others, or turn off **Show recent chats** to hide the **Recent** section. You can also change these from the command palette.
 -   Click **Collapse all** next to **Sites** to close every site’s list of chats.
 
-### [Delete a site](#12-delete-a-site)
+## Delete a site
 
-To delete a local site, choose **Delete** from the [site menu](#site-menu). WordPress Studio asks you to confirm that you want to remove the site from WordPress Studio. To also delete its files from your computer, select **Also move files and database to Trash**, then click **Remove site**. If WordPress Studio can’t move the files to the Trash, it removes the site anyway and shows **Site files left on disk** with the folders to delete yourself.
+Deleting a site removes it from WordPress Studio, along with its WordPress Studio Code chats and any previews you shared. To keep a copy of the site, [export it](https://wordpress.studio/docs/import-export/) first.
+
+1.  Choose **Delete** from the [site menu](https://wordpress.studio/docs/sites/#site-menu). WordPress Studio asks you to confirm.
+2.  (Optional) To also delete the site’s files from your computer, select **Also move files and database to Trash**.
+3.  Click **Remove site**.
+
+If WordPress Studio can’t move the files to the Trash, it removes the site anyway and shows **Site files left on disk** with the folders to delete yourself.
 
 To delete several sites at once, select them in the sidebar, right-click the selection, and choose **Delete *N* sites**. To keep one of them, click **Exclude** (**×**) next to its name in the confirmation, then click **Remove sites**.
 
 ![The confirmation WordPress Studio shows before removing a site, asking to remove the site and delete its chats and any shared preview sites, with an Also move files and database to Trash checkbox and Cancel and Remove site buttons.](../../../screenshots/images/delete-site-dialog.webp)
+
+## Troubleshooting
+
+### Why can’t I add a site to this folder?
+
+The folder must be empty, or contain an existing WordPress site. If it has other files, choose another folder, or [add the existing WordPress folder](https://wordpress.studio/docs/sites/#add-an-existing-wordpress-folder).
+
+### Why are site actions turned off?
+
+A publish, pull, import, or export is running on the site. Wait for it to finish.
+
+### Why is phpMyAdmin unavailable for my site?
+
+The site uses an external MySQL server. WordPress Studio’s phpMyAdmin works only with SQLite. Use a separate database client for that site.
+
+### What do I do when my site shows errors after I change its PHP or WordPress version?
+
+A plugin or theme may not support the new version. Change the version back in the site’s settings, or turn on the [debug log](https://wordpress.studio/docs/debugging/#turn-on-the-debug-log) to find the plugin or theme that fails.
+
+## Related
+
+- [Publish and pull your site](https://wordpress.studio/docs/sync/)
+- [Import and export sites](https://wordpress.studio/docs/import-export/)
+- [Blueprints in WordPress Studio](https://wordpress.studio/docs/blueprints/)
+- [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/)
+- [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/)
+- [WordPress Studio CLI](https://wordpress.studio/docs/cli/)

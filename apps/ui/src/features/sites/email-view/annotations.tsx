@@ -12,6 +12,7 @@ import {
 	AnnotationMarker,
 	escapeAnnotations,
 	getSiteAnnotations,
+	offsetAnnotationAnchor,
 	useSiteAnnotations,
 } from '@/features/annotations';
 import styles from './style.module.css';
@@ -57,6 +58,7 @@ function pointOn( box: Box, point: VisualAnnotationTarget[ 'point' ] ): Annotati
 	return {
 		left: box.left + box.width * ( point?.x ?? 1 ),
 		top: box.top + box.height * ( point?.y ?? 0 ),
+		rect: { left: box.left, top: box.top, width: box.width, height: box.height },
 	};
 }
 
@@ -131,7 +133,7 @@ function anchorFor( note: VisualAnnotation, root: HTMLElement | null ): Annotati
 		}
 		const offset = frame.getBoundingClientRect();
 		const anchor = pointOn( element.getBoundingClientRect(), note.point );
-		return { left: anchor.left + offset.left, top: anchor.top + offset.top };
+		return offsetAnnotationAnchor( anchor, { left: -offset.left, top: -offset.top } );
 	}
 	const element = root.querySelector( `[${ PARAGRAPH_ATTRIBUTE }="${ note.email.paragraph }"]` );
 	return element ? pointOn( element.getBoundingClientRect(), note.point ) : null;
@@ -228,13 +230,18 @@ export function useEmailAnnotations( {
 		event.preventDefault();
 		event.stopPropagation();
 		const paragraph = Number( element.getAttribute( PARAGRAPH_ATTRIBUTE ) );
+		const box = element.getBoundingClientRect();
 		pick(
 			{
 				email: { id: email.id, subject: email.subject, part: 'text', paragraph },
 				nearbyText: ( element.textContent ?? '' ).replace( /\s+/g, ' ' ).trim().slice( 0, 200 ),
-				point: pointIn( element.getBoundingClientRect(), event.clientX, event.clientY ),
+				point: pointIn( box, event.clientX, event.clientY ),
 			},
-			{ left: event.clientX, top: event.clientY },
+			{
+				left: event.clientX,
+				top: event.clientY,
+				rect: { left: box.left, top: box.top, width: box.width, height: box.height },
+			},
 			`text:${ paragraph }`
 		);
 	};
@@ -251,9 +258,16 @@ export function useEmailAnnotations( {
 			const element = picked === documentElement ? body : picked;
 			const described = describeElement( element, anchor.left, anchor.top );
 			const offset = rootRef.current?.querySelector( 'iframe' )?.getBoundingClientRect();
+			const box = element.getBoundingClientRect();
 			pick(
 				{ ...described, email: { id: email.id, subject: email.subject, part: 'html' } },
-				{ left: anchor.left + ( offset?.left ?? 0 ), top: anchor.top + ( offset?.top ?? 0 ) },
+				offsetAnnotationAnchor(
+					{
+						...anchor,
+						rect: { left: box.left, top: box.top, width: box.width, height: box.height },
+					},
+					{ left: -( offset?.left ?? 0 ), top: -( offset?.top ?? 0 ) }
+				),
 				`html:${ described.selector }`
 			);
 		},

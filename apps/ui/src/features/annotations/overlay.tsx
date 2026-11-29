@@ -41,6 +41,46 @@ import type { CSSProperties } from 'react';
 export interface AnnotationAnchor {
 	left: number;
 	top: number;
+	// The annotated target's box, in the same coordinates as the point.
+	rect?: { left: number; top: number; width: number; height: number };
+}
+
+export function isSameAnnotationAnchor( a: AnnotationAnchor | null, b: AnnotationAnchor | null ) {
+	if ( ! a || ! b ) return a === b;
+	return (
+		a.left === b.left &&
+		a.top === b.top &&
+		a.rect?.left === b.rect?.left &&
+		a.rect?.top === b.rect?.top &&
+		a.rect?.width === b.rect?.width &&
+		a.rect?.height === b.rect?.height
+	);
+}
+
+// Moves an anchor and its target box by the same offset.
+export function offsetAnnotationAnchor(
+	anchor: AnnotationAnchor,
+	offset: { left: number; top: number }
+): AnnotationAnchor {
+	const { rect } = anchor;
+	return {
+		left: anchor.left - offset.left,
+		top: anchor.top - offset.top,
+		...( rect && {
+			rect: { ...rect, left: rect.left - offset.left, top: rect.top - offset.top },
+		} ),
+	};
+}
+
+interface EditorPosition {
+	left: number;
+	top: number;
+	maxHeight?: number;
+}
+
+interface Size {
+	width: number;
+	height: number;
 }
 
 interface AnnotationOverlayProps {
@@ -54,6 +94,87 @@ interface AnnotationOverlayProps {
 
 const EDGE = 8;
 const CORNER_OFFSET = 8;
+// Gap between the editor and the target it sits outside of.
+const TARGET_GAP = 8;
+// How far the editor may move off its spot by the marker to clear the target.
+const MAX_TARGET_SHIFT = 100;
+
+// Next to the marker, flipping above it or to its left when there's no room.
+function placeByMarker( anchor: AnnotationAnchor, editor: Size, container: Size ): EditorPosition {
+	const desiredLeft =
+		anchor.left + CORNER_OFFSET + editor.width <= container.width - EDGE
+			? anchor.left + CORNER_OFFSET
+			: anchor.left - CORNER_OFFSET - editor.width;
+	const left = Math.max( EDGE, Math.min( desiredLeft, container.width - editor.width - EDGE ) );
+	const markerOffset = left === desiredLeft ? CORNER_OFFSET : 22;
+	const below = Math.max( 0, container.height - EDGE - anchor.top - markerOffset );
+	const above = Math.max( 0, anchor.top - markerOffset - EDGE );
+	const placeBelow = editor.height <= below || ( editor.height > above && below >= above );
+	const maxHeight = placeBelow ? below : above;
+	const top = placeBelow
+		? anchor.top + markerOffset
+		: anchor.top - markerOffset - Math.min( editor.height, maxHeight );
+	return { left, top, maxHeight };
+}
+
+/**
+ * Places the editor so it doesn't cover the annotated target: past the target's
+ * nearest top or bottom edge, or its nearest side when neither fits on screen.
+ * Falls back to the spot by the marker when the target is unknown, nothing
+ * fits, or clearing the target would move the editor more than
+ * MAX_TARGET_SHIFT away from that spot.
+ */
+export function placeAnnotationEditor(
+	anchor: AnnotationAnchor,
+	editor: Size,
+	container: Size
+): EditorPosition {
+	const byMarker = placeByMarker( anchor, editor, container );
+	const { rect } = anchor;
+	if ( ! rect ) return byMarker;
+	const fitsX = ( left: number ) => left >= EDGE && left + editor.width <= container.width - EDGE;
+	const fitsY = ( top: number ) => top >= EDGE && top + editor.height <= container.height - EDGE;
+	const clampX = ( left: number ) =>
+		Math.max( EDGE, Math.min( left, container.width - editor.width - EDGE ) );
+	const clampY = ( top: number ) =>
+		Math.max( EDGE, Math.min( top, container.height - editor.height - EDGE ) );
+	const nearest = < T, >( first: T, second: T, firstCloser: boolean ) =>
+		firstCloser ? [ first, second ] : [ second, first ];
+
+	const aboveTop = rect.top - TARGET_GAP - editor.height;
+	const belowTop = rect.top + rect.height + TARGET_GAP;
+	const vertical = nearest(
+		{ top: aboveTop, maxHeight: rect.top - TARGET_GAP - EDGE },
+		{ top: belowTop, maxHeight: container.height - EDGE - belowTop },
+		anchor.top - rect.top <= rect.top + rect.height - anchor.top
+	)
+		.filter( ( { top } ) => fitsY( top ) )
+		.map( ( { top, maxHeight } ) => ( { left: byMarker.left, top, maxHeight } ) );
+
+	const leftLeft = rect.left - TARGET_GAP - editor.width;
+	const rightLeft = rect.left + rect.width + TARGET_GAP;
+	const top = clampY( byMarker.top );
+	const horizontal = nearest(
+		leftLeft,
+		rightLeft,
+		anchor.left - rect.left <= rect.left + rect.width - anchor.left
+	)
+		.filter( fitsX )
+		.map( ( left ) => ( {
+			left: clampX( left ),
+			top,
+			maxHeight: container.height - EDGE - top,
+		} ) );
+
+	const outside = vertical[ 0 ] ?? horizontal[ 0 ];
+	if (
+		! outside ||
+		Math.hypot( outside.left - byMarker.left, outside.top - byMarker.top ) > MAX_TARGET_SHIFT
+	) {
+		return byMarker;
+	}
+	return outside;
+}
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
@@ -117,7 +238,7 @@ function NoteEditor( {
 	useEffect( () => {
 		if ( feedback === 'shake' ) editorRef.current?.querySelector( 'textarea' )?.focus();
 	}, [ feedback, blockedNavigation ] );
-	const [ position, setPosition ] = useState< { left: number; top: number; maxHeight?: number } >( {
+	const [ position, setPosition ] = useState< EditorPosition >( {
 		left: EDGE,
 		top: EDGE,
 	} );
@@ -157,23 +278,11 @@ function NoteEditor( {
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
 		const measure = () => {
-			const desiredLeft =
-				anchor.left + CORNER_OFFSET + editor.offsetWidth <= container.clientWidth - EDGE
-					? anchor.left + CORNER_OFFSET
-					: anchor.left - CORNER_OFFSET - editor.offsetWidth;
-			const left = Math.max(
-				EDGE,
-				Math.min( desiredLeft, container.clientWidth - editor.offsetWidth - EDGE )
+			const { left, top, maxHeight } = placeAnnotationEditor(
+				anchor,
+				{ width: editor.offsetWidth, height: Math.max( editor.offsetHeight, editor.scrollHeight ) },
+				{ width: container.clientWidth, height: container.clientHeight }
 			);
-			const markerOffset = left === desiredLeft ? CORNER_OFFSET : 22;
-			const height = Math.max( editor.offsetHeight, editor.scrollHeight );
-			const below = Math.max( 0, container.clientHeight - EDGE - anchor.top - markerOffset );
-			const above = Math.max( 0, anchor.top - markerOffset - EDGE );
-			const placeBelow = height <= below || ( height > above && below >= above );
-			const maxHeight = placeBelow ? below : above;
-			const top = placeBelow
-				? anchor.top + markerOffset
-				: anchor.top - markerOffset - Math.min( height, maxHeight );
 			setPosition( ( old ) =>
 				old.left === left && old.top === top && old.maxHeight === maxHeight
 					? old

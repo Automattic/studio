@@ -315,6 +315,10 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			top: Math.max(insetY, Math.min(point.top, height - insetY)),
 		};
 	}
+	// The note's target box rides along so the host can keep its editor off it.
+	function withRect(p, r) {
+		return p && { left: p.left, top: p.top, rect: { left: r.left, top: r.top, width: r.width, height: r.height } };
+	}
 	function anchor(note) {
 		const el = resolve(note);
 		const r = el
@@ -325,10 +329,10 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 					width: note.documentRect.width,
 					height: note.documentRect.height,
 			  };
-		return markerAnchor({
+		return withRect(markerAnchor({
 			left: r.left + r.width * (note.point ? note.point.x : 1),
 			top: r.top + r.height * (note.point ? note.point.y : 0),
-		});
+		}), r);
 	}
 	function render() {
 		frame = 0;
@@ -586,7 +590,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			if (done.rect.width >= 2 && done.rect.height >= 2) emit({ type: 'selection', selection: selection(done.rect) });
 		} else if (done.element instanceof Element && done.element.isConnected) {
 			selected = hovered = done.element;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: withRect(markerAnchor({ left: e.clientX, top: e.clientY }), selected.getBoundingClientRect()) });
 		}
 		schedule();
 	}, { capture: true, signal: abort.signal });
@@ -641,7 +645,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			if (!(e.target instanceof Element)) return;
 			selected = e.target;
 			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: withRect(markerAnchor({ left: e.clientX, top: e.clientY }), selected.getBoundingClientRect()) });
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -711,12 +715,22 @@ interface Point {
 	top: number;
 }
 
+interface Rect extends Point {
+	width: number;
+	height: number;
+}
+
+// A marker point, plus the box of the target it marks when known.
+export interface InspectorAnchor extends Point {
+	rect?: Rect;
+}
+
 export type InspectorEvent =
 	| { type: 'selection'; selection: InspectorSelection | null }
 	| { type: 'annotation-tool'; tool: AnnotationTool }
-	| { type: 'pick'; target: VisualAnnotationTarget; anchor: Point }
-	| { type: 'edit'; id: string; anchor: Point }
-	| { type: 'anchor'; id: string; anchor: Point | null }
+	| { type: 'pick'; target: VisualAnnotationTarget; anchor: InspectorAnchor }
+	| { type: 'edit'; id: string; anchor: InspectorAnchor }
+	| { type: 'anchor'; id: string; anchor: InspectorAnchor | null }
 	| { type: 'escape' }
 	| { type: 'browser-command'; command: BrowserShortcutCommand };
 
@@ -729,12 +743,6 @@ const isNumber = ( value: unknown ): value is number =>
 const text = ( value: unknown, max: number ) =>
 	typeof value === 'string' ? value.slice( 0, max ) : '';
 
-function point( value: unknown, offset: Point ): Point | null {
-	return isData( value ) && isNumber( value.left ) && isNumber( value.top )
-		? { left: value.left + offset.left, top: value.top + offset.top }
-		: null;
-}
-
 function box( value: unknown ) {
 	return isData( value ) && [ value.left, value.top, value.width, value.height ].every( isNumber )
 		? {
@@ -744,6 +752,16 @@ function box( value: unknown ) {
 				height: value.height as number,
 		  }
 		: undefined;
+}
+
+function point( value: unknown, offset: Point ): InspectorAnchor | null {
+	if ( ! isData( value ) || ! isNumber( value.left ) || ! isNumber( value.top ) ) return null;
+	const anchor: InspectorAnchor = { left: value.left + offset.left, top: value.top + offset.top };
+	const rect = box( value.rect );
+	if ( rect ) {
+		anchor.rect = { ...rect, left: rect.left + offset.left, top: rect.top + offset.top };
+	}
+	return anchor;
 }
 
 // The page can log anything, and a picked target ends up in the agent's

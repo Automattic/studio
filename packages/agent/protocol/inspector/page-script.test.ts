@@ -434,7 +434,7 @@ describe( 'annotation inspector', () => {
 		expect( events() ).toEqual( [
 			{
 				type: 'pick',
-				anchor: { left: 110, top: 30 },
+				anchor: { left: 110, top: 30, rect: { left: 10, top: 20, width: 200, height: 40 } },
 				target: expect.objectContaining( {
 					selector: 'body > h1.hero',
 					tag: 'h1',
@@ -639,7 +639,11 @@ describe( 'annotation inspector', () => {
 		expect( events().at( -1 ) ).toEqual( {
 			type: 'edit',
 			id: note.id,
-			anchor: { left: innerWidth - 24, top: 24 },
+			anchor: {
+				left: innerWidth - 24,
+				top: 24,
+				rect: { left: innerWidth - 4, top: 10, width: innerWidth, height: 40 },
+			},
 		} );
 		bounds.mockReturnValue( new DOMRect( 100, innerHeight - 14, innerWidth, 40 ) );
 		update( false, note.id );
@@ -832,6 +836,23 @@ describe( 'parseInspectorMessage', () => {
 				top: 50,
 			} )
 		).toEqual( { type: 'edit', id: 'n1', anchor: { left: 105, top: 56 } } );
+	} );
+
+	it( 'moves the target box with its anchor', () => {
+		expect(
+			parseInspectorMessage(
+				message( {
+					type: 'anchor',
+					id: 'n1',
+					anchor: { left: 5, top: 6, rect: { left: 1, top: 2, width: 30, height: 40 } },
+				} ),
+				{ left: 100, top: 50 }
+			)
+		).toEqual( {
+			type: 'anchor',
+			id: 'n1',
+			anchor: { left: 105, top: 56, rect: { left: 101, top: 52, width: 30, height: 40 } },
+		} );
 	} );
 
 	it( 'keeps only well-formed, bounded target fields', () => {

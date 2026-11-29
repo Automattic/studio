@@ -264,9 +264,18 @@ export function WebviewSurface( {
 				const box = webview.getBoundingClientRect();
 				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
 				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
+				const { rect } = parsed.anchor;
 				parsed.anchor = {
 					left: box.left + parsed.anchor.left * scaleX,
 					top: box.top + parsed.anchor.top * scaleY,
+					...( rect && {
+						rect: {
+							left: box.left + rect.left * scaleX,
+							top: box.top + rect.top * scaleY,
+							width: rect.width * scaleX,
+							height: rect.height * scaleY,
+						},
+					} ),
 				};
 			}
 			onInspectorEventRef.current?.( parsed );

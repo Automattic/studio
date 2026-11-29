@@ -1,11 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { useAgentRunStore } from './context';
 import {
-	getSubmittedInputIds,
 	hasUnansweredQuestion,
 	initialAgentRunState,
 	type PendingQuestion,
@@ -62,11 +59,11 @@ function newId(): string {
 
 export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 	const connector = useConnector();
-	const queryClient = useQueryClient();
 	const {
 		stateStore,
 		dispatchSession,
 		startRun,
+		reconcileQueue,
 		interrupt: interruptRun,
 		answerQuestion: answerRunQuestion,
 		clearQuestionAnswer: clearRunQuestionAnswer,
@@ -216,21 +213,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				dispatchSession( sessionId, { type: 'queue_resume' } );
 				return;
 			}
-			void connector
-				.getSession( sessionId )
-				.then( ( fresh ) => {
-					if ( stateStore.getState()[ sessionId ]?.phase !== 'idle' ) return;
-					const submitted = getSubmittedInputIds( fresh.entries );
-					queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], fresh );
-					for ( const item of stateStore.getState()[ sessionId ].queuedPrompts )
-						if ( submitted.has( item.id ) )
-							dispatchSession( sessionId, { type: 'queue_remove', id: item.id } );
-						else if ( item.pendingDelivery )
-							dispatchSession( sessionId, {
-								type: 'queue_update',
-								prompt: { ...item, pendingDelivery: false },
-							} );
-					dispatchSession( sessionId, { type: 'queue_resume' } );
+			void reconcileQueue( sessionId )
+				.then( ( reconciled ) => {
+					if ( reconciled ) dispatchSession( sessionId, { type: 'queue_resume' } );
 				} )
 				.catch( ( error ) =>
 					toast.error( error instanceof Error ? error.message : String( error ) )

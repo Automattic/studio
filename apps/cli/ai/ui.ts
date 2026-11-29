@@ -1411,7 +1411,8 @@ export class AiChatUI implements AiOutputAdapter {
 			this.showInfo( __( 'No queued messages. Use /queue followed by a message.' ) );
 			return;
 		}
-		const labels = this.queuedPrompts.map( ( item, index ) => ( {
+		const prompts = [ ...this.queuedPrompts ];
+		const labels = prompts.map( ( item, index ) => ( {
 			label: `${ index + 1 }. ${ item.prompt.slice( 0, 70 ) }`,
 			description: item.pending ? __( 'Sending…' ) : item.reply?.excerpt ?? '',
 		} ) );
@@ -1424,9 +1425,13 @@ export class AiChatUI implements AiOutputAdapter {
 			await this.manageQueue( this.queuePaused ? '/queue resume' : '/queue pause' );
 			return;
 		}
-		const index = labels.findIndex( ( item ) => item.label === choice ) - 1;
-		const item = this.queuedPrompts[ index ];
-		if ( ! item || item.pending ) return;
+		const selected = prompts[ labels.findIndex( ( item ) => item.label === choice ) - 1 ];
+		if (
+			! selected ||
+			! this.queuedPrompts.some( ( item ) => item.id === selected.id ) ||
+			selected.pending
+		)
+			return;
 		const action = await this.chooseReply(
 			__( 'Message actions' ),
 			[
@@ -1437,6 +1442,9 @@ export class AiChatUI implements AiOutputAdapter {
 				__( 'Remove' ),
 			].map( ( label ) => ( { label, description: '' } ) )
 		);
+		const index = this.queuedPrompts.findIndex( ( item ) => item.id === selected.id );
+		const item = this.queuedPrompts[ index ];
+		if ( ! item || item.pending ) return;
 		if ( action === __( 'Edit message' ) ) {
 			this.queueDraft = this.editor.getText();
 			this.editingQueue = item.id;

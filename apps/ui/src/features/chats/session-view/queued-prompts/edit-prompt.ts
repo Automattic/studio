@@ -1,3 +1,4 @@
+import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { __ } from '@wordpress/i18n';
 import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { toComposerDraftAttachments, type ComposerDraft } from '@/features/composer';
@@ -36,10 +37,14 @@ export function updateQueuedPromptDraft( item: QueuedPrompt, draft: ComposerDraf
 	const imageIds = new Set( images?.map( ( image ) => image.id ) );
 	const notes = item.visualAnnotations
 		?.slice( hasAnnotationCaption( item ) ? 1 : 0 )
-		.map( ( note ) => ( {
-			...note,
-			imageIds: note.imageIds?.filter( ( id ) => imageIds.has( id ) ),
-		} ) );
+		.map( ( note ) => {
+			const remaining = note.imageIds?.filter( ( id ) => imageIds.has( id ) );
+			return { ...note, imageIds: remaining?.length ? remaining : undefined };
+		} )
+		.filter( ( note ) => note.comment.trim() || note.imageIds?.length );
+	const visualAnnotations = notes
+		? [ ...( draft.text ? [ { comment: draft.text } ] : [] ), ...notes ]
+		: undefined;
 	return {
 		...item,
 		prompt,
@@ -47,9 +52,9 @@ export function updateQueuedPromptDraft( item: QueuedPrompt, draft: ComposerDraf
 		images,
 		files,
 		reply: draft.reply,
-
-		visualAnnotations: notes
-			? [ ...( draft.text ? [ { comment: draft.text } ] : [] ), ...notes ]
-			: undefined,
+		visualAnnotations: validateStudioVisualAnnotations(
+			visualAnnotations?.length ? visualAnnotations : undefined,
+			images
+		),
 	};
 }

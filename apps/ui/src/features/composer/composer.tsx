@@ -480,6 +480,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			let submission;
 			try {
 				submission = composerSubmission( trimmed, attachments, sentNotes );
+				if ( submission.options.images?.length && supportsImages === false ) {
+					setValidationError( {
+						message: __( 'Choose a model that supports images before sending these attachments' ),
+						value,
+						model,
+						attachments,
+						notes: stagedNotes,
+					} );
+					return;
+				}
+				if ( draftEdit.editing ) {
+					setValidationError( null );
+					finishDraftEdit( true );
+					return;
+				}
 			} catch ( error ) {
 				setValidationError( {
 					message: ( error as Error ).message.replace( /\.$/, '' ),
@@ -488,21 +503,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					attachments,
 					notes: stagedNotes,
 				} );
-				return;
-			}
-			if ( submission.options.images?.length && supportsImages === false ) {
-				setValidationError( {
-					message: __( 'Choose a model that supports images before sending these attachments' ),
-					value,
-					model,
-					attachments,
-					notes: stagedNotes,
-				} );
-				return;
-			}
-			if ( draftEdit.editing ) {
-				setValidationError( null );
-				finishDraftEdit( true );
 				return;
 			}
 			// Cleared up front so a composer remounted before the send is accepted

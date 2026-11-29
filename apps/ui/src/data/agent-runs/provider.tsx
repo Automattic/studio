@@ -82,6 +82,29 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		[ stateStore ]
 	);
 
+	const reconcileQueue = useCallback(
+		async ( sessionId: string ) => {
+			const revision = sessionRevisionsRef.current.get( sessionId );
+			const fresh = await connector.getSession( sessionId );
+			const live = stateStore.getState()[ sessionId ];
+			if ( live?.phase !== 'idle' || sessionRevisionsRef.current.get( sessionId ) !== revision )
+				return false;
+			const submitted = getSubmittedInputIds( fresh.entries );
+			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], fresh );
+			for ( const item of live.queuedPrompts ) {
+				if ( submitted.has( item.id ) )
+					dispatchSession( sessionId, { type: 'queue_remove', id: item.id } );
+				else if ( item.pendingDelivery )
+					dispatchSession( sessionId, {
+						type: 'queue_update',
+						prompt: { ...item, pendingDelivery: false },
+					} );
+			}
+			return true;
+		},
+		[ connector, dispatchSession, queryClient, stateStore ]
+	);
+
 	const updateCache = useCallback(
 		( sessionId: string, updater: ( entries: SessionEntry[] ) => SessionEntry[] ) => {
 			queryClient.setQueryData< LoadedAiSession >(
@@ -694,12 +717,21 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		() => ( {
 			stateStore,
 			dispatchSession,
+			reconcileQueue,
 			startRun,
 			interrupt,
 			answerQuestion,
 			clearQuestionAnswer,
 		} ),
-		[ answerQuestion, clearQuestionAnswer, dispatchSession, interrupt, startRun, stateStore ]
+		[
+			answerQuestion,
+			clearQuestionAnswer,
+			dispatchSession,
+			interrupt,
+			reconcileQueue,
+			startRun,
+			stateStore,
+		]
 	);
 
 	return (

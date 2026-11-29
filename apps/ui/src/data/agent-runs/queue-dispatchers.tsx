@@ -1,12 +1,10 @@
 import { getEffectiveSessionProvider } from '@studio/agent/protocol/sessions/model';
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
-import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
-import { SESSIONS_QUERY_KEY, useSession } from '@/data/queries/use-sessions';
+import { useSession } from '@/data/queries/use-sessions';
 import { useAgentRunStore } from './context';
-import { getSubmittedInputIds, initialAgentRunState } from './store';
+import { initialAgentRunState } from './store';
 
 // One dispatcher per session with queued prompts, so a queue keeps draining
 // after its chat is closed.
@@ -26,9 +24,7 @@ export function QueueDispatchers() {
 }
 
 function QueueDispatcher( { sessionId }: { sessionId: string } ) {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	const { stateStore, dispatchSession, startRun } = useAgentRunStore();
+	const { stateStore, dispatchSession, startRun, reconcileQueue } = useAgentRunStore();
 	const state = useSyncExternalStore(
 		stateStore.subscribe,
 		() => stateStore.getState()[ sessionId ] ?? initialAgentRunState
@@ -50,29 +46,14 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 	useEffect( () => {
 		if ( state.phase !== 'idle' || ! pendingIds ) return;
 		let cancelled = false;
-		void connector
-			.getSession( sessionId )
-			.then( ( fresh ) => {
-				const live = stateStore.getState()[ sessionId ];
-				if ( cancelled || live?.phase !== 'idle' ) return;
-				const submitted = getSubmittedInputIds( fresh.entries );
-				queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], fresh );
-				for ( const item of live.queuedPrompts.filter( ( item ) => item.pendingDelivery ) )
-					dispatchSession(
-						sessionId,
-						submitted.has( item.id )
-							? { type: 'queue_remove', id: item.id }
-							: { type: 'queue_update', prompt: { ...item, pendingDelivery: false } }
-					);
-			} )
-			.catch( () => {
-				if ( cancelled || stateStore.getState()[ sessionId ]?.phase !== 'idle' ) return;
-				dispatchSession( sessionId, { type: 'queue_pause', reason: 'error' } );
-			} );
+		void reconcileQueue( sessionId ).catch( () => {
+			if ( cancelled || stateStore.getState()[ sessionId ]?.phase !== 'idle' ) return;
+			dispatchSession( sessionId, { type: 'queue_pause', reason: 'error' } );
+		} );
 		return () => {
 			cancelled = true;
 		};
-	}, [ connector, dispatchSession, pendingIds, queryClient, sessionId, state.phase, stateStore ] );
+	}, [ dispatchSession, pendingIds, reconcileQueue, sessionId, state.phase, stateStore ] );
 	const next =
 		state.phase === 'idle' &&
 		! state.queueSubmissionId &&

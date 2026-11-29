@@ -4,6 +4,7 @@ import type { AgentRunAction, SendMessageOptions, SessionStateStore } from './st
 export interface AgentRunStore {
 	stateStore: SessionStateStore;
 	dispatchSession: ( sessionId: string, action: AgentRunAction ) => void;
+	reconcileQueue: ( sessionId: string ) => Promise< boolean >;
 	startRun: ( sessionId: string, prompt: string, options?: SendMessageOptions ) => Promise< void >;
 	interrupt: ( sessionId: string ) => Promise< void >;
 	answerQuestion: ( sessionId: string, question: string, answer: string ) => void;

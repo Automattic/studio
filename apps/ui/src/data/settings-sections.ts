@@ -1,16 +1,16 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
 	BugIcon,
-	FileTextIcon,
+	InstructionsIcon,
 	SettingsIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	CodeIcon,
 	ExternalLinkIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
-	PlugIcon,
-	UploadIcon,
+	ProvidersIcon,
+	ShareIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
 	TerminalIcon,
@@ -242,7 +242,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'appearance',
 			label: __( 'Appearance' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			settings: [
 				setting(
 					'navigate',
@@ -282,7 +282,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'providers',
 			label: __( 'Providers' ),
-			icon: PlugIcon,
+			icon: ProvidersIcon,
 			settings: [
 				{
 					...setting(
@@ -375,7 +375,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'sharing',
 			label: __( 'Sharing' ),
-			icon: UploadIcon,
+			icon: ShareIcon,
 			settings: [
 				{
 					...setting(
@@ -433,7 +433,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting(
 					'section',
@@ -581,7 +581,7 @@ function getSiteSections(): Section[] {
 		{
 			id: 'site-instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting( 'section', __( 'Instructions on this site' ), '', 'site-agent-instructions' ),
 			],

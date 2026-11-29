@@ -2,7 +2,7 @@ import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-si
 import {
 	SettingsIcon,
 	PlusIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
 	CollapseAllIcon,
@@ -166,7 +166,7 @@ export function getAppCommands( {
 			id: 'color-scheme',
 			group: 'commands',
 			label: colorScheme === 'dark' ? __( 'Use light mode' ) : __( 'Use dark mode' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			aliases: [ __( 'Toggle theme' ) ],
 			keywords: [ __( 'Appearance' ), __( 'Theme' ), __( 'Dark mode' ), __( 'Light mode' ) ],
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),

@@ -80,12 +80,26 @@ export * from './x-icon';
 
 export { ICON_SIZE } from './metrics';
 export { UpdateIcon } from './update-icon';
-export { SearchIcon } from 'lucide-react';
+
 export * from './workspace-navigation-icon';
 
 export * from './reply-icon';
 export * from './checklist-icon';
 export * from './file-image-icon';
-
 export { PauseIcon } from './pause-icon';
 export { DragHandleIcon } from './drag-handle-icon';
+export * from './appearance-icon';
+export * from './brain-icon';
+export * from './instructions-icon';
+export * from './providers-icon';
+export * from './share-icon';
+export * from './publish-icon';
+export * from './lock-icon';
+export * from './user-icon';
+export * from './minus-icon';
+export * from './sliders-horizontal-icon';
+export * from './circle-alert-icon';
+export * from './search-icon';
+export * from './check-icon';
+export * from './chevron-left-icon';
+export { StrokeIcon } from './stroke-icon';

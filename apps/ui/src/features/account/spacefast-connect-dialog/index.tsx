@@ -9,9 +9,9 @@ import {
 	Spinner,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
+import { CheckIcon, DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';

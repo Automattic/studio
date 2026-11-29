@@ -21,10 +21,10 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
+import { ChevronLeftIcon, CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { ChevronLeftIcon } from 'lucide-react';
+
 import {
 	useCallback,
 	useEffect,

@@ -1,20 +1,22 @@
 import {
+	AnnotateIcon,
 	GaugeIcon,
-	TagIcon,
-	TrendingUpIcon,
+	MessageSquareTextIcon,
+	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
-	SparklesIcon,
-	UnlockIcon,
-	MessageSquareTextIcon,
-	PlugIcon,
-	PanelRightIcon,
-	SquareIcon,
+	ProvidersIcon,
 	SkillsIcon,
+	SlidersHorizontalIcon,
+	SparklesIcon,
+	SquareIcon,
 	SquarePenIcon,
+	TagIcon,
+	TrendingUpIcon,
+	UnlockIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { PencilRulerIcon, SlidersHorizontalIcon } from 'lucide-react';
+
 import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 import type { Command, CommandGroup } from '@studio/ds';
 import type { ComponentType } from 'react';
@@ -23,7 +25,7 @@ const COMMAND_ICONS: Partial< Record< string, ComponentType< { className?: strin
 	'add-files': PaperclipIcon,
 	start: PlayIcon,
 	stop: SquareIcon,
-	annotate: PencilRulerIcon,
+	annotate: AnnotateIcon,
 	taxonomist: TagIcon,
 	'need-for-speed': GaugeIcon,
 	'rank-me-up': TrendingUpIcon,
@@ -32,7 +34,7 @@ const COMMAND_ICONS: Partial< Record< string, ComponentType< { className?: strin
 	feedback: MessageSquareTextIcon,
 	'auto-start': PlayIcon,
 	panel: PanelRightIcon,
-	'connect-provider': PlugIcon,
+	'connect-provider': ProvidersIcon,
 	model: SlidersHorizontalIcon,
 	local: PlayIcon,
 	new: SquarePenIcon,

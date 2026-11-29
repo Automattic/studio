@@ -3,59 +3,8 @@ import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file
 import { listSessionFilesRecursively, readPiFileEntries } from '@studio/agent/node/sessions/store';
 import {
 	getMessageSearchQuery,
-	prepareSearchableMessages,
-	searchPreparedMessagesInSessions,
+	searchMessagesInSessions,
 } from '@studio/agent/protocol/sessions/message-search';
-
-// Cache the most recent chats, with a per-chat bound for very long transcripts.
-const MAX_CACHED_CHATS = 32;
-const MAX_CACHED_CHARACTERS = 250_000;
-const cachedMessages = new Map< string, { version: string; messages: string[] } >();
-
-async function fileVersion( filePath: string ): Promise< string | undefined > {
-	try {
-		const stat = await fs.stat( filePath, { bigint: true } );
-		return `${ stat.mtimeNs }:${ stat.ctimeNs }:${ stat.size }`;
-	} catch ( error ) {
-		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return undefined;
-		throw error;
-	}
-}
-
-async function readMessages(
-	filePath: string,
-	id: string,
-	cacheable: boolean,
-	signal?: AbortSignal
-): Promise< string[] > {
-	const version = await fileVersion( filePath );
-	if ( ! version ) {
-		cachedMessages.delete( filePath );
-		return [];
-	}
-	const cacheVersion = `${ id }:${ version }`;
-	const cached = cachedMessages.get( filePath );
-	if ( cached?.version === cacheVersion ) return cached.messages;
-	cachedMessages.delete( filePath );
-	const entries = await readPiFileEntries( filePath, signal );
-	const header = entries.find( ( entry ) => ( entry as { type: string } ).type === 'session' ) as
-		| { id?: string }
-		| undefined;
-	if ( header?.id !== id ) return [];
-	const messages = prepareSearchableMessages( entries );
-	if (
-		cacheable &&
-		messages.reduce( ( size, text ) => size + text.length + 1, 0 ) <= MAX_CACHED_CHARACTERS &&
-		( await fileVersion( filePath ) ) === version
-	) {
-		if ( cachedMessages.size >= MAX_CACHED_CHATS ) {
-			const oldest = cachedMessages.keys().next();
-			if ( ! oldest.done ) cachedMessages.delete( oldest.value );
-		}
-		cachedMessages.set( filePath, { version: cacheVersion, messages } );
-	}
-	return messages;
-}
 
 async function readHeaderId( filePath: string ): Promise< string | undefined > {
 	let file;
@@ -101,14 +50,18 @@ export async function searchSessionMessages(
 			if ( paths.size === ids.length ) break;
 		}
 	}
-	const sessions = ids.flatMap( ( id, index ) => {
+	const sessions = ids.flatMap( ( id ) => {
 		const filePath = paths.get( id );
-		return filePath ? [ { id, filePath, cacheable: index < MAX_CACHED_CHATS } ] : [];
+		return filePath ? [ { id, filePath } ] : [];
 	} );
-	return searchPreparedMessagesInSessions(
+	return searchMessagesInSessions(
 		term,
 		sessions,
-		( session ) => readMessages( session.filePath, session.id, session.cacheable, signal ),
+		async ( session ) => {
+			const entries = await readPiFileEntries( session.filePath, signal );
+			const header = entries[ 0 ] as { type?: string; id?: string } | undefined;
+			return header?.type === 'session' && header.id === session.id ? entries : [];
+		},
 		signal
 	);
 }

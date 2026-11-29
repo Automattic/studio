@@ -4,7 +4,6 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { searchSessionMessages } from '../message-search';
-import * as sessionStore from '../store';
 
 let root: string;
 
@@ -31,19 +30,14 @@ async function writeSession( filename: string, id: string, text: string ) {
 }
 
 describe( 'searching session files', () => {
-	it( 'reads a session once, reuses it, and notices new messages', async () => {
+	it( 'reflects rewrites, appends, and deletions', async () => {
 		const id = crypto.randomUUID();
 		const file = await writeSession( `2026-01-01-${ id }.jsonl`, id, 'Use indigo' );
-		const readEntries = vi.spyOn( sessionStore, 'readPiFileEntries' );
 		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toHaveLength( 1 );
-		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toHaveLength( 1 );
-		expect( readEntries ).toHaveBeenCalledTimes( 1 );
-		expect( readEntries ).toHaveBeenCalledWith( file, undefined );
 
 		await writeSession( path.basename( file ), id, 'Use violet' );
 		expect( await searchSessionMessages( root, 'violet', [ id ] ) ).toHaveLength( 1 );
 		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toEqual( [] );
-		expect( readEntries ).toHaveBeenCalledTimes( 2 );
 
 		await fs.appendFile(
 			file,
@@ -57,7 +51,6 @@ describe( 'searching session files', () => {
 		expect( await searchSessionMessages( root, 'coral', [ id ] ) ).toEqual( [
 			{ sessionId: id, snippet: 'Use coral' },
 		] );
-		expect( readEntries ).toHaveBeenCalledTimes( 3 );
 
 		await fs.unlink( file );
 		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toEqual( [] );

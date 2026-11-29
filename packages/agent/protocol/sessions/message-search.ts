@@ -55,19 +55,10 @@ export function getMessageSearchQuery( value: unknown ): string {
 	return typeof value === 'string' ? value.trim().slice( 0, 200 ).trimEnd().toLowerCase() : '';
 }
 
-export function prepareSearchableMessages( entries: SessionEntry[] ): string[] {
-	const messages: string[] = [];
-	for ( let index = entries.length - 1; index >= 0; index-- ) {
-		const text = searchableText( entries, index ).replace( /\s+/g, ' ' ).trim();
-		if ( text ) messages.push( text );
-	}
-	return messages;
-}
-
-export async function searchPreparedMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
+export async function searchMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
 	query: string,
 	sessions: readonly T[],
-	loadMessages: ( session: T ) => Promise< string[] >,
+	loadEntries: ( session: T ) => Promise< SessionEntry[] >,
 	signal?: AbortSignal
 ): Promise< MessageSearchResult[] > {
 	const normalizedQuery = getMessageSearchQuery( query );
@@ -78,14 +69,15 @@ export async function searchPreparedMessagesInSessions< T extends Pick< AiSessio
 	let examined = 0;
 	for ( const session of sessions ) {
 		signal?.throwIfAborted();
-		const messages = await loadMessages( session );
+		const entries = await loadEntries( session );
 		signal?.throwIfAborted();
-		for ( const text of messages ) {
+		for ( let index = entries.length - 1; index >= 0; index-- ) {
 			if ( ++examined % 128 === 0 && performance.now() - lastYield > 8 ) {
 				await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 				signal?.throwIfAborted();
 				lastYield = performance.now();
 			}
+			const text = searchableText( entries, index ).replace( /\s+/g, ' ' ).trim();
 			const normalized = text.toLowerCase();
 			if ( ! words.every( ( word ) => normalized.includes( word ) ) ) continue;
 			const matchAt = normalized.indexOf( words[ 0 ] );
@@ -106,18 +98,4 @@ export async function searchPreparedMessagesInSessions< T extends Pick< AiSessio
 		}
 	}
 	return results;
-}
-
-export async function searchMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
-	query: string,
-	sessions: readonly T[],
-	loadEntries: ( session: T ) => Promise< SessionEntry[] >,
-	signal?: AbortSignal
-): Promise< MessageSearchResult[] > {
-	return searchPreparedMessagesInSessions(
-		query,
-		sessions,
-		async ( session ) => prepareSearchableMessages( await loadEntries( session ) ),
-		signal
-	);
 }

@@ -10,6 +10,22 @@
  * WP::parse_request() can resolve it against the rewrite rules.
  */
 
+// Answer only names that lead to this computer, plus the site's own domain, so
+// a page that points its own name at 127.0.0.1 can't read the site. Checked here
+// rather than in the Node front, because each worker port runs this script too.
+$studio_request_host  = strtolower( preg_replace( '/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '' ) );
+$studio_allowed_hosts = array( 'localhost', '127.0.0.1', '[::1]' );
+$studio_site_host     = strtolower( getenv( 'STUDIO_SITE_HOST' ) ?: '' );
+if ( '' !== $studio_site_host ) {
+	$studio_allowed_hosts[] = $studio_site_host;
+}
+if ( '' !== $studio_request_host && ! in_array( $studio_request_host, $studio_allowed_hosts, true ) ) {
+	http_response_code( 403 );
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo 'This site answers only on localhost or its own domain.';
+	return true;
+}
+
 // PHP <= 8.3's built-in server doesn't apply auto_prepend_file to the router
 // script (PHP bug #64566; fixed in 8.4), so apply it ourselves.
 $studio_auto_prepend = ini_get( 'auto_prepend_file' );

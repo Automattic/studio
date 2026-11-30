@@ -113,6 +113,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 	let replacementId = null;
 	const { pathData, recognizeEllipse } = (${ createDrawingGeometry.toString() })();
 	const annotationToolShortcut = (${ getAnnotationToolShortcut.toString() });
+	const placeOutsideTarget = (${ placeOutsideTarget.toString() });
 	function pathFor(points, color, width) {
 		const path = document.createElementNS(svg.namespaceURI, 'path');
 		path.setAttribute('fill', 'none');
@@ -304,11 +305,13 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			return false;
 		}
 	}
-	// The target's box rides along so the host can keep its editor off it.
-	function markerAnchor(point, r) {
+	// A pending note's marker sits outside its target, with room for the host's
+	// editor past it. The target's box rides along so the editor stays off it too.
+	function markerAnchor(point, r, pending) {
 		const width = Math.min(innerWidth, document.documentElement.clientWidth || innerWidth);
 		const height = Math.min(innerHeight, document.documentElement.clientHeight || innerHeight);
 		if (point.left < 0 || point.left > width || point.top < 0 || point.top > height) return null;
+		if (pending) point = placeOutsideTarget(point, r, { width, height }, 26, { width: 336, height: 136 });
 		const insetX = Math.min(24, width / 2);
 		const insetY = Math.min(24, height / 2);
 		return {
@@ -330,7 +333,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 		return markerAnchor({
 			left: r.left + r.width * (note.point ? note.point.x : 1),
 			top: r.top + r.height * (note.point ? note.point.y : 0),
-		}, r);
+		}, r, note.pending);
 	}
 	function render() {
 		frame = 0;
@@ -588,7 +591,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			if (done.rect.width >= 2 && done.rect.height >= 2) emit({ type: 'selection', selection: selection(done.rect) });
 		} else if (done.element instanceof Element && done.element.isConnected) {
 			selected = hovered = done.element;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect()) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect(), true) });
 		}
 		schedule();
 	}, { capture: true, signal: abort.signal });
@@ -643,7 +646,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			if (!(e.target instanceof Element)) return;
 			selected = e.target;
 			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect()) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect(), true) });
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -713,9 +716,59 @@ interface Point {
 	top: number;
 }
 
+interface Rect extends Point {
+	width: number;
+	height: number;
+}
+
 // A marker point, plus the box of the target it marks when known.
 export interface InspectorAnchor extends Point {
-	rect?: Point & { width: number; height: number };
+	rect?: Rect;
+}
+
+/**
+ * Where a marker or an editor goes so it doesn't cover its target: just past
+ * the target's top or bottom edge, else beside it, trying the edge nearest
+ * `point` first. A spot needs `room` free past it and must be within 75px of
+ * `point`, which is returned when no spot does or when it is off the target.
+ * The page script embeds this function's source, so it must stand alone.
+ */
+export function placeOutsideTarget(
+	point: Point,
+	rect: Rect,
+	view: { width: number; height: number },
+	gap: number,
+	room: { width: number; height: number }
+): Point {
+	const bottom = rect.top + rect.height;
+	const right = rect.left + rect.width;
+	if (
+		point.left <= rect.left ||
+		point.left >= right ||
+		point.top <= rect.top ||
+		point.top >= bottom
+	) {
+		return point;
+	}
+	const above = { left: point.left, top: rect.top - gap, free: rect.top - gap - room.height };
+	const below = {
+		left: point.left,
+		top: bottom + gap,
+		free: view.height - bottom - gap - room.height,
+	};
+	const before = { left: rect.left - gap, top: point.top, free: rect.left - gap - room.width };
+	const after = {
+		left: right + gap,
+		top: point.top,
+		free: view.width - right - gap - room.width,
+	};
+	const spot = [
+		...( point.top - rect.top <= bottom - point.top ? [ above, below ] : [ below, above ] ),
+		...( point.left - rect.left <= right - point.left ? [ before, after ] : [ after, before ] ),
+	].find(
+		( { left, top, free } ) => free >= 0 && Math.hypot( left - point.left, top - point.top ) <= 75
+	);
+	return spot ? { left: spot.left, top: spot.top } : point;
 }
 
 // Scales an anchor and its target box, then moves them by `offset`.

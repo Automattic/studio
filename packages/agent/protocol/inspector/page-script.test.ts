@@ -434,7 +434,8 @@ describe( 'annotation inspector', () => {
 		expect( events() ).toEqual( [
 			{
 				type: 'pick',
-				anchor: { left: 110, top: 30, rect: { left: 10, top: 20, width: 200, height: 40 } },
+				// The pending marker goes below the heading: there is no room above it.
+				anchor: { left: 110, top: 86, rect: { left: 10, top: 20, width: 200, height: 40 } },
 				target: expect.objectContaining( {
 					selector: 'body > h1.hero',
 					tag: 'h1',
@@ -606,7 +607,7 @@ describe( 'annotation inspector', () => {
 		expect( marker ).toHaveAttribute( 'aria-label', 'Pending annotation' );
 		expect( marker ).toHaveAttribute( 'data-pending', 'true' );
 		expect( marker ).toHaveStyle( { left: '24px' } );
-		expect( marker ).toHaveStyle( { top: '30px' } );
+		expect( marker ).toHaveStyle( { top: '86px' } );
 		marker.dispatchEvent( new Event( 'animationend' ) );
 		marker.focus();
 

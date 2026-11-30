@@ -292,6 +292,7 @@ describe( 'placeAnnotationEditor', () => {
 	// The editor is 300 by 60 in an 800 by 600 view; by the marker it sits 8px down and right.
 	it.each( [
 		[ 'above a target whose top edge is nearest', 100, 100, [ 50, 80, 200, 60 ], 108, 12 ],
+		[ 'above a marker that is already over its target', 100, 154, [ 50, 180, 200, 60 ], 108, 86 ],
 		[ 'below a target with no room above it', 100, 30, [ 50, 20, 200, 40 ], 108, 68 ],
 		[ 'beside a target that fills the height', 230, 300, [ 50, 20, 200, 560 ], 258, 308 ],
 		[

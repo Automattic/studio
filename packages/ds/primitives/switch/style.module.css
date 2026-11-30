@@ -1,5 +1,7 @@
 @layer ui {
 	.switch {
+		--thumb-size: 16px;
+		--thumb-travel: 14px;
 		position: relative;
 		display: inline-flex;
 		flex-shrink: 0;
@@ -13,6 +15,14 @@
 		cursor: pointer;
 		outline: none;
 		transition: background-color var( --motion-duration-surface ) var( --motion-ease-layout );
+	}
+
+	.switch[data-size='sm'] {
+		--thumb-size: 11px;
+		--thumb-travel: 10px;
+		padding: 1.5px;
+		width: 26px;
+		height: 16px;
 	}
 
 	.switch::after {
@@ -39,8 +49,8 @@
 	.thumb {
 		--thumb-growth: 0px;
 		display: block;
-		width: calc( 16px + var( --thumb-growth ) );
-		height: 16px;
+		width: calc( var( --thumb-size ) + var( --thumb-growth ) );
+		height: var( --thumb-size );
 		border-radius: var( --radius-full );
 		background-color: light-dark( var( --background ), var( --accent-foreground ) );
 		box-shadow: var( --shadow-sm );
@@ -52,11 +62,11 @@
 
 	.thumb[data-checked] {
 		background-color: var( --accent-foreground );
-		translate: calc( 14px - var( --thumb-growth ) ) 0;
+		translate: calc( var( --thumb-travel ) - var( --thumb-growth ) ) 0;
 	}
 
 	.switch:dir( rtl ) > .thumb[data-checked] {
-		translate: calc( -14px + var( --thumb-growth ) ) 0;
+		translate: calc( var( --thumb-growth ) - var( --thumb-travel ) ) 0;
 	}
 
 	@media ( hover: hover ) and ( pointer: fine ) and ( prefers-reduced-motion: no-preference ) {

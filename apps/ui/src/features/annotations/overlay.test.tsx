@@ -64,6 +64,37 @@ describe( 'AnnotationOverlay', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	it( 'keeps staged notes and the current draft when switching to individual submission', async () => {
+		const onSend = vi.fn();
+		const connector = createFakeConnector( { preferences: { batchAnnotations: true } } );
+		renderWithProviders(
+			<AnnotationOverlay siteId={ SITE } anchor={ { left: 40, top: 40 } } onSend={ onSend } />,
+			{ connector }
+		);
+		annotate();
+		pick();
+		fireEvent.change( await screen.findByRole( 'textbox' ), { target: { value: 'First note' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) );
+		const staged = getSiteAnnotations( SITE ).notes[ 0 ];
+		act( () => {
+			pickAnnotation( SITE, { selector: 'p', tag: 'p', path: '/' } );
+		} );
+		const current = getSiteAnnotations( SITE ).editingId;
+		const input = screen.getByRole( 'textbox' );
+		fireEvent.change( input, { target: { value: 'Second note' } } );
+		fireEvent.click( screen.getByRole( 'switch', { name: 'Batch notes' } ) );
+		const send = await screen.findByRole( 'button', { name: 'Send annotation' } );
+		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+			{ batchAnnotations: false },
+			undefined
+		);
+		expect( input ).toHaveValue( 'Second note' );
+		expect( onSend ).not.toHaveBeenCalled();
+		fireEvent.click( send );
+		expect( onSend ).toHaveBeenCalledExactlyOnceWith( [ current ] );
+		expect( getSiteAnnotations( SITE ).notes ).toContainEqual( { ...staged, staged: true } );
+	} );
+
 	it.each( [ false, true ] )(
 		'uses Enter to add and primary Enter to send while batching (%s)',
 		async ( send ) => {

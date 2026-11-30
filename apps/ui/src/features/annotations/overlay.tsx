@@ -8,6 +8,7 @@ import {
 	Button,
 	IconButton,
 	Kbd,
+	Switch,
 	Textarea,
 	Tooltip,
 	TooltipContent,
@@ -18,7 +19,7 @@ import { PaperclipIcon, ArrowUpIcon, TrashIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import {
@@ -239,6 +240,7 @@ function NoteEditor( {
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
+	const savePreferences = useSaveUserPreferences();
 	const batchNotes = preferences?.batchAnnotations ?? true;
 	const submit = ( sendImmediately = false ) => {
 		if ( ! hasContent || busy ) return;
@@ -335,40 +337,52 @@ function NoteEditor( {
 						event.target.value = '';
 					} }
 				/>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								variant="accent"
-								size="icon"
-								shape="round"
-								className={ styles.save }
-								aria-label={
-									batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' )
-								}
-								disabled={ ! hasContent || busy }
-								onClick={ () => submit() }
-							/>
-						}
-					>
-						<ArrowUpIcon />
-					</TooltipTrigger>
-					<TooltipContent className={ styles.submitTooltip }>
-						<span className={ styles.shortcutRow }>
-							{ batchNotes ? __( 'Add' ) : __( 'Send' ) }
-							<Kbd>{ '↵' }</Kbd>
-						</span>
-						{ batchNotes && (
-							<>
-								<span className={ styles.submitSeparator } aria-hidden="true" />
-								<span className={ styles.shortcutRow }>
-									{ __( 'Send' ) }
-									<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-								</span>
-							</>
-						) }
-					</TooltipContent>
-				</Tooltip>
+				<div className={ styles.submitActions }>
+					<label className={ styles.batchControl }>
+						{ __( 'Batch' ) }
+						<Switch
+							size="sm"
+							aria-label={ __( 'Batch notes' ) }
+							checked={ batchNotes }
+							onCheckedChange={ ( batchAnnotations ) =>
+								savePreferences.mutate( { batchAnnotations } )
+							}
+						/>
+					</label>
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Button
+									variant="accent"
+									size="icon"
+									shape="round"
+									aria-label={
+										batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' )
+									}
+									disabled={ ! hasContent || busy }
+									onClick={ () => submit() }
+								/>
+							}
+						>
+							<ArrowUpIcon />
+						</TooltipTrigger>
+						<TooltipContent className={ styles.submitTooltip }>
+							<span className={ styles.shortcutRow }>
+								{ batchNotes ? __( 'Add' ) : __( 'Send' ) }
+								<Kbd>{ '↵' }</Kbd>
+							</span>
+							{ batchNotes && (
+								<>
+									<span className={ styles.submitSeparator } aria-hidden="true" />
+									<span className={ styles.shortcutRow }>
+										{ __( 'Send' ) }
+										<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
+									</span>
+								</>
+							) }
+						</TooltipContent>
+					</Tooltip>
+				</div>
 			</div>
 		</div>
 	);

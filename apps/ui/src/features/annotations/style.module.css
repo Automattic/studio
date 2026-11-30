@@ -55,13 +55,26 @@
 
 .toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var( --space-1 );
+	row-gap: var( --space-1 );
 	padding: var( --space-1_5 );
 }
 
-.save {
+.submitActions {
+	display: flex;
+	align-items: center;
+	gap: var( --space-3 );
 	margin-inline-start: auto;
+}
+
+.batchControl {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1_5 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	cursor: pointer;
 }
 /* Matches the markers drawn on preview pages: the accent inside a white ring. */
 .marker {

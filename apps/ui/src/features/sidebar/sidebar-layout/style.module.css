@@ -1,6 +1,5 @@
 .root,
 .sidebarFlyout {
-	--studio-sidebar-bg: var( --surface );
 	--surface-fade-size: 14px;
 }
 
@@ -9,14 +8,11 @@
 	--sidebar-flyout-inset: var( --space-1_5 );
 	--sidebar-flyout-top: var( --sidebar-flyout-inset );
 
-	/* The sidebar and its header/footer share one surface. */
-	--studio-sidebar-bg: var( --sidebar-background, var( --chrome ) );
-
 	position: relative;
 	display: flex;
 	height: 100vh;
 	overflow: hidden;
-	background-color: var( --window-background, var( --chat ) );
+	background-color: var( --chat );
 }
 
 .root[data-sidebar-below-header] {
@@ -45,15 +41,12 @@
 	   of truth and can crush the sidebar below its minimum width on narrow windows. */
 	min-width: 0;
 	flex-shrink: 0;
-	background-color: var( --studio-sidebar-bg );
+	background-color: var( --surface );
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	-webkit-app-region: drag;
-	/* Match width resets to the frame and settle the native surface after docking. */
-	transition:
-		width var( --motion-duration-layout ) var( --motion-ease-layout ),
-		background-color var( --motion-duration-surface ) var( --motion-ease-enter );
+	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
 }
 
 .sidebarScroll {
@@ -279,12 +272,6 @@
 	position: absolute;
 	inset-block: 0;
 	inset-inline-start: 0;
-	/* The native sidebar is translucent; cover the workspace while it moves aside. */
-	background-color: var( --chrome );
-}
-
-.sidebarDocking:not( .sidebarResizing ) .sidebar {
-	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
 }
 
 .sidebarDocking::after {

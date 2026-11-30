@@ -70,7 +70,7 @@
 		display: inline-flex;
 		gap: var( --space-1_5 );
 		align-items: center;
-		border-radius: var( --radius-lg );
+		border-radius: var( --radius-control );
 		color: var( --foreground );
 		font-size: var( --text-sm );
 		white-space: nowrap;

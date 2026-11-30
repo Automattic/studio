@@ -19,7 +19,7 @@
 }
 
 .dragWrapper {
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 }
 
 /* A dragged site folds its chats at once, so the rows below settle before
@@ -30,7 +30,7 @@
 
 .dragPreview {
 	opacity: 0.95;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 	background-color: var( --hover );
 }
 

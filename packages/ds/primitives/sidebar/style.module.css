@@ -23,7 +23,7 @@
 		gap: var( --space-1_5 );
 		height: 100%;
 		padding: 0 var( --space-2 );
-		border-radius: var( --radius-md );
+		border-radius: var( --radius-control );
 		color: var( --muted-foreground );
 		font-weight: var( --font-weight-medium );
 	}
@@ -81,7 +81,7 @@
 		min-width: 0;
 		height: var( --control-size-sm );
 		padding-inline: var( --space-2 );
-		border-radius: var( --radius-md );
+		border-radius: var( --radius-control );
 		color: var( --foreground );
 		text-align: start;
 		outline: none;

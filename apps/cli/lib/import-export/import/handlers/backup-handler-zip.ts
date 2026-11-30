@@ -10,6 +10,12 @@ import { BackupHandler, isFileAllowed } from './backup-handler-factory';
 
 const openZip = promisify< string, yauzl.Options, yauzl.ZipFile >( yauzl.open );
 
+function isAllowedZipEntry( entry: yauzl.Entry ): boolean {
+	const mode = entry.externalFileAttributes >>> 16;
+	const isUnixSymlink = ( mode & fs.constants.S_IFMT ) === fs.constants.S_IFLNK;
+	return ! isUnixSymlink && isFileAllowed( entry.fileName );
+}
+
 export class BackupHandlerZip extends ImportExportEventEmitter implements BackupHandler {
 	async listFiles( backup: BackupArchiveInfo ): Promise< string[] > {
 		const zipFile = await openZip( backup.path, { lazyEntries: true } );
@@ -17,7 +23,7 @@ export class BackupHandlerZip extends ImportExportEventEmitter implements Backup
 
 		return new Promise( ( resolve, reject ) => {
 			zipFile.on( 'entry', ( entry ) => {
-				if ( isFileAllowed( entry.fileName ) ) {
+				if ( isAllowedZipEntry( entry ) ) {
 					fileNames.push( entry.fileName );
 				}
 				zipFile.readEntry();
@@ -52,7 +58,7 @@ export class BackupHandlerZip extends ImportExportEventEmitter implements Backup
 			};
 
 			zipFile.on( 'entry', async ( entry ) => {
-				if ( ! isFileAllowed( entry.fileName ) ) {
+				if ( ! isAllowedZipEntry( entry ) ) {
 					zipFile.readEntry();
 					return;
 				}

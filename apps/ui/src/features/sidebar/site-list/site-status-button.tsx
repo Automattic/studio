@@ -73,11 +73,7 @@ export function SiteStatusButton( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems
-						closeMenu={ () => setMenuOpen( false ) }
-						actions={ actions }
-						showChatActions={ false }
-					/>
+					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } inSidebar />
 				</Menu.Popup>
 			</Menu.Root>
 		);

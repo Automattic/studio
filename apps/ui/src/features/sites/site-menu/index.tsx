@@ -173,13 +173,13 @@ export type SiteActions = ReturnType< typeof useSiteActions >;
 export function SiteMenuItems( {
 	actions,
 	current = false,
-	showChatActions = true,
+	inSidebar = false,
 	closeMenu,
 }: {
 	actions: SiteActions;
 	// The menu of the current site, which ⌥⌘S starts or stops.
 	current?: boolean;
-	showChatActions?: boolean;
+	inSidebar?: boolean;
 	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
@@ -218,7 +218,7 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			{ showChatActions && providerConnected ? (
+			{ ! inSidebar && providerConnected ? (
 				<>
 					<Menu.Item onClick={ actions.newChat }>
 						<SquarePenIcon />
@@ -355,7 +355,7 @@ export function SiteMenuItems( {
 			</Menu.Item>
 			<Menu.Separator />
 			<SiteShareMenuItem site={ site } disabled={ busy } />
-			<SitePublishMenu site={ site } />
+			{ ! inSidebar && <SitePublishMenu site={ site } /> }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>
 					<ExportIcon />

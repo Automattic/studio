@@ -476,9 +476,9 @@ describe( 'Studio workspace', () => {
 		await findLayoutControl( 'chat' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'My site' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
-		fireEvent.contextMenu( screen.getByRole( 'button', { name: 'Other site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Publish' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Other site' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Publish' } ) ).toBeVisible();
 		expect( getLayoutControl( 'chat' ) ).toBeVisible();
 	} );

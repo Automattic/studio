@@ -232,19 +232,8 @@
 	flex-direction: column;
 	height: calc( 100dvh - var( --sidebar-flyout-top ) - var( --sidebar-flyout-inset ) );
 	min-height: 0;
+	padding-block-start: calc( var( --band-height ) - var( --sidebar-flyout-top ) );
 	-webkit-app-region: no-drag;
-}
-
-.flyoutNavigation {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	padding-inline: var( --space-3 );
-	flex: 0 0 calc( var( --band-height ) - var( --sidebar-flyout-top ) );
-}
-
-.flyoutNavigation:has( [role='group'] ) {
-	min-height: var( --control-size-sm );
 }
 
 .sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {

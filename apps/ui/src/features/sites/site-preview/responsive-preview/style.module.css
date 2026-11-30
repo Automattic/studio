@@ -3,7 +3,6 @@
 	align-items: center;
 	flex-shrink: 0;
 	gap: var( --band-gap );
-	min-height: 36px;
 	box-sizing: border-box;
 	padding-inline: var( --band-inset );
 	padding-bottom: var( --band-inset );
@@ -16,7 +15,7 @@
 	composes: toolbar;
 	display: grid;
 	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
-	padding-block: var( --space-0_5 );
+	padding-block: var( --space-control-inset );
 	border-block-start: 1px solid var( --border );
 	overflow: visible;
 }
@@ -37,7 +36,7 @@
 
 .close {
 	grid-column: 3;
-	justify-self: end;
+	justify-self: center;
 }
 
 .device {

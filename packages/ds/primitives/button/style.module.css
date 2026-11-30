@@ -355,14 +355,16 @@
 		padding: 0;
 	}
 
+	:where( [data-compact-controls] ) .button:not( [data-size] ),
 	.button[data-icon-button='compact'] {
 		--button-size: var( --control-size-compact );
 		--radius-button: var( --radius-control-compact );
-	}
+		--button-padding-inline: var( --space-1_5 );
 
-	.button[data-icon-button='compact'] > svg:not( [data-size] ) {
-		max-width: var( --space-3_5 );
-		max-height: var( --space-3_5 );
+		& > svg:not( [data-size] ) {
+			max-width: var( --space-3_5 );
+			max-height: var( --space-3_5 );
+		}
 	}
 
 	.button[data-shape='round'] {

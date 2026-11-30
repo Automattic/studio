@@ -49,6 +49,7 @@ When none fits, add one here rather than styling a `div` in a feature.
 - Add the `destructive` prop to a quiet `Button` or `IconButton` to use a destructive foreground on hover, press, and keyboard focus, with the standard neutral highlight. Use `variant="destructive"` for a filled destructive action.
 - The Publish menu trigger uses the neutral filled variant, `variant="neutral"`.
 - Ordinary buttons, select triggers and single-line fields are 32px tall. Omit `size` for these controls. Use `<IconButton size="compact">` for 24px actions, including standalone message actions and buttons embedded in a row. The compact size also supplies the smaller corner radius. Sign-in and welcome actions can use `<Button size="lg">` for a 44px target.
+- Set `data-compact-controls` on a toolbar to give its buttons and single-line inputs the same 24px height and compact corners.
 
 ## Spacing and corners
 

@@ -158,7 +158,7 @@ export function BrowserMenu( {
 						data-preview-browser-options
 						label={ __( 'Browser options' ) }
 						icon={ <EllipsisVerticalIcon /> }
-						tooltipSide="bottom"
+						tooltipSide={ props.responsive?.active ? 'top' : 'bottom' }
 					/>
 				}
 			/>

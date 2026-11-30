@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import { SiteData } from 'cli/lib/cli-config/core';
 import { getSiteByFolder, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
@@ -8,6 +7,7 @@ import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { isServerRunning, startWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import { runCommand } from '../start';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
@@ -20,7 +20,8 @@ vi.mock( 'cli/lib/daemon-client' );
 // any other export real rather than silently stubbing it.
 vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/site-operations') >() ),
-	withSiteOperation: ( _folder: string, _kind: string, fn: () => unknown ) => fn(),
+	withSiteStart: ( _folder: string, fn: ( signal: AbortSignal ) => unknown ) =>
+		fn( new AbortController().signal ),
 } ) );
 vi.mock( 'cli/lib/site-utils' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
@@ -28,7 +29,7 @@ vi.mock( 'cli/lib/sqlite-integration' );
 
 describe( 'CLI: studio site start', () => {
 	// Simple test data
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: '/test/site',
@@ -105,7 +106,9 @@ describe( 'CLI: studio site start', () => {
 			expect( startWordPressServer ).toHaveBeenCalledWith(
 				testSite,
 				expect.any( Logger ),
-				'start'
+				'start',
+				undefined,
+				expect.any( AbortSignal )
 			);
 			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );
 			expect( openSiteInBrowser ).toHaveBeenCalledWith( testSite );
@@ -134,7 +137,9 @@ describe( 'CLI: studio site start', () => {
 			expect( startWordPressServer ).toHaveBeenCalledWith(
 				testSite,
 				expect.any( Logger ),
-				'start'
+				'start',
+				undefined,
+				expect.any( AbortSignal )
 			);
 			expect( openSiteInBrowser ).not.toHaveBeenCalled();
 			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );

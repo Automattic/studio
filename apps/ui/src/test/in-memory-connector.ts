@@ -1,3 +1,5 @@
+import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
@@ -5,6 +7,7 @@ import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import {
 	AI_PROVIDER_IDS,
 	getConnectMethod,
+	getProvider,
 	normalizeProviderId,
 	PROVIDER_IDS,
 	type AiProviderId,
@@ -45,6 +48,7 @@ export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
 	user: AuthUser | null;
+	onboardingCompleted: boolean;
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
@@ -96,6 +100,10 @@ export function aiSettings(
 ): AiSettings {
 	return {
 		provider,
+		imageProviders: AI_PROVIDER_IDS.filter(
+			( id ) => connected.includes( id ) && getProvider( id ).ai?.generatesImages
+		),
+		imageProvider: null,
 		accounts: Object.fromEntries(
 			PROVIDER_IDS.map( ( id ) => [
 				id,
@@ -143,6 +151,7 @@ export function createInMemoryConnector(
 		sites: [],
 		sessions: [],
 		user: TEST_USER,
+		onboardingCompleted: true,
 		emails: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
@@ -194,8 +203,10 @@ export function createInMemoryConnector(
 			state.user = null;
 		},
 		onAuthStateChanged: subscribe( 'onAuthStateChanged' ),
-		getOnboardingCompleted: async () => true,
-		setOnboardingCompleted: async () => {},
+		getOnboardingCompleted: async () => state.onboardingCompleted,
+		setOnboardingCompleted: async ( completed ) => {
+			state.onboardingCompleted = completed;
+		},
 		getSites: async () => state.sites,
 		createSite: async ( params ) => {
 			const site = makeSite( {
@@ -214,6 +225,7 @@ export function createInMemoryConnector(
 			if ( site ) {
 				emitSiteEvent( SITE_EVENTS.DELETED, { ...site, running: false } );
 			}
+			return { warnings: [] };
 		},
 		copySite: async ( id ) => {
 			const source = state.sites.find( ( site ) => site.id === id )!;
@@ -271,15 +283,29 @@ export function createInMemoryConnector(
 		publishPreviewSite: async () => ( { url: 'preview.example.com' } ),
 		deleteSnapshot: async () => {},
 		renameSnapshot: async () => {},
+		getSitePublishStatus: async () => ( { localChanged: null } ),
 		getPreviewStatus: async () => ( {
 			localSiteId: null,
 			localChanged: null,
 			previewChanged: null,
 		} ),
+		getSiteVisibility: async () => {
+			throw new Error( 'Visibility unavailable' );
+		},
+		setSiteVisibility: async () => {
+			throw new Error( 'Visibility unavailable' );
+		},
 		getRemoteSites: async () => [],
 		listAccountSites: async () => [],
 		connectRemoteSite: async () => {},
+		runSitesAction: async ( _provider, action ) => {
+			throw new Error( `The ${ action } action is not faked` );
+		},
+		resolveRemoteSite: async () => {
+			throw new Error( 'resolveRemoteSite is not faked' );
+		},
 		disconnectRemoteSite: async () => {},
+		getSiteCreationVisibility: async () => 'public',
 		createRemoteSite: async () => {
 			throw new Error( 'createRemoteSite is not faked' );
 		},
@@ -296,9 +322,17 @@ export function createInMemoryConnector(
 		getPublishCheckoutUrl: () => undefined,
 		onSyncConnectSite: subscribe( 'onSyncConnectSite' ),
 		watchForPublishedSite: async () => {},
-		connectPreviewFrame: () => ( { run: () => {}, dispose: () => {} } ),
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
+		searchMessages: ( query, sessionIds, signal ) =>
+			searchMessagesInSessions(
+				query,
+				sessionIds.flatMap(
+					( id ) => state.sessions.find( ( session ) => session.summary.id === id )?.summary ?? []
+				),
+				async ( { id } ) => findSession( id ).entries,
+				signal
+			),
 		updateSessionMetadata: async ( id, patch ) => {
 			const session = findSession( id );
 			session.summary = { ...session.summary, ...patch };
@@ -315,10 +349,40 @@ export function createInMemoryConnector(
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
 		},
+		branchSession: async ( sessionId, entryId ) => {
+			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
+			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
+			if ( ! source || ! boundary ) throw new Error( 'Choose a completed turn to branch from.' );
+			const summary = makeSession( {
+				...source.summary,
+				id: `session-${ nextId++ }`,
+				title: undefined,
+			} );
+			const entries = source.entries.slice(
+				0,
+				source.entries.findIndex( ( entry ) => entry.id === boundary ) + 1
+			);
+			state.sessions.push( {
+				summary,
+				entries: [
+					...entries,
+					{
+						type: 'custom',
+						id: `origin-${ nextId++ }`,
+						parentId: boundary,
+						timestamp: new Date().toISOString(),
+						customType: 'studio.branch_origin',
+						data: { sessionId, entryId },
+					},
+				],
+			} );
+			return summary;
+		},
 		continueSession: async () => ( { runId: `run-${ nextId++ }` } ),
 		getActiveAgentRuns: async () => [],
 		setSessionModel: async () => {},
 		setSessionProvider: async () => {},
+		setSessionThinking: async () => {},
 		setSessionEnvironment: async ( id, environment ) => {
 			const session = findSession( id );
 			session.summary = { ...session.summary, activeEnvironment: environment };
@@ -351,12 +415,19 @@ export function createInMemoryConnector(
 				? aiSettings( 'wpcom', [ 'wpcom', provider ] )
 				: aiSettings( normalizeProviderId( provider, AI_PROVIDER_IDS ) ?? 'wpcom', [ provider ] ),
 		disconnectProvider: async () => aiSettings( 'wpcom', state.user ? [ 'wpcom' ] : [] ),
+		listProviderModels: async () => [],
+		selectProviderModels: async ( provider ) => aiSettings( 'wpcom', [ 'wpcom', provider ] ),
+		cancelProviderConnect: async () => {},
 		startProviderConnect: async () => ( {
 			url: 'https://auth.example.test/sign-in',
 			handoff: { state: 'state-1' },
 		} ),
 		setAiProvider: async ( provider ) =>
 			aiSettings( provider, state.user ? [ 'wpcom', provider ] : [ provider ] ),
+		setImageProvider: async ( imageProvider ) => ( {
+			...aiSettings( 'wpcom', state.user ? [ 'wpcom' ] : [] ),
+			imageProvider,
+		} ),
 		getInstalledApps: async () => installedApps(),
 		getAgentApps: async () =>
 			AGENT_APP_IDS.map( ( id ) => ( {
@@ -388,12 +459,24 @@ export function createInMemoryConnector(
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
+		getSiteLimits: async () => null,
+		getBilling: async () => ( { plan: null, receipts: [] } ),
 		getWapuuScore: async () => undefined,
 		saveWapuuScore: async () => {},
 		popupAppMenu: async () => {},
-		getWordPressSkillsStatusAllSites: async () => [],
-		installWordPressSkillToAllSites: async () => {},
-		removeWordPressSkillFromAllSites: async () => {},
+		getGlobalSkills: async () => [],
+		setGlobalSkillEnabled: async () => {},
+		removeGlobalSkill: async () => {},
+		openGlobalSkill: async () => {},
+		createSkill: async ( _siteId, draft ) => draft.name,
+		getSkill: async ( _siteId, id ) => ( {
+			id,
+			displayName: id,
+			description: '',
+			instructions: '',
+			files: [ 'SKILL.md' ],
+		} ),
+		updateSkill: async ( _siteId, id ) => id,
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: async () => {},
 		removeSiteAgentFile: async () => {},
@@ -402,6 +485,7 @@ export function createInMemoryConnector(
 		showTextContextMenu: async () => undefined,
 		openSiteUrl: async () => {},
 		setWindowControlsSurface: async () => {},
+		setTrafficLightState: async () => {},
 		isFullscreen: async () => false,
 		onFullscreenChange: subscribe( 'onFullscreenChange' ),
 		onSiteEvent: subscribe( 'onSiteEvent' ),
@@ -442,8 +526,10 @@ export function createInMemoryConnector(
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
-			nativeSites: true,
 			loopbackSignIn: true,
+			localMachine: true,
+			globalSkills: true,
+			skillEditing: true,
 			...overrides.capabilities,
 		},
 		state,

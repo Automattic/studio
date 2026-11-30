@@ -1,5 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
@@ -13,8 +14,6 @@ import type { SyncSite } from '@/data/core';
 import type { AiProviderId } from '@studio/providers';
 
 const DATABASE_PATH = '/phpmyadmin/index.php?route=/database/structure&db=wordpress';
-const autoLogin = ( path: string ) =>
-	`/studio-auto-login?redirect_to=${ encodeURIComponent( `http://localhost:9010${ path }` ) }`;
 
 const unsubscribers: Array< () => void > = [];
 afterEach( () => unsubscribers.splice( 0 ).forEach( ( unsubscribe ) => unsubscribe() ) );
@@ -73,11 +72,8 @@ function setup( {
 	const site = busy
 		? { ...sites[ 0 ], operation: { pid: 1, kind: 'settings' as const } }
 		: sites[ 0 ];
-	const requests = { share: vi.fn(), publish: vi.fn() };
-	unsubscribers.push(
-		subscribeHeaderPanelRequest( 'selected', 'share', requests.share ),
-		subscribeHeaderPanelRequest( 'selected', 'publish', requests.publish )
-	);
+	const requests = { publish: vi.fn() };
+	unsubscribers.push( subscribeHeaderPanelRequest( 'selected', 'publish', requests.publish ) );
 	const view = renderWithProviders(
 		<SessionUIProvider>
 			{ contextMenu ? (
@@ -102,6 +98,42 @@ function setup( {
 }
 
 describe( 'Stop other sites', () => {
+	it.each( [ false, true ] )(
+		'promotes external WordPress admin in either site menu (%s)',
+		async ( contextMenu ) => {
+			const { open, connector } = setup( { contextMenu } );
+			await open();
+			const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
+			expect( admin.previousElementSibling ).toHaveTextContent( 'Open in' );
+			expect( admin.nextElementSibling ).toHaveRole( 'separator' );
+			expect( admin.lastElementChild ).toHaveAttribute( 'data-icon', 'inline-end' );
+			fireEvent.click( admin );
+			await waitFor( () =>
+				expect( connector.openSiteUrl ).toHaveBeenCalledExactlyOnceWith( 'selected', '/wp-admin/' )
+			);
+			expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.SITE_OPEN_WP_ADMIN, {
+				browser: 'external',
+			} );
+			expect( screen.getByRole( 'status', { name: 'Preview' } ) ).toBeEmptyDOMElement();
+			await open();
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
+			const database = await screen.findByRole( 'menuitem', { name: 'Database' } );
+			expect( database ).toBeVisible();
+			expect(
+				within( database.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
+					name: 'Admin',
+				} )
+			).not.toBeInTheDocument();
+			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
+			const browser = await screen.findByRole( 'menuitem', { name: 'Browser' } );
+			expect(
+				within( browser.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
+					name: 'Admin',
+				} )
+			).not.toBeInTheDocument();
+		}
+	);
 	it.each( [
 		[ false, false, 'wpcom' ],
 		[ false, true, 'anthropic' ],
@@ -118,6 +150,7 @@ describe( 'Stop other sites', () => {
 			await open();
 			const newChat = await screen.findByRole( 'menuitem', { name: 'New chat' } );
 			expect( screen.getAllByRole( 'menuitem' )[ 0 ] ).toBe( newChat );
+			expect( newChat.nextElementSibling ).toHaveRole( 'separator' );
 			fireEvent.click( newChat );
 			await waitFor( () => expect( history.location.pathname ).toBe( '/sites/selected/new' ) );
 			expect( connector.createSession ).not.toHaveBeenCalled();
@@ -126,7 +159,7 @@ describe( 'Stop other sites', () => {
 	);
 
 	it.each( [ false, true ] )(
-		'hides new chat without a connected provider (%s)',
+		'hides new chat and its separator without a connected provider (%s)',
 		async ( contextMenu ) => {
 			const { open, queryClient } = setup( { contextMenu } );
 			await open();
@@ -135,7 +168,9 @@ describe( 'Stop other sites', () => {
 				expect( queryClient.getQueryState( [ 'ai-settings' ] )?.status ).toBe( 'success' );
 			} );
 			expect( screen.queryByRole( 'menuitem', { name: 'New chat' } ) ).not.toBeInTheDocument();
-			expect( screen.getAllByRole( 'menuitem' )[ 0 ] ).toHaveTextContent( 'Stop' );
+			const firstItem = screen.getAllByRole( 'menuitem' )[ 0 ];
+			expect( firstItem ).toHaveTextContent( 'Stop' );
+			expect( firstItem.previousElementSibling ).toBeNull();
 		}
 	);
 
@@ -160,37 +195,31 @@ describe( 'Stop other sites', () => {
 		}
 	);
 
-	it.each( [ false, true ] )(
-		'opens sharing and sync from either menu (%s)',
-		async ( contextMenu ) => {
-			for ( const action of [ 'Share', 'Publish' ] ) {
-				const { open, requests } = setup( { contextMenu } );
-				await open();
-				const share = await screen.findByRole( 'menuitem', { name: 'Share' } );
-				const sync = screen.getByRole( 'menuitem', { name: 'Publish' } );
-				const items = screen.getAllByRole( 'menuitem' );
-				expect( items[ items.indexOf( share ) + 1 ] ).toBe( sync );
-				expect( items[ items.indexOf( share ) - 1 ] ).toHaveTextContent( 'Settings' );
-				expect( items[ items.indexOf( sync ) + 1 ] ).toHaveTextContent( 'Export' );
-				fireEvent.click( action === 'Share' ? share : sync );
-				if ( action === 'Share' ) {
-					fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Manage sharing' } ) );
-					expect( requests.share ).toHaveBeenCalledExactlyOnceWith( {
-						panel: 'share',
-						siteId: 'selected',
-					} );
-				} else {
-					expect( requests.publish ).toHaveBeenCalledExactlyOnceWith( {
-						panel: 'publish',
-						siteId: 'selected',
-						view: 'publish',
-					} );
-				}
-				cleanup();
-				unsubscribers.splice( 0 ).forEach( ( unsubscribe ) => unsubscribe() );
-			}
-		}
-	);
+	it.each( [
+		[ false, false ],
+		[ false, true ],
+		[ true, false ],
+		[ true, true ],
+	] )( 'opens Publish from either menu (context: %s, busy: %s)', async ( contextMenu, busy ) => {
+		const { open, requests, connector } = setup( { contextMenu, busy } );
+		await open();
+		const share = screen.getByRole( 'menuitem', { name: 'Share' } );
+		if ( busy ) expect( share ).toHaveAttribute( 'aria-disabled', 'true' );
+		else expect( share ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		const publish = await screen.findByRole( 'menuitem', { name: 'Publish' } );
+		expect( publish ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		const items = screen.getAllByRole( 'menuitem' );
+		expect( items[ items.indexOf( publish ) - 1 ] ).toHaveTextContent( 'Share' );
+		expect( items[ items.indexOf( publish ) + 1 ] ).toHaveTextContent( 'Export' );
+		fireEvent.click( publish );
+		expect( requests.publish ).toHaveBeenCalledExactlyOnceWith( {
+			panel: 'publish',
+			siteId: 'selected',
+			view: 'publish',
+		} );
+		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+		expect( connector.pushSite ).not.toHaveBeenCalled();
+	} );
 
 	it( 'keeps the header and context menus identical', async () => {
 		const readMenu = () =>
@@ -243,7 +272,6 @@ describe( 'Stop other sites', () => {
 	);
 
 	it.each( [
-		[ 'Admin', autoLogin( '/wp-admin/' ) ],
 		[ 'Database', DATABASE_PATH ],
 		[ 'Email log', 'studio:email' ],
 	] )( 'navigates to %s for the menu site', async ( label, path ) => {
@@ -292,7 +320,6 @@ describe( 'Stop other sites', () => {
 	} );
 
 	it.each( [
-		[ 'Admin', autoLogin( '/wp-admin/' ) ],
 		[ 'Database', DATABASE_PATH ],
 		[ 'Email log', 'studio:email' ],
 	] )( 'starts a stopped site before opening %s', async ( label, path ) => {
@@ -323,6 +350,19 @@ describe( 'Stop other sites', () => {
 		);
 	} );
 
+	it.each( [ false, true ] )(
+		'stops the selected site directly from the Stop label (%s)',
+		async ( contextMenu ) => {
+			const { open, connector } = setup( { contextMenu } );
+			await open();
+			const item = await screen.findByRole( 'menuitem', { name: 'Stop' } );
+			fireEvent.click( within( item ).getByText( 'Stop' ) );
+			await waitFor( () =>
+				expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'selected' )
+			);
+			expect( screen.queryByRole( 'menuitem', { name: 'Tools' } ) ).not.toBeInTheDocument();
+		}
+	);
 	it( 'stops only other running sites', async () => {
 		const { open, connector } = setup();
 		await open();

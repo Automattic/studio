@@ -2,6 +2,7 @@ import {
 	AI_PROVIDER_IDS,
 	ConnectError,
 	DEFAULT_PROVIDER_ID,
+	generatesImages,
 	getConnectMethod,
 	getProvider,
 	normalizeProviderId,
@@ -9,17 +10,24 @@ import {
 	toStoredProviderId,
 	type AccountDetails,
 	type AiProviderId,
+	type CatalogModel,
 	type ProviderConfigs,
 	type ProviderId,
 	type ProviderServices,
 } from '@studio/providers';
+import { readConfig, updateConfig } from './config/store';
 import {
-	readAiFields,
+	readFreshProviderConfig,
 	readProviderConfig,
-	updateAiFields,
+	readSelectedProvider,
 	writeProviderConfig,
+	writeSelectedProvider,
 } from './provider-config';
-import { receiveRedirect } from './provider-connect';
+import {
+	assertProviderConnectAttempt,
+	cancelProviderConnect,
+	receiveRedirect,
+} from './provider-connect';
 
 // A provider's account as surfaces show it; never the credential itself.
 export type ProviderAccount = { connected: false } | ( { connected: true } & AccountDetails );
@@ -28,42 +36,59 @@ export interface AiSettings {
 	// The chat provider new conversations use.
 	provider: AiProviderId;
 	accounts: Record< ProviderId, ProviderAccount >;
+	// The connected providers that generate images, and the one picked; null picks automatically.
+	imageProviders: AiProviderId[];
+	imageProvider: AiProviderId | null;
 }
 
 /** The saved chat provider, or undefined when none was ever chosen. */
 export async function readSelectedAiProvider(): Promise< AiProviderId | undefined > {
-	const { aiProvider } = await readAiFields();
+	const aiProvider = await readSelectedProvider();
 	return aiProvider === undefined ? undefined : normalizeProviderId( aiProvider, AI_PROVIDER_IDS );
 }
 
 // What surfaces show of the provider's account, from its config.
 export function describeAccount( id: ProviderId, config: unknown ): ProviderAccount {
-	const { describe } = getProvider( id ).account as {
-		describe: ( config: unknown ) => AccountDetails;
-	};
-	return config === undefined ? { connected: false } : { connected: true, ...describe( config ) };
+	const account = getProvider( id ).account as
+		| { describe: ( config: unknown ) => AccountDetails }
+		| undefined;
+	return config === undefined || ! account
+		? { connected: false }
+		: { connected: true, ...account.describe( config ) };
 }
 
-async function readAccount( id: ProviderId ): Promise< ProviderAccount > {
-	return describeAccount( id, await readProviderConfig( id ) );
+/** The provider picked for image generation, or undefined to pick it automatically. */
+export async function readSelectedImageProvider(): Promise< AiProviderId | undefined > {
+	const { selectedImage } = ( await readConfig() ).providers;
+	return selectedImage === undefined
+		? undefined
+		: normalizeProviderId( selectedImage, AI_PROVIDER_IDS );
 }
 
 export async function readAiSettings(): Promise< AiSettings > {
-	const [ provider, ...accounts ] = await Promise.all( [
+	const [ provider, imageProvider, configs ] = await Promise.all( [
 		readSelectedAiProvider(),
-		...PROVIDER_IDS.map( readAccount ),
+		readSelectedImageProvider(),
+		Promise.all( PROVIDER_IDS.map( ( id ) => readProviderConfig( id ) ) ),
 	] );
+	const imageProviders = AI_PROVIDER_IDS.filter( ( id ) => {
+		const config = configs[ PROVIDER_IDS.indexOf( id ) ];
+		return config !== undefined && generatesImages( id, config );
+	} );
 	return {
 		provider: provider ?? DEFAULT_PROVIDER_ID,
 		accounts: Object.fromEntries(
-			PROVIDER_IDS.map( ( id, index ) => [ id, accounts[ index ] ] )
+			PROVIDER_IDS.map( ( id, index ) => [ id, describeAccount( id, configs[ index ] ) ] )
 		) as AiSettings[ 'accounts' ],
+		imageProviders,
+		// A picked provider that can no longer generate images falls back to automatic.
+		imageProvider: imageProvider && imageProviders.includes( imageProvider ) ? imageProvider : null,
 	};
 }
 
 /** Persists the provider without validation — for flows that already ran it. */
 export async function persistSelectedAiProvider( provider: AiProviderId ): Promise< void > {
-	await updateAiFields( { aiProvider: toStoredProviderId( provider ) } );
+	await writeSelectedProvider( toStoredProviderId( provider ) );
 }
 
 /**
@@ -78,14 +103,30 @@ export async function connectProvider< Config >(
 	input: Record< string, string >,
 	options: { pasteUrl?: () => Promise< string > } = {}
 ): Promise< AiSettings > {
-	const { id } = services;
-	const config = await services.account.connect(
-		method,
-		getConnectMethod( id, method ).kind === 'loopback'
-			? await receiveRedirect( id, input, options.pasteUrl )
-			: input
-	);
-	await writeProviderConfig( id, config as ProviderConfigs[ ProviderId ] );
+	const { id, account } = services;
+	if ( ! account ) {
+		throw new Error( `${ id } has no account to connect` );
+	}
+	const { attemptId } = input;
+	if ( getConnectMethod( id, method ).kind === 'form' ) {
+		cancelProviderConnect( id );
+	}
+	if ( attemptId ) assertProviderConnectAttempt( id, attemptId );
+	try {
+		const config = await account.connect(
+			method,
+			getConnectMethod( id, method ).kind === 'loopback'
+				? await receiveRedirect( id, input, options.pasteUrl )
+				: input
+		);
+		await writeProviderConfig(
+			id,
+			config as ProviderConfigs[ ProviderId ],
+			attemptId ? () => assertProviderConnectAttempt( id, attemptId ) : undefined
+		);
+	} finally {
+		if ( attemptId ) cancelProviderConnect( id, attemptId );
+	}
 	// A chat provider becomes the default only when the current default can't be used, so
 	// connecting another provider never takes over from a connected WordPress.com.
 	const aiProvider = normalizeProviderId( id, AI_PROVIDER_IDS );
@@ -104,15 +145,45 @@ export async function disconnectProvider< Config >(
 	services: ProviderServices< Config >
 ): Promise< AiSettings > {
 	const { id } = services;
+	cancelProviderConnect( id );
 	const config = await readProviderConfig( id );
 	if ( config ) {
 		// Best-effort: disconnecting offline still forgets the account here.
-		await services.account.disconnect?.( config as Config ).catch( () => undefined );
+		await services.account?.disconnect?.( config as never ).catch( () => undefined );
 	}
 	await writeProviderConfig( id, undefined );
 	if ( ( await readSelectedAiProvider() ) === id ) {
 		await persistSelectedAiProvider( DEFAULT_PROVIDER_ID );
 	}
+	return readAiSettings();
+}
+
+// The catalog the account's owner picks the provider's models from (`Provider.ai.catalog`).
+export async function listProviderModels< Config >(
+	services: ProviderServices< Config >
+): Promise< CatalogModel[] > {
+	const listModels = services.ai?.listModels;
+	if ( ! listModels ) {
+		throw new Error( `${ getProvider( services.id ).label } has no models to pick from.` );
+	}
+	return listModels( await readFreshProviderConfig( services ) );
+}
+
+// Offers these models of the provider's catalog, as `listProviderModels` returned them.
+export async function selectProviderModels< Config >(
+	services: ProviderServices< Config >,
+	models: CatalogModel[]
+): Promise< AiSettings > {
+	const { id } = services;
+	const config = await readFreshProviderConfig( services );
+	const selectModels = services.ai?.selectModels;
+	if ( ! config || ! selectModels ) {
+		throw new ConnectError( `Connect ${ getProvider( id ).label } first.` );
+	}
+	await writeProviderConfig(
+		id,
+		( await selectModels( config, models ) ) as ProviderConfigs[ ProviderId ]
+	);
 	return readAiSettings();
 }
 
@@ -125,5 +196,16 @@ export async function setAiProvider( provider: AiProviderId ): Promise< AiSettin
 		throw new ConnectError( `Connect ${ getProvider( provider ).label } first.` );
 	}
 	await persistSelectedAiProvider( provider );
+	return readAiSettings();
+}
+
+/** Picks the provider that generates images, or null to pick it automatically. */
+export async function setImageProvider( provider: AiProviderId | null ): Promise< AiSettings > {
+	if ( provider && ! ( await readAiSettings() ).imageProviders.includes( provider ) ) {
+		throw new ConnectError( `${ getProvider( provider ).label } can't generate images here.` );
+	}
+	await updateConfig( ( { providers } ) => {
+		providers.selectedImage = provider ? toStoredProviderId( provider ) : undefined;
+	} );
 	return readAiSettings();
 }

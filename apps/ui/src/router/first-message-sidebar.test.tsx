@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
@@ -37,7 +38,7 @@ describe( 'First message in the sidebar', () => {
 			return createSession( siteId );
 		} );
 		connector.continueSession.mockImplementationOnce( () => startup.promise );
-		fireEvent.change( await composer(), { target: { value: 'Build a gallery' } } );
+		setComposerText( await composer(), 'Build a gallery' );
 		expect(
 			sidebar().queryByRole( 'button', { name: 'Build a gallery' } )
 		).not.toBeInTheDocument();
@@ -61,13 +62,87 @@ describe( 'First message in the sidebar', () => {
 		);
 	} );
 
+	it( 'keeps the new chat visible while the saved first message catches up', async () => {
+		const { connector, history, queryClient } = setup();
+		const startup = deferred< { runId: string } >();
+		connector.continueSession.mockImplementationOnce( () => startup.promise );
+		setComposerText( await composer(), 'Build a gallery' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		expect( await sidebar().findByRole( 'button', { name: 'Build a gallery' } ) ).toBeVisible();
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		const staleList = deferred< Awaited< ReturnType< typeof connector.getSessions > > >();
+		connector.getSessions.mockImplementationOnce( () => staleList.promise );
+		const staleRefresh = queryClient.invalidateQueries( { queryKey: [ 'sessions' ], exact: true } );
+		await act( async () => startup.resolve( { runId: 'gallery-run' } ) );
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		await act( async () => {
+			staleList.resolve( [] );
+			await staleRefresh;
+		} );
+		expect( sidebar().getAllByRole( 'button', { name: /Build a gallery/ } ) ).toHaveLength( 1 );
+
+		// The session exists, but the agent has not saved the first prompt yet.
+		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ], exact: true } ) );
+		expect( sidebar().getAllByRole( 'button', { name: /Build a gallery/ } ) ).toHaveLength( 1 );
+
+		connector.state.sessions[ 0 ].summary = {
+			...connector.state.sessions[ 0 ].summary,
+			firstPrompt: 'Build a gallery',
+			title: 'Gallery plan',
+		};
+		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ], exact: true } ) );
+		expect( await sidebar().findAllByRole( 'button', { name: /Gallery plan/ } ) ).toHaveLength( 1 );
+	} );
+
+	it( 'removes the optimistic row if the run ends without saving the message', async () => {
+		const { connector, history } = setup();
+		connector.continueSession.mockResolvedValueOnce( { runId: 'gallery-run' } );
+		setComposerText( await composer(), 'Build a gallery' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		expect( await sidebar().findByRole( 'button', { name: /Build a gallery/ } ) ).toBeVisible();
+		act( () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId: connector.state.sessions[ 0 ].summary.id,
+				runId: 'gallery-run',
+				event: {
+					type: 'run.exited',
+					timestamp: new Date().toISOString(),
+					status: 'error',
+					code: 1,
+				},
+			} )
+		);
+		await waitFor( () => {
+			expect(
+				sidebar().queryByRole( 'button', { name: /Build a gallery/ } )
+			).not.toBeInTheDocument();
+		} );
+	} );
+
+	it( 'does not retain a chat removed after it appeared', async () => {
+		const { connector, history, queryClient } = setup();
+		connector.continueSession.mockResolvedValueOnce( { runId: 'gallery-run' } );
+		setComposerText( await composer(), 'Build a gallery' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		expect( await sidebar().findByRole( 'button', { name: /Build a gallery/ } ) ).toBeVisible();
+		connector.state.sessions = [];
+		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ], exact: true } ) );
+		await waitFor( () => {
+			expect(
+				sidebar().queryByRole( 'button', { name: /Build a gallery/ } )
+			).not.toBeInTheDocument();
+		} );
+	} );
+
 	it.each( [ 'createSession', 'setSessionProvider', 'continueSession' ] as const )(
 		'removes the temporary row and restores the message when %s fails',
 		async ( operation ) => {
 			const { connector, history } = setup();
 			const failure = deferred< never >();
 			connector[ operation ].mockImplementationOnce( () => failure.promise );
-			fireEvent.change( await composer(), { target: { value: 'Keep my message' } } );
+			setComposerText( await composer(), 'Keep my message' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 			expect( await sidebar().findByRole( 'button', { name: 'Keep my message' } ) ).toBeVisible();
 			await waitFor( () => expect( connector[ operation ] ).toHaveBeenCalledOnce() );
@@ -77,7 +152,7 @@ describe( 'First message in the sidebar', () => {
 					sidebar().queryByRole( 'button', { name: 'Keep my message' } )
 				).not.toBeInTheDocument();
 			} );
-			expect( await composer() ).toHaveValue( 'Keep my message' );
+			expect( composerText( await composer() ) ).toBe( 'Keep my message' );
 			expect( history.location.pathname ).toBe( '/sites/one/new' );
 		}
 	);

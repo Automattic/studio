@@ -1,0 +1,144 @@
+import { Button as BaseButton } from '@base-ui/react/button';
+import { clsx } from 'clsx';
+import { Kbd } from '../kbd';
+import { Spinner } from '../spinner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
+import styles from './style.module.css';
+import type { ComponentProps, ReactNode } from 'react';
+
+export type ButtonVariant =
+	| 'neutral'
+	| 'accent'
+	| 'outline'
+	| 'segmented'
+	| 'muted'
+	| 'ghost'
+	| 'accent-ghost'
+	| 'muted-ghost'
+	| 'destructive'
+	| 'inline-link'
+	| 'inline-text'
+	| 'inline-accent'
+	| 'unstyled';
+
+export type ButtonProps = ComponentProps< typeof BaseButton > & {
+	variant?: ButtonVariant;
+	size?: 'xl' | 'inline';
+	shape?: 'round';
+	layout?: 'row' | 'inline';
+	disabledAppearance?: 'icon' | 'outline';
+	/** Whether an expanded or pressed ARIA state keeps the button highlighted. */
+	highlightOnToggle?: boolean;
+	/** Uses a destructive foreground on hover, press, and keyboard focus. */
+	destructive?: boolean;
+	/** Disables the button and leads its label with a spinner. */
+	loading?: boolean;
+	/** Replaces the visible label with a centered spinner while preserving its width. */
+	loadingMode?: 'leading' | 'replace';
+	/** The spinner's accessible label while `loading`. */
+	loadingAnnouncement?: string;
+};
+
+export function Button( {
+	variant = 'outline',
+	size,
+	shape,
+	layout,
+	disabledAppearance,
+	highlightOnToggle = true,
+	destructive = false,
+	loading = false,
+	loadingMode = 'leading',
+	loadingAnnouncement,
+	disabled,
+	focusableWhenDisabled,
+	className,
+	children,
+	...props
+}: ButtonProps ) {
+	return (
+		<BaseButton
+			data-slot="button"
+			data-variant={ variant }
+			data-size={ size }
+			data-shape={ shape }
+			data-layout={ layout }
+			data-disabled-appearance={ disabledAppearance }
+			data-toggle-highlight={ highlightOnToggle ? undefined : 'false' }
+			data-destructive={ destructive || undefined }
+			data-loading-mode={ loadingMode === 'replace' ? loadingMode : undefined }
+			aria-busy={ loading || undefined }
+			disabled={ disabled || loading }
+			focusableWhenDisabled={ loading || focusableWhenDisabled }
+			className={ clsx( styles.button, className ) }
+			{ ...props }
+		>
+			{ loading && (
+				<Spinner
+					aria-hidden={ ! loadingAnnouncement || undefined }
+					aria-label={ loadingAnnouncement }
+				/>
+			) }
+			{ loadingMode === 'replace' ? (
+				<span className={ styles.loadingLabel }>{ children }</span>
+			) : (
+				children
+			) }
+		</BaseButton>
+	);
+}
+
+type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
+
+type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
+	size?: 'compact';
+	icon: ReactNode;
+	/** The accessible name, also shown in the tooltip. */
+	label: string;
+	shortcut?: Shortcut;
+	tooltip?: boolean;
+	tooltipLabel?: string;
+	tooltipSideOffset?: ComponentProps< typeof TooltipContent >[ 'sideOffset' ];
+	tooltipSide?: ComponentProps< typeof TooltipContent >[ 'side' ];
+};
+
+/** An icon-only Button, named by a tooltip. */
+export function IconButton( {
+	icon,
+	label,
+	shortcut,
+	tooltip = true,
+	tooltipLabel = label,
+	tooltipSide = 'top',
+	tooltipSideOffset,
+	variant = 'ghost',
+	size,
+	children,
+	...props
+}: IconButtonProps ) {
+	const button = (
+		<Button
+			variant={ variant }
+			data-icon-button={ size ?? '' }
+			aria-label={ label }
+			aria-keyshortcuts={ shortcut?.ariaKeyShortcut }
+			focusableWhenDisabled
+			{ ...props }
+		>
+			{ icon }
+			{ children }
+		</Button>
+	);
+	if ( ! tooltip ) {
+		return button;
+	}
+	return (
+		<Tooltip>
+			<TooltipTrigger render={ button } />
+			<TooltipContent side={ tooltipSide } sideOffset={ tooltipSideOffset }>
+				{ tooltipLabel }
+				{ shortcut && <Kbd>{ shortcut.displayShortcut }</Kbd> }
+			</TooltipContent>
+		</Tooltip>
+	);
+}

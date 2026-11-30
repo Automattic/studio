@@ -1,31 +1,58 @@
 # Agent Skills in WordPress Studio
 
-Agent Skills give your AI coding agent specialized knowledge about WordPress development. WordPress Studio bundles a set of skills you can install into your sites so agents like Claude Code or Cursor pick them up automatically.
+Agent Skills give your AI coding agent specialized knowledge about WordPress development. WordPress Studio bundles skills you can install into your sites.
 
-## [What are Agent Skills?](#0-what-are-agent-skills-)
+An Agent Skill is a `SKILL.md` file that tells an agent how to approach one area of WordPress development. Agents like Claude Code and Cursor read the skills installed in a site and follow them before they start work. You can install skills in every site at once, or only in one site.
 
-An Agent Skill is a `SKILL.md` file that tells the agent how to approach a specific area of WordPress development. When a skill is installed in a site, the agent reads it and applies the guidance it contains before starting work.
+**Applies to:** every local site, in the WordPress Studio app. You don’t need a WordPress.com account.
 
-You can use skills to help agents handle tasks like:
+## What Agent Skills do
 
--   Building a custom block with the correct `block.json` structure
--   Creating a plugin that follows WordPress coding standards and security practices
--   Working with REST API routes and authentication
+<span id="what-are-agent-skills"></span>A skill helps an agent handle a task the way an experienced WordPress developer would. For example, skills help agents:
 
-## [Available skills in WordPress Studio](#1-available-skills-in-studio)
+- Build a custom block with the correct `block.json` structure
+- Create a plugin that follows WordPress coding standards and security practices
+- Work with REST API routes and authentication
 
-WordPress Studio ships with the following built-in skills:
+## Skills that come with WordPress Studio
 
--   **WordPress Studio CLI**: WordPress development workflows using WordPress Studio CLI
--   **Plugin Development**: Hooks, settings API, security, and packaging
--   **Block Development**: `Block.json`, attributes, rendering, and deprecations
--   **Block Themes**: Theme.json, templates, patterns, and style variations
--   **REST API** — Routes, endpoints, schema, and authentication
--   **WP-CLI & Ops** — CLI commands, automation, and search-replace
+<span id="available-skills-in-wordpress-studio"></span>WordPress Studio includes these skills. The folder name each one installs into is in parentheses.
 
-## [Where skills are stored](#2-where-skills-are-stored)
+| Skill | Folder | What it covers |
+| --- | --- | --- |
+| **Studio CLI** | `studio-cli` | WordPress development workflows that use the WordPress Studio CLI |
+| **Plugin Development** | `wp-plugin-development` | Hooks, settings API, security, and packaging |
+| **Block Development** | `wp-block-development` | `block.json`, attributes, rendering, and deprecations |
+| **Block Themes** | `wp-block-themes` | `theme.json`, templates, patterns, and style variations |
+| **REST API** | `wp-rest-api` | Routes, endpoints, schema, and authentication |
+| **WP-CLI & Ops** | `wp-wpcli-and-ops` | CLI commands, automation, and search-replace |
 
-When a skill is installed, WordPress Studio copies it into the site directory, under `.agents/skills/<skill-id>`:
+## Install skills in every site
+
+<span id="installing-and-removing-skills-in-wordpress-studio"></span>Skills you install from **Settings → Skills** go into every existing site right away, and into every new site you create.
+
+1.  Open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
+2.  Select the **Skills** page.
+3.  Turn on **WordPress skills** to install every skill, or turn on the switch next to each skill you want.
+
+To remove a skill from every site, turn off its switch.
+
+![The Skills page of WordPress Studio Settings, with the WordPress skills option to turn on skills for existing and new sites, and a Manage skills for this site link.](../../../screenshots/images/settings-skills.webp)
+
+## Manage skills for one site
+
+Changes you make for one site apply only to that site.
+
+1.  Choose **Settings** from the site menu, or click **Manage skills for this site** on the **Skills** page of **Settings**.
+2.  Select the site’s **Skills** page.
+3.  Turn **WordPress skills** on or off for the site.
+4.  To open or remove one skill, click **Actions** (**⋯**) next to it and choose **Open in**, **Open on GitHub**, or **Uninstall**.
+
+Turning skills off for a site keeps their files and any edits you made to them.
+
+## Where skills are stored
+
+WordPress Studio copies each installed skill into `.agents/skills/<skill-folder>` in the site’s folder. It also creates a link to each skill in `.claude/skills/`, so Claude Code finds it. This example shows a site with all six skills installed and the Claude Code link for `studio-cli`:
 
 ```text
 my-site/
@@ -35,30 +62,22 @@ my-site/
 │       │   └── SKILL.md
 │       ├── wp-block-development/
 │       ├── wp-block-themes/
+│       ├── wp-plugin-development/
 │       ├── wp-rest-api/
 │       └── wp-wpcli-and-ops/
 ├── .claude/
-│   └── skills/          → .agents/skills/
+│   └── skills/
+│       └── studio-cli → ../../.agents/skills/studio-cli
 ├── wp-admin/
 ├── wp-content/
 ├── wp-includes/
 └── wp-config.php
 ```
 
-For agents that use Claude’s directory layout, WordPress Studio also creates a symlink at `.claude/skills/<skill-id>` pointing to the same location. No additional configuration is needed for Claude Code to pick up the skill.
+You can edit a skill’s `SKILL.md` to change how agents work on that site.
 
-## [Installing and removing skills in WordPress Studio](#3-installing-and-removing-skills-in-studio)
+## Related
 
-There are two ways to manage skills in WordPress Studio – globally and per site.
-
-You can find the global settings for skills in **Settings → Skills**. Open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux), and select the **Skills** page.
-
-From that page you can:
-
--   Turn on **WordPress skills** to install every available skill at once
--   Turn on the toggle next to an individual skill to install it
--   Turn off the toggle next to an installed skill to uninstall it
-
-Installing or removing a skill applies to all existing sites immediately. Any new site you create will also receive the currently installed skills automatically.
-
-To manage skills for a single site, open that site’s settings (choose **Settings** from the site menu) and select the **Skills** page, or click **Manage skills for this site** in **Settings → Skills**. Turn **WordPress skills** on or off for the site, and use the menu next to each installed skill to open it or **Uninstall** it. Changes there apply only to that site, and turning skills off keeps their files and any edits you made to them.
+- [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/)
+- [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
+- [WordPress Studio sites](https://wordpress.studio/docs/sites/#site-settings)

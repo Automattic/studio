@@ -145,7 +145,7 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
-	onOpenBranch?: ( origin: { sessionId: string; entryId: string } ) => void;
+	onOpenBranch?: ( sessionId: string ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
@@ -185,10 +185,8 @@ export const Conversation = memo( function Conversation( {
 						<BranchMarker
 							key={ item.key }
 							title={ branchTitle }
-							href={ `/sessions/${ encodeURIComponent(
-								item.sessionId
-							) }?message=${ encodeURIComponent( item.entryId ) }` }
-							onOpen={ onOpenBranch ? () => onOpenBranch( item ) : undefined }
+							href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
+							onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
 						/>
 					);
 				case 'user-text':

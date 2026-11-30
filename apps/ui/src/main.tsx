@@ -21,6 +21,10 @@ initSentry();
 setErrorReporter( captureSentryException );
 
 async function bootstrap() {
+	if ( /mac/i.test( navigator.platform ) ) {
+		document.documentElement.dataset.nativeSidebar = '';
+	}
+
 	const connector = createIpcConnector();
 
 	const root = createRoot( document.getElementById( 'root' )!, { onCaughtError } );

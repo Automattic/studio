@@ -89,16 +89,33 @@
 }
 
 .replyContext {
+	--surface: inherit;
+
+	border: var( --border-width ) solid var( --border );
+	background-color: transparent;
 	max-width: none;
-	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
-	padding-inline-end: var( --space-8 );
+	margin: var( --composer-toolbar-inset ) var( --composer-toolbar-inset ) 0;
+	border-radius: max(
+		0px,
+		calc( var( --radius-composer ) - var( --hairline-width ) - var( --composer-toolbar-inset ) )
+	);
+	padding: 0;
+}
+.replyTrigger {
+	padding-inline: var( --space-2 ) var( --space-8 );
+	color: var( --muted-foreground );
 }
 .replyText {
+	color: var( --muted-foreground );
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	flex: 1;
 	min-width: 0;
 }
 .replyRemove {
+	border-radius: var( --radius-full );
+	inset-inline-end: calc( var( --space-attachment-chip-remove-inset ) - var( --border-width ) );
+	inset-block-start: 50%;
+	translate: 0 -50%;
 	opacity: 1;
 	transform: none;
 	pointer-events: auto;

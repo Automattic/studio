@@ -1,8 +1,9 @@
-import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
 	AttachmentChip,
+	AttachmentChipTrigger,
 	AttachmentRemoveButton,
 	DropOverlay,
 	Button,
@@ -13,7 +14,7 @@ import {
 	Popover,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, PlayIcon, ReplyIcon } from '@studio/ds/icons';
+import { GlobeIcon, PlusIcon, PlayIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -93,6 +94,7 @@ interface ComposerProps {
 		}
 	) => Promise< void >;
 	onAnswer?: ( answer: string ) => void;
+	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
 	draftKey?: string;
@@ -149,6 +151,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		model,
 		onSend,
 		onAnswer,
+		onOpenReply,
 		onInterrupt,
 		sessionId,
 		draftKey = sessionId,
@@ -575,10 +578,30 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						: null }
 					{ reply ? (
 						<AttachmentChip className={ styles.replyContext }>
-							<ReplyIcon />
-							<span className={ styles.replyText } title={ getMessagePreview( reply.excerpt ) }>
-								<span>{ __( 'Replying to' ) }</span> { getMessagePreview( reply.excerpt ) }
-							</span>
+							<AttachmentChipTrigger
+								className={ styles.replyTrigger }
+								nativeButton={ false }
+								role="link"
+								render={
+									<a
+										href={ `/sessions/${ encodeURIComponent(
+											reply.sessionId
+										) }?message=${ encodeURIComponent( reply.entryId ) }` }
+									/>
+								}
+								onClick={ ( event ) => {
+									if (
+										onOpenReply &&
+										! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+									) {
+										event.preventDefault();
+										onOpenReply( reply );
+									}
+								} }
+								title={ getMessagePreview( reply.excerpt ) }
+							>
+								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
+							</AttachmentChipTrigger>
 							<AttachmentRemoveButton
 								className={ styles.replyRemove }
 								label={ __( 'Remove reply' ) }

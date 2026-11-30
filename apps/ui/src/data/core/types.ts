@@ -924,6 +924,8 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
+	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
+	reprintPull?: boolean;
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;

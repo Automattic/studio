@@ -3,6 +3,7 @@
  */
 import { BrowserWindow, IpcMainInvokeEvent, dialog, shell } from 'electron';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { getProviderServices } from '@studio/providers/services';
 import { vol } from 'memfs';
@@ -21,6 +22,7 @@ vi.mock( 'fs/promises', async () => {
 	return { default: fs.promises };
 } );
 vi.mock( '@studio/common/sites/site-path' );
+vi.mock( '@studio/common/lib/sync/reprint-pull', () => ( { isReprintPullEnabled: vi.fn() } ) );
 vi.mock( '@studio/common/lib/provider-config', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/provider-config') >() ),
 	readProviderConfig: vi.fn(),
@@ -42,15 +44,13 @@ const mockIpcMainInvokeEvent = {
 } as unknown as IpcMainInvokeEvent;
 
 describe( 'listAccountSites', () => {
-	afterEach( () => vi.unstubAllEnvs() );
-
 	it.each( [
-		{ flag: undefined, planRequired: true },
-		{ flag: '1', planRequired: false },
+		{ reprint: false, planRequired: true },
+		{ reprint: true, planRequired: false },
 	] )(
-		'requires a plan: $planRequired with Reprint flag $flag',
-		async ( { flag, planRequired } ) => {
-			vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', flag );
+		'requires a plan: $planRequired when Reprint pulls: $reprint',
+		async ( { reprint, planRequired } ) => {
+			vi.mocked( isReprintPullEnabled ).mockReturnValue( reprint );
 			vi.mocked( readProviderConfig ).mockResolvedValue( { token: 'test-token' } );
 			const { list } = getProviderServices( 'wpcom' ).sites!;
 			vi.mocked( list ).mockResolvedValue( [] );

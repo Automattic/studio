@@ -54,7 +54,7 @@ it( 'shows image notes without a redundant label and keeps actual element refere
 } );
 
 describe( 'Conversation copy buttons', () => {
-	it( 'copies any whole reply and the prompts the user sent', async () => {
+	it( 'copies the final consecutive reply and the prompts the user sent', async () => {
 		const { connector } = renderConversation(
 			loadedSession( [
 				promptEntry( 'Hello there' ),
@@ -65,13 +65,11 @@ describe( 'Conversation copy buttons', () => {
 
 		expect( screen.queryByRole( 'button', { name: /^Worked/ } ) ).not.toBeInTheDocument();
 		const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
-		expect( buttons ).toHaveLength( 3 );
+		expect( buttons ).toHaveLength( 2 );
 
 		fireEvent.click( buttons[ 0 ] );
 		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'Hello there' ) );
 		fireEvent.click( buttons[ 1 ] );
-		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'Earlier reply.' ) );
-		fireEvent.click( buttons[ 2 ] );
 		await waitFor( () =>
 			expect( connector.copyText ).toHaveBeenCalledWith( 'First part.\n\nSecond part.' )
 		);
@@ -542,3 +540,36 @@ it( 'does not offer a disclosure for a question with no work details', () => {
 	expect( screen.getByText( 'Which color?' ) ).toBeVisible();
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 } );
+
+it.each( [
+	{ following: 'none', expected: 'Earlier reply.' },
+	{ following: 'reply', expected: 'Latest reply.' },
+	{ following: 'working', expected: null },
+] )(
+	'keeps only the latest final agent action row visible with $following after it',
+	( { following, expected } ) => {
+		const entries = [
+			promptEntry( 'Hello' ),
+			assistantTextEntry( 'Earlier reply.' ),
+			turnClosedEntry( 'success' ),
+		];
+		if ( following === 'reply' )
+			entries.push(
+				promptEntry( 'Continue' ),
+				assistantTextEntry( 'Latest reply.' ),
+				turnClosedEntry( 'success' )
+			);
+		if ( following === 'working' )
+			entries.push(
+				promptEntry( 'Continue' ),
+				assistantToolCallEntry( 'Read', { path: 'theme.json' } )
+			);
+		const view = renderConversation( loadedSession( entries ), {
+			isRunning: following === 'working',
+			startedAt: Date.now(),
+		} );
+		const visible = view.container.querySelectorAll( '[data-actions-visible]' );
+		expect( visible ).toHaveLength( expected ? 1 : 0 );
+		if ( expected ) expect( visible[ 0 ] ).toHaveTextContent( expected );
+	}
+);

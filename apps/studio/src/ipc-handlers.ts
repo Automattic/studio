@@ -268,6 +268,7 @@ export {
 	listAiProviderModels,
 	selectAiProviderModels,
 	startProviderConnect,
+	cancelProviderConnect,
 	saveGlobalAgentInstructions,
 	saveOnboardingHints,
 	saveWapuuScore,

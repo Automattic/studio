@@ -1,3 +1,4 @@
+import { loadDesignFrame } from '@/test/design-frame';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -1210,6 +1211,7 @@ it( 'reopens a batched design note in its existing tab without scrolling', async
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
 	await waitFor( () => expect( selectedTab() ).toHaveFocus() );
+	await loadDesignFrame();
 	let id = '';
 	act( () => {
 		setAnnotating( 'one', true );
@@ -1255,14 +1257,15 @@ it( 'opens a WordPress style board without DESIGN.md and reloads saved style cha
 	await act( () => queryClient.invalidateQueries( { queryKey: [ 'site-design', 'one' ] } ) );
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
-	expect( await screen.findByRole( 'heading', { name: 'Color' } ) ).toBeVisible();
-	expect( screen.getByText( '#123456' ) ).toBeVisible();
+	const boardQueries = await loadDesignFrame();
+	expect( await boardQueries.findByRole( 'heading', { name: 'Color' } ) ).toBeVisible();
+	expect( boardQueries.getByText( '#123456' ) ).toBeVisible();
 	expect( screen.queryByText( /DESIGN.md/ ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeEnabled();
 	connector.getSiteDesign.mockResolvedValue( board( '#654321' ) );
 	await user.click( screen.getByRole( 'button', { name: 'Reload' } ) );
-	expect( await screen.findByText( '#654321' ) ).toBeVisible();
-	expect( screen.queryByText( '#123456' ) ).not.toBeInTheDocument();
+	expect( await boardQueries.findByText( '#654321' ) ).toBeVisible();
+	expect( boardQueries.queryByText( '#123456' ) ).not.toBeInTheDocument();
 } );
 
 it.each( [ 'Database', 'Email log' ] )(

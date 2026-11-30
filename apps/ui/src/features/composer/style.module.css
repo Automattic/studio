@@ -145,6 +145,7 @@
 	background: transparent;
 	color: var( --accent-text );
 	font: inherit;
+	font-weight: 500;
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }

@@ -10,7 +10,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { getProviderIntent } from '@/data/account-analytics';
 import { useConnector } from '@/data/core';
 import {
@@ -25,6 +25,7 @@ import { LearnMoreLink } from '@/features/onboarding';
 import { ProviderLogo } from './provider-logo';
 import { ProviderModels } from './provider-models';
 import { connectedBadge, SettingsGroup, SettingsRow } from './rows';
+import { ProviderSignInContext } from '../settings-dialog/context';
 import styles from './style.module.css';
 
 export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boolean ) {
@@ -44,6 +45,7 @@ export function ProviderRow( {
 	provider: ProviderId;
 	methods: ConnectMethod[];
 } ) {
+	const openSignIn = useContext( ProviderSignInContext );
 	const settings = useAiSettings();
 	const connect = useConnectProvider( provider );
 	const disconnect = useDisconnectProvider( provider );
@@ -73,7 +75,7 @@ export function ProviderRow( {
 			return;
 		}
 		closeForm();
-		connect.mutate( { method: method.id } );
+		openSignIn( provider, method.id );
 	};
 	const save = async () => {
 		await connect.mutateAsync( { method: formMethod!.id, input: values } );

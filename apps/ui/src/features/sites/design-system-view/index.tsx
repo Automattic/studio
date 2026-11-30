@@ -9,11 +9,11 @@ import {
 	type Style,
 } from '@studio/design-md';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { useDesignAnnotations, type DesignAnnotationProps } from './annotations';
+import { DesignAnnotationFrame, designTarget, type DesignAnnotationProps } from './annotations';
 import { DriftPanel } from './drift-panel';
 import styles from './style.module.css';
 import type { SiteDesign } from '@/data/core';
@@ -64,8 +64,7 @@ export function DesignSystemView( {
 	onRetry,
 	retrying,
 	onReadyChange,
-	onAnnotationPick,
-	onAnnotationAnchor,
+	...inspector
 }: {
 	siteId: string;
 	siteDesign: SiteDesign | null;
@@ -92,21 +91,6 @@ export function DesignSystemView( {
 			return { error: error instanceof Error ? error.message : String( error ) };
 		}
 	}, [ siteDesign ] );
-	const [ root, setRoot ] = useState< HTMLDivElement | null >( null );
-	const attachRoot = useCallback(
-		( element: HTMLDivElement | null ) => {
-			setRoot( element );
-			onReadyChange?.( !! element );
-		},
-		[ onReadyChange ]
-	);
-	const annotate = useDesignAnnotations( {
-		siteId,
-		root,
-		path: siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH,
-		onAnnotationPick,
-		onAnnotationAnchor,
-	} );
 
 	if ( error || ( view && 'error' in view ) ) {
 		return (
@@ -162,25 +146,23 @@ export function DesignSystemView( {
 				className={ styles.tile }
 				data-background={ value === sheet.background || undefined }
 				style={ { backgroundColor: value, color: sheet.ink( value ) } }
-				{ ...annotate.target( `colors.${ color }`, name, value, `colors.${ color }` ) }
+				{ ...designTarget( `colors.${ color }`, name, value, `colors.${ color }` ) }
 			>
 				<span className={ styles.tileHex }>{ value }</span>
 				<span className={ styles.tileName }>{ name }</span>
-				{ annotate.marker( `colors.${ color }` ) }
 			</div>
 		);
 	};
 	const specimen = ( style: Style ) => (
 		<figure
 			className={ styles.specimen }
-			{ ...annotate.target(
+			{ ...designTarget(
 				styleToken( style ),
 				titleCase( styleToken( style ).slice( 'typography.'.length ) ),
 				styleSpecs( style ),
 				styleToken( style )
 			) }
 		>
-			{ annotate.marker( styleToken( style ) ) }
 			<div className={ styles.aa } style={ fontStyle( style ) }>
 				Aa
 			</div>
@@ -190,30 +172,23 @@ export function DesignSystemView( {
 		</figure>
 	);
 
-	return (
-		<div
-			ref={ attachRoot }
-			className={ annotate.isPicking ? `${ styles.root } ${ styles.picking }` : styles.root }
-			style={ rootStyle }
-			onClickCapture={ annotate.onClickCapture }
-		>
-			{ fontsUrl ? <link rel="stylesheet" href={ fontsUrl } precedence="default" /> : null }
+	const board = (
+		<div className={ styles.root } style={ rootStyle }>
 			<header className={ styles.header }>
 				<p className={ styles.eyebrow }>{ __( 'Design System' ) }</p>
 				{ tokens.name ? (
 					<h1
 						className={ styles.title }
 						style={ fontStyle( sheet.display ) }
-						{ ...annotate.target( 'name', __( 'Site name' ), String( tokens.name ), 'name' ) }
+						{ ...designTarget( 'name', __( 'Site name' ), String( tokens.name ), 'name' ) }
 					>
 						{ String( tokens.name ) }
-						{ annotate.marker( 'name' ) }
 					</h1>
 				) : null }
 				{ tokens.description ? (
 					<p
 						className={ styles.description }
-						{ ...annotate.target(
+						{ ...designTarget(
 							'description',
 							__( 'Tagline' ),
 							String( tokens.description ),
@@ -221,7 +196,6 @@ export function DesignSystemView( {
 						) }
 					>
 						{ String( tokens.description ) }
-						{ annotate.marker( 'description' ) }
 					</p>
 				) : null }
 				{ drift ? <DriftPanel siteId={ siteId } drift={ drift } /> : null }
@@ -256,14 +230,13 @@ export function DesignSystemView( {
 							<div
 								key={ name }
 								className={ styles.scaleRow }
-								{ ...annotate.target(
+								{ ...designTarget(
 									`typography.${ name }`,
 									titleCase( name ),
 									styleSpecs( style ),
 									`typography.${ name }`
 								) }
 							>
-								{ annotate.marker( `typography.${ name }` ) }
 								<div className={ styles.scaleMeta }>
 									<span className={ styles.scaleName }>{ titleCase( name ) }</span>
 									<span className={ styles.scaleSpecs }>{ styleSpecs( style ) }</span>
@@ -303,7 +276,7 @@ export function DesignSystemView( {
 										borderRadius: dimension( sheet.button.rounded ),
 										padding: dimension( sheet.button.padding ),
 									} }
-									{ ...annotate.target(
+									{ ...designTarget(
 										'components.button-primary',
 										__( 'Primary button' ),
 										undefined,
@@ -311,7 +284,6 @@ export function DesignSystemView( {
 									) }
 								>
 									{ __( 'Button' ) }
-									{ annotate.marker( 'components.button-primary' ) }
 								</span>
 								<span
 									className={ styles.button }
@@ -321,43 +293,37 @@ export function DesignSystemView( {
 										borderRadius: dimension( sheet.button.rounded ),
 										padding: dimension( sheet.button.padding ),
 									} }
-									{ ...annotate.target( 'button-secondary', __( 'Secondary button' ) ) }
+									{ ...designTarget( 'button-secondary', __( 'Secondary button' ) ) }
 								>
 									{ __( 'Button' ) }
-									{ annotate.marker( 'button-secondary' ) }
 								</span>
-								<span className={ styles.link } { ...annotate.target( 'link', __( 'Link' ) ) }>
+								<span className={ styles.link } { ...designTarget( 'link', __( 'Link' ) ) }>
 									{ __( 'Link' ) }
-									{ annotate.marker( 'link' ) }
 								</span>
 							</div>
 							<div className={ styles.row }>
-								<span className={ styles.input } { ...annotate.target( 'input', __( 'Input' ) ) }>
+								<span className={ styles.input } { ...designTarget( 'input', __( 'Input' ) ) }>
 									{ __( 'Input' ) }
-									{ annotate.marker( 'input' ) }
 								</span>
 							</div>
 							<div className={ styles.row }>
 								<span
 									className={ styles.tag }
 									style={ fontStyle( sheet.label ) }
-									{ ...annotate.target( 'tag', __( 'Tag' ) ) }
+									{ ...designTarget( 'tag', __( 'Tag' ) ) }
 								>
 									{ __( 'Tag' ) }
-									{ annotate.marker( 'tag' ) }
 								</span>
 								<span
 									className={ `${ styles.tag } ${ styles.tagAccent }` }
 									style={ fontStyle( sheet.label ) }
-									{ ...annotate.target( 'tag-accent', __( 'Accent tag' ) ) }
+									{ ...designTarget( 'tag-accent', __( 'Accent tag' ) ) }
 								>
 									{ __( 'Tag' ) }
-									{ annotate.marker( 'tag-accent' ) }
 								</span>
 							</div>
 						</div>
-						<div className={ styles.card } { ...annotate.target( 'card', __( 'Card' ) ) }>
-							{ annotate.marker( 'card' ) }
+						<div className={ styles.card } { ...designTarget( 'card', __( 'Card' ) ) }>
 							<span className={ styles.tag } style={ fontStyle( sheet.label ) }>
 								{ __( 'Card' ) }
 							</span>
@@ -376,7 +342,7 @@ export function DesignSystemView( {
 								<div
 									key={ name }
 									className={ styles.spacingRow }
-									{ ...annotate.target(
+									{ ...designTarget(
 										`spacing.${ name }`,
 										sprintf(
 											/* translators: %s: spacing step name, e.g. "md" */
@@ -387,7 +353,6 @@ export function DesignSystemView( {
 										`spacing.${ name }`
 									) }
 								>
-									{ annotate.marker( `spacing.${ name }` ) }
 									<span className={ styles.spacingName }>{ name }</span>
 									<span
 										className={ styles.spacingBar }
@@ -403,7 +368,7 @@ export function DesignSystemView( {
 									<figure
 										key={ name }
 										className={ styles.corner }
-										{ ...annotate.target(
+										{ ...designTarget(
 											`rounded.${ name }`,
 											sprintf(
 												/* translators: %s: corner radius name, e.g. "sm" */
@@ -414,7 +379,6 @@ export function DesignSystemView( {
 											`rounded.${ name }`
 										) }
 									>
-										{ annotate.marker( `rounded.${ name }` ) }
 										<div style={ { borderRadius: `min(${ dimension( value ) }, 32px)` } } />
 										<figcaption>
 											{ name } · { dimension( value ) }
@@ -434,7 +398,7 @@ export function DesignSystemView( {
 								<article
 									key={ section.title }
 									className={ styles.guideline }
-									{ ...annotate.target(
+									{ ...designTarget(
 										`guidelines.${ section.title }`,
 										sprintf(
 											/* translators: %s: DESIGN.md section title, e.g. "Voice" */
@@ -443,7 +407,6 @@ export function DesignSystemView( {
 										)
 									) }
 								>
-									{ annotate.marker( `guidelines.${ section.title }` ) }
 									<h3 style={ fontStyle( sheet.headline ) }>{ section.title }</h3>
 									<ReactMarkdown remarkPlugins={ [ remarkGfm ] }>{ section.body }</ReactMarkdown>
 								</article>
@@ -453,5 +416,16 @@ export function DesignSystemView( {
 				) : null }
 			</div>
 		</div>
+	);
+	return (
+		<DesignAnnotationFrame
+			siteId={ siteId }
+			path={ siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH }
+			fontsUrl={ fontsUrl }
+			onReadyChange={ onReadyChange }
+			{ ...inspector }
+		>
+			{ board }
+		</DesignAnnotationFrame>
 	);
 }

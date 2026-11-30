@@ -144,6 +144,7 @@ export function createIpcConnector(): Connector {
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
+			providerConnectCancellation: true,
 			localMachine: true,
 			globalSkills: true,
 			skillEditing: true,
@@ -754,6 +755,9 @@ export function createIpcConnector(): Connector {
 		},
 		async disconnectProvider( provider ): Promise< AiSettings > {
 			return unwrapIpcError( ipcApi.disconnectAiProvider( provider ) );
+		},
+		async cancelProviderConnect( provider, attemptId ) {
+			return unwrapIpcError( ipcApi.cancelProviderConnect( provider, attemptId ) );
 		},
 		async startProviderConnect( provider, method ) {
 			return unwrapIpcError( ipcApi.startProviderConnect( provider, method ) );

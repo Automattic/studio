@@ -112,7 +112,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
-import { startProviderConnect } from '@studio/common/lib/provider-connect';
+import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
 	isTracksEventName,
@@ -933,6 +933,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			);
 		} )
 	);
+
+	api.post( '/ai-settings/providers/:provider/cancel', ( req, res ) => {
+		const provider = readProviderParam( req, res );
+		if ( ! provider ) return;
+		const { attemptId } = req.body ?? {};
+		if ( typeof attemptId !== 'string' ) {
+			res.status( 400 ).json( { error: 'attemptId must be a string' } );
+			return;
+		}
+		cancelProviderConnect( provider, attemptId );
+		res.json( null );
+	} );
 
 	api.delete(
 		'/ai-settings/providers/:provider',

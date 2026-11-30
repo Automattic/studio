@@ -7,10 +7,21 @@ export const sidebarSectionsSchema = z.array(
 );
 
 export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
-	z.object( { type: z.literal( 'create' ), sectionId: id, name, siteId: id.optional() } ),
+	z.object( {
+		type: z.literal( 'create' ),
+		sectionId: id,
+		name,
+		siteId: id.optional(),
+		siteIds: z.array( id ).optional(),
+	} ),
 	z.object( { type: z.literal( 'rename' ), sectionId: id, name } ),
 	z.object( { type: z.literal( 'delete' ), sectionId: id } ),
 	z.object( { type: z.literal( 'moveSite' ), siteId: id, sectionId: id.optional() } ),
+	z.object( {
+		type: z.literal( 'moveSites' ),
+		siteIds: z.array( id ).min( 1 ),
+		sectionId: id.optional(),
+	} ),
 	z.object( { type: z.literal( 'reorder' ), sectionIds: z.array( id ) } ),
 ] );
 
@@ -41,10 +52,10 @@ export function applySidebarSectionChange(
 			if ( hasSidebarSectionName( sidebarSections, change.name ) ) {
 				throw new Error( 'A section with this name already exists.' );
 			}
-			return placeSite(
+			return placeSites(
 				[ ...sidebarSections, { id: change.sectionId, name: change.name, siteIds: [] } ],
 				sidebarPins,
-				change.siteId,
+				change.siteIds ?? ( change.siteId ? [ change.siteId ] : [] ),
 				change.sectionId
 			);
 		case 'rename':
@@ -63,13 +74,19 @@ export function applySidebarSectionChange(
 				sidebarPins,
 			};
 		case 'moveSite':
+		case 'moveSites':
 			if (
 				change.sectionId &&
 				! sidebarSections.some( ( section ) => section.id === change.sectionId )
 			) {
 				return { sidebarSections, sidebarPins };
 			}
-			return placeSite( sidebarSections, sidebarPins, change.siteId, change.sectionId );
+			return placeSites(
+				sidebarSections,
+				sidebarPins,
+				change.type === 'moveSite' ? [ change.siteId ] : change.siteIds,
+				change.sectionId
+			);
 		case 'reorder': {
 			const order = new Map(
 				change.sectionIds.map( ( sectionId, index ) => [ sectionId, index ] )
@@ -86,21 +103,23 @@ export function applySidebarSectionChange(
 	}
 }
 
-function placeSite(
+function placeSites(
 	sidebarSections: SidebarSection[],
 	sidebarPins: string[],
-	siteId: string | undefined,
+	siteIds: string[],
 	sectionId: string | undefined
 ) {
-	if ( ! siteId ) return { sidebarSections, sidebarPins };
+	if ( ! siteIds.length ) return { sidebarSections, sidebarPins };
+	const moved = new Set( siteIds );
+	const movedPins = new Set( siteIds.map( ( id ) => `site:${ id }` ) );
 	return {
 		sidebarSections: sidebarSections.map( ( section ) => ( {
 			...section,
 			siteIds:
 				section.id === sectionId
-					? [ ...new Set( [ ...section.siteIds, siteId ] ) ]
-					: section.siteIds.filter( ( member ) => member !== siteId ),
+					? [ ...new Set( [ ...section.siteIds, ...siteIds ] ) ]
+					: section.siteIds.filter( ( member ) => ! moved.has( member ) ),
 		} ) ),
-		sidebarPins: sidebarPins.filter( ( pin ) => pin !== `site:${ siteId }` ),
+		sidebarPins: sidebarPins.filter( ( pin ) => ! movedPins.has( pin ) ),
 	};
 }

@@ -29,20 +29,40 @@ import { __, sprintf } from '@wordpress/i18n';
 import { createContext, useContext, useId, useRef, useState } from 'react';
 import styles from './style.module.css';
 
-export type SectionEditor = { siteId?: string; section?: SidebarSection };
+export type SectionEditor = { siteIds?: string[]; section?: SidebarSection };
 export const SiteSectionContext = createContext<
 	| {
 			sections: SidebarSection[];
-			move: ( siteId: string, sectionId?: string ) => void;
-			create: ( siteId?: string ) => void;
+			move: ( siteIds: string[], sectionId?: string ) => void;
+			create: ( siteIds?: string[] ) => void;
 	  }
 	| undefined
 >( undefined );
 
-export function SiteSectionSubmenu( { siteId, pinned }: { siteId: string; pinned: boolean } ) {
+export function SiteSectionSubmenu( {
+	siteIds,
+	pinned,
+	onChoose,
+}: {
+	siteIds: string[];
+	pinned: boolean;
+	onChoose?: () => void;
+} ) {
 	const context = useContext( SiteSectionContext );
 	if ( ! context ) return null;
-	const current = context.sections.find( ( section ) => section.siteIds.includes( siteId ) );
+	const selected = new Set( siteIds );
+	const groups = context.sections.filter( ( section ) =>
+		section.siteIds.some( ( id ) => selected.has( id ) )
+	);
+	const current =
+		! pinned && groups.length === 1 && siteIds.every( ( id ) => groups[ 0 ].siteIds.includes( id ) )
+			? groups[ 0 ].id
+			: '';
+	const move = ( sectionId?: string ) => {
+		context.move( siteIds, sectionId );
+		onChoose?.();
+	};
+
 	return (
 		<Menu.SubmenuRoot>
 			<Menu.SubmenuTrigger>
@@ -50,17 +70,14 @@ export function SiteSectionSubmenu( { siteId, pinned }: { siteId: string; pinned
 				{ __( 'Section' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>
-				{ ( current || pinned ) && (
-					<Menu.Item onClick={ () => context.move( siteId ) }>
+				{ ( groups.length > 0 || pinned ) && (
+					<Menu.Item onClick={ () => move() }>
 						<GlobeIcon />
 						{ __( 'Move to Sites' ) }
 					</Menu.Item>
 				) }
 				{ context.sections.length > 0 && (
-					<Menu.RadioGroup
-						value={ pinned ? '' : current?.id ?? '' }
-						onValueChange={ ( id: string ) => context.move( siteId, id ) }
-					>
+					<Menu.RadioGroup value={ current } onValueChange={ move }>
 						{ context.sections.map( ( section ) => (
 							<Menu.RadioItem key={ section.id } value={ section.id }>
 								{ section.name }
@@ -69,7 +86,12 @@ export function SiteSectionSubmenu( { siteId, pinned }: { siteId: string; pinned
 					</Menu.RadioGroup>
 				) }
 				{ ( context.sections.length > 0 || pinned ) && <Menu.Separator /> }
-				<Menu.Item onClick={ () => context.create( siteId ) }>
+				<Menu.Item
+					onClick={ () => {
+						context.create( siteIds );
+						onChoose?.();
+					} }
+				>
 					<PlusIcon />
 					{ __( 'New section' ) }
 				</Menu.Item>

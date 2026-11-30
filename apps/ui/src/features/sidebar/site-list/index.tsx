@@ -324,9 +324,9 @@ export function SiteList( {
 				value={
 					customSections && {
 						sections: customSections,
-						move: ( siteId, sectionId ) =>
-							save( { sidebarSectionChange: { type: 'moveSite', siteId, sectionId } } ),
-						create: ( siteId ) => setEditor( { siteId } ),
+						move: ( siteIds, sectionId ) =>
+							save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
+						create: ( siteIds ) => setEditor( { siteIds } ),
 					}
 				}
 			>
@@ -489,7 +489,12 @@ export function SiteList( {
 							save( {
 								sidebarSectionChange: editor.section
 									? { type: 'rename', sectionId: editor.section.id, name }
-									: { type: 'create', sectionId: crypto.randomUUID(), name, siteId: editor.siteId },
+									: {
+											type: 'create',
+											sectionId: crypto.randomUUID(),
+											name,
+											siteIds: editor.siteIds,
+									  },
 							} );
 							setEditor( null );
 						} }

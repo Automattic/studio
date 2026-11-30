@@ -58,7 +58,7 @@ export function SiteRowMenu( {
 						closeMenu={ () => setMenuOpen( false ) }
 						actions={ actions }
 						inSidebar
-						sectionMenu={ <SiteSectionSubmenu siteId={ site.id } pinned={ actions.pinned } /> }
+						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }
 					/>
 				</Menu.ContextPopup>
 			) }

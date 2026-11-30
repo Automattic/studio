@@ -88,7 +88,7 @@ export async function downloadBlueprint( source: string ): Promise< Buffer > {
 		try {
 			if ( response.statusCode !== 200 ) {
 				throw new Error(
-					sprintf( __( 'Failed to fetch Blueprint: HTTP %d' ), response.statusCode )
+					sprintf( __( 'Failed to fetch Blueprint: HTTP %d' ), response.statusCode ?? 0 )
 				);
 			}
 			if ( Number( response.headers[ 'content-length' ] ) > MAX_DOWNLOAD_BYTES ) {

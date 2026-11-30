@@ -1,8 +1,15 @@
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { finished } from 'node:stream/promises';
+import { ZipArchive } from 'archiver';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { downloadBlueprint } from './download';
 import { openBlueprint } from './node';
+
+vi.mock( './download', () => ( { downloadBlueprint: vi.fn() } ) );
 
 // formwork/blueprint.json ({ "landingPage": "/formwork" }) and formwork/content.xml.
 const BUNDLE = Buffer.from(
@@ -27,12 +34,8 @@ afterEach( async () => {
 	await fs.rm( directory, { recursive: true, force: true } );
 } );
 
-function serve( body: Buffer | string, ok = true ) {
-	return vi.spyOn( globalThis, 'fetch' ).mockResolvedValue(
-		new Response( typeof body === 'string' ? body : new Uint8Array( body ), {
-			status: ok ? 200 : 404,
-		} )
-	);
+function serve( body: Buffer | string ) {
+	vi.mocked( downloadBlueprint ).mockResolvedValue( Buffer.from( body ) );
 }
 
 async function expectBundle( source: Parameters< typeof openBlueprint >[ 0 ] ) {
@@ -52,6 +55,34 @@ async function expectBundle( source: Parameters< typeof openBlueprint >[ 0 ] ) {
 }
 
 describe( 'openBlueprint', () => {
+	it.each( [ 'bytes', 'entries' ] )(
+		'rejects bundles exceeding the %s limit',
+		async ( limit ) => {
+			const zipPath = path.join( directory, 'oversized.zip' );
+			const archive = new ZipArchive( { zlib: { level: 9 } } );
+			const output = createWriteStream( zipPath );
+			const complete = finished( output );
+			archive.pipe( output );
+			archive.append( '{"landingPage":"/shop"}', { name: 'blueprint.json' } );
+			if ( limit === 'bytes' ) {
+				archive.append(
+					Readable.from(
+						( async function* () {
+							for ( let i = 0; i < 201; i++ ) yield Buffer.alloc( 1024 * 1024 );
+						} )()
+					),
+					{ name: 'content.xml' }
+				);
+			} else {
+				for ( let i = 0; i < 10000; i++ ) archive.append( '', { name: `files/${ i }` } );
+			}
+			await archive.finalize();
+			await complete;
+			await expect( openBlueprint( zipPath ) ).rejects.toThrow( 'This ZIP could not be read' );
+		},
+		30000
+	);
+
 	it( 'opens a .json file and a folder in place', async () => {
 		const filePath = path.join( directory, 'blueprint.json' );
 		await fs.writeFile( filePath, '{"landingPage":"/shop"}' );

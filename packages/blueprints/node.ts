@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
 import { promisify } from 'node:util';
 import { __, sprintf } from '@wordpress/i18n';
 import yauzl from 'yauzl';
+import { downloadBlueprint } from './download';
 import { fetchLibraryBlueprints, type LibraryBlueprint } from './library';
 import { validateBlueprint, type Blueprint } from './validate';
 
@@ -66,11 +68,7 @@ async function openLibraryBlueprint( entry: LibraryBlueprint ): Promise< OpenedB
 }
 
 async function openUrl( url: string ): Promise< OpenedBlueprint > {
-	const response = await fetch( url );
-	if ( ! response.ok ) {
-		throw new Error( sprintf( __( 'Failed to fetch Blueprint: HTTP %d' ), response.status ) );
-	}
-	const contents = Buffer.from( await response.arrayBuffer() );
+	const contents = await downloadBlueprint( url );
 	if ( isZip( contents ) ) {
 		return openZip( contents );
 	}
@@ -169,11 +167,30 @@ async function extractZip( contents: Buffer, directory: string ): Promise< void 
 		contents,
 		{ lazyEntries: true }
 	);
+	const maxBytes = 200 * 1024 * 1024;
+	const maxEntries = 10000;
+	if ( zip.entryCount > maxEntries ) {
+		zip.close();
+		throw new Error( 'Blueprint ZIP has too many entries.' );
+	}
+	let entries = 0;
+	let declaredBytes = 0;
+	let writtenBytes = 0;
 	const openReadStream = promisify( zip.openReadStream.bind( zip ) );
 	await new Promise< void >( ( resolve, reject ) => {
-		zip.on( 'error', reject );
+		const fail = ( error: Error ) => {
+			zip.close();
+			reject( error );
+		};
+		zip.on( 'error', fail );
 		zip.on( 'end', resolve );
 		zip.on( 'entry', ( entry: yauzl.Entry ) => {
+			entries++;
+			declaredBytes += entry.uncompressedSize;
+			if ( entries > maxEntries || declaredBytes > maxBytes ) {
+				fail( new Error( 'Blueprint ZIP is too large.' ) );
+				return;
+			}
 			if ( entry.fileName.endsWith( '/' ) ) {
 				zip.readEntry();
 				return;
@@ -182,8 +199,22 @@ async function extractZip( contents: Buffer, directory: string ): Promise< void 
 			fs.promises
 				.mkdir( path.dirname( target ), { recursive: true } )
 				.then( () => openReadStream( entry ) )
-				.then( ( stream ) => pipeline( stream, fs.createWriteStream( target ) ) )
-				.then( () => zip.readEntry(), reject );
+				.then( ( stream ) =>
+					pipeline(
+						stream,
+						new Transform( {
+							transform( chunk, _encoding, callback ) {
+								writtenBytes += chunk.length;
+								callback(
+									writtenBytes > maxBytes ? new Error( 'Blueprint ZIP is too large.' ) : null,
+									chunk
+								);
+							},
+						} ),
+						fs.createWriteStream( target )
+					)
+				)
+				.then( () => zip.readEntry(), fail );
 		} );
 		zip.readEntry();
 	} );

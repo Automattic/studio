@@ -1,35 +1,33 @@
 import { IconButton, Spinner } from '@studio/ds';
 import { PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import {
+	createContext,
+	useContext,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ReactNode,
+} from 'react';
 import { useInlineEndControlsInset } from '@/data/host/use-window-controls-inset';
 import { useIsSiteStarting, useIsSiteStopping, useStopSite } from '@/data/queries/use-sites';
 import { useSiteLifecycleState } from '@/data/use-site-lifecycle-state';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { PublishButton } from '@/features/site-delivery';
 import styles from './style.module.css';
-import { useSiteHeaderLayout, type SiteHeaderLayout } from './use-site-header-layout';
 import type { SiteDetails } from '@/data/core';
 
 interface SiteHeaderContextValue {
 	// The header the actions sit over: the panel's, or the chat's while the
 	// chat fills the workspace.
 	host: 'chat' | 'panel' | null;
-	layout: SiteHeaderLayout;
 	actionsWidth: number;
-	annotationSpace: HTMLElement | null;
-	attachAnnotationSpace: ( node: HTMLElement | null ) => void;
-	attachBrowserHeader: ( node: HTMLElement | null ) => void;
 	attachActions: ( node: HTMLElement | null ) => void;
 }
 
 const SiteHeaderContext = createContext< SiteHeaderContextValue >( {
 	host: null,
-	layout: 'inline',
 	actionsWidth: 0,
-	annotationSpace: null,
-	attachAnnotationSpace: () => undefined,
-	attachBrowserHeader: () => undefined,
 	attachActions: () => undefined,
 } );
 
@@ -43,20 +41,22 @@ export function SiteHeaderActionsProvider( {
 	host: 'chat' | 'panel';
 	children: ReactNode;
 } ) {
-	const [ annotationSpace, attachAnnotationSpace ] = useState< HTMLElement | null >( null );
 	const [ actions, attachActions ] = useState< HTMLElement | null >( null );
-	const [ browserHeader, attachBrowserHeader ] = useState< HTMLElement | null >( null );
-	const { layout, actionsWidth } = useSiteHeaderLayout( actions, browserHeader );
+	const [ actionsWidth, setActionsWidth ] = useState( 0 );
+	useLayoutEffect( () => {
+		if ( ! actions ) return;
+		const measure = () => setActionsWidth( actions.getBoundingClientRect().width );
+		const observer = new ResizeObserver( measure );
+		observer.observe( actions );
+		measure();
+		return () => observer.disconnect();
+	}, [ actions ] );
 
 	return (
 		<SiteHeaderContext.Provider
 			value={ {
 				host,
-				layout,
 				actionsWidth,
-				annotationSpace,
-				attachAnnotationSpace,
-				attachBrowserHeader,
 				attachActions,
 			} }
 		>

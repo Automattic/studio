@@ -32,6 +32,7 @@ export function SurfaceLayer( {
 	design?: boolean;
 	responsive?: {
 		siteId: string;
+		tabId?: string;
 		settings: ResponsivePreviewSettings;
 		scale: number;
 		active: boolean;
@@ -78,6 +79,7 @@ export function FrameSurface( {
 	browserCommand,
 	onCommandHandled,
 	onAdminBarVisibilityChange,
+	onActivate,
 	themeColorActive = false,
 	onThemeColorChange,
 	onOpenLinkInTab,
@@ -92,6 +94,7 @@ export function FrameSurface( {
 	browserCommand?: BrowserCommand | null;
 	onCommandHandled?: () => void;
 	onAdminBarVisibilityChange?: ( visible: boolean | null ) => void;
+	onActivate?: () => void;
 	themeColorActive?: boolean;
 	onThemeColorChange?: ( color: string | null ) => void;
 	onOpenLinkInTab?: ( url: string ) => void;
@@ -273,6 +276,7 @@ export function FrameSurface( {
 	return (
 		<iframe
 			ref={ ref }
+			onFocus={ onActivate }
 			className={ styles.iframe }
 			src={ src }
 			title={ title }

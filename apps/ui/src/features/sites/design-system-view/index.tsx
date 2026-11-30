@@ -63,6 +63,7 @@ export function DesignSystemView( {
 	error,
 	onRetry,
 	retrying,
+	annotations,
 	onReadyChange,
 	onAnnotationPick,
 	onAnnotationAnchor,
@@ -104,6 +105,7 @@ export function DesignSystemView( {
 		siteId,
 		root,
 		path: siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH,
+		annotations,
 		onAnnotationPick,
 		onAnnotationAnchor,
 	} );

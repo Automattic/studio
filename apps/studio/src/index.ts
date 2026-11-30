@@ -105,11 +105,11 @@ function openSitePreviewPopupUrl( contents: WebContents, url: string ) {
 // Scripts like the block editor's Preview open a blank window and point it at
 // the real URL later, so those get a hidden window that is followed instead.
 function handleSitePreviewPopups( contents: WebContents ) {
-	const openLinkInTab = ( url: string ) => {
+	const openLinkInTab = ( url: string, split?: true ) => {
 		if ( contents.isDestroyed() ) return false;
 		const host = contents.hostWebContents;
 		if ( host && ! host.isDestroyed() ) {
-			host.send( 'preview-open-link', { guestId: contents.id, url } );
+			host.send( 'preview-open-link', { guestId: contents.id, url, ...( split && { split } ) } );
 			return true;
 		}
 		return false;
@@ -125,7 +125,10 @@ function handleSitePreviewPopups( contents: WebContents ) {
 							click: () => void shell.openExternal( url ).catch( () => undefined ),
 						},
 				  ]
-				: [ { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) } ]
+				: [
+						{ label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) },
+						{ label: __( 'Open link as split tab' ), click: () => openLinkInTab( url, true ) },
+				  ]
 		).popup();
 	} );
 	contents.setWindowOpenHandler( ( details ) => {

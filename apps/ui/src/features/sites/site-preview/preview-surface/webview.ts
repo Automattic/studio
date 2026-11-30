@@ -56,7 +56,7 @@ export const isElectron = (): boolean => {
 
 export type PreviewColorScheme = 'system' | 'light' | 'dark';
 
-type PreviewOpenLink = { guestId: number; url: string };
+type PreviewOpenLink = { guestId: number; url: string; split?: true };
 
 interface PreviewWindow extends Window {
 	ipcListener?: {

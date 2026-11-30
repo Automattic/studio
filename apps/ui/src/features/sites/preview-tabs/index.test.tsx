@@ -540,6 +540,7 @@ it( 'closes tabs from the context menu without selecting the right-clicked tab',
 	expect( tabs[ 3 ] ).toHaveAttribute( 'aria-selected', 'true' );
 	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
 		'New tab',
+		'Open as split',
 		'Close tab',
 		'Close other tabs',
 		'Close all tabs',
@@ -556,6 +557,7 @@ it( 'closes tabs from the context menu without selecting the right-clicked tab',
 	await screen.findByRole( 'menuitem', { name: /^Close other tab$/ } );
 	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
 		'New tab',
+		'Open as split',
 		'Close tab',
 		'Close other tab',
 		'Open in Browser',
@@ -1086,17 +1088,13 @@ it.each( [ 'escape', 'cancel' ] )( 'cancels tab sorting on %s', async ( reason )
 		'Database',
 	] );
 } );
-it( 'keeps the reordered position when released below the tab row', async () => {
+it( 'cancels a reorder when dropped outside the strip and split target', async () => {
 	const tabs = await sortableTabs();
 	fireEvent( tabs[ 0 ], tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 440, 200 ) );
-	expect( tabs[ 1 ].parentElement ).toHaveStyle( { transform: 'translateX(-162px)' } );
+	expect( tabs[ 1 ].parentElement ).toHaveStyle( { transform: 'translateX(0px)' } );
 	fireEvent( window, tabPointer( 'pointerup', 440, 200 ) );
-	expect( screen.getAllByRole( 'tab' ).map( ( tab ) => tab.textContent ) ).toEqual( [
-		'Admin',
-		'Database',
-		'First',
-	] );
+	expect( screen.getAllByRole( 'tab' ) ).toEqual( tabs );
 	await waitFor( () => expect( document.querySelector( '[data-tab-drag-preview]' ) ).toBeNull() );
 } );
 it( 'keeps close controls separate from drag and preserves pages when reordering by keyboard', async () => {

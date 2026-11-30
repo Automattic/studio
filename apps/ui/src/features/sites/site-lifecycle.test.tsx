@@ -929,7 +929,10 @@ describe( 'site lifecycle and preview', () => {
 		expect( lifecycle( 'Another site' ) ).toHaveAccessibleName( 'Stop Another site' );
 		expect( lifecycle( 'Another site' ) ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( screen.getByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
-		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
+		await waitFor( () => {
+			expect( history.location.pathname ).toContain( 'two' );
+			expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
+		} );
 		connector.state.sites = [ site(), { ...other, running: true } ];
 		await act( async () => start.resolve() );
 		expect(

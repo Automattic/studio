@@ -497,17 +497,26 @@ describe( 'App initialization', () => {
 			expect( shell.openExternal ).not.toHaveBeenCalled();
 		} );
 
-		it( 'offers a Studio tab for a same-site link in the guest context menu', async () => {
+		it( 'offers regular and split Studio tabs for a same-site link in the guest context menu', async () => {
 			const { contents } = await capturePopupHandling( 'webview' );
 			const { Menu } = await import( 'electron' );
 			const url = 'http://localhost:8881/hello-world/';
 			findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
-			const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
-			expect( item.label ).toBe( 'Open link in new tab' );
+			const [ item, splitItem ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+			expect( [ item.label, splitItem.label ] ).toEqual( [
+				'Open link in new tab',
+				'Open link as split tab',
+			] );
 			item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
 			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
 				guestId: 7,
 				url,
+			} );
+			splitItem.click?.( splitItem as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+			expect( contents.hostWebContents.send ).toHaveBeenLastCalledWith( 'preview-open-link', {
+				guestId: 7,
+				url,
+				split: true,
 			} );
 		} );
 

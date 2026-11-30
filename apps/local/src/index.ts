@@ -311,7 +311,7 @@ export interface LocalServer {
 
 const DEFAULT_PORT = 8081;
 
-const LOCAL_HOSTNAMES = new Set( [ 'localhost', '127.0.0.1', '[::1]', 'studio.local' ] );
+const LOCAL_HOSTNAMES = new Set( [ 'localhost', '127.0.0.1', '[::1]' ] );
 
 function isLoopbackHost( host: string ): boolean {
 	return host === 'localhost' || host === '::1' || host.startsWith( '127.' );
@@ -595,8 +595,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// Vite dev server for `npm run dev:local --workspace=apps/ui`, which proxies
 		// the API but keeps the page's Origin on POSTs.
 		'http://localhost:5400',
-		// The studio.local custom-domain setup.
-		'https://studio.local',
 	] );
 	// A UI served elsewhere (`studio serve`) also sends its cookies, so only real web origins
 	// qualify, never `null` or a wildcard.

@@ -48,3 +48,7 @@ it( 'lets a UI served elsewhere call with credentials, and nothing else', async 
 	expect( ( await healthFrom( 'null' ) ).statusCode ).toBe( 403 );
 	expect( ( await healthFrom( 'https://evil.test' ) ).statusCode ).toBe( 403 );
 } );
+
+it( 'refuses a .local origin', async () => {
+	expect( ( await healthFrom( 'https://studio.local' ) ).statusCode ).toBe( 403 );
+} );

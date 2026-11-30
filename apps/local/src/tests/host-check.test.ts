@@ -38,5 +38,11 @@ function statusFor( hostHeader: string ): Promise< number | undefined > {
 
 it( 'only answers requests addressed to a local name', async () => {
 	expect( await statusFor( `localhost:${ server.port }` ) ).toBe( 200 );
+	expect( await statusFor( `127.0.0.1:${ server.port }` ) ).toBe( 200 );
+	expect( await statusFor( `[::1]:${ server.port }` ) ).toBe( 200 );
 	expect( await statusFor( `rebound.example:${ server.port }` ) ).toBe( 403 );
+} );
+
+it( 'refuses .local names, which any machine on the network can answer', async () => {
+	expect( await statusFor( `studio.local:${ server.port }` ) ).toBe( 403 );
 } );

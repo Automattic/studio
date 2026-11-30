@@ -7,8 +7,8 @@ import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
 import { getCommandGroups } from '@/features/composer/composer-commands';
 
-// The sheet of commands and skills: the add button opens suggestions, a
-// `/fragment` in the draft its matches, until Escape dismisses that text.
+// The sheet of commands and skills: the add button opens suggestions, a slash or dollar
+// fragment in the draft its matches, until Escape dismisses that text.
 export function useCommandSheet( {
 	value,
 	commands,
@@ -35,18 +35,14 @@ export function useCommandSheet( {
 			( skill ) => ! commands.some( ( command ) => command.name === skill.name )
 		),
 	];
-	const slash = getSlashCommandMatches( value, null, [ ...commands, ...userSkills ] );
-	const open = addOpen || ( slash.open && dismissedText !== value );
+	const suggestions = getSlashCommandMatches( value, null, commands, skills );
+	const open = addOpen || ( suggestions.open && dismissedText !== value );
 	const groups = getCommandGroups( {
 		addOpen,
 		commands,
 		skills,
-		userSkills,
-		matches: slash.matches.filter(
-			( match ) =>
-				! commands.some( ( command ) => command.name === match.name && command !== match )
-		),
-		searching: ! addOpen && slash.open && ! value.endsWith( '/' ),
+		matches: suggestions.matches,
+		searching: ! addOpen && suggestions.open && ! value.endsWith( '/' ),
 		isDisabled,
 	} );
 
@@ -72,8 +68,8 @@ export function useCommandSheet( {
 				setDismissedText( value );
 			}
 		},
-		onDraftChange() {
-			setDismissedText( null );
+		onDraftChange( dismissed: string | null = null ) {
+			setDismissedText( dismissed );
 			setHighlight( undefined );
 		},
 	};

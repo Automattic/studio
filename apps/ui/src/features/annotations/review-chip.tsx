@@ -182,7 +182,7 @@ export function AnnotationReviewChip( {
 									onClick={ ( event ) => {
 										const input = trigger.current
 											?.closest( '[data-slot="input-group"]' )
-											?.querySelector< HTMLTextAreaElement >( 'textarea' );
+											?.querySelector< HTMLElement >( '[role="combobox"]' );
 										const next = Array.from(
 											list.current?.querySelectorAll< HTMLButtonElement >(
 												'[data-annotation-edit]'

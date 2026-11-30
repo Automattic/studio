@@ -10,14 +10,12 @@ import {
 	CommandSheet,
 	handleCommandKey,
 	InputGroup,
-	InputGroupTextarea,
 	Popover,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { GlobeIcon, PlusIcon, PlayIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
 import {
 	forwardRef,
 	useCallback,
@@ -53,6 +51,7 @@ import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
 import { useAddCredits } from '@/features/composer/use-add-credits';
+import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
@@ -140,7 +139,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 		return true;
 	}
 	return ! target.closest(
-		'button, input, textarea, select, a, [role="button"], [role="menuitem"]'
+		'button, input, textarea, [contenteditable], select, a, [role="button"], [role="menuitem"]'
 	);
 }
 
@@ -208,7 +207,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const { feedback: submitFeedback, shake } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
-	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
+	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
 	const insertedCursorRef = useRef< number | null >( null );
 	const commandListRef = useRef< HTMLDivElement | null >( null );
@@ -623,30 +622,30 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								<span className="studio-shimmer">{ placeholder }</span>
 							</span>
 						) : null }
-						<InputGroupTextarea
+						<SkillEditor
 							ref={ textareaRef }
-							className={ clsx( styles.input, placeholderBusy && styles.inputShimmering ) }
+							skills={ sheet.skills }
+							shimmer={ !! placeholderBusy }
 							placeholder={ placeholder }
-							aria-label={
-								ariaLabel ??
-								( answerQuestion
-									? __( 'Answer WordPress Studio' )
-									: __( 'Message WordPress Studio' ) )
-							}
+							aria={ {
+								'aria-label':
+									ariaLabel ??
+									( answerQuestion
+										? __( 'Answer WordPress Studio' )
+										: __( 'Message WordPress Studio' ) ),
+								'aria-autocomplete': 'list',
+								'aria-haspopup': 'listbox',
+								'aria-expanded': sheet.open && ! sheet.addOpen,
+								'aria-controls': sheet.open && ! sheet.addOpen ? slashListId : undefined,
+								'aria-activedescendant':
+									! sheet.addOpen && sheet.activeCommand
+										? `${ slashListId }-${ sheet.activeCommand.value }`
+										: undefined,
+							} }
 							value={ value }
-							role="combobox"
-							aria-autocomplete="list"
-							aria-haspopup="listbox"
-							aria-expanded={ sheet.open && ! sheet.addOpen }
-							aria-controls={ sheet.open && ! sheet.addOpen ? slashListId : undefined }
-							aria-activedescendant={
-								! sheet.addOpen && sheet.activeCommand
-									? `${ slashListId }-${ sheet.activeCommand.value }`
-									: undefined
-							}
-							onChange={ ( event ) => {
-								setValue( event.target.value );
-								sheet.onDraftChange();
+							onChange={ ( text, endsInSkill ) => {
+								setValue( text );
+								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
 							onPaste={ pasteHandlers.onPaste }
 							onKeyDown={ ( event ) => {
@@ -683,7 +682,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									void send();
 								}
 							} }
-							rows={ 1 }
 						/>
 					</div>
 					<div className={ styles.toolbar }>
@@ -759,7 +757,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					id={ slashListId }
 					anchor={ rootNode }
 					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
-					finalFocus={ () => ( pendingCommandRef.current ? false : textareaRef.current ) }
+					finalFocus={ () =>
+						pendingCommandRef.current ? false : textareaRef.current?.element ?? null
+					}
 				/>
 			</div>
 			<FamilySwitchConfirmDialog

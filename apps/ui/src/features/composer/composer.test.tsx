@@ -1,3 +1,5 @@
+import builtInDescriptions from 'virtual:composer-skill-descriptions';
+import { EditorView } from '@codemirror/view';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { Button } from '@studio/ds';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
@@ -61,6 +63,12 @@ async function setup( props: Props = {}, connector = createFakeConnector() ) {
 	);
 	const input = ( await screen.findByRole( 'combobox' ) ) as HTMLTextAreaElement;
 	return { ...view, ref, input, onSend };
+}
+
+function skillEditor() {
+	const editor = EditorView.findFromDOM( screen.getByRole( 'combobox' ) );
+	if ( ! editor ) throw new Error( 'Expected a skill in the composer' );
+	return editor;
 }
 
 const modelButton = () => screen.findByRole( 'button', { name: 'Model' } );
@@ -232,14 +240,15 @@ describe( 'Chat composer', () => {
 		expect( input ).toHaveValue( '' );
 
 		act( () => pendingComposerDraftSlot.set( { draftKey: 'test', text: '/create-skill ' } ) );
-		expect( input ).toHaveValue( '/create-skill ' );
-		expect( input ).toHaveFocus();
+		expect( skillEditor().state.doc.toString() ).toBe( '/create-skill ' );
+		expect( skillEditor().contentDOM ).toHaveFocus();
 		expect( pendingComposerDraftSlot.getSnapshot() ).toBeNull();
 
 		unmount();
 		pendingComposerDraftSlot.set( { draftKey: 'site:one', text: '/create-skill Lookbook post' } );
-		const next = await setup( { draftKey: 'site:one' } );
-		expect( next.input ).toHaveValue( '/create-skill Lookbook post' );
+		await setup( { draftKey: 'site:one' } );
+		expect( screen.getByRole( 'button', { name: 'Create skill' } ) ).toBeVisible();
+		expect( skillEditor().state.doc.toString() ).toBe( '/create-skill Lookbook post' );
 	} );
 
 	it( 'pastes files into the composer above the text without replacing the draft', async () => {
@@ -381,6 +390,41 @@ describe( 'Chat composer', () => {
 		}
 	);
 
+	it( 'opens only skills with $ and inserts the selected skill into the draft', async () => {
+		const { input, onSend } = await setup();
+		fireEvent.change( input, { target: { value: 'Please $' } } );
+		expect( await screen.findByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
+		fireEvent.change( input, { target: { value: 'Please $SEO' } } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( skillEditor().state.doc.toString() ).toBe( 'Please /rank-me-up ' );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'keeps a selected skill atomic when its trailing space is removed', async () => {
+		const { input, onSend } = await setup();
+		fireEvent.change( input, { target: { value: '$seo' } } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		const editor = skillEditor();
+		fireEvent.keyDown( editor.contentDOM, { key: 'Backspace' } );
+		expect( editor.state.doc.toString() ).toBe( '/rank-me-up' );
+		expect( screen.getByRole( 'button', { name: 'SEO audit' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( editor.contentDOM, { key: 'Backspace' } );
+		expect( editor.state.doc.toString() ).toBe( '' );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'sends typed skill labels as their original names alongside ordinary text', async () => {
+		const { input, onSend } = await setup();
+		const text = 'Review /rank-me-up and /feedback with folder/feedback and /unknown.';
+		fireEvent.change( input, { target: { value: text } } );
+		expect( screen.getByRole( 'button', { name: 'SEO audit' } ) ).toBeVisible();
+		expect( screen.getAllByRole( 'button', { name: 'Send feedback' } ) ).toHaveLength( 1 );
+		fireEvent.keyDown( skillEditor().contentDOM, { key: 'Enter' } );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledWith( text, expect.anything() ) );
+	} );
+
 	it.each( [ 'menu', 'slash' ] )( 'inserts a skill using %s without sending', async ( source ) => {
 		const { input, onSend } = await setup();
 		fireEvent.change( input, { target: { value: 'Please /ann' } } );
@@ -389,11 +433,19 @@ describe( 'Chat composer', () => {
 		} else {
 			fireEvent.keyDown( input, { key: 'Enter' } );
 		}
-		expect( input ).toHaveValue( 'Please /annotate ' );
-		await waitFor( () => expect( input ).toHaveFocus() );
-		expect( input.selectionStart ).toBe( 'Please /annotate '.length );
+		expect( skillEditor().state.doc.toString() ).toBe( 'Please /annotate ' );
+		await waitFor( () => expect( skillEditor().contentDOM ).toHaveFocus() );
+		expect( skillEditor().state.selection.main.head ).toBe( 'Please /annotate '.length );
 		expect( onSend ).not.toHaveBeenCalled();
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+	} );
+
+	it.each( getAiSkillCommands() )( 'shows the authored description for /$name', async ( skill ) => {
+		const { input } = await setup();
+		fireEvent.change( input, { target: { value: `/${ skill.name } ` } } );
+		fireEvent.click( screen.getByRole( 'button', { name: skill.displayName } ) );
+		const details = await screen.findByRole( 'dialog', { name: skill.displayName } );
+		expect( details ).toHaveAccessibleDescription( builtInDescriptions.get( skill.name ) );
 	} );
 
 	describe( "the site's own skills", () => {
@@ -465,7 +517,18 @@ describe( 'Chat composer', () => {
 			);
 
 			fireEvent.click( own );
-			expect( input ).toHaveValue( '/lookbook-post ' );
+			expect( screen.getByRole( 'button', { name: 'Lookbook post' } ) ).toBeVisible();
+			expect( skillEditor().state.doc.toString() ).toBe( '/lookbook-post ' );
+			expect( onSend ).not.toHaveBeenCalled();
+		} );
+
+		it( 'shows the full description of a custom skill in a restored draft', async () => {
+			saveComposerDraft( 'test', { text: '/lookbook-post please', attachments: [] } );
+			const { onSend } = await setup( { ownerSiteId: SITE }, siteSkills() );
+			const label = await screen.findByRole( 'button', { name: 'Lookbook post' } );
+			fireEvent.click( label );
+			const details = await screen.findByRole( 'dialog', { name: 'Lookbook post' } );
+			expect( details ).toHaveAccessibleDescription( 'Lay out a seasonal lookbook post.' );
 			expect( onSend ).not.toHaveBeenCalled();
 		} );
 
@@ -510,7 +573,10 @@ describe( 'Chat composer', () => {
 			fireEvent.change( input, { target: { value: text } } );
 			input.setSelectionRange( start, end );
 			await chooseSkill();
-			expect( input ).toHaveValue( expected );
+			expect( skillEditor().state.doc.toString() ).toBe( expected );
+			expect( skillEditor().state.selection.main.head ).toBe(
+				expected.indexOf( '/annotate ' ) + '/annotate '.length
+			);
 			expect( onSend ).not.toHaveBeenCalled();
 		}
 	);
@@ -537,10 +603,16 @@ describe( 'Chat composer', () => {
 		const { input, onSend } = await setup();
 		fireEvent.change( input, { target: { value: 'Please /ann' } } );
 		await chooseSkill();
-		fireEvent.change( input, { target: { value: 'Please /ann' } } );
+		const editor = skillEditor();
+		act( () =>
+			editor.dispatch( {
+				changes: { from: 0, to: editor.state.doc.length, insert: 'Please /ann' },
+				selection: { anchor: 'Please /ann'.length },
+			} )
+		);
 		expect( await screen.findByRole( 'listbox' ) ).toBeVisible();
-		fireEvent.keyDown( input, { key: 'Enter' } );
-		expect( input ).toHaveValue( 'Please /annotate ' );
+		fireEvent.keyDown( editor.contentDOM, { key: 'Enter' } );
+		expect( skillEditor().state.doc.toString() ).toBe( 'Please /annotate ' );
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 

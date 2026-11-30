@@ -9,6 +9,7 @@ export interface Command {
 	value: string;
 	label: string;
 	description?: string;
+	excerpt?: string;
 	trailing?: ReactNode;
 	icon: ComponentType< { className?: string } >;
 	disabled?: boolean;
@@ -132,12 +133,21 @@ export function CommandList( {
 						</div>
 					) : null }
 					{ group.items.map(
-						( { value, label: itemLabel, description, trailing, icon: Icon, disabled } ) => (
+						( {
+							value,
+							label: itemLabel,
+							description,
+							excerpt,
+							trailing,
+							icon: Icon,
+							disabled,
+						} ) => (
 							<div
 								key={ value }
 								id={ optionId( value ) }
 								role="option"
 								data-marquee-row
+								data-has-excerpt={ excerpt ? '' : undefined }
 								aria-selected={ value === active?.value }
 								aria-disabled={ disabled || undefined }
 								data-highlighted={ value === active?.value ? '' : undefined }
@@ -156,6 +166,7 @@ export function CommandList( {
 								) : (
 									<span className={ styles.label }>{ itemLabel }</span>
 								) }
+								{ excerpt && <span className={ styles.excerpt }>{ excerpt }</span> }
 								{ trailing }
 							</div>
 						)

@@ -1270,6 +1270,17 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.stop();
 	}
 
+	get hasQueuedPrompts(): boolean {
+		return this.queuedPrompts.length > 0;
+	}
+	async chooseBranch(
+		options: Array< { label: string; description: string } >
+	): Promise< string | undefined > {
+		const question = __( 'Branch from a completed turn' );
+		const answers = await this.askUser( [ { question, options } ] );
+		if ( ! this._inAgentTurn ) this.hideLoader();
+		return answers[ question ];
+	}
 	setReply( reply: ReplyReference | undefined ): void {
 		this.reply = reply;
 		this.renderQueuedContainer();

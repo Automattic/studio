@@ -18,7 +18,7 @@ export function CopyButton( {
 	text: string;
 	label: string;
 	className?: string;
-	size?: 'icon-2xs' | 'icon-xs' | 'icon-sm' | 'icon' | 'sm';
+	size?: 'icon-inset' | 'icon-2xs' | 'icon-xs' | 'icon-sm' | 'icon' | 'sm';
 	showLabel?: boolean;
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;

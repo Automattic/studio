@@ -228,10 +228,6 @@ export function SidebarLayout( {
 		) {
 			clearHoverTimer();
 			setSidebarFlyoutState( 'hover' );
-			hoverTimer.current = setTimeout(
-				() => setSidebarFlyoutState( 'closed' ),
-				HOVER_CLOSE_DELAY_MS
-			);
 		}
 	};
 	// The edge is transparent to touch, so track the mouse on the workspace instead.
@@ -295,8 +291,13 @@ export function SidebarLayout( {
 							<div
 								className={ styles.root }
 								data-mac-title-bar={ hasMacTitleBar || undefined }
-								data-sidebar-below-header={ ( overlay && ! hasMacTitleBar ) || undefined }
+								data-sidebar-below-header={
+									( overlay && ( ! hasMacTitleBar || sidebarFlyoutOpen ) ) || undefined
+								}
 								style={ sidebarStyle }
+								onPointerEnter={ ( event ) => {
+									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
+								} }
 								onPointerLeave={ handleWindowLeave }
 								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
 							>
@@ -366,7 +367,6 @@ export function SidebarLayout( {
 											} }
 											aria-label={ __( 'Sidebar' ) }
 											className={ styles.sidebarFlyout }
-											style={ sidebarStyle }
 										>
 											<aside
 												ref={ flyoutContentsRef }
@@ -414,7 +414,7 @@ export function SidebarLayout( {
 								<main
 									ref={ workspaceRef }
 									className={ styles.main }
-									data-sidebar-flyout={ sidebarFlyoutVisible || undefined }
+									data-sidebar-flyout={ sidebarFlyoutVisible ? sidebarFlyoutState : undefined }
 								>
 									{ sidebarFlyoutState !== 'closed' ? (
 										<button

@@ -159,10 +159,16 @@ it( 'reveals the sidebar only when the mouse crosses its window edge below the h
 	leave( -25, 44 );
 	expect( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) ).toBeVisible();
 	expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
-	fireEvent.pointerMove( screen.getByRole( 'main' ), { clientX: 600, clientY: 180 } );
-	await switcherClosed();
-	leave( -25, 44 );
-	expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
+	await act( async () => {
+		await new Promise( ( resolve ) => setTimeout( resolve, 500 ) );
+	} );
+	expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toBeVisible();
+	fireEvent(
+		screen.getByRole( 'main' ),
+		Object.assign( new MouseEvent( 'pointerover', { bubbles: true, clientX: 600, clientY: 180 } ), {
+			pointerType: 'mouse',
+		} )
+	);
 	await switcherClosed();
 	leave( -25, 44 );
 	const sidebar = within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) ).getByRole(

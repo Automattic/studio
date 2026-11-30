@@ -288,6 +288,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 	label: string;
 	description?: () => string;
 	learnMoreUrl?: string;
+	// Still being tested: surfaces mark it Beta next to its name.
+	beta?: boolean;
 	// The provider's mark: an SVG document, which may draw in `currentColor`.
 	icon?: string;
 	// The provider's logo in its brand colors: a square SVG document that fills its canvas,

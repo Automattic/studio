@@ -62,6 +62,8 @@ export interface SlashCommandContext {
 	readThinking(): Promise< ThinkingLevel | undefined >;
 	persistThinking( thinking: ThinkingSetting ): Promise< void >;
 	clearSession(): Promise< void >;
+	branchChat(): Promise< void >;
+	replyToMessage( query: string ): Promise< void >;
 }
 
 type SlashCommandHandler = (
@@ -408,6 +410,28 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 			return 'continue';
 		},
 	},
+	{
+		name: 'branch',
+		description: __( 'Branch in new chat' ),
+		handler: async ( _prompt, ctx ) => {
+			try {
+				await ctx.branchChat();
+			} catch ( error ) {
+				ctx.ui.showError( error instanceof Error ? error.message : String( error ) );
+			}
+			return 'continue';
+		},
+	},
+	{
+		name: 'reply',
+		description: __( 'Reply to an earlier message' ),
+		argument: '[search text]',
+		handler: async ( prompt, ctx ) => {
+			await ctx.replyToMessage( prompt.replace( /^\/reply\b/, '' ).trim() );
+			return 'continue';
+		},
+	},
+
 	{
 		name: 'model',
 		description: __( 'Switch the AI model' ),

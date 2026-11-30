@@ -1,3 +1,13 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	reconcileSessionEnvironment,
+	setSessionEnvironment,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
 import {
 	BrowserWindow,
@@ -21,14 +31,6 @@ import {
 	setGlobalInstructionsEnabled as writeGlobalInstructionsEnabled,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
-import {
-	createHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
@@ -149,6 +151,7 @@ import {
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { __ } from '@wordpress/i18n';
+import { TITLEBAR_HEIGHT, MACOS_TRAFFIC_LIGHT_POSITION } from 'src/constants';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
@@ -304,6 +307,14 @@ export async function loadAiSession(
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
 }
 
+export async function branchAiSession(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	entryId: string
+): Promise< AiSessionSummary > {
+	return branchSession( getSessionsDirectory(), sessionId, entryId );
+}
+
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
 	siteId?: string
@@ -342,6 +353,7 @@ export async function continueAiSession(
 	prompt: string,
 	options: {
 		turnId?: string;
+		reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 		displayMessage?: string;
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
@@ -356,6 +368,7 @@ export async function continueAiSession(
 		sessionId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
+		reply: validateReplyReference( options.reply ),
 		displayMessage: options.displayMessage,
 		images,
 		files,
@@ -1536,6 +1549,31 @@ export async function listLocalFileTree(
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
 	await using opened = await openBlueprint( source );
 	return opened.blueprint;
+}
+
+export function setTrafficLightState(
+	event: IpcMainInvokeEvent,
+	visible: boolean,
+	flyoutOrigin?: { x: number; y: number }
+) {
+	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
+	const win = BrowserWindow.fromWebContents( event.sender );
+	if ( ! win ) return;
+	if ( ! visible || win.isFullScreen() ) {
+		win.setWindowButtonVisibility( false );
+		return;
+	}
+
+	const zoom = event.sender.getZoomFactor();
+	// AppKit keeps the buttons 14 points tall even when the renderer is zoomed.
+	const y = Math.round( ( TITLEBAR_HEIGHT * zoom - 14 ) / 2 );
+	const x =
+		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
+			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
+			: MACOS_TRAFFIC_LIGHT_POSITION.x;
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
+	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
 // Repaints the window-controls overlay for whichever surface it is sitting on;

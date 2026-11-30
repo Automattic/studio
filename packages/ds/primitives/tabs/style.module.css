@@ -56,6 +56,8 @@
 	}
 
 	.list[data-variant='sidebar'] {
+		--surface: var( --chrome );
+
 		flex-direction: column;
 		gap: 1px;
 		width: 100%;
@@ -68,7 +70,7 @@
 		display: inline-flex;
 		gap: var( --space-1_5 );
 		align-items: center;
-		border-radius: var( --radius-lg );
+		border-radius: var( --radius-control );
 		color: var( --foreground );
 		font-size: var( --text-sm );
 		white-space: nowrap;
@@ -106,17 +108,13 @@
 	}
 
 	[data-variant='sidebar'] > .trigger {
-		height: var( --control-size );
+		height: var( --control-size-sm );
 		padding: var( --space-0_5 ) var( --space-2 );
 		text-align: start;
 	}
 
-	[data-variant='sidebar'] > .trigger:where( :hover, [data-highlighted] ) {
+	[data-variant='sidebar'] > .trigger:where( :hover, [data-highlighted], [data-active] ) {
 		background-color: var( --hover );
-	}
-
-	[data-variant='sidebar'] > .trigger[data-active] {
-		background-color: var( --selected );
 	}
 
 	.indicator {

@@ -143,6 +143,17 @@ export async function liberateWebsite(
 	if ( ! fs.existsSync( websiteDir ) || ! fs.statSync( websiteDir ).isDirectory() ) {
 		throw new Error( 'Data Liberation completed without writing a website directory.' );
 	}
+	// The export points queued media references at files this stage downloads.
+	// A file that does not land is reported, not a reason to refuse the import.
+	if ( engine.runMediaQueue ) {
+		options.onProgress?.( '[liberate] media' );
+		const media = await engine.runMediaQueue( outputDir, { log: options.onProgress } );
+		if ( media.failed || media.pending ) {
+			options.onProgress?.(
+				`[liberate] media: ${ media.done }/${ media.total } downloaded, ${ media.failed } failed, ${ media.pending } pending`
+			);
+		}
+	}
 	return {
 		websiteDir,
 		compareCommand: ( siteUrl ) => compareCommand( engine.packageUrl, outputDir, siteUrl ),

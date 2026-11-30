@@ -1,6 +1,10 @@
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
+	AttachmentChip,
+	AttachmentChipTrigger,
+	AttachmentRemoveButton,
 	DropOverlay,
 	Button,
 	CommandSheet,
@@ -85,10 +89,12 @@ interface ComposerProps {
 		prompt: string,
 		options?: ComposerSendAttachments & {
 			displayMessage?: string;
+			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
 	onAnswer?: ( answer: string ) => void;
+	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
 	draftKey?: string;
@@ -98,6 +104,7 @@ interface ComposerProps {
 	// the fresh session under it.
 	ownerSiteId?: string;
 	onSwitchSession?: ( sessionId: string ) => void;
+	onNewChat?: () => void;
 	autoFocus?: boolean;
 	// 'field': embedded in a form that submits the draft itself via
 	// `getSubmission()` — no Send/Stop control, Enter inserts a newline.
@@ -144,6 +151,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		model,
 		onSend,
 		onAnswer,
+		onOpenReply,
 		onInterrupt,
 		sessionId,
 		draftKey = sessionId,
@@ -151,6 +159,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		ownerSiteId,
 		onSwitchSession,
+		onNewChat,
 		autoFocus = false,
 		variant = 'chat',
 		placeholder: placeholderOverride,
@@ -186,6 +195,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			: undefined;
 	const [ initialDraft ] = useState( () => getComposerDraft( draftKey ) );
 	const [ value, setValue ] = useState( initialDraft.text );
+	const [ reply, setReply ] = useState( initialDraft.reply );
 	const [ sending, setSending ] = useState( false );
 	const [ validationError, setValidationError ] = useState< {
 		message: string;
@@ -242,6 +252,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			panelCommand,
 			siteCommand,
 			canAnnotate: ! isField && !! onAnnotate,
+			canStartNewChat: ! isField && !! onNewChat,
 			autoStartOn,
 			canChooseModel: ! busy && providers.length > 0,
 			environment,
@@ -281,6 +292,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				panelCommand?.run();
 			} else if ( name === 'auto-start' ) {
 				setAutoStart( true );
+			} else if ( name === 'new' ) {
+				pendingCommandRef.current = onNewChat;
 			}
 		}
 		if ( draft ) {
@@ -373,11 +386,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	// New chat reads it, and a click can land before React runs plain effects.
 	useLayoutEffect( () => {
 		if ( draftEffectInitializedRef.current ) {
-			saveComposerDraft( draftKey, { text: value, attachments } );
+			saveComposerDraft( draftKey, { text: value, attachments, reply } );
 		} else {
 			draftEffectInitializedRef.current = true;
 		}
-	}, [ attachments, draftKey, value ] );
+	}, [ attachments, draftKey, value, reply ] );
 
 	const {
 		changeModel,
@@ -396,6 +409,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		isModelLocked,
 		text: value,
 		attachments,
+		reply,
 	} );
 
 	useEffect( () => {
@@ -405,7 +419,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	}, [ autoFocus, sessionId ] );
 
 	const answerQuestion =
-		onAnswer && ! hasAttachments && ! resolveSkillFromPrompt( value ) ? onAnswer : undefined;
+		onAnswer && ! reply && ! hasAttachments && ! resolveSkillFromPrompt( value )
+			? onAnswer
+			: undefined;
 	// Notes wait for the agent to finish: they point at the page as it is now.
 	const hasContent =
 		value.trim().length > 0 || hasAttachments || ( ! busy && stagedNotes.length > 0 );
@@ -454,9 +470,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		setValidationError( null );
 		setValue( '' );
 		restoreAttachments( [] );
+		setReply( undefined );
 		setSending( true );
 		try {
-			await onSend( submission.prompt, submission.options );
+			await onSend( submission.prompt, { ...submission.options, ...( reply ? { reply } : {} ) } );
 		} catch {
 			// The parent reports the failure in a toast. Keep the draft even if
 			// its site was closed while the request was pending.
@@ -464,9 +481,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			saveComposerDraft( draftKey, {
 				text: currentDraft.text || value,
 				attachments: [ ...attachments, ...currentDraft.attachments ],
+				reply: currentDraft.reply ?? reply,
 			} );
 			setValue( ( current ) => current || value );
 			restoreAttachments( ( current ) => [ ...attachments, ...current ] );
+			setReply( ( current ) => current ?? reply );
 			shake();
 			return;
 		} finally {
@@ -489,6 +508,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shake,
 		answerQuestion,
 		onSend,
+		reply,
 		restoreAttachments,
 		annotationSiteId,
 		model,
@@ -497,6 +517,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	] );
 
 	useComposerHandle( ref, {
+		setReply,
 		value,
 		setValue,
 		attachments,
@@ -527,7 +548,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		? __( 'Queue message' )
 		: __( 'Send message' );
 	const addButton = (
-		<Button variant="ghost" size="icon" className={ styles.edgeAction } aria-label={ __( 'Add' ) }>
+		<Button variant="ghost" size="icon" shape="round" aria-label={ __( 'Add' ) }>
 			<PlusIcon />
 		</Button>
 	);
@@ -555,6 +576,39 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					{ isDraggingFiles && fileDropTarget
 						? createPortal( <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay>, fileDropTarget )
 						: null }
+					{ reply ? (
+						<AttachmentChip className={ styles.replyContext }>
+							<AttachmentChipTrigger
+								className={ styles.replyTrigger }
+								nativeButton={ false }
+								role="link"
+								render={
+									<a
+										href={ `/sessions/${ encodeURIComponent(
+											reply.sessionId
+										) }?message=${ encodeURIComponent( reply.entryId ) }` }
+									/>
+								}
+								onClick={ ( event ) => {
+									if (
+										onOpenReply &&
+										! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+									) {
+										event.preventDefault();
+										onOpenReply( reply );
+									}
+								} }
+								title={ getMessagePreview( reply.excerpt ) }
+							>
+								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
+							</AttachmentChipTrigger>
+							<AttachmentRemoveButton
+								className={ styles.replyRemove }
+								label={ __( 'Remove reply' ) }
+								onClick={ () => setReply( undefined ) }
+							/>
+						</AttachmentChip>
+					) : null }
 					{ shownAttachments.length ? (
 						<AttachmentChips
 							attachments={ shownAttachments }

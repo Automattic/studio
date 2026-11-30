@@ -1,3 +1,4 @@
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
@@ -338,6 +339,35 @@ export function createInMemoryConnector(
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
 		},
+		branchSession: async ( sessionId, entryId ) => {
+			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
+			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
+			if ( ! source || ! boundary ) throw new Error( 'Choose a completed turn to branch from.' );
+			const summary = makeSession( {
+				...source.summary,
+				id: `session-${ nextId++ }`,
+				title: undefined,
+			} );
+			const entries = source.entries.slice(
+				0,
+				source.entries.findIndex( ( entry ) => entry.id === boundary ) + 1
+			);
+			state.sessions.push( {
+				summary,
+				entries: [
+					...entries,
+					{
+						type: 'custom',
+						id: `origin-${ nextId++ }`,
+						parentId: boundary,
+						timestamp: new Date().toISOString(),
+						customType: 'studio.branch_origin',
+						data: { sessionId, entryId },
+					},
+				],
+			} );
+			return summary;
+		},
 		continueSession: async () => ( { runId: `run-${ nextId++ }` } ),
 		getActiveAgentRuns: async () => [],
 		setSessionModel: async () => {},
@@ -444,6 +474,7 @@ export function createInMemoryConnector(
 		showTextContextMenu: async () => undefined,
 		openSiteUrl: async () => {},
 		setWindowControlsSurface: async () => {},
+		setTrafficLightState: async () => {},
 		isFullscreen: async () => false,
 		onFullscreenChange: subscribe( 'onFullscreenChange' ),
 		onSiteEvent: subscribe( 'onSiteEvent' ),

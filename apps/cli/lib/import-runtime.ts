@@ -48,6 +48,14 @@ export type CaptureEngine = {
 			routesFailed: number;
 		};
 	} >;
+	/**
+	 * Downloads the media the capture queued for its own stage (Data Liberation's
+	 * `docs/media-stage.md`). Its export already points at the queued files.
+	 */
+	runMediaQueue?: (
+		outputDir: string,
+		options?: { log?: ( message: string ) => void }
+	) => Promise< { total: number; done: number; failed: number; pending: number } >;
 };
 
 const DATA_LIBERATION_REPO = 'Automattic/data-liberation-agent';

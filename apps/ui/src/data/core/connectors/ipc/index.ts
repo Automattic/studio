@@ -135,6 +135,7 @@ export function createIpcConnector(): Connector {
 
 		// Native desktop app: every affordance is available.
 		capabilities: {
+			messageReplies: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
@@ -605,6 +606,10 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
 		},
 
+		async branchSession( sessionId, entryId ) {
+			return await ipcApi.branchAiSession( sessionId, entryId );
+		},
+
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
 			return ( await ipcApi.continueAiSession( sessionId, prompt, options ) ) as {
 				runId: string;
@@ -926,6 +931,7 @@ export function createIpcConnector(): Connector {
 		// macOS overlays the traffic lights on the content (so we reserve
 		// space for them); Windows and Linux don't.
 		reservesTrafficLightSpace: isMacOS,
+		setTrafficLightState: isMacOS ? ipcApi.setTrafficLightState : undefined,
 
 		async setWindowControlsSurface( surface ) {
 			await ipcApi.setWindowControlsSurface( surface );

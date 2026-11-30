@@ -19,6 +19,7 @@ function anchorFor( element: Element, point: VisualAnnotationTarget[ 'point' ] )
 	return {
 		left: box.left + box.width * ( point?.x ?? 1 ),
 		top: box.top + box.height * ( point?.y ?? 0 ),
+		rect: box,
 	};
 }
 
@@ -29,17 +30,11 @@ function anchorFor( element: Element, point: VisualAnnotationTarget[ 'point' ] )
 export function useDesignAnnotations( {
 	siteId,
 	root,
-	enabled = true,
+	path,
 	onAnnotationPick,
 	onAnnotationAnchor,
-}: DesignAnnotationProps & { siteId: string; root: HTMLElement | null; enabled?: boolean } ) {
-	const {
-		active: annotationActive,
-		notes,
-		editingId,
-		blockedNavigation,
-	} = useSiteAnnotations( siteId );
-	const active = enabled && annotationActive;
+}: DesignAnnotationProps & { siteId: string; root: HTMLElement | null; path: string } ) {
+	const { active, notes, editingId, blockedNavigation } = useSiteAnnotations( siteId );
 	const targets = useRef( new Map< string, VisualAnnotationTarget >() );
 	const editing = notes.find( ( note ) => note.id === editingId && note.targetKey );
 
@@ -66,7 +61,7 @@ export function useDesignAnnotations( {
 			targetKey: key,
 			designToken: token,
 			nearbyText: value ? `${ label }: ${ value }` : label,
-			path: 'DESIGN.md',
+			path,
 		} );
 		return { [ TARGET_ATTRIBUTE ]: key };
 	};
@@ -104,7 +99,7 @@ export function useDesignAnnotations( {
 					y: Math.min( 1, Math.max( 0, ( event.clientY - box.top ) / Math.max( 1, box.height ) ) ),
 				},
 			},
-			{ left: event.clientX, top: event.clientY }
+			{ left: event.clientX, top: event.clientY, rect: box }
 		);
 	};
 

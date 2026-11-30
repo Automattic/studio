@@ -15,6 +15,13 @@
 		border-radius: var( --radius-lg );
 		font-size: var( --text-xs );
 		line-height: var( --leading-tight );
+	}
+
+	.popoverMotion {
+		composes: motion from '../surface/style.module.css';
+	}
+
+	.tooltipMotion {
 		transform-origin: var( --transform-origin );
 		transition: opacity var( --motion-duration-feedback ) var( --motion-ease-enter );
 	}
@@ -23,11 +30,11 @@
 		padding-inline-end: var( --space-1_5 );
 	}
 
-	.content:is( [data-starting-style], [data-ending-style] ) {
+	.tooltipMotion:is( [data-starting-style], [data-ending-style] ) {
 		opacity: 0;
 	}
 
-	.content[data-instant] {
+	.tooltipMotion[data-instant] {
 		transition: none;
 	}
 }

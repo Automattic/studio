@@ -29,7 +29,7 @@ import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { AccountPrompt } from '@/features/account';
+import { AccountPrompt, ProviderBetaBadge } from '@/features/account';
 import {
 	ConnectSiteForm,
 	RemoteSiteCard as SiteCard,
@@ -154,6 +154,7 @@ export function ConnectPanel( {
 						{ providers.map( ( id ) => (
 							<TabsTrigger key={ id } value={ id }>
 								{ getProvider( id ).label }
+								<ProviderBetaBadge provider={ id } />
 							</TabsTrigger>
 						) ) }
 						<TabsScopeIndicator />

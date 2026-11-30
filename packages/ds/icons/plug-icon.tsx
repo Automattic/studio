@@ -1,19 +1,18 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function PlugIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="currentColor"
-			stroke="currentColor"
-			strokeWidth="4"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M6.5 7.5h11a2 2 0 0 1 2 2c0 3.3-3.4 6-7.5 6s-7.5-2.7-7.5-6a2 2 0 0 1 2-2Z"
+			/>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M9.75 15.25V17c0 .8.55 1.25 1.35 1.25h1.8c.8 0 1.35-.45 1.35-1.25v-1.75"
+			/>
+			<path vectorEffect="non-scaling-stroke" d="M8.5 2v5.5M15.5 2v5.5M12 18.25V22" />
+		</StrokeIcon>
 	);
 }

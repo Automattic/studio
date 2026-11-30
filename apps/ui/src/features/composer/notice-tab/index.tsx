@@ -25,7 +25,6 @@ export function NoticeTab( {
 				<MarqueeLabel>{ notice.message }</MarqueeLabel>
 				{ notice.action ? (
 					<Button
-						size="composer-notice"
 						shape="round"
 						variant={ feedback ? 'destructive' : 'outline' }
 						onClick={ notice.action.onClick }

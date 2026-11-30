@@ -171,7 +171,7 @@ export function SiteSection( {
 				) : null }
 				<IconButton
 					variant="muted-ghost"
-					size="icon-inset"
+					size="compact"
 					icon={ <SquarePenIcon /> }
 					label={ sprintf( __( 'New chat for %s' ), site.name ) }
 					onClick={ () => {

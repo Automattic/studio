@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { AnnotationOverlay } from './overlay';
+import { AnnotationOverlay, placeAnnotationEditor } from './overlay';
 import {
 	changeAnnotation,
 	getSiteAnnotations,
@@ -285,5 +285,28 @@ describe( 'AnnotationOverlay', () => {
 		expect( screen.queryByRole( 'toolbar' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: /^Send/ } ) ).not.toBeInTheDocument();
 		expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
+	} );
+} );
+
+describe( 'placeAnnotationEditor', () => {
+	// The editor is 300 by 60 in an 800 by 600 view; by the marker it sits 8px down and right.
+	it.each( [
+		[ 'above a target whose top edge is nearest', 100, 100, [ 50, 80, 200, 60 ], 108, 12 ],
+		[ 'above a marker that is already over its target', 100, 154, [ 50, 180, 200, 60 ], 108, 86 ],
+		[ 'below a target with no room above it', 100, 30, [ 50, 20, 200, 40 ], 108, 68 ],
+		[ 'beside a target that fills the height', 230, 300, [ 50, 20, 200, 560 ], 258, 308 ],
+		[
+			'by the marker when the target is too big to clear',
+			100,
+			100,
+			[ 50, 50, 200, 400 ],
+			108,
+			108,
+		],
+	] )( 'sits %s', ( _name, left, top, [ x, y, width, height ], expectedLeft, expectedTop ) => {
+		const anchor = { left, top, rect: { left: x, top: y, width, height } };
+		expect(
+			placeAnnotationEditor( anchor, { width: 300, height: 60 }, { width: 800, height: 600 } )
+		).toMatchObject( { left: expectedLeft, top: expectedTop } );
 	} );
 } );

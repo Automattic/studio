@@ -600,6 +600,17 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.listAiSessions() ) as AiSessionSummary[];
 		},
 
+		async searchMessages( query, sessionIds, signal ) {
+			signal?.throwIfAborted();
+			const requestId = crypto.randomUUID();
+			const cancel = () => void ipcApi.cancelAiSessionMessageSearch( requestId ).catch( () => {} );
+			signal?.addEventListener( 'abort', cancel, { once: true } );
+			try {
+				return await ipcApi.searchAiSessionMessages( query, sessionIds, requestId );
+			} finally {
+				signal?.removeEventListener( 'abort', cancel );
+			}
+		},
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},
@@ -610,6 +621,10 @@ export function createIpcConnector(): Connector {
 
 		async createSession( siteId ): Promise< AiSessionSummary > {
 			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		},
+
+		async branchSession( sessionId, entryId ) {
+			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
 
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {

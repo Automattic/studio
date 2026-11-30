@@ -1,3 +1,5 @@
+import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
@@ -333,6 +335,15 @@ export function createInMemoryConnector(
 		watchForPublishedSite: async () => {},
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
+		searchMessages: ( query, sessionIds, signal ) =>
+			searchMessagesInSessions(
+				query,
+				sessionIds.flatMap(
+					( id ) => state.sessions.find( ( session ) => session.summary.id === id )?.summary ?? []
+				),
+				async ( { id } ) => findSession( id ).entries,
+				signal
+			),
 		updateSessionMetadata: async ( id, patch ) => {
 			const session = findSession( id );
 			session.summary = { ...session.summary, ...patch };
@@ -347,6 +358,35 @@ export function createInMemoryConnector(
 				ownerSiteName: site?.name,
 			} );
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
+			return summary;
+		},
+		branchSession: async ( sessionId, entryId ) => {
+			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
+			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
+			if ( ! source || ! boundary ) throw new Error( 'Choose a completed turn to branch from.' );
+			const summary = makeSession( {
+				...source.summary,
+				id: `session-${ nextId++ }`,
+				title: undefined,
+			} );
+			const entries = source.entries.slice(
+				0,
+				source.entries.findIndex( ( entry ) => entry.id === boundary ) + 1
+			);
+			state.sessions.push( {
+				summary,
+				entries: [
+					...entries,
+					{
+						type: 'custom',
+						id: `origin-${ nextId++ }`,
+						parentId: boundary,
+						timestamp: new Date().toISOString(),
+						customType: 'studio.branch_origin',
+						data: { sessionId, entryId },
+					},
+				],
+			} );
 			return summary;
 		},
 		continueSession: async () => ( { runId: `run-${ nextId++ }` } ),

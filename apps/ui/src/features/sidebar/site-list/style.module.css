@@ -19,7 +19,7 @@
 }
 
 .dragWrapper {
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 }
 
 /* A dragged site folds its chats at once, so the rows below settle before
@@ -30,7 +30,7 @@
 
 .dragPreview {
 	opacity: 0.95;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 	background-color: var( --hover );
 }
 
@@ -119,6 +119,7 @@
 	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
 	margin-block-start: var( --space-3 );
+	margin-block-end: var( --space-0_5 );
 	position: sticky;
 	top: 0;
 	z-index: 1;
@@ -170,9 +171,9 @@
 }
 
 .cancelStartIcon,
-.statusButton:is( :hover, :focus-visible ) .startSpinner {
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
 	display: none;
 }
-.statusButton:is( :hover, :focus-visible ) .cancelStartIcon {
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
 }

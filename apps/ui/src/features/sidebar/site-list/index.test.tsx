@@ -154,17 +154,12 @@ describe( 'sidebar site list', () => {
 		} );
 	} );
 
-	it( 'opens Publish for a busy site selected from the sidebar menu', async () => {
-		const { connector, history } = await setup( {
-			sites: [ { ...mySite, operation: { pid: 1, kind: 'settings' } }, runningSite ],
-		} );
+	it( 'keeps Share and Export available in the sidebar without a Publish item', async () => {
+		await setup();
 		fireEvent.contextMenu( await siteButton( 'My site' ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Publish' } ) );
-		await waitFor( () => expect( history.location.pathname ).toContain( '/sites/one' ) );
-		const panel = await screen.findByRole( 'dialog', { name: 'Publish' } );
-		expect( within( panel ).getByRole( 'button', { name: 'Create preview' } ) ).toBeDisabled();
-		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		expect( connector.pushSite ).not.toHaveBeenCalled();
+		expect( await screen.findByRole( 'menuitem', { name: 'Share' } ) ).toBeVisible();
+		expect( screen.getByRole( 'menuitem', { name: 'Export' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'menuitem', { name: 'Publish' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ true, false ] )(

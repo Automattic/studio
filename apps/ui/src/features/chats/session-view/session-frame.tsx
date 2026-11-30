@@ -1,4 +1,3 @@
-import { ScrollBlur } from '@studio/ds';
 import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useCallback,
@@ -35,7 +34,7 @@ export function SessionFrame( {
 	children,
 }: SessionFrameProps ) {
 	const scroller = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >( { inset: true } );
+	const setFadeElement = useScrollFade< HTMLDivElement >();
 	const setScroller = useCallback(
 		( node: HTMLDivElement | null ) => {
 			scroller.current = node;
@@ -106,7 +105,6 @@ export function SessionFrame( {
 				<div ref={ setScroller } className={ styles.scroll }>
 					{ children }
 				</div>
-				<ScrollBlur edge="top" className={ styles.topBlur } />
 				{ composer ? (
 					<div ref={ composerRef } className={ styles.composerOuter }>
 						{ composer }

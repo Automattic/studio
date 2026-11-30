@@ -193,7 +193,13 @@ const api: IpcApi = {
 	recordAnalyticsEvent: ( eventName, props, siteId ) =>
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
+	searchAiSessionMessages: ( query, sessionIds, requestId ) =>
+		ipcRendererInvoke( 'searchAiSessionMessages', query, sessionIds, requestId ),
+	cancelAiSessionMessageSearch: ( requestId ) =>
+		ipcRendererInvoke( 'cancelAiSessionMessageSearch', requestId ),
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
+	branchAiSession: ( sessionId, entryId ) =>
+		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId ) => ipcRendererInvoke( 'createAiSession', siteId ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),

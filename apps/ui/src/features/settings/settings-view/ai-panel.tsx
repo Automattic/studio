@@ -84,7 +84,7 @@ export function ProviderRow( {
 	if ( methods.length > 1 && ! formMethod ) {
 		control = (
 			<Menu.Root>
-				<Menu.Trigger render={ <Button variant="outline" disabled={ pending } /> }>
+				<Menu.Trigger render={ <Button disabled={ pending } /> }>
 					{ account?.connected ? __( 'Manage' ) : __( 'Connect' ) }
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>
@@ -110,7 +110,6 @@ export function ProviderRow( {
 		control = (
 			<Button
 				className={ styles.providerFormToggle }
-				variant="outline"
 				aria-expanded={ !! formMethod }
 				disabled={ pending }
 				onClick={ () => ( formMethod ? closeForm() : pick( onlyMethod ) ) }
@@ -121,11 +120,7 @@ export function ProviderRow( {
 		);
 	} else if ( account?.connected ) {
 		control = (
-			<Button
-				variant="outline"
-				disabled={ disconnect.isPending }
-				onClick={ () => disconnect.mutate() }
-			>
+			<Button disabled={ disconnect.isPending } onClick={ () => disconnect.mutate() }>
 				{ __( 'Disconnect' ) }
 			</Button>
 		);
@@ -133,7 +128,6 @@ export function ProviderRow( {
 		control = (
 			<Button
 				className={ styles.externalConnect }
-				variant="outline"
 				disabled={ settings.isLoading || offline }
 				loading={ connect.isPending && ! signingIn }
 				onClick={ () => pick( onlyMethod ) }
@@ -233,14 +227,13 @@ export function ProviderRow( {
 										</Button>
 										{ account?.connected && methods.length === 1 ? (
 											<Button
-												variant="outline"
 												disabled={ pending }
 												onClick={ () => disconnect.mutate( undefined, { onSuccess: closeForm } ) }
 											>
 												{ __( 'Disconnect' ) }
 											</Button>
 										) : (
-											<Button variant="outline" disabled={ pending } onClick={ closeForm }>
+											<Button disabled={ pending } onClick={ closeForm }>
 												{ __( 'Cancel' ) }
 											</Button>
 										) }
@@ -310,9 +303,7 @@ export function AiProviders( {
 		>
 			{ settings.isError ? (
 				<SettingsRow title={ __( "Couldn't load providers." ) }>
-					<Button variant="outline" onClick={ () => void settings.refetch() }>
-						{ __( 'Retry' ) }
-					</Button>
+					<Button onClick={ () => void settings.refetch() }>{ __( 'Retry' ) }</Button>
 				</SettingsRow>
 			) : null }
 			<SettingsRow

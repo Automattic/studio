@@ -14,10 +14,10 @@ import {
 	TraceTitle,
 	TraceIcon,
 } from '@studio/ds';
-import { CircleStopIcon } from '@studio/ds/icons';
+import { CircleAlertIcon, CircleStopIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { CircleAlertIcon } from 'lucide-react';
+
 import { memo, useEffect, useId, useState, type ReactNode } from 'react';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { getToolDisplay } from '@/features/chats/session-view/conversation/trace/tool-display';
@@ -139,8 +139,10 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	waitingOnUser,
 	progressMessage,
 	renderItems,
+	revealMessage,
 }: {
 	activity: TurnActivity;
+	revealMessage?: { entryId: string; request: number };
 	waitingOnUser: boolean;
 	progressMessage: string | null;
 	renderItems?: (
@@ -173,6 +175,13 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	if ( disclosure.running !== running || disclosure.waiting !== waiting ) {
 		setDisclosure( { running, waiting, open: false } );
 	}
+	useEffect( () => {
+		if (
+			revealMessage &&
+			items.some( ( item ) => 'entryId' in item && item.entryId === revealMessage.entryId )
+		)
+			setDisclosure( { running, waiting, open: true } );
+	}, [ revealMessage, items, running, waiting ] );
 	const [ now, setNow ] = useState( Date.now );
 	useEffect( () => {
 		if ( ! running ) {

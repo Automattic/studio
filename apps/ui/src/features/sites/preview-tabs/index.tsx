@@ -11,7 +11,7 @@ import { PlusIcon, XIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { X } from 'lucide-react';
+
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
@@ -281,8 +281,8 @@ export function PreviewTabs( {
 												</span>
 											</TabsTrigger>
 											<IconButton
-												variant="ghost"
-												size="icon-2xs"
+												variant="muted-ghost"
+												size="compact"
 												className={ styles.close }
 												data-tab-close
 												icon={ <XIcon width={ 12 } height={ 12 } /> }
@@ -303,7 +303,7 @@ export function PreviewTabs( {
 									</Menu.Item>
 									{ workspace.tabs.length > 1 && <Menu.Separator /> }
 									<Menu.Item onClick={ () => closeTabs( [ tab.id ] ) }>
-										<X />
+										<XIcon />
 										{ __( 'Close tab' ) }
 									</Menu.Item>
 									{ workspace.tabs.length > 1 && (
@@ -316,7 +316,7 @@ export function PreviewTabs( {
 												)
 											}
 										>
-											<X />
+											<XIcon />
 											{ _n( 'Close other tab', 'Close other tabs', workspace.tabs.length - 1 ) }
 										</Menu.Item>
 									) }
@@ -324,7 +324,7 @@ export function PreviewTabs( {
 										<Menu.Item
 											onClick={ () => closeTabs( workspace.tabs.map( ( other ) => other.id ) ) }
 										>
-											<X />
+											<XIcon />
 											{ __( 'Close all tabs' ) }
 										</Menu.Item>
 									) }
@@ -349,8 +349,6 @@ export function PreviewTabs( {
 						<IconButton
 							ref={ newTabButton }
 							className={ styles.newTab }
-							size="icon-sm"
-							variant="ghost"
 							icon={ <PlusIcon /> }
 							shortcut={ {
 								displayShortcut: displayShortcut.primary( 't' ),

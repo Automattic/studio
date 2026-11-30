@@ -1,9 +1,9 @@
 import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { clsx } from 'clsx';
-import { CheckIcon } from 'lucide-react';
+
 import { createContext, forwardRef, useContext } from 'react';
-import { ChevronDownIcon } from '../../icons';
+import { CheckIcon, ChevronDownIcon } from '../../icons';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
 import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
@@ -124,9 +124,7 @@ export function Popup( {
 
 /** A submenu's popup, opening outward with its first item level with the trigger. */
 export function SubmenuPopup( props: Omit< PopupProps, 'side' | 'align' > ) {
-	return (
-		<Popup side="inline-end" align="start" sideOffset={ 10 } alignOffset={ -6 } { ...props } />
-	);
+	return <Popup side="inline-end" align="start" sideOffset={ 2 } alignOffset={ -6 } { ...props } />;
 }
 
 /** Popup for context menus, anchored at the pointer and opening to its right. */

@@ -27,6 +27,12 @@
 	min-height: 0;
 }
 
+.moreResults {
+	margin: var( --space-2 ) var( --space-2 ) var( --space-1 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .empty {
 	display: flex;
 	flex-direction: column;

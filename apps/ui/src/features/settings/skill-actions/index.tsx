@@ -1,7 +1,7 @@
 import { IconButton, Menu } from '@studio/ds';
-import { ExternalLinkIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
+import { EllipsisVerticalIcon, ExternalLinkIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { EllipsisIcon } from 'lucide-react';
+
 import { Children } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -53,8 +53,7 @@ export function SkillActions( {
 			<Menu.Trigger
 				render={
 					<IconButton
-						size="icon-sm"
-						icon={ <EllipsisIcon /> }
+						icon={ <EllipsisVerticalIcon /> }
 						/* translators: %s: a skill or instruction file name. */
 						label={ sprintf( __( 'Actions for %s' ), name ) }
 						disabled={ disabled }

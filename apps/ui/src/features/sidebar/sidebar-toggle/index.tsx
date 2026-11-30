@@ -1,4 +1,4 @@
-import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { IconButton, Tooltip, TooltipTrigger, TooltipContent } from '@studio/ds';
 import { WorkspaceNavigationIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
@@ -15,25 +15,23 @@ function SidebarToggle() {
 	const collapsed = ! useSidebarOpen();
 	const toggleSidebar = useToggleSidebar();
 	const hover = useSidebarHover();
-	const label = collapsed || hover.peek ? __( 'Show sidebar' ) : __( 'Hide sidebar' );
-	const control = (
-		<Button
-			variant="ghost"
-			highlightOnToggle={ false }
-			size="icon-sm"
-			aria-label={ label }
-			aria-expanded={ ! collapsed || hover.peek }
-			data-sidebar-toggle
-			onClick={ toggleSidebar }
-		>
-			<WorkspaceNavigationIcon glyph="panel" />
-		</Button>
-	);
-
+	const label = collapsed ? __( 'Show sidebar' ) : __( 'Hide sidebar' );
 	return (
 		<span className={ styles.root }>
 			<Tooltip>
-				<TooltipTrigger render={ control } />
+				<TooltipTrigger
+					render={
+						<IconButton
+							highlightOnToggle={ false }
+							label={ label }
+							icon={ <WorkspaceNavigationIcon glyph="panel" /> }
+							tooltip={ false }
+							aria-expanded={ ! collapsed }
+							data-sidebar-toggle
+							onClick={ toggleSidebar }
+						/>
+					}
+				/>
 				{ ! hover.peek && <TooltipContent side="bottom">{ label }</TooltipContent> }
 			</Tooltip>
 		</span>

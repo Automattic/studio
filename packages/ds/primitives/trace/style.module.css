@@ -92,7 +92,12 @@
 
 	.line[data-status='error'],
 	.trigger:has( [data-status='error'] ) {
+		--button-hover-color: var( --destructive );
 		color: var( --destructive );
+	}
+
+	.trigger .chevron[data-dropdown-indicator] {
+		color: inherit;
 	}
 
 	.chevron {

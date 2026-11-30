@@ -117,13 +117,7 @@ function storePendingSignIn( pending?: PendingPublishSignIn ) {
 	}
 }
 
-export function PublishButton( {
-	site,
-	variant = 'accent',
-}: {
-	site: SiteDetails;
-	variant?: 'accent' | 'outline';
-} ) {
+export function PublishButton( { site }: { site: SiteDetails } ) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	const trigger = useRef< HTMLButtonElement >( null );
@@ -924,7 +918,6 @@ export function PublishButton( {
 			{ targetsUnavailable && (
 				<AlertActions>
 					<Button
-						variant="outline"
 						loading={ targets.refreshingTargets }
 						disabled={ targets.refreshingTargets }
 						onClick={ targets.retryUnavailable }
@@ -938,7 +931,6 @@ export function PublishButton( {
 	const launchButton = showPreviewAccess && (
 		<Button
 			className={ styles.launchButton }
-			variant="outline"
 			disabled={ disabled || connectionUnavailable }
 			loading={ openingCheckout }
 			aria-description={ openingCheckout ? openingDescription : undefined }
@@ -1205,6 +1197,7 @@ export function PublishButton( {
 			</div>
 			<div
 				className={ styles.shareFooter }
+				data-control-size="lg"
 				role="group"
 				aria-label={ remote ? __( 'Published site actions' ) : __( 'Preview actions' ) }
 			>
@@ -1223,10 +1216,7 @@ export function PublishButton( {
 					</Button>
 				) }
 				{ ! addingDestination && ! remote && learnMoreUrl && (
-					<Button
-						variant="outline"
-						onClick={ () => void connector.openExternalUrl( learnMoreUrl ) }
-					>
+					<Button onClick={ () => void connector.openExternalUrl( learnMoreUrl ) }>
 						{ sprintf(
 							/* translators: %s: a hosting provider, such as Spacefast */
 							__( 'Learn about %s' ),
@@ -1329,7 +1319,6 @@ export function PublishButton( {
 					</AlertDescription>
 					<AlertActions>
 						<Button
-							variant="outline"
 							loading={ connection.refreshing }
 							disabled={ connection.refreshing }
 							onClick={ connection.retry }
@@ -1442,8 +1431,7 @@ export function PublishButton( {
 									<Button
 										ref={ trigger }
 										className={ styles.publishTrigger }
-										variant={ variant }
-										size="sm"
+										variant="neutral"
 										aria-label={ __( 'Publish…' ) }
 										aria-description={
 											setupError ??
@@ -1528,7 +1516,6 @@ export function PublishButton( {
 									<AlertTitle>{ __( 'Couldn’t load publishing accounts' ) }</AlertTitle>
 									<AlertActions>
 										<Button
-											variant="outline"
 											disabled={ user.isFetching || accounts.isFetching }
 											onClick={ () => {
 												if ( user.isError ) void user.refetch();
@@ -1702,9 +1689,7 @@ export function PublishButton( {
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
-						<Button variant="outline" onClick={ () => setPreviewLimitOpen( false ) }>
-							{ __( 'Cancel' ) }
-						</Button>
+						<Button onClick={ () => setPreviewLimitOpen( false ) }>{ __( 'Cancel' ) }</Button>
 						<Button
 							variant="accent"
 							onClick={ () => {

@@ -1,3 +1,4 @@
+import { TooltipPortalContainer } from '@studio/ds';
 import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useCallback,
@@ -103,7 +104,9 @@ export function SessionFrame( {
 					{ header }
 				</div>
 				<div ref={ setScroller } className={ styles.scroll }>
-					{ children }
+					<TooltipPortalContainer.Provider value={ scroller }>
+						{ children }
+					</TooltipPortalContainer.Provider>
 				</div>
 				{ composer ? (
 					<div ref={ composerRef } className={ styles.composerOuter }>

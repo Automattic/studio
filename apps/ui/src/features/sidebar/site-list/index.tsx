@@ -14,6 +14,7 @@ import { clsx } from 'clsx';
 import {
 	useCallback,
 	useEffect,
+	useEffectEvent,
 	useMemo,
 	useRef,
 	useState,
@@ -154,6 +155,23 @@ export function SiteList( {
 			chatSort,
 		}
 	);
+	const pinnedIsEmpty =
+		sections &&
+		!! groupOrder &&
+		!! sites &&
+		!! allSessions &&
+		! sessionsError &&
+		pinnedItems.length === 0;
+	const resetPinnedPosition = useEffectEvent( () => {
+		if ( groupOrder && groupOrder.indexOf( 'pinned' ) > 0 ) {
+			save( {
+				sidebarGroupOrder: [ 'pinned', ...groupOrder.filter( ( id ) => id !== 'pinned' ) ],
+			} );
+		}
+	} );
+	useEffect( () => {
+		if ( pinnedIsEmpty ) resetPinnedPosition();
+	}, [ pinnedIsEmpty ] );
 	const activeChatIsPinned = pinnedItems.some(
 		( item ) => item.session && item.session.id === activeSessionId
 	);

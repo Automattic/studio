@@ -135,6 +135,28 @@ describe( 'sidebar site list', () => {
 		);
 	} );
 
+	it( 'returns Pinned to the top after its last item is unpinned', async () => {
+		const { connector } = await setup( {
+			preferences: {
+				sidebarPins: [ 'site:two' ],
+				sidebarGroupOrder: [ 'recent', 'sites', 'pinned' ],
+			},
+		} );
+		const pinned = within( await screen.findByRole( 'group', { name: 'Pinned' } ) );
+		fireEvent.contextMenu( pinned.getByRole( 'button', { name: 'Running site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Unpin/ } ) );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+				'pinned',
+				'recent',
+				'sites',
+			] )
+		);
+		fireEvent.contextMenu( await siteButton( 'Running site' ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Pin/ } ) );
+		const group = await screen.findByRole( 'group', { name: 'Pinned' } );
+		expect( group.closest( '[data-reorder-id]' )?.previousElementSibling ).toBeNull();
+	} );
 	it( 'loads a site preview on hover and dismisses it when its menu opens', async () => {
 		const queryClient = new QueryClient( {
 			defaultOptions: { queries: { retry: false, gcTime: 50, networkMode: 'always' } },

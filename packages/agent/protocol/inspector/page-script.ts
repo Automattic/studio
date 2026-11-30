@@ -31,7 +31,9 @@ import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annot
 export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';
 export const INSPECTOR_COMMAND_EVENT = '__studio-inspector-command';
 
-export const INSPECTOR_PAGE_SCRIPT = String.raw`
+export const DESIGN_INSPECTOR_EVENT = '__studio-design-inspector';
+function inspectorScript( emit: string ) {
+	return String.raw`
 (() => {
 	const KEY = '__studioInspectorDispose';
 	if (typeof window[KEY] === 'function') window[KEY]();
@@ -230,7 +232,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 	}
 	function emit(event) {
 		try {
-			console.log(PREFIX + JSON.stringify(event));
+			${ emit }
 		} catch {}
 	}
 	function art(accent, onAccent) {
@@ -317,6 +319,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 	}
 	function anchor(note) {
 		const el = resolve(note);
+		if (!el && !note.documentRect) return null;
 		const r = el
 			? el.getBoundingClientRect()
 			: {
@@ -703,6 +706,13 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 	};
 })();
 `;
+}
+export const INSPECTOR_PAGE_SCRIPT = inspectorScript(
+	'console.log(PREFIX + JSON.stringify(event));'
+);
+export const DESIGN_INSPECTOR_SCRIPT = inspectorScript(
+	`window.dispatchEvent(new CustomEvent('${ DESIGN_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
+);
 
 export type BrowserShortcutCommand = 'back' | 'forward' | 'reload';
 

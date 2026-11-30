@@ -1,3 +1,4 @@
+import { loadDesignFrame } from '@/test/design-frame';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { READ_ADMIN_BAR_VISIBILITY_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
@@ -616,7 +617,8 @@ describe( 'site preview', () => {
 			{ path: DESIGN_SYSTEM_PREVIEW_PATH },
 			connector
 		);
-		const [ swatch ] = await screen.findAllByText( '#bd5838' );
+		const board = await loadDesignFrame();
+		const [ swatch ] = await board.findAllByText( '#bd5838' );
 		const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
 		await user.click( annotate );
 		await user.click( swatch );
@@ -624,6 +626,14 @@ describe( 'site preview', () => {
 		expect( getSiteAnnotations( 'one' ).notes ).toEqual( [
 			expect.objectContaining( { path: DESIGN_SYSTEM_PREVIEW_PATH, designToken: 'colors.accent' } ),
 		] );
+		await user.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
+		await user.click( board.getByRole( 'heading', { name: 'Color' } ) );
+		expect( getSiteAnnotations( 'one' ).notes[ 0 ] ).toMatchObject( {
+			path: DESIGN_SYSTEM_PREVIEW_PATH,
+			tag: 'h2',
+			nearbyText: 'Color',
+		} );
+		expect( screen.getByRole( 'button', { name: 'Draw' } ) ).toBeEnabled();
 		await user.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
 		await user.click( annotate );
 	} );

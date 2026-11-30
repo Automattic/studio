@@ -3,10 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { confirm, input } from '@inquirer/prompts';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { AUTH_EVENTS } from '@studio/common/lib/cli-events';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { writeProviderConfig } from '@studio/common/lib/provider-config';
 import { vi } from 'vitest';
 import { openBrowser } from 'cli/lib/browser';
+import { emitCliEvent } from 'cli/lib/daemon-client';
 import { getAppLocale } from 'cli/lib/i18n';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -134,6 +136,16 @@ describe( 'Auth Login Command', () => {
 			displayName: mockUserData.display_name,
 			expiresIn: expect.any( Number ),
 			expirationTime: expect.any( Number ),
+		} );
+	} );
+
+	it( 'notifies listeners of login without sending the saved token', async () => {
+		await runCommand();
+
+		expect( ( await readAuthToken() )?.accessToken ).toBe( mockAccessToken );
+		expect( emitCliEvent ).toHaveBeenCalledExactlyOnceWith( {
+			event: AUTH_EVENTS.LOGIN,
+			data: {},
 		} );
 	} );
 

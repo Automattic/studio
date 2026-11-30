@@ -1,5 +1,6 @@
 import EventEmitter from 'node:events';
-import { SITE_EVENTS } from '@studio/common/lib/cli-events';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import { AUTH_EVENTS, SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { vi } from 'vitest';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { captureSiteThumbnail } from 'src/lib/capture-site-thumbnail';
@@ -8,6 +9,7 @@ import { forgetSite, getSites } from 'src/lib/sites';
 import { startCliEventsSubscriber } from 'src/modules/cli/lib/cli-events-subscriber';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
+vi.mock( '@studio/common/lib/auth-token' );
 vi.mock( 'src/ipc-utils' );
 vi.mock( 'src/lib/active-sync-operations' );
 vi.mock( 'src/lib/capture-site-thumbnail' );
@@ -49,6 +51,75 @@ beforeEach( () => {
 } );
 
 describe( 'CLI events subscriber', () => {
+	it.each( [
+		undefined,
+		{
+			accessToken: 'untrusted-event-token',
+			expiresIn: 1000,
+			expirationTime: 12345,
+			id: 1,
+			email: 'untrusted@example.com',
+		},
+	] )(
+		'reads login credentials from shared config, ignoring event credentials %j',
+		async ( token ) => {
+			const savedToken = {
+				accessToken: 'saved-token',
+				expiresIn: 1000,
+				expirationTime: Date.now() + 1000000,
+				id: 42,
+				email: 'saved@example.com',
+				displayName: 'Saved User',
+			};
+			vi.mocked( readAuthToken ).mockResolvedValue( savedToken );
+			cliEvents.emit( 'data', {
+				data: {
+					action: 'keyValuePair',
+					key: 'auth-event',
+					value: JSON.stringify( { event: AUTH_EVENTS.LOGIN, token } ),
+				},
+			} );
+			await vi.waitFor( () => {
+				expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'auth-updated', {
+					token: savedToken,
+				} );
+			} );
+		}
+	);
+
+	it( 'reports a login with no saved credentials as signed out', async () => {
+		vi.mocked( readAuthToken ).mockResolvedValue( null );
+		cliEvents.emit( 'data', {
+			data: {
+				action: 'keyValuePair',
+				key: 'auth-event',
+				value: JSON.stringify( { event: AUTH_EVENTS.LOGIN } ),
+			},
+		} );
+		await vi.waitFor( () => {
+			expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'auth-updated', { token: null } );
+		} );
+	} );
+
+	it( 'keeps a logout after an in-flight login in order', async () => {
+		let finishRead!: ( token: null ) => void;
+		vi.mocked( readAuthToken ).mockReturnValue(
+			new Promise( ( resolve ) => {
+				finishRead = resolve;
+			} )
+		);
+		for ( const event of [ AUTH_EVENTS.LOGIN, AUTH_EVENTS.LOGOUT ] ) {
+			cliEvents.emit( 'data', {
+				data: { action: 'keyValuePair', key: 'auth-event', value: JSON.stringify( { event } ) },
+			} );
+		}
+		await vi.waitFor( () => expect( readAuthToken ).toHaveBeenCalledOnce() );
+		expect( sendIpcEventToRenderer ).not.toHaveBeenCalled();
+		finishRead( null );
+		await vi.waitFor( () => expect( sendIpcEventToRenderer ).toHaveBeenCalledTimes( 2 ) );
+		expect( sendIpcEventToRenderer ).toHaveBeenLastCalledWith( 'auth-updated', { token: null } );
+	} );
+
 	it( "captures a site's thumbnail when it starts, starting from the site list", async () => {
 		await emitSiteEvent( SITE_EVENTS.UPDATED, 'site-a', true );
 		expect( sendIpcEventToRenderer ).toHaveBeenCalledWith(

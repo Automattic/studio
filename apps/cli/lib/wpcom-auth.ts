@@ -62,7 +62,7 @@ export async function storeAuthToken( accessToken: string, attempt?: AuthAttempt
 	} ).catch( () => undefined );
 
 	try {
-		await emitCliEvent( { event: AUTH_EVENTS.LOGIN, data: { token: authToken } } );
+		await emitCliEvent( { event: AUTH_EVENTS.LOGIN, data: {} } );
 	} catch {
 		// Best-effort: don't mask successful auth if event emission fails
 	}

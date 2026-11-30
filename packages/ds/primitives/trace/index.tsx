@@ -43,6 +43,7 @@ export function TraceButton( { className, children, ...props }: ComponentProps< 
 			{ children }
 			<ChevronDownIcon
 				className={ styles.chevron }
+				data-chevron={ undefined }
 				data-icon="inline-end"
 				data-dropdown-indicator
 			/>

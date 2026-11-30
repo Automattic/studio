@@ -274,6 +274,24 @@ describe.each( watchModes )( 'watchPhpChanges ($name)', ( { name, platform } ) =
 		}
 	}, 30000 );
 
+	// The usual way to disable a broken plugin. Native watchers report only the folder.
+	test( 'fires when a plugin folder is renamed', async () => {
+		let changes = 0;
+		const watcher = await startWatching( () => changes++ );
+		try {
+			fs.renameSync(
+				nodePath.join( dir, 'wp-content', 'plugins', 'example' ),
+				nodePath.join( dir, 'wp-content', 'plugins', 'example-off' )
+			);
+			await vi.waitFor( () => expect( changes ).toBeGreaterThan( 0 ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+		} finally {
+			await watcher.close();
+		}
+	}, 30000 );
+
 	test( 'fires on a PHP change behind a symlinked folder', async () => {
 		let changes = 0;
 		const watcher = await startWatching( () => changes++ );
@@ -359,4 +377,54 @@ describe( 'error recovery port lifecycle', () => {
 			fs.rmSync( dir, { recursive: true, force: true } );
 		}
 	} );
+
+	// The user stopping or starting the site calls `stopErrorRecovery` while recovery may still
+	// be setting up; recovery must not register afterwards and keep holding the port.
+	test( 'releases the port when stopped while still setting up', async () => {
+		const port = await getFreePort();
+		const dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-test-' ) );
+
+		try {
+			const starting = startErrorRecovery(
+				{ id: 'racing-site', port, path: dir },
+				'Fatal error: boom',
+				() => ( {} ),
+				async () => {}
+			);
+			// Microtasks only, so this stops recovery before it has finished listening and set up
+			// its watcher.
+			for ( let i = 0; i < 100 && ! isInErrorRecovery( 'racing-site' ); i++ ) {
+				await Promise.resolve();
+			}
+			expect( isInErrorRecovery( 'racing-site' ) ).toBe( true );
+			await stopErrorRecovery( 'racing-site' );
+			await starting;
+
+			expect( isInErrorRecovery( 'racing-site' ) ).toBe( false );
+			expect( isListeningInThisProcess( port ) ).toBe( false );
+		} finally {
+			await stopErrorRecovery( 'racing-site' );
+			fs.rmSync( dir, { recursive: true, force: true } );
+		}
+	} );
+
+	test.skipIf( process.platform !== 'darwin' && process.platform !== 'win32' )(
+		'fails, releasing the port, when the site folder cannot be watched',
+		async () => {
+			const port = await getFreePort();
+			const missing = nodePath.join( os.tmpdir(), `php-recovery-missing-${ Date.now() }` );
+
+			await expect(
+				startErrorRecovery(
+					{ id: 'missing-site', port, path: missing },
+					'Fatal error: boom',
+					() => ( {} ),
+					async () => {}
+				)
+			).rejects.toThrow();
+
+			expect( isInErrorRecovery( 'missing-site' ) ).toBe( false );
+			expect( isListeningInThisProcess( port ) ).toBe( false );
+		}
+	);
 } );

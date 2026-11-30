@@ -33,14 +33,14 @@ interface PhpWatcher {
 	close: () => Promise< void >;
 }
 
-const activeRecoveries = new Map<
-	string,
-	{
-		errorServer: http.Server;
-		watcher: PhpWatcher;
-		debounceTimer?: ReturnType< typeof setTimeout >;
-	}
->();
+interface Recovery {
+	errorServer: http.Server;
+	// Unset while the watcher is being set up.
+	watcher?: PhpWatcher;
+	debounceTimer?: ReturnType< typeof setTimeout >;
+}
+
+const activeRecoveries = new Map< string, Recovery >();
 
 /**
  * Whether the error recovery watcher skips a folder, given relative to the site root.
@@ -95,44 +95,64 @@ async function findLinkedFolders( root: string ): Promise< string[] > {
  */
 async function watchPhpNative( root: string, onChange: () => void ): Promise< PhpWatcher > {
 	const watchers: fs.FSWatcher[] = [];
-	const watchTree = ( target: string, relativePrefix: string ) => {
-		try {
-			const watcher = fs.watch( target, { recursive: true }, ( _event, filename ) => {
-				if (
-					filename &&
-					isRecoveryTrigger( nodePath.join( relativePrefix, filename.toString() ) )
-				) {
-					onChange();
-				}
-			} );
-			watcher.on( 'error', ( error ) => {
-				console.error( `[PHP Recovery] File watcher error on ${ target }:`, error );
-			} );
-			watchers.push( watcher );
-		} catch ( error ) {
-			console.error( `[PHP Recovery] Could not watch ${ target }:`, error );
+	const close = async () => {
+		for ( const watcher of watchers ) {
+			watcher.close();
 		}
 	};
-
-	watchTree( root, '' );
-	for ( const relativePath of await findLinkedFolders( root ) ) {
-		try {
-			const target = await fs.promises.realpath( nodePath.join( root, relativePath ) );
-			if ( ( await fs.promises.stat( target ) ).isDirectory() ) {
-				watchTree( target, relativePath );
+	const watchTree = ( target: string, relativePrefix: string ) => {
+		const watcher = fs.watch( target, { recursive: true }, ( event, filename ) => {
+			if ( ! filename ) {
+				onChange();
+				return;
 			}
-		} catch {
-			// A dangling link has nothing to watch.
+			const relativePath = nodePath.join( relativePrefix, filename.toString() );
+			if ( isRecoveryTrigger( relativePath ) ) {
+				onChange();
+				return;
+			}
+			if (
+				event !== 'rename' ||
+				isIgnoredRecoveryFolder( relativePath ) ||
+				isIgnoredRecoveryFolder( nodePath.dirname( relativePath ) )
+			) {
+				return;
+			}
+			// Renaming, moving or removing a folder, the usual way to disable a broken plugin, is
+			// reported as the folder alone, with no event for the PHP files in it.
+			fs.promises.stat( nodePath.join( target, filename.toString() ) ).then(
+				( stats ) => stats.isDirectory() && onChange(),
+				() => onChange()
+			);
+		} );
+		watcher.on( 'error', ( error ) => {
+			console.error( `[PHP Recovery] File watcher error on ${ target }:`, error );
+		} );
+		watchers.push( watcher );
+	};
+
+	// Without a watcher on the site folder nothing could trigger a retry, so that one must work.
+	watchTree( root, '' );
+	try {
+		for ( const relativePath of await findLinkedFolders( root ) ) {
+			try {
+				const target = await fs.promises.realpath( nodePath.join( root, relativePath ) );
+				if ( ( await fs.promises.stat( target ) ).isDirectory() ) {
+					watchTree( target, relativePath );
+				}
+			} catch ( error ) {
+				// A dangling link has nothing to watch.
+				if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
+					console.error( `[PHP Recovery] Could not watch ${ relativePath }:`, error );
+				}
+			}
 		}
+	} catch ( error ) {
+		await close();
+		throw error;
 	}
 
-	return {
-		close: async () => {
-			for ( const watcher of watchers ) {
-				watcher.close();
-			}
-		},
-	};
+	return { close };
 }
 
 /**
@@ -274,58 +294,75 @@ export async function startErrorRecovery(
 		res.end( generateErrorPageHtml( errorMessage ) );
 	} );
 
-	await new Promise< void >( ( resolve, reject ) => {
-		errorServer.on( 'error', reject );
-		errorServer.listen( port, () => resolve() );
-	} );
+	// Registered before setup so that a stop or start arriving during it (which calls
+	// `stopErrorRecovery`) cancels this recovery instead of missing it.
+	const recovery: Recovery = { errorServer };
+	activeRecoveries.set( id, recovery );
+	const isStopped = () => activeRecoveries.get( id ) !== recovery;
+	const closeErrorServer = () =>
+		new Promise< void >( ( resolve ) => errorServer.close( () => resolve() ) );
 
 	let retrying = false;
 	const onPhpChange = () => {
-		if ( retrying ) {
+		if ( retrying || isStopped() ) {
 			return;
 		}
 
-		const recovery = activeRecoveries.get( id );
-		if ( recovery?.debounceTimer ) {
+		if ( recovery.debounceTimer ) {
 			clearTimeout( recovery.debounceTimer );
 		}
 
-		if ( recovery ) {
-			recovery.debounceTimer = setTimeout( () => {
-				void ( async () => {
-					retrying = true;
-					console.log( `[PHP Recovery - ${ id }] PHP file change detected, retrying...` );
-					// Tear down this recovery (frees the port, closes this watcher) before
-					// attempting the real start.
-					await stopErrorRecovery( id );
-					try {
-						await startSite();
-						console.log( `[PHP Recovery - ${ id }] Site recovered successfully` );
-					} catch {
-						// Still failing - re-serve the error page with the latest error and keep watching.
-						console.log( `[PHP Recovery - ${ id }] Retry failed, still watching...` );
-						const pm2Logs = readPm2Logs( id );
-						const logContent = [ ...( pm2Logs.stdout ?? [] ), ...( pm2Logs.stderr ?? [] ) ].join(
-							'\n'
-						);
-						await startErrorRecovery( site, parsePhpError( logContent ), readPm2Logs, startSite );
-					} finally {
-						retrying = false;
-					}
-				} )();
-			}, 500 );
-		}
+		recovery.debounceTimer = setTimeout( () => {
+			void ( async () => {
+				retrying = true;
+				console.log( `[PHP Recovery - ${ id }] PHP file change detected, retrying...` );
+				// Tear down this recovery (frees the port, closes this watcher) before
+				// attempting the real start.
+				await stopErrorRecovery( id );
+				try {
+					await startSite();
+					console.log( `[PHP Recovery - ${ id }] Site recovered successfully` );
+				} catch {
+					// Still failing - re-serve the error page with the latest error and keep watching.
+					console.log( `[PHP Recovery - ${ id }] Retry failed, still watching...` );
+					const pm2Logs = readPm2Logs( id );
+					const logContent = [ ...( pm2Logs.stdout ?? [] ), ...( pm2Logs.stderr ?? [] ) ].join(
+						'\n'
+					);
+					await startErrorRecovery( site, parsePhpError( logContent ), readPm2Logs, startSite );
+				} finally {
+					retrying = false;
+				}
+			} )();
+		}, 500 );
 	};
 
-	let watcher: PhpWatcher;
 	try {
-		watcher = await watchPhpChanges( path, onPhpChange );
+		await new Promise< void >( ( resolve, reject ) => {
+			errorServer.on( 'error', reject );
+			// A stop can close the server before it emits `listening`, which it then never does.
+			errorServer.once( 'close', () => resolve() );
+			errorServer.listen( port, () => resolve() );
+		} );
+		if ( isStopped() ) {
+			await closeErrorServer();
+			return;
+		}
+
+		const watcher = await watchPhpChanges( path, onPhpChange );
+		if ( isStopped() ) {
+			await watcher.close();
+			await closeErrorServer();
+			return;
+		}
+		recovery.watcher = watcher;
 	} catch ( error ) {
-		await new Promise< void >( ( resolve ) => errorServer.close( () => resolve() ) );
+		if ( ! isStopped() ) {
+			activeRecoveries.delete( id );
+		}
+		await closeErrorServer();
 		throw error;
 	}
-
-	activeRecoveries.set( id, { errorServer, watcher } );
 }
 
 /**
@@ -342,7 +379,7 @@ export async function stopErrorRecovery( siteId: string ): Promise< void > {
 	if ( recovery.debounceTimer ) {
 		clearTimeout( recovery.debounceTimer );
 	}
-	await recovery.watcher.close();
+	await recovery.watcher?.close();
 	await new Promise< void >( ( resolve ) => recovery.errorServer.close( () => resolve() ) );
 }
 

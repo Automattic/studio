@@ -1,9 +1,11 @@
 import type { ComponentProps } from 'react';
 
 const paths = {
-	panel: 'M5 2.5h6q3.5 0 3.5 3.5v4q0 3.5-3.5 3.5H5q-3.5 0-3.5-3.5V6Q1.5 2.5 5 2.5Z M5.5 2.5v11',
-	back: 'M20 12H4M10 18L4 12L10 6',
-	forward: 'M4 12H20M14 18L20 12L14 6',
+	panel:
+		'M5.25 2.25h5.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3h-5.5a3 3 0 0 1-3-3v-5.5a3 3 0 0 1 3-3ZM6.25 2.25v11.5',
+	back: 'M19 12H5.94129M11.8771 5L5.17385 11.5875C4.94205 11.8153 4.94205 12.1847 5.17385 12.4125L11.8771 19',
+	forward:
+		'M5 12H18.0587M12.1229 5L18.8261 11.5875C19.058 11.8153 19.058 12.1847 18.8261 12.4125L12.1229 19',
 };
 
 export function WorkspaceNavigationIcon( {
@@ -14,10 +16,10 @@ export function WorkspaceNavigationIcon( {
 		<svg
 			width="16"
 			height="16"
-			viewBox={ glyph === 'panel' ? '0 0 16 16' : '1 1 22 22' }
+			viewBox={ glyph === 'panel' ? '0 0 16 16' : '0 0 24 24' }
 			fill="none"
 			stroke="currentColor"
-			strokeWidth={ glyph === 'panel' ? 1 : 1.25 }
+			strokeWidth="1.25"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 			aria-hidden="true"

@@ -165,9 +165,9 @@
 }
 
 .cancelStartIcon,
-.statusButton:is( :hover, :focus-visible ) .startSpinner {
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
 	display: none;
 }
-.statusButton:is( :hover, :focus-visible ) .cancelStartIcon {
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
 }

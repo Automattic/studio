@@ -76,6 +76,7 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 	const { attachActions } = useSiteHeader();
 	const root = useRef< HTMLDivElement >( null );
 	const inset = useInlineEndControlsInset();
+	const [ suppressCancelHover, setSuppressCancelHover ] = useState( false );
 	const start = useStartSiteWithChat();
 	const stop = useStopSite();
 	const isStarting = useIsSiteStarting( site.id );
@@ -128,7 +129,13 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 						aria-busy={ visualBusy || undefined }
 						tooltipSide="bottom"
 						disabled={ disabled }
-						onClick={ () => ( site.running || canStopStart ? stop : start ).mutate( site.id ) }
+						data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }
+						onPointerLeave={ () => setSuppressCancelHover( false ) }
+						onBlur={ () => setSuppressCancelHover( false ) }
+						onClick={ () => {
+							setSuppressCancelHover( ! visualRunning && ! visualBusy );
+							( site.running || canStopStart ? stop : start ).mutate( site.id );
+						} }
 					/>
 				</div>
 			</div>

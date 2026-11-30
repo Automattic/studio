@@ -8,6 +8,7 @@ import {
 	ChatIcon,
 	ChatOffIcon,
 	GlobeIcon,
+	SettingsIcon,
 	SquarePenIcon,
 	PinIcon,
 	PlusIcon,
@@ -182,6 +183,8 @@ export function SiteMenuItems( {
 	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
+	const { capabilities } = useConnector();
+	const openSettings = useOpenSettings();
 	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
@@ -317,6 +320,15 @@ export function SiteMenuItems( {
 						<p id={ databaseReasonId } className={ styles.databaseReason }>
 							{ databaseReason }
 						</p>
+					) }
+					{ capabilities.localMachine && (
+						<>
+							<Menu.Separator />
+							<Menu.Item onClick={ () => openSettings( 'general', undefined, 'code-editor' ) }>
+								<SettingsIcon />
+								{ __( 'Change defaults…' ) }
+							</Menu.Item>
+						</>
 					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>

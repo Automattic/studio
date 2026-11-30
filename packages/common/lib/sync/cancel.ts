@@ -36,9 +36,9 @@ export function isSyncCancelledError( error: unknown ): boolean {
 	return message.includes( SYNC_CANCELLED_MESSAGE );
 }
 
-// The phases where the work is still local — the export and the upload. Like
-// `PULL_REMOTE_ACTIONS` below this is an allow-list, so the remote phases added
-// after the import starts stay uncancellable by default.
+// The phases before the remote import starts. Like `CANCELLABLE_PULL_ACTIONS` below
+// this is an allow-list, so the phases added after the import starts stay
+// uncancellable by default.
 const CANCELLABLE_PUSH_PHASES: PushPhase[] = [
 	'creatingBackup',
 	'startingSite',
@@ -59,7 +59,7 @@ export function canCancelPush( phase: PushPhase | undefined ): boolean {
 
 // Everything the CLI's `pull` reports before it writes to the local site. This is an allow-list
 // rather than a deny-list: an action we don't recognise is treated as local work in progress.
-const PULL_REMOTE_ACTIONS: string[] = [
+const CANCELLABLE_PULL_ACTIONS: string[] = [
 	// The Reprint pull.
 	PullCommandLoggerAction.LOAD_SITES,
 	PullCommandLoggerAction.LOAD_WPCOM_SITES,
@@ -81,7 +81,7 @@ const PULL_REMOTE_ACTIONS: string[] = [
  */
 export function canCancelPull( action: string | undefined ): boolean {
 	// No progress reported yet: the CLI has not started doing anything local.
-	return action === undefined || PULL_REMOTE_ACTIONS.includes( action );
+	return action === undefined || CANCELLABLE_PULL_ACTIONS.includes( action );
 }
 
 /**

@@ -232,6 +232,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// Browser served by the local CLI: no native file dialogs, but the server
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
+	let serverCapabilities: { branchSession?: boolean } = {};
+	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
+		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
+			method: 'POST',
+			body: JSON.stringify( { entryId } ),
+		} );
+
 	const capabilities = {
 		messageReplies: ! remote,
 		nativeFolderPicker: false,
@@ -246,8 +253,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 
 	return {
 		async init() {
+			const server = await api< {
+				version: string | null;
+				capabilities?: typeof serverCapabilities;
+			} >( '/version' );
+			serverCapabilities = server.capabilities ?? {};
 			if ( remote ) {
-				const { version } = await api< { version: string | null } >( '/version' );
+				const { version } = server;
 				if ( ! isSupportedServerVersion( version ) ) {
 					throw new UnsupportedServerError( version );
 				}
@@ -852,6 +864,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { siteId } ),
 			} );
 		},
+		get branchSession() {
+			return serverCapabilities.branchSession ? branchSession : undefined;
+		},
+
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
 			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
 				method: 'POST',

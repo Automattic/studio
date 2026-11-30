@@ -73,7 +73,7 @@ export function RenamePreviewDialog( {
 						</p>
 					) : null }
 					<DialogFooter>
-						<DialogClose render={ <Button variant="outline" /> } disabled={ rename.isPending }>
+						<DialogClose render={ <Button /> } disabled={ rename.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
 						<Button

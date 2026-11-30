@@ -35,6 +35,7 @@ import {
 	type AnnotationAnchor,
 	type PreviewAnnotation,
 	isAnnotationsBusy,
+	isSameAnnotationAnchor,
 	setAnnotating,
 	useSiteAnnotations,
 } from '@/features/annotations';
@@ -433,7 +434,7 @@ function SitePreviewContent( {
 		( anchor: AnnotationAnchor ) => {
 			const next = toViewportAnchor( anchor );
 			setAnnotationAnchor( ( current ) =>
-				current?.left === next?.left && current?.top === next?.top ? current : next
+				isSameAnnotationAnchor( current, next ) ? current : next
 			);
 		},
 		[ setAnnotationAnchor, toViewportAnchor ]
@@ -615,7 +616,6 @@ function SitePreviewContent( {
 	const closeTab = onCloseTab && (
 		<IconButton
 			variant="ghost"
-			size="icon-sm"
 			icon={ <XIcon width={ 16 } height={ 16 } /> }
 			label={ __( 'Close tab' ) }
 			tooltipSide="bottom"

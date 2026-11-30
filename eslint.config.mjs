@@ -23,11 +23,22 @@ const PRIMITIVE_HOOKS = [
 	'--button-background',
 	'--button-hover-background',
 	'--button-hover-color',
-	'--radius-button',
 ];
-const PRIMITIVE_PROPERTIES = [ ...new Set( cssCustomProperties( 'primitives' ) ) ].filter(
-	( property ) => ! THEME_TOKENS.includes( property ) && ! PRIMITIVE_HOOKS.includes( property )
-);
+const CONTROL_METRICS = [
+	'--control-size',
+	'--control-size-compact',
+	'--control-size-lg',
+	'--control-size-xl',
+	'--radius-control',
+	'--radius-control-compact',
+	'--space-control-inset',
+];
+const PRIMITIVE_PROPERTIES = [
+	...CONTROL_METRICS,
+	...[ ...new Set( cssCustomProperties( 'primitives' ) ) ].filter(
+		( property ) => ! THEME_TOKENS.includes( property ) && ! PRIMITIVE_HOOKS.includes( property )
+	),
+];
 
 export default defineConfig(
 	globalIgnores( [
@@ -51,7 +62,7 @@ export default defineConfig(
 		},
 	},
 	{
-		files: [ 'apps/ui/src/**/*.css' ],
+		files: [ 'apps/ui/src/**/*.css', 'packages/providers/**/*.css' ],
 		rules: {
 			'studio/no-primitive-overrides': [ 'error', { properties: PRIMITIVE_PROPERTIES } ],
 		},

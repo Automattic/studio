@@ -1,5 +1,5 @@
 import { IconButton } from '@studio/ds';
-import { FullscreenIcon, SidebarIcon } from '@studio/ds/icons';
+import { FullscreenIcon, PanelRightIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import styles from './style.module.css';
 
@@ -25,8 +25,6 @@ export function PanelLayoutControls( {
 				inert={ ! showFullView }
 			>
 				<IconButton
-					variant="ghost"
-					size="icon-sm"
 					icon={ <FullscreenIcon inward={ fullscreen } /> }
 					label={ fullscreen ? __( 'Show chat' ) : __( 'Expand panel' ) }
 					onClick={ () => onFullscreenChange( ! fullscreen ) }
@@ -34,10 +32,8 @@ export function PanelLayoutControls( {
 				/>
 			</div>
 			<IconButton
-				variant="ghost"
 				highlightOnToggle={ false }
-				size="icon-sm"
-				icon={ <SidebarIcon side="right" /> }
+				icon={ <PanelRightIcon /> }
 				label={ open ? __( 'Hide panel' ) : __( 'Show panel' ) }
 				aria-pressed={ open }
 				data-workspace-layout={ ! open ? 'chat' : fullscreen ? 'panel' : 'split' }

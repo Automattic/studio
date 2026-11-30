@@ -17,6 +17,7 @@ import {
 	SelectValue,
 	Switch,
 	VisuallyHidden,
+	IconButton,
 } from '@studio/ds';
 import { CheckIcon, ChevronRightIcon, LinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
@@ -171,22 +172,23 @@ export function SettingsRow( {
 function SettingLinkButton( { id, title }: { id: string; title: string } ) {
 	const { copied, copy } = useCopyText( buildSettingsLink( id ) );
 	return (
-		<Button
+		<IconButton
 			variant="inline-text"
-			size="icon-inline"
+			size="compact"
+			tooltip={ false }
+			icon={ copied ? <CheckIcon /> : <LinkIcon /> }
 			className={ styles.linkButton }
 			data-settings-link
 			data-copied={ copied || undefined }
-			aria-label={ sprintf(
+			label={ sprintf(
 				/* translators: %s: a setting's name. */
 				__( 'Copy link to %s' ),
 				title
 			) }
 			onClick={ copy }
 		>
-			{ copied ? <CheckIcon /> : <LinkIcon /> }
 			<VisuallyHidden aria-live="polite">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
-		</Button>
+		</IconButton>
 	);
 }
 
@@ -251,7 +253,7 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger size="default" aria-label={ label } { ...control }>
+			<SelectTrigger aria-label={ label } { ...control }>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }
@@ -289,9 +291,7 @@ export function SettingsLoadState( {
 			{ loadFailed ? (
 				<>
 					{ __( "Couldn't load your settings." ) }{ ' ' }
-					<Button variant="outline" onClick={ onRetry }>
-						{ __( 'Retry' ) }
-					</Button>
+					<Button onClick={ onRetry }>{ __( 'Retry' ) }</Button>
 				</>
 			) : (
 				__( 'Loading…' )

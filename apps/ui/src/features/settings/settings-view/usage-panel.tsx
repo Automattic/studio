@@ -143,7 +143,7 @@ function AiCreditsHelp() {
 	return (
 		<>
 			<IconButton
-				size="icon-2xs"
+				size="compact"
 				variant="muted-ghost"
 				icon={ <CircleHelpIcon /> }
 				label={ __( 'How AI credits work' ) }
@@ -358,7 +358,6 @@ function PreviewSitesRow( { userId }: { userId: number } ) {
 					<Menu.Trigger
 						render={
 							<IconButton
-								size="icon-sm"
 								icon={ <EllipsisVerticalIcon /> }
 								label={ __( 'Preview site actions' ) }
 								disabled={ isDisabled }

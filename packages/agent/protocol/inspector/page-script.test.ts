@@ -434,7 +434,8 @@ describe( 'annotation inspector', () => {
 		expect( events() ).toEqual( [
 			{
 				type: 'pick',
-				anchor: { left: 110, top: 30 },
+				// The pending marker goes below the heading: there is no room above it.
+				anchor: { left: 110, top: 86, rect: { left: 10, top: 20, width: 200, height: 40 } },
 				target: expect.objectContaining( {
 					selector: 'body > h1.hero',
 					tag: 'h1',
@@ -606,7 +607,7 @@ describe( 'annotation inspector', () => {
 		expect( marker ).toHaveAttribute( 'aria-label', 'Pending annotation' );
 		expect( marker ).toHaveAttribute( 'data-pending', 'true' );
 		expect( marker ).toHaveStyle( { left: '24px' } );
-		expect( marker ).toHaveStyle( { top: '30px' } );
+		expect( marker ).toHaveStyle( { top: '86px' } );
 		marker.dispatchEvent( new Event( 'animationend' ) );
 		marker.focus();
 
@@ -639,7 +640,11 @@ describe( 'annotation inspector', () => {
 		expect( events().at( -1 ) ).toEqual( {
 			type: 'edit',
 			id: note.id,
-			anchor: { left: innerWidth - 24, top: 24 },
+			anchor: {
+				left: innerWidth - 24,
+				top: 24,
+				rect: { left: innerWidth - 4, top: 10, width: innerWidth, height: 40 },
+			},
 		} );
 		bounds.mockReturnValue( new DOMRect( 100, innerHeight - 14, innerWidth, 40 ) );
 		update( false, note.id );
@@ -825,13 +830,18 @@ describe( 'annotation inspector', () => {
 describe( 'parseInspectorMessage', () => {
 	const message = ( data: unknown ) => INSPECTOR_BRIDGE_PREFIX + JSON.stringify( data );
 
-	it( 'moves anchors into host coordinates', () => {
+	it( 'moves anchors and their target box into host coordinates', () => {
+		const rect = { left: 1, top: 2, width: 30, height: 40 };
 		expect(
-			parseInspectorMessage( message( { type: 'edit', id: 'n1', anchor: { left: 5, top: 6 } } ), {
-				left: 100,
-				top: 50,
-			} )
-		).toEqual( { type: 'edit', id: 'n1', anchor: { left: 105, top: 56 } } );
+			parseInspectorMessage(
+				message( { type: 'edit', id: 'n1', anchor: { left: 5, top: 6, rect } } ),
+				{ left: 100, top: 50 }
+			)
+		).toEqual( {
+			type: 'edit',
+			id: 'n1',
+			anchor: { left: 105, top: 56, rect: { ...rect, left: 101, top: 52 } },
+		} );
 	} );
 
 	it( 'keeps only well-formed, bounded target fields', () => {

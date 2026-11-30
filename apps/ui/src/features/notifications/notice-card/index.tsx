@@ -38,8 +38,6 @@ function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studi
 function NoticeActionButton( { action, pending }: { action: ToastAction; pending?: boolean } ) {
 	return (
 		<Button
-			size="2xs"
-			variant="outline"
 			disabled={ pending }
 			aria-busy={ pending || undefined }
 			onClick={ async () => {
@@ -54,11 +52,7 @@ function NoticeActionButton( { action, pending }: { action: ToastAction; pending
 // Keep copy feedback on the button.
 function CopyNoticeButton( { notice }: { notice: Notice } ) {
 	const { copied, copy } = useCopyText( noticeToText( notice ) );
-	return (
-		<Button variant="outline" size="2xs" onClick={ copy }>
-			{ copied ? __( 'Copied' ) : __( 'Copy' ) }
-		</Button>
-	);
+	return <Button onClick={ copy }>{ copied ? __( 'Copied' ) : __( 'Copy' ) }</Button>;
 }
 
 // One line until clicked; error text can run to a stack trace. Closing

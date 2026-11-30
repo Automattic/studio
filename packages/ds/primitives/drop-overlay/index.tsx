@@ -17,7 +17,7 @@ export function DropOverlay( {
 			aria-hidden="true"
 		>
 			<Button
-				variant={ variant === 'panel' ? 'secondary' : 'accent' }
+				variant={ variant === 'panel' ? 'muted' : 'accent' }
 				className={ variant === 'panel' ? styles.panelLabel : undefined }
 				tabIndex={ -1 }
 			>

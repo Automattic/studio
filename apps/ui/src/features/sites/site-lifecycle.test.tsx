@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,9 +110,7 @@ describe( 'site lifecycle and preview', () => {
 			} );
 			fireEvent( frame()!, new Event( 'did-stop-loading' ) );
 			if ( path.startsWith( '/sessions/' ) ) {
-				fireEvent.change( await screen.findByRole( 'combobox', COMPOSER ), {
-					target: { value: 'Keep this draft' },
-				} );
+				setComposerText( await screen.findByRole( 'combobox', COMPOSER ), 'Keep this draft' );
 				await user.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 			}
 
@@ -122,7 +121,9 @@ describe( 'site lifecycle and preview', () => {
 			expect( input ).toBeVisible();
 			await screen.findByRole( 'button', { name: /^Preview screenshot-.*\.png$/ } );
 			await waitFor( () => expect( input ).toHaveFocus() );
-			expect( input ).toHaveValue( path.startsWith( '/sessions/' ) ? 'Keep this draft' : '' );
+			expect( composerText( input ) ).toBe(
+				path.startsWith( '/sessions/' ) ? 'Keep this draft' : ''
+			);
 			expect( history.location.pathname ).toBe(
 				path.startsWith( '/sessions/' ) ? path : '/sites/one/new'
 			);
@@ -240,7 +241,7 @@ describe( 'site lifecycle and preview', () => {
 			const { connector } = setup( [ site() ], '/sessions/one-chat' );
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			const composer = await screen.findByRole( 'combobox', COMPOSER );
-			fireEvent.change( composer, { target: { value: 'Keep this startup draft' } } );
+			setComposerText( composer, 'Keep this startup draft' );
 			const start = deferred();
 			connector.startSite.mockImplementationOnce( () => start.promise );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
@@ -271,7 +272,7 @@ describe( 'site lifecycle and preview', () => {
 			expect( await screen.findByRole( 'textbox', { name: 'Address' } ) ).toBeVisible();
 			expect( panelShown() ).toBe( true );
 			expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( composer );
-			expect( composer ).toHaveValue( 'Keep this startup draft' );
+			expect( composerText( composer ) ).toBe( 'Keep this startup draft' );
 		}
 	);
 
@@ -294,9 +295,7 @@ describe( 'site lifecycle and preview', () => {
 		async ( layout ) => {
 			const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
 			await screen.findByRole( 'textbox', { name: 'Address' } );
-			fireEvent.change( screen.getByRole( 'combobox', COMPOSER ), {
-				target: { value: 'Keep this site draft' },
-			} );
+			setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Keep this site draft' );
 			const composer = screen.getByRole( 'combobox', COMPOSER );
 			if ( layout !== 'split' ) {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
@@ -324,7 +323,7 @@ describe( 'site lifecycle and preview', () => {
 			} else {
 				expect( composer ).toBeVisible();
 			}
-			expect( composer ).toHaveValue( 'Keep this site draft' );
+			expect( composerText( composer ) ).toBe( 'Keep this site draft' );
 			expect( screen.getByRole( 'combobox', { ...COMPOSER, hidden: true } ) ).toBe( composer );
 			expect( connector.createSession ).not.toHaveBeenCalled();
 		}
@@ -338,10 +337,10 @@ describe( 'site lifecycle and preview', () => {
 			await screen.findByRole( 'textbox', { name: 'Address' } );
 			if ( source === 'composer' ) {
 				const input = screen.getByRole( 'combobox', COMPOSER );
-				fireEvent.change( input, { target: { value: 'Keep this draft /stop' } } );
+				setComposerText( input, 'Keep this draft /stop' );
 				await screen.findByRole( 'option', { name: 'Stop site' } );
 				fireEvent.keyDown( input, { key: 'Enter' } );
-				expect( input ).toHaveValue( 'Keep this draft ' );
+				expect( composerText( input ) ).toBe( 'Keep this draft ' );
 			} else if ( source === 'palette' ) {
 				await runSitePaletteCommand( 'Stop site' );
 			} else {

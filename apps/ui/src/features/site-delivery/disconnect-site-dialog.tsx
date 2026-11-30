@@ -51,12 +51,7 @@ export function DisconnectSiteDialog( {
 				</DialogHeader>
 				{ disconnect.error && <p role="alert">{ disconnect.error.message }</p> }
 				<DialogFooter>
-					<Button
-						ref={ cancel }
-						variant="outline"
-						disabled={ disconnect.isPending }
-						onClick={ onClose }
-					>
+					<Button ref={ cancel } disabled={ disconnect.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button

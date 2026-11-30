@@ -951,9 +951,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.setAiProvider ).toHaveBeenCalledOnce();
 	} );
 
-	it( 'lists SSH with nothing to connect, and offers it as the default hosting provider', async () => {
+	it( 'lists SSH as a beta with nothing to connect, and offers it as the default hosting provider', async () => {
 		const { connector } = await setup( { section: 'providers' } );
 		const ssh = await findProviderRow( 'ssh-provider' );
+		expect( within( ssh ).getByText( 'Beta' ) ).toBeInTheDocument();
 		expect( within( ssh ).queryByRole( 'button', { name: /connect/i } ) ).not.toBeInTheDocument();
 		await choose( 'Default hosting provider', 'SSH' );
 		await waitFor( () =>

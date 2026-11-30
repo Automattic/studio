@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -237,7 +238,7 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 		const { connector } = await setup( true, true );
 		const page = document.querySelector( 'iframe' );
 		const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-		fireEvent.change( composer, { target: { value: 'Keep this draft' } } );
+		setComposerText( composer, 'Keep this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 		expect( composer ).toBeVisible();
@@ -262,7 +263,7 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 			'data-workspace-layout',
 			'split'
 		);
-		expect( composer ).toHaveValue( 'Keep this draft' );
+		expect( composerText( composer ) ).toBe( 'Keep this draft' );
 	}
 );
 it.each( [ false, true ] )(
@@ -676,7 +677,7 @@ it( 'uses the same letter shortcuts in Tools without intercepting modified keys 
 	);
 	const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	await user.type( composer, 'bwdse' );
-	expect( composer ).toHaveValue( 'bwdse' );
+	expect( composerText( composer ) ).toBe( 'bwdse' );
 	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 	expect( connector.openSiteEmailFolder ).not.toHaveBeenCalled();
 } );
@@ -894,9 +895,7 @@ it.each( [ 'composer', 'sidebar', 'palette' ] )(
 		if ( control === 'sidebar' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start First' } ) );
 		} else if ( control === 'composer' ) {
-			fireEvent.change( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), {
-				target: { value: '' },
-			} );
+			setComposerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), '' );
 			const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			fireEvent.click(
 				within( composer.closest( '[role="group"]' )! ).getByRole( 'button', {

@@ -439,7 +439,6 @@ export function SettingsDialog() {
 			>
 				<DialogTitle render={ <VisuallyHidden /> }>{ __( 'Settings' ) }</DialogTitle>
 				<Tabs
-					orientation="vertical"
 					layout="sidebar"
 					value={ searching ? null : section }
 					onValueChange={ ( next: SettingsSectionId ) => go( next ) }
@@ -485,7 +484,7 @@ export function SettingsDialog() {
 							{ query ? (
 								<InputGroupAddon align="inline-end">
 									<IconButton
-										size="icon-xs"
+										size="compact"
 										icon={ <XIcon /> }
 										label={ __( 'Clear search' ) }
 										onClick={ () => setQuery( '' ) }
@@ -549,7 +548,6 @@ export function SettingsDialog() {
 								leading={
 									<IconButton
 										variant="segmented"
-										size="icon-sm"
 										icon={ <ChevronLeftIcon /> }
 										label={ __( 'Back in settings' ) }
 										shortcut={ {
@@ -634,11 +632,7 @@ export function SettingsDialog() {
 						<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
-						<Button
-							ref={ discardCancelRef }
-							variant="outline"
-							onClick={ () => setConfirmingDiscard( false ) }
-						>
+						<Button ref={ discardCancelRef } onClick={ () => setConfirmingDiscard( false ) }>
 							{ __( 'Cancel' ) }
 						</Button>
 						<Button

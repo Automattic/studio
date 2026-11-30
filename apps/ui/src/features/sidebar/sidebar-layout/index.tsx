@@ -23,7 +23,6 @@ import {
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
 import { AppMessageCards, AppToasts } from '@/features/notifications';
-import { WorkspaceNavigation } from '@/features/sidebar/workspace-navigation';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
@@ -52,19 +51,19 @@ function SidebarContents( {
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
-		<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
-			<Menu.CollisionPaddingContext.Provider
-				value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
-			>
-				<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
-			</Menu.CollisionPaddingContext.Provider>
-			<div className={ styles.sidebarFooter }>
-				<div className={ styles.sidebarFooterControls }>
-					{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
-					<UserMenu />
-				</div>
+		<>
+			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
+				<Menu.CollisionPaddingContext.Provider
+					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
+				>
+					<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
+				</Menu.CollisionPaddingContext.Provider>
 			</div>
-		</div>
+			<div className={ styles.sidebarFooter } inert={ ! active }>
+				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
+				<UserMenu />
+			</div>
+		</>
 	);
 }
 
@@ -228,10 +227,6 @@ export function SidebarLayout( {
 		) {
 			clearHoverTimer();
 			setSidebarFlyoutState( 'hover' );
-			hoverTimer.current = setTimeout(
-				() => setSidebarFlyoutState( 'closed' ),
-				HOVER_CLOSE_DELAY_MS
-			);
 		}
 	};
 	// The edge is transparent to touch, so track the mouse on the workspace instead.
@@ -297,6 +292,9 @@ export function SidebarLayout( {
 								data-mac-title-bar={ hasMacTitleBar || undefined }
 								data-sidebar-below-header={ ( overlay && ! hasMacTitleBar ) || undefined }
 								style={ sidebarStyle }
+								onPointerEnter={ ( event ) => {
+									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
+								} }
 								onPointerLeave={ handleWindowLeave }
 								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
 							>
@@ -366,7 +364,6 @@ export function SidebarLayout( {
 											} }
 											aria-label={ __( 'Sidebar' ) }
 											className={ styles.sidebarFlyout }
-											style={ sidebarStyle }
 										>
 											<aside
 												ref={ flyoutContentsRef }
@@ -374,9 +371,6 @@ export function SidebarLayout( {
 												onPointerEnter={ clearHoverTimer }
 												onPointerLeave={ hoverLeave }
 											>
-												<div className={ styles.flyoutNavigation }>
-													<WorkspaceNavigation hidden={ ! sidebarFlyoutVisible } />
-												</div>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
 													hasMacTitleBar={ hasMacTitleBar }
@@ -414,7 +408,9 @@ export function SidebarLayout( {
 								<main
 									ref={ workspaceRef }
 									className={ styles.main }
-									data-sidebar-flyout={ sidebarFlyoutVisible || undefined }
+									data-sidebar-flyout-over-header={
+										peek || ( hasMacTitleBar && sidebarFlyoutOpen ) || undefined
+									}
 								>
 									{ sidebarFlyoutState !== 'closed' ? (
 										<button

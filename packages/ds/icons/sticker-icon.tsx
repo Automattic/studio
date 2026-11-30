@@ -1,16 +1,17 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function StickerIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="currentColor"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H156.69A15.86,15.86,0,0,0,168,219.31L219.31,168A15.86,15.86,0,0,0,224,156.69V48A16,16,0,0,0,208,32ZM48,48H208V152H160a8,8,0,0,0-8,8v48H48ZM196.69,168,168,196.69V168Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M15 22H12C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12V15C22 18.866 18.866 22 15 22Z"
+			/>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M15 22C15 20.1387 15 19.2081 15.2447 18.4549C15.7393 16.9327 16.9327 15.7393 18.4549 15.2447C19.2081 15 20.1387 15 22 15"
+			/>
+		</StrokeIcon>
 	);
 }

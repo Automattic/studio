@@ -1,19 +1,17 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
-export function RotateCwIcon( props: ComponentProps< 'svg' > ) {
+export function RotateCwIcon( {
+	counterclockwise = false,
+	...props
+}: ComponentProps< 'svg' > & { counterclockwise?: boolean } ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="currentColor"
-			stroke="currentColor"
-			strokeWidth="4"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				transform={ counterclockwise ? 'translate(24 0) scale(-1 1)' : undefined }
+				d="M18.364 8.05026L17.6569 7.34315C14.5327 4.21896 9.46734 4.21896 6.34315 7.34315C3.21895 10.4673 3.21895 15.5327 6.34315 18.6569C9.46734 21.7811 14.5327 21.7811 17.6569 18.6569C19.4737 16.84 20.234 14.3668 19.9377 12.0005M18.364 3.80762V8.05026H14.1213"
+			/>
+		</StrokeIcon>
 	);
 }

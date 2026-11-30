@@ -60,7 +60,7 @@
 			)
 		);
 		--surface: var( --popover );
-		box-shadow: var( --shadow-sm );
+		box-shadow: var( --shadow-composer );
 		border-color: var( --popover-border );
 		border-radius: var( --radius-composer );
 		background-color: var( --surface );

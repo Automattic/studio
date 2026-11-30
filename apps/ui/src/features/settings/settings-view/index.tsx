@@ -117,7 +117,12 @@ function DefaultSiteDirectoryRow( {
 						value={ draft ?? value }
 						onChange={ ( event ) => setDraft( event.target.value ) }
 					/>
-					<Button type="submit" variant="outline" disabled={ ! directory || directory === value }>
+					<Button
+						size="sm"
+						type="submit"
+						variant="outline"
+						disabled={ ! directory || directory === value }
+					>
 						{ __( 'Save' ) }
 					</Button>
 				</form>
@@ -332,7 +337,12 @@ function PreferencesPanel( {
 						'Restore default panel widths, theme, colors, and interface settings.'
 					) }
 				>
-					<Button variant="outline" disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+					<Button
+						size="sm"
+						variant="outline"
+						disabled={ interfaceIsDefault }
+						onClick={ onResetInterface }
+					>
 						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
@@ -345,6 +355,7 @@ function PreferencesPanel( {
 					description={ __( 'Guides for building and managing sites with WordPress Studio.' ) }
 				>
 					<Button
+						size="sm"
 						variant="outline"
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -359,6 +370,7 @@ function PreferencesPanel( {
 					description={ __( 'Report a bug or request a feature.' ) }
 				>
 					<Button
+						size="sm"
 						variant="outline"
 						onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }
 					>
@@ -513,6 +525,7 @@ export function AppearanceSettings() {
 					) }
 				>
 					<Button
+						size="sm"
 						variant="outline"
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }

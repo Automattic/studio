@@ -67,7 +67,7 @@ npm install -g wp-studio
 studio uninstall
 ```
 
-This stops your running sites and removes the CLI and its `PATH` entry. Your sites and your WordPress Studio configuration in `~/.studio` stay. Add `--purge` to also delete `~/.studio`.
+This stops your running sites and removes the CLI and its `PATH` entry. Your sites and your WordPress Studio configuration, which lives in `~/.studio/config.json`, stay. Add `--purge` to also delete `~/.studio`.
 
 | Installed with | How to remove it |
 | --- | --- |
@@ -174,7 +174,7 @@ studio create --path /path/to/site
 studio create --wp auto-update
 ```
 
-The CLI creates the site, starts it, and opens its front page in your browser. If the site comes from a Blueprint that sets a `landingPage`, it opens that page instead. Add `--skip-browser` to leave the browser closed. Run `studio create --help` for every option.
+The CLI creates the site, starts it, and opens its front page in your browser. If the site comes from a Blueprint that sets a `landingPage`, it opens that page instead. Add `--skip-browser` to leave the browser closed. Add `--no-start` to create the site without starting it. WordPress is still installed, so commands such as `studio wp` and `studio export` work on the site right away. Run `studio create --help` for every option.
 
 ### Create a site from existing content
 
@@ -263,6 +263,8 @@ studio delete /path/to/site-one /path/to/site-two
 studio delete /path/to/site-one --dry-run
 ```
 
+If the CLI can’t move a site’s files to the trash, it still removes the site and warns “The site files could not be moved to trash. Delete them yourself:”, followed by the folders to delete.
+
 ### Change site settings
 
 ```bash
@@ -276,9 +278,52 @@ studio config get [<key>]
 - Change the site name, custom domain, or HTTPS.
 - Switch file access.
 - Set the number of PHP workers with `--php-workers`, from 1 to 64 (default 4). Workers cap how many requests the site serves at once. See [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
-- Turn debugging features on or off. These are Xdebug, the debug log, showing errors in the browser, script debug, and the environment type.
+- Turn debugging features on or off. See [Debug a site from the terminal](https://wordpress.studio/docs/cli/#debug-a-site-from-the-terminal).
 
 `studio config set --wp <version>` also works on a site that has never been started. If changing the admin credentials fails, WordPress Studio restores the previous credentials and tells you. Run `studio config set --help` for every option.
+
+### Debug a site from the terminal
+
+```bash
+# Turn on Xdebug, or turn it off
+studio config set --xdebug
+studio config set --no-xdebug
+
+# Write PHP errors to wp-content/debug.log
+studio config set --debug-log
+
+# Show PHP errors in the page
+studio config set --debug-display
+
+# Load unminified WordPress JavaScript and CSS
+studio config set --script-debug
+
+# Set the value wp_get_environment_type() returns
+studio config set --environment-type staging
+
+# Show the current value of a setting
+studio config get xdebug
+```
+
+`studio config set` accepts these debug options. Each one matches a setting on the **Debug** page of the site’s settings in the app.
+
+| Option | What it sets |
+| --- | --- |
+| `--xdebug` | Turns Xdebug on for the site. Only one site can have Xdebug on at a time. See [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/) |
+| `--debug-log` | Sets `WP_DEBUG` and `WP_DEBUG_LOG`, so PHP errors go to `wp-content/debug.log` |
+| `--debug-display` | Sets `WP_DEBUG` and `WP_DEBUG_DISPLAY`, so PHP errors show in the page |
+| `--script-debug` | Sets `SCRIPT_DEBUG`, so WordPress loads unminified JavaScript and CSS |
+| `--environment-type <type>` | Sets `WP_ENVIRONMENT_TYPE` to `local`, `development`, `staging`, or `production` |
+
+To turn off an on/off option, add `no-` to its name, such as `--no-debug-log`. You can combine options in one command. If the site is running, WordPress Studio restarts it to apply the change. `studio config get` reads each setting back by the same name without the dashes, such as `studio config get debug-log`. `studio create` doesn’t take these options, so set them after you create the site.
+
+If another site already has Xdebug on, `studio config set --xdebug` stops with this error:
+
+```text
+Only one site can have Xdebug enabled at a time. Disable Xdebug on "<site name>" first.
+```
+
+For what each setting does, see [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/).
 
 ## Share previews
 
@@ -286,9 +331,11 @@ studio config get [<key>]
 
 | Command | What it does |
 | --- | --- |
-| `studio preview create` | Creates a preview of the site and prints its preview link |
+| `studio preview create` | Creates a preview of the site and prints its preview link. Add `--name` to name it, and `--live-site` with a connected site’s ID, or `none`, to choose which live site it shows changes to |
 | `studio preview list` | Lists the site’s previews. Add `--all` for the previews of every local site |
-| `studio preview update <host>` | Updates a preview with your local changes |
+| `studio preview update <host>` | Updates a preview with your local changes. Add `--overwrite` to update it from another site folder than the one it was made from |
+| `studio preview status <host>` | Shows whether the preview or its local site changed since the last update |
+| `studio preview launch <host>` | Opens the WordPress.com checkout that makes the preview your live site |
 | `studio preview set <host>` | Changes a preview’s settings, such as its name |
 | `studio preview delete <host>` | Deletes a preview, or every preview with `--all` |
 
@@ -313,6 +360,8 @@ The CLI validates the site, archives and uploads it, and prints the preview link
 ✔ Preview site available at: https://wrenandbarley.wpcomstaging.com/?share=…
 ✔ Preview site saved to Studio
 ```
+
+When WordPress.com offers a plan for the preview, the CLI also prints a **Make it your live site** link. See [Make a preview your live site](https://wordpress.studio/docs/preview-sites/#make-a-preview-your-live-site).
 
 ### Update or delete a preview
 
@@ -347,7 +396,7 @@ studio push --remote-site example.com --options plugins,themes
 studio push --remote-site spacefast
 ```
 
-`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
+`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
 
 ## Import and export
 

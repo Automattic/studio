@@ -2,7 +2,7 @@ import fs from 'fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'path';
 import { readFile, writeFile } from 'atomically';
-import { LOCKFILE_STALE_TIME, LOCKFILE_WAIT_TIME } from '@studio/common/constants';
+import { LOCKFILE_WAIT_TIME } from '@studio/common/constants';
 import { importLegacyConfig } from '@studio/common/lib/config/legacy-import';
 import { migrateConfig } from '@studio/common/lib/config/migrations';
 import {
@@ -80,15 +80,17 @@ function isCurrent( raw: RawConfig | null | undefined ): raw is RawConfig {
 }
 
 async function writeRawConfig( raw: RawConfig ): Promise< void > {
+	// Only the user can read it: it holds their sign-ins and API keys.
 	await writeFile( getConfigPath(), JSON.stringify( raw, null, 2 ) + '\n', {
 		encoding: 'utf8',
+		mode: 0o600,
 	} );
 }
 
 async function ensureConfigDirectory(): Promise< void > {
 	const directory = getConfigDirectory();
 	if ( ! fs.existsSync( directory ) ) {
-		fs.mkdirSync( directory, { recursive: true } );
+		fs.mkdirSync( directory, { recursive: true, mode: 0o700 } );
 		await hideDirectoryOnWindows( directory );
 	}
 }
@@ -96,7 +98,7 @@ async function ensureConfigDirectory(): Promise< void > {
 async function withLock< T >( run: () => Promise< T > ): Promise< T > {
 	await ensureConfigDirectory();
 	const lockPath = `${ getConfigPath() }.lock`;
-	await lockFileAsync( lockPath, { wait: LOCKFILE_WAIT_TIME, stale: LOCKFILE_STALE_TIME } );
+	await lockFileAsync( lockPath, { wait: LOCKFILE_WAIT_TIME } );
 	try {
 		return await run();
 	} finally {

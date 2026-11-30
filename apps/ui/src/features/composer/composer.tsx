@@ -1,6 +1,10 @@
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
+	AttachmentChip,
+	AttachmentChipTrigger,
+	AttachmentRemoveButton,
 	DropOverlay,
 	Button,
 	CommandSheet,
@@ -22,11 +26,14 @@ import {
 	useLayoutEffect,
 	useRef,
 	useState,
+	useSyncExternalStore,
+	type FocusEvent,
 	type MouseEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
@@ -43,6 +50,7 @@ import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-con
 import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
+import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
 import { useAddCredits } from '@/features/composer/use-add-credits';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
@@ -81,10 +89,12 @@ interface ComposerProps {
 		prompt: string,
 		options?: ComposerSendAttachments & {
 			displayMessage?: string;
+			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
 	onAnswer?: ( answer: string ) => void;
+	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
 	draftKey?: string;
@@ -94,6 +104,7 @@ interface ComposerProps {
 	// the fresh session under it.
 	ownerSiteId?: string;
 	onSwitchSession?: ( sessionId: string ) => void;
+	onNewChat?: () => void;
 	autoFocus?: boolean;
 	// 'field': embedded in a form that submits the draft itself via
 	// `getSubmission()` — no Send/Stop control, Enter inserts a newline.
@@ -140,6 +151,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		model,
 		onSend,
 		onAnswer,
+		onOpenReply,
 		onInterrupt,
 		sessionId,
 		draftKey = sessionId,
@@ -147,6 +159,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		ownerSiteId,
 		onSwitchSession,
+		onNewChat,
 		autoFocus = false,
 		variant = 'chat',
 		placeholder: placeholderOverride,
@@ -182,6 +195,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			: undefined;
 	const [ initialDraft ] = useState( () => getComposerDraft( draftKey ) );
 	const [ value, setValue ] = useState( initialDraft.text );
+	const [ reply, setReply ] = useState( initialDraft.reply );
 	const [ sending, setSending ] = useState( false );
 	const [ validationError, setValidationError ] = useState< {
 		message: string;
@@ -226,13 +240,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>
 		savePreferences.mutate( { autoStartSiteOnChat } );
 
+	// A chat on the live site doesn't work in the local site's folder.
+	const userSkills = useUserSkillCommands(
+		isField || environment === 'live' ? undefined : ownerSiteId
+	);
 	const sheet = useCommandSheet( {
 		value,
+		userSkills,
 		commands: getComposerCommands( {
 			canAutoStart,
 			panelCommand,
 			siteCommand,
 			canAnnotate: ! isField && !! onAnnotate,
+			canStartNewChat: ! isField && !! onNewChat,
 			autoStartOn,
 			canChooseModel: ! busy && providers.length > 0,
 			environment,
@@ -272,6 +292,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				panelCommand?.run();
 			} else if ( name === 'auto-start' ) {
 				setAutoStart( true );
+			} else if ( name === 'new' ) {
+				pendingCommandRef.current = onNewChat;
 			}
 		}
 		if ( draft ) {
@@ -281,6 +303,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	};
 
+	// A draft another screen handed over, such as "Create in chat instead" in Settings.
+	const pendingDraft = useSyncExternalStore(
+		pendingComposerDraftSlot.subscribe,
+		pendingComposerDraftSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
+			return;
+		}
+		pendingComposerDraftSlot.clear( pendingDraft );
+		insertedCursorRef.current = pendingDraft.text.length;
+		setValue( pendingDraft.text );
+		textareaRef.current?.focus();
+	}, [ draftKey, pendingDraft ] );
+
 	useLayoutEffect( () => {
 		const cursor = insertedCursorRef.current;
 		if ( cursor !== null ) {
@@ -288,6 +325,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			insertedCursorRef.current = null;
 		}
 	}, [ value ] );
+
+	// The sheet floats above dialogs, so it closes once focus moves elsewhere, as
+	// when a shortcut opens Settings. Its blur reaches the root through the portal.
+	const closeSheetOnFocusOut = ( event: FocusEvent< HTMLDivElement > ) => {
+		const next = event.relatedTarget;
+		const popup = commandListRef.current?.parentElement;
+		if (
+			sheet.open &&
+			next &&
+			! event.currentTarget.contains( next ) &&
+			! popup?.contains( next )
+		) {
+			sheet.close();
+		}
+	};
 
 	const fileDropTarget = dropTarget ?? shellNode;
 	const {
@@ -330,13 +382,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			? { message: attachmentError || currentValidationError! }
 			: undefined );
 
-	useEffect( () => {
+	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
+	// New chat reads it, and a click can land before React runs plain effects.
+	useLayoutEffect( () => {
 		if ( draftEffectInitializedRef.current ) {
-			saveComposerDraft( draftKey, { text: value, attachments } );
+			saveComposerDraft( draftKey, { text: value, attachments, reply } );
 		} else {
 			draftEffectInitializedRef.current = true;
 		}
-	}, [ attachments, draftKey, value ] );
+	}, [ attachments, draftKey, value, reply ] );
 
 	const {
 		changeModel,
@@ -355,6 +409,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		isModelLocked,
 		text: value,
 		attachments,
+		reply,
 	} );
 
 	useEffect( () => {
@@ -364,7 +419,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	}, [ autoFocus, sessionId ] );
 
 	const answerQuestion =
-		onAnswer && ! hasAttachments && ! resolveSkillFromPrompt( value ) ? onAnswer : undefined;
+		onAnswer && ! reply && ! hasAttachments && ! resolveSkillFromPrompt( value )
+			? onAnswer
+			: undefined;
 	// Notes wait for the agent to finish: they point at the page as it is now.
 	const hasContent =
 		value.trim().length > 0 || hasAttachments || ( ! busy && stagedNotes.length > 0 );
@@ -413,9 +470,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		setValidationError( null );
 		setValue( '' );
 		restoreAttachments( [] );
+		setReply( undefined );
 		setSending( true );
 		try {
-			await onSend( submission.prompt, submission.options );
+			await onSend( submission.prompt, { ...submission.options, ...( reply ? { reply } : {} ) } );
 		} catch {
 			// The parent reports the failure in a toast. Keep the draft even if
 			// its site was closed while the request was pending.
@@ -423,9 +481,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			saveComposerDraft( draftKey, {
 				text: currentDraft.text || value,
 				attachments: [ ...attachments, ...currentDraft.attachments ],
+				reply: currentDraft.reply ?? reply,
 			} );
 			setValue( ( current ) => current || value );
 			restoreAttachments( ( current ) => [ ...attachments, ...current ] );
+			setReply( ( current ) => current ?? reply );
 			shake();
 			return;
 		} finally {
@@ -448,6 +508,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shake,
 		answerQuestion,
 		onSend,
+		reply,
 		restoreAttachments,
 		annotationSiteId,
 		model,
@@ -456,6 +517,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	] );
 
 	useComposerHandle( ref, {
+		setReply,
 		value,
 		setValue,
 		attachments,
@@ -486,7 +548,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		? __( 'Queue message' )
 		: __( 'Send message' );
 	const addButton = (
-		<Button variant="ghost" size="icon" className={ styles.edgeAction } aria-label={ __( 'Add' ) }>
+		<Button variant="ghost" size="icon" shape="round" aria-label={ __( 'Add' ) }>
 			<PlusIcon />
 		</Button>
 	);
@@ -503,7 +565,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				}
 			} }
 		>
-			<div className={ styles.root } ref={ setRootNode }>
+			<div className={ styles.root } ref={ setRootNode } onBlur={ closeSheetOnFocusOut }>
 				{ notice ? <NoticeTab notice={ notice } feedback={ submitFeedback } /> : null }
 				<InputGroup
 					ref={ setShellNode }
@@ -514,6 +576,39 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					{ isDraggingFiles && fileDropTarget
 						? createPortal( <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay>, fileDropTarget )
 						: null }
+					{ reply ? (
+						<AttachmentChip className={ styles.replyContext }>
+							<AttachmentChipTrigger
+								className={ styles.replyTrigger }
+								nativeButton={ false }
+								role="link"
+								render={
+									<a
+										href={ `/sessions/${ encodeURIComponent(
+											reply.sessionId
+										) }?message=${ encodeURIComponent( reply.entryId ) }` }
+									/>
+								}
+								onClick={ ( event ) => {
+									if (
+										onOpenReply &&
+										! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+									) {
+										event.preventDefault();
+										onOpenReply( reply );
+									}
+								} }
+								title={ getMessagePreview( reply.excerpt ) }
+							>
+								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
+							</AttachmentChipTrigger>
+							<AttachmentRemoveButton
+								className={ styles.replyRemove }
+								label={ __( 'Remove reply' ) }
+								onClick={ () => setReply( undefined ) }
+							/>
+						</AttachmentChip>
+					) : null }
 					{ shownAttachments.length ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
@@ -654,19 +749,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						</div>
 					</div>
 				</InputGroup>
+				<CommandSheet
+					label={ __( 'Commands' ) }
+					groups={ sheet.groups }
+					highlighted={ sheet.highlight }
+					onHighlight={ sheet.setHighlight }
+					onSelect={ runCommand }
+					listRef={ commandListRef }
+					id={ slashListId }
+					anchor={ rootNode }
+					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
+					finalFocus={ () => ( pendingCommandRef.current ? false : textareaRef.current ) }
+				/>
 			</div>
-			<CommandSheet
-				label={ __( 'Commands' ) }
-				groups={ sheet.groups }
-				highlighted={ sheet.highlight }
-				onHighlight={ sheet.setHighlight }
-				onSelect={ runCommand }
-				listRef={ commandListRef }
-				id={ slashListId }
-				anchor={ rootNode }
-				initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
-				finalFocus={ () => ( pendingCommandRef.current ? false : textareaRef.current ) }
-			/>
 			<FamilySwitchConfirmDialog
 				currentModel={ model }
 				pendingModel={ pendingModel }

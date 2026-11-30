@@ -1,16 +1,8 @@
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, Button, IconButton, Menu } from '@studio/ds';
-import {
-	AttachmentIcon,
-	ReplyIcon,
-	CodeIcon,
-	BranchIcon,
-	DuplicateIcon,
-	EllipsisVerticalIcon,
-} from '@studio/ds/icons';
+import { AttachmentChip, Button, IconButton } from '@studio/ds';
+import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo } from 'react';
-import { useConnector } from '@/data/core';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
@@ -38,16 +30,21 @@ function MessageActions( {
 			{ onReply ? (
 				<IconButton
 					variant="muted-ghost"
-					size="icon-2xs"
-					icon={ <ReplyIcon className={ styles.replyIcon } /> }
+					size="compact"
+					icon={ <ReplyIcon size={ 14 } className={ styles.replyIcon } /> }
 					label={ __( 'Reply' ) }
 					onClick={ onReply }
 				/>
 			) : null }
+			{ text ? <CopyButton size="compact" text={ text } label={ __( 'Copy message' ) } /> : null }
 			{ onBranch ? (
-				<MessageMenu text={ text ?? '' } onBranch={ onBranch } />
-			) : text ? (
-				<CopyButton size="icon-2xs" text={ text } label={ __( 'Copy message' ) } />
+				<IconButton
+					variant="muted-ghost"
+					size="compact"
+					icon={ <BranchIcon /> }
+					label={ __( 'Branch in new chat' ) }
+					onClick={ onBranch }
+				/>
 			) : null }
 		</div>
 	);
@@ -77,6 +74,54 @@ export const UserTurn = memo( function UserTurn( {
 	const hasPhoto = attachments?.some(
 		( attachment ) => attachment.kind === 'image' && attachment.previewDataUrl
 	);
+	const actions = <MessageActions text={ text || undefined } onReply={ onReply } />;
+	const attachmentList = attachments?.length ? (
+		<ul className={ styles.userAttachments }>
+			{ attachments.map( ( attachment, index ) =>
+				attachment.kind === 'image' && attachment.previewDataUrl ? (
+					<li
+						key={ `${ attachment.name }:${ index }` }
+						className={ styles.userImageAttachment }
+						title={ attachment.name }
+					>
+						<img
+							className={ styles.userImageAttachmentContent }
+							src={ attachment.previewDataUrl }
+							alt={ attachment.name }
+						/>
+					</li>
+				) : (
+					<AttachmentChip
+						key={ `${ attachment.name }:${ index }` }
+						render={ <li /> }
+						className={ styles.userAttachment }
+						title={ attachment.name }
+					>
+						<AttachmentIcon kind={ attachment.kind } mimeType={ attachment.mimeType } />
+						<span className={ styles.userAttachmentName }>{ attachment.name }</span>
+					</AttachmentChip>
+				)
+			) }
+		</ul>
+	) : null;
+	const annotationChip =
+		hasElementReference && annotation ? (
+			<AttachmentChip
+				className={ styles.annotationAttachment }
+				font="mono"
+				title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
+					.filter( Boolean )
+					.join( ' · ' ) }
+			>
+				<CodeIcon aria-hidden="true" />
+				<span className={ styles.annotationElementTag }>
+					{ annotation.elementLabel ?? `<${ annotation.tag }>` }
+				</span>
+				{ annotation.nearbyText ? (
+					<span className={ styles.annotationElementText }>{ annotation.nearbyText }</span>
+				) : null }
+			</AttachmentChip>
+		) : null;
 	return (
 		<div
 			className={ styles.userTurn }
@@ -86,8 +131,6 @@ export const UserTurn = memo( function UserTurn( {
 		>
 			{ reply ? (
 				<Button
-					variant="outline"
-					size="sm"
 					shape="round"
 					className={ styles.replyExcerpt }
 					nativeButton={ false }
@@ -113,39 +156,10 @@ export const UserTurn = memo( function UserTurn( {
 					<span className={ styles.replyExcerptText }>{ getMessagePreview( reply.excerpt ) }</span>
 				</Button>
 			) : null }
-			{ ! text ? <MessageActions onReply={ onReply } /> : null }
-			{ attachments?.length ? (
-				<ul className={ styles.userAttachments }>
-					{ attachments.map( ( attachment, index ) =>
-						attachment.kind === 'image' && attachment.previewDataUrl ? (
-							<li
-								key={ `${ attachment.name }:${ index }` }
-								className={ styles.userImageAttachment }
-								title={ attachment.name }
-							>
-								<img
-									className={ styles.userImageAttachmentContent }
-									src={ attachment.previewDataUrl }
-									alt={ attachment.name }
-								/>
-							</li>
-						) : (
-							<AttachmentChip
-								key={ `${ attachment.name }:${ index }` }
-								render={ <li /> }
-								className={ styles.userAttachment }
-								title={ attachment.name }
-							>
-								<AttachmentIcon kind={ attachment.kind } mimeType={ attachment.mimeType } />
-								<span className={ styles.userAttachmentName }>{ attachment.name }</span>
-							</AttachmentChip>
-						)
-					) }
-				</ul>
-			) : null }
-			{ text ? (
-				<>
-					<MessageActions text={ text } onReply={ onReply } />
+			{ text && attachmentList }
+			<div className={ styles.userMessageRow }>
+				{ actions }
+				{ text ? (
 					<div
 						className={ styles.userText }
 						data-side="user"
@@ -153,30 +167,18 @@ export const UserTurn = memo( function UserTurn( {
 					>
 						<div className={ styles.userTextBody }>{ text }</div>
 					</div>
-				</>
-			) : null }
-			{ hasElementReference && annotation ? (
-				<AttachmentChip
-					className={ styles.annotationAttachment }
-					font="mono"
-					title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
-						.filter( Boolean )
-						.join( ' · ' ) }
-				>
-					<CodeIcon aria-hidden="true" />
-					<span className={ styles.annotationElementTag }>
-						{ annotation.elementLabel ?? `<${ annotation.tag }>` }
-					</span>
-					{ annotation.nearbyText ? (
-						<span className={ styles.annotationElementText }>{ annotation.nearbyText }</span>
-					) : null }
-				</AttachmentChip>
-			) : null }
+				) : (
+					attachmentList ?? annotationChip
+				) }
+			</div>
+			{ ( text || attachmentList ) && annotationChip }
 		</div>
 	);
 } );
 
 export const AssistantText = memo( function AssistantText( {
+	showActions = true,
+	actionsVisible = false,
 	entryId,
 	onBranch,
 	onReply,
@@ -186,6 +188,8 @@ export const AssistantText = memo( function AssistantText( {
 	streaming,
 	...joined
 }: {
+	showActions?: boolean;
+	actionsVisible?: boolean;
 	entryId?: string;
 	onReply?: () => void;
 	text: string;
@@ -197,6 +201,7 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			data-actions-visible={ actionsVisible || undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -204,38 +209,12 @@ export const AssistantText = memo( function AssistantText( {
 				[ QUOTABLE_TEXT_ATTRIBUTE ]: true,
 			} }
 		>
-			<div className={ styles.assistantBubble } { ...joinedAttributes( joined ) }>
+			<div className={ styles.assistantText }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
-			<MessageActions text={ copyText } onReply={ onReply } onBranch={ onBranch } />
+			{ showActions && (
+				<MessageActions text={ copyText } onReply={ onReply } onBranch={ onBranch } />
+			) }
 		</div>
 	);
 } );
-
-function MessageMenu( { text, onBranch }: { text: string; onBranch: () => void } ) {
-	const connector = useConnector();
-	return (
-		<Menu.Root modal={ false }>
-			<Menu.Trigger
-				render={
-					<IconButton
-						variant="muted-ghost"
-						size="icon-2xs"
-						icon={ <EllipsisVerticalIcon /> }
-						label={ __( 'More message actions' ) }
-					/>
-				}
-			/>
-			<Menu.Popup align="start">
-				<Menu.Item onClick={ () => void connector.copyText( text ) }>
-					<DuplicateIcon />
-					{ __( 'Copy' ) }
-				</Menu.Item>
-				<Menu.Item onClick={ onBranch }>
-					<BranchIcon />
-					{ __( 'Branch in new chat' ) }
-				</Menu.Item>
-			</Menu.Popup>
-		</Menu.Root>
-	);
-}

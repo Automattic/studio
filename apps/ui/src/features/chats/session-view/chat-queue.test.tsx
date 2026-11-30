@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -54,7 +55,7 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 		expect( screen.queryByRole( 'img', { name: 'only.png' } ) ).not.toBeInTheDocument()
 	);
 	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Edit queued message' } ) );
-	expect( input ).toHaveValue( '' );
+	expect( composerText( input ) ).toBe( '' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 	emitRun( connector, {
 		type: 'run.exited',
@@ -114,13 +115,13 @@ it.each( [
 			'aria-keyshortcuts',
 			platform === 'MacIntel' ? 'Meta+Enter' : 'Control+Enter'
 		);
-		fireEvent.change( input, { target: { value: 'A later change' } } );
+		setComposerText( input, 'A later change' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 		expect( within( queue ).getByText( 'A later change' ) ).toBeVisible();
 		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
-		await waitFor( () => expect( input ).toHaveValue( '' ) );
-		fireEvent.change( input, { target: { value: 'A correction for this task' } } );
+		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
+		setComposerText( input, 'A correction for this task' );
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 			target: { files: [ new File( [ 'context' ], 'notes.txt', { type: 'text/plain' } ) ] },
 		} );
@@ -194,9 +195,7 @@ it.each( [ false, true ] )(
 			stageAnnotations( 'one' );
 		} );
 		emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-		fireEvent.change( input, {
-			target: { value: removeImage ? '' : 'Make the heading shorter.' },
-		} );
+		setComposerText( input, removeImage ? '' : 'Make the heading shorter.' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 		expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
@@ -215,10 +214,10 @@ it.each( [ false, true ] )(
 		).not.toBeInTheDocument();
 		expect( within( queue ).getByRole( 'button', { name: 'Preview heading.png' } ) ).toBeVisible();
 		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Edit queued message' } ) );
-		expect( input ).toHaveValue( removeImage ? '' : 'Make the heading shorter.' );
+		expect( composerText( input ) ).toBe( removeImage ? '' : 'Make the heading shorter.' );
 		if ( removeImage )
 			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
-		if ( ! removeImage ) fireEvent.change( input, { target: { value: 'Use friendlier words.' } } );
+		if ( ! removeImage ) setComposerText( input, 'Use friendlier words.' );
 		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
 		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 		expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
@@ -253,7 +252,7 @@ it.each( [ false, true ] )(
 it( 'pauses the queue without stopping the response and explains a failed delivery', async () => {
 	const { connector, input } = await setupQueue();
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	fireEvent.change( input, { target: { value: 'Next change' } } );
+	setComposerText( input, 'Next change' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Pause queue' } ) );
@@ -294,7 +293,7 @@ it( 'does not carry an empty queue’s Stop state into later messages', async ()
 		code: 0,
 	} );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	fireEvent.change( input, { target: { value: 'A fresh follow-up' } } );
+	setComposerText( input, 'A fresh follow-up' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
@@ -311,10 +310,10 @@ it( 'keeps the message readable and in place while an explicitly chosen Steer is
 	const { connector, input } = await setupQueue();
 	connector.steerAgentRun.mockReturnValue( new Promise( () => {} ) );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	fireEvent.change( input, { target: { value: 'Make the heading shorter' } } );
+	setComposerText( input, 'Make the heading shorter' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	fireEvent.change( input, { target: { value: 'Check mobile afterwards' } } );
+	setComposerText( input, 'Check mobile afterwards' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	fireEvent.click(
 		within( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).getByRole( 'button', {
@@ -337,37 +336,37 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	} );
 	await screen.findByText( 'notes.txt' );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	fireEvent.change( input, { target: { value: 'Original follow-up' } } );
+	setComposerText( input, 'Original follow-up' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	await screen.findByRole( 'button', { name: 'Edit queued message' } );
 
-	fireEvent.change( input, { target: { value: 'Keep this separate draft' } } );
+	setComposerText( input, 'Keep this separate draft' );
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 		target: { files: [ new File( [ 'draft attachment' ], 'draft.txt', { type: 'text/plain' } ) ] },
 	} );
 	await screen.findByText( 'draft.txt' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( input );
-	expect( input ).toHaveValue( 'Original follow-up' );
+	expect( composerText( input ) ).toBe( 'Original follow-up' );
 	expect( screen.queryByText( 'draft.txt' ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Stop response' } ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
-	fireEvent.change( input, { target: { value: 'Discard this edit' } } );
+	setComposerText( input, 'Discard this edit' );
 	fireEvent.keyDown( input, { key: 'Escape' } );
-	expect( input ).toHaveValue( 'Keep this separate draft' );
+	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 	expect( screen.getByText( 'draft.txt' ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'Model' } ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
 	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
-	expect( input ).toHaveValue( 'Original follow-up' );
+	expect( composerText( input ) ).toBe( 'Original follow-up' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
-	expect( input ).toHaveValue( 'Keep this separate draft' );
+	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 	await userEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	await waitFor( () => expect( input ).toHaveFocus() );
-	fireEvent.change( input, { target: { value: 'Revised follow-up' } } );
+	setComposerText( input, 'Revised follow-up' );
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 	connector.continueSession.mockResolvedValue( { runId: 'revision-run' } );
 	emitRun( connector, {
@@ -380,7 +379,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 1 ) );
-	expect( input ).toHaveValue( 'Keep this separate draft' );
+	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 	expect( screen.getByText( 'draft.txt' ) ).toBeVisible();
 	expect( connector.continueSession ).toHaveBeenCalledWith(
 		'queue-chat',
@@ -402,19 +401,19 @@ it( 'dispatches the order chosen with the queue handles without changing the com
 	const { connector, input } = await setupQueue();
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
 	for ( const prompt of [ 'First follow-up', 'Second follow-up', 'Third follow-up' ] ) {
-		fireEvent.change( input, { target: { value: prompt } } );
+		setComposerText( input, prompt );
 		fireEvent.keyDown( input, { key: 'Enter' } );
-		await waitFor( () => expect( input ).toHaveValue( '' ) );
+		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
 	}
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	fireEvent.change( input, { target: { value: 'Keep this separate draft' } } );
+	setComposerText( input, 'Keep this separate draft' );
 	const handle = within( queue ).getByRole( 'button', { name: 'Reorder queued message 3' } );
 	fireEvent.keyDown( handle, { key: 'ArrowUp' } );
 	fireEvent.keyDown( handle, { key: 'ArrowUp' } );
 	expect(
 		within( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).getByText( 'Third follow-up' )
 	).toBeVisible();
-	expect( input ).toHaveValue( 'Keep this separate draft' );
+	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 	connector.continueSession.mockResolvedValue( { runId: 'next-run' } );
 	emitRun( connector, {
 		type: 'run.exited',
@@ -428,5 +427,5 @@ it( 'dispatches the order chosen with the queue handles without changing the com
 		'Third follow-up',
 		expect.any( Object )
 	);
-	expect( input ).toHaveValue( 'Keep this separate draft' );
+	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 } );

@@ -282,7 +282,6 @@ export function SiteList( {
 							<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
 							<IconButton
 								variant="muted-ghost"
-								size="icon-sm"
 								icon={ <PlusIcon /> }
 								label={ __( 'Add pinned site' ) }
 								onClick={ () => openAddSite( 'create', { pin: true } ) }
@@ -318,7 +317,6 @@ export function SiteList( {
 							{ canCollapseAll ? (
 								<IconButton
 									variant="muted-ghost"
-									size="icon-sm"
 									icon={ <CollapseAllIcon /> }
 									label={ __( 'Collapse all' ) }
 									className={ styles.groupHoverAction }
@@ -328,7 +326,6 @@ export function SiteList( {
 							<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
 							<IconButton
 								variant="muted-ghost"
-								size="icon-sm"
 								icon={ <PlusIcon /> }
 								label={ __( 'Add site' ) }
 								onClick={ () => openAddSite() }

@@ -64,7 +64,6 @@ export function DialogDismissButton( {
 	return (
 		<IconButton
 			variant="muted-ghost"
-			size="icon-sm"
 			icon={ <XIcon /> }
 			label={ label }
 			tooltip={ false }
@@ -185,12 +184,7 @@ export function PanelHeader( {
 				<h1>{ title }</h1>
 			</div>
 			{ actions && <div className={ styles.panelActions }>{ actions }</div> }
-			<DialogDismissButton
-				size="icon-sm"
-				disabled={ disabled }
-				onClick={ onClose }
-				label={ closeLabel }
-			/>
+			<DialogDismissButton disabled={ disabled } onClick={ onClose } label={ closeLabel } />
 		</div>
 	);
 }

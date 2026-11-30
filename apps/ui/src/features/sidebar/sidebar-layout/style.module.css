@@ -200,31 +200,24 @@
 	z-index: var( --z-sidebar );
 }
 
-.main:has( :not( [hidden] ) > .sidebarFlyout ) [data-sidebar-flyout-header] {
+.main[data-sidebar-flyout-over-header] [data-sidebar-flyout-header] {
 	z-index: auto;
 }
 
 /* Keep the header controls above the workspace but below the flyout. */
-.main:has( :not( [hidden] ) > .sidebarFlyout )
+.main[data-sidebar-flyout-over-header]
 	[data-sidebar-flyout-header]
 	> :not( [data-sidebar-header-slot], :has( [data-sidebar-header-slot] ) ),
-.main:has( :not( [hidden] ) > .sidebarFlyout )
+.main[data-sidebar-flyout-over-header]
 	[data-site-header-reserved]
 	> :not( [data-sidebar-header-slot] ) {
 	z-index: 4;
 }
 
-.main:has( :not( [hidden] ) > .sidebarFlyout )
-	[data-sidebar-flyout-header]
-	[data-sidebar-header-slot] {
-	position: relative;
-	z-index: calc( var( --z-sidebar ) + 1 );
-}
-
 .sidebarFlyout {
 	--surface: var( --chrome );
 
-	width: var( --sidebar-width );
+	width: 240px;
 	max-width: calc( 100vw - 2 * var( --sidebar-flyout-inset ) );
 	border-radius: var( --radius-2xl );
 	overflow: hidden;
@@ -239,18 +232,8 @@
 	flex-direction: column;
 	height: calc( 100dvh - var( --sidebar-flyout-top ) - var( --sidebar-flyout-inset ) );
 	min-height: 0;
+	padding-block-start: calc( var( --band-height ) - var( --sidebar-flyout-top ) );
 	-webkit-app-region: no-drag;
-}
-
-.flyoutNavigation {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	padding-inline: var( --space-3 );
-	flex: 0 0 calc( var( --band-height ) - var( --sidebar-flyout-top ) );
-}
-.flyoutNavigation:has( [role='group'] ) {
-	min-height: var( --control-size-sm );
 }
 
 .sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {

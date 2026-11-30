@@ -1,3 +1,4 @@
+import type { ComposerEditorHandle } from './skill-editor';
 import { useImperativeHandle, type Dispatch, type Ref, type SetStateAction } from 'react';
 import {
 	toComposerSendAttachments,
@@ -31,15 +32,6 @@ export interface ComposerHandle {
 	send(): Promise< void >;
 }
 
-function focusAtEnd( node: HTMLTextAreaElement | null ) {
-	if ( ! node ) {
-		return;
-	}
-	node.focus();
-	const length = node.value.length;
-	node.setSelectionRange( length, length );
-}
-
 export function useComposerHandle(
 	ref: Ref< ComposerHandle >,
 	{
@@ -59,7 +51,7 @@ export function useComposerHandle(
 		setValue: Dispatch< SetStateAction< string > >;
 		attachments: ComposerAttachment[];
 		restoreAttachments: ( attachments: ComposerAttachment[] ) => void;
-		textareaRef: { current: HTMLTextAreaElement | null };
+		textareaRef: { current: ComposerEditorHandle | null };
 		send: () => Promise< void >;
 		editDraft: ( edit: ComposerDraftEdit ) => void;
 	}
@@ -69,11 +61,11 @@ export function useComposerHandle(
 		() => ( {
 			editDraft( edit ) {
 				editDraft( edit );
-				queueMicrotask( () => focusAtEnd( textareaRef.current ) );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			setReply( reply ) {
 				setReply( reply );
-				queueMicrotask( () => focusAtEnd( textareaRef.current ) );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			appendDraft( text ) {
 				if ( ! text ) return;
@@ -82,13 +74,13 @@ export function useComposerHandle(
 				);
 				// Defer focus to the next paint so the textarea reflects the
 				// new value before we move the caret to the end.
-				queueMicrotask( () => focusAtEnd( textareaRef.current ) );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			replaceDraft( text, options ) {
 				setReply( options?.reply );
 				setValue( text );
 				restoreAttachments( toComposerDraftAttachments( options ?? {} ) );
-				queueMicrotask( () => focusAtEnd( textareaRef.current ) );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			getSubmission() {
 				const prompt = value.trim();
@@ -96,7 +88,7 @@ export function useComposerHandle(
 				return { prompt, attachments: toComposerSendAttachments( attachments ) };
 			},
 			focus() {
-				focusAtEnd( textareaRef.current );
+				textareaRef.current?.focusAtEnd();
 			},
 			send,
 		} ),

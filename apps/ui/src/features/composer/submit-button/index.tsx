@@ -26,7 +26,6 @@ export function SendButton( {
 				render={
 					<IconButton
 						variant={ feedback ? 'destructive' : 'accent' }
-						size="icon"
 						shape="round"
 						onClick={ onSend }
 						disabled={ ! canSend }
@@ -61,7 +60,6 @@ export function StartButton( {
 	return (
 		<IconButton
 			variant="accent"
-			size="icon"
 			shape="round"
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
 			icon={ <PlayIcon filled /> }
@@ -85,7 +83,6 @@ export function StopButton( {
 	return (
 		<IconButton
 			variant={ variant }
-			size="icon"
 			shape="round"
 			className={ styles.stopButton }
 			onClick={ onStop }

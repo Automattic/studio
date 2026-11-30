@@ -471,9 +471,7 @@ function SessionViewContent( {
 			<SessionFrame header={ hideHeader ? null : <div className={ styles.header } /> }>
 				<div className={ styles.loadError } role="alert">
 					<span>{ __( 'This chat could not load.' ) }</span>
-					<Button variant="outline" onClick={ () => void refetch() }>
-						{ __( 'Try again' ) }
-					</Button>
+					<Button onClick={ () => void refetch() }>{ __( 'Try again' ) }</Button>
 				</div>
 			</SessionFrame>
 		);
@@ -573,6 +571,7 @@ function SessionViewContent( {
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
+						onOpenReply={ openMessage }
 						onAnswer={ targetQuestion ? answerTargetQuestion : undefined }
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
@@ -666,7 +665,7 @@ function SessionViewContent( {
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenBranch={ openMessage }
+						onOpenBranch={ switchSession }
 						revealMessage={ revealMessage }
 						onBranch={
 							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching

@@ -145,7 +145,7 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
-	onOpenBranch?: ( origin: { sessionId: string; entryId: string } ) => void;
+	onOpenBranch?: ( sessionId: string ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
@@ -160,6 +160,18 @@ export const Conversation = memo( function Conversation( {
 	);
 	const progressMessage = useMemo( () => getProgressMessage( entries ), [ entries ] );
 
+	const lastAgentItem = [ ...items ]
+		.reverse()
+		.find( ( item ) => getSender( item ) === 'assistant' );
+	const latestResponse =
+		lastAgentItem?.kind === 'activity' && lastAgentItem.status !== 'running'
+			? lastAgentItem.items.at( -1 )
+			: lastAgentItem;
+	const visibleActionsKey =
+		latestResponse?.kind === 'assistant-text' && ! latestResponse.streaming
+			? latestResponse.key
+			: undefined;
+
 	const renderItems = ( rows: TranscriptItem[], visibleRows = rows ): ReactNode =>
 		rows.map( ( item ) => {
 			const index = visibleRows.indexOf( item );
@@ -173,10 +185,8 @@ export const Conversation = memo( function Conversation( {
 						<BranchMarker
 							key={ item.key }
 							title={ branchTitle }
-							href={ `/sessions/${ encodeURIComponent(
-								item.sessionId
-							) }?message=${ encodeURIComponent( item.entryId ) }` }
-							onOpen={ onOpenBranch ? () => onOpenBranch( item ) : undefined }
+							href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
+							onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
 						/>
 					);
 				case 'user-text':
@@ -207,6 +217,8 @@ export const Conversation = memo( function Conversation( {
 				case 'assistant-text':
 					return (
 						<AssistantText
+							actionsVisible={ item.key === visibleActionsKey }
+							showActions={ visibleRows[ index + 1 ]?.kind !== 'assistant-text' }
 							entryId={ item.entryId }
 							onBranch={
 								item.entryId &&

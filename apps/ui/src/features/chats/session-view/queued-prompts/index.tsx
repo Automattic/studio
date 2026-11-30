@@ -72,7 +72,11 @@ export function QueuedPrompts( {
 	const reorderable = prompts.length > 1 && prompts.every( ( item ) => ! item.pendingDelivery );
 	if ( ! prompts.length ) return null;
 	return (
-		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
+		<section
+			className={ styles.root }
+			data-control-size="compact"
+			aria-label={ __( 'Queued messages' ) }
+		>
 			<VisuallyHidden role="status">
 				{ sprintf(
 					_n( '%d queued message', '%d queued messages', prompts.length ),
@@ -91,7 +95,6 @@ export function QueuedPrompts( {
 				</span>
 				<Button
 					variant="muted-ghost"
-					size="2xs"
 					className={ styles.action }
 					onClick={ pauseReason ? onResume : onPause }
 					aria-label={
@@ -140,7 +143,7 @@ export function QueuedPrompts( {
 									) : (
 										<IconButton
 											variant="muted-ghost"
-											size="icon-2xs"
+											size="compact"
 											className={ styles.grip }
 											icon={ <DragHandleIcon /> }
 											tooltip={ false }
@@ -163,7 +166,6 @@ export function QueuedPrompts( {
 															render={
 																<Button
 																	variant="muted-ghost"
-																	size="icon-2xs"
 																	className={ styles.imageThumbnail }
 																	aria-label={ sprintf( __( 'Preview %s' ), image.name ) }
 																/>
@@ -196,7 +198,6 @@ export function QueuedPrompts( {
 										( ! busy || steeringAvailable ) ? (
 											<Button
 												variant="muted-ghost"
-												size="2xs"
 												className={ styles.action }
 												onClick={ () => onSend( item ) }
 											>
@@ -206,7 +207,7 @@ export function QueuedPrompts( {
 										) : null }
 										<IconButton
 											variant="muted-ghost"
-											size="icon-2xs"
+											size="compact"
 											label={ __( 'Edit queued message' ) }
 											icon={ <PencilIcon /> }
 											disabled={ item.pendingDelivery || editingId === item.id }
@@ -215,7 +216,7 @@ export function QueuedPrompts( {
 
 										<IconButton
 											variant="muted-ghost"
-											size="icon-2xs"
+											size="compact"
 											label={ __( 'Delete queued message' ) }
 											icon={ <TrashIcon /> }
 											disabled={ item.pendingDelivery || editingId === item.id }

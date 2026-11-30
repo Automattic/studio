@@ -269,8 +269,8 @@ export function PreviewTabs( {
 												<span className={ styles.title }>{ getTabTitle( tab, siteName ) }</span>
 											</TabsTrigger>
 											<IconButton
-												variant="ghost"
-												size="icon-2xs"
+												variant="muted-ghost"
+												size="compact"
 												className={ styles.close }
 												data-tab-close
 												icon={ <XIcon width={ 12 } height={ 12 } /> }
@@ -334,8 +334,6 @@ export function PreviewTabs( {
 						<IconButton
 							ref={ newTabButton }
 							className={ styles.newTab }
-							size="icon-sm"
-							variant="ghost"
 							icon={ <PlusIcon /> }
 							shortcut={ {
 								displayShortcut: displayShortcut.primary( 't' ),

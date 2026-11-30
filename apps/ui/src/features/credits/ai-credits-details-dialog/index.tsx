@@ -89,7 +89,7 @@ export function AiCreditsDetailsDialog( {
 					>
 						{ __( 'Learn more about AI credits' ) }
 					</a>
-					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Close' ) }</DialogClose>
+					<DialogClose render={ <Button /> }>{ __( 'Close' ) }</DialogClose>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

@@ -19,8 +19,7 @@ export function DismissButton( {
 			label={ label }
 			data-slot="attachment-remove"
 			data-color-scheme="light"
-			variant="ghost"
-			size="icon-2xs"
+			size="compact"
 			shape="round"
 			className={ clsx( styles.remove, className ) }
 		/>

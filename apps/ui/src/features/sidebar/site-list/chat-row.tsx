@@ -10,10 +10,16 @@ import {
 	SidebarMenuLabel,
 	VisuallyHidden,
 } from '@studio/ds';
-import { ArchiveIcon, ChatIcon, TriangleAlertIcon, PinIcon, UnpinIcon } from '@studio/ds/icons';
+import {
+	ArchiveIcon,
+	ChatIcon,
+	EllipsisVerticalIcon,
+	GlobeIcon,
+	TriangleAlertIcon,
+} from '@studio/ds/icons';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey } from '@/data/queries/use-sidebar-pins';
@@ -43,6 +49,7 @@ export function ChatRow( {
 	navigation = 'site',
 	siteName,
 	onOpen,
+	onShowInSite,
 	itemProps,
 }: {
 	session: AiSessionSummary;
@@ -53,6 +60,7 @@ export function ChatRow( {
 	// Away from its site, the row names it in a tooltip.
 	siteName?: string;
 	onOpen?: () => void;
+	onShowInSite?: ( siteId: string ) => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
 } ) {
@@ -69,8 +77,35 @@ export function ChatRow( {
 	const bulk = useIsBulkTarget( chatPinKey( session.id ) );
 	const pressed = useRowPressed( chatPinKey( session.id ) );
 	const [ menuOpen, setMenuOpen ] = useState( false );
+	const titleId = useId();
 	const title = getSessionTitle( session );
 	const needsInput = activity === 'pending-question';
+
+	const openChat = ( source: typeof navigation ) => {
+		runLayoutTransition( () => {
+			if ( owner ) preview?.setChatHidden( false, owner.id );
+			return navigate( {
+				to: '/sessions/$sessionId',
+				params: { sessionId: session.id },
+				state: { chatNavigation: source },
+			} );
+		} );
+	};
+	const menuItems = (
+		<ChatActionsMenuItems actions={ actions }>
+			{ owner && onShowInSite && (
+				<Menu.Item
+					onClick={ () => {
+						onShowInSite( owner.id );
+						openChat( 'site' );
+					} }
+				>
+					<GlobeIcon />
+					{ __( 'Show in site' ) }
+				</Menu.Item>
+			) }
+		</ChatActionsMenuItems>
+	);
 
 	return (
 		<>
@@ -95,19 +130,15 @@ export function ChatRow( {
 								}
 								onClick={ () => {
 									onOpen?.();
-									runLayoutTransition( () => {
-										if ( owner ) preview?.setChatHidden( false, owner.id );
-										return navigate( {
-											to: '/sessions/$sessionId',
-											params: { sessionId: session.id },
-											state: { chatNavigation: navigation },
-										} );
-									} );
+									openChat( navigation );
 								} }
 							>
 								{ nested ? null : <ChatIcon /> }
 								{ actions.working ? <VisuallyHidden>{ __( 'Working…' ) }</VisuallyHidden> : null }
-								<SidebarMenuLabel className={ actions.working ? 'studio-shimmer' : undefined }>
+								<SidebarMenuLabel
+									id={ titleId }
+									className={ actions.working ? 'studio-shimmer' : undefined }
+								>
 									{ title }
 								</SidebarMenuLabel>
 								{ needsInput ? (
@@ -128,19 +159,28 @@ export function ChatRow( {
 								<SidebarMenuActions showOnHover={ ! active || nested } data-reorder-exclude>
 									<IconButton
 										variant="muted-ghost"
-										size="icon-sm"
-										icon={ actions.pinned ? <UnpinIcon /> : <PinIcon /> }
-										label={ actions.pinned ? __( 'Unpin chat' ) : __( 'Pin chat' ) }
-										onClick={ actions.togglePin }
-									/>
-									<IconButton
-										variant="muted-ghost"
-										size="icon-sm"
-										icon={ <ArchiveIcon /> }
-										label={ __( 'Archive chat' ) }
-										disabled={ actions.archiveBlocked }
+										size="compact"
+										icon={ actions.archiveBlocked ? null : <ArchiveIcon /> }
+										label={ actions.archiveBlocked ? __( 'Working…' ) : __( 'Archive chat' ) }
+										loading={ actions.archiveBlocked }
 										onClick={ () => void actions.archive() }
 									/>
+									<Menu.Root modal={ false }>
+										<Menu.Trigger
+											render={
+												<IconButton
+													variant="muted-ghost"
+													size="compact"
+													icon={ <EllipsisVerticalIcon /> }
+													label={ __( 'More chat actions' ) }
+													aria-describedby={ titleId }
+												/>
+											}
+										/>
+										<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
+											{ menuItems }
+										</Menu.Popup>
+									</Menu.Root>
 								</SidebarMenuActions>
 							) }
 						</SidebarMenuItem>
@@ -149,9 +189,7 @@ export function ChatRow( {
 				{ bulk ? (
 					<BulkMenu onClose={ () => setMenuOpen( false ) } />
 				) : (
-					<Menu.ContextPopup { ...actions.shortcuts }>
-						<ChatActionsMenuItems actions={ actions } />
-					</Menu.ContextPopup>
+					<Menu.ContextPopup { ...actions.shortcuts }>{ menuItems }</Menu.ContextPopup>
 				) }
 			</Menu.ContextMenuRoot>
 			{ actions.renameDialog }

@@ -128,7 +128,6 @@ export function AnnotationReviewChip( {
 								<Button
 									data-annotation-edit
 									variant="ghost"
-									size="sm"
 									className={ styles.note }
 									disabled={ busy }
 									aria-label={ sprintf(
@@ -172,7 +171,7 @@ export function AnnotationReviewChip( {
 									destructive
 									className={ styles.delete }
 									icon={ <TrashIcon /> }
-									size="icon-2xs"
+									size="compact"
 									tooltipSide="bottom"
 									label={ sprintf(
 										__( 'Delete annotation: %s' ),
@@ -182,7 +181,7 @@ export function AnnotationReviewChip( {
 									onClick={ ( event ) => {
 										const input = trigger.current
 											?.closest( '[data-slot="input-group"]' )
-											?.querySelector< HTMLTextAreaElement >( 'textarea' );
+											?.querySelector< HTMLElement >( '[role="combobox"]' );
 										const next = Array.from(
 											list.current?.querySelectorAll< HTMLButtonElement >(
 												'[data-annotation-edit]'

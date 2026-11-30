@@ -21,10 +21,10 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
+import { ChevronLeftIcon, CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { ChevronLeftIcon } from 'lucide-react';
+
 import {
 	useCallback,
 	useEffect,
@@ -478,7 +478,6 @@ export function AddSiteDialog() {
 						<div className={ styles.leading }>
 							<IconButton
 								variant="outline"
-								size="icon-sm"
 								icon={ <ChevronLeftIcon /> }
 								label={
 									previousView?.name === 'gallery' &&
@@ -608,12 +607,7 @@ export function AddSiteDialog() {
 					<VisuallyHidden role="status">{ __( 'Loading file…' ) }</VisuallyHidden>
 				) : null }
 				{ hasSidebar ? (
-					<Tabs
-						orientation="vertical"
-						layout="sidebar"
-						value={ navValue }
-						onValueChange={ selectSection }
-					>
+					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
 						<TabsSidebar inert={ progress ? true : undefined }>
 							<TabsList variant="sidebar" aria-label={ __( 'Ways to add a site' ) }>
 								{ navItems.map( ( item ) => (

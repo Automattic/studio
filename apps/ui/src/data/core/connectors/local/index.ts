@@ -9,6 +9,8 @@ import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
+	supportsMessageReplies,
+	supportsProviderConnectCancellation,
 	supportsUserSkills,
 	UnsupportedServerError,
 } from './server-version';
@@ -231,12 +233,21 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// Browser served by the local CLI: no native file dialogs, but the server
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
+	let serverCapabilities: { branchSession?: boolean } = {};
+	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
+		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
+			method: 'POST',
+			body: JSON.stringify( { entryId } ),
+		} );
+
 	const capabilities = {
+		messageReplies: ! remote,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
 		localMachine: ! remote,
 		loopbackSignIn: ! remote,
+		providerConnectCancellation: ! remote,
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
 		skillEditing: ! remote,
@@ -245,13 +256,20 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 
 	return {
 		async init() {
+			const server = await api< {
+				version: string | null;
+				capabilities?: typeof serverCapabilities;
+			} >( '/version' );
+			serverCapabilities = server.capabilities ?? {};
 			if ( remote ) {
-				const { version } = await api< { version: string | null } >( '/version' );
+				const { version } = server;
 				if ( ! isSupportedServerVersion( version ) ) {
 					throw new UnsupportedServerError( version );
 				}
 				capabilities.globalSkills = supportsUserSkills( version );
 				capabilities.skillEditing = supportsUserSkills( version );
+				capabilities.messageReplies = supportsMessageReplies( version );
+				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
 				// preview's frame counts), and reopening it refetches what changed meanwhile. The
@@ -835,6 +853,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		async getSessions(): Promise< AiSessionSummary[] > {
 			return api< AiSessionSummary[] >( '/sessions' );
 		},
+		searchMessages: ( query, sessionIds, signal ) =>
+			api( '/sessions/search-messages', {
+				method: 'POST',
+				body: JSON.stringify( { query, sessionIds } ),
+				signal,
+			} ),
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return api< LoadedAiSession >( `/sessions/${ encodeURIComponent( sessionId ) }` );
 		},
@@ -850,12 +874,17 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { siteId } ),
 			} );
 		},
+		get branchSession() {
+			return serverCapabilities.branchSession ? branchSession : undefined;
+		},
+
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
 			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
 				method: 'POST',
 				body: JSON.stringify( {
 					prompt,
 					turnId: options?.turnId,
+					reply: options?.reply,
 					displayMessage: options?.displayMessage,
 					images: options?.images,
 					files: options?.files,
@@ -993,6 +1022,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			return api< AiSettings >( `/ai-settings/providers/${ provider }/models`, {
 				method: 'PUT',
 				body: JSON.stringify( { models } ),
+			} );
+		},
+		async cancelProviderConnect( provider, attemptId ) {
+			if ( ! capabilities.providerConnectCancellation ) return;
+			await api( `/ai-settings/providers/${ provider }/cancel`, {
+				method: 'POST',
+				body: JSON.stringify( { attemptId } ),
 			} );
 		},
 		async startProviderConnect( provider, method ) {

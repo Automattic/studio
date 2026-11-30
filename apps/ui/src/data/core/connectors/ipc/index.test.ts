@@ -3,6 +3,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createIpcConnector } from './index';
 import type { SiteDetails } from '@/data/core';
 
+describe( 'createIpcConnector message search', () => {
+	afterEach( () => vi.unstubAllGlobals() );
+
+	it( 'forwards cancellation to the matching desktop search', async () => {
+		let finish!: ( value: [] ) => void;
+		const searchAiSessionMessages = vi.fn(
+			( _query: string, _ids: string[], _requestId: string ) =>
+				new Promise< [] >( ( resolve ) => ( finish = resolve ) )
+		);
+		const cancelAiSessionMessageSearch = vi.fn().mockResolvedValue( undefined );
+		vi.stubGlobal( 'ipcApi', { searchAiSessionMessages, cancelAiSessionMessageSearch } );
+		vi.stubGlobal( 'ipcListener', { subscribe: vi.fn() } );
+		const controller = new AbortController();
+		const search = createIpcConnector().searchMessages( 'wool', [ 'chat' ], controller.signal );
+		const requestId = searchAiSessionMessages.mock.calls[ 0 ][ 2 ];
+		controller.abort();
+		expect( cancelAiSessionMessageSearch ).toHaveBeenCalledExactlyOnceWith( requestId );
+		finish( [] );
+		await search;
+	} );
+} );
+
 // Guards the renderer ↔ main IPC call shape: `exportSite` must be invoked as
 // ( siteId, destinationPath, options ) to match the main-process handler in
 // apps/studio/src/modules/import-export/lib/ipc-handlers.ts.

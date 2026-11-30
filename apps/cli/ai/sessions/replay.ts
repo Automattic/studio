@@ -1,9 +1,12 @@
+import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 // Rehydrate the terminal UI from a session's JSONL on resume. Walks
 // `SessionEntry[]` and dispatches each entry to the live `ui.handleEvent()`
 // path (for assistant messages) or directly to `ui.*` (for Studio's
 // `custom` markers — site selections, progress, agent questions — which
 // don't appear in pi's flat `buildSessionContext()` output).
 
+import { getBranchOrigin } from '@studio/agent/protocol/branching';
+import { __, sprintf } from '@wordpress/i18n';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { AiChatUI } from 'cli/ai/ui';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
@@ -11,6 +14,7 @@ import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): void {
 	ui.prepareForReplay();
+	const branchOrigin = getBranchOrigin( entries );
 
 	let isTurnOpen = false;
 	let pendingResults: ToolResultMessage[] = [];
@@ -23,6 +27,10 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 	try {
 		for ( const entry of entries ) {
 			ui.setReplayTimestamp( entry.timestamp );
+			if ( entry === branchOrigin ) {
+				ui.showInfo( sprintf( __( 'Branched from chat %s' ), branchOrigin.data!.sessionId ) );
+				continue;
+			}
 
 			if ( isStudioCustomEntryOfType( entry, 'studio.site_selected' ) ) {
 				const data = entry.data;
@@ -47,6 +55,13 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 			if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 				const data = entry.data;
 				if ( ! data || data.source !== 'prompt' ) continue;
+				if ( data.reply )
+					ui.showInfo(
+						sprintf(
+							__( 'Replying to: %s' ),
+							getMessagePreview( data.reply.excerpt ).slice( 0, 160 )
+						)
+					);
 				if ( isTurnOpen ) {
 					flushPendingResults();
 					ui.endAgentTurn();

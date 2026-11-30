@@ -41,17 +41,17 @@
 		line-height: var( --leading-relaxed );
 	}
 
-	.zone[data-size='sm'] .text {
+	.zone[data-compact] .text {
 		gap: var( --space-1 );
 		text-wrap: balance;
 	}
 
-	.zone[data-size='sm'] :is( .label, .help ) {
+	.zone[data-compact] :is( .label, .help ) {
 		font-size: var( --text-xs );
 		line-height: var( --text-xs--line-height );
 	}
 
-	.zone[data-size='sm'] .help {
+	.zone[data-compact] .help {
 		line-height: var( --leading-relaxed );
 	}
 }

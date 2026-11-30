@@ -127,7 +127,8 @@ export async function updateRemoteAccess< T >(
 ): Promise< T > {
 	const configDir = getConfigDirectory();
 	if ( ! fs.existsSync( configDir ) ) {
-		fs.mkdirSync( configDir, { recursive: true } );
+		// Only the user can read it, as the config store makes it: it holds their sign-ins.
+		fs.mkdirSync( configDir, { recursive: true, mode: 0o700 } );
 		await hideDirectoryOnWindows( configDir );
 	}
 	const lockPath = path.join( configDir, REMOTE_ACCESS_LOCKFILE_NAME );

@@ -30,6 +30,8 @@ import type {
 	LoadedAiSession,
 } from '@studio/agent/protocol/sessions/types';
 
+export { searchSessionMessages } from './message-search';
+
 /**
  * Session listing + creation, hydrated with the metadata that lives outside the
  * session JSONL in the config file: the archived, title and unread fields, and
@@ -220,3 +222,5 @@ export async function setSessionEnvironment(
 		wpcomSiteId: liveSite.id,
 	} );
 }
+
+export { branchSession } from './branch';

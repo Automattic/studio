@@ -84,8 +84,6 @@ function ConnectionChoices( {
 	const choiceButton = ( request: RemoteConnectionRequest, name: string ) =>
 		connections.request === request ? null : (
 			<Button
-				variant="secondary"
-				size="sm"
 				disabled={ disabled }
 				aria-label={ sprintf(
 					/* translators: %s: a connection, like "Tailscale HTTPS". */
@@ -98,9 +96,7 @@ function ConnectionChoices( {
 			</Button>
 		);
 	const linkButton = ( label: string, url: string ) => (
-		<Button variant="secondary" size="sm" onClick={ () => void connector.openExternalUrl( url ) }>
-			{ label }
-		</Button>
+		<Button onClick={ () => void connector.openExternalUrl( url ) }>{ label }</Button>
 	);
 
 	return (
@@ -141,7 +137,7 @@ function ConnectionChoices( {
 				</SettingsRow>
 			) ) }
 			<div className={ styles.phoneConnectionActions }>
-				<Button variant="secondary" size="sm" loading={ checking } onClick={ onCheckAgain }>
+				<Button loading={ checking } onClick={ onCheckAgain }>
 					{ __( 'Check again' ) }
 				</Button>
 			</div>
@@ -195,8 +191,6 @@ function PhoneConnection( {
 				error={ setConnection.isError ? __( 'Couldn’t change the connection.' ) : undefined }
 			>
 				<Button
-					variant="secondary"
-					size="sm"
 					disabled={ terminal || busy || ! data }
 					loading={ setConnection.isPending }
 					aria-expanded={ open }
@@ -306,12 +300,7 @@ function PairingCode( { url }: { url: string } ) {
 					</VisuallyHidden>
 					{ content }
 					<div>
-						<Button
-							variant="secondary"
-							size="sm"
-							loading={ code.isFetching }
-							onClick={ () => void refetch() }
-						>
+						<Button loading={ code.isFetching } onClick={ () => void refetch() }>
 							{ __( 'New code' ) }
 						</Button>
 					</div>
@@ -347,8 +336,6 @@ function PairedPhoneRow( { phone }: { phone: PairedPhone } ) {
 			error={ remove.isError ? __( 'Couldn’t remove this phone. Please try again.' ) : undefined }
 		>
 			<Button
-				variant="secondary"
-				size="sm"
 				loading={ remove.isPending }
 				aria-label={ sprintf(
 					/* translators: %s: a paired phone's name. */
@@ -472,11 +459,7 @@ export function PhonePanel() {
 				<Alert variant="destructive">
 					<AlertDescription>{ error }</AlertDescription>
 					<AlertActions>
-						<Button
-							variant="secondary"
-							size="sm"
-							onClick={ () => setAccess.mutate( failed ?? true ) }
-						>
+						<Button onClick={ () => setAccess.mutate( failed ?? true ) }>
 							{ __( 'Try again' ) }
 						</Button>
 					</AlertActions>

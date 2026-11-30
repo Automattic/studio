@@ -135,10 +135,12 @@ export function createIpcConnector(): Connector {
 
 		// Native desktop app: every affordance is available, Settings > Phone only with remote mode on.
 		capabilities: {
+			messageReplies: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
+			providerConnectCancellation: true,
 			phoneAccess: ipcApi.remoteModeEnabled === true,
 			localMachine: true,
 			globalSkills: true,
@@ -594,6 +596,17 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.listAiSessions() ) as AiSessionSummary[];
 		},
 
+		async searchMessages( query, sessionIds, signal ) {
+			signal?.throwIfAborted();
+			const requestId = crypto.randomUUID();
+			const cancel = () => void ipcApi.cancelAiSessionMessageSearch( requestId ).catch( () => {} );
+			signal?.addEventListener( 'abort', cancel, { once: true } );
+			try {
+				return await ipcApi.searchAiSessionMessages( query, sessionIds, requestId );
+			} finally {
+				signal?.removeEventListener( 'abort', cancel );
+			}
+		},
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},
@@ -604,6 +617,10 @@ export function createIpcConnector(): Connector {
 
 		async createSession( siteId ): Promise< AiSessionSummary > {
 			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		},
+
+		async branchSession( sessionId, entryId ) {
+			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
 
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
@@ -733,6 +750,9 @@ export function createIpcConnector(): Connector {
 		},
 		async disconnectProvider( provider ): Promise< AiSettings > {
 			return unwrapIpcError( ipcApi.disconnectAiProvider( provider ) );
+		},
+		async cancelProviderConnect( provider, attemptId ) {
+			return unwrapIpcError( ipcApi.cancelProviderConnect( provider, attemptId ) );
 		},
 		async startProviderConnect( provider, method ) {
 			return unwrapIpcError( ipcApi.startProviderConnect( provider, method ) );
@@ -935,6 +955,7 @@ export function createIpcConnector(): Connector {
 		// macOS overlays the traffic lights on the content (so we reserve
 		// space for them); Windows and Linux don't.
 		reservesTrafficLightSpace: isMacOS,
+		setTrafficLightState: isMacOS ? ipcApi.setTrafficLightState : undefined,
 
 		async setWindowControlsSurface( surface ) {
 			await ipcApi.setWindowControlsSurface( surface );

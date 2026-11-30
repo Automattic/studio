@@ -29,6 +29,25 @@ test.describe( 'Studio settings', () => {
 		await session.cleanup();
 	} );
 
+	test( 'sizes the settings search field and its inset clear button', async () => {
+		const page = session.mainWindow;
+		const settings = new AppSettings( page );
+		await settings.open();
+		const search = page.getByRole( 'textbox', { name: 'Search settings' } );
+		const searchField = page.locator( '[data-slot="input-group"]' ).filter( { has: search } );
+		await search.fill( 'language' );
+		const clear = page.getByRole( 'button', { name: 'Clear search' } );
+		await expect( searchField ).toHaveCSS( 'height', '32px' );
+		await expect( clear ).toHaveCSS( 'width', '24px' );
+		await expect( clear ).toHaveCSS( 'height', '24px' );
+		const radius = ( element: HTMLElement ) =>
+			parseFloat( getComputedStyle( element ).borderTopLeftRadius );
+		expect( await clear.evaluate( radius ) ).toBeCloseTo(
+			( await searchField.evaluate( radius ) ) - 4
+		);
+		await settings.close();
+	} );
+
 	test( 'applies the color scheme and instructions, and keeps them across a restart', async () => {
 		const instructions = 'Use accessible WordPress patterns.';
 		const settings = new AppSettings( session.mainWindow );

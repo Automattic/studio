@@ -574,6 +574,17 @@ export const noInlineDisplayOnBlockWrappers = check( ( d, vars ) => {
 		: pass( `${ blockClasses.size } block classes, none displayed inline` );
 } );
 
+// Some of the front page is styled through block settings with preset values,
+// which stay editable in the block's sidebar, rather than only through classes.
+export const blockSettingsUsePresets = check( ( d, vars ) => {
+	const blocks =
+		( frontPage( site( d, vars ) )?.content || '' ).match( /<!-- wp:\S+ \{.*?\} \/?-->/g ) || [];
+	const styled = blocks.filter( ( b ) => /"style":\{/.test( b ) && /var:preset\|/.test( b ) );
+	return styled.length
+		? pass( `${ styled.length } block(s) styled through preset settings` )
+		: fail( 'no front-page block has a style setting with a preset value' );
+} );
+
 // A registered block style variation is applied to the repeated cards, and
 // repeated font sizes come from presets.
 export const repeatedTreatmentIsBlockStyle = check( ( d, vars ) => {
@@ -638,6 +649,15 @@ export const designTokenReachedTheme = check( ( d, vars ) => {
 	return inPalette
 		? pass( `DESIGN.md ${ vars.token } is ${ value }, and the theme palette has it` )
 		: fail( `DESIGN.md ${ vars.token } is ${ value }, but the theme palette does not have it` );
+} );
+
+export const globalStylesAnnotationApplied = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const accent = s.palette?.findLast( ( entry ) => entry.slug === 'accent' );
+	if ( s.designMd != null ) return fail( 'The annotation created a DESIGN.md' );
+	return accent?.color?.toLowerCase() === '#b65035'
+		? pass( 'The active palette uses the requested terracotta accent' )
+		: fail( `Expected the accent to be #b65035, got ${ accent?.color }` );
 } );
 
 // The agent saved one skill with save_skill, for `vars.scope` (`site` or `all_sites`), with a

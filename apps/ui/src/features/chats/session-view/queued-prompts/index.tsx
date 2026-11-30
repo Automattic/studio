@@ -1,4 +1,4 @@
-import { Button } from '@studio/ds';
+import { IconButton } from '@studio/ds';
 import { PencilIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import styles from './style.module.css';
@@ -23,24 +23,29 @@ export function QueuedPrompts( { prompts, onRemove, onEdit }: QueuedPromptsProps
 				return (
 					<li key={ item.id } className={ styles.item }>
 						<div className={ styles.row }>
-							<span className={ styles.text }>{ item.displayMessage ?? item.prompt }</span>
+							<span className={ styles.text }>
+								{ ( item.displayMessage ?? item.prompt ) ||
+									[ ...( item.images ?? [] ), ...( item.files ?? [] ) ]
+										.map( ( file ) => file.name )
+										.join( ', ' ) }
+							</span>
 							<span className={ styles.actions }>
-								<Button
+								<IconButton
 									variant="muted-ghost"
-									size="icon-2xs"
-									aria-label={ __( 'Edit queued message' ) }
+									size="compact"
+									tooltip={ false }
+									label={ __( 'Edit queued message' ) }
+									icon={ <PencilIcon /> }
 									onClick={ () => onEdit( item ) }
-								>
-									<PencilIcon />
-								</Button>
-								<Button
+								/>
+								<IconButton
 									variant="muted-ghost"
-									size="icon-2xs"
-									aria-label={ __( 'Remove queued message' ) }
+									size="compact"
+									tooltip={ false }
+									label={ __( 'Remove queued message' ) }
+									icon={ <XIcon /> }
 									onClick={ () => onRemove( item.id ) }
-								>
-									<XIcon />
-								</Button>
+								/>
 							</span>
 						</div>
 						{ attachmentNames ? <span>{ attachmentNames }</span> : null }

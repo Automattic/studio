@@ -20,12 +20,7 @@ function CopyableCode( {
 } ) {
 	return (
 		<CodeBlock code={ code } language={ language }>
-			<CopyButton
-				text={ code }
-				label={ label }
-				size="icon-sm"
-				className={ styles.codeBlockCopyButton }
-			/>
+			<CopyButton text={ code } label={ label } className={ styles.codeBlockCopyButton } />
 		</CodeBlock>
 	);
 }

@@ -135,26 +135,8 @@
 	max-inline-size: 420px;
 }
 
-/* A text field that opens the folder picker. */
 .pathPickerButton {
-	display: flex;
-	align-items: center;
 	inline-size: 100%;
-	block-size: 36px;
-	padding: 0 var( --space-2_5 );
-	border: 1px solid var( --border );
-	border-radius: var( --radius-lg );
-	color: var( --foreground );
-	font-family: var( --font-sans );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
-	text-align: start;
-	cursor: pointer;
-}
-
-.pathPickerButton:focus-visible {
-	outline: var( --focus-width ) solid var( --ring );
-	outline-offset: 2px;
 }
 
 .pathPickerValue {

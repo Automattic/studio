@@ -11,10 +11,6 @@
 	height: auto;
 }
 
-.shell:has( .input:focus-visible ):not( :has( [aria-invalid='true'] ) ) {
-	border-color: var( --ring );
-}
-
 .fileInput {
 	display: none;
 }
@@ -31,10 +27,6 @@
 	padding: var( --composer-input-inset );
 	padding-block-end: var( --space-2_5 );
 	overflow-y: auto;
-}
-
-.inputShimmering::placeholder {
-	color: transparent;
 }
 
 .placeholder {
@@ -57,15 +49,10 @@
 	padding: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
 }
 
-.edgeAction {
-	--radius-button: var( --radius-composer-action );
-}
-
 .leftActions,
 .rightActions {
 	display: flex;
 	align-items: center;
-	gap: var( --space-1 );
 }
 
 .leftActions {
@@ -77,6 +64,7 @@
 
 .rightActions {
 	flex: 0 0 auto;
+	gap: var( --space-1 );
 }
 
 .dialogDescription {
@@ -90,4 +78,96 @@
 
 .flyoutChevron:dir( rtl ) {
 	rotate: 90deg;
+}
+
+.replyContext {
+	--surface: inherit;
+
+	border: var( --border-width ) solid var( --border );
+	background-color: transparent;
+	max-width: none;
+	margin: var( --composer-toolbar-inset ) var( --composer-toolbar-inset ) 0;
+	border-radius: var( --radius-composer-action );
+	padding: 0;
+}
+.replyTrigger {
+	padding-inline: var( --space-2 ) var( --space-8 );
+	color: var( --muted-foreground );
+}
+.replyText {
+	color: var( --muted-foreground );
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	flex: 1;
+	min-width: 0;
+}
+.replyRemove {
+	inset-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
+	inset-block-start: 50%;
+	translate: 0 -50%;
+	opacity: 1;
+	transform: none;
+	pointer-events: auto;
+}
+
+.skillEditor {
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+.skillEditor :global( .cm-editor.cm-focused ) {
+	outline: none;
+}
+.skillEditor :global( .cm-scroller ) {
+	font: inherit;
+	max-height: calc( 6lh + 24px );
+	overflow-y: auto;
+}
+.skillEditor :global( .cm-content ) {
+	min-width: 0;
+	padding: var( --composer-input-inset );
+	padding-block-end: var( --space-2_5 );
+	caret-color: var( --foreground );
+}
+.skillEditor :global( .cm-line ) {
+	padding: 0;
+}
+.shell:has( .skillEditor :focus-visible ):not( :has( [aria-invalid='true'] ) ) {
+	border-color: var( --ring );
+	outline: var( --focus-border-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --input-group-border-width ) );
+}
+.skillLabel {
+	display: inline-flex;
+	max-width: 100%;
+	align-items: baseline;
+	gap: var( --space-1 );
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var( --accent-text );
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.skillLabel svg {
+	width: 1em;
+	height: 1em;
+	align-self: center;
+	flex-shrink: 0;
+}
+.skillLabel:hover {
+	color: var( --accent-text-hover );
+	text-decoration: underline;
+}
+.skillLabel:focus-visible {
+	outline: var( --focus-border-width ) solid var( --ring );
+	border-radius: var( --radius-xs );
+}
+.skillDetails {
+	padding: var( --space-3 );
+	width: max-content;
+	max-width: min( 22rem, var( --available-width ) );
+	max-height: var( --available-height );
+	overflow: auto;
+	overflow-wrap: anywhere;
 }

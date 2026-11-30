@@ -12,6 +12,7 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
+	Field,
 	FieldError,
 	IconButton,
 	Input,
@@ -207,7 +208,7 @@ export function SectionDialog( {
 							</DialogDescription>
 						) }
 					</DialogHeader>
-					<div>
+					<Field>
 						<Input
 							autoFocus
 							aria-label={ __( 'Section name' ) }
@@ -222,7 +223,7 @@ export function SectionDialog( {
 								{ __( 'A section with this name already exists.' ) }
 							</FieldError>
 						) }
-					</div>
+					</Field>
 					<DialogFooter>
 						<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
 						<Button variant="accent" type="submit" disabled={ ! trimmedName || duplicate }>

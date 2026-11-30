@@ -617,15 +617,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					) : null }
 					<div className={ styles.inputArea }>
-						{ placeholderBusy && value.length === 0 ? (
+						{ value.length === 0 ? (
 							<span className={ styles.placeholder } aria-hidden="true">
-								<span className="studio-shimmer">{ placeholder }</span>
+								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
+									{ placeholder }
+								</span>
 							</span>
 						) : null }
 						<SkillEditor
 							ref={ textareaRef }
 							skills={ sheet.skills }
-							shimmer={ !! placeholderBusy }
 							placeholder={ placeholder }
 							aria={ {
 								'aria-label':

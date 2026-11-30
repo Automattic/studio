@@ -9,5 +9,7 @@ if ( typeof window !== 'undefined' ) {
 	window.scrollBy = () => {};
 	CSS.supports ??= () => false;
 	HTMLCanvasElement.prototype.getContext = () => null;
+	Range.prototype.getClientRects ??= () => document.documentElement.getClientRects();
+	Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 	Element.prototype.scrollIntoView ??= () => {};
 }

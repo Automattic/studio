@@ -8,15 +8,6 @@ import {
 } from '@codemirror/view';
 import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 
-export function skillMatches( text: string, skills: SkillSlashCommand[] ) {
-	const matches = [];
-	for ( const match of text.matchAll( /(?<!\S)\/([\w-]+)(?=\s)/g ) ) {
-		const skill = skills.find( ( item ) => item.name === match[ 1 ] );
-		if ( skill ) matches.push( { from: match.index, to: match.index + match[ 0 ].length, skill } );
-	}
-	return matches;
-}
-
 export type MountSkill = ( node: HTMLElement, skill?: SkillSlashCommand ) => void;
 
 export const refreshSkills = StateEffect.define< null >();
@@ -50,24 +41,21 @@ export function skillDecorations( getSkills: () => SkillSlashCommand[], mount: M
 		const text = editor.state.doc.toString();
 		const skills = getSkills();
 		const ranges: Range< Decoration >[] = [];
-		const byStart = new Map(
-			skillMatches( text, skills ).map( ( match ) => [ match.from, match ] )
-		);
-		// An accepted label stays atomic when its adjacent space is edited.
-		for ( const cursor = previous.iter(); cursor.value; cursor.next() ) {
-			if ( byStart.has( cursor.from ) ) continue;
-			const widget = cursor.value.spec.widget as SkillWidget;
-			const skill = skills.find( ( item ) => item.name === widget.skill.name );
-			if ( skill && text.slice( cursor.from, cursor.to ) === '/' + skill.name ) {
-				byStart.set( cursor.from, { from: cursor.from, to: cursor.to, skill } );
+		for ( const match of text.matchAll( /(?<!\S)\/([\w-]+)(?=\s|$)/g ) ) {
+			const from = match.index;
+			const to = from + match[ 0 ].length;
+			// At the end of the draft, keep an accepted label while the user edits its trailing space.
+			if ( to === text.length ) {
+				const prior = previous.iter( from );
+				if ( ! prior.value || prior.from !== from || prior.to !== to ) continue;
 			}
-		}
-		for ( const { from, to, skill } of byStart.values() ) {
+			const skill = skills.find( ( item ) => item.name === match[ 1 ] );
+			if ( ! skill ) continue;
 			ranges.push(
 				Decoration.replace( { widget: new SkillWidget( skill, mount ) } ).range( from, to )
 			);
 		}
-		return Decoration.set( ranges, true );
+		return Decoration.set( ranges );
 	}
 	return ViewPlugin.define(
 		( editor ) => ( {

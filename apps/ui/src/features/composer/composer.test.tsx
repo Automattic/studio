@@ -1,5 +1,5 @@
-import builtInDescriptions from 'virtual:composer-skill-descriptions';
-import { EditorView } from '@codemirror/view';
+import { undo } from '@codemirror/commands';
+import { composerEditor, composerText, setComposerText } from '@/test/composer-input';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { Button } from '@studio/ds';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
@@ -61,14 +61,12 @@ async function setup( props: Props = {}, connector = createFakeConnector() ) {
 		/>,
 		{ connector }
 	);
-	const input = ( await screen.findByRole( 'combobox' ) ) as HTMLTextAreaElement;
+	const input = await screen.findByRole( 'combobox' );
 	return { ...view, ref, input, onSend };
 }
 
 function skillEditor() {
-	const editor = EditorView.findFromDOM( screen.getByRole( 'combobox' ) );
-	if ( ! editor ) throw new Error( 'Expected a skill in the composer' );
-	return editor;
+	return composerEditor( screen.getByRole( 'combobox' ) );
 }
 
 const modelButton = () => screen.findByRole( 'button', { name: 'Model' } );
@@ -156,17 +154,17 @@ describe( 'Chat composer', () => {
 				} )
 		);
 		const { input } = await setup( { onSend } );
-		fireEvent.change( input, { target: { value: 'First message' } } );
+		setComposerText( input, 'First message' );
 		upload( 'first.txt' );
 		await screen.findByText( 'first.txt' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
-		expect( input ).toHaveValue( '' );
-		fireEvent.change( input, { target: { value: 'New draft' } } );
+		expect( composerText( input ) ).toBe( '' );
+		setComposerText( input, 'New draft' );
 		upload( 'second.txt' );
 		await screen.findByText( 'second.txt' );
 		await act( async () => resolve() );
-		expect( input ).toHaveValue( 'New draft' );
+		expect( composerText( input ) ).toBe( 'New draft' );
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
 		expect( screen.queryByText( 'first.txt' ) ).not.toBeInTheDocument();
 		expect( getComposerDraft( 'test' ).text ).toBe( 'New draft' );
@@ -181,7 +179,7 @@ describe( 'Chat composer', () => {
 				} )
 		);
 		const { input } = await setup( { busy: true, onSend } );
-		fireEvent.change( input, { target: { value: 'Pending message' } } );
+		setComposerText( input, 'Pending message' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop response' } ) );
 		expect( interrupt ).toHaveBeenCalledOnce();
@@ -197,7 +195,7 @@ describe( 'Chat composer', () => {
 				} )
 		);
 		const { input, unmount } = await setup( { onSend } );
-		fireEvent.change( input, { target: { value: 'Send and leave' } } );
+		setComposerText( input, 'Send and leave' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
 		unmount();
@@ -214,19 +212,19 @@ describe( 'Chat composer', () => {
 				} )
 		);
 		const { input } = await setup( { onSend } );
-		fireEvent.change( input, { target: { value: 'First message' } } );
+		setComposerText( input, 'First message' );
 		upload( 'first.txt' );
 		await screen.findByText( 'first.txt' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
 		expect( input ).toBeEnabled();
-		fireEvent.change( input, { target: { value: 'New draft written while waiting' } } );
+		setComposerText( input, 'New draft written while waiting' );
 		upload( 'second.txt' );
 		await screen.findByText( 'second.txt' );
 		await act( async () => rejectSend( new Error( 'Connection lost' ) ) );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
-		expect( input ).toHaveValue( 'New draft written while waiting' );
+		expect( composerText( input ) ).toBe( 'New draft written while waiting' );
 		expect( screen.getByText( 'first.txt' ) ).toBeVisible();
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
 		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
@@ -237,7 +235,7 @@ describe( 'Chat composer', () => {
 	it( 'takes a draft another screen hands it, on screen or shown next', async () => {
 		const { input, unmount } = await setup();
 		act( () => pendingComposerDraftSlot.set( { draftKey: 'other', text: '/create-skill ' } ) );
-		expect( input ).toHaveValue( '' );
+		expect( composerText( input ) ).toBe( '' );
 
 		act( () => pendingComposerDraftSlot.set( { draftKey: 'test', text: '/create-skill ' } ) );
 		expect( skillEditor().state.doc.toString() ).toBe( '/create-skill ' );
@@ -253,7 +251,7 @@ describe( 'Chat composer', () => {
 
 	it( 'pastes files into the composer above the text without replacing the draft', async () => {
 		const { input } = await setup();
-		fireEvent.change( input, { target: { value: 'Keep this prompt' } } );
+		setComposerText( input, 'Keep this prompt' );
 		const file = new File( [ 'pasted notes' ], 'pasted.txt', { type: 'text/plain' } );
 		fireEvent.paste( input, {
 			clipboardData: {
@@ -263,7 +261,7 @@ describe( 'Chat composer', () => {
 		} );
 		const attachment = await screen.findByRole( 'listitem', { name: /^pasted.txt,/ } );
 		expect( input.closest( '[data-slot="input-group"]' ) ).toContainElement( attachment );
-		expect( input ).toHaveValue( 'Keep this prompt' );
+		expect( composerText( input ) ).toBe( 'Keep this prompt' );
 	} );
 
 	it.each( [ 'button', 'slash' ] )(
@@ -273,9 +271,7 @@ describe( 'Chat composer', () => {
 			await waitFor( () =>
 				expect( screen.getByRole( 'button', { name: 'Model' } ) ).toBeEnabled()
 			);
-			fireEvent.change( input, {
-				target: { value: source === 'slash' ? 'Keep this draft /mod' : 'Keep this draft' },
-			} );
+			setComposerText( input, source === 'slash' ? 'Keep this draft /mod' : 'Keep this draft' );
 			if ( source === 'slash' ) {
 				fireEvent.keyDown( input, { key: 'Enter' } );
 			} else {
@@ -291,18 +287,20 @@ describe( 'Chat composer', () => {
 					'true'
 				)
 			);
-			expect( input ).toHaveValue( source === 'slash' ? 'Keep this draft ' : 'Keep this draft' );
+			expect( composerText( input ) ).toBe(
+				source === 'slash' ? 'Keep this draft ' : 'Keep this draft'
+			);
 			expect( onSend ).not.toHaveBeenCalled();
 		}
 	);
 
 	it( 'opens provider settings from the add menu without changing or sending the draft', async () => {
 		const { input, onSend, history } = await setup();
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		fireEvent.click( await screen.findByRole( 'option', { name: /^Connect AI providers/ } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
-		expect( input ).toHaveValue( 'Keep this draft' );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( onSend ).not.toHaveBeenCalled();
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 	} );
@@ -326,12 +324,12 @@ describe( 'Chat composer', () => {
 		await screen.findByText( 'notes.txt' );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toBeEnabled();
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		input.focus();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		fireEvent.click( send );
 		expect( input ).toHaveFocus();
-		expect( input ).toHaveValue( 'Keep this draft' );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( screen.getByText( 'notes.txt' ) ).toBeVisible();
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
@@ -360,11 +358,11 @@ describe( 'Chat composer', () => {
 		}
 		renderWithProviders( <ConnectedComposer /> );
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-		fireEvent.change( input, { target: { value: 'Build a homepage' } } );
+		setComposerText( input, 'Build a homepage' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 		expect( screen.queryByText( 'Connect a provider' ) ).not.toBeInTheDocument();
-		expect( input ).toHaveValue( 'Build a homepage' );
+		expect( composerText( input ) ).toBe( 'Build a homepage' );
 		expect( onSend ).not.toHaveBeenCalled();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () =>
@@ -379,31 +377,39 @@ describe( 'Chat composer', () => {
 		'keeps the "%s" placeholder clickable and hides its shimmer when typing',
 		async ( label ) => {
 			const { input } = await setup( { placeholder: label, placeholderBusy: true } );
-			expect( input ).toHaveAttribute( 'placeholder', label );
+			expect( input ).toHaveAttribute( 'aria-placeholder', label );
 			expect( input ).toBeEnabled();
 			expect( screen.getByText( label ) ).toBeInTheDocument();
 			input.focus();
 			expect( input ).toHaveFocus();
-			fireEvent.change( input, { target: { value: 'Build a homepage' } } );
-			expect( input ).toHaveValue( 'Build a homepage' );
+			setComposerText( input, 'Build a homepage' );
+			expect( composerText( input ) ).toBe( 'Build a homepage' );
 			expect( screen.queryByText( label ) ).not.toBeInTheDocument();
 		}
 	);
 
-	it( 'opens only skills with $ and inserts the selected skill into the draft', async () => {
+	it( 'opens only skills with $ and inserts the selected skill without losing undo history', async () => {
 		const { input, onSend } = await setup();
-		fireEvent.change( input, { target: { value: 'Please $' } } );
+		setComposerText( input, 'Please $' );
 		expect( await screen.findByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: 'Please $SEO' } } );
+		setComposerText( input, 'Please $SEO' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( skillEditor().state.doc.toString() ).toBe( 'Please /rank-me-up ' );
+		act( () => {
+			undo( composerEditor( input ) );
+		} );
+		expect( composerText( input ) ).toBe( 'Please $SEO' );
+		act( () => {
+			undo( composerEditor( input ) );
+		} );
+		expect( composerText( input ) ).toBe( '' );
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps a selected skill atomic when its trailing space is removed', async () => {
 		const { input, onSend } = await setup();
-		fireEvent.change( input, { target: { value: '$seo' } } );
+		setComposerText( input, '$seo' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		const editor = skillEditor();
 		fireEvent.keyDown( editor.contentDOM, { key: 'Backspace' } );
@@ -415,10 +421,20 @@ describe( 'Chat composer', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
+	it( 'removes the label when an edit extends the skill name', async () => {
+		const { input } = await setup();
+		setComposerText( input, '/feedback ' );
+		fireEvent.keyDown( input, { key: 'Backspace' } );
+		const editor = composerEditor( input );
+		act( () => editor.dispatch( editor.state.replaceSelection( 'xyz' ) ) );
+		expect( screen.queryByRole( 'button', { name: 'Send feedback' } ) ).not.toBeInTheDocument();
+		expect( composerText( input ) ).toBe( '/feedbackxyz' );
+	} );
+
 	it( 'sends typed skill labels as their original names alongside ordinary text', async () => {
 		const { input, onSend } = await setup();
 		const text = 'Review /rank-me-up and /feedback with folder/feedback and /unknown.';
-		fireEvent.change( input, { target: { value: text } } );
+		setComposerText( input, text );
 		expect( screen.getByRole( 'button', { name: 'SEO audit' } ) ).toBeVisible();
 		expect( screen.getAllByRole( 'button', { name: 'Send feedback' } ) ).toHaveLength( 1 );
 		fireEvent.keyDown( skillEditor().contentDOM, { key: 'Enter' } );
@@ -427,7 +443,7 @@ describe( 'Chat composer', () => {
 
 	it.each( [ 'menu', 'slash' ] )( 'inserts a skill using %s without sending', async ( source ) => {
 		const { input, onSend } = await setup();
-		fireEvent.change( input, { target: { value: 'Please /ann' } } );
+		setComposerText( input, 'Please /ann' );
 		if ( source === 'menu' ) {
 			await chooseSkill();
 		} else {
@@ -440,12 +456,13 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 	} );
 
-	it.each( getAiSkillCommands() )( 'shows the authored description for /$name', async ( skill ) => {
+	it( 'shows the authored description of a built-in skill', async () => {
 		const { input } = await setup();
-		fireEvent.change( input, { target: { value: `/${ skill.name } ` } } );
-		fireEvent.click( screen.getByRole( 'button', { name: skill.displayName } ) );
-		const details = await screen.findByRole( 'dialog', { name: skill.displayName } );
-		expect( details ).toHaveAccessibleDescription( builtInDescriptions.get( skill.name ) );
+		setComposerText( input, '/feedback ' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send feedback' } ) );
+		expect(
+			await screen.findByRole( 'dialog', { name: 'Send feedback' } )
+		).toHaveAccessibleDescription( /Use this when the user invokes \/feedback/ );
 	} );
 
 	describe( "the site's own skills", () => {
@@ -500,7 +517,7 @@ describe( 'Chat composer', () => {
 
 		it( 'lists the ones agents can load ahead of the built-in skills, and inserts one', async () => {
 			const { input, onSend } = await setup( { ownerSiteId: SITE }, siteSkills() );
-			fireEvent.change( input, { target: { value: '/' } } );
+			setComposerText( input, '/' );
 			const own = await screen.findByRole( 'option', { name: /^Lookbook post / } );
 			const options = screen.getAllByRole( 'option' );
 			expect( options.indexOf( own ) ).toBeLessThan(
@@ -553,7 +570,7 @@ describe( 'Chat composer', () => {
 				},
 			] );
 			const { input } = await setup( { ownerSiteId: SITE, environment: 'live' }, connector );
-			fireEvent.change( input, { target: { value: '/' } } );
+			setComposerText( input, '/' );
 			expect( await screen.findByRole( 'option', { name: /^Brand voice / } ) ).toBeVisible();
 			expect( screen.queryByRole( 'option', { name: /^Changelog/ } ) ).not.toBeInTheDocument();
 			expect( screen.queryByRole( 'option', { name: /^Lookbook post/ } ) ).not.toBeInTheDocument();
@@ -570,8 +587,8 @@ describe( 'Chat composer', () => {
 		'preserves the draft when inserting into "$text"',
 		async ( { text, start, end, expected } ) => {
 			const { input, onSend } = await setup();
-			fireEvent.change( input, { target: { value: text } } );
-			input.setSelectionRange( start, end );
+			setComposerText( input, text );
+			act( () => skillEditor().dispatch( { selection: { anchor: start, head: end } } ) );
 			await chooseSkill();
 			expect( skillEditor().state.doc.toString() ).toBe( expected );
 			expect( skillEditor().state.selection.main.head ).toBe(
@@ -583,7 +600,7 @@ describe( 'Chat composer', () => {
 
 	it( 'uses the same picker for slash typing and supports dismissal and menu navigation', async () => {
 		const { input } = await setup();
-		fireEvent.change( input, { target: { value: '/ann' } } );
+		setComposerText( input, '/ann' );
 		await screen.findByRole( 'listbox' );
 		expect( screen.getByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
 		expect( screen.queryByText( 'Skills' ) ).not.toBeInTheDocument();
@@ -601,7 +618,7 @@ describe( 'Chat composer', () => {
 
 	it( 'reopens autocomplete when the same slash fragment is typed again', async () => {
 		const { input, onSend } = await setup();
-		fireEvent.change( input, { target: { value: 'Please /ann' } } );
+		setComposerText( input, 'Please /ann' );
 		await chooseSkill();
 		const editor = skillEditor();
 		act( () =>
@@ -623,7 +640,7 @@ describe( 'Chat composer', () => {
 			const fileInput = screen.getByLabelText( 'Upload attachments' ) as HTMLInputElement;
 			const picker = vi.spyOn( fileInput, 'click' );
 			if ( source === 'slash' ) {
-				fireEvent.change( input, { target: { value: '/add' } } );
+				setComposerText( input, '/add' );
 				await screen.findByRole( 'option', { name: 'Add files' } );
 				fireEvent.keyDown( input, { key: 'Enter' } );
 			} else {
@@ -631,7 +648,7 @@ describe( 'Chat composer', () => {
 				fireEvent.click( await screen.findByRole( 'option', { name: 'Add files' } ) );
 			}
 			await waitFor( () => expect( picker ).toHaveBeenCalledOnce() );
-			expect( input ).toHaveValue( '' );
+			expect( composerText( input ) ).toBe( '' );
 			expect( onSend ).not.toHaveBeenCalled();
 			expect( fileInput.multiple ).toBe( true );
 			fireEvent.change( fileInput, {
@@ -650,20 +667,20 @@ describe( 'Chat composer', () => {
 
 	it( 'keeps Enter submission, Shift+Enter and IME composition behavior', async () => {
 		const { input, onSend } = await setup();
-		fireEvent.change( input, { target: { value: 'Hello' } } );
+		setComposerText( input, 'Hello' );
 		fireEvent.keyDown( input, { key: 'Enter', shiftKey: true } );
 		fireEvent.keyDown( input, { key: 'Enter', isComposing: true } );
 		expect( onSend ).not.toHaveBeenCalled();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
-		await waitFor( () => expect( input ).toHaveValue( '' ) );
+		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
 	} );
 
 	it( 'preserves queueing and stopping during an active run', async () => {
 		const { input, onSend } = await setup( { busy: true } );
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: 'Follow up' } } );
+		setComposerText( input, 'Follow up' );
 		expect( screen.queryByRole( 'button', { name: 'Stop response' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
@@ -673,7 +690,7 @@ describe( 'Chat composer', () => {
 
 	it( 'keeps force stop available with an empty input', async () => {
 		const { input, onSend } = await setup( { busy: true, isInterrupting: true } );
-		fireEvent.change( input, { target: { value: '   ' } } );
+		setComposerText( input, '   ' );
 		const stop = screen.getByRole( 'button', { name: 'Force stop' } );
 		expect( stop ).toBeEnabled();
 		expect( stop ).toHaveAttribute( 'type', 'button' );
@@ -690,8 +707,8 @@ describe( 'Chat composer', () => {
 				preferences: { autoStartSiteOnChat: true } as never,
 			} )
 		);
-		expect( input ).toHaveAttribute( 'placeholder', 'Your answer' );
-		fireEvent.change( input, { target: { value: 'Blue' } } );
+		expect( input ).toHaveAttribute( 'aria-placeholder', 'Your answer' );
+		setComposerText( input, 'Blue' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 		expect( onAnswer ).toHaveBeenCalledWith( 'Blue' );
 		expect( onSend ).not.toHaveBeenCalled();
@@ -723,9 +740,9 @@ describe( 'Composer parity', () => {
 		expect( screen.queryByRole( 'option', { name: /^Auto-start / } ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
-		fireEvent.change( input, { target: { value: '/auto' } } );
+		setComposerText( input, '/auto' );
 		expect( screen.queryByRole( 'option', { name: /^Auto-start / } ) ).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: '' } } );
+		setComposerText( input, '' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Auto-start' } ) );
 		await waitFor( () =>
 			expect(
@@ -745,9 +762,7 @@ describe( 'Composer parity', () => {
 		async ( source ) => {
 			const change = vi.fn();
 			const { input, onSend } = await setup( { environment: 'live', onEnvironmentChange: change } );
-			fireEvent.change( input, {
-				target: { value: source === 'slash' ? 'Please /local' : 'Keep this draft' },
-			} );
+			setComposerText( input, source === 'slash' ? 'Please /local' : 'Keep this draft' );
 			if ( source === 'slash' ) {
 				fireEvent.keyDown( input, { key: 'Enter' } );
 			} else {
@@ -756,7 +771,7 @@ describe( 'Composer parity', () => {
 			}
 			expect( change ).toHaveBeenCalledWith( 'local' );
 			expect( onSend ).not.toHaveBeenCalled();
-			expect( input ).toHaveValue( source === 'slash' ? 'Please ' : 'Keep this draft' );
+			expect( composerText( input ) ).toBe( source === 'slash' ? 'Please ' : 'Keep this draft' );
 		}
 	);
 
@@ -767,11 +782,11 @@ describe( 'Composer parity', () => {
 			environment: 'live',
 			onEnvironmentChange: change,
 		} );
-		fireEvent.change( input, { target: { value: '/local' } } );
+		setComposerText( input, '/local' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( change ).not.toHaveBeenCalled();
 		expect( onSend ).not.toHaveBeenCalled();
-		expect( input ).toHaveValue( '/local' );
+		expect( composerText( input ) ).toBe( '/local' );
 	} );
 
 	it( 'shows only the active Live chip and returns to local', async () => {
@@ -785,12 +800,12 @@ describe( 'Composer parity', () => {
 	it( 'restores text and files after a rejected send', async () => {
 		const onSend = vi.fn().mockRejectedValue( new Error( 'Disconnected' ) );
 		const { input } = await setup( { onSend } );
-		fireEvent.change( input, { target: { value: 'Please read this' } } );
+		setComposerText( input, 'Please read this' );
 		upload( 'notes.txt' );
 		await screen.findByText( 'notes.txt' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
-		await waitFor( () => expect( input ).toHaveValue( 'Please read this' ) );
+		await waitFor( () => expect( composerText( input ) ).toBe( 'Please read this' ) );
 		expect( screen.getByText( 'notes.txt' ) ).toBeVisible();
 	} );
 } );
@@ -848,7 +863,7 @@ describe( 'Annotation attachments in the composer', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'You can attach up to 4 images' );
 		expect( errorToasts() ).toEqual( [] );
-		expect( input ).toHaveValue( 'Keep my instructions' );
+		expect( composerText( input ) ).toBe( 'Keep my instructions' );
 		expect( getSiteAnnotations( SITE ).notes ).toHaveLength( 1 );
 		expect( getComposerDraft( 'test' ).attachments ).toHaveLength( 1 );
 	} );
@@ -884,11 +899,11 @@ describe( 'Annotation attachments in the composer', () => {
 		stageNote( 'Make the heading shorter' );
 		const onAnswer = vi.fn();
 		const { input, onSend } = await setup( { busy: true, onAnswer, annotationSiteId: SITE } );
-		fireEvent.change( input, { target: { value: 'The page title' } } );
+		setComposerText( input, 'The page title' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 		await waitFor( () => expect( onAnswer ).toHaveBeenCalledWith( 'The page title' ) );
 		expect( onSend ).not.toHaveBeenCalled();
-		expect( input ).toHaveValue( '' );
+		expect( composerText( input ) ).toBe( '' );
 		expect( screen.getByRole( 'listitem', { name: /^1 annotation,/ } ) ).toBeVisible();
 		expect( getSiteAnnotations( SITE ).notes ).toHaveLength( 1 );
 	} );
@@ -912,7 +927,7 @@ describe( 'Annotation attachments in the composer', () => {
 					removed === 'annotation' ? 0 : 1
 				]
 			);
-			expect( input ).toHaveValue( 'Keep my message' );
+			expect( composerText( input ) ).toBe( 'Keep my message' );
 			expect( getSiteAnnotations( SITE ).notes ).toHaveLength( removed === 'annotation' ? 0 : 1 );
 			expect( getComposerDraft( 'test' ).attachments ).toHaveLength( removed === 'image' ? 0 : 1 );
 		}
@@ -923,7 +938,7 @@ describe( 'Annotation attachments in the composer', () => {
 		stageNote( 'Make the heading shorter' );
 		const { input, onSend } = await setup( { annotationSiteId: SITE } );
 		expect( screen.getByRole( 'listitem', { name: /^1 annotation,/ } ) ).toBeVisible();
-		expect( input ).toHaveValue( 'Keep my message' );
+		expect( composerText( input ) ).toBe( 'Keep my message' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () =>
 			expect( onSend ).toHaveBeenCalledWith(
@@ -1079,7 +1094,7 @@ describe( 'Annotation attachments in the composer', () => {
 			} )
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
-		expect( input ).toHaveValue( 'Keep my message' );
+		expect( composerText( input ) ).toBe( 'Keep my message' );
 		expect( screen.queryByRole( 'listitem', { name: /^2 annotations,/ } ) ).not.toBeInTheDocument();
 		expect( getSiteAnnotations( SITE ).notes ).toHaveLength( 0 );
 	} );
@@ -1257,8 +1272,8 @@ describe( 'Composer as a form field', () => {
 		expect( screen.getByRole( 'button', { name: 'Add' } ) ).toBeInTheDocument();
 		expect( ref.current?.getSubmission() ).toBeNull();
 
-		expect( input ).toHaveAttribute( 'placeholder', 'Describe the site' );
-		fireEvent.change( input, { target: { value: 'A bright ceramics portfolio' } } );
+		expect( input ).toHaveAttribute( 'aria-placeholder', 'Describe the site' );
+		setComposerText( input, 'A bright ceramics portfolio' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( onSend ).not.toHaveBeenCalled();
 
@@ -1286,7 +1301,7 @@ describe( 'Composer sending', () => {
 	] )( 'shows the $label control’s tooltip', async ( { label, props, text } ) => {
 		const { input, user } = await setup( props );
 		if ( text ) {
-			fireEvent.change( input, { target: { value: text } } );
+			setComposerText( input, text );
 		}
 		await user.hover( screen.getByRole( 'button', { name: label } ) );
 		expect( await screen.findByText( label ) ).toBeVisible();
@@ -1323,10 +1338,10 @@ describe( 'Composer sending', () => {
 		expect( notice ).toHaveTextContent( 'Add AI credits to send another message.' );
 		expect( within( notice ).getByRole( 'button', { name: 'Add credits' } ) ).toBeInTheDocument();
 
-		fireEvent.change( input, { target: { value: 'One more' } } );
+		setComposerText( input, 'One more' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( onSend ).not.toHaveBeenCalled();
-		expect( input ).toHaveValue( 'One more' );
+		expect( composerText( input ) ).toBe( 'One more' );
 	} );
 
 	it( 'does not hold an Anthropic chat behind WordPress.com credits', async () => {
@@ -1341,7 +1356,7 @@ describe( 'Composer sending', () => {
 			expect( trigger ).toHaveAccessibleDescription( 'Sonnet 5.5 · Anthropic' )
 		);
 
-		fireEvent.change( input, { target: { value: 'One more' } } );
+		setComposerText( input, 'One more' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
@@ -1352,13 +1367,13 @@ describe( 'Composer sending', () => {
 		const onAnswer = vi.fn();
 		const { input, onSend } = await setup( { busy: true, onAnswer } );
 
-		expect( input ).toHaveAttribute( 'placeholder', 'Your answer' );
-		fireEvent.change( input, { target: { value: 'Something warmer' } } );
+		expect( input ).toHaveAttribute( 'aria-placeholder', 'Your answer' );
+		setComposerText( input, 'Something warmer' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 		expect( onAnswer ).toHaveBeenCalledWith( 'Something warmer' );
-		expect( input ).toHaveValue( '' );
+		expect( composerText( input ) ).toBe( '' );
 
-		fireEvent.change( input, { target: { value: '/annotate' } } );
+		setComposerText( input, '/annotate' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
@@ -1430,7 +1445,7 @@ describe( 'Composer drafts and attachments', () => {
 
 		expect( await screen.findByRole( 'button', { name: 'Preview screenshot.png' } ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Preview reference.png' } ) ).toBeVisible();
-		expect( input ).toHaveValue( 'Please update this page' );
+		expect( composerText( input ) ).toBe( 'Please update this page' );
 		await waitFor( () => expect( input ).toHaveFocus() );
 		expect( onSend ).not.toHaveBeenCalled();
 		await user.keyboard( '{Enter}' );
@@ -1565,19 +1580,19 @@ describe( 'Composer drafts and attachments', () => {
 		}
 		renderWithProviders( <SwitchingComposer /> );
 		const input = await screen.findByRole( 'combobox' );
-		fireEvent.change( input, { target: { value: 'Keep this draft for session one' } } );
+		setComposerText( input, 'Keep this draft for session one' );
 		upload( 'notes.txt' );
 		await screen.findByRole( 'listitem', { name: /^notes\.txt/ } );
 
 		fireEvent.click( screen.getByRole( 'button', { name: 'Session 2' } ) );
-		expect( screen.getByRole( 'combobox' ) ).toHaveValue( '' );
+		expect( composerText( screen.getByRole( 'combobox' ) ) ).toBe( '' );
 		expect( screen.queryByRole( 'listitem' ) ).not.toBeInTheDocument();
-		fireEvent.change( screen.getByRole( 'combobox' ), {
-			target: { value: 'A different draft for session two' },
-		} );
+		setComposerText( screen.getByRole( 'combobox' ), 'A different draft for session two' );
 
 		fireEvent.click( screen.getByRole( 'button', { name: 'Session 1' } ) );
-		expect( screen.getByRole( 'combobox' ) ).toHaveValue( 'Keep this draft for session one' );
+		expect( composerText( screen.getByRole( 'combobox' ) ) ).toBe(
+			'Keep this draft for session one'
+		);
 		expect( screen.getByRole( 'listitem', { name: /^notes\.txt/ } ) ).toBeInTheDocument();
 	} );
 

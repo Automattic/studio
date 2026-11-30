@@ -11,10 +11,6 @@
 	height: auto;
 }
 
-.shell:has( .input:focus-visible ):not( :has( [aria-invalid='true'] ) ) {
-	border-color: var( --ring );
-}
-
 .fileInput {
 	display: none;
 }
@@ -31,10 +27,6 @@
 	padding: var( --composer-input-inset );
 	padding-block-end: var( --space-2_5 );
 	overflow-y: auto;
-}
-
-.inputShimmering::placeholder {
-	color: transparent;
 }
 
 .placeholder {

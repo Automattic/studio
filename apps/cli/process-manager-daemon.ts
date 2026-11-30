@@ -3,6 +3,7 @@ import fs, { createWriteStream, WriteStream } from 'fs';
 import net from 'net';
 import path from 'path';
 import readline from 'readline';
+import { PROXY_PROCESS_NAME } from '@studio/common/constants';
 import { withoutOversizedEnvValues } from 'cli/lib/child-env';
 import {
 	PROCESS_MANAGER_LOGS_DIR,
@@ -220,11 +221,26 @@ export class ProcessManagerDaemon {
 			assertSiteCapacity( this.managedProcesses.values() );
 		}
 
+		let executable = process.execPath;
+		if ( process.platform === 'linux' && processName === PROXY_PROCESS_NAME ) {
+			const bindingNode = path.join( path.dirname( process.execPath ), 'node-bind' );
+			if ( fs.existsSync( bindingNode ) ) {
+				try {
+					fs.accessSync( bindingNode, fs.constants.X_OK );
+				} catch {
+					throw new Error(
+						'Custom domains require membership in the studio group. Ask an administrator to add your account, then sign out and back in.'
+					);
+				}
+				executable = bindingNode;
+			}
+		}
+
 		const pmId = this.nextPmId++;
 		const { stdoutLogPath, stderrLogPath } = getProcessLogPaths( processName );
 		const stdoutStream = createWriteStream( stdoutLogPath, { flags: 'a' } );
 		const stderrStream = createWriteStream( stderrLogPath, { flags: 'a' } );
-		const child = spawn( process.execPath, [ scriptPath, ...args ], {
+		const child = spawn( executable, [ scriptPath, ...args ], {
 			// Trimmed at the spawn rather than in the client, so every request is covered whichever
 			// process sent it.
 			env: withoutOversizedEnvValues( env ),

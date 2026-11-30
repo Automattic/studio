@@ -46,6 +46,8 @@ New sites are created in the **Default directory** set in **Settings → General
 4.  Click **Add site**.
 5.  When your computer asks, enter your password. WordPress Studio adds the domain to your system’s hosts file, and the domain then points to your site.
 
+On Linux, install the Studio Debian package and ask an administrator to run `sudo adduser YOUR_USERNAME studio`, replacing `YOUR_USERNAME` with your Linux username. Sign out and back in before using custom domains. This gives your account permission to use ports 80 and 443; sites using `localhost` do not need it.
+
 To add a domain to an existing site, use **Local domain** in its [site settings](https://wordpress.studio/docs/sites/#site-settings). For how HTTPS works and how to trust the certificate, see [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/).
 
 ### Add an existing WordPress folder

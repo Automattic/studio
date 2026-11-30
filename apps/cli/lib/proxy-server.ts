@@ -32,8 +32,8 @@ function logProxyBindError( err: NodeJS.ErrnoException, port: number ): void {
 
 	if ( err.code === 'EACCES' && process.platform === 'linux' ) {
 		console.error(
-			`[Proxy] EACCES on port ${ port } — binding to privileged ports requires CAP_NET_BIND_SERVICE on Linux.\n` +
-				`        Run: sudo setcap 'cap_net_bind_service=+ep' ${ process.execPath }`
+			`[Proxy] EACCES on port ${ port } — custom-domain ports require permission on Linux.\n` +
+				'        Use the Studio Debian package and ask an administrator to add your account to the studio group, then sign out and back in.'
 		);
 	}
 }

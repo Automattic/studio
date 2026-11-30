@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { PassThrough } from 'stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PROXY_PROCESS_NAME } from '@studio/common/constants';
 
 const testProcessName = 'studio-site-process-manager-test';
 const tmpDir = path.join( os.tmpdir(), 'studio-daemon-test' );
@@ -53,6 +54,89 @@ describe( 'ProcessManagerDaemon', () => {
 		vi.clearAllMocks();
 		fs.mkdirSync( path.join( tmpDir, 'logs' ), { recursive: true } );
 		process.env.STUDIO_PROCESS_MANAGER_HOME = tmpDir;
+	} );
+
+	it.each( [
+		[ 'linux', PROXY_PROCESS_NAME, true, true ],
+		[ 'linux', testProcessName, true, false ],
+		[ 'linux', PROXY_PROCESS_NAME, false, false ],
+		[ 'darwin', PROXY_PROCESS_NAME, true, false ],
+		[ 'win32', PROXY_PROCESS_NAME, true, false ],
+	] )(
+		'selects the binding runtime only for the Linux proxy (%s, %s, installed=%s)',
+		async ( platform, name, installed, useBindingNode ) => {
+			const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-binding-node-' ) );
+			const node = path.join( root, 'node' );
+			const bindingNode = path.join( root, 'node-bind' );
+			if ( installed ) {
+				fs.writeFileSync( bindingNode, '', { mode: 0o750 } );
+			}
+			const platformDescriptor = Object.getOwnPropertyDescriptor( process, 'platform' )!;
+			const execPathDescriptor = Object.getOwnPropertyDescriptor( process, 'execPath' )!;
+			const child = new MockChildProcess();
+			spawnMock.mockReturnValue( child );
+			const { ProcessManagerDaemon } = await import( '../process-manager-daemon' );
+			const daemon = new ProcessManagerDaemon();
+			const daemonInternal = daemon as unknown as {
+				handleRequest: ( request: unknown ) => Promise< unknown >;
+				broadcastEvent: ( event: unknown ) => Promise< void >;
+			};
+			vi.spyOn( daemonInternal, 'broadcastEvent' ).mockResolvedValue( undefined );
+			try {
+				Object.defineProperty( process, 'platform', { value: platform, configurable: true } );
+				Object.defineProperty( process, 'execPath', { value: node, configurable: true } );
+				await daemonInternal.handleRequest( {
+					type: 'start-process',
+					processName: name,
+					scriptPath: '/tmp/proxy-daemon.mjs',
+					env: {},
+					args: [],
+				} );
+				expect( spawnMock ).toHaveBeenCalledWith(
+					useBindingNode ? bindingNode : node,
+					[ '/tmp/proxy-daemon.mjs' ],
+					expect.any( Object )
+				);
+			} finally {
+				Object.defineProperty( process, 'platform', platformDescriptor );
+				Object.defineProperty( process, 'execPath', execPathDescriptor );
+				child.emit( 'exit', 0 );
+				fs.rmSync( root, { recursive: true, force: true } );
+			}
+		}
+	);
+
+	it( 'refuses a restricted binding runtime instead of falling back to ordinary Node', async () => {
+		const platformDescriptor = Object.getOwnPropertyDescriptor( process, 'platform' )!;
+		const bindingNode = path.join( path.dirname( process.execPath ), 'node-bind' );
+		const originalExists = fs.existsSync;
+		const existsSpy = vi
+			.spyOn( fs, 'existsSync' )
+			.mockImplementation( ( file ) => file === bindingNode || originalExists( file ) );
+		const accessSpy = vi.spyOn( fs, 'accessSync' ).mockImplementation( () => {
+			throw Object.assign( new Error( 'permission denied' ), { code: 'EACCES' } );
+		} );
+		try {
+			const { ProcessManagerDaemon } = await import( '../process-manager-daemon' );
+			const daemon = new ProcessManagerDaemon() as unknown as {
+				handleRequest: ( request: unknown ) => Promise< unknown >;
+			};
+			Object.defineProperty( process, 'platform', { value: 'linux', configurable: true } );
+			await expect(
+				daemon.handleRequest( {
+					type: 'start-process',
+					processName: PROXY_PROCESS_NAME,
+					scriptPath: '/tmp/proxy-daemon.mjs',
+					env: {},
+					args: [],
+				} )
+			).rejects.toThrow( /studio group/ );
+			expect( spawnMock ).not.toHaveBeenCalled();
+		} finally {
+			Object.defineProperty( process, 'platform', platformDescriptor );
+			existsSpy.mockRestore();
+			accessSpy.mockRestore();
+		}
 	} );
 
 	it( 'starts a process, emits events, and writes logs', async () => {

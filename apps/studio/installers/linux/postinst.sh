@@ -1,44 +1,47 @@
 #!/bin/sh
 # WordPress Studio — DEB postinst hook.
-#
-# Grants the bundled Node binary CAP_NET_BIND_SERVICE so the proxy daemon
-# can listen on privileged ports 80/443 without running as root. Without
-# this, custom-domain HTTP/HTTPS sites can't bind on Linux.
-#
-# Filesystem capabilities are stripped on package upgrade, so dpkg invokes
-# this script on every install/upgrade — no need to handle the "$1" arg.
 set -e
 
-# `electron-installer-debian` has used both /opt/<ProductName>/ (older) and
-# /usr/lib/<package-name>/ (newer) as the install prefix. Probe both so
-# the postinst works regardless of which layout the build produced.
-NODE_BIN=""
-for candidate in \
-	/usr/lib/studio/resources/bin/node \
-	/opt/Studio/resources/bin/node \
-	/opt/studio/resources/bin/node
-do
-	if [ -x "$candidate" ]; then
-		NODE_BIN="$candidate"
-		break
+# Probe both layouts used by electron-installer-debian.
+NODE_PATHS="/usr/lib/studio/resources/bin/node
+/opt/Studio/resources/bin/node
+/opt/studio/resources/bin/node"
+
+# Upgrades must also remove capabilities granted by older packages.
+for node in $NODE_PATHS; do
+	if [ -f "$node" ]; then
+		capabilities=$(getcap "$node")
+		if [ -n "$capabilities" ]; then
+			setcap -r "$node"
+		fi
 	fi
 done
 
-if [ -z "$NODE_BIN" ]; then
-	echo "WordPress Studio: bundled node not found in any known location; skipping setcap." >&2
-	echo "                  Custom-domain sites on ports 80/443 will fail to bind." >&2
-	exit 0
+if ! getent group studio >/dev/null; then
+	addgroup --system studio
 fi
 
-if ! command -v setcap >/dev/null 2>&1; then
-	echo "WordPress Studio: 'setcap' not available; custom-domain sites on ports 80/443 will fail to bind." >&2
-	echo "                  Install the 'libcap2-bin' package and run: sudo setcap 'cap_net_bind_service=+ep' $NODE_BIN" >&2
-	exit 0
-fi
+BIND_NODE_TMP=""
+trap 'if [ -n "$BIND_NODE_TMP" ]; then rm -f "$BIND_NODE_TMP"; fi' 0
 
-if ! setcap 'cap_net_bind_service=+ep' "$NODE_BIN" 2>/dev/null; then
-	echo "WordPress Studio: failed to set cap_net_bind_service on $NODE_BIN; custom-domain sites on ports 80/443 will fail to bind." >&2
-	echo "                  Try manually: sudo setcap 'cap_net_bind_service=+ep' $NODE_BIN" >&2
-fi
+for node in $NODE_PATHS; do
+	if [ ! -x "$node" ]; then
+		continue
+	fi
+
+	# Only explicitly enrolled accounts may execute the capable interpreter.
+	# Publish it after ownership and permissions are set, including on upgrades.
+	BIND_NODE_TMP=$(mktemp "${node}-bind.XXXXXX")
+	cp "$node" "$BIND_NODE_TMP"
+	chown root:studio "$BIND_NODE_TMP"
+	chmod 0750 "$BIND_NODE_TMP"
+	setcap 'cap_net_bind_service=+ep' "$BIND_NODE_TMP"
+	mv -f "$BIND_NODE_TMP" "${node}-bind"
+	BIND_NODE_TMP=""
+done
+
+echo 'WordPress Studio: custom-domain ports 80/443 require membership in the studio group.' >&2
+echo '                  An administrator can run: sudo adduser <username> studio' >&2
+echo '                  Sign out and back in after joining the group.' >&2
 
 exit 0

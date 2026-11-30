@@ -290,7 +290,7 @@
 	position: absolute;
 	top: -2px;
 	right: -2px;
-	color: var( --foreground );
+	color: var( --accent );
 	border-radius: var( --radius-full );
 	box-shadow: 0 0 0 3px var( --background );
 }
@@ -449,4 +449,8 @@
 	text-decoration-line: underline;
 	text-decoration-style: dotted;
 	text-underline-offset: 3px;
+}
+
+.linkIcon {
+	display: contents;
 }

@@ -1,3 +1,4 @@
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
 // types are only used at the type-check boundary (`import type` is erased).
@@ -16,7 +17,8 @@ export type StudioCustomEntryType =
 	| 'studio.turn_closed'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
-	| 'studio.message_edited';
+	| 'studio.message_edited'
+	| 'studio.branch_origin';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -83,6 +85,8 @@ export type StudioChatAttachmentSummary =
 // `source` distinguishes a user-typed prompt from an `ask_user` answer the
 // runtime forwarded to the model — the renderer only shows `'prompt'`.
 export interface StudioUserPromptData {
+	inputId?: string;
+	reply?: ReplyReference;
 	text: string;
 	source: 'prompt' | 'ask_user';
 	sitePath?: string;
@@ -103,6 +107,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
+	'studio.branch_origin': { sessionId: string; entryId: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

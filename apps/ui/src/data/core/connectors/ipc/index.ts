@@ -34,7 +34,7 @@ import type {
 	SelectedSiteFolder,
 	SiteDetails,
 	SiteAgentFile,
-	SkillStatus,
+	GlobalSkill,
 	PreviewStatus,
 	Snapshot,
 	SnapshotUsage,
@@ -135,11 +135,14 @@ export function createIpcConnector(): Connector {
 
 		// Native desktop app: every affordance is available.
 		capabilities: {
+			messageReplies: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
+			globalSkills: true,
+			skillEditing: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -505,13 +508,11 @@ export function createIpcConnector(): Connector {
 			await ipcApi.disconnectRemoteSite( provider, localSiteId, remoteSiteId );
 		},
 
-		async getSiteCreationVisibility( provider ) {
-			return unwrapIpcError( ipcApi.getSiteCreationVisibility( provider ) );
+		async getSiteCreationVisibility( provider, input ) {
+			return unwrapIpcError( ipcApi.getSiteCreationVisibility( provider, input ) );
 		},
-		async createRemoteSite( provider, localSiteId, name, visibility, connect ) {
-			return unwrapIpcError(
-				ipcApi.createRemoteSite( provider, localSiteId, name, visibility, connect )
-			);
+		async createRemoteSite( provider, localSiteId, site, connect ) {
+			return unwrapIpcError( ipcApi.createRemoteSite( provider, localSiteId, site, connect ) );
 		},
 
 		onSyncConnectSite( listener ) {
@@ -603,6 +604,10 @@ export function createIpcConnector(): Connector {
 
 		async createSession( siteId ): Promise< AiSessionSummary > {
 			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		},
+
+		async branchSession( sessionId, entryId ) {
+			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
 
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
@@ -891,16 +896,26 @@ export function createIpcConnector(): Connector {
 			await ipcApi.openSiteURL( siteId, relativeUrl, options );
 		},
 
-		async getWordPressSkillsStatusAllSites(): Promise< SkillStatus[] > {
-			return ( await ipcApi.getWordPressSkillsStatusAllSites() ) as SkillStatus[];
+		async getGlobalSkills() {
+			return ( await ipcApi.getGlobalSkills() ) as GlobalSkill[];
 		},
-
-		async installWordPressSkillToAllSites( skillId: string ): Promise< void > {
-			await ipcApi.installWordPressSkillsToAllSites( { skillId } );
+		async setGlobalSkillEnabled( source, id, enabled ) {
+			await unwrapIpcError( ipcApi.setGlobalSkillEnabled( source, id, enabled ) );
 		},
-
-		async removeWordPressSkillFromAllSites( skillId: string ): Promise< void > {
-			await ipcApi.removeWordPressSkillFromAllSites( skillId );
+		async removeGlobalSkill( id ) {
+			await unwrapIpcError( ipcApi.removeGlobalSkill( id ) );
+		},
+		async openGlobalSkill( source, id ) {
+			await unwrapIpcError( ipcApi.openGlobalSkill( source, id ) );
+		},
+		async createSkill( siteId, draft ) {
+			return unwrapIpcError( ipcApi.createSkill( siteId, draft ) );
+		},
+		async getSkill( siteId, id ) {
+			return unwrapIpcError( ipcApi.getSkill( siteId, id ) );
+		},
+		async updateSkill( siteId, id, draft ) {
+			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
 		async getSiteAgentFiles( siteId, kind ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId, kind ) ) as SiteAgentFile[];
@@ -916,6 +931,7 @@ export function createIpcConnector(): Connector {
 		// macOS overlays the traffic lights on the content (so we reserve
 		// space for them); Windows and Linux don't.
 		reservesTrafficLightSpace: isMacOS,
+		setTrafficLightState: isMacOS ? ipcApi.setTrafficLightState : undefined,
 
 		async setWindowControlsSurface( surface ) {
 			await ipcApi.setWindowControlsSurface( surface );

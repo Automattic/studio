@@ -8,6 +8,7 @@ import {
 } from '@studio/ds';
 import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { ProviderBetaBadge } from '@/features/account';
 import { ConnectSiteIcon } from './connection-icons';
 import { DestinationIcon } from './destination-icon';
 import { ProviderLogo } from './provider-logo';
@@ -55,7 +56,7 @@ export function ProviderPicker( {
 	const items = providers.map( ( value ) => ( {
 		value,
 		label: getProvider( value ).label,
-		description: getProviderSites( value ).publishing.description(),
+		description: getProviderSites( value ).summary(),
 	} ) );
 	const existingSite = {
 		value: 'existing-site',
@@ -88,6 +89,7 @@ export function ProviderPicker( {
 					<SelectValue className={ styles.selectedProviderValue }>
 						<ProviderLogo provider={ selectedProvider } compact />
 						{ selected.label }
+						<ProviderBetaBadge provider={ selectedProvider } />
 					</SelectValue>
 				</span>
 			</SelectTrigger>
@@ -103,6 +105,7 @@ export function ProviderPicker( {
 						aria-description={ description }
 					>
 						{ label }
+						<ProviderBetaBadge provider={ value } />
 					</SelectItem>
 				) ) }
 				<SelectGroup className={ styles.selectActions }>

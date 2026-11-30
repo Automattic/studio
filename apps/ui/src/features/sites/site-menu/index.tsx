@@ -5,7 +5,8 @@ import {
 	ChevronDownIcon,
 	ExportIcon,
 	ExternalLinkIcon,
-	FullscreenIcon,
+	ChatIcon,
+	ChatOffIcon,
 	GlobeIcon,
 	SquarePenIcon,
 	PinIcon,
@@ -166,22 +167,28 @@ export function useSiteActions(
 	};
 }
 
-type SiteActions = ReturnType< typeof useSiteActions >;
+export type SiteActions = ReturnType< typeof useSiteActions >;
 
 export function SiteMenuItems( {
 	actions,
 	current = false,
+	showChatActions = true,
+	closeMenu,
 }: {
 	actions: SiteActions;
 	// The menu of the current site, which ⌥⌘S starts or stops.
 	current?: boolean;
+	showChatActions?: boolean;
+	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
+	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
 	const panel = useContext( PanelCommandContext );
-	const showChat = panel?.siteId === site.id ? panel.showChat : undefined;
+	const chatPanel = panel?.siteId === site.id ? panel : undefined;
 	const destinations = useOpenInDestinations( site );
+	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
 	const databaseReason = getPhpMyAdminUnavailableReason( site );
 	const databaseReasonId = useId();
 	const manage = Object.fromEntries(
@@ -208,16 +215,16 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			{ providerConnected ? (
+			{ showChatActions && providerConnected ? (
 				<>
 					<Menu.Item onClick={ actions.newChat }>
 						<SquarePenIcon />
 						{ __( 'New chat' ) }
 					</Menu.Item>
-					{ showChat && (
-						<Menu.Item onClick={ showChat }>
-							<FullscreenIcon inward />
-							{ __( 'Show chat' ) }
+					{ chatPanel?.toggleChat && (
+						<Menu.Item onClick={ chatPanel.toggleChat }>
+							{ chatPanel.chatHidden ? <ChatIcon /> : <ChatOffIcon /> }
+							{ chatPanel.chatHidden ? __( 'Show chat' ) : __( 'Hide chat' ) }
 						</Menu.Item>
 					) }
 					<Menu.Separator />
@@ -238,9 +245,20 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length > 1 ? (
 				<Menu.SubmenuRoot>
-					<Menu.SubmenuTrigger disabled={ busy }>
+					<Menu.SubmenuTrigger
+						disabled={ busy }
+						onClick={ ( event ) => {
+							if ( site.running && event.target === stopLabel.current ) {
+								event.preventBaseUIHandler();
+								closeMenu();
+								actions.toggleRunning();
+							}
+						} }
+					>
 						<SquareIcon />
-						{ __( 'Stop' ) }
+						<span ref={ stopLabel } className={ site.running ? styles.stopLabel : undefined }>
+							{ __( 'Stop' ) }
+						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						{ site.running ? (
@@ -271,7 +289,7 @@ export function SiteMenuItems( {
 					{ __( 'Tools' ) }
 				</Menu.SubmenuTrigger>
 				<Menu.SubmenuPopup>
-					<SiteToolMenuItems site={ site } actions={ actions } />
+					<SiteToolMenuItems site={ site } actions={ actions } includeAdmin={ false } />
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
 			<Menu.SubmenuRoot>
@@ -280,19 +298,21 @@ export function SiteMenuItems( {
 					{ __( 'Open in' ) }
 				</Menu.SubmenuTrigger>
 				<Menu.SubmenuPopup>
-					{ destinations.map( ( destination ) => (
-						<Menu.Item
-							key={ destination.id }
-							disabled={ destination.disabled }
-							aria-describedby={
-								destination.id === 'phpmyadmin' && databaseReason ? databaseReasonId : undefined
-							}
-							onClick={ destination.open }
-						>
-							{ destination.logo }
-							{ destination.label }
-						</Menu.Item>
-					) ) }
+					{ destinations
+						.filter( ( destination ) => destination.id !== 'wp-admin' )
+						.map( ( destination ) => (
+							<Menu.Item
+								key={ destination.id }
+								disabled={ destination.disabled }
+								aria-describedby={
+									destination.id === 'phpmyadmin' && databaseReason ? databaseReasonId : undefined
+								}
+								onClick={ destination.open }
+							>
+								{ destination.logo }
+								{ destination.label }
+							</Menu.Item>
+						) ) }
 					{ databaseReason && (
 						<p id={ databaseReasonId } className={ styles.databaseReason }>
 							{ databaseReason }
@@ -300,6 +320,11 @@ export function SiteMenuItems( {
 					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
+			<Menu.Item disabled={ admin.disabled } onClick={ admin.open }>
+				{ admin.logo }
+				{ admin.label }
+				<ExternalLinkIcon data-icon="inline-end" className={ styles.externalIndicator } />
+			</Menu.Item>
 			<Menu.Separator />
 			<Menu.Item onClick={ actions.togglePin }>
 				{ actions.pinned ? <UnpinIcon /> : <PinIcon /> }
@@ -338,10 +363,11 @@ export function SiteMenuItems( {
 // The site's control in the top band.
 export function SiteMenu( { site }: { site: SiteDetails } ) {
 	const actions = useSiteActions( site );
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	const label = __( 'Site menu' );
 	return (
 		<>
-			<Menu.Root key={ site.id } modal={ false }>
+			<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
 				<Tooltip>
 					<Menu.Trigger
 						render={
@@ -367,7 +393,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 					<TooltipContent side="bottom">{ label }</TooltipContent>
 				</Tooltip>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems actions={ actions } current />
+					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } current />
 				</Menu.Popup>
 			</Menu.Root>
 			{ actions.dialogs }

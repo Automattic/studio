@@ -23,7 +23,7 @@ export type ButtonVariant =
 
 export type ButtonProps = ComponentProps< typeof BaseButton > & {
 	variant?: ButtonVariant;
-	size?: 'lg' | 'xl' | 'inline';
+	size?: 'xl' | 'inline';
 	shape?: 'round';
 	layout?: 'row' | 'inline';
 	disabledAppearance?: 'icon' | 'outline';

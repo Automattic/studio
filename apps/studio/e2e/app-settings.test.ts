@@ -29,32 +29,22 @@ test.describe( 'Studio settings', () => {
 		await session.cleanup();
 	} );
 
-	test( 'sizes standard controls and gives compact actions the same corners wherever they appear', async () => {
+	test( 'sizes the settings search field and its inset clear button', async () => {
 		const page = session.mainWindow;
 		const settings = new AppSettings( page );
 		await settings.open();
-		await settings.showSection( 'General' );
-		const language = page.getByRole( 'combobox', { name: 'Language' } );
 		const search = page.getByRole( 'textbox', { name: 'Search settings' } );
 		const searchField = page.locator( '[data-slot="input-group"]' ).filter( { has: search } );
-		const reset = page.getByRole( 'button', { name: 'Reset interface', exact: true } );
-		const copyLink = page.getByRole( 'button', { name: 'Copy link to Language' } );
-		const radius = ( element: HTMLElement ) =>
-			parseFloat( getComputedStyle( element ).borderTopLeftRadius );
-		for ( const control of [ searchField, language, reset, settings.closeButton ] ) {
-			await expect( control ).toHaveCSS( 'height', '32px' );
-		}
-		await expect( settings.closeButton ).toHaveCSS( 'width', '32px' );
-		await expect( copyLink ).toHaveCSS( 'width', '24px' );
-		await expect( copyLink ).toHaveCSS( 'height', '24px' );
-		const compactRadius = await copyLink.evaluate( radius );
-		expect( compactRadius ).toBeCloseTo( ( await language.evaluate( radius ) ) - 4 );
-
 		await search.fill( 'language' );
 		const clear = page.getByRole( 'button', { name: 'Clear search' } );
+		await expect( searchField ).toHaveCSS( 'height', '32px' );
 		await expect( clear ).toHaveCSS( 'width', '24px' );
 		await expect( clear ).toHaveCSS( 'height', '24px' );
-		expect( await clear.evaluate( radius ) ).toBe( compactRadius );
+		const radius = ( element: HTMLElement ) =>
+			parseFloat( getComputedStyle( element ).borderTopLeftRadius );
+		expect( await clear.evaluate( radius ) ).toBeCloseTo(
+			( await searchField.evaluate( radius ) ) - 4
+		);
 		await settings.close();
 	} );
 

@@ -335,8 +335,7 @@
 	}
 
 	/* Sizes. */
-	:where( [data-control-size='lg'] ) .button:not( [data-size], [data-icon-button] ),
-	.button[data-size='lg'] {
+	:where( [data-control-size='lg'] ) .button:not( [data-size], [data-icon-button] ) {
 		--button-size: var( --control-size-lg );
 		--button-padding-inline: var( --space-3 );
 	}

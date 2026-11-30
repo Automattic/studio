@@ -1,6 +1,10 @@
 /**
  * @vitest-environment node
  */
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import {
 	app,
 	autoUpdater,
@@ -77,58 +81,92 @@ afterEach( () => {
 } );
 
 describe( 'Linux updater', () => {
-	it( 'shows the download dialog with the install command and opens the browser on Download', async () => {
-		global.fetch = vi.fn().mockResolvedValue( {
-			status: 200,
-			ok: true,
-			json: async () => ( {
-				version: '1.9.0',
-				downloadUrl: 'https://appscdn.example.com/path/studio_1.9.0_arm64.deb',
-			} ),
-		} as Response );
-		vi.mocked( dialog.showMessageBox ).mockResolvedValue( {
-			response: 0,
-			checkboxChecked: false,
-		} );
+	const packageBytes = Buffer.from( 'downloaded package' );
+	const downloadUrl = 'https://appscdn.example.com/path/studio_1.9.0_arm64.deb';
+	const sha256 = createHash( 'sha256' ).update( packageBytes ).digest( 'hex' );
+	let downloadedDirectory: string | undefined;
+	let fixtureDirectory: string | undefined;
 
-		await manualCheckForUpdates();
-
-		await vi.waitFor( () => {
-			expect( dialog.showMessageBox ).toHaveBeenCalled();
-		} );
-
-		const args = getLastDialogOptions();
-		expect( args.message ).toContain( '1.9.0' );
-		expect( args.detail ).toContain( 'sudo apt install ~/Downloads/studio_1.9.0_arm64.deb' );
-
-		expect( shell.openExternal ).toHaveBeenCalledWith(
-			'https://appscdn.example.com/path/studio_1.9.0_arm64.deb'
-		);
+	afterEach( async () => {
+		vi.restoreAllMocks();
+		if ( fixtureDirectory ) {
+			await rm( fixtureDirectory, { recursive: true, force: true } );
+			fixtureDirectory = undefined;
+		}
+		if ( downloadedDirectory ) {
+			await rm( downloadedDirectory, { recursive: true, force: true } );
+			downloadedDirectory = undefined;
+		}
 	} );
 
-	it( 'copies the install command to the clipboard when the user clicks the primary button', async () => {
-		global.fetch = vi.fn().mockResolvedValue( {
-			status: 200,
-			ok: true,
-			json: async () => ( {
-				version: '1.9.0',
-				downloadUrl: 'https://appscdn.example.com/path/studio_1.9.0_arm64.deb',
-			} ),
-		} as Response );
+	function offerUpdate( checksum?: string ) {
+		global.fetch = vi
+			.fn()
+			.mockResolvedValueOnce( {
+				status: 200,
+				ok: true,
+				json: async () => ( { version: '1.9.0', downloadUrl, sha256: checksum } ),
+			} as Response )
+			.mockResolvedValueOnce( new Response( packageBytes ) );
 		vi.mocked( dialog.showMessageBox ).mockResolvedValue( {
 			response: 0,
 			checkboxChecked: false,
 		} );
+	}
 
+	it.each( [ sha256, undefined ] )(
+		'copies a command for the exact private download (checksum: %s)',
+		async ( checksum ) => {
+			fixtureDirectory = await mkdtemp( path.join( os.tmpdir(), "studio update's test-" ) );
+			const downloads = path.join( fixtureDirectory, 'Downloads' );
+			await mkdir( downloads );
+			const plantedPackage = path.join( downloads, 'studio_1.9.0_arm64.deb' );
+			await writeFile( plantedPackage, 'untrusted package' );
+			vi.spyOn( os, 'tmpdir' ).mockReturnValue( fixtureDirectory );
+			offerUpdate( checksum );
+			await manualCheckForUpdates();
+			await vi.waitFor( () => expect( clipboard.writeText ).toHaveBeenCalled() );
+
+			const command = vi.mocked( clipboard.writeText ).mock.lastCall?.[ 0 ] ?? '';
+			expect( command ).toMatch( /^sudo apt install '\/.*\/studio-update-[^/]+\/studio\.deb'$/ );
+			const packagePath = command
+				.slice( "sudo apt install '".length, -1 )
+				.split( "'\\''" )
+				.join( "'" );
+			downloadedDirectory = path.dirname( packagePath );
+			expect( await readFile( packagePath ) ).toEqual( packageBytes );
+			expect( await readFile( plantedPackage, 'utf8' ) ).toBe( 'untrusted package' );
+			expect( ( await stat( downloadedDirectory ) ).mode & 0o777 ).toBe( 0o700 );
+			expect( ( await stat( packagePath ) ).mode & 0o777 ).toBe( 0o600 );
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+			expect( getLastDialogOptions().detail ).toContain( command );
+		}
+	);
+
+	it.each( [ '0'.repeat( 64 ), 'invalid-checksum' ] )(
+		'does not copy an install command for a bad checksum (%s)',
+		async ( checksum ) => {
+			offerUpdate( checksum );
+			await manualCheckForUpdates();
+			await vi.waitFor( () => expect( Sentry.captureException ).toHaveBeenCalled() );
+			expect( clipboard.writeText ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		}
+	);
+
+	it( 'does not copy an install command for a failed download', async () => {
+		offerUpdate();
+		vi.mocked( global.fetch )
+			.mockReset()
+			.mockResolvedValueOnce( {
+				status: 200,
+				ok: true,
+				json: async () => ( { version: '1.9.0', downloadUrl } ),
+			} as Response )
+			.mockResolvedValueOnce( new Response( 'failed', { status: 500 } ) );
 		await manualCheckForUpdates();
-
-		await vi.waitFor( () => {
-			expect( shell.openExternal ).toHaveBeenCalled();
-		} );
-
-		expect( clipboard.writeText ).toHaveBeenCalledWith(
-			'sudo apt install ~/Downloads/studio_1.9.0_arm64.deb'
-		);
+		await vi.waitFor( () => expect( Sentry.captureException ).toHaveBeenCalled() );
+		expect( clipboard.writeText ).not.toHaveBeenCalled();
 	} );
 
 	it( 'does not copy to the clipboard or open the browser when the user dismisses the dialog', async () => {

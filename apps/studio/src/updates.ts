@@ -1,3 +1,10 @@
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { app, autoUpdater, clipboard, dialog } from 'electron';
 import * as Sentry from '@sentry/electron/main';
 import { isDevRelease } from '@studio/common/lib/dev-release';
@@ -9,7 +16,6 @@ import {
 } from 'src/constants';
 import { sendIpcEventToRenderer, type AppUpdateStatus } from 'src/ipc-utils';
 import { removeStaleShipItTempDirs } from 'src/lib/macos-update-install';
-import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getExistingMainWindow } from 'src/main-window';
 import { readDesktopState, updateDesktopState } from 'src/storage/desktop-state';
 import type { IpcMainInvokeEvent } from 'electron';
@@ -375,14 +381,18 @@ async function pollLinuxUpdates( { channel }: { channel?: 'nightly' } = {} ) {
 			return;
 		}
 
-		const data = ( await response.json() ) as { version?: string; downloadUrl?: string };
+		const data = ( await response.json() ) as {
+			version?: string;
+			downloadUrl?: string;
+			sha256?: string;
+		};
 
 		if ( ! data?.version || ! data?.downloadUrl ) {
 			Sentry.captureException( new Error( 'Linux updates endpoint returned malformed response' ) );
 			return;
 		}
 
-		await showLinuxUpdateAvailableNotice( data.version, data.downloadUrl );
+		await showLinuxUpdateAvailableNotice( data.version, data.downloadUrl, data.sha256 );
 	} catch ( err ) {
 		console.error( err );
 		Sentry.captureException( err );
@@ -404,18 +414,21 @@ function rescheduleLinuxOrFinish() {
 	}, AUTO_UPDATE_INTERVAL_MS );
 }
 
-async function showLinuxUpdateAvailableNotice( version: string, downloadUrl: string ) {
+async function showLinuxUpdateAvailableNotice(
+	version: string,
+	downloadUrl: string,
+	sha256?: string
+) {
 	const mainWindow = getExistingMainWindow();
 	if ( ! mainWindow ) {
 		return;
 	}
 
-	const command = `sudo apt install ~/Downloads/${ debFilenameFromUrl( downloadUrl ) }`;
 	const actionDescription = __(
-		'Clicking the button below will download the new package and copy the install command to your clipboard.'
+		'Clicking the button below will download the new package. When the download finishes, the install command will be copied to your clipboard.'
 	);
 	const followUpInstruction = __(
-		'Once the download finishes, quit WordPress Studio, open a terminal, and paste the command to install:'
+		'Quit WordPress Studio, open a terminal, and paste the command to install:'
 	);
 
 	const { response } = await dialog.showMessageBox( mainWindow, {
@@ -424,7 +437,7 @@ async function showLinuxUpdateAvailableNotice( version: string, downloadUrl: str
 		title: __( 'New Version Available' ),
 		// translators: %s is the version number, e.g. "1.9.0".
 		message: sprintf( __( 'WordPress Studio %s is available' ), version ),
-		detail: `${ actionDescription }\n\n${ followUpInstruction }\n\n${ command }`,
+		detail: actionDescription,
 		defaultId: 0,
 		cancelId: 1,
 	} );
@@ -433,31 +446,59 @@ async function showLinuxUpdateAvailableNotice( version: string, downloadUrl: str
 		return;
 	}
 
+	let directory: string | undefined;
 	try {
 		const parsedUrl = new URL( downloadUrl );
-		if ( ! [ 'http:', 'https:' ].includes( parsedUrl.protocol ) ) {
-			Sentry.captureException(
-				new Error( `Unexpected protocol in downloadUrl: ${ parsedUrl.protocol }` )
-			);
-			return;
+		if ( parsedUrl.protocol !== 'https:' ) {
+			throw new Error( 'Linux update download requires HTTPS' );
 		}
-		await clipboard.writeText( command );
-		void shellOpenExternalWrapper( parsedUrl.toString() );
-	} catch {
-		Sentry.captureException( new Error( `Malformed downloadUrl: ${ downloadUrl }` ) );
-	}
-}
+		if ( sha256 !== undefined && ! /^[a-f0-9]{64}$/i.test( sha256 ) ) {
+			throw new Error( 'Invalid Linux update checksum' );
+		}
 
-function debFilenameFromUrl( downloadUrl: string ): string {
-	try {
-		const filename = new URL( downloadUrl ).pathname.split( '/' ).pop() ?? '';
-		if ( /^[A-Za-z0-9._~+-]+\.deb$/.test( filename ) ) {
-			return filename;
+		directory = await mkdtemp( path.join( os.tmpdir(), 'studio-update-' ) );
+		const packagePath = path.join( directory, 'studio.deb' );
+		const download = await fetch( parsedUrl.toString() );
+		if ( ! download.ok || ! download.body ) {
+			throw new Error( 'Linux update download failed' );
 		}
-	} catch {
-		// ignore
+		if ( download.url && new URL( download.url ).protocol !== 'https:' ) {
+			throw new Error( 'Linux update download redirected away from HTTPS' );
+		}
+		await pipeline(
+			Readable.fromWeb( download.body as Parameters< typeof Readable.fromWeb >[ 0 ] ),
+			createWriteStream( packagePath, { flags: 'wx', mode: 0o600 } )
+		);
+		if ( sha256 !== undefined ) {
+			const hash = createHash( 'sha256' );
+			for await ( const chunk of createReadStream( packagePath ) ) {
+				hash.update( chunk );
+			}
+			if ( hash.digest( 'hex' ) !== sha256.toLowerCase() ) {
+				throw new Error( 'Linux update checksum mismatch' );
+			}
+		}
+		const command = `sudo apt install '${ packagePath.replace( /'/g, "'\\''" ) }'`;
+		await clipboard.writeText( command );
+		await dialog.showMessageBox( mainWindow, {
+			type: 'info',
+			buttons: [ __( 'OK' ) ],
+			title: __( 'Download complete' ),
+			message: __( 'The install command has been copied to your clipboard.' ),
+			detail: `${ followUpInstruction }\n\n${ command }`,
+		} );
+	} catch ( error ) {
+		if ( directory ) {
+			await rm( directory, { recursive: true, force: true } );
+		}
+		Sentry.captureException( error );
+		await dialog.showMessageBox( mainWindow, {
+			type: 'error',
+			buttons: [ __( 'OK' ) ],
+			title: __( 'Download failed' ),
+			message: __( 'The update could not be downloaded. Please try again.' ),
+		} );
 	}
-	return 'studio.deb';
 }
 
 function isAppRunningFromDMG(): boolean {

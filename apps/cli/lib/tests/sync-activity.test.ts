@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CANCEL_SYNC_MESSAGE } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { exitOnCancel, onCancel, reportSyncActivity } from '../sync-activity';
 
@@ -7,12 +8,19 @@ import { exitOnCancel, onCancel, reportSyncActivity } from '../sync-activity';
 vi.mock( 'cli/lib/daemon-client', () => ( { emitCliEvent: vi.fn() } ) );
 
 describe( 'exitOnCancel', () => {
-	const existingListeners = process.listeners( 'SIGTERM' );
+	const existingListeners = {
+		SIGTERM: process.listeners( 'SIGTERM' ),
+		message: process.listeners( 'message' ),
+	};
+	const addedListeners = ( event: 'SIGTERM' | 'message' ) => {
+		const existing: unknown[] = existingListeners[ event ];
+		return process.rawListeners( event ).filter( ( listener ) => ! existing.includes( listener ) );
+	};
 
 	afterEach( () => {
-		for ( const listener of process.listeners( 'SIGTERM' ) ) {
-			if ( ! existingListeners.includes( listener ) ) {
-				process.removeListener( 'SIGTERM', listener );
+		for ( const event of [ 'SIGTERM', 'message' ] as const ) {
+			for ( const listener of addedListeners( event ) ) {
+				process.removeListener( event, listener as ( ...args: unknown[] ) => void );
 			}
 		}
 		vi.restoreAllMocks();
@@ -36,6 +44,38 @@ describe( 'exitOnCancel', () => {
 				data: { siteId: 'site-1', activity: { kind: 'cancelled', direction: 'push' } },
 			} );
 		}
+	} );
+
+	it( 'cancels on the host’s IPC message, which also works on Windows', async () => {
+		vi.mocked( emitCliEvent ).mockResolvedValue();
+		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
+		exitOnCancel();
+		await reportSyncActivity( 'site-1', {
+			kind: 'pending',
+			direction: 'pull',
+			action: 'downloadFiles',
+		} );
+
+		// Only to the listener under test: Vitest's own would choke on the message.
+		for ( const listener of addedListeners( 'message' ) ) {
+			( listener as ( message: unknown ) => void )( CANCEL_SYNC_MESSAGE );
+		}
+
+		await vi.waitFor( () => expect( exit ).toHaveBeenCalledTimes( 1 ) );
+		expect( emitCliEvent ).toHaveBeenLastCalledWith( {
+			event: 'sync-activity',
+			data: { siteId: 'site-1', activity: { kind: 'cancelled', direction: 'pull' } },
+		} );
+	} );
+
+	// The listener holds the IPC channel open: left behind, the command couldn't exit.
+	it( 'stops listening for the host’s message once the command is done', () => {
+		const stopListening = exitOnCancel();
+		expect( addedListeners( 'message' ) ).toHaveLength( 1 );
+
+		stopListening();
+
+		expect( addedListeners( 'message' ) ).toHaveLength( 0 );
 	} );
 
 	it( 'cleans up what a cancelled step would leave behind before exiting', async () => {

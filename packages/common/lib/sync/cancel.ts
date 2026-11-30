@@ -9,6 +9,18 @@ import type { PushPhase } from '@studio/common/types/sync';
 // IPC and HTTP, so the message is the wire format — see `isSyncCancelledError`.
 export const SYNC_CANCELLED_MESSAGE = 'STUDIO_SYNC_CANCELLED';
 
+// The IPC message a host sends a CLI sync command to cancel it. Signals can't do this: on
+// Windows, `child.kill()` terminates the process outright.
+export const CANCEL_SYNC_MESSAGE = { topic: 'cancelSync' } as const;
+
+export function isCancelSyncMessage( message: unknown ): boolean {
+	return (
+		typeof message === 'object' &&
+		message !== null &&
+		( message as { topic?: unknown } ).topic === CANCEL_SYNC_MESSAGE.topic
+	);
+}
+
 export class SyncCancelledError extends Error {
 	constructor() {
 		super( SYNC_CANCELLED_MESSAGE );
@@ -52,6 +64,9 @@ const PULL_REMOTE_ACTIONS: string[] = [
 	PullCommandLoggerAction.LOAD_SITES,
 	PullCommandLoggerAction.LOAD_WPCOM_SITES,
 	PullCommandLoggerAction.PREFLIGHT,
+	// Reprint downloads the files and database into its own folder; the site's folder is only
+	// written by the steps after it, and a re-run resumes the download.
+	PullCommandLoggerAction.DOWNLOAD_FILES,
 	// The Jetpack Backup pull: its first local write is `stopSite`.
 	SyncCommandLoggerAction.START_DAEMON,
 	SyncCommandLoggerAction.FETCH_REMOTE_SITES,

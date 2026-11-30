@@ -1,5 +1,5 @@
 import { SYNC_EVENTS } from '@studio/common/lib/cli-events';
-import { canCancelSyncActivity } from '@studio/common/lib/sync/cancel';
+import { canCancelSyncActivity, isCancelSyncMessage } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import type { SyncActivity, SyncEvent } from '@studio/common/lib/sync/activity';
 
@@ -26,16 +26,20 @@ export function reportSyncActivity( siteId: string, activity: SyncActivity ): Pr
 }
 
 /**
- * Hosts cancel a sync by terminating the CLI process running it. Other SIGTERM listeners suppress
- * Node's default exit, so exit here, unless the sync is past the point where stopping is safe.
+ * Hosts cancel a sync with `CANCEL_SYNC_MESSAGE`, or by terminating the CLI process running it.
+ * Other SIGTERM listeners suppress Node's default exit, so exit here, unless the sync is past the
+ * point where stopping is safe.
+ *
+ * Returns a function that stops listening for the host's message, which the command must call once
+ * it's done: the listener holds the IPC channel open, so the process couldn't exit.
  */
-export function exitOnCancel(): void {
+export function exitOnCancel(): () => void {
 	// A host that quits mid-sync closes our output pipes. Writing to them would crash a sync that
 	// has to finish, like a pull halfway through rewriting the local site.
 	for ( const stream of [ process.stdout, process.stderr ] ) {
 		stream.on( 'error', () => undefined );
 	}
-	process.on( 'SIGTERM', () => {
+	const cancel = () => {
 		if ( ! latest ) {
 			cleanUpAndExit();
 			return;
@@ -51,5 +55,15 @@ export function exitOnCancel(): void {
 				provider: activity.provider,
 			} )
 		);
-	} );
+	};
+	process.on( 'SIGTERM', cancel );
+	const onMessage = ( message: unknown ) => {
+		if ( isCancelSyncMessage( message ) ) {
+			cancel();
+		}
+	};
+	process.on( 'message', onMessage );
+	return () => {
+		process.off( 'message', onMessage );
+	};
 }

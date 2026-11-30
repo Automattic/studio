@@ -4,7 +4,12 @@ import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { getReprintPharPath } from 'cli/lib/dependency-management/paths';
 import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-binary';
-import { reapPhpTreeOnInterrupt, spawnPhpProcess } from 'cli/lib/native-php/php-process';
+import {
+	killPhpProcessTree,
+	reapPhpTreeOnInterrupt,
+	spawnPhpProcess,
+} from 'cli/lib/native-php/php-process';
+import { onCancel } from 'cli/lib/sync-activity';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 export interface ReprintProcessResult {
@@ -134,6 +139,7 @@ async function runReprintCommandNative(
 		let stderrTail = '';
 
 		const removeInterruptHandlers = reapPhpTreeOnInterrupt( child );
+		const forgetCancel = onCancel( async () => killPhpProcessTree( child ) );
 
 		const finish = ( fn: () => void ) => {
 			if ( settled ) {
@@ -141,6 +147,7 @@ async function runReprintCommandNative(
 			}
 			settled = true;
 			removeInterruptHandlers();
+			forgetCancel();
 			progress.flush();
 			fn();
 		};

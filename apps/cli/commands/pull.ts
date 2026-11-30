@@ -51,7 +51,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
-import { exitOnCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
@@ -66,7 +66,7 @@ import type { CommandArgs } from 'cli/types';
 const logger = new Logger< LoggerAction >();
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const verbose = argv.verbose;
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 
 	try {
 		await runCommand(
@@ -97,6 +97,8 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		} else {
 			logger.reportError( new LoggerError( __( 'Failed to pull site' ), error ) );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }
 
@@ -349,10 +351,18 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
+			const statusBeforePull = site.status;
 			site.status = 'pulling';
 			await updateSiteRecord( site.id, ( record ) => {
 				record.status = 'pulling';
 			} );
+			// A pull can only be cancelled while Reprint downloads into its own folder. A first pull
+			// hasn't touched the site by then, but a re-pull's download already updates its files.
+			const forgetStatusRestore = onCancel( () =>
+				updateSiteRecord( site.id, ( record ) => {
+					record.status = isRepull ? 'pull-failed' : statusBeforePull;
+				} )
+			);
 
 			run.localChangesApplied = true;
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
@@ -367,6 +377,7 @@ async function pullSite(
 					run.failurePhase = phase;
 				}
 			);
+			forgetStatusRestore();
 
 			// The site keeps its own wp-config.php, so point it at the pulled tables. A site created
 			// without starting has none yet; the database settings are unused, as the site runs on SQLite.

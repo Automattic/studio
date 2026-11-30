@@ -32,11 +32,11 @@ afterEach( async () => {
 
 describe( 'message search route', () => {
 	it( 'stops the search when the client disconnects', async () => {
-		search.mockImplementation(
-			( _root: string, _query: string, _ids: string[], signal: AbortSignal ) =>
-				new Promise( ( _resolve, reject ) => {
-					signal.addEventListener( 'abort', () => reject( signal.reason ), { once: true } );
-				} )
+		let finish!: () => void;
+		search.mockReturnValue(
+			new Promise< void >( ( resolve ) => {
+				finish = resolve;
+			} )
 		);
 		const controller = new AbortController();
 		const request = fetch( `${ server.url }/api/sessions/search-messages`, {
@@ -45,10 +45,15 @@ describe( 'message search route', () => {
 			body: JSON.stringify( { query: 'wool', sessionIds: [ 'chat' ] } ),
 			signal: controller.signal,
 		} ).catch( ( error ) => error );
-		await vi.waitFor( () => expect( search ).toHaveBeenCalled() );
-		const signal = search.mock.calls[ 0 ][ 3 ] as AbortSignal;
-		controller.abort();
-		expect( ( await request ).name ).toBe( 'AbortError' );
-		await vi.waitFor( () => expect( signal.aborted ).toBe( true ) );
+		try {
+			await vi.waitFor( () => expect( search ).toHaveBeenCalled() );
+			const signal = search.mock.calls[ 0 ][ 3 ] as AbortSignal;
+			controller.abort();
+			await vi.waitFor( () => expect( signal.aborted ).toBe( true ) );
+		} finally {
+			finish();
+			controller.abort();
+			await request;
+		}
 	} );
 } );

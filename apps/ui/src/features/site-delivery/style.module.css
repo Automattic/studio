@@ -46,7 +46,7 @@
 	transition: none;
 }
 
-.publishPopover :is( .accessTrigger, .destinationRowControl, .shareFooter button ) {
+.publishPopover :is( .accessTrigger, .destinationRowControl ) {
 	font-size: inherit;
 	font-weight: var( --font-weight-normal );
 	line-height: inherit;
@@ -183,11 +183,11 @@
 	inline-size: 100%;
 }
 
-.footerActions > button:not( [data-size='icon'] ) {
+.footerActions > button:not( [data-icon-button] ) {
 	flex: 1;
 }
 
-.footerActions > button[data-size='icon'] {
+.footerActions > button[data-icon-button] {
 	flex-shrink: 0;
 	margin-inline-start: auto;
 }
@@ -290,7 +290,7 @@
 	position: absolute;
 	top: -2px;
 	right: -2px;
-	color: var( --foreground );
+	color: var( --accent );
 	border-radius: var( --radius-full );
 	box-shadow: 0 0 0 3px var( --background );
 }

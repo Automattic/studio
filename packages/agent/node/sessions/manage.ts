@@ -222,3 +222,5 @@ export async function setSessionEnvironment(
 		wpcomSiteId: liveSite.id,
 	} );
 }
+
+export { branchSession } from './branch';

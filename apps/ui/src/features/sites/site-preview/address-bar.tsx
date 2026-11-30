@@ -471,7 +471,7 @@ export function PreviewAddressBar( {
 							<IconButton
 								type="button"
 								variant="muted-ghost"
-								size="icon-inset"
+								size="compact"
 								focusableWhenDisabled={ false }
 								tooltipSide="bottom"
 								icon={ <SlidersVerticalIcon width={ 12 } height={ 12 } /> }
@@ -484,7 +484,7 @@ export function PreviewAddressBar( {
 						<IconButton
 							type="button"
 							variant="muted-ghost"
-							size="icon-inset"
+							size="compact"
 							focusableWhenDisabled={ false }
 							tooltipSide="bottom"
 							icon={ <ExternalLinkIcon /> }
@@ -512,7 +512,6 @@ export function PreviewAddressBar( {
 				<CommandList
 					id={ recentId }
 					label={ __( 'Recent pages' ) }
-					radius="menu"
 					groups={ recentGroups }
 					highlighted={ highlighted }
 					onHighlight={ setHighlighted }

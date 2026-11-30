@@ -53,11 +53,7 @@ export function SiteRowMenu( {
 					onPointerDown={ stopMenuEventPropagation }
 					{ ...actions.shortcuts }
 				>
-					<SiteMenuItems
-						closeMenu={ () => setMenuOpen( false ) }
-						actions={ actions }
-						showChatActions={ false }
-					/>
+					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } inSidebar />
 				</Menu.ContextPopup>
 			) }
 		</Menu.ContextMenuRoot>

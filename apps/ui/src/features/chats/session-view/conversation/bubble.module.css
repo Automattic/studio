@@ -1,5 +1,6 @@
 .shape {
 	border-radius: var( --radius-2xl );
+	transition: border-radius var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 
 .shape:not( [data-side='user'] )[data-joined-above] {

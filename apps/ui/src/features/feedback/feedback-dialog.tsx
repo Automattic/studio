@@ -126,7 +126,6 @@ function FeedbackForm() {
 					</Button>
 					<Button
 						variant="muted-ghost"
-						size="sm"
 						onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }
 					>
 						{ __( 'Report an issue on GitHub' ) }
@@ -221,8 +220,6 @@ function FeedbackForm() {
 								<Button
 									key={ area.value }
 									type="button"
-									variant="outline"
-									size="sm"
 									shape="round"
 									aria-pressed={ selected }
 									disabled={ sending }
@@ -282,7 +279,7 @@ function FeedbackForm() {
 				) : null }
 			</FieldGroup>
 			<DialogFooter>
-				<DialogClose render={ <Button variant="outline" /> } disabled={ sending }>
+				<DialogClose render={ <Button /> } disabled={ sending }>
 					{ __( 'Cancel' ) }
 				</DialogClose>
 				<Button type="submit" variant="accent" disabled={ ! canSend }>

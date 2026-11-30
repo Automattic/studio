@@ -27,7 +27,6 @@ export function ModeChip( {
 				render={
 					<Button
 						variant="muted"
-						size="default"
 						shape="round"
 						className={ styles.modeChip }
 						aria-label={ removeLabel }

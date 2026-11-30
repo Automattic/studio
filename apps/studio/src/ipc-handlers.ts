@@ -1,3 +1,13 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	reconcileSessionEnvironment,
+	searchSessionMessages,
+	setSessionEnvironment,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
 import {
@@ -22,15 +32,6 @@ import {
 	setGlobalInstructionsEnabled as writeGlobalInstructionsEnabled,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
-import {
-	createHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	searchSessionMessages,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
@@ -333,6 +334,14 @@ export async function loadAiSession(
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
+}
+
+export async function branchAiSession(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	entryId: string
+): Promise< AiSessionSummary > {
+	return branchSession( getSessionsDirectory(), sessionId, entryId );
 }
 
 export async function createAiSession(
@@ -1591,8 +1600,9 @@ export function setTrafficLightState(
 		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
 			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
 			: MACOS_TRAFFIC_LIGHT_POSITION.x;
-	win.setWindowButtonPosition( { x, y } );
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
 	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
 // Repaints the window-controls overlay for whichever surface it is sitting on;

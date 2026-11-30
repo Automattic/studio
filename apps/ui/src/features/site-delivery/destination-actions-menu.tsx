@@ -1,11 +1,16 @@
 import { IconButton, Menu } from '@studio/ds';
-import { EllipsisVerticalIcon, DuplicateIcon, ExternalLinkIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	DownloadIcon,
+	EllipsisVerticalIcon,
+	DuplicateIcon,
+	ExternalLinkIcon,
+	TrashIcon,
+} from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { DisconnectSiteIcon } from './connection-icons';
-import { PullPreviewIcon } from './pull-preview-icon';
 import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
 import type { ComponentProps, ReactNode, Ref } from 'react';
@@ -67,7 +72,6 @@ export function DestinationActionsMenu( {
 					<IconButton
 						ref={ triggerRef }
 						variant="muted-ghost"
-						size="icon-sm"
 						icon={ <EllipsisVerticalIcon /> }
 						label={ label }
 						disabled={ openingCheckout }
@@ -112,7 +116,7 @@ export function DestinationActionsMenu( {
 					<>
 						{ onPullPreview && (
 							<PublishMenuItem
-								icon={ <PullPreviewIcon /> }
+								icon={ <DownloadIcon /> }
 								label={ __( 'Pull from preview…' ) }
 								disabled={ disabled }
 								onClick={ onPullPreview }

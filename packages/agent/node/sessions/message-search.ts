@@ -1,4 +1,4 @@
-import fs from 'fs/promises';
+import { readNonEmptyLines } from './read-lines';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
 import {
 	listSessionFilesRecursively,
@@ -69,18 +69,13 @@ async function readSearchEntries( filePath: string, sessionId: string, signal?: 
 }
 
 async function readHeaderId( filePath: string ): Promise< string | undefined > {
-	let file;
 	try {
-		file = await fs.open( filePath, 'r' );
-		const buffer = Buffer.alloc( 16 * 1024 );
-		const { bytesRead } = await file.read( buffer, 0, buffer.length, 0 );
-		const line = buffer.toString( 'utf8', 0, bytesRead ).split( '\n' ).find( Boolean );
-		const header = line ? JSON.parse( line ) : undefined;
-		return header?.type === 'session' ? header.id : header?.sessionId;
+		for await ( const line of readNonEmptyLines( filePath ) ) {
+			const header = JSON.parse( line );
+			return header?.type === 'session' ? header.id : header?.sessionId;
+		}
 	} catch {
-		return undefined;
-	} finally {
-		await file?.close();
+		// A missing or unreadable session has no searchable header.
 	}
 }
 

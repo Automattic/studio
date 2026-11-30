@@ -46,7 +46,8 @@ export function getMessagePreview( text: string ): string {
 			)
 			.replace( /!?\[([^\]]*)\]\([^)]*\)/g, '$1' )
 			.replace( /^\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/gm, '' )
-			.replace( /(\*\*|__|~~)(\S(?:[\s\S]*?\S)?)\1/g, '$2' )
+			.replace( /(\*\*|~~)(\S(?:[\s\S]*?\S)?)\1/g, '$2' )
+			.replace( /(?<![\p{L}\p{N}_])__(\S(?:[\s\S]*?\S)?)__(?![\p{L}\p{N}_])/gu, '$1' )
 			.replace( /(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2' )
 			// eslint-disable-next-line no-control-regex -- Restore code after stripping Markdown around it.
 			.replace( /\u0000(\d+)\u0000/g, ( match, index ) => code[ Number( index ) ] ?? match )

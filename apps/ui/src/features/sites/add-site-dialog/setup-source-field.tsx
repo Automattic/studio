@@ -70,7 +70,6 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	};
 	const actions = (
 		<Button
-			variant="outline"
 			disabled={ disabled || choosing || ! isBlueprintValid }
 			onClick={ () => void chooseFile() }
 			data-site-file-upload
@@ -147,14 +146,14 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 								<IconButton
 									icon={ <ShuffleIcon /> }
 									label={ __( 'Browse Blueprints' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled }
 									onClick={ browseBlueprints }
 								/>
 								<IconButton
 									icon={ <XIcon /> }
 									label={ __( 'Remove Blueprint' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled }
 									onClick={ () => setSource( { type: 'blank' } ) }
 								/>
@@ -188,7 +187,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 				{ ! selected && (
 					<DropZone
 						className={ styles.sourceDropZone }
-						size="sm"
+						compact
 						title={ null }
 						description={ __(
 							'Choose an existing WordPress folder, blueprint, backup, or export.'

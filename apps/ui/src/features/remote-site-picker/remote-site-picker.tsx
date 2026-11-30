@@ -39,7 +39,6 @@ export function RemoteSiteCard( {
 } ) {
 	const selectButton = (
 		<Button
-			variant="outline"
 			layout="row"
 			className={ styles.siteRow }
 			aria-description={ description }
@@ -64,8 +63,6 @@ export function RemoteSiteCard( {
 				<div className={ styles.siteRowWithLink }>
 					{ selectButton }
 					<IconButton
-						variant="ghost"
-						size="icon-sm"
 						icon={ <ExternalLinkIcon /> }
 						label={ sprintf(
 							/* translators: %s: the site name. */
@@ -156,7 +153,6 @@ export function RemoteSitePicker< Item >( {
 						<Button
 							type="button"
 							variant="ghost"
-							size="2xs"
 							disabled={ disabled || refreshing }
 							onClick={ onRefresh }
 						>

@@ -19,6 +19,7 @@ function anchorFor( element: Element, point: VisualAnnotationTarget[ 'point' ] )
 	return {
 		left: box.left + box.width * ( point?.x ?? 1 ),
 		top: box.top + box.height * ( point?.y ?? 0 ),
+		rect: box,
 	};
 }
 
@@ -98,7 +99,7 @@ export function useDesignAnnotations( {
 					y: Math.min( 1, Math.max( 0, ( event.clientY - box.top ) / Math.max( 1, box.height ) ) ),
 				},
 			},
-			{ left: event.clientX, top: event.clientY }
+			{ left: event.clientX, top: event.clientY, rect: box }
 		);
 	};
 

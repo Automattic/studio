@@ -67,7 +67,7 @@ export function WapuuWorldGame( { onClose }: WapuuWorldGameProps ) {
 							onClick={ onClose }
 							className={ styles.closeButton }
 							label={ __( 'Close game' ) }
-							size="icon-2xs"
+							size="compact"
 						/>
 					</div>
 				</div>

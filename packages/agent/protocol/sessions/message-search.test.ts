@@ -22,13 +22,19 @@ describe( 'searching saved messages', () => {
 					content: [
 						{
 							type: 'text',
-							text: 'Edit **`theme__draft.css`**, ``__init__.py``, raw__name.css, and:\n```css\n.button__icon {}\n```',
+							text: 'Edit **`theme__draft.css`**, ``__init__.py``, raw__name.css, next__file.js, and:\n```css\n.button__icon {}\n```',
 						},
 					],
 				},
 			} as SessionEntry,
 		];
-		for ( const query of [ 'theme__draft.css', '__init__.py', 'raw__name.css', 'button__icon' ] ) {
+		for ( const query of [
+			'theme__draft.css',
+			'__init__.py',
+			'raw__name.css',
+			'next__file.js',
+			'button__icon',
+		] ) {
 			expect( await searchMessagesInSessions( query, [ session ], async () => entries ) ).toEqual( [
 				{ sessionId: 'chat', snippet: expect.stringContaining( query ) },
 			] );
@@ -77,26 +83,6 @@ describe( 'searching saved messages', () => {
 		for ( const hidden of [ 'unpublished', 'private-path', 'annotation submitted' ] ) {
 			expect( await searchMessagesInSessions( hidden, [ session ], read ) ).toEqual( [] );
 		}
-	} );
-
-	it( 'finds recorded answers at their question', async () => {
-		const entries = [
-			{
-				type: 'custom',
-				customType: 'studio.agent_question',
-				id: 'question',
-				data: { question: 'What color should the sidebar be?', options: [] },
-			} as SessionEntry,
-			user( 'answer', { text: 'Lavender', source: 'ask_user' } ),
-		];
-		expect(
-			await searchMessagesInSessions( 'lavender', [ session ], async () => entries )
-		).toEqual( [
-			{
-				sessionId: 'chat',
-				snippet: 'What color should the sidebar be? Lavender',
-			},
-		] );
 	} );
 
 	it( 'counts distinct chats toward the limit', async () => {

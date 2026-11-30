@@ -71,11 +71,10 @@ function PreviewRow( {
 			}
 		>
 			<div className={ styles.previewActions }>
-				<CopyButton text={ url } label={ __( 'Copy link' ) } size="icon-sm" disabled={ expired } />
+				<CopyButton text={ url } label={ __( 'Copy link' ) } disabled={ expired } />
 				{ expired ? null : (
 					<IconButton
 						variant="muted-ghost"
-						size="icon-sm"
 						icon={ <PencilIcon /> }
 						label={ __( 'Rename preview' ) }
 						onClick={ () => setRenaming( true ) }
@@ -83,7 +82,6 @@ function PreviewRow( {
 				) }
 				<IconButton
 					variant="muted-ghost"
-					size="icon-sm"
 					destructive
 					icon={ <TrashIcon /> }
 					label={ expired ? __( 'Remove expired preview' ) : __( 'Delete preview' ) }
@@ -266,7 +264,6 @@ export function SharingPanel() {
 					<DialogFooter>
 						<Button
 							ref={ cancelRef }
-							variant="outline"
 							disabled={ remove.isPending }
 							onClick={ () => setDeleteOpen( false ) }
 						>

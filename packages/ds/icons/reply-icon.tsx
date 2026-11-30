@@ -1,11 +1,22 @@
-import { Icon } from './icon';
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
-export function ReplyIcon( props: ComponentProps< 'svg' > ) {
+export function ReplyIcon( { size = 16, ...props }: ComponentProps< 'svg' > & { size?: 14 | 16 } ) {
 	return (
-		<Icon strokeWidth="1.5" { ...props }>
-			<path d="M3.55 11.4H14.2c3.3 0 5.98 2.68 5.98 5.98" />
-			<path d="M7.38 6.62L5.42 8.57c-1.33 1.34-2 2-2 2.83s.66 1.5 2 2.83l1.96 1.97" />
-		</Icon>
+		<StrokeIcon
+			width={ size }
+			height={ size }
+			viewBox={ `0 0 ${ size } ${ size }` }
+			strokeWidth="1.25"
+			{ ...props }
+		>
+			<path
+				d={
+					size === 14
+						? 'M4.75 2.75 1.75 5.75l3 3M1.75 5.75H7A5.25 5.25 0 0 1 12.25 11'
+						: 'M5.25 3.25 2.25 6.25l3 3M2.25 6.25h6a6 6 0 0 1 6 6'
+				}
+			/>
+		</StrokeIcon>
 	);
 }

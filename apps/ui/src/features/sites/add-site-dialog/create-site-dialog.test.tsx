@@ -173,7 +173,7 @@ describe( 'Add site flow', () => {
 		connector.resolveRemoteSite.mockResolvedValue( sshSite );
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Connect' } ) );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH Beta' } ) );
 		fireEvent.click( screen.getByRole( 'combobox', { name: 'Host' } ) );
 		const host = await screen.findByRole( 'option', { name: 'acme' } );
 		fireEvent.pointerDown( host, { pointerType: 'mouse' } );

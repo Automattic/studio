@@ -16,6 +16,7 @@ import { SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
 import styles from './style.module.css';
@@ -85,7 +86,8 @@ export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteP
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
-		onOpenChange( false );
+		// Restore the dialog’s accessibility attributes before a command hides another pane.
+		flushSync( () => onOpenChange( false ) );
 		matches.find( ( command ) => command.id === id )?.run();
 	};
 
@@ -131,7 +133,7 @@ export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteP
 					className={ styles.list }
 					id={ listId }
 					label={ __( 'Commands' ) }
-					size="default"
+					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
 					onHighlight={ setHighlight }

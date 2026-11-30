@@ -125,7 +125,6 @@ export function ExistingSiteStep( {
 					{ connectable.map( ( provider ) => (
 						<Button
 							key={ provider }
-							variant="outline"
 							disabled={ disabled }
 							onClick={ () => onConnectProvider( provider ) }
 						>
@@ -188,7 +187,6 @@ export function ExistingSiteStep( {
 			) }
 			{ ( retry || ( listed.length > 0 && ! loading && eligible.length === 0 ) ) && (
 				<Button
-					variant="outline"
 					disabled={ connect.isPending || refreshing }
 					onClick={ () => ( retry ? connect.mutate( retry ) : refresh() ) }
 				>
@@ -199,7 +197,6 @@ export function ExistingSiteStep( {
 				onShowConnectForm ? (
 					<Button
 						key={ provider }
-						variant="outline"
 						disabled={ disabled }
 						onClick={ () => onShowConnectForm( provider ) }
 					>

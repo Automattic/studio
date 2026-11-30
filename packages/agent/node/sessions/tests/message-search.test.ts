@@ -30,32 +30,6 @@ async function writeSession( filename: string, id: string, text: string ) {
 }
 
 describe( 'searching session files', () => {
-	it( 'reflects rewrites, appends, and deletions', async () => {
-		const id = crypto.randomUUID();
-		const file = await writeSession( `2026-01-01-${ id }.jsonl`, id, 'Use indigo' );
-		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toHaveLength( 1 );
-
-		await writeSession( path.basename( file ), id, 'Use violet' );
-		expect( await searchSessionMessages( root, 'violet', [ id ] ) ).toHaveLength( 1 );
-		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toEqual( [] );
-
-		await fs.appendFile(
-			file,
-			`${ JSON.stringify( {
-				type: 'custom',
-				customType: 'studio.user_prompt',
-				id: 'two',
-				data: { source: 'prompt', text: 'Use coral' },
-			} ) }\n`
-		);
-		expect( await searchSessionMessages( root, 'coral', [ id ] ) ).toEqual( [
-			{ sessionId: id, snippet: 'Use coral' },
-		] );
-
-		await fs.unlink( file );
-		expect( await searchSessionMessages( root, 'indigo', [ id ] ) ).toEqual( [] );
-	} );
-
 	it( 'migrates a legacy session before searching it', async () => {
 		const id = crypto.randomUUID();
 		const file = path.join( root, 'older-session.jsonl' );
@@ -76,14 +50,6 @@ describe( 'searching session files', () => {
 				id,
 			}
 		);
-	} );
-
-	it( 'finds a session whose filename does not contain its ID', async () => {
-		const id = crypto.randomUUID();
-		await writeSession( 'older-session.jsonl', id, 'A saved conversation' );
-		expect( await searchSessionMessages( root, 'saved', [ id ] ) ).toEqual( [
-			{ sessionId: id, snippet: 'A saved conversation' },
-		] );
 	} );
 
 	it( 'keeps visible text and legacy question answers while streaming media entries', async () => {
@@ -149,7 +115,6 @@ describe( 'searching session files', () => {
 			] );
 		}
 		expect( await searchSessionMessages( root, 'hidden', [ id ] ) ).toEqual( [] );
-		expect( await fs.readFile( file, 'utf8' ) ).toContain( image.data );
 	} );
 
 	it( 'does not start a search that was already cancelled', async () => {

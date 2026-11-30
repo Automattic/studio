@@ -132,7 +132,7 @@ export function ChatRow( {
 								<SidebarMenuActions showOnHover={ ! active || nested } data-reorder-exclude>
 									<IconButton
 										variant="muted-ghost"
-										size="icon-inset"
+										size="compact"
 										icon={ <ArchiveIcon /> }
 										label={ __( 'Archive chat' ) }
 										disabled={ actions.archiveBlocked }
@@ -143,7 +143,7 @@ export function ChatRow( {
 											render={
 												<IconButton
 													variant="muted-ghost"
-													size="icon-inset"
+													size="compact"
 													icon={ <EllipsisVerticalIcon /> }
 													label={ __( 'More chat actions' ) }
 													aria-describedby={ titleId }

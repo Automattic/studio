@@ -136,6 +136,7 @@
 }
 
 .briefTextarea {
+	max-height: 160px;
 	min-height: calc( 2 * var( --text-sm--line-height ) + var( --space-4 ) );
 }
 

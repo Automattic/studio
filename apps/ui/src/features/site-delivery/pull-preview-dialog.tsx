@@ -70,7 +70,7 @@ export function PullPreviewDialog( {
 					</p>
 				) : null }
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" disabled={ pull.isPending } onClick={ onClose }>
+					<Button ref={ cancel } disabled={ pull.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button

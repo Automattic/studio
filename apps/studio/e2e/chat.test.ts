@@ -86,7 +86,7 @@ test.describe( 'Chat', () => {
 		await session.mainWindow.getByRole( 'listitem', { name: /^reference\.png,/ } ).hover();
 		await remove.click();
 		await expect( remove ).toHaveCount( 0 );
-		await expect( composer() ).toHaveValue( 'Use these references' );
+		await expect( composer() ).toHaveText( 'Use these references' );
 		await composer().fill( '' );
 	} );
 
@@ -111,7 +111,7 @@ test.describe( 'Chat', () => {
 
 		await composer().fill( 'Build a home page' );
 		await page.getByRole( 'button', { name: 'Send message' } ).click();
-		await expect( composer() ).toHaveValue( '' );
+		await expect( composer() ).toHaveText( '' );
 		await expect.poll( async () => ( await sentPrompts() ).length ).toBe( 1 );
 		await sidebar.expectRunning( siteName );
 		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );

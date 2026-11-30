@@ -66,10 +66,8 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 				showAction ? (
 					<Button
 						{ ...control }
-						size="sm"
-						variant="outline"
 						disabled={ ! app.installed || pending }
-						disabledAppearance={ pending ? 'outline' : 'default' }
+						disabledAppearance={ pending ? 'outline' : undefined }
 						aria-busy={ pending || undefined }
 						aria-invalid={ connect.error ? true : undefined }
 						onClick={ () => connect.mutate( { id: app.id, retry: canRetry } ) }
@@ -89,9 +87,7 @@ export function AgentAppsSection() {
 			{ apps.isPending ? <SettingsRow title={ __( 'Loading apps…' ) } /> : null }
 			{ apps.isError ? (
 				<SettingsRow title={ __( 'Couldn’t load apps.' ) }>
-					<Button size="sm" variant="outline" onClick={ () => void apps.refetch() }>
-						{ __( 'Retry' ) }
-					</Button>
+					<Button onClick={ () => void apps.refetch() }>{ __( 'Retry' ) }</Button>
 				</SettingsRow>
 			) : null }
 			{ apps.data?.map( ( app ) => <AgentAppRow key={ app.id } app={ app } /> ) }

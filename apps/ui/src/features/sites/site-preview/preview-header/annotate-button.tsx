@@ -72,7 +72,6 @@ export function AnnotateButton( {
 						className={ styles.button }
 						tooltip={ false }
 						variant="accent-ghost"
-						size="icon-sm"
 						icon={
 							<span className={ styles.icon }>
 								<AnnotateIcon />

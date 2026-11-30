@@ -34,7 +34,7 @@ export function useDraftAttachments( {
 	siteId?: string;
 	annotationSiteId?: string;
 	dropTarget: HTMLElement | null;
-	textareaRef: RefObject< HTMLTextAreaElement | null >;
+	textareaRef: RefObject< { focus(): void } | null >;
 } ) {
 	const {
 		error: attachmentError,

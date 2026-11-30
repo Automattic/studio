@@ -94,12 +94,7 @@ function DeletePreviewDialog( {
 					</p>
 				) : null }
 				<DialogFooter>
-					<Button
-						ref={ cancel }
-						variant="outline"
-						disabled={ remove.isPending }
-						onClick={ onClose }
-					>
+					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button

@@ -5,7 +5,6 @@ import {
 	DropOverlay,
 	FieldError,
 	AttachmentRemoveButton,
-	Button,
 	IconButton,
 	Kbd,
 	Switch,
@@ -293,7 +292,6 @@ function NoteEditor( {
 				rows={ 1 }
 				maxLength={ 10000 }
 				variant="group"
-				size="sm"
 				aria-label={ __( 'Describe the change' ) }
 				placeholder={ __( 'Describe the change' ) }
 				value={ note.comment }
@@ -310,14 +308,12 @@ function NoteEditor( {
 			{ attachmentError ? <FieldError role="alert">{ attachmentError }</FieldError> : null }
 			<div className={ styles.toolbar }>
 				<IconButton
-					size="icon"
 					shape="round"
 					icon={ <PaperclipIcon /> }
 					label={ __( 'Attach image' ) }
 					onClick={ () => fileInputRef.current?.click() }
 				/>
 				<IconButton
-					size="icon"
 					shape="round"
 					destructive
 					icon={ <TrashIcon /> }
@@ -352,20 +348,18 @@ function NoteEditor( {
 					<Tooltip>
 						<TooltipTrigger
 							render={
-								<Button
+								<IconButton
 									variant="accent"
-									size="icon"
+									icon={ <ArrowUpIcon /> }
+									tooltip={ false }
+									focusableWhenDisabled={ false }
 									shape="round"
-									aria-label={
-										batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' )
-									}
+									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
 									disabled={ ! hasContent || busy }
 									onClick={ () => submit() }
 								/>
 							}
-						>
-							<ArrowUpIcon />
-						</TooltipTrigger>
+						/>
 						<TooltipContent className={ styles.submitTooltip }>
 							<span className={ styles.shortcutRow }>
 								{ batchNotes ? __( 'Add' ) : __( 'Send' ) }

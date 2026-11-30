@@ -121,7 +121,8 @@ async function reportingSyncFailure(
 				provider: 'cli',
 				sync_direction: direction,
 				sync_provider: provider,
-				...( direction === 'pull'
+				// Only WordPress.com pulls choose between Reprint and a Jetpack Backup.
+				...( direction === 'pull' && provider === 'wpcom'
 					? { pull_engine: isReprintPullEnabled() ? 'reprint' : 'backup' }
 					: {} ),
 			},

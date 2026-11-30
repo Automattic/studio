@@ -23,12 +23,41 @@ describe( 'sync failure reporting', () => {
 	afterEach( () => vi.unstubAllEnvs() );
 
 	it.each( [
-		{ direction: 'pull', run: pullSite, runner: pull, flag: '1', engine: 'reprint' },
-		{ direction: 'pull', run: pullSite, runner: pull, flag: undefined, engine: 'backup' },
-		{ direction: 'push', run: pushSite, runner: push, flag: undefined, engine: undefined },
+		{
+			direction: 'pull',
+			provider: 'wpcom',
+			run: pullSite,
+			runner: pull,
+			flag: '1',
+			engine: 'reprint',
+		},
+		{
+			direction: 'pull',
+			provider: 'wpcom',
+			run: pullSite,
+			runner: pull,
+			flag: undefined,
+			engine: 'backup',
+		},
+		{
+			direction: 'pull',
+			provider: 'spacefast',
+			run: pullSite,
+			runner: pull,
+			flag: '1',
+			engine: undefined,
+		},
+		{
+			direction: 'push',
+			provider: 'wpcom',
+			run: pushSite,
+			runner: push,
+			flag: '1',
+			engine: undefined,
+		},
 	] )(
-		'reports a failed $direction (engine $engine) and rethrows it',
-		async ( { direction, run, runner, flag, engine } ) => {
+		'reports a failed $provider $direction (engine $engine) and rethrows it',
+		async ( { direction, provider, run, runner, flag, engine } ) => {
 			vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', flag );
 			const error = new CliCommandError( {
 				lastErrorMessage: 'Failed to pull site: preflight_failed',
@@ -38,13 +67,13 @@ describe( 'sync failure reporting', () => {
 			} );
 			runner.mockRejectedValue( error );
 
-			await expect( run( event, 'wpcom', 'site-id', 123 ) ).rejects.toBe( error );
+			await expect( run( event, provider, 'site-id', 123 ) ).rejects.toBe( error );
 
 			expect( Sentry.captureException ).toHaveBeenCalledWith( error, {
 				tags: {
 					provider: 'cli',
 					sync_direction: direction,
-					sync_provider: 'wpcom',
+					sync_provider: provider,
 					...( engine ? { pull_engine: engine } : {} ),
 				},
 			} );

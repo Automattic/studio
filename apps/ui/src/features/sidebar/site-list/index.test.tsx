@@ -87,6 +87,27 @@ function drag( row: HTMLElement, toY: number ) {
 beforeEach( () => localStorage.clear() );
 
 describe( 'sidebar site list', () => {
+	it( 'moves a whole custom section by its label and preserves its members', async () => {
+		const first = { id: 'first', name: 'First group', siteIds: [ 'one' ] };
+		const second = { id: 'second', name: 'Second group', siteIds: [ 'two' ] };
+		const { connector } = await setup( { preferences: { sidebarSections: [ first, second ] } } );
+		const label = await screen.findByRole( 'button', { name: first.name } );
+		stackRows( [ label, screen.getByRole( 'button', { name: second.name } ) ] );
+		drag( label, 62 );
+		fireEvent( window, pointer( 'pointerup', 62 ) );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ sidebarSections: [ second, first ] },
+				undefined
+			)
+		);
+		expect(
+			within( screen.getByRole( 'group', { name: first.name } ) ).getByRole( 'button', {
+				name: 'My site',
+			} )
+		).toBeVisible();
+	} );
+
 	it( 'loads a site preview on hover and dismisses it when its menu opens', async () => {
 		const queryClient = new QueryClient( {
 			defaultOptions: { queries: { retry: false, gcTime: 50, networkMode: 'always' } },

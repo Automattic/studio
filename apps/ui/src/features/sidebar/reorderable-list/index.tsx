@@ -106,6 +106,8 @@ export type ReorderableListProps< T > = {
 	previewClassName?: string;
 	/** Pointer-downs inside a match of this selector never start a drag. */
 	excludeSelector?: string;
+	/** Only this part of a row can start its drag. */
+	handleSelector?: string;
 	/** No drag starts, e.g. while rows are being multi-selected. */
 	disabled?: boolean;
 	/** Names a dropped row when its new position is announced. */
@@ -125,6 +127,7 @@ export function ReorderableList< T >( {
 	itemClassName,
 	previewClassName,
 	excludeSelector,
+	handleSelector,
 	disabled = false,
 	getItemLabel,
 	onDragStart,
@@ -433,6 +436,7 @@ export function ReorderableList< T >( {
 			event.ctrlKey ||
 			event.shiftKey ||
 			event.altKey ||
+			( handleSelector && ! ( event.target as Element ).closest( handleSelector ) ) ||
 			( excludeSelector && ( event.target as HTMLElement ).closest( excludeSelector ) )
 		) {
 			return;

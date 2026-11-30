@@ -36,7 +36,7 @@ import { PinnedSortMenu, SitesSortMenu } from './sort-menu';
 import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
 import type { AiSessionSummary } from '@/data/core';
-import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
+import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 function useSidebarNavigation() {
 	const router = useRouter();
@@ -419,50 +419,74 @@ export function SiteList( {
 					>
 						{ listContent }
 					</SiteListGroup>
-					{ customSections?.map( ( section ) => {
-						const members = siteRows.filter(
-							( row ) => sectionBySite.get( row.site.id ) === section.id
-						);
-						const ids = members.map( ( row ) => row.site.id );
-						return (
-							<SiteListGroup
-								key={ section.id }
-								id={ `custom-${ section.id }` }
-								openRef={ ( open ) => {
-									if ( open ) openCustom.current.set( section.id, open );
-									else openCustom.current.delete( section.id );
-								} }
-								title={ section.name }
-								itemKeys={ loaded ? ids : undefined }
-								foldable={ !! ids.length }
-								onFold={ () => fold( ids ) }
-								action={
-									<>
-										<SectionActions
-											section={ section }
-											onCreate={ () => setEditor( {} ) }
-											onRename={ () => setEditor( { section } ) }
-											onRemove={ () =>
-												save( {
-													sidebarSections: customSections.filter(
-														( item ) => item.id !== section.id
-													),
-												} )
+					{ !! customSections?.length && (
+						<ReorderableList
+							className={ styles.sectionList }
+							previewClassName={ styles.sectionPreview }
+							items={ customSections }
+							getItemId={ ( section ) => section.id }
+							getItemLabel={ ( section ) => section.name }
+							handleSelector={ `.${ styles.groupHeader } > :first-child` }
+							disabled={ customSections.length < 2 }
+							onReorder={ ( ids ) => {
+								const byId = new Map(
+									customSections.map( ( section ) => [ section.id, section ] )
+								);
+								save( { sidebarSections: ids.map( ( id ) => byId.get( id )! ) } );
+							} }
+							renderItem={ ( section, props ) => {
+								const members = siteRows.filter(
+									( row ) => sectionBySite.get( row.site.id ) === section.id
+								);
+								const ids = members.map( ( row ) => row.site.id );
+								return (
+									<li { ...props } inert={ props[ 'aria-hidden' ] }>
+										<SiteListGroup
+											id={ `custom-${ section.id }` }
+											openRef={
+												props[ 'aria-hidden' ]
+													? undefined
+													: ( open ) => {
+															if ( open ) openCustom.current.set( section.id, open );
+															else openCustom.current.delete( section.id );
+													  }
 											}
-										/>
-										<IconButton
-											variant="muted-ghost"
-											icon={ <PlusIcon /> }
-											label={ sprintf( __( 'Add site to %s' ), section.name ) }
-											onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
-										/>
-									</>
-								}
-							>
-								{ renderList( members ) }
-							</SiteListGroup>
-						);
-					} ) }
+											title={ section.name }
+											itemKeys={ loaded ? ids : undefined }
+											foldable={ !! ids.length }
+											onFold={ () => fold( ids ) }
+											action={
+												<>
+													<SectionActions
+														section={ section }
+														onCreate={ () => setEditor( {} ) }
+														onRename={ () => setEditor( { section } ) }
+														onRemove={ () =>
+															save( {
+																sidebarSections: customSections.filter(
+																	( item ) => item.id !== section.id
+																),
+															} )
+														}
+													/>
+													<IconButton
+														variant="muted-ghost"
+														icon={ <PlusIcon /> }
+														label={ sprintf( __( 'Add site to %s' ), section.name ) }
+														onClick={ () =>
+															openAddSite( 'create', { sidebarSection: section.id } )
+														}
+													/>
+												</>
+											}
+										>
+											{ ! props[ 'aria-hidden' ] && renderList( members ) }
+										</SiteListGroup>
+									</li>
+								);
+							} }
+						/>
+					) }
 					{ showRecentChats ? (
 						<SiteListGroup
 							id="recent"

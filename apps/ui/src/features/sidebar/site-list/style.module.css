@@ -121,7 +121,16 @@
 	isolation: isolate;
 }
 
-.group:first-child > .groupHeader {
+.sectionList {
+	gap: 0;
+}
+
+.sectionPreview {
+	background: var( --hover );
+	border-radius: var( --radius-control );
+}
+
+.selection > .group:first-child > .groupHeader {
 	margin-block-start: var( --space-1_5 );
 	top: var( --space-1_5 );
 }

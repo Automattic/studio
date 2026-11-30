@@ -1,15 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANCEL_SYNC_MESSAGE } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { killInterruptiblePhpTrees } from 'cli/lib/native-php/php-process';
-import { exitOnCancel, isCancellingSync, onCancel, reportSyncActivity } from '../sync-activity';
+import { killAllLivePhpProcesses } from 'cli/lib/native-php/php-process';
+import {
+	listenForSyncCancel,
+	isCancellingSync,
+	onCancel,
+	reportSyncActivity,
+} from '../sync-activity';
 
 // Not automocked: that loads the real module graph, whose `when-exit` re-sends the emitted SIGTERM
 // and, on Windows, kills the test worker.
 vi.mock( 'cli/lib/daemon-client', () => ( { emitCliEvent: vi.fn() } ) );
-vi.mock( 'cli/lib/native-php/php-process', () => ( { killInterruptiblePhpTrees: vi.fn() } ) );
+vi.mock( 'cli/lib/native-php/php-process', () => ( { killAllLivePhpProcesses: vi.fn() } ) );
 
-describe( 'exitOnCancel', () => {
+describe( 'listenForSyncCancel', () => {
 	const existingListeners = {
 		SIGTERM: process.listeners( 'SIGTERM' ),
 		message: process.listeners( 'message' ),
@@ -34,7 +39,7 @@ describe( 'exitOnCancel', () => {
 	] as const )( 'on SIGTERM while %s, exits: %s', async ( phase, exits ) => {
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
-		exitOnCancel();
+		listenForSyncCancel();
 		await reportSyncActivity( 'site-1', { kind: 'pending', direction: 'push', phase } );
 
 		process.emit( 'SIGTERM' );
@@ -51,7 +56,7 @@ describe( 'exitOnCancel', () => {
 	it( 'cancels on the host’s IPC message, which also works on Windows', async () => {
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
-		exitOnCancel();
+		listenForSyncCancel();
 		await reportSyncActivity( 'site-1', {
 			kind: 'pending',
 			direction: 'pull',
@@ -72,7 +77,7 @@ describe( 'exitOnCancel', () => {
 
 	// The listener holds the IPC channel open: left behind, the command couldn't exit.
 	it( 'stops listening for the host’s message once the command is done', () => {
-		const stopListening = exitOnCancel();
+		const stopListening = listenForSyncCancel();
 		expect( addedListeners( 'message' ) ).toHaveLength( 1 );
 
 		stopListening();
@@ -81,12 +86,12 @@ describe( 'exitOnCancel', () => {
 	} );
 
 	it( 'cleans up what a cancelled step would leave behind before exiting', async () => {
-		vi.mocked( killInterruptiblePhpTrees ).mockClear();
+		vi.mocked( killAllLivePhpProcesses ).mockClear();
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
 		const cleanup = vi.fn().mockResolvedValue( undefined );
 		const finished = vi.fn().mockResolvedValue( undefined );
-		exitOnCancel();
+		listenForSyncCancel();
 		onCancel( cleanup );
 		onCancel( finished )();
 		await reportSyncActivity( 'site-1', {
@@ -103,7 +108,7 @@ describe( 'exitOnCancel', () => {
 		expect( cleanup ).toHaveBeenCalled();
 		expect( finished ).not.toHaveBeenCalled();
 		// PHP stops before the cleanups undo what it wrote, and again for any started since.
-		const kills = vi.mocked( killInterruptiblePhpTrees ).mock.invocationCallOrder;
+		const kills = vi.mocked( killAllLivePhpProcesses ).mock.invocationCallOrder;
 		expect( kills ).toHaveLength( 2 );
 		expect( kills[ 0 ] ).toBeLessThan( cleanup.mock.invocationCallOrder[ 0 ] );
 		expect( kills[ 1 ] ).toBeLessThan( exit.mock.invocationCallOrder[ 0 ] );

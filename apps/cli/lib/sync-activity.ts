@@ -1,7 +1,7 @@
 import { SYNC_EVENTS } from '@studio/common/lib/cli-events';
 import { canCancelSyncActivity, isCancelSyncMessage } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { killInterruptiblePhpTrees } from 'cli/lib/native-php/php-process';
+import { killAllLivePhpProcesses } from 'cli/lib/native-php/php-process';
 import type { SyncActivity, SyncEvent } from '@studio/common/lib/sync/activity';
 
 let latest: SyncEvent | undefined;
@@ -28,12 +28,12 @@ function cleanUpAndExit( reported?: Promise< void > ) {
 	cancelling = true;
 	// First, so nothing keeps writing while the cleanups undo what it wrote, or holds files they
 	// remove. Again before exiting, for a step the command started in between.
-	killInterruptiblePhpTrees();
+	killAllLivePhpProcesses();
 	void Promise.allSettled( [
 		reported,
 		...[ ...cancelCleanups ].map( ( cleanup ) => cleanup() ),
 	] ).finally( () => {
-		killInterruptiblePhpTrees();
+		killAllLivePhpProcesses();
 		process.exit( 1 );
 	} );
 }
@@ -51,7 +51,7 @@ export function reportSyncActivity( siteId: string, activity: SyncActivity ): Pr
  * Returns a function that stops listening for the host's message, which the command must call once
  * it's done: the listener holds the IPC channel open, so the process couldn't exit.
  */
-export function exitOnCancel(): () => void {
+export function listenForSyncCancel(): () => void {
 	// A host that quits mid-sync closes our output pipes. Writing to them would crash a sync that
 	// has to finish, like a pull halfway through rewriting the local site.
 	for ( const stream of [ process.stdout, process.stderr ] ) {

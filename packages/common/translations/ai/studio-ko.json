@@ -14,6 +14,9 @@
 	"%1$dh %2$dm": [
 		"%1$d시간 %2$d분"
 	],
+	"%1$s / %2$s": [
+		"%1$s / %2$s"
+	],
 	"%1$s / %2$s per million tokens": [
 		"100만 토큰당 %1$s / %2$s"
 	],
@@ -38,6 +41,9 @@
 	"%d model": [
 		"모델 %d개"
 	],
+	"%s (optional):": [
+		"%s(선택 사항):"
+	],
 	"%s (optional, saved for future use):": [
 		"%s(선택 사항, 나중에 사용하도록 저장됨):"
 	],
@@ -47,11 +53,17 @@
 	"%s connection": [
 		"%s 연결"
 	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s에서 SSH 키를 수락하지 않았습니다. Studio는 프롬프트 없이 연결하므로, ssh-agent에 암호로 보호된 키가 로드된 상태에서 터미널의 `ssh %s` 명령이 비밀번호 입력 없이 작동해야 합니다."
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"%s 업데이트가 예상보다 오래 걸리고 있지만, 업데이트가 여전히 실행 중일 수 있습니다. 다시 푸시하기 전에 라이브 사이트를 확인하세요."
+	],
 	"%s models": [
 		"%s 모델"
 	],
-	"%s only makes previews.": [
-		"%s에서는 미리보기만 만들 수 있습니다."
+	"%s sites can’t be pulled.": [
+		"%s 사이트는 끌어올 수 없습니다."
 	],
 	"%s · Live site": [
 		"%s · 라이브 사이트"
@@ -70,6 +82,24 @@
 	],
 	"6 GB of storage": [
 		"6GB 저장 공간"
+	],
+	"A WordPress site on your own server.": [
+		"자체 서버에 있는 워드프레스 사이트입니다."
+	],
+	"A host from your SSH config.": [
+		"SSH 구성의 호스트입니다."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"개인 키입니다. SSH 에이전트나 구성을 사용하려면 비워 두세요."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"스킬은 사이트 폴더 내 .agents/skills에 SKILL.md 파일이 들어 있는 폴더입니다. 요청이 설명과 일치하면 에이전트가 이를 로드합니다."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"스킬은 ~/.studio/skills에 SKILL.md 파일이 들어 있는 폴더입니다. 요청이 설명과 일치하면 에이전트가 이를 로드합니다."
+	],
+	"A skill named “%s” already exists.": [
+		"“%s” 스킬이 이미 존재합니다."
 	],
 	"A static copy of your pages.": [
 		"페이지의 정적 사본입니다."
@@ -92,11 +122,23 @@
 	"Activate theme": [
 		"테마 활성화"
 	],
+	"Add SSH host": [
+		"SSH 호스트 추가"
+	],
+	"Add SSH host…": [
+		"SSH 호스트 추가…"
+	],
+	"Add a description so agents know when to use it.": [
+		"에이전트가 언제 사용해야 하는지 알 수 있도록 설명을 추가하세요."
+	],
 	"Add a domain": [
 		"도메인 추가"
 	],
 	"Add or delete this annotation before starting another.": [
 		"다른 주석을 시작하기 전에 이 주석을 추가하거나 삭제하세요."
+	],
+	"Add skill": [
+		"스킬 추가"
 	],
 	"Address to listen on": [
 		"수신 대기할 주소"
@@ -107,11 +149,17 @@
 	"Agents": [
 		"에이전트"
 	],
+	"Agents read this only when the instructions point to it.": [
+		"지침에서 이를 가리킬 때만 에이전트가 읽습니다."
+	],
 	"All but %s": [
 		"%s 제외 전체"
 	],
 	"All models": [
 		"모든 모델"
+	],
+	"All sites": [
+		"모든 사이트"
 	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"로그인할 때 워드프레스 스튜디오가 ChatGPT 요금제를 사용하도록 허용하세요."
@@ -146,11 +194,23 @@
 	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
 		"링크가 있는 모든 사용자가 접근 권한을 잃으며, 이 작업은 되돌릴 수 없습니다. 로컬 워드프레스는 변경되지 않습니다."
 	],
+	"Archived": [
+		"아카이빙됨"
+	],
+	"Attachment": [
+		"첨부 파일"
+	],
 	"Audit SEO": [
 		"SEO 감사"
 	],
 	"Back to email list": [
 		"이메일 목록으로 돌아가기"
+	],
+	"Back to skills": [
+		"스킬 목록으로 돌아가기"
+	],
+	"Beta": [
+		"베타"
 	],
 	"Billed monthly, renews on %s": [
 		"월간 청구, %s에 갱신"
@@ -170,6 +230,21 @@
 	"Blueprint file…": [
 		"청사진 파일..."
 	],
+	"Branch from a completed turn": [
+		"완료된 턴에서 분기"
+	],
+	"Branch in new chat": [
+		"새 채팅으로 분기"
+	],
+	"Branched conversation · using the same site": [
+		"분기된 대화 · 동일한 사이트 사용"
+	],
+	"Branched from": [
+		"다음에서 분기됨"
+	],
+	"Branched from chat %s": [
+		"채팅 %s에서 분기됨"
+	],
 	"Browser could not load.": [
 		"브라우저를 로드할 수 없습니다."
 	],
@@ -181,6 +256,9 @@
 	],
 	"Cc": [
 		"참조"
+	],
+	"Change defaults…": [
+		"기본값 변경…"
 	],
 	"Changes on %s will be replaced with your local files and database.": [
 		"%s의 변경 사항이 로컬 파일과 데이터베이스로 대체됩니다."
@@ -221,8 +299,14 @@
 	"Checking for updates…": [
 		"업데이트 확인 중..."
 	],
+	"Checking the host": [
+		"호스트 확인 중"
+	],
 	"Checking whether you can pull from this preview…": [
 		"이 미리보기에서 끌어올 수 있는지 확인 중..."
+	],
+	"Choose a host": [
+		"호스트 선택"
 	],
 	"Choose a plan to make it live: %s": [
 		"라이브 사이트로 만들려면 요금제를 선택하세요: %s"
@@ -232,6 +316,9 @@
 	],
 	"Choose a site source": [
 		"사이트 소스 선택"
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"`--remote-site %s:<site>`를 사용하여 사이트를 선택하세요."
 	],
 	"Choose a topic": [
 		"주제 선택"
@@ -260,6 +347,9 @@
 	"Claude subscription token": [
 		"Claude 구독 토큰"
 	],
+	"Clear reply": [
+		"답글 지우기"
+	],
 	"Click anything on the page to leave a note": [
 		"페이지에서 아무 요소나 클릭하여 메모를 남기세요"
 	],
@@ -269,14 +359,14 @@
 	"Close all tabs": [
 		"모든 탭 닫기"
 	],
-	"Close other tabs": [
+	"Close other tab": [
 		"다른 탭 닫기"
 	],
 	"Close tab": [
 		"탭 닫기"
 	],
-	"Close tabs to the right": [
-		"오른쪽 탭 닫기"
+	"Command:": [
+		"명령어:"
 	],
 	"Connect AI providers": [
 		"AI 제공업체 연결"
@@ -286,6 +376,9 @@
 	],
 	"Connect a provider to see your existing sites.": [
 		"기존 사이트를 보려면 제공업체를 연결하세요."
+	],
+	"Connect a site": [
+		"사이트 연결"
 	],
 	"Connect to %s": [
 		"%s에 연결"
@@ -308,11 +401,20 @@
 	"Connected live site ID, or none": [
 		"연결된 라이브 사이트 ID 또는 없음"
 	],
+	"Connecting": [
+		"연결 중"
+	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"기존 사이트를 연결하면 현재 발행 대상과 워드프레스 스튜디오의 연결이 해제됩니다. 해당 콘텐츠는 변경되지 않습니다."
 	],
+	"Connecting to the %s site…": [
+		"%s 사이트에 연결 중…"
+	],
 	"Continue on %s": [
 		"%s에서 계속하기"
+	],
+	"Continue to %s": [
+		"%s(으)로 계속"
 	],
 	"Continue with GitHub": [
 		"GitHub로 계속하기"
@@ -326,14 +428,20 @@
 	"Could not check Spacefast team access": [
 		"Spacefast 팀 접근 권한을 확인할 수 없음"
 	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"SSH를 통해 %1$s에 연결할 수 없습니다: %2$s"
+	],
 	"Could not connect to WordPress.com": [
 		"워드프레스닷컴에 연결할 수 없음"
+	],
+	"Could not connect to the %s site": [
+		"%s 사이트에 연결할 수 없습니다"
 	],
 	"Could not load %s sites.": [
 		"%s 사이트를 로드할 수 없습니다."
 	],
-	"Could not open Spacefast": [
-		"Spacefast를 열 수 없음"
+	"Could not open %s": [
+		"%s을(를) 열 수 없습니다"
 	],
 	"Could not open the new preview. Please try again.": [
 		"새 미리보기를 열 수 없습니다. 다시 시도해 주세요."
@@ -347,8 +455,14 @@
 	"Could not reach Anthropic to verify the credential.": [
 		"자격 증명을 확인하기 위해 Anthropic에 연결할 수 없습니다."
 	],
+	"Could not read the WordPress site in %s.": [
+		"%s에서 워드프레스 사이트를 읽을 수 없습니다."
+	],
 	"Could not read your settings": [
 		"설정을 읽을 수 없음"
+	],
+	"Could not search chats.": [
+		"채팅을 검색할 수 없습니다."
 	],
 	"Could not take screenshot": [
 		"스크린샷을 찍을 수 없음"
@@ -419,6 +533,12 @@
 	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
 		"[OpenRouter 설정](https://openrouter.ai/settings/keys)에서 키를 만든 다음 아래에 붙여넣으세요."
 	],
+	"Create in chat instead": [
+		"대신 채팅에서 생성"
+	],
+	"Create skill": [
+		"스킬 생성"
+	],
 	"Create user": [
 		"사용자 생성"
 	],
@@ -476,11 +596,23 @@
 	"Delete sites you no longer need to free up space.": [
 		"더 이상 필요 없는 사이트를 삭제하여 공간을 확보하세요."
 	],
+	"Delete skill": [
+		"스킬 삭제"
+	],
 	"Delete theme": [
 		"테마 삭제"
 	],
 	"Delete user": [
 		"사용자 삭제"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"%2$s에서 “%1$s”을(를) 삭제하시겠습니까?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"모든 사이트와 다른 에이전트가 사용하는 ~/.agents/skills에서 “%s”을(를) 삭제하시겠습니까?"
+	],
+	"Delete “%s” from all sites?": [
+		"모든 사이트에서 “%s”을(를) 삭제하시겠습니까?"
 	],
 	"Design system could not load.": [
 		"디자인 시스템을 로드할 수 없습니다."
@@ -503,6 +635,9 @@
 	"Download update": [
 		"업데이트 다운로드"
 	],
+	"Downloading site…": [
+		"사이트 다운로드 중…"
+	],
 	"Email log": [
 		"이메일 로그"
 	],
@@ -518,8 +653,26 @@
 	"Ends on %s": [
 		"%s에 종료"
 	],
+	"Enter a host from your SSH config, or user@server.": [
+		"SSH 구성의 호스트 또는 user@server를 입력하세요."
+	],
+	"Enter a port number.": [
+		"포트 번호를 입력하세요."
+	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"API 키가 아닌 claude setup-token에서 받은 토큰을 입력하세요."
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"php 또는 /opt/plesk/php/8.3/bin/php와 같이 PHP를 실행하는 명령어를 입력하세요."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"/var/www/html 등 워드프레스가 있는 폴더를 입력하세요."
+	],
+	"Enter the path to a private key file.": [
+		"개인 키 파일 경로를 입력하세요."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"deploy@example.com과 같이 사용자와 서버를 입력하세요."
 	],
 	"Esc": [
 		"Esc"
@@ -548,6 +701,9 @@
 	"Failed to create the Space": [
 		"Space를 생성하지 못했습니다"
 	],
+	"Failed to download the site": [
+		"사이트 다운로드 실패"
+	],
 	"Failed to export static site": [
 		"정적 사이트 내보내기 실패"
 	],
@@ -559,6 +715,9 @@
 	],
 	"Failed to load your Spacefast Spaces": [
 		"Spacefast Space를 로드하지 못했습니다"
+	],
+	"Failed to load your Spacefast teams": [
+		"Spacefast 팀을 로드하지 못했습니다"
 	],
 	"Failed to publish to Spacefast": [
 		"Spacefast에 발행하지 못했습니다"
@@ -572,6 +731,9 @@
 	"Feedback type": [
 		"피드백 유형"
 	],
+	"Files": [
+		"파일"
+	],
 	"Files could not be loaded.": [
 		"파일을 로드할 수 없습니다."
 	],
@@ -583,6 +745,9 @@
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"워드프레스닷컴 탭에서 결제를 완료한 다음 여기로 돌아오세요. 요금제가 활성화되면 작업 공간이 바로 자동으로 설정됩니다."
+	],
+	"Finish queued messages before branching.": [
+		"분기하기 전에 대기 중인 메시지를 완료하세요."
 	],
 	"For generating images. Auto uses the AI provider when it can.": [
 		"이미지 생성에 사용됩니다. 자동을 선택하면 가능한 경우 AI 제공업체를 사용합니다."
@@ -611,6 +776,9 @@
 	"GitHub sign-in was declined.": [
 		"GitHub 로그인이 거부되었습니다."
 	],
+	"Give the skill a name with letters or numbers.": [
+		"스킬 이름에 영문자 또는 숫자를 포함하세요."
+	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google에서 이 API 키를 거부했습니다. 키를 확인하고 다시 시도하세요."
 	],
@@ -625,6 +793,9 @@
 	],
 	"Grok sign-in was declined.": [
 		"Grok 로그인이 거부되었습니다."
+	],
+	"Hide chat": [
+		"채팅 숨기기"
 	],
 	"Hide device toolbar": [
 		"기기 도구 모음 숨기기"
@@ -641,6 +812,9 @@
 	"Hints": [
 		"힌트"
 	],
+	"Host": [
+		"호스트"
+	],
 	"Hosting providers": [
 		"호스팅 제공업체"
 	],
@@ -649,6 +823,9 @@
 	],
 	"How much should the model think?": [
 		"모델의 사고 수준을 어떻게 설정할까요?"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"서버에서 php가 아닌 명령어로 PHP를 실행하는 방법입니다."
 	],
 	"Image annotation": [
 		"이미지 주석"
@@ -698,11 +875,23 @@
 	"Launch on %s": [
 		"%s에서 런칭"
 	],
-	"Learn about Spacefast": [
-		"Spacefast 알아보기"
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"갤러리 패턴을 사용하여 시즌 룩북 글을 구성합니다."
+	],
+	"Learn about %s": [
+		"%s에 대해 자세히 알아보기"
+	],
+	"Leave empty for 22.": [
+		"22번 포트를 사용하려면 비워 두세요."
 	],
 	"Liberate": [
 		"사이트 이전"
+	],
+	"Lightweight": [
+		"경량"
+	],
+	"Linked from ~/.agents/skills": [
+		"~/.agents/skills에서 연결됨"
 	],
 	"List": [
 		"목록"
@@ -733,6 +922,9 @@
 	],
 	"Log in to WordPress.com to sync sites.": [
 		"사이트를 동기화하려면 워드프레스닷컴에 로그인하세요."
+	],
+	"Lookbook post": [
+		"룩북 글"
 	],
 	"Low": [
 		"낮음"
@@ -809,14 +1001,26 @@
 	"Mood Indigo": [
 		"무드 인디고"
 	],
+	"More chat actions": [
+		"더 많은 채팅 작업"
+	],
+	"More matches found. Refine your search to see them.": [
+		"일치하는 항목이 더 있습니다. 검색어를 좁혀서 확인하세요."
+	],
 	"More room and more AI, for building every day.": [
 		"매일 구축하는 분을 위한 더 많은 공간과 AI."
 	],
 	"New WordPress Studio Site": [
 		"새 워드프레스 스튜디오 사이트"
 	],
+	"New skill": [
+		"새 스킬"
+	],
 	"New tab": [
 		"새 탭"
+	],
+	"No completed turns to branch from yet.": [
+		"아직 분기할 완료된 턴이 없습니다."
 	],
 	"No design system is available for this theme.": [
 		"이 테마에 사용할 수 있는 디자인 시스템이 없습니다."
@@ -835,6 +1039,18 @@
 	],
 	"No providers": [
 		"제공업체 없음"
+	],
+	"No skills for all sites yet": [
+		"아직 모든 사이트용 스킬이 없습니다"
+	],
+	"No skills found": [
+		"스킬을 찾을 수 없음"
+	],
+	"No skills found on this computer": [
+		"이 컴퓨터에서 스킬을 찾을 수 없습니다"
+	],
+	"No skills on this site yet": [
+		"아직 이 사이트에 스킬이 없습니다"
 	],
 	"Only if your server asks for one.": [
 		"서버에서 요구하는 경우에만 필요합니다."
@@ -863,11 +1079,20 @@
 	"Open email log": [
 		"이메일 로그 열기"
 	],
+	"Open link in browser": [
+		"브라우저에서 링크 열기"
+	],
+	"Open link in new tab": [
+		"새 탭에서 링크 열기"
+	],
 	"Open on GitHub": [
 		"GitHub에서 열기"
 	],
 	"Open preview: %s": [
 		"미리보기 열기: %s"
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"브라우저에서 로그인 페이지를 여세요. 코드가 일치하는지 확인한 다음 연결을 승인하세요."
 	],
 	"OpenAI API key": [
 		"OpenAI API 키"
@@ -899,8 +1124,17 @@
 	"Opening %s": [
 		"%s 여는 중"
 	],
+	"Original chat": [
+		"원본 채팅"
+	],
 	"Other files": [
 		"기타 파일"
+	],
+	"PHP command": [
+		"PHP 명령어"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"%s에서 PHP를 찾을 수 없습니다. PHP를 설치하거나 사이트 연결 시 PHP 실행 명령어를 설정하세요."
 	],
 	"Paid plan": [
 		"유료 요금제"
@@ -923,6 +1157,9 @@
 	"Pick at least one model your server offers.": [
 		"서버에서 제공하는 모델을 하나 이상 선택하세요."
 	],
+	"Pick at least one model.": [
+		"모델을 하나 이상 선택하세요."
+	],
 	"Pick design": [
 		"디자인 선택"
 	],
@@ -932,8 +1169,17 @@
 	"Plan ended": [
 		"요금제 종료됨"
 	],
+	"Port": [
+		"포트"
+	],
 	"Posts, pages, and settings": [
 		"글, 페이지 및 설정"
+	],
+	"Powerful": [
+		"고성능"
+	],
+	"Preparing sign-in…": [
+		"로그인 준비 중…"
 	],
 	"Present design options": [
 		"디자인 옵션 제시"
@@ -959,6 +1205,9 @@
 	"Preview link ready": [
 		"미리보기 링크 준비됨"
 	],
+	"Preview of %s": [
+		"%s 미리보기"
+	],
 	"Preview site not found": [
 		"미리보기 사이트를 찾을 수 없음"
 	],
@@ -982,6 +1231,9 @@
 	],
 	"Publish options could not be loaded.": [
 		"발행 옵션을 로드할 수 없습니다."
+	],
+	"Publish over SSH": [
+		"SSH로 발행"
 	],
 	"Publish somewhere else": [
 		"다른 곳에 발행"
@@ -1034,6 +1286,12 @@
 	"Push site": [
 		"사이트 푸시"
 	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"키 인증으로 SSH 연결이 가능하고 PHP가 실행되는 모든 서버의 워드프레스 사이트로 푸시하고 끌어옵니다. Studio는 사용자의 SSH 설정을 사용하며 비밀번호를 저장하지 않습니다."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"SSH를 통해 연결할 수 있는 모든 서버의 워드프레스 사이트로 푸시하고 끌어옵니다."
+	],
 	"Read": [
 		"읽기"
 	],
@@ -1067,14 +1325,23 @@
 	"Remote environment: %s": [
 		"원격 환경: %s"
 	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"원격 사이트 URL 또는 ID, 또는 다른 제공업체의 사이트인 경우 `<provider>[:<site>]`(예: Spacefast에 정적 사본을 발행할 때는 `spacefast`, SSH를 통해 연결하는 서버의 워드프레스 사이트인 경우 `ssh:<user@host:/path>`)"
+	],
 	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
 		"워드프레스 스튜디오에서 %s을(를) 제거하시겠습니까? 발행된 사이트와 로컬 워드프레스는 변경되지 않습니다."
+	],
+	"Remove reply": [
+		"답글 제거"
 	],
 	"Renew": [
 		"갱신"
 	],
 	"Renew your plan": [
 		"요금제 갱신"
+	],
+	"Reopen sign-in page": [
+		"로그인 페이지 다시 열기"
 	],
 	"Replace local site": [
 		"로컬 사이트 교체"
@@ -1091,11 +1358,26 @@
 	"Replace selected content": [
 		"선택한 콘텐츠 교체"
 	],
+	"Reply": [
+		"답글"
+	],
+	"Reply to a message": [
+		"메시지에 답글 달기"
+	],
+	"Reply to an earlier message": [
+		"이전 메시지에 답글 달기"
+	],
+	"Replying to: %s": [
+		"답글 대상: %s"
+	],
 	"Report an issue on GitHub": [
 		"GitHub에서 문제 신고"
 	],
 	"Request a feature or report a bug.": [
 		"기능을 요청하거나 버그를 신고하세요."
+	],
+	"Requires internet connection.": [
+		"인터넷 연결이 필요합니다."
 	],
 	"Reset to recommended": [
 		"추천 모델로 재설정"
@@ -1139,11 +1421,32 @@
 	"SEO audit": [
 		"SEO 감사"
 	],
+	"SSH key": [
+		"SSH 키"
+	],
 	"Save annotation (Enter)": [
 		"주석 저장(Enter)"
 	],
+	"Save changes": [
+		"변경 사항 저장"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"%s 폴더에 저장되었습니다. 이 사이트에서만 작동합니다."
+	],
+	"Saving the %s connection…": [
+		"%s 연결 저장 중…"
+	],
+	"Say when agents should use the skill.": [
+		"에이전트가 스킬을 사용해야 하는 시점을 입력하세요."
+	],
 	"Search models": [
 		"모델 검색"
+	],
+	"Search skills": [
+		"스킬 검색"
+	],
+	"Searching chats…": [
+		"채팅 검색 중…"
 	],
 	"Select an email to read it.": [
 		"읽을 이메일을 선택하세요."
@@ -1160,6 +1463,9 @@
 	"Selected area": [
 		"선택한 영역"
 	],
+	"Server": [
+		"서버"
+	],
 	"Server address": [
 		"서버 주소"
 	],
@@ -1175,6 +1481,9 @@
 	"Setting up your workspace…": [
 		"작업 공간 설정 중..."
 	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"설정이 완료되지 않았습니다. 로컬 사이트와 %s 연결은 유지되었습니다"
+	],
 	"Share a preview or publish your site": [
 		"미리보기 공유 또는 사이트 발행"
 	],
@@ -1187,8 +1496,14 @@
 	"Show device toolbar": [
 		"기기 도구 모음 표시"
 	],
+	"Show in site": [
+		"사이트에서 보기"
+	],
 	"Show panel": [
 		"패널 표시"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"브라우저에서 ChatGPT에 로그인한 후 Studio로 돌아오세요."
 	],
 	"Sign in to create a preview link.": [
 		"미리보기 링크를 만들려면 로그인하세요."
@@ -1226,8 +1541,35 @@
 	"Site imported, but the WordPress server failed to start: %s": [
 		"사이트를 가져왔지만 워드프레스 서버를 시작하지 못했습니다: %s"
 	],
+	"Site start cancelled": [
+		"사이트 시작이 취소됨"
+	],
 	"Sites could not be loaded. Check your internet connection and try again.": [
 		"사이트를 로드할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요."
+	],
+	"Skill": [
+		"스킬"
+	],
+	"Skills for all sites": [
+		"모든 사이트의 스킬"
+	],
+	"Skills for this site": [
+		"이 사이트의 스킬"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"다른 에이전트가 사용하는 ~/.agents/skills 폴더의 스킬입니다. 스위치를 켜면 Studio에 추가됩니다."
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"%s 폴더에 저장된 스킬입니다. 이 사이트에서만 작동합니다."
+	],
+	"Skills that work on every site.": [
+		"모든 사이트에서 작동하는 스킬입니다."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"모든 사이트에서 작동하는 스킬입니다. 요청이 설명과 일치하거나 명령어를 입력하면 에이전트가 로드합니다."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"다른 에이전트가 ~/.agents/skills에 저장한 스킬이 여기에 표시됩니다."
 	],
 	"Some destinations could not be loaded": [
 		"일부 발행 대상을 로드할 수 없음"
@@ -1271,11 +1613,20 @@
 	"Stop annotating": [
 		"주석 달기 중지"
 	],
+	"Studio": [
+		"Studio"
+	],
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
 	"Studio Code sets how much %s thinks.": [
 		"%s의 사고 수준은 Studio Code가 설정합니다."
+	],
+	"Studio already has a skill named “%s”.": [
+		"Studio에 “%s” 스킬이 이미 있습니다."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio는 아직 멀티사이트 네트워크로 푸시하거나 끌어오기를 지원하지 않습니다."
 	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
 		"Studio 파일 중 하나가 삭제되어 사이트를 실행할 수 없습니다. 주로 바이러스 백신 소프트웨어가 삭제합니다. 워드프레스 스튜디오를 다시 설치하여 복원하세요. 다시 발생하면 바이러스 백신 설정에서 워드프레스 스튜디오를 허용하세요."
@@ -1283,11 +1634,38 @@
 	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
 		"Studio에서 %s이(가) 편집되었는지 확인할 수 없습니다. 미리보기를 업데이트하면 로컬 사이트로 대체됩니다."
 	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio가 호스트를 확인한 후 SSH 구성에 저장하므로 터미널에서도 사용할 수 있습니다."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio가 이 사이트에 연결하는 방법을 알지 못합니다. 다시 연결하세요."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio에 기본 제공되는 “%s” 스킬이 있습니다. 다른 이름을 사용하세요."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio가 %s 업데이트 상태를 추적하지 못했지만, 업데이트가 여전히 실행 중일 수 있습니다. 다시 푸시하기 전에 라이브 사이트를 확인하세요."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio에는 OpenSSH 클라이언트가 필요합니다. 설정 → 시스템 → 선택적 기능에서 추가한 후 다시 시도하세요."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio에는 ssh 명령어가 필요합니다. OpenSSH 클라이언트를 설치한 후 다시 시도하세요."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio는 SSH를 통해 사이트를 아카이브 형태로 푸시합니다."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio는 서버에서 PHP로 WP-CLI를 실행하지만, %2$s에 %1$s 명령어가 없습니다. 서버에 PHP를 설치하거나 사이트 연결 시 실행 명령어를 설정하세요."
+	],
 	"Swing Time": [
 		"스윙 타임"
 	],
 	"Taxonomist": [
 		"카테고리 정리"
+	],
+	"Teach agents a task to do the same way each time.": [
+		"매번 같은 방식으로 수행할 작업을 에이전트에게 가르칩니다."
 	],
 	"Team": [
 		"팀"
@@ -1298,14 +1676,35 @@
 	"The Grok sign-in expired. Try again.": [
 		"Grok 로그인이 만료되었습니다. 다시 시도하세요."
 	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"%1$s의 SSH 호스트 키가 변경되었습니다. 서버를 다시 설정한 경우 `ssh-keygen -R '%1$s'` 명령으로 이전 키를 제거한 후 사이트를 다시 연결하세요."
+	],
+	"The SSH user and server.": [
+		"SSH 사용자 및 서버입니다."
+	],
 	"The Spacefast sign-in expired. Try again.": [
 		"Spacefast 로그인이 만료되었습니다. 다시 시도하세요."
+	],
+	"The command on the server failed.": [
+		"서버에서 명령어 실행에 실패했습니다."
 	],
 	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
 		"%s의 컨텍스트가 Studio Code에 비해 너무 작습니다. 서버 설정에서 컨텍스트 길이를 늘리세요."
 	],
+	"The description is too long.": [
+		"설명이 너무 깁니다."
+	],
+	"The folder with wp-config.php on the server.": [
+		"서버에서 wp-config.php가 있는 폴더입니다."
+	],
 	"The full WordPress, with a domain.": [
 		"도메인이 포함된 완전한 워드프레스입니다."
+	],
+	"The instructions are too long.": [
+		"지침이 너무 깁니다."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"라이브 사이트가 스테이징 사이트와 동기화 중입니다. 완료될 때까지 기다린 후 다시 시도하세요."
 	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"%s의 로컬 서버가 응답하지 않습니다. 서버를 시작한 다음 메시지를 다시 보내세요."
@@ -1315,6 +1714,12 @@
 	],
 	"The local server refused the API key. Check the key, and connect again.": [
 		"로컬 서버에서 API 키를 거부했습니다. 키를 확인하고 다시 연결하세요."
+	],
+	"The name is too long.": [
+		"이름이 너무 깁니다."
+	],
+	"The name, the description and the instructions.": [
+		"이름, 설명 및 지침입니다."
 	],
 	"The preview site has no preview link.": [
 		"미리보기 사이트에 미리보기 링크가 없습니다."
@@ -1337,6 +1742,9 @@
 	"Themes": [
 		"테마"
 	],
+	"There’s no SSH key at %s.": [
+		"%s 경로에 SSH 키가 없습니다."
+	],
 	"Thinking: %s": [
 		"사고: %s"
 	],
@@ -1357,6 +1765,9 @@
 	],
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
 		"이 Grok 계정에 남은 크레딧이 없습니다. grok.com에서 크레딧을 추가하거나 SuperGrok을 구독하세요."
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"이 컴퓨터에 아직 %s의 SSH 호스트 키가 등록되어 있지 않습니다. 사이트를 다시 연결하세요."
 	],
 	"This destination cannot create a site from this panel yet.": [
 		"이 발행 대상은 아직 이 패널에서 사이트를 만들 수 없습니다."
@@ -1379,11 +1790,17 @@
 	"This provider doesn’t make previews.": [
 		"이 제공업체는 미리보기를 만들지 않습니다."
 	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"이 작업을 수행하면 스킬 폴더와 모든 파일이 제거됩니다. 되돌릴 수 없습니다."
+	],
 	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
 		"로컬 사이트에서 선택한 부분이 %s의 내용으로 대체됩니다. 해당 부분의 로컬 변경 사항은 모두 손실됩니다."
 	],
 	"This replaces your local site with the preview. Any local changes will be lost.": [
 		"로컬 사이트가 미리보기로 대체됩니다. 로컬 변경 사항은 모두 손실됩니다."
+	],
+	"This sign-in is no longer active.": [
+		"이 로그인은 더 이상 유효하지 않습니다."
 	],
 	"This website has been deleted. Choose another website.": [
 		"이 웹사이트는 삭제되었습니다. 다른 웹사이트를 선택하세요."
@@ -1400,6 +1817,9 @@
 	"Try again to see where this WordPress is already connected.": [
 		"이 워드프레스가 이미 연결된 곳을 확인하려면 다시 시도하세요."
 	],
+	"Try another search.": [
+		"다른 검색어를 입력해 보세요."
+	],
 	"Try downloading the update again.": [
 		"업데이트를 다시 다운로드해 보세요."
 	],
@@ -1408,6 +1828,9 @@
 	],
 	"Twice the CPU for faster builds": [
 		"2배의 CPU로 더 빠른 빌드"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"끌어올 원격 사이트의 URL 또는 워드프레스닷컴 ID, 또는 SSH를 통해 연결하는 서버의 사이트인 경우 `ssh:<address>`"
 	],
 	"Unable to open this folder.": [
 		"이 폴더를 열 수 없습니다."
@@ -1496,6 +1919,9 @@
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"Anthropic API 키 또는 Claude 구독 토큰을 사용하세요."
 	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"영문자, 숫자, 마침표, 하이픈, 밑줄을 사용하세요."
+	],
 	"Use models from many labs with your OpenRouter credits.": [
 		"OpenRouter 크레딧으로 여러 연구소의 모델을 사용하세요."
 	],
@@ -1516,6 +1942,9 @@
 	],
 	"Validate blocks": [
 		"블록 유효성 검사"
+	],
+	"Versatile": [
+		"다목적"
 	],
 	"View backups": [
 		"백업 보기"
@@ -1538,17 +1967,26 @@
 	"Visual Annotations": [
 		"시각적 주석"
 	],
-	"WP admin": [
-		"WP 관리자"
-	],
 	"Waiting for %s": [
 		"%s 동안 대기 중"
+	],
+	"Waiting for another update to the live site to finish…": [
+		"라이브 사이트의 다른 업데이트가 완료되기를 기다리는 중…"
 	],
 	"Waiting for approval…": [
 		"승인 대기 중..."
 	],
 	"What to replace": [
 		"교체할 항목"
+	],
+	"When should agents use it?": [
+		"에이전트가 언제 사용해야 하나요?"
+	],
+	"Where skills are kept": [
+		"스킬 저장 위치"
+	],
+	"Where the site is hosted": [
+		"사이트 호스팅 위치"
 	],
 	"Where your server listens, as it prints it when it starts.": [
 		"서버가 시작될 때 표시하는 수신 대기 주소입니다."
@@ -1580,6 +2018,12 @@
 	"WordPress Studio team": [
 		"워드프레스 스튜디오 팀"
 	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"워드프레스 스튜디오의 WP-CLI 사본이 누락되었습니다. 워드프레스 스튜디오를 다시 설치하세요."
+	],
+	"WordPress folder": [
+		"워드프레스 폴더"
+	],
 	"WordPress set up": [
 		"워드프레스 설정 완료"
 	],
@@ -1592,11 +2036,23 @@
 	"WordPress.com hosting": [
 		"워드프레스닷컴 호스팅"
 	],
+	"Works on every site.": [
+		"모든 사이트에서 작동합니다."
+	],
 	"Workspace navigation": [
 		"작업 공간 탐색"
 	],
+	"Write the instructions the agent must follow.": [
+		"에이전트가 따라야 할 지침을 작성하세요."
+	],
+	"Write the steps the agent must follow.": [
+		"에이전트가 따라야 할 단계를 작성하세요."
+	],
 	"Yearly, save 20%": [
 		"연간, 20% 절약"
+	],
+	"You": [
+		"나"
 	],
 	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
 		"ChatGPT 요금제의 사용 한도에 도달했습니다. chatgpt.com/settings/usage에서 사용량을 관리하세요."
@@ -1624,6 +2080,9 @@
 	],
 	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
 		"OpenRouter 크레딧이 소진되었거나 이 키의 크레딧 한도에 도달했습니다. openrouter.ai에서 크레딧을 추가하세요."
+	],
+	"Your SSH config already has a host named %s.": [
+		"SSH 구성에 %s 호스트가 이미 있습니다."
 	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"Spacefast 로그인이 더 이상 유효하지 않습니다. Spacefast를 다시 연결하세요."

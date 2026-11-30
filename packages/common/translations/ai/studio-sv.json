@@ -16,6 +16,9 @@
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
+	"%1$s / %2$s": [
+		"%1$s / %2$s"
+	],
 	"%1$s / %2$s per million tokens": [
 		"%1$s / %2$s per miljon token"
 	],
@@ -62,20 +65,29 @@
 		"%d modell",
 		"%d modeller"
 	],
+	"%s (optional):": [
+		"%s (valfritt):"
+	],
 	"%s (optional, saved for future use):": [
 		"%s (valfritt, sparas för framtida användning):"
 	],
 	"%s billed yearly": [
 		"%s faktureras årsvis"
 	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s godkände inte din SSH-nyckel. Studio ansluter utan prompter: `ssh %s` måste fungera i en terminal utan att fråga efter lösenord, med en lösenfrasskyddad nyckel inläst i ssh-agent."
+	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"%s är inte längre installerad. Välj en annan webbläsare i Inställningar."
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"%s tar längre tid än väntat att uppdatera, men uppdateringen kanske fortfarande körs. Kontrollera live-webbplatsen innan du överför igen."
 	],
 	"%s models": [
 		"%s-modeller"
 	],
-	"%s only makes previews.": [
-		"%s gör bara förhandsgranskningar."
+	"%s sites can’t be pulled.": [
+		"%s-webbplatser kan inte hämtas."
 	],
 	"%s · Live site": [
 		"%s · Live-webbplats"
@@ -92,11 +104,29 @@
 	"6 GB of storage": [
 		"6 GB lagringsutrymme"
 	],
+	"A WordPress site on your own server.": [
+		"En WordPress-webbplats på din egen server."
+	],
 	"A code editor with a built-in AI agent.": [
 		"En kodredigerare med en inbyggd AI-agent."
 	],
 	"A coding agent that runs in your terminal.": [
 		"En kodningsagent som körs i din terminal."
+	],
+	"A host from your SSH config.": [
+		"En värd från din SSH-konfiguration."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"En privat nyckel. Lämna tomt för att använda din SSH-agent eller konfiguration."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"En färdighet är en mapp med en SKILL.md-fil i .agents/skills i webbplatsens mapp. Agenter läser in den när en begäran matchar dess beskrivning."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"En färdighet är en mapp med en SKILL.md-fil i ~/.studio/skills. Agenter läser in den när en begäran matchar dess beskrivning."
+	],
+	"A skill named “%s” already exists.": [
+		"Det finns redan en färdighet med namnet ”%s”."
 	],
 	"A static copy of your pages.": [
 		"En statisk kopia av dina sidor."
@@ -119,8 +149,20 @@
 	"Activate theme": [
 		"Aktivera tema"
 	],
+	"Add SSH host": [
+		"Lägg till SSH-värd"
+	],
+	"Add SSH host…": [
+		"Lägg till SSH-värd…"
+	],
+	"Add a description so agents know when to use it.": [
+		"Lägg till en beskrivning så att agenter vet när de ska använda den."
+	],
 	"Add a domain": [
 		"Lägg till en domän"
+	],
+	"Add skill": [
+		"Lägg till färdighet"
 	],
 	"Address to listen on": [
 		"Adress att lyssna på"
@@ -131,17 +173,20 @@
 	"Agents": [
 		"Agenter"
 	],
+	"Agents read this only when the instructions point to it.": [
+		"Agenter läser endast detta när instruktionerna pekar på det."
+	],
 	"All but %s": [
 		"Allt utom %s"
 	],
 	"All models": [
 		"Alla modeller"
 	],
+	"All sites": [
+		"Alla webbplatser"
+	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Tillåt WordPress Studio att använda ditt ChatGPT-abonnemang när du loggar in."
-	],
-	"Annotation is available for design systems created by Studio Code.": [
-		"Anteckningar är tillgängliga för designsystem som skapats av Studio Code."
 	],
 	"Annotation tools": [
 		"Anteckningsverktyg"
@@ -176,14 +221,26 @@
 	"Approve the connection in your browser.": [
 		"Godkänn anslutningen i din webbläsare."
 	],
+	"Archived": [
+		"Arkiverad"
+	],
+	"Attachment": [
+		"Bilaga"
+	],
 	"Audit SEO": [
 		"Granska SEO"
 	],
 	"Audit performance": [
 		"Granska prestanda"
 	],
+	"Back to skills": [
+		"Tillbaka till färdigheter"
+	],
 	"Balanced": [
 		"Balanserad"
+	],
+	"Beta": [
+		"Beta"
 	],
 	"Billed monthly": [
 		"Faktureras månadsvis"
@@ -215,6 +272,21 @@
 	"Blueprints, backups, and WordPress exports": [
 		"Blueprints, säkerhetskopior och WordPress-exporter"
 	],
+	"Branch from a completed turn": [
+		"Förgrena från en slutförd vända"
+	],
+	"Branch in new chat": [
+		"Förgrena i ny chatt"
+	],
+	"Branched conversation · using the same site": [
+		"Förgrenad konversation · använder samma webbplats"
+	],
+	"Branched from": [
+		"Förgrenad från"
+	],
+	"Branched from chat %s": [
+		"Förgrenad från chatt %s"
+	],
 	"Browse Blueprints": [
 		"Bläddra bland blueprints"
 	],
@@ -223,6 +295,9 @@
 	],
 	"Can’t see screenshots": [
 		"Kan inte se skärmbilder"
+	],
+	"Change defaults…": [
+		"Ändra standardinställningar…"
 	],
 	"Changes on %s will be replaced with your local files and database.": [
 		"Ändringar på %s ersätts med dina lokala filer och din databas."
@@ -260,6 +335,9 @@
 	"Checking access…": [
 		"Kontrollerar åtkomst …"
 	],
+	"Checking the host": [
+		"Kontrollerar värden"
+	],
 	"Checking whether you can pull from this preview…": [
 		"Kontrollerar om du kan hämta från den här förhandsgranskningen …"
 	],
@@ -272,6 +350,9 @@
 	"Choose a folder containing an existing WordPress site.": [
 		"Välj en mapp som innehåller en befintlig WordPress-webbplats."
 	],
+	"Choose a host": [
+		"Välj en värd"
+	],
 	"Choose a plan to make it live: %s": [
 		"Välj ett paket för att göra den live: %s"
 	],
@@ -283,6 +364,9 @@
 	],
 	"Choose a site source": [
 		"Välj en webbplatskälla"
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"Välj en webbplats med `--remote-site %s:<site>`."
 	],
 	"Choose a topic": [
 		"Välj ett ämne"
@@ -311,6 +395,9 @@
 	"Claude subscription token": [
 		"Token för Claude-abonnemang"
 	],
+	"Clear reply": [
+		"Rensa svar"
+	],
 	"Click anything on the page to leave a note": [
 		"Klicka på valfritt element på sidan för att lämna en anteckning"
 	],
@@ -320,14 +407,18 @@
 	"Close all tabs": [
 		"Stäng alla flikar"
 	],
+	"Close other tab": [
+		"Stäng annan flik",
+		"Stäng andra flikar"
+	],
 	"Close tab": [
 		"Stäng flik"
 	],
-	"Close tabs to the right": [
-		"Stäng flikar till höger"
-	],
 	"Color picker": [
 		"Färgväljare"
+	],
+	"Command:": [
+		"Kommando:"
 	],
 	"Connect %s first.": [
 		"Anslut %s först."
@@ -344,11 +435,11 @@
 	"Connect a provider to see your existing sites.": [
 		"Anslut en leverantör för att se dina befintliga webbplatser."
 	],
+	"Connect a site": [
+		"Anslut en webbplats"
+	],
 	"Connect to %s": [
 		"Anslut till %s"
-	],
-	"Connect to Spacefast": [
-		"Anslut till Spacefast"
 	],
 	"Connect to an existing site": [
 		"Anslut till en befintlig webbplats"
@@ -359,14 +450,23 @@
 	"Connect to share previews": [
 		"Anslut för att dela förhandsgranskningar"
 	],
+	"Connecting": [
+		"Ansluter"
+	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"Om du ansluter en befintlig webbplats kopplas ditt nuvarande mål från WordPress Studio. Dess innehåll ändras inte."
 	],
 	"Connecting to WordPress.com": [
 		"Ansluter till WordPress.com"
 	],
+	"Connecting to the %s site…": [
+		"Ansluter till %s-webbplatsen…"
+	],
 	"Continue on %s": [
 		"Fortsätt på %s"
+	],
+	"Continue to %s": [
+		"Fortsätt till %s"
 	],
 	"Continue with GitHub": [
 		"Fortsätt med GitHub"
@@ -380,14 +480,20 @@
 	"Could not check Spacefast team access": [
 		"Det gick inte att kontrollera teamåtkomsten på Spacefast"
 	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Det gick inte att ansluta till %1$s via SSH: %2$s"
+	],
 	"Could not connect to WordPress.com": [
 		"Det gick inte att ansluta till WordPress.com"
+	],
+	"Could not connect to the %s site": [
+		"Det gick inte att ansluta till %s-webbplatsen"
 	],
 	"Could not load %s sites.": [
 		"Det gick inte att läsa in %s-webbplatser."
 	],
-	"Could not open Spacefast": [
-		"Det gick inte att öppna Spacefast"
+	"Could not open %s": [
+		"Det gick inte att öppna %s"
 	],
 	"Could not open the new preview. Please try again.": [
 		"Det gick inte att öppna den nya förhandsgranskningen. Försök igen."
@@ -401,11 +507,17 @@
 	"Could not reach Anthropic to verify the credential.": [
 		"Det gick inte att nå Anthropic för att verifiera autentiseringsuppgifterna."
 	],
+	"Could not read the WordPress site in %s.": [
+		"Det gick inte att läsa WordPress-webbplatsen i %s."
+	],
 	"Could not read the table prefix from wp-config.php": [
 		"Det gick inte att läsa tabellprefixet från wp-config.php"
 	],
 	"Could not read your settings": [
 		"Det gick inte att läsa dina inställningar"
+	],
+	"Could not search chats.": [
+		"Det gick inte att söka i chattar."
 	],
 	"Could not update the admin bar setting. Please try again.": [
 		"Det gick inte att uppdatera inställningen för adminfältet. Försök igen."
@@ -470,6 +582,12 @@
 	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
 		"Skapa en nyckel i dina [OpenRouter-inställningar](https://openrouter.ai/settings/keys) och klistra sedan in den nedan."
 	],
+	"Create in chat instead": [
+		"Skapa i chatten istället"
+	],
+	"Create skill": [
+		"Skapa färdighet"
+	],
 	"Create user": [
 		"Skapa användare"
 	],
@@ -527,11 +645,23 @@
 	"Delete sites you no longer need to free up space.": [
 		"Ta bort webbplatser du inte längre behöver för att frigöra utrymme."
 	],
+	"Delete skill": [
+		"Ta bort färdighet"
+	],
 	"Delete theme": [
 		"Ta bort tema"
 	],
 	"Delete user": [
 		"Ta bort användare"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"Ta bort ”%1$s” från %2$s?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"Ta bort ”%s” från alla webbplatser och från ~/.agents/skills, där dina andra agenter använder den?"
+	],
+	"Delete “%s” from all sites?": [
+		"Ta bort ”%s” från alla webbplatser?"
 	],
 	"Describe the change": [
 		"Beskriv ändringen"
@@ -554,6 +684,9 @@
 	"Download update": [
 		"Ladda ner uppdatering"
 	],
+	"Downloading site…": [
+		"Laddar ner webbplats…"
+	],
 	"Drop to add site": [
 		"Släpp för att lägga till webbplats"
 	],
@@ -575,8 +708,26 @@
 	"Enter a folder name other than “.” or “..”.": [
 		"Ange ett annat mappnamn än ”.” eller ”..”."
 	],
+	"Enter a host from your SSH config, or user@server.": [
+		"Ange en värd från din SSH-konfiguration, eller user@server."
+	],
+	"Enter a port number.": [
+		"Ange ett portnummer."
+	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"Ange en token från claude setup-token, inte en API-nyckel."
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Ange kommandot som kör PHP, till exempel php eller /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Ange mappen som WordPress ligger i, till exempel /var/www/html."
+	],
+	"Enter the path to a private key file.": [
+		"Ange sökvägen till en privat nyckelfil."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Ange användare och server, till exempel deploy@example.com."
 	],
 	"Esc": [
 		"Esc"
@@ -611,6 +762,9 @@
 	"Failed to create the Space": [
 		"Det gick inte att skapa Space"
 	],
+	"Failed to download the site": [
+		"Det gick inte att ladda ner webbplatsen"
+	],
 	"Failed to find existing preview site in config": [
 		"Det gick inte att hitta en befintlig förhandsgranskningswebbplats i konfigurationen"
 	],
@@ -619,6 +773,9 @@
 	],
 	"Failed to load your Spacefast Spaces": [
 		"Det gick inte att läsa in dina Spacefast Spaces"
+	],
+	"Failed to load your Spacefast teams": [
+		"Det gick inte att läsa in dina Spacefast-team"
 	],
 	"Failed to publish to Spacefast": [
 		"Det gick inte att publicera till Spacefast"
@@ -635,6 +792,9 @@
 	"Feedback type": [
 		"Typ av feedback"
 	],
+	"Files": [
+		"Filer"
+	],
 	"Files could not be loaded.": [
 		"Det gick inte att läsa in filerna."
 	],
@@ -643,6 +803,9 @@
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"Slutför köpet i WordPress.com-fliken och kom sedan tillbaka hit. Din arbetsyta konfigureras så snart ditt paket är aktivt."
+	],
+	"Finish queued messages before branching.": [
+		"Slutför köade meddelanden innan du förgrenar."
 	],
 	"Finish signing in to %s in your browser.": [
 		"Slutför inloggningen på %s i din webbläsare."
@@ -668,6 +831,9 @@
 	"GitHub sign-in was declined.": [
 		"Inloggningen med GitHub nekades."
 	],
+	"Give the skill a name with letters or numbers.": [
+		"Ge färdigheten ett namn med bokstäver eller siffror."
+	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google avvisade den här API-nyckeln. Kontrollera nyckeln och försök igen."
 	],
@@ -683,6 +849,9 @@
 	"Grok sign-in was declined.": [
 		"Inloggningen med Grok nekades."
 	],
+	"Hide chat": [
+		"Dölj chatt"
+	],
 	"Hide chat when starting sites": [
 		"Dölj chatten när webbplatser startas"
 	],
@@ -691,6 +860,9 @@
 	],
 	"High": [
 		"Hög"
+	],
+	"Host": [
+		"Värd"
 	],
 	"Hosting providers": [
 		"Webbhotell"
@@ -706,6 +878,9 @@
 	],
 	"How to connect": [
 		"Så ansluter du"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"Hur PHP körs på servern när det inte är php."
 	],
 	"Hue": [
 		"Nyans"
@@ -767,14 +942,26 @@
 	"Launch on %s": [
 		"Lansera på %s"
 	],
-	"Learn about Spacefast": [
-		"Läs om Spacefast"
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"Utforma ett säsongsinlägg för lookbook med gallerimönstret."
+	],
+	"Learn about %s": [
+		"Läs mer om %s"
 	],
 	"Learn more at <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>.": [
 		"Läs mer på <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>."
 	],
+	"Leave empty for 22.": [
+		"Lämna tomt för 22."
+	],
 	"Liberate": [
 		"Befria"
+	],
+	"Lightweight": [
+		"Lättvikt"
+	],
+	"Linked from ~/.agents/skills": [
+		"Länkad från ~/.agents/skills"
 	],
 	"List": [
 		"Lista"
@@ -823,6 +1010,9 @@
 	],
 	"Log in to WordPress.com to sync sites.": [
 		"Logga in på WordPress.com för att synkronisera webbplatser."
+	],
+	"Lookbook post": [
+		"Lookbook-inlägg"
 	],
 	"Low": [
 		"Låg"
@@ -908,14 +1098,26 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
+	"More chat actions": [
+		"Fler chattåtgärder"
+	],
+	"More matches found. Refine your search to see them.": [
+		"Fler träffar hittades. Förfina din sökning för att se dem."
+	],
 	"More room and more AI, for building every day.": [
 		"Mer utrymme och mer AI, för att bygga varje dag."
 	],
 	"New WordPress Studio Site": [
 		"Ny WordPress Studio-webbplats"
 	],
+	"New skill": [
+		"Ny färdighet"
+	],
 	"New tab": [
 		"Ny flik"
+	],
+	"No completed turns to branch from yet.": [
+		"Det finns inga slutförda vändor att förgrena från ännu."
 	],
 	"No files are available to choose.": [
 		"Det finns inga filer att välja."
@@ -938,6 +1140,18 @@
 	"No recipient": [
 		"Ingen mottagare"
 	],
+	"No skills for all sites yet": [
+		"Inga färdigheter för alla webbplatser ännu"
+	],
+	"No skills found": [
+		"Inga färdigheter hittades"
+	],
+	"No skills found on this computer": [
+		"Inga färdigheter hittades på den här datorn"
+	],
+	"No skills on this site yet": [
+		"Inga färdigheter på den här webbplatsen ännu"
+	],
 	"Off": [
 		"Av"
 	],
@@ -959,6 +1173,12 @@
 	"Open Spacefast": [
 		"Öppna Spacefast"
 	],
+	"Open link in browser": [
+		"Öppna länk i webbläsare"
+	],
+	"Open link in new tab": [
+		"Öppna länk i ny flik"
+	],
 	"Open on GitHub": [
 		"Öppna på GitHub"
 	],
@@ -967,6 +1187,9 @@
 	],
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Öppna WordPress Studio-appen för att lägga till en befintlig WordPress-mapp."
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"Öppna inloggningssidan i din webbläsare. Kontrollera att koderna stämmer överens och godkänn sedan anslutningen."
 	],
 	"OpenAI API key": [
 		"API-nyckel för OpenAI"
@@ -1001,8 +1224,17 @@
 	"Opening %s": [
 		"Öppnar %s"
 	],
+	"Original chat": [
+		"Ursprunglig chatt"
+	],
 	"Other files": [
 		"Andra filer"
+	],
+	"PHP command": [
+		"PHP-kommando"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"PHP hittades inte på %s. Installera det eller ange kommandot som kör det när du ansluter webbplatsen."
 	],
 	"Paid plan": [
 		"Betalpaket"
@@ -1022,6 +1254,9 @@
 	"Pick at least one model your server offers.": [
 		"Välj minst en modell som din server erbjuder."
 	],
+	"Pick at least one model.": [
+		"Välj minst en modell."
+	],
 	"Pick design": [
 		"Välj design"
 	],
@@ -1037,8 +1272,17 @@
 	"Point to something you’d like to change.": [
 		"Peka på något du vill ändra."
 	],
+	"Port": [
+		"Port"
+	],
 	"Posts, pages, and settings": [
 		"Inlägg, sidor och inställningar"
+	],
+	"Powerful": [
+		"Kraftfull"
+	],
+	"Preparing sign-in…": [
+		"Förbereder inloggning…"
 	],
 	"Preview creation is temporarily unavailable for your account.": [
 		"Det går tillfälligt inte att skapa förhandsgranskningar för ditt konto."
@@ -1061,6 +1305,9 @@
 	"Preview link ready": [
 		"Förhandsgranskningslänken är klar"
 	],
+	"Preview of %s": [
+		"Förhandsgranskning av %s"
+	],
 	"Preview sites are temporary. Updating your preview resets the expiration date.": [
 		"Förhandsgranskningswebbplatser är tillfälliga. När du uppdaterar din förhandsgranskning återställs utgångsdatumet."
 	],
@@ -1081,6 +1328,9 @@
 	],
 	"Publish options could not be loaded.": [
 		"Det gick inte att läsa in publiceringsalternativen."
+	],
+	"Publish over SSH": [
+		"Publicera via SSH"
 	],
 	"Publish somewhere else": [
 		"Publicera någon annanstans"
@@ -1142,6 +1392,12 @@
 	"Push site": [
 		"Överför webbplats"
 	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"Överför till och hämta från en WordPress-webbplats på valfri server som du når via SSH med en nyckel och som kör PHP. Studio använder din SSH-konfiguration och lagrar aldrig något lösenord."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"Överför till och hämta från en WordPress-webbplats på valfri server som du når via SSH."
+	],
 	"Read": [
 		"Läs"
 	],
@@ -1169,17 +1425,26 @@
 	"Remote environment: %s": [
 		"Fjärrmiljö: %s"
 	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"URL eller ID för fjärrwebbplats, eller `<provider>[:<site>]` för en webbplats hos en annan leverantör, till exempel `spacefast` för att publicera en statisk kopia till Spacefast, eller `ssh:<user@host:/path>` för en WordPress-webbplats på en server du når via SSH"
+	],
 	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
 		"Ta bort %s från WordPress Studio? Den publicerade webbplatsen och din lokala WordPress ändras inte."
 	],
 	"Remove Blueprint": [
 		"Ta bort blueprint"
 	],
+	"Remove reply": [
+		"Ta bort svar"
+	],
 	"Renew": [
 		"Förnya"
 	],
 	"Renew your plan": [
 		"Förnya ditt paket"
+	],
+	"Reopen sign-in page": [
+		"Öppna inloggningssidan igen"
 	],
 	"Replace local site": [
 		"Ersätt lokal webbplats"
@@ -1199,11 +1464,26 @@
 	"Replace the contents of a non-empty output directory": [
 		"Ersätt innehållet i en utdatakatalog som inte är tom"
 	],
+	"Reply": [
+		"Svara"
+	],
+	"Reply to a message": [
+		"Svara på ett meddelande"
+	],
+	"Reply to an earlier message": [
+		"Svara på ett tidigare meddelande"
+	],
+	"Replying to: %s": [
+		"Svarar på: %s"
+	],
 	"Report an issue on GitHub": [
 		"Rapportera ett problem på GitHub"
 	],
 	"Request a feature or report a bug.": [
 		"Föreslå en funktion eller rapportera en bugg."
+	],
+	"Requires internet connection.": [
+		"Kräver internetanslutning."
 	],
 	"Reset folder name to match site name": [
 		"Återställ mappnamnet så att det matchar webbplatsnamnet"
@@ -1250,14 +1530,35 @@
 	"SEO audit": [
 		"SEO-granskning"
 	],
+	"SSH key": [
+		"SSH-nyckel"
+	],
 	"Saturation and brightness": [
 		"Mättnad och ljusstyrka"
 	],
 	"Save annotation (Enter)": [
 		"Spara anteckning (Enter)"
 	],
+	"Save changes": [
+		"Spara ändringar"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"Sparad i mappen för %s. Den fungerar endast på den här webbplatsen."
+	],
+	"Saving the %s connection…": [
+		"Sparar %s-anslutningen…"
+	],
+	"Say when agents should use the skill.": [
+		"Ange när agenter ska använda färdigheten."
+	],
 	"Search models": [
 		"Sök modeller"
+	],
+	"Search skills": [
+		"Sök färdigheter"
+	],
+	"Searching chats…": [
+		"Söker i chattar…"
 	],
 	"Select at least one file or folder.": [
 		"Välj minst en fil eller mapp."
@@ -1271,6 +1572,9 @@
 	"Send %d annotation": [
 		"Skicka %d anteckning",
 		"Skicka %d anteckningar"
+	],
+	"Server": [
+		"Server"
 	],
 	"Server address": [
 		"Serveradress"
@@ -1287,6 +1591,9 @@
 	"Setting up your workspace…": [
 		"Konfigurerar din arbetsyta …"
 	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"Konfigurationen slutfördes inte. Den lokala webbplatsen och %s-anslutningen behölls"
+	],
 	"Share a preview or publish your site": [
 		"Dela en förhandsgranskning eller publicera din webbplats"
 	],
@@ -1299,11 +1606,17 @@
 	"Show chat when starting sites": [
 		"Visa chatten när webbplatser startas"
 	],
+	"Show in site": [
+		"Visa på webbplats"
+	],
 	"Show whether a preview site or its local site changed since they were synced": [
 		"Visa om en förhandsgranskningswebbplats eller dess lokala webbplats har ändrats sedan de synkroniserades"
 	],
 	"Sign in at %s": [
 		"Logga in på %s"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"Logga in på ChatGPT i din webbläsare och återgå sedan till Studio."
 	],
 	"Sign in to create a preview link.": [
 		"Logga in för att skapa en förhandsgranskningslänk."
@@ -1343,6 +1656,33 @@
 	],
 	"Site sources": [
 		"Webbplatskällor"
+	],
+	"Site start cancelled": [
+		"Start av webbplats avbruten"
+	],
+	"Skill": [
+		"Färdighet"
+	],
+	"Skills for all sites": [
+		"Färdigheter för alla webbplatser"
+	],
+	"Skills for this site": [
+		"Färdigheter för den här webbplatsen"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"Färdigheter i ~/.agents/skills, mappen som dina andra agenter använder. Aktivera en för att lägga till den i Studio."
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"Färdigheter sparade i mappen för %s. De fungerar endast på den här webbplatsen."
+	],
+	"Skills that work on every site.": [
+		"Färdigheter som fungerar på varje webbplats."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"Färdigheter som fungerar på varje webbplats. Agenter läser in en färdighet när en begäran matchar dess beskrivning eller när du skriver dess kommando."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Färdigheter som dina andra agenter sparar i ~/.agents/skills visas här."
 	],
 	"Some destinations could not be loaded": [
 		"Vissa mål kunde inte läsas in"
@@ -1392,17 +1732,50 @@
 	"Stop annotating. Your notes will be kept.": [
 		"Sluta anteckna. Dina anteckningar sparas."
 	],
+	"Studio": [
+		"Studio"
+	],
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
 	"Studio Code sets how much %s thinks.": [
 		"Studio Code bestämmer hur mycket %s tänker."
 	],
+	"Studio already has a skill named “%s”.": [
+		"Studio har redan en färdighet med namnet ”%s”."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio kan inte överföra till eller hämta från ett multisite-nätverk ännu."
+	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
 		"Studio kan inte köra dina webbplatser eftersom en av dess filer har tagits bort, ofta av ett antivirusprogram. Installera om WordPress Studio för att återställa den. Om det händer igen, tillåt WordPress Studio i inställningarna för ditt antivirusprogram."
 	],
 	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
 		"Studio kan inte avgöra om någon har redigerat %s. Om du uppdaterar förhandsgranskningen ersätts den med din lokala webbplats."
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio kontrollerar värden och sparar den sedan i din SSH-konfiguration, så att den fungerar från din terminal också."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio vet inte hur den här webbplatsen ska nås. Anslut den igen."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio har en egen färdighet med namnet ”%s”. Använd ett annat namn."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio tappade spåret av uppdateringen till %s, men uppdateringen kanske fortfarande körs. Kontrollera live-webbplatsen innan du överför igen."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio behöver OpenSSH-klienten. Lägg till den i Inställningar → System → Valfria funktioner och försök igen."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio behöver ssh-kommandot. Installera en OpenSSH-klient och försök igen."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio överför en webbplats via SSH som ett arkiv."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio kör WP-CLI på servern med PHP, men %2$s har inget %1$s-kommando. Installera PHP där eller ange kommandot som kör det när du ansluter webbplatsen."
 	],
 	"Supported files: %s.": [
 		"Filer som stöds: %s."
@@ -1416,6 +1789,9 @@
 	"Taxonomist": [
 		"Taxonom"
 	],
+	"Teach agents a task to do the same way each time.": [
+		"Lär agenter en uppgift som ska utföras på samma sätt varje gång."
+	],
 	"Team": [
 		"Team"
 	],
@@ -1425,8 +1801,17 @@
 	"The Grok sign-in expired. Try again.": [
 		"Inloggningen med Grok har gått ut. Försök igen."
 	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"SSH-värdnyckeln för %1$s har ändrats. Om servern har konfigurerats om tar du bort den gamla nyckeln med `ssh-keygen -R '%1$s'` och ansluter sedan webbplatsen igen."
+	],
+	"The SSH user and server.": [
+		"SSH-användaren och servern."
+	],
 	"The Spacefast sign-in expired. Try again.": [
 		"Inloggningen på Spacefast har gått ut. Försök igen."
+	],
+	"The command on the server failed.": [
+		"Kommandot på servern misslyckades."
 	],
 	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
 		"Kontexten som %s körs med är för liten för Studio Code. Öka kontextlängden i din servers inställningar."
@@ -1437,8 +1822,20 @@
 	"The default browser for your sites.": [
 		"Standardwebbläsaren för dina webbplatser."
 	],
+	"The description is too long.": [
+		"Beskrivningen är för lång."
+	],
+	"The folder with wp-config.php on the server.": [
+		"Mappen med wp-config.php på servern."
+	],
 	"The full WordPress, with a domain.": [
 		"Hela WordPress, med en domän."
+	],
+	"The instructions are too long.": [
+		"Instruktionerna är för långa."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"Live-webbplatsen synkroniseras med sin staging-webbplats. Vänta tills det är klart och försök igen."
 	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"Den lokala servern på %s svarar inte. Starta den och skicka sedan ditt meddelande igen."
@@ -1448,6 +1845,12 @@
 	],
 	"The local server refused the API key. Check the key, and connect again.": [
 		"Den lokala servern avvisade API-nyckeln. Kontrollera nyckeln och anslut igen."
+	],
+	"The name is too long.": [
+		"Namnet är för långt."
+	],
+	"The name, the description and the instructions.": [
+		"Namnet, beskrivningen och instruktionerna."
 	],
 	"The output directory %s is not empty.": [
 		"Utdatakatalogen %s är inte tom."
@@ -1482,6 +1885,9 @@
 	"Then add this configuration to your app.": [
 		"Lägg sedan till den här konfigurationen i din app."
 	],
+	"There’s no SSH key at %s.": [
+		"Det finns ingen SSH-nyckel på %s."
+	],
 	"Thinking: %s": [
 		"Tänkande: %s"
 	],
@@ -1503,6 +1909,9 @@
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
 		"Det här Grok-kontot har inga krediter kvar. Lägg till krediter eller skaffa SuperGrok på grok.com."
 	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Den här datorn känner inte till SSH-värdnyckeln för %s ännu. Anslut webbplatsen igen."
+	],
 	"This destination cannot create a site from this panel yet.": [
 		"Det här målet kan inte skapa en webbplats från den här panelen än."
 	],
@@ -1521,11 +1930,17 @@
 	"This provider doesn’t make previews.": [
 		"Den här leverantören gör inga förhandsgranskningar."
 	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"Detta tar bort färdighetens mapp och alla dess filer. Detta går inte att ångra."
+	],
 	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
 		"Det här ersätter de valda delarna av din lokala webbplats med det som finns på %s. Alla lokala ändringar i de delarna går förlorade."
 	],
 	"This replaces your local site with the preview. Any local changes will be lost.": [
 		"Det här ersätter din lokala webbplats med förhandsgranskningen. Alla lokala ändringar går förlorade."
+	],
+	"This sign-in is no longer active.": [
+		"Den här inloggningen är inte längre aktiv."
 	],
 	"This site isn't one of your WordPress.com or Pressable sites.": [
 		"Den här webbplatsen är inte en av dina WordPress.com- eller Pressable-webbplatser."
@@ -1545,11 +1960,17 @@
 	"Try again to see where this WordPress is already connected.": [
 		"Försök igen för att se var den här WordPress redan är ansluten."
 	],
+	"Try another search.": [
+		"Prova en annan sökning."
+	],
 	"Try downloading the update again.": [
 		"Försök ladda ner uppdateringen igen."
 	],
 	"Twice the CPU for faster builds": [
 		"Dubbelt så mycket CPU för snabbare byggen"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"URL eller WordPress.com-ID för den fjärrwebbplats som ska hämtas från, eller `ssh:<address>` för en webbplats på en server du når via SSH"
 	],
 	"Unable to open this folder.": [
 		"Det gick inte att öppna den här mappen."
@@ -1644,6 +2065,9 @@
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"Använd en API-nyckel för Anthropic eller en token för ett Claude-abonnemang."
 	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Använd bokstäver, siffror, punkter, bindestreck och understreck."
+	],
 	"Use models from many labs with your OpenRouter credits.": [
 		"Använd modeller från många AI-labb med dina OpenRouter-krediter."
 	],
@@ -1664,6 +2088,9 @@
 	],
 	"Validate blocks": [
 		"Validera block"
+	],
+	"Versatile": [
+		"Mångsidig"
 	],
 	"View backups": [
 		"Visa säkerhetskopior"
@@ -1689,11 +2116,23 @@
 	"Waiting for %s": [
 		"Väntar i %s"
 	],
+	"Waiting for another update to the live site to finish…": [
+		"Väntar på att en annan uppdatering av live-webbplatsen ska slutföras…"
+	],
 	"What to replace": [
 		"Vad som ska ersättas"
 	],
 	"What would you like to open?": [
 		"Vad vill du öppna?"
+	],
+	"When should agents use it?": [
+		"När ska agenter använda den?"
+	],
+	"Where skills are kept": [
+		"Var färdigheter lagras"
+	],
+	"Where the site is hosted": [
+		"Var webbplatsen driftas"
 	],
 	"Where your server listens, as it prints it when it starts.": [
 		"Där din server lyssnar, som den skriver ut när den startar."
@@ -1728,8 +2167,14 @@
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio återställer den här säkerhetskopian till en tom mapp."
 	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"WordPress Studios kopia av WP-CLI saknas. Installera WordPress Studio igen."
+	],
 	"WordPress export": [
 		"WordPress-export"
+	],
+	"WordPress folder": [
+		"WordPress-mapp"
 	],
 	"WordPress set up": [
 		"WordPress har konfigurerats"
@@ -1746,11 +2191,23 @@
 	"Worked for %s": [
 		"Arbetade i %s"
 	],
+	"Works on every site.": [
+		"Fungerar på varje webbplats."
+	],
 	"Write": [
 		"Skriv"
 	],
+	"Write the instructions the agent must follow.": [
+		"Skriv instruktionerna som agenten ska följa."
+	],
+	"Write the steps the agent must follow.": [
+		"Skriv stegen som agenten ska följa."
+	],
 	"Yearly, save 20%": [
 		"Årsvis, spara 20 %"
+	],
+	"You": [
+		"Du"
 	],
 	"You need administrator access to publish or pull changes.": [
 		"Du behöver administratörsåtkomst för att publicera eller hämta ändringar."
@@ -1784,6 +2241,9 @@
 	],
 	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
 		"Dina OpenRouter-krediter tog slut, eller så har den här nyckeln nått sin kreditgräns. Lägg till krediter på openrouter.ai."
+	],
+	"Your SSH config already has a host named %s.": [
+		"Din SSH-konfiguration har redan en värd med namnet %s."
 	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"Din Spacefast-inloggning fungerar inte längre. Anslut Spacefast igen."

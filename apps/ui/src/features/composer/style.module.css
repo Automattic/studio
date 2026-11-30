@@ -11,12 +11,6 @@
 	height: auto;
 }
 
-.shell:has( .input:focus-visible ):not( :has( [aria-invalid='true'] ) ) {
-	border-color: var( --ring );
-	outline: var( --focus-border-width ) solid var( --ring );
-	outline-offset: calc( -1 * var( --input-group-border-width ) );
-}
-
 .fileInput {
 	display: none;
 }
@@ -33,10 +27,6 @@
 	padding: var( --composer-input-inset );
 	padding-block-end: var( --space-2_5 );
 	overflow-y: auto;
-}
-
-.inputShimmering::placeholder {
-	color: transparent;
 }
 
 .placeholder {
@@ -121,4 +111,66 @@
 	opacity: 1;
 	transform: none;
 	pointer-events: auto;
+}
+
+.skillEditor {
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+.skillEditor :global( .cm-editor.cm-focused ) {
+	outline: none;
+}
+.skillEditor :global( .cm-scroller ) {
+	font: inherit;
+	max-height: calc( 6lh + 24px );
+	overflow-y: auto;
+}
+.skillEditor :global( .cm-content ) {
+	min-width: 0;
+	padding: var( --composer-input-inset );
+	padding-block-end: var( --space-2_5 );
+	caret-color: var( --foreground );
+}
+.skillEditor :global( .cm-line ) {
+	padding: 0;
+}
+.shell:has( .skillEditor :focus-visible ):not( :has( [aria-invalid='true'] ) ) {
+	border-color: var( --ring );
+	outline: var( --focus-border-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --input-group-border-width ) );
+}
+.skillLabel {
+	display: inline-flex;
+	max-width: 100%;
+	align-items: baseline;
+	gap: var( --space-1 );
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var( --accent-text );
+	font: inherit;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.skillLabel svg {
+	width: 1em;
+	height: 1em;
+	align-self: center;
+	flex-shrink: 0;
+}
+.skillLabel:hover {
+	color: var( --accent-text-hover );
+	text-decoration: underline;
+}
+.skillLabel:focus-visible {
+	outline: var( --focus-border-width ) solid var( --ring );
+	border-radius: var( --radius-xs );
+}
+.skillDetails {
+	padding: var( --space-3 );
+	width: max-content;
+	max-width: min( 22rem, var( --available-width ) );
+	max-height: var( --available-height );
+	overflow: auto;
+	overflow-wrap: anywhere;
 }

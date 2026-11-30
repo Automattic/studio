@@ -49,28 +49,26 @@ export interface SlashCommandMatches {
 	matches: SkillSlashCommand[];
 }
 
-/**
- * Decides whether the slash-command popup is open and which commands match.
- * Opens when the draft ends with a `/` token at the start or after whitespace
- * (`path/to` doesn't trigger it); the text after the `/` is matched as a
- * case-insensitive substring of command names and descriptions.
- */
+// A trailing slash token searches commands and skills. A dollar token searches only skills.
 export function getSlashCommandMatches(
 	value: string,
 	previewPrompt: string | null | undefined,
-	composerCommands: SkillSlashCommand[] = []
+	composerCommands: SkillSlashCommand[] = [],
+	skills: SkillSlashCommand[] = getAiSkillCommands()
 ): SlashCommandMatches {
 	if ( previewPrompt ) {
 		return { open: false, matches: [] };
 	}
-	const match = /(?:^|\s)\/([\w-]*)$/.exec( value );
+	const match = /(?:^|\s)([/$])([\w-]*)$/.exec( value );
 	if ( ! match ) {
 		return { open: false, matches: [] };
 	}
-	const query = match[ 1 ].toLowerCase();
-	const matches = [ ...composerCommands, ...getAiSkillCommands() ].filter(
+	const query = match[ 2 ].toLowerCase();
+	const candidates = match[ 1 ] === '$' ? skills : [ ...composerCommands, ...skills ];
+	const matches = candidates.filter(
 		( command ) =>
 			command.name.toLowerCase().includes( query ) ||
+			command.displayName?.toLowerCase().includes( query ) ||
 			command.description.toLowerCase().includes( query )
 	);
 	if ( matches.length === 0 ) {

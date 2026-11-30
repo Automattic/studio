@@ -219,8 +219,11 @@ describe.each( watchModes )( 'watchPhpChanges ($name)', ( { name, platform } ) =
 		fs.rmSync( linkedTarget, { recursive: true, force: true } );
 	} );
 
+	// Counts only changes made once the watcher has settled: macOS's FSEvents can report the files
+	// `beforeEach` wrote just before watching started.
 	async function startWatching( onChange: () => void ) {
-		const watcher = await watchPhpChanges( dir, onChange, platform );
+		let settled = false;
+		const watcher = await watchPhpChanges( dir, () => settled && onChange(), platform );
 		if ( name === 'polling' ) {
 			// chokidar's initial scan isn't awaited; wait for it so writes below are seen as changes.
 			await vi.waitFor( () => expect( activeHandleNames() ).toContain( 'StatWatcher' ), {
@@ -229,8 +232,9 @@ describe.each( watchModes )( 'watchPhpChanges ($name)', ( { name, platform } ) =
 			} );
 			await new Promise( ( resolve ) => setTimeout( resolve, 500 ) );
 		} else {
-			await new Promise( ( resolve ) => setTimeout( resolve, 300 ) );
+			await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
 		}
+		settled = true;
 		return watcher;
 	}
 

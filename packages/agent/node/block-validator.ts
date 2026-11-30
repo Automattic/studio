@@ -83,10 +83,10 @@ async function describeEditorPage( page: Page ): Promise< string > {
 }
 
 async function loadEditorPage( siteUrl: string ): Promise< Page > {
-	const page = await openPage( {
-		url: `${ siteUrl.replace( /\/+$/, '' ) }/wp-admin/post-new.php`,
-		signIn: true,
-	} );
+	const page = await openPage(
+		{ url: `${ siteUrl.replace( /\/+$/, '' ) }/wp-admin/post-new.php`, signIn: true },
+		{ siteCertificate: true }
+	);
 	try {
 		await page.waitForFunction( blocksRegistered, undefined, { timeout: EDITOR_LOAD_TIMEOUT_MS } );
 	} catch ( error ) {

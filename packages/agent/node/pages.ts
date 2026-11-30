@@ -19,6 +19,9 @@ export interface PageOptions {
 	waitUntil?: 'networkidle';
 	// Which URLs the page may load, redirects and frames included; see `checkPageUrl`.
 	allowUrl?: ( url: string ) => boolean;
+	// The page is a Studio site's, served with a certificate from Studio's own CA,
+	// which this browser may not trust. Other pages keep certificate checks.
+	siteCertificate?: boolean;
 }
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
@@ -42,7 +45,7 @@ export async function openPage(
 	const page = await browser.newPage( {
 		viewport: options.viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
-		ignoreHTTPSErrors: true,
+		ignoreHTTPSErrors: !! options.siteCertificate,
 	} );
 	try {
 		if ( options.reducedMotion || options.colorScheme ) {
@@ -108,10 +111,13 @@ export function pageStatus( page: Page ): number {
 }
 
 // Fetches a text resource, such as a site's robots.txt, without a page.
-export async function fetchText( url: string ): Promise< { status: number; body: string } > {
+export async function fetchText(
+	url: string,
+	options: Pick< PageOptions, 'siteCertificate' > = {}
+): Promise< { status: number; body: string } > {
 	parseWebUrl( url );
 	const browser = await getSharedBrowser();
-	const context = await browser.newContext( { ignoreHTTPSErrors: true } );
+	const context = await browser.newContext( { ignoreHTTPSErrors: !! options.siteCertificate } );
 	try {
 		const response = await context.request.get( url, {
 			failOnStatusCode: false,

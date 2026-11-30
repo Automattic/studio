@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
-import { checkPageUrl, sitePageUrl } from '@studio/agent/node/page-urls';
+import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/node/page-urls';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	captureScreenshotBuffer,
@@ -137,6 +137,7 @@ export function createTakeScreenshotTool( {
 					url = sitePageUrl( site.url, args.path );
 				}
 				const allowUrl = await checkPageUrl( url, context.host );
+				const siteCertificate = await isStudioSiteUrl( url, context.host );
 				const themeDirectory = args.themeScreenshot && path.resolve( args.themeScreenshot );
 				if ( themeDirectory && ! themeDirectory.startsWith( context.host.sitesRoot + path.sep ) ) {
 					throw new Error(
@@ -162,6 +163,7 @@ export function createTakeScreenshotTool( {
 							colorScheme,
 							forModel: visionEnabled,
 							allowUrl,
+							siteCertificate,
 						} );
 						const screenshotFile = await saveScreenshotFile( context.host, capture.buffer, {
 							viewportType,

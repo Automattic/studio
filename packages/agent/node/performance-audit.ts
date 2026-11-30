@@ -215,7 +215,12 @@ export async function auditPerformance( siteUrl: string, urlPath = '/' ): Promis
 		// captured from the start; admin pages open signed in.
 		const page = await openPage(
 			{ url: targetUrl, signIn: urlPath.startsWith( '/wp-admin' ) },
-			{ viewport: AUDIT_VIEWPORT, initScript: observerSetupScript, waitUntil: 'networkidle' }
+			{
+				viewport: AUDIT_VIEWPORT,
+				initScript: observerSetupScript,
+				waitUntil: 'networkidle',
+				siteCertificate: true,
+			}
 		);
 
 		try {

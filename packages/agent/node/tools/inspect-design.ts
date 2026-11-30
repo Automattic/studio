@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { checkPageUrl } from '@studio/agent/node/page-urls';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { openPage } from '@studio/agent/node/pages';
 import { defineTool, REMOTE_READ } from './define-tool';
 import {
@@ -133,6 +133,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 						viewport: INSPECT_VIEWPORTS[ viewport ],
 						...screenshotPageOptions( args.colorScheme ),
 						allowUrl,
+						siteCertificate: await isStudioSiteUrl( args.url, context.host ),
 					}
 				);
 				await page.evaluate(

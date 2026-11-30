@@ -27,10 +27,10 @@
 		"%1$s und %2$d weitere"
 	],
 	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
-		"%1$s konnte das WordPress Studio-Plugin nicht installieren: %2$s"
+		"%1$s konnte das WordPress-Studio-Plugin nicht installieren: %2$s"
 	],
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
-		"%1$s konnte das WordPress Studio-Plugin nicht aktualisieren: %2$s"
+		"%1$s konnte das WordPress-Studio-Plugin nicht aktualisieren: %2$s"
 	],
 	"%1$s · %2$s context": [
 		"%1$s · %2$s Kontext"
@@ -172,7 +172,7 @@
 		"Erlaube WordPress Studio bei der Anmeldung, dein ChatGPT-Abo zu verwenden."
 	],
 	"An error occurred while updating the WordPress Studio CLI. Please try again.": [
-		"Beim Aktualisieren der WordPress Studio-CLI ist ein Fehler aufgetreten. Bitte versuche es erneut."
+		"Beim Aktualisieren der WordPress-Studio-CLI ist ein Fehler aufgetreten. Bitte versuche es erneut."
 	],
 	"Annotation tools": [
 		"Anmerkungswerkzeuge"
@@ -548,7 +548,7 @@
 		"Erstelle einen Schlüssel in [Google AI Studio](https://aistudio.google.com/apikey) und füge ihn dann unten ein."
 	],
 	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"Erstelle einen Schlüssel im Tab „API keys“ des [Meta Model API-Dashboards](https://dev.meta.ai) und füge ihn dann unten ein."
+		"Erstelle einen Schlüssel im Tab „API keys“ des [Meta-Model-API-Dashboards](https://dev.meta.ai) und füge ihn dann unten ein."
 	],
 	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
 		"Erstelle einen Schlüssel in der [Claude Console](https://platform.claude.com/settings/keys) und füge ihn dann unten ein."
@@ -755,7 +755,7 @@
 		"Blueprint konnte nicht abgerufen werden: HTTP %d"
 	],
 	"Failed to find existing preview site in config": [
-		"Vorhandene Vorschau-Website wurde in der Konfig nicht gefunden"
+		"Vorhandene Vorschau-Website wurde in der Konfiguration nicht gefunden"
 	],
 	"Failed to find the preview site’s launch link": [
 		"Der Link zum Live-Schalten der Vorschau-Website wurde nicht gefunden"
@@ -890,7 +890,7 @@
 		"Plugin installieren"
 	],
 	"Install the WordPress Studio CLI and configure MCP for another app.": [
-		"Installiere die WordPress Studio-CLI und konfiguriere MCP für eine andere App."
+		"Installiere die WordPress-Studio-CLI und konfiguriere MCP für eine andere App."
 	],
 	"Install theme": [
 		"Theme installieren"
@@ -1082,7 +1082,7 @@
 		"Mehr Platz und mehr KI, um jeden Tag zu bauen."
 	],
 	"New WordPress Studio Site": [
-		"Neue WordPress Studio-Website"
+		"Neue WordPress-Studio-Website"
 	],
 	"New site \"%s\"": [
 		"Neue Website „%s“"
@@ -1730,7 +1730,7 @@
 		"Studio kann noch nicht zu einem Multisite-Netzwerk pushen oder von dort pullen."
 	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
-		"Studio kann deine Websites nicht ausführen, weil eine seiner Dateien entfernt wurde, oft durch Antivirensoftware. Installiere WordPress Studio neu, um sie wiederherzustellen. Wenn das erneut passiert, lasse WordPress Studio in den Einstellungen deiner Antivirensoftware zu."
+		"Studio kann deine Websites nicht ausführen, weil eine seiner Dateien entfernt wurde, oft durch Antivirensoftware. Installiere WordPress Studio neu, um sie wiederherzustellen. Wenn das erneut passiert, lass WordPress Studio in den Einstellungen deiner Antivirensoftware zu."
 	],
 	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
 		"Studio kann nicht erkennen, ob jemand %s bearbeitet hat. Beim Aktualisieren der Vorschau wird sie durch deine lokale Website ersetzt."
@@ -2024,10 +2024,10 @@
 		"Die Nutzung wird über dein Anthropic-Konto abgerechnet."
 	],
 	"Usage is billed through your Google AI Studio project.": [
-		"Die Nutzung wird über dein Google AI Studio-Projekt abgerechnet."
+		"Die Nutzung wird über dein Google-AI-Studio-Projekt abgerechnet."
 	],
 	"Usage is billed through your Meta Model API account.": [
-		"Die Nutzung wird über dein Meta Model API-Konto abgerechnet."
+		"Die Nutzung wird über dein Meta-Model-API-Konto abgerechnet."
 	],
 	"Usage is billed through your OpenAI account.": [
 		"Die Nutzung wird über dein OpenAI-Konto abgerechnet."
@@ -2150,7 +2150,7 @@
 		"WordPress Studio ist erreichbar unter:"
 	],
 	"WordPress Studio team": [
-		"WordPress Studio-Team"
+		"WordPress-Studio-Team"
 	],
 	"WordPress Studio will create a local copy of this site in an empty folder.": [
 		"WordPress Studio erstellt eine lokale Kopie dieser Website in einem leeren Ordner."
@@ -2286,7 +2286,7 @@
 		"Deine nicht gespeicherten Änderungen gehen verloren."
 	],
 	"Your workspace runs on a Studio Cloud plan. Checkout opens on WordPress.com, and your workspace is ready about a minute after you pay.": [
-		"Dein Arbeitsbereich läuft mit einem Studio Cloud-Tarif. Der Bezahlvorgang wird auf WordPress.com geöffnet, und dein Arbeitsbereich ist etwa eine Minute nach der Zahlung bereit."
+		"Dein Arbeitsbereich läuft mit einem Studio-Cloud-Tarif. Der Bezahlvorgang wird auf WordPress.com geöffnet, und dein Arbeitsbereich ist etwa eine Minute nach der Zahlung bereit."
 	],
 	"database": [
 		"Datenbank"

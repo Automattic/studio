@@ -549,7 +549,7 @@
 		"在 [Google AI Studio](https://aistudio.google.com/apikey) 中创建密钥，然后粘贴到下方。"
 	],
 	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"在 [Meta Model API 仪表盘](https://dev.meta.ai)的 API keys 标签页中创建密钥，然后粘贴到下方。"
+		"在 [Meta Model API 仪表盘](https://dev.meta.ai)的 API keys 选项卡中创建密钥，然后粘贴到下方。"
 	],
 	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
 		"在 [Claude Console](https://platform.claude.com/settings/keys) 中创建密钥，然后粘贴到下方。"
@@ -774,7 +774,7 @@
 		"拉取前，请先在 WordPress.com 上完成托管功能的激活。"
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
-		"请在 WordPress.com 标签页中完成结账，然后返回此处。套餐激活后，您的工作空间会立即自动完成设置。"
+		"请在 WordPress.com 选项卡中完成结账，然后返回此处。套餐激活后，您的工作空间会立即自动完成设置。"
 	],
 	"Finish queued messages before branching.": [
 		"创建分支前请先完成队列中的消息。"

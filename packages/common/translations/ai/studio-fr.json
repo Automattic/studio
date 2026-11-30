@@ -971,7 +971,7 @@
 		"Vous uniquement"
 	],
 	"Only you and people you invite can view.": [
-		"Seuls vous et les personnes que vous invitez peuvent voir le site."
+		"Seuls vous et les personnes que vous invitez pouvez voir le site."
 	],
 	"Open Config File (dev only)": [
 		"Ouvrir le fichier de configuration (dev uniquement)"
@@ -1256,7 +1256,7 @@
 		"Exécuter une commande WordPress"
 	],
 	"Run this in a terminal, then sign in with your Claude account:": [
-		"Exécutez cette commande dans un terminal, puis connectez-vous avec votre compte Claude :"
+		"Exécutez cette commande dans un terminal, puis connectez-vous avec votre compte Claude :"
 	],
 	"SEO audit": [
 		"Audit SEO"

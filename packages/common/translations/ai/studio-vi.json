@@ -1,9 +1,9 @@
 {
 	"$10 of AI credits every month": [
-		"$10 credit AI mỗi tháng"
+		"$10 tín dụng AI mỗi tháng"
 	],
 	"$30 of AI credits every month": [
-		"$30 credit AI mỗi tháng"
+		"$30 tín dụng AI mỗi tháng"
 	],
 	"%1$d of %2$d site": [
 		"%1$d/%2$d trang web"
@@ -84,10 +84,10 @@
 		"Không thể kéo các trang web %s về."
 	],
 	"%s · Live site": [
-		"%s · Trang web trực tiếp"
+		"%s · Trang web trực tuyến"
 	],
 	"%s · Local changes": [
-		"%s · Thay đổi cục bộ"
+		"%s · Thay đổi trên máy"
 	],
 	"/month": [
 		"/tháng"
@@ -189,7 +189,7 @@
 		"Bất kỳ ai có liên kết"
 	],
 	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
-		"Bất kỳ ai có liên kết sẽ mất quyền truy cập và không thể hoàn tác thao tác này. WordPress cục bộ của bạn sẽ không thay đổi."
+		"Bất kỳ ai có liên kết sẽ mất quyền truy cập và không thể hoàn tác thao tác này. WordPress trên máy của bạn sẽ không thay đổi."
 	],
 	"Archived": [
 		"Đã lưu trữ"
@@ -294,7 +294,7 @@
 		"Thay đổi mặc định…"
 	],
 	"Changes on %s will be replaced with your local files and database.": [
-		"Các thay đổi trên %s sẽ được thay thế bằng tệp và cơ sở dữ liệu cục bộ của bạn."
+		"Các thay đổi trên %s sẽ được thay thế bằng tệp và cơ sở dữ liệu trên máy của bạn."
 	],
 	"Changes published": [
 		"Đã xuất bản các thay đổi"
@@ -330,7 +330,7 @@
 		"Chọn một host"
 	],
 	"Choose a plan to make it live: %s": [
-		"Chọn một gói để đưa trang web lên trực tiếp: %s"
+		"Chọn một gói để đưa trang web lên trực tuyến: %s"
 	],
 	"Choose a provider": [
 		"Chọn nhà cung cấp"
@@ -354,7 +354,7 @@
 		"Chọn các tệp cụ thể"
 	],
 	"Choose which live site this preview shows changes to.": [
-		"Chọn trang web trực tiếp mà bản xem trước này hiển thị các thay đổi."
+		"Chọn trang web trực tuyến mà bản xem trước này hiển thị các thay đổi."
 	],
 	"Choose your plan.": [
 		"Chọn gói của bạn."
@@ -510,7 +510,7 @@
 		"Không thể cập nhật cài đặt thanh quản trị. Vui lòng thử lại."
 	],
 	"Could not update your local site from this preview. Please try again.": [
-		"Không thể cập nhật trang web cục bộ của bạn từ bản xem trước này. Vui lòng thử lại."
+		"Không thể cập nhật trang web trên máy của bạn từ bản xem trước này. Vui lòng thử lại."
 	],
 	"Could not verify the credential with Anthropic.": [
 		"Không thể xác minh thông tin xác thực với Anthropic."
@@ -756,10 +756,10 @@
 		"Không thể xuất trang web tĩnh"
 	],
 	"Failed to find existing preview site in config": [
-		"Không tìm thấy trang web xem trước hiện có trong cấu hình"
+		"Không tìm thấy bản xem trước hiện có trong cấu hình"
 	],
 	"Failed to find the preview site’s launch link": [
-		"Không tìm thấy liên kết ra mắt của trang web xem trước"
+		"Không tìm thấy liên kết ra mắt của bản xem trước"
 	],
 	"Failed to load your %s sites": [
 		"Không thể tải các trang web %s của bạn"
@@ -801,7 +801,7 @@
 		"Không thể tải các tệp."
 	],
 	"Finish activating hosting on WordPress.com before pulling.": [
-		"Hãy hoàn tất kích hoạt lưu trữ trên WordPress.com trước khi kéo."
+		"Hãy hoàn tất kích hoạt hosting trên WordPress.com trước khi kéo."
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"Hoàn tất thanh toán trong tab WordPress.com, sau đó quay lại đây. Không gian làm việc của bạn sẽ tự thiết lập ngay khi gói được kích hoạt."
@@ -966,10 +966,10 @@
 		"Đang tải mô hình…"
 	],
 	"Local and preview changes": [
-		"Thay đổi cục bộ và trên bản xem trước"
+		"Thay đổi trên máy và trên bản xem trước"
 	],
 	"Local changes": [
-		"Thay đổi cục bộ"
+		"Thay đổi trên máy"
 	],
 	"Log in or create account": [
 		"Đăng nhập hoặc tạo tài khoản"
@@ -984,10 +984,10 @@
 		"Maiden Voyage"
 	],
 	"Make a preview site your live site": [
-		"Biến trang web xem trước thành trang web trực tiếp của bạn"
+		"Biến bản xem trước thành trang web trực tuyến của bạn"
 	],
 	"Make it your live site: %s": [
-		"Biến nó thành trang web trực tiếp của bạn: %s"
+		"Biến nó thành trang web trực tuyến của bạn: %s"
 	],
 	"Make sure the codes match in your browser, then approve the connection.": [
 		"Hãy đảm bảo các mã khớp nhau trong trình duyệt, sau đó chấp thuận kết nối."
@@ -1002,7 +1002,7 @@
 		"Quản lý nội dung"
 	],
 	"Manage credits": [
-		"Quản lý credit"
+		"Quản lý tín dụng"
 	],
 	"Manage on Spacefast": [
 		"Quản lý trên Spacefast"
@@ -1248,7 +1248,7 @@
 		"Xem trước %s"
 	],
 	"Preview sites are temporary. Updating your preview resets the expiration date.": [
-		"Trang web xem trước chỉ là tạm thời. Cập nhật bản xem trước sẽ đặt lại ngày hết hạn."
+		"Các bản xem trước chỉ là tạm thời. Cập nhật bản xem trước sẽ đặt lại ngày hết hạn."
 	],
 	"Private sites and preview links": [
 		"Trang web riêng tư và liên kết xem trước"
@@ -1293,16 +1293,16 @@
 		"Cần có gói được hỗ trợ để xuất bản."
 	],
 	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
-		"Xuất bản cơ sở dữ liệu sẽ thay thế các thay đổi đã thực hiện trên trang web trực tiếp, bao gồm cả bình luận hoặc đơn hàng mới."
+		"Xuất bản cơ sở dữ liệu sẽ thay thế các thay đổi đã thực hiện trên trang web trực tuyến, bao gồm cả bình luận hoặc đơn hàng mới."
 	],
 	"Pull from live site…": [
-		"Kéo từ trang web trực tiếp…"
+		"Kéo từ trang web trực tuyến…"
 	],
 	"Pull from preview…": [
 		"Kéo từ bản xem trước…"
 	],
 	"Pull replaces your local copy. Update replaces the preview.": [
-		"Kéo sẽ thay thế bản sao cục bộ của bạn. Cập nhật sẽ thay thế bản xem trước."
+		"Kéo sẽ thay thế bản sao trên máy của bạn. Cập nhật sẽ thay thế bản xem trước."
 	],
 	"Pulling from this preview is unavailable for this account.": [
 		"Tài khoản này không thể kéo từ bản xem trước này."
@@ -1344,7 +1344,7 @@
 		"URL hoặc ID trang web từ xa, hoặc `<provider>[:<site>]` cho trang web trên nhà cung cấp khác, chẳng hạn `spacefast` để xuất bản bản sao tĩnh lên Spacefast, hoặc `ssh:<user@host:/path>` cho trang web WordPress trên máy chủ bạn kết nối qua SSH"
 	],
 	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
-		"Xóa %s khỏi WordPress Studio? Trang web đã xuất bản và WordPress cục bộ của bạn sẽ không thay đổi."
+		"Xóa %s khỏi WordPress Studio? Trang web đã xuất bản và WordPress trên máy của bạn sẽ không thay đổi."
 	],
 	"Remove reply": [
 		"Gỡ trả lời"
@@ -1353,7 +1353,7 @@
 		"Mở lại trang đăng nhập"
 	],
 	"Replace local site": [
-		"Thay thế trang web cục bộ"
+		"Thay thế trang web trên máy"
 	],
 	"Replace preview": [
 		"Thay thế bản xem trước"
@@ -1596,10 +1596,10 @@
 		"Bắt đầu đăng nhập lại."
 	],
 	"Start signing in with Grok again.": [
-		"Hãy bắt đầu đăng nhập bằng Grok lại."
+		"Bắt đầu đăng nhập lại bằng Grok."
 	],
 	"Start signing in with OpenRouter again.": [
-		"Hãy bắt đầu đăng nhập bằng OpenRouter lại."
+		"Bắt đầu đăng nhập lại bằng OpenRouter."
 	],
 	"Start this site.": [
 		"Khởi động trang web này."
@@ -1641,7 +1641,7 @@
 		"Studio không thể chạy các trang web của bạn vì một trong các tệp của nó đã bị xóa, thường là do phần mềm diệt virus. Hãy cài đặt lại WordPress Studio để khôi phục tệp đó. Nếu điều này lại xảy ra, hãy cho phép WordPress Studio trong cài đặt của phần mềm diệt virus."
 	],
 	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
-		"Studio không thể biết liệu có ai đã chỉnh sửa %s hay chưa. Cập nhật bản xem trước sẽ thay thế nó bằng trang web cục bộ của bạn."
+		"Studio không thể biết liệu có ai đã chỉnh sửa %s hay chưa. Cập nhật bản xem trước sẽ thay thế nó bằng trang web trên máy của bạn."
 	],
 	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
 		"Studio kiểm tra host rồi lưu vào cấu hình SSH của bạn để dùng được cả từ terminal."
@@ -1782,7 +1782,7 @@
 		"Khóa API này đã bị chặn hoặc vô hiệu hóa. Hãy kiểm tra trong xAI Console."
 	],
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
-		"Tài khoản Grok này đã hết credit. Hãy thêm credit hoặc đăng ký SuperGrok trên grok.com."
+		"Tài khoản Grok này đã hết tín dụng. Hãy thêm tín dụng hoặc đăng ký SuperGrok trên grok.com."
 	],
 	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
 		"Máy tính này chưa biết khóa host SSH của %s. Hãy kết nối lại trang web."
@@ -1797,7 +1797,7 @@
 		"Thao tác này cần khoảng %1$s GB dung lượng lưu trữ và gói của bạn còn %2$s GB. Hãy xóa những trang web bạn không còn cần, sau đó thử lại."
 	],
 	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
-		"Không thể biến trang web xem trước này thành trang web trực tiếp: trang đã được mua, đã kết thúc hoặc đã bị xóa, hoặc trang đang hiển thị các thay đổi cho một trang web trực tiếp."
+		"Không thể biến bản xem trước này thành trang web trực tuyến: bản xem trước đã được mua, đã kết thúc hoặc đã bị xóa, hoặc đang hiển thị các thay đổi cho một trang web trực tuyến."
 	],
 	"This provider doesn’t make previews.": [
 		"Nhà cung cấp này không tạo bản xem trước."
@@ -1806,10 +1806,10 @@
 		"Thao tác này sẽ xóa thư mục kỹ năng và toàn bộ tệp bên trong. Bạn không thể hoàn tác."
 	],
 	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
-		"Thao tác này sẽ thay thế các phần đã chọn của trang web cục bộ bằng nội dung trên %s. Mọi thay đổi cục bộ trong các phần đó sẽ bị mất."
+		"Thao tác này sẽ thay thế các phần đã chọn của trang web trên máy bằng nội dung trên %s. Mọi thay đổi trên máy trong các phần đó sẽ bị mất."
 	],
 	"This replaces your local site with the preview. Any local changes will be lost.": [
-		"Thao tác này sẽ thay thế trang web cục bộ của bạn bằng bản xem trước. Mọi thay đổi cục bộ sẽ bị mất."
+		"Thao tác này sẽ thay thế trang web trên máy của bạn bằng bản xem trước. Mọi thay đổi trên máy sẽ bị mất."
 	],
 	"This sign-in is no longer active.": [
 		"Phiên đăng nhập này không còn hiệu lực."
@@ -1818,10 +1818,10 @@
 		"Trang web này không hỗ trợ kéo về WordPress Studio."
 	],
 	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
-		"Trang web này cần gói lưu trữ hỗ trợ kéo về WordPress Studio."
+		"Trang web này cần gói hosting hỗ trợ kéo về WordPress Studio."
 	],
 	"This xAI account has no credits left. Add credits in the xAI Console.": [
-		"Tài khoản xAI này đã hết credit. Hãy thêm credit trong xAI Console."
+		"Tài khoản xAI này đã hết tín dụng. Hãy thêm tín dụng trong xAI Console."
 	],
 	"Tips reset.": [
 		"Đã đặt lại mẹo."
@@ -1872,7 +1872,7 @@
 		"Cập nhật tất cả plugin"
 	],
 	"Update local site from %s?": [
-		"Cập nhật trang web cục bộ từ %s?"
+		"Cập nhật trang web trên máy từ %s?"
 	],
 	"Update plugin": [
 		"Cập nhật plugin"
@@ -1890,7 +1890,7 @@
 		"Cập nhật người dùng"
 	],
 	"Updating %s will replace any edits made on the preview with your local copy.": [
-		"Cập nhật %s sẽ thay thế mọi chỉnh sửa trên bản xem trước bằng bản sao cục bộ của bạn."
+		"Cập nhật %s sẽ thay thế mọi chỉnh sửa trên bản xem trước bằng bản sao trên máy của bạn."
 	],
 	"Updating your workspace…": [
 		"Đang cập nhật không gian làm việc của bạn…"
@@ -1911,7 +1911,7 @@
 		"Mức sử dụng được tính phí qua tài khoản xAI của bạn."
 	],
 	"Usage is paid with your OpenRouter credits.": [
-		"Mức sử dụng được thanh toán bằng credit OpenRouter của bạn."
+		"Mức sử dụng được thanh toán bằng tín dụng OpenRouter của bạn."
 	],
 	"Use /connect %1$s to connect %2$s again.": [
 		"Dùng /connect %1$s để kết nối lại %2$s."
@@ -1923,7 +1923,7 @@
 		"Dùng chữ cái, chữ số, dấu chấm, dấu gạch ngang và dấu gạch dưới."
 	],
 	"Use models from many labs with your OpenRouter credits.": [
-		"Dùng mô hình từ nhiều phòng thí nghiệm với credit OpenRouter của bạn."
+		"Dùng mô hình từ nhiều phòng thí nghiệm với tín dụng OpenRouter của bạn."
 	],
 	"Use the models a server you run serves, such as on this computer.": [
 		"Dùng các mô hình do máy chủ bạn tự chạy cung cấp, chẳng hạn trên máy tính này."
@@ -2061,7 +2061,7 @@
 		"Thông tin đăng nhập Grok của bạn không còn hoạt động. Hãy kết nối lại xAI trong Cài đặt."
 	],
 	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
-		"Credit OpenRouter của bạn đã hết hoặc khóa này đã đạt giới hạn credit. Hãy thêm credit trên openrouter.ai."
+		"Tín dụng OpenRouter của bạn đã hết hoặc khóa này đã đạt giới hạn tín dụng. Hãy thêm tín dụng trên openrouter.ai."
 	],
 	"Your SSH config already has a host named %s.": [
 		"Cấu hình SSH của bạn đã có một host tên là %s."
@@ -2139,7 +2139,7 @@
 		"Khóa API xAI"
 	],
 	"xAI refused the API key. Check its permissions and credits in the xAI Console.": [
-		"xAI đã từ chối khóa API. Hãy kiểm tra quyền và credit của khóa trong xAI Console."
+		"xAI đã từ chối khóa API. Hãy kiểm tra quyền và tín dụng của khóa trong xAI Console."
 	],
 	"xAI rejected the API key. Connect xAI again in Settings.": [
 		"xAI đã từ chối khóa API. Hãy kết nối lại xAI trong Cài đặt."

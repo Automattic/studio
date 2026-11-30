@@ -310,7 +310,7 @@
 		"As alterações foram enviadas, mas não foi possível lançar o site. Publique novamente para tentar lançá-lo outra vez."
 	],
 	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"As alterações foram enviadas, mas não foi possível lançar o site. Verifique seu email e publique novamente para tentar lançá-lo outra vez."
+		"As alterações foram enviadas, mas não foi possível lançar o site. Verifique seu e-mail e publique novamente para tentar lançá-lo outra vez."
 	],
 	"Changes to %s": [
 		"Alterações em %s"
@@ -1253,7 +1253,7 @@
 		"Plano pago"
 	],
 	"Parent folder": [
-		"Pasta principal"
+		"Pasta superior"
 	],
 	"Paste the token it prints. Usage counts against your Claude plan.": [
 		"Cole o token exibido pelo comando. O uso é descontado do seu plano do Claude."

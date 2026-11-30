@@ -609,7 +609,7 @@
 		"Automatisch"
 	],
 	"Delete %s": [
-		"Verwijder %s"
+		"%s verwijderen"
 	],
 	"Delete a preview in Sharing settings to create another.": [
 		"Verwijder een voorbeeld in de instellingen onder Delen om een nieuw voorbeeld te maken."
@@ -1308,7 +1308,7 @@
 		"Push naar en haal op van een WordPress-site op elke server die je via SSH bereikt."
 	],
 	"Read %s": [
-		"Lees %s"
+		"%s lezen"
 	],
 	"Read site title": [
 		"Sitetitel lezen"
@@ -1956,7 +1956,7 @@
 		"Wachten tot een andere update van de live site is voltooid…"
 	],
 	"What to replace": [
-		"Wat vervangen"
+		"Wat wil je vervangen"
 	],
 	"What would you like to open?": [
 		"Wat wil je openen?"

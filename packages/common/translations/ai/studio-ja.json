@@ -300,7 +300,7 @@
 		"ChatGPT プラン"
 	],
 	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"現在、ChatGPT プランを利用できません。しばらくしてからもう一度お試しください。"
+		"現在、ChatGPT プランの使用量は利用できません。しばらくしてからもう一度お試しください。"
 	],
 	"ChatGPT sent back an incomplete sign-in.": [
 		"ChatGPT から返されたログイン情報が不完全です。"
@@ -393,7 +393,7 @@
 		"AI プロバイダーを連携"
 	],
 	"Connect Spacefast to publish sites.": [
-		"サイトを公開するには Spacefast に接続してください。"
+		"サイトを公開するには Spacefast と連携してください。"
 	],
 	"Connect a provider": [
 		"プロバイダーを連携"
@@ -2034,7 +2034,7 @@
 		"WordPress Studio の一部のファイルが見つかりません"
 	],
 	"WordPress Studio is serving at:": [
-		"WordPress Studio の提供先:"
+		"WordPress Studio は次の URL で提供されています:"
 	],
 	"WordPress Studio team": [
 		"WordPress Studio チーム"
@@ -2112,7 +2112,7 @@
 		"SSH 設定にはすでに %s という名前のホストが存在します。"
 	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"Spacefast のログインが無効になりました。Spacefast に再度接続してください。"
+		"Spacefast のログインが無効になりました。Spacefast と再度連携してください。"
 	],
 	"Your Studio, in the cloud.": [
 		"あなたの Studio を、クラウドで。"

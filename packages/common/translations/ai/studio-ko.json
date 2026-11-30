@@ -897,10 +897,10 @@
 		"목록"
 	],
 	"List connected remote sites": [
-		"연결된 원격 사이트 목록"
+		"연결된 원격 사이트 나열"
 	],
 	"List previews": [
-		"미리보기 목록"
+		"미리보기 나열"
 	],
 	"Load skill": [
 		"스킬 로드"
@@ -1689,7 +1689,7 @@
 		"서버에서 명령어 실행에 실패했습니다."
 	],
 	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
-		"%s의 컨텍스트가 Studio Code에 비해 너무 작습니다. 서버 설정에서 컨텍스트 길이를 늘리세요."
+		"%s의 컨텍스트가 Studio Code에서 사용하기에는 너무 작습니다. 서버 설정에서 컨텍스트 길이를 늘리세요."
 	],
 	"The description is too long.": [
 		"설명이 너무 깁니다."

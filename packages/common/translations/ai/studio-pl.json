@@ -762,7 +762,7 @@
 		"Anulowano."
 	],
 	"Cannot run %1$s: %2$s is already in progress for this site. Wait for it to finish and try again.": [
-		"Nie można rozpocząć operacji (%1$s): dla tej witryny trwa już %2$s. Zaczekaj na jej zakończenie i spróbuj ponownie."
+		"Nie można rozpocząć operacji (%1$s): dla tej witryny trwa już %2$s. Zaczekaj na zakończenie i spróbuj ponownie."
 	],
 	"Cannot set up WordPress. Bundled SQLite integration files not found. Please reinstall Studio.": [
 		"Nie można skonfigurować WordPressa. Nie znaleziono dołączonych plików integracji SQLite. Zainstaluj ponownie Studio."
@@ -1935,7 +1935,7 @@
 		"Nie udało się wczytać Twoich zespołów Spacefast"
 	],
 	"Failed to open WordPress.com checkout.": [
-		"Nie udało się otworzyć kasy WordPress.com."
+		"Nie udało się otworzyć strony płatności WordPress.com."
 	],
 	"Failed to parse artifact JSON file: %s": [
 		"Nie udało się przetworzyć pliku JSON artefaktu: %s"
@@ -2815,7 +2815,7 @@
 		"Tylko Ty"
 	],
 	"Only you and people you invite can view.": [
-		"Wyświetlać mogą tylko Ty i osoby, które zaprosisz."
+		"Wyświetlać możesz tylko Ty oraz osoby, które zaprosisz."
 	],
 	"Open %s": [
 		"Otwórz %s"
@@ -2920,7 +2920,7 @@
 		"Otwieranie %s"
 	],
 	"Opening WordPress.com checkout. If your browser didn’t open, use the link below:": [
-		"Otwieranie kasy WordPress.com. Jeśli przeglądarka się nie otworzyła, użyj poniższego odnośnika:"
+		"Otwieranie strony płatności WordPress.com. Jeśli przeglądarka się nie otworzyła, użyj poniższego odnośnika:"
 	],
 	"Opening each site closes all others": [
 		"Otwarcie witryny zwija wszystkie pozostałe"
@@ -3118,7 +3118,7 @@
 		"Poprzednia opcja"
 	],
 	"Pricing unavailable — opens WordPress.com checkout": [
-		"Ceny niedostępne — otwiera kasę WordPress.com"
+		"Ceny niedostępne — otwiera stronę płatności WordPress.com"
 	],
 	"Primary button": [
 		"Przycisk główny"
@@ -3328,7 +3328,7 @@
 		"Odczytaj tytuł witryny"
 	],
 	"Receipts": [
-		"Paragony"
+		"Rachunki"
 	],
 	"Recent chats": [
 		"Ostatnie czaty"
@@ -5436,7 +5436,7 @@
 		"Niezapisane zmiany zostaną utracone."
 	],
 	"Your workspace runs on a Studio Cloud plan. Checkout opens on WordPress.com, and your workspace is ready about a minute after you pay.": [
-		"Twój obszar roboczy działa w planie Studio Cloud. Kasa otworzy się w WordPress.com, a obszar roboczy będzie gotowy mniej więcej minutę po zapłacie."
+		"Twój obszar roboczy działa w planie Studio Cloud. Płatność otworzy się w WordPress.com, a obszar roboczy będzie gotowy mniej więcej minutę po zapłacie."
 	],
 	"You’re on a roll. Top up now and keep building.": [
 		"Idzie Ci świetnie. Doładuj konto teraz i buduj dalej."

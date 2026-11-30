@@ -1204,7 +1204,7 @@
 		"PHP non è stato trovato su %s. Installalo oppure imposta il comando per eseguirlo quando connetti il sito."
 	],
 	"Parent folder": [
-		"Cartella principale"
+		"Cartella superiore"
 	],
 	"Paste the token it prints. Usage counts against your Claude plan.": [
 		"Incolla il token restituito dal comando. L'utilizzo viene conteggiato nel tuo piano Claude."

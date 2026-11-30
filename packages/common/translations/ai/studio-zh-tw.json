@@ -1773,7 +1773,7 @@
 		"此作業需要約 %1$s GB 的儲存空間，而你的方案只剩 %2$s GB。請刪除不再需要的網站，然後再試一次。"
 	],
 	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
-		"此預覽網站無法正式上線：該網站已購買、已結束或已刪除，或者顯示的是對已上線網站的變更。"
+		"此預覽網站無法正式上線：該網站已被購買、已結束或已刪除，或者顯示的是對已上線網站的變更。"
 	],
 	"This provider doesn’t make previews.": [
 		"此提供者無法建立預覽。"

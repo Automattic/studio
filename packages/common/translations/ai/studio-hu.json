@@ -5635,7 +5635,7 @@
 		"A(z) „%1$s” WordPress verzió nem érhető el. Elérhető verziók: %2$s"
 	],
 	"WordPress version. Use \"%1$s\" to let the site auto-update, or pin a version (e.g., \"6.4\", \"6.4.1\"). Replaces the legacy \"%2$s\" option, which still works.": [
-		"WordPress verzió. Használd a „%1$s” értéket az oldal automatikus frissítéséhez, vagy rögzíts egy verziót (pl. „6.4”, „6.4.1”). A régi „%2$s” opciót váltja, amely továbbra is működik."
+		"WordPress verzió. Használd az „%1$s” értéket az oldal automatikus frissítéséhez, vagy rögzíts egy verziót (pl. „6.4”, „6.4.1”). A régi „%2$s” opciót váltja, amely továbbra is működik."
 	],
 	"WordPress version: %1$s → %2$s": [
 		"WordPress verzió: %1$s → %2$s"
@@ -5970,7 +5970,7 @@
 		"termékek"
 	],
 	"publish site sync push pull upload download": [
-		"közzététel oldal szinkronizálás feltöltés lekérés letöltés publish sync push pull"
+		"közzététel oldal szinkronizálás feltöltés lekérés letöltés publish site sync push pull upload download"
 	],
 	"space to toggle · enter to confirm": [
 		"szóköz a váltáshoz · enter a megerősítéshez"

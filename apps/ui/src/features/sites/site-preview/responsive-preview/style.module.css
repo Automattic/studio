@@ -73,7 +73,7 @@
 .dimensions {
 	display: flex;
 	align-items: center;
-	gap: var( --band-gap );
+	gap: var( --space-0_5 );
 	color: var( --muted-foreground );
 }
 

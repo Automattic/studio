@@ -22,6 +22,8 @@ export interface PageOptions {
 	// The page is a Studio site's, served with a certificate from Studio's own CA,
 	// which this browser may not trust. Other pages keep certificate checks.
 	siteCertificate?: boolean;
+	// False renders the page without running its own scripts.
+	javaScriptEnabled?: boolean;
 }
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
@@ -46,6 +48,7 @@ export async function openPage(
 		viewport: options.viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
 		ignoreHTTPSErrors: !! options.siteCertificate,
+		javaScriptEnabled: options.javaScriptEnabled,
 	} );
 	try {
 		if ( options.reducedMotion || options.colorScheme ) {
@@ -53,15 +56,6 @@ export async function openPage(
 				...( options.reducedMotion ? { reducedMotion: 'reduce' as const } : {} ),
 				...( options.colorScheme ? { colorScheme: options.colorScheme } : {} ),
 			} );
-		}
-		const { allowUrl } = options;
-		if ( allowUrl ) {
-			await page.route( '**/*', ( route ) =>
-				allowUrl( route.request().url() ) ? route.continue() : route.abort( 'blockedbyclient' )
-			);
-		}
-		if ( options.initScript ) {
-			await page.addInitScript( options.initScript );
 		}
 		let url: string;
 		if ( 'html' in target ) {
@@ -80,6 +74,20 @@ export async function openPage(
 			) }`;
 		} else {
 			url = target.url;
+		}
+		// A rendered document's own file is always allowed.
+		const documentUrl = 'html' in target ? url : undefined;
+		const pageAllowUrl = options.allowUrl;
+		const allowUrl =
+			pageAllowUrl &&
+			( ( requested: string ) => requested === documentUrl || pageAllowUrl( requested ) );
+		if ( allowUrl ) {
+			await page.route( '**/*', ( route ) =>
+				allowUrl( route.request().url() ) ? route.continue() : route.abort( 'blockedbyclient' )
+			);
+		}
+		if ( options.initScript ) {
+			await page.addInitScript( options.initScript );
 		}
 		const response = await page.goto( url, {
 			waitUntil: options.waitUntil ?? 'domcontentloaded',

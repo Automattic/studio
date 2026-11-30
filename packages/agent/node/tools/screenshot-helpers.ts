@@ -127,6 +127,7 @@ export async function captureScreenshotBuffer(
 		forModel?: boolean;
 		allowUrl?: ( url: string ) => boolean;
 		siteCertificate?: boolean;
+		javaScriptEnabled?: boolean;
 	}
 ): Promise< ScreenshotCapture > {
 	const format = options.format ?? 'png';
@@ -136,6 +137,7 @@ export async function captureScreenshotBuffer(
 		...screenshotPageOptions( options.colorScheme ),
 		allowUrl: options.allowUrl,
 		siteCertificate: options.siteCertificate,
+		javaScriptEnabled: options.javaScriptEnabled,
 	} );
 
 	try {

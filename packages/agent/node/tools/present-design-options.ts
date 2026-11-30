@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
@@ -22,37 +22,83 @@ const OTHER_OPTIONS = 'Show other options';
 const FRAME_FILL_RECIPE =
 	'make `body` a `min-height: 100vh` flex column and give the last section `flex: 1` and a background, so the page reaches the bottom edge whatever its copy length';
 
-const INLINE_IMAGE_MIME_TYPES: Record< string, string > = {
-	'.jpg': 'image/jpeg',
-	'.jpeg': 'image/jpeg',
-	'.png': 'image/png',
-	'.webp': 'image/webp',
-};
-
 const LOCAL_IMAGE_REFERENCE =
 	/(src=|url\()(["']?)((?:file:\/\/|\/)[^"')\s]+\.(?:jpe?g|png|webp))\2/gi;
 
-// Referenced images are inlined rather than loaded by the rendered document.
-// They can live anywhere, such as where an agent's own image tool saved them.
-async function inlineLocalImages( html: string ): Promise< string > {
+// The type a file's first bytes show, whatever its name says.
+function imageMimeType( bytes: Uint8Array ): string | undefined {
+	const buffer = Buffer.from( bytes );
+	if ( buffer.subarray( 0, 8 ).equals( Buffer.from( '89504e470d0a1a0a', 'hex' ) ) ) {
+		return 'image/png';
+	}
+	if ( buffer.subarray( 0, 3 ).equals( Buffer.from( 'ffd8ff', 'hex' ) ) ) {
+		return 'image/jpeg';
+	}
+	if (
+		buffer.subarray( 0, 4 ).toString( 'latin1' ) === 'RIFF' &&
+		buffer.subarray( 8, 12 ).toString( 'latin1' ) === 'WEBP'
+	) {
+		return 'image/webp';
+	}
+	return undefined;
+}
+
+// Preview images come from the sites, where generate_images saves them, or
+// from the folder Studio saves its own images in.
+async function imageFolders( host: StudioAgentHost ): Promise< string[] > {
+	const sites = await host.sites.all();
+	const folders = [ host.sitesRoot, ...sites.map( ( site ) => site.path ) ];
+	const images = await Promise.resolve( host.imagesDirectory?.() ).catch( () => null );
+	if ( images ) {
+		folders.push( images );
+	}
+	const resolved = await Promise.all(
+		folders.map( ( folder ) => realpath( folder ).catch( () => null ) )
+	);
+	return resolved.filter( ( folder ): folder is string => !! folder );
+}
+
+function isWithin( folder: string, file: string ): boolean {
+	const relative = path.relative( folder, file );
+	return relative !== '' && ! relative.startsWith( '..' ) && ! path.isAbsolute( relative );
+}
+
+// Referenced images are inlined rather than loaded by the rendered document,
+// which can load nothing but data: URLs and Google Fonts.
+async function inlineLocalImages( html: string, host: StudioAgentHost ): Promise< string > {
 	const references = [ ...html.matchAll( LOCAL_IMAGE_REFERENCE ) ];
+	if ( ! references.length ) {
+		return html;
+	}
+	const folders = await imageFolders( host );
 	const dataUrls = new Map< string, string >();
 	for ( const [ , , , reference ] of references ) {
 		if ( dataUrls.has( reference ) ) {
 			continue;
 		}
-		const filePath = path.resolve(
-			reference.startsWith( 'file://' ) ? fileURLToPath( reference ) : reference
-		);
+		let filePath: string;
 		let bytes: Uint8Array;
 		try {
+			filePath = await realpath(
+				path.resolve( reference.startsWith( 'file://' ) ? fileURLToPath( reference ) : reference )
+			);
 			bytes = await readFile( filePath );
 		} catch {
 			throw new Error(
 				`Preview image not found: ${ reference }. Generate it first, or use a solid color shape instead.`
 			);
 		}
-		const mimeType = INLINE_IMAGE_MIME_TYPES[ path.extname( filePath ).toLowerCase() ];
+		if ( ! folders.some( ( folder ) => isWithin( folder, filePath ) ) ) {
+			throw new Error(
+				`Preview image outside the Studio sites: ${ reference }. Use an image in a site's folder, or a solid color shape instead.`
+			);
+		}
+		const mimeType = imageMimeType( bytes );
+		if ( ! mimeType ) {
+			throw new Error(
+				`Preview image is not a PNG, JPEG or WebP file: ${ reference }. Use a solid color shape instead.`
+			);
+		}
 		dataUrls.set(
 			reference,
 			`data:${ mimeType };base64,${ Buffer.from( bytes ).toString( 'base64' ) }`
@@ -62,6 +108,15 @@ async function inlineLocalImages( html: string ): Promise< string > {
 		LOCAL_IMAGE_REFERENCE,
 		( _match, prefix: string, quote: string, reference: string ) =>
 			`${ prefix }${ quote }${ dataUrls.get( reference ) }${ quote }`
+	);
+}
+
+const PREVIEW_ORIGINS = [ 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/' ];
+
+// A preview runs no scripts and loads only inlined images and Google Fonts.
+function isPreviewResource( url: string ): boolean {
+	return (
+		url.startsWith( 'data:' ) || PREVIEW_ORIGINS.some( ( origin ) => url.startsWith( origin ) )
 	);
 }
 
@@ -248,12 +303,14 @@ export function createPresentDesignOptionsTool( {
 							? renderDesignBoard( option.preview, option.image )
 							: option.preview;
 						capture = await captureScreenshotBuffer(
-							{ html: await inlineLocalImages( html ) },
+							{ html: await inlineLocalImages( html, context.host ) },
 							PREVIEW_VIEWPORT,
 							{
 								fullPage: false,
 								format: previewFormat,
 								deviceScaleFactor: picker ? 0.5 : undefined,
+								javaScriptEnabled: false,
+								allowUrl: isPreviewResource,
 							}
 						);
 						if ( ! isDesignBoard && capture.contentHeight < PREVIEW_VIEWPORT.height ) {

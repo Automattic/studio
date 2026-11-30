@@ -208,10 +208,8 @@ export function getSettingsAccessRefusal(
 		}
 		return undefined;
 	}
-	if ( ! [ 'Read', 'Write', 'Edit', 'Grep' ].includes( toolName ) ) {
-		return undefined;
-	}
-	const filePath = getStringParam( params, 'path' );
+	// Every tool that takes a file, not only the file tools.
+	const filePath = getStringParam( params, 'path' ) ?? getStringParam( params, 'filePath' );
 	if ( ! filePath ) {
 		return undefined;
 	}

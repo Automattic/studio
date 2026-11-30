@@ -90,6 +90,16 @@ describe( 'getSettingsAccessRefusal', () => {
 		).toContain( 'Not run' );
 	} );
 
+	it( 'refuses the settings for any tool that takes a file', () => {
+		const config = path.join( settings, 'config.json' );
+		expect(
+			getSettingsAccessRefusal( 'validate_blocks', { filePath: config }, resolvePath )
+		).toContain( 'Not run' );
+		expect( getSettingsAccessRefusal( 'Ls', { path: config }, resolvePath ) ).toContain(
+			'Not run'
+		);
+	} );
+
 	it( 'allows the folders the agent works in', () => {
 		for ( const folder of [ 'tmp/ai-payloads/home.html', 'skills/a/SKILL.md', 'knowledge' ] ) {
 			expect(

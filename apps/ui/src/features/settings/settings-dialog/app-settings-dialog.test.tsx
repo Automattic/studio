@@ -1060,6 +1060,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			} )
 		);
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'ChatGPT plan' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } ) );
 		await waitFor( () =>
 			expect( connector.connectProvider ).toHaveBeenCalledWith( 'openai', 'chatgpt', {
 				state: 'state-1',
@@ -1068,7 +1069,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://auth.example.test/sign-in' );
 	} );
 
-	it( 'connects with an API key while a ChatGPT sign-in waits on the browser', async () => {
+	it( 'returns to Providers to connect with an API key after cancelling ChatGPT sign-in', async () => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockImplementation( async ( _provider, method ) =>
 			method === 'chatgpt' ? new Promise( () => {} ) : aiSettings( 'wpcom', [ 'openai' ] )
@@ -1081,7 +1082,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			);
 		await connect();
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'ChatGPT plan' } ) );
-		await screen.findByText( 'Finish signing in to OpenAI in your browser.' );
+		await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } );
+		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
 		await connect();
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) );
 		fireEvent.change( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ), {
@@ -1248,9 +1252,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Claude subscription' } ) );
 		expect( await screen.findByText( 'claude setup-token' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();
-		fireEvent.change(
+		// A token that wrapped in the terminal comes with a line break and the indent.
+		fireEvent.paste(
 			await screen.findByLabelText( 'Claude subscription token', { selector: 'input' } ),
-			{ target: { value: 'sk-ant-oat01-token' } }
+			{ clipboardData: { getData: () => ' sk-ant-oat01-to\n  ken \n' } }
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 

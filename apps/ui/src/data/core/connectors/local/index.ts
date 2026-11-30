@@ -10,6 +10,7 @@ import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
 	supportsMessageReplies,
+	supportsProviderConnectCancellation,
 	supportsUserSkills,
 	UnsupportedServerError,
 } from './server-version';
@@ -247,6 +248,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		studioLogs: false,
 		localMachine: ! remote,
 		loopbackSignIn: ! remote,
+		providerConnectCancellation: ! remote,
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
 		skillEditing: ! remote,
@@ -268,6 +270,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities.globalSkills = supportsUserSkills( version );
 				capabilities.skillEditing = supportsUserSkills( version );
 				capabilities.messageReplies = supportsMessageReplies( version );
+				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
 				// preview's frame counts), and reopening it refetches what changed meanwhile. The
@@ -1033,6 +1036,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			return api< AiSettings >( `/ai-settings/providers/${ provider }/models`, {
 				method: 'PUT',
 				body: JSON.stringify( { models } ),
+			} );
+		},
+		async cancelProviderConnect( provider, attemptId ) {
+			if ( ! capabilities.providerConnectCancellation ) return;
+			await api( `/ai-settings/providers/${ provider }/cancel`, {
+				method: 'POST',
+				body: JSON.stringify( { attemptId } ),
 			} );
 		},
 		async startProviderConnect( provider, method ) {

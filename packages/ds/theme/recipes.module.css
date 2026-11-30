@@ -74,7 +74,7 @@
 		flex: none;
 		width: 96px;
 		height: 96px;
-		border-radius: var( --radius-xl );
+		border-radius: var( --radius-attachment-thumbnail );
 		background-color: var( --muted );
 		color: var( --foreground );
 	}

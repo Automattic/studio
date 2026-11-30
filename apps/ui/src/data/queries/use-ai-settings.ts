@@ -1,6 +1,6 @@
 import { AI_PROVIDER_IDS, getConnectMethod } from '@studio/providers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
@@ -92,10 +92,25 @@ export function useDisconnectProvider( provider: ProviderId ) {
 
 // Connects the provider with `method`: a form's values, or a sign-in on the provider's site, which
 // makes the browser handoff available as `pending` and resolves once they sign in.
-export function useConnectProvider( provider: ProviderId, { openBrowser = true } = {} ) {
+export function useConnectProvider(
+	provider: ProviderId,
+	{ openBrowser = true, waitForBrowser = false } = {}
+) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const [ pending, setPending ] = useState< PendingConnect | null >( null );
+	type Attempt = { started?: PendingConnect; proceed?: ( opened: boolean ) => void };
+	const active = useRef< Attempt | null >( null );
+	const confirmBrowserOpened = () => active.current?.proceed?.( true );
+	const cancel = useCallback( () => {
+		const attemptId = active.current?.started?.handoff.attemptId;
+		active.current?.proceed?.( false );
+		active.current = null;
+		setPending( null );
+		if ( attemptId ) {
+			void connector.cancelProviderConnect?.( provider, attemptId ).catch( () => {} );
+		}
+	}, [ connector, provider ] );
 	const mutation = useMutation( {
 		mutationFn: async ( {
 			method,
@@ -106,24 +121,42 @@ export function useConnectProvider( provider: ProviderId, { openBrowser = true }
 		} ) => {
 			if ( getConnectMethod( provider, method ).kind === 'form' ) {
 				// Connecting with a form takes over from a sign-in left waiting on the browser.
-				setPending( null );
+				cancel();
 				return connector.connectProvider( provider, method, input );
 			}
+			cancel();
+			const attempt: Attempt = {};
+			active.current = attempt;
 			const started = await connector.startProviderConnect( provider, method );
+			if ( active.current !== attempt ) {
+				if ( started.handoff.attemptId )
+					await connector.cancelProviderConnect?.( provider, started.handoff.attemptId );
+				throw new Error( 'Sign-in was cancelled.' );
+			}
+			attempt.started = started;
 			setPending( started );
 			if ( openBrowser ) {
 				void connector.openExternalUrl( started.url );
 			}
 			try {
-				return await connector.connectProvider( provider, method, started.handoff );
+				if ( waitForBrowser ) {
+					const opened = await new Promise< boolean >( ( resolve ) => {
+						attempt.proceed = resolve;
+					} );
+					if ( ! opened || active.current !== attempt ) throw new Error( 'Sign-in was cancelled.' );
+				}
+				const settings = await connector.connectProvider( provider, method, started.handoff );
+				if ( active.current !== attempt ) throw new Error( 'Sign-in was cancelled.' );
+				return settings;
 			} finally {
 				// Signing in again started another attempt, which owns `pending` now.
+				if ( active.current === attempt ) active.current = null;
 				setPending( ( current ) => ( current === started ? null : current ) );
 			}
 		},
 		onSuccess: ( settings ) => setProviderSettings( queryClient, provider, settings ),
 	} );
-	return { ...mutation, pending };
+	return { ...mutation, pending, cancel, confirmBrowserOpened };
 }
 
 export function useSpacefastConnection( onSuccess: () => void ) {

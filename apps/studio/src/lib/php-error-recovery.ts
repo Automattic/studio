@@ -1,17 +1,187 @@
+import fs from 'fs';
 import http from 'http';
+import nodePath from 'path';
 import { PROXY_PROCESS_NAME } from '@studio/common/constants';
-import { watch as watchPaths, FSWatcher } from 'chokidar';
+import { watch as watchPaths } from 'chokidar';
 
 const WATCH_POLL_INTERVAL_MS = 2000;
+
+// Folders that hold no PHP a user fixes: WordPress core (never edited in place), media, the
+// SQLite database, caches and update scratch space. On a large site they hold most of the files.
+const IGNORED_SITE_FOLDERS = [
+	'wp-admin',
+	'wp-includes',
+	'wp-content/uploads',
+	'wp-content/database',
+	'wp-content/cache',
+	'wp-content/upgrade',
+	'wp-content/upgrade-temp-backup',
+];
+const IGNORED_FOLDER_NAMES = new Set( [ 'node_modules', '.git' ] );
+
+// Where wp-content, plugins and themes are commonly symlinked (a junction on Windows, as in a
+// Reprint pull). Native recursive watchers don't follow links, so each gets a watcher of its own.
+const LINKED_FOLDER_PARENTS = [
+	'',
+	'wp-content',
+	'wp-content/plugins',
+	'wp-content/themes',
+	'wp-content/mu-plugins',
+];
+
+interface PhpWatcher {
+	close: () => Promise< void >;
+}
 
 const activeRecoveries = new Map<
 	string,
 	{
 		errorServer: http.Server;
-		watcher: FSWatcher;
+		watcher: PhpWatcher;
 		debounceTimer?: ReturnType< typeof setTimeout >;
 	}
 >();
+
+/**
+ * Whether the error recovery watcher skips a folder, given relative to the site root.
+ */
+export function isIgnoredRecoveryFolder( relativePath: string ): boolean {
+	const segments = relativePath
+		.split( /[\\/]+/ )
+		.filter( ( segment ) => segment && segment !== '.' );
+	if ( segments.some( ( segment ) => IGNORED_FOLDER_NAMES.has( segment ) ) ) {
+		return true;
+	}
+	const joined = segments.join( '/' ).toLowerCase();
+	return IGNORED_SITE_FOLDERS.some(
+		( folder ) => joined === folder || joined.startsWith( `${ folder }/` )
+	);
+}
+
+/**
+ * Whether a change to a path, given relative to the site root, retries the site start.
+ */
+export function isRecoveryTrigger( relativePath: string ): boolean {
+	return (
+		relativePath.toLowerCase().endsWith( '.php' ) &&
+		! isIgnoredRecoveryFolder( nodePath.dirname( relativePath ) )
+	);
+}
+
+async function findLinkedFolders( root: string ): Promise< string[] > {
+	const linked: string[] = [];
+	for ( const parent of LINKED_FOLDER_PARENTS ) {
+		let entries: fs.Dirent[];
+		try {
+			entries = await fs.promises.readdir( nodePath.join( root, parent ), {
+				withFileTypes: true,
+			} );
+		} catch {
+			continue;
+		}
+		for ( const entry of entries ) {
+			const relativePath = parent ? `${ parent }/${ entry.name }` : entry.name;
+			if ( entry.isSymbolicLink() && ! isIgnoredRecoveryFolder( relativePath ) ) {
+				linked.push( relativePath );
+			}
+		}
+	}
+	return linked;
+}
+
+/**
+ * Watches with one native recursive watcher per tree (the site folder, plus each symlinked folder
+ * in it), so waiting costs nothing however large the site is. Used on macOS and Windows.
+ */
+async function watchPhpNative( root: string, onChange: () => void ): Promise< PhpWatcher > {
+	const watchers: fs.FSWatcher[] = [];
+	const watchTree = ( target: string, relativePrefix: string ) => {
+		try {
+			const watcher = fs.watch( target, { recursive: true }, ( _event, filename ) => {
+				if (
+					filename &&
+					isRecoveryTrigger( nodePath.join( relativePrefix, filename.toString() ) )
+				) {
+					onChange();
+				}
+			} );
+			watcher.on( 'error', ( error ) => {
+				console.error( `[PHP Recovery] File watcher error on ${ target }:`, error );
+			} );
+			watchers.push( watcher );
+		} catch ( error ) {
+			console.error( `[PHP Recovery] Could not watch ${ target }:`, error );
+		}
+	};
+
+	watchTree( root, '' );
+	for ( const relativePath of await findLinkedFolders( root ) ) {
+		try {
+			const target = await fs.promises.realpath( nodePath.join( root, relativePath ) );
+			if ( ( await fs.promises.stat( target ) ).isDirectory() ) {
+				watchTree( target, relativePath );
+			}
+		} catch {
+			// A dangling link has nothing to watch.
+		}
+	}
+
+	return {
+		close: async () => {
+			for ( const watcher of watchers ) {
+				watcher.close();
+			}
+		},
+	};
+}
+
+/**
+ * Watches by polling, for Linux, where recursive fs.watch is not reliable. Polling avoids one
+ * descriptor-backed watcher per file, which exhausts the main process's descriptors on a large
+ * site and breaks all later spawns with EBADF. Only PHP files outside the ignored folders are
+ * polled, so the cost follows the site's own PHP code rather than its media and core.
+ */
+function watchPhpPolling( root: string, onChange: () => void ): PhpWatcher {
+	const watcher = watchPaths( root, {
+		ignoreInitial: true,
+		persistent: true,
+		ignorePermissionErrors: true,
+		usePolling: true,
+		interval: WATCH_POLL_INTERVAL_MS,
+		binaryInterval: WATCH_POLL_INTERVAL_MS,
+		ignored: ( entryPath, stats ) => {
+			const relativePath = nodePath.relative( root, entryPath );
+			if ( stats?.isFile() ) {
+				return ! isRecoveryTrigger( relativePath );
+			}
+			return relativePath !== '' && isIgnoredRecoveryFolder( relativePath );
+		},
+	} );
+	watcher.on( 'error', ( error ) => {
+		console.error( `[PHP Recovery] File watcher error on ${ root }:`, error );
+	} );
+	watcher.on( 'all', ( _event, filename ) => {
+		if ( isRecoveryTrigger( nodePath.relative( root, filename ) ) ) {
+			onChange();
+		}
+	} );
+	return { close: () => watcher.close() };
+}
+
+/**
+ * Calls `onChange` when a PHP file in the site changes, outside the folders that hold no user PHP.
+ */
+export async function watchPhpChanges(
+	root: string,
+	onChange: () => void,
+	platform: NodeJS.Platform = process.platform
+): Promise< PhpWatcher > {
+	// chokidar 5 has no FSEvents backend, so it is used only where polling is the safe choice.
+	if ( platform === 'darwin' || platform === 'win32' ) {
+		return watchPhpNative( root, onChange );
+	}
+	return watchPhpPolling( root, onChange );
+}
 
 /**
  * Determines if an error from a site start failure is caused by user PHP code
@@ -110,24 +280,8 @@ export async function startErrorRecovery(
 	} );
 
 	let retrying = false;
-	// chokidar instead of fs.watch({ recursive: true }), which is not reliably supported on Linux
-	// (Studio ships a Linux build). chokidar v4+ dropped globs, so filter for `.php` on the path.
-	// Polling is required: chokidar 5 has no FSEvents backend, and one fs.watch per file exhausts
-	// the main process's descriptors on a large site, breaking all later spawns with EBADF.
-	const watcher = watchPaths( path, {
-		ignoreInitial: true,
-		persistent: true,
-		ignorePermissionErrors: true,
-		usePolling: true,
-		interval: WATCH_POLL_INTERVAL_MS,
-		binaryInterval: WATCH_POLL_INTERVAL_MS,
-		ignored: ( entryPath: string ) => /[\\/](node_modules|\.git)([\\/]|$)/.test( entryPath ),
-	} );
-	watcher.on( 'error', ( error ) => {
-		console.error( `[PHP Recovery - ${ id }] File watcher error:`, error );
-	} );
-	watcher.on( 'all', ( _event, filename ) => {
-		if ( ! filename.endsWith( '.php' ) || retrying ) {
+	const onPhpChange = () => {
+		if ( retrying ) {
 			return;
 		}
 
@@ -161,7 +315,15 @@ export async function startErrorRecovery(
 				} )();
 			}, 500 );
 		}
-	} );
+	};
+
+	let watcher: PhpWatcher;
+	try {
+		watcher = await watchPhpChanges( path, onPhpChange );
+	} catch ( error ) {
+		await new Promise< void >( ( resolve ) => errorServer.close( () => resolve() ) );
+		throw error;
+	}
 
 	activeRecoveries.set( id, { errorServer, watcher } );
 }

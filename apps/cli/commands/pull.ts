@@ -51,7 +51,12 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
-import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import {
+	exitOnCancel,
+	isCancellingSync,
+	onCancel,
+	reportSyncActivity,
+} from 'cli/lib/sync-activity';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
@@ -356,11 +361,11 @@ async function pullSite(
 			await updateSiteRecord( site.id, ( record ) => {
 				record.status = 'pulling';
 			} );
-			// A pull can only be cancelled while Reprint downloads into its own folder. A first pull
-			// hasn't touched the site by then, but a re-pull's download already updates its files.
+			// A pull can only be cancelled while a first pull downloads into Reprint's own folder,
+			// before anything in the site changes.
 			const forgetStatusRestore = onCancel( () =>
 				updateSiteRecord( site.id, ( record ) => {
-					record.status = isRepull ? 'pull-failed' : statusBeforePull;
+					record.status = statusBeforePull;
 				} )
 			);
 
@@ -497,6 +502,11 @@ async function pullSite(
 			}
 		} );
 	} catch ( error ) {
+		if ( isCancellingSync() ) {
+			// The step failed because the cancel killed it. The cancel restores the status and
+			// reports the outcome, then exits; reporting a failure here would race it.
+			await new Promise< never >( () => {} );
+		}
 		if ( site.status === 'pulling' ) {
 			site.status = 'pull-failed';
 			await updateSiteRecord( site.id, ( record ) => {
@@ -649,7 +659,12 @@ export async function runFullPull(
 			verboseCommands: verbose,
 		} );
 
-	logger.reportStart( LoggerAction.DOWNLOAD_FILES, __( 'Pulling site…' ) );
+	// A first pull downloads into Reprint's own folder, so it can be cancelled. A re-pull's site
+	// already runs from that folder, so its download changes the site.
+	logger.reportStart(
+		isFirstPull ? LoggerAction.DOWNLOAD_FILES : LoggerAction.UPDATE_SITE,
+		__( 'Pulling site…' )
+	);
 
 	if ( ! selection.skipFiles ) {
 		const pullFiles = () =>
@@ -682,6 +697,7 @@ export async function runFullPull(
 	}
 
 	onPhase?.( 'local_import' );
+	logger.reportStart( LoggerAction.UPDATE_SITE, __( 'Setting up the pulled site…' ) );
 
 	// A pull without files leaves the layout as it is: the pulled tree has nothing new to link, and
 	// it may hold no core, or older core than the site's. A first pull always has files.

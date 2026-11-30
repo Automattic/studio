@@ -1,6 +1,7 @@
 import { SYNC_EVENTS } from '@studio/common/lib/cli-events';
 import { canCancelSyncActivity, isCancelSyncMessage } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
+import { killInterruptiblePhpTrees } from 'cli/lib/native-php/php-process';
 import type { SyncActivity, SyncEvent } from '@studio/common/lib/sync/activity';
 
 let latest: SyncEvent | undefined;
@@ -13,11 +14,28 @@ export function onCancel( cleanup: () => Promise< unknown > ): () => void {
 	return () => cancelCleanups.delete( cleanup );
 }
 
+let cancelling = false;
+
+/**
+ * Whether the sync is being cancelled. The command keeps running until the process exits, so a
+ * step failing because its PHP process was killed must not report or record that failure.
+ */
+export function isCancellingSync(): boolean {
+	return cancelling;
+}
+
 function cleanUpAndExit( reported?: Promise< void > ) {
+	cancelling = true;
+	// First, so nothing keeps writing while the cleanups undo what it wrote, or holds files they
+	// remove. Again before exiting, for a step the command started in between.
+	killInterruptiblePhpTrees();
 	void Promise.allSettled( [
 		reported,
 		...[ ...cancelCleanups ].map( ( cleanup ) => cleanup() ),
-	] ).finally( () => process.exit( 1 ) );
+	] ).finally( () => {
+		killInterruptiblePhpTrees();
+		process.exit( 1 );
+	} );
 }
 
 export function reportSyncActivity( siteId: string, activity: SyncActivity ): Promise< void > {

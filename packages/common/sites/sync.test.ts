@@ -158,6 +158,8 @@ describe( 'cancellable phases', () => {
 		expect( canCancelPull( 'extractBackup' ) ).toBe( false );
 		expect( canCancelPull( 'importDatabase' ) ).toBe( false );
 		expect( canCancelPull( 'createSite' ) ).toBe( false );
+		// A Reprint re-pull's download, and every Reprint step after a download.
+		expect( canCancelPull( 'updateSite' ) ).toBe( false );
 		expect( canCancelPull( 'startSite' ) ).toBe( false );
 	} );
 

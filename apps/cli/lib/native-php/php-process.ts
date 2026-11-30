@@ -187,6 +187,7 @@ export function killPhpProcessTree(
 // grandchildren don't outlive the command. Returns a disposer to remove the handlers once the
 // command settles. (SIGKILL can't be caught — Studio's quit handler tree-kills for that.)
 export function reapPhpTreeOnInterrupt( child: ChildProcess ): () => void {
+	interruptiblePhpChildren.add( child );
 	const handleInterrupt = ( signal: NodeJS.Signals ) => {
 		// Forward the signal to the group so php shuts down like it would on a terminal Ctrl+C,
 		// rather than being hard-killed. (Moot on Windows — `taskkill /F` is the only option.)
@@ -200,9 +201,23 @@ export function reapPhpTreeOnInterrupt( child: ChildProcess ): () => void {
 	process.on( 'SIGTERM', onSigterm );
 
 	return () => {
+		interruptiblePhpChildren.delete( child );
 		process.off( 'SIGINT', onSigint );
 		process.off( 'SIGTERM', onSigterm );
 	};
+}
+
+const interruptiblePhpChildren = new Set< ChildProcess >();
+
+// Tears down every PHP tree `reapPhpTreeOnInterrupt` guards, for a command that exits on a
+// cancel the host sends over IPC rather than as a signal.
+export function killInterruptiblePhpTrees(): void {
+	for ( const child of interruptiblePhpChildren ) {
+		if ( child.exitCode === null && child.signalCode === null ) {
+			killPhpProcessTree( child, 'SIGKILL' );
+		}
+	}
+	interruptiblePhpChildren.clear();
 }
 
 export async function runPhpCommand(

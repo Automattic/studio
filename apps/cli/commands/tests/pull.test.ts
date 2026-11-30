@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as reprintClient from 'cli/lib/pull/reprint-client';
 import { emptyReprintMetadata } from 'cli/lib/pull/reprint-metadata';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
+import { Logger } from 'cli/logger';
 import { runFullPull } from '../pull';
 import type { SyncSite } from '@studio/common/types/sync';
 
@@ -105,6 +106,73 @@ describe( 'CLI: studio pull single pull phase', () => {
 	afterEach( () => {
 		vi.restoreAllMocks();
 	} );
+
+	// Cancelling is allowed only during `downloadFiles` (`canCancelPull`): what a first pull
+	// downloads goes to Reprint's own folder, while a re-pull's download and every later step
+	// change the site.
+	it.each( [
+		[ 'first pull', true ],
+		[ 're-pull', false ],
+	] )(
+		'reports a cancellable action only while a %s downloads into its own folder',
+		async ( _name, isFirstPull ) => {
+			const technicalSiteDirectory = fs.mkdtempSync(
+				path.join( os.tmpdir(), 'studio-import-pull-' )
+			);
+			const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
+			fs.mkdirSync( path.join( technicalSiteDirectory, 'state' ), { recursive: true } );
+			fs.mkdirSync( path.join( technicalSiteDirectory, 'raw' ), { recursive: true } );
+			const timeline: string[] = [];
+			const reportStart = Logger.prototype.reportStart;
+			vi.spyOn( Logger.prototype, 'reportStart' ).mockImplementation( function (
+				this: Logger< string >,
+				action,
+				message
+			) {
+				timeline.push( `action:${ action }` );
+				return reportStart.call( this, action, message );
+			} );
+			vi.spyOn( reprintClient, 'runReprintCommandUntilComplete' ).mockImplementation(
+				async ( args ) => {
+					timeline.push( `step:${ args[ 0 ] }` );
+					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+				}
+			);
+
+			await runFullPull(
+				{
+					version: 1,
+					importKey: 'abc',
+					normalizedUrl: 'https://example.com/',
+					siteName: 'example',
+					sitePath: path.join( technicalSiteDirectory, 'site' ),
+					technicalSiteDirectory,
+					rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
+					stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+					runtimeDirectory,
+					runtimeBlueprintPath: path.join( runtimeDirectory, 'blueprint.json' ),
+					stage: 'initialized',
+					localUrl: 'http://localhost:8881',
+					remoteSiteUrl: 'https://example.com',
+				} as never,
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				isFirstPull
+			);
+
+			const downloadAction = isFirstPull ? 'action:downloadFiles' : 'action:updateSite';
+			expect( timeline.slice( 0, 4 ) ).toEqual( [
+				downloadAction,
+				'step:pull-files',
+				'step:pull-db',
+				'action:updateSite',
+			] );
+			expect( timeline.filter( ( entry ) => entry === 'action:downloadFiles' ) ).toHaveLength(
+				isFirstPull ? 1 : 0
+			);
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
+	);
 
 	it( 'runs pull-files → pull-db → merge-wp-content → flat-docroot → apply-runtime with the sqlite target', async () => {
 		const technicalSiteDirectory = fs.mkdtempSync(

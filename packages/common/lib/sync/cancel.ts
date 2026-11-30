@@ -64,8 +64,8 @@ const PULL_REMOTE_ACTIONS: string[] = [
 	PullCommandLoggerAction.LOAD_SITES,
 	PullCommandLoggerAction.LOAD_WPCOM_SITES,
 	PullCommandLoggerAction.PREFLIGHT,
-	// Reprint downloads the files and database into its own folder; the site's folder is only
-	// written by the steps after it, and a re-run resumes the download.
+	// A first Reprint pull's download, into Reprint's own folder; a re-run resumes it. A re-pull's
+	// download and the steps after it report `UPDATE_SITE` instead, as they change the site.
 	PullCommandLoggerAction.DOWNLOAD_FILES,
 	// The Jetpack Backup pull: its first local write is `stopSite`.
 	SyncCommandLoggerAction.START_DAEMON,

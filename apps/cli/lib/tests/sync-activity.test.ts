@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANCEL_SYNC_MESSAGE } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { exitOnCancel, onCancel, reportSyncActivity } from '../sync-activity';
+import { killInterruptiblePhpTrees } from 'cli/lib/native-php/php-process';
+import { exitOnCancel, isCancellingSync, onCancel, reportSyncActivity } from '../sync-activity';
 
 // Not automocked: that loads the real module graph, whose `when-exit` re-sends the emitted SIGTERM
 // and, on Windows, kills the test worker.
 vi.mock( 'cli/lib/daemon-client', () => ( { emitCliEvent: vi.fn() } ) );
+vi.mock( 'cli/lib/native-php/php-process', () => ( { killInterruptiblePhpTrees: vi.fn() } ) );
 
 describe( 'exitOnCancel', () => {
 	const existingListeners = {
@@ -79,6 +81,7 @@ describe( 'exitOnCancel', () => {
 	} );
 
 	it( 'cleans up what a cancelled step would leave behind before exiting', async () => {
+		vi.mocked( killInterruptiblePhpTrees ).mockClear();
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
 		const cleanup = vi.fn().mockResolvedValue( undefined );
@@ -96,8 +99,15 @@ describe( 'exitOnCancel', () => {
 		process.emit( 'SIGTERM' );
 
 		await vi.waitFor( () => expect( exit ).toHaveBeenCalledTimes( 1 ) );
+		expect( isCancellingSync() ).toBe( true );
 		expect( cleanup ).toHaveBeenCalled();
 		expect( finished ).not.toHaveBeenCalled();
+		// PHP stops before the cleanups undo what it wrote, and again for any started since.
+		const kills = vi.mocked( killInterruptiblePhpTrees ).mock.invocationCallOrder;
+		expect( kills ).toHaveLength( 2 );
+		expect( kills[ 0 ] ).toBeLessThan( cleanup.mock.invocationCallOrder[ 0 ] );
+		expect( kills[ 1 ] ).toBeLessThan( exit.mock.invocationCallOrder[ 0 ] );
+		expect( kills[ 1 ] ).toBeGreaterThan( cleanup.mock.invocationCallOrder[ 0 ] );
 		expect( emitCliEvent ).toHaveBeenLastCalledWith( {
 			event: 'sync-activity',
 			data: {

@@ -114,6 +114,7 @@
 	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
 	margin-block-start: var( --space-3 );
+	margin-block-end: var( --space-0_5 );
 	position: sticky;
 	top: 0;
 	z-index: 1;

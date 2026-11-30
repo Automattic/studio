@@ -3,6 +3,7 @@ import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
+import { applySidebarSectionChange } from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import {
 	AI_PROVIDER_IDS,
@@ -394,8 +395,18 @@ export function createInMemoryConnector(
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( partial ) => {
-			state.preferences = { ...state.preferences, ...partial };
+		setUserPreferences: async ( { sidebarSectionChange, ...partial } ) => {
+			const preferences = { ...state.preferences, ...partial };
+			state.preferences = sidebarSectionChange
+				? {
+						...preferences,
+						...applySidebarSectionChange(
+							preferences.sidebarSections ?? [],
+							preferences.sidebarPins ?? [],
+							sidebarSectionChange
+						),
+				  }
+				: preferences;
 		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,

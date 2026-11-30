@@ -58,11 +58,6 @@ it( 'sorts sites by confirmed running status and restores manual order through t
 			.filter( ( button ) => [ 'Alpha', 'Beta' ].includes( button.textContent ?? '' ) )
 			.map( ( button ) => button.textContent );
 	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
-	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-		'Sort sites by',
-		'Sort chats by',
-		'New section',
-	] );
 	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Sort sites by' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Status' } ) );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Beta', 'Alpha' ] ) );

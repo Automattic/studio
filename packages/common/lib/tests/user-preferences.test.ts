@@ -86,6 +86,32 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	} );
 } );
 
+it( 'places a newly created site without overwriting section edits made during creation', async () => {
+	const context = { sitesRoot: configDir };
+	writePreferences( {
+		sidebarSections: [ { id: 'client', name: 'Original name', siteIds: [ 'existing' ] } ],
+	} );
+	const placement = userPreferencesPatchSchema.parse( {
+		sidebarSectionChange: { type: 'moveSite', sectionId: 'client', siteId: 'new' },
+	} );
+
+	await writeUserPreferences(
+		{ sidebarSectionChange: { type: 'rename', sectionId: 'client', name: 'New name' } },
+		context
+	);
+	await writeUserPreferences( placement, context );
+	expect( ( await readUserPreferences( context ) ).sidebarSections ).toEqual( [
+		{ id: 'client', name: 'New name', siteIds: [ 'existing', 'new' ] },
+	] );
+
+	await writeUserPreferences(
+		{ sidebarSectionChange: { type: 'delete', sectionId: 'client' } },
+		context
+	);
+	await writeUserPreferences( placement, context );
+	expect( ( await readUserPreferences( context ) ).sidebarSections ).toEqual( [] );
+} );
+
 it( 'ignores the retired Add site opening preference in saved settings and patches', async () => {
 	const preferences = await readUserPreferences( { sitesRoot: configDir } );
 	expect( preferences ).not.toHaveProperty( 'newSiteBehavior' );

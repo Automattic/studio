@@ -324,14 +324,8 @@ export function AddSiteDialog() {
 	const placeNewSite = ( siteId: string ) => {
 		if ( pin ) {
 			save( { sidebarPins: [ ...new Set( [ ...pins, sitePinKey( siteId ) ] ) ] } );
-		} else if ( customSections?.some( ( section ) => section.id === sidebarSection ) ) {
-			save( {
-				sidebarSections: customSections.map( ( section ) =>
-					section.id === sidebarSection
-						? { ...section, siteIds: [ ...new Set( [ ...section.siteIds, siteId ] ) ] }
-						: section
-				),
-			} );
+		} else if ( sidebarSection && customSections ) {
+			save( { sidebarSectionChange: { type: 'moveSite', siteId, sectionId: sidebarSection } } );
 		}
 	};
 	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );

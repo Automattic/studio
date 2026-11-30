@@ -72,9 +72,7 @@
 
 	.item {
 		--sidebar-row-action-inset: var( --space-control-inset );
-		--sidebar-row-action-gap: calc(
-			var( --control-size ) - var( --sidebar-row-action-size ) + var( --sidebar-action-gap )
-		);
+		--sidebar-row-action-gap: var( --space-0_5 );
 		--sidebar-row-action-size: var( --control-size-compact );
 
 		position: relative;

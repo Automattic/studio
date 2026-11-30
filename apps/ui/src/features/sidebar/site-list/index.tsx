@@ -167,27 +167,6 @@ export function SiteList( {
 	const ungrouped = sections
 		? siteRows.filter( ( row ) => ! sectionBySite.has( row.site.id ) )
 		: siteRows;
-	const moveSite = (
-		siteId: string | undefined,
-		sectionId: string | undefined,
-		next = customSections ?? []
-	) => {
-		const pin = `site:${ siteId }`;
-		save( {
-			sidebarSections: siteId
-				? next.map( ( section ) => ( {
-						...section,
-						siteIds:
-							section.id === sectionId
-								? [ ...new Set( [ ...section.siteIds, siteId ] ) ]
-								: section.siteIds.filter( ( id ) => id !== siteId ),
-				  } ) )
-				: next,
-			...( siteId && pins.includes( pin )
-				? { sidebarPins: pins.filter( ( key ) => key !== pin ) }
-				: {} ),
-		} );
-	};
 	useEffect( () => {
 		if ( ! revealChatId || activeSessionId !== revealChatId || activeChatIsShortcut ) return;
 		const frame = requestAnimationFrame( () => {
@@ -345,7 +324,8 @@ export function SiteList( {
 				value={
 					customSections && {
 						sections: customSections,
-						move: moveSite,
+						move: ( siteId, sectionId ) =>
+							save( { sidebarSectionChange: { type: 'moveSite', siteId, sectionId } } ),
 						create: ( siteId ) => setEditor( { siteId } ),
 					}
 				}
@@ -428,12 +408,9 @@ export function SiteList( {
 							getItemLabel={ ( section ) => section.name }
 							handleSelector={ `.${ styles.groupHeader } > :first-child` }
 							disabled={ customSections.length < 2 }
-							onReorder={ ( ids ) => {
-								const byId = new Map(
-									customSections.map( ( section ) => [ section.id, section ] )
-								);
-								save( { sidebarSections: ids.map( ( id ) => byId.get( id )! ) } );
-							} }
+							onReorder={ ( sectionIds ) =>
+								save( { sidebarSectionChange: { type: 'reorder', sectionIds } } )
+							}
 							renderItem={ ( section, props ) => {
 								const members = siteRows.filter(
 									( row ) => sectionBySite.get( row.site.id ) === section.id
@@ -463,9 +440,7 @@ export function SiteList( {
 														onRename={ () => setEditor( { section } ) }
 														onRemove={ () =>
 															save( {
-																sidebarSections: customSections.filter(
-																	( item ) => item.id !== section.id
-																),
+																sidebarSectionChange: { type: 'delete', sectionId: section.id },
 															} )
 														}
 													/>
@@ -511,19 +486,11 @@ export function SiteList( {
 						editor={ editor }
 						onClose={ () => setEditor( null ) }
 						onSave={ ( name ) => {
-							if ( editor.section )
-								save( {
-									sidebarSections: customSections?.map( ( section ) =>
-										section.id === editor.section?.id ? { ...section, name } : section
-									),
-								} );
-							else {
-								const id = crypto.randomUUID();
-								moveSite( editor.siteId, id, [
-									...( customSections ?? [] ),
-									{ id, name, siteIds: [] },
-								] );
-							}
+							save( {
+								sidebarSectionChange: editor.section
+									? { type: 'rename', sectionId: editor.section.id, name }
+									: { type: 'create', sectionId: crypto.randomUUID(), name, siteId: editor.siteId },
+							} );
 							setEditor( null );
 						} }
 					/>

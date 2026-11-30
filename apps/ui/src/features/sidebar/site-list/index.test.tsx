@@ -96,10 +96,7 @@ describe( 'sidebar site list', () => {
 		drag( label, 62 );
 		fireEvent( window, pointer( 'pointerup', 62 ) );
 		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ sidebarSections: [ second, first ] },
-				undefined
-			)
+			expect( connector.state.preferences.sidebarSections ).toEqual( [ second, first ] )
 		);
 		expect(
 			within( screen.getByRole( 'group', { name: first.name } ) ).getByRole( 'button', {

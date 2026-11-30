@@ -43,6 +43,10 @@ import type {
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
+import type {
+	SidebarSection,
+	SidebarSectionChange,
+} from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
@@ -904,7 +908,7 @@ export interface UserPreferences {
 	studioCliExternallyManaged: boolean;
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins?: string[];
-	sidebarSections?: Array< { id: string; name: string; siteIds: string[] } >;
+	sidebarSections?: SidebarSection[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
@@ -938,9 +942,10 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged'
+	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
 > & {
 	locale: SupportedLocale;
+	sidebarSectionChange: SidebarSectionChange;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

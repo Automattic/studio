@@ -2,12 +2,12 @@ import { getDefaultSidebarChatSort } from '@studio/common/lib/user-settings/pref
 import { __ } from '@wordpress/i18n';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import type { UserPreferences } from '@/data/core';
+import type { WritableUserPreferences } from '@/data/core';
 
 type SidebarPreferences = Partial<
 	Pick<
-		UserPreferences,
-		| 'sidebarSections'
+		WritableUserPreferences,
+		| 'sidebarSectionChange'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'

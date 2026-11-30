@@ -1,4 +1,8 @@
 import {
+	hasSidebarSectionName,
+	type SidebarSection,
+} from '@studio/common/lib/user-settings/sidebar-sections';
+import {
 	AlertDialog,
 	Button,
 	Dialog,
@@ -8,6 +12,7 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
+	FieldError,
 	IconButton,
 	Input,
 	Menu,
@@ -15,20 +20,19 @@ import {
 import {
 	EllipsisVerticalIcon,
 	FolderOpenIcon,
+	GlobeIcon,
 	PencilIcon,
 	PlusIcon,
 	TrashIcon,
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { createContext, useContext, useRef, useState } from 'react';
-import type { UserPreferences } from '@/data/core';
+import { createContext, useContext, useId, useRef, useState } from 'react';
 import styles from './style.module.css';
 
-type Section = NonNullable< UserPreferences[ 'sidebarSections' ] >[ number ];
-export type SectionEditor = { siteId?: string; section?: Section };
+export type SectionEditor = { siteId?: string; section?: SidebarSection };
 export const SiteSectionContext = createContext<
 	| {
-			sections: Section[];
+			sections: SidebarSection[];
 			move: ( siteId: string, sectionId?: string ) => void;
 			create: ( siteId?: string ) => void;
 	  }
@@ -46,22 +50,25 @@ export function SiteSectionSubmenu( { siteId, pinned }: { siteId: string; pinned
 				{ __( 'Section' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>
-				{ ( context.sections.length > 0 || pinned ) && (
-					<>
-						<Menu.RadioGroup
-							value={ pinned ? undefined : current?.id ?? '' }
-							onValueChange={ ( id: string ) => context.move( siteId, id || undefined ) }
-						>
-							<Menu.RadioItem value="">{ __( 'Sites' ) }</Menu.RadioItem>
-							{ context.sections.map( ( section ) => (
-								<Menu.RadioItem key={ section.id } value={ section.id }>
-									{ section.name }
-								</Menu.RadioItem>
-							) ) }
-						</Menu.RadioGroup>
-						<Menu.Separator />
-					</>
+				{ ( current || pinned ) && (
+					<Menu.Item onClick={ () => context.move( siteId ) }>
+						<GlobeIcon />
+						{ __( 'Move to Sites' ) }
+					</Menu.Item>
 				) }
+				{ context.sections.length > 0 && (
+					<Menu.RadioGroup
+						value={ pinned ? '' : current?.id ?? '' }
+						onValueChange={ ( id: string ) => context.move( siteId, id ) }
+					>
+						{ context.sections.map( ( section ) => (
+							<Menu.RadioItem key={ section.id } value={ section.id }>
+								{ section.name }
+							</Menu.RadioItem>
+						) ) }
+					</Menu.RadioGroup>
+				) }
+				{ ( context.sections.length > 0 || pinned ) && <Menu.Separator /> }
 				<Menu.Item onClick={ () => context.create( siteId ) }>
 					<PlusIcon />
 					{ __( 'New section' ) }
@@ -77,7 +84,7 @@ export function SectionActions( {
 	onCreate,
 	onRemove,
 }: {
-	section: Section;
+	section: SidebarSection;
 	onRename: () => void;
 	onCreate: () => void;
 	onRemove: () => void;
@@ -154,6 +161,10 @@ export function SectionDialog( {
 	onSave: ( name: string ) => void;
 } ) {
 	const [ name, setName ] = useState( editor.section?.name ?? '' );
+	const sections = useContext( SiteSectionContext )?.sections ?? [];
+	const errorId = useId();
+	const trimmedName = name.trim();
+	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
@@ -161,7 +172,7 @@ export function SectionDialog( {
 					className={ styles.sectionForm }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						if ( name.trim() ) onSave( name.trim() );
+						if ( trimmedName && ! duplicate ) onSave( trimmedName );
 					} }
 				>
 					<DialogHeader>
@@ -174,16 +185,25 @@ export function SectionDialog( {
 							</DialogDescription>
 						) }
 					</DialogHeader>
-					<Input
-						autoFocus
-						aria-label={ __( 'Section name' ) }
-						placeholder={ __( 'Section name' ) }
-						value={ name }
-						onChange={ ( event ) => setName( event.target.value ) }
-					/>
+					<div>
+						<Input
+							autoFocus
+							aria-label={ __( 'Section name' ) }
+							aria-describedby={ duplicate ? errorId : undefined }
+							aria-invalid={ duplicate || undefined }
+							placeholder={ __( 'Section name' ) }
+							value={ name }
+							onChange={ ( event ) => setName( event.target.value ) }
+						/>
+						{ duplicate && (
+							<FieldError id={ errorId }>
+								{ __( 'A section with this name already exists.' ) }
+							</FieldError>
+						) }
+					</div>
 					<DialogFooter>
 						<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
-						<Button variant="accent" type="submit" disabled={ ! name.trim() }>
+						<Button variant="accent" type="submit" disabled={ ! trimmedName || duplicate }>
 							{ editor.section ? __( 'Save' ) : __( 'Create section' ) }
 						</Button>
 					</DialogFooter>

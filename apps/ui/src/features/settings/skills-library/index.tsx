@@ -80,7 +80,7 @@ export function SkillsLibrary( {
 			<SettingsGroup>
 				<SettingsRow title={ title } description={ description } additionalContent={ link }>
 					{ onAdd ? (
-						<Button variant="outline" size="sm" onClick={ onAdd }>
+						<Button onClick={ onAdd }>
 							<PlusIcon data-icon="inline-start" aria-hidden="true" />
 							{ __( 'Add skill' ) }
 						</Button>
@@ -108,7 +108,7 @@ export function SkillsLibrary( {
 						{ query ? (
 							<InputGroupAddon align="inline-end">
 								<IconButton
-									size="icon-xs"
+									size="compact"
 									icon={ <XIcon /> }
 									label={ __( 'Clear search' ) }
 									onClick={ () => onQueryChange( '' ) }
@@ -270,7 +270,7 @@ export function DeleteSkillDialog( {
 				</DialogHeader>
 				{ error ? <p className={ styles.dialogError }>{ error }</p> : null }
 				<DialogFooter>
-					<Button ref={ cancelRef } variant="outline" disabled={ pending } onClick={ onClose }>
+					<Button ref={ cancelRef } disabled={ pending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button variant="destructive" loading={ pending } onClick={ onConfirm }>

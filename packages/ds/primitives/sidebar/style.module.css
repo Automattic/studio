@@ -13,7 +13,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: var( --control-size-sm );
+		height: var( --control-size );
 	}
 
 	.groupLabel {
@@ -66,7 +66,7 @@
 	.item {
 		--sidebar-row-action-inset: var( --space-control-inset );
 		--sidebar-row-action-gap: var( --space-0_5 );
-		--sidebar-row-action-size: var( --control-size-inset );
+		--sidebar-row-action-size: var( --control-size-compact );
 
 		position: relative;
 		display: flex;
@@ -79,7 +79,7 @@
 		align-items: center;
 		gap: var( --space-1_5 );
 		min-width: 0;
-		height: var( --control-size-sm );
+		height: var( --control-size );
 		padding-inline: var( --space-2 );
 		border-radius: var( --radius-control );
 		color: var( --foreground );
@@ -159,11 +159,6 @@
 		gap: var( --sidebar-row-action-gap );
 	}
 
-	.actions > button > svg:not( [data-size] ) {
-		width: 14px;
-		height: 14px;
-	}
-
 	.item > .actions > button {
 		--button-hover-background: transparent;
 	}
@@ -228,7 +223,7 @@
 	.skeleton {
 		display: flex;
 		align-items: center;
-		height: var( --control-size-sm );
+		height: var( --control-size );
 	}
 
 	.skeletonLabel {

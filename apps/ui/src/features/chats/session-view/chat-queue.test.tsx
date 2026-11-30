@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it } from 'vitest';
@@ -46,7 +47,7 @@ it( 'reopens a queued message for editing and queues only the revision', async (
 	} );
 	await screen.findByText( 'notes.txt' );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	fireEvent.change( input, { target: { value: 'Original follow-up' } } );
+	setComposerText( input, 'Original follow-up' );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Queue message' } ) );
 	await screen.findByRole( 'button', { name: 'Edit queued message' } );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
@@ -62,14 +63,14 @@ it( 'reopens a queued message for editing and queues only the revision', async (
 	expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( input );
 	expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
 	await userEvent.click( await screen.findByRole( 'button', { name: 'Edit queued message' } ) );
-	expect( input ).toHaveValue( 'Original follow-up' );
+	expect( composerText( input ) ).toBe( 'Original follow-up' );
 	await waitFor( () => expect( input ).toHaveFocus() );
 	expect( screen.getByText( 'notes.txt' ) ).toBeVisible();
 	expect(
 		screen.queryByRole( 'button', { name: 'Remove queued message' } )
 	).not.toBeInTheDocument();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
-	fireEvent.change( input, { target: { value: 'Revised follow-up' } } );
+	setComposerText( input, 'Revised follow-up' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 	await screen.findByText( 'Revised follow-up' );
 	expect( screen.queryByText( 'Original follow-up' ) ).not.toBeInTheDocument();

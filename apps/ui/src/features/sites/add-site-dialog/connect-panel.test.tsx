@@ -104,7 +104,7 @@ describe( 'ConnectPanel', () => {
 			'true'
 		);
 		expect( screen.queryByRole( 'tab', { name: 'Spacefast' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'SSH' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'SSH Beta' } ) );
 		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toBeVisible();
 	} );
 
@@ -113,7 +113,7 @@ describe( 'ConnectPanel', () => {
 		connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
 			action === 'hosts' ? [] : { name: 'acme' }
 		);
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH Beta' } ) );
 		fireEvent.click( screen.getByRole( 'combobox', { name: 'Host' } ) );
 		const add = await screen.findByRole( 'option', { name: 'Add SSH host…' } );
 		fireEvent.pointerDown( add, { pointerType: 'mouse' } );

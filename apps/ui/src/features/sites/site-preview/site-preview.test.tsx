@@ -626,6 +626,14 @@ describe( 'site preview', () => {
 		expect( getSiteAnnotations( 'one' ).notes ).toEqual( [
 			expect.objectContaining( { path: DESIGN_SYSTEM_PREVIEW_PATH, designToken: 'colors.accent' } ),
 		] );
+		const noteId = getSiteAnnotations( 'one' ).editingId;
+		await user.type(
+			screen.getByRole( 'textbox', { name: 'Describe the change' } ),
+			'Change accent'
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) );
+		await user.click( swatch );
+		expect( getSiteAnnotations( 'one' ).editingId ).toBe( noteId );
 		await user.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
 		await user.click( board.getByRole( 'heading', { name: 'Color' } ) );
 		expect( getSiteAnnotations( 'one' ).notes[ 0 ] ).toMatchObject( {

@@ -4,6 +4,7 @@ import {
 	listHydratedAiSessions,
 	loadHydratedAiSession,
 	reconcileSessionEnvironment,
+	searchSessionMessages,
 	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
@@ -298,6 +299,34 @@ export async function recordAnalyticsEvent(
 
 export async function listAiSessions( _event: IpcMainInvokeEvent ): Promise< AiSessionSummary[] > {
 	return listHydratedAiSessions( getSessionsDirectory() );
+}
+
+const messageSearches = new Map< string, AbortController >();
+
+export async function searchAiSessionMessages(
+	event: IpcMainInvokeEvent,
+	query: string,
+	sessionIds: string[],
+	requestId: string
+) {
+	const key = `${ event.sender.id }:${ requestId }`;
+	messageSearches.get( key )?.abort();
+	const controller = new AbortController();
+	messageSearches.set( key, controller );
+	try {
+		return await searchSessionMessages(
+			getSessionsDirectory(),
+			query,
+			sessionIds,
+			controller.signal
+		);
+	} finally {
+		if ( messageSearches.get( key ) === controller ) messageSearches.delete( key );
+	}
+}
+
+export function cancelAiSessionMessageSearch( event: IpcMainInvokeEvent, requestId: string ) {
+	messageSearches.get( `${ event.sender.id }:${ requestId }` )?.abort();
 }
 
 export async function loadAiSession(
@@ -1571,8 +1600,9 @@ export function setTrafficLightState(
 		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
 			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
 			: MACOS_TRAFFIC_LIGHT_POSITION.x;
-	win.setWindowButtonPosition( { x, y } );
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
 	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
 // Repaints the window-controls overlay for whichever surface it is sitting on;

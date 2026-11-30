@@ -201,7 +201,7 @@ export function PathField( {
 								<IconButton
 									icon={ <RotateCcwIcon /> }
 									label={ __( 'Reset folder name to match site name' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled || choosing || ! parentPath }
 									onClick={ () => {
 										changeFolderName( suggestedName, true );
@@ -213,7 +213,6 @@ export function PathField( {
 					</InputGroup>
 				) }
 				<Button
-					variant="outline"
 					disabled={ disabled || choosing || ! connector.capabilities.nativeFolderPicker }
 					onClick={ () => void selectFolder() }
 				>

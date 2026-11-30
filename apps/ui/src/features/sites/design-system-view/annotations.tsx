@@ -10,6 +10,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } 
 import { createPortal } from 'react-dom';
 import inspectorUrl from 'virtual:design-inspector-url';
 import { useSiteAnnotations } from '@/features/annotations';
+import { forwardCommandPaletteShortcut, isShortcut } from '@/lib/keyboard';
 import { getInspectorCommand } from '../site-preview/preview-surface/inspector-command';
 import styles from './style.module.css';
 import type { AnnotationTool } from '@studio/agent/protocol/inspector/shortcuts';
@@ -90,6 +91,7 @@ export function DesignAnnotationFrame( {
 				...event.target,
 				url: undefined,
 				path,
+				targetKey: element ? element.dataset.annotationTarget : undefined,
 				designToken: element ? element.dataset.designToken : undefined,
 				nearbyText: element ? element.dataset.annotationLabel : event.target.nearbyText,
 			};
@@ -130,10 +132,17 @@ export function DesignAnnotationFrame( {
 			setReady( true );
 			onReadyChange?.( true );
 		};
+		const onKeyDown = ( event: KeyboardEvent ) => {
+			if ( event.defaultPrevented || event.repeat || ! isShortcut( event, 'k' ) ) return;
+			event.preventDefault();
+			forwardCommandPaletteShortcut( frame );
+		};
+		doc.addEventListener( 'keydown', onKeyDown );
 		win.addEventListener( DESIGN_INSPECTOR_EVENT, receive );
 		doc.head.append( script );
 		return () => {
 			observer.disconnect();
+			doc.removeEventListener( 'keydown', onKeyDown );
 			win.removeEventListener( DESIGN_INSPECTOR_EVENT, receive );
 			( win as Window & { __studioInspectorDispose?: () => void } ).__studioInspectorDispose?.();
 			script.onload = null;

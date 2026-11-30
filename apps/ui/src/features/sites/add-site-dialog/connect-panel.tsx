@@ -29,7 +29,7 @@ import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { AccountPrompt } from '@/features/account';
+import { AccountPrompt, ProviderBetaBadge } from '@/features/account';
 import {
 	ConnectSiteForm,
 	RemoteSiteCard as SiteCard,
@@ -109,7 +109,6 @@ function RemoteSiteCard( {
 				<Button
 					type="button"
 					variant="inline-accent"
-					size="sm"
 					className={ styles.siteAction }
 					onClick={ () =>
 						void connector.openExternalUrl( `https://wordpress.com/hosting-features/${ site.id }` )
@@ -123,7 +122,6 @@ function RemoteSiteCard( {
 				<Button
 					type="button"
 					variant="inline-accent"
-					size="sm"
 					className={ styles.siteAction }
 					onClick={ () =>
 						void connector.openExternalUrl( `https://wordpress.com/plans/${ site.id }` )
@@ -154,6 +152,7 @@ export function ConnectPanel( {
 						{ providers.map( ( id ) => (
 							<TabsTrigger key={ id } value={ id }>
 								{ getProvider( id ).label }
+								<ProviderBetaBadge provider={ id } />
 							</TabsTrigger>
 						) ) }
 						<TabsScopeIndicator />
@@ -258,7 +257,7 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 					<AlertTitle>{ __( "We couldn't load your sites" ) }</AlertTitle>
 					<AlertDescription>{ __( 'Check your connection and try again.' ) }</AlertDescription>
 					<AlertActions>
-						<Button variant="outline" loading={ remoteSites.isFetching } onClick={ retry }>
+						<Button loading={ remoteSites.isFetching } onClick={ retry }>
 							{ __( 'Retry' ) }
 						</Button>
 					</AlertActions>
@@ -272,7 +271,6 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 					<Button
 						type="button"
 						variant="inline-accent"
-						size="sm"
 						onClick={ () => {
 							// `section=studio-sync`, no `autoOpenPush` — a create, not a publish.
 							void connector.trackEvent( TRACKS_EVENTS.SYNC_CREATE_SITE );
@@ -308,7 +306,6 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 						<Button
 							type="button"
 							variant="ghost"
-							size="2xs"
 							onClick={ () =>
 								void connector.openExternalUrl(
 									getLocalizedLink( locale, 'docsSyncSupportedSites' )

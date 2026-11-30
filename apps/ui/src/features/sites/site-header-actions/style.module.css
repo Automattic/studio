@@ -41,10 +41,10 @@
 }
 
 .cancelStartIcon,
-.lifecycle:is( :hover, :focus-visible ) .startSpinner {
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
 	display: none;
 }
 
-.lifecycle:is( :hover, :focus-visible ) .cancelStartIcon {
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
 }

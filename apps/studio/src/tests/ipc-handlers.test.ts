@@ -76,6 +76,7 @@ describe.runIf( process.platform === 'darwin' )( 'setTrafficLightState', () => {
 		setTrafficLightState( event, true, { x: -24, y: 6 } );
 		expect( win.setWindowButtonPosition ).toHaveBeenLastCalledWith( { x: -16, y: 29 } );
 		expect( win.setWindowButtonVisibility ).toHaveBeenLastCalledWith( true );
+		expect( win.setWindowButtonVisibility ).toHaveBeenCalledBefore( win.setWindowButtonPosition );
 
 		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
 			win as unknown as BrowserWindow

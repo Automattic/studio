@@ -55,13 +55,15 @@
 	width: var( --band-tab-width );
 	max-width: var( --band-tab-width );
 	min-width: 0;
-	height: var( --control-size-sm );
+	height: var( --control-size );
 	transition: transform var( --motion-duration-quick ) ease-in-out;
 }
 
 .selected {
-	composes: floating from '@studio/ds/surface.module.css';
-	box-shadow: var( --shadow-floating );
+	--muted: inherit;
+	--surface: var( --muted );
+
+	background-color: var( --surface );
 }
 .trigger {
 	width: 100%;
@@ -78,11 +80,11 @@
 	user-select: none;
 }
 .list:not( [data-tab-dragging] ) .tab:is( :hover, :has( .close:focus-visible ) ) .trigger {
-	padding-inline-end: var( --control-size-sm );
+	padding-inline-end: var( --control-size );
 }
 .selected .trigger,
 .dragPreview.selected > :is( .icon, .title ) {
-	color: var( --popover-foreground );
+	color: var( --foreground );
 }
 .title {
 	min-width: 0;
@@ -96,13 +98,9 @@
 	height: 16px;
 }
 .close {
-	--radius-button: var( --radius-control-inset );
-
 	position: absolute;
 	inset-inline-end: var( --space-control-inset );
 	inset-block-start: var( --space-control-inset );
-	width: var( --control-size-inset );
-	height: var( --control-size-inset );
 	transition:
 		opacity var( --motion-duration-feedback ) ease,
 		color var( --motion-duration-feedback ) ease,
@@ -141,7 +139,7 @@
 	align-items: center;
 	gap: var( --space-1_5 );
 	padding-inline: var( --space-2 );
-	padding-inline-end: var( --control-size-sm );
+	padding-inline-end: var( --control-size );
 	font-size: var( --text-xs );
 	opacity: 1;
 	pointer-events: none;

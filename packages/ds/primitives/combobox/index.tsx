@@ -45,7 +45,6 @@ export function ComboboxTrigger( {
 	return (
 		<BaseCombobox.Trigger
 			data-slot="combobox-trigger"
-			data-size="default"
 			data-variant="outline"
 			className={ clsx( buttonStyles.button, selectStyles.trigger, className ) }
 			{ ...props }

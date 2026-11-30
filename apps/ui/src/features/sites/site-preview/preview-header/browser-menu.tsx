@@ -1,4 +1,4 @@
-import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { Menu, IconButton } from '@studio/ds';
 import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useIsSiteBusy, useStopSite } from '@/data/queries/use-sites';
@@ -151,26 +151,17 @@ export function BrowserMenu( {
 				if ( open ) props.adminBar?.onRead();
 			} }
 		>
-			<Tooltip>
-				<Menu.Trigger
-					render={
-						<TooltipTrigger
-							render={
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									className={ className }
-									data-preview-browser-options
-									aria-label={ __( 'Browser options' ) }
-								/>
-							}
-						/>
-					}
-				>
-					<EllipsisVerticalIcon />
-				</Menu.Trigger>
-				<TooltipContent side="bottom">{ __( 'Browser options' ) }</TooltipContent>
-			</Tooltip>
+			<Menu.Trigger
+				render={
+					<IconButton
+						className={ className }
+						data-preview-browser-options
+						label={ __( 'Browser options' ) }
+						icon={ <EllipsisVerticalIcon /> }
+						tooltipSide="bottom"
+					/>
+				}
+			/>
 			<Menu.Popup
 				side="bottom"
 				align="end"

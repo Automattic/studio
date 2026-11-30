@@ -95,7 +95,7 @@ function Preview() {
 	return (
 		<>
 			<div style={ { padding: 16 } }>
-				<Button variant="outline" onClick={ () => setWalkthrough( ! walkthrough ) }>
+				<Button onClick={ () => setWalkthrough( ! walkthrough ) }>
 					{ walkthrough ? 'Show announcement' : 'Show walkthrough' }
 				</Button>
 			</div>

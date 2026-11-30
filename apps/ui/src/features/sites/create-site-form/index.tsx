@@ -432,7 +432,6 @@ export function CreateSiteForm( {
 								<Popover.Trigger
 									render={
 										<Button
-											variant="outline"
 											aria-describedby={
 												credentialsError && ! credentialsOpen
 													? `${ credentialsId }-error`

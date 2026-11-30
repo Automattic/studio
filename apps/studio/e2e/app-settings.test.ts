@@ -29,6 +29,29 @@ test.describe( 'Studio settings', () => {
 		await session.cleanup();
 	} );
 
+	test( 'uses the same compact corners on standalone and embedded actions', async () => {
+		const page = session.mainWindow;
+		const settings = new AppSettings( page );
+		await settings.open();
+		await settings.showSection( 'General' );
+		const language = page.getByRole( 'combobox', { name: 'Language' } );
+		const copyLink = page.getByRole( 'button', { name: 'Copy link to Language' } );
+		const radius = ( element: HTMLElement ) =>
+			parseFloat( getComputedStyle( element ).borderTopLeftRadius );
+		await expect( language ).toHaveCSS( 'height', '32px' );
+		await expect( settings.closeButton ).toHaveCSS( 'height', '32px' );
+		await expect( copyLink ).toHaveCSS( 'width', '24px' );
+		await expect( copyLink ).toHaveCSS( 'height', '24px' );
+		const compactRadius = await copyLink.evaluate( radius );
+		expect( compactRadius ).toBeCloseTo( ( await language.evaluate( radius ) ) - 4 );
+
+		await page.getByRole( 'textbox', { name: 'Search settings' } ).fill( 'language' );
+		const clear = page.getByRole( 'button', { name: 'Clear search' } );
+		await expect( clear ).toHaveCSS( 'height', '24px' );
+		expect( await clear.evaluate( radius ) ).toBe( compactRadius );
+		await settings.close();
+	} );
+
 	test( 'applies the color scheme and instructions, and keeps them across a restart', async () => {
 		const instructions = 'Use accessible WordPress patterns.';
 		const settings = new AppSettings( session.mainWindow );

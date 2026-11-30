@@ -471,9 +471,7 @@ function SessionViewContent( {
 			<SessionFrame header={ hideHeader ? null : <div className={ styles.header } /> }>
 				<div className={ styles.loadError } role="alert">
 					<span>{ __( 'This chat could not load.' ) }</span>
-					<Button variant="outline" onClick={ () => void refetch() }>
-						{ __( 'Try again' ) }
-					</Button>
+					<Button onClick={ () => void refetch() }>{ __( 'Try again' ) }</Button>
 				</div>
 			</SessionFrame>
 		);

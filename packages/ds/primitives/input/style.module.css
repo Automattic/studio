@@ -29,7 +29,6 @@
 
 	.input[data-variant='ghost'] {
 		border-color: transparent;
-		border-radius: var( --radius-md );
 		background: transparent;
 		background-clip: padding-box;
 		box-shadow: none;

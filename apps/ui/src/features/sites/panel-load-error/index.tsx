@@ -17,7 +17,7 @@ export function PanelLoadError( {
 	return (
 		<Empty className={ clsx( styles.root, className ) } role="alert">
 			<p className={ styles.message }>{ message }</p>
-			<Button variant="outline" onClick={ onRetry } disabled={ retrying } aria-busy={ retrying }>
+			<Button onClick={ onRetry } disabled={ retrying } aria-busy={ retrying }>
 				{ __( 'Try again' ) }
 			</Button>
 		</Empty>

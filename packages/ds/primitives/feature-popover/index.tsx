@@ -42,7 +42,6 @@ export function Popup( {
 			{ onDismiss ? (
 				<IconButton
 					className={ styles.dismiss }
-					size="icon-sm"
 					icon={ <XIcon /> }
 					label={ __( 'Dismiss tip' ) }
 					tooltip={ false }
@@ -85,11 +84,11 @@ export function Navigation( {
 			) : null }
 			<div className={ styles.actions }>
 				{ onSkip ? (
-					<Button variant="ghost" size="sm" onClick={ onSkip }>
+					<Button variant="ghost" onClick={ onSkip }>
 						{ __( 'Skip' ) }
 					</Button>
 				) : null }
-				<Button variant="accent" size="sm" onClick={ onNext }>
+				<Button variant="accent" onClick={ onNext }>
 					{ nextLabel }
 				</Button>
 			</div>

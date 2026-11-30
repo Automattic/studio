@@ -128,7 +128,6 @@ export function AnnotationReviewChip( {
 								<Button
 									data-annotation-edit
 									variant="ghost"
-									size="sm"
 									className={ styles.note }
 									disabled={ busy }
 									aria-label={ sprintf(
@@ -172,7 +171,7 @@ export function AnnotationReviewChip( {
 									destructive
 									className={ styles.delete }
 									icon={ <TrashIcon /> }
-									size="icon-2xs"
+									size="compact"
 									tooltipSide="bottom"
 									label={ sprintf(
 										__( 'Delete annotation: %s' ),

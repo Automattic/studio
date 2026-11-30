@@ -41,7 +41,6 @@ export function AppUpdateButton( {
 					role="presentation"
 					tabIndex={ -1 }
 					variant="accent"
-					size="sm"
 					className={ styles.action }
 				>
 					<UpdateIcon data-icon="inline-start" />
@@ -68,7 +67,6 @@ export function AppUpdateButton( {
 		<IconButton
 			className={ clsx( styles.sidebarButton, className ) }
 			data-expandable={ status.state === 'ready' && ! install.isPending ? '' : undefined }
-			size="icon-sm"
 			variant="accent"
 			icon={ <UpdateIcon /> }
 			label={ label }

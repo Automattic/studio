@@ -1,5 +1,4 @@
 .toolbar {
-	--control-size: var( --control-size-sm );
 	display: flex;
 	align-items: center;
 	flex-shrink: 0;
@@ -81,8 +80,6 @@
 
 .dimension {
 	width: 44px;
-	height: var( --control-size-xs );
-	border-radius: var( --radius-sm );
 	padding: 0 var( --space-1 );
 	font-size: var( --text-xxs );
 	font-weight: var( --font-weight-medium );

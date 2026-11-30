@@ -72,7 +72,6 @@ export function DestinationActionsMenu( {
 					<IconButton
 						ref={ triggerRef }
 						variant="muted-ghost"
-						size="icon-sm"
 						icon={ <EllipsisVerticalIcon /> }
 						label={ label }
 						disabled={ openingCheckout }

@@ -12,6 +12,7 @@ import {
 	InputGroup,
 	InputGroupTextarea,
 	Popover,
+	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { GlobeIcon, PlusIcon, PlayIcon } from '@studio/ds/icons';
@@ -74,7 +75,7 @@ export function ComposerSkeleton() {
 			<div className={ styles.shell }>
 				<textarea className={ styles.input } rows={ 1 } />
 				<div className={ styles.toolbar }>
-					<Button size="icon" />
+					<Button />
 				</div>
 			</div>
 		</div>
@@ -548,9 +549,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		? __( 'Queue message' )
 		: __( 'Send message' );
 	const addButton = (
-		<Button variant="ghost" size="icon" shape="round" aria-label={ __( 'Add' ) }>
-			<PlusIcon />
-		</Button>
+		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
 	);
 
 	return (

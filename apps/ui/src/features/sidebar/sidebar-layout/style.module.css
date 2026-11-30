@@ -244,7 +244,7 @@
 }
 
 .flyoutNavigation:has( [role='group'] ) {
-	min-height: var( --control-size-sm );
+	min-height: var( --control-size );
 }
 
 .sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {

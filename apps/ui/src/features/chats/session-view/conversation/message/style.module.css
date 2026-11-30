@@ -45,15 +45,6 @@
 	pointer-events: auto;
 }
 
-.messageActions [data-size='icon-inset'] {
-	--radius-button: var( --radius-control );
-}
-
-.messageActions svg {
-	width: var( --space-3_5 );
-	height: var( --space-3_5 );
-}
-
 .userMessageRow > .messageActions {
 	width: fit-content;
 	align-self: center;

@@ -84,7 +84,7 @@ function NoSitesContent() {
 					<EmptyDescription>{ __( 'Try loading your sites again.' ) }</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					<Button variant="outline" loading={ sites.isFetching } onClick={ () => sites.refetch() }>
+					<Button loading={ sites.isFetching } onClick={ () => sites.refetch() }>
 						{ __( 'Try again' ) }
 					</Button>
 				</EmptyContent>

@@ -37,7 +37,7 @@ import {
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
-import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
+import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
@@ -94,9 +94,10 @@ export function AddSiteDialog() {
 	const createSite = useCreateSite();
 	const addingBlueprint = useRef( false );
 	const navigate = useNavigate();
-	const { addSite, pin, settings } = useSearch( { strict: false } ) as {
+	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
 		pin?: true;
+		sidebarSection?: string;
 		settings?: string;
 	};
 	const [ openedWith, setOpenedWith ] = useState( addSite );
@@ -319,9 +320,19 @@ export function AddSiteDialog() {
 	);
 	const isDragging = useFileDrop( addSite && ! settings ? dropTarget : null, onFiles );
 
-	const { pins, setPins } = useSidebarPins();
-	const pinNewSite = ( siteId: string ) => {
-		if ( pin ) setPins( [ ...pins, sitePinKey( siteId ) ] );
+	const { pins, customSections, save } = useSidebarPreferences();
+	const placeNewSite = ( siteId: string ) => {
+		if ( pin ) {
+			save( { sidebarPins: [ ...new Set( [ ...pins, sitePinKey( siteId ) ] ) ] } );
+		} else if ( customSections?.some( ( section ) => section.id === sidebarSection ) ) {
+			save( {
+				sidebarSections: customSections.map( ( section ) =>
+					section.id === sidebarSection
+						? { ...section, siteIds: [ ...new Set( [ ...section.siteIds, siteId ] ) ] }
+						: section
+				),
+			} );
+		}
 	};
 	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );
 	const addBlueprint = async ( blueprint: SelectedBlueprint ) => {
@@ -349,7 +360,7 @@ export function AddSiteDialog() {
 				path,
 				blueprint: blueprint.source,
 			} );
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 		} catch {
 			selectBlueprint( blueprint );
@@ -365,7 +376,7 @@ export function AddSiteDialog() {
 		formActions,
 		isBlueprintValid,
 		setIsBlueprintValid,
-		pinNewSite,
+		placeNewSite,
 		setupDraft,
 		setSetupDraft,
 		source,
@@ -386,7 +397,12 @@ export function AddSiteDialog() {
 		void navigate( {
 			to: '.',
 			state: true,
-			search: ( { addSite: _section, pin: _pin, ...rest }: Record< string, unknown > ) => rest,
+			search: ( {
+				addSite: _section,
+				pin: _pin,
+				sidebarSection: _sidebarSection,
+				...rest
+			}: Record< string, unknown > ) => rest,
 			replace: true,
 		} );
 	};

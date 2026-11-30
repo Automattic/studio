@@ -3,6 +3,7 @@ import { IconButton, Menu, Spinner } from '@studio/ds';
 import { EllipsisVerticalIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useSiteLifecycleState } from '@/data/use-site-lifecycle-state';
+import { SiteSectionSubmenu } from './custom-sections';
 import { SiteMenuItems, type SiteActions } from '@/features/sites';
 import { getSiteStatus, getSiteStatusName } from './site-status';
 import styles from './style.module.css';
@@ -65,7 +66,12 @@ export function SiteStatusButton( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } inSidebar />
+					<SiteMenuItems
+						closeMenu={ () => setMenuOpen( false ) }
+						actions={ actions }
+						inSidebar
+						sectionMenu={ <SiteSectionSubmenu siteId={ site.id } pinned={ actions.pinned } /> }
+					/>
 				</Menu.Popup>
 			</Menu.Root>
 		);

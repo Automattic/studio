@@ -172,3 +172,7 @@
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
 }
+
+.sectionForm {
+	display: contents;
+}

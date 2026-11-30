@@ -50,6 +50,7 @@ export interface UserPreferences extends ColorTint {
 	defaultHostingProvider: SitesProviderId | null;
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins: string[];
+	sidebarSections: z.infer< typeof sidebarSectionsSchema >;
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarChatSort: SidebarChatSort;
@@ -84,6 +85,9 @@ const colorSchemeWithDefault = z.enum( SUPPORTED_COLOR_SCHEMES ).catch( DEFAULT_
 const optionalQuitSitesBehavior = z.enum( QUIT_SITES_BEHAVIORS ).optional().catch( undefined );
 const nonEmptyString = z.string().nonempty();
 const sidebarPinsSchema = z.array( z.string() );
+const sidebarSectionsSchema = z.array(
+	z.object( { id: nonEmptyString, name: nonEmptyString, siteIds: z.array( z.string() ) } )
+);
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
@@ -100,6 +104,7 @@ export const userPreferencesPatchSchema = z.object( {
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	sidebarSections: sidebarSectionsSchema.nullish(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
@@ -133,6 +138,7 @@ const STORED_KEYS = [
 	[ 'defaultSiteDirectory', 'defaultSiteDirectory' ],
 	[ 'defaultHostingProvider', 'defaultHostingProvider' ],
 	[ 'sidebarPins', 'sidebarPins' ],
+	[ 'sidebarSections', 'sidebarSections' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
@@ -192,6 +198,7 @@ export async function readUserPreferences( {
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
+		sidebarSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -226,6 +233,13 @@ export function forgetSiteInSidebar( preferences: Preferences, siteId: string ):
 	const pins = sidebarPinsSchema.catch( [] ).parse( preferences.sidebarPins );
 	if ( pins.includes( `site:${ siteId }` ) ) {
 		preferences.sidebarPins = pins.filter( ( pin ) => pin !== `site:${ siteId }` );
+	}
+	const sections = sidebarSectionsSchema.safeParse( preferences.sidebarSections ).data;
+	if ( sections?.some( ( section ) => section.siteIds.includes( siteId ) ) ) {
+		preferences.sidebarSections = sections.map( ( section ) => ( {
+			...section,
+			siteIds: section.siteIds.filter( ( id ) => id !== siteId ),
+		} ) );
 	}
 	const chatOrder = sidebarChatOrderSchema.catch( {} ).parse( preferences.sidebarChatOrder );
 	if ( siteId in chatOrder ) {

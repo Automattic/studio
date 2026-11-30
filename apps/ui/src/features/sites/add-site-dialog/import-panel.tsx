@@ -52,7 +52,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 	const {
 		setProgress,
 		followSite,
-		pinNewSite,
+		placeNewSite,
 		formActions,
 		isBlueprintValid,
 		setupDraft,
@@ -109,7 +109,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				flowType: 'import',
 			} );
 			createdSiteId = site.id;
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			phase = 'importing';
 			setProgress( __( 'Importing backup…' ) );
 			followSite( site.id );

@@ -38,7 +38,7 @@ interface AddSiteContextValue {
 	isBlueprintValid: boolean;
 	setIsBlueprintValid: ( isValid: boolean ) => void;
 	// Pins a site the dialog created when it was opened from the Pinned group.
-	pinNewSite: ( siteId: string ) => void;
+	placeNewSite: ( siteId: string ) => void;
 	// What was typed in the setup form, kept while Back shows the starting points.
 	setupDraft?: CreateSiteFormDraft;
 	setSetupDraft: ( draft: CreateSiteFormDraft ) => void;

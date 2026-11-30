@@ -118,6 +118,7 @@ export function aiSettings(
 export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayName: 'Test User' };
 
 const defaultPreferences = (): UserPreferences => ( {
+	sidebarSections: [],
 	editor: 'vscode',
 	browser: null,
 	terminal: 'terminal',

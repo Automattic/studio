@@ -7,6 +7,7 @@ import type { UserPreferences } from '@/data/core';
 type SidebarPreferences = Partial<
 	Pick<
 		UserPreferences,
+		| 'sidebarSections'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
@@ -45,6 +46,7 @@ export function useSidebarPreferences() {
 		} );
 
 	return {
+		customSections: preferences?.sidebarSections,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
 		pinnedSort: preferences?.sidebarPinnedSort ?? 'type',

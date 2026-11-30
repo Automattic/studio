@@ -89,7 +89,7 @@ export function useConnectSite() {
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
-	const { setProgress, pinNewSite } = useAddSite();
+	const { setProgress, placeNewSite } = useAddSite();
 
 	return async (
 		provider: SitesProviderId,
@@ -106,7 +106,7 @@ export function useConnectSite() {
 						skipStart: true,
 						flowType: 'sync',
 					} );
-					pinNewSite( site.id );
+					placeNewSite( site.id );
 					return site;
 				},
 				persistConnection: async ( localSiteId ) => {

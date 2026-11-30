@@ -13,19 +13,27 @@ function phpStringLiteral( value: string ): string {
 	return `'${ value.replace( /\\/g, '\\\\' ).replace( /'/g, "\\'" ) }'`;
 }
 
+let stagingDirectory: string | undefined;
+
+function getStagingDirectory(): string {
+	if ( ! stagingDirectory ) {
+		stagingDirectory = fs.mkdtempSync(
+			path.join( getFullyResolvedTmpDirPath(), 'studio-phpmyadmin-' )
+		);
+		const directory = stagingDirectory;
+		process.once( 'exit', () => fs.rmSync( directory, { recursive: true, force: true } ) );
+	}
+	return stagingDirectory;
+}
+
 export function getNativePhpMyAdminWpEnvPath( config: Pick< ServerConfig, 'siteId' > ): string {
 	const safeSiteId = config.siteId.replace( /[^a-zA-Z0-9._-]/g, '-' );
-	return path.join(
-		getFullyResolvedTmpDirPath(),
-		'studio-phpmyadmin-wp-env',
-		safeSiteId,
-		'wp-env.php'
-	);
+	return path.join( getStagingDirectory(), `site-${ safeSiteId }`, 'wp-env.php' );
 }
 
 export function getPhpMyAdminSessionPath( config: Pick< ServerConfig, 'siteId' > ): string {
 	const safeSiteId = config.siteId.replace( /[^a-zA-Z0-9._-]/g, '-' );
-	return path.join( getFullyResolvedTmpDirPath(), 'studio-phpmyadmin-sessions', safeSiteId );
+	return path.join( getStagingDirectory(), `sessions-${ safeSiteId }` );
 }
 
 export async function writeNativePhpMyAdminWpEnv( config: ServerConfig ): Promise< string > {
@@ -49,8 +57,8 @@ export async function writeNativePhpMyAdminWpEnv( config: ServerConfig ): Promis
 );
 `;
 
-	await fs.promises.mkdir( path.dirname( wpEnvPath ), { recursive: true } );
-	await fs.promises.mkdir( getPhpMyAdminSessionPath( config ), { recursive: true } );
-	await fs.promises.writeFile( wpEnvPath, wpEnvPhp );
+	await fs.promises.mkdir( path.dirname( wpEnvPath ), { recursive: true, mode: 0o700 } );
+	await fs.promises.mkdir( getPhpMyAdminSessionPath( config ), { recursive: true, mode: 0o700 } );
+	await fs.promises.writeFile( wpEnvPath, wpEnvPhp, { mode: 0o600 } );
 	return wpEnvPath;
 }

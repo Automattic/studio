@@ -23,7 +23,12 @@ vi.mock( 'os', async ( importOriginal ) => {
 
 vi.mock( 'fs', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('fs') >();
-	const writeFile: typeof actual.writeFile = ( ( _p: unknown, data: unknown, cb: unknown ) => {
+	const writeFile: typeof actual.writeFile = ( (
+		_p: unknown,
+		data: unknown,
+		_options: unknown,
+		cb: unknown
+	) => {
 		fsState.writtenContent = data as string;
 		( cb as ( err: null ) => void )( null );
 	} ) as typeof actual.writeFile;
@@ -32,7 +37,16 @@ vi.mock( 'fs', async ( importOriginal ) => {
 	} ) as typeof actual.readFile;
 	return {
 		...actual,
-		default: { ...actual, writeFile, readFile },
+		default: {
+			...actual,
+			writeFile,
+			readFile,
+			promises: {
+				...actual.promises,
+				mkdtemp: vi.fn().mockResolvedValue( '/tmp/wp-studio-test/private' ),
+				rm: vi.fn().mockResolvedValue( undefined ),
+			},
+		},
 		writeFile,
 		readFile,
 	};
@@ -43,7 +57,7 @@ vi.mock( 'cli/lib/sudo-exec', () => ( {
 } ) );
 
 const FAKE_TMPDIR = '/tmp/wp-studio-test';
-const FAKE_TEMP_PATH = path.join( FAKE_TMPDIR, 'wp-studio-hosts' );
+const FAKE_TEMP_PATH = path.join( FAKE_TMPDIR, 'private', 'hosts' );
 const FAKE_WINDOWS_ROOT = 'C:\\Windows';
 
 describe( 'writeHostsFile', () => {
@@ -71,7 +85,7 @@ describe( 'writeHostsFile', () => {
 			await writeHostsFile( '127.0.0.1 mysite.local' );
 
 			const [ command, options ] = vi.mocked( sudoExec ).mock.calls[ 0 ];
-			expect( command ).toBe( `tee /etc/hosts < ${ FAKE_TEMP_PATH } > /dev/null` );
+			expect( command ).toBe( `tee '/etc/hosts' < '${ FAKE_TEMP_PATH }' > /dev/null` );
 			expect( options ).toMatchObject( { name: 'WordPress Studio' } );
 		}
 	);
@@ -82,7 +96,7 @@ describe( 'writeHostsFile', () => {
 		await writeHostsFile( '127.0.0.1 mysite.local' );
 
 		const [ command, options ] = vi.mocked( sudoExec ).mock.calls[ 0 ];
-		expect( command ).toContain( `type ${ FAKE_TEMP_PATH } >` );
+		expect( command ).toContain( `type "${ FAKE_TEMP_PATH }" >` );
 		expect( command ).toContain( 'hosts' );
 		expect( command ).not.toContain( 'tee ' );
 		expect( options ).toMatchObject( { name: 'WordPress Studio' } );

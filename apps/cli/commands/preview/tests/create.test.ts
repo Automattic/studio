@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs';
+import { existsSync, statSync, mkdtempSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { confirm, input } from '@inquirer/prompts';
@@ -77,7 +77,7 @@ describe( 'Preview Create Command', () => {
 	const mockFolder = '/test/folder';
 	const mockBasename = 'folder';
 	const mockDate = 1234567890;
-	const mockArchivePath = path.join( os.tmpdir(), `${ mockBasename }-${ mockDate }.zip` );
+	const mockArchivePath = expect.any( String );
 	const mockSiteUrl = 'test-preview.example.com';
 	const mockAtomicSiteId = 12345;
 	const mockShareUrl = `https://${ mockSiteUrl }/?share=abc123`;
@@ -205,6 +205,29 @@ describe( 'Preview Create Command', () => {
 			}
 		}
 	);
+
+	it( 'uploads from a private archive directory and removes it afterward', async () => {
+		let archivePath = '';
+		vi.mocked( archiveSiteContent, { partial: true } ).mockImplementationOnce(
+			async ( _site, archive ) => {
+				archivePath = archive;
+				expect( path.dirname( archive ) ).not.toBe( os.tmpdir() );
+				if ( process.platform !== 'win32' ) {
+					expect( statSync( path.dirname( archive ) ).mode & 0o777 ).toBe( 0o700 );
+				}
+				return mockArchiver;
+			}
+		);
+		await runCommand( mockFolder );
+		expect( buildPreviewSite ).toHaveBeenCalledWith(
+			mockAuthToken.accessToken,
+			archivePath,
+			expect.anything(),
+			expect.anything(),
+			expect.any( Function )
+		);
+		expect( existsSync( path.dirname( archivePath ) ) ).toBe( false );
+	} );
 
 	it( 'creates the preview on WordPress.com for any account', async () => {
 		await runCommand( mockFolder );

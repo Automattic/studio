@@ -133,11 +133,12 @@ export async function archiveSiteContent(
 	const entries = await listArchiveEntries( siteFolder, options );
 
 	return new Promise( ( resolve, reject ) => {
-		const output = fs.createWriteStream( archivePath );
+		const output = fs.createWriteStream( archivePath, { mode: 0o600, flags: 'wx' } );
 		const archiveBuilder = new ZipArchive( {
 			zlib: { level: ZIP_COMPRESSION_LEVEL },
 		} );
 
+		output.on( 'error', reject );
 		output.on( 'close', () => {
 			resolve( archiveBuilder );
 		} );

@@ -141,13 +141,11 @@ export function PreviewHeader( {
 						/>
 					</span>
 					<IconButton
-						size="icon-sm"
 						icon={ <RotateCwIcon /> }
 						label={ __( 'Reload' ) }
 						shortcut={ shortcuts.reload }
 						tooltipSide="bottom"
 						disabled={ disabled }
-						variant="ghost"
 						onClick={ () => onBrowserCommand( 'reload' ) }
 					/>
 				</div>

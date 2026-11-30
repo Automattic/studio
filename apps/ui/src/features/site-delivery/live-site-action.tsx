@@ -212,7 +212,7 @@ export function LiveSiteAction( {
 					) }
 					{ publishMessage }
 					<DialogFooter>
-						<Button ref={ cancel } variant="outline" onClick={ onBack }>
+						<Button ref={ cancel } onClick={ onBack }>
 							{ __( 'Cancel' ) }
 						</Button>
 						{ action }
@@ -313,7 +313,7 @@ export function LiveSiteAction( {
 					</p>
 				) }
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" onClick={ onBack }>
+					<Button ref={ cancel } onClick={ onBack }>
 						{ __( 'Cancel' ) }
 					</Button>
 					{ action }

@@ -50,7 +50,7 @@
 	width: var( --band-tab-width );
 	max-width: var( --band-tab-width );
 	min-width: 0;
-	height: var( --control-size-sm );
+	height: var( --control-size );
 	transition: transform var( --motion-duration-quick ) ease-in-out;
 }
 
@@ -75,7 +75,7 @@
 	user-select: none;
 }
 .list:not( [data-tab-dragging] ) .tab:is( :hover, :has( .close:focus-visible ) ) .trigger {
-	padding-inline-end: var( --control-size-sm );
+	padding-inline-end: var( --control-size );
 }
 .selected .trigger,
 .dragPreview.selected > :is( .icon, .title ) {
@@ -133,7 +133,7 @@
 	align-items: center;
 	gap: var( --space-1_5 );
 	padding-inline: var( --space-2 );
-	padding-inline-end: var( --control-size-sm );
+	padding-inline-end: var( --control-size );
 	font-size: var( --text-xs );
 	opacity: 1;
 	pointer-events: none;

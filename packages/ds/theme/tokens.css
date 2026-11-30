@@ -103,7 +103,7 @@
 		calc( var( --radius-composer ) - var( --hairline-width ) - var( --composer-attachment-inset ) )
 	);
 	--radius-control: var( --radius-lg );
-	--radius-control-inset: max( 0px, calc( var( --radius-control ) - var( --space-control-inset ) ) );
+	--radius-control-compact: max( 0px, calc( var( --radius-control ) - var( --space-control-inset ) ) );
 	--radius-menu-row: var( --radius-control );
 	--radius-popup: calc( var( --radius-menu-row ) + var( --space-menu-inset ) );
 	--radius-notice: var( --radius-xl );
@@ -177,14 +177,12 @@
 
 	/* The workspace's top band, its controls, and the short column separators
 	   drawn inside it. */
-	--band-height: calc( var( --control-size-sm ) + 2 * var( --band-inset ) );
+	--band-height: calc( var( --control-size ) + 2 * var( --band-inset ) );
 	--band-tab-width: 160px;
-	--control-size: 36px;
-	--control-size-sm: var( --space-8 );
-	--control-size-xs: var( --space-7 );
-	--control-size-2xs: var( --space-6 );
-	--control-size-inset: calc( var( --control-size-sm ) - 2 * var( --space-control-inset ) );
-	--space-attachment-chip-remove-inset: calc( ( var( --control-size-sm ) - var( --space-5 ) ) / 2 );
+	--control-size: var( --space-8 );
+	--control-size-lg: 36px;
+	--control-size-xl: 44px;
+	--control-size-compact: calc( var( --control-size ) - 2 * var( --space-control-inset ) );
 	--band-inset: var( --space-2 );
 	--band-separator-height: 16px;
 	--band-gap: var( --space-1 );

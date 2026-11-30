@@ -153,9 +153,7 @@ export function BlueprintGallery( {
 						<EmptyDescription>{ __( 'No matching sites.' ) }</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button variant="outline" onClick={ onClearFilters }>
-							{ __( 'Clear filters' ) }
-						</Button>
+						<Button onClick={ onClearFilters }>{ __( 'Clear filters' ) }</Button>
 					</EmptyContent>
 				</Empty>
 			) : null }

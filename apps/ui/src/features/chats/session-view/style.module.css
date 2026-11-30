@@ -131,7 +131,7 @@
 
 @media ( hover: hover ) and ( pointer: fine ) {
 	.conversationSpacing {
-		padding-bottom: calc( var( --control-size-inset ) + var( --space-6 ) );
+		padding-bottom: calc( var( --control-size-compact ) + var( --space-6 ) );
 	}
 }
 

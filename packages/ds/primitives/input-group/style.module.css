@@ -41,7 +41,7 @@
 	.group[data-variant='composer'] {
 		--input-group-border-width: var( --hairline-width );
 		--composer-toolbar-inset: var( --space-composer-toolbar-inset );
-		--attachment-remove-inset: var( --space-attachment-chip-remove-inset );
+		--attachment-remove-inset: var( --space-control-inset );
 		--attachment-remove-hover-scale: 1;
 		--radius-composer-attachment: var( --radius-attachment-thumbnail );
 		--radius-composer-action: max(
@@ -106,11 +106,13 @@
 	}
 
 	.addon[data-align='inline-start']:has( > button ) {
-		margin-inline-start: -0.3rem;
+		padding-inline-start: calc( var( --space-control-inset ) - var( --input-group-border-width ) );
+		padding-block: 0;
 	}
 
 	.addon[data-align='inline-end']:has( > button ) {
-		margin-inline-end: -0.3rem;
+		padding-inline-end: calc( var( --space-control-inset ) - var( --input-group-border-width ) );
+		padding-block: 0;
 	}
 
 	.control {

@@ -264,7 +264,7 @@ export function PreviewTabs( {
 											</TabsTrigger>
 											<IconButton
 												variant="muted-ghost"
-												size="icon-inset"
+												size="compact"
 												className={ styles.close }
 												data-tab-close
 												icon={ <XIcon width={ 12 } height={ 12 } /> }
@@ -327,8 +327,6 @@ export function PreviewTabs( {
 					render={
 						<IconButton
 							ref={ newTabButton }
-							size="icon-sm"
-							variant="ghost"
 							icon={ <PlusIcon /> }
 							shortcut={ {
 								displayShortcut: displayShortcut.primary( 't' ),

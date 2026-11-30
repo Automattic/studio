@@ -46,7 +46,7 @@
 	transition: none;
 }
 
-.publishPopover :is( .accessTrigger, .destinationRowControl, .shareFooter button ) {
+.publishPopover :is( .accessTrigger, .destinationRowControl ) {
 	font-size: inherit;
 	font-weight: var( --font-weight-normal );
 	line-height: inherit;

@@ -28,6 +28,7 @@ const CONTROL_METRICS = [
 	'--control-size',
 	'--control-size-compact',
 	'--control-size-lg',
+	'--control-size-xl',
 	'--radius-control',
 	'--radius-control-compact',
 	'--space-control-inset',

@@ -174,7 +174,8 @@
 	--band-height: calc( var( --control-size ) + 2 * var( --band-inset ) );
 	--band-tab-width: 160px;
 	--control-size: var( --space-8 );
-	--control-size-lg: 44px;
+	--control-size-lg: 36px;
+	--control-size-xl: 44px;
 	--control-size-compact: calc( var( --control-size ) - 2 * var( --space-control-inset ) );
 	--band-inset: var( --space-2 );
 	--band-separator-height: 16px;

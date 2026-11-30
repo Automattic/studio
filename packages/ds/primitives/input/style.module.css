@@ -15,7 +15,7 @@
 		color: var( --placeholder-foreground );
 	}
 
-	:where( [data-compact-controls] ) .input:not( [data-variant='group'] ) {
+	:where( [data-control-size='compact'] ) .input:not( [data-variant='group'] ) {
 		height: var( --control-size-compact );
 		padding-block: 0;
 		border-radius: var( --radius-control-compact );

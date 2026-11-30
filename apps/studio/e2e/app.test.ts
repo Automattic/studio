@@ -22,6 +22,9 @@ test.describe( 'Electron app', () => {
 			name: 'Welcome to WordPress Studio',
 		} );
 		await expect( welcome ).toBeVisible();
+		await expect(
+			welcome.getByRole( 'button', { name: 'Continue with WordPress.com' } )
+		).toHaveCSS( 'height', '44px' );
 		await welcome.getByRole( 'button', { name: 'Close', exact: true } ).click();
 		await expect( session.mainWindow.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
 		await session.mainWindow.keyboard.press( 'Escape' );

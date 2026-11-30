@@ -1197,6 +1197,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			</div>
 			<div
 				className={ styles.shareFooter }
+				data-control-size="lg"
 				role="group"
 				aria-label={ remote ? __( 'Published site actions' ) : __( 'Preview actions' ) }
 			>

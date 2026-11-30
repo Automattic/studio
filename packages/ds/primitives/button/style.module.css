@@ -333,8 +333,14 @@
 	}
 
 	/* Sizes. */
+	:where( [data-control-size='lg'] ) .button:not( [data-size], [data-icon-button] ),
 	.button[data-size='lg'] {
 		--button-size: var( --control-size-lg );
+		--button-padding-inline: var( --space-3 );
+	}
+
+	.button[data-size='xl'] {
+		--button-size: var( --control-size-xl );
 		--button-padding-inline: var( --space-6 );
 
 		font-size: var( --text-sm );
@@ -355,7 +361,7 @@
 		padding: 0;
 	}
 
-	:where( [data-compact-controls] ) .button:not( [data-size] ),
+	:where( [data-control-size='compact'] ) .button:not( [data-size] ),
 	.button[data-icon-button='compact'] {
 		--button-size: var( --control-size-compact );
 		--radius-button: var( --radius-control-compact );

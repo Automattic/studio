@@ -59,12 +59,16 @@
 					var( --input-group-border-width )
 			)
 		);
-		--muted: inherit;
-		--surface: light-dark( var( --popover ), var( --muted ) );
+		--surface: var( --popover );
 		box-shadow: var( --shadow-composer );
 		border-color: var( --popover-border );
 		border-radius: var( --radius-composer );
-		background-color: var( --surface );
+		background-color: color-mix(
+			in srgb,
+			var( --surface ) var( --surface-alpha, 88% ),
+			transparent
+		);
+		backdrop-filter: blur( 12px );
 		color: var( --popover-foreground );
 	}
 

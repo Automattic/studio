@@ -24,7 +24,7 @@
 
 	--background: color-mix( in oklab, var( --foreground-base ) 1.25%, var( --surface-0 ) );
 	--surface: var( --background );
-	--composer: light-dark( var( --popover ), var( --surface-3 ) );
+	--composer: var( --popover );
 	--interaction-step: calc( -0.045 - var( --contrast, 0 ) * 0.0002 );
 	--border-step: calc( -0.075 - var( --contrast, 0 ) * 0.0003 );
 	--chrome: color-mix( in oklab, var( --foreground-base ) 5.5%, var( --surface-0 ) );

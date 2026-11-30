@@ -41,7 +41,7 @@ import {
 	type ReprintProcessResult,
 	runReprintCommandUntilComplete,
 } from 'cli/lib/pull/reprint-client';
-import { ensureReprintKey } from 'cli/lib/pull/reprint-key';
+import { ensureReprintKey, reprintKeyArgs } from 'cli/lib/pull/reprint-key';
 import {
 	getReprintMetadata,
 	emptyReprintMetadata,
@@ -64,24 +64,30 @@ import type { builder } from 'cli/commands/pull.command';
 import type { CommandArgs } from 'cli/types';
 
 const logger = new Logger< LoggerAction >();
+
+/** The selection given on the command line, or undefined for a bare `studio pull`. */
+function cliSelectionFromArgs(
+	argv: CommandArgs< typeof builder >
+): CliSelectionOptions | undefined {
+	const only = argv.only as string[] | undefined;
+	// The app and the agent describe what to pull with `--options`.
+	if ( argv.options ) {
+		return pullSelectionFromSyncOptions( argv.options, only );
+	}
+	const skipDatabase = argv[ 'skip-database' ] as boolean;
+	const skipFiles = argv[ 'skip-files' ] as boolean;
+	if ( ! only?.length && ! skipDatabase && ! skipFiles ) {
+		return undefined;
+	}
+	return { only, skipDatabase, skipFiles };
+}
+
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const verbose = argv.verbose;
 	exitOnCancel();
 
 	try {
-		await runCommand(
-			argv.path,
-			argv.remoteSite,
-			verbose,
-			// The app and the agent describe what to pull with `--options`.
-			argv.options
-				? pullSelectionFromSyncOptions( argv.options, argv.only as string[] | undefined )
-				: {
-						only: argv.only as string[] | undefined,
-						skipDatabase: argv[ 'skip-database' ] as boolean,
-						skipFiles: argv[ 'skip-files' ] as boolean,
-				  }
-		);
+		await runCommand( argv.path, argv.remoteSite, verbose, cliSelectionFromArgs( argv ) );
 		// The pulled site's server keeps handles open.
 		process.exit( 0 );
 	} catch ( error ) {
@@ -167,7 +173,7 @@ export async function runCommand(
 	localPath: string,
 	remoteSite?: string,
 	verbose = false,
-	cliSelection: CliSelectionOptions = {},
+	cliSelection?: CliSelectionOptions,
 	onProgress?: ( message: string ) => void
 ): Promise< SyncSite | undefined > {
 	const startedAt = Date.now();
@@ -253,7 +259,7 @@ async function pullSite(
 	localPath: string,
 	remoteSite: string | undefined,
 	verbose: boolean,
-	cliSelection: CliSelectionOptions,
+	cliSelection: CliSelectionOptions | undefined,
 	run: PullRun,
 	onSiteLoaded: ( siteId: string ) => void
 ): Promise< void > {
@@ -319,12 +325,7 @@ async function pullSite(
 	} );
 
 	try {
-		await ensureReprintKey( {
-			source: sourceSite,
-			apiUrl,
-			stateDirectory: studioMetadata.stateDirectory,
-			verbose,
-		} );
+		await ensureReprintKey( sourceSite );
 		await runPreflight( studioMetadata, apiUrl, verbose );
 		const reprintMetadata = await getReprintMetadata( {
 			apiUrl,
@@ -340,6 +341,19 @@ async function pullSite(
 			wpComAccessToken: sourceSite.wpComToken.accessToken,
 			wpComSiteId: sourceSite.wpComSite.id,
 			filesUnavailable: sourceSite.wpComSite.pushNeedsUpgrade,
+			abortInterruptedPull: async () => {
+				await runReprintCommandUntilComplete(
+					[
+						'pull-files',
+						apiUrl,
+						'--abort',
+						`--state-dir=${ studioMetadata.stateDirectory }`,
+						`--fs-root=${ studioMetadata.rawDirectory }`,
+					],
+					undefined,
+					{ verboseCommands: verbose }
+				);
+			},
 		} );
 		if ( ! selection ) {
 			console.log( __( 'Cancelled.' ) );
@@ -493,7 +507,12 @@ async function pullSite(
 			} );
 		}
 
-		const resumeCommand = [ 'studio pull', `--path "${ localPath }"` ];
+		// The remote is remembered only once a pull succeeds, so name it for the resume.
+		const resumeCommand = [
+			'studio pull',
+			`--path "${ localPath }"`,
+			`--remote-site ${ sourceSite.wpComSite.id }`,
+		];
 		console.log( '' );
 		console.log( 'To resume this pull, re-run the same command:' );
 		console.log( `  ${ resumeCommand.join( ' ' ) }` );
@@ -530,6 +549,7 @@ async function runPreflight(
 				'preflight',
 				sourceSiteApiUrl,
 				'--no-adaptive',
+				...reprintKeyArgs(),
 				`--state-dir=${ sessionMetadata.stateDirectory }`,
 				`--fs-root=${ sessionMetadata.rawDirectory }`,
 			],
@@ -647,11 +667,16 @@ export async function runFullPull(
 				apiUrl,
 				...filesArgs,
 				'--mode=mirror',
+				// A later pull restores the files a previous pull brought in and keeps the ones the
+				// user added locally since, like a theme in progress, which a mirror would delete.
+				...( isFirstPull ? [] : [ '--on-fs-root-nonempty=preserve-local' ] ),
 				'--no-adaptive',
+				...reprintKeyArgs(),
 				`--state-dir=${ metadata.stateDirectory }`,
 				`--fs-root=${ metadata.rawDirectory }`,
 			] );
-		// A mirror deletes the local files the remote doesn't have, the local database among them.
+		// A mirror deletes the files a previous pull brought in that the remote no longer has, the
+		// local database among them.
 		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
@@ -665,6 +690,7 @@ export async function runFullPull(
 			`--target-sqlite-path=${ sqlitePath }`,
 			`--new-site-url=${ metadata.localUrl! }`,
 			'--no-adaptive',
+			...reprintKeyArgs(),
 			`--state-dir=${ metadata.stateDirectory }`,
 			`--fs-root=${ metadata.rawDirectory }`,
 		] );

@@ -21,6 +21,7 @@
 	}
 
 	.destructive {
+		--destructive: inherit;
 		--item-hover-foreground: var( --destructive );
 
 		color: var( --destructive );

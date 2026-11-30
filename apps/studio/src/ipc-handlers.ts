@@ -1571,8 +1571,9 @@ export function setTrafficLightState(
 		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
 			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
 			: MACOS_TRAFFIC_LIGHT_POSITION.x;
-	win.setWindowButtonPosition( { x, y } );
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
 	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
 // Repaints the window-controls overlay for whichever surface it is sitting on;

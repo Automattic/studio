@@ -45,10 +45,12 @@ it.each( [
 		fireEvent.change( input, { target: { value: 'Make it a little warmer' } } );
 		fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ messageIndex ] );
 		expect( input ).toHaveValue( 'Make it a little warmer' );
-		expect( screen.getByText( 'Replying to' ) ).toBeVisible();
+		expect(
+			screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement
+		).toHaveTextContent( excerpt );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Remove reply' } ) );
 		expect( input ).toHaveValue( 'Make it a little warmer' );
-		expect( screen.queryByText( 'Replying to' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Remove reply' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ messageIndex ] );
 		expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toHaveValue(
 			'Make it a little warmer'
@@ -69,6 +71,30 @@ it.each( [
 		);
 	}
 );
+it( 'opens the source from the composer reply chip while preserving the draft', async () => {
+	const { input, entries } = await setup();
+	fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+	fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ 0 ] );
+	const chip = screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement!;
+	const link = within( chip ).getByRole( 'link', { name: 'Help with the palette' } );
+	expect( link ).toHaveAttribute(
+		'href',
+		`/sessions/interactions-chat?message=${ encodeURIComponent( entries[ 0 ].id ) }`
+	);
+	fireEvent.click( link );
+	await waitFor( () =>
+		expect( document.querySelector( '[data-highlighted]' ) ).toHaveAttribute(
+			'data-message-id',
+			entries[ 0 ].id
+		)
+	);
+	expect( input ).toHaveValue( 'Keep this draft' );
+	expect( screen.getByRole( 'button', { name: 'Remove reply' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Remove reply' } ) );
+	expect( screen.queryByRole( 'link', { name: 'Help with the palette' } ) ).not.toBeInTheDocument();
+	expect( input ).toHaveValue( 'Keep this draft' );
+} );
+
 it( 'replies to an image-only message with its filename as context', async () => {
 	const prompt = {
 		...promptEntry( '' ),

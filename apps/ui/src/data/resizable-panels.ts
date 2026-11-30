@@ -57,7 +57,7 @@ export function getViewportWidth(): number {
 export function getStoredResizablePanelWidth(
 	storageKey: string,
 	config: ResizablePanelConfig,
-	viewportWidth: number
+	viewportWidth = Number.POSITIVE_INFINITY
 ): number {
 	try {
 		const storedWidth = window.localStorage.getItem( storageKey );

@@ -129,9 +129,10 @@
 
 	--shadow-xs: 0 1px 2px 0 rgb( 0 0 0 / 5% );
 	--shadow-sm: 0 1px 3px rgb( 0 0 0 / 4% ), 0 2px 10px rgb( 0 0 0 / 4% );
-	--shadow-floating:
-		inset 0 var( --hairline-width ) var( --hairline-width ) light-dark( rgb( 255 255 255 / 50% ), rgb( 255 255 255 / 5.5% ) ),
-		0 1px 2px light-dark( rgb( 0 0 0 / 10% ), rgb( 0 0 0 / 30% ) );
+	--shadow-floating: 0 1px 2px light-dark( rgb( 0 0 0 / 10% ), rgb( 0 0 0 / 30% ) );
+	--shadow-composer:
+		0 0 2px light-dark( rgb( 0 0 0 / 3% ), rgb( 0 0 0 / 15% ) ),
+		0 3px 10px light-dark( rgb( 0 0 0 / 4% ), rgb( 0 0 0 / 20% ) );
 	--shadow-md: 0 4px 6px -1px rgb( 0 0 0 / 10% ), 0 2px 4px -2px rgb( 0 0 0 / 10% );
 	--shadow-preview: 0 1px 3px rgb( 0 0 0 / 10% );
 	--shadow-raised: 0 1px 3px rgb( 0 0 0 / 20% );

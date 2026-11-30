@@ -25,6 +25,7 @@ import {
 	editAnnotation,
 	type AnnotationAnchor,
 	isAnnotationsBusy,
+	isSameAnnotationAnchor,
 	setAnnotating,
 	useSiteAnnotations,
 } from '@/features/annotations';
@@ -357,7 +358,7 @@ function SitePreviewContent( {
 		( anchor: AnnotationAnchor ) => {
 			const next = toViewportAnchor( anchor );
 			setAnnotationAnchor( ( current ) =>
-				current?.left === next?.left && current?.top === next?.top ? current : next
+				isSameAnnotationAnchor( current, next ) ? current : next
 			);
 		},
 		[ setAnnotationAnchor, toViewportAnchor ]

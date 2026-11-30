@@ -42,7 +42,7 @@ export function BrowserHistoryButton( {
 	const trigger = (
 		<IconButton
 			size="icon-sm"
-			icon={ <WorkspaceNavigationIcon glyph={ direction } viewBox="0 0 24 24" /> }
+			icon={ <WorkspaceNavigationIcon glyph={ direction } /> }
 			label={ label }
 			shortcut={ shortcut }
 			variant="ghost"

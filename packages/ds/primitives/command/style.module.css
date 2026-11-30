@@ -131,4 +131,19 @@
 		font-size: var( --text-xs );
 		text-align: end;
 	}
+
+	.menuItem[data-has-excerpt] {
+		display: grid;
+		grid-template-columns: auto minmax( 0, 1fr );
+		row-gap: var( --space-0_5 );
+		height: auto;
+		padding-block: var( --space-2 );
+	}
+
+	.excerpt {
+		composes: truncate from '../../theme/recipes.module.css';
+		grid-column: 2;
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+	}
 }

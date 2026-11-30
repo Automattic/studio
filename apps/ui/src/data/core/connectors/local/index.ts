@@ -851,6 +851,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		async getSessions(): Promise< AiSessionSummary[] > {
 			return api< AiSessionSummary[] >( '/sessions' );
 		},
+		searchMessages: ( query, sessionIds, signal ) =>
+			api( '/sessions/search-messages', {
+				method: 'POST',
+				body: JSON.stringify( { query, sessionIds } ),
+				signal,
+			} ),
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return api< LoadedAiSession >( `/sessions/${ encodeURIComponent( sessionId ) }` );
 		},

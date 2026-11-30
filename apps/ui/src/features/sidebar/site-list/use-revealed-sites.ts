@@ -12,13 +12,13 @@ export function useRevealedSites(
 	const [ revealed, setRevealed ] = useState< ReadonlySet< string > >(
 		() => new Set( activeSiteKey && autoReveal ? [ activeSiteKey ] : [] )
 	);
-	const revealActive = useEffectEvent( ( siteId: string ) => {
-		if ( ! autoReveal ) {
-			return;
-		}
+	const reveal = ( siteId: string ) => {
 		setRevealed( ( current ) =>
 			current.has( siteId ) ? current : revealSite( current, siteId, autoCollapse )
 		);
+	};
+	const revealActive = useEffectEvent( ( siteId: string ) => {
+		if ( autoReveal ) reveal( siteId );
 	} );
 	useEffect( () => {
 		if ( activeSiteKey ) {
@@ -34,5 +34,5 @@ export function useRevealedSites(
 		setRevealed( ( current ) =>
 			toggleRevealedSite( current, siteId, activeSiteKey, autoCollapse )
 		);
-	return { revealed, collapseAll, fold, toggle };
+	return { revealed, reveal, collapseAll, fold, toggle };
 }

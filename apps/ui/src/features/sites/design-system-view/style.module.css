@@ -448,28 +448,9 @@
 	font-size: var( --text-xxs );
 }
 
-.root [data-annotation-target] {
-	position: relative;
-}
-
-.picking [data-annotation-target] {
-	cursor: pointer;
-}
-
-.picking [data-annotation-target]:hover {
-	outline: 2px solid var( --accent );
-	outline-offset: 2px;
-}
-
-.annotationMarker {
-	position: absolute;
-	z-index: 1;
-	top: calc( var( --space-3 ) * -1 );
-	inset-inline-end: calc( var( --space-3 ) * -1 );
-}
-
-/* The palette clips its tiles' corners, so their markers sit inside. */
-.tile .annotationMarker {
-	top: var( --space-2 );
-	inset-inline-end: var( --space-2 );
+.frame {
+	width: 100%;
+	height: 100%;
+	display: block;
+	border: 0;
 }

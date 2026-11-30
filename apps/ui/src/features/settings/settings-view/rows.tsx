@@ -1,14 +1,8 @@
 import { buildSettingsLink } from '@studio/common/lib/settings-link';
-import { __, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
-import { CheckIcon } from 'lucide-react';
-import { createContext, useContext, useId } from 'react';
-import { useCopyText } from '@/data/host/use-copy-text';
-import { findSettingId } from '@/data/settings-sections';
-import { SettingsLinkContext } from '@/features/settings/settings-dialog/context';
-import { ChevronRightIcon, LinkIcon } from '@/lib/icons';
-import { Badge, Button, type ButtonProps } from '@/lib/ui';
 import {
+	Badge,
+	Button,
+	type ButtonProps,
 	Field,
 	FieldContent,
 	FieldDescription,
@@ -23,7 +17,16 @@ import {
 	SelectValue,
 	Switch,
 	VisuallyHidden,
-} from '@/lib/ui';
+	IconButton,
+} from '@studio/ds';
+import { CheckIcon, ChevronRightIcon, LinkIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { clsx } from 'clsx';
+
+import { createContext, useContext, useId } from 'react';
+import { useCopyText } from '@/data/host/use-copy-text';
+import { findSettingId } from '@/data/settings-sections';
+import { SettingsLinkContext } from '@/features/settings/settings-dialog/context';
 import styles from './style.module.css';
 import type { ReactNode } from 'react';
 
@@ -78,6 +81,7 @@ export function SettingsRow( {
 	settingId,
 	icon,
 	badge,
+	wrapBadge = false,
 	description,
 	additionalContent,
 	error,
@@ -90,6 +94,9 @@ export function SettingsRow( {
 	icon?: ReactNode;
 	// Shown next to the title, like a "Connected" status.
 	badge?: ReactNode;
+	// Lets the badge drop to its own line when it does not fit beside the title, so a long
+	// title keeps the full width.
+	wrapBadge?: boolean;
 	description?: ReactNode;
 	// Shown under the description, like a link to a related section.
 	additionalContent?: ReactNode;
@@ -115,7 +122,7 @@ export function SettingsRow( {
 	const fieldContent = (
 		<FieldContent>
 			{ linkId || badge ? (
-				<div className={ styles.rowTitle }>
+				<div className={ styles.rowTitle } data-wrap={ wrapBadge || undefined }>
 					{ fieldTitle }
 					{ badge }
 					{ linkId ? <SettingLinkButton id={ linkId } title={ title } /> : null }
@@ -165,22 +172,23 @@ export function SettingsRow( {
 function SettingLinkButton( { id, title }: { id: string; title: string } ) {
 	const { copied, copy } = useCopyText( buildSettingsLink( id ) );
 	return (
-		<Button
+		<IconButton
 			variant="inline-text"
-			size="icon-inline"
+			size="compact"
+			tooltip={ false }
+			icon={ copied ? <CheckIcon /> : <LinkIcon /> }
 			className={ styles.linkButton }
 			data-settings-link
 			data-copied={ copied || undefined }
-			aria-label={ sprintf(
+			label={ sprintf(
 				/* translators: %s: a setting's name. */
 				__( 'Copy link to %s' ),
 				title
 			) }
 			onClick={ copy }
 		>
-			{ copied ? <CheckIcon /> : <LinkIcon /> }
 			<VisuallyHidden aria-live="polite">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
-		</Button>
+		</IconButton>
 	);
 }
 
@@ -245,7 +253,7 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger size="default" aria-label={ label } { ...control }>
+			<SelectTrigger aria-label={ label } { ...control }>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }
@@ -283,9 +291,7 @@ export function SettingsLoadState( {
 			{ loadFailed ? (
 				<>
 					{ __( "Couldn't load your settings." ) }{ ' ' }
-					<Button variant="outline" onClick={ onRetry }>
-						{ __( 'Retry' ) }
-					</Button>
+					<Button onClick={ onRetry }>{ __( 'Retry' ) }</Button>
 				</>
 			) : (
 				__( 'Loading…' )

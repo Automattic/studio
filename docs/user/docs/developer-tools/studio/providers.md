@@ -6,17 +6,19 @@ There are two kinds of provider. An **AI provider** powers the agent, WordPress 
 
 WordPress.com is both. When you sign in with WordPress.com, you get a one-time free allowance of AI use and a place to publish. Every other provider is optional.
 
+**Applies to:** the WordPress Studio app, WordPress Studio UI, and WordPress Studio Code in the terminal. Each provider needs its own account, plan, or API key, listed in the tables below. Local LLM needs a model server you run.
+
 ## Open the Providers page
 
 In the desktop app, open **Settings** from the account menu at the bottom of the sidebar and select **Providers**. You can also press ⌘, (Ctrl+, on Windows and Linux).
 
 Two shortcuts lead to the same page. Choose **Providers** from the account menu, or choose **Connect AI providers** from the **+** menu in the chat box.
 
-The page has three groups. Your defaults are at the top, then **AI providers**, then **Hosting providers**. A provider you have set up is marked **Connected**.
+The page has three groups. Your defaults are at the top: **Default AI provider**, **Default image provider**, and **Default hosting provider**. Below them are **AI providers**, then **Hosting providers**. A provider you have set up is marked **Connected**.
 
-![The Providers page of WordPress Studio's Settings: Default AI provider and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI, Anthropic, Google Gemini, GitHub Copilot, and Meta with Connect buttons.](../../../screenshots/images/settings-ai-providers-signed-in.webp)
+![The Providers page of WordPress Studio's Settings: Default AI provider, Default image provider, and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI and Anthropic with Connect buttons.](../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
-WordPress Studio UI, which you start with `studio ui`, has the same page. In the terminal you use commands instead. See [Providers in the terminal](#providers-in-the-terminal).
+WordPress Studio UI, which you start with `studio ui`, has the same page. In the terminal you use commands instead. See [Providers in the terminal](https://wordpress.studio/docs/providers/#providers-in-the-terminal).
 
 ## AI providers
 
@@ -30,6 +32,9 @@ The agent needs one AI provider before it can build. Use a plan or key you alrea
 | **Google Gemini** | A Gemini API key | Your Google AI Studio project | Gemini 3.8 Flash, Gemini 4 Argon | Yes |
 | **GitHub Copilot** | A GitHub account with a Copilot plan | Your Copilot plan | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, and Gemini 4 Argon | No |
 | **Meta** | A Meta API key | Your Meta Model API account | Muse Spark 1.3, Muse Wonder | Yes |
+| **xAI** | A SuperGrok or X Premium plan, or an xAI API key | Your Grok plan, or your xAI account | Grok 4.7, Grok 4.3 | Yes |
+| **OpenRouter** | An OpenRouter account, or an OpenRouter API key | Your OpenRouter credits | Sonnet 5.5, Opus 5.5, GPT-6.1 Terra, Gemini 4 Argon, Grok 4.7, DeepSeek V4.1 Flash, and Kimi K3, or others you pick | No |
+| **Local LLM** | A model server you run, such as Ollama or LM Studio | Nobody | The ones your server serves | No |
 
 An API key is a long code that lets an app use your account with an AI company. You create one on that company’s site and paste it into WordPress Studio.
 
@@ -104,12 +109,64 @@ Your use counts against your Copilot plan. You only see the models your plan inc
 
 Meta bills your Meta Model API account for what you use.
 
+### xAI
+
+To sign in with a Grok plan, such as SuperGrok or X Premium:
+
+1.  Click **Connect** next to **xAI** and choose **Sign in with Grok**.
+2.  In the browser window that opens, approve the code WordPress Studio shows.
+
+Your use counts against your Grok plan. If your plan can’t be used, WordPress Studio says “Your Grok or X plan can’t be used in WordPress Studio.”
+
+To use an API key:
+
+1.  Create a key in the [xAI Console](https://console.x.ai).
+2.  Click **Connect** next to **xAI** and choose **API key**.
+3.  Paste the key in **xAI API key** and click **Save**.
+
+xAI bills your account for what you use. Both ways can [make images](https://wordpress.studio/docs/studio-code/image-generation/).
+
+![The xAI row on the Providers page of WordPress Studio's Settings, with its Connect menu open on Sign in with Grok and API key.](../../../screenshots/images/settings-provider-xai.webp)
+
+### OpenRouter
+
+OpenRouter offers models from many AI companies, paid with your OpenRouter credits.
+
+To sign in:
+
+1.  Click **Connect** next to **OpenRouter** and choose **Sign in with OpenRouter**.
+2.  Sign in to OpenRouter in the browser window that opens, and approve. You can set a credit limit for WordPress Studio there.
+
+To use an API key:
+
+1.  Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys).
+2.  Click **Connect** next to **OpenRouter** and choose **API key**.
+3.  Paste the key in **OpenRouter API key** and click **Save**.
+
+Without credits, you can still use OpenRouter’s free models. To offer other models in the model menu, open **OpenRouter models** under **OpenRouter** on this page, once you’re connected. It lists the models that can use tools, with their price, and you can search them. Click **Reset to recommended** to go back to the default list.
+
+### Local LLM
+
+Local LLM uses the models a server you run serves, such as [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai), llama.cpp’s `llama-server`, or [vLLM](https://docs.vllm.ai). The server must offer an OpenAI-compatible API.
+
+1.  Start the server with at least one chat model.
+2.  Click **Connect** next to **Local LLM**.
+3.  In **Server address**, enter the address the server listens on, such as `http://localhost:11434`. Fill in **API key** only if your server asks for one.
+4.  Click **Save**.
+
+![The Local LLM row on the Providers page of WordPress Studio's Settings, open on How to connect, with the Server address field showing http://localhost:11434, an API key field, and Save and Cancel buttons.](../../../screenshots/images/settings-provider-local-llm.webp)
+
+The model menu offers your server’s chat models, those that can use tools first. To offer fewer models, pick them in **Local LLM models** under **Local LLM** on this page. Chats with a local model don’t need a WordPress.com account and keep working offline. If the model runs with too small a context, the chat says so: raise the context length in your server’s settings. WordPress Studio connects to one server at a time. To switch, connect again with the other address.
+
+Local LLM is only offered in the desktop app, and in WordPress Studio UI when you open it on the same computer.
+
 ### Change or remove an AI provider
 
 | Provider | What to do |
 | --- | --- |
-| **OpenAI**, **Anthropic** | Click **Manage**. Choose the other way to sign in, or choose **Disconnect** |
+| **OpenAI**, **Anthropic**, **xAI**, **OpenRouter** | Click **Manage**. Choose the other way to sign in, or choose **Disconnect** |
 | **Google Gemini**, **Meta** | Click **Manage**. Paste a new key and click **Save**, or click **Disconnect** |
+| **Local LLM** | Click **Manage**. Enter another address and click **Save**, or click **Disconnect** |
 | **GitHub Copilot** | Click **Disconnect** |
 | **WordPress.com** | Choose **Log out** from the account menu. You will also need to sign in again before you publish to WordPress.com |
 
@@ -117,13 +174,15 @@ Meta bills your Meta Model API account for what you use.
 
 **Default AI provider**, at the top of the page, sets which provider a new chat uses.
 
-You can pick a different model for one chat. Open the model menu in the chat box, which lists the models of every provider you have set up. When you use a ChatGPT, Claude, or Copilot plan, the menu names the plan and links to **Manage usage**.
+You can pick a different model for one chat. Open the model menu in the chat box, which lists the models of every provider you have set up. When you use a ChatGPT, Claude, Copilot, or Grok plan, the menu names the plan and links to **Manage usage**. With OpenRouter, it links to **Manage credits**.
+
+**Thinking**, in the same menu, sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. Less thinking answers faster. A local model starts with your server’s setting. Switching to another model goes back to the default. The Fast, Balanced, and Strong models don’t have this setting.
 
 ![The WordPress Studio Code model menu open above the chat box, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../screenshots/images/model-menu.webp)
 
 If you switch a chat to another provider’s model, WordPress Studio starts a new chat, because the new model can’t read the old one’s conversation. It asks **Start a new chat?** first. Your earlier chat stays in the sidebar.
 
-The agent can make images for your site with WordPress.com, OpenAI with an API key, Google Gemini, or Meta. It uses the chat’s provider when that one can make images, and the first of the others when it can’t. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
+The agent can make images for your site with WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI. **Default image provider**, at the top of the page, chooses which. On **Auto**, the default, the agent uses the chat’s provider when that one can make images, and the first of the others when it can’t. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
 
 ## Hosting providers
 
@@ -149,11 +208,9 @@ To remove Spacefast, click **Disconnect**. See [Publish a static copy to Spacefa
 
 ### Choose where Publish goes
 
-**Default hosting provider**, at the top of the page, sets where **Publish** goes for a site you haven’t published yet.
+**Default hosting provider**, at the top of the page, sets which provider **Destination** starts on in the **Publish** panel, for a site you haven’t published or shared yet. To pick a different host while you’re publishing, choose it under **Destination**.
 
-If you have set up one hosting provider, WordPress Studio opens that one. If you have set up more and chosen no default, it asks **Where do you want to publish?** To pick a different host while you’re publishing, click **Choose another host**.
-
-The full steps are in [WordPress Studio Sync](https://wordpress.studio/docs/sync/).
+The full steps are in [Publish and pull your site](https://wordpress.studio/docs/sync/).
 
 ## Providers in the terminal
 
@@ -161,10 +218,11 @@ In `studio code`, you manage providers with commands.
 
 | Command | What it does |
 | --- | --- |
-| `/connect` | Sets up a provider. Choose one from the list, or name it, as in `/connect anthropic`. The names are `wpcom`, `anthropic`, `openai`, `gemini`, `github-copilot`, `meta`, and `spacefast`. Run it again for a provider you already have to change its key |
+| `/connect` | Sets up a provider. Choose one from the list, or name it, as in `/connect anthropic`. The names are `wpcom`, `anthropic`, `openai`, `gemini`, `github-copilot`, `meta`, `xai`, `openrouter`, `local-llm`, and `spacefast`. Run it again for a provider you already have to change its key |
 | `/disconnect` | Removes a provider. Removing WordPress.com logs you out |
 | `/provider` | Switches the AI provider. This also changes **Default AI provider** |
 | `/model` | Switches the model |
+| `/thinking` | Sets how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high` |
 | `/login`, `/logout` | Signs you in to or out of WordPress.com |
 
 A provider you set up in the terminal is also set up in the desktop app, and the other way around.
@@ -184,3 +242,41 @@ You can build with the agent without a WordPress.com account, as long as you hav
 A provider brings an AI into WordPress Studio. An agent plugin does the opposite. It brings WordPress Studio Code into an agent you already use, such as Claude Code, ChatGPT (Codex), Cursor, or Grok Build, and that agent keeps using its own account.
 
 You install agent plugins on the **Agents** page of Settings. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
+
+## Troubleshooting
+
+### Why can’t I choose Fast, Balanced, or Strong?
+
+These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+
+### Why doesn’t the agent make images?
+
+No connected provider makes images. Anthropic, GitHub Copilot, OpenRouter, Local LLM, and OpenAI with a ChatGPT plan don’t. Connect WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI. **Default image provider** then picks which one makes images. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
+
+### Why did switching models start a new chat?
+
+You picked a model from another provider, and the new model can’t read the old one’s conversation. In the **Start a new chat?** dialog, click **Yes, new chat** to switch, or **Cancel** to keep the current model. Your earlier chat stays in the sidebar. See [Choose the AI for a chat](https://wordpress.studio/docs/providers/#choose-the-ai-for-a-chat).
+
+### Why does WordPress Studio say my Grok or X plan can’t be used?
+
+WordPress Studio shows “Your Grok or X plan can’t be used in WordPress Studio.” when xAI refuses your plan. Connect xAI with an [API key](https://wordpress.studio/docs/providers/#xai) instead, or use another provider.
+
+### Why can’t WordPress Studio reach my local server?
+
+WordPress Studio shows “No local server answered at” followed by the address when nothing answers there. Check that the server is running and that **Server address** matches the address it prints when it starts. If the server has no chat model yet, WordPress Studio says “The local server has no chat model yet. Add one to your server, then connect again.”
+
+### Why does a local model say its context is too small?
+
+The server runs the model with a context too small for the agent. The chat shows a message that starts “The context” followed by the model’s name. Raise the context length in your server’s settings, then send your message again.
+
+### Why doesn’t my Pressable site show up?
+
+Jetpack on the Pressable site must be connected with the same WordPress.com account you use in WordPress Studio. See [Compatible sites](https://wordpress.studio/docs/sync/#compatible-sites).
+
+## Related
+
+- [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
+- [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/)
+- [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/)
+- [Publish and pull your site](https://wordpress.studio/docs/sync/)
+- [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/)

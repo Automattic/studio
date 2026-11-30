@@ -1,3 +1,5 @@
+import { loadDesignFrame } from '@/test/design-frame';
+import { composerText, setComposerText } from '@/test/composer-input';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -21,7 +23,7 @@ beforeEach( () => {
 } );
 afterEach( () => {
 	vi.restoreAllMocks();
-	document.documentElement.style.removeProperty( '--motion-duration-surface' );
+	document.documentElement.style.removeProperty( '--motion-duration-quick' );
 	act( () => {
 		setCommandPaletteOpen( false );
 		removeAnnotations(
@@ -47,6 +49,8 @@ async function setup( running = true, signedIn = false ) {
 }
 const selectedTab = () =>
 	screen.getAllByRole( 'tab' ).find( ( tab ) => tab.getAttribute( 'aria-selected' ) === 'true' )!;
+const activePreview = ( element: 'iframe' | 'webview' ) =>
+	document.querySelector( `[data-active-tab] ${ element }` );
 async function newBrowserTab() {
 	fireEvent.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Browser' } ) );
@@ -81,7 +85,7 @@ it.each( [ true, false ] )(
 			],
 		} );
 		const { user } = renderApp( { connector, path: '/sessions/chat' } );
-		const chip = await screen.findByRole( 'button', { name: 'Open Design System' } );
+		await screen.findByRole( 'button', { name: 'Open Design System' } );
 		if ( screen.queryByRole( 'button', { name: 'Show panel' } ) )
 			await user.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
 		const address = screen.getByRole( 'textbox', { name: 'Address' } );
@@ -91,7 +95,7 @@ it.each( [ true, false ] )(
 		const firstPage = document.querySelector( 'iframe' );
 		if ( ! open ) await user.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 		connector.trackEvent.mockClear();
-		await user.click( chip );
+		await user.click( screen.getByRole( 'button', { name: 'Open Design System' } ) );
 		expect( connector.trackEvent.mock.calls ).toEqual( [
 			[ TRACKS_EVENTS.SITE_OPEN_DESIGN_SYSTEM, { browser: 'internal' } ],
 			...( open ? [] : [ [ TRACKS_EVENTS.WORKSPACE_LAYOUT_CHANGED, { layout: 'split' }, 'one' ] ] ),
@@ -102,7 +106,7 @@ it.each( [ true, false ] )(
 			'true'
 		);
 		expect( screen.getByRole( 'button', { name: 'Hide panel' } ) ).toBeVisible();
-		expect( document.querySelector( 'iframe' ) ).toBe( firstPage );
+		expect( firstPage ).toBeInTheDocument();
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 		await user.click( firstTab );
 		expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
@@ -110,6 +114,92 @@ it.each( [ true, false ] )(
 		);
 	}
 );
+
+it( 'shows the captured page only while its browser tab is inactive', async () => {
+	const userAgent = window.navigator.userAgent;
+	vi.spyOn( window.navigator, 'userAgent', 'get' ).mockReturnValue(
+		userAgent + ' Electron/38.0.0'
+	);
+	const { user } = await setup();
+	const first = selectedTab();
+	let view = 'first';
+	const capturePage = vi.fn( async () => {
+		const captured = view;
+		return {
+			isEmpty: () => false,
+			resize: () => ( { toDataURL: () => `data:image/png;base64,${ captured }` } ),
+		};
+	} );
+	const page = activePreview( 'webview' )!;
+	Object.defineProperties( page, { clientWidth: { value: 800 }, clientHeight: { value: 700 } } );
+	Object.assign( page, { capturePage, getWebContentsId: () => 42 } );
+	fireEvent( page, new Event( 'did-finish-load' ) );
+	await waitFor( () =>
+		expect( capturePage ).toHaveBeenCalledWith( { x: 0, y: 0, width: 800, height: 500 } )
+	);
+	const expectNoPreviewOnHover = async () => {
+		await user.unhover( first );
+		await user.hover( first );
+		// A negative assertion must outlast the tooltip's hover delay.
+		await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 800 ) ) );
+		expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument();
+	};
+	await expectNoPreviewOnHover();
+	view = 'scrolled';
+	await newBrowserTab();
+	await user.unhover( first );
+	await user.hover( first );
+	await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 350 ) ) );
+	expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument();
+	expect( await screen.findByRole( 'img', { name: 'Preview of First' } ) ).toHaveAttribute(
+		'src',
+		'data:image/png;base64,scrolled'
+	);
+	const close = first
+		.closest( '[data-tab-reorder-id]' )!
+		.querySelector< HTMLElement >( '[data-tab-close]' )!;
+	await user.hover( close );
+	expect( screen.getByRole( 'img', { name: 'Preview of First' } ) ).toBeInTheDocument();
+	await user.click( first );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument()
+	);
+	await expectNoPreviewOnHover();
+} );
+
+it( 'finishes capturing the outgoing tab after a quick switch', async () => {
+	vi.spyOn( window.navigator, 'userAgent', 'get' ).mockReturnValue(
+		window.navigator.userAgent + ' Electron/38.0.0'
+	);
+	const { user } = await setup();
+	const first = selectedTab();
+	const page = activePreview( 'webview' )!;
+	const pane = page.closest( '[data-active-tab]' )!;
+	let finishCapture!: () => void;
+	const capturePage = vi.fn(
+		() =>
+			new Promise( ( resolve ) => {
+				finishCapture = () =>
+					resolve( {
+						isEmpty: () => false,
+						resize: () => ( { toDataURL: () => 'data:image/png;base64,last-view' } ),
+					} );
+			} )
+	);
+	Object.defineProperties( page, { clientWidth: { value: 800 }, clientHeight: { value: 700 } } );
+	Object.assign( page, { capturePage, getWebContentsId: () => 42 } );
+	fireEvent( page, new Event( 'did-finish-load' ) );
+	await newBrowserTab();
+	expect( capturePage ).toHaveBeenCalled();
+	expect( pane ).toHaveAttribute( 'data-capturing-thumbnail' );
+	finishCapture();
+	await user.hover( first );
+	expect( await screen.findByRole( 'img', { name: 'Preview of First' } ) ).toHaveAttribute(
+		'src',
+		'data:image/png;base64,last-view'
+	);
+	expect( pane ).not.toHaveAttribute( 'data-capturing-thumbnail' );
+} );
 
 it( 'opens DevTools for the selected browser tab while retaining the other guests', async () => {
 	const userAgent = window.navigator.userAgent;
@@ -127,7 +217,7 @@ it( 'opens DevTools for the selected browser tab while retaining the other guest
 		await newBrowserTab();
 		const guests = document.querySelectorAll( 'webview' );
 		expect( guests ).toHaveLength( 2 );
-		Object.assign( guests[ 1 ], { getWebContentsId: () => 43 } );
+		Object.assign( activePreview( 'webview' )!, { getWebContentsId: () => 43 } );
 		for ( const id of [ 43, 42 ] ) {
 			if ( id === 42 ) await user.click( first );
 			screen.getByRole( 'button', { name: 'Browser options' } ).focus();
@@ -135,7 +225,7 @@ it( 'opens DevTools for the selected browser tab while retaining the other guest
 			await user.click( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) );
 			expect( openWebviewDevTools ).toHaveBeenLastCalledWith( id );
 		}
-		expect( document.querySelector( 'webview' ) ).toBe( firstGuest );
+		expect( activePreview( 'webview' ) ).toBe( firstGuest );
 	} finally {
 		Object.defineProperty( window.navigator, 'userAgent', {
 			value: userAgent,
@@ -151,7 +241,7 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 		const { connector } = await setup( true, true );
 		const page = document.querySelector( 'iframe' );
 		const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-		fireEvent.change( composer, { target: { value: 'Keep this draft' } } );
+		setComposerText( composer, 'Keep this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 		expect( composer ).toBeVisible();
@@ -176,7 +266,7 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 			'data-workspace-layout',
 			'split'
 		);
-		expect( composer ).toHaveValue( 'Keep this draft' );
+		expect( composerText( composer ) ).toBe( 'Keep this draft' );
 	}
 );
 it.each( [ false, true ] )(
@@ -193,7 +283,7 @@ it.each( [ false, true ] )(
 		);
 		expect( document.querySelectorAll( 'iframe' ) ).toHaveLength( 2 );
 		fireEvent.click( first );
-		expect( document.querySelector( 'iframe' ) ).toBe( frame );
+		expect( activePreview( 'iframe' ) ).toBe( frame );
 		fireEvent.click( screen.getAllByRole( 'button', { name: 'Close First' } )[ 1 ] );
 		expect( first ).toHaveAttribute( 'aria-selected', 'true' );
 		expect( connector.stopSite ).not.toHaveBeenCalled();
@@ -235,7 +325,7 @@ it( 'retains separate mounted pages and restores each project’s tabs', async (
 	).toContain( 'http://localhost:9010/about/' );
 	const tabs = screen.getAllByRole( 'tab' );
 	fireEvent.click( tabs[ 0 ] );
-	expect( document.querySelector( 'iframe' ) ).toBe( firstFrame );
+	expect( activePreview( 'iframe' ) ).toBe( firstFrame );
 	fireEvent.click( tabs[ 1 ] );
 	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
 		'http://localhost:9010/about/'
@@ -253,16 +343,16 @@ it( 'reloads only the selected tab from the command palette', async () => {
 	await setup();
 	const first = document.querySelector( 'iframe' );
 	await newBrowserTab();
-	const second = document.querySelectorAll( 'iframe' )[ 1 ];
+	const second = activePreview( 'iframe' );
 	act( () => setCommandPaletteOpen( true ) );
 	fireEvent.change( await screen.findByRole( 'combobox', { name: 'Search commands' } ), {
 		target: { value: 'Reload' },
 	} );
 	fireEvent.click( screen.getByRole( 'option', { name: 'Reload' } ) );
 	await waitFor( () => expect( second ).not.toBeInTheDocument() );
-	expect( document.querySelector( 'iframe' ) ).toBe( first );
+	expect( first ).toBeInTheDocument();
 	fireEvent.click( screen.getAllByRole( 'tab' )[ 0 ] );
-	expect( document.querySelector( 'iframe' ) ).toBe( first );
+	expect( activePreview( 'iframe' ) ).toBe( first );
 } );
 it( 'restarts at home after stopping a project while another project is open', async () => {
 	const { connector } = await setup();
@@ -291,16 +381,12 @@ it( 'restarts at home after stopping a project while another project is open', a
 	);
 } );
 it( 'keeps stopped and blank tabs empty without a browser bar', async () => {
-	const { connector, user } = await setup( false );
+	const { connector } = await setup( false );
 	expect( screen.queryByRole( 'tablist', { name: 'Preview tabs' } ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'New tab' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'New tab' } ) ).not.toBeInTheDocument();
 	expect(
 		screen.queryByRole( 'toolbar', { name: 'Preview browser controls' } )
 	).not.toBeInTheDocument();
-	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
-	expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument();
-	expect( await screen.findByRole( 'menuitem', { name: 'Browser' } ) ).toBeVisible();
-	await user.keyboard( '{Escape}' );
 	expect( screen.queryByRole( 'textbox', { name: 'Address' } ) ).not.toBeInTheDocument();
 	const pane = screen.getByRole( 'complementary', { name: 'Panel' } );
 	expect( within( pane ).getByRole( 'group', { name: 'Project tools' } ) ).toBeVisible();
@@ -362,7 +448,7 @@ it( 'keeps Electron navigation and titles independent between mounted tabs', asy
 	fireEvent.change( input, { target: { value: '/about/' } } );
 	fireEvent.submit( input.closest( 'form' )! );
 	await waitFor( () => expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 ) );
-	const second = document.querySelectorAll( 'webview' )[ 1 ];
+	const second = activePreview( 'webview' )!;
 	const secondBack = prepare( second, true, 'http://localhost:9010/about/' );
 	fireEvent(
 		second,
@@ -390,7 +476,7 @@ it( 'keeps Electron navigation and titles independent between mounted tabs', asy
 		'aria-disabled',
 		'true'
 	);
-	expect( document.querySelector( 'webview' ) ).toBe( first );
+	expect( activePreview( 'webview' ) ).toBe( first );
 	await act( async () => {} );
 } );
 
@@ -405,7 +491,7 @@ it( 'opens the right-clicked tab in the preferred browser without selecting it',
 	fireEvent.contextMenu( tabs[ 0 ] );
 	const open = await screen.findByRole( 'menuitem', { name: 'Open in Firefox' } );
 	expect( open ).toBeEnabled();
-	expect( screen.getByRole( 'separator' ) ).toBeInTheDocument();
+	expect( screen.getAllByRole( 'separator' ) ).toHaveLength( 2 );
 	fireEvent.click( open );
 	expect( connector.openSiteUrl ).toHaveBeenCalledWith( 'one', '/about/?source=preview#team', {
 		autoLogin: false,
@@ -451,25 +537,33 @@ it( 'opens the email folder from an unselected tab without changing tabs', async
 it( 'closes tabs from the context menu without selecting the right-clicked tab', async () => {
 	await setup();
 	for ( let i = 0; i < 3; i++ ) await newBrowserTab();
-	let tabs = screen.getAllByRole( 'tab' );
-	await waitFor( () => expect( selectedTab() ).toHaveFocus() );
+	const tabs = screen.getAllByRole( 'tab' );
+	await waitFor( () => expect( tabs[ 3 ] ).toHaveFocus() );
 	fireEvent.contextMenu( tabs[ 1 ] );
 	expect( tabs[ 3 ] ).toHaveAttribute( 'aria-selected', 'true' );
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Close tabs to the right' } ) );
-	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
-	tabs = screen.getAllByRole( 'tab' );
-	expect( tabs[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
-	await waitFor( () => expect( tabs[ 1 ] ).toHaveFocus() );
-	fireEvent.contextMenu( tabs[ 0 ] );
-	await screen.findByRole( 'menuitem', { name: 'Close other tabs' } );
 	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
 		'New tab',
-		'Open in Browser',
 		'Close tab',
 		'Close other tabs',
 		'Close all tabs',
+		'Open in Browser',
 	] );
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Close other tabs' } ) );
+	fireEvent.click( screen.getByRole( 'menuitem', { name: /^Close tab$/ } ) );
+	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 3 ) );
+	fireEvent.contextMenu( tabs[ 2 ] );
+	fireEvent.click( screen.getByRole( 'menuitem', { name: /^Close tab$/ } ) );
+	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
+	expect( tabs[ 3 ] ).toHaveAttribute( 'aria-selected', 'true' );
+	await waitFor( () => expect( tabs[ 3 ] ).toHaveFocus() );
+	fireEvent.contextMenu( tabs[ 0 ] );
+	await screen.findByRole( 'menuitem', { name: /^Close other tab$/ } );
+	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
+		'New tab',
+		'Close tab',
+		'Close other tab',
+		'Open in Browser',
+	] );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Close other tab$/ } ) );
 	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 ) );
 	const remaining = screen.getByRole( 'tab', { name: 'First' } );
 	expect( remaining ).toHaveAttribute( 'aria-selected', 'true' );
@@ -477,9 +571,10 @@ it( 'closes tabs from the context menu without selecting the right-clicked tab',
 	fireEvent.contextMenu( remaining );
 	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
 		'New tab',
-		'Open in Browser',
 		'Close tab',
+		'Open in Browser',
 	] );
+	expect( screen.getAllByRole( 'separator' ) ).toHaveLength( 1 );
 	fireEvent.click( screen.getByRole( 'menuitem', { name: /^Close tab$/ } ) );
 	await screen.findByRole( 'button', { name: 'Show panel' } );
 } );
@@ -487,7 +582,8 @@ it( 'closes tabs from the context menu without selecting the right-clicked tab',
 it( 'opens the tab menu from the keyboard and stops the site when closing all tabs', async () => {
 	const { connector } = await setup();
 	await newBrowserTab();
-	const tab = screen.getAllByRole( 'tab' )[ 1 ];
+	await newBrowserTab();
+	const tab = screen.getAllByRole( 'tab' )[ 2 ];
 	fireEvent.focus( tab );
 	fireEvent.keyDown( tab, { key: 'F10', shiftKey: true } );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Close all tabs' } ) );
@@ -499,7 +595,7 @@ it( 'opens the tab menu from the keyboard and stops the site when closing all ta
 	expect( document.querySelector( 'iframe' ) ).not.toBeInTheDocument();
 } );
 
-it( 'shares the same tool items with the site menu and opens each preview tool in a new tab', async () => {
+it( 'keeps Admin in the preview picker while the site menu offers it externally', async () => {
 	const { user } = await setup();
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	const labels = ( await screen.findAllByRole( 'menuitem' ) ).map( ( item ) => item.textContent );
@@ -507,13 +603,13 @@ it( 'shares the same tool items with the site menu and opens each preview tool i
 	await user.keyboard( '{Escape}' );
 	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
-	const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
-	const tools = admin.closest( '[role="menu"]' ) as HTMLElement;
+	const database = await screen.findByRole( 'menuitem', { name: 'Database' } );
+	const tools = database.closest( '[role="menu"]' ) as HTMLElement;
 	expect(
 		within( tools )
 			.getAllByRole( 'menuitem' )
 			.map( ( item ) => item.textContent )
-	).toEqual( labels );
+	).toEqual( labels.filter( ( label ) => label !== 'AdminA' ) );
 	await user.keyboard( '{Escape}{Escape}' );
 	for ( const name of [ 'Admin', 'Database' ] ) {
 		await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
@@ -542,13 +638,13 @@ it( 'shares the same tool items with the site menu and opens each preview tool i
 
 it( 'starts a stopped project from Browser and uses its first preview tab', async () => {
 	const { connector, user } = await setup( false );
-	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Browser' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+	expect( await screen.findByRole( 'button', { name: 'New tab' } ) ).toBeVisible();
 	await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 	await waitFor( () => expect( document.querySelector( 'iframe' ) ).not.toBeNull() );
 	fireEvent.load( document.querySelector( 'iframe' )! );
 	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 ) );
-	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
+	expect( await screen.findByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
 		'http://localhost:9010'
 	);
 } );
@@ -582,7 +678,7 @@ it( 'uses the same letter shortcuts in Tools without intercepting modified keys 
 	);
 	const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	await user.type( composer, 'bwdse' );
-	expect( composer ).toHaveValue( 'bwdse' );
+	expect( composerText( composer ) ).toBe( 'bwdse' );
 	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 	expect( connector.openSiteEmailFolder ).not.toHaveBeenCalled();
 } );
@@ -652,8 +748,7 @@ it.each( [ false, true ] )(
 			await ready;
 			return start( id );
 		} );
-		await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Browser' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		const preview = screen.getByRole( 'complementary', { name: 'Panel' } );
 		expect( within( preview ).getByText( 'Loading site preview' ) ).toBeInTheDocument();
@@ -724,7 +819,7 @@ it.each( [ false, true ] )(
 			)
 		);
 		if ( running ) {
-			expect( document.querySelector( 'iframe' ) ).toBe( original );
+			expect( original ).toBeInTheDocument();
 			expect( original?.src ).toContain( '/about/' );
 			fireEvent.click( screen.getAllByRole( 'tab' )[ 0 ] );
 			expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
@@ -754,15 +849,24 @@ it( 'opens the new-tab menu with the primary T shortcut, including from closed p
 	expect( screen.queryByRole( 'menuitem', { name: 'Browser' } ) ).not.toBeInTheDocument();
 } );
 
-it( 'opens a new tab with the primary T shortcut when the plus button is hidden', async () => {
-	await setup();
-	screen.getByRole( 'button', { name: 'New tab' } ).style.display = 'none';
+it( 'focuses the centered tools with the primary T shortcut on a stopped site', async () => {
+	const { user } = await setup( false );
+	await user.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
-	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
-	const tab = screen.getAllByRole( 'tab' )[ 1 ];
-	expect( tab ).toHaveAttribute( 'aria-selected', 'true' );
-	await waitFor( () => expect( tab ).toHaveFocus() );
+	await waitFor( () =>
+		expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toHaveFocus()
+	);
+} );
+
+it( 'lets the user choose a tool before creating a tab with the primary T shortcut', async () => {
+	const { user } = await setup();
+	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
+	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
+	const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
+	expect( screen.getAllByRole( 'tab', { hidden: true } ) ).toHaveLength( 1 );
+	await user.click( admin );
+	expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toHaveAttribute( 'aria-selected', 'true' );
 } );
 
 it( 'opens a new tab from the tab context menu', async () => {
@@ -791,10 +895,13 @@ it.each( [ 'composer', 'sidebar', 'palette' ] )(
 		if ( control === 'sidebar' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start First' } ) );
 		} else if ( control === 'composer' ) {
-			fireEvent.change( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), {
-				target: { value: '' },
-			} );
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Start site' } ) );
+			setComposerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), '' );
+			const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
+			fireEvent.click(
+				within( composer.closest( '[role="group"]' )! ).getByRole( 'button', {
+					name: 'Start site',
+				} )
+			);
 		} else {
 			const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 			fireEvent.keyDown( document, {
@@ -862,14 +969,33 @@ async function sortableTabs() {
 	).mockReturnValue( new DOMRect( 20, 10, 484, 32 ) );
 	return tabs;
 }
+function expectPreviewPanesToStayAttached( reorder: () => void ) {
+	const paneHost = document.querySelector( '[data-active-tab]' )!.parentElement!;
+	// A moved pane can disconnect its preview even when React reuses the DOM node.
+	const observer = new MutationObserver( () => {} );
+	observer.observe( paneHost, { childList: true } );
+	try {
+		reorder();
+		const removed = observer
+			.takeRecords()
+			.flatMap( ( record ) => Array.from( record.removedNodes ) );
+		expect( removed ).toHaveLength( 0 );
+	} finally {
+		observer.disconnect();
+	}
+}
 it( 'lets the only browser tab be picked up without changing its page or selection', async () => {
 	await setup();
 	const tab = selectedTab();
 	const page = document.querySelector( 'iframe' );
 	fireEvent( tab, tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 200, 100 ) );
-	expect( document.querySelector( '[data-tab-drag-preview]' ) ).toHaveTextContent( 'First' );
+	const dragPreview = document.querySelector( '[data-tab-drag-preview]' );
+	expect( dragPreview ).toHaveTextContent( 'First' );
+	expect( dragPreview ).toHaveAttribute( 'data-preview-selected' );
 	fireEvent( window, tabPointer( 'pointerup', 200, 100 ) );
+	expect( dragPreview ).toHaveAttribute( 'data-landing' );
+	expect( dragPreview ).toHaveAttribute( 'data-preview-selected' );
 	await waitFor( () => expect( document.querySelector( '[data-tab-drag-preview]' ) ).toBeNull() );
 	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 );
 	expect( selectedTab() ).toBe( tab );
@@ -878,17 +1004,23 @@ it( 'lets the only browser tab be picked up without changing its page or selecti
 it( 'leaves normal clicks uncaptured until a drag starts', async () => {
 	const tabs = await sortableTabs();
 	const list = screen.getByRole( 'tablist', { name: 'Preview tabs' } );
+	const bounds = vi.mocked(
+		tabs[ 0 ].closest< HTMLElement >( '[data-tab-reorder-id]' )!.getBoundingClientRect
+	);
+	bounds.mockClear();
 	const capture = vi.fn();
 	Object.defineProperty( list, 'setPointerCapture', { value: capture, configurable: true } );
 	fireEvent( tabs[ 0 ], tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 42 ) );
 	expect( capture ).not.toHaveBeenCalled();
+	expect( bounds ).not.toHaveBeenCalled();
 	fireEvent( tabs[ 0 ], tabPointer( 'pointerup', 42 ) );
 	fireEvent.click( tabs[ 0 ] );
 	expect( selectedTab() ).toBe( tabs[ 0 ] );
 	fireEvent( tabs[ 0 ], tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 440 ) );
 	expect( capture ).toHaveBeenCalledWith( 1 );
+	expect( bounds ).toHaveBeenCalledTimes( 1 );
 	fireEvent( window, tabPointer( 'pointercancel', 440 ) );
 } );
 it( 'leaves touch swipes available for scrolling rather than reordering', async () => {
@@ -903,18 +1035,20 @@ it( 'leaves touch swipes available for scrolling rather than reordering', async 
 } );
 it( 'moves neighboring tabs aside with one opaque drag chip and preserves pages after dropping', async () => {
 	const tabs = await sortableTabs();
-	const pages = Array.from( document.querySelectorAll( 'iframe' ) );
 	const first = tabs[ 0 ].closest< HTMLElement >( '[data-tab-reorder-id]' )!;
-	document.documentElement.style.setProperty( '--motion-duration-surface', '180ms' );
+	document.documentElement.style.setProperty( '--motion-duration-quick', '180ms' );
 	fireEvent( tabs[ 0 ], tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 42 ) );
 	expect( document.querySelector( '[data-tab-drag-preview]' ) ).toBeNull();
 	fireEvent( window, tabPointer( 'pointermove', 440 ) );
 	expect( document.querySelectorAll( '[data-tab-drag-preview]' ) ).toHaveLength( 1 );
+	expect( document.querySelector( '[data-tab-drag-preview]' ) ).not.toHaveAttribute(
+		'data-preview-selected'
+	);
 	expect( first ).toHaveAttribute( 'data-drag-source' );
 	expect( tabs[ 1 ].parentElement ).toHaveStyle( { transform: 'translateX(-162px)' } );
 	expect( tabs[ 2 ].parentElement ).toHaveStyle( { transform: 'translateX(-162px)' } );
-	fireEvent( window, tabPointer( 'pointerup', 440 ) );
+	expectPreviewPanesToStayAttached( () => fireEvent( window, tabPointer( 'pointerup', 440 ) ) );
 	await waitFor( () =>
 		expect( screen.getAllByRole( 'tab' ).map( ( tab ) => tab.textContent ) ).toEqual( [
 			'Admin',
@@ -924,7 +1058,6 @@ it( 'moves neighboring tabs aside with one opaque drag chip and preserves pages 
 	);
 	await waitFor( () => expect( document.querySelector( '[data-tab-drag-preview]' ) ).toBeNull() );
 	expect( selectedTab() ).toHaveTextContent( 'Database' );
-	expect( new Set( document.querySelectorAll( 'iframe' ) ) ).toEqual( new Set( pages ) );
 	expect( screen.getByText( 'First moved to position 3 of 3' ) ).toBeInTheDocument();
 } );
 it.each( [
@@ -968,14 +1101,16 @@ it( 'keeps the reordered position when released below the tab row', async () => 
 	] );
 	await waitFor( () => expect( document.querySelector( '[data-tab-drag-preview]' ) ).toBeNull() );
 } );
-it( 'keeps close controls separate from drag and supports keyboard reordering', async () => {
+it( 'keeps close controls separate from drag and preserves pages when reordering by keyboard', async () => {
 	const tabs = await sortableTabs();
 	const close = screen.getByRole( 'button', { name: 'Close First' } );
 	fireEvent( close, tabPointer( 'pointerdown', 155 ) );
 	fireEvent( window, tabPointer( 'pointermove', 440 ) );
 	expect( document.querySelector( '[data-tab-drag-preview]' ) ).toBeNull();
 	fireEvent.click( tabs[ 0 ] );
-	fireEvent.keyDown( tabs[ 0 ], { key: 'ArrowRight', altKey: true, shiftKey: true } );
+	expectPreviewPanesToStayAttached( () =>
+		fireEvent.keyDown( tabs[ 0 ], { key: 'ArrowRight', altKey: true, shiftKey: true } )
+	);
 	await waitFor( () => expect( screen.getAllByRole( 'tab' )[ 1 ] ).toHaveFocus() );
 	expect( screen.getAllByRole( 'tab' ).map( ( tab ) => tab.textContent ) ).toEqual( [
 		'Admin',
@@ -992,7 +1127,7 @@ it( 'keeps close controls separate from drag and supports keyboard reordering', 
 
 it( 'commits a dropped order before another drag interrupts its landing', async () => {
 	const tabs = await sortableTabs();
-	document.documentElement.style.setProperty( '--motion-duration-surface', '180ms' );
+	document.documentElement.style.setProperty( '--motion-duration-quick', '180ms' );
 	fireEvent( tabs[ 0 ], tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 440 ) );
 	fireEvent( window, tabPointer( 'pointerup', 440 ) );
@@ -1001,6 +1136,7 @@ it( 'commits a dropped order before another drag interrupts its landing', async 
 		'Database',
 		'First',
 	] );
+	expect( document.querySelector( '[data-tab-drag-preview][data-landing]' ) ).toBeInTheDocument();
 	const admin = screen.getByRole( 'tab', { name: 'Admin' } );
 	fireEvent( admin, tabPointer( 'pointerdown', 40 ) );
 	fireEvent( window, tabPointer( 'pointermove', 440 ) );
@@ -1075,6 +1211,7 @@ it( 'reopens a batched design note in its existing tab without scrolling', async
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
 	await waitFor( () => expect( selectedTab() ).toHaveFocus() );
+	await loadDesignFrame();
 	let id = '';
 	act( () => {
 		setAnnotating( 'one', true );
@@ -1120,17 +1257,18 @@ it( 'opens a WordPress style board without DESIGN.md and reloads saved style cha
 	await act( () => queryClient.invalidateQueries( { queryKey: [ 'site-design', 'one' ] } ) );
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
-	expect( await screen.findByRole( 'heading', { name: 'Color' } ) ).toBeVisible();
-	expect( screen.getByText( '#123456' ) ).toBeVisible();
+	const boardQueries = await loadDesignFrame();
+	expect( await boardQueries.findByRole( 'heading', { name: 'Color' } ) ).toBeVisible();
+	expect( boardQueries.getByText( '#123456' ) ).toBeVisible();
 	expect( screen.queryByText( /DESIGN.md/ ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeDisabled();
+	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeEnabled();
 	connector.getSiteDesign.mockResolvedValue( board( '#654321' ) );
 	await user.click( screen.getByRole( 'button', { name: 'Reload' } ) );
-	expect( await screen.findByText( '#654321' ) ).toBeVisible();
-	expect( screen.queryByText( '#123456' ) ).not.toBeInTheDocument();
+	expect( await boardQueries.findByText( '#654321' ) ).toBeVisible();
+	expect( boardQueries.queryByText( '#123456' ) ).not.toBeInTheDocument();
 } );
 
-it.each( [ 'Admin', 'Database', 'Email log' ] )(
+it.each( [ 'Database', 'Email log' ] )(
 	'keeps the current tab when opening %s from the site menu',
 	async ( name ) => {
 		const { user } = await setup();
@@ -1144,3 +1282,34 @@ it.each( [ 'Admin', 'Database', 'Email log' ] )(
 		expect( screen.getByRole( 'tab', { name } ) ).toHaveAttribute( 'aria-selected', 'true' );
 	}
 );
+
+it( 'opens a preview link in a background tab and ignores messages from other origins', async () => {
+	const { user } = await setup();
+	const current = screen.getByRole( 'tab', { name: 'First' } );
+	const frame = document.querySelector( 'iframe' )!;
+	const post = vi.spyOn( frame.contentWindow!, 'postMessage' );
+	fireEvent.load( frame );
+	const [ init ] = post.mock.calls.find(
+		( [ message ] ) => message.type === 'studio:preview-shortcuts:init'
+	)!;
+	const send = ( origin: string, url: string ) =>
+		fireEvent(
+			window,
+			new MessageEvent( 'message', {
+				source: frame.contentWindow,
+				origin,
+				data: { type: 'studio:preview:open-link', navigationId: init.navigationId, url },
+			} )
+		);
+	const origin = new URL( frame.src ).origin;
+	send( 'https://example.org', `${ origin }/about/` );
+	send( origin, 'https://example.org/about/' );
+	expect( screen.getAllByRole( 'tab' ) ).toEqual( [ current ] );
+	send( origin, `${ origin }/about/?from=preview#team` );
+	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 );
+	expect( current ).toHaveAttribute( 'aria-selected', 'true' );
+	await user.click( screen.getAllByRole( 'tab' )[ 1 ] );
+	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
+		`${ origin }/about/?from=preview#team`
+	);
+} );

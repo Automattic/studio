@@ -1,13 +1,14 @@
-import { getProviderSites, type ProviderSites, type SitesProviderId } from '@studio/providers';
-import { authTokenFrom } from './auth-token';
+import { getProvider, getProviderSites } from '@studio/providers';
 import { readConfig, updateConfig } from './config/store';
-import { getLastSyncTime } from './sync/live-changes';
+import { providerConfigFrom } from './provider-config';
+import { destinationConnection, recordDatabaseSync, recordTransfer } from './site-connections';
 import type { Config, ConfigSite, SiteConnection } from './config/schema';
+import type { ProviderSites, SitesProviderId } from '@studio/providers';
 
 /**
  * The remote sites each local site syncs with, per provider, kept on the local site's record.
- * Connections are Studio's data, not the provider's. A WordPress.com connection belongs to the
- * account that made it, so only that account's are listed.
+ * Connections are Studio's data, not the provider's. A connection to a provider whose account has
+ * an `owner` belongs to the account that made it, so only that account's are listed.
  */
 
 export interface SyncTimes {
@@ -15,17 +16,21 @@ export interface SyncTimes {
 	lastPushTimestamp: string | null;
 	lastPullTimestamp: string | null;
 	lastDatabaseSyncTimestamp?: string | null;
+	localVersionId?: string | null;
 }
 
 export type RemoteSiteConnection< Id extends SitesProviderId > = ProviderSites[ Id ] & SyncTimes;
 
-// The account a provider's connections belong to; null when it needs one and none is signed in.
+// The account a provider's connections belong to; null when it needs one and none is connected.
 function getAccount( config: Config, provider: SitesProviderId ): string | undefined | null {
-	if ( provider !== 'wpcom' ) {
+	const owner = getProvider( provider )?.account?.owner as
+		| ( ( providerConfig: unknown ) => string | undefined )
+		| undefined;
+	if ( ! owner ) {
 		return undefined;
 	}
-	const userId = authTokenFrom( config )?.id;
-	return userId ? String( userId ) : null;
+	const providerConfig = providerConfigFrom( config, provider );
+	return ( providerConfig && owner( providerConfig ) ) || null;
 }
 
 function isConnection(
@@ -56,15 +61,24 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 		.filter( ( site ) => localSiteId === undefined || site.id === localSiteId )
 		.flatMap( ( site ) =>
 			( site.connections ?? [] )
-				.filter( ( connection ) => isConnection( connection, provider, account ) )
+				.filter(
+					( connection ) => ! connection.preview && isConnection( connection, provider, account )
+				)
 				.map(
-					( { site: remote, lastPushTimestamp, lastPullTimestamp, lastDatabaseSyncTimestamp } ) =>
+					( {
+						site: remote,
+						lastPushTimestamp,
+						lastPullTimestamp,
+						lastDatabaseSyncTimestamp,
+						localVersionId,
+					} ) =>
 						( {
 							...remote,
+							...( localVersionId === undefined ? {} : { localVersionId } ),
 							localSiteId: site.id,
 							lastPushTimestamp,
 							lastPullTimestamp,
-							...( lastDatabaseSyncTimestamp !== undefined ? { lastDatabaseSyncTimestamp } : {} ),
+							...( lastDatabaseSyncTimestamp === undefined ? {} : { lastDatabaseSyncTimestamp } ),
 						} ) as RemoteSiteConnection< Id >
 				)
 		);
@@ -73,72 +87,71 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 async function updateConnections(
 	provider: SitesProviderId,
 	localSiteId: string,
-	update: ( connections: SiteConnection[], account: string | undefined, site: ConfigSite ) => void
+	update: ( site: ConfigSite, account: string | undefined ) => void
 ): Promise< void > {
 	await updateConfig( ( config ) => {
 		const account = getAccount( config, provider );
 		const site = config.sites.find( ( candidate ) => candidate.id === localSiteId );
 		if ( site && account !== null ) {
-			site.connections ??= [];
-			update( site.connections, account, site );
-			if ( ! site.connections.length ) {
+			update( site, account );
+			if ( ! site.connections?.length ) {
 				delete site.connections;
 			}
 		}
 	} );
 }
 
-// Connects the site, or updates it, and records the sync that just finished and whether it
-// included the database. Fields the update lacks, like the sync times an account's site list
-// doesn't have, are kept.
+// A bought preview becomes a hosted connection in place, keeping every recorded transfer.
+export function setRemoteSiteDetails< Id extends SitesProviderId >(
+	connection: SiteConnection,
+	provider: Id,
+	site: ProviderSites[ Id ]
+) {
+	const {
+		localSiteId: _local,
+		localVersionId: _version,
+		lastPushTimestamp,
+		lastPullTimestamp,
+		lastDatabaseSyncTimestamp: _lastDatabaseSync,
+		...remote
+	} = withoutUndefined( site );
+	if ( provider === 'wpcom' ) remote.syncSupport = 'already-connected';
+	delete connection.preview;
+	Object.assign( connection.site, remote );
+	if ( typeof lastPushTimestamp === 'string' ) connection.lastPushTimestamp = lastPushTimestamp;
+	if ( typeof lastPullTimestamp === 'string' ) connection.lastPullTimestamp = lastPullTimestamp;
+}
+
+// Records a sync that just finished, and whether it included the database, which the
+// live-changes check compares with. A provider that receives a static copy has no database.
+function recordSync(
+	connection: SiteConnection,
+	provider: SitesProviderId,
+	direction: 'push' | 'pull',
+	localVersionId: string | null | undefined,
+	database: boolean
+) {
+	const at = Date.now();
+	if ( getProviderSites( provider ).content !== 'static' ) {
+		recordDatabaseSync( connection, database, at );
+	}
+	recordTransfer( connection, direction, localVersionId, at );
+}
+
 export async function rememberRemoteSite< Id extends SitesProviderId >(
 	provider: Id,
 	localSiteId: string,
 	site: ProviderSites[ Id ],
-	synced?: 'push' | 'pull',
-	database?: boolean
+	{
+		synced,
+		localVersionId,
+		database = false,
+	}: { synced?: 'push' | 'pull'; localVersionId?: string | null; database?: boolean } = {}
 ): Promise< void > {
-	const {
-		localSiteId: _localSiteId,
-		lastPushTimestamp,
-		lastPullTimestamp,
-		lastDatabaseSyncTimestamp: _lastDatabaseSyncTimestamp,
-		...remote
-	} = withoutUndefined( site );
-	if ( provider === 'wpcom' ) {
-		remote.syncSupport = 'already-connected';
-	}
-	await updateConnections( provider, localSiteId, ( connections, account ) => {
-		let connection = connections.find(
-			( candidate ) =>
-				isConnection( candidate, provider, account ) && candidate.site.id === remote.id
-		);
-		if ( ! connection ) {
-			connection = {
-				provider,
-				...( account ? { account } : {} ),
-				site: {},
-				lastPushTimestamp: null,
-				lastPullTimestamp: null,
-			};
-			connections.push( connection );
-		}
-		connection.site = { ...connection.site, ...remote };
-		connection.lastPushTimestamp = ( lastPushTimestamp as string ) ?? connection.lastPushTimestamp;
-		connection.lastPullTimestamp = ( lastPullTimestamp as string ) ?? connection.lastPullTimestamp;
-		if ( synced ) {
-			const now = new Date().toISOString();
-			// A provider that receives a static copy has no database to compare with.
-			const hasDatabase = getProviderSites( provider ).content !== 'static';
-			if ( hasDatabase && database ) {
-				connection.lastDatabaseSyncTimestamp = now;
-			} else if ( hasDatabase && connection.lastDatabaseSyncTimestamp === undefined ) {
-				// Saved before database syncs were recorded: the last sync of any kind is the best
-				// guess, and it stops being one once this sync moves it.
-				connection.lastDatabaseSyncTimestamp = getLastSyncTime( connection ) ?? null;
-			}
-			connection[ synced === 'push' ? 'lastPushTimestamp' : 'lastPullTimestamp' ] = now;
-		}
+	await updateConnections( provider, localSiteId, ( local, account ) => {
+		const connection = destinationConnection( local, provider, account, site.id );
+		setRemoteSiteDetails( connection, provider, site );
+		if ( synced ) recordSync( connection, provider, synced, localVersionId ?? null, database );
 	} );
 }
 
@@ -147,13 +160,70 @@ export async function forgetRemoteSite< Id extends SitesProviderId >(
 	localSiteId: string,
 	siteId: ProviderSites[ Id ][ 'id' ]
 ): Promise< void > {
-	await updateConnections( provider, localSiteId, ( connections, account ) => {
-		const index = connections.findIndex(
+	await updateConnections( provider, localSiteId, ( local, account ) => {
+		local.connections = local.connections?.filter(
 			( connection ) =>
-				isConnection( connection, provider, account ) && connection.site.id === siteId
+				! isConnection( connection, provider, account ) || connection.site.id !== siteId
 		);
-		if ( index !== -1 ) {
-			connections.splice( index, 1 );
-		}
 	} );
+}
+
+// Another account's connections stay, for when it is connected again.
+function replacePublishingDestination(
+	config: Config,
+	local: ConfigSite,
+	destination: SiteConnection
+) {
+	local.connections = ( local.connections ?? [] ).filter(
+		( connection ) =>
+			connection === destination ||
+			connection.preview ||
+			( connection.account !== undefined &&
+				connection.account !== getAccount( config, connection.provider as SitesProviderId ) )
+	);
+}
+
+async function savePublishingSite< Id extends SitesProviderId >(
+	provider: Id,
+	localSiteId: string,
+	site: ProviderSites[ Id ],
+	localVersionId?: string | null,
+	database = false
+): Promise< void > {
+	await updateConfig( ( config ) => {
+		const account = getAccount( config, provider );
+		if ( account === null ) {
+			throw new Error( `Sign in to ${ getProvider( provider ).label } to connect this site.` );
+		}
+		const local = config.sites.find( ( candidate ) => candidate.id === localSiteId );
+		if ( ! local ) return;
+		const connection = destinationConnection( local, provider, account, site.id );
+		const published = localVersionId !== undefined;
+		const replacing = ! published || connection.site.launchAfterPush;
+		setRemoteSiteDetails( connection, provider, site );
+		if ( published ) {
+			recordSync( connection, provider, 'push', localVersionId, database );
+		}
+		if ( replacing ) replacePublishingDestination( config, local, connection );
+	} );
+}
+
+export function recordRemoteSitePublish< Id extends SitesProviderId >(
+	provider: Id,
+	localSiteId: string,
+	site: ProviderSites[ Id ],
+	localVersionId: string | null,
+	database = false
+): Promise< void > {
+	return savePublishingSite( provider, localSiteId, site, localVersionId, database );
+}
+
+export function connectPublishingSite< Id extends SitesProviderId >(
+	provider: Id,
+	localSiteId: string,
+	site: ProviderSites[ Id ]
+): Promise< void > {
+	return 'launchAfterPush' in site && site.launchAfterPush
+		? rememberRemoteSite( provider, localSiteId, site )
+		: savePublishingSite( provider, localSiteId, site );
 }

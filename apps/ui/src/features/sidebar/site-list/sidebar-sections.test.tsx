@@ -134,6 +134,33 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () => expect( secondSite ).toHaveAttribute( 'aria-expanded', 'true' ) );
 	} );
 
+	it.each( [ 'sites', 'pinned' ] )(
+		'reveals a Recent chat in the collapsed %s group',
+		async ( destination ) => {
+			localStorage.setItem( 'studio-ui-sidebar-group-' + destination, 'false' );
+			const sessions = Array.from( { length: 8 }, ( _, i ) =>
+				chat( 'chat-' + i, 'two', {
+					updatedAt: new Date( 2026, 0, i + 1 ).toISOString(),
+				} )
+			);
+			setup( {
+				sessions,
+				preferences: { sidebarPins: destination === 'pinned' ? [ 'site:two' ] : [] },
+			} );
+			const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+			const shortcut = recent.getByRole( 'button', { name: 'Chat-0' } );
+			fireEvent.click( shortcut );
+			await waitFor( () => expect( shortcut ).toHaveAttribute( 'aria-current', 'page' ) );
+			fireEvent.contextMenu( shortcut );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Show in site' } ) );
+			const chats = within( await screen.findByRole( 'group', { name: 'Second site chats' } ) );
+			const selected = await chats.findByRole( 'button', { name: 'Chat-0' } );
+			await waitFor( () => expect( selected ).toHaveFocus() );
+			expect( selected ).toHaveAttribute( 'aria-current', 'page' );
+			expect( shortcut ).not.toHaveAttribute( 'aria-current' );
+		}
+	);
+
 	it.each( [
 		{ sitePinned: false, showRecentChats: false },
 		{ sitePinned: false, showRecentChats: true },
@@ -520,6 +547,15 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () => expect( badge() ).not.toBeInTheDocument() );
 	} );
 
+	it( 'stops a startup reported by the CLI without starting the site again', async () => {
+		const { connector } = setup( {
+			sites: [ { ...site, operation: { kind: 'start', pid: 123, cancelRequested: false } } ],
+		} );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop My site' } ) );
+		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( site.id ) );
+		expect( connector.startSite ).not.toHaveBeenCalled();
+	} );
+
 	it( 'shows pending question badges on site chats while retaining site startup progress', async () => {
 		const { connector } = setup( {
 			sites: [ site ],
@@ -547,7 +583,7 @@ describe( 'sidebar site sections', () => {
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 		const action = await within( siteSection as HTMLElement ).findByRole( 'button', {
-			name: 'Starting',
+			name: 'Stop My site',
 		} );
 		expect( action ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( within( chatButton ).getByText( 'Working…' ) ).toBeInTheDocument();

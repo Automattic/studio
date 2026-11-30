@@ -1,3 +1,5 @@
+import { IconButton, Menu } from '@studio/ds';
+import { SettingsIcon, LoginIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
@@ -8,8 +10,6 @@ import { useOpenSettings } from '@/data/use-open-settings';
 import { AccountPromptDialog } from '@/features/account/account-prompt';
 import { Gravatar } from '@/features/account/gravatar';
 import { AppUpdateButton } from '@/features/notifications';
-import { SettingsIcon, LoginIcon } from '@/lib/icons';
-import { Button, IconButton, Menu } from '@/lib/ui';
 import styles from './style.module.css';
 import { SupportMenu } from './support-menu';
 
@@ -35,16 +35,21 @@ export function UserMenu() {
 				<Menu.Root>
 					<Menu.Trigger
 						render={
-							<Button
+							<IconButton
 								ref={ trigger }
 								variant="muted-ghost"
-								size="icon"
-								aria-label={ user ? user.displayName || user.email : __( 'Account' ) }
+								tooltip={ false }
+								icon={
+									user ? (
+										<Gravatar email={ user.email } className={ styles.avatar } />
+									) : (
+										<LoginIcon />
+									)
+								}
+								label={ user ? user.displayName || user.email : __( 'Account' ) }
 							/>
 						}
-					>
-						{ user ? <Gravatar email={ user.email } className={ styles.avatar } /> : <LoginIcon /> }
-					</Menu.Trigger>
+					/>
 					<Menu.Popup side="top" align="start" className={ styles.popup }>
 						<AppUpdateButton placement="menu" />
 						{ user && (

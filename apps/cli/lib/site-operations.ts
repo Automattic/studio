@@ -1,5 +1,7 @@
+import os from 'os';
+import { watchFile, unwatchFile } from 'node:fs';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
-import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { getConfigPath, readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { SITE_BUSY_ERROR_CODE } from '@studio/common/lib/site-operation';
 import { getSiteOperationNoun } from '@studio/common/lib/site-operation-labels';
 import { __, sprintf } from '@wordpress/i18n';
@@ -35,6 +37,22 @@ function isProcessAlive( pid: number ): boolean {
 	}
 }
 
+// Leaves room for the clock moving between the processes that compare boot times.
+const BOOT_TIME_TOLERANCE_MS = 60_000;
+
+function getBootTime(): number {
+	return Math.round( Date.now() - os.uptime() * 1000 );
+}
+
+// Builds up to 2.4.0 recorded no boot time, so their entries can't be told
+// apart from a reused pid and count as stale.
+function isOwnerAlive( { pid, bootTime }: SiteOperation ): boolean {
+	if ( bootTime === undefined || getBootTime() - bootTime > BOOT_TIME_TOLERANCE_MS ) {
+		return false;
+	}
+	return isProcessAlive( pid );
+}
+
 /**
  * The site's operation, or undefined once its owning process has died. Every
  * path that reports a site to a client must go through this — an entry left
@@ -42,7 +60,7 @@ function isProcessAlive( pid: number ): boolean {
  * in the UI.
  */
 export function getLiveSiteOperation( site: ConfigSite ): SiteOperation | undefined {
-	return site.operation && isProcessAlive( site.operation.pid ) ? site.operation : undefined;
+	return site.operation && isOwnerAlive( site.operation ) ? site.operation : undefined;
 }
 
 const START_WAIT_POLL_INTERVAL_MS = 250;
@@ -58,7 +76,8 @@ const START_WAIT_POLL_INTERVAL_MS = 250;
  * just replaced an outdated daemon starts the same sites again.
  */
 async function acquire( siteIds: string[], kind: SiteOperationKind ): Promise< SiteOperation > {
-	const operation: SiteOperation = { pid: process.pid, kind };
+	const operation: SiteOperation = { pid: process.pid, kind, bootTime: getBootTime() };
+	if ( kind === 'start' ) operation.cancelRequested = false;
 
 	for (;;) {
 		let isWaiting = false;
@@ -72,7 +91,19 @@ async function acquire( siteIds: string[], kind: SiteOperationKind ): Promise< S
 				}
 
 				const blocking = getLiveSiteOperation( site );
-				if ( kind === 'start' && blocking?.kind === 'start' && blocking.pid !== process.pid ) {
+				if (
+					kind === 'stop' &&
+					blocking?.kind === 'start' &&
+					blocking.cancelRequested !== undefined
+				) {
+					blocking.cancelRequested = true;
+					isWaiting = true;
+				} else if (
+					kind === 'start' &&
+					blocking?.kind === 'start' &&
+					blocking.pid !== process.pid
+				) {
+					if ( blocking.cancelRequested ) throw new SiteStartCancelled();
 					isWaiting = true;
 				} else if ( blocking ) {
 					throw siteBusyError( kind, blocking.kind );
@@ -91,16 +122,17 @@ async function acquire( siteIds: string[], kind: SiteOperationKind ): Promise< S
 		if ( ! isWaiting ) {
 			return operation;
 		}
-		await waitForOtherStarts( siteIds );
+		await waitForOtherStarts( siteIds, kind );
 	}
 }
 
 // Polls without the config lock, which every Studio process shares, until no other process's
 // start holds one of the sites.
-async function waitForOtherStarts( siteIds: string[] ): Promise< void > {
+async function waitForOtherStarts( siteIds: string[], kind: SiteOperationKind ): Promise< void > {
 	const isStartedElsewhere = ( site: ConfigSite ) => {
 		const blocking = getLiveSiteOperation( site );
-		return blocking?.kind === 'start' && blocking.pid !== process.pid;
+		if ( kind === 'start' && blocking?.cancelRequested ) throw new SiteStartCancelled();
+		return blocking?.kind === 'start' && ( kind === 'stop' || blocking.pid !== process.pid );
 	};
 	do {
 		await new Promise( ( resolve ) => setTimeout( resolve, START_WAIT_POLL_INTERVAL_MS ) );
@@ -111,7 +143,23 @@ async function waitForOtherStarts( siteIds: string[] ): Promise< void > {
 	);
 }
 
+// A long-lived owner (`studio mcp`, the daemon) would otherwise keep a site whose
+// release lost the config lock busy until it exits.
+const RELEASE_ATTEMPTS = 3;
+
 async function release( siteIds: string[], operation: SiteOperation ): Promise< void > {
+	for ( let attempt = 1; ; attempt++ ) {
+		try {
+			return await clearOperation( siteIds, operation );
+		} catch ( error ) {
+			if ( attempt === RELEASE_ATTEMPTS ) {
+				throw error;
+			}
+		}
+	}
+}
+
+function clearOperation( siteIds: string[], operation: SiteOperation ): Promise< void > {
 	return updateConfig( ( config ) => {
 		for ( const siteId of siteIds ) {
 			const site = config.sites.find( ( candidate ) => candidate.id === siteId );
@@ -146,6 +194,36 @@ export async function withSiteOperation< T >(
 ): Promise< T > {
 	const { id: siteId } = await getSiteByFolder( siteFolder );
 	return withSiteOperations( [ siteId ], kind, fn );
+}
+
+export class SiteStartCancelled extends Error {
+	constructor() {
+		super( __( 'Site start cancelled' ) );
+	}
+}
+
+export async function withSiteStart< T >(
+	siteFolder: string,
+	fn: ( signal: AbortSignal ) => Promise< T >
+): Promise< T > {
+	const { id } = await getSiteByFolder( siteFolder );
+	return withSiteOperations( [ id ], 'start', async () => {
+		const controller = new AbortController();
+		const configPath = getConfigPath();
+		const check = async () => {
+			const site = ( await readConfig() ).sites.find( ( entry ) => entry.id === id );
+			if ( site?.operation?.cancelRequested ) controller.abort( new SiteStartCancelled() );
+		};
+		const onChange = () => void check().catch( ( error ) => controller.abort( error ) );
+		watchFile( configPath, { interval: START_WAIT_POLL_INTERVAL_MS }, onChange );
+		try {
+			await check();
+			controller.signal.throwIfAborted();
+			return await fn( controller.signal );
+		} finally {
+			unwatchFile( configPath, onChange );
+		}
+	} );
 }
 
 /**

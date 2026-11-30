@@ -1,4 +1,4 @@
-/* The rows themselves come from the sidebar kit in @/lib/ui. */
+/* The rows themselves come from the sidebar kit in @studio/ds. */
 .root {
 	--site-list-chat-status-size: 14px;
 	--site-list-chat-status-start-offset: 0px;
@@ -19,7 +19,7 @@
 }
 
 .dragWrapper {
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 }
 
 /* A dragged site folds its chats at once, so the rows below settle before
@@ -30,15 +30,13 @@
 
 .dragPreview {
 	opacity: 0.95;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 	background-color: var( --hover );
 }
 
 .groupPanel,
 .chatsPanel {
 	overflow: clip;
-	transition-duration: calc( var( --motion-duration-layout ) * 2 / 3 );
-	transition-timing-function: var( --motion-ease-layout );
 }
 
 .groupPanel:has( [data-drag-source] ),
@@ -59,16 +57,15 @@
 	align-items: center;
 }
 
-.rowAction {
-	--button-hover-background: transparent;
-}
-
-.rowAction[aria-busy='true'] {
+.statusButton[aria-busy='true'] {
 	visibility: visible;
 }
 
 .siteRow[data-needs-input] {
-	padding-inline-end: calc( 3 * var( --space-8 ) + var( --space-2 ) );
+	padding-inline-end: calc(
+		var( --sidebar-row-action-inset ) + 3 * var( --sidebar-row-action-size ) + 2 *
+			var( --sidebar-row-action-gap ) + var( --space-2 )
+	);
 }
 
 .siteActions {
@@ -114,8 +111,10 @@
 }
 
 .groupHeader {
+	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
 	margin-block-start: var( --space-3 );
+	margin-block-end: var( --space-0_5 );
 	position: sticky;
 	top: 0;
 	z-index: 1;
@@ -164,4 +163,12 @@
 .loadingMenu {
 	gap: var( --space-1 );
 	padding-block-start: var( --space-3 );
+}
+
+.cancelStartIcon,
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
+	display: none;
+}
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
+	display: block;
 }

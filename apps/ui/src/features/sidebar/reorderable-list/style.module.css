@@ -38,17 +38,25 @@
 	width: 8px;
 	height: 8px;
 	border-radius: var( --radius-full );
-	translate: -50% -50%;
+	translate: 0 -50%;
 }
 
 .itemWrapper[data-drop-position='before']::before,
 .itemWrapper[data-drop-position='before']::after {
-	top: 0;
+	top: var( --drop-marker-inset, 0px );
 }
 
 .itemWrapper[data-drop-position='after']::before,
 .itemWrapper[data-drop-position='after']::after {
-	top: 100%;
+	top: calc( 100% - var( --drop-marker-inset, 0px ) );
+}
+
+.itemWrapper:first-child[data-drop-position='before'] {
+	--drop-marker-inset: 4px;
+}
+
+.itemWrapper:nth-last-child( 1 of [data-reorder-id] )[data-drop-position='after'] {
+	--drop-marker-inset: 4px;
 }
 
 .dragPreview {

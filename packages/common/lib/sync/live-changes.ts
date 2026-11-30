@@ -1,20 +1,10 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { LiveChanges } from '@studio/providers';
 
-// Kept free of Node imports: the CLI's push and Studio on the web's both check the live site
-// before replacing its database.
+// Kept free of Node imports: the Studio app reads the refusal code from here too.
 
 // The code of a push refused because the live site changed since the last sync.
 export const LIVE_CHANGED_CODE = 'live_changed';
-
-export class LiveChangesError extends Error {
-	readonly code = LIVE_CHANGED_CODE;
-
-	constructor( message: string ) {
-		super( message );
-		this.name = 'LiveChangesError';
-	}
-}
 
 /**
  * When, as far as Studio knows, the live database last matched the local one: the connection's

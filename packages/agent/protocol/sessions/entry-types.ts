@@ -1,3 +1,4 @@
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
 // types are only used at the type-check boundary (`import type` is erased).
@@ -5,6 +6,7 @@
 import type { CustomEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioChatImageAttachment } from '@studio/agent/protocol/chat-images';
+import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export type StudioCustomEntryType =
@@ -15,7 +17,8 @@ export type StudioCustomEntryType =
 	| 'studio.turn_closed'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
-	| 'studio.message_edited';
+	| 'studio.message_edited'
+	| 'studio.branch_origin';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -50,10 +53,12 @@ export interface StudioTurnClosedData {
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry
-// only the model so a fallback run never rewrites the pin.
+// only the model so a fallback run never rewrites the pin. `thinking` is the
+// level the user picked for `model`.
 export interface StudioSessionContextData {
 	provider?: string;
 	model: string;
+	thinking?: ThinkingSetting;
 }
 
 // Lightweight attachment summaries persisted on a user-prompt entry so the
@@ -80,6 +85,8 @@ export type StudioChatAttachmentSummary =
 // `source` distinguishes a user-typed prompt from an `ask_user` answer the
 // runtime forwarded to the model — the renderer only shows `'prompt'`.
 export interface StudioUserPromptData {
+	inputId?: string;
+	reply?: ReplyReference;
 	text: string;
 	source: 'prompt' | 'ask_user';
 	sitePath?: string;
@@ -100,6 +107,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
+	'studio.branch_origin': { sessionId: string; entryId: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

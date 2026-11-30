@@ -90,12 +90,12 @@ Pushing the database replaces the live one, so whatever changed on the live site
 WordPress.com filters by these times on its side. Posts and menu items take the time in UTC; the comments and media endpoints compare it with the site's local dates, so Studio sends those the site's local time, using the offset the site's time zone had then rather than today's, and the earlier reading when the clocks went back. When something changed, the push stops before exporting anything:
 
 - In a terminal, `studio push` says what changed and asks whether to overwrite it. Without a terminal it fails with the code `live_changed`; `--overwrite-live-changes` pushes anyway.
-- The publish panel shows what changed and offers **Publish anyway**, which pushes again with `overwriteLiveChanges`. Studio on the web runs the same check in the page.
+- The Publish panel's notice says what changed, and its update button becomes **Publish anyway** while the selection still includes the database. Confirming it pushes again with `overwriteLiveChanges`.
 - The Studio Code agent's `site_push` tool fails with the same message and takes `overwriteLiveChanges` once the user chooses to publish anyway.
 
 Pulling instead keeps the live changes, but it replaces the local database too, so the local changes would have to be made again.
 
-The check lives in `checkLiveChanges` (`packages/common/lib/sync/live-changes.ts`), shared by the CLI and Studio on the web. A check that fails, for example on a Jetpack site that blocks the posts endpoint, lets the push go ahead and says so in the result. When only some of its requests fail, a change the others found still stops the push.
+The check lives in `checkLiveChanges` (`packages/common/lib/sync/live-changes.ts`), which the CLI's push runs; the Studio apps and the agent push through it. A check that fails, for example on a Jetpack site that blocks the posts endpoint, lets the push go ahead and says so in the result. When only some of its requests fail, a change the others found still stops the push.
 
 This is interim protection, not merging. It does not see:
 

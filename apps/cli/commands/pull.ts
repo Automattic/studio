@@ -41,7 +41,7 @@ import {
 	type ReprintProcessResult,
 	runReprintCommandUntilComplete,
 } from 'cli/lib/pull/reprint-client';
-import { ensureReprintKey } from 'cli/lib/pull/reprint-key';
+import { ensureReprintKey, reprintKeyArgs } from 'cli/lib/pull/reprint-key';
 import {
 	getReprintMetadata,
 	emptyReprintMetadata,
@@ -64,24 +64,30 @@ import type { builder } from 'cli/commands/pull.command';
 import type { CommandArgs } from 'cli/types';
 
 const logger = new Logger< LoggerAction >();
+
+/** The selection given on the command line, or undefined for a bare `studio pull`. */
+function cliSelectionFromArgs(
+	argv: CommandArgs< typeof builder >
+): CliSelectionOptions | undefined {
+	const only = argv.only as string[] | undefined;
+	// The app and the agent describe what to pull with `--options`.
+	if ( argv.options ) {
+		return pullSelectionFromSyncOptions( argv.options, only );
+	}
+	const skipDatabase = argv[ 'skip-database' ] as boolean;
+	const skipFiles = argv[ 'skip-files' ] as boolean;
+	if ( ! only?.length && ! skipDatabase && ! skipFiles ) {
+		return undefined;
+	}
+	return { only, skipDatabase, skipFiles };
+}
+
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const verbose = argv.verbose;
 	exitOnCancel();
 
 	try {
-		await runCommand(
-			argv.path,
-			argv.remoteSite,
-			verbose,
-			// The app and the agent describe what to pull with `--options`.
-			argv.options
-				? pullSelectionFromSyncOptions( argv.options, argv.only as string[] | undefined )
-				: {
-						only: argv.only as string[] | undefined,
-						skipDatabase: argv[ 'skip-database' ] as boolean,
-						skipFiles: argv[ 'skip-files' ] as boolean,
-				  }
-		);
+		await runCommand( argv.path, argv.remoteSite, verbose, cliSelectionFromArgs( argv ) );
 		// The pulled site's server keeps handles open.
 		process.exit( 0 );
 	} catch ( error ) {
@@ -113,30 +119,6 @@ async function findPreview( source: PullSource ): Promise< PreviewSite | null | 
 	}
 }
 
-/**
- * Makes a pulled preview this local site's preview, so updating it pushes this site's changes back.
- * Best-effort: the pull has already succeeded.
- *
- * `pulledAt` is when a full pull started, so an edit made on the preview while it ran counts as
- * one the site doesn't have. A partial pull leaves the site and preview in an unknown state.
- */
-async function linkPreview(
-	localSiteId: string,
-	localPath: string,
-	source: PullSource,
-	preview: PreviewSite,
-	pulledAt: number | undefined
-): Promise< void > {
-	try {
-		const sync = pulledAt
-			? { versionId: await getSiteVersion( localSiteId, localPath ), syncedAt: pulledAt }
-			: undefined;
-		await linkPulledPreview( localSiteId, source.wpComToken.id, preview, sync );
-	} catch {
-		// The pulled site still works; only the preview link is missing.
-	}
-}
-
 /** `site_kind` for `studio_sync_pull`: whether the pull came from one of the user's previews. */
 function getSiteKind( run: PullRun ): 'preview' | 'site' | 'unknown' {
 	if ( run.preview === undefined ) {
@@ -153,22 +135,6 @@ async function lastPulledFrom( localSiteId: string ): Promise< string | undefine
 			String( b.lastPullTimestamp ).localeCompare( String( a.lastPullTimestamp ) )
 		);
 	return pulled[ 0 ]?.url;
-}
-
-/**
- * Remembers the remote site, so later pushes and pulls, and the Studio app, offer it without
- * picking it again. Best-effort: the pull has already succeeded.
- */
-async function rememberConnection(
-	localSiteId: string,
-	remoteSite: SyncSite,
-	database: boolean
-): Promise< void > {
-	try {
-		await rememberRemoteSite( 'wpcom', localSiteId, remoteSite, 'pull', database );
-	} catch ( error ) {
-		logger.reportError( new LoggerError( __( 'Failed to save connected site' ), error ), false );
-	}
 }
 
 /** A failure to reach the remote site, with details shown under `--verbose`. */
@@ -207,7 +173,7 @@ export async function runCommand(
 	localPath: string,
 	remoteSite?: string,
 	verbose = false,
-	cliSelection: CliSelectionOptions = {},
+	cliSelection?: CliSelectionOptions,
 	onProgress?: ( message: string ) => void
 ): Promise< SyncSite | undefined > {
 	const startedAt = Date.now();
@@ -293,7 +259,7 @@ async function pullSite(
 	localPath: string,
 	remoteSite: string | undefined,
 	verbose: boolean,
-	cliSelection: CliSelectionOptions,
+	cliSelection: CliSelectionOptions | undefined,
 	run: PullRun,
 	onSiteLoaded: ( siteId: string ) => void
 ): Promise< void > {
@@ -359,12 +325,7 @@ async function pullSite(
 	} );
 
 	try {
-		await ensureReprintKey( {
-			source: sourceSite,
-			apiUrl,
-			stateDirectory: studioMetadata.stateDirectory,
-			verbose,
-		} );
+		await ensureReprintKey( sourceSite );
 		await runPreflight( studioMetadata, apiUrl, verbose );
 		const reprintMetadata = await getReprintMetadata( {
 			apiUrl,
@@ -380,6 +341,19 @@ async function pullSite(
 			wpComAccessToken: sourceSite.wpComToken.accessToken,
 			wpComSiteId: sourceSite.wpComSite.id,
 			filesUnavailable: sourceSite.wpComSite.pushNeedsUpgrade,
+			abortInterruptedPull: async () => {
+				await runReprintCommandUntilComplete(
+					[
+						'pull-files',
+						apiUrl,
+						'--abort',
+						`--state-dir=${ studioMetadata.stateDirectory }`,
+						`--fs-root=${ studioMetadata.rawDirectory }`,
+					],
+					undefined,
+					{ verboseCommands: verbose }
+				);
+			},
 		} );
 		if ( ! selection ) {
 			console.log( __( 'Cancelled.' ) );
@@ -444,7 +418,7 @@ async function pullSite(
 				record.runtimeBlueprintPath = studioMetadata.runtimeBlueprintPath;
 			} );
 			logger.reportSuccess( `Site "${ site.name }" updated` );
-			await rememberConnection( site.id, sourceSite.wpComSite, ! selection.skipDatabase );
+
 			run.warning = await getPushSizeWarning( site.path );
 			if ( run.warning ) {
 				logger.reportWarning( run.warning );
@@ -466,9 +440,39 @@ async function pullSite(
 			await startPulledSite( site, logger, runtimeStartOptions, {
 				restart: ! isRepull && wasRunning,
 			} );
-			// After the start, so what WordPress writes as it boots is part of the pulled version.
-			if ( run.preview ) {
-				await linkPreview( site.id, localPath, sourceSite, run.preview, pulledAt );
+			let localVersionId: string | null = null;
+			if ( pulledAt !== undefined ) {
+				try {
+					localVersionId = await getSiteVersion( site.id, site.path );
+				} catch {
+					/* Keep a successful pull usable when comparison fails. */
+				}
+			}
+			try {
+				if ( run.preview ) {
+					// Count remote edits during the pull, even though the local version includes startup.
+					await linkPulledPreview(
+						site.id,
+						sourceSite.wpComToken.id,
+						run.preview,
+						sourceSite.wpComSite,
+						pulledAt === undefined
+							? undefined
+							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined },
+						! selection.skipDatabase
+					);
+				} else {
+					await rememberRemoteSite( 'wpcom', site.id, sourceSite.wpComSite, {
+						synced: 'pull',
+						localVersionId,
+						database: ! selection.skipDatabase,
+					} );
+				}
+			} catch ( error ) {
+				logger.reportError(
+					new LoggerError( __( 'Failed to save connected site' ), error ),
+					false
+				);
 			}
 
 			if ( studioMetadata.localUrl ) {
@@ -505,7 +509,12 @@ async function pullSite(
 			} );
 		}
 
-		const resumeCommand = [ 'studio pull', `--path "${ localPath }"` ];
+		// The remote is remembered only once a pull succeeds, so name it for the resume.
+		const resumeCommand = [
+			'studio pull',
+			`--path "${ localPath }"`,
+			`--remote-site ${ sourceSite.wpComSite.id }`,
+		];
 		console.log( '' );
 		console.log( 'To resume this pull, re-run the same command:' );
 		console.log( `  ${ resumeCommand.join( ' ' ) }` );
@@ -542,6 +551,7 @@ async function runPreflight(
 				'preflight',
 				sourceSiteApiUrl,
 				'--no-adaptive',
+				...reprintKeyArgs(),
 				`--state-dir=${ sessionMetadata.stateDirectory }`,
 				`--fs-root=${ sessionMetadata.rawDirectory }`,
 			],
@@ -659,11 +669,16 @@ export async function runFullPull(
 				apiUrl,
 				...filesArgs,
 				'--mode=mirror',
+				// A later pull restores the files a previous pull brought in and keeps the ones the
+				// user added locally since, like a theme in progress, which a mirror would delete.
+				...( isFirstPull ? [] : [ '--on-fs-root-nonempty=preserve-local' ] ),
 				'--no-adaptive',
+				...reprintKeyArgs(),
 				`--state-dir=${ metadata.stateDirectory }`,
 				`--fs-root=${ metadata.rawDirectory }`,
 			] );
-		// A mirror deletes the local files the remote doesn't have, the local database among them.
+		// A mirror deletes the files a previous pull brought in that the remote no longer has, the
+		// local database among them.
 		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
@@ -677,6 +692,7 @@ export async function runFullPull(
 			`--target-sqlite-path=${ sqlitePath }`,
 			`--new-site-url=${ metadata.localUrl! }`,
 			'--no-adaptive',
+			...reprintKeyArgs(),
 			`--state-dir=${ metadata.stateDirectory }`,
 			`--fs-root=${ metadata.rawDirectory }`,
 		] );

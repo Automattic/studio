@@ -1,11 +1,11 @@
+import { Button, IconButton, Menu } from '@studio/ds';
+import { UpdateIcon } from '@studio/ds/icons';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAppUpdateStatus, useRetryAppUpdate } from '@/data/queries/use-app-update';
-import { UpdateIcon } from '@/lib/icons';
-import { Button, IconButton, Menu } from '@/lib/ui';
 import styles from './style.module.css';
 
 export function AppUpdateButton( {
@@ -41,9 +41,9 @@ export function AppUpdateButton( {
 					role="presentation"
 					tabIndex={ -1 }
 					variant="accent"
-					size="sm"
 					className={ styles.action }
 				>
+					<UpdateIcon data-icon="inline-start" />
 					{ install.isPending ? __( 'Updating…' ) : __( 'Update' ) }
 				</Button>
 			</Menu.Item>
@@ -67,7 +67,6 @@ export function AppUpdateButton( {
 		<IconButton
 			className={ clsx( styles.sidebarButton, className ) }
 			data-expandable={ status.state === 'ready' && ! install.isPending ? '' : undefined }
-			size="icon"
 			variant="accent"
 			icon={ <UpdateIcon /> }
 			label={ label }

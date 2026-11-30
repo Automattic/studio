@@ -1,3 +1,4 @@
+import { replaceOpenDialogs } from '@studio/ds';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect } from 'react';
@@ -22,7 +23,6 @@ import {
 	getSiteUrl,
 } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
-import { replaceOpenDialogs } from '@/lib/ui';
 import { PaletteDialog, type PaletteProps } from './palette-dialog';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
@@ -40,7 +40,7 @@ export function CommandPalette( {
 	panelShown?: boolean;
 } ) {
 	const open = useCommandPaletteOpen();
-	const commands = useAppCommands();
+	const appCommands = useAppCommands();
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -59,7 +59,7 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	const palette = { open, onOpenChange: setCommandPaletteOpen, commands };
+	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
 			key={ site.id }
@@ -106,7 +106,7 @@ function SiteCommands( {
 			connector.onNewChat( () => {
 				replaceOpenDialogs( () => {
 					runLayoutTransition( () => {
-						preview.setChatHidden( false, site.id, { instant: true } );
+						preview.setChatHidden( false, site.id );
 						return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 					} );
 				} );
@@ -118,7 +118,6 @@ function SiteCommands( {
 		site,
 		panelShown: panelShown ?? preview.open,
 		canAnnotate: connector.capabilities.annotatePreview,
-		nativeSites: connector.capabilities.nativeSites,
 		annotating: annotations.active,
 		actions,
 		destinations,
@@ -128,7 +127,7 @@ function SiteCommands( {
 		openHeaderPanel,
 		newChat: () =>
 			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id, { instant: true } );
+				preview.setChatHidden( false, site.id );
 				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 			} ),
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),

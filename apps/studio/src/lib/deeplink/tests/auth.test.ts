@@ -31,8 +31,12 @@ vi.mock( 'src/lib/tracks', async ( importActual ) => {
 } );
 
 describe( 'handleAuthDeeplink', () => {
+	// The `state` of a sign-in this app started, which the callback must carry back.
+	const startSignIn = () => setPendingAuthContext( 'settings', 'existing' ).auth_attempt_id;
+
 	beforeEach( () => {
 		vi.clearAllMocks();
+		__resetPendingAuthContext();
 		process.env.DEV_CONFIG_DIR = mkdtempSync( path.join( os.tmpdir(), 'studio-auth-deeplink-' ) );
 	} );
 
@@ -46,7 +50,9 @@ describe( 'handleAuthDeeplink', () => {
 	it( 'should handle successful authentication', async () => {
 		mockMe( { ID: 123, email: 'user@example.com', display_name: 'Test User' } );
 
-		const url = new URL( 'wp-studio://auth#access_token=mock-token&expires_in=3600' );
+		const url = new URL(
+			`wp-studio://auth#access_token=mock-token&expires_in=3600&state=${ startSignIn() }`
+		);
 		await handleAuthDeeplink( url );
 
 		expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'auth-updated', {
@@ -74,17 +80,67 @@ describe( 'handleAuthDeeplink', () => {
 	};
 
 	it( 'shows "Authorization denied" when the user denies access on WordPress.com', async () => {
-		await handleAuthDeeplink( new URL( 'wp-studio://auth#error=access_denied' ) );
+		await handleAuthDeeplink(
+			new URL( `wp-studio://auth#error=access_denied&state=${ startSignIn() }` )
+		);
 
 		await expectErrorDialog( 'Authorization denied' );
 	} );
 
 	it( 'shows "Authentication error" for an invalid token response', async () => {
 		await handleAuthDeeplink(
-			new URL( 'wp-studio://auth#access_token=mock-token&expires_in=invalid' )
+			new URL(
+				`wp-studio://auth#access_token=mock-token&expires_in=invalid&state=${ startSignIn() }`
+			)
 		);
 
 		await expectErrorDialog( 'Authentication error' );
+	} );
+
+	describe( 'ignores a link that does not answer a sign-in started in Studio', () => {
+		beforeEach( () => {
+			mockMe( { ID: 666, email: 'attacker@example.com', display_name: 'Attacker' } );
+		} );
+
+		const expectIgnored = async () => {
+			expect( fetch ).not.toHaveBeenCalled();
+			expect( sendIpcEventToRenderer ).not.toHaveBeenCalled();
+			expect( dialog.showMessageBox ).not.toHaveBeenCalled();
+			expect( recordTracksEvent ).not.toHaveBeenCalled();
+			await expect( readAuthToken() ).resolves.toBeNull();
+		};
+
+		it( 'without a state', async () => {
+			await handleAuthDeeplink(
+				new URL( 'wp-studio://auth#access_token=attacker-token&expires_in=3600' )
+			);
+			await expectIgnored();
+		} );
+
+		it( 'with an unknown state', async () => {
+			startSignIn();
+			await handleAuthDeeplink(
+				new URL( 'wp-studio://auth#access_token=attacker-token&expires_in=3600&state=guess' )
+			);
+			await expectIgnored();
+		} );
+
+		it( 'with a state that was already used', async () => {
+			const state = startSignIn();
+			mockMe( { ID: 123, email: 'user@example.com', display_name: 'Test User' } );
+			await handleAuthDeeplink(
+				new URL( `wp-studio://auth#access_token=mock-token&expires_in=3600&state=${ state }` )
+			);
+			vi.clearAllMocks();
+			mockMe( { ID: 666, email: 'attacker@example.com', display_name: 'Attacker' } );
+
+			await handleAuthDeeplink(
+				new URL( `wp-studio://auth#access_token=attacker-token&expires_in=3600&state=${ state }` )
+			);
+
+			expect( fetch ).not.toHaveBeenCalled();
+			await expect( readAuthToken() ).resolves.toMatchObject( { accessToken: 'mock-token' } );
+		} );
 	} );
 
 	describe( 'Tracks event', () => {
@@ -153,7 +209,7 @@ describe( 'handleAuthDeeplink', () => {
 		it( 'classifies a missing token as a token error', async () => {
 			state = setPendingAuthContext( 'settings', 'existing' ).auth_attempt_id;
 
-			await handleAuthDeeplink( new URL( 'wp-studio://auth#expires_in=0' ) );
+			await handleAuthDeeplink( new URL( `wp-studio://auth#expires_in=0&state=${ state }` ) );
 
 			expect( lastAuthEventProps() ).toMatchObject( {
 				success: false,
@@ -185,22 +241,6 @@ describe( 'handleAuthDeeplink', () => {
 				success: false,
 				failure_reason: 'unknown',
 			} );
-		} );
-
-		it( 'reports an unknown source when auth was not initiated in this session', async () => {
-			await handleAuthDeeplink( successUrl() );
-
-			expect( lastAuthEventProps() ).toEqual( { success: true, source: 'unknown' } );
-		} );
-
-		// A stale context must not attach itself to an unrelated login.
-		it( 'attributes only the first deep link after an initiation', async () => {
-			state = setPendingAuthContext( 'add_site', 'existing' ).auth_attempt_id;
-
-			await handleAuthDeeplink( successUrl() );
-			await handleAuthDeeplink( successUrl() );
-
-			expect( lastAuthEventProps() ).toEqual( { success: true, source: 'unknown' } );
 		} );
 	} );
 } );

@@ -18,6 +18,9 @@
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
+	"%1$s / %2$s": [
+		"%1$s / %2$s"
+	],
 	"%1$s / %2$s per million tokens": [
 		"%1$s / %2$s за миллион токенов"
 	],
@@ -51,6 +54,9 @@
 		"%d модели",
 		"%d моделей"
 	],
+	"%s (optional):": [
+		"%s (необязательно):"
+	],
 	"%s (optional, saved for future use):": [
 		"%s (необязательно, сохраняется для дальнейшего использования):"
 	],
@@ -60,8 +66,14 @@
 	"%s connection": [
 		"Подключение %s"
 	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s не принял ваш SSH-ключ. Studio подключается без запросов ввода: команда `ssh %s` должна работать в терминале без запроса пароля, а ключ с парольной фразой должен быть загружен в ssh-agent."
+	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"%s больше не установлен. Выберите другой браузер в настройках."
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"Обновление %s занимает больше времени, чем ожидалось, но всё ещё может выполняться. Проверьте рабочий сайт, прежде чем снова отправлять изменения."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s не установлен на этом компьютере."
@@ -69,11 +81,11 @@
 	"%s models": [
 		"Модели %s"
 	],
-	"%s only makes previews.": [
-		"%s создаёт только предварительные просмотры."
-	],
 	"%s preview is ready": [
 		"Предварительный просмотр %s готов"
+	],
+	"%s sites can’t be pulled.": [
+		"Сайты %s нельзя получить."
 	],
 	"%s · Live site": [
 		"%s · Рабочий сайт"
@@ -87,8 +99,26 @@
 	"6 GB of storage": [
 		"6 ГБ хранилища"
 	],
+	"A WordPress site on your own server.": [
+		"Сайт WordPress на вашем собственном сервере."
+	],
 	"A code editor with a built-in AI agent.": [
 		"Редактор кода со встроенным ИИ-агентом."
+	],
+	"A host from your SSH config.": [
+		"Хост из вашей конфигурации SSH."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"Закрытый ключ. Оставьте пустым, чтобы использовать SSH-агент или конфигурацию SSH."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"Навык — это папка с файлом SKILL.md в каталоге .agents/skills внутри папки сайта. Агенты загружают его, когда запрос соответствует его описанию."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"Навык — это папка с файлом SKILL.md в ~/.studio/skills. Агенты загружают его, когда запрос соответствует его описанию."
+	],
+	"A skill named “%s” already exists.": [
+		"Навык с названием «%s» уже существует."
 	],
 	"A static copy of your pages.": [
 		"Статическая копия ваших страниц."
@@ -105,11 +135,23 @@
 	"Activate plugin": [
 		"Активировать плагин"
 	],
+	"Add SSH host": [
+		"Добавить хост SSH"
+	],
+	"Add SSH host…": [
+		"Добавить хост SSH…"
+	],
+	"Add a description so agents know when to use it.": [
+		"Добавьте описание, чтобы агенты знали, когда его использовать."
+	],
 	"Add annotation to batch": [
 		"Добавить аннотацию в пакет"
 	],
 	"Add or delete this annotation before starting another.": [
 		"Добавьте или удалите эту аннотацию, прежде чем начинать новую."
+	],
+	"Add skill": [
+		"Добавить навык"
 	],
 	"Address to listen on": [
 		"Адрес для прослушивания"
@@ -117,11 +159,17 @@
 	"Agents": [
 		"Агенты"
 	],
+	"Agents read this only when the instructions point to it.": [
+		"Агенты читают этот файл, только если на него ссылаются инструкции."
+	],
 	"All but %s": [
 		"Всё, кроме: %s"
 	],
 	"All models": [
 		"Все модели"
+	],
+	"All sites": [
+		"Все сайты"
 	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"При входе разрешите WordPress Studio использовать ваш тарифный план ChatGPT."
@@ -153,8 +201,14 @@
 	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
 		"Все, у кого есть ссылка, потеряют доступ, и это действие нельзя отменить. Ваш локальный WordPress не изменится."
 	],
+	"Archived": [
+		"В архиве"
+	],
 	"Ask user": [
 		"Спросить пользователя"
+	],
+	"Attachment": [
+		"Вложение"
 	],
 	"Automatic sidebar collapsing disabled.": [
 		"Автоматическое сворачивание боковой панели отключено."
@@ -164,6 +218,12 @@
 	],
 	"Back to email list": [
 		"Назад к списку писем"
+	],
+	"Back to skills": [
+		"Назад к навыкам"
+	],
+	"Beta": [
+		"Бета"
 	],
 	"Billed monthly, renews on %s": [
 		"Ежемесячная оплата, продление %s"
@@ -195,6 +255,21 @@
 	"Blueprint preview": [
 		"Предварительный просмотр Blueprint"
 	],
+	"Branch from a completed turn": [
+		"Ответвить от завершённого шага"
+	],
+	"Branch in new chat": [
+		"Ответвить в новый чат"
+	],
+	"Branched conversation · using the same site": [
+		"Ответвлённый разговор · используется тот же сайт"
+	],
+	"Branched from": [
+		"Ответвлено от"
+	],
+	"Branched from chat %s": [
+		"Ответвлено от чата %s"
+	],
 	"Browser could not load.": [
 		"Не удалось загрузить браузер."
 	],
@@ -209,6 +284,9 @@
 	],
 	"Cc": [
 		"Копия"
+	],
+	"Change defaults…": [
+		"Изменить значения по умолчанию…"
 	],
 	"Changes on %s will be replaced with your local files and database.": [
 		"Изменения на %s будут заменены вашими локальными файлами и базой данных."
@@ -246,11 +324,17 @@
 	"Checking for updates…": [
 		"Проверка обновлений…"
 	],
+	"Checking the host": [
+		"Проверка хоста"
+	],
 	"Checking whether you can pull from this preview…": [
 		"Проверка возможности получить данные из этого предварительного просмотра…"
 	],
 	"Choose a Blueprint or backup": [
 		"Выберите Blueprint или резервную копию"
+	],
+	"Choose a host": [
+		"Выберите хост"
 	],
 	"Choose a plan to make it live: %s": [
 		"Выберите тарифный план, чтобы сделать сайт рабочим: %s"
@@ -263,6 +347,9 @@
 	],
 	"Choose a site source": [
 		"Выберите источник сайта"
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"Выберите сайт с помощью `--remote-site %s:<site>`."
 	],
 	"Choose a topic": [
 		"Выберите тему"
@@ -288,6 +375,9 @@
 	"Clear browsing data": [
 		"Очистить данные браузера"
 	],
+	"Clear reply": [
+		"Сбросить ответ"
+	],
 	"Click anything on the page to leave a note": [
 		"Нажмите на любой элемент страницы, чтобы оставить заметку"
 	],
@@ -297,17 +387,19 @@
 	"Close all tabs": [
 		"Закрыть все вкладки"
 	],
-	"Close other tabs": [
+	"Close other tab": [
+		"Закрыть другую вкладку",
+		"Закрыть другие вкладки",
 		"Закрыть другие вкладки"
 	],
 	"Close tab": [
 		"Закрыть вкладку"
 	],
-	"Close tabs to the right": [
-		"Закрыть вкладки справа"
-	],
 	"Color picker": [
 		"Выбор цвета"
+	],
+	"Command:": [
+		"Команда:"
 	],
 	"Connect %s first.": [
 		"Сначала подключите %s."
@@ -324,11 +416,11 @@
 	"Connect a provider to see your existing sites.": [
 		"Подключите провайдера, чтобы увидеть свои существующие сайты."
 	],
+	"Connect a site": [
+		"Подключить сайт"
+	],
 	"Connect to %s": [
 		"Подключиться к %s"
-	],
-	"Connect to Spacefast": [
-		"Подключиться к Spacefast"
 	],
 	"Connect to an existing site": [
 		"Подключиться к существующему сайту"
@@ -339,11 +431,20 @@
 	"Connect to share previews": [
 		"Подключитесь, чтобы делиться предварительными просмотрами"
 	],
+	"Connecting": [
+		"Подключение"
+	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"При подключении существующего сайта текущее место публикации будет отключено от WordPress Studio. Его содержимое не изменится."
 	],
+	"Connecting to the %s site…": [
+		"Подключение к сайту %s…"
+	],
 	"Continue on %s": [
 		"Продолжить на %s"
+	],
+	"Continue to %s": [
+		"Перейти в %s"
 	],
 	"Continue with GitHub": [
 		"Продолжить через GitHub"
@@ -360,14 +461,20 @@
 	"Could not clear browsing data": [
 		"Не удалось очистить данные браузера"
 	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Не удалось подключиться к %1$s по SSH: %2$s"
+	],
 	"Could not connect to WordPress.com": [
 		"Не удалось подключиться к WordPress.com"
+	],
+	"Could not connect to the %s site": [
+		"Не удалось подключиться к сайту %s"
 	],
 	"Could not load %s sites.": [
 		"Не удалось загрузить сайты %s."
 	],
-	"Could not open Spacefast": [
-		"Не удалось открыть Spacefast"
+	"Could not open %s": [
+		"Не удалось открыть %s"
 	],
 	"Could not open the new preview. Please try again.": [
 		"Не удалось открыть новый предварительный просмотр. Повторите попытку."
@@ -381,6 +488,9 @@
 	"Could not reach Anthropic to verify the credential.": [
 		"Не удалось связаться с Anthropic для проверки учётных данных."
 	],
+	"Could not read the WordPress site in %s.": [
+		"Не удалось прочитать сайт WordPress в %s."
+	],
 	"Could not read your settings": [
 		"Не удалось прочитать настройки"
 	],
@@ -389,6 +499,9 @@
 	],
 	"Could not reset tips. Please try again.": [
 		"Не удалось сбросить подсказки. Повторите попытку."
+	],
+	"Could not search chats.": [
+		"Не удалось выполнить поиск по чатам."
 	],
 	"Could not update your local site from this preview. Please try again.": [
 		"Не удалось обновить локальный сайт из этого предварительного просмотра. Повторите попытку."
@@ -456,6 +569,12 @@
 	"Create a new WordPress": [
 		"Создать новый сайт WordPress"
 	],
+	"Create in chat instead": [
+		"Создать в чате"
+	],
+	"Create skill": [
+		"Создать навык"
+	],
 	"Create user": [
 		"Создать пользователя"
 	],
@@ -507,11 +626,23 @@
 	"Delete sites you no longer need to free up space.": [
 		"Удалите ненужные сайты, чтобы освободить место."
 	],
+	"Delete skill": [
+		"Удалить навык"
+	],
 	"Delete theme": [
 		"Удалить тему"
 	],
 	"Delete user": [
 		"Удалить пользователя"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"Удалить «%1$s» с сайта %2$s?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"Удалить «%s» со всех сайтов и из ~/.agents/skills, где его используют другие ваши агенты?"
+	],
+	"Delete “%s” from all sites?": [
+		"Удалить «%s» со всех сайтов?"
 	],
 	"Describe the change": [
 		"Опишите изменение"
@@ -549,6 +680,9 @@
 	"Download update": [
 		"Скачать обновление"
 	],
+	"Downloading site…": [
+		"Скачивание сайта…"
+	],
 	"Drop your file here": [
 		"Перетащите файл сюда"
 	],
@@ -564,11 +698,29 @@
 	"Ends on %s": [
 		"Действует до %s"
 	],
+	"Enter a host from your SSH config, or user@server.": [
+		"Введите хост из конфигурации SSH или user@server."
+	],
+	"Enter a port number.": [
+		"Введите номер порта."
+	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"Введите токен из claude setup-token, а не API-ключ."
 	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Введите команду для запуска PHP, например php или /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Введите папку, в которой находится WordPress, например /var/www/html."
+	],
 	"Enter the folder’s full path.": [
 		"Введите полный путь к папке."
+	],
+	"Enter the path to a private key file.": [
+		"Введите путь к файлу закрытого ключа."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Введите пользователя и сервер, например deploy@example.com."
 	],
 	"Esc": [
 		"Esc"
@@ -603,6 +755,9 @@
 	"Failed to create the Space": [
 		"Не удалось создать пространство"
 	],
+	"Failed to download the site": [
+		"Не удалось скачать сайт"
+	],
 	"Failed to export static site": [
 		"Не удалось экспортировать статический сайт"
 	],
@@ -617,6 +772,9 @@
 	],
 	"Failed to load your Spacefast Spaces": [
 		"Не удалось загрузить ваши пространства Spacefast"
+	],
+	"Failed to load your Spacefast teams": [
+		"Не удалось загрузить ваши команды Spacefast"
 	],
 	"Failed to publish to Spacefast": [
 		"Не удалось опубликовать на Spacefast"
@@ -636,6 +794,9 @@
 	"Fetching %s sites…": [
 		"Получение сайтов %s…"
 	],
+	"Files": [
+		"Файлы"
+	],
 	"Files could not be loaded.": [
 		"Не удалось загрузить файлы."
 	],
@@ -650,6 +811,9 @@
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"Завершите оформление заказа на вкладке WordPress.com, а затем вернитесь сюда. Рабочая область настроится сама, как только тарифный план станет активным."
+	],
+	"Finish queued messages before branching.": [
+		"Дождитесь завершения сообщений в очереди перед ответвлением."
 	],
 	"Finish signing in to %s in your browser.": [
 		"Завершите вход в %s в браузере."
@@ -690,6 +854,9 @@
 	"GitHub sign-in was declined.": [
 		"Вход через GitHub отклонён."
 	],
+	"Give the skill a name with letters or numbers.": [
+		"Укажите в названии навыка буквы или цифры."
+	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google отклонил этот API-ключ. Проверьте ключ и повторите попытку."
 	],
@@ -705,6 +872,9 @@
 	"Grok sign-in was declined.": [
 		"Вход через Grok отклонён."
 	],
+	"Hide chat": [
+		"Скрыть чат"
+	],
 	"Hide chat when starting sites": [
 		"Скрывать чат при запуске сайтов"
 	],
@@ -717,6 +887,9 @@
 	"Hints": [
 		"Подсказки"
 	],
+	"Host": [
+		"Хост"
+	],
 	"Hostname of the preview site": [
 		"Имя хоста сайта предварительного просмотра"
 	],
@@ -725,6 +898,9 @@
 	],
 	"How much should the model think?": [
 		"Насколько глубоко должна размышлять модель?"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"Способ запуска PHP на сервере, если используется не php."
 	],
 	"Hue": [
 		"Оттенок"
@@ -783,14 +959,26 @@
 	"Launch on %s": [
 		"Запустить на %s"
 	],
-	"Learn about Spacefast": [
-		"Подробнее о Spacefast"
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"Сверстайте сезонную запись-лукбук с помощью паттерна галереи."
+	],
+	"Learn about %s": [
+		"Подробнее о %s"
 	],
 	"Leave a note…": [
 		"Оставьте заметку…"
 	],
+	"Leave empty for 22.": [
+		"Оставьте пустым для порта 22."
+	],
 	"Liberate": [
 		"Освободить сайт"
+	],
+	"Lightweight": [
+		"Лёгкая"
+	],
+	"Linked from ~/.agents/skills": [
+		"Связано из ~/.agents/skills"
 	],
 	"List previews": [
 		"Показать предварительные просмотры"
@@ -824,6 +1012,9 @@
 	],
 	"Log in to WordPress.com to sync sites.": [
 		"Войдите в WordPress.com, чтобы синхронизировать сайты."
+	],
+	"Lookbook post": [
+		"Lookbook post"
 	],
 	"Low": [
 		"Низкий"
@@ -903,6 +1094,12 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
+	"More chat actions": [
+		"Дополнительные действия с чатом"
+	],
+	"More matches found. Refine your search to see them.": [
+		"Найдено больше совпадений. Уточните запрос, чтобы увидеть их."
+	],
 	"More room and more AI, for building every day.": [
 		"Больше места и больше ИИ для ежедневной работы над сайтами."
 	],
@@ -912,8 +1109,14 @@
 	"New site \"%s\"": [
 		"Новый сайт «%s»"
 	],
+	"New skill": [
+		"Новый навык"
+	],
 	"New tab": [
 		"Новая вкладка"
+	],
+	"No completed turns to branch from yet.": [
+		"Пока нет завершённых шагов для ответвления."
 	],
 	"No files are available to choose.": [
 		"Нет файлов для выбора."
@@ -930,6 +1133,18 @@
 	"No recipient": [
 		"Нет получателя"
 	],
+	"No skills for all sites yet": [
+		"Пока нет навыков для всех сайтов"
+	],
+	"No skills found": [
+		"Навыки не найдены"
+	],
+	"No skills found on this computer": [
+		"На этом компьютере не найдено навыков"
+	],
+	"No skills on this site yet": [
+		"На этом сайте пока нет навыков"
+	],
 	"Off": [
 		"Выкл."
 	],
@@ -940,7 +1155,7 @@
 		"Только вы"
 	],
 	"Only you and people you invite can view.": [
-		"Просматривать могут только вы и приглашённые вами пользователи."
+		"Просматривать можете только вы и приглашённые вами пользователи."
 	],
 	"Open Config File (dev only)": [
 		"Открыть файл конфигурации (только для разработки)"
@@ -957,11 +1172,20 @@
 	"Open documentation": [
 		"Открыть документацию"
 	],
+	"Open link in browser": [
+		"Открыть ссылку в браузере"
+	],
+	"Open link in new tab": [
+		"Открыть ссылку в новой вкладке"
+	],
 	"Open on GitHub": [
 		"Открыть на GitHub"
 	],
 	"Open preview: %s": [
 		"Открыть предварительный просмотр: %s"
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"Откройте страницу входа в браузере. Убедитесь, что коды совпадают, затем одобрите подключение."
 	],
 	"OpenAI API key": [
 		"API-ключ OpenAI"
@@ -993,8 +1217,17 @@
 	"Opening %s": [
 		"Открытие %s"
 	],
+	"Original chat": [
+		"Исходный чат"
+	],
 	"Other files": [
 		"Другие файлы"
+	],
+	"PHP command": [
+		"Команда PHP"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"PHP не найден на %s. Установите его или укажите команду запуска при подключении сайта."
 	],
 	"Paid plan": [
 		"Платный тарифный план"
@@ -1014,6 +1247,9 @@
 	"Pick at least one model your server offers.": [
 		"Выберите хотя бы одну модель, которую предлагает ваш сервер."
 	],
+	"Pick at least one model.": [
+		"Выберите хотя бы одну модель."
+	],
 	"Pick design": [
 		"Выбрать дизайн"
 	],
@@ -1026,8 +1262,17 @@
 	"Point or draw to suggest a change.": [
 		"Укажите или нарисуйте, чтобы предложить изменение."
 	],
+	"Port": [
+		"Порт"
+	],
 	"Posts, pages, and settings": [
 		"Записи, страницы и настройки"
+	],
+	"Powerful": [
+		"Мощная"
+	],
+	"Preparing sign-in…": [
+		"Подготовка ко входу…"
 	],
 	"Preview browser controls": [
 		"Элементы управления браузером предварительного просмотра"
@@ -1056,6 +1301,9 @@
 	"Preview link ready": [
 		"Ссылка для предварительного просмотра готова"
 	],
+	"Preview of %s": [
+		"Предварительный просмотр: %s"
+	],
 	"Preview site not found": [
 		"Сайт предварительного просмотра не найден"
 	],
@@ -1082,6 +1330,9 @@
 	],
 	"Publish options could not be loaded.": [
 		"Не удалось загрузить параметры публикации."
+	],
+	"Publish over SSH": [
+		"Публикация по SSH"
 	],
 	"Publish somewhere else": [
 		"Опубликовать в другом месте"
@@ -1131,6 +1382,12 @@
 	"Pulling from this preview is unavailable for this account.": [
 		"Получение данных из этого предварительного просмотра недоступно для этой учётной записи."
 	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"Отправляйте и получайте сайт WordPress на любом сервере с PHP, до которого вы подключаетесь по SSH с ключом. Studio использует ваши настройки SSH и никогда не хранит пароли."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"Отправляйте и получайте сайт WordPress на любом сервере, доступном по SSH."
+	],
 	"Read": [
 		"Прочитать"
 	],
@@ -1140,14 +1397,23 @@
 	"Receipts": [
 		"Квитанции"
 	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"URL-адрес или ИД удалённого сайта, либо `<provider>[:<site>]` для сайта другого провайдера (например, `spacefast` для публикации статической копии в Spacefast) или `ssh:<user@host:/path>` для сайта WordPress на сервере, доступном по SSH"
+	],
 	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
 		"Удалить %s из WordPress Studio? Опубликованный сайт и ваш локальный WordPress не изменятся."
 	],
 	"Remove Blueprint": [
 		"Удалить Blueprint"
 	],
+	"Remove reply": [
+		"Убрать ответ"
+	],
 	"Renew": [
 		"Продлить"
+	],
+	"Reopen sign-in page": [
+		"Открыть страницу входа снова"
 	],
 	"Replace local site": [
 		"Заменить локальный сайт"
@@ -1164,11 +1430,26 @@
 	"Replace selected content": [
 		"Заменить выбранное содержимое"
 	],
+	"Reply": [
+		"Ответить"
+	],
+	"Reply to a message": [
+		"Ответить на сообщение"
+	],
+	"Reply to an earlier message": [
+		"Ответить на более раннее сообщение"
+	],
+	"Replying to: %s": [
+		"Ответ на: %s"
+	],
 	"Report an issue on GitHub": [
 		"Сообщить о проблеме на GitHub"
 	],
 	"Request a feature or report a bug.": [
 		"Предложите функцию или сообщите об ошибке."
+	],
+	"Requires internet connection.": [
+		"Требуется подключение к интернету."
 	],
 	"Reset tips": [
 		"Сбросить подсказки"
@@ -1209,14 +1490,35 @@
 	"SEO audit": [
 		"SEO-аудит"
 	],
+	"SSH key": [
+		"Ключ SSH"
+	],
 	"Saturation and brightness": [
 		"Насыщенность и яркость"
 	],
 	"Save annotation (Enter)": [
 		"Сохранить аннотацию (Enter)"
 	],
+	"Save changes": [
+		"Сохранить изменения"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"Сохранено в папке сайта %s. Работает только на этом сайте."
+	],
+	"Saving the %s connection…": [
+		"Сохранение подключения %s…"
+	],
+	"Say when agents should use the skill.": [
+		"Укажите, когда агентам следует использовать навык."
+	],
 	"Search models": [
 		"Поиск моделей"
+	],
+	"Search skills": [
+		"Поиск навыков"
+	],
+	"Searching chats…": [
+		"Поиск по чатам…"
 	],
 	"Select an email to read it.": [
 		"Выберите письмо, чтобы прочитать его."
@@ -1229,6 +1531,9 @@
 	],
 	"Select the files and folders to publish.": [
 		"Выберите файлы и папки для публикации."
+	],
+	"Server": [
+		"Сервер"
 	],
 	"Server address": [
 		"Адрес сервера"
@@ -1245,6 +1550,9 @@
 	"Setting up your workspace…": [
 		"Настройка рабочей области…"
 	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"Настройка не завершена. Локальный сайт и подключение %s сохранены."
+	],
 	"Share a preview or publish your site": [
 		"Поделитесь предварительным просмотром или опубликуйте сайт"
 	],
@@ -1260,11 +1568,17 @@
 	"Show chat when starting sites": [
 		"Показывать чат при запуске сайтов"
 	],
+	"Show in site": [
+		"Показать в сайте"
+	],
 	"Show or hide the panel beside your chat.": [
 		"Показать или скрыть панель рядом с чатом."
 	],
 	"Show panel": [
 		"Показать панель"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"Войдите в ChatGPT в браузере, затем вернитесь в Studio."
 	],
 	"Sign in to create a preview link.": [
 		"Войдите, чтобы создать ссылку для предварительного просмотра."
@@ -1308,8 +1622,35 @@
 	"Site sources": [
 		"Источники сайта"
 	],
+	"Site start cancelled": [
+		"Запуск сайта отменён"
+	],
 	"Sites could not be loaded. Check your internet connection and try again.": [
 		"Не удалось загрузить сайты. Проверьте подключение к Интернету и повторите попытку."
+	],
+	"Skill": [
+		"Навык"
+	],
+	"Skills for all sites": [
+		"Навыки для всех сайтов"
+	],
+	"Skills for this site": [
+		"Навыки для этого сайта"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"Навыки в ~/.agents/skills — папке, которую используют другие ваши агенты. Включите нужный, чтобы добавить его в Studio."
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"Навыки, сохранённые в папке сайта %s. Они работают только на этом сайте."
+	],
+	"Skills that work on every site.": [
+		"Навыки, которые работают на каждом сайте."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"Навыки, которые работают на каждом сайте. Агенты загружают навык, когда запрос соответствует его описанию или когда вы вводите его команду."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Здесь отображаются навыки, которые другие ваши агенты сохраняют в ~/.agents/skills."
 	],
 	"Some destinations could not be loaded": [
 		"Не удалось загрузить некоторые места публикации"
@@ -1353,17 +1694,50 @@
 	"Stop a site to start another.": [
 		"Остановите сайт, чтобы запустить другой."
 	],
+	"Studio": [
+		"Studio"
+	],
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
 	"Studio Code sets how much %s thinks.": [
 		"Studio Code задаёт уровень размышлений модели %s."
 	],
+	"Studio already has a skill named “%s”.": [
+		"В Studio уже есть навык с названием «%s»."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio пока не умеет отправлять или получать сеть мультисайта."
+	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
 		"Studio не может запустить ваши сайты, так как один из файлов приложения был удалён — часто это делает антивирус. Переустановите WordPress Studio, чтобы восстановить его. Если это повторится, добавьте WordPress Studio в разрешённые приложения в настройках антивируса."
 	],
 	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
 		"Studio не может определить, редактировал ли кто-нибудь %s. При обновлении предварительного просмотра он будет заменён вашим локальным сайтом."
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio проверит хост, а затем сохранит его в вашей конфигурации SSH, чтобы он работал и из терминала."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio не знает, как подключиться к этому сайту. Подключите его снова."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"У Studio есть собственный навык с названием «%s». Используйте другое название."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio потерял связь с обновлением %s, но обновление всё ещё может выполняться. Проверьте рабочий сайт, прежде чем снова отправлять изменения."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio требуется клиент OpenSSH. Добавьте его в разделе «Параметры» → «Система» → «Дополнительные компоненты», затем повторите попытку."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio требуется команда ssh. Установите клиент OpenSSH, затем повторите попытку."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio отправляет сайт по SSH в виде архива."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio запускает WP-CLI на сервере с помощью PHP, но на %2$s отсутствует команда %1$s. Установите там PHP или укажите команду запуска при подключении сайта."
 	],
 	"Swing Time": [
 		"Swing Time"
@@ -1377,6 +1751,9 @@
 	"Taxonomist": [
 		"Таксономист"
 	],
+	"Teach agents a task to do the same way each time.": [
+		"Научите агентов выполнять задачу одинаково каждый раз."
+	],
 	"Team": [
 		"Команда"
 	],
@@ -1386,8 +1763,17 @@
 	"The Grok sign-in expired. Try again.": [
 		"Срок действия входа через Grok истёк. Повторите попытку."
 	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"Ключ SSH-хоста %1$s изменился. Если сервер был настроен заново, удалите его старый ключ командой `ssh-keygen -R '%1$s'`, затем подключите сайт снова."
+	],
+	"The SSH user and server.": [
+		"Пользователь и сервер SSH."
+	],
 	"The Spacefast sign-in expired. Try again.": [
 		"Срок действия входа в Spacefast истёк. Повторите попытку."
+	],
+	"The command on the server failed.": [
+		"Команда на сервере завершилась с ошибкой."
 	],
 	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
 		"Контекст, с которым работает %s, слишком мал для Studio Code. Увеличьте длину контекста в настройках сервера."
@@ -1398,8 +1784,20 @@
 	"The default browser for your sites.": [
 		"Браузер по умолчанию для ваших сайтов."
 	],
+	"The description is too long.": [
+		"Описание слишком длинное."
+	],
+	"The folder with wp-config.php on the server.": [
+		"Папка с файлом wp-config.php на сервере."
+	],
 	"The full WordPress, with a domain.": [
 		"Полноценный WordPress с доменом."
+	],
+	"The instructions are too long.": [
+		"Инструкции слишком длинные."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"Рабочий сайт синхронизируется со своим тестовым сайтом. Дождитесь завершения синхронизации и повторите попытку."
 	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"Локальный сервер по адресу %s не отвечает. Запустите его, а затем отправьте сообщение ещё раз."
@@ -1409,6 +1807,12 @@
 	],
 	"The local server refused the API key. Check the key, and connect again.": [
 		"Локальный сервер отклонил API-ключ. Проверьте ключ и подключитесь снова."
+	],
+	"The name is too long.": [
+		"Название слишком длинное."
+	],
+	"The name, the description and the instructions.": [
+		"Название, описание и инструкции."
 	],
 	"The preview site could not be built from the archive.": [
 		"Не удалось собрать сайт предварительного просмотра из архива."
@@ -1431,6 +1835,9 @@
 	"Themes": [
 		"Темы"
 	],
+	"There’s no SSH key at %s.": [
+		"По пути %s нет SSH-ключа."
+	],
 	"Thinking: %s": [
 		"Размышления: %s"
 	],
@@ -1451,6 +1858,9 @@
 	],
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
 		"В этой учётной записи Grok не осталось кредитов. Пополните кредиты или оформите SuperGrok на grok.com."
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Этому компьютеру ещё неизвестен ключ SSH-хоста %s. Подключите сайт снова."
 	],
 	"This destination cannot create a site from this panel yet.": [
 		"В этом месте публикации пока нельзя создать сайт из этой панели."
@@ -1473,11 +1883,17 @@
 	"This provider doesn’t make previews.": [
 		"Этот провайдер не создаёт предварительные просмотры."
 	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"Это удалит папку навыка и все его файлы. Отменить это действие нельзя."
+	],
 	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
 		"Выбранные части вашего локального сайта будут заменены содержимым с %s. Все локальные изменения в этих частях будут потеряны."
 	],
 	"This replaces your local site with the preview. Any local changes will be lost.": [
 		"Ваш локальный сайт будет заменён предварительным просмотром. Все локальные изменения будут потеряны."
+	],
+	"This sign-in is no longer active.": [
+		"Этот вход больше не активен."
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Этот сайт больше не доступен в WordPress Studio."
@@ -1500,11 +1916,17 @@
 	"Try again to see where this WordPress is already connected.": [
 		"Повторите попытку, чтобы узнать, где уже подключён этот WordPress."
 	],
+	"Try another search.": [
+		"Попробуйте другой запрос."
+	],
 	"Try downloading the update again.": [
 		"Попробуйте скачать обновление ещё раз."
 	],
 	"Twice the CPU for faster builds": [
 		"Вдвое больше мощности ЦП для более быстрого создания сайтов"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"URL-адрес или ИД удалённого сайта для получения данных либо `ssh:<address>` для сайта на сервере, доступном по SSH"
 	],
 	"Unknown level %1$s. Choose one of: %2$s.": [
 		"Неизвестный уровень %1$s. Выберите один из вариантов: %2$s."
@@ -1584,6 +2006,9 @@
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"Используйте API-ключ Anthropic или токен подписки Claude."
 	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Используйте буквы, цифры, точки, дефисы и подчёркивания."
+	],
 	"Use models from many labs with your OpenRouter credits.": [
 		"Используйте модели разных разработчиков за кредиты OpenRouter."
 	],
@@ -1601,6 +2026,9 @@
 	],
 	"Using Grok plan": [
 		"Используется тарифный план Grok"
+	],
+	"Versatile": [
+		"Универсальная"
 	],
 	"View backups": [
 		"Просмотреть резервные копии"
@@ -1620,8 +2048,20 @@
 	"Visual Annotations": [
 		"Визуальные аннотации"
 	],
+	"Waiting for another update to the live site to finish…": [
+		"Ожидание завершения другого обновления рабочего сайта…"
+	],
 	"What to replace": [
 		"Что заменить"
+	],
+	"When should agents use it?": [
+		"Когда агенты должны его использовать?"
+	],
+	"Where skills are kept": [
+		"Где хранятся навыки"
+	],
+	"Where the site is hosted": [
+		"Где размещён сайт"
 	],
 	"Where your server listens, as it prints it when it starts.": [
 		"Адрес, на котором работает ваш сервер, — в том виде, в каком сервер выводит его при запуске."
@@ -1659,6 +2099,12 @@
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio восстановит эту резервную копию в пустую папку."
 	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"Отсутствует копия WP-CLI, входящая в WordPress Studio. Переустановите WordPress Studio."
+	],
+	"WordPress folder": [
+		"Папка WordPress"
+	],
 	"WordPress set up": [
 		"WordPress настроен"
 	],
@@ -1671,8 +2117,20 @@
 	"WordPress.com hosting": [
 		"Хостинг WordPress.com"
 	],
+	"Works on every site.": [
+		"Работает на каждом сайте."
+	],
+	"Write the instructions the agent must follow.": [
+		"Напишите инструкции, которым должен следовать агент."
+	],
+	"Write the steps the agent must follow.": [
+		"Напишите шаги, которым должен следовать агент."
+	],
 	"Yearly, save 20%": [
 		"Ежегодно, экономия 20%"
+	],
+	"You": [
+		"Вы"
 	],
 	"You can close this tab and return to WordPress Studio.": [
 		"Вы можете закрыть эту вкладку и вернуться в WordPress Studio."
@@ -1703,6 +2161,9 @@
 	],
 	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
 		"Кредиты OpenRouter закончились или этот ключ достиг своего лимита кредитов. Пополните кредиты на openrouter.ai."
+	],
+	"Your SSH config already has a host named %s.": [
+		"В вашей конфигурации SSH уже есть хост с именем %s."
 	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"Вход в Spacefast больше не действует. Подключите Spacefast снова."

@@ -13,6 +13,9 @@
 		"%1$d van %2$d site tegelijk actief",
 		"%1$d van %2$d sites tegelijk actief"
 	],
+	"%1$s / %2$s": [
+		"%1$s / %2$s"
+	],
 	"%1$s / %2$s per million tokens": [
 		"%1$s / %2$s per miljoen tokens"
 	],
@@ -46,6 +49,9 @@
 		"%d model",
 		"%d modellen"
 	],
+	"%s (optional):": [
+		"%s (optioneel):"
+	],
 	"%s (optional, saved for future use):": [
 		"%s (optioneel, bewaard voor later gebruik):"
 	],
@@ -55,8 +61,14 @@
 	"%s billed yearly": [
 		"%s per jaar gefactureerd"
 	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s heeft je SSH-sleutel niet geaccepteerd. Studio maakt verbinding zonder vragen: `ssh %s` moet in een terminal werken zonder om een wachtwoord te vragen, met een door een wachtwoordzin beveiligde sleutel geladen in ssh-agent."
+	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"%s is niet meer geïnstalleerd. Kies een andere browser in Instellingen."
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"Het bijwerken van %s duurt langer dan verwacht, maar de update wordt mogelijk nog uitgevoerd. Controleer de live site voordat je opnieuw pusht."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s is niet geïnstalleerd op deze computer."
@@ -64,8 +76,8 @@
 	"%s models": [
 		"%s-modellen"
 	],
-	"%s only makes previews.": [
-		"%s maakt alleen voorbeelden."
+	"%s sites can’t be pulled.": [
+		"%s-sites kunnen niet worden opgehaald."
 	],
 	"%s · Live site": [
 		"%s · Live site"
@@ -82,8 +94,26 @@
 	"6 GB of storage": [
 		"6 GB opslagruimte"
 	],
+	"A WordPress site on your own server.": [
+		"Een WordPress-site op je eigen server."
+	],
 	"A code editor with a built-in AI agent.": [
 		"Een code-editor met een ingebouwde AI-agent."
+	],
+	"A host from your SSH config.": [
+		"Een host uit je SSH-configuratie."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"Een privésleutel. Laat leeg om je SSH-agent of -configuratie te gebruiken."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"Een vaardigheid is een map met een bestand SKILL.md in .agents/skills, in de map van de site. Agents laden deze wanneer een verzoek overeenkomt met de beschrijving."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"Een vaardigheid is een map met een bestand SKILL.md in ~/.studio/skills. Agents laden deze wanneer een verzoek overeenkomt met de beschrijving."
+	],
+	"A skill named “%s” already exists.": [
+		"Er bestaat al een vaardigheid met de naam \"%s\"."
 	],
 	"A static copy of your pages.": [
 		"Een statische kopie van je pagina's."
@@ -109,8 +139,20 @@
 	"Activate theme": [
 		"Thema activeren"
 	],
+	"Add SSH host": [
+		"SSH-host toevoegen"
+	],
+	"Add SSH host…": [
+		"SSH-host toevoegen…"
+	],
+	"Add a description so agents know when to use it.": [
+		"Voeg een beschrijving toe zodat agents weten wanneer ze deze moeten gebruiken."
+	],
 	"Add a domain": [
 		"Een domein toevoegen"
+	],
+	"Add skill": [
+		"Vaardigheid toevoegen"
 	],
 	"Address to listen on": [
 		"Adres om op te luisteren"
@@ -121,11 +163,17 @@
 	"Agents": [
 		"Agents"
 	],
+	"Agents read this only when the instructions point to it.": [
+		"Agents lezen dit alleen wanneer de instructies ernaar verwijzen."
+	],
 	"All but %s": [
 		"Alles behalve %s"
 	],
 	"All models": [
 		"Alle modellen"
+	],
+	"All sites": [
+		"Alle sites"
 	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Sta WordPress Studio bij het inloggen toe om je ChatGPT-abonnement te gebruiken."
@@ -163,8 +211,20 @@
 	"Appearance reset.": [
 		"Weergave gereset."
 	],
+	"Archived": [
+		"Gearchiveerd"
+	],
+	"Attachment": [
+		"Bijlage"
+	],
 	"Back to email list": [
 		"Terug naar e-maillijst"
+	],
+	"Back to skills": [
+		"Terug naar vaardigheden"
+	],
+	"Beta": [
+		"Bèta"
 	],
 	"Billed monthly": [
 		"Maandelijks gefactureerd"
@@ -193,6 +253,21 @@
 	"Blueprint file…": [
 		"Blueprint-bestand …"
 	],
+	"Branch from a completed turn": [
+		"Aftakken vanaf een voltooide beurt"
+	],
+	"Branch in new chat": [
+		"In nieuwe chat aftakken"
+	],
+	"Branched conversation · using the same site": [
+		"Afgetakt gesprek · gebruikt dezelfde site"
+	],
+	"Branched from": [
+		"Afgetakt van"
+	],
+	"Branched from chat %s": [
+		"Afgetakt van chat %s"
+	],
 	"Browser options": [
 		"Browseropties"
 	],
@@ -204,6 +279,9 @@
 	],
 	"Cc": [
 		"Cc"
+	],
+	"Change defaults…": [
+		"Standaardinstellingen wijzigen…"
 	],
 	"Changes on %s will be replaced with your local files and database.": [
 		"Wijzigingen op %s worden vervangen door je lokale bestanden en database."
@@ -241,11 +319,17 @@
 	"Checking for updates…": [
 		"Controleren op updates …"
 	],
+	"Checking the host": [
+		"Host controleren"
+	],
 	"Checking whether you can pull from this preview…": [
 		"Controleren of je uit dit voorbeeld kunt ophalen …"
 	],
 	"Choose a folder containing an existing WordPress site.": [
 		"Kies een map met een bestaande WordPress-site."
+	],
+	"Choose a host": [
+		"Kies een host"
 	],
 	"Choose a plan to make it live: %s": [
 		"Kies een abonnement om hem live te zetten: %s"
@@ -261,6 +345,9 @@
 	],
 	"Choose a site with `--remote-site %s:<site>` (its ID or URL).": [
 		"Kies een site met `--remote-site %s:<site>` (de ID of URL)."
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"Kies een site met `--remote-site %s:<site>`."
 	],
 	"Choose a topic": [
 		"Kies een onderwerp"
@@ -289,6 +376,9 @@
 	"Clear browsing data": [
 		"Browsegegevens wissen"
 	],
+	"Clear reply": [
+		"Antwoord wissen"
+	],
 	"Click anything on the page to leave a note": [
 		"Klik op een willekeurig element op de pagina om een notitie achter te laten"
 	],
@@ -298,14 +388,15 @@
 	"Close all tabs": [
 		"Alle tabbladen sluiten"
 	],
-	"Close other tabs": [
+	"Close other tab": [
+		"Ander tabblad sluiten",
 		"Andere tabbladen sluiten"
 	],
 	"Close tab": [
 		"Tabblad sluiten"
 	],
-	"Close tabs to the right": [
-		"Tabbladen rechts sluiten"
+	"Command:": [
+		"Commando:"
 	],
 	"Connect %s first.": [
 		"Koppel eerst %s."
@@ -325,6 +416,9 @@
 	"Connect a provider to see your existing sites.": [
 		"Koppel een provider om je bestaande sites te zien."
 	],
+	"Connect a site": [
+		"Een site koppelen"
+	],
 	"Connect to an existing site": [
 		"Koppelen met een bestaande site"
 	],
@@ -337,11 +431,20 @@
 	"Connected %s.": [
 		"%s gekoppeld."
 	],
+	"Connecting": [
+		"Verbinden"
+	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"Als je een bestaande site koppelt, wordt je huidige bestemming losgekoppeld van WordPress Studio. De inhoud ervan verandert niet."
 	],
+	"Connecting to the %s site…": [
+		"Verbinding maken met de %s-site…"
+	],
 	"Continue on %s": [
 		"Doorgaan op %s"
+	],
+	"Continue to %s": [
+		"Doorgaan naar %s"
 	],
 	"Continue with GitHub": [
 		"Doorgaan met GitHub"
@@ -358,11 +461,20 @@
 	"Could not clear browsing data": [
 		"Kon browsegegevens niet wissen"
 	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Kon geen verbinding maken met %1$s via SSH: %2$s"
+	],
 	"Could not connect to WordPress.com": [
 		"Kon geen verbinding maken met WordPress.com"
 	],
+	"Could not connect to the %s site": [
+		"Kon geen verbinding maken met de %s-site"
+	],
 	"Could not load %s sites.": [
 		"Kon %s-sites niet laden."
+	],
+	"Could not open %s": [
+		"Kon %s niet openen"
 	],
 	"Could not open DevTools": [
 		"Kon DevTools niet openen"
@@ -379,8 +491,14 @@
 	"Could not reach Anthropic to verify the credential.": [
 		"Kon Anthropic niet bereiken om de inloggegevens te verifiëren."
 	],
+	"Could not read the WordPress site in %s.": [
+		"Kon de WordPress-site in %s niet lezen."
+	],
 	"Could not read your settings": [
 		"Kon je instellingen niet lezen"
+	],
+	"Could not search chats.": [
+		"Kon chats niet doorzoeken."
 	],
 	"Could not update your local site from this preview. Please try again.": [
 		"Kon je lokale site niet bijwerken vanuit dit voorbeeld. Probeer het opnieuw."
@@ -442,6 +560,12 @@
 	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
 		"Maak een sleutel aan in je [OpenRouter-instellingen](https://openrouter.ai/settings/keys) en plak deze hieronder."
 	],
+	"Create in chat instead": [
+		"In plaats daarvan in chat aanmaken"
+	],
+	"Create skill": [
+		"Vaardigheid aanmaken"
+	],
 	"Create user": [
 		"Gebruiker aanmaken"
 	],
@@ -485,7 +609,7 @@
 		"Automatisch"
 	],
 	"Delete %s": [
-		"Verwijder %s"
+		"%s verwijderen"
 	],
 	"Delete a preview in Sharing settings to create another.": [
 		"Verwijder een voorbeeld in de instellingen onder Delen om een nieuw voorbeeld te maken."
@@ -496,11 +620,23 @@
 	"Delete sites you no longer need to free up space.": [
 		"Verwijder sites die je niet meer nodig hebt om ruimte vrij te maken."
 	],
+	"Delete skill": [
+		"Vaardigheid verwijderen"
+	],
 	"Delete theme": [
 		"Thema verwijderen"
 	],
 	"Delete user": [
 		"Gebruiker verwijderen"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"\"%1$s\" verwijderen uit %2$s?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"\"%s\" verwijderen van alle sites en uit ~/.agents/skills, waar je andere agents deze gebruiken?"
+	],
+	"Delete “%s” from all sites?": [
+		"\"%s\" verwijderen van alle sites?"
 	],
 	"Describe the change": [
 		"Beschrijf de wijziging"
@@ -526,17 +662,38 @@
 	"Download update": [
 		"Update downloaden"
 	],
+	"Downloading site…": [
+		"Site downloaden…"
+	],
 	"Enable anonymous usage statistics": [
 		"Anonieme gebruiksstatistieken inschakelen"
 	],
 	"Ends on %s": [
 		"Eindigt op %s"
 	],
+	"Enter a host from your SSH config, or user@server.": [
+		"Voer een host uit je SSH-configuratie of gebruiker@server in."
+	],
+	"Enter a port number.": [
+		"Voer een poortnummer in."
+	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"Voer een token van claude setup-token in, geen API-sleutel."
 	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Voer het commando in dat PHP uitvoert, zoals php of /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Voer de map in waarin WordPress staat, zoals /var/www/html."
+	],
 	"Enter the folder’s full path.": [
 		"Voer het volledige pad van de map in."
+	],
+	"Enter the path to a private key file.": [
+		"Voer het pad naar een privésleutelbestand in."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Voer de gebruiker en server in, zoals deploy@example.com."
 	],
 	"Esc": [
 		"Esc"
@@ -565,6 +722,9 @@
 	"Failed to create the Space": [
 		"Aanmaken van de Space mislukt"
 	],
+	"Failed to download the site": [
+		"Downloaden van de site mislukt"
+	],
 	"Failed to find existing preview site in config": [
 		"Bestaande voorbeeldsite niet gevonden in configuratie"
 	],
@@ -573,6 +733,9 @@
 	],
 	"Failed to load your Spacefast Spaces": [
 		"Laden van je Spacefast Spaces mislukt"
+	],
+	"Failed to load your Spacefast teams": [
+		"Laden van je Spacefast-teams mislukt"
 	],
 	"Failed to publish to Spacefast": [
 		"Publiceren naar Spacefast mislukt"
@@ -583,6 +746,9 @@
 	"Feedback sent": [
 		"Feedback verzonden"
 	],
+	"Files": [
+		"Bestanden"
+	],
 	"Files could not be loaded.": [
 		"Kon de bestanden niet laden."
 	],
@@ -591,6 +757,9 @@
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"Rond het afrekenen af in het WordPress.com-tabblad en kom dan hier terug. Je werkruimte wordt ingesteld zodra je abonnement actief is."
+	],
+	"Finish queued messages before branching.": [
+		"Voltooi berichten in de wachtrij voordat je aftakt."
 	],
 	"First use": [
 		"Eerste gebruik"
@@ -619,6 +788,9 @@
 	"GitHub sign-in was declined.": [
 		"Het inloggen bij GitHub is geweigerd."
 	],
+	"Give the skill a name with letters or numbers.": [
+		"Geef de vaardigheid een naam met letters of cijfers."
+	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
 	],
@@ -640,6 +812,9 @@
 	"Hide admin bar by default": [
 		"Beheerbalk standaard verbergen"
 	],
+	"Hide chat": [
+		"Chat verbergen"
+	],
 	"Hide recent chats": [
 		"Recente chats verbergen"
 	],
@@ -649,6 +824,9 @@
 	"Hints": [
 		"Hints"
 	],
+	"Host": [
+		"Host"
+	],
 	"Hosting providers": [
 		"Hostingproviders"
 	],
@@ -657,6 +835,9 @@
 	],
 	"How much should the model think?": [
 		"Hoeveel moet het model nadenken?"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"Hoe PHP op de server wordt uitgevoerd, als het geen php is."
 	],
 	"Import media": [
 		"Media importeren"
@@ -712,14 +893,26 @@
 	"Launch on %s": [
 		"Lanceren op %s"
 	],
-	"Learn about Spacefast": [
-		"Meer over Spacefast"
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"Geef een seizoensgebonden lookbook-bericht vorm met het galerijpatroon."
+	],
+	"Learn about %s": [
+		"Meer over %s"
 	],
 	"Leave a note…": [
 		"Laat een notitie achter…"
 	],
+	"Leave empty for 22.": [
+		"Laat leeg voor 22."
+	],
 	"Liberate": [
 		"Bevrijden"
+	],
+	"Lightweight": [
+		"Lichtgewicht"
+	],
+	"Linked from ~/.agents/skills": [
+		"Gekoppeld vanuit ~/.agents/skills"
 	],
 	"List plugins": [
 		"Plugins weergeven"
@@ -744,6 +937,9 @@
 	],
 	"Log in to WordPress.com to sync sites.": [
 		"Log in bij WordPress.com om sites te synchroniseren."
+	],
+	"Lookbook post": [
+		"Lookbook-bericht"
 	],
 	"Low": [
 		"Laag"
@@ -820,6 +1016,12 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
+	"More chat actions": [
+		"Meer chatacties"
+	],
+	"More matches found. Refine your search to see them.": [
+		"Meer resultaten gevonden. Verfijn je zoekopdracht om ze te bekijken."
+	],
 	"More room and more AI, for building every day.": [
 		"Meer ruimte en meer AI, om elke dag mee te bouwen."
 	],
@@ -829,8 +1031,14 @@
 	"New site \"%s\"": [
 		"Nieuwe site \"%s\""
 	],
+	"New skill": [
+		"Nieuwe vaardigheid"
+	],
 	"New tab": [
 		"Nieuw tabblad"
+	],
+	"No completed turns to branch from yet.": [
+		"Nog geen voltooide beurten om van af te takken."
 	],
 	"No design system is available for this theme.": [
 		"Er is geen ontwerpsysteem beschikbaar voor dit thema."
@@ -856,6 +1064,18 @@
 	"No recipient": [
 		"Geen ontvanger"
 	],
+	"No skills for all sites yet": [
+		"Nog geen vaardigheden voor alle sites"
+	],
+	"No skills found": [
+		"Geen vaardigheden gevonden"
+	],
+	"No skills found on this computer": [
+		"Geen vaardigheden gevonden op deze computer"
+	],
+	"No skills on this site yet": [
+		"Nog geen vaardigheden op deze site"
+	],
 	"One more step": [
 		"Nog één stap"
 	],
@@ -880,11 +1100,20 @@
 	"Open documentation": [
 		"Documentatie openen"
 	],
+	"Open link in browser": [
+		"Link openen in browser"
+	],
+	"Open link in new tab": [
+		"Link openen in nieuw tabblad"
+	],
 	"Open preview: %s": [
 		"Voorbeeld openen: %s"
 	],
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Open de WordPress Studio-app om een bestaande WordPress-map toe te voegen."
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"Open de aanmeldpagina in je browser. Controleer of de codes overeenkomen en keur de verbinding daarna goed."
 	],
 	"OpenAI API key": [
 		"OpenAI API-sleutel"
@@ -919,8 +1148,17 @@
 	"Opening %s": [
 		"%s openen"
 	],
+	"Original chat": [
+		"Oorspronkelijke chat"
+	],
 	"Other files": [
 		"Andere bestanden"
+	],
+	"PHP command": [
+		"PHP-commando"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"PHP is niet gevonden op %s. Installeer het of stel het commando in dat PHP uitvoert wanneer je de site koppelt."
 	],
 	"Paid plan": [
 		"Betaald abonnement"
@@ -940,6 +1178,9 @@
 	"Pick at least one model your server offers.": [
 		"Kies ten minste één model dat je server aanbiedt."
 	],
+	"Pick at least one model.": [
+		"Kies minstens één model."
+	],
 	"Pick design": [
 		"Ontwerp kiezen"
 	],
@@ -949,8 +1190,17 @@
 	"Plan ended": [
 		"Abonnement beëindigd"
 	],
+	"Port": [
+		"Poort"
+	],
 	"Posts, pages, and settings": [
 		"Berichten, pagina's en instellingen"
+	],
+	"Powerful": [
+		"Krachtig"
+	],
+	"Preparing sign-in…": [
+		"Aanmelden voorbereiden…"
 	],
 	"Preview creation is temporarily unavailable for your account.": [
 		"Voorbeelden maken is tijdelijk niet beschikbaar voor je account."
@@ -973,6 +1223,9 @@
 	"Preview link ready": [
 		"Voorbeeldlink klaar"
 	],
+	"Preview of %s": [
+		"Voorbeeld van %s"
+	],
 	"Preview sites are temporary. Updating your preview resets the expiration date.": [
 		"Voorbeeldsites zijn tijdelijk. Als je je voorbeeld bijwerkt, wordt de vervaldatum opnieuw ingesteld."
 	],
@@ -993,6 +1246,9 @@
 	],
 	"Publish options could not be loaded.": [
 		"Kon de publicatieopties niet laden."
+	],
+	"Publish over SSH": [
+		"Publiceren via SSH"
 	],
 	"Publish somewhere else": [
 		"Ergens anders publiceren"
@@ -1045,8 +1301,14 @@
 	"Push site": [
 		"Site pushen"
 	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"Push naar en haal op van een WordPress-site op elke server die je via SSH met een sleutel bereikt en waarop PHP draait. Studio gebruikt je SSH-configuratie en slaat nooit een wachtwoord op."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"Push naar en haal op van een WordPress-site op elke server die je via SSH bereikt."
+	],
 	"Read %s": [
-		"Lees %s"
+		"%s lezen"
 	],
 	"Read site title": [
 		"Sitetitel lezen"
@@ -1072,11 +1334,20 @@
 	"Remote environment: %s": [
 		"Externe omgeving: %s"
 	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"URL of ID van de externe site, of `<provider>[:<site>]` voor een site bij een andere provider, zoals `spacefast` om een statische kopie naar Spacefast te publiceren, of `ssh:<user@host:/path>` voor een WordPress-site op een server die je via SSH bereikt"
+	],
 	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
 		"%s verwijderen uit WordPress Studio? De gepubliceerde site en je lokale WordPress veranderen niet."
 	],
+	"Remove reply": [
+		"Antwoord verwijderen"
+	],
 	"Renew your plan": [
 		"Verleng je abonnement"
+	],
+	"Reopen sign-in page": [
+		"Aanmeldpagina opnieuw openen"
 	],
 	"Replace local site": [
 		"Lokale site vervangen"
@@ -1093,8 +1364,23 @@
 	"Replace selected content": [
 		"Geselecteerde inhoud vervangen"
 	],
+	"Reply": [
+		"Reageren"
+	],
+	"Reply to a message": [
+		"Reageren op een bericht"
+	],
+	"Reply to an earlier message": [
+		"Reageren op een eerder bericht"
+	],
+	"Replying to: %s": [
+		"Antwoord op: %s"
+	],
 	"Request a feature or report a bug.": [
 		"Vraag een functie aan of meld een bug."
+	],
+	"Requires internet connection.": [
+		"Vereist een internetverbinding."
 	],
 	"Reset tips": [
 		"Tips resetten"
@@ -1132,14 +1418,35 @@
 	"SEO audit": [
 		"SEO-audit"
 	],
+	"SSH key": [
+		"SSH-sleutel"
+	],
 	"Saturation and brightness": [
 		"Verzadiging en helderheid"
 	],
 	"Save annotation (Enter)": [
 		"Aantekening opslaan (Enter)"
 	],
+	"Save changes": [
+		"Wijzigingen opslaan"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"Opgeslagen in de map van %s. Werkt alleen op deze site."
+	],
+	"Saving the %s connection…": [
+		"Verbinding met %s opslaan…"
+	],
+	"Say when agents should use the skill.": [
+		"Geef aan wanneer agents de vaardigheid moeten gebruiken."
+	],
 	"Search models": [
 		"Modellen zoeken"
+	],
+	"Search skills": [
+		"Vaardigheden zoeken"
+	],
+	"Searching chats…": [
+		"Chats doorzoeken…"
 	],
 	"Select an email to read it.": [
 		"Selecteer een e-mail om deze te lezen."
@@ -1156,6 +1463,9 @@
 	"Selected area": [
 		"Geselecteerd gebied"
 	],
+	"Server": [
+		"Server"
+	],
 	"Server address": [
 		"Serveradres"
 	],
@@ -1171,6 +1481,9 @@
 	"Setting up your workspace…": [
 		"Je werkruimte instellen …"
 	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"Configuratie is niet voltooid. De lokale site en de verbinding met %s zijn bewaard"
+	],
 	"Share a preview or publish your site": [
 		"Deel een voorbeeld of publiceer je site"
 	],
@@ -1179,6 +1492,12 @@
 	],
 	"Show admin bar": [
 		"Beheerbalk tonen"
+	],
+	"Show in site": [
+		"Weergeven in site"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"Log in bij ChatGPT in je browser en keer daarna terug naar Studio."
 	],
 	"Sign in to create a preview link.": [
 		"Log in om een voorbeeldlink te maken."
@@ -1209,6 +1528,33 @@
 	],
 	"Site sources": [
 		"Sitebronnen"
+	],
+	"Site start cancelled": [
+		"Starten van site geannuleerd"
+	],
+	"Skill": [
+		"Vaardigheid"
+	],
+	"Skills for all sites": [
+		"Vaardigheden voor alle sites"
+	],
+	"Skills for this site": [
+		"Vaardigheden voor deze site"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"Vaardigheden in ~/.agents/skills, de map die je andere agents gebruiken. Schakel er een in om deze aan Studio toe te voegen."
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"Vaardigheden opgeslagen in de map van %s. Ze werken alleen op deze site."
+	],
+	"Skills that work on every site.": [
+		"Vaardigheden die op elke site werken."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"Vaardigheden die op elke site werken. Agents laden er een wanneer een verzoek overeenkomt met de beschrijving, of wanneer je het bijbehorende commando typt."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Vaardigheden die je andere agents opslaan in ~/.agents/skills worden hier weergegeven."
 	],
 	"Some destinations could not be loaded": [
 		"Sommige bestemmingen konden niet worden geladen"
@@ -1258,17 +1604,50 @@
 	"Strong": [
 		"Sterk"
 	],
+	"Studio": [
+		"Studio"
+	],
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
 	"Studio Code sets how much %s thinks.": [
 		"Studio Code bepaalt hoeveel %s nadenkt."
 	],
+	"Studio already has a skill named “%s”.": [
+		"Studio heeft al een vaardigheid met de naam \"%s\"."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio kan nog niet pushen naar of ophalen van een multisite-netwerk."
+	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
 		"Studio kan je sites niet uitvoeren omdat een van de bestanden is verwijderd, vaak door antivirussoftware. Installeer WordPress Studio opnieuw om het bestand te herstellen. Als het opnieuw gebeurt, sta WordPress Studio dan toe in de instellingen van je antivirussoftware."
 	],
 	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
 		"Studio kan niet zien of iemand %s heeft bewerkt. Als je het voorbeeld bijwerkt, wordt het vervangen door je lokale site."
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio controleert de host en slaat deze vervolgens op in je SSH-configuratie, zodat hij ook vanuit je terminal werkt."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio weet niet hoe deze site te bereiken is. Koppel de site opnieuw."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio heeft al een eigen vaardigheid met de naam \"%s\". Gebruik een andere naam."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio is het zicht op de update van %s kwijtgeraakt, maar de update wordt mogelijk nog uitgevoerd. Controleer de live site voordat je opnieuw pusht."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio heeft de OpenSSH-client nodig. Voeg deze toe via Instellingen → Systeem → Optionele onderdelen en probeer het daarna opnieuw."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio heeft het ssh-commando nodig. Installeer een OpenSSH-client en probeer het daarna opnieuw."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio pusht een site via SSH als archief."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio voert WP-CLI op de server uit met PHP, maar %2$s heeft geen commando %1$s. Installeer daar PHP of stel het commando in dat het uitvoert wanneer je de site koppelt."
 	],
 	"Supported files: %s.": [
 		"Ondersteunde bestanden: %s."
@@ -1282,6 +1661,9 @@
 	"Taxonomist": [
 		"Taxonoom"
 	],
+	"Teach agents a task to do the same way each time.": [
+		"Leer agents een taak om elke keer op dezelfde manier uit te voeren."
+	],
 	"Team": [
 		"Team"
 	],
@@ -1291,8 +1673,17 @@
 	"The Grok sign-in expired. Try again.": [
 		"Het inloggen via Grok is verlopen. Probeer het opnieuw."
 	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"De SSH-hostsleutel van %1$s is gewijzigd. Als de server opnieuw is ingesteld, verwijder dan de oude sleutel met `ssh-keygen -R '%1$s'` en koppel de site daarna opnieuw."
+	],
+	"The SSH user and server.": [
+		"De SSH-gebruiker en -server."
+	],
 	"The Spacefast sign-in expired. Try again.": [
 		"Het inloggen bij Spacefast is verlopen. Probeer het opnieuw."
+	],
+	"The command on the server failed.": [
+		"Het commando op de server is mislukt."
 	],
 	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
 		"De context waarmee %s draait, is te klein voor Studio Code. Verhoog de contextlengte in de instellingen van je server."
@@ -1300,8 +1691,20 @@
 	"The database failed to import on the live site. Review your database and try again.": [
 		"De database kon niet worden geïmporteerd op de live site. Controleer je database en probeer het opnieuw."
 	],
+	"The description is too long.": [
+		"De beschrijving is te lang."
+	],
+	"The folder with wp-config.php on the server.": [
+		"De map met wp-config.php op de server."
+	],
 	"The full WordPress, with a domain.": [
 		"De volledige WordPress, met een domein."
+	],
+	"The instructions are too long.": [
+		"De instructies zijn te lang."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"De live site wordt gesynchroniseerd met de staging-site. Wacht tot dit is voltooid en probeer het opnieuw."
 	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"De lokale server op %s reageert niet. Start hem en stuur je bericht dan opnieuw."
@@ -1311,6 +1714,12 @@
 	],
 	"The local server refused the API key. Check the key, and connect again.": [
 		"De lokale server weigerde de API-sleutel. Controleer de sleutel en maak opnieuw verbinding."
+	],
+	"The name is too long.": [
+		"De naam is te lang."
+	],
+	"The name, the description and the instructions.": [
+		"De naam, de beschrijving en de instructies."
 	],
 	"The output directory %s is not empty.": [
 		"De uitvoermap %s is niet leeg."
@@ -1336,6 +1745,9 @@
 	"Themes": [
 		"Thema's"
 	],
+	"There’s no SSH key at %s.": [
+		"Er staat geen SSH-sleutel op %s."
+	],
 	"Thinking: %s": [
 		"Nadenken: %s"
 	],
@@ -1356,6 +1768,9 @@
 	],
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
 		"Dit Grok-account heeft geen credits meer. Voeg credits toe of neem SuperGrok op grok.com."
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Deze computer kent de SSH-hostsleutel van %s nog niet. Koppel de site opnieuw."
 	],
 	"This destination cannot create a site from this panel yet.": [
 		"Deze bestemming kan vanuit dit paneel nog geen site maken."
@@ -1378,11 +1793,17 @@
 	"This provider doesn’t make previews.": [
 		"Deze provider maakt geen voorbeelden."
 	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"Hiermee worden de map van de vaardigheid en alle bestanden erin verwijderd. Dit kan niet ongedaan worden gemaakt."
+	],
 	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
 		"Hiermee worden de geselecteerde delen van je lokale site vervangen door wat er op %s staat. Lokale wijzigingen in die delen gaan verloren."
 	],
 	"This replaces your local site with the preview. Any local changes will be lost.": [
 		"Hiermee wordt je lokale site vervangen door het voorbeeld. Lokale wijzigingen gaan verloren."
+	],
+	"This sign-in is no longer active.": [
+		"Deze aanmelding is niet meer actief."
 	],
 	"This site isn't one of your WordPress.com or Pressable sites.": [
 		"Deze site is niet een van je WordPress.com- of Pressable-sites."
@@ -1405,11 +1826,17 @@
 	"Try again to see where this WordPress is already connected.": [
 		"Probeer het opnieuw om te zien waar deze WordPress al aan gekoppeld is."
 	],
+	"Try another search.": [
+		"Probeer een andere zoekopdracht."
+	],
 	"Try downloading the update again.": [
 		"Probeer de update opnieuw te downloaden."
 	],
 	"Twice the CPU for faster builds": [
 		"Twee keer zoveel CPU voor snellere builds"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"URL of WordPress.com-ID van de externe site om van op te halen, of `ssh:<address>` voor een site op een server die je via SSH bereikt"
 	],
 	"Unable to open this folder.": [
 		"Kan deze map niet openen."
@@ -1483,6 +1910,9 @@
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"Gebruik een Anthropic API-sleutel of een token voor je Claude-abonnement."
 	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Gebruik letters, cijfers, punten, streepjes en liggende streepjes."
+	],
 	"Use models from many labs with your OpenRouter credits.": [
 		"Gebruik modellen van veel AI-labs met je OpenRouter-credits."
 	],
@@ -1504,6 +1934,9 @@
 	"Validate blocks": [
 		"Blokken valideren"
 	],
+	"Versatile": [
+		"Veelzijdig"
+	],
 	"View versions": [
 		"Versies bekijken"
 	],
@@ -1519,14 +1952,23 @@
 	"Visual Annotations": [
 		"Visuele aantekeningen"
 	],
-	"WP admin": [
-		"WP Admin"
+	"Waiting for another update to the live site to finish…": [
+		"Wachten tot een andere update van de live site is voltooid…"
 	],
 	"What to replace": [
-		"Wat vervangen"
+		"Wat wil je vervangen"
 	],
 	"What would you like to open?": [
 		"Wat wil je openen?"
+	],
+	"When should agents use it?": [
+		"Wanneer moeten agents deze gebruiken?"
+	],
+	"Where skills are kept": [
+		"Waar vaardigheden worden bewaard"
+	],
+	"Where the site is hosted": [
+		"Waar de site wordt gehost"
 	],
 	"Where your server listens, as it prints it when it starts.": [
 		"Waar je server op luistert, zoals hij het toont bij het starten."
@@ -1558,8 +2000,14 @@
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio zet deze back-up terug in een lege map."
 	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"De kopie van WP-CLI van WordPress Studio ontbreekt. Installeer WordPress Studio opnieuw."
+	],
 	"WordPress export": [
 		"WordPress-export"
+	],
+	"WordPress folder": [
+		"WordPress-map"
 	],
 	"WordPress set up": [
 		"WordPress ingesteld"
@@ -1570,11 +2018,23 @@
 	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
 		"WordPress.com heeft de wijziging van de zichtbaarheid nog niet bevestigd. Probeer het opnieuw."
 	],
+	"Works on every site.": [
+		"Werkt op elke site."
+	],
 	"Write": [
 		"Schrijven"
 	],
+	"Write the instructions the agent must follow.": [
+		"Schrijf de instructies die de agent moet volgen."
+	],
+	"Write the steps the agent must follow.": [
+		"Schrijf de stappen die de agent moet volgen."
+	],
 	"Yearly, save 20%": [
 		"Jaarlijks, bespaar 20%"
+	],
+	"You": [
+		"Jij"
 	],
 	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
 		"Je hebt de gebruikslimiet van je ChatGPT-abonnement bereikt. Beheer je gebruik op chatgpt.com/settings/usage."
@@ -1602,6 +2062,9 @@
 	],
 	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
 		"Je OpenRouter-credits zijn op, of deze sleutel heeft zijn creditlimiet bereikt. Voeg credits toe op openrouter.ai."
+	],
+	"Your SSH config already has a host named %s.": [
+		"Je SSH-configuratie heeft al een host met de naam %s."
 	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"Je Spacefast-aanmelding werkt niet meer. Koppel Spacefast opnieuw."

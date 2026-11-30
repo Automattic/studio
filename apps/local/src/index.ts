@@ -563,6 +563,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		app.use( handler );
 	}
 
+	// Another site could frame the UI and trick the user into clicking its controls.
+	app.use( ( _req: Request, res: Response, next ) => {
+		res.setHeader( 'Content-Security-Policy', "frame-ancestors 'self'" );
+		res.setHeader( 'X-Frame-Options', 'SAMEORIGIN' );
+		next();
+	} );
+
 	// A website can point its own name at 127.0.0.1 (DNS rebinding) and then call
 	// this unauthenticated API same-origin, so on loopback only requests
 	// addressed to a local name get through.

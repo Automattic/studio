@@ -1,8 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
-import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 
-export function useReplyNavigation( {
+export function useMessageNavigation( {
 	messageId,
 	sessionId,
 	scrollNode,
@@ -15,6 +14,7 @@ export function useReplyNavigation( {
 } ) {
 	const navigate = useNavigate();
 	const [ jump, setJump ] = useState( 0 );
+	const [ reveal, setReveal ] = useState< { entryId: string; request: number } >();
 	useEffect( () => {
 		if ( ! messageId || ! scrollNode || ! loaded ) return;
 		let cancelled = false;
@@ -22,12 +22,33 @@ export function useReplyNavigation( {
 		let highlighted: HTMLElement | undefined;
 		let timeout: ReturnType< typeof setTimeout > | undefined;
 		const frame = requestAnimationFrame( () => {
-			nextFrame = requestAnimationFrame( () => {
+			nextFrame = requestAnimationFrame( async () => {
 				if ( cancelled ) return;
 				const target = Array.from(
 					scrollNode.querySelectorAll< HTMLElement >( '[data-message-id]' )
 				).find( ( node ) => node.dataset.messageId === messageId );
-				if ( ! target ) return;
+				if ( ! target ) {
+					if ( reveal?.entryId !== messageId || reveal.request !== jump )
+						setReveal( { entryId: messageId, request: jump } );
+					return;
+				}
+				const animations: Animation[] = [];
+				for (
+					let parent = target.parentElement;
+					parent && parent !== scrollNode;
+					parent = parent.parentElement
+				) {
+					animations.push(
+						...( parent.getAnimations?.() ?? [] ).filter(
+							( animation ) =>
+								typeof CSSTransition !== 'undefined' &&
+								animation instanceof CSSTransition &&
+								animation.transitionProperty === 'height'
+						)
+					);
+				}
+				await Promise.allSettled( animations.map( ( animation ) => animation.finished ) );
+				if ( cancelled ) return;
 				target.scrollIntoView( { block: 'center', behavior: 'instant' } );
 				target.dataset.highlighted = 'true';
 				target.tabIndex = -1;
@@ -43,20 +64,20 @@ export function useReplyNavigation( {
 			if ( timeout ) clearTimeout( timeout );
 			highlighted?.removeAttribute( 'data-highlighted' );
 		};
-	}, [ messageId, sessionId, scrollNode, loaded, jump ] );
-	const openReply = useCallback(
-		( reply: ReplyReference ) => {
-			if ( reply.sessionId === sessionId && reply.entryId === messageId ) {
+	}, [ messageId, sessionId, scrollNode, loaded, jump, reveal ] );
+	const openMessage = useCallback(
+		( source: { sessionId: string; entryId: string } ) => {
+			if ( source.sessionId === sessionId && source.entryId === messageId ) {
 				setJump( ( n ) => n + 1 );
 				return;
 			}
 			void navigate( {
 				to: '/sessions/$sessionId',
-				params: { sessionId: reply.sessionId },
-				search: { message: reply.entryId },
+				params: { sessionId: source.sessionId },
+				search: { message: source.entryId },
 			} );
 		},
 		[ messageId, navigate, sessionId ]
 	);
-	return { openReply };
+	return { openMessage, revealMessage: reveal?.entryId === messageId ? reveal : undefined };
 }

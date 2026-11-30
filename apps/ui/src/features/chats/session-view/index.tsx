@@ -1,3 +1,5 @@
+import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { useQueryClient } from '@tanstack/react-query';
 import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
 import {
 	getEffectiveSessionProvider,
@@ -80,7 +82,7 @@ import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
 import { useSessionCommands } from './use-session-commands';
-import { useReplyNavigation } from './use-reply-navigation';
+import { useMessageNavigation } from './use-message-navigation';
 
 interface SessionViewProps {
 	messageId?: string;
@@ -107,6 +109,8 @@ function SessionViewContent( {
 	hideHeader,
 	panelVisible = false,
 }: SessionViewProps ) {
+	const queryClient = useQueryClient();
+	const [ branching, setBranching ] = useState( false );
 	const connector = useConnector();
 	const draftKey = sessionId ?? `site:${ siteId }`;
 	const { draft, update: updateDraft } = useSiteChatDraft( siteId );
@@ -115,6 +119,8 @@ function SessionViewContent( {
 	const { data, isLoading, error, refetch } = useSession( sessionId );
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
+	const branchReference = data && getBranchOrigin( data.entries )?.data;
+	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
@@ -202,7 +208,7 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
-	const { openReply } = useReplyNavigation( {
+	const { openMessage, revealMessage } = useMessageNavigation( {
 		messageId,
 		sessionId,
 		scrollNode,
@@ -630,7 +636,33 @@ function SessionViewContent( {
 						freeFormQuestion={ freeFormQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
-						onOpenReply={ openReply }
+						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
+						onOpenBranch={ openMessage }
+						revealMessage={ revealMessage }
+						onBranch={
+							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching
+								? ( entryId ) => {
+										if (
+											! connector.branchSession ||
+											! sessionId ||
+											! getCompletedTurnBoundary( data.entries, entryId )
+										)
+											return;
+										setBranching( true );
+										void connector
+											.branchSession( sessionId, entryId )
+											.then( async ( summary ) => {
+												await queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } );
+												switchSession( summary.id );
+											} )
+											.catch( ( error ) =>
+												toast.error( error instanceof Error ? error.message : String( error ) )
+											)
+											.finally( () => setBranching( false ) );
+								  }
+								: undefined
+						}
+						onOpenReply={ openMessage }
 						onReply={
 							connector.capabilities.messageReplies
 								? ( entryId, text ) => {

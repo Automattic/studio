@@ -30,7 +30,7 @@
 	background-color: var( --chat );
 }
 
-main[data-sidebar-flyout] .contentColumn:has( [data-sidebar-flyout-header] ) {
+main[data-sidebar-flyout='hover'] .contentColumn:has( [data-sidebar-flyout-header] ) {
 	z-index: auto;
 }
 

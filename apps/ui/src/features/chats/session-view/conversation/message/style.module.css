@@ -128,7 +128,6 @@
 
 .userImageAttachment {
 	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
-	border-radius: var( --radius-md );
 }
 
 @container ( max-width: 400px ) {

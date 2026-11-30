@@ -7,7 +7,7 @@ import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
@@ -147,7 +147,12 @@ export function SiteList( {
 			showRecentChats &&
 			recentChats.some( ( session ) => session.id === activeSessionId ) );
 	const activeSiteKey = activeChatSiteKey ?? activeContextSiteKey;
-	const { revealed, collapseAll, fold, toggle } = useRevealedSites(
+	const listRef = useRef< HTMLDivElement >( null );
+	const [ revealChatId, setRevealChatId ] = useState< string >();
+	const openSites = useRef< () => void >( null );
+	const openCustom = useRef( new Map< string, () => void >() );
+	const openPinned = useRef< () => void >( null );
+	const { revealed, reveal, collapseAll, fold, toggle } = useRevealedSites(
 		activeSiteKey,
 		autoCollapseSites,
 		! activeChatIsShortcut
@@ -183,6 +188,19 @@ export function SiteList( {
 				: {} ),
 		} );
 	};
+	useEffect( () => {
+		if ( ! revealChatId || activeSessionId !== revealChatId || activeChatIsShortcut ) return;
+		const frame = requestAnimationFrame( () => {
+			const row = listRef.current?.querySelector< HTMLButtonElement >(
+				'[data-inset][aria-current="page"]'
+			);
+			row?.focus( { preventScroll: true } );
+			row?.scrollIntoView?.( { block: 'center' } );
+			setRevealChatId( undefined );
+		} );
+		return () => cancelAnimationFrame( frame );
+	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
+
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => (
 		<SiteSection
 			key={ row.site.id }
@@ -302,12 +320,27 @@ export function SiteList( {
 			}
 			siteName={ siteName }
 			navigation={ navigation }
+			onShowInSite={
+				navigation === 'recent'
+					? ( siteId ) => {
+							const sectionId = sectionBySite.get( siteId );
+							const openGroup = pins.includes( sitePinKey( siteId ) )
+								? openPinned.current
+								: sectionId
+								? openCustom.current.get( sectionId )
+								: openSites.current;
+							openGroup?.();
+							reveal( siteId );
+							setRevealChatId( session.id );
+					  }
+					: undefined
+			}
 			onOpen={ onSiteOpen }
 		/>
 	);
 
 	return (
-		<div className={ clsx( styles.root, className ) }>
+		<div ref={ listRef } className={ clsx( styles.root, className ) }>
 			<SiteSectionContext.Provider
 				value={
 					customSections && {
@@ -320,6 +353,7 @@ export function SiteList( {
 				<SidebarSelection>
 					<SiteListGroup
 						id="pinned"
+						openRef={ openPinned }
 						title={ __( 'Pinned' ) }
 						hidden={ pinnedItems.length === 0 }
 						itemKeys={ loaded ? pinnedItems.map( ( item ) => item.key ) : undefined }
@@ -357,6 +391,7 @@ export function SiteList( {
 					</SiteListGroup>
 					<SiteListGroup
 						id="sites"
+						openRef={ openSites }
 						title={ __( 'Sites' ) }
 						itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
 						onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
@@ -393,6 +428,10 @@ export function SiteList( {
 							<SiteListGroup
 								key={ section.id }
 								id={ `custom-${ section.id }` }
+								openRef={ ( open ) => {
+									if ( open ) openCustom.current.set( section.id, open );
+									else openCustom.current.delete( section.id );
+								} }
 								title={ section.name }
 								itemKeys={ loaded ? ids : undefined }
 								foldable={ !! ids.length }

@@ -151,6 +151,8 @@ const api: IpcApi = {
 	listAiProviderModels: ( provider ) => ipcRendererInvoke( 'listAiProviderModels', provider ),
 	selectAiProviderModels: ( provider, models ) =>
 		ipcRendererInvoke( 'selectAiProviderModels', provider, models ),
+	cancelProviderConnect: ( provider, attemptId ) =>
+		ipcRendererInvoke( 'cancelProviderConnect', provider, attemptId ),
 	startProviderConnect: ( provider, method ) =>
 		ipcRendererInvoke( 'startProviderConnect', provider, method ),
 	setAiProvider: ( provider ) => ipcRendererInvoke( 'setAiProvider', provider ),

@@ -42,13 +42,15 @@ export async function readProviderConfig< Id extends ProviderId >(
 // Removes the config when `config` is undefined.
 export async function writeProviderConfig< Id extends ProviderId >(
 	provider: Id,
-	config: ProviderConfigs[ Id ] | undefined
+	config: ProviderConfigs[ Id ] | undefined,
+	beforeSave?: () => void
 ): Promise< void > {
 	const valid = config && getProvider( provider ).account?.configSchema.parse( config );
 	if ( provider === 'wpcom' && valid && ! ( valid as ProviderConfigs[ 'wpcom' ] ).user ) {
 		throw new Error( 'Signing in to Studio needs the WordPress.com account.' );
 	}
 	await updateConfig( ( { providers } ) => {
+		beforeSave?.();
 		if ( valid === undefined ) {
 			delete providers.configs[ provider ];
 		} else {

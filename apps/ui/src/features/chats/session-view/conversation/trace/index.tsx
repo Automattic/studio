@@ -55,7 +55,7 @@ export const ToolUseRow = memo( function ToolUseRow( {
 	const expanded = toggledOpen ?? result?.isError === true;
 	const running = isRunning && ! result;
 	const line = (
-		<TraceLine status={ result?.isError ? 'error' : running ? 'running' : undefined }>
+		<TraceLine status={ running ? 'running' : undefined }>
 			<TraceIcon className={ styles.toolIcon }>
 				{ result?.isError ? (
 					<CircleAlertIcon />

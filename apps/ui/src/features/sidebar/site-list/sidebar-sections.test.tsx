@@ -160,6 +160,39 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () => expect( secondSite ).toHaveAttribute( 'aria-expanded', 'true' ) );
 	} );
 
+	it.each( [ 'sites', 'pinned', 'custom-client' ] )(
+		'reveals a Recent chat in the collapsed %s group',
+		async ( destination ) => {
+			localStorage.setItem( 'studio-ui-sidebar-group-' + destination, 'false' );
+			const sessions = Array.from( { length: 8 }, ( _, i ) =>
+				chat( 'chat-' + i, 'two', {
+					updatedAt: new Date( 2026, 0, i + 1 ).toISOString(),
+				} )
+			);
+			setup( {
+				sessions,
+				preferences: {
+					sidebarPins: destination === 'pinned' ? [ 'site:two' ] : [],
+					sidebarSections:
+						destination === 'custom-client'
+							? [ { id: 'client', name: 'Client sites', siteIds: [ 'two' ] } ]
+							: [],
+				},
+			} );
+			const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+			const shortcut = recent.getByRole( 'button', { name: 'Chat-0' } );
+			fireEvent.click( shortcut );
+			await waitFor( () => expect( shortcut ).toHaveAttribute( 'aria-current', 'page' ) );
+			fireEvent.contextMenu( shortcut );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Show in site' } ) );
+			const chats = within( await screen.findByRole( 'group', { name: 'Second site chats' } ) );
+			const selected = await chats.findByRole( 'button', { name: 'Chat-0' } );
+			await waitFor( () => expect( selected ).toHaveFocus() );
+			expect( selected ).toHaveAttribute( 'aria-current', 'page' );
+			expect( shortcut ).not.toHaveAttribute( 'aria-current' );
+		}
+	);
+
 	it.each( [
 		{ sitePinned: false, showRecentChats: false },
 		{ sitePinned: false, showRecentChats: true },

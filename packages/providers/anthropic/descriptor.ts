@@ -31,7 +31,8 @@ export const anthropicSetupTokenInput = () =>
 	z.object( {
 		token: z
 			.string()
-			.trim()
+			// A token copied from a terminal can wrap onto two lines, or pick up spaces.
+			.overwrite( ( value ) => value.replace( /\s+/g, '' ) )
 			.min( 1, __( 'Token is required' ) )
 			.startsWith(
 				SETUP_TOKEN_PREFIX,

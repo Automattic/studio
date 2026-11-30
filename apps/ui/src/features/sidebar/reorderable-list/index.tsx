@@ -83,6 +83,10 @@ function findScrollParent( element: HTMLElement | null ): HTMLElement | null {
 	return null;
 }
 
+function previewAnchor( row: Element, handleSelector?: string ) {
+	return ( handleSelector && row.querySelector( handleSelector ) ) || row;
+}
+
 function prefersReducedMotion() {
 	return window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
 }
@@ -200,7 +204,7 @@ export function ReorderableList< T >( {
 			return;
 		}
 		const from = preview.getBoundingClientRect();
-		const to = row.getBoundingClientRect();
+		const to = previewAnchor( row, handleSelector ).getBoundingClientRect();
 		const animation = preview.animate(
 			[
 				{ transform: 'none' },
@@ -216,7 +220,7 @@ export function ReorderableList< T >( {
 		);
 		animation.onfinish = land;
 		return () => animation.cancel();
-	}, [ landingId ] );
+	}, [ landingId, handleSelector ] );
 
 	// Tear down the window drag listeners and auto-scroll if the list unmounts
 	// mid-drag.
@@ -456,7 +460,8 @@ export function ReorderableList< T >( {
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			pointerOffsetY: event.clientY - rowRect.top,
+			pointerOffsetY:
+				event.clientY - previewAnchor( row, handleSelector ).getBoundingClientRect().top,
 			previewLeft: rowRect.left,
 			previewWidth: rowRect.width,
 		};

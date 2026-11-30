@@ -1,5 +1,12 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
-import { IconButton, SidebarMenu, SidebarMenuItem, SidebarMenuSkeleton } from '@studio/ds';
+import {
+	IconButton,
+	SidebarGroupHeader,
+	SidebarGroupLabel,
+	SidebarMenu,
+	SidebarMenuItem,
+	SidebarMenuSkeleton,
+} from '@studio/ds';
 import { CollapseAllIcon, PlusIcon } from '@studio/ds/icons';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
@@ -412,22 +419,27 @@ export function SiteList( {
 								save( { sidebarSectionChange: { type: 'reorder', sectionIds } } )
 							}
 							renderItem={ ( section, props ) => {
+								if ( props[ 'data-reorder-preview' ] ) {
+									return (
+										<li { ...props } inert>
+											<SidebarGroupHeader>
+												<SidebarGroupLabel>{ section.name }</SidebarGroupLabel>
+											</SidebarGroupHeader>
+										</li>
+									);
+								}
 								const members = siteRows.filter(
 									( row ) => sectionBySite.get( row.site.id ) === section.id
 								);
 								const ids = members.map( ( row ) => row.site.id );
 								return (
-									<li { ...props } inert={ props[ 'aria-hidden' ] }>
+									<li { ...props }>
 										<SiteListGroup
 											id={ `custom-${ section.id }` }
-											openRef={
-												props[ 'aria-hidden' ]
-													? undefined
-													: ( open ) => {
-															if ( open ) openCustom.current.set( section.id, open );
-															else openCustom.current.delete( section.id );
-													  }
-											}
+											openRef={ ( open ) => {
+												if ( open ) openCustom.current.set( section.id, open );
+												else openCustom.current.delete( section.id );
+											} }
 											title={ section.name }
 											itemKeys={ loaded ? ids : undefined }
 											foldable={ !! ids.length }
@@ -455,7 +467,7 @@ export function SiteList( {
 												</>
 											}
 										>
-											{ ! props[ 'aria-hidden' ] && renderList( members ) }
+											{ renderList( members ) }
 										</SiteListGroup>
 									</li>
 								);

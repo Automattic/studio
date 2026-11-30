@@ -57,6 +57,7 @@ export interface UserPreferences extends ColorTint {
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins: string[];
 	sidebarSections: SidebarSection[];
+	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarChatSort: SidebarChatSort;
@@ -108,6 +109,7 @@ export const userPreferencesPatchSchema = z.object( {
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
 	sidebarPins: sidebarPinsSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
+	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
@@ -142,6 +144,7 @@ const STORED_KEYS = [
 	[ 'defaultHostingProvider', 'defaultHostingProvider' ],
 	[ 'sidebarPins', 'sidebarPins' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
+	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
@@ -200,6 +203,7 @@ export async function readUserPreferences( {
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
+		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
 		sidebarSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z

@@ -96,13 +96,43 @@ describe( 'sidebar site list', () => {
 		drag( label, 62 );
 		fireEvent( window, pointer( 'pointerup', 62 ) );
 		await waitFor( () =>
-			expect( connector.state.preferences.sidebarSections ).toEqual( [ second, first ] )
+			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+				'pinned',
+				'sites',
+				'custom-second',
+				'custom-first',
+				'recent',
+			] )
 		);
 		expect(
 			within( screen.getByRole( 'group', { name: first.name } ) ).getByRole( 'button', {
 				name: 'My site',
 			} )
 		).toBeVisible();
+	} );
+
+	it( 'moves Recent above Sites and keeps the hidden Pinned group in its slot', async () => {
+		const { connector } = await setup( {
+			sessions: [ chat( 'latest', '2026-06-20T12:00:00Z' ) ],
+			preferences: { sidebarSections: [ { id: 'client', name: 'Client', siteIds: [ 'two' ] } ] },
+		} );
+		const recent = await screen.findByRole( 'button', { name: 'Recent' } );
+		stackRows( [
+			screen.getByRole( 'button', { name: 'Sites' } ),
+			screen.getByRole( 'button', { name: 'Client' } ),
+			recent,
+		] );
+		fireEvent( recent, pointer( 'pointerdown', 85 ) );
+		fireEvent( window, pointer( 'pointermove', 5 ) );
+		fireEvent( window, pointer( 'pointerup', 5 ) );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+				'pinned',
+				'recent',
+				'sites',
+				'custom-client',
+			] )
+		);
 	} );
 
 	it( 'loads a site preview on hover and dismisses it when its menu opens', async () => {

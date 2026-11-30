@@ -130,7 +130,7 @@
 	border-radius: var( --radius-control );
 }
 
-.selection > .group:first-child > .groupHeader {
+.sectionList > li:first-child > .group > .groupHeader {
 	margin-block-start: var( --space-1_5 );
 	top: var( --space-1_5 );
 }

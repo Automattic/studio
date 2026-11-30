@@ -64,7 +64,8 @@ type RowRect = { top: number; height: number };
 
 function measureRowRects( list: HTMLElement | null, scrollOffset: number ) {
 	const rects = new Map< string, RowRect >();
-	for ( const element of list?.querySelectorAll( ':scope > [data-reorder-id]' ) ?? [] ) {
+	for ( const element of list?.querySelectorAll( ':scope > [data-reorder-id]:not([hidden])' ) ??
+		[] ) {
 		const { top, height } = element.getBoundingClientRect();
 		rects.set( element.getAttribute( 'data-reorder-id' )!, { top: top + scrollOffset, height } );
 	}
@@ -101,6 +102,8 @@ export type ReorderableItemProps = {
 export type ReorderableListProps< T > = {
 	/** Full ordered list, dragged item included. */
 	items: T[];
+	/** Keep hidden items mounted outside the draggable order. */
+	hiddenItems?: T[];
 	getItemId: ( item: T ) => string;
 	/** Renders a row as a `SidebarMenuItem` spread with `props`; also used for the floating drag preview. */
 	renderItem: ( item: T, props: ReorderableItemProps ) => ReactNode;
@@ -124,6 +127,7 @@ export type ReorderableListProps< T > = {
 
 export function ReorderableList< T >( {
 	items,
+	hiddenItems,
 	getItemId,
 	renderItem,
 	onReorder,
@@ -505,20 +509,22 @@ export function ReorderableList< T >( {
 				onPointerDown={ handlePointerDown }
 				onClickCapture={ handleClickCapture }
 			>
-				{ orderedItems.map( ( item, index ) => {
-					const id = getItemId( item );
-					return (
-						<Fragment key={ id }>
-							{ renderItem( item, {
-								className: clsx( styles.itemWrapper, itemClassName ),
-								'data-reorder-id': id,
-								'data-drag-source': ( activeDrag?.id === id && ! landingId ) || undefined,
-								'data-dropping': landingId === id || undefined,
-								'data-drop-position': getDropPosition( index ),
-							} ) }
-						</Fragment>
-					);
-				} ) }
+				{ ( hiddenItems ? orderedItems.concat( hiddenItems ) : orderedItems ).map(
+					( item, index ) => {
+						const id = getItemId( item );
+						return (
+							<Fragment key={ id }>
+								{ renderItem( item, {
+									className: clsx( styles.itemWrapper, itemClassName ),
+									'data-reorder-id': id,
+									'data-drag-source': ( activeDrag?.id === id && ! landingId ) || undefined,
+									'data-dropping': landingId === id || undefined,
+									'data-drop-position': getDropPosition( index ),
+								} ) }
+							</Fragment>
+						);
+					}
+				) }
 				{ activeDrag && draggedItem !== undefined
 					? renderItem( draggedItem, {
 							'data-reorder-preview': true,

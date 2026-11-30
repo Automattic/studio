@@ -8,6 +8,7 @@ type SidebarPreferences = Partial<
 	Pick<
 		WritableUserPreferences,
 		| 'sidebarSectionChange'
+		| 'sidebarGroupOrder'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
@@ -47,6 +48,7 @@ export function useSidebarPreferences() {
 
 	return {
 		customSections: preferences?.sidebarSections,
+		groupOrder: preferences?.sidebarGroupOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
 		pinnedSort: preferences?.sidebarPinnedSort ?? 'type',

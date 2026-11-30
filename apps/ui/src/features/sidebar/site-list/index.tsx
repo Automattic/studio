@@ -11,7 +11,16 @@ import { CollapseAllIcon, PlusIcon } from '@studio/ds/icons';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ComponentProps,
+	type ReactElement,
+	type ReactNode,
+} from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
@@ -109,6 +118,7 @@ export function SiteList( {
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 	const {
 		customSections,
+		groupOrder,
 		pins,
 		chatOrder,
 		pinnedSort,
@@ -325,6 +335,136 @@ export function SiteList( {
 		/>
 	);
 
+	const groups: ReactElement< ComponentProps< typeof SiteListGroup > >[] = [
+		<SiteListGroup
+			id="pinned"
+			openRef={ openPinned }
+			title={ __( 'Pinned' ) }
+			hidden={ pinnedItems.length === 0 }
+			itemKeys={ loaded ? pinnedItems.map( ( item ) => item.key ) : undefined }
+			onFold={ () =>
+				fold( pinnedItems.flatMap( ( item ) => ( item.row ? [ item.row.site.id ] : [] ) ) )
+			}
+			action={
+				<>
+					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
+					<IconButton
+						variant="muted-ghost"
+						icon={ <PlusIcon /> }
+						label={ __( 'Add pinned site' ) }
+						onClick={ () => openAddSite( 'create', { pin: true } ) }
+					/>
+				</>
+			}
+		>
+			<SidebarReorderableList
+				items={ pinnedItems }
+				getItemId={ ( item ) => item.key }
+				getItemLabel={ ( item ) =>
+					item.row ? item.row.site.name : getSessionTitle( item.session )
+				}
+				renderItem={ ( item, itemProps ) =>
+					item.row
+						? renderSiteRow( item.row, itemProps )
+						: renderChat( item.session, item.siteName, itemProps, 'pinned' )
+				}
+				onReorder={ ( ids ) =>
+					save( { sidebarPins: mergeVisibleOrder( pins, ids ), sidebarPinnedSort: 'manual' } )
+				}
+				onDragStart={ ( item ) => item.row && fold( [ item.row.site.id ] ) }
+			/>
+		</SiteListGroup>,
+		<SiteListGroup
+			id="sites"
+			openRef={ openSites }
+			title={ __( 'Sites' ) }
+			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
+			onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
+			foldable={ sitesLoading || ungrouped.length > 0 }
+			action={
+				<>
+					{ canCollapseAll ? (
+						<IconButton
+							variant="muted-ghost"
+							icon={ <CollapseAllIcon /> }
+							label={ __( 'Collapse all' ) }
+							className={ styles.groupHoverAction }
+							onClick={ collapseAll }
+						/>
+					) : null }
+					<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
+					<IconButton
+						variant="muted-ghost"
+						icon={ <PlusIcon /> }
+						label={ __( 'Add site' ) }
+						onClick={ () => openAddSite() }
+					/>
+				</>
+			}
+		>
+			{ listContent }
+		</SiteListGroup>,
+		...( customSections ?? [] ).map( ( section ) => {
+			const members = siteRows.filter( ( row ) => sectionBySite.get( row.site.id ) === section.id );
+			const ids = members.map( ( row ) => row.site.id );
+			return (
+				<SiteListGroup
+					id={ `custom-${ section.id }` }
+					openRef={ ( open ) => {
+						if ( open ) openCustom.current.set( section.id, open );
+						else openCustom.current.delete( section.id );
+					} }
+					title={ section.name }
+					itemKeys={ loaded ? ids : undefined }
+					foldable={ !! ids.length }
+					onFold={ () => fold( ids ) }
+					action={
+						<>
+							<SectionActions
+								section={ section }
+								onCreate={ () => setEditor( {} ) }
+								onRename={ () => setEditor( { section } ) }
+								onRemove={ () =>
+									save( {
+										sidebarSectionChange: { type: 'delete', sectionId: section.id },
+									} )
+								}
+							/>
+							<IconButton
+								variant="muted-ghost"
+								icon={ <PlusIcon /> }
+								label={ sprintf( __( 'Add site to %s' ), section.name ) }
+								onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
+							/>
+						</>
+					}
+				>
+					{ renderList( members ) }
+				</SiteListGroup>
+			);
+		} ),
+		<SiteListGroup
+			id="recent"
+			title={ __( 'Recent' ) }
+			hidden={ ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
+			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
+		>
+			<SidebarMenu>
+				{ sessionsError ? (
+					<RetryLoadingChats />
+				) : (
+					recentChats.map( ( session ) => renderChat( session, undefined, undefined, 'recent' ) )
+				) }
+			</SidebarMenu>
+		</SiteListGroup>,
+	];
+	const byId = new Map( groups.map( ( group ) => [ group.props.id, group ] ) );
+	const ids = [ ...new Set( [ ...( groupOrder ?? [] ), ...byId.keys() ] ) ].filter( ( id ) =>
+		byId.has( id )
+	);
+	const ordered = ids.map( ( id ) => byId.get( id )! );
+	const visible = ordered.filter( ( group ) => ! group.props.hidden );
+
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
 			<SiteSectionContext.Provider
@@ -338,160 +478,35 @@ export function SiteList( {
 				}
 			>
 				<SidebarSelection>
-					<SiteListGroup
-						id="pinned"
-						openRef={ openPinned }
-						title={ __( 'Pinned' ) }
-						hidden={ pinnedItems.length === 0 }
-						itemKeys={ loaded ? pinnedItems.map( ( item ) => item.key ) : undefined }
-						onFold={ () =>
-							fold( pinnedItems.flatMap( ( item ) => ( item.row ? [ item.row.site.id ] : [] ) ) )
+					<ReorderableList
+						className={ styles.sectionList }
+						previewClassName={ styles.sectionPreview }
+						items={ visible }
+						hiddenItems={ ordered.filter( ( group ) => group.props.hidden ) }
+						getItemId={ ( group ) => group.props.id }
+						getItemLabel={ ( group ) => group.props.title }
+						handleSelector={ `.${ styles.groupHeader } > :first-child` }
+						disabled={ ! groupOrder || visible.length < 2 }
+						onReorder={ ( visibleIds ) =>
+							save( { sidebarGroupOrder: mergeVisibleOrder( ids, visibleIds ) } )
 						}
-						action={
-							<>
-								<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
-								<IconButton
-									variant="muted-ghost"
-									icon={ <PlusIcon /> }
-									label={ __( 'Add pinned site' ) }
-									onClick={ () => openAddSite( 'create', { pin: true } ) }
-								/>
-							</>
-						}
-					>
-						<SidebarReorderableList
-							items={ pinnedItems }
-							getItemId={ ( item ) => item.key }
-							getItemLabel={ ( item ) =>
-								item.row ? item.row.site.name : getSessionTitle( item.session )
-							}
-							renderItem={ ( item, itemProps ) =>
-								item.row
-									? renderSiteRow( item.row, itemProps )
-									: renderChat( item.session, item.siteName, itemProps, 'pinned' )
-							}
-							onReorder={ ( ids ) =>
-								save( { sidebarPins: mergeVisibleOrder( pins, ids ), sidebarPinnedSort: 'manual' } )
-							}
-							onDragStart={ ( item ) => item.row && fold( [ item.row.site.id ] ) }
-						/>
-					</SiteListGroup>
-					<SiteListGroup
-						id="sites"
-						openRef={ openSites }
-						title={ __( 'Sites' ) }
-						itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
-						onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
-						foldable={ sitesLoading || ungrouped.length > 0 }
-						action={
-							<>
-								{ canCollapseAll ? (
-									<IconButton
-										variant="muted-ghost"
-										icon={ <CollapseAllIcon /> }
-										label={ __( 'Collapse all' ) }
-										className={ styles.groupHoverAction }
-										onClick={ collapseAll }
-									/>
-								) : null }
-								<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
-								<IconButton
-									variant="muted-ghost"
-									icon={ <PlusIcon /> }
-									label={ __( 'Add site' ) }
-									onClick={ () => openAddSite() }
-								/>
-							</>
-						}
-					>
-						{ listContent }
-					</SiteListGroup>
-					{ !! customSections?.length && (
-						<ReorderableList
-							className={ styles.sectionList }
-							previewClassName={ styles.sectionPreview }
-							items={ customSections }
-							getItemId={ ( section ) => section.id }
-							getItemLabel={ ( section ) => section.name }
-							handleSelector={ `.${ styles.groupHeader } > :first-child` }
-							disabled={ customSections.length < 2 }
-							onReorder={ ( sectionIds ) =>
-								save( { sidebarSectionChange: { type: 'reorder', sectionIds } } )
-							}
-							renderItem={ ( section, props ) => {
-								if ( props[ 'data-reorder-preview' ] ) {
-									return (
-										<li { ...props } inert>
-											<SidebarGroupHeader>
-												<SidebarGroupLabel>{ section.name }</SidebarGroupLabel>
-											</SidebarGroupHeader>
-										</li>
-									);
-								}
-								const members = siteRows.filter(
-									( row ) => sectionBySite.get( row.site.id ) === section.id
-								);
-								const ids = members.map( ( row ) => row.site.id );
+						renderItem={ ( group, props ) => {
+							if ( props[ 'data-reorder-preview' ] ) {
 								return (
-									<li { ...props }>
-										<SiteListGroup
-											id={ `custom-${ section.id }` }
-											openRef={ ( open ) => {
-												if ( open ) openCustom.current.set( section.id, open );
-												else openCustom.current.delete( section.id );
-											} }
-											title={ section.name }
-											itemKeys={ loaded ? ids : undefined }
-											foldable={ !! ids.length }
-											onFold={ () => fold( ids ) }
-											action={
-												<>
-													<SectionActions
-														section={ section }
-														onCreate={ () => setEditor( {} ) }
-														onRename={ () => setEditor( { section } ) }
-														onRemove={ () =>
-															save( {
-																sidebarSectionChange: { type: 'delete', sectionId: section.id },
-															} )
-														}
-													/>
-													<IconButton
-														variant="muted-ghost"
-														icon={ <PlusIcon /> }
-														label={ sprintf( __( 'Add site to %s' ), section.name ) }
-														onClick={ () =>
-															openAddSite( 'create', { sidebarSection: section.id } )
-														}
-													/>
-												</>
-											}
-										>
-											{ renderList( members ) }
-										</SiteListGroup>
+									<li { ...props } inert>
+										<SidebarGroupHeader>
+											<SidebarGroupLabel>{ group.props.title }</SidebarGroupLabel>
+										</SidebarGroupHeader>
 									</li>
 								);
-							} }
-						/>
-					) }
-					{ showRecentChats ? (
-						<SiteListGroup
-							id="recent"
-							title={ __( 'Recent' ) }
-							hidden={ recentChats.length === 0 && ! sessionsError }
-							itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
-						>
-							<SidebarMenu>
-								{ sessionsError ? (
-									<RetryLoadingChats />
-								) : (
-									recentChats.map( ( session ) =>
-										renderChat( session, undefined, undefined, 'recent' )
-									)
-								) }
-							</SidebarMenu>
-						</SiteListGroup>
-					) : null }
+							}
+							return (
+								<li { ...props } hidden={ group.props.hidden }>
+									{ group }
+								</li>
+							);
+						} }
+					/>
 				</SidebarSelection>
 				{ editor && (
 					<SectionDialog

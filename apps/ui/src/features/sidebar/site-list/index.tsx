@@ -480,7 +480,7 @@ export function SiteList( {
 				<SidebarSelection>
 					<ReorderableList
 						className={ styles.sectionList }
-						previewClassName={ styles.sectionPreview }
+						previewClassName={ styles.dragPreview }
 						items={ visible }
 						hiddenItems={ ordered.filter( ( group ) => group.props.hidden ) }
 						getItemId={ ( group ) => group.props.id }

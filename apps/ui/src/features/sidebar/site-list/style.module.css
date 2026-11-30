@@ -125,11 +125,6 @@
 	gap: 0;
 }
 
-.sectionPreview {
-	background: var( --hover );
-	border-radius: var( --radius-control );
-}
-
 .sectionList > li:first-child > .group > .groupHeader {
 	margin-block-start: var( --space-1_5 );
 	top: var( --space-1_5 );

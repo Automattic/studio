@@ -59,7 +59,8 @@
 					var( --input-group-border-width )
 			)
 		);
-		--surface: var( --popover );
+		--muted: inherit;
+		--surface: light-dark( var( --popover ), var( --muted ) );
 		box-shadow: var( --shadow-composer );
 		border-color: var( --popover-border );
 		border-radius: var( --radius-composer );

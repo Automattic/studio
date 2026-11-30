@@ -1,6 +1,141 @@
 Unreleased
 ==========
 
+2.5.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Tell the translations skill which number picks a plural form, and to list GlotPress mistakes in the PR #6152
+* Move the UI primitives into a @studio/ds package #6149
+* Skip unrelated CI jobs when uploading the pipeline #6067
+* Send AI credits and Studio Cloud plans to the Studio-branded checkout #6107
+* Bump Ruby to 3.4.13 for Regexp/String security fixes #6087
+* Stop test, CI and unpackaged runs from sending Tracks events and MC Stats bumps #6170
+* Lint the code with oxlint instead of ESLint #6171
+* Make TypeScript 7 the only TypeScript #6137
+* Run the Lint job on the agent, without Docker #6145
+* Return focus after connecting Spacefast once the publish popover has mounted #6146
+* Load the metrics tests as CommonJS again #6173
+* Run the Lint job in Docker again (revert #6145) #6174
+* Use the npm cache in the Linux test jobs #6139
+* Run the test jobs when the PR pipeline or its scripts change #6141
+* Hand the Linux E2E job's files back to the agent user #6176
+* Check out the code inside the Linux containers #6178
+* Shard the Linux unit tests #6140
+* Push: Wait for a running import on the live site instead of failing #6172
+* Add push and pull to WordPress sites on any server over SSH #6119
+* Move Mac CI back to the xcode-27.2 image #6181
+* Ship wp-cli-sqlite-command v1.1.12 so pushes restore on Jetpack's first try #6185
+* Fix Gemini 4 Argon builds failing with MALFORMED_FUNCTION_CALL #6186
+* Update the user docs and screenshots for WordPress Studio 2.4.0 #6188
+* Make missing image sizes on request, so pulled WordPress.com images aren't broken #6189
+* Move Mac CI to xcode-27.2-v4 and Ruby 3.4.13 #6184
+* Simplify the providers package API #6190
+* Keep Studio's file locks fresh while held so waiters stop failing with EEXIST #6191
+* Let the user pick the Spacefast team a new Space goes in #6192
+* Update PHP 8.2.36-studio-1 metadata #6126
+* Update PHP 8.4.28-studio-1 metadata #6127
+* Update PHP 8.3.37-studio-1 metadata #6128
+* Update PHP 8.5.13-studio-1 metadata #6129
+* Unlock sites stuck behind an operation whose pid now belongs to another process #6193
+* Docs: link the Open in WordPress Studio button generator #6197
+* Push: Wait for the live site to end a long import instead of giving up after an hour #6198
+* Publish to Spacefast when the site already has Simply Static installed #6200
+* Reopen Studio when it's launched while quitting, and report renderer load failures with what happened to the renderer #6195
+* Close the composer's add menu when focus leaves it, so it no longer covers Settings #6199
+* Keep the welcome dialog closed after closing Settings #6202
+* Stop the sidebar opening and closing when hovering its toggle with no sites #6203
+* Let users pick any model their AI provider account runs #6204
+* Keep pushes waiting through network errors, and push over SSH to Pressable-style hosts #6208
+* Studio Code: Write generated images as WebP instead of full-size PNGs #6211
+* Connect and pull SSH sites on WordPress.com and Pressable #6210
+* Studio Code: Link menu items to their pages instead of typed URLs #6212
+* Add your own skills to Studio: for a site, for all sites, and from your other agents #6182
+* Turn on theme development mode so new theme patterns show up without clearing the cache #6213
+* Tracks: report studio ui as studio-browser and studio serve as studio-cloud #6214
+* Serve skills over the MCP Skills extension, on MCP SDK 2 #6201
+* Studio Code: Prefer block settings over custom classes and CSS when styling blocks #6216
+* Evals: stub sendFeedback so failing feedback cases don't file real reports #6215
+* Sidebar: don't peek on the hover left over from clicking Hide sidebar #6217
+* Studio Code: Keep the agent out of Studio's settings folder, where sign-ins and API keys are stored #6222
+* Defer tab measurements until a drag starts #6226
+* Allow a site to be stopped during startup #6227
+* Preview inactive browser tabs on hover #6220
+* Fix the framing of saved site screenshots #6219
+* Keep the preview dot grid evenly inset #6224
+* Reveal the collapsed sidebar from the window edge #6223
+* Use consistent attachment icons in chat #6225
+* Add missing release dates to the Studio user changelog #6168
+* Preview sites on hover in the sidebar #6221
+* Align workspace header controls and hide New tab on stopped sites #6230
+* Show action menus on sidebar site and chat rows #6229
+* Inset the sidebar flyout and keep Sites aligned #6232
+* Keep the macOS window buttons with the sidebar #6231
+* Add a new chat slash command to the composer #6233
+* Stop the site through its menu in the startup metrics test #6235
+* Add Start and Stop to the site header #6228
+* Open Site settings from the preview address bar #6236
+* Show and hide chat from the site header menu #6237
+* Simplify the preview tab context menu #6241
+* Open same-site preview links in background tabs #6242
+* Promote WordPress admin to the site menu #6234
+* Refine chat message and attachment presentation #6246
+* Update shared icons for chat menu actions #6245
+* Keep sidebar menus below the macOS title bar #6247
+* Compact sidebar rows and align their action icons #6238
+* Keep the chat and preview divider aligned on hover and focus #6249
+* Match preview browser colors to declared site colors #6244
+* Enable annotations on Design System boards backed by Global Styles #6250
+* Exit annotation mode when stopping a site #6253
+* Align browser and responsive preview toolbar controls #6256
+* Keep agent messages visible and refine Working details #6248
+* Align annotation toolbar icons and inactive tool colors #6257
+* Add replies to earlier chat messages #6252
+* Refine sidebar width and flyout navigation #6259
+* Polish preview tabs and shared surfaces #6260
+* Stop a local site from preview and site menus #6258
+* Refine chat gutters and scroll edges #6261
+* Align shared icons across settings and site actions #6263
+* Docs: apply the docs standard to the remaining WordPress Studio pages #6264
+* Docs: bring the providers page to the docs standard and document CLI debug options #6268
+* Refine sidebar footer and update controls #6267
+* Improve Add site fallbacks #6265
+* Use 32 px controls in Settings #6271
+* Refine primary actions in the composer and site header #6266
+* Branch completed conversations into new chats #6255
+* Run Data Liberation's media stage after an import capture #6273
+* Polish workspace controls and publishing indicators #6275
+* Refine workspace surfaces, button corners, and submenu spacing #6278
+* Refine chat bubbles and message actions #6279
+* Mark the SSH hosting provider as beta #6285
+* Add Google Antigravity support to the WordPress Studio plugin #6175
+* Place the annotation plus and editor outside the annotated element #6277
+* Refine preview tabs, site controls, and workspace icons #6284
+* Jump from a draft reply to its original message #6283
+* Restore the preferred sidebar width after resizing the window #6282
+* Add a 2px gap below sidebar group headers #6288
+* Animate toast height so the deck doesn't flicker under a resting pointer #6243
+* Report app-initiated push and pull failures to Sentry #6163
+* Name the remote site in the pull resume command #6166
+* Let a given pull selection replace an interrupted one #6167
+* Sign Reprint pulls with one key per machine #6169
+* Update pi to 1.6.1 for GPT-6.2 Sol and Fable 5.2 #6209
+* Always reach the Reprint exporter over HTTPS #6164
+* Keep locally added files when re-pulling with Reprint #6165
+* Refine workspace contrast and composer surfaces #6292
+* Simplify the floating sidebar and site menus #6291
+* Refine the branch divider and return to the original chat #6290
+* Show clickable skills in the composer #6295
+* Consolidate control sizes and compact button corners #6296
+* Find chats by title or content in the command palette #6272
+* Accept a sign-in link only when it answers a sign-in Studio started #6300
+* Listen on loopback only for custom domains, and allow auto-login only from this computer #6299
+* Polish chat navigation, preview tabs, and workspace surfaces #6298
+* Outline chat question cards and emphasize composer skills #6301
+* Select and draw on the Design System board #6281
+* Use focused dialogs for provider sign-in #6274
+* @rtio made their first contribution in https://github.com/Automattic/studio/pull/6107
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.4.0...v2.5.0
+
 2.4.0
 =====
 <!-- Release notes generated using configuration in .github/release.yml at HEAD -->

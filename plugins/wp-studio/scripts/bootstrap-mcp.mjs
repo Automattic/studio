@@ -215,16 +215,19 @@ const isAlive = ( pid ) => {
 };
 
 // The data folder outlives plugin updates, so the CLIs of other versions would
-// pile up there: the holder of UNPACK_LOCK removes them once it has its own.
+// pile up there: each start removes them, whichever CLI it runs.
 function removeOtherVersions() {
-	if ( ! DATA_DIR ) return;
+	if ( ! DATA_DIR || ! existsSync( DATA_DIR ) ) return;
 	const current = path.basename( BUNDLED_CLI );
 	for ( const name of readdirSync( DATA_DIR ) ) {
-		if ( /^cli-\d/.test( name ) && ! name.startsWith( current ) ) {
+		if (
+			/^cli-\d/.test( name ) &&
+			name.replace( /\.(lock|unpacking|download)$/, '' ) !== current
+		) {
 			try {
 				rmSync( path.join( DATA_DIR, name ), { recursive: true, force: true } );
 			} catch {
-				// In use on Windows: the next version's unpack tries again.
+				// In use on Windows: the next start tries again.
 			}
 		}
 	}
@@ -255,7 +258,6 @@ async function unpackOnce() {
 		try {
 			if ( archive !== CLI_BUNDLE ) await download( archive );
 			await unpack( archive );
-			removeOtherVersions();
 		} finally {
 			if ( archive !== CLI_BUNDLE ) rmSync( archive, { force: true } );
 			rmSync( UNPACK_LOCK, { force: true } );
@@ -355,3 +357,4 @@ if ( studio ) {
 }
 running.add( child );
 child.on( 'exit', ( code ) => process.exit( code ?? 1 ) );
+removeOtherVersions();

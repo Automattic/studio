@@ -128,13 +128,26 @@ describe( 'the plugin launcher', () => {
 
 	it( 'replaces the CLI an earlier plugin version left in the data folder', async () => {
 		const data = path.join( tmp, 'data' );
-		fs.mkdirSync( path.join( data, 'cli-1.0.0' ), { recursive: true } );
-		fs.writeFileSync( path.join( data, 'cli-1.0.0', 'main.mjs' ), '' );
+		for ( const earlier of [ 'cli-1.0.0', `cli-${ VERSION }-beta1` ] ) {
+			fs.mkdirSync( path.join( data, earlier ), { recursive: true } );
+			fs.writeFileSync( path.join( data, earlier, 'main.mjs' ), '' );
+		}
 		fs.writeFileSync( path.join( data, 'notes.txt' ), '' );
 
 		const main = await start( { PLUGIN_DATA: data } );
 
 		expect( main ).toBe( path.join( data, `cli-${ VERSION }`, 'main.mjs' ) );
 		expect( fs.readdirSync( data ).sort() ).toEqual( [ `cli-${ VERSION }`, 'notes.txt' ] );
+	} );
+
+	it( 'removes the CLI an earlier plugin version left when it runs another Studio CLI', async () => {
+		const data = path.join( tmp, 'data' );
+		fs.mkdirSync( path.join( data, 'cli-1.0.0' ), { recursive: true } );
+		const studio = path.join( tmp, 'source', 'cli', 'main.mjs' );
+
+		const main = await start( { PLUGIN_DATA: data, STUDIO_CLI_BIN: studio } );
+
+		expect( main ).toBe( studio );
+		expect( fs.readdirSync( data ) ).toEqual( [] );
 	} );
 } );

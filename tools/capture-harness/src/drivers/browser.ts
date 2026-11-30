@@ -134,7 +134,8 @@ async function startServer( env: NodeJS.ProcessEnv ) {
 		for ( let i = 0; i < 300; i++ ) {
 			// The server sends the app shell only to page loads.
 			const response = await fetch( url, { headers: { Accept: 'text/html' } } ).catch( () => null );
-			if ( response?.ok ) {
+			// The sign-in link is printed once the server listens.
+			if ( response?.ok && output.includes( url ) ) {
 				const html = await response.text();
 				if ( ! /<div id="root"|<script/i.test( html ) ) {
 					throw new Error(
@@ -153,7 +154,9 @@ async function startServer( env: NodeJS.ProcessEnv ) {
 		child.kill();
 		throw error;
 	}
-	return { url, child };
+	// A server that prints no sign-in link (an older Studio) needs none.
+	const signInUrl = output.match( /http:\/\/localhost:\d+\/\?token=[\w-]+/ )?.[ 0 ] ?? url;
+	return { url, signInUrl, child };
 }
 
 async function stopServer( child: ChildProcess ) {
@@ -281,7 +284,7 @@ export async function launchBrowser( {
 
 	const page = await context.newPage();
 	try {
-		await page.goto( server.url, { waitUntil: 'domcontentloaded' } );
+		await page.goto( server.signInUrl, { waitUntil: 'domcontentloaded' } );
 	} catch ( error ) {
 		await browser.close();
 		await stopServer( server.child );

@@ -1,5 +1,8 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { __ } from '@wordpress/i18n';
 import { openBrowser } from 'cli/lib/browser';
@@ -35,6 +38,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		process.env.STUDIO_LOCAL_UI_DIST ??
 		path.join( path.dirname( fileURLToPath( import.meta.url ) ), 'ui' );
 
+	const accessToken = crypto.randomBytes( 32 ).toString( 'base64url' );
 	const server = await startLocalServer( {
 		cliBinary,
 		sessionsRoot: getSessionsDirectory(),
@@ -46,7 +50,9 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
 		capturePreview,
 		userAgent: getStudioUserAgent( __STUDIO_CLI_VERSION__ ),
+		accessToken,
 	} );
+	const signInUrl = `${ server.url }/?token=${ accessToken }`;
 
 	// The browser UI's equivalent of the desktop's `appBoot` launch event. No
 	// `is_first_launch`: the marker the desktop reads and the install id are
@@ -57,15 +63,26 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 
 	console.log( '' );
 	console.log( __( 'WordPress Studio is running at:' ) );
-	console.log( `  ${ server.url }` );
+	console.log( `  ${ signInUrl }` );
 	console.log( '' );
 	console.log( __( 'Press Ctrl+C to stop.' ) );
 
-	if ( argv.open ) {
-		await openBrowser( server.url ).catch( () => undefined );
+	// Through a file only this user can read: a URL passed to the browser shows in the process list.
+	const openDirectory = argv.open ? fs.mkdtempSync( path.join( os.tmpdir(), 'studio-ui-' ) ) : null;
+	if ( openDirectory ) {
+		const openFile = path.join( openDirectory, 'open.html' );
+		fs.writeFileSync(
+			openFile,
+			`<!DOCTYPE html><meta http-equiv="refresh" content="0;url=${ signInUrl }">`,
+			{ mode: 0o600 }
+		);
+		await openBrowser( pathToFileURL( openFile ).href ).catch( () => undefined );
 	}
 
 	const shutdown = () => {
+		if ( openDirectory ) {
+			fs.rmSync( openDirectory, { recursive: true, force: true } );
+		}
 		void server.close().finally( () => process.exit( 0 ) );
 	};
 	process.on( 'SIGINT', shutdown );

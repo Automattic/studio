@@ -292,6 +292,10 @@ export interface LocalServerOptions {
 	allowedOrigins?: string[];
 	// Run before every route, for a host that authenticates requests or answers some itself.
 	middleware?: RequestHandler[];
+	// A secret every `/api` request must carry, as a bearer token or as the cookie a page load
+	// with `?token=<secret>` sets; cookie-safe, such as base64url. `studio ui` sets it, so other
+	// users and processes on the computer can't use the API.
+	accessToken?: string;
 	// Limits the host set on sites and their storage (`studio serve` on a Studio Cloud plan),
 	// reported with the current counts at `/api/site-limits`.
 	siteLimits?: { sites?: number; runningSites?: number; storageGb?: number };
@@ -617,6 +621,53 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		}
 		next();
 	} );
+
+	if ( options.accessToken ) {
+		const accessToken = options.accessToken;
+		const expected = crypto.createHash( 'sha256' ).update( accessToken ).digest();
+		const matches = ( value: string | undefined ) =>
+			!! value &&
+			crypto.timingSafeEqual( crypto.createHash( 'sha256' ).update( value ).digest(), expected );
+		// Named by port, as browsers share localhost cookies between ports.
+		const cookieName = ( req: Request ) => `studio_ui_${ req.socket.localPort }`;
+		app.use( ( req: Request, res: Response, next ) => {
+			const isApi = req.path === '/api' || req.path.startsWith( '/api/' );
+			const token = req.query.token;
+			if ( ! isApi && req.method === 'GET' && typeof token === 'string' ) {
+				if ( matches( token ) ) {
+					res.setHeader(
+						'Set-Cookie',
+						`${ cookieName( req ) }=${ accessToken }; Path=/; HttpOnly; SameSite=Strict`
+					);
+				}
+				// Keep the secret out of the address bar, history and Referer.
+				const target = new URL( req.originalUrl, 'http://localhost' );
+				target.searchParams.delete( 'token' );
+				res.setHeader( 'Cache-Control', 'no-store' );
+				// One leading slash, so the redirect can't name another host (`//evil.example`).
+				res.redirect( 302, `/${ target.pathname.replace( /^\/+/, '' ) }${ target.search }` );
+				return;
+			}
+			if ( ! isApi ) {
+				next();
+				return;
+			}
+			const name = cookieName( req );
+			const bearer = req.headers.authorization?.match( /^Bearer (.+)$/ )?.[ 1 ];
+			const cookie = ( req.headers.cookie ?? '' )
+				.split( ';' )
+				.map( ( part ) => part.trim() )
+				.find( ( part ) => part.startsWith( `${ name }=` ) )
+				?.slice( name.length + 1 );
+			if ( ! matches( bearer ?? cookie ) ) {
+				res.status( 401 ).json( {
+					error: 'Open the link that `studio ui` printed to use this server.',
+				} );
+				return;
+			}
+			next();
+		} );
+	}
 
 	// Generous ceiling a single local user never hits in practice — the server
 	// is loopback-only, but a runaway client shouldn't be able to hammer it.

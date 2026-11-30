@@ -1,5 +1,5 @@
 .root {
-	padding: 0 var( --space-2_5 ) var( --space-2_5 );
+	padding-block-end: var( --space-2_5 );
 }
 
 .row {
@@ -21,7 +21,7 @@
 }
 
 .popup {
-	width: 228px;
+	width: 220px;
 	max-width: calc( 100vw - 24px );
 }
 

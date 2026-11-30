@@ -1,3 +1,5 @@
+import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { useQueryClient } from '@tanstack/react-query';
 import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
 import {
 	getEffectiveSessionProvider,
@@ -80,8 +82,10 @@ import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
 import { useSessionCommands } from './use-session-commands';
+import { useMessageNavigation } from './use-message-navigation';
 
 interface SessionViewProps {
+	messageId?: string;
 	sessionId?: string;
 	siteId?: string;
 	headerStart?: ReactNode;
@@ -98,12 +102,16 @@ export function SessionView( props: SessionViewProps ) {
 }
 
 function SessionViewContent( {
+	messageId,
 	sessionId,
 	siteId,
 	headerStart,
 	hideHeader,
 	panelVisible = false,
 }: SessionViewProps ) {
+	const queryClient = useQueryClient();
+	const [ branching, setBranching ] = useState( false );
+	const connector = useConnector();
 	const draftKey = sessionId ?? `site:${ siteId }`;
 	const { draft, update: updateDraft } = useSiteChatDraft( siteId );
 	const sendDraft = useSendSiteDraft( siteId );
@@ -111,6 +119,8 @@ function SessionViewContent( {
 	const { data, isLoading, error, refetch } = useSession( sessionId );
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
+	const branchReference = data && getBranchOrigin( data.entries )?.data;
+	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
@@ -198,6 +208,12 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const { openMessage, revealMessage } = useMessageNavigation( {
+		messageId,
+		sessionId,
+		scrollNode,
+		loaded: !! data,
+	} );
 	const router = useRouter();
 	useEffect( () => {
 		if ( sessionId ) return;
@@ -210,10 +226,16 @@ function SessionViewContent( {
 	}, [ router, sessionId, siteId ] );
 	useEffect(
 		() =>
-			watchComposerTextQuote( ( text ) => {
+			watchComposerTextQuote( ( text, reply ) => {
+				if ( reply ) {
+					if ( reply.sessionId !== sessionId || ! connector.capabilities.messageReplies ) return;
+					setArmedFreeFormQuestion( null );
+					composerRef.current?.setReply( reply );
+					return;
+				}
 				composerRef.current?.appendDraft( formatComposerTextQuote( text ) );
 			} ),
-		[]
+		[ sessionId, connector ]
 	);
 	const chooseFreeFormAnswer = useCallback(
 		( question: string ) => {
@@ -266,6 +288,7 @@ function SessionViewContent( {
 		( queuedPrompt: ( typeof queuedPrompts )[ number ] ) => {
 			removeQueuedPrompt( queuedPrompt.id );
 			composerRef.current?.replaceDraft( queuedPrompt.prompt, {
+				reply: queuedPrompt.reply,
 				images: queuedPrompt.images,
 				files: queuedPrompt.files,
 			} );
@@ -293,7 +316,6 @@ function SessionViewContent( {
 	const isSiteStopping = useIsSiteStopping( ownerSite?.id );
 	const preview = useOptionalSessionPreviewUI();
 	const revealingSiteId = preview?.revealingSiteId;
-	const connector = useConnector();
 	const openSettings = useOpenSettings();
 	const beginAnnotating = () => {
 		if ( ! ownerSite || ! preview ) return;
@@ -522,6 +544,7 @@ function SessionViewContent( {
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
+						onOpenReply={ openMessage }
 						onAnswer={ targetQuestion ? answerTargetQuestion : undefined }
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
@@ -541,6 +564,15 @@ function SessionViewContent( {
 						autoFocus={ isEmpty }
 						entries={ data?.entries }
 						ownerSiteId={ ownerSite?.id }
+						onNewChat={
+							ownerSite
+								? () =>
+										void navigate( {
+											to: '/sites/$siteId/new',
+											params: { siteId: ownerSite.id },
+										} )
+								: undefined
+						}
 						onSwitchSession={ switchSession }
 						placeholder={ composerPlaceholder }
 						placeholderBusy={ isSiteStarting || isSiteStopping }
@@ -584,6 +616,7 @@ function SessionViewContent( {
 							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
 						) : null }
 						<PreviewParticles
+							showDots={ ! panelVisible }
 							active={ siteLoading && ! panelVisible }
 							showLogo={ siteLoading && ! panelVisible }
 							selectionTime={ ownerSite?.running ? undefined : selectionTime }
@@ -604,6 +637,55 @@ function SessionViewContent( {
 						freeFormQuestion={ freeFormQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
+						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
+						onOpenBranch={ openMessage }
+						revealMessage={ revealMessage }
+						onBranch={
+							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching
+								? ( entryId ) => {
+										if (
+											! connector.branchSession ||
+											! sessionId ||
+											! getCompletedTurnBoundary( data.entries, entryId )
+										)
+											return;
+										setBranching( true );
+										void connector
+											.branchSession( sessionId, entryId )
+											.then( async ( summary ) => {
+												await queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } );
+												switchSession( summary.id );
+											} )
+											.catch( ( error ) =>
+												toast.error( error instanceof Error ? error.message : String( error ) )
+											)
+											.finally( () => setBranching( false ) );
+								  }
+								: undefined
+						}
+						onOpenReply={ openMessage }
+						onReply={
+							connector.capabilities.messageReplies
+								? ( entryId, text ) => {
+										setArmedFreeFormQuestion( null );
+										const selected = window.getSelection();
+										const host = Array.from(
+											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
+										).find( ( node ) => node.dataset.messageId === entryId );
+										const excerpt =
+											selected?.anchorNode &&
+											host?.contains( selected.anchorNode ) &&
+											selected.toString().trim()
+												? selected.toString().trim()
+												: text;
+										composerRef.current?.setReply( {
+											sessionId: sessionId!,
+											entryId,
+											excerpt: excerpt.slice( 0, 4000 ),
+										} );
+								  }
+								: undefined
+						}
 					/>
 				) : null }
 			</div>

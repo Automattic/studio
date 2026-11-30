@@ -6,10 +6,10 @@ import {
 	DialogDismissButton,
 	IconButton,
 } from '@studio/ds';
-import { ChevronRightIcon } from '@studio/ds/icons';
+import { ChevronLeftIcon, ChevronRightIcon } from '@studio/ds/icons';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { ChevronLeftIcon } from 'lucide-react';
+
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import styles from './style.module.css';
 

@@ -1,3 +1,13 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	reconcileSessionEnvironment,
+	setSessionEnvironment,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
 import {
 	BrowserWindow,
@@ -21,17 +31,10 @@ import {
 	setGlobalInstructionsEnabled as writeGlobalInstructionsEnabled,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
-import {
-	createHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
@@ -39,15 +42,14 @@ import { type Blueprint } from '@studio/blueprints';
 import { openBlueprint } from '@studio/blueprints/node';
 import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
 import {
+	createSiteSkill,
+	getSiteSkillDetails,
+	updateSiteSkill,
 	getSiteAgentFiles as readSiteAgentFiles,
-	getSkillsStatusForAllSites,
-	installSkillToAllSites,
 	removeSiteAgentFile as deleteSiteAgentFile,
-	removeSkillFromAllSites,
 	setSiteAgentFileEnabled as writeSiteAgentFileEnabled,
 	type SiteAgentFile,
 	type SiteAgentFileKind,
-	type SkillStatus,
 } from '@studio/common/lib/agent-skills';
 import { disconnectProvider } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
@@ -72,6 +74,17 @@ import {
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
+import {
+	createGlobalSkill,
+	getGlobalSkillDetails,
+	updateGlobalSkill,
+	getGlobalSkillDirectory,
+	getGlobalSkills as readGlobalSkills,
+	removeGlobalSkill as deleteGlobalSkill,
+	setGlobalSkillEnabled as writeGlobalSkillEnabled,
+	type GlobalSkill,
+	type GlobalSkillSource,
+} from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { decodePassword } from '@studio/common/lib/passwords';
@@ -84,6 +97,7 @@ import {
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
 import { isSitePreviewPath, readSitePreview } from '@studio/common/lib/site-preview-cache';
 import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
+import { type SkillDetails, type SkillDraft } from '@studio/common/lib/skill-draft';
 import {
 	getLocalFileSize,
 	listLocalFileTree as listSiteFileTree,
@@ -137,6 +151,7 @@ import {
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { __ } from '@wordpress/i18n';
+import { TITLEBAR_HEIGHT, MACOS_TRAFFIC_LIGHT_POSITION } from 'src/constants';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
@@ -215,6 +230,8 @@ export {
 	getSiteVisibility,
 	setSiteVisibility,
 	connectRemoteSite,
+	resolveRemoteSite,
+	runSitesAction,
 	createRemoteSite,
 	disconnectRemoteSite,
 	getRemoteBackupId,
@@ -290,6 +307,14 @@ export async function loadAiSession(
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
 }
 
+export async function branchAiSession(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	entryId: string
+): Promise< AiSessionSummary > {
+	return branchSession( getSessionsDirectory(), sessionId, entryId );
+}
+
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
 	siteId?: string
@@ -328,6 +353,7 @@ export async function continueAiSession(
 	prompt: string,
 	options: {
 		turnId?: string;
+		reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 		displayMessage?: string;
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
@@ -342,6 +368,7 @@ export async function continueAiSession(
 		sessionId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
+		reply: validateReplyReference( options.reply ),
 		displayMessage: options.displayMessage,
 		images,
 		files,
@@ -434,24 +461,62 @@ export async function answerAiAgentQuestion(
 	answerAgentRun( runId, answers );
 }
 
-export async function getWordPressSkillsStatusAllSites(
-	_event: IpcMainInvokeEvent
-): Promise< SkillStatus[] > {
-	return getSkillsStatusForAllSites();
+export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
+	return readGlobalSkills();
 }
 
-export async function installWordPressSkillsToAllSites(
+export async function setGlobalSkillEnabled(
 	_event: IpcMainInvokeEvent,
-	options: { skillId: string; overwrite?: boolean }
+	source: GlobalSkillSource,
+	id: string,
+	enabled: boolean
 ): Promise< void > {
-	await installSkillToAllSites( getAiInstructionsPath(), options.skillId, options.overwrite );
+	await writeGlobalSkillEnabled( source, id, enabled );
 }
 
-export async function removeWordPressSkillFromAllSites(
+export async function removeGlobalSkill( _event: IpcMainInvokeEvent, id: string ): Promise< void > {
+	await deleteGlobalSkill( id );
+}
+
+export async function openGlobalSkill(
 	_event: IpcMainInvokeEvent,
-	skillId: string
+	source: GlobalSkillSource,
+	id: string
 ): Promise< void > {
-	await removeSkillFromAllSites( skillId );
+	await shell.openPath( await getGlobalSkillDirectory( source, id ) );
+}
+
+// A skill of the user's, made and changed in the app: one site's when `siteId` is set,
+// otherwise one of Studio's for all sites.
+export async function createSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	draft: SkillDraft
+): Promise< string > {
+	return siteId
+		? createSiteSkill( await requireSitePath( siteId ), draft, RESERVED_SKILL_NAMES )
+		: createGlobalSkill( draft, RESERVED_SKILL_NAMES );
+}
+
+export async function getSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	id: string
+): Promise< SkillDetails > {
+	return siteId
+		? getSiteSkillDetails( await requireSitePath( siteId ), id )
+		: getGlobalSkillDetails( id );
+}
+
+export async function updateSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	id: string,
+	draft: SkillDraft
+): Promise< string > {
+	return siteId
+		? updateSiteSkill( await requireSitePath( siteId ), id, draft, RESERVED_SKILL_NAMES )
+		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
 }
 
 export async function getSiteAgentFiles(
@@ -1484,6 +1549,31 @@ export async function listLocalFileTree(
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
 	await using opened = await openBlueprint( source );
 	return opened.blueprint;
+}
+
+export function setTrafficLightState(
+	event: IpcMainInvokeEvent,
+	visible: boolean,
+	flyoutOrigin?: { x: number; y: number }
+) {
+	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
+	const win = BrowserWindow.fromWebContents( event.sender );
+	if ( ! win ) return;
+	if ( ! visible || win.isFullScreen() ) {
+		win.setWindowButtonVisibility( false );
+		return;
+	}
+
+	const zoom = event.sender.getZoomFactor();
+	// AppKit keeps the buttons 14 points tall even when the renderer is zoomed.
+	const y = Math.round( ( TITLEBAR_HEIGHT * zoom - 14 ) / 2 );
+	const x =
+		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
+			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
+			: MACOS_TRAFFIC_LIGHT_POSITION.x;
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
+	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
 // Repaints the window-controls overlay for whichever surface it is sitting on;

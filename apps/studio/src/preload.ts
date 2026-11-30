@@ -105,12 +105,16 @@ const api: IpcApi = {
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
 	connectRemoteSite: ( provider, localSiteId, site ) =>
 		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
+	resolveRemoteSite: ( provider, input ) =>
+		ipcRendererInvoke( 'resolveRemoteSite', provider, input ),
+	runSitesAction: ( provider, action, input ) =>
+		ipcRendererInvoke( 'runSitesAction', provider, action, input ),
 	disconnectRemoteSite: ( provider, localSiteId, remoteSiteId ) =>
 		ipcRendererInvoke( 'disconnectRemoteSite', provider, localSiteId, remoteSiteId ),
-	getSiteCreationVisibility: ( provider ) =>
-		ipcRendererInvoke( 'getSiteCreationVisibility', provider ),
-	createRemoteSite: ( provider, localSiteId, name, visibility, connect ) =>
-		ipcRendererInvoke( 'createRemoteSite', provider, localSiteId, name, visibility, connect ),
+	getSiteCreationVisibility: ( provider, input ) =>
+		ipcRendererInvoke( 'getSiteCreationVisibility', provider, input ),
+	createRemoteSite: ( provider, localSiteId, site, connect ) =>
+		ipcRendererInvoke( 'createRemoteSite', provider, localSiteId, site, connect ),
 	pushSite: ( provider, siteId, remoteSiteId, options ) =>
 		ipcRendererInvoke( 'pushSite', provider, siteId, remoteSiteId, options ),
 	pullSite: ( provider, siteId, remoteSiteId, options ) =>
@@ -162,17 +166,22 @@ const api: IpcApi = {
 		ipcRenderer.invoke( 'listLocalFileTree', siteId, path, maxDepth ),
 	readBlueprint: ( source ) => ipcRendererInvoke( 'readBlueprint', source ),
 	showTextContextMenu: ( context ) => ipcRendererInvoke( 'showTextContextMenu', context ),
+	setTrafficLightState: ( visible, flyoutOrigin ) =>
+		ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin ),
 	setWindowControlsSurface: ( surface ) => ipcRendererInvoke( 'setWindowControlsSurface', surface ),
 	updateSitesSortOrder: ( updates ) => ipcRendererInvoke( 'updateSitesSortOrder', updates ),
 	isStudioCliInstalled: () => ipcRendererInvoke( 'isStudioCliInstalled' ),
 	isStudioCliExternallyManaged: () => ipcRendererInvoke( 'isStudioCliExternallyManaged' ),
 	installStudioCli: () => ipcRendererInvoke( 'installStudioCli' ),
 	uninstallStudioCli: () => ipcRendererInvoke( 'uninstallStudioCli' ),
-	getWordPressSkillsStatusAllSites: () => ipcRendererInvoke( 'getWordPressSkillsStatusAllSites' ),
-	installWordPressSkillsToAllSites: ( options ) =>
-		ipcRendererInvoke( 'installWordPressSkillsToAllSites', options ),
-	removeWordPressSkillFromAllSites: ( skillId ) =>
-		ipcRendererInvoke( 'removeWordPressSkillFromAllSites', skillId ),
+	getGlobalSkills: () => ipcRendererInvoke( 'getGlobalSkills' ),
+	setGlobalSkillEnabled: ( source, id, enabled ) =>
+		ipcRendererInvoke( 'setGlobalSkillEnabled', source, id, enabled ),
+	removeGlobalSkill: ( id ) => ipcRendererInvoke( 'removeGlobalSkill', id ),
+	openGlobalSkill: ( source, id ) => ipcRendererInvoke( 'openGlobalSkill', source, id ),
+	createSkill: ( siteId, draft ) => ipcRendererInvoke( 'createSkill', siteId, draft ),
+	getSkill: ( siteId, id ) => ipcRendererInvoke( 'getSkill', siteId, id ),
+	updateSkill: ( siteId, id, draft ) => ipcRendererInvoke( 'updateSkill', siteId, id, draft ),
 	getSiteAgentFiles: ( siteId, kind ) => ipcRendererInvoke( 'getSiteAgentFiles', siteId, kind ),
 	setSiteAgentFileEnabled: ( siteId, kind, id, enabled ) =>
 		ipcRendererInvoke( 'setSiteAgentFileEnabled', siteId, kind, id, enabled ),
@@ -185,6 +194,8 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
+	branchAiSession: ( sessionId, entryId ) =>
+		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId ) => ipcRendererInvoke( 'createAiSession', siteId ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),

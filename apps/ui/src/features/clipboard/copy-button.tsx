@@ -1,7 +1,7 @@
 import { Button, Tooltip, TooltipContent, TooltipTrigger, VisuallyHidden } from '@studio/ds';
-import { DuplicateIcon } from '@studio/ds/icons';
+import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
+
 import { useState, type Ref } from 'react';
 import { useCopyText } from '@/data/host/use-copy-text';
 
@@ -18,7 +18,7 @@ export function CopyButton( {
 	text: string;
 	label: string;
 	className?: string;
-	size?: 'icon-2xs' | 'icon-xs' | 'icon-sm' | 'icon' | 'sm';
+	size?: 'icon-inset' | 'icon-2xs' | 'icon-xs' | 'icon-sm' | 'icon' | 'sm';
 	showLabel?: boolean;
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;

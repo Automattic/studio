@@ -27,6 +27,7 @@ export function ConnectionCard( { active = true }: { active?: boolean } ) {
 				error={ signup.error?.message }
 			>
 				<Button
+					size="sm"
 					variant="outline"
 					disabled={ isOffline }
 					ref={ promptRef }

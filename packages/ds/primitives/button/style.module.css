@@ -356,7 +356,6 @@
 	/* Sizes. */
 	.button[data-size='sm'] {
 		height: var( --button-control-size, var( --control-size-sm ) );
-		--radius-button: var( --radius-md );
 	}
 
 	.button[data-size='composer-notice'] {
@@ -371,7 +370,6 @@
 
 		gap: var( --space-1_5 );
 		height: var( --button-control-size, var( --control-size-xs ) );
-		--radius-button: var( --radius-sm );
 	}
 
 	.button[data-size='2xs'] svg:not( [data-size] ) {
@@ -426,6 +424,7 @@
 
 	.button:is(
 			[data-size='icon'],
+			[data-size='icon-inset'],
 			[data-size='icon-inline'],
 			[data-size='icon-2xs'],
 			[data-size='icon-xs'],
@@ -442,26 +441,23 @@
 
 	.button[data-size='icon-sm'] {
 		--button-size: var( --button-control-size, var( --control-size-sm ) );
-
-		--radius-button: var( --radius-md );
 	}
 
 	.button[data-size='icon-xs'] {
 		--button-size: var( --button-control-size, var( --control-size-xs ) );
-
-		--radius-button: var( --radius-sm );
 	}
 
 	.button[data-size='icon-2xs'] {
 		--button-size: var( --button-control-size, var( --control-size-2xs ) );
+	}
 
-		--radius-button: var( --radius-md );
+	.button[data-size='icon-inset'] {
+		--button-size: var( --control-size-inset );
+		--radius-button: var( --radius-control-inset );
 	}
 
 	.button[data-size='icon-inline'] {
 		--button-size: 18px;
-
-		--radius-button: var( --radius-sm );
 	}
 
 	.button[data-size='icon-inline'] svg:not( [data-size] ) {

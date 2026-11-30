@@ -1,0 +1,18 @@
+.icon {
+	flex: none;
+	width: var( --space-4 );
+	height: var( --space-4 );
+}
+
+.label {
+	flex: none;
+}
+
+.link {
+	min-width: 0;
+	max-width: min( 240px, 35vw );
+}
+
+.title {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+}

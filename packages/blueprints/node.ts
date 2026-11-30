@@ -171,7 +171,7 @@ async function extractZip( contents: Buffer, directory: string ): Promise< void 
 	const maxEntries = 10000;
 	if ( zip.entryCount > maxEntries ) {
 		zip.close();
-		throw new Error( 'Blueprint ZIP has too many entries.' );
+		throw new Error( __( 'Blueprint ZIP has too many entries.' ) );
 	}
 	let entries = 0;
 	let declaredBytes = 0;
@@ -188,7 +188,7 @@ async function extractZip( contents: Buffer, directory: string ): Promise< void 
 			entries++;
 			declaredBytes += entry.uncompressedSize;
 			if ( entries > maxEntries || declaredBytes > maxBytes ) {
-				fail( new Error( 'Blueprint ZIP is too large.' ) );
+				fail( new Error( __( 'Blueprint ZIP is too large.' ) ) );
 				return;
 			}
 			if ( entry.fileName.endsWith( '/' ) ) {
@@ -206,7 +206,7 @@ async function extractZip( contents: Buffer, directory: string ): Promise< void 
 							transform( chunk, _encoding, callback ) {
 								writtenBytes += chunk.length;
 								callback(
-									writtenBytes > maxBytes ? new Error( 'Blueprint ZIP is too large.' ) : null,
+									writtenBytes > maxBytes ? new Error( __( 'Blueprint ZIP is too large.' ) ) : null,
 									chunk
 								);
 							},

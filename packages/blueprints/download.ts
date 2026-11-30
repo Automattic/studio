@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import https from 'node:https';
 import { addAbortListener } from 'node:events';
 import { BlockList, isIP } from 'node:net';
+import { __, sprintf } from '@wordpress/i18n';
 import type { IncomingMessage } from 'node:http';
 
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
@@ -43,7 +44,7 @@ export async function downloadBlueprint( source: string ): Promise< Buffer > {
 	let url = new URL( source );
 	for ( let redirects = 0; redirects <= 5; redirects++ ) {
 		if ( url.protocol !== 'https:' || url.username || url.password ) {
-			throw new Error( 'Blueprint URLs must use HTTPS without credentials.' );
+			throw new Error( __( 'Blueprint URLs must use HTTPS without credentials.' ) );
 		}
 		const hostname = url.hostname.replace( /^\[|\]$/g, '' );
 		// Pin the connection to the checked address, including after each redirect.
@@ -59,7 +60,7 @@ export async function downloadBlueprint( source: string ): Promise< Buffer > {
 		).finally( () => abortListener?.[ Symbol.dispose ]() );
 		signal.throwIfAborted();
 		if ( ! addresses.length || addresses.some( ( { address } ) => ! isPublicAddress( address ) ) ) {
-			throw new Error( 'Blueprint URLs must resolve to public addresses.' );
+			throw new Error( __( 'Blueprint URLs must resolve to public addresses.' ) );
 		}
 		const response = await new Promise< IncomingMessage >( ( resolve, reject ) => {
 			const request = https.get(
@@ -79,24 +80,26 @@ export async function downloadBlueprint( source: string ): Promise< Buffer > {
 		if ( [ 301, 302, 303, 307, 308 ].includes( response.statusCode ?? 0 ) ) {
 			response.destroy();
 			if ( ! response.headers.location ) {
-				throw new Error( 'Blueprint redirect has no destination.' );
+				throw new Error( __( 'Blueprint redirect has no destination.' ) );
 			}
 			url = new URL( response.headers.location, url );
 			continue;
 		}
 		try {
 			if ( response.statusCode !== 200 ) {
-				throw new Error( `Failed to fetch Blueprint: HTTP ${ response.statusCode }` );
+				throw new Error(
+					sprintf( __( 'Failed to fetch Blueprint: HTTP %d' ), response.statusCode )
+				);
 			}
 			if ( Number( response.headers[ 'content-length' ] ) > MAX_DOWNLOAD_BYTES ) {
-				throw new Error( 'Blueprint download is too large.' );
+				throw new Error( __( 'Blueprint download is too large.' ) );
 			}
 			const chunks: Buffer[] = [];
 			let size = 0;
 			for await ( const chunk of response ) {
 				size += chunk.length;
 				if ( size > MAX_DOWNLOAD_BYTES ) {
-					throw new Error( 'Blueprint download is too large.' );
+					throw new Error( __( 'Blueprint download is too large.' ) );
 				}
 				chunks.push( chunk );
 			}
@@ -105,5 +108,5 @@ export async function downloadBlueprint( source: string ): Promise< Buffer > {
 			response.destroy();
 		}
 	}
-	throw new Error( 'Too many Blueprint redirects.' );
+	throw new Error( __( 'Too many Blueprint redirects.' ) );
 }

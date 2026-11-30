@@ -74,13 +74,15 @@ Studio release, versioned as that release and with the Studio CLI inside (`cli.t
 replaces that repository's single commit, so cloning it never fetches older copies of the CLI. The
 `claude-directory` branch holds the plugin for Anthropic's directory, Grok Build and Antigravity's
 marketplace (which takes plugins up to 64 MiB), which downloads the CLI from the Studio release
-instead of carrying it. Open issues and pull requests in
-Automattic/studio.
+instead of carrying it. The `cursor` branch holds the same plugin with Cursor's manifest alone, for
+Cursor's marketplace, which lists a plugin from the repository Cursor reviewed: unlike the other
+branches, it keeps a commit per release, as a listing stays on the commit Cursor last indexed. Open
+issues and pull requests in Automattic/studio.
 
 To try your changes, add the marketplace from your checkout (`codex plugin marketplace add ./plugins`,
 `claude --plugin-dir ./plugins/wp-studio` for one Claude Code session, a copy of `plugins/wp-studio`
 in `~/.cursor/plugins/local/WordPress-Studio`, as Cursor skips symlinks to folders outside it,
 `grok plugin install ./plugins/wp-studio --trust`, or `agy plugin install ./plugins/wp-studio`, after
 `agy plugin validate ./plugins/wp-studio`, whose one warning is about Codex's `.mcp.json`) and point the plugin at a Studio CLI build with
-`STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugin for
-Anthropic's directory, and the CLI download to attach to the release.
+`STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugins for
+Anthropic's directory and for Cursor's marketplace, and the CLI download to attach to the release.

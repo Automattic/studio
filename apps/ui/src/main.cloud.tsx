@@ -81,11 +81,14 @@ async function signInToMachine( session: ReadyCloudSession ) {
 		credentials: 'include',
 	} ).then( ( user ) => user.json() as Promise< { id: number } | null > );
 	if ( String( current?.id ) !== session.user.id ) {
+		const { authAttemptId } = await fetch( `${ session.machine.origin }/api/auth/login-url`, {
+			credentials: 'include',
+		} ).then( ( attempt ) => attempt.json() as Promise< { authAttemptId?: string } > );
 		await fetch( `${ session.machine.origin }/api/auth/login`, {
 			method: 'POST',
 			credentials: 'include',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify( { token: session.wpcomToken } ),
+			body: JSON.stringify( { token: session.wpcomToken, auth_attempt_id: authAttemptId } ),
 		} );
 	}
 }

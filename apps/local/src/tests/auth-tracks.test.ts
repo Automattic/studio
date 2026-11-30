@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import {
 	TRACKS_EVENTS,
 	type TracksEventName,
@@ -118,7 +119,7 @@ describe( 'browser auth Tracks parity', () => {
 		).toBe( false );
 	} );
 
-	it( 'keeps unknown returns unattributed and classifies profile failures', async () => {
+	it( 'classifies profile failures', async () => {
 		const attempt = await start();
 		vi.spyOn( globalThis, 'fetch' ).mockImplementation( ( input, init ) =>
 			String( input ).startsWith( 'https://public-api.wordpress.com/' )
@@ -130,11 +131,51 @@ describe( 'browser auth Tracks parity', () => {
 			TRACKS_EVENTS.WPCOM_AUTH,
 			expect.objectContaining( { success: false, failure_reason: 'profile_fetch_failed' } )
 		);
-		await post( 'login', { error: 'access_denied' } );
-		expect( recordTracksEvent ).toHaveBeenLastCalledWith( TRACKS_EVENTS.WPCOM_AUTH, {
-			source: 'unknown',
-			success: false,
-			failure_reason: 'access_denied',
-		} );
+	} );
+
+	it.each( [
+		[ 'no', undefined ],
+		[ 'an unknown', 'not-a-started-sign-in' ],
+	] )(
+		'refuses a token with %s sign-in attempt and keeps the stored sign-in',
+		async ( _, authAttemptId ) => {
+			const wpcom = vi
+				.spyOn( globalThis, 'fetch' )
+				.mockImplementation( ( input, init ) =>
+					String( input ).startsWith( 'https://public-api.wordpress.com/' )
+						? Promise.resolve(
+								new Response(
+									JSON.stringify( { ID: 2, email: 'other@example.com', display_name: 'Other' } )
+								)
+						  )
+						: nativeFetch( input, init )
+				);
+			const response = await post( 'login', {
+				auth_attempt_id: authAttemptId,
+				token: 'other-account-token',
+			} );
+			expect( response.status ).toBe( 400 );
+			expect( await readAuthToken() ).toBeNull();
+			expect(
+				wpcom.mock.calls.some( ( [ input ] ) =>
+					String( input ).startsWith( 'https://public-api.wordpress.com/' )
+				)
+			).toBe( false );
+		}
+	);
+
+	it( 'accepts each started sign-in once', async () => {
+		const attempt = await start();
+		vi.spyOn( globalThis, 'fetch' ).mockImplementation( ( input, init ) =>
+			String( input ).startsWith( 'https://public-api.wordpress.com/' )
+				? Promise.resolve(
+						new Response( JSON.stringify( { ID: 1, email: 'me@example.com', display_name: 'Me' } ) )
+				  )
+				: nativeFetch( input, init )
+		);
+		const body = { auth_attempt_id: attempt.authAttemptId, token: 'my-token' };
+		expect( ( await post( 'login', body ) ).status ).toBe( 200 );
+		expect( ( await post( 'login', { ...body, token: 'replayed-token' } ) ).status ).toBe( 400 );
+		expect( ( await readAuthToken() )?.accessToken ).toBe( 'my-token' );
 	} );
 } );

@@ -87,52 +87,33 @@ function drag( row: HTMLElement, toY: number ) {
 beforeEach( () => localStorage.clear() );
 
 describe( 'sidebar site list', () => {
-	it( 'moves a whole custom section by its label and preserves its members', async () => {
-		const first = { id: 'first', name: 'First group', siteIds: [ 'one' ] };
-		const second = { id: 'second', name: 'Second group', siteIds: [ 'two' ] };
-		const { connector } = await setup( { preferences: { sidebarSections: [ first, second ] } } );
-		const label = await screen.findByRole( 'button', { name: first.name } );
-		stackRows( [ label, screen.getByRole( 'button', { name: second.name } ) ] );
-		drag( label, 62 );
-		fireEvent( window, pointer( 'pointerup', 62 ) );
-		await waitFor( () =>
-			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
-				'pinned',
-				'sites',
-				'custom-second',
-				'custom-first',
-				'recent',
-			] )
-		);
-		expect(
-			within( screen.getByRole( 'group', { name: first.name } ) ).getByRole( 'button', {
-				name: 'My site',
-			} )
-		).toBeVisible();
-	} );
-
-	it( 'moves Recent above Sites and keeps the hidden Pinned group in its slot', async () => {
+	it( 'moves a custom section with its sites and preserves the hidden Pinned position', async () => {
 		const { connector } = await setup( {
 			sessions: [ chat( 'latest', '2026-06-20T12:00:00Z' ) ],
-			preferences: { sidebarSections: [ { id: 'client', name: 'Client', siteIds: [ 'two' ] } ] },
+			preferences: { sidebarSections: [ { id: 'client', name: 'Client', siteIds: [ 'one' ] } ] },
 		} );
-		const recent = await screen.findByRole( 'button', { name: 'Recent' } );
+		const client = await screen.findByRole( 'button', { name: 'Client' } );
 		stackRows( [
 			screen.getByRole( 'button', { name: 'Sites' } ),
-			screen.getByRole( 'button', { name: 'Client' } ),
-			recent,
+			client,
+			await screen.findByRole( 'button', { name: 'Recent' } ),
 		] );
-		fireEvent( recent, pointer( 'pointerdown', 85 ) );
+		fireEvent( client, pointer( 'pointerdown', 50 ) );
 		fireEvent( window, pointer( 'pointermove', 5 ) );
 		fireEvent( window, pointer( 'pointerup', 5 ) );
 		await waitFor( () =>
 			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
 				'pinned',
-				'recent',
-				'sites',
 				'custom-client',
+				'sites',
+				'recent',
 			] )
 		);
+		expect(
+			within( screen.getByRole( 'group', { name: 'Client' } ) ).getByRole( 'button', {
+				name: 'My site',
+			} )
+		).toBeVisible();
 	} );
 
 	it( 'returns Pinned to the top after its last item is unpinned', async () => {

@@ -92,7 +92,7 @@ it( 'places a newly created site without overwriting section edits made during c
 		sidebarSections: [ { id: 'client', name: 'Original name', siteIds: [ 'existing' ] } ],
 	} );
 	const placement = userPreferencesPatchSchema.parse( {
-		sidebarSectionChange: { type: 'moveSite', sectionId: 'client', siteId: 'new' },
+		sidebarSectionChange: { type: 'moveSites', sectionId: 'client', siteIds: [ 'new' ] },
 	} );
 
 	await writeUserPreferences(

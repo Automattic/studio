@@ -325,7 +325,9 @@ export function AddSiteDialog() {
 		if ( pin ) {
 			save( { sidebarPins: [ ...new Set( [ ...pins, sitePinKey( siteId ) ] ) ] } );
 		} else if ( sidebarSection && customSections ) {
-			save( { sidebarSectionChange: { type: 'moveSite', siteId, sectionId: sidebarSection } } );
+			save( {
+				sidebarSectionChange: { type: 'moveSites', siteIds: [ siteId ], sectionId: sidebarSection },
+			} );
 		}
 	};
 	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );

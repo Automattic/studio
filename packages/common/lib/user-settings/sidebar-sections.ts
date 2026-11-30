@@ -11,18 +11,15 @@ export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
 		type: z.literal( 'create' ),
 		sectionId: id,
 		name,
-		siteId: id.optional(),
 		siteIds: z.array( id ).optional(),
 	} ),
 	z.object( { type: z.literal( 'rename' ), sectionId: id, name } ),
 	z.object( { type: z.literal( 'delete' ), sectionId: id } ),
-	z.object( { type: z.literal( 'moveSite' ), siteId: id, sectionId: id.optional() } ),
 	z.object( {
 		type: z.literal( 'moveSites' ),
 		siteIds: z.array( id ).min( 1 ),
 		sectionId: id.optional(),
 	} ),
-	z.object( { type: z.literal( 'reorder' ), sectionIds: z.array( id ) } ),
 ] );
 
 export type SidebarSection = z.infer< typeof sidebarSectionsSchema >[ number ];
@@ -55,7 +52,7 @@ export function applySidebarSectionChange(
 			return placeSites(
 				[ ...sidebarSections, { id: change.sectionId, name: change.name, siteIds: [] } ],
 				sidebarPins,
-				change.siteIds ?? ( change.siteId ? [ change.siteId ] : [] ),
+				change.siteIds ?? [],
 				change.sectionId
 			);
 		case 'rename':
@@ -73,7 +70,6 @@ export function applySidebarSectionChange(
 				sidebarSections: sidebarSections.filter( ( section ) => section.id !== change.sectionId ),
 				sidebarPins,
 			};
-		case 'moveSite':
 		case 'moveSites':
 			if (
 				change.sectionId &&
@@ -81,25 +77,7 @@ export function applySidebarSectionChange(
 			) {
 				return { sidebarSections, sidebarPins };
 			}
-			return placeSites(
-				sidebarSections,
-				sidebarPins,
-				change.type === 'moveSite' ? [ change.siteId ] : change.siteIds,
-				change.sectionId
-			);
-		case 'reorder': {
-			const order = new Map(
-				change.sectionIds.map( ( sectionId, index ) => [ sectionId, index ] )
-			);
-			return {
-				sidebarSections: [ ...sidebarSections ].sort(
-					( a, b ) =>
-						( order.get( a.id ) ?? change.sectionIds.length ) -
-						( order.get( b.id ) ?? change.sectionIds.length )
-				),
-				sidebarPins,
-			};
-		}
+			return placeSites( sidebarSections, sidebarPins, change.siteIds, change.sectionId );
 	}
 }
 

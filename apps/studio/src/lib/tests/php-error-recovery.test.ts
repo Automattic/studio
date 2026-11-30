@@ -10,6 +10,7 @@ import {
 	isInErrorRecovery,
 	isPhpUserError,
 	isRecoveryTrigger,
+	mayBeRemovedFolder,
 	parsePhpError,
 	startErrorRecovery,
 	stopErrorRecovery,
@@ -173,6 +174,21 @@ describe( 'isRecoveryTrigger', () => {
 	} );
 } );
 
+describe( 'mayBeRemovedFolder', () => {
+	test( 'treats extensionless names and plugin and theme entries as possible folders', () => {
+		expect( mayBeRemovedFolder( 'wp-content/plugins/example/includes' ) ).toBe( true );
+		expect( mayBeRemovedFolder( 'wp-content\\plugins\\woocommerce.9.1.0' ) ).toBe( true );
+		expect( mayBeRemovedFolder( 'wp-content/themes/my-theme.v2' ) ).toBe( true );
+	} );
+
+	test( 'skips hidden files and files with an extension', () => {
+		expect( mayBeRemovedFolder( 'wp-content/plugins/example/.example.php.swp' ) ).toBe( false );
+		expect( mayBeRemovedFolder( 'wp-content/plugins/.DS_Store' ) ).toBe( false );
+		expect( mayBeRemovedFolder( 'wp-content/debug.log' ) ).toBe( false );
+		expect( mayBeRemovedFolder( 'wp-content/plugins/example/style.css' ) ).toBe( false );
+	} );
+} );
+
 const watchModes: { name: string; platform: NodeJS.Platform }[] = [
 	{ name: 'polling', platform: 'linux' },
 	...( process.platform === 'darwin' || process.platform === 'win32'
@@ -293,6 +309,39 @@ describe.each( watchModes )( 'watchPhpChanges ($name)', ( { name, platform } ) =
 			} );
 		} finally {
 			await watcher.close();
+		}
+	}, 30000 );
+
+	test( 'ignores removed files, then fires when a plugin folder is moved out of the site', async () => {
+		let changes = 0;
+		const outside = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-moved-' ) );
+		const watcher = await startWatching( () => changes++ );
+		try {
+			const plugin = nodePath.join( dir, 'wp-content', 'plugins', 'example' );
+			const removed = [
+				nodePath.join( plugin, '.a.php.swp' ),
+				nodePath.join( dir, 'wp-content', 'plugins', '.DS_Store' ),
+				nodePath.join( dir, 'wp-content', 'debug.log' ),
+			];
+			for ( const file of removed ) {
+				fs.writeFileSync( file, 'x' );
+			}
+			await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+			for ( const file of removed ) {
+				fs.unlinkSync( file );
+			}
+			fs.unlinkSync( nodePath.join( plugin, '1.js' ) );
+			await new Promise( ( resolve ) => setTimeout( resolve, 3000 ) );
+			expect( changes ).toBe( 0 );
+
+			fs.renameSync( plugin, nodePath.join( outside, 'example' ) );
+			await vi.waitFor( () => expect( changes ).toBeGreaterThan( 0 ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+		} finally {
+			await watcher.close();
+			fs.rmSync( outside, { recursive: true, force: true } );
 		}
 	}, 30000 );
 

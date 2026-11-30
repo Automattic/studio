@@ -68,6 +68,31 @@ export function isRecoveryTrigger( relativePath: string ): boolean {
 	);
 }
 
+const PLUGIN_AND_THEME_FOLDERS = new Set( [
+	'wp-content/plugins',
+	'wp-content/themes',
+	'wp-content/mu-plugins',
+] );
+
+/**
+ * Whether a path that no longer exists, given relative to the site root, may have been a folder.
+ * A native watcher reports only the folder when it is removed or moved away, but it reports a
+ * removed file the same way, and editors and Finder remove temporary and hidden files all the time.
+ */
+export function mayBeRemovedFolder( relativePath: string ): boolean {
+	const segments = relativePath
+		.split( /[\\/]+/ )
+		.filter( ( segment ) => segment && segment !== '.' );
+	const name = segments.pop();
+	if ( ! name || name.startsWith( '.' ) ) {
+		return false;
+	}
+	// Plugin and theme folders are often named after a version, such as `woocommerce.9.1.0`.
+	return (
+		PLUGIN_AND_THEME_FOLDERS.has( segments.join( '/' ).toLowerCase() ) || ! nodePath.extname( name )
+	);
+}
+
 async function findLinkedFolders( root: string ): Promise< string[] > {
 	const linked: string[] = [];
 	for ( const parent of LINKED_FOLDER_PARENTS ) {
@@ -122,7 +147,7 @@ async function watchPhpNative( root: string, onChange: () => void ): Promise< Ph
 			// reported as the folder alone, with no event for the PHP files in it.
 			fs.promises.stat( nodePath.join( target, filename.toString() ) ).then(
 				( stats ) => stats.isDirectory() && onChange(),
-				() => onChange()
+				() => mayBeRemovedFolder( relativePath ) && onChange()
 			);
 		} );
 		watcher.on( 'error', ( error ) => {

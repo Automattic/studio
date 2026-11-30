@@ -9,6 +9,7 @@
  * data or rank tracking. Focus on structural fixes the user can apply.
  */
 
+import { sitePageUrl } from '@studio/agent/node/page-urls';
 import { fetchText, openPage, pageStatus } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------
@@ -329,7 +330,7 @@ const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
 
 export async function auditSeo( siteUrl: string, urlPath = '/' ): Promise< SeoAuditResult > {
 	const origin = siteUrl.replace( /\/+$/, '' );
-	const targetUrl = `${ origin }${ urlPath }`;
+	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
 		const page = await openPage(

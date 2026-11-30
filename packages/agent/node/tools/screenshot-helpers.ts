@@ -125,6 +125,7 @@ export async function captureScreenshotBuffer(
 		offset?: number;
 		colorScheme?: ScreenshotColorScheme;
 		forModel?: boolean;
+		allowUrl?: ( url: string ) => boolean;
 	}
 ): Promise< ScreenshotCapture > {
 	const format = options.format ?? 'png';
@@ -132,6 +133,7 @@ export async function captureScreenshotBuffer(
 		viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
 		...screenshotPageOptions( options.colorScheme ),
+		allowUrl: options.allowUrl,
 	} );
 
 	try {

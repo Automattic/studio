@@ -1,5 +1,6 @@
 import { Type } from 'typebox';
 import { annotateInBrowser } from '@studio/agent/node/inspector/inspector-inject';
+import { checkPageUrl } from '@studio/agent/node/page-urls';
 import { formatVisualAnnotationsPrompt } from '@studio/agent/protocol/visual-annotations';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
@@ -22,6 +23,7 @@ export const openAnnotationBrowserTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
+			await checkPageUrl( args.url, context.host );
 			context.onProgress( `Opening annotation browser at ${ args.url }…` );
 			const notes = await annotateInBrowser( args.url, ( args.timeoutMinutes ?? 30 ) * 60 * 1000 );
 			if ( ! notes ) {

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
+import { checkPageUrl, sitePageUrl } from '@studio/agent/node/page-urls';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	captureScreenshotBuffer,
@@ -52,13 +53,6 @@ function getCaptureListLabel(
 	targets: Array< { viewportType: ScreenshotViewportType; colorScheme?: ScreenshotColorScheme } >
 ): string {
 	return targets.map( getCaptureLabel ).join( ', ' );
-}
-
-// One leading slash, whether or not the site URL already ends with one.
-function sitePageUrl( siteUrl: string, path?: string ): string {
-	const base = siteUrl.replace( /\/+$/, '' );
-	const relative = ( path ?? '' ).trim().replace( /^\/+/, '' );
-	return `${ base }/${ relative }`;
 }
 
 const TEXT_ONLY_NOTE =
@@ -142,6 +136,7 @@ export function createTakeScreenshotTool( {
 					const site = await context.host.sites.resolve( nameOrPath );
 					url = sitePageUrl( site.url, args.path );
 				}
+				const allowUrl = await checkPageUrl( url, context.host );
 				const themeDirectory = args.themeScreenshot && path.resolve( args.themeScreenshot );
 				if ( themeDirectory && ! themeDirectory.startsWith( context.host.sitesRoot + path.sep ) ) {
 					throw new Error(
@@ -166,6 +161,7 @@ export function createTakeScreenshotTool( {
 							offset: args.offset,
 							colorScheme,
 							forModel: visionEnabled,
+							allowUrl,
 						} );
 						const screenshotFile = await saveScreenshotFile( context.host, capture.buffer, {
 							viewportType,

@@ -8,6 +8,7 @@
 import { randomUUID } from 'crypto';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
 import { launchChromiumWithInstall } from '@studio/agent/node/browser-utils';
+import { parseWebUrl } from '@studio/agent/node/page-urls';
 import {
 	getStudioChatImageDecodedBytes,
 	isStudioChatImageMimeType,
@@ -312,6 +313,7 @@ export async function annotateInBrowser(
 }
 
 async function launch( siteUrl: string ): Promise< void > {
+	parseWebUrl( siteUrl );
 	const browser = await launchChromiumWithInstall(
 		{
 			headless: false,

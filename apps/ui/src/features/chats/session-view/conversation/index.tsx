@@ -1,3 +1,5 @@
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { BranchMarker } from './branch-marker';
 import {
 	getLocalMediaPath,
 	getMediaAltText,
@@ -150,6 +152,10 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
+	onBranch,
+	onOpenBranch,
+	branchTitle,
+	revealMessage,
 	onReply,
 	onOpenReply,
 }: {
@@ -163,6 +169,10 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion: string | null;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	onBranch?: ( entryId: string ) => void;
+	onOpenBranch?: ( sessionId: string ) => void;
+	branchTitle?: string;
+	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
@@ -175,6 +185,18 @@ export const Conversation = memo( function Conversation( {
 	);
 	const progressMessage = useMemo( () => getProgressMessage( entries ), [ entries ] );
 
+	const lastAgentItem = [ ...items ]
+		.reverse()
+		.find( ( item ) => getSender( item ) === 'assistant' );
+	const latestResponse =
+		lastAgentItem?.kind === 'activity' && lastAgentItem.status !== 'running'
+			? lastAgentItem.items.at( -1 )
+			: lastAgentItem;
+	const visibleActionsKey =
+		latestResponse?.kind === 'assistant-text' && ! latestResponse.streaming
+			? latestResponse.key
+			: undefined;
+
 	const renderItems = ( rows: TranscriptItem[], visibleRows = rows ): ReactNode =>
 		rows.map( ( item ) => {
 			const index = visibleRows.indexOf( item );
@@ -183,6 +205,15 @@ export const Conversation = memo( function Conversation( {
 				joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
 			};
 			switch ( item.kind ) {
+				case 'branch-origin':
+					return (
+						<BranchMarker
+							key={ item.key }
+							title={ branchTitle }
+							href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
+							onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
+						/>
+					);
 				case 'user-text':
 					return (
 						<UserTurn
@@ -211,7 +242,18 @@ export const Conversation = memo( function Conversation( {
 				case 'assistant-text':
 					return (
 						<AssistantText
+							actionsVisible={ item.key === visibleActionsKey }
+							showActions={ visibleRows[ index + 1 ]?.kind !== 'assistant-text' }
 							entryId={ item.entryId }
+							onBranch={
+								item.entryId &&
+								onBranch &&
+								item.copyText &&
+								! item.streaming &&
+								getCompletedTurnBoundary( entries, item.entryId )
+									? () => onBranch( item.entryId! )
+									: undefined
+							}
 							onReply={
 								item.entryId && onReply && item.copyText && ! item.streaming
 									? () => onReply( item.entryId!, item.messageText )
@@ -255,6 +297,7 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
+							revealMessage={ revealMessage }
 							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (

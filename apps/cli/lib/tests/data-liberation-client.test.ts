@@ -64,6 +64,26 @@ describe( 'liberateWebsite', () => {
 		expect( progress[ 0 ] ).toBe( 'Data Liberation 9.9.9' );
 	} );
 
+	it( 'downloads the queued media into the capture after the export', async () => {
+		const outputBase = tempRoot();
+		const progress: string[] = [];
+		const runMediaQueue = vi.fn( async ( outputDir: string ) => {
+			expect( fs.existsSync( path.join( outputDir, 'website' ) ) ).toBe( true );
+			return { total: 2, done: 1, failed: 1, pending: 0 };
+		} );
+
+		await liberateWebsite( 'https://example.com/', outputBase, {
+			loadEngine: async () => engine( { runMediaQueue } ),
+			onProgress: ( message ) => progress.push( message ),
+		} );
+
+		expect( runMediaQueue ).toHaveBeenCalledWith(
+			path.join( outputBase, 'example.com' ),
+			expect.anything()
+		);
+		expect( progress ).toContain( '[liberate] media: 1/2 downloaded, 1 failed, 0 pending' );
+	} );
+
 	it( 'builds the command that compares a site against the original', async () => {
 		const outputBase = tempRoot();
 		const { compareCommand: build } = await liberateWebsite( 'https://example.com/', outputBase, {

@@ -21,18 +21,26 @@ import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 import type { Command, CommandGroup } from '@studio/ds';
 import type { ComponentType } from 'react';
 
-const COMMAND_ICONS: Partial< Record< string, ComponentType< { className?: string } > > > = {
+type IconMap = Partial< Record< string, ComponentType< { className?: string } > > >;
+
+const SKILL_ICONS = new Map(
+	Object.entries( {
+		annotate: AnnotateIcon,
+		taxonomist: TagIcon,
+		'need-for-speed': GaugeIcon,
+		'rank-me-up': TrendingUpIcon,
+		liberate: UnlockIcon,
+		'curate-admin': LayoutDashboardIcon,
+		'create-skill': SkillsIcon,
+		feedback: MessageSquareTextIcon,
+	} )
+);
+
+const COMMAND_ICONS: IconMap = {
 	'add-files': PaperclipIcon,
 	start: PlayIcon,
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
-	taxonomist: TagIcon,
-	'need-for-speed': GaugeIcon,
-	'rank-me-up': TrendingUpIcon,
-	liberate: UnlockIcon,
-	'curate-admin': LayoutDashboardIcon,
-	'create-skill': SkillsIcon,
-	feedback: MessageSquareTextIcon,
 	'auto-start': PlayIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
@@ -40,6 +48,10 @@ const COMMAND_ICONS: Partial< Record< string, ComponentType< { className?: strin
 	local: PlayIcon,
 	new: SquarePenIcon,
 };
+
+export function getSkillIcon( name: string ) {
+	return SKILL_ICONS.get( name ) ?? SkillsIcon;
+}
 
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
@@ -137,7 +149,6 @@ export function getCommandGroups( {
 	addOpen,
 	commands,
 	skills,
-	userSkills = [],
 	matches,
 	searching = false,
 	isDisabled,
@@ -145,8 +156,6 @@ export function getCommandGroups( {
 	addOpen: boolean;
 	commands: SkillSlashCommand[];
 	skills: SkillSlashCommand[];
-	// The ones among `skills` that are the user's own.
-	userSkills?: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
 	isDisabled: ( name: string ) => boolean;
@@ -154,12 +163,13 @@ export function getCommandGroups( {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
 	const toCommand = ( command: SkillSlashCommand ): Command => {
-		const userSkill = userSkills.find( ( skill ) => skill === command );
 		return {
 			value: command.name,
 			label: command.displayName ?? command.name,
 			description: command.description,
-			icon: userSkill ? SkillsIcon : COMMAND_ICONS[ command.name ] ?? SparklesIcon,
+			icon: isSkill( command )
+				? getSkillIcon( command.name )
+				: COMMAND_ICONS[ command.name ] ?? SparklesIcon,
 			disabled: isDisabled( command.name ),
 		};
 	};
@@ -191,7 +201,7 @@ export function applyCommandToDraft(
 ): { text: string; cursor: number } | null {
 	const before = value.slice( 0, selectionStart );
 	const after = value.slice( selectionEnd );
-	const fragment = /(?:^|\s)(\/[\w-]*)$/.exec( before );
+	const fragment = /(?:^|\s)([/$][\w-]*)$/.exec( before );
 	const prefix = fragment ? before.slice( 0, -fragment[ 1 ].length ) : before;
 	if ( isSkill ) {
 		const command = `${ prefix && ! /\s$/.test( prefix ) ? ' ' : '' }/${ name }${

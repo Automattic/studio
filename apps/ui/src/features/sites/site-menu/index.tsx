@@ -8,6 +8,7 @@ import {
 	ChatIcon,
 	ChatOffIcon,
 	GlobeIcon,
+	SettingsIcon,
 	SquarePenIcon,
 	PinIcon,
 	PlusIcon,
@@ -172,16 +173,18 @@ export type SiteActions = ReturnType< typeof useSiteActions >;
 export function SiteMenuItems( {
 	actions,
 	current = false,
-	showChatActions = true,
+	inSidebar = false,
 	closeMenu,
 }: {
 	actions: SiteActions;
 	// The menu of the current site, which ⌥⌘S starts or stops.
 	current?: boolean;
-	showChatActions?: boolean;
+	inSidebar?: boolean;
 	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
+	const { capabilities } = useConnector();
+	const openSettings = useOpenSettings();
 	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
@@ -215,7 +218,7 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			{ showChatActions && providerConnected ? (
+			{ ! inSidebar && providerConnected ? (
 				<>
 					<Menu.Item onClick={ actions.newChat }>
 						<SquarePenIcon />
@@ -318,6 +321,15 @@ export function SiteMenuItems( {
 							{ databaseReason }
 						</p>
 					) }
+					{ capabilities.localMachine && (
+						<>
+							<Menu.Separator />
+							<Menu.Item onClick={ () => openSettings( 'general', undefined, 'code-editor' ) }>
+								<SettingsIcon />
+								{ __( 'Change defaults…' ) }
+							</Menu.Item>
+						</>
+					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
 			<Menu.Item disabled={ admin.disabled } onClick={ admin.open }>
@@ -343,7 +355,7 @@ export function SiteMenuItems( {
 			</Menu.Item>
 			<Menu.Separator />
 			<SiteShareMenuItem site={ site } disabled={ busy } />
-			<SitePublishMenu site={ site } />
+			{ ! inSidebar && <SitePublishMenu site={ site } /> }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>
 					<ExportIcon />

@@ -269,8 +269,8 @@ export function PreviewTabs( {
 												<span className={ styles.title }>{ getTabTitle( tab, siteName ) }</span>
 											</TabsTrigger>
 											<IconButton
-												variant="ghost"
-												size="icon-2xs"
+												variant="muted-ghost"
+												size="icon-inset"
 												className={ styles.close }
 												data-tab-close
 												icon={ <XIcon width={ 12 } height={ 12 } /> }

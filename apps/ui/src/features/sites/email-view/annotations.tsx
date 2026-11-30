@@ -1,3 +1,4 @@
+import { transformAnchor } from '@studio/agent/protocol/inspector/page-script';
 import {
 	useEffect,
 	useEffectEvent,
@@ -57,6 +58,7 @@ function pointOn( box: Box, point: VisualAnnotationTarget[ 'point' ] ): Annotati
 	return {
 		left: box.left + box.width * ( point?.x ?? 1 ),
 		top: box.top + box.height * ( point?.y ?? 0 ),
+		rect: box,
 	};
 }
 
@@ -131,7 +133,7 @@ function anchorFor( note: VisualAnnotation, root: HTMLElement | null ): Annotati
 		}
 		const offset = frame.getBoundingClientRect();
 		const anchor = pointOn( element.getBoundingClientRect(), note.point );
-		return { left: anchor.left + offset.left, top: anchor.top + offset.top };
+		return transformAnchor( anchor, offset );
 	}
 	const element = root.querySelector( `[${ PARAGRAPH_ATTRIBUTE }="${ note.email.paragraph }"]` );
 	return element ? pointOn( element.getBoundingClientRect(), note.point ) : null;
@@ -228,13 +230,14 @@ export function useEmailAnnotations( {
 		event.preventDefault();
 		event.stopPropagation();
 		const paragraph = Number( element.getAttribute( PARAGRAPH_ATTRIBUTE ) );
+		const box = element.getBoundingClientRect();
 		pick(
 			{
 				email: { id: email.id, subject: email.subject, part: 'text', paragraph },
 				nearbyText: ( element.textContent ?? '' ).replace( /\s+/g, ' ' ).trim().slice( 0, 200 ),
-				point: pointIn( element.getBoundingClientRect(), event.clientX, event.clientY ),
+				point: pointIn( box, event.clientX, event.clientY ),
 			},
-			{ left: event.clientX, top: event.clientY },
+			{ left: event.clientX, top: event.clientY, rect: box },
 			`text:${ paragraph }`
 		);
 	};
@@ -253,7 +256,10 @@ export function useEmailAnnotations( {
 			const offset = rootRef.current?.querySelector( 'iframe' )?.getBoundingClientRect();
 			pick(
 				{ ...described, email: { id: email.id, subject: email.subject, part: 'html' } },
-				{ left: anchor.left + ( offset?.left ?? 0 ), top: anchor.top + ( offset?.top ?? 0 ) },
+				transformAnchor(
+					{ ...anchor, rect: element.getBoundingClientRect() },
+					offset ?? { left: 0, top: 0 }
+				),
 				`html:${ described.selector }`
 			);
 		},

@@ -60,10 +60,12 @@
 			:has( [data-slot='spinner'] ),
 			[data-disabled-appearance]
 		) {
-		--button-background: color-mix( in srgb, var( --primary ) 50%, transparent );
+		--muted: inherit;
+		--surface: var( --muted );
+		--button-background: var( --surface );
 
 		opacity: 1;
-		color: color-mix( in srgb, var( --primary-foreground ) 50%, transparent );
+		color: var( --muted-foreground );
 	}
 
 	.button:is( :disabled, [data-disabled] ):is(
@@ -356,7 +358,6 @@
 	/* Sizes. */
 	.button[data-size='sm'] {
 		height: var( --button-control-size, var( --control-size-sm ) );
-		--radius-button: var( --radius-md );
 	}
 
 	.button[data-size='composer-notice'] {
@@ -371,7 +372,6 @@
 
 		gap: var( --space-1_5 );
 		height: var( --button-control-size, var( --control-size-xs ) );
-		--radius-button: var( --radius-sm );
 	}
 
 	.button[data-size='2xs'] svg:not( [data-size] ) {
@@ -443,20 +443,14 @@
 
 	.button[data-size='icon-sm'] {
 		--button-size: var( --button-control-size, var( --control-size-sm ) );
-
-		--radius-button: var( --radius-md );
 	}
 
 	.button[data-size='icon-xs'] {
 		--button-size: var( --button-control-size, var( --control-size-xs ) );
-
-		--radius-button: var( --radius-sm );
 	}
 
 	.button[data-size='icon-2xs'] {
 		--button-size: var( --button-control-size, var( --control-size-2xs ) );
-
-		--radius-button: var( --radius-md );
 	}
 
 	.button[data-size='icon-inset'] {
@@ -466,8 +460,6 @@
 
 	.button[data-size='icon-inline'] {
 		--button-size: 18px;
-
-		--radius-button: var( --radius-sm );
 	}
 
 	.button[data-size='icon-inline'] svg:not( [data-size] ) {

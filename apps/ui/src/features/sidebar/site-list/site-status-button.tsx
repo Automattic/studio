@@ -25,6 +25,7 @@ export function SiteStatusButton( {
 	isStopping: boolean;
 } ) {
 	const [ menuOpen, setMenuOpen ] = useState( false );
+	const [ suppressCancelHover, setSuppressCancelHover ] = useState( false );
 	const { site } = actions;
 	const {
 		activity,
@@ -72,11 +73,7 @@ export function SiteStatusButton( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems
-						closeMenu={ () => setMenuOpen( false ) }
-						actions={ actions }
-						showChatActions={ false }
-					/>
+					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } inSidebar />
 				</Menu.Popup>
 			</Menu.Root>
 		);
@@ -95,7 +92,14 @@ export function SiteStatusButton( {
 						disabled={ disabled }
 						focusableWhenDisabled
 						data-state={ visuallyStopped ? 'stopped' : status }
-						onClick={ canStopStart ? () => actions.stop( [ site ] ) : actions.toggleRunning }
+						data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }
+						onPointerLeave={ () => setSuppressCancelHover( false ) }
+						onBlur={ () => setSuppressCancelHover( false ) }
+						onClick={ () => {
+							setSuppressCancelHover( ! visualRunning && ! visualBusy );
+							if ( canStopStart ) actions.stop( [ site ] );
+							else actions.toggleRunning();
+						} }
 					>
 						{ visualBusy ? (
 							<>
@@ -108,7 +112,7 @@ export function SiteStatusButton( {
 						) : visualRunning ? (
 							<SquareIcon />
 						) : (
-							<PlayIcon />
+							<PlayIcon size={ 14 } />
 						) }
 					</Button>
 				}

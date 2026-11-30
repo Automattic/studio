@@ -36,14 +36,10 @@ import {
 import styles from './style.module.css';
 import { ANNOTATION_SHAKE_MS, useAnnotationFeedback } from './use-annotation-feedback';
 import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
+import type { InspectorAnchor } from '@studio/agent/protocol/inspector/page-script';
 import type { CSSProperties } from 'react';
 
-export interface AnnotationAnchor {
-	left: number;
-	top: number;
-	// The annotated target's box, in the same coordinates as the point.
-	rect?: { left: number; top: number; width: number; height: number };
-}
+export type AnnotationAnchor = InspectorAnchor;
 
 export function isSameAnnotationAnchor( a: AnnotationAnchor | null, b: AnnotationAnchor | null ) {
 	if ( ! a || ! b ) return a === b;
@@ -57,25 +53,10 @@ export function isSameAnnotationAnchor( a: AnnotationAnchor | null, b: Annotatio
 	);
 }
 
-// Moves an anchor and its target box by the same offset.
-export function offsetAnnotationAnchor(
-	anchor: AnnotationAnchor,
-	offset: { left: number; top: number }
-): AnnotationAnchor {
-	const { rect } = anchor;
-	return {
-		left: anchor.left - offset.left,
-		top: anchor.top - offset.top,
-		...( rect && {
-			rect: { ...rect, left: rect.left - offset.left, top: rect.top - offset.top },
-		} ),
-	};
-}
-
 interface EditorPosition {
 	left: number;
 	top: number;
-	maxHeight?: number;
+	maxHeight: number;
 }
 
 interface Size {
@@ -118,11 +99,10 @@ function placeByMarker( anchor: AnnotationAnchor, editor: Size, container: Size 
 }
 
 /**
- * Places the editor so it doesn't cover the annotated target: past the target's
- * nearest top or bottom edge, or its nearest side when neither fits on screen.
- * Falls back to the spot by the marker when the target is unknown, nothing
- * fits, or clearing the target would move the editor more than
- * MAX_TARGET_SHIFT away from that spot.
+ * Places the editor just outside the annotated target: past its top or bottom
+ * edge, else beside it, trying the edge nearest the marker first. A spot must
+ * fit on screen and sit within MAX_TARGET_SHIFT of the spot by the marker,
+ * which is where the editor stays when no spot does.
  */
 export function placeAnnotationEditor(
 	anchor: AnnotationAnchor,
@@ -132,49 +112,38 @@ export function placeAnnotationEditor(
 	const byMarker = placeByMarker( anchor, editor, container );
 	const { rect } = anchor;
 	if ( ! rect ) return byMarker;
-	const fitsX = ( left: number ) => left >= EDGE && left + editor.width <= container.width - EDGE;
-	const fitsY = ( top: number ) => top >= EDGE && top + editor.height <= container.height - EDGE;
-	const clampX = ( left: number ) =>
-		Math.max( EDGE, Math.min( left, container.width - editor.width - EDGE ) );
-	const clampY = ( top: number ) =>
-		Math.max( EDGE, Math.min( top, container.height - editor.height - EDGE ) );
-	const nearest = < T, >( first: T, second: T, firstCloser: boolean ) =>
-		firstCloser ? [ first, second ] : [ second, first ];
-
-	const aboveTop = rect.top - TARGET_GAP - editor.height;
-	const belowTop = rect.top + rect.height + TARGET_GAP;
-	const vertical = nearest(
-		{ top: aboveTop, maxHeight: rect.top - TARGET_GAP - EDGE },
-		{ top: belowTop, maxHeight: container.height - EDGE - belowTop },
-		anchor.top - rect.top <= rect.top + rect.height - anchor.top
-	)
-		.filter( ( { top } ) => fitsY( top ) )
-		.map( ( { top, maxHeight } ) => ( { left: byMarker.left, top, maxHeight } ) );
-
-	const leftLeft = rect.left - TARGET_GAP - editor.width;
-	const rightLeft = rect.left + rect.width + TARGET_GAP;
-	const top = clampY( byMarker.top );
-	const horizontal = nearest(
-		leftLeft,
-		rightLeft,
-		anchor.left - rect.left <= rect.left + rect.width - anchor.left
-	)
-		.filter( fitsX )
-		.map( ( left ) => ( {
-			left: clampX( left ),
-			top,
-			maxHeight: container.height - EDGE - top,
-		} ) );
-
-	const outside = vertical[ 0 ] ?? horizontal[ 0 ];
-	if (
-		! outside ||
-		Math.hypot( outside.left - byMarker.left, outside.top - byMarker.top ) > MAX_TARGET_SHIFT
-	) {
-		return byMarker;
-	}
-	return outside;
+	const bottom = rect.top + rect.height;
+	const right = rect.left + rect.width;
+	const usable = ( spot: EditorPosition ) =>
+		spot.left >= EDGE &&
+		spot.left + editor.width <= container.width - EDGE &&
+		editor.height <= spot.maxHeight &&
+		Math.hypot( spot.left - byMarker.left, spot.top - byMarker.top ) <= MAX_TARGET_SHIFT;
+	const nearest = ( before: EditorPosition, after: EditorPosition, beforeIsNearer: boolean ) =>
+		( beforeIsNearer ? [ before, after ] : [ after, before ] ).find( usable );
+	return (
+		nearest(
+			{
+				...byMarker,
+				top: rect.top - TARGET_GAP - editor.height,
+				maxHeight: rect.top - TARGET_GAP - EDGE,
+			},
+			{
+				...byMarker,
+				top: bottom + TARGET_GAP,
+				maxHeight: container.height - EDGE - bottom - TARGET_GAP,
+			},
+			anchor.top - rect.top <= bottom - anchor.top
+		) ??
+		nearest(
+			{ ...byMarker, left: rect.left - TARGET_GAP - editor.width },
+			{ ...byMarker, left: right + TARGET_GAP },
+			anchor.left - rect.left <= right - anchor.left
+		) ??
+		byMarker
+	);
 }
+
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
@@ -238,7 +207,7 @@ function NoteEditor( {
 	useEffect( () => {
 		if ( feedback === 'shake' ) editorRef.current?.querySelector( 'textarea' )?.focus();
 	}, [ feedback, blockedNavigation ] );
-	const [ position, setPosition ] = useState< EditorPosition >( {
+	const [ position, setPosition ] = useState< { left: number; top: number; maxHeight?: number } >( {
 		left: EDGE,
 		top: EDGE,
 	} );

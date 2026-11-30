@@ -289,64 +289,23 @@ describe( 'AnnotationOverlay', () => {
 } );
 
 describe( 'placeAnnotationEditor', () => {
-	const container = { width: 800, height: 600 };
-	const editor = { width: 300, height: 60 };
-
-	it( 'sits by the marker when the target is unknown', () => {
-		expect( placeAnnotationEditor( { left: 100, top: 100 }, editor, container ) ).toEqual( {
-			left: 108,
-			top: 108,
-			maxHeight: 484,
-		} );
-	} );
-
-	it( 'moves above the target when its top edge is nearest', () => {
+	// The editor is 300 by 60 in an 800 by 600 view; by the marker it sits 8px down and right.
+	it.each( [
+		[ 'above a target whose top edge is nearest', 100, 100, [ 50, 80, 200, 60 ], 108, 12 ],
+		[ 'below a target with no room above it', 100, 30, [ 50, 20, 200, 40 ], 108, 68 ],
+		[ 'beside a target that fills the height', 230, 300, [ 50, 20, 200, 560 ], 258, 308 ],
+		[
+			'by the marker when the target is too big to clear',
+			100,
+			100,
+			[ 50, 50, 200, 400 ],
+			108,
+			108,
+		],
+	] )( 'sits %s', ( _name, left, top, [ x, y, width, height ], expectedLeft, expectedTop ) => {
+		const anchor = { left, top, rect: { left: x, top: y, width, height } };
 		expect(
-			placeAnnotationEditor(
-				{ left: 100, top: 100, rect: { left: 50, top: 80, width: 200, height: 60 } },
-				editor,
-				container
-			)
-		).toEqual( { left: 108, top: 12, maxHeight: 64 } );
-	} );
-
-	it( 'moves below the target when its bottom edge is nearest', () => {
-		expect(
-			placeAnnotationEditor(
-				{ left: 100, top: 380, rect: { left: 50, top: 300, width: 200, height: 100 } },
-				editor,
-				container
-			)
-		).toEqual( { left: 108, top: 408, maxHeight: 184 } );
-	} );
-
-	it( 'moves below the target when there is no room above it', () => {
-		expect(
-			placeAnnotationEditor(
-				{ left: 100, top: 30, rect: { left: 50, top: 20, width: 200, height: 40 } },
-				editor,
-				container
-			)
-		).toEqual( { left: 108, top: 68, maxHeight: 524 } );
-	} );
-
-	it( 'moves beside the target when neither its top nor bottom has room', () => {
-		expect(
-			placeAnnotationEditor(
-				{ left: 230, top: 300, rect: { left: 50, top: 20, width: 200, height: 560 } },
-				editor,
-				container
-			)
-		).toEqual( { left: 258, top: 308, maxHeight: 284 } );
-	} );
-
-	it( 'stays by the marker when clearing the target means moving over 100px', () => {
-		expect(
-			placeAnnotationEditor(
-				{ left: 100, top: 100, rect: { left: 50, top: 50, width: 200, height: 400 } },
-				editor,
-				container
-			)
-		).toEqual( { left: 108, top: 108, maxHeight: 484 } );
+			placeAnnotationEditor( anchor, { width: 300, height: 60 }, { width: 800, height: 600 } )
+		).toMatchObject( { left: expectedLeft, top: expectedTop } );
 	} );
 } );

@@ -1,5 +1,6 @@
 import {
 	INSPECTOR_PAGE_SCRIPT,
+	transformAnchor,
 	parseInspectorMessage,
 	type InspectorEvent,
 } from '@studio/agent/protocol/inspector/page-script';
@@ -262,21 +263,10 @@ export function WebviewSurface( {
 			if ( ! parsed ) return;
 			if ( 'anchor' in parsed && parsed.anchor ) {
 				const box = webview.getBoundingClientRect();
-				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
-				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
-				const { rect } = parsed.anchor;
-				parsed.anchor = {
-					left: box.left + parsed.anchor.left * scaleX,
-					top: box.top + parsed.anchor.top * scaleY,
-					...( rect && {
-						rect: {
-							left: box.left + rect.left * scaleX,
-							top: box.top + rect.top * scaleY,
-							width: rect.width * scaleX,
-							height: rect.height * scaleY,
-						},
-					} ),
-				};
+				parsed.anchor = transformAnchor( parsed.anchor, box, {
+					x: webview.clientWidth ? box.width / webview.clientWidth : 1,
+					y: webview.clientHeight ? box.height / webview.clientHeight : 1,
+				} );
 			}
 			onInspectorEventRef.current?.( parsed );
 		};

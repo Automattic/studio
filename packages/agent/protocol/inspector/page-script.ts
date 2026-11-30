@@ -304,7 +304,8 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			return false;
 		}
 	}
-	function markerAnchor(point) {
+	// The target's box rides along so the host can keep its editor off it.
+	function markerAnchor(point, r) {
 		const width = Math.min(innerWidth, document.documentElement.clientWidth || innerWidth);
 		const height = Math.min(innerHeight, document.documentElement.clientHeight || innerHeight);
 		if (point.left < 0 || point.left > width || point.top < 0 || point.top > height) return null;
@@ -313,11 +314,8 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 		return {
 			left: Math.max(insetX, Math.min(point.left, width - insetX)),
 			top: Math.max(insetY, Math.min(point.top, height - insetY)),
+			rect: { left: r.left, top: r.top, width: r.width, height: r.height },
 		};
-	}
-	// The note's target box rides along so the host can keep its editor off it.
-	function withRect(p, r) {
-		return p && { left: p.left, top: p.top, rect: { left: r.left, top: r.top, width: r.width, height: r.height } };
 	}
 	function anchor(note) {
 		const el = resolve(note);
@@ -329,10 +327,10 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 					width: note.documentRect.width,
 					height: note.documentRect.height,
 			  };
-		return withRect(markerAnchor({
+		return markerAnchor({
 			left: r.left + r.width * (note.point ? note.point.x : 1),
 			top: r.top + r.height * (note.point ? note.point.y : 0),
-		}), r);
+		}, r);
 	}
 	function render() {
 		frame = 0;
@@ -590,7 +588,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			if (done.rect.width >= 2 && done.rect.height >= 2) emit({ type: 'selection', selection: selection(done.rect) });
 		} else if (done.element instanceof Element && done.element.isConnected) {
 			selected = hovered = done.element;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: withRect(markerAnchor({ left: e.clientX, top: e.clientY }), selected.getBoundingClientRect()) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect()) });
 		}
 		schedule();
 	}, { capture: true, signal: abort.signal });
@@ -645,7 +643,7 @@ export const INSPECTOR_PAGE_SCRIPT = String.raw`
 			if (!(e.target instanceof Element)) return;
 			selected = e.target;
 			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: withRect(markerAnchor({ left: e.clientX, top: e.clientY }), selected.getBoundingClientRect()) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect()) });
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -715,14 +713,28 @@ interface Point {
 	top: number;
 }
 
-interface Rect extends Point {
-	width: number;
-	height: number;
-}
-
 // A marker point, plus the box of the target it marks when known.
 export interface InspectorAnchor extends Point {
-	rect?: Rect;
+	rect?: Point & { width: number; height: number };
+}
+
+// Scales an anchor and its target box, then moves them by `offset`.
+export function transformAnchor(
+	anchor: InspectorAnchor,
+	offset: Point,
+	scale = { x: 1, y: 1 }
+): InspectorAnchor {
+	const move = ( point: Point ) => ( {
+		left: point.left * scale.x + offset.left,
+		top: point.top * scale.y + offset.top,
+	} );
+	const { rect } = anchor;
+	return {
+		...move( anchor ),
+		...( rect && {
+			rect: { ...move( rect ), width: rect.width * scale.x, height: rect.height * scale.y },
+		} ),
+	};
 }
 
 export type InspectorEvent =
@@ -755,13 +767,9 @@ function box( value: unknown ) {
 }
 
 function point( value: unknown, offset: Point ): InspectorAnchor | null {
-	if ( ! isData( value ) || ! isNumber( value.left ) || ! isNumber( value.top ) ) return null;
-	const anchor: InspectorAnchor = { left: value.left + offset.left, top: value.top + offset.top };
-	const rect = box( value.rect );
-	if ( rect ) {
-		anchor.rect = { ...rect, left: rect.left + offset.left, top: rect.top + offset.top };
-	}
-	return anchor;
+	return isData( value ) && isNumber( value.left ) && isNumber( value.top )
+		? transformAnchor( { left: value.left, top: value.top, rect: box( value.rect ) }, offset )
+		: null;
 }
 
 // The page can log anything, and a picked target ends up in the agent's

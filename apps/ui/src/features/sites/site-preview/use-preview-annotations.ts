@@ -1,3 +1,4 @@
+import { transformAnchor } from '@studio/agent/protocol/inspector/page-script';
 import { useCallback, useEffect, useState, type RefObject } from 'react';
 import {
 	type AnnotationAnchor,
@@ -6,7 +7,6 @@ import {
 	escapeAnnotations,
 	getSiteAnnotations,
 	isSameAnnotationAnchor,
-	offsetAnnotationAnchor,
 	pickAnnotation,
 	setAnnotating,
 } from '@/features/annotations';
@@ -49,7 +49,7 @@ export function usePreviewAnnotations( {
 	const toViewportAnchor = useCallback(
 		( anchor: AnnotationAnchor | null ) => {
 			const box = viewportRef.current?.getBoundingClientRect();
-			return anchor && box ? offsetAnnotationAnchor( anchor, box ) : null;
+			return anchor && box ? transformAnchor( anchor, { left: -box.left, top: -box.top } ) : null;
 		},
 		[ viewportRef ]
 	);

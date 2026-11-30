@@ -1,3 +1,4 @@
+import { transformAnchor } from '@studio/agent/protocol/inspector/page-script';
 import {
 	useEffect,
 	useEffectEvent,
@@ -12,7 +13,6 @@ import {
 	AnnotationMarker,
 	escapeAnnotations,
 	getSiteAnnotations,
-	offsetAnnotationAnchor,
 	useSiteAnnotations,
 } from '@/features/annotations';
 import styles from './style.module.css';
@@ -58,7 +58,7 @@ function pointOn( box: Box, point: VisualAnnotationTarget[ 'point' ] ): Annotati
 	return {
 		left: box.left + box.width * ( point?.x ?? 1 ),
 		top: box.top + box.height * ( point?.y ?? 0 ),
-		rect: { left: box.left, top: box.top, width: box.width, height: box.height },
+		rect: box,
 	};
 }
 
@@ -133,7 +133,7 @@ function anchorFor( note: VisualAnnotation, root: HTMLElement | null ): Annotati
 		}
 		const offset = frame.getBoundingClientRect();
 		const anchor = pointOn( element.getBoundingClientRect(), note.point );
-		return offsetAnnotationAnchor( anchor, { left: -offset.left, top: -offset.top } );
+		return transformAnchor( anchor, offset );
 	}
 	const element = root.querySelector( `[${ PARAGRAPH_ATTRIBUTE }="${ note.email.paragraph }"]` );
 	return element ? pointOn( element.getBoundingClientRect(), note.point ) : null;
@@ -237,11 +237,7 @@ export function useEmailAnnotations( {
 				nearbyText: ( element.textContent ?? '' ).replace( /\s+/g, ' ' ).trim().slice( 0, 200 ),
 				point: pointIn( box, event.clientX, event.clientY ),
 			},
-			{
-				left: event.clientX,
-				top: event.clientY,
-				rect: { left: box.left, top: box.top, width: box.width, height: box.height },
-			},
+			{ left: event.clientX, top: event.clientY, rect: box },
 			`text:${ paragraph }`
 		);
 	};
@@ -258,15 +254,11 @@ export function useEmailAnnotations( {
 			const element = picked === documentElement ? body : picked;
 			const described = describeElement( element, anchor.left, anchor.top );
 			const offset = rootRef.current?.querySelector( 'iframe' )?.getBoundingClientRect();
-			const box = element.getBoundingClientRect();
 			pick(
 				{ ...described, email: { id: email.id, subject: email.subject, part: 'html' } },
-				offsetAnnotationAnchor(
-					{
-						...anchor,
-						rect: { left: box.left, top: box.top, width: box.width, height: box.height },
-					},
-					{ left: -( offset?.left ?? 0 ), top: -( offset?.top ?? 0 ) }
+				transformAnchor(
+					{ ...anchor, rect: element.getBoundingClientRect() },
+					offset ?? { left: 0, top: 0 }
 				),
 				`html:${ described.selector }`
 			);

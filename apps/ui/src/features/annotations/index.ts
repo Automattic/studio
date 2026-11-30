@@ -1,10 +1,5 @@
 export { AnnotationMarker } from './marker';
-export {
-	type AnnotationAnchor,
-	AnnotationOverlay,
-	isSameAnnotationAnchor,
-	offsetAnnotationAnchor,
-} from './overlay';
+export { type AnnotationAnchor, AnnotationOverlay, isSameAnnotationAnchor } from './overlay';
 export {
 	canPickAnnotation,
 	closeAnnotationEditor,

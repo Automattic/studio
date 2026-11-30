@@ -829,29 +829,17 @@ describe( 'annotation inspector', () => {
 describe( 'parseInspectorMessage', () => {
 	const message = ( data: unknown ) => INSPECTOR_BRIDGE_PREFIX + JSON.stringify( data );
 
-	it( 'moves anchors into host coordinates', () => {
-		expect(
-			parseInspectorMessage( message( { type: 'edit', id: 'n1', anchor: { left: 5, top: 6 } } ), {
-				left: 100,
-				top: 50,
-			} )
-		).toEqual( { type: 'edit', id: 'n1', anchor: { left: 105, top: 56 } } );
-	} );
-
-	it( 'moves the target box with its anchor', () => {
+	it( 'moves anchors and their target box into host coordinates', () => {
+		const rect = { left: 1, top: 2, width: 30, height: 40 };
 		expect(
 			parseInspectorMessage(
-				message( {
-					type: 'anchor',
-					id: 'n1',
-					anchor: { left: 5, top: 6, rect: { left: 1, top: 2, width: 30, height: 40 } },
-				} ),
+				message( { type: 'edit', id: 'n1', anchor: { left: 5, top: 6, rect } } ),
 				{ left: 100, top: 50 }
 			)
 		).toEqual( {
-			type: 'anchor',
+			type: 'edit',
 			id: 'n1',
-			anchor: { left: 105, top: 56, rect: { left: 101, top: 52, width: 30, height: 40 } },
+			anchor: { left: 105, top: 56, rect: { ...rect, left: 101, top: 52 } },
 		} );
 	} );
 

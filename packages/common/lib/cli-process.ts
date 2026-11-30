@@ -173,7 +173,7 @@ export interface CliRunner {
 	// Terminates every still-running child this runner spawned. The host calls
 	// this once on shutdown so forked CLI processes don't outlive it. With
 	// `force: false` it only asks (SIGTERM), so a sync past the point where
-	// stopping is safe can finish (see `exitOnCancel` in the CLI).
+	// stopping is safe can finish (see `listenForSyncCancel` in the CLI).
 	killAll( options?: { force?: boolean } ): void;
 }
 

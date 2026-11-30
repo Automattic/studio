@@ -52,7 +52,7 @@ import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import {
-	exitOnCancel,
+	listenForSyncCancel,
 	isCancellingSync,
 	onCancel,
 	reportSyncActivity,
@@ -71,7 +71,7 @@ import type { CommandArgs } from 'cli/types';
 const logger = new Logger< LoggerAction >();
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const verbose = argv.verbose;
-	const stopListeningForCancel = exitOnCancel();
+	const stopListeningForCancel = listenForSyncCancel();
 
 	try {
 		await runCommand(

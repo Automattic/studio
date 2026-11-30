@@ -41,7 +41,10 @@ export function handleCommandKey(
 	onHighlight: ( value: string ) => void,
 	onSelect: ( value: string ) => void
 ) {
-	const typing = event.target instanceof HTMLTextAreaElement;
+	const typing =
+		event.target instanceof HTMLTextAreaElement ||
+		( event.target instanceof HTMLElement &&
+			event.target.getAttribute( 'contenteditable' ) === 'true' );
 	const items = enabledItems( groups );
 	const active = getActiveCommand( groups, value );
 	if ( ! active ) {
@@ -56,7 +59,8 @@ export function handleCommandKey(
 	if ( target ) {
 		event.preventDefault();
 		onHighlight( target.value );
-		const listId = event.currentTarget.getAttribute( 'aria-controls' ) ?? event.currentTarget.id;
+		const control = typing ? ( event.target as HTMLElement ) : event.currentTarget;
+		const listId = control.getAttribute( 'aria-controls' ) ?? control.id;
 		document
 			.getElementById( `${ listId }-${ target.value }` )
 			?.scrollIntoView?.( { block: 'nearest' } );

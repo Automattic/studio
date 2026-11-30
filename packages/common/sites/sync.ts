@@ -31,7 +31,7 @@ function runSyncCommand(
 
 		const [ emitter, child ] = executeCliCommand( args, { output: 'capture' } );
 
-		// Only asks: the CLI stops if the sync is still safe to stop (`listenForSyncCancel`), and
+		// Only asks: the CLI stops if the sync is still safe to stop (`exitOnCancel`), and
 		// otherwise finishes, so the outcome is whatever the command does next.
 		let cancelRequested = false;
 		const cancel = () => {

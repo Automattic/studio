@@ -2,19 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANCEL_SYNC_MESSAGE } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { killAllLivePhpProcesses } from 'cli/lib/native-php/php-process';
-import {
-	listenForSyncCancel,
-	isCancellingSync,
-	onCancel,
-	reportSyncActivity,
-} from '../sync-activity';
+import { exitOnCancel, isCancellingSync, onCancel, reportSyncActivity } from '../sync-activity';
 
 // Not automocked: that loads the real module graph, whose `when-exit` re-sends the emitted SIGTERM
 // and, on Windows, kills the test worker.
 vi.mock( 'cli/lib/daemon-client', () => ( { emitCliEvent: vi.fn() } ) );
 vi.mock( 'cli/lib/native-php/php-process', () => ( { killAllLivePhpProcesses: vi.fn() } ) );
 
-describe( 'listenForSyncCancel', () => {
+describe( 'exitOnCancel', () => {
 	const existingListeners = {
 		SIGTERM: process.listeners( 'SIGTERM' ),
 		message: process.listeners( 'message' ),
@@ -39,7 +34,7 @@ describe( 'listenForSyncCancel', () => {
 	] as const )( 'on SIGTERM while %s, exits: %s', async ( phase, exits ) => {
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
-		listenForSyncCancel();
+		exitOnCancel();
 		await reportSyncActivity( 'site-1', { kind: 'pending', direction: 'push', phase } );
 
 		process.emit( 'SIGTERM' );
@@ -56,7 +51,7 @@ describe( 'listenForSyncCancel', () => {
 	it( 'cancels on the host’s IPC message, which also works on Windows', async () => {
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
-		listenForSyncCancel();
+		exitOnCancel();
 		await reportSyncActivity( 'site-1', {
 			kind: 'pending',
 			direction: 'pull',
@@ -77,7 +72,7 @@ describe( 'listenForSyncCancel', () => {
 
 	// The listener holds the IPC channel open: left behind, the command couldn't exit.
 	it( 'stops listening for the host’s message once the command is done', () => {
-		const stopListening = listenForSyncCancel();
+		const stopListening = exitOnCancel();
 		expect( addedListeners( 'message' ) ).toHaveLength( 1 );
 
 		stopListening();
@@ -91,7 +86,7 @@ describe( 'listenForSyncCancel', () => {
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
 		const cleanup = vi.fn().mockResolvedValue( undefined );
 		const finished = vi.fn().mockResolvedValue( undefined );
-		listenForSyncCancel();
+		exitOnCancel();
 		onCancel( cleanup );
 		onCancel( finished )();
 		await reportSyncActivity( 'site-1', {

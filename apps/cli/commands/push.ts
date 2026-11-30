@@ -38,7 +38,7 @@ import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { exportStaticContent } from 'cli/lib/static-content';
-import { listenForSyncCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites, toLoggerError } from 'cli/lib/sync-api';
 import { selectSyncItemsForPush } from 'cli/lib/sync-selector';
 import {
@@ -629,7 +629,7 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 }
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	const stopListeningForCancel = listenForSyncCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,

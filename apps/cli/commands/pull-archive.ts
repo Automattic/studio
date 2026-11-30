@@ -34,7 +34,7 @@ import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/imp
 import { confirm } from 'cli/lib/prompts';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
-import { listenForSyncCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import {
 	backupRemoteSite,
 	downloadBackup,
@@ -424,7 +424,7 @@ async function recordSyncPullEvent( props: SyncEventProps ): Promise< void > {
 	}
 }
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	const stopListeningForCancel = listenForSyncCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand(
 			argv.path,

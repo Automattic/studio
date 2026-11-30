@@ -61,10 +61,12 @@
 			:has( [data-slot='spinner'] ),
 			[data-disabled-appearance]
 		) {
-		--button-background: color-mix( in srgb, var( --primary ) 50%, transparent );
+		--muted: inherit;
+		--surface: var( --muted );
+		--button-background: var( --surface );
 
 		opacity: 1;
-		color: color-mix( in srgb, var( --primary-foreground ) 50%, transparent );
+		color: var( --muted-foreground );
 	}
 
 	.button:is( :disabled, [data-disabled] ):is(

@@ -73,6 +73,12 @@
 		z-index: 1;
 		padding-block-start: 0;
 	}
+
+	[data-speaker='assistant']:has( + [data-speaker='marker'] )
+		.assistantTurn[data-actions-visible]
+		> .messageActions {
+		position: static;
+	}
 }
 
 .userText,
@@ -94,8 +100,10 @@
 	max-width: var( --message-body-width );
 	padding-inline: var( --space-3 );
 	border: none;
-	background-color: var( --accent );
-	color: var( --accent-foreground );
+	--muted: inherit;
+	--surface: var( --muted );
+	background-color: var( --surface );
+	color: var( --foreground );
 }
 
 .userTextBody {

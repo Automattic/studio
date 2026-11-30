@@ -636,7 +636,7 @@ function SessionViewContent( {
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenBranch={ openMessage }
+						onOpenBranch={ switchSession }
 						revealMessage={ revealMessage }
 						onBranch={
 							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching

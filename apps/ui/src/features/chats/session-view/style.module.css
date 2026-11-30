@@ -78,12 +78,14 @@
 }
 
 .scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
+	clip-path: inset( var( --chat-top-inset ) 0 0 );
+}
+
+.scroll[data-scroll-bottom] {
 	mask-image: linear-gradient(
 		to bottom,
-		transparent var( --chat-top-inset ),
-		#000 var( --chat-top-inset ),
-		#000 calc( 100% - var( --chat-bottom-inset ) - var( --scroll-fade-bottom ) ),
-		transparent calc( 100% - var( --chat-bottom-inset ) )
+		#000 calc( 100% - var( --composer-bottom-gap ) - var( --space-1 ) ),
+		transparent
 	);
 }
 

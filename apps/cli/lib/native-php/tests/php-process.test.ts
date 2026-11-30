@@ -165,3 +165,33 @@ describe( 'spawnPhpProcess environment', () => {
 		vi.unstubAllEnvs();
 	} );
 } );
+
+describe( 'killAllLivePhpProcesses', () => {
+	beforeEach( () => {
+		vi.resetModules();
+		spawnMock.mockReset();
+	} );
+
+	function createRunningChild( pid: number ) {
+		return Object.assign( createFakeChild(), { pid, exitCode: null, signalCode: null } );
+	}
+
+	// WP-CLI spawns PHP itself, so a cancelled push's export only dies if it's tracked.
+	it( 'kills a tracked PHP child until it exits', async () => {
+		const { killAllLivePhpProcesses, trackLivePhpProcess } = await import(
+			'cli/lib/native-php/php-process'
+		);
+		vi.spyOn( process, 'platform', 'get' ).mockReturnValue( 'linux' );
+		const kill = vi.spyOn( process, 'kill' ).mockImplementation( () => true );
+		const running = createRunningChild( 101 );
+		const exited = createRunningChild( 102 );
+
+		trackLivePhpProcess( running as never );
+		trackLivePhpProcess( exited as never );
+		exited.emit( 'exit', 0 );
+		killAllLivePhpProcesses();
+
+		expect( kill.mock.calls ).toEqual( [ [ -101, 'SIGKILL' ] ] );
+		vi.restoreAllMocks();
+	} );
+} );

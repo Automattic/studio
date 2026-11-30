@@ -114,9 +114,8 @@ export function spawnPhpProcess(
 	} );
 
 	// Track from the instant of spawn so shutdown can reap this child even before callers
-	// store it in their own state. Deregister on exit to keep the set live.
-	livePhpProcesses.add( phpScriptProcess );
-	phpScriptProcess.once( 'exit', () => livePhpProcesses.delete( phpScriptProcess ) );
+	// store it in their own state.
+	trackLivePhpProcess( phpScriptProcess );
 
 	if ( mode === 'pipe' ) {
 		phpScriptProcess.stdout?.pipe( process.stdout, { end: false } );
@@ -124,6 +123,13 @@ export function spawnPhpProcess(
 	}
 
 	return phpScriptProcess;
+}
+
+// Adds a PHP child that doesn't come from `spawnPhpProcess` (WP-CLI) to the ones
+// `killAllLivePhpProcesses` reaps, until it exits.
+export function trackLivePhpProcess( child: ChildProcess ): void {
+	livePhpProcesses.add( child );
+	child.once( 'exit', () => livePhpProcesses.delete( child ) );
 }
 
 // Force-kill every tracked PHP process so none outlives the wrapper. Tree-kills because on Windows

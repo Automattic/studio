@@ -93,7 +93,7 @@ export class StaticFiles {
 				: null;
 			const databaseRelative = resolvedDatabase && path.relative( resolvedDatabase, resolvedPath );
 			if (
-				isPrivatePath( isWithinDirectory( relative ) ? '/' + relative : resolvedPath ) ||
+				( isWithinDirectory( relative ) && isPrivatePath( '/' + relative ) ) ||
 				resolvedPath.toLowerCase().endsWith( '.php' ) ||
 				( databaseRelative !== null && isWithinDirectory( databaseRelative ) )
 			) {

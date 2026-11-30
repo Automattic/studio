@@ -98,6 +98,7 @@ describe( 'StaticFiles resolved paths', () => {
 			'.well-known',
 			'public',
 			'../plugin',
+			'../.dev/plugin',
 		] ) {
 			fs.mkdirSync( path.join( site, name ), { recursive: true } );
 			fs.writeFileSync( path.join( site, name, 'asset.txt' ), name );
@@ -107,6 +108,7 @@ describe( 'StaticFiles resolved paths', () => {
 			[ 'hidden-alias', '.hidden' ],
 			[ 'known-alias', '.well-known' ],
 			[ 'plugin-alias', '../plugin' ],
+			[ 'dotted-plugin-alias', '../.dev/plugin' ],
 			[ 'changing-alias', 'public' ],
 		] ) {
 			fs.symlinkSync( path.join( site, target ), path.join( site, alias ), 'junction' );
@@ -138,21 +140,23 @@ describe( 'StaticFiles resolved paths', () => {
 		).toBe( false );
 	} );
 
-	it.each( [ '/public/asset.txt', '/known-alias/asset.txt', '/plugin-alias/asset.txt' ] )(
-		'continues serving public assets, including linked plugins: %s',
-		( url ) => {
-			const request = requestFor( url );
-			const headers = { 'content-type': 'text/plain' };
-			files.addValidators( request, 200, headers );
-			expect( headers ).toHaveProperty( 'etag' );
-			const response = { writeHead: vi.fn(), end: vi.fn() };
-			expect( files.answer( request, response as unknown as http.ServerResponse ) ).toBe( true );
-			expect( response.writeHead ).toHaveBeenCalledWith(
-				200,
-				expect.objectContaining( { 'Content-Type': 'text/plain' } )
-			);
-		}
-	);
+	it.each( [
+		'/public/asset.txt',
+		'/known-alias/asset.txt',
+		'/plugin-alias/asset.txt',
+		'/dotted-plugin-alias/asset.txt',
+	] )( 'continues serving public assets, including linked plugins: %s', ( url ) => {
+		const request = requestFor( url );
+		const headers = { 'content-type': 'text/plain' };
+		files.addValidators( request, 200, headers );
+		expect( headers ).toHaveProperty( 'etag' );
+		const response = { writeHead: vi.fn(), end: vi.fn() };
+		expect( files.answer( request, response as unknown as http.ServerResponse ) ).toBe( true );
+		expect( response.writeHead ).toHaveBeenCalledWith(
+			200,
+			expect.objectContaining( { 'Content-Type': 'text/plain' } )
+		);
+	} );
 
 	it( 'rechecks a cached path when its target changes to a private directory', () => {
 		const request = requestFor( '/changing-alias/asset.txt' );

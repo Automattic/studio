@@ -131,12 +131,12 @@ if ( false !== $resolved_file ) {
 	$root_prefix   = rtrim( strtolower( str_replace( '\\', '/', $root ) ), '/' ) . '/';
 	$relative_path = str_starts_with( $resolved_path, $root_prefix )
 		? '/' . substr( $resolved_path, strlen( $root_prefix ) )
-		: $resolved_path;
+		: null;
 	$database      = realpath( $root . '/wp-content/database' );
 	$database_path = false !== $database ? strtolower( str_replace( '\\', '/', $database ) ) : false;
 
 	if (
-		preg_match( '#/\.(?!well-known(/|$))#', $relative_path )
+		( null !== $relative_path && preg_match( '#/\.(?!well-known(/|$))#', $relative_path ) )
 		|| (
 			false !== $database_path
 			&& ( $resolved_path === $database_path || str_starts_with( $resolved_path, $database_path . '/' ) )

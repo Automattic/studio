@@ -124,7 +124,8 @@ async function findStudio() {
 	const candidates = [
 		...( process.env.PATH ?? '' )
 			.split( path.delimiter )
-			.flatMap( ( dir ) => names.map( ( name ) => path.join( dir, name ) ) ),
+			.filter( ( dir ) => path.isAbsolute( dir ) )
+			.flatMap( ( dir ) => names.map( ( name ) => path.resolve( dir, name ) ) ),
 		path.join( homedir(), '.local', 'bin', 'studio' ),
 		path.join( homedir(), '.studio', 'bin', 'studio' ),
 		'/Applications/Studio.app/Contents/Resources/bin/studio-cli.sh',

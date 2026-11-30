@@ -816,9 +816,10 @@ describe( 'Studio workspace', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument()
 		);
-		await waitFor( async () =>
-			expect( await findComposer() ).toHaveValue( '/create-skill Lookbook post' )
-		);
+		const label = await screen.findByRole( 'button', { name: 'Create skill' } );
+		const composer = await findComposer();
+		expect( composer ).toContainElement( label );
+		expect( composer ).toHaveTextContent( 'Create skill Lookbook post' );
 	} );
 
 	it.each( [ 'Settings', 'Rename' ] )(

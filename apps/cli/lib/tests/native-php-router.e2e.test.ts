@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -63,6 +63,21 @@ async function request( requestPath: string ): Promise< { status: number; body: 
 	} );
 }
 
+function windowsShortPath( file: string ): string {
+	const result = spawnSync(
+		path.join( process.env.SystemRoot ?? 'C:\\Windows', 'System32/cmd.exe' ),
+		[ '/d', '/c', `for %I in ("${ file }") do @echo %~sI` ],
+		{ encoding: 'utf8', windowsVerbatimArguments: true }
+	);
+	if ( result.error ) {
+		throw result.error;
+	}
+	if ( result.status !== 0 || ! result.stdout.trim() ) {
+		throw new Error( `Could not resolve Windows short path: ${ result.stderr }` );
+	}
+	return result.stdout.trim();
+}
+
 describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	beforeAll( async () => {
 		nock.enableNetConnect( '127.0.0.1' );
@@ -79,10 +94,20 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 			'wp-content/database/backup.sqlite',
 			'.well-known/security.txt',
 			'../plugin/.git/config',
+			'../plugin/asset.txt',
+			'.hidden/secret.txt',
+			'.env',
 		] ) {
 			fs.mkdirSync( path.dirname( path.join( root, file ) ), { recursive: true } );
 			fs.writeFileSync( path.join( root, file ), file );
 		}
+		for ( const [ alias, target ] of [
+			[ 'database-alias', 'wp-content/database' ],
+			[ 'hidden-alias', '.hidden' ],
+		] ) {
+			fs.symlinkSync( path.join( root, target ), path.join( root, alias ), 'junction' );
+		}
+
 		const uploads = path.join( root, 'wp-content/uploads/2024/05' );
 		fs.mkdirSync( uploads, { recursive: true } );
 		for ( const [ file, width, height ] of [
@@ -164,11 +189,45 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	it.each( [
 		'/wp-content/database/.ht.sqlite',
 		'/wp-content/database/backup.sqlite',
+		'/database-alias/backup.sqlite',
+		'/hidden-alias/secret.txt',
 		'/WP-CONTENT/DATABASE/backup.sqlite',
 		'/wp-content/plugins/linked/.git/config',
 	] )( 'does not serve dotfiles or the database directory: %s', async ( requestPath ) => {
 		expect( ( await request( requestPath ) ).status ).toBe( 404 );
 	} );
+
+	it( 'serves a linked plugin outside the document root', async () => {
+		expect( await request( '/wp-content/plugins/linked/asset.txt' ) ).toEqual( {
+			status: 200,
+			body: '../plugin/asset.txt',
+		} );
+	} );
+
+	it.skipIf( process.platform !== 'win32' )( 'blocks Windows trailing-dot aliases', async () => {
+		expect( ( await request( '/wp-content/database./backup.sqlite' ) ).status ).toBe( 404 );
+	} );
+
+	for ( const file of [
+		'wp-content/database/.ht.sqlite',
+		'wp-content/database/backup.sqlite',
+		'.hidden/secret.txt',
+		'.env',
+	] ) {
+		it.skipIf( process.platform !== 'win32' )(
+			`blocks Windows short names: ${ file }`,
+			async ( context ) => {
+				const short = windowsShortPath( path.join( root, file ) );
+				const shortRoot = windowsShortPath( root );
+				const requestPath = '/' + path.relative( shortRoot, short ).split( path.sep ).join( '/' );
+				if ( ! requestPath.includes( '~' ) ) {
+					context.skip( '8.3 short names are disabled on this volume' );
+					return;
+				}
+				expect( ( await request( requestPath ) ).status ).toBe( 404 );
+			}
+		);
+	}
 
 	it( 'serves .well-known files', async () => {
 		expect( await request( '/.well-known/security.txt' ) ).toEqual( {

@@ -123,6 +123,33 @@ describe( 'resizable sidebar', () => {
 		expect( restored ).toHaveAttribute( 'aria-valuenow', '320' );
 	} );
 
+	it.each( [
+		{ stored: null, expected: '240' },
+		{ stored: '288', expected: '288' },
+	] )(
+		'restores the preferred $expected px width after narrowing the window',
+		async ( { stored, expected } ) => {
+			if ( stored ) localStorage.setItem( SIDEBAR_PANEL_STORAGE_KEY, stored );
+			await setup();
+			expect( handle() ).toHaveAttribute( 'aria-valuenow', expected );
+			resize( 800 );
+			fireEvent.click( toggle() );
+			expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toBeInTheDocument();
+			resize( 1280 );
+			fireEvent.click( toggle() );
+			expect( handle() ).toHaveAttribute( 'aria-valuenow', expected );
+			expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBe( stored );
+		}
+	);
+
+	it( 'uses the default width after starting in a narrow window', async () => {
+		resize( 800 );
+		await setup();
+		resize( 1280 );
+		fireEvent.click( toggle() );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '240' );
+	} );
+
 	it( 'closes on a double-click and keeps its width when reopened', async () => {
 		await setup();
 		fireEvent.keyDown( handle(), { key: 'ArrowRight' } );

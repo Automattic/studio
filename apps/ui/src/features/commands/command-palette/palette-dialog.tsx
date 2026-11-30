@@ -78,7 +78,7 @@ export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) 
 					className={ styles.list }
 					id={ listId }
 					label={ __( 'Commands' ) }
-					size="default"
+					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
 					onHighlight={ setHighlight }

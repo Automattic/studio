@@ -18,7 +18,7 @@
 
 .header {
 	--band-group-gap: var( --band-gap );
-	--layout-controls-space: calc( var( --control-size-sm ) + var( --band-gap ) );
+	--layout-controls-space: calc( var( --control-size ) + var( --band-gap ) );
 	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) );
 	--panel-tabs-start: 100%;
 	transition:
@@ -40,7 +40,7 @@
 	inset-inline-end: var( --layout-controls-space );
 }
 .header[data-full-view-control] {
-	--layout-controls-space: calc( 2 * ( var( --control-size-sm ) + var( --band-gap ) ) );
+	--layout-controls-space: calc( 2 * ( var( --control-size ) + var( --band-gap ) ) );
 }
 .header[data-panel-open] {
 	--panel-chat-header-width: var( --panel-frame-content-width );

@@ -38,7 +38,7 @@
 
 	/* Center the dot in the trailing action slot. */
 	.dot[data-position='end'] {
-		inset-inline: calc( 100% - var( --control-size-sm ) ) 0;
+		inset-inline: calc( 100% - var( --control-size ) ) 0;
 		margin-inline: auto;
 	}
 }

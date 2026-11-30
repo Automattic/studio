@@ -87,10 +87,7 @@
 	background-color: transparent;
 	max-width: none;
 	margin: var( --composer-toolbar-inset ) var( --composer-toolbar-inset ) 0;
-	border-radius: max(
-		0px,
-		calc( var( --radius-composer ) - var( --hairline-width ) - var( --composer-toolbar-inset ) )
-	);
+	border-radius: var( --radius-composer-action );
 	padding: 0;
 }
 .replyTrigger {
@@ -104,8 +101,7 @@
 	min-width: 0;
 }
 .replyRemove {
-	border-radius: var( --radius-full );
-	inset-inline-end: calc( var( --space-attachment-chip-remove-inset ) - var( --border-width ) );
+	inset-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
 	inset-block-start: 50%;
 	translate: 0 -50%;
 	opacity: 1;

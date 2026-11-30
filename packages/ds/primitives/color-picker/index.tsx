@@ -127,7 +127,7 @@ export function ColorPicker( {
 						render={
 							<IconButton
 								label={ __( 'Choose color' ) }
-								size="icon-xs"
+								size="compact"
 								tooltip={ false }
 								icon={
 									<span

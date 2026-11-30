@@ -123,7 +123,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'true' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'default'
+		'neutral'
 	);
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toBeEnabled();
 	expect( annotation ).toHaveTextContent( /^$/ );
@@ -131,7 +131,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'false' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'default'
+		'neutral'
 	);
 	act( () => {
 		applySyncActivity( 'annotate-site', { kind: 'pending', direction: 'preview' } );
@@ -173,7 +173,7 @@ it( 'marks saved annotations with a dot while keeping Publish primary', async ()
 	expect( annotate.querySelector( '[data-slot="notification-dot"]' ) ).toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'default'
+		'neutral'
 	);
 	expect( annotate ).toHaveAccessibleDescription( '1 annotation ready to send' );
 	expect( screen.queryByRole( 'button', { name: 'Send 1 annotation' } ) ).not.toBeInTheDocument();

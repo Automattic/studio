@@ -14,7 +14,6 @@ function SortMenu( { label, children }: { label: string; children: ReactNode } )
 				render={
 					<IconButton
 						variant="muted-ghost"
-						size="icon-sm"
 						icon={ <SortIcon /> }
 						label={ label }
 						className={ styles.groupHoverAction }

@@ -26,7 +26,7 @@ function SignInCode( { code }: { code: string } ) {
 	return (
 		<div className={ styles.codeRow }>
 			<code className={ styles.code }>{ code }</code>
-			<Button variant="outline" size="sm" onClick={ copy }>
+			<Button onClick={ copy }>
 				{ copied ? <CheckIcon /> : <DuplicateIcon /> }
 				<span aria-live="polite">{ copied ? __( 'Copied' ) : __( 'Copy code' ) }</span>
 			</Button>

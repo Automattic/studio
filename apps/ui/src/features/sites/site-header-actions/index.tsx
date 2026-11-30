@@ -99,8 +99,6 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 				<div data-site-header-delivery className={ styles.delivery }>
 					{ publishButton }
 					<IconButton
-						variant="ghost"
-						size="icon-sm"
 						className={ styles.lifecycle }
 						icon={
 							visualBusy ? (

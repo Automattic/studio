@@ -299,7 +299,7 @@ function RenameChatForm( {
 				autoFocus
 			/>
 			<DialogFooter>
-				<DialogClose render={ <Button variant="outline" /> } disabled={ saving }>
+				<DialogClose render={ <Button /> } disabled={ saving }>
 					{ __( 'Cancel' ) }
 				</DialogClose>
 				<Button variant="accent" type="submit" disabled={ saving }>

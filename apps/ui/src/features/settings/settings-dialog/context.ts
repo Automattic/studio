@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { ProviderId } from '@studio/providers';
 
 export type SiteSettingsSectionId = 'site' | 'php' | 'debugging';
 
@@ -17,3 +18,7 @@ export function useSettingsDialog() {
 
 // Set around Studio settings, whose titled rows offer a copy-link button.
 export const SettingsLinkContext = createContext( false );
+
+export const ProviderSignInContext = createContext<
+	( provider: ProviderId, method: string ) => void
+>( () => {} );

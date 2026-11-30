@@ -124,13 +124,14 @@
 }
 
 .conversationSpacing {
+	padding-inline: var( --space-1_5 );
 	padding-top: var( --space-4 );
 	padding-bottom: var( --space-6 );
 }
 
 @media ( hover: hover ) and ( pointer: fine ) {
 	.conversationSpacing {
-		padding-bottom: calc( var( --control-size-inset ) + var( --space-6 ) );
+		padding-bottom: calc( var( --control-size-compact ) + var( --space-6 ) );
 	}
 }
 

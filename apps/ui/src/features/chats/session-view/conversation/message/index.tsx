@@ -30,19 +30,17 @@ function MessageActions( {
 			{ onReply ? (
 				<IconButton
 					variant="muted-ghost"
-					size="icon-inset"
+					size="compact"
 					icon={ <ReplyIcon size={ 14 } className={ styles.replyIcon } /> }
 					label={ __( 'Reply' ) }
 					onClick={ onReply }
 				/>
 			) : null }
-			{ text ? (
-				<CopyButton size="icon-inset" text={ text } label={ __( 'Copy message' ) } />
-			) : null }
+			{ text ? <CopyButton size="compact" text={ text } label={ __( 'Copy message' ) } /> : null }
 			{ onBranch ? (
 				<IconButton
 					variant="muted-ghost"
-					size="icon-inset"
+					size="compact"
 					icon={ <BranchIcon /> }
 					label={ __( 'Branch in new chat' ) }
 					onClick={ onBranch }
@@ -133,8 +131,6 @@ export const UserTurn = memo( function UserTurn( {
 		>
 			{ reply ? (
 				<Button
-					variant="outline"
-					size="sm"
 					shape="round"
 					className={ styles.replyExcerpt }
 					nativeButton={ false }

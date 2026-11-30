@@ -2,6 +2,7 @@ import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
+import type { MessageSearchResult } from '@studio/agent/protocol/sessions/message-search';
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
@@ -224,6 +225,7 @@ interface ConnectorCapabilities {
 	// A sign-in on a provider's site runs in the host: a `loopback` one comes back to a local port,
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
+	providerConnectCancellation?: boolean;
 	// The sites' files are on the computer the app runs on, so they can open in its apps (folder,
 	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
 	// natively on a machine somewhere else.
@@ -507,6 +509,11 @@ export interface Connector {
 	// AI sessions (shared with the CLI — stored as JSONL on disk)
 	getSessions(): Promise< AiSessionSummary[] >;
 	getSession( sessionId: string ): Promise< LoadedAiSession >;
+	searchMessages(
+		query: string,
+		sessionIds: string[],
+		signal?: AbortSignal
+	): Promise< MessageSearchResult[] >;
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 
 	// Create an empty session file so it appears immediately. When `siteId`
@@ -606,6 +613,7 @@ export interface Connector {
 		input: Record< string, string >
 	): Promise< AiSettings >;
 	// Starts connecting with a method that signs in on the provider's site (`loopback` or `device`).
+	cancelProviderConnect?( provider: ProviderId, attemptId: string ): Promise< void >;
 	startProviderConnect( provider: ProviderId, method: string ): Promise< PendingConnect >;
 	disconnectProvider( provider: ProviderId ): Promise< AiSettings >;
 	// The catalog of a provider whose account picks its models (`Provider.ai.catalog`), and

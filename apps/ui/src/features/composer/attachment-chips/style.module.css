@@ -10,7 +10,6 @@
 .attachment {
 	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
 
-	border-radius: var( --radius-composer-attachment );
 	font-size: var( --text-sm );
 	user-select: none;
 }

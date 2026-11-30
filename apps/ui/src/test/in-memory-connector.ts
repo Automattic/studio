@@ -1,3 +1,4 @@
+import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
@@ -323,6 +324,15 @@ export function createInMemoryConnector(
 		watchForPublishedSite: async () => {},
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
+		searchMessages: ( query, sessionIds, signal ) =>
+			searchMessagesInSessions(
+				query,
+				sessionIds.flatMap(
+					( id ) => state.sessions.find( ( session ) => session.summary.id === id )?.summary ?? []
+				),
+				async ( { id } ) => findSession( id ).entries,
+				signal
+			),
 		updateSessionMetadata: async ( id, patch ) => {
 			const session = findSession( id );
 			session.summary = { ...session.summary, ...patch };
@@ -407,6 +417,7 @@ export function createInMemoryConnector(
 		disconnectProvider: async () => aiSettings( 'wpcom', state.user ? [ 'wpcom' ] : [] ),
 		listProviderModels: async () => [],
 		selectProviderModels: async ( provider ) => aiSettings( 'wpcom', [ 'wpcom', provider ] ),
+		cancelProviderConnect: async () => {},
 		startProviderConnect: async () => ( {
 			url: 'https://auth.example.test/sign-in',
 			handoff: { state: 'state-1' },

@@ -8,8 +8,12 @@ import httpProxy from 'http-proxy';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-let httpProxyServer: http.Server | null = null;
-let httpsProxyServer: https.Server | null = null;
+// Custom domains resolve to loopback through the hosts file, so the proxy listens there only:
+// on every interface, anyone on the network could reach the sites, which trust local callers.
+const LOOPBACK_HOSTS = [ '127.0.0.1', '::1' ];
+
+let httpProxyServers: http.Server[] = [];
+let httpsProxyServers: https.Server[] = [];
 let isHttpProxyRunning = false;
 let isHttpsProxyRunning = false;
 
@@ -68,6 +72,48 @@ function handleHealthCheck( res: http.ServerResponse ) {
 			timestamp: Date.now(),
 		} )
 	);
+}
+
+function listen( server: http.Server, port: number, host: string ): Promise< void > {
+	return new Promise( ( resolve, reject ) => {
+		server.once( 'error', reject );
+		server.listen( port, host, () => {
+			server.off( 'error', reject );
+			resolve();
+		} );
+	} );
+}
+
+/**
+ * Listens on `port` on each loopback address, with a new server from `createServer` for each.
+ * IPv4 is required; IPv6 is skipped where the system has no `::1`.
+ */
+async function listenOnLoopback< T extends http.Server >(
+	createServer: () => T,
+	port: number
+): Promise< T[] > {
+	const servers: T[] = [];
+	for ( const host of LOOPBACK_HOSTS ) {
+		const server = createServer();
+		try {
+			await listen( server, port, host );
+			servers.push( server );
+		} catch ( error ) {
+			const err = error as NodeJS.ErrnoException;
+			if ( host === '::1' && ( err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT' ) ) {
+				console.warn( `[Proxy] IPv6 loopback unavailable, skipping ${ host }:${ port }` );
+				continue;
+			}
+			logProxyBindError( err, port );
+			await Promise.all( servers.map( closeServer ) );
+			throw err;
+		}
+	}
+	return servers;
+}
+
+function closeServer( server: http.Server ): Promise< void > {
+	return new Promise( ( resolve ) => server.close( () => resolve() ) );
 }
 
 /**
@@ -132,20 +178,12 @@ async function startHttpProxy(): Promise< void > {
 		return;
 	}
 
-	return new Promise< void >( ( resolve, reject ) => {
-		httpProxyServer = http.createServer( ( req, res ) => handleProxyRequest( req, res, false ) );
-
-		httpProxyServer
-			.listen( 80, () => {
-				console.log( '[Proxy] HTTP server started on port 80' );
-				isHttpProxyRunning = true;
-				resolve();
-			} )
-			.on( 'error', ( err ) => {
-				logProxyBindError( err, 80 );
-				reject( err );
-			} );
-	} );
+	httpProxyServers = await listenOnLoopback(
+		() => http.createServer( ( req, res ) => handleProxyRequest( req, res, false ) ),
+		80
+	);
+	isHttpProxyRunning = true;
+	console.log( '[Proxy] HTTP server started on loopback port 80' );
 }
 
 /**
@@ -157,48 +195,39 @@ async function startHttpsProxy(): Promise< void > {
 		return;
 	}
 
-	return new Promise< void >( ( resolve, reject ) => {
-		const defaultOptions: https.ServerOptions = {
-			SNICallback: async ( servername, cb ) => {
-				try {
-					const site = await getSiteByHost( servername );
-					if ( ! site || ! site.customDomain || ! site.enableHttps ) {
-						console.error( `[Proxy] SNI: Invalid hostname: ${ servername }` );
-						cb( new Error( `Invalid hostname: ${ servername }` ) );
-						return;
-					}
-
-					const { cert, key } = await generateSiteCertificate( site.customDomain );
-
-					const ctx = createSecureContext( {
-						key,
-						cert,
-						minVersion: 'TLSv1.2',
-					} );
-
-					cb( null, ctx );
-				} catch ( error ) {
-					console.error( `[Proxy] SNI callback error for ${ servername }:`, error );
-					cb( error as Error );
+	const defaultOptions: https.ServerOptions = {
+		SNICallback: async ( servername, cb ) => {
+			try {
+				const site = await getSiteByHost( servername );
+				if ( ! site || ! site.customDomain || ! site.enableHttps ) {
+					console.error( `[Proxy] SNI: Invalid hostname: ${ servername }` );
+					cb( new Error( `Invalid hostname: ${ servername }` ) );
+					return;
 				}
-			},
-		};
 
-		httpsProxyServer = https.createServer( defaultOptions, ( req, res ) =>
-			handleProxyRequest( req, res, true )
-		);
+				const { cert, key } = await generateSiteCertificate( site.customDomain );
 
-		httpsProxyServer
-			.listen( 443, () => {
-				console.log( '[Proxy] HTTPS server started on port 443' );
-				isHttpsProxyRunning = true;
-				resolve();
-			} )
-			.on( 'error', ( err ) => {
-				logProxyBindError( err, 443 );
-				reject( err );
-			} );
-	} );
+				const ctx = createSecureContext( {
+					key,
+					cert,
+					minVersion: 'TLSv1.2',
+				} );
+
+				cb( null, ctx );
+			} catch ( error ) {
+				console.error( `[Proxy] SNI callback error for ${ servername }:`, error );
+				cb( error as Error );
+			}
+		},
+	};
+
+	httpsProxyServers = await listenOnLoopback(
+		() =>
+			https.createServer( defaultOptions, ( req, res ) => handleProxyRequest( req, res, true ) ),
+		443
+	);
+	isHttpsProxyRunning = true;
+	console.log( '[Proxy] HTTPS server started on loopback port 443' );
 }
 
 /**
@@ -207,35 +236,11 @@ async function startHttpsProxy(): Promise< void > {
 async function stopProxyServers(): Promise< void > {
 	console.log( '[Proxy] Stopping proxy servers…' );
 
-	const promises: Promise< void >[] = [];
-
-	if ( httpProxyServer ) {
-		promises.push(
-			new Promise< void >( ( resolve ) => {
-				httpProxyServer!.close( () => {
-					httpProxyServer = null;
-					isHttpProxyRunning = false;
-					console.log( '[Proxy] HTTP server stopped' );
-					resolve();
-				} );
-			} )
-		);
-	}
-
-	if ( httpsProxyServer ) {
-		promises.push(
-			new Promise< void >( ( resolve ) => {
-				httpsProxyServer!.close( () => {
-					httpsProxyServer = null;
-					isHttpsProxyRunning = false;
-					console.log( '[Proxy] HTTPS server stopped' );
-					resolve();
-				} );
-			} )
-		);
-	}
-
-	await Promise.all( promises );
+	await Promise.all( [ ...httpProxyServers, ...httpsProxyServers ].map( closeServer ) );
+	httpProxyServers = [];
+	httpsProxyServers = [];
+	isHttpProxyRunning = false;
+	isHttpsProxyRunning = false;
 	console.log( '[Proxy] All servers stopped' );
 }
 

@@ -9,6 +9,7 @@ export interface Command {
 	value: string;
 	label: string;
 	description?: string;
+	excerpt?: string;
 	trailing?: ReactNode;
 	icon: ComponentType< { className?: string } >;
 	disabled?: boolean;
@@ -77,8 +78,7 @@ export function handleCommandKey(
 /**
  * A list of commands that always highlights one of them. It takes focus, or a
  * text field drives it through `handleCommandKey`; only the keyboard scrolls
- * it. `sm` rows (32px, inline descriptions) suit sheets, and
- * `default` rows use regular button sizing, with descriptions at the end.
+ * it. Descriptions follow their label in sheets and align to the end in the command palette.
  */
 export function CommandList( {
 	label,
@@ -88,8 +88,7 @@ export function CommandList( {
 	onSelect,
 	listRef,
 	id: listId,
-	size = 'sm',
-	radius = 'default',
+	layout,
 	empty,
 	className,
 }: {
@@ -101,8 +100,7 @@ export function CommandList( {
 	onSelect: ( value: string ) => void;
 	listRef?: Ref< HTMLDivElement >;
 	id?: string;
-	size?: 'sm' | 'default';
-	radius?: 'default' | 'control' | 'menu';
+	layout?: 'palette';
 	empty?: ReactNode;
 	className?: string;
 } ) {
@@ -120,8 +118,7 @@ export function CommandList( {
 			tabIndex={ 0 }
 			aria-label={ label }
 			aria-activedescendant={ active ? optionId( active.value ) : undefined }
-			data-size={ size }
-			data-radius={ radius }
+			data-layout={ layout }
 			className={ clsx( styles.list, className ) }
 			onKeyDown={ ( event ) =>
 				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )
@@ -136,17 +133,26 @@ export function CommandList( {
 						</div>
 					) : null }
 					{ group.items.map(
-						( { value, label: itemLabel, description, trailing, icon: Icon, disabled } ) => (
+						( {
+							value,
+							label: itemLabel,
+							description,
+							excerpt,
+							trailing,
+							icon: Icon,
+							disabled,
+						} ) => (
 							<div
 								key={ value }
 								id={ optionId( value ) }
 								role="option"
 								data-marquee-row
+								data-has-excerpt={ excerpt ? '' : undefined }
 								aria-selected={ value === active?.value }
 								aria-disabled={ disabled || undefined }
 								data-highlighted={ value === active?.value ? '' : undefined }
 								data-disabled={ disabled ? '' : undefined }
-								className={ size === 'default' ? styles.menuItem : styles.item }
+								className={ layout === 'palette' ? styles.menuItem : styles.item }
 								onPointerMove={ () => ! disabled && onHighlight( value, 'pointer' ) }
 								onMouseDown={ ( event ) => event.preventDefault() }
 								onClick={ () => ! disabled && onSelect( value ) }
@@ -160,6 +166,7 @@ export function CommandList( {
 								) : (
 									<span className={ styles.label }>{ itemLabel }</span>
 								) }
+								{ excerpt && <span className={ styles.excerpt }>{ excerpt }</span> }
 								{ trailing }
 							</div>
 						)

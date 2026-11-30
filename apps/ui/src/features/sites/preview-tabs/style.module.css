@@ -28,11 +28,6 @@
 		transparent
 	);
 }
-@container preview-tabs ( max-width: 200px ) {
-	.newTab {
-		display: none;
-	}
-}
 .tabs[data-overflow-left] {
 	--tabs-fade-left: var( --space-4 );
 }
@@ -54,8 +49,8 @@
 	flex: 1 1 var( --band-tab-width );
 	width: var( --band-tab-width );
 	max-width: var( --band-tab-width );
-	min-width: 0;
-	height: var( --control-size-sm );
+	min-width: calc( 2 * var( --control-size ) );
+	height: var( --control-size );
 	transition: transform var( --motion-duration-quick ) ease-in-out;
 }
 
@@ -80,7 +75,7 @@
 	user-select: none;
 }
 .list:not( [data-tab-dragging] ) .tab:is( :hover, :has( .close:focus-visible ) ) .trigger {
-	padding-inline-end: var( --control-size-sm );
+	padding-inline-end: var( --control-size );
 }
 .selected .trigger,
 .dragPreview.selected > :is( .icon, .title ) {
@@ -102,7 +97,6 @@
 	inset-inline-end: var( --space-control-inset );
 	inset-block-start: var( --space-control-inset );
 	transition:
-		opacity var( --motion-duration-feedback ) ease,
 		color var( --motion-duration-feedback ) ease,
 		background-color var( --motion-duration-feedback ) ease,
 		border-color var( --motion-duration-feedback ) ease;
@@ -139,7 +133,7 @@
 	align-items: center;
 	gap: var( --space-1_5 );
 	padding-inline: var( --space-2 );
-	padding-inline-end: var( --control-size-sm );
+	padding-inline-end: var( --control-size );
 	font-size: var( --text-xs );
 	opacity: 1;
 	pointer-events: none;

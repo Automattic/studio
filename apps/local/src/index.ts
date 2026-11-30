@@ -5,6 +5,7 @@ import {
 	listHydratedAiSessions,
 	loadHydratedAiSession,
 	reconcileSessionEnvironment,
+	searchSessionMessages,
 	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
@@ -111,7 +112,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
-import { startProviderConnect } from '@studio/common/lib/provider-connect';
+import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
 	isTracksEventName,
@@ -926,6 +927,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			);
 		} )
 	);
+
+	api.post( '/ai-settings/providers/:provider/cancel', ( req, res ) => {
+		const provider = readProviderParam( req, res );
+		if ( ! provider ) return;
+		const { attemptId } = req.body ?? {};
+		if ( typeof attemptId !== 'string' ) {
+			res.status( 400 ).json( { error: 'attemptId must be a string' } );
+			return;
+		}
+		cancelProviderConnect( provider, attemptId );
+		res.json( null );
+	} );
 
 	api.delete(
 		'/ai-settings/providers/:provider',
@@ -2410,6 +2423,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				...getAiTracksIdentity( summary.id ),
 				has_site: Boolean( site ),
 			} );
+		} )
+	);
+
+	api.post(
+		'/sessions/search-messages',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { query, sessionIds } = req.body ?? {};
+			const controller = new AbortController();
+			const cancel = () => {
+				if ( ! res.writableEnded ) controller.abort();
+			};
+			res.on( 'close', cancel );
+			try {
+				const results = await searchSessionMessages(
+					sessionsRoot,
+					query,
+					sessionIds,
+					controller.signal
+				);
+				if ( ! controller.signal.aborted ) res.json( results );
+			} catch ( error ) {
+				if ( ! controller.signal.aborted ) throw error;
+			} finally {
+				res.off( 'close', cancel );
+			}
 		} )
 	);
 

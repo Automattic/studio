@@ -10,8 +10,6 @@ export function WorkspaceNavigation( { hidden = false }: { hidden?: boolean } ) 
 	return (
 		<span className={ styles.root } role="group" aria-label={ __( 'Workspace navigation' ) }>
 			<IconButton
-				variant="ghost"
-				size="icon-sm"
 				icon={ <WorkspaceNavigationIcon glyph="back" /> }
 				label={ __( 'Back' ) }
 				tooltipSide="bottom"
@@ -19,8 +17,6 @@ export function WorkspaceNavigation( { hidden = false }: { hidden?: boolean } ) 
 				onClick={ history.goBack }
 			/>
 			<IconButton
-				variant="ghost"
-				size="icon-sm"
 				icon={ <WorkspaceNavigationIcon glyph="forward" /> }
 				label={ __( 'Forward' ) }
 				tooltipSide="bottom"

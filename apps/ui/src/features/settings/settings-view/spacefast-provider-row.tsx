@@ -28,8 +28,6 @@ export function SpacefastProviderRow( { isPending, onConnect }: SpacefastConnect
 			error={ disconnect.error?.message }
 		>
 			<Button
-				size="sm"
-				variant="outline"
 				aria-haspopup={ connected ? undefined : 'dialog' }
 				disabled={
 					settings.isLoading || disconnect.isPending || ( ! connected && ! isPending && offline )

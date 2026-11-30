@@ -12,6 +12,7 @@ import {
 	type StudioChatAttachmentSummary,
 	type StudioCustomEntry,
 } from '@studio/agent/protocol/sessions/entry-types';
+import { resolveBatchedAnswerForQuestion } from '@studio/agent/protocol/sessions/question-answer';
 import {
 	getToolResultDiff,
 	getToolResultSkill,
@@ -22,6 +23,7 @@ import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export interface AgentQuestionRenderItem {
+	entryId?: string;
 	key: string;
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
@@ -105,55 +107,6 @@ interface PiToolResultLike {
 
 const HIDDEN_TOOL_ROWS = new Set( [ 'AskUserQuestion', 'present_design_options' ] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
-
-function resolveBatchedAnswerForQuestion(
-	entries: SessionEntry[],
-	entryIndex: number
-): string | undefined {
-	// Older transcripts store batched question answers as following
-	// `ask_user` prompts, in the same order as the question entries.
-	let batchPosition = 0;
-	for ( let index = entryIndex - 1; index >= 0; index -= 1 ) {
-		if ( ! isStudioCustomEntryOfType( entries[ index ], 'studio.agent_question' ) ) {
-			break;
-		}
-		batchPosition += 1;
-	}
-
-	let batchSize = batchPosition + 1;
-	let index = entryIndex + 1;
-	while (
-		index < entries.length &&
-		isStudioCustomEntryOfType( entries[ index ], 'studio.agent_question' )
-	) {
-		batchSize += 1;
-		index += 1;
-	}
-
-	const answers: string[] = [];
-	for ( ; index < entries.length && answers.length < batchSize; index += 1 ) {
-		const entry = entries[ index ];
-		if (
-			isStudioCustomEntryOfType( entry, 'studio.agent_question' ) ||
-			isStudioCustomEntryOfType( entry, 'studio.turn_closed' )
-		) {
-			break;
-		}
-		if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
-			continue;
-		}
-		const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
-		if ( data?.source !== 'ask_user' ) {
-			break;
-		}
-		answers.push( data.text );
-	}
-
-	if ( answers.length !== batchSize ) {
-		return undefined;
-	}
-	return answers[ batchPosition ];
-}
 
 function isPromptEntry( entry: SessionEntry ): boolean {
 	return (
@@ -301,6 +254,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				}
 				questions.push( {
 					key: `${ entryIndex }:question`,
+					entryId: entries[ entryIndex ].id,
 					question: data.question,
 					options: data.options,
 					multiSelect: data.multiSelect,

@@ -1,6 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewFrame, PreviewImage } from '../preview-frame';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 
 export function ThumbnailTooltipImage( {
@@ -25,20 +25,22 @@ export function ThumbnailTooltip( {
 	label,
 	children,
 	side,
+	independentHoverDelay,
 	disabled,
 	onOpenChange,
 }: {
 	trigger: ReactElement;
 	side: 'bottom' | 'inline-end';
+	independentHoverDelay?: number;
 	disabled?: boolean;
 	onOpenChange?: ( open: boolean ) => void;
 } & (
 	| { thumbnail?: string | null; label: string; children?: never }
 	| { children: ReactNode; thumbnail?: never; label?: never }
 ) ) {
-	return (
+	const tooltip = (
 		<Tooltip disabled={ disabled } onOpenChange={ onOpenChange }>
-			<TooltipTrigger delay={ 150 } render={ trigger } />
+			<TooltipTrigger delay={ independentHoverDelay ?? 150 } render={ trigger } />
 			{ /* Mount the popup while loading so a closed tooltip can unmount. */ }
 			<TooltipContent
 				motion="popover"
@@ -54,4 +56,6 @@ export function ThumbnailTooltip( {
 			</TooltipContent>
 		</Tooltip>
 	);
+	if ( independentHoverDelay === undefined ) return tooltip;
+	return <TooltipProvider timeout={ 0 }>{ tooltip }</TooltipProvider>;
 }

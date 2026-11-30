@@ -218,7 +218,6 @@ function EmailMessage( {
 					className={ styles.back }
 					icon={ <ArrowLeftIcon /> }
 					label={ __( 'Back to email list' ) }
-					size="icon-sm"
 					onClick={ onBack }
 				/>
 				<h2 className={ styles.subject }>{ email.subject || __( '(No subject)' ) }</h2>
@@ -407,7 +406,6 @@ export function EmailView( {
 									__( 'Open in %s' ),
 									fileManager.label
 								) }
-								size="icon-sm"
 								onClick={ () =>
 									connector.openSiteEmailFolder( siteId ).catch( () =>
 										showToast( {

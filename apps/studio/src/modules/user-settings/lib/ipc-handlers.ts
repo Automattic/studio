@@ -19,7 +19,10 @@ import {
 	connectAgentApp as connectAgentAppToStudio,
 	detectAgentApps,
 } from '@studio/common/lib/connect-agent-app';
-import { startProviderConnect as startConnect } from '@studio/common/lib/provider-connect';
+import {
+	cancelProviderConnect as cancelConnect,
+	startProviderConnect as startConnect,
+} from '@studio/common/lib/provider-connect';
 import { getInstructionsLengthBucket } from '@studio/common/lib/record-tracks-event';
 import {
 	detectInstalledAppsWithDefaultBrowser,
@@ -141,6 +144,14 @@ export async function startProviderConnect(
 	method: string
 ) {
 	return startConnect( getProviderServices( parseProviderId( requested ) ), method );
+}
+
+export async function cancelProviderConnect(
+	_event: IpcMainInvokeEvent,
+	requested: string,
+	attemptId: string
+) {
+	cancelConnect( parseProviderId( requested ), attemptId );
 }
 
 export async function connectAiProvider(

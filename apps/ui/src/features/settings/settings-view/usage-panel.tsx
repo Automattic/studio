@@ -128,7 +128,6 @@ function CreditPurchaseRow() {
 				/>
 			) : null }
 			<Button
-				size="sm"
 				variant="accent"
 				disabled={ isLoading }
 				onClick={ () => openCheckout( selected?.credits ) }
@@ -144,7 +143,7 @@ function AiCreditsHelp() {
 	return (
 		<>
 			<IconButton
-				size="icon-2xs"
+				size="compact"
 				variant="muted-ghost"
 				icon={ <CircleHelpIcon /> }
 				label={ __( 'How AI credits work' ) }
@@ -187,7 +186,7 @@ function AiCreditsRows() {
 		return (
 			<MeterRow label={ __( 'AI usage is currently unavailable.' ) }>
 				<div>
-					<Button size="sm" variant="ghost" onClick={ () => void refetch() }>
+					<Button variant="ghost" onClick={ () => void refetch() }>
 						{ __( 'Refresh' ) }
 					</Button>
 				</div>
@@ -359,7 +358,6 @@ function PreviewSitesRow( { userId }: { userId: number } ) {
 					<Menu.Trigger
 						render={
 							<IconButton
-								size="icon-sm"
 								icon={ <EllipsisVerticalIcon /> }
 								label={ __( 'Preview site actions' ) }
 								disabled={ isDisabled }
@@ -440,13 +438,11 @@ function PlanUsage() {
 						}
 					>
 						{ plan.renewUrl && ! plan.autoRenew ? (
-							<Button size="sm" variant="accent" onClick={ open( plan.renewUrl ) }>
+							<Button variant="accent" onClick={ open( plan.renewUrl ) }>
 								{ __( 'Renew' ) }
 							</Button>
 						) : null }
-						<Button size="sm" onClick={ open( plan.manageUrl ) }>
-							{ __( 'Manage' ) }
-						</Button>
+						<Button onClick={ open( plan.manageUrl ) }>{ __( 'Manage' ) }</Button>
 					</SettingsRow>
 				</SettingsGroup>
 			) : null }
@@ -458,7 +454,7 @@ function PlanUsage() {
 							title={ formatQuotaResetDate( receipt.date, locale ) }
 							description={ `${ receipt.amount } · ${ receipt.items.join( ', ' ) }` }
 						>
-							<Button size="sm" variant="ghost" onClick={ open( receipt.url ) }>
+							<Button variant="ghost" onClick={ open( receipt.url ) }>
 								{ __( 'View' ) }
 							</Button>
 						</SettingsRow>

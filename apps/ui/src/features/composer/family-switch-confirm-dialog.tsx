@@ -70,11 +70,7 @@ export function FamilySwitchConfirmDialog( {
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<DialogClose
-						ref={ cancelRef }
-						disabled={ inFlight }
-						render={ <Button variant="outline" /> }
-					>
+					<DialogClose ref={ cancelRef } disabled={ inFlight } render={ <Button /> }>
 						{ __( 'Cancel' ) }
 					</DialogClose>
 					<Button

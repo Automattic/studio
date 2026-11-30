@@ -1252,9 +1252,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Claude subscription' } ) );
 		expect( await screen.findByText( 'claude setup-token' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();
-		fireEvent.change(
+		// A token that wrapped in the terminal comes with a line break and the indent.
+		fireEvent.paste(
 			await screen.findByLabelText( 'Claude subscription token', { selector: 'input' } ),
-			{ target: { value: 'sk-ant-oat01-token' } }
+			{ clipboardData: { getData: () => ' sk-ant-oat01-to\n  ken \n' } }
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 

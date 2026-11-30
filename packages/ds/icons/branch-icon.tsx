@@ -1,15 +1,16 @@
-import { Icon } from './icon';
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function BranchIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<Icon strokeWidth="1.5" { ...props }>
-			<path d="M0 0h24v24H0z" fill="none" stroke="none" />
-			<path d="M9 4.5C9 5.88071 7.88071 7 6.5 7C5.11929 7 4 5.88071 4 4.5C4 3.11929 5.11929 2 6.5 2C7.88071 2 9 3.11929 9 4.5Z" />
-			<path d="M20.1816 7.5C20.1816 8.88071 19.0624 10 17.6816 10C16.3009 10 15.1816 8.88071 15.1816 7.5C15.1816 6.11929 16.3009 5 17.6816 5C19.0624 5 20.1816 6.11929 20.1816 7.5Z" />
-			<path d="M9 19.5C9 20.8807 7.88071 22 6.5 22C5.11929 22 4 20.8807 4 19.5C4 18.1193 5.11929 17 6.5 17C7.88071 17 9 18.1193 9 19.5Z" />
-			<path d="M6.5 17L6.5 7" />
-			<path d="M17.6821 10C17.6821 12.3383 15.4514 13.5914 12.0878 13.5914C8.72419 13.5914 6.5 14.6747 6.5 17" />
-		</Icon>
+		<StrokeIcon viewBox="0 0 16 16" { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M5 5.5v5M5 10a2 2 0 0 1 2-2h3.5a2 2 0 0 0 2-2v-.5"
+			/>
+			<circle cx="5" cy="4" r="1.5" vectorEffect="non-scaling-stroke" />
+			<circle cx="5" cy="12" r="1.5" vectorEffect="non-scaling-stroke" />
+			<circle cx="12.5" cy="4" r="1.5" vectorEffect="non-scaling-stroke" />
+		</StrokeIcon>
 	);
 }

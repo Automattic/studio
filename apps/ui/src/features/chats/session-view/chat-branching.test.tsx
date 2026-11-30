@@ -45,8 +45,7 @@ it( 'branches through a completed response and links back to the original messag
 		'aria-expanded',
 		'false'
 	);
-	await user.click( screen.getAllByRole( 'button', { name: 'More message actions' } )[ 0 ] );
-	await user.click( screen.getByRole( 'menuitem', { name: 'Branch in new chat' } ) );
+	await user.click( screen.getAllByRole( 'button', { name: 'Branch in new chat' } )[ 0 ] );
 	await waitFor( () =>
 		expect( connector.branchSession ).toHaveBeenCalledWith( 'source', first.id )
 	);
@@ -75,9 +74,7 @@ it( 'branches through a completed response and links back to the original messag
 it( 'keeps Copy directly available on a host that does not support branching', async () => {
 	const { user, connector } = setup( false );
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-	expect(
-		screen.queryByRole( 'button', { name: 'More message actions' } )
-	).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Branch in new chat' } ) ).not.toBeInTheDocument();
 	await user.click( screen.getAllByRole( 'button', { name: 'Copy message' } )[ 1 ] );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'Good food. Familiar faces.' );
 } );

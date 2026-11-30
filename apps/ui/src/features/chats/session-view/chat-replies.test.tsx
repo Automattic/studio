@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -243,4 +243,41 @@ it( 'uses the durable prompt identity after the entry is persisted', async () =>
 			expect.objectContaining( { reply: expect.objectContaining( { entryId: 'original-input' } ) } )
 		)
 	);
+} );
+
+it( 'shows message actions only after the final consecutive agent message', async () => {
+	const site = makeSite( { id: 'actions-site', path: '/sites/actions', running: true } );
+	const summary = makeSession( {
+		id: 'consecutive-actions',
+		ownerSiteId: site.id,
+		ownerSitePath: site.path,
+	} );
+	const connector = createFakeConnector(
+		{
+			sites: [ site ],
+			sessions: [
+				{
+					summary,
+					entries: [
+						promptEntry( 'Update the heading' ),
+						assistantTextEntry( 'I will update the heading.' ),
+						assistantTextEntry( 'The heading is updated.' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+		},
+		{ capabilities: { messageReplies: true } }
+	);
+	renderApp( { connector, path: '/sessions/consecutive-actions' } );
+	const first = await screen.findByText( 'I will update the heading.' );
+	const last = await screen.findByText( 'The heading is updated.' );
+	const firstMessage = first.closest( '[data-message-id]' )!;
+	const lastMessage = last.closest( '[data-message-id]' )!;
+	expect(
+		within( firstMessage as HTMLElement ).queryByRole( 'button', { name: 'Reply' } )
+	).not.toBeInTheDocument();
+	expect(
+		within( lastMessage as HTMLElement ).getByRole( 'button', { name: 'Reply' } )
+	).toBeInTheDocument();
 } );

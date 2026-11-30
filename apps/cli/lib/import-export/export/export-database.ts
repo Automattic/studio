@@ -84,7 +84,7 @@ export async function exportDatabaseToMultipleFiles(
 		);
 	}
 
-	let tables;
+	let tables: string[];
 
 	try {
 		tables = parseJsonFromPhpOutput( tablesStdout );
@@ -94,6 +94,14 @@ export async function exportDatabaseToMultipleFiles(
 		);
 		throw new LoggerError(
 			__( 'Could not get list of database tables to export.' ),
+			undefined,
+			'database_export'
+		);
+	}
+
+	if ( tables.some( ( table ) => ! table || /[^A-Za-z0-9_$]/.test( table ) ) ) {
+		throw new LoggerError(
+			__( 'Cannot export an invalid database table name.' ),
 			undefined,
 			'database_export'
 		);

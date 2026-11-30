@@ -4,7 +4,11 @@ import { runReprintCommandUntilComplete } from 'cli/lib/pull/reprint-client';
 const sourceSiteSchema = z.object( {
 	homeUrl: z.string().nullable(),
 	siteUrl: z.string().nullable(),
-	tablePrefix: z.string().nullable(),
+	tablePrefix: z
+		.string()
+		.min( 1 )
+		.refine( ( prefix ) => ! /[^A-Za-z0-9_]/.test( prefix ) )
+		.nullable(),
 	wordpressDatabaseCharset: z.string().nullable(),
 	serverDatabaseCharset: z.string().nullable(),
 	contentDirectory: z.string().nullable(),

@@ -139,7 +139,7 @@ it( 'shows the captured page only while its browser tab is inactive', async () =
 		await user.unhover( first );
 		await user.hover( first );
 		// A negative assertion must outlast the tooltip's hover delay.
-		await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 300 ) ) );
+		await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 800 ) ) );
 		expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument();
 	};
 	await expectNoPreviewOnHover();
@@ -147,6 +147,8 @@ it( 'shows the captured page only while its browser tab is inactive', async () =
 	await newBrowserTab();
 	await user.unhover( first );
 	await user.hover( first );
+	await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 350 ) ) );
+	expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument();
 	expect( await screen.findByRole( 'img', { name: 'Preview of First' } ) ).toHaveAttribute(
 		'src',
 		'data:image/png;base64,scrolled'
@@ -855,15 +857,14 @@ it( 'focuses the centered tools with the primary T shortcut on a stopped site', 
 	);
 } );
 
-it( 'opens a new tab with the primary T shortcut when the plus button is hidden', async () => {
-	await setup();
-	screen.getByRole( 'button', { name: 'New tab' } ).style.display = 'none';
+it( 'lets the user choose a tool before creating a tab with the primary T shortcut', async () => {
+	const { user } = await setup();
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
-	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
-	const tab = screen.getAllByRole( 'tab' )[ 1 ];
-	expect( tab ).toHaveAttribute( 'aria-selected', 'true' );
-	await waitFor( () => expect( tab ).toHaveFocus() );
+	const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
+	expect( screen.getAllByRole( 'tab', { hidden: true } ) ).toHaveLength( 1 );
+	await user.click( admin );
+	expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toHaveAttribute( 'aria-selected', 'true' );
 } );
 
 it( 'opens a new tab from the tab context menu', async () => {

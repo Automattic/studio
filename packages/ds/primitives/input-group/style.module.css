@@ -40,18 +40,10 @@
 
 	.group[data-variant='composer'] {
 		--input-group-border-width: var( --hairline-width );
-		--radius-composer: var( --radius-3xl );
 		--composer-toolbar-inset: var( --space-composer-toolbar-inset );
-		--composer-attachment-inset: var( --space-2 );
 		--attachment-remove-inset: var( --space-attachment-chip-remove-inset );
 		--attachment-remove-hover-scale: 1;
-		--radius-composer-attachment: max(
-			0px,
-			calc(
-				var( --radius-composer ) - var( --input-group-border-width ) -
-					var( --composer-attachment-inset )
-			)
-		);
+		--radius-composer-attachment: var( --radius-attachment-thumbnail );
 		--radius-composer-action: max(
 			0px,
 			calc(

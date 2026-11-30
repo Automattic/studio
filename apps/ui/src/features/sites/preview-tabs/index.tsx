@@ -146,13 +146,6 @@ export function PreviewTabs( {
 						?.focus();
 					return;
 				}
-				if ( getComputedStyle( newTabButton.current ).display === 'none' ) {
-					add( '/' );
-					requestAnimationFrame( () => {
-						list.current?.querySelector< HTMLElement >( '[data-active]' )?.focus();
-					} );
-					return;
-				}
 				newTabButton.current?.focus();
 				if ( newTabButton.current?.getAttribute( 'aria-expanded' ) !== 'true' ) {
 					newTabButton.current?.click();
@@ -161,7 +154,7 @@ export function PreviewTabs( {
 		};
 		document.addEventListener( 'keydown', onKeyDown );
 		return () => document.removeEventListener( 'keydown', onKeyDown );
-	}, [ add, busy, setOpen, siteId, runLayoutTransition ] );
+	}, [ busy, setOpen, siteId, runLayoutTransition ] );
 	const openEmailFolder = () => {
 		void connector.openSiteEmailFolder( siteId ).catch( () =>
 			showToast( {
@@ -232,6 +225,7 @@ export function PreviewTabs( {
 							<Menu.ContextMenuRoot key={ tab.id }>
 								<ThumbnailTooltip
 									side="bottom"
+									independentHoverDelay={ 700 }
 									label={ sprintf( __( 'Preview of %s' ), getTabTitle( tab, siteName ) ) }
 									thumbnail={
 										tab.thumbnail && tab.thumbnail.path === tab.path ? tab.thumbnail.image : null
@@ -333,7 +327,6 @@ export function PreviewTabs( {
 					render={
 						<IconButton
 							ref={ newTabButton }
-							className={ styles.newTab }
 							size="icon-sm"
 							variant="ghost"
 							icon={ <PlusIcon /> }

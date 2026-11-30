@@ -28,11 +28,6 @@
 		transparent
 	);
 }
-@container preview-tabs ( max-width: 200px ) {
-	.newTab {
-		display: none;
-	}
-}
 .tabs[data-overflow-left] {
 	--tabs-fade-left: var( --space-4 );
 }
@@ -102,7 +97,6 @@
 	inset-inline-end: var( --space-control-inset );
 	inset-block-start: var( --space-control-inset );
 	transition:
-		opacity var( --motion-duration-feedback ) ease,
 		color var( --motion-duration-feedback ) ease,
 		background-color var( --motion-duration-feedback ) ease,
 		border-color var( --motion-duration-feedback ) ease;

@@ -216,7 +216,8 @@
 			:has( > .button :focus-visible ),
 			:has( > .actions:hover ),
 			:has( > .actions :focus-visible ),
-			:has( > .actions:not( [data-show-on-hover] ) )
+			:has( > .actions:not( [data-show-on-hover] ) ),
+			:has( > .actions > [aria-busy='true']:not( :last-child ) )
 		)
 		> .button {
 		padding-inline-end: calc(

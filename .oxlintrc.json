@@ -139,6 +139,7 @@
 		"react/set-state-in-render": "error",
 		"react/unsupported-syntax": "warn",
 		"studio/no-module-level-translations": "error",
+		"studio/no-bare-windows-executables": "error",
 		"jest-dom/prefer-checked": "error",
 		"jest-dom/prefer-empty": "error",
 		"jest-dom/prefer-enabled-disabled": "error",

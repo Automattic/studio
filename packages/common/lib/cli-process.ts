@@ -1,4 +1,5 @@
 import { fork, spawnSync, type ChildProcess, type StdioOptions } from 'node:child_process';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { z } from 'zod';
 import { isDevRun } from '@studio/common/lib/dev-run';
 import { TypedEventEmitter } from '@studio/common/lib/typed-event-emitter';
@@ -194,10 +195,14 @@ export function killChild( child: ChildProcess, { force = true }: { force?: bool
 	// php.exe descendants would orphan and keep their DLLs locked. `taskkill
 	// /T` walks the whole tree instead.
 	if ( process.platform === 'win32' && pid ) {
-		spawnSync( 'taskkill', [ '/F', '/T', '/PID', String( pid ) ], {
-			windowsHide: true,
-			stdio: 'ignore',
-		} );
+		spawnSync(
+			getWindowsSystemExecutable( 'taskkill.exe' ),
+			[ '/F', '/T', '/PID', String( pid ) ],
+			{
+				windowsHide: true,
+				stdio: 'ignore',
+			}
+		);
 		return;
 	}
 

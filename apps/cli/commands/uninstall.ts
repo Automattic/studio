@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { __, sprintf } from '@wordpress/i18n';
 import trash from 'trash';
@@ -62,7 +63,7 @@ if ($key) {
 }
 `;
 	spawn(
-		'powershell.exe',
+		getWindowsSystemExecutable( 'powershell.exe' ),
 		[ '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script ],
 		{ detached: true, stdio: 'ignore', windowsHide: true }
 	).unref();

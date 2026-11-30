@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/user-settings/editor';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
@@ -51,7 +52,10 @@ export async function openUrl( url: string ): Promise< void > {
 	if ( process.platform === 'darwin' ) {
 		await execFileAsync( 'open', [ url ] );
 	} else if ( process.platform === 'win32' ) {
-		await execFileAsync( 'rundll32.exe', [ 'url.dll,FileProtocolHandler', url ] );
+		await execFileAsync( getWindowsSystemExecutable( 'rundll32.exe' ), [
+			'url.dll,FileProtocolHandler',
+			url,
+		] );
 	} else {
 		await execFileAsync( 'xdg-open', [ url ] );
 	}
@@ -65,7 +69,9 @@ export async function openPath( target: string ): Promise< void > {
 	}
 	if ( process.platform === 'win32' ) {
 		// explorer.exe returns a non-zero exit code even on success.
-		await execFileAsync( 'explorer', [ target ] ).catch( () => undefined );
+		await execFileAsync( getWindowsSystemExecutable( 'explorer.exe' ), [ target ] ).catch(
+			() => undefined
+		);
 		return;
 	}
 	await execFileAsync( 'xdg-open', [ target ] );
@@ -105,8 +111,8 @@ export async function openInTerminal(
 	}
 	if ( process.platform === 'win32' ) {
 		await execFileAsync(
-			'cmd',
-			[ '/c', 'start', 'Command Prompt', process.env.ComSpec || 'cmd.exe' ],
+			getWindowsSystemExecutable( 'cmd.exe' ),
+			[ '/c', 'start', 'Command Prompt', getWindowsSystemExecutable( 'cmd.exe' ) ],
 			{
 				cwd: target,
 			}

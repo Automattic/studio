@@ -3,6 +3,7 @@ import fs, { createWriteStream, WriteStream } from 'fs';
 import net from 'net';
 import path from 'path';
 import readline from 'readline';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { withoutOversizedEnvValues } from 'cli/lib/child-env';
 import {
 	PROCESS_MANAGER_LOGS_DIR,
@@ -531,7 +532,7 @@ export class ProcessManagerDaemon {
 		if ( force ) {
 			args.unshift( '/F' );
 		}
-		spawnSync( 'taskkill', args, {
+		spawnSync( getWindowsSystemExecutable( 'taskkill.exe' ), args, {
 			windowsHide: true,
 			stdio: 'ignore',
 		} );

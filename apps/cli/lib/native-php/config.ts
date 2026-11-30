@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { rootCertificates } from 'node:tls';
 import os from 'os';
 import path from 'path';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { writeFile } from 'atomically';
 import semver from 'semver';
 import { getBundledSendmailScriptPath, getPhpBinaryPath } from '../dependency-management/paths';
@@ -163,7 +164,7 @@ function isAscii( value: string ): boolean {
 // Falls back to the long path when the volume doesn't create short names.
 function getWindowsShortPath( longPath: string ): string {
 	const result = spawnSync(
-		'cmd.exe',
+		getWindowsSystemExecutable( 'cmd.exe' ),
 		[ '/d', '/s', '/c', '"for %I in ("%STUDIO_LONG_PATH%") do @echo %~sI"' ],
 		{
 			env: { ...process.env, STUDIO_LONG_PATH: longPath },

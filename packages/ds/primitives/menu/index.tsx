@@ -124,9 +124,7 @@ export function Popup( {
 
 /** A submenu's popup, opening outward with its first item level with the trigger. */
 export function SubmenuPopup( props: Omit< PopupProps, 'side' | 'align' > ) {
-	return (
-		<Popup side="inline-end" align="start" sideOffset={ 10 } alignOffset={ -6 } { ...props } />
-	);
+	return <Popup side="inline-end" align="start" sideOffset={ 2 } alignOffset={ -6 } { ...props } />;
 }
 
 /** Popup for context menus, anchored at the pointer and opening to its right. */

@@ -1,3 +1,15 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	deleteHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	reconcileSessionEnvironment,
+	searchSessionMessages,
+	setSessionEnvironment,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, rm } from 'node:fs';
 import { statfs } from 'node:fs/promises';
@@ -13,15 +25,6 @@ import {
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
-import {
-	createHydratedAiSession,
-	deleteHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
@@ -109,7 +112,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
-import { startProviderConnect } from '@studio/common/lib/provider-connect';
+import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
 	isTracksEventName,
@@ -643,7 +646,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.get( '/version', ( _req: Request, res: Response ) => {
-		res.json( { version: options.version ?? null } );
+		res.json( { version: options.version ?? null, capabilities: { branchSession: true } } );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -923,6 +926,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			);
 		} )
 	);
+
+	api.post( '/ai-settings/providers/:provider/cancel', ( req, res ) => {
+		const provider = readProviderParam( req, res );
+		if ( ! provider ) return;
+		const { attemptId } = req.body ?? {};
+		if ( typeof attemptId !== 'string' ) {
+			res.status( 400 ).json( { error: 'attemptId must be a string' } );
+			return;
+		}
+		cancelProviderConnect( provider, attemptId );
+		res.json( null );
+	} );
 
 	api.delete(
 		'/ai-settings/providers/:provider',
@@ -2371,6 +2386,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/branch',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body.entryId !== 'string' || ! req.body.entryId.trim() ) {
+				res.status( 400 ).json( { error: 'A message is required.' } );
+				return;
+			}
+			res.json( await branchSession( sessionsRoot, req.params.id, req.body.entryId ) );
+		} )
+	);
+
+	api.post(
 		'/sessions',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			// Bind the new chat to the requested local site (the same way the
@@ -2391,6 +2417,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				...getAiTracksIdentity( summary.id ),
 				has_site: Boolean( site ),
 			} );
+		} )
+	);
+
+	api.post(
+		'/sessions/search-messages',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { query, sessionIds } = req.body ?? {};
+			const controller = new AbortController();
+			const cancel = () => {
+				if ( ! res.writableEnded ) controller.abort();
+			};
+			res.on( 'close', cancel );
+			try {
+				const results = await searchSessionMessages(
+					sessionsRoot,
+					query,
+					sessionIds,
+					controller.signal
+				);
+				if ( ! controller.signal.aborted ) res.json( results );
+			} catch ( error ) {
+				if ( ! controller.signal.aborted ) throw error;
+			} finally {
+				res.off( 'close', cancel );
+			}
 		} )
 	);
 
@@ -2505,7 +2556,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			let images: StudioChatImage[];
 			let files: StudioChatFileAttachment[];
 			let validatedVisualAnnotations: StudioVisualAnnotationSummary[] | undefined;
+			let reply: ReturnType< typeof validateReplyReference >;
 			try {
+				reply = validateReplyReference( req.body.reply );
 				images = validateStudioChatImages( req.body.images );
 				files = validateStudioChatFiles( req.body.files );
 				validatedVisualAnnotations = validateStudioVisualAnnotations( visualAnnotations, images );
@@ -2518,6 +2571,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),
 				turnId: typeof req.body.turnId === 'string' ? req.body.turnId : undefined,
+				reply,
 				displayMessage,
 				images,
 				files,

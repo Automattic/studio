@@ -15,6 +15,12 @@
 		color: var( --placeholder-foreground );
 	}
 
+	:where( [data-control-size='compact'] ) .input:not( [data-variant='group'] ) {
+		height: var( --control-size-compact );
+		padding-block: 0;
+		border-radius: var( --radius-control-compact );
+	}
+
 	.input:disabled {
 		cursor: not-allowed;
 		opacity: 0.5;
@@ -29,7 +35,6 @@
 
 	.input[data-variant='ghost'] {
 		border-color: transparent;
-		border-radius: var( --radius-md );
 		background: transparent;
 		background-clip: padding-box;
 		box-shadow: none;

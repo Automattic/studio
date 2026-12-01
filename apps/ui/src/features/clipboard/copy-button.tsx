@@ -1,8 +1,8 @@
-import { Button, Tooltip, TooltipContent, TooltipTrigger, VisuallyHidden } from '@studio/ds';
-import { DuplicateIcon } from '@studio/ds/icons';
+import { IconButton, Tooltip, TooltipContent, TooltipTrigger, VisuallyHidden } from '@studio/ds';
+import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
-import { useState, type Ref } from 'react';
+
+import { useState, type ComponentProps, type Ref } from 'react';
 import { useCopyText } from '@/data/host/use-copy-text';
 
 /** An icon button that copies `text`; its tooltip stays open on "Copied" after a copy. */
@@ -10,16 +10,14 @@ export function CopyButton( {
 	text,
 	label,
 	className,
-	size = 'icon-xs',
-	showLabel = false,
+	size,
 	disabled,
 	ref,
 }: {
 	text: string;
 	label: string;
 	className?: string;
-	size?: 'icon-2xs' | 'icon-xs' | 'icon-sm' | 'icon' | 'sm';
-	showLabel?: boolean;
+	size?: ComponentProps< typeof IconButton >[ 'size' ];
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
 } ) {
@@ -31,20 +29,20 @@ export function CopyButton( {
 			<Tooltip open={ copied || hovered } onOpenChange={ setHovered }>
 				<TooltipTrigger
 					render={
-						<Button
+						<IconButton
 							ref={ ref }
-							variant={ showLabel ? 'outline' : 'muted-ghost' }
+							variant="muted-ghost"
+							icon={ <Icon /> }
+							tooltip={ false }
+							focusableWhenDisabled={ false }
 							size={ size }
 							className={ className }
-							aria-label={ label }
+							label={ label }
 							disabled={ disabled }
 							onClick={ copy }
 						/>
 					}
-				>
-					<Icon data-icon={ showLabel ? 'inline-start' : undefined } />
-					{ showLabel ? __( 'Copy' ) : null }
-				</TooltipTrigger>
+				/>
 				<TooltipContent>{ copied ? __( 'Copied' ) : label }</TooltipContent>
 			</Tooltip>
 			<VisuallyHidden role="status" aria-live="polite">

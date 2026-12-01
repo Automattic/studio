@@ -29,6 +29,10 @@
 	transition: var( --floating-reveal-transition );
 }
 
+.tools [aria-pressed='false'] {
+	color: var( --foreground );
+}
+
 .tools[data-visible] {
 	--floating-reveal-opacity: opacity 0s;
 	--floating-reveal-duration: var( --motion-duration-reveal );

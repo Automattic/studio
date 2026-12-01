@@ -1,21 +1,30 @@
 import { IconButton, Menu } from '@studio/ds';
-import { SortIcon } from '@studio/ds/icons';
+import { ChatIcon, EllipsisVerticalIcon, GlobeIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { useContext } from 'react';
+import { SiteSectionContext } from './custom-sections';
 import styles from './style.module.css';
 import type { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import type { ReactNode } from 'react';
 
 type Preferences = ReturnType< typeof useSidebarPreferences >;
 
-function SortMenu( { label, children }: { label: string; children: ReactNode } ) {
+function SortMenu( {
+	label,
+	children,
+	icon = <SortIcon />,
+}: {
+	label: string;
+	children: ReactNode;
+	icon?: ReactNode;
+} ) {
 	return (
 		<Menu.Root>
 			<Menu.Trigger
 				render={
 					<IconButton
 						variant="muted-ghost"
-						size="icon-sm"
-						icon={ <SortIcon /> }
+						icon={ icon }
 						label={ label }
 						className={ styles.groupHoverAction }
 					/>
@@ -48,10 +57,17 @@ export function SitesSortMenu( {
 	chatSort,
 	save,
 }: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > ) {
+	const context = useContext( SiteSectionContext );
 	return (
-		<SortMenu label={ __( 'Sort by' ) }>
+		<SortMenu
+			label={ context ? __( 'Options for Sites' ) : __( 'Sort by' ) }
+			icon={ context ? <EllipsisVerticalIcon /> : undefined }
+		>
 			<Menu.SubmenuRoot>
-				<Menu.SubmenuTrigger>{ __( 'Sort sites by' ) }</Menu.SubmenuTrigger>
+				<Menu.SubmenuTrigger>
+					<GlobeIcon />
+					{ __( 'Sort sites by' ) }
+				</Menu.SubmenuTrigger>
 				<Menu.SubmenuPopup>
 					<Menu.RadioGroup
 						aria-label={ __( 'Sort sites by' ) }
@@ -64,7 +80,10 @@ export function SitesSortMenu( {
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
 			<Menu.SubmenuRoot>
-				<Menu.SubmenuTrigger>{ __( 'Sort chats by' ) }</Menu.SubmenuTrigger>
+				<Menu.SubmenuTrigger>
+					<ChatIcon />
+					{ __( 'Sort chats by' ) }
+				</Menu.SubmenuTrigger>
 				<Menu.SubmenuPopup>
 					<Menu.RadioGroup
 						aria-label={ __( 'Sort chats by' ) }
@@ -76,6 +95,15 @@ export function SitesSortMenu( {
 					</Menu.RadioGroup>
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
+			{ context && (
+				<>
+					<Menu.Separator />
+					<Menu.Item onClick={ () => context.create() }>
+						<PlusIcon />
+						{ __( 'New section' ) }
+					</Menu.Item>
+				</>
+			) }
 		</SortMenu>
 	);
 }

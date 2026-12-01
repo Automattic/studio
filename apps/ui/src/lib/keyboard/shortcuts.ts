@@ -39,3 +39,17 @@ export function isTextEntry( target: EventTarget | null ) {
 export function isDialogOpen() {
 	return !! document.querySelector( '[data-slot="dialog-content"]:not([data-closed])' );
 }
+
+export function forwardCommandPaletteShortcut( iframe: HTMLIFrameElement ) {
+	iframe.blur();
+	document.dispatchEvent(
+		new KeyboardEvent( 'keydown', {
+			key: 'k',
+			code: 'KeyK',
+			metaKey: isAppleOS(),
+			ctrlKey: ! isAppleOS(),
+			bubbles: true,
+			cancelable: true,
+		} )
+	);
+}

@@ -340,7 +340,6 @@ export function CreateSiteForm( {
 			__( "This Blueprint asks for WordPress %s, which WordPress Studio can't install." ),
 			unavailableWpVersion
 		);
-	const offlineMessage = __( 'Changing WordPress version requires an internet connection.' );
 	const advancedLabel = __( 'Advanced' );
 	const credentialsError =
 		advancedErrors.adminUsername || advancedErrors.adminPassword || advancedErrors.adminEmail;
@@ -388,7 +387,7 @@ export function CreateSiteForm( {
 						value={ data.wpVersion }
 						options={ wpVersionOptions }
 						disabled={ isOffline }
-						disabledReason={ offlineMessage }
+						disabledReason={ __( 'Requires internet connection.' ) }
 						onChange={ ( wpVersion ) => handleChange( { wpVersion } ) }
 					/>
 				) : (
@@ -433,7 +432,6 @@ export function CreateSiteForm( {
 								<Popover.Trigger
 									render={
 										<Button
-											variant="outline"
 											aria-describedby={
 												credentialsError && ! credentialsOpen
 													? `${ credentialsId }-error`

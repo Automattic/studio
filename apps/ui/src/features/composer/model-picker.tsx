@@ -13,7 +13,13 @@ import {
 	type Command,
 	type CommandGroup,
 } from '@studio/ds';
-import { PlugIcon, PlusIcon, ChevronDownIcon, ExternalLinkIcon } from '@studio/ds/icons';
+import {
+	BrainIcon,
+	ChevronDownIcon,
+	ExternalLinkIcon,
+	PlusIcon,
+	ProvidersIcon,
+} from '@studio/ds/icons';
 import {
 	findAiModel,
 	getAiModels,
@@ -23,7 +29,7 @@ import {
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { BrainIcon } from 'lucide-react';
+
 import { useId, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
@@ -221,7 +227,7 @@ export function ModelPicker( {
 					value: 'connect-provider',
 					label: __( 'Connect AI providers' ),
 					description: __( 'Choose what powers chat in WordPress Studio.' ),
-					icon: PlugIcon,
+					icon: ProvidersIcon,
 				},
 			],
 		},

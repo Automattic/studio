@@ -1,6 +1,7 @@
 @layer ui {
 	.button {
 		--button-border-width: var( --border-width );
+		--button-size: var( --control-size );
 		--button-padding-inline: var( --space-control-inline );
 		--radius-button: var( --radius-control );
 
@@ -10,7 +11,7 @@
 		align-items: center;
 		justify-content: center;
 		max-width: 100%;
-		height: var( --button-control-size, var( --control-size ) );
+		height: var( --button-size );
 		padding: 0 var( --button-padding-inline );
 		border: var( --button-border-width ) solid transparent;
 		border-radius: var( --radius-button );
@@ -60,10 +61,12 @@
 			:has( [data-slot='spinner'] ),
 			[data-disabled-appearance]
 		) {
-		--button-background: color-mix( in srgb, var( --primary ) 50%, transparent );
+		--muted: inherit;
+		--surface: var( --muted );
+		--button-background: var( --surface );
 
 		opacity: 1;
-		color: color-mix( in srgb, var( --primary-foreground ) 50%, transparent );
+		color: var( --muted-foreground );
 	}
 
 	.button:is( :disabled, [data-disabled] ):is(
@@ -88,6 +91,11 @@
 		pointer-events: none;
 	}
 
+	.button :is( svg[data-dropdown-indicator], [data-dropdown-indicator] svg ):not( [data-size] ) {
+		width: 16px;
+		height: 16px;
+	}
+
 	.button [data-dropdown-indicator] {
 		color: var( --muted-foreground );
 	}
@@ -103,7 +111,7 @@
 					[data-slot='kbd-group']:last-child
 				)
 		) {
-		padding-inline-end: var( --space-2 );
+		padding-inline-end: var( --space-1_5 );
 	}
 
 	/* Variants. Hover only applies to enabled buttons. */
@@ -121,8 +129,7 @@
 			[data-variant='accent-ghost'],
 			[data-variant='muted-ghost'],
 			[data-variant='inline-text'],
-			[data-variant='inline-accent'],
-			[data-variant='overlay']
+			[data-variant='inline-accent']
 		):is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
 			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
@@ -132,7 +139,7 @@
 		color: var( --button-hover-color );
 	}
 
-	.button[data-variant='default'] {
+	.button[data-variant='neutral'] {
 		--button-hover-background: var( --primary-hover );
 
 		--button-background: var( --primary );
@@ -140,7 +147,7 @@
 	}
 
 	.button:is(
-			[data-variant='default'],
+			[data-variant='neutral'],
 			[data-variant='accent'],
 			[data-variant='destructive']
 		):focus-visible {
@@ -198,13 +205,6 @@
 
 		border-color: var( --input );
 		color: var( --foreground );
-	}
-
-	.button[data-variant='secondary'] {
-		--button-hover-background: color-mix( in oklab, var( --secondary ) 80%, transparent );
-
-		--button-background: var( --secondary );
-		color: var( --secondary-foreground );
 	}
 
 	.button[data-variant='muted'] {
@@ -283,30 +283,11 @@
 		color: var( --button-hover-color );
 	}
 
-	.button[data-variant='overlay'] {
-		--button-hover-background: color-mix( in oklab, var( --background ) 90%, transparent );
-		--button-hover-color: var( --foreground );
-
-		width: 100%;
-		border: 0;
-		border-top: 1px solid var( --border );
-		border-radius: 0;
-		--button-background: color-mix( in oklab, var( --background ) 75%, transparent );
-		color: var( --foreground );
-		backdrop-filter: blur( 12px );
-	}
-
-	.button:is(
-			[data-variant='link'],
-			[data-variant='inline-link'],
-			[data-variant='inline-accent']
-		):hover:not( :disabled, [data-disabled] ) {
+	.button:is( [data-variant='inline-link'], [data-variant='inline-accent'] ):hover:not(
+			:disabled,
+			[data-disabled]
+		) {
 		text-decoration: underline;
-	}
-
-	.button[data-variant='link'] {
-		color: var( --primary );
-		text-underline-offset: 4px;
 	}
 
 	.button:is( [data-variant='inline-link'], [data-variant='inline-text'] ) {
@@ -354,63 +335,15 @@
 	}
 
 	/* Sizes. */
-	.button[data-size='sm'] {
-		height: var( --button-control-size, var( --control-size-sm ) );
-		--radius-button: var( --radius-md );
-	}
-
-	.button[data-size='composer-notice'] {
+	:where( [data-control-size='lg'] ) .button:not( [data-size], [data-icon-button] ) {
+		--button-size: var( --control-size-lg );
 		--button-padding-inline: var( --space-3 );
-
-		height: var( --button-control-size, var( --control-size-sm ) );
 	}
 
-	.button[data-size='2xs'] {
-		--button-padding-inline: var( --space-2 );
-		font-size: var( --text-xxs );
-
-		gap: var( --space-1_5 );
-		height: var( --button-control-size, var( --control-size-xs ) );
-		--radius-button: var( --radius-sm );
-	}
-
-	.button[data-size='2xs'] svg:not( [data-size] ) {
-		width: 14px;
-		height: 14px;
-	}
-
-	.button[data-size='xs'] {
-		--button-padding-inline: var( --space-2 );
-	}
-
-	.button[data-size='sm'] svg:not( [data-size] ) {
-		width: 16px;
-		height: 16px;
-	}
-
-	.button :is( svg[data-dropdown-indicator], [data-dropdown-indicator] svg ):not( [data-size] ) {
-		width: 16px;
-		height: 16px;
-	}
-
-	.button[data-size='sm']:has(
-			> :is(
-					[data-icon='inline-end'],
-					[data-slot='kbd']:last-child,
-					[data-slot='kbd-group']:last-child
-				)
-		) {
-		padding-inline-end: var( --space-1_5 );
-	}
-
-	.button[data-size='2xs']:has( > [data-dropdown-indicator] ) {
-		padding-inline-end: var( --space-1 );
-	}
-
-	.button[data-size='lg'] {
+	.button[data-size='xl'] {
+		--button-size: var( --control-size-xl );
 		--button-padding-inline: var( --space-6 );
 
-		height: 44px;
 		font-size: var( --text-sm );
 	}
 
@@ -424,62 +357,34 @@
 		vertical-align: baseline;
 	}
 
-	.button:is(
-			[data-size='icon'],
-			[data-size='icon-inline'],
-			[data-size='icon-2xs'],
-			[data-size='icon-xs'],
-			[data-size='icon-sm']
-		) {
+	.button[data-icon-button] {
 		width: var( --button-size );
-		height: var( --button-size );
 		padding: 0;
 	}
 
-	.button[data-size='icon'] {
-		--button-size: var( --button-control-size, var( --control-size ) );
-	}
+	:where( [data-control-size='compact'] ) .button:not( [data-size] ),
+	.button[data-icon-button='compact'] {
+		--button-size: var( --control-size-compact );
+		--radius-button: var( --radius-control-compact );
+		--button-padding-inline: var( --space-1_5 );
 
-	.button[data-size='icon-sm'] {
-		--button-size: var( --button-control-size, var( --control-size-sm ) );
-
-		--radius-button: var( --radius-md );
-	}
-
-	.button[data-size='icon-xs'] {
-		--button-size: var( --button-control-size, var( --control-size-xs ) );
-
-		--radius-button: var( --radius-sm );
-	}
-
-	.button[data-size='icon-2xs'] {
-		--button-size: var( --button-control-size, var( --control-size-2xs ) );
-
-		--radius-button: var( --radius-md );
-	}
-
-	.button[data-size='icon-inline'] {
-		--button-size: 18px;
-
-		--radius-button: var( --radius-sm );
-	}
-
-	.button[data-size='icon-inline'] svg:not( [data-size] ) {
-		width: 14px;
-		height: 14px;
+		& > svg:not( [data-size] ) {
+			max-width: var( --space-3_5 );
+			max-height: var( --space-3_5 );
+		}
 	}
 
 	.button[data-shape='round'] {
 		--radius-button: var( --radius-full );
 	}
 
-	.button[data-shape='round']:not( [data-size^='icon'], [data-size='inline'] ):not(
+	.button[data-shape='round']:not( [data-icon-button], [data-size='inline'] ):not(
 			:has( > [data-icon='inline-start'] )
 		) {
 		padding-inline-start: var( --space-3 );
 	}
 
-	.button[data-shape='round']:not( [data-size^='icon'], [data-size='inline'] ):not(
+	.button[data-shape='round']:not( [data-icon-button], [data-size='inline'] ):not(
 			:has(
 					> :is(
 							[data-icon='inline-end'],

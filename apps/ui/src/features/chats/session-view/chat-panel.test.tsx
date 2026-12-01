@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { ADD_PAYMENT_METHOD_URL } from '@studio/common/lib/studio-assistant-quota';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -121,9 +122,9 @@ async function setupChat( {
 		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
 	}
 	await waitFor( () => expect( view.queryClient.isFetching() ).toBe( 0 ) );
-	const input = ( await screen.findByRole( 'combobox', {
+	const input = await screen.findByRole( 'combobox', {
 		name: 'Message WordPress Studio',
-	} ) ) as HTMLTextAreaElement;
+	} );
 	return {
 		...view,
 		connector,
@@ -144,9 +145,41 @@ describe( 'Composer site controls', () => {
 	beforeEach( () => clearComposerDrafts() );
 	afterEach( () => setAnnotating( SITE_ID, false ) );
 
+	it.each( [ 'keyboard', 'pointer' ] )(
+		'opens a fresh chat through /new using %s without sending or losing the previous draft',
+		async ( source ) => {
+			const { connector, input, history } = await setupChat( { running: true } );
+			if ( source === 'keyboard' ) {
+				act( () =>
+					connector.emit( 'onAgentEvent', {
+						sessionId: 'chat',
+						runId: 'active-run',
+						event: { type: 'run.started', timestamp: new Date().toISOString() },
+					} )
+				);
+			}
+			setComposerText( input, 'Keep this draft /new' );
+			const command = await screen.findByRole( 'option', { name: 'New chat' } );
+			if ( source === 'keyboard' ) fireEvent.keyDown( input, { key: 'Enter' } );
+			else fireEvent.click( command );
+			await waitFor( () => expect( history.location.pathname ).toBe( `/sites/${ SITE_ID }/new` ) );
+			await waitFor( () => expect( screen.getByRole( 'combobox', COMPOSER ) ).toHaveFocus() );
+			expect( composerText( screen.getByRole( 'combobox', COMPOSER ) ) ).toBe( '' );
+			expect( connector.createSession ).not.toHaveBeenCalled();
+			expect( connector.continueSession ).not.toHaveBeenCalled();
+			expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+			await act( async () => history.back() );
+			await waitFor( () =>
+				expect( composerText( screen.getByRole( 'combobox', COMPOSER ) ) ).toBe(
+					'Keep this draft '
+				)
+			);
+		}
+	);
+
 	it( 'disables preview annotation when the connector cannot annotate the site', async () => {
 		const { connector, input } = await setupChat( { running: true, annotatePreview: false } );
-		fireEvent.change( input, { target: { value: '/annotate' } } );
+		setComposerText( input, '/annotate' );
 		const option = await screen.findByRole( 'option', { name: /^Annotate / } );
 		expect( option ).toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.click( option );
@@ -159,16 +192,19 @@ describe( 'Composer site controls', () => {
 		async ( source ) => {
 			const { connector, input } = await setupChat( { running: true } );
 			for ( let round = 0; round < 2; round++ ) {
-				fireEvent.change( input, {
-					target: { value: source === 'slash' ? 'Keep this draft /annotate' : 'Keep this draft' },
-				} );
+				setComposerText(
+					input,
+					source === 'slash' ? 'Keep this draft /annotate' : 'Keep this draft'
+				);
 				if ( source === 'menu' ) fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 				const options = await screen.findAllByRole( 'option', { name: /^Annotate / } );
 				expect( options ).toHaveLength( 1 );
 				if ( source === 'slash' ) fireEvent.keyDown( input, { key: 'Enter' } );
 				else fireEvent.click( options[ 0 ] );
 				await waitFor( () => expect( getSiteAnnotations( SITE_ID ).active ).toBe( true ) );
-				expect( input ).toHaveValue( source === 'slash' ? 'Keep this draft ' : 'Keep this draft' );
+				expect( composerText( input ) ).toBe(
+					source === 'slash' ? 'Keep this draft ' : 'Keep this draft'
+				);
 			}
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 			expect( connector.startSite ).not.toHaveBeenCalled();
@@ -180,7 +216,7 @@ describe( 'Composer site controls', () => {
 	it( 'starts a stopped site for annotation and exits annotation mode if starting fails', async () => {
 		const { connector, input } = await setupChat();
 		connector.startSite.mockRejectedValueOnce( new Error( 'Unable to start' ) );
-		fireEvent.change( input, { target: { value: '/annotate' } } );
+		setComposerText( input, '/annotate' );
 		await screen.findByRole( 'option', { name: /^Annotate / } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( SITE_ID ) );
@@ -190,7 +226,7 @@ describe( 'Composer site controls', () => {
 
 	it( 'asks to connect a provider before enabling annotations', async () => {
 		const { connector, input } = await setupChat( { signedIn: false, hasAnthropicApiKey: false } );
-		fireEvent.change( input, { target: { value: '/annotate' } } );
+		setComposerText( input, '/annotate' );
 		await screen.findByRole( 'option', { name: /^Annotate / } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await screen.findByRole( 'dialog' );
@@ -218,11 +254,7 @@ describe( 'Composer site controls', () => {
 						} )
 				);
 				const label = action === 'start' ? /^Start site(?: |$)/ : 'Stop site';
-				fireEvent.change( input, {
-					target: {
-						value: useSlash ? `Keep this draft /${ action }` : 'Keep this draft',
-					},
-				} );
+				setComposerText( input, useSlash ? `Keep this draft /${ action }` : 'Keep this draft' );
 				if ( useSlash ) {
 					await screen.findByRole( 'option', { name: label } );
 					fireEvent.keyDown( input, { key: 'Enter' } );
@@ -231,8 +263,8 @@ describe( 'Composer site controls', () => {
 					fireEvent.click( await screen.findByRole( 'option', { name: label } ) );
 				}
 				await waitFor( () => expect( command ).toHaveBeenCalledExactlyOnceWith( SITE_ID ) );
-				expect( input ).toHaveValue( useSlash ? 'Keep this draft ' : 'Keep this draft' );
-				fireEvent.change( input, { target: { value: `Keep this draft /${ action }` } } );
+				expect( composerText( input ) ).toBe( useSlash ? 'Keep this draft ' : 'Keep this draft' );
+				setComposerText( input, `Keep this draft /${ action }` );
 				const pending = await screen.findByRole( 'option', { name: label } );
 				expect( pending ).toHaveAttribute( 'aria-disabled', 'true' );
 				fireEvent.click( pending );
@@ -274,16 +306,16 @@ describe( 'Composer site controls', () => {
 		fireEvent.click( startButton );
 		expect( connector.startSite ).toHaveBeenCalledOnce();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( input ).toHaveValue( '' );
+		expect( composerText( input ) ).toBe( '' );
 		await act( async () => finishStart() );
 		await waitFor( () => expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' ) );
 	} );
 
 	it( 'offers Send when there is text and Start again when it is cleared', async () => {
 		const { connector, input } = await setupChat();
-		fireEvent.change( input, { target: { value: 'Update the homepage' } } );
+		setComposerText( input, 'Update the homepage' );
 		expect( sendButton() ).toBeEnabled();
-		fireEvent.change( input, { target: { value: '  ' } } );
+		setComposerText( input, '  ' );
 		expect( composerStartButton() ).toBeEnabled();
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
@@ -309,7 +341,7 @@ describe( 'Composer access notices', () => {
 				quotaError: provider === 'anthropic',
 			} );
 			expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
-			fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+			setComposerText( input, 'Keep this draft' );
 			expect( sendButton() ).toBeEnabled();
 		}
 	);
@@ -322,13 +354,13 @@ describe( 'Composer access notices', () => {
 		const alert = await notice();
 		expect( alert ).toHaveTextContent( options.message );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
-		fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
+		setComposerText( input, 'Preserve this draft' );
 		const calls = connector.getAiSettings.mock.calls.length;
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
 		await waitFor( () =>
 			expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
 		);
-		expect( input ).toHaveValue( 'Preserve this draft' );
+		expect( composerText( input ) ).toBe( 'Preserve this draft' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
 
@@ -373,7 +405,7 @@ describe( 'Composer access notices', () => {
 			},
 		} );
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		expect( sendButton() ).toBeEnabled();
 	} );
 
@@ -497,12 +529,12 @@ describe( 'Composer access notices', () => {
 		renderApp( { connector, path: '/sessions/key-chat' } );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		const draftInput = await screen.findByRole( 'combobox', COMPOSER );
-		fireEvent.change( draftInput, { target: { value: 'Update my site' } } );
+		setComposerText( draftInput, 'Update my site' );
 		await screen.findByRole( 'button', { name: 'Connect' } );
 		expect( draftInput ).toBeEnabled();
 		expect( sendButton() ).toBeEnabled();
 		fireEvent.click( sendButton() );
-		expect( draftInput ).toHaveValue( 'Update my site' );
+		expect( composerText( draftInput ) ).toBe( 'Update my site' );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		expect( screen.queryByText( 'Checking access…' ) ).not.toBeInTheDocument();
@@ -521,7 +553,7 @@ describe( 'Composer access notices', () => {
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close settings' } ) );
 		await waitFor( () => expect( sendButton() ).toBeEnabled() );
 		const input = screen.getByRole( 'combobox', COMPOSER );
-		expect( input ).toHaveValue( 'Update my site' );
+		expect( composerText( input ) ).toBe( 'Update my site' );
 		expect( connector.authenticate ).not.toHaveBeenCalled();
 		fireEvent.click( sendButton() );
 		await waitFor( () =>
@@ -566,7 +598,7 @@ describe( 'Chat target selection', () => {
 			await screen.findByRole( 'option', { name: /^Connect AI providers/ } );
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
-			fireEvent.change( input, { target: { value: '/model' } } );
+			setComposerText( input, '/model' );
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 			return;
 		}
@@ -597,11 +629,11 @@ describe( 'Chat target selection', () => {
 		expect(
 			screen.queryByRole( 'button', { name: 'Connect WordPress.com' } )
 		).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: 'Build a homepage' } } );
+		setComposerText( input, 'Build a homepage' );
 		fireEvent.click( sendButton() );
 		expect( sendButton() ).toBeEnabled();
 		fireEvent.keyDown( input, { key: 'Enter' } );
-		await waitFor( () => expect( input ).toHaveValue( 'Build a homepage' ) );
+		await waitFor( () => expect( composerText( input ) ).toBe( 'Build a homepage' ) );
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Connect' } ) );
@@ -618,15 +650,15 @@ describe( 'Chat target selection', () => {
 		connector.setSessionModel.mockImplementation( async ( id, model ) => {
 			connector.state.sessions[ 0 ].entries.push( createModelChangeEntry( model ) );
 		} );
-		fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
+		setComposerText( input, 'Preserve this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
 		fireEvent.click( await screen.findByRole( 'option', { name: /^Opus 5.5/ } ) );
 		await waitFor( () =>
 			expect( connector.setSessionModel ).toHaveBeenCalledWith( 'chat', 'claude-opus-5-5' )
 		);
-		expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toHaveValue(
-			'Preserve this draft'
-		);
+		expect(
+			composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+		).toBe( 'Preserve this draft' );
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
 			'aria-description',
 			'Opus 5.5 · Anthropic'
@@ -786,12 +818,12 @@ describe( 'Chat pane context menu', () => {
 
 	it( 'preserves the native composer context menu and its draft', async () => {
 		const { input } = await setupChat( { pinnedProvider: 'wpcom' } );
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		const event = new MouseEvent( 'contextmenu', { bubbles: true, cancelable: true } );
 		fireEvent( input, event );
 		expect( event.defaultPrevented ).toBe( false );
 		expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
-		expect( input ).toHaveValue( 'Keep this draft' );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 	} );
 } );
 
@@ -861,7 +893,7 @@ describe( 'Annotation drafts during an active run', () => {
 
 	it( 'sends a direct annotation immediately while the chat is idle', async () => {
 		const { connector, input } = await setupChat( { pinnedProvider: 'wpcom' } );
-		fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+		setComposerText( input, 'Keep my draft' );
 		let accept!: () => void;
 		const originalContinue = connector.continueSession.getMockImplementation()!;
 		connector.continueSession.mockImplementationOnce( async ( ...args ) => {
@@ -883,7 +915,7 @@ describe( 'Annotation drafts during an active run', () => {
 				] ),
 			} )
 		);
-		expect( input ).toHaveValue( 'Keep my draft' );
+		expect( composerText( input ) ).toBe( 'Keep my draft' );
 		await waitFor( () => expect( getSiteAnnotations( SITE_ID ).notes ).toHaveLength( 0 ) );
 	} );
 
@@ -891,7 +923,7 @@ describe( 'Annotation drafts during an active run', () => {
 		'queues direct annotations and preserves composer saves during a run (direct: %s)',
 		async ( direct ) => {
 			const { connector, input } = await setupChat( { pinnedProvider: 'wpcom' } );
-			fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+			setComposerText( input, 'Keep my draft' );
 			fireEvent.click( sendButton() );
 			await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 			const runId = ( await connector.continueSession.mock.results[ 0 ].value ).runId;
@@ -902,7 +934,7 @@ describe( 'Annotation drafts during an active run', () => {
 					event: { type: 'run.started', timestamp: new Date().toISOString() },
 				} as AgentRunEvent )
 			);
-			fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+			setComposerText( input, 'Keep my draft' );
 			const id = addNote();
 			act( () =>
 				requestAnnotationSend( { siteId: SITE_ID, noteIds: direct ? [ id ] : undefined } )
@@ -915,7 +947,7 @@ describe( 'Annotation drafts during an active run', () => {
 				expect( screen.queryByLabelText( 'Queued messages' ) ).not.toBeInTheDocument();
 			}
 			expect( connector.continueSession ).toHaveBeenCalledOnce();
-			expect( input ).toHaveValue( 'Keep my draft' );
+			expect( composerText( input ) ).toBe( 'Keep my draft' );
 			act( () =>
 				connector.emit( 'onAgentEvent', {
 					sessionId: 'chat',

@@ -15,7 +15,13 @@
 		min-width: 160px;
 	}
 
+	.boundedPopup {
+		max-height: var( --available-height );
+		overflow-y: auto;
+	}
+
 	.destructive {
+		--destructive: inherit;
 		--item-hover-foreground: var( --destructive );
 
 		color: var( --destructive );

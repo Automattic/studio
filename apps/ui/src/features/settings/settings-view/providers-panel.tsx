@@ -13,6 +13,7 @@ import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SETTINGS_AI_PROVIDER_IDS } from '@/data/settings-sections';
+import { ProviderBetaBadge } from '@/features/account';
 import { LearnMoreLink } from '@/features/onboarding';
 import { AiProviders, getProviderConnectMethods, ProviderRow } from './ai-panel';
 import { ProviderLogo } from './provider-logo';
@@ -199,7 +200,6 @@ function HostingProviders( {
 						{ ! auth.data ? (
 							<Button
 								className={ styles.externalConnect }
-								variant="outline"
 								aria-label={ __( 'Connect to WordPress.com' ) }
 								disabled={ auth.isPending || login.isPending || offline }
 								onClick={ () => login.mutate() }
@@ -218,6 +218,7 @@ function HostingProviders( {
 						settingId={ `${ id }-provider` }
 						icon={ <ProviderLogo provider={ id } /> }
 						description={ getProviderSites( id ).intro.description() }
+						badge={ <ProviderBetaBadge provider={ id } /> }
 					/>
 				) : (
 					<ProviderRow

@@ -1,19 +1,17 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function DeviceRotateIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="currentColor"
-			stroke="currentColor"
-			strokeWidth="4"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M205.66,221.66l-24,24a8,8,0,0,1-11.32-11.32L180.69,224H80a24,24,0,0,1-24-24V104a8,8,0,0,1,16,0v96a8,8,0,0,0,8,8H180.69l-10.35-10.34a8,8,0,0,1,11.32-11.32l24,24A8,8,0,0,1,205.66,221.66ZM80,72a8,8,0,0,0,5.66-13.66L75.31,48H176a8,8,0,0,1,8,8v96a8,8,0,0,0,16,0V56a24,24,0,0,0-24-24H75.31L85.66,21.66A8,8,0,1,0,74.34,10.34l-24,24a8,8,0,0,0,0,11.32l24,24A8,8,0,0,0,80,72Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M16 7.429V4H19.75M16 4C19.125 6.857 21 9 21 12C21 15 19.2476 18.286 16 20"
+			/>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M10.9289 14.929C12.3096 13.548 13 12.858 13 12C13 11.142 12.3096 10.452 10.9289 9.071C9.5482 7.69 8.8579 7 8 7C7.1421 7 6.4518 7.69 5.0711 9.071C3.6904 10.452 3 11.142 3 12C3 12.858 3.6904 13.548 5.0711 14.929C6.4518 16.31 7.1421 17 8 17C8.8579 17 9.5482 16.31 10.9289 14.929Z"
+			/>
+		</StrokeIcon>
 	);
 }

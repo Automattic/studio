@@ -120,7 +120,6 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const actions = (
 		<>
 			<Button
-				variant="outline"
 				disabled={ retrying }
 				onClick={ () => createdSite && void openSite( createdSite.siteId ) }
 			>
@@ -167,7 +166,6 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 				<InputGroupTextarea
 					id={ inputId }
 					className={ styles.briefTextarea }
-					size="sm"
 					rows={ 3 }
 					value={ text }
 					disabled={ busy }
@@ -179,7 +177,6 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					<IconButton
 						icon={ <PaperclipIcon /> }
 						label={ __( 'Attach files' ) }
-						size="icon-sm"
 						disabled={ busy }
 						onClick={ () => fileInput.current?.click() }
 					/>

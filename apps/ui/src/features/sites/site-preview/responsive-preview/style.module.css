@@ -1,10 +1,8 @@
 .toolbar {
-	--control-size: var( --control-size-sm );
 	display: flex;
 	align-items: center;
 	flex-shrink: 0;
 	gap: var( --band-gap );
-	min-height: 36px;
 	box-sizing: border-box;
 	padding-inline: var( --band-inset );
 	padding-bottom: var( --band-inset );
@@ -17,7 +15,7 @@
 	composes: toolbar;
 	display: grid;
 	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
-	padding-block: var( --space-0_5 );
+	padding-block: var( --space-control-inset );
 	border-block-start: 1px solid var( --border );
 	overflow: visible;
 }
@@ -32,9 +30,13 @@
 	overflow-x: auto;
 }
 
+.responsiveControls [data-dropdown-indicator] {
+	color: inherit;
+}
+
 .close {
 	grid-column: 3;
-	justify-self: end;
+	justify-self: center;
 }
 
 .device {
@@ -77,8 +79,6 @@
 
 .dimension {
 	width: 44px;
-	height: var( --control-size-xs );
-	border-radius: var( --radius-sm );
 	padding: 0 var( --space-1 );
 	font-size: var( --text-xxs );
 	font-weight: var( --font-weight-medium );
@@ -90,14 +90,9 @@
 
 .divider {
 	flex-shrink: 0;
-	margin-inline: var( --space-1 );
 	width: 1px;
 	height: var( --band-separator-height );
 	background: var( --border );
-}
-
-.rotate {
-	margin-inline-start: calc( -1 * var( --space-0_5 ) );
 }
 
 .viewport,

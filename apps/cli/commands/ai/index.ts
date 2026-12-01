@@ -1,4 +1,10 @@
 import {
+	formatReplyPrompt,
+	getReplyMessages,
+	getMessagePreview,
+	type ReplyReference,
+} from '@studio/agent/protocol/reply-reference';
+import {
 	closeSharedBrowser,
 	createAgent,
 	createTurnStatsTracker,
@@ -6,6 +12,8 @@ import {
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
+import { loadHydratedAiSession, branchSession } from '@studio/agent/node/sessions/manage';
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
 	buildAttachedFilesPromptBlock,
@@ -159,6 +167,7 @@ export async function runCommand( options: {
 	adapter: AiOutputAdapter;
 	initialMessage?: string;
 	initialTurnId?: string;
+	initialReply?: ReplyReference;
 	initialDisplayMessage?: string;
 	initialImages?: StudioChatImage[];
 	initialFiles?: StudioChatFileAttachment[];
@@ -602,7 +611,8 @@ export async function runCommand( options: {
 		images: StudioChatImage[] = [],
 		files: StudioChatFileAttachment[] = [],
 		visualAnnotations?: StudioVisualAnnotationSummary[],
-		requestedTurnId?: string
+		requestedTurnId?: string,
+		reply?: ReplyReference
 	): Promise< { status: TurnStatus; sessionId: string; turnId: string; edits?: number } > {
 		// The quota-based default must land before the turn captures its model.
 		await wpcomDefaultModelResolution;
@@ -617,7 +627,7 @@ export async function runCommand( options: {
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = prompt;
+		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
 		// The stored running flag can be absent or stale — the session event log
 		// carries no running state, replay hardcodes false, and the site can be
@@ -674,6 +684,8 @@ export async function runCommand( options: {
 			appendStudioEntry( s, 'studio.user_prompt', {
 				text: displayMessage,
 				source: 'prompt',
+				inputId: tracksProps.turn_id,
+				reply,
 				sitePath: site?.path,
 				attachments: buildChatAttachmentSummaries( images, files ),
 				visualAnnotations,
@@ -789,7 +801,8 @@ export async function runCommand( options: {
 				options.initialImages,
 				options.initialFiles,
 				options.initialVisualAnnotations,
-				options.initialTurnId
+				options.initialTurnId,
+				options.initialReply
 			);
 			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
 			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, undefined, {
@@ -855,7 +868,93 @@ export async function runCommand( options: {
 		async readThinking() {
 			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
 		},
+
+		async branchChat() {
+			if ( ui.hasQueuedPrompts ) {
+				ui.showInfo( __( 'Finish queued messages before branching.' ) );
+				return;
+			}
+			const sm = await ensureSession();
+			const entries = sm.getEntries();
+			const seen = new Set< string >();
+			const targets = entries
+				.flatMap( ( entry ) => {
+					if ( entry.type !== 'message' || entry.message.role !== 'assistant' ) return [];
+					const boundary = getCompletedTurnBoundary( entries, entry.id );
+					const text = entry.message.content
+						.filter( ( block ) => block.type === 'text' )
+						.map( ( block ) => ( 'text' in block ? block.text : '' ) )
+						.join( ' ' )
+						.trim();
+					return boundary && text ? [ { entryId: entry.id, boundary, text } ] : [];
+				} )
+				.reverse()
+				.filter( ( target ) => {
+					if ( seen.has( target.boundary ) ) return false;
+					seen.add( target.boundary );
+					return true;
+				} );
+			if ( ! targets.length ) {
+				ui.showInfo( __( 'No completed turns to branch from yet.' ) );
+				return;
+			}
+			const options = targets.map( ( target, index ) => ( {
+				label: `${ target.text.replace( /\s+/g, ' ' ).slice( 0, 100 ) } (${ index + 1 })`,
+				description: '',
+			} ) );
+			const answer = await ui.chooseBranch( options );
+			const target = targets[ options.findIndex( ( option ) => option.label === answer ) ];
+			if ( ! target ) return;
+			const summary = await branchSession(
+				getSessionsDirectory(),
+				sm.getSessionId(),
+				target.entryId
+			);
+			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
+			session = await agent.sessions.open( summary.filePath );
+			const context = resolveResumeSessionContext( loaded );
+			if ( context.provider ) {
+				currentProvider = context.provider;
+				ui.currentProvider = currentProvider;
+			}
+			if ( context.model ) {
+				currentModel = context.model;
+				ui.currentModel = currentModel;
+			}
+			ui.clearTranscript();
+			replaySessionHistory( ui, loaded.entries );
+			ui.showInfo( __( 'Branched conversation · using the same site' ) );
+		},
+		async replyToMessage( query ) {
+			const sm = await ensureSession();
+			const messages = getReplyMessages( sm.getEntries() )
+				.reverse()
+				.filter(
+					( message ) =>
+						! query || message.text.toLocaleLowerCase().includes( query.toLocaleLowerCase() )
+				)
+				.slice( 0, 20 );
+			const choices = [
+				{ label: __( 'Clear reply' ), description: '' },
+				...messages.map( ( message, index ) => ( {
+					label: `${ getMessagePreview( message.text ).slice( 0, 90 ) } (${ index + 1 })`,
+					description: message.role === 'user' ? __( 'You' ) : __( 'WordPress Studio' ),
+				} ) ),
+			];
+			const selected = await ui.chooseReply( __( 'Reply to a message' ), choices );
+			if ( selected === choices[ 0 ].label ) ui.setReply( undefined );
+			else {
+				const index = choices.findIndex( ( choice ) => choice.label === selected ) - 1;
+				if ( messages[ index ] )
+					ui.setReply( {
+						sessionId: sm.getSessionId(),
+						entryId: messages[ index ].entryId,
+						excerpt: messages[ index ].text.slice( 0, 4000 ),
+					} );
+			}
+		},
 		async clearSession() {
+			ui.setReply( undefined );
 			session = await agent.sessions.create();
 			ui.clearTranscript();
 			ui.showWelcome();
@@ -902,7 +1001,15 @@ export async function runCommand( options: {
 					// Skill command — no handler, route to agent
 					ui.addUserMessage( prompt );
 					try {
-						await runAgentTurn( buildSkillInvocationPrompt( cmd.name ) );
+						await runAgentTurn(
+							buildSkillInvocationPrompt( cmd.name ),
+							prompt,
+							[],
+							[],
+							undefined,
+							undefined,
+							ui.consumeReply()
+						);
 					} catch ( error ) {
 						handleAgentTurnError( error );
 					}
@@ -912,7 +1019,7 @@ export async function runCommand( options: {
 
 			ui.addUserMessage( prompt );
 			try {
-				await runAgentTurn( prompt );
+				await runAgentTurn( prompt, prompt, [], [], undefined, undefined, ui.consumeReply() );
 			} catch ( error ) {
 				handleAgentTurnError( error );
 			}

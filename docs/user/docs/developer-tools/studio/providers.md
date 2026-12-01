@@ -6,6 +6,8 @@ There are two kinds of provider. An **AI provider** powers the agent, WordPress 
 
 WordPress.com is both. When you sign in with WordPress.com, you get a one-time free allowance of AI use and a place to publish. Every other provider is optional.
 
+**Applies to:** the WordPress Studio app, WordPress Studio UI, and WordPress Studio Code in the terminal. Each provider needs its own account, plan, or API key, listed in the tables below. Local LLM needs a model server you run.
+
 ## Open the Providers page
 
 In the desktop app, open **Settings** from the account menu at the bottom of the sidebar and select **Providers**. You can also press ⌘, (Ctrl+, on Windows and Linux).
@@ -208,7 +210,7 @@ To remove Spacefast, click **Disconnect**. See [Publish a static copy to Spacefa
 
 **Default hosting provider**, at the top of the page, sets which provider **Destination** starts on in the **Publish** panel, for a site you haven’t published or shared yet. To pick a different host while you’re publishing, choose it under **Destination**.
 
-The full steps are in [WordPress Studio Sync](https://wordpress.studio/docs/sync/).
+The full steps are in [Publish and pull your site](https://wordpress.studio/docs/sync/).
 
 ## Providers in the terminal
 
@@ -240,3 +242,41 @@ You can build with the agent without a WordPress.com account, as long as you hav
 A provider brings an AI into WordPress Studio. An agent plugin does the opposite. It brings WordPress Studio Code into an agent you already use, such as Claude Code, ChatGPT (Codex), Cursor, or Grok Build, and that agent keeps using its own account.
 
 You install agent plugins on the **Agents** page of Settings. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
+
+## Troubleshooting
+
+### Why can’t I choose Fast, Balanced, or Strong?
+
+These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+
+### Why doesn’t the agent make images?
+
+No connected provider makes images. Anthropic, GitHub Copilot, OpenRouter, Local LLM, and OpenAI with a ChatGPT plan don’t. Connect WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI. **Default image provider** then picks which one makes images. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
+
+### Why did switching models start a new chat?
+
+You picked a model from another provider, and the new model can’t read the old one’s conversation. In the **Start a new chat?** dialog, click **Yes, new chat** to switch, or **Cancel** to keep the current model. Your earlier chat stays in the sidebar. See [Choose the AI for a chat](https://wordpress.studio/docs/providers/#choose-the-ai-for-a-chat).
+
+### Why does WordPress Studio say my Grok or X plan can’t be used?
+
+WordPress Studio shows “Your Grok or X plan can’t be used in WordPress Studio.” when xAI refuses your plan. Connect xAI with an [API key](https://wordpress.studio/docs/providers/#xai) instead, or use another provider.
+
+### Why can’t WordPress Studio reach my local server?
+
+WordPress Studio shows “No local server answered at” followed by the address when nothing answers there. Check that the server is running and that **Server address** matches the address it prints when it starts. If the server has no chat model yet, WordPress Studio says “The local server has no chat model yet. Add one to your server, then connect again.”
+
+### Why does a local model say its context is too small?
+
+The server runs the model with a context too small for the agent. The chat shows a message that starts “The context” followed by the model’s name. Raise the context length in your server’s settings, then send your message again.
+
+### Why doesn’t my Pressable site show up?
+
+Jetpack on the Pressable site must be connected with the same WordPress.com account you use in WordPress Studio. See [Compatible sites](https://wordpress.studio/docs/sync/#compatible-sites).
+
+## Related
+
+- [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
+- [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/)
+- [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/)
+- [Publish and pull your site](https://wordpress.studio/docs/sync/)
+- [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/)

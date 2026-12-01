@@ -123,7 +123,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'true' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'accent'
+		'neutral'
 	);
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toBeEnabled();
 	expect( annotation ).toHaveTextContent( /^$/ );
@@ -131,7 +131,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'false' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'accent'
+		'neutral'
 	);
 	act( () => {
 		applySyncActivity( 'annotate-site', { kind: 'pending', direction: 'preview' } );
@@ -156,7 +156,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( headerButtons( 'Send 1 annotation' ) ).toHaveLength( 0 );
 } );
 
-it( 'marks saved annotations with a dot while keeping Share accented', async () => {
+it( 'marks saved annotations with a dot while keeping Publish primary', async () => {
 	const siteId = 'header-batch-site';
 	const { user } = await renderHeader( siteId, createFakeConnector(), 1000, true, vi.fn() );
 	readyGuest();
@@ -173,7 +173,7 @@ it( 'marks saved annotations with a dot while keeping Share accented', async () 
 	expect( annotate.querySelector( '[data-slot="notification-dot"]' ) ).toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'accent'
+		'neutral'
 	);
 	expect( annotate ).toHaveAccessibleDescription( '1 annotation ready to send' );
 	expect( screen.queryByRole( 'button', { name: 'Send 1 annotation' } ) ).not.toBeInTheDocument();
@@ -245,6 +245,14 @@ it( 'keeps the device toolbar available in browser options as the row compacts',
 	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
 	await user.keyboard( '{ArrowDown}' );
 	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Stop site' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{ArrowDown}' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Show admin bar' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{ArrowDown}' );
+	await waitFor( () =>
 		expect( screen.getByRole( 'menuitem', { name: 'Hide device toolbar' } ) ).toHaveFocus()
 	);
 	await user.keyboard( '{ArrowDown}' );
@@ -305,7 +313,9 @@ it( 'keeps site actions in the main header without mobile browser overflow', asy
 	const browser = screen.getByRole( 'toolbar', { name: 'Preview browser controls' } );
 	const mainHeader = document.querySelector( '[data-site-header]' )!;
 	const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
-	expect( screen.queryByRole( 'button', { name: 'Stop site' } ) ).not.toBeInTheDocument();
+	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement(
+		screen.getByRole( 'button', { name: 'Stop site' } )
+	);
 	expect( screen.queryByRole( 'button', { name: 'Share' } ) ).not.toBeInTheDocument();
 	const publish = screen.getByRole( 'button', { name: /^Publish…$/ } );
 	expect( browser ).toContainElement( screen.getByRole( 'textbox', { name: 'Address' } ) );
@@ -317,7 +327,9 @@ it( 'keeps site actions in the main header without mobile browser overflow', asy
 	expect(
 		screen.queryByRole( 'button', { name: 'More preview actions' } )
 	).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'button', { name: 'Stop site' } ) ).not.toBeInTheDocument();
+	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement(
+		screen.getByRole( 'button', { name: 'Stop site' } )
+	);
 	for ( const name of [ 'Back', 'Reload', 'Browser options' ] )
 		expect( within( browser ).getByRole( 'button', { name } ) ).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'Responsive mode' } ) ).not.toBeInTheDocument();

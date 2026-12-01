@@ -108,7 +108,6 @@ function EditorHeader( {
 			<SettingsRow
 				icon={
 					<IconButton
-						size="icon-sm"
 						icon={ <ArrowLeftIcon /> }
 						label={ __( 'Back to skills' ) }
 						onClick={ onBack }
@@ -187,14 +186,13 @@ function SkillForm( {
 	const leave = () => ( dirty ? setConfirmingDiscard( true ) : onBack() );
 	const buttons = (
 		<>
-			<Button variant="outline" size="sm" disabled={ save.isPending } onClick={ leave }>
+			<Button disabled={ save.isPending } onClick={ leave }>
 				{ __( 'Cancel' ) }
 			</Button>
 			<Button
 				type="submit"
 				form={ formId }
 				variant={ canSave ? 'accent' : 'outline' }
-				size="sm"
 				disabled={ ! canSave }
 				loading={ save.isPending }
 			>
@@ -325,11 +323,7 @@ function SkillForm( {
 						<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
-						<Button
-							ref={ keepRef }
-							variant="outline"
-							onClick={ () => setConfirmingDiscard( false ) }
-						>
+						<Button ref={ keepRef } onClick={ () => setConfirmingDiscard( false ) }>
 							{ __( 'Cancel' ) }
 						</Button>
 						<Button variant="destructive" onClick={ onBack }>

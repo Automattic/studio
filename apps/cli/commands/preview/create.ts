@@ -10,6 +10,7 @@ import { type SyncSite } from '@studio/common/types/sync';
 import { __, sprintf } from '@wordpress/i18n';
 import { archiveSiteContent, cleanup } from 'cli/lib/archive';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { assertPreviewSupported } from 'cli/lib/mysql';
 import { countSitePreviews, getNextSnapshotSequence } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { findEditedDefaultThemes } from 'cli/lib/edited-default-themes';
@@ -151,6 +152,7 @@ export async function runCommand(
 	try {
 		const site = await getSiteByFolder( siteFolder );
 		siteId = site.id;
+		assertPreviewSupported( site );
 		const reportStep = ( action: LoggerAction, message: string, progress: number ) => {
 			step = action;
 			logger.reportStart( action, message );

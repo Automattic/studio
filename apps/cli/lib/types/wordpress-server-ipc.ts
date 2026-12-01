@@ -18,6 +18,7 @@ export const serverConfigSchema = z.object( {
 	siteLanguage: z.string().optional(),
 	isWpAutoUpdating: z.boolean().optional(),
 	fileAccess: siteFileAccessSchema.optional(),
+	databaseEngine: z.literal( 'mysql' ).optional(),
 	enableXdebug: z.boolean().optional(),
 	phpWorkers: z.number().int().positive().optional(),
 	enableDebugLog: z.boolean().optional(),

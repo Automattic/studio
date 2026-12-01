@@ -104,6 +104,7 @@ function buildServerConfig(
 		port: site.port,
 		phpVersion: resolveSupportedPhpVersion( site.phpVersion ),
 		siteTitle: site.name,
+		databaseEngine: site.databaseEngine,
 		phpMyAdminSupported: isPhpMyAdminSupported( site ),
 	};
 

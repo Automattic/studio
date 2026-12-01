@@ -3,6 +3,7 @@ import path from 'path';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
+import type { MysqlDatabase } from 'cli/lib/mysql';
 
 /** Holds each pulled site's Reprint state and runtime files. `studio delete` removes them. */
 const PULLS_ROOT = path.join( os.homedir(), '.studio', 'pulls' );
@@ -16,6 +17,8 @@ export interface PullSession {
 	stateDirectory: string;
 	runtimeDirectory: string;
 	runtimeBlueprintPath: string;
+	// The MySQL database a site on the user's own server pulls into. Others pull into SQLite.
+	mysql?: MysqlDatabase;
 }
 
 /**

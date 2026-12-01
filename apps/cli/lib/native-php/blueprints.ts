@@ -8,6 +8,7 @@ import {
 	getWpCliPharPath,
 } from 'cli/lib/dependency-management/paths';
 import { getFullyResolvedTmpDirPath } from 'cli/lib/native-php/tmp-dir';
+import { readSiteMysqlDatabase } from 'cli/lib/mysql';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
 import { PhpCommandError, runPhpCommand } from './php-process';
@@ -232,9 +233,11 @@ export async function runBlueprint(
 		throw new Error( `Remote blueprint URIs are not supported: ${ blueprint.uri }` );
 	}
 
+	const mysql =
+		config.databaseEngine === 'mysql' ? await readSiteMysqlDatabase( config.sitePath ) : undefined;
 	const defaultConstants: Record< string, boolean | string > = {
 		// The SQLite driver requires a non-empty DB_NAME at runtime.
-		DB_NAME: 'wordpress',
+		...( mysql ? {} : { DB_NAME: 'wordpress' } ),
 		...getSettingsWpConfigConstants( config ),
 	};
 
@@ -304,8 +307,18 @@ export async function runBlueprint(
 				'--mode=apply-to-existing-site',
 				`--site-path=${ config.sitePath }`,
 				`--site-url=${ config.absoluteUrl ?? `http://localhost:${ config.port }` }`,
-				'--db-engine=sqlite',
-				`--db-path=${ path.join( config.sitePath, 'wp-content', 'database', '.ht.sqlite' ) }`,
+				...( mysql
+					? [
+							'--db-engine=mysql',
+							`--db-host=${ mysql.host }`,
+							`--db-user=${ mysql.user }`,
+							`--db-pass=${ mysql.password }`,
+							`--db-name=${ mysql.name }`,
+					  ]
+					: [
+							'--db-engine=sqlite',
+							`--db-path=${ path.join( config.sitePath, 'wp-content', 'database', '.ht.sqlite' ) }`,
+					  ] ),
 			],
 			{
 				phpVersion,

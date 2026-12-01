@@ -4,6 +4,12 @@ import { generateBackupFilename } from '@studio/common/lib/generate-backup-filen
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { __, sprintf } from '@wordpress/i18n';
 import { move } from 'fs-extra';
+import {
+	isMysqlSite,
+	listMysqlTables,
+	readSiteMysqlDatabase,
+	runMysqlCommand,
+} from 'cli/lib/mysql';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
 import { summarizeWpCliStderr } from 'cli/lib/wp-cli-stderr';
@@ -26,6 +32,14 @@ export async function exportDatabaseToFile(
 	site: ConfigSite,
 	finalDestination: string
 ): Promise< void > {
+	if ( isMysqlSite( site ) ) {
+		await runMysqlCommand( await readSiteMysqlDatabase( site.path ), [
+			'export',
+			finalDestination,
+		] );
+		return;
+	}
+
 	const tempFileName = `${ generateBackupFilename( 'db-export' ) }.sql`;
 
 	// Exports don't start the site, so the start-time collation fix may not have run yet.
@@ -53,10 +67,7 @@ export async function exportDatabaseToFile(
 	await move( tempFilePath, finalDestination );
 }
 
-export async function exportDatabaseToMultipleFiles(
-	site: ConfigSite,
-	finalDestinationDir: string
-): Promise< string[] > {
+async function listSqliteTables( site: ConfigSite ): Promise< string[] > {
 	await replaceMysql8OnlyCollations( site.path );
 
 	await using command = await runWpCliCommand(
@@ -84,10 +95,8 @@ export async function exportDatabaseToMultipleFiles(
 		);
 	}
 
-	let tables;
-
 	try {
-		tables = parseJsonFromPhpOutput( tablesStdout );
+		return parseJsonFromPhpOutput( tablesStdout ) as string[];
 	} catch ( error ) {
 		console.error(
 			sprintf( __( 'Could not get list of database tables. The WP CLI output: %s' ), tablesStdout )
@@ -98,6 +107,14 @@ export async function exportDatabaseToMultipleFiles(
 			'database_export'
 		);
 	}
+}
+
+export async function exportDatabaseToMultipleFiles(
+	site: ConfigSite,
+	finalDestinationDir: string
+): Promise< string[] > {
+	const mysql = isMysqlSite( site ) ? await readSiteMysqlDatabase( site.path ) : undefined;
+	const tables = mysql ? await listMysqlTables( mysql ) : await listSqliteTables( site );
 
 	// A pulled site uses the remote's table prefix, so its users tables aren't always wp_users and
 	// wp_usermeta.
@@ -121,6 +138,12 @@ export async function exportDatabaseToMultipleFiles(
 		}
 
 		const fileName = `${ table }.sql`;
+		if ( mysql ) {
+			const finalDestination = path.join( finalDestinationDir, fileName );
+			await runMysqlCommand( mysql, [ 'export', finalDestination, table ] );
+			tmpFiles.push( finalDestination );
+			continue;
+		}
 
 		// Execute the command to export directly to a temporary file in the project directory
 		await using command = await runWpCliCommand(

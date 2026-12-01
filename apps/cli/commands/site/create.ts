@@ -74,7 +74,9 @@ import { getPreferredSiteLanguage } from 'cli/lib/site-language';
 import { generateSiteName } from 'cli/lib/site-name';
 import { getDefaultSitePath } from 'cli/lib/site-paths';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
-import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
+import { runMysqlCommand, type MysqlDatabase } from 'cli/lib/mysql';
+import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
+import { keepSqliteIntegrationUpdated, needsSqliteSetup } from 'cli/lib/sqlite-integration';
 import {
 	completeSourceImport,
 	prepareSourceImport,
@@ -119,6 +121,8 @@ export type CreateCommandOptions = {
 	adminUsername?: string;
 	adminPassword?: string;
 	adminEmail?: string;
+	// The user's MySQL database, for a site that doesn't run on SQLite.
+	mysql?: MysqlDatabase;
 	noStart: boolean;
 	skipBrowser: boolean;
 	skipLogDetails: boolean;
@@ -290,6 +294,10 @@ export async function runCommand(
 		assertSiteCountLimit( cliConfig.sites );
 		validateCustomDomain( options.customDomain, cliConfig.sites );
 
+		if ( options.mysql ) {
+			await runMysqlCommand( options.mysql, [ 'create' ] );
+		}
+
 		logger.reportSuccess( __( 'Site configuration validated' ) );
 
 		if ( ! pathExistsResult ) {
@@ -338,9 +346,19 @@ export async function runCommand(
 			logger.reportSuccess( __( 'WordPress files copied' ) );
 		}
 
-		logger.reportStart( LoggerAction.INSTALL_SQLITE, __( 'Setting up SQLite integration…' ) );
-		await keepSqliteIntegrationUpdated( sitePath );
-		logger.reportSuccess( __( 'SQLite integration configured' ) );
+		// A wp-config.php pointing at a MySQL database, with none of SQLite's files, keeps the site
+		// off SQLite.
+		if ( options.mysql ) {
+			await ensureWpConfig( sitePath, phpVersion, undefined, { mysql: options.mysql } );
+		} else {
+			logger.reportStart( LoggerAction.INSTALL_SQLITE, __( 'Setting up SQLite integration…' ) );
+			await keepSqliteIntegrationUpdated( sitePath );
+			logger.reportSuccess( __( 'SQLite integration configured' ) );
+		}
+		const databaseEngine =
+			options.mysql || ( isWordPressDirResult && ! needsSqliteSetup( sitePath ) )
+				? ( 'mysql' as const )
+				: undefined;
 
 		try {
 			await installAiInstructionsToSite( { path: sitePath }, getAiInstructionsPath() );
@@ -405,6 +423,7 @@ export async function runCommand(
 				port,
 				phpVersion,
 				fileAccess: options.fileAccess,
+				databaseEngine,
 				status: 'ready',
 				isWpAutoUpdating: options.wpVersion === DEFAULT_WORDPRESS_VERSION,
 				customDomain: options.customDomain,
@@ -751,6 +770,9 @@ export async function commandHandler(
 		adminUsername,
 		adminPassword,
 		adminEmail,
+		mysql: argv.dbName
+			? { host: argv.dbHost, user: argv.dbUser, password: argv.dbPassword, name: argv.dbName }
+			: undefined,
 		noStart: ! argv.start,
 		skipBrowser: !! argv.skipBrowser,
 		skipLogDetails: !! argv.skipLogDetails,

@@ -24,6 +24,9 @@ export const siteDetailsSchema = z.object( {
 	url: z.string(),
 	phpVersion: z.string(),
 	fileAccess: siteFileAccessSchema.optional(),
+	// Set for a site on the user's own MySQL server, which wp-config.php names. Other sites run on
+	// SQLite.
+	databaseEngine: z.literal( 'mysql' ).optional(),
 	customDomain: z.string().optional(),
 	enableHttps: z.boolean().optional(),
 	adminUsername: z.string().optional(),

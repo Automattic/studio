@@ -306,7 +306,7 @@ export async function runCommand(
 				let localVersionId: string | null = null;
 				if ( fullPull ) {
 					try {
-						localVersionId = await getSiteVersion( site.id, site.path );
+						localVersionId = await getSiteVersion( site.id, site.path, site.databaseEngine );
 					} catch {
 						/* The transfer succeeded even if comparison is unavailable. */
 					}

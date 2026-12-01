@@ -14,6 +14,7 @@ import { ensurePhpBinaryAvailable } from '../dependency-management/php-binary';
 import { runPhpCommand } from './php-process';
 import { getFullyResolvedTmpDirPath } from './tmp-dir';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
+import type { MysqlDatabase } from 'cli/lib/mysql';
 import type { ServerConfig } from 'cli/lib/types/wordpress-server-ipc';
 
 const WP_CONFIG_TRANSFORMER_PATH = path.resolve(
@@ -33,6 +34,8 @@ type EnsureWpConfigOptions = Pick<
 	'enableDebugLog' | 'enableDebugDisplay' | 'enableScriptDebug' | 'environmentType'
 > & {
 	forceDefaultDatabaseName?: boolean;
+	// Points the site at this database instead of SQLite's.
+	mysql?: MysqlDatabase;
 };
 
 export async function ensureWpConfig(
@@ -67,8 +70,17 @@ $transformer->to_file( $wp_config_path );
 
 	const shouldSetDefaultDatabaseName =
 		config?.forceDefaultDatabaseName ?? ( await isSqliteIntegrationInstalled( siteFolder ) );
+	const { mysql } = config ?? {};
 	const constants = {
 		...( shouldSetDefaultDatabaseName ? DEFAULT_WP_CONFIG_CONSTANTS : {} ),
+		...( mysql
+			? {
+					DB_HOST: mysql.host,
+					DB_USER: mysql.user,
+					DB_PASSWORD: mysql.password,
+					DB_NAME: mysql.name,
+			  }
+			: {} ),
 		...getSettingsWpConfigConstants( config ?? {} ),
 	};
 	await ensurePhpBinaryAvailable( phpVersion );

@@ -511,6 +511,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 					adminUsername: params.adminUsername,
 					adminPassword: params.adminPassword,
 					adminEmail: params.adminEmail,
+					mysql: params.mysql,
 					skipStart: params.skipStart,
 					flowType: params.flowType,
 					blueprint: blueprint instanceof File ? await uploadFile( blueprint ) : blueprint,

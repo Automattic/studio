@@ -139,6 +139,27 @@ export const builder = ( yargs: StudioArgv ) => {
 			type: 'string',
 			describe: __( 'Admin email (defaults to "admin@localhost.com")' ),
 		} )
+		.option( 'db-name', {
+			type: 'string',
+			describe: __(
+				'Run the site on this database of your own MySQL server instead of SQLite. Studio creates it if it doesn’t exist.'
+			),
+		} )
+		.option( 'db-host', {
+			type: 'string',
+			describe: __( 'MySQL server, as "host:port" or "host:/path/to/socket"' ),
+			default: '127.0.0.1:3306',
+		} )
+		.option( 'db-user', {
+			type: 'string',
+			describe: __( 'MySQL user' ),
+			default: 'root',
+		} )
+		.option( 'db-password', {
+			type: 'string',
+			describe: __( 'MySQL password' ),
+			default: '',
+		} )
 		.option( 'start', {
 			type: 'boolean',
 			describe: __( 'Start the site after creation' ),
@@ -163,6 +184,9 @@ export const builder = ( yargs: StudioArgv ) => {
 		.check( ( argv ) => {
 			if ( argv.keepSource && ( ! argv.from || ! isUrl( argv.from ) ) ) {
 				throw new Error( __( '--keep-source requires --from with an HTTP(S) URL' ) );
+			}
+			if ( argv.dbName && argv.from ) {
+				throw new Error( __( '--from can’t be used with --db-name yet' ) );
 			}
 			return true;
 		} );

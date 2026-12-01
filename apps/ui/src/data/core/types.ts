@@ -27,6 +27,7 @@ import type {
 } from '@studio/common/lib/record-tracks-event';
 import type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
+import type { MysqlDatabase } from '@studio/common/sites/create';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
 import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
@@ -966,6 +967,8 @@ export interface CreateSiteParams {
 	adminUsername?: string;
 	adminPassword?: string;
 	adminEmail?: string;
+	// Runs the site on the user's own MySQL server instead of SQLite.
+	mysql?: MysqlDatabase;
 	// Creates the local shell without starting its server. Connect onboarding
 	// uses this so remote content lands before the first local start.
 	skipStart?: boolean;

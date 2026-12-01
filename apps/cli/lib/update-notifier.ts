@@ -1,6 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import chalk from '@studio/common/lib/chalk';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { __, sprintf } from '@wordpress/i18n';
@@ -113,21 +111,11 @@ async function fetchNpmLatestVersion(): Promise< string | null > {
 	}
 }
 
-/**
- * The version of the `studio` command the Desktop app installs on macOS and Linux: a symlink in
- * `~/.local/bin` to the `bin/studio-cli.sh` next to the app's bundled CLI.
- */
+// The version of the `studio` command the Desktop app installed, while the app is still there.
 async function getDesktopCliVersion(): Promise< string | null > {
 	try {
-		const shim = await fs.promises.realpath( path.join( os.homedir(), '.local', 'bin', 'studio' ) );
-		if ( path.basename( shim ) !== 'studio-cli.sh' ) {
-			return null;
-		}
-		const packageJson = await fs.promises.readFile(
-			path.join( path.dirname( path.dirname( shim ) ), 'cli', 'package.json' ),
-			'utf8'
-		);
-		return versionSchema.parse( JSON.parse( packageJson ) ).version;
+		const { desktopCli } = ( await readConfig() ).install;
+		return desktopCli && fs.existsSync( desktopCli.launcherPath ) ? desktopCli.version : null;
 	} catch {
 		return null;
 	}

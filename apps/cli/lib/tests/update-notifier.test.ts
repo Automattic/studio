@@ -1,5 +1,4 @@
 /* eslint-disable no-control-regex */
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readConfig } from '@studio/common/lib/config/store';
@@ -192,38 +191,21 @@ describe( 'setupUpdateNotifier', () => {
 		} );
 	} );
 
-	// The app's `studio` is a symlink, which Windows runners can't create without privileges.
-	describe.skipIf( process.platform === 'win32' )( 'npm', () => {
-		let home: string;
-
-		function installDesktopCli( version: string ) {
-			const resources = path.join( home, 'Studio.app', 'Contents', 'Resources' );
-			fs.mkdirSync( path.join( resources, 'bin' ), { recursive: true } );
-			fs.mkdirSync( path.join( resources, 'cli' ) );
-			fs.writeFileSync( path.join( resources, 'bin', 'studio-cli.sh' ), '' );
-			fs.writeFileSync(
-				path.join( resources, 'cli', 'package.json' ),
-				JSON.stringify( { version } )
-			);
-			fs.mkdirSync( path.join( home, '.local', 'bin' ), { recursive: true } );
-			fs.symlinkSync(
-				path.join( resources, 'bin', 'studio-cli.sh' ),
-				path.join( home, '.local', 'bin', 'studio' )
-			);
+	describe( 'npm', () => {
+		function mockConfig( desktopCli: { version: string; launcherPath: string } ) {
+			const config = {
+				install: { desktopCli },
+				cli: { updateCheck: { lastChecked: Date.now(), latestVersion: '2.5.0' } },
+			} as never;
+			vi.mocked( readConfig ).mockResolvedValue( config );
 		}
 
-		beforeEach( () => {
-			home = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-home-' ) );
-			vi.spyOn( os, 'homedir' ).mockReturnValue( home );
-		} );
-
 		afterEach( () => {
-			vi.mocked( os.homedir ).mockRestore();
-			fs.rmSync( home, { recursive: true, force: true } );
+			vi.mocked( readConfig ).mockRejectedValue( new Error( 'no config in test' ) );
 		} );
 
 		it( "points to the app's studio when it is newer than this CLI", async () => {
-			installDesktopCli( '2.6.0' );
+			mockConfig( { version: '2.6.0', launcherPath: process.execPath } );
 
 			await setupUpdateNotifier( '2.4.0', 'npm' );
 
@@ -232,12 +214,11 @@ describe( 'setupUpdateNotifier', () => {
 			expect( output ).toContain( 'npm uninstall -g wp-studio' );
 		} );
 
-		it( "offers the npm update when the app's studio is not newer than this CLI", async () => {
-			installDesktopCli( '2.4.0' );
-			const cache = { cli: { updateCheck: { lastChecked: Date.now(), latestVersion: '2.5.0' } } };
-			vi.mocked( readConfig )
-				.mockResolvedValueOnce( cache as never )
-				.mockResolvedValueOnce( cache as never );
+		it.each( [
+			[ 'is not newer than this CLI', { version: '2.4.0', launcherPath: process.execPath } ],
+			[ 'is gone', { version: '2.6.0', launcherPath: path.join( os.tmpdir(), 'no-studio-app' ) } ],
+		] )( "offers the npm update when the app's studio %s", async ( _, desktopCli ) => {
+			mockConfig( desktopCli );
 
 			await setupUpdateNotifier( '2.4.0', 'npm' );
 

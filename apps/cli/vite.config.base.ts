@@ -200,7 +200,7 @@ export const baseConfig = defineConfig( {
 				mkdirSync( outDir, { recursive: true } );
 				writeFileSync(
 					resolve( outDir, 'package.json' ),
-					JSON.stringify( { type: 'module', version: packageJson.version }, null, 2 ) + '\n'
+					JSON.stringify( { type: 'module' }, null, 2 ) + '\n'
 				);
 				if ( existsSync( phpSourceCodePath ) ) {
 					cpSync( phpSourceCodePath, resolve( outDir, 'php' ), { recursive: true } );

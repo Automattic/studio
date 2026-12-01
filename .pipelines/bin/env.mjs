@@ -84,6 +84,11 @@
  *                               owner's password (custom domains, HTTPS), logging to `sudo.log`.
  *   IS_DEV_BUILD=true           Builds and runs as development, without Sentry releases.
  *   PROMPTFOO_CONFIG_DIR        `<home>/.promptfoo`.
+ *   OPENSSL_CONF                `openssl.cnf` beside this script, as in the e2e container too: TLS
+ *                               1.3 handshakes offer only the classic key exchanges, since
+ *                               WordPress.org's servers reset about a quarter of those offering
+ *                               the post-quantum one OpenSSL 3.5+ sends, failing PHP's and Node's
+ *                               downloads of plugins, themes, and WordPress.
  *   npm_config_cache, npm_config_userconfig, PLAYWRIGHT_BROWSERS_PATH, GIT_CONFIG_GLOBAL
  *                               The owner's shared caches and settings, which HOME would hide.
  *
@@ -158,6 +163,7 @@ const CACHE = process.env.RP_STUDIO_CACHE || path.join( REAL_HOME, '.cache', 'rp
 const SHARED = path.join( CACHE, 'shared' );
 const CLAIMS = path.join( CACHE, 'ports' );
 const CLI_MAIN = path.join( ROOT, 'apps', 'cli', 'dist', 'cli', 'main.mjs' );
+const OPENSSL_CONF = path.join( TOOLS, 'openssl.cnf' );
 const BUILD_RECORD = path.join( ROOT, 'apps', 'cli', 'dist', '.rp-build.json' );
 const ENV_IDLE = setting( 'RP_ENV_IDLE_MINUTES', 30 ) * 60 * 1000;
 const REAP_POLL = Math.max( 5000, Math.min( 60 * 1000, ENV_IDLE / 4 ) );
@@ -602,6 +608,7 @@ async function agentEnv( agent ) {
 		BROWSER: 'none',
 		IS_DEV_BUILD: 'true',
 		PROMPTFOO_CONFIG_DIR: dirs.promptfoo,
+		OPENSSL_CONF,
 		NODE_OPTIONS: [ ...nodeOptions, hook ].join( ' ' ),
 		RP_STUDIO_AGENT: agent,
 		RP_STUDIO_ROOT: ROOT,
@@ -2167,6 +2174,8 @@ async function testE2e( agent, specs ) {
 		'net.ipv6.conf.lo.disable_ipv6=1',
 		'--sysctl',
 		'net.ipv4.ip_unprivileged_port_start=0',
+		'--env',
+		`OPENSSL_CONF=/src/${ path.relative( ROOT, OPENSSL_CONF ) }`,
 		'--volume',
 		`${ ROOT }:/src:ro`,
 		'--volume',

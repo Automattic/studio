@@ -74,6 +74,7 @@ export class StaticFiles {
 	private getFile( urlPath: string ) {
 		const filePath = path.join( this.sitePath, urlPath );
 		if (
+			isPrivatePath( urlPath ) ||
 			urlPath.toLowerCase().endsWith( '.php' ) ||
 			! filePath.startsWith( path.join( this.sitePath, path.sep ) )
 		) {
@@ -81,8 +82,24 @@ export class StaticFiles {
 		}
 
 		let stats: fs.Stats;
+		let resolvedPath: string;
 		try {
-			stats = fs.statSync( filePath );
+			resolvedPath = fs.realpathSync.native( filePath );
+			const root = fs.realpathSync.native( this.sitePath );
+			const relative = path.relative( root, resolvedPath );
+			const database = path.join( root, 'wp-content', 'database' );
+			const resolvedDatabase = fs.existsSync( database )
+				? fs.realpathSync.native( database )
+				: null;
+			const databaseRelative = resolvedDatabase && path.relative( resolvedDatabase, resolvedPath );
+			if (
+				( isWithinDirectory( relative ) && isPrivatePath( '/' + relative ) ) ||
+				resolvedPath.toLowerCase().endsWith( '.php' ) ||
+				( databaseRelative !== null && isWithinDirectory( databaseRelative ) )
+			) {
+				return null;
+			}
+			stats = fs.statSync( resolvedPath );
 		} catch {
 			return null;
 		}
@@ -91,7 +108,7 @@ export class StaticFiles {
 		}
 
 		return {
-			path: filePath,
+			path: resolvedPath,
 			size: stats.size,
 			validators: {
 				ETag: `W/"${ stats.size.toString( 16 ) }-${ Math.floor( stats.mtimeMs ).toString( 16 ) }"`,
@@ -112,4 +129,16 @@ function getUrlPath( req: http.IncomingMessage ): string | null {
 	} catch {
 		return null;
 	}
+}
+
+function isPrivatePath( filePath: string ): boolean {
+	return /\/\.(?!well-known(?:\/|$))|^\/wp-content\/database(?:\/|$)/.test(
+		filePath.replace( /\\/g, '/' ).toLowerCase()
+	);
+}
+
+function isWithinDirectory( relative: string ): boolean {
+	return (
+		relative !== '..' && ! relative.startsWith( '..' + path.sep ) && ! path.isAbsolute( relative )
+	);
 }

@@ -124,6 +124,35 @@ if ( preg_match( '#/\.(?!well-known(/|$))|^/wp-content/database(/|$)#', $private
 	return true;
 }
 
+// Resolve filesystem aliases before handing a file to PHP's static server.
+// On Windows, realpath() keeps the 8.3 short names a junction's target holds and
+// fails on names Windows trims (`database.`), so ask for the handle's final path.
+$studio_final_path = static function ( string $file ) {
+	return 'Windows' === PHP_OS_FAMILY ? @readlink( $file ) : realpath( $file );
+};
+$resolved_file     = $studio_final_path( $file );
+if ( false !== $resolved_file ) {
+	$resolved_path = strtolower( str_replace( '\\', '/', $resolved_file ) );
+	$final_root    = $studio_final_path( $root ) ?: $root;
+	$root_prefix   = rtrim( strtolower( str_replace( '\\', '/', $final_root ) ), '/' ) . '/';
+	$relative_path = str_starts_with( $resolved_path, $root_prefix )
+		? '/' . substr( $resolved_path, strlen( $root_prefix ) )
+		: null;
+	$database      = $studio_final_path( $root . '/wp-content/database' );
+	$database_path = false !== $database ? strtolower( str_replace( '\\', '/', $database ) ) : false;
+
+	if (
+		( null !== $relative_path && preg_match( '#/\.(?!well-known(/|$))#', $relative_path ) )
+		|| (
+			false !== $database_path
+			&& ( $resolved_path === $database_path || str_starts_with( $resolved_path, $database_path . '/' ) )
+		)
+	) {
+		http_response_code( 404 );
+		return true;
+	}
+}
+
 // Existing file: require PHP scripts ourselves, serve static assets via the
 // server. Returning false for PHP would run it as a second script, firing
 // auto_prepend_file (runtime.php) twice and redeclaring its classes.

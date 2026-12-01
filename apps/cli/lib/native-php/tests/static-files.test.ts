@@ -83,3 +83,95 @@ describe( 'StaticFiles', () => {
 		expect( phpRequests ).toEqual( [ '/.env', '/.env' ] );
 	} );
 } );
+
+describe( 'StaticFiles resolved paths', () => {
+	let directory: string;
+	let site: string;
+	let files: StaticFiles;
+
+	beforeEach( () => {
+		directory = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-static-private-' ) );
+		site = path.join( directory, 'site' );
+		for ( const name of [
+			'wp-content/database',
+			'.hidden',
+			'.well-known',
+			'public',
+			'../plugin',
+			'../.dev/plugin',
+		] ) {
+			fs.mkdirSync( path.join( site, name ), { recursive: true } );
+			fs.writeFileSync( path.join( site, name, 'asset.txt' ), name );
+		}
+		for ( const [ alias, target ] of [
+			[ 'database-alias', 'wp-content/database' ],
+			[ 'hidden-alias', '.hidden' ],
+			[ 'known-alias', '.well-known' ],
+			[ 'plugin-alias', '../plugin' ],
+			[ 'dotted-plugin-alias', '../.dev/plugin' ],
+			[ 'changing-alias', 'public' ],
+		] ) {
+			fs.symlinkSync( path.join( site, target ), path.join( site, alias ), 'junction' );
+		}
+		files = new StaticFiles( site );
+	} );
+
+	afterEach( () => fs.rmSync( directory, { recursive: true, force: true } ) );
+
+	function requestFor( url: string ) {
+		return { method: 'HEAD', url, headers: {} } as http.IncomingMessage;
+	}
+
+	it.each( [
+		'/database-alias/asset.txt',
+		'/hidden-alias/asset.txt',
+		'/.hidden/asset.txt',
+		'/wp-content/database/asset.txt',
+	] )( 'never caches a private file even after an upstream success: %s', ( url ) => {
+		const request = requestFor( url );
+		const headers = { 'content-type': 'text/plain' };
+		files.addValidators( request, 200, headers );
+		expect( headers ).not.toHaveProperty( 'etag' );
+		expect(
+			files.answer( request, {
+				writeHead: vi.fn(),
+				end: vi.fn(),
+			} as unknown as http.ServerResponse )
+		).toBe( false );
+	} );
+
+	it.each( [
+		'/public/asset.txt',
+		'/known-alias/asset.txt',
+		'/plugin-alias/asset.txt',
+		'/dotted-plugin-alias/asset.txt',
+	] )( 'continues serving public assets, including linked plugins: %s', ( url ) => {
+		const request = requestFor( url );
+		const headers = { 'content-type': 'text/plain' };
+		files.addValidators( request, 200, headers );
+		expect( headers ).toHaveProperty( 'etag' );
+		const response = { writeHead: vi.fn(), end: vi.fn() };
+		expect( files.answer( request, response as unknown as http.ServerResponse ) ).toBe( true );
+		expect( response.writeHead ).toHaveBeenCalledWith(
+			200,
+			expect.objectContaining( { 'Content-Type': 'text/plain' } )
+		);
+	} );
+
+	it( 'rechecks a cached path when its target changes to a private directory', () => {
+		const request = requestFor( '/changing-alias/asset.txt' );
+		files.addValidators( request, 200, { 'content-type': 'text/plain' } );
+		fs.unlinkSync( path.join( site, 'changing-alias' ) );
+		fs.symlinkSync(
+			path.join( site, 'wp-content/database' ),
+			path.join( site, 'changing-alias' ),
+			'junction'
+		);
+		expect(
+			files.answer( request, {
+				writeHead: vi.fn(),
+				end: vi.fn(),
+			} as unknown as http.ServerResponse )
+		).toBe( false );
+	} );
+} );

@@ -28,8 +28,10 @@ describe( 'headless site tools', () => {
 		const content = await call( name, args );
 		return content.type === 'text' ? content.text : '';
 	};
-	const useHeadlessSite = () =>
+	const useHeadlessSite = () => {
 		vi.mocked( host.sites.resolve ).mockResolvedValue( fakeHeadlessSite );
+		vi.mocked( host.sites.all ).mockResolvedValue( [ fakeHeadlessSite ] );
+	};
 
 	beforeEach( () => {
 		vi.resetAllMocks();

@@ -1,5 +1,6 @@
 import { getFrontendUrl, type SiteFrontend } from '@studio/common/lib/site-frontend';
 import { Type } from 'typebox';
+import { sitePageUrl } from './page-urls';
 import type { HostSite, StudioAgentHost } from './host';
 import type { SiteInfo } from './types';
 
@@ -64,7 +65,7 @@ export const SITE_PAGE_URL_PARAMETERS = {
 	),
 };
 
-// The page a tool loads: `url` as given, or else `path` on the site, with one slash between them.
+// The page a tool loads: `url` as given, or else `path` on the site.
 export async function resolveSitePageUrl(
 	host: StudioAgentHost,
 	args: { url?: string; nameOrPath?: string; path?: string }
@@ -76,9 +77,7 @@ export async function resolveSitePageUrl(
 	if ( ! nameOrPath ) {
 		throw new Error( 'Provide either `url` or `nameOrPath`.' );
 	}
-	const base = getSiteRenderUrl( await host.sites.resolve( nameOrPath ) ).replace( /\/+$/, '' );
-	const relative = ( args.path ?? '' ).trim().replace( /^\/+/, '' );
-	return `${ base }/${ relative }`;
+	return sitePageUrl( getSiteRenderUrl( await host.sites.resolve( nameOrPath ) ), args.path );
 }
 
 export async function resolveHeadlessSite(

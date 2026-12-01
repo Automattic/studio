@@ -645,6 +645,7 @@ async function doStartServer(
 	try {
 		const phpMyAdminWpEnvPath = await writeNativePhpMyAdminWpEnv( config );
 		const siteUrl = config.absoluteUrl || `http://localhost:${ config.port }`;
+		const siteHost = new URL( siteUrl ).hostname;
 		const autoPrependFile = writeSiteUrlPrependFile( siteUrl, config.autoPrependFile );
 		// Created up front so the folder opens from the app before the site sends any email.
 		// The site still starts without it: sendmail.php then reports each email it can't save.
@@ -672,6 +673,7 @@ async function doStartServer(
 					STUDIO_PHPMYADMIN_SUPPORTED: config.phpMyAdminSupported === false ? '0' : '1',
 					STUDIO_NATIVE_PHPMYADMIN_WP_ENV_PATH: phpMyAdminWpEnvPath,
 					STUDIO_PHPMYADMIN_SESSION_PATH: getPhpMyAdminSessionPath( config ),
+					STUDIO_SITE_HOST: siteHost,
 				},
 				onlyPathsThatPhpCanAccess: openBasedirAllowlist,
 				disallowRiskyFunctions: isFileAccessRestricted( config ),

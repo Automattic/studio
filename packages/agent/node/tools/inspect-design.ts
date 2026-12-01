@@ -1,7 +1,8 @@
 import { Type } from 'typebox';
 import { resolveSitePageUrl, SITE_PAGE_URL_PARAMETERS } from '@studio/agent/node/headless';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { openPage } from '@studio/agent/node/pages';
-import { defineTool, READ_ONLY } from './define-tool';
+import { defineTool, REMOTE_READ } from './define-tool';
 import {
 	screenshotPageOptions,
 	SCREENSHOT_COLOR_SCHEME_DESCRIPTION,
@@ -127,9 +128,15 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 
 			let page: Page | undefined;
 			try {
+				const allowUrl = await checkPageUrl( url, context.host );
 				page = await openPage(
-					{ url },
-					{ viewport: INSPECT_VIEWPORTS[ viewport ], ...screenshotPageOptions( args.colorScheme ) }
+					{ url: url },
+					{
+						viewport: INSPECT_VIEWPORTS[ viewport ],
+						...screenshotPageOptions( args.colorScheme ),
+						allowUrl,
+						siteCertificate: await isStudioSiteUrl( url, context.host ),
+					}
 				);
 				await page.evaluate(
 					() => new Promise< void >( ( resolve ) => requestAnimationFrame( () => resolve() ) )
@@ -271,7 +278,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		},
 		{
 			settlesPendingWork: true,
-			annotations: READ_ONLY,
+			annotations: REMOTE_READ,
 			promptSnippet: visionEnabled
 				? 'Inspect the rendered DOM and computed styles of a page by CSS selector to root-cause visual issues. Pair with take_screenshot when verifying or polishing a design.'
 				: 'Inspect the rendered DOM and computed styles of a page by CSS selector. This is your verification tool: read widths, positions, and padding from it instead of looking at a capture.',

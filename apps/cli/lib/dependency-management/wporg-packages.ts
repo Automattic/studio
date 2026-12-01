@@ -121,6 +121,23 @@ async function resolveLatestZipUrl( latestUrl: string, signal?: AbortSignal ): P
 	throw new Error( `Request failed with status code: ${ response.status }` );
 }
 
+async function getZipFingerprint( zipUrl: string, signal?: AbortSignal ): Promise< string > {
+	const timeout = AbortSignal.timeout( VERSION_CHECK_TIMEOUT_MS );
+	const response = await fetch( zipUrl, {
+		method: 'HEAD',
+		signal: signal ? AbortSignal.any( [ signal, timeout ] ) : timeout,
+	} );
+	if ( ! response.ok ) {
+		throw new Error( `Request failed with status code: ${ response.status }` );
+	}
+	const validators = [ 'etag', 'last-modified', 'content-length' ]
+		.map( ( header ) => response.headers.get( header ) )
+		.filter( Boolean );
+	// Without anything to compare, every check counts as a new release.
+	const source = validators.length > 0 ? validators.join( '|' ) : crypto.randomUUID();
+	return crypto.createHash( 'sha256' ).update( source ).digest( 'hex' ).slice( 0, 12 );
+}
+
 /**
  * Returns the zip of the latest release of a WordPress.org plugin or theme, downloading it only
  * when the cache doesn't hold that release yet. Without a connection it returns the release the
@@ -158,7 +175,20 @@ export async function getWpOrgPackageZip(
 		throw error;
 	}
 
-	const zipPath = path.join( directory, path.basename( new URL( zipUrl ).pathname ) );
+	let zipName = path.basename( new URL( zipUrl ).pathname );
+	if ( zipName === `${ slug }.zip` ) {
+		// A plugin without tagged releases: its zip keeps one name, so the file's date and size
+		// stand in for the version.
+		try {
+			zipName = `${ slug }.${ await getZipFingerprint( zipUrl, signal ) }.zip`;
+		} catch ( error ) {
+			if ( cached && ! signal?.aborted ) {
+				return cached.path;
+			}
+			throw error;
+		}
+	}
+	const zipPath = path.join( directory, zipName );
 	if ( cached?.path === zipPath ) {
 		const now = new Date();
 		await fs.promises.utimes( zipPath, now, now ).catch( () => {} );

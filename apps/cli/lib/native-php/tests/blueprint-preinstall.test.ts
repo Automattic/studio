@@ -26,23 +26,26 @@ async function zipOf( files: Record< string, string > ): Promise< Buffer > {
 
 // A stand-in for downloads.wordpress.org: `<slug>.latest-stable.zip` redirects to the zip of
 // the release in `releases`.
-const releases: Record< string, { version: string; zip: Buffer } > = {};
+const releases: Record< string, { version?: string; zip: Buffer; modified?: string } > = {};
 const requests: string[] = [];
 const server = http.createServer( ( req, res ) => {
 	requests.push( `${ req.method } ${ req.url }` );
 	const latest = req.url?.match( /^\/(plugin|theme)\/([\w-]+)\.latest-stable\.zip$/ );
 	const release = latest && releases[ `${ latest[ 1 ] }/${ latest[ 2 ] }` ];
 	if ( latest && release ) {
-		res.writeHead( 302, {
-			Location: `/${ latest[ 1 ] }/${ latest[ 2 ] }.${ release.version }.zip`,
-		} );
+		const version = release.version ? `.${ release.version }` : '';
+		res.writeHead( 302, { Location: `/${ latest[ 1 ] }/${ latest[ 2 ] }${ version }.zip` } );
 		res.end();
 		return;
 	}
-	const versioned = req.url?.match( /^\/(plugin|theme)\/([\w-]+?)\.[\d.]+\.zip$/ );
-	const zip = versioned && releases[ `${ versioned[ 1 ] }/${ versioned[ 2 ] }` ]?.zip;
-	if ( zip ) {
-		res.writeHead( 200, { 'Content-Length': zip.length } ).end( zip );
+	const versioned = req.url?.match( /^\/(plugin|theme)\/([\w-]+?)(\.[\d.]+)?\.zip$/ );
+	const served = versioned && releases[ `${ versioned[ 1 ] }/${ versioned[ 2 ] }` ];
+	if ( served ) {
+		res.writeHead( 200, {
+			'Content-Length': served.zip.length,
+			...( served.modified && { 'Last-Modified': served.modified } ),
+		} );
+		res.end( req.method === 'HEAD' ? undefined : served.zip );
 		return;
 	}
 	res.writeHead( 404 ).end();
@@ -220,6 +223,47 @@ describe( 'installing a Blueprint’s WordPress.org packages', () => {
 		expect( fs.readdirSync( path.join( cacheDirectory, 'plugins', 'forms' ) ) ).toEqual( [
 			'forms.1.3.0.zip',
 		] );
+	} );
+
+	it( 'notices a new release of a plugin whose zip keeps one name', async () => {
+		const trunk = ( text: string, modified: string ) => ( {
+			zip: { 'grid/grid.php': `<?php // Plugin Name: Grid ${ text }` },
+			modified,
+		} );
+		const first = trunk( 'first', 'Tue, 11 Jul 2023 16:53:10 GMT' );
+		releases[ 'plugin/grid' ] = { zip: await zipOf( first.zip ), modified: first.modified };
+		const readGrid = () =>
+			fs.readFileSync( path.join( sitePath, 'wp-content/plugins/grid/grid.php' ), 'utf8' );
+
+		await preinstall( { steps: [ pluginStep( 'grid' ) ] } );
+		expireCache();
+		requests.length = 0;
+		await preinstall( { steps: [ pluginStep( 'grid' ) ] } );
+		expect( requests.filter( ( request ) => request.startsWith( 'GET' ) ) ).toEqual( [] );
+
+		expireCache();
+		const second = trunk( 'second', 'Wed, 12 Jul 2023 10:00:00 GMT' );
+		releases[ 'plugin/grid' ] = { zip: await zipOf( second.zip ), modified: second.modified };
+		await preinstall( { steps: [ pluginStep( 'grid' ) ] } );
+
+		expect( readGrid() ).toContain( 'Grid second' );
+		expect( fs.readdirSync( path.join( cacheDirectory, 'plugins', 'grid' ) ) ).toHaveLength( 1 );
+	} );
+
+	it( 'waits for a download of the same release that another process started', async () => {
+		const directory = path.join( cacheDirectory, 'plugins', 'forms' );
+		fs.mkdirSync( directory, { recursive: true } );
+		const partial = path.join( directory, 'forms.1.2.0.zip.partial-999-other' );
+		fs.writeFileSync( partial, 'half' );
+		setTimeout( () => {
+			fs.writeFileSync( partial, releases[ 'plugin/forms' ].zip );
+			fs.renameSync( partial, path.join( directory, 'forms.1.2.0.zip' ) );
+		}, 400 );
+
+		await preinstall( { steps: [ pluginStep( 'forms' ) ] } );
+
+		expect( requests ).toEqual( [ 'HEAD /plugin/forms.latest-stable.zip' ] );
+		expect( readPlugin() ).toContain( 'Forms 1.2.0' );
 	} );
 
 	it( 'waits for a download of the same release that another process started', async () => {

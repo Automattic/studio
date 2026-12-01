@@ -76,7 +76,7 @@ function stepPackageRef( step: unknown ): PackageRef | undefined {
 	return undefined;
 }
 
-function findWpOrgPackages( contents: BlueprintContents ): PackageRef[] {
+export function findWpOrgPackages( contents: BlueprintContents ): PackageRef[] {
 	const refs = new Map< string, PackageRef >();
 	const add = ( ref: PackageRef | undefined ) => ref && refs.set( packageKey( ref ), ref );
 	if ( Array.isArray( contents.plugins ) ) {

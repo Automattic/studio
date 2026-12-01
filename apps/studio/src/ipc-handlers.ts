@@ -117,6 +117,7 @@ import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-pre
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
+import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
 	SiteStartRefusedError,
@@ -1252,6 +1253,10 @@ export async function generateNumberedNameFromList(
 
 export async function openLocalPath( _event: IpcMainInvokeEvent, path: string ) {
 	await shell.openPath( path );
+}
+
+export function prefetchBlueprintPackages( _event: IpcMainInvokeEvent, blueprint: Blueprint ) {
+	prefetchBlueprintPackagesViaCli( executeCliCommand, blueprint );
 }
 
 export async function openStudioLogs( _event: IpcMainInvokeEvent ) {

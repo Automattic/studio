@@ -113,15 +113,20 @@
  *
  * The evals' login: `eval` runs logged in to WordPress.com as the owner, and nothing else does, so
  * no other command can publish, pull, or create preview sites on the owner's account. It reads the
- * owner's login without writing it, from the `authToken` of `shared.json` in their Studio config
- * (DEV_CONFIG_DIR, or `~/.studio`), or of `~/Library/Application Support/Studio/appdata-v1.json`
- * for a Studio from before the split config, and copies only that, mode 0600, into a folder of the
- * run's own, `<home>/e<pid>` (0700): the run's config and its temp folder, where the evals copy the
- * config for each case. The run removes the folder when it ends; `prune`, `down all --remove`, the
- * reaper, and the agent's next eval remove what a killed run left. Before it spends anything, it
- * says which account the evals run as and what AI quota that account has left, and stops when the
- * owner's Studio is logged out or the login expired, the account has no Studio Code AI access or
- * credits left, or a case would run on a model tier Studio does not unlock for the account.
+ * owner's login without writing it, from their Studio config (DEV_CONFIG_DIR, or `~/.studio`): the
+ * WordPress.com provider's config in `config.json`, or, for a Studio from before it, the
+ * `authToken` of `shared.json`, or of `~/Library/Application Support/Studio/appdata-v1.json`. It
+ * copies only that, mode 0600, into a folder of the run's own, `<home>/e<pid>` (0700): the run's
+ * config, in the layout this worktree's Studio reads (`config.json` through DEV_CONFIG_DIR, or
+ * `shared.json` through E2E_SHARED_CONFIG_PATH for a worktree from before `config.json`), and its
+ * temp folder, where the evals copy the config for each case. A login check that fails says
+ * whether WordPress.com rejects the login, which only the owner can fix, or accepts it, which makes
+ * it a fault of this script. The run removes the folder when it ends; `prune`, `down all
+ * --remove`, the reaper, and the agent's next eval remove what a killed run left. Before it spends
+ * anything, it says which account the evals run as and what AI quota that account has left, and
+ * stops when the owner's Studio is logged out or the login expired, the account has no Studio Code
+ * AI access or credits left, or a case would run on a model tier Studio does not unlock for the
+ * account.
  *
  * Settings, from the environment:
  *
@@ -2518,12 +2523,33 @@ function ownerConfig() {
 
 const LOGIN_FIELDS = [ 'accessToken', 'expiresIn', 'expirationTime', 'id', 'email', 'displayName' ];
 
-// The owner's WordPress.com login, read and never written: the `authToken` of `shared.json` in
-// their Studio config, which the Studio app and the CLI of every version since the split config
-// write alike, or, from a Studio of before it, the `authToken` of its `appdata-v1.json`. No version
-// keeps it in the keychain. Only the login's own fields are kept.
+// The owner's WordPress.com login, read and never written, as an `authToken` of `shared.json`. A
+// Studio with `config.json` (#6062) keeps it there as the WordPress.com provider's config, which
+// then holds it alone; a Studio of before kept it as the `authToken` of `shared.json`, and one of
+// before the split config as that of `appdata-v1.json`. No version keeps it in the keychain. Only
+// the login's own fields are kept.
 function ownerLogin() {
 	const config = ownerConfig();
+	const current = path.join( config, 'config.json' );
+	if ( fs.existsSync( current ) ) {
+		const wpcom = readJson( current )?.providers?.configs?.wpcom;
+		if ( typeof wpcom?.token !== 'string' || ! wpcom.token || ! wpcom.user ) {
+			return { file: current, token: null };
+		}
+		// Studio reads a login without an expiry as one that never expires.
+		const expirationTime = Number.isFinite( wpcom.expiresAt ) ? wpcom.expiresAt : Number.MAX_SAFE_INTEGER;
+		return {
+			file: current,
+			token: {
+				accessToken: wpcom.token,
+				expiresIn: Math.round( ( expirationTime - Date.now() ) / 1000 ),
+				expirationTime,
+				id: wpcom.user.id,
+				email: wpcom.user.email,
+				displayName: wpcom.user.displayName ?? '',
+			},
+		};
+	}
 	const shared = path.join( config, 'shared.json' );
 	const files = [ shared ];
 	if ( process.platform === 'darwin' && config === path.join( REAL_HOME, '.studio' ) ) {
@@ -2534,12 +2560,65 @@ function ownerLogin() {
 		if ( typeof token?.accessToken === 'string' && token.accessToken && Number.isFinite( token.expirationTime ) ) {
 			return {
 				file,
-				version: readJson( shared )?.version ?? 1,
 				token: Object.fromEntries( LOGIN_FIELDS.filter( ( name ) => name in token ).map( ( name ) => [ name, token[ name ] ] ) ),
 			};
 		}
 	}
 	return { file: shared, token: null };
+}
+
+// Whether this worktree's Studio is one of before `config.json` (#6062), which keeps the login in
+// `shared.json` and finds it through E2E_SHARED_CONFIG_PATH, unless DEV_CONFIG_DIR overrides it.
+// Since then, Studio reads its config only from `config.json` in DEV_CONFIG_DIR, or `~/.studio`.
+function splitConfig() {
+	try {
+		return fs
+			.readFileSync( path.join( ROOT, 'packages', 'common', 'lib', 'well-known-paths.ts' ), 'utf8' )
+			.includes( 'E2E_SHARED_CONFIG_PATH' );
+	} catch {
+		return false;
+	}
+}
+
+// Writes the owner's login into the run's config folder, as this worktree's Studio reads it, and
+// points `env` at it. Returns the file written.
+function writeRunLogin( config, token, env ) {
+	const options = { mode: 0o600, flag: 'wx' };
+	let file;
+	if ( splitConfig() ) {
+		file = path.join( config, 'shared.json' );
+		fs.writeFileSync( file, `${ JSON.stringify( { version: 1, authToken: token }, null, '\t' ) }\n`, options );
+		// The evals give each case a copy of the run's config through E2E_SHARED_CONFIG_PATH, which
+		// DEV_CONFIG_DIR would override.
+		env.E2E_SHARED_CONFIG_PATH = config;
+		delete env.DEV_CONFIG_DIR;
+	} else {
+		file = path.join( config, 'config.json' );
+		// Version 1, the first of `config.json`, which every later Studio migrates on its first read.
+		const wpcom = {
+			token: token.accessToken,
+			...( token.expirationTime < Number.MAX_SAFE_INTEGER ? { expiresAt: token.expirationTime } : {} ),
+			user: { id: token.id, email: token.email, displayName: token.displayName ?? '' },
+		};
+		fs.writeFileSync( file, `${ JSON.stringify( { version: 1, providers: { configs: { wpcom } } }, null, '\t' ) }\n`, options );
+		// The evals read the run's config, and give each case a copy of it in a DEV_CONFIG_DIR of its own.
+		env.DEV_CONFIG_DIR = config;
+	}
+	fs.chmodSync( file, 0o600 );
+	return file;
+}
+
+// The HTTP status WordPress.com answers the login with, or null when it could not be reached.
+async function wpcomLoginStatus( token ) {
+	try {
+		const response = await fetch( 'https://public-api.wordpress.com/rest/v1.1/me?fields=ID', {
+			headers: { Authorization: `Bearer ${ token }` },
+			signal: AbortSignal.timeout( 15000 ),
+		} );
+		return response.status;
+	} catch {
+		return null;
+	}
 }
 
 const LOG_IN =
@@ -2750,12 +2829,6 @@ async function evalAs( agent, args ) {
 	fs.mkdirSync( config, { recursive: true, mode: 0o700 } );
 	fs.chmodSync( folder, 0o700 );
 	writeJson( path.join( folder, 'run.json' ), { pid: process.pid, started: STARTED, agent } );
-	const shared = path.join( config, 'shared.json' );
-	fs.writeFileSync( shared, `${ JSON.stringify( { version: login.version, authToken: login.token }, null, '\t' ) }\n`, {
-		mode: 0o600,
-		flag: 'wx',
-	} );
-	fs.chmodSync( shared, 0o600 );
 	// What Studio downloads, which the evals link into each case's config, stays the agent's.
 	for ( const name of [ 'server-files', 'php-bin', 'import-runtime', 'mu-plugins' ] ) {
 		if ( fs.existsSync( path.join( setup.dirs.config, name ) ) ) {
@@ -2765,15 +2838,12 @@ async function evalAs( agent, args ) {
 	const env = {
 		...setup.env,
 		TMPDIR: `${ folder }/`,
-		E2E_SHARED_CONFIG_PATH: config,
 		// The transcripts outlive the run, as they do in `npm run eval`.
 		STUDIO_EVAL_SESSION_DIR:
 			process.env.STUDIO_EVAL_SESSION_DIR || path.join( setup.dirs.tmp, 'studio-eval-sessions' ),
 	};
-	// The evals read the run's config, and give each case a copy of it, through E2E_SHARED_CONFIG_PATH,
-	// which DEV_CONFIG_DIR would override.
-	delete env.DEV_CONFIG_DIR;
 	delete env.STUDIO_BASE_PORT;
+	const written = writeRunLogin( config, login.token, env );
 	const redact = ( text ) => String( text || '' ).split( login.token.accessToken ).join( '[token]' );
 	const auth = spawnSync( process.execPath, [ CLI_MAIN, 'auth', 'status', '--format', 'json' ], {
 		cwd: setup.dirs.sites,
@@ -2785,15 +2855,32 @@ async function evalAs( agent, args ) {
 	try {
 		account = JSON.parse( auth.stdout.slice( auth.stdout.indexOf( '{' ) ) );
 	} catch {}
-	if ( account?.authenticated !== true ) {
+	if ( account?.authenticated === false ) {
+		// The CLI answers this without asking WordPress.com, when the config it reads has no
+		// unexpired login: not the one written above, which had one.
+		const validity =
+			login.token.expirationTime < Number.MAX_SAFE_INTEGER
+				? `valid until ${ new Date( login.token.expirationTime ).toISOString() }`
+				: 'with no expiry';
 		fail(
-			account?.authenticated === false
-				? `\`studio auth status\` finds the owner's login from ${ login.file } invalid or expired. ${ LOG_IN }`
-				: `WordPress.com did not confirm the owner's login from ${ login.file }: ${ redact(
-						tail( auth.stderr || auth.stdout, 3 )
-				  )
-						.trim()
-						.replace( /\.$/, '' ) }. ${ LOG_IN }`
+			`\`studio auth status\` found no login in the config it read, though this script had just written the owner's login, ${ validity }, to ${ written }: this worktree's Studio reads its config from elsewhere. A fault of .pipelines/bin/env.mjs, not of the owner's login: logging in again will not help. Report it to the owner as a pipeline tooling fault.`
+		);
+	}
+	if ( account?.authenticated !== true ) {
+		const error = redact( tail( auth.stderr || auth.stdout, 3 ) ).trim().replace( /\.$/, '' ) || `exit ${ auth.status }`;
+		const status = await wpcomLoginStatus( login.token.accessToken );
+		if ( status === 401 || status === 403 ) {
+			fail( `WordPress.com rejects the owner's login from ${ login.file } (HTTP ${ status }): it was revoked or replaced. ${ LOG_IN }` );
+		}
+		if ( status >= 200 && status < 300 ) {
+			fail(
+				`\`studio auth status\` failed (${ error }), though WordPress.com accepts the owner's login from ${ login.file }. Not a fault of the login: logging in again will not help. Report it to the owner as a pipeline tooling fault.`
+			);
+		}
+		fail(
+			`\`studio auth status\` failed (${ error }), and WordPress.com ${
+				status === null ? 'could not be reached' : `answered HTTP ${ status }`
+			} when checking the owner's login from ${ login.file }. Try again later; logging in again will not help.`
 		);
 	}
 	const user = account.username || account.email || `user ${ account.id }`;

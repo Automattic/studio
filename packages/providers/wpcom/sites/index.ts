@@ -8,6 +8,7 @@ import {
 	fetchSyncableSites,
 	initiateBackup,
 	initiateImport,
+	lacksJetpackBackup,
 	launchSite,
 	pollBackupStatus,
 	pollImportStatus,
@@ -199,6 +200,20 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		}
 		if ( content.kind !== 'archive' ) {
 			throw new Error( 'WordPress.com imports a WordPress archive.' );
+		}
+		// The live site imports through Jetpack Backup. Pressable sites come with the Jetpack plugin
+		// but not a Backup plan. A failed check leaves the push to report its own error.
+		if ( await lacksJetpackBackup( token, site.id ).catch( () => false ) ) {
+			throw new RemoteSiteError(
+				sprintf(
+					// translators: %s: the name of a WordPress.com or Pressable site
+					__(
+						'%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.'
+					),
+					site.name
+				),
+				'missing_backup'
+			);
 		}
 		signal?.throwIfAborted();
 

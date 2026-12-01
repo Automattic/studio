@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { requestSetAdminCredentials } from 'cli/lib/admin-credentials';
 import { runBlueprint } from 'cli/lib/native-php/blueprints';
-import { runPhpCommand } from 'cli/lib/native-php/php-process';
+import { runPhpCommand, spawnPhpProcess } from 'cli/lib/native-php/php-process';
 import { getSiteDatabasePath } from 'cli/lib/sqlite-collations';
 import { childMessageFromProcessManagerSchema } from 'cli/lib/types/wordpress-server-ipc';
 
@@ -136,6 +136,11 @@ it.each( [
 				scenario.install
 			);
 			expect( runBlueprint ).toHaveBeenCalledTimes( scenario.blueprint ? 1 : 0 );
+			expect(
+				vi
+					.mocked( spawnPhpProcess )
+					.mock.calls.map( ( [ , options ] ) => options?.env?.STUDIO_SITE_HOST )
+			).toEqual( [ 'localhost', 'localhost', 'localhost', 'localhost' ] );
 			expect( requestSetAdminCredentials ).toHaveBeenCalledTimes(
 				scenario.install && ! scenario.blueprint ? 0 : 1
 			);

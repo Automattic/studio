@@ -1,11 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { __, sprintf } from '@wordpress/i18n';
-import {
-	getSetAdminCredentialsRequestBody,
-	shouldSetAdminCredentials,
-	toUrlSearchParams,
-} from 'cli/lib/admin-credentials';
+import { postSetAdminCredentials, shouldSetAdminCredentials } from 'cli/lib/admin-credentials';
 import { getSiteUrl, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, isProcessRunning } from 'cli/lib/daemon-client';
 import { type PullSession } from 'cli/lib/pull/pull-session';
@@ -106,11 +102,11 @@ async function reapplyAdminCredentials(
 
 	let response: Response;
 	try {
-		response = await fetch( new URL( '/?studio-admin-api', getSiteUrl( site ) ), {
-			method: 'POST',
-			body: toUrlSearchParams( getSetAdminCredentialsRequestBody( credentials ) ),
-			signal: AbortSignal.timeout( 15_000 ),
-		} );
+		response = await postSetAdminCredentials(
+			getSiteUrl( site ),
+			credentials,
+			AbortSignal.timeout( 15_000 )
+		);
 	} catch {
 		return 'unreachable';
 	}

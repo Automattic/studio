@@ -2,7 +2,7 @@ import { loadDesignFrame } from '@/test/design-frame';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { READ_ADMIN_BAR_VISIBILITY_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
@@ -1164,18 +1164,18 @@ describe( 'preview browser menu', () => {
 		screen.getByRole( 'button', { name: 'Browser options' } ).focus();
 		await user.keyboard( '{ArrowDown}' );
 		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-			'Stop site',
 			'Show admin bar',
 			'Show device toolbar',
-			'Annotate',
 			'Take screenshot',
-			'Appearance',
+			'Annotate',
 			'Developer tools',
+			'Appearance',
 			'Clear browsing data',
 		] );
 		expect(
-			screen.getByRole( 'menuitem', { name: 'Annotate' } ).querySelector( 'svg' )
-		).toBeNull();
+			within( screen.getByRole( 'menu', { name: 'Browser options' } ) ).getByRole( 'separator' )
+				.nextElementSibling
+		).toHaveTextContent( 'Clear browsing data' );
 		await user.click( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) );
 		expect( openWebviewDevTools ).toHaveBeenCalledExactlyOnceWith( 42 );
 	} );

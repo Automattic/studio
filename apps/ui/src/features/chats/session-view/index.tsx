@@ -75,6 +75,7 @@ import {
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
+import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
@@ -149,6 +150,16 @@ function SessionViewContent( {
 		answerQuestion,
 		clearQuestionAnswer,
 		removeQueuedPrompt,
+		queuePauseReason,
+		steeringAvailable,
+		pauseQueue,
+		resumeQueue,
+		updateQueuedPrompt,
+		editingQueuedPromptId,
+		editQueuedPrompt,
+		finishEditingQueuedPrompt,
+		reorderQueuedPrompts,
+		sendQueuedPrompt,
 	} = useAgentRun( sessionId );
 	const {
 		data: quota,
@@ -284,17 +295,6 @@ function SessionViewContent( {
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
 
-	const reopenQueuedPrompt = useCallback(
-		( queuedPrompt: ( typeof queuedPrompts )[ number ] ) => {
-			removeQueuedPrompt( queuedPrompt.id );
-			composerRef.current?.replaceDraft( queuedPrompt.prompt, {
-				reply: queuedPrompt.reply,
-				images: queuedPrompt.images,
-				files: queuedPrompt.files,
-			} );
-		},
-		[ removeQueuedPrompt ]
-	);
 	const switchSession = useCallback(
 		( nextSessionId: string ) =>
 			void navigate( {
@@ -519,11 +519,6 @@ function SessionViewContent( {
 						! showEmpty && fadeAfterQuotaCheck && styles.fadeInQuick
 					) }
 				>
-					<QueuedPrompts
-						prompts={ queuedPrompts }
-						onRemove={ removeQueuedPrompt }
-						onEdit={ reopenQueuedPrompt }
-					/>
 					<div className={ styles.scrollToLatestWrap }>
 						<IconButton
 							className={ styles.scrollToLatestButton }
@@ -538,7 +533,41 @@ function SessionViewContent( {
 					</div>
 					<Composer
 						ref={ composerRef }
+						queue={
+							queuedPrompts.length ? (
+								<QueuedPrompts
+									prompts={ queuedPrompts }
+									onRemove={ removeQueuedPrompt }
+									pauseReason={ queuePauseReason }
+									busy={ hasActiveRun }
+									steeringAvailable={ steeringAvailable }
+									onResume={ resumeQueue }
+									onPause={ pauseQueue }
+									editingId={ editingQueuedPromptId }
+									onEdit={ ( item ) => {
+										if ( ! composerRef.current ) return;
+										editQueuedPrompt( item.id );
+										composerRef.current.editDraft( {
+											draft: getQueuedPromptDraft( item ),
+											hasAnnotationComments: item.annotationDraft?.notes.some(
+												( note ) => !! note.comment.trim()
+											),
+											onSave: ( draft ) =>
+												updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
+											onClose: () => finishEditingQueuedPrompt( item.id ),
+										} );
+									} }
+									onReorder={ reorderQueuedPrompts }
+									onSend={ ( item ) =>
+										void sendQueuedPrompt( item ).catch( ( error ) =>
+											toast.error( String( error ) )
+										)
+									}
+								/>
+							) : undefined
+						}
 						busy={ composerBusy }
+						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }

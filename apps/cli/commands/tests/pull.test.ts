@@ -158,16 +158,35 @@ describe( 'CLI: studio pull single pull phase', () => {
 				} as never,
 				'https://example.com/?reprint-api-jetpack',
 				false,
-				isFirstPull
+				isFirstPull,
+				{},
+				undefined,
+				undefined,
+				async () => {
+					timeline.push( 'beforeSiteChanges' );
+				}
 			);
 
-			const downloadAction = isFirstPull ? 'action:downloadFiles' : 'action:updateSite';
-			expect( timeline.slice( 0, 4 ) ).toEqual( [
-				downloadAction,
-				'step:pull-files',
-				'step:pull-db',
-				'action:updateSite',
-			] );
+			expect( timeline.slice( 0, 6 ) ).toEqual(
+				isFirstPull
+					? [
+							'action:downloadFiles',
+							'step:pull-files',
+							'step:pull-db',
+							'action:updateSite',
+							'beforeSiteChanges',
+							'step:merge-wp-content',
+					  ]
+					: [
+							'action:updateSite',
+							'beforeSiteChanges',
+							'step:pull-files',
+							'step:pull-db',
+							'action:updateSite',
+							'step:flat-docroot',
+					  ]
+			);
+			expect( timeline.filter( ( entry ) => entry === 'beforeSiteChanges' ) ).toHaveLength( 1 );
 			expect( timeline.filter( ( entry ) => entry === 'action:downloadFiles' ) ).toHaveLength(
 				isFirstPull ? 1 : 0
 			);
@@ -1311,7 +1330,7 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		return mod;
 	}
 
-	it( 'accepts --only/--skip-database on a first pull, adds core, and merges local content', async () => {
+	it( 'accepts --only/--skip-database on a first pull, adds core, merges local content, and marks the site pulling only once it changes', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();
 
@@ -1344,6 +1363,8 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		fs.mkdirSync( stateDirectory, { recursive: true } );
 
 		let operationDuringPull: unknown;
+		let statusDuringDownload: unknown;
+		let statusDuringMerge: unknown;
 		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
 		const reprintSpy = vi
 			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
@@ -1376,9 +1397,11 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 				}
 				if ( args[ 0 ] === 'pull-files' ) {
 					operationDuringPull = readSeededConfig( fakeHome ).sites[ 0 ].operation;
+					statusDuringDownload = readSeededConfig( fakeHome ).sites[ 0 ].status;
 					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
 				}
 				if ( args[ 0 ] === 'merge-wp-content' ) {
+					statusDuringMerge = readSeededConfig( fakeHome ).sites[ 0 ].status;
 					// Keeping the unselected local plugin and the kept database is
 					// Reprint's job now, through the merge this asks for.
 					expect( args ).toContain( `--from=${ path.join( sitePath, 'wp-content' ) }` );
@@ -1401,6 +1424,9 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		).rejects.toThrow( /stop after flat-docroot/ );
 
 		expect( operationDuringPull ).toMatchObject( { kind: 'import' } );
+		// A first pull's download leaves the site as it was, so stopping it leaves nothing to undo.
+		expect( statusDuringDownload ).toBe( 'ready' );
+		expect( statusDuringMerge ).toBe( 'pulling' );
 		const config = readSeededConfig( fakeHome );
 		expect( config.sites[ 0 ].operation ).toBeUndefined();
 		expect( config.sites[ 0 ].status ).toBe( 'pull-failed' );

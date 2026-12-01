@@ -51,12 +51,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
-import {
-	exitOnCancel,
-	isCancellingSync,
-	onCancel,
-	reportSyncActivity,
-} from 'cli/lib/sync-activity';
+import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
@@ -370,20 +365,6 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
-			const statusBeforePull = site.status;
-			site.status = 'pulling';
-			await updateSiteRecord( site.id, ( record ) => {
-				record.status = 'pulling';
-			} );
-			// A pull can only be cancelled while a first pull downloads into Reprint's own folder,
-			// before anything in the site changes.
-			const forgetStatusRestore = onCancel( () =>
-				updateSiteRecord( site.id, ( record ) => {
-					record.status = statusBeforePull;
-				} )
-			);
-
-			run.localChangesApplied = true;
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
 			await runFullPull(
 				studioMetadata,
@@ -394,9 +375,15 @@ async function pullSite(
 				reprintMetadata,
 				( phase ) => {
 					run.failurePhase = phase;
+				},
+				async () => {
+					run.localChangesApplied = true;
+					site.status = 'pulling';
+					await updateSiteRecord( site.id, ( record ) => {
+						record.status = 'pulling';
+					} );
 				}
 			);
-			forgetStatusRestore();
 
 			// The site keeps its own wp-config.php, so point it at the pulled tables. A site created
 			// without starting has none yet; the database settings are unused, as the site runs on SQLite.
@@ -517,8 +504,8 @@ async function pullSite(
 		} );
 	} catch ( error ) {
 		if ( isCancellingSync() ) {
-			// The step failed because the cancel killed it. The cancel restores the status and
-			// reports the outcome, then exits; reporting a failure here would race it.
+			// The step failed because the cancel killed it. The cancel reports the outcome, then
+			// exits; reporting a failure here would race it.
 			await new Promise< never >( () => {} );
 		}
 		if ( site.status === 'pulling' ) {
@@ -634,7 +621,10 @@ export async function runFullPull(
 	isFirstPull: boolean,
 	selection: PullSelection = {},
 	reprintMetadata: ReprintMetadata = emptyReprintMetadata,
-	onPhase?: ( phase: SyncFailurePhase ) => void
+	onPhase?: ( phase: SyncFailurePhase ) => void,
+	// Runs once, right before the pull first changes the site. Until then the site is as it was,
+	// so a cancelled or failed pull leaves nothing to undo.
+	beforeSiteChanges?: () => Promise< void >
 ): Promise< void > {
 	// The database lives in the pulled wp-content, or in the local one when
 	// the remote's location is unknown and the database isn't pulled.
@@ -680,11 +670,15 @@ export async function runFullPull(
 		} );
 
 	// A first pull downloads into Reprint's own folder, so it can be cancelled. A re-pull's site
-	// already runs from that folder, so its download changes the site.
+	// already runs from that folder, so its download changes the site. The action goes first, so a
+	// cancel can't land once the site is marked as changing.
 	logger.reportStart(
 		isFirstPull ? LoggerAction.DOWNLOAD_FILES : LoggerAction.UPDATE_SITE,
 		__( 'Pulling site…' )
 	);
+	if ( ! isFirstPull ) {
+		await beforeSiteChanges?.();
+	}
 
 	if ( ! selection.skipFiles ) {
 		const pullFiles = () =>
@@ -724,6 +718,9 @@ export async function runFullPull(
 
 	onPhase?.( 'local_import' );
 	logger.reportStart( LoggerAction.UPDATE_SITE, __( 'Setting up the pulled site…' ) );
+	if ( isFirstPull ) {
+		await beforeSiteChanges?.();
+	}
 
 	// A pull without files leaves the layout as it is: the pulled tree has nothing new to link, and
 	// it may hold no core, or older core than the site's. A first pull always has files.

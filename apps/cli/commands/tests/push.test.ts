@@ -399,7 +399,7 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 				expect( getSiteVersion ).not.toHaveBeenCalled();
 				onStep?.( 'startingSite' );
 				await beforeExport?.();
-				expect( getSiteVersion ).toHaveBeenCalledExactlyOnceWith( site.id, site.path );
+				expect( getSiteVersion ).toHaveBeenCalledExactlyOnceWith( site.id, site.path, undefined );
 				onStep?.( 'generatingStaticSite' );
 				onStep?.( 'stoppingSite' );
 				return files;

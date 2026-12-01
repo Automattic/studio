@@ -6,19 +6,6 @@ import { watch as watchPaths } from 'chokidar';
 
 const WATCH_POLL_INTERVAL_MS = 2000;
 
-// Folders that hold no PHP a user fixes: WordPress core (never edited in place), media, the
-// SQLite database, caches and update scratch space. On a large site they hold most of the files.
-const IGNORED_SITE_FOLDERS = [
-	'wp-admin',
-	'wp-includes',
-	'wp-content/uploads',
-	'wp-content/database',
-	'wp-content/cache',
-	'wp-content/upgrade',
-	'wp-content/upgrade-temp-backup',
-];
-const IGNORED_FOLDER_NAMES = new Set( [ 'node_modules', '.git' ] );
-
 interface PhpWatcher {
 	close: () => Promise< void >;
 }
@@ -36,14 +23,27 @@ const activeRecoveries = new Map< string, Recovery >();
  * Whether the error recovery watcher skips a folder, given relative to the site root.
  */
 export function isIgnoredRecoveryFolder( relativePath: string ): boolean {
+	// Folders that hold no PHP a user fixes: WordPress core (never edited in place), media, the
+	// SQLite database, caches and update scratch space. On a large site they hold most of the files.
+	const ignoredSiteFolders = [
+		'wp-admin',
+		'wp-includes',
+		'wp-content/uploads',
+		'wp-content/database',
+		'wp-content/cache',
+		'wp-content/upgrade',
+		'wp-content/upgrade-temp-backup',
+	];
+	const ignoredFolderNames = new Set( [ 'node_modules', '.git' ] );
+
 	const segments = relativePath
 		.split( /[\\/]+/ )
 		.filter( ( segment ) => segment && segment !== '.' );
-	if ( segments.some( ( segment ) => IGNORED_FOLDER_NAMES.has( segment ) ) ) {
+	if ( segments.some( ( segment ) => ignoredFolderNames.has( segment ) ) ) {
 		return true;
 	}
 	const joined = segments.join( '/' ).toLowerCase();
-	return IGNORED_SITE_FOLDERS.some(
+	return ignoredSiteFolders.some(
 		( folder ) => joined === folder || joined.startsWith( `${ folder }/` )
 	);
 }
@@ -58,18 +58,18 @@ export function isRecoveryTrigger( relativePath: string ): boolean {
 	);
 }
 
-const PLUGIN_AND_THEME_FOLDERS = new Set( [
-	'wp-content/plugins',
-	'wp-content/themes',
-	'wp-content/mu-plugins',
-] );
-
 /**
  * Whether a path that no longer exists, given relative to the site root, may have been a folder.
  * A native watcher reports only the folder when it is removed or moved away, but it reports a
  * removed file the same way, and editors and Finder remove temporary and hidden files all the time.
  */
 export function mayBeRemovedFolder( relativePath: string ): boolean {
+	const pluginAndThemeFolders = new Set( [
+		'wp-content/plugins',
+		'wp-content/themes',
+		'wp-content/mu-plugins',
+	] );
+
 	const segments = relativePath
 		.split( /[\\/]+/ )
 		.filter( ( segment ) => segment && segment !== '.' );
@@ -79,7 +79,7 @@ export function mayBeRemovedFolder( relativePath: string ): boolean {
 	}
 	// Plugin and theme folders are often named after a version, such as `woocommerce.9.1.0`.
 	return (
-		PLUGIN_AND_THEME_FOLDERS.has( segments.join( '/' ).toLowerCase() ) || ! nodePath.extname( name )
+		pluginAndThemeFolders.has( segments.join( '/' ).toLowerCase() ) || ! nodePath.extname( name )
 	);
 }
 

@@ -357,15 +357,17 @@ export async function runCommand(
 	// size warning returns early without setting either flag, and emits nothing — cancels aren't
 	// failures.
 	if ( pullCompleted || pullError !== undefined ) {
-		await recordSyncPullEvent(
-			buildSyncEventProps( {
+		await recordSyncPullEvent( {
+			...buildSyncEventProps( {
 				startedAt,
 				site: remoteSite,
 				selection: selectionProps,
 				error: pullError,
 				hint: { code: findFailureCode( pullError ), phase: failurePhase },
-			} )
-		);
+			} ),
+			// A WordPress.com site is imported from its Jetpack Backup; other providers send an archive.
+			pull_engine: provider === 'wpcom' ? 'backup' : 'archive',
+		} );
 	}
 
 	// Attach the restart error only when the pull error has no cause of its own — overwriting an
@@ -416,7 +418,9 @@ function reportPullProgress(
 	} );
 }
 
-async function recordSyncPullEvent( props: SyncEventProps ): Promise< void > {
+async function recordSyncPullEvent(
+	props: SyncEventProps & { pull_engine: 'backup' | 'archive' }
+): Promise< void > {
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, { ...props, ...getTracksOrigin() } );
 	} catch {

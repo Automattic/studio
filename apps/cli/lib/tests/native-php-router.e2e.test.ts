@@ -9,9 +9,11 @@ import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metada
 import nock from 'nock';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
+import { ensureNativePhpIniFiles } from 'cli/lib/native-php/config';
 
 const routerPath = path.resolve( import.meta.dirname, '../../php/router.php' );
-const phpBinaryPath = getPhpBinaryPath( resolveSupportedPhpVersion( DEFAULT_PHP_VERSION ) );
+const phpVersion = resolveSupportedPhpVersion( DEFAULT_PHP_VERSION );
+const phpBinaryPath = getPhpBinaryPath( phpVersion );
 const assetContents = 'asset bytes with a literal plus';
 
 let root: string;
@@ -81,6 +83,9 @@ function windowsShortPath( file: string ): string {
 describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	beforeAll( async () => {
 		nock.enableNetConnect( '127.0.0.1' );
+		// On Windows, GD and the other extensions load only from the php.ini that site start
+		// writes, so this suite can't rely on another suite having started a site first.
+		await ensureNativePhpIniFiles( phpVersion );
 		fixtureDirectory = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-php-router-' ) );
 		root = path.join( fixtureDirectory, 'site' );
 		fs.mkdirSync( root );
@@ -146,7 +151,7 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	} );
 
 	afterAll( () => {
-		server.kill();
+		server?.kill();
 		fs.rmSync( fixtureDirectory, { recursive: true, force: true } );
 	} );
 

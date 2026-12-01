@@ -1,3 +1,4 @@
+import { once } from 'events';
 import fs from 'fs';
 import path from 'path';
 import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
@@ -121,7 +122,24 @@ export async function getArchiveContentSize(
 	options: PreviewArchiveOptions
 ): Promise< number > {
 	const entries = await listArchiveEntries( siteFolder, options );
-	return entries.reduce( ( total, entry ) => total + fs.statSync( entry.sourcePath ).size, 0 );
+	let total = 0;
+	for ( const entry of entries ) {
+		try {
+			total += fs.statSync( entry.sourcePath ).size;
+		} catch ( error ) {
+			if ( ! isGoneOrLocked( error ) ) {
+				throw error;
+			}
+		}
+	}
+	return total;
+}
+
+// A listed file can disappear before it is read (SQLite removes `.ht.sqlite-wal` and
+// `.ht.sqlite-shm` at checkpoints) or be locked by another process on Windows.
+function isGoneOrLocked( error: unknown ): boolean {
+	const code = ( error as NodeJS.ErrnoException | null )?.code;
+	return code === 'ENOENT' || code === 'EBUSY' || code === 'EPERM';
 }
 
 /** Archives a site for a preview; see `listArchiveEntries` for what it holds. */
@@ -147,13 +165,37 @@ export async function archiveSiteContent(
 
 		archiveBuilder.pipe( output );
 
-		for ( const { name, sourcePath } of entries ) {
-			// `file()` passes the zip-only `store` option through, though its types omit it.
-			const entry: ZipEntryData = { name, store: isAlreadyCompressedFile( name ) };
-			archiveBuilder.file( sourcePath, entry );
-		}
+		// Each file is opened just before it is appended, and the next one only once it is written:
+		// `archiver.file()` stats every file up front and opens it much later, so a file removed in
+		// between fails the whole archive. An open file stays readable after it is removed.
+		const appendEntries = async () => {
+			for ( const { name, sourcePath } of entries ) {
+				let fd: number;
+				let stats: fs.Stats;
+				try {
+					fd = fs.openSync( sourcePath, 'r' );
+				} catch ( error ) {
+					if ( ! isGoneOrLocked( error ) ) {
+						throw error;
+					}
+					console.warn( `Skipping ${ name }: ${ error }` );
+					continue;
+				}
+				try {
+					stats = fs.fstatSync( fd );
+				} catch ( error ) {
+					fs.closeSync( fd );
+					throw error;
+				}
+				const entry: ZipEntryData = { name, stats, store: isAlreadyCompressedFile( name ) };
+				const appended = once( archiveBuilder, 'entry' );
+				archiveBuilder.append( fs.createReadStream( sourcePath, { fd } ), entry );
+				await appended;
+			}
+			await archiveBuilder.finalize();
+		};
 
-		archiveBuilder.finalize().catch( reject );
+		appendEntries().catch( reject );
 	} );
 }
 

@@ -89,6 +89,7 @@ export * from './branch-icon';
 export * from './reply-icon';
 export * from './checklist-icon';
 export * from './file-image-icon';
+export { DragHandleIcon } from './drag-handle-icon';
 export * from './appearance-icon';
 export * from './brain-icon';
 export * from './browser-window-icon';

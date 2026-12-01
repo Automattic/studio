@@ -47,7 +47,7 @@
 		--accent-subtle-hover-foreground: var( --preview-theme-foreground );
 	}
 
-	.chrome[data-preview-theme] :where( [data-site-header-annotation] ) {
+	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] ) {
 		--surface: var( --preview-theme-popup );
 		--preview-theme-toggle: var( --hover );
 		/* Reverse at the contrast boundary so hover stays visible and legible. */
@@ -63,7 +63,7 @@
 		);
 	}
 
-	.chrome[data-preview-theme] :where( [data-site-header-annotation] [aria-pressed='false'] ) {
+	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] [aria-pressed='false'] ) {
 		--surface: var( --preview-theme-background );
 	}
 

@@ -30,7 +30,6 @@ vi.mock( 'cli/lib/native-php/php-process', () => ( {
 	getPhpChildEnv: () => ( {} ),
 	killPhpProcessTree: vi.fn(),
 	reapPhpTreeOnInterrupt: () => () => {},
-	trackLivePhpProcess: vi.fn(),
 } ) );
 
 vi.mock( 'cli/lib/pull/pulled-site-start-options', () => ( {

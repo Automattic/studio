@@ -18,7 +18,6 @@ import {
 	getPhpChildEnv,
 	killPhpProcessTree,
 	reapPhpTreeOnInterrupt,
-	trackLivePhpProcess,
 } from './native-php/php-process';
 import { getPulledSiteStartOptions } from './pull/pulled-site-start-options';
 import { getWpCliPhpIniArgs } from './wp-cli-php-ini';
@@ -245,7 +244,6 @@ export async function runWpCliCommand(
 	);
 
 	await ensureChildSpawned( child );
-	trackLivePhpProcess( child );
 	const removeReaper = reapPhpTreeOnInterrupt( child );
 
 	const exitCode = new Promise< number >( ( resolve, reject ) => {

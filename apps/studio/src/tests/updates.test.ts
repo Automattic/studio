@@ -114,7 +114,8 @@ describe( 'Linux updater', () => {
 		} );
 	}
 
-	it.each( [ sha256, undefined ] )(
+	// The updater only runs on Linux; this test needs POSIX paths and file modes.
+	it.skipIf( originalPlatform === 'win32' ).each( [ sha256, undefined ] )(
 		'copies a command for the exact private download (checksum: %s)',
 		async ( checksum ) => {
 			fixtureDirectory = await mkdtemp( path.join( os.tmpdir(), "studio update's test-" ) );

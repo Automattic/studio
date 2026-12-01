@@ -18,13 +18,13 @@ for %%d in ("%PATH:;=" "%") do (
 set "NODE=%STUDIO_NODE%"
 if not defined NODE if exist "%CODEX_MCP_NODE_PATH%" set "NODE=%CODEX_MCP_NODE_PATH%"
 if not defined NODE if exist "%RUNTIME_NODE%" set "NODE=%RUNTIME_NODE%"
-if not defined NODE for /f "delims=" %%n in ('""%SystemRoot%\System32\where.exe" "$STUDIO_SEARCH_PATH:node.exe" 2^>nul"') do if not defined NODE set "NODE=%%n"
+if not defined NODE for /f "delims=" %%n in ('""%SystemRoot%\System32\where.exe" "$STUDIO_SEARCH_PATH:node.exe" 2>nul"') do if not defined NODE set "NODE=%%n"
 if defined NODE (
 	"%NODE%" "%~dp0bootstrap-mcp.mjs"
 	exit /b
 )
 
-for /f "delims=" %%s in ('""%SystemRoot%\System32\where.exe" "$STUDIO_SEARCH_PATH:studio.exe" "$STUDIO_SEARCH_PATH:studio.cmd" "$STUDIO_SEARCH_PATH:studio.bat" 2^>nul"') do (
+for /f "delims=" %%s in ('""%SystemRoot%\System32\where.exe" "$STUDIO_SEARCH_PATH:studio.exe" "$STUDIO_SEARCH_PATH:studio.cmd" "$STUDIO_SEARCH_PATH:studio.bat" 2>nul"') do (
 	call "%%s" mcp
 	exit /b
 )

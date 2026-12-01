@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -68,12 +69,13 @@ process.stdin.resume();
 
 afterEach( () => {
 	if ( ! WINDOWS ) fs.chmodSync( pluginRoot, 0o755 );
-	fs.rmSync( tmp, { recursive: true, force: true } );
+	// A CLI the killed launcher started can hold the folder open for a moment on Windows.
+	fs.rmSync( tmp, { recursive: true, force: true, maxRetries: 10 } );
 } );
 
 // Starts the launcher as an agent app would, and resolves with the path of the
 // CLI it handed the session to.
-async function start( env = {}, { cwd = tmp, batch = false } = {} ) {
+async function start( env = {}, { cwd, batch = false } = {} ) {
 	const home = path.join( tmp, 'home' );
 	fs.mkdirSync( home, { recursive: true } );
 	const server = spawn(
@@ -84,6 +86,7 @@ async function start( env = {}, { cwd = tmp, batch = false } = {} ) {
 			env: {
 				PATH: process.env.PATH,
 				SystemRoot: process.env.SystemRoot,
+				ComSpec: process.env.ComSpec,
 				HOME: home,
 				USERPROFILE: home,
 				DEV_CONFIG_DIR: path.join( tmp, 'config' ),
@@ -181,7 +184,7 @@ fs.writeFileSync( ${ JSON.stringify( marker ) }, 'ran' ); process.exit( 1 );
 					PATH: [ '', '.', hasNode ? path.dirname( process.execPath ) : trustedBin, '' ].join(
 						path.delimiter
 					),
-					NODE_OPTIONS: `--import=${ JSON.stringify( guard ) }`,
+					NODE_OPTIONS: `--import=${ JSON.stringify( pathToFileURL( guard ).href ) }`,
 				},
 				{ cwd: project, batch: true }
 			);

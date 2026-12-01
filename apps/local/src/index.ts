@@ -142,6 +142,7 @@ import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { getLocalFileSize, listLocalFileTree } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
@@ -646,7 +647,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.get( '/version', ( _req: Request, res: Response ) => {
-		res.json( { version: options.version ?? null, capabilities: { branchSession: true } } );
+		res.json( {
+			version: options.version ?? null,
+			capabilities: { branchSession: true, studioReferral: true },
+		} );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -2027,6 +2031,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					  )
 					: null
 			);
+		} )
+	);
+
+	// The signed-in account's invite link, proxied for the same reason as the quota. `null` when
+	// signed out.
+	api.get(
+		'/referral',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			const token = await readAuthToken();
+			if ( ! token?.accessToken ) {
+				res.json( null );
+				return;
+			}
+			try {
+				res.json( await requestStudioReferral( token.accessToken ) );
+			} catch ( error ) {
+				res.status( 502 ).json( { error: ( error as Error ).message } );
+			}
 		} )
 	);
 

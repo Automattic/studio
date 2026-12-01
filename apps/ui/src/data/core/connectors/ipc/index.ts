@@ -13,6 +13,7 @@ import {
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
@@ -440,6 +441,11 @@ export function createIpcConnector(): Connector {
 		): Promise< StudioAssistantTopUpPricing | null > {
 			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
 			return token ? fetchStudioAssistantTopUpPricing( token.accessToken, locale ) : null;
+		},
+
+		async getStudioReferral() {
+			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
+			return token ? requestStudioReferral( token.accessToken ) : null;
 		},
 
 		async deleteAllSnapshots(): Promise< void > {

@@ -17,9 +17,6 @@
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
-	"%1$s / %2$s": [
-		"%1$s / %2$s"
-	],
 	"%1$s / %2$s per million tokens": [
 		"%1$s / %2$s mỗi triệu token"
 	],
@@ -161,9 +158,6 @@
 	"All models": [
 		"Tất cả mô hình"
 	],
-	"All sites": [
-		"Mọi trang web"
-	],
 	"An error occurred while updating the WordPress Studio CLI. Please try again.": [
 		"Đã xảy ra lỗi khi cập nhật WordPress Studio CLI. Vui lòng thử lại."
 	],
@@ -191,17 +185,11 @@
 	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
 		"Bất kỳ ai có liên kết sẽ mất quyền truy cập và không thể hoàn tác thao tác này. WordPress trên máy của bạn sẽ không thay đổi."
 	],
-	"Archived": [
-		"Đã lưu trữ"
-	],
 	"Ask user": [
 		"Hỏi người dùng"
 	],
 	"At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
 		"Cần ít nhất một tùy chọn (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type)."
-	],
-	"Attachment": [
-		"File đính kèm"
 	],
 	"Audit SEO": [
 		"Kiểm tra SEO"
@@ -229,9 +217,6 @@
 	],
 	"Batch notes enabled.": [
 		"Đã bật gom ghi chú."
-	],
-	"Beta": [
-		"Beta"
 	],
 	"Billed monthly": [
 		"Thanh toán hàng tháng"
@@ -397,9 +382,6 @@
 	],
 	"Connect a provider to see your existing sites.": [
 		"Kết nối một nhà cung cấp để xem các trang web hiện có của bạn."
-	],
-	"Connect a site": [
-		"Kết nối trang web"
 	],
 	"Connect to %s": [
 		"Kết nối với %s"
@@ -794,9 +776,6 @@
 	"Fetching %s sites…": [
 		"Đang tải các trang web %s…"
 	],
-	"Files": [
-		"Các tệp"
-	],
 	"Files could not be loaded.": [
 		"Không thể tải các tệp."
 	],
@@ -859,9 +838,6 @@
 	],
 	"Hints": [
 		"Gợi ý"
-	],
-	"Host": [
-		"Host"
 	],
 	"How do you want to connect %s?": [
 		"Bạn muốn kết nối %s theo cách nào?"
@@ -1243,9 +1219,6 @@
 	],
 	"Preview link ready": [
 		"Liên kết xem trước đã sẵn sàng"
-	],
-	"Preview of %s": [
-		"Xem trước %s"
 	],
 	"Preview sites are temporary. Updating your preview resets the expiration date.": [
 		"Các bản xem trước chỉ là tạm thời. Cập nhật bản xem trước sẽ đặt lại ngày hết hạn."
@@ -1831,9 +1804,6 @@
 	],
 	"Try again to see where this WordPress is already connected.": [
 		"Hãy thử lại để xem WordPress này đã được kết nối ở đâu."
-	],
-	"Try another search.": [
-		"Hãy thử tìm kiếm khác."
 	],
 	"Twice the CPU for faster builds": [
 		"Gấp đôi CPU để xây dựng nhanh hơn"

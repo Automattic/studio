@@ -47,9 +47,6 @@
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
-	"%1$s / %2$s": [
-		"%1$s / %2$s"
-	],
 	"%1$s / %2$s per million tokens": [
 		"%1$s / %2$s za milion tokenów"
 	],
@@ -441,9 +438,6 @@
 	"All models": [
 		"Wszystkie modele"
 	],
-	"All sites": [
-		"Wszystkie witryny"
-	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Podczas logowania zezwól WordPress Studio na korzystanie z Twojego planu ChatGPT."
 	],
@@ -539,9 +533,6 @@
 	"Archive chat": [
 		"Zarchiwizuj czat"
 	],
-	"Archived": [
-		"Zarchiwizowany"
-	],
 	"Archiver warning:": [
 		"Ostrzeżenie archiwizatora:"
 	],
@@ -586,9 +577,6 @@
 	],
 	"Attached images are too large to send together": [
 		"Załączone obrazy są zbyt duże, aby wysłać je razem"
-	],
-	"Attachment": [
-		"Załącznik"
 	],
 	"Auto-start": [
 		"Automatyczne uruchamianie"
@@ -1149,9 +1137,6 @@
 	],
 	"Continue on %s": [
 		"Kontynuuj w %s"
-	],
-	"Continue to %s": [
-		"Przejdź do %s"
 	],
 	"Continue with GitHub": [
 		"Kontynuuj z GitHub"
@@ -3438,9 +3423,6 @@
 	],
 	"Replace the contents of a non-empty output directory": [
 		"Zastąp zawartość niepustego katalogu wyjściowego"
-	],
-	"Reply": [
-		"Odpowiedz"
 	],
 	"Reply in your own words instead of picking an option.": [
 		"Odpowiedz własnymi słowami zamiast wybierać opcję."

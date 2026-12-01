@@ -493,9 +493,6 @@
 	"All models": [
 		"Усі моделі"
 	],
-	"All sites": [
-		"Усі сайти"
-	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Під час входу дозвольте WordPress Studio використовувати ваш тарифний план ChatGPT."
 	],
@@ -605,9 +602,6 @@
 	],
 	"Archive chat": [
 		"Архівувати чат"
-	],
-	"Archived": [
-		"Архівовано"
 	],
 	"Archiver warning:": [
 		"Попередження архіватора:"
@@ -728,9 +722,6 @@
 	],
 	"Batch notes enabled.": [
 		"Групування нотаток увімкнено."
-	],
-	"Beta": [
-		"Бета"
 	],
 	"Billed monthly": [
 		"Щомісячна оплата"
@@ -1234,9 +1225,6 @@
 	],
 	"Connected live site ID, or none": [
 		"ID підключеного робочого сайту або none"
-	],
-	"Connecting": [
-		"Підключення"
 	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"Після підключення наявного сайту поточне місце публікації буде відключено від WordPress Studio. Його вміст не зміниться."
@@ -3766,9 +3754,6 @@
 	"Replay": [
 		"Відтворити знову"
 	],
-	"Reply": [
-		"Відповісти"
-	],
 	"Reply in your own words instead of picking an option.": [
 		"Дайте відповідь своїми словами замість вибору варіанта."
 	],
@@ -5364,9 +5349,6 @@
 	],
 	"Validate blocks": [
 		"Перевірити блоки"
-	],
-	"Versatile": [
-		"Універсальна"
 	],
 	"View %s larger": [
 		"Збільшити %s"

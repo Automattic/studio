@@ -486,9 +486,6 @@
 	"All models": [
 		"Összes modell"
 	],
-	"All sites": [
-		"Minden oldal"
-	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Bejelentkezéskor engedélyezd, hogy a WordPress Studio használja a ChatGPT-csomagodat."
 	],
@@ -652,9 +649,6 @@
 	"Attached images are too large to send together": [
 		"A csatolt képek túl nagyok ahhoz, hogy együtt elküldd őket"
 	],
-	"Attachment": [
-		"Melléklet"
-	],
 	"Audit SEO": [
 		"SEO elemzése"
 	],
@@ -723,9 +717,6 @@
 	],
 	"Batch notes enabled.": [
 		"Megjegyzések kötegelése bekapcsolva."
-	],
-	"Beta": [
-		"Béta"
 	],
 	"Billed monthly": [
 		"Havi számlázás"
@@ -2384,9 +2375,6 @@
 	"Hints": [
 		"Tippek"
 	],
-	"Host": [
-		"Hoszt"
-	],
 	"Hosting providers": [
 		"Tárhelyszolgáltatók"
 	],
@@ -3953,9 +3941,6 @@
 	"Save annotation (Enter)": [
 		"Megjegyzés mentése (Enter)"
 	],
-	"Save changes": [
-		"Változtatások mentése"
-	],
 	"Saved in the folder of %s. It works on this site only.": [
 		"A(z) %s mappájába mentve. Csak ezen az oldalon működik."
 	],
@@ -4064,9 +4049,6 @@
 	],
 	"Send or delete some annotations before adding more": [
 		"Újabbak hozzáadása előtt küldj el vagy törölj néhány megjegyzést"
-	],
-	"Server": [
-		"Szerver"
 	],
 	"Set STUDIO_SERVE_SECRET to serve beyond this computer.": [
 		"Állítsd be a STUDIO_SERVE_SECRET változót, hogy más gépekről is elérhető legyen."
@@ -4565,9 +4547,6 @@
 	],
 	"Strong": [
 		"Erős"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio CLI requires Node.js %s or newer. You are running %s.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download": [
 		"A Studio CLI-hez Node.js %s vagy újabb szükséges. A te verziód: %s.\nFrissítsd a Node.js-t, és futtasd újra ezt a parancsot.\nLetöltés: https://nodejs.org/en/download"

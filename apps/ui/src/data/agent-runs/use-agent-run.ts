@@ -33,7 +33,6 @@ interface LiveAgentEvents {
 	// Follow-up prompts the user staged while a turn was in flight. FIFO:
 	// the head auto-dispatches when the current run ends.
 	queuedPrompts: QueuedPrompt[];
-	queuePaused: boolean;
 	queuePauseReason: QueuePauseReason | null;
 	editingQueuedPromptId?: string;
 	editQueuedPrompt: ( id: string ) => void;
@@ -190,7 +189,6 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		pendingQuestions,
 		pendingAnswers,
 		queuedPrompts,
-		queuePaused: state.queuePauseReason !== null,
 		queuePauseReason: state.queuePauseReason,
 		editingQueuedPromptId: state.editingQueuedPromptId,
 		editQueuedPrompt: ( id ) => {

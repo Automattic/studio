@@ -11,7 +11,12 @@ import { AppProviders } from '@/app/app-providers';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { createAppRouter } from '@/router/router';
 import { createInMemoryConnector, makeSession } from '@/test/in-memory-connector';
-import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
+import {
+	assistantTextEntry,
+	modelChangeEntry,
+	promptEntry,
+	turnClosedEntry,
+} from '@/test/session-entries';
 import { sampleImage } from './chat-samples';
 import type { AgentRunEvent, SessionEntry } from '@/data/core';
 
@@ -32,6 +37,7 @@ const connector = createInMemoryConnector(
 			{
 				summary,
 				entries: [
+					atNow( modelChangeEntry( 'balanced' ) ),
 					atNow( promptEntry( 'Make the homepage easier to scan.' ) ),
 					atNow(
 						assistantTextEntry( 'I’ll simplify the heading and navigation, then check the layout.' )

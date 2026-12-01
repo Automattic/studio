@@ -32,7 +32,7 @@ function Harness() {
 			<span data-testid="activity">{ activity }</span>
 			<span data-testid="phase">{ run.hasActiveRun ? 'active' : 'idle' }</span>
 			<span data-testid="queue-count">{ run.queuedPrompts.length }</span>
-			<span data-testid="queue-paused">{ String( run.queuePaused ) }</span>
+			<span data-testid="queue-paused">{ String( run.queuePauseReason !== null ) }</span>
 			<span data-testid="started-at">{ run.startedAt ?? 'none' }</span>
 			<button onClick={ () => void run.sendMessage( 'Queued follow-up' ).catch( () => {} ) }>
 				Queue

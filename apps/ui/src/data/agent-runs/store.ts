@@ -91,8 +91,7 @@ export type AgentRunAction =
 	| { type: 'queue_edit_start'; id: string }
 	| { type: 'queue_edit_end'; id: string }
 	| { type: 'queue_restore'; prompt: QueuedPrompt }
-	| { type: 'queue_reorder'; ids: string[] }
-	| { type: 'queue_clear' };
+	| { type: 'queue_reorder'; ids: string[] };
 
 function resolveRunStartedAt( state: AgentRunState, runId: string, startedAt: number ): number {
 	if ( state.phase === 'starting' || state.runId === runId ) {
@@ -252,13 +251,6 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 			return state.queueSubmissionId === action.id
 				? { ...state, queueSubmissionId: undefined }
 				: state;
-		case 'queue_clear':
-			return {
-				...state,
-				queuedPrompts: [],
-				editingQueuedPromptId: undefined,
-				queuePauseReason: null,
-			};
 	}
 }
 

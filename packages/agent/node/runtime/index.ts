@@ -201,9 +201,8 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
-	let finished = false;
-	let resolveReady!: ( session: AgentSession | undefined ) => void;
-	const ready = new Promise< AgentSession | undefined >( ( resolve ) => {
+	let resolveReady!: () => void;
+	const ready = new Promise< void >( ( resolve ) => {
 		resolveReady = resolve;
 	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
@@ -214,25 +213,15 @@ export function runStudioAgentTurn(
 
 	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
 		activeSession = session;
-		resolveReady( session );
+		resolveReady();
 	} );
 
-	void result.then(
-		() => {
-			finished = true;
-			resolveReady( undefined );
-		},
-		() => {
-			finished = true;
-			resolveReady( undefined );
-		}
-	);
 	return {
 		result,
 		async steer( text, images = [] ) {
-			const session = await ready;
-			if ( ! session || finished || controller.signal.aborted ) return false;
-			await session.steer(
+			await ready;
+			if ( ! activeSession || controller.signal.aborted ) return false;
+			await activeSession.steer(
 				text,
 				images.map( ( image ) => ( {
 					type: 'image' as const,

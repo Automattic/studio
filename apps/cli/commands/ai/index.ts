@@ -705,6 +705,7 @@ export async function runCommand( options: {
 		let edits: number | undefined;
 		let statsComplete = true;
 
+		let initialPromptStarted = false;
 		const steering = new Map<
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
@@ -719,17 +720,13 @@ export async function runCommand( options: {
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
-					const text =
-						typeof event.message.content === 'string'
-							? event.message.content
-							: event.message.content
-									.filter( ( block ) => block.type === 'text' )
-									.map( ( block ) => ( 'text' in block ? block.text : '' ) )
-									.join( '\n' );
-					const queued = steering.get( text );
+					// Pi delivers the initial user message, then steers in submission order.
+					// It can rewrite their text when it resizes an attached image.
+					const queued = initialPromptStarted ? steering.values().next().value : undefined;
+					initialPromptStarted = true;
 					if ( queued ) {
-						steering.delete( text );
 						const { payload, id } = queued;
+						steering.delete( id );
 						const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
 							text: payload.displayMessage ?? payload.prompt,
 							source: 'steer',
@@ -785,20 +782,16 @@ export async function runCommand( options: {
 				formatReplyPrompt( payload.prompt, validateReplyReference( payload.reply ) ) +
 				( files.length ? buildAttachedFilesPromptBlock( files ) : '' );
 			return new Promise< boolean >( ( resolve, reject ) => {
-				if ( steering.has( text ) ) {
-					resolve( false );
-					return;
-				}
-				steering.set( text, { id, payload, resolve } );
+				steering.set( id, { id, payload, resolve } );
 				void agentQuery.steer( text, images ).then(
 					( accepted ) => {
 						if ( ! accepted ) {
-							steering.delete( text );
+							steering.delete( id );
 							resolve( false );
 						}
 					},
 					( error ) => {
-						steering.delete( text );
+						steering.delete( id );
 						reject( error );
 					}
 				);

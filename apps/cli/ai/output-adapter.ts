@@ -71,26 +71,19 @@ export class JsonAdapter implements AiOutputAdapter {
 				'type' in message &&
 				message.type === 'steer'
 			) {
-				const input = message as { id?: string; payload?: StudioAiSessionInputPayload };
-				if ( typeof input.id === 'string' && typeof input.payload?.prompt === 'string' ) {
-					void ( this.onSteer?.( input.id, input.payload ) ?? Promise.resolve( false ) )
+				const { id, payload } = message as { id?: string; payload?: StudioAiSessionInputPayload };
+				if ( typeof id === 'string' && typeof payload?.prompt === 'string' ) {
+					void ( this.onSteer?.( id, payload ) ?? Promise.resolve( false ) )
+						.catch( () => false )
 						.then( ( delivered ) => {
 							if ( ! delivered )
 								emitEvent( {
 									type: 'steer.result',
 									timestamp: new Date().toISOString(),
-									id: input.id!,
+									id,
 									delivered: false,
 								} );
-						} )
-						.catch( () =>
-							emitEvent( {
-								type: 'steer.result',
-								timestamp: new Date().toISOString(),
-								id: input.id!,
-								delivered: false,
-							} )
-						);
+						} );
 				}
 				return;
 			}

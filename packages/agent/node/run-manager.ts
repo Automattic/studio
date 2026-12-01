@@ -45,7 +45,7 @@ interface AgentRun {
 	interruptAttempts: number;
 	eventQueue: Promise< void >;
 	startedAt: number;
-	pendingSteers: Map< string, ( delivered: boolean ) => void >;
+	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
 	steeringRequests: Map< string, Promise< boolean > >;
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
 }
@@ -292,7 +292,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			}
 
 			void run.eventQueue.finally( async () => {
-				for ( const resolve of run.pendingSteers.values() ) resolve( false );
+				// A child can exit after saving an input but before acknowledging it.
+				for ( const settle of run.pendingSteers.values() ) settle();
 				run.pendingSteers.clear();
 				// Opening the chat in any Studio app clears it. Written before
 				// `run.exited` so the refetch that event triggers sees it.
@@ -401,7 +402,11 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			visualAnnotations: validateStudioVisualAnnotations( payload.visualAnnotations, images ),
 		};
 		const request = new Promise< boolean >( ( resolve, reject ) => {
-			run.pendingSteers.set( id, resolve );
+			run.pendingSteers.set( id, ( delivered ) => {
+				if ( delivered === undefined )
+					reject( new Error( 'Steering delivery could not be confirmed.' ) );
+				else resolve( delivered );
+			} );
 			run.child.send( { type: 'steer', id, payload: input }, ( error ) => {
 				if ( error ) {
 					run.pendingSteers.delete( id );

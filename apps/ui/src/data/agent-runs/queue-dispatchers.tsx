@@ -59,7 +59,6 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 		! state.queueSubmissionId &&
 		! pendingIds &&
 		! state.queuePauseReason &&
-		! state.queuedPrompts[ 0 ]?.pendingDelivery &&
 		state.queuedPrompts[ 0 ]?.id !== state.editingQueuedPromptId &&
 		! held
 			? state.queuedPrompts[ 0 ]

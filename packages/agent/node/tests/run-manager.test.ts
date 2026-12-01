@@ -202,7 +202,7 @@ describe( 'steering delivery and run ownership', () => {
 			'already in progress'
 		);
 		child.emit( 'exit', 0 );
-		await expect( missed ).resolves.toBe( false );
+		await expect( missed ).rejects.toThrow( /confirm/i );
 		expect( () =>
 			manager.startAgentRun( { sessionId: 'steering-test', prompt: 'Next' } )
 		).not.toThrow();

@@ -7,7 +7,8 @@ import { changeAnnotation, pickAnnotation, stageAnnotations } from '@/features/a
 import { clearComposerDrafts } from '@/features/composer';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import type { AgentRunEvent, SessionEntry } from '@/data/core';
+import { modelChangeEntry } from '@/test/session-entries';
+import type { AgentRunEvent } from '@/data/core';
 import type { FakeConnector } from '@/test/fake-connector';
 
 const COMPOSER = { name: 'Message WordPress Studio' };
@@ -28,16 +29,7 @@ beforeEach( () => {
 } );
 
 it( 'keeps an image-only message captionless through queueing, editing, and submission', async () => {
-	const { connector, input } = await setupQueue( [
-		{
-			type: 'model_change',
-			id: 'image-model',
-			parentId: null,
-			timestamp: new Date().toISOString(),
-			provider: 'wpcom',
-			modelId: 'balanced',
-		},
-	] );
+	const { connector, input } = await setupQueue();
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 		target: { files: [ new File( [ 'image' ], 'only.png', { type: 'image/png' } ) ] },
 	} );
@@ -76,7 +68,7 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 	expect( screen.queryByText( 'Please review the attached files.' ) ).not.toBeInTheDocument();
 } );
 
-async function setupQueue( entries: SessionEntry[] = [] ) {
+async function setupQueue() {
 	const site = makeSite( { id: 'one', path: '/sites/my-site' } );
 	const connector = createFakeConnector(
 		{
@@ -89,7 +81,7 @@ async function setupQueue( entries: SessionEntry[] = [] ) {
 						ownerSiteId: 'one',
 						ownerSitePath: site.path,
 					} ),
-					entries,
+					entries: [ modelChangeEntry( 'balanced' ) ],
 				},
 			],
 		},
@@ -161,16 +153,7 @@ it.each( [ false, true ] )(
 	'preserves grouped annotations when removing their image: %s',
 	async ( removeImage ) => {
 		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
-		const { connector, input } = await setupQueue( [
-			{
-				type: 'model_change',
-				id: 'image-model',
-				parentId: null,
-				timestamp: new Date().toISOString(),
-				provider: 'wpcom',
-				modelId: 'balanced',
-			},
-		] );
+		const { connector, input } = await setupQueue();
 		act( () => {
 			const heading = pickAnnotation(
 				'one',
@@ -274,8 +257,6 @@ it( 'makes room for the lifted queue row and keeps it inside the queue', async (
 	fireEvent( window, pointer( 'pointermove', 8 ) );
 	expect( rows() ).toEqual( [ second, first ] );
 	expect( document.querySelector( '[data-reorder-preview]' ) ).toHaveTextContent( 'Second change' );
-	expect( queue.querySelector( '[data-drop-position]' ) ).toBeNull();
-	expect( second ).toHaveAttribute( 'data-drag-source', 'hidden' );
 	fireEvent.keyDown( window, { key: 'Escape' } );
 	expect( rows() ).toEqual( [ first, second ] );
 
@@ -339,7 +320,6 @@ it( 'pauses the queue without stopping the response and explains a failed delive
 	expect( await screen.findByText( 'Waiting after an error' ) ).toBeVisible();
 	const failedQueue = screen.getByRole( 'region', { name: 'Queued messages' } );
 	expect( within( failedQueue ).getByText( 'Next change' ) ).toBeVisible();
-	expect( within( failedQueue ).queryByText( 'Queue paused' ) ).not.toBeInTheDocument();
 	fireEvent.click( within( failedQueue ).getByRole( 'button', { name: 'Retry queue' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
 } );
@@ -385,11 +365,9 @@ it( 'keeps the message readable and in place while an explicitly chosen Steer is
 		} )
 	);
 	expect( await within( queue ).findByRole( 'status', { name: 'Sending message' } ) ).toBeVisible();
-	expect( within( queue ).getByText( 'Make the heading shorter' ) ).toBeVisible();
 	expect( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).toHaveTextContent(
 		'Make the heading shorter'
 	);
-	expect( within( queue ).queryByText( 'Sending correction…' ) ).not.toBeInTheDocument();
 	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
 } );
 

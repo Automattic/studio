@@ -9,6 +9,7 @@ import {
 	STUDIO_LOADER_MU_PLUGIN_FILENAME,
 	writeStudioMuPlugins,
 } from '@studio/common/lib/mu-plugins';
+import { getAdminApiSecretPath } from '@studio/common/lib/well-known-paths';
 
 let configDir: string;
 const originalConfigDir = process.env.DEV_CONFIG_DIR;
@@ -478,6 +479,21 @@ describe( 'getMuPlugins local-only endpoints', () => {
 
 		expect( autoLogin ).not.toContain( 'if ( ! studio_request_is_local() )' );
 		expect( adminApi ).toContain( 'if ( ! studio_request_is_local() )' );
+	} );
+
+	it( 'should refuse admin API requests without the Studio secret', async () => {
+		const muPluginsDir = await getMuPlugins();
+		const content = await readFile( join( muPluginsDir, '0-studio-admin-api.php' ), 'utf8' );
+
+		// A page in the user's browser is local too, so the loopback check alone
+		// lets any website post here.
+		expect( content ).toContain( `'${ escapePhpSingleQuotedString( getAdminApiSecretPath() ) }'` );
+		const checkIndex = content.indexOf(
+			'hash_equals( $studio_admin_api_secret, $studio_admin_api_given )'
+		);
+		expect( content ).toContain( "$_SERVER['HTTP_X_STUDIO_ADMIN_SECRET']" );
+		expect( checkIndex ).toBeGreaterThan( -1 );
+		expect( checkIndex ).toBeLessThan( content.indexOf( "add_action( 'plugins_loaded'" ) );
 	} );
 
 	it( 'should refuse the admin API from another computer', async () => {

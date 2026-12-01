@@ -1516,14 +1516,20 @@ describe( 'CLI: studio create', () => {
 			expect( fsMkdirSyncSpy ).not.toHaveBeenCalled();
 		} );
 
-		it( 'should create site in existing WordPress directory', async () => {
+		it( 'keeps the core files and WordPress version of an existing WordPress directory', async () => {
 			vi.mocked( pathExists ).mockResolvedValue( true );
 			vi.mocked( isEmptyDir ).mockResolvedValue( false );
 			vi.mocked( isWordPressDirectory ).mockReturnValue( true );
+			vi.mocked( recursiveCopyDirectory ).mockClear();
 
 			await runCommand( mockSitePath, { ...defaultTestOptions } );
 
 			expect( fsMkdirSyncSpy ).not.toHaveBeenCalled();
+			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
+			expect( downloadWordPress ).not.toHaveBeenCalled();
+			expect( storedConfig.sites ).toEqual(
+				expect.arrayContaining( [ expect.objectContaining( { isWpAutoUpdating: false } ) ] )
+			);
 		} );
 
 		it( 'should create site with custom domain', async () => {

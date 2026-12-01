@@ -424,7 +424,7 @@ async function recordSyncPullEvent( props: SyncEventProps ): Promise< void > {
 	}
 }
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand(
 			argv.path,
@@ -453,5 +453,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Pull failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

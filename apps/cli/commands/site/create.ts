@@ -390,7 +390,7 @@ export async function runCommand(
 			logger.reportSuccess( __( 'Site directory created' ) );
 		}
 
-		if ( options.wpVersion === 'latest' ) {
+		if ( ! isWordPressDirResult && options.wpVersion === 'latest' ) {
 			const bundledWPPath = path.join( getServerFilesPath(), 'wordpress-versions', 'latest' );
 
 			if ( ! ( await pathExists( bundledWPPath ) ) ) {
@@ -508,7 +508,7 @@ export async function runCommand(
 				phpVersion,
 				fileAccess: options.fileAccess,
 				status: 'ready',
-				isWpAutoUpdating: options.wpVersion === DEFAULT_WORDPRESS_VERSION,
+				isWpAutoUpdating: ! isWordPressDirResult && options.wpVersion === DEFAULT_WORDPRESS_VERSION,
 				customDomain: options.customDomain,
 				enableHttps: options.enableHttps,
 				landingPage: normalizeLandingPage( blueprint?.landingPage ),

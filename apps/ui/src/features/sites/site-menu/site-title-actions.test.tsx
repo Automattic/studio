@@ -50,7 +50,9 @@ describe( 'sidebar site menu', () => {
 		fireEvent.keyDown( screen.getByRole( 'menu' ), { key: 'Escape' } );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.contextMenu( screen.getByRole( 'button', { name: 'My site' } ) );
-		expect( await menuItems() ).toEqual(
+		const sidebarItems = await menuItems();
+		expect( sidebarItems[ sidebarItems.indexOf( 'Settings' ) + 1 ] ).toBe( 'Section' );
+		expect( sidebarItems.filter( ( item ) => item !== 'Section' ) ).toEqual(
 			titleItems.filter(
 				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat', 'Publish' ].includes( item ?? '' )
 			)

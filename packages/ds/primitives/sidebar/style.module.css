@@ -17,6 +17,7 @@
 	}
 
 	.groupLabel {
+		min-width: 0;
 		display: inline-flex;
 		flex: 1;
 		align-items: center;
@@ -26,6 +27,12 @@
 		border-radius: var( --radius-control );
 		color: var( --muted-foreground );
 		font-weight: var( --font-weight-medium );
+	}
+
+	.groupTitle {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.groupLabel[aria-expanded] {

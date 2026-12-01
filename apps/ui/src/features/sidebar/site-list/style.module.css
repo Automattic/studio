@@ -77,6 +77,20 @@
 	align-items: center;
 }
 
+.needsInputBadge {
+	background-color: transparent;
+	color: var( --accent );
+}
+
+.needsInputBadge > svg {
+	/* Center the triangle's artwork within the icon slot. */
+	translate: 0 0.625px;
+}
+
+.chatNeedsInput {
+	padding-inline-end: var( --sidebar-row-action-inset );
+}
+
 .chats {
 	display: flex;
 	flex-direction: column;
@@ -126,7 +140,11 @@
 	isolation: isolate;
 }
 
-.group:first-child > .groupHeader {
+.sectionList {
+	gap: 0;
+}
+
+.sectionList > li:first-child > .group > .groupHeader {
 	margin-block-start: var( --space-1_5 );
 	top: var( --space-1_5 );
 }
@@ -176,4 +194,8 @@
 }
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
+}
+
+.sectionForm {
+	display: contents;
 }

@@ -15,6 +15,8 @@ import {
 	stopProxyProcess,
 } from 'cli/lib/daemon-client';
 import { addDomainToHosts } from 'cli/lib/hosts-file';
+import { sudoExec } from 'cli/lib/sudo-exec';
+import { getCliInstallKind } from 'cli/lib/update-notifier';
 import {
 	isServerRunning,
 	SITE_PROCESS_PREFIX,
@@ -23,6 +25,48 @@ import {
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
+async function launchProxy(): Promise< void > {
+	const readyOrExit = await subscribeForReadyOrExit( PROXY_PROCESS_NAME );
+	try {
+		const { pmId } = await startProxyProcess();
+		await readyOrExit.waitFor( pmId );
+	} finally {
+		readyOrExit.dispose();
+	}
+}
+
+// Linux needs CAP_NET_BIND_SERVICE for ports below 1024. The DEB package grants it to its Node at
+// install; the standalone CLI grants it here. Other installs run on a Node that Studio doesn't own.
+function shouldGrantPrivilegedPorts( error: unknown ): boolean {
+	return (
+		process.platform === 'linux' &&
+		getCliInstallKind() === 'standalone' &&
+		/EACCES\b.*?:(80|443)\b/.test( String( error ) )
+	);
+}
+
+async function launchProxyGrantingPorts( logger: Logger< LoggerAction > ): Promise< void > {
+	try {
+		return await launchProxy();
+	} catch ( error ) {
+		if ( ! shouldGrantPrivilegedPorts( error ) ) {
+			throw error;
+		}
+		logger.reportStart(
+			LoggerAction.START_PROXY,
+			__( 'Asking for permission to use ports 80 and 443 for custom domains…' )
+		);
+		// When the grant fails, the proxy's error tells the user the command to run instead.
+		await sudoExec( `setcap 'cap_net_bind_service=+ep' '${ process.execPath }'`, {
+			name: 'WordPress Studio',
+		} ).catch( ( grantError ) => {
+			console.error( 'Error granting the proxy ports 80 and 443:', grantError );
+			throw error;
+		} );
+	}
+	await launchProxy();
+}
+
 /**
  * Starts the HTTP proxy server if it's not already running
  */
@@ -30,17 +74,13 @@ async function startProxyIfNeeded( logger: Logger< LoggerAction > ): Promise< vo
 	const proxyProcess = await isProxyProcessRunning();
 	if ( ! proxyProcess ) {
 		logger.reportStart( LoggerAction.START_PROXY, __( 'Starting HTTP proxy server…' ) );
-		const readyOrExit = await subscribeForReadyOrExit( PROXY_PROCESS_NAME );
 		try {
-			const { pmId } = await startProxyProcess();
-			await readyOrExit.waitFor( pmId );
+			await launchProxyGrantingPorts( logger );
 		} catch ( error ) {
 			throw new LoggerError(
 				getProxyPortConflictMessage( String( error ) ) ?? __( 'Failed to start HTTP proxy server' ),
 				error
 			);
-		} finally {
-			readyOrExit.dispose();
 		}
 		logger.reportSuccess( __( 'HTTP proxy server started' ) );
 	} else {

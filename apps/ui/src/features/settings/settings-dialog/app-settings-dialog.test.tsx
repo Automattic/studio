@@ -154,6 +154,7 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
+		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
 		await setup( { preferences } );
@@ -163,10 +164,13 @@ describe( 'WordPress Studio settings', () => {
 	it( 'restores sidebar sorting without removing pins or saved chat order', async () => {
 		const sidebarPins = [ 'site:one' ];
 		const sidebarChatOrder = { one: [ 'chat-one', 'chat-two' ] };
+		const sidebarSections = [ { id: 'client', name: 'Client', siteIds: [ 'one' ] } ];
 		const { connector } = await setup( {
 			preferences: {
 				sidebarPinnedSort: 'manual',
 				sidebarSiteSort: 'status',
+				sidebarGroupOrder: [ 'recent', 'custom-client', 'sites', 'pinned' ],
+				sidebarSections,
 				sidebarChatSort: 'manual',
 				sidebarPins,
 				sidebarChatOrder,
@@ -177,6 +181,8 @@ describe( 'WordPress Studio settings', () => {
 			expect( connector.state.preferences ).toMatchObject( {
 				sidebarPinnedSort: 'type',
 				sidebarSiteSort: 'manual',
+				sidebarGroupOrder: [],
+				sidebarSections,
 				sidebarChatSort: 'updated',
 				sidebarPins,
 				sidebarChatOrder,
@@ -201,7 +207,7 @@ describe( 'WordPress Studio settings', () => {
 			expect( screen.getByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled()
 		);
 		expect( connector.setUserPreferences ).toHaveBeenCalledExactlyOnceWith(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS },
+			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
 			undefined
 		);
 		expect( screen.getByRole( 'switch', { name: 'Hide admin bar' } ) ).not.toBeChecked();
@@ -1252,9 +1258,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Claude subscription' } ) );
 		expect( await screen.findByText( 'claude setup-token' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();
-		fireEvent.change(
+		// A token that wrapped in the terminal comes with a line break and the indent.
+		fireEvent.paste(
 			await screen.findByLabelText( 'Claude subscription token', { selector: 'input' } ),
-			{ target: { value: 'sk-ant-oat01-token' } }
+			{ clipboardData: { getData: () => ' sk-ant-oat01-to\n  ken \n' } }
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 

@@ -48,7 +48,7 @@ export function mapBlueprintToFormValues(
 export function CreatePanel() {
 	const {
 		setProgress,
-		pinNewSite,
+		placeNewSite,
 		setupDraft,
 		setSetupDraft,
 		formActions,
@@ -112,7 +112,7 @@ export function CreatePanel() {
 				...( hasPrompt ? { flowType: 'ai' as const } : {} ),
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			await prompt.finish( site.id );
 		} catch {
 			setSubmittedInitialValues( null );

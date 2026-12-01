@@ -2,11 +2,13 @@ import { getDefaultSidebarChatSort } from '@studio/common/lib/user-settings/pref
 import { __ } from '@wordpress/i18n';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import type { UserPreferences } from '@/data/core';
+import type { WritableUserPreferences } from '@/data/core';
 
 type SidebarPreferences = Partial<
 	Pick<
-		UserPreferences,
+		WritableUserPreferences,
+		| 'sidebarSectionChange'
+		| 'sidebarGroupOrder'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
@@ -45,6 +47,8 @@ export function useSidebarPreferences() {
 		} );
 
 	return {
+		customSections: preferences?.sidebarSections,
+		groupOrder: preferences?.sidebarGroupOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
 		pinnedSort: preferences?.sidebarPinnedSort ?? 'type',

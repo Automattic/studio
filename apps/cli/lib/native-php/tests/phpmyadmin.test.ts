@@ -74,7 +74,7 @@ it( 'keeps PHP configuration and sessions behind a private staging directory', a
 			expect( fs.statSync( root ).mode & 0o777 ).toBe( 0o700 );
 			expect( fs.statSync( envPath ).mode & 0o777 ).toBe( 0o600 );
 		}
-		expect( fs.readFileSync( envPath, 'utf8' ) ).toContain( sitePath );
+		expect( fs.readFileSync( envPath, 'utf8' ) ).toContain( sitePath.replace( /\\/g, '\\\\' ) );
 		for ( const name of [ 'studio-phpmyadmin-wp-env', 'studio-phpmyadmin-sessions' ] ) {
 			expect( fs.readFileSync( path.join( sitePath, name, 'marker' ), 'utf8' ) ).toBe(
 				'untouched'

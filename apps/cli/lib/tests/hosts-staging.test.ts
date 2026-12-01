@@ -23,7 +23,7 @@ it.each( [ false, true ] )(
 		let staged = '';
 		vi.mocked( sudoExec ).mockImplementationOnce( async ( command ) => {
 			expect( await fs.readFile( planted, 'utf8' ) ).toBe( 'untouched' );
-			staged = command.match( /< '([^']+)'/ )?.[ 1 ] ?? '';
+			staged = command.match( /(?:< '|type ")([^'"]+)/ )?.[ 1 ] ?? '';
 			expect( staged ).not.toBe( planted );
 			expect( await fs.readFile( staged, 'utf8' ) ).toBe( '127.0.0.1 site.local' );
 			if ( process.platform !== 'win32' ) {

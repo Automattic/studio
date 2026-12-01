@@ -21,6 +21,7 @@ import {
 	getSubmittedInputIds,
 	initialAgentRunState,
 	type AgentRunAction,
+	type QueuedPrompt,
 	type SendMessageOptions,
 } from './store';
 import { streamingReplyEntry, type StreamingReply } from './streaming-reply';
@@ -576,6 +577,29 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		[ connector, dispatchSession, queryClient, updateCache ]
 	);
 
+	const startQueuedPrompt = useCallback(
+		async ( sessionId: string, item: QueuedPrompt ) => {
+			const live = stateStore.getState()[ sessionId ];
+			if (
+				live?.phase !== 'idle' ||
+				live.queueSubmissionId ||
+				live.editingQueuedPromptId === item.id ||
+				item.pendingDelivery
+			)
+				return;
+			const index = live.queuedPrompts.indexOf( item );
+			if ( index < 0 ) return;
+			dispatchSession( sessionId, { type: 'queue_submit', id: item.id } );
+			try {
+				await startRun( sessionId, item.prompt, { ...item, turnId: item.id } );
+				dispatchSession( sessionId, { type: 'queue_submission_ended', id: item.id } );
+			} catch {
+				dispatchSession( sessionId, { type: 'queue_restore', prompt: item, index } );
+			}
+		},
+		[ dispatchSession, startRun, stateStore ]
+	);
+
 	const interrupt = useCallback(
 		async ( sessionId: string ) => {
 			const state = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
@@ -719,6 +743,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			dispatchSession,
 			reconcileQueue,
 			startRun,
+			startQueuedPrompt,
 			interrupt,
 			answerQuestion,
 			clearQuestionAnswer,
@@ -730,6 +755,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			interrupt,
 			reconcileQueue,
 			startRun,
+			startQueuedPrompt,
 			stateStore,
 		]
 	);

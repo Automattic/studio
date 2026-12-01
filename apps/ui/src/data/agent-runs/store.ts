@@ -83,14 +83,14 @@ export type AgentRunAction =
 	| { type: 'batch_dispatched' }
 	| { type: 'queue_append'; prompt: QueuedPrompt }
 	| { type: 'queue_remove'; id: string }
-	| { type: 'queue_shift' }
+	| { type: 'queue_submit'; id: string }
 	| { type: 'queue_submission_ended'; id: string }
 	| { type: 'queue_pause'; reason?: QueuePauseReason }
 	| { type: 'queue_resume' }
 	| { type: 'queue_update'; prompt: QueuedPrompt }
 	| { type: 'queue_edit_start'; id: string }
 	| { type: 'queue_edit_end'; id: string }
-	| { type: 'queue_restore'; prompt: QueuedPrompt }
+	| { type: 'queue_restore'; prompt: QueuedPrompt; index: number }
 	| { type: 'queue_reorder'; ids: string[] };
 
 function resolveRunStartedAt( state: AgentRunState, runId: string, startedAt: number ): number {
@@ -218,17 +218,17 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 					item.id === action.prompt.id ? action.prompt : item
 				),
 			};
-		case 'queue_restore':
+		case 'queue_restore': {
+			const queuedPrompts = [ ...state.queuedPrompts ];
+			queuedPrompts.splice( action.index, 0, action.prompt );
 			return {
 				...state,
 				queueSubmissionId:
 					state.queueSubmissionId === action.prompt.id ? undefined : state.queueSubmissionId,
-				queuedPrompts: [
-					action.prompt,
-					...state.queuedPrompts.filter( ( item ) => item.id !== action.prompt.id ),
-				],
+				queuedPrompts,
 				queuePauseReason: state.queuePauseReason === 'user' ? 'user' : 'error',
 			};
+		}
 		case 'queue_reorder': {
 			const positions = new Map( action.ids.map( ( id, index ) => [ id, index ] ) );
 			return {
@@ -240,11 +240,11 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				),
 			};
 		}
-		case 'queue_shift':
+		case 'queue_submit':
 			return {
 				...state,
-				queueSubmissionId: state.queuedPrompts[ 0 ]?.id,
-				queuedPrompts: state.queuedPrompts.slice( 1 ),
+				queueSubmissionId: action.id,
+				queuedPrompts: state.queuedPrompts.filter( ( item ) => item.id !== action.id ),
 				queuePauseReason: state.queuedPrompts.length > 1 ? state.queuePauseReason : null,
 			};
 		case 'queue_submission_ended':

@@ -924,6 +924,27 @@ it( 'keeps one saved correction when its acknowledgement arrives after a refetch
 	expect( queryClient.getQueryData< LoadedAiSession >( key )?.entries ).toEqual( [ saved ] );
 } );
 
+it( 'does not resend a manually dispatched item when Resume races its acknowledgement', async () => {
+	const { connector } = await setup();
+	const start = deferred< { runId: string } >();
+	connector.continueSession.mockReturnValueOnce( start.promise );
+	act( () => connector.emit( 'onAgentEvent', started( 'original' ) ) );
+	const click = ( name: string ) => fireEvent.click( screen.getByRole( 'button', { name } ) );
+	click( 'Queue' );
+	click( 'Queue' );
+	click( 'Stop' );
+	act( () => connector.emit( 'onAgentEvent', exited( 'original' ) ) );
+	click( 'Send queued' );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	act( () => connector.emit( 'onAgentEvent', started( 'manual' ) ) );
+	click( 'Resume' );
+	act( () => connector.emit( 'onAgentEvent', exited( 'manual' ) ) );
+	await act( async () => start.resolve( { runId: 'manual' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+	const ids = connector.continueSession.mock.calls.map( ( [ , , options ] ) => options?.turnId );
+	expect( new Set( ids ).size ).toBe( 2 );
+} );
+
 it( 'retains a failed queued submission and requires Resume instead of cascading failures', async () => {
 	const { connector } = await setup();
 	connector.continueSession.mockRejectedValue( new Error( 'Disconnected' ) );

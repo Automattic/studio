@@ -24,7 +24,7 @@ export function QueueDispatchers() {
 }
 
 function QueueDispatcher( { sessionId }: { sessionId: string } ) {
-	const { stateStore, dispatchSession, startRun, reconcileQueue } = useAgentRunStore();
+	const { stateStore, dispatchSession, startQueuedPrompt, reconcileQueue } = useAgentRunStore();
 	const state = useSyncExternalStore(
 		stateStore.subscribe,
 		() => stateStore.getState()[ sessionId ] ?? initialAgentRunState
@@ -65,25 +65,10 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 			: undefined;
 
 	useEffect( () => {
-		const live = stateStore.getState()[ sessionId ];
-		if (
-			! next ||
-			live?.phase !== 'idle' ||
-			live.queueSubmissionId ||
-			live.queuePauseReason ||
-			live.queuedPrompts[ 0 ] !== next ||
-			live.editingQueuedPromptId === next.id
-		) {
-			return;
+		if ( next && stateStore.getState()[ sessionId ] === state ) {
+			void startQueuedPrompt( sessionId, next );
 		}
-		dispatchSession( sessionId, { type: 'queue_shift' } );
-		const { id: _id, prompt, ...options } = next;
-		// Retain the failed item at the head and wait for an explicit resume.
-		void startRun( sessionId, prompt, { ...options, turnId: next.id } ).then(
-			() => dispatchSession( sessionId, { type: 'queue_submission_ended', id: next.id } ),
-			() => dispatchSession( sessionId, { type: 'queue_restore', prompt: next } )
-		);
-	}, [ dispatchSession, next, sessionId, startRun, stateStore ] );
+	}, [ next, startQueuedPrompt, sessionId, state, stateStore ] );
 
 	return null;
 }

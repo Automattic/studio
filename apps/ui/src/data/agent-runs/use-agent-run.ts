@@ -62,6 +62,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		stateStore,
 		dispatchSession,
 		startRun,
+		startQueuedPrompt,
 		reconcileQueue,
 		interrupt: interruptRun,
 		answerQuestion: answerRunQuestion,
@@ -236,17 +237,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			)
 				return;
 			if ( live.phase === 'idle' ) {
-				if ( ! ( await reconcileQueue( sessionId ) ) ) return;
-				const current = stateStore.getState()[ sessionId ];
-				if (
-					current.phase !== 'idle' ||
-					current.queueSubmissionId ||
-					current.editingQueuedPromptId === item.id ||
-					! current.queuedPrompts.includes( item )
-				)
-					return;
-				await startRun( sessionId, item.prompt, { ...item, turnId: item.id } );
-				removeQueuedPrompt( item.id );
+				if ( await reconcileQueue( sessionId ) ) await startQueuedPrompt( sessionId, item );
 			} else {
 				await sendMessage( item.prompt, { ...item, turnId: item.id, delivery: 'steer' } );
 			}

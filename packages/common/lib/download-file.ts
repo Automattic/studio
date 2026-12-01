@@ -10,7 +10,8 @@ const RESPONSE_TIMEOUT_MS = 5_000;
 export async function downloadFile(
 	url: string,
 	destinationPath: string,
-	onProgress?: ( downloaded: number, total: number ) => void
+	onProgress?: ( downloaded: number, total: number ) => void,
+	signal?: AbortSignal
 ): Promise< void > {
 	try {
 		await fs.promises.mkdir( path.dirname( destinationPath ), { recursive: true } );
@@ -33,7 +34,10 @@ export async function downloadFile(
 	);
 	let response;
 	try {
-		response = await fetch( url, { signal: controller.signal, dispatcher: new Agent() } );
+		response = await fetch( url, {
+			signal: signal ? AbortSignal.any( [ signal, controller.signal ] ) : controller.signal,
+			dispatcher: new Agent(),
+		} );
 	} finally {
 		clearTimeout( timer );
 	}

@@ -68,6 +68,32 @@ beforeEach( () => {
 } );
 
 describe( 'sidebar site sections', () => {
+	it( 'creates a section from a site and returns its chats to Sites when removed', async () => {
+		setup( { sessions: [ chat( 'First', 'one' ) ] } );
+		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		fireEvent.contextMenu( await sidebar.findByRole( 'button', { name: 'My site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+			target: { value: ' Client sites ' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		const custom = within( await screen.findByRole( 'group', { name: 'Client sites' } ) );
+		expect( await custom.findByRole( 'button', { name: 'First' } ) ).toBeVisible();
+		expect( sidebar.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
+		const requestRemoval = async () => {
+			fireEvent.click( custom.getByRole( 'button', { name: 'Options for Client sites' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete section' } ) );
+			return within( await screen.findByRole( 'alertdialog', { name: 'Delete section?' } ) );
+		};
+		const confirmation = await requestRemoval();
+		fireEvent.click( confirmation.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( await custom.findByRole( 'button', { name: 'First' } ) ).toBeVisible();
+		const reopened = await requestRemoval();
+		fireEvent.click( reopened.getByRole( 'button', { name: 'Delete' } ) );
+		expect( await sidebar.findByRole( 'button', { name: 'First' } ) ).toBeVisible();
+	} );
+
 	it( 'keeps one selected chat through navigation and pinning', async () => {
 		const { history } = setup( {
 			sessions: [ chat( 'first', 'one' ) ],
@@ -134,7 +160,7 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () => expect( secondSite ).toHaveAttribute( 'aria-expanded', 'true' ) );
 	} );
 
-	it.each( [ 'sites', 'pinned' ] )(
+	it.each( [ 'sites', 'pinned', 'custom-client' ] )(
 		'reveals a Recent chat in the collapsed %s group',
 		async ( destination ) => {
 			localStorage.setItem( 'studio-ui-sidebar-group-' + destination, 'false' );
@@ -145,7 +171,13 @@ describe( 'sidebar site sections', () => {
 			);
 			setup( {
 				sessions,
-				preferences: { sidebarPins: destination === 'pinned' ? [ 'site:two' ] : [] },
+				preferences: {
+					sidebarPins: destination === 'pinned' ? [ 'site:two' ] : [],
+					sidebarSections:
+						destination === 'custom-client'
+							? [ { id: 'client', name: 'Client sites', siteIds: [ 'two' ] } ]
+							: [],
+				},
 			} );
 			const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
 			const shortcut = recent.getByRole( 'button', { name: 'Chat-0' } );

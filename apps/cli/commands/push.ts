@@ -629,7 +629,7 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 }
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
@@ -641,5 +641,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Push failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

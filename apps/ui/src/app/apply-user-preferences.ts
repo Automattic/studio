@@ -17,7 +17,7 @@ export async function applyUserPreferences( connector: Connector ): Promise< voi
 		queryClient.setQueryData( USER_PREFERENCES_QUERY_KEY, preferences );
 	}
 	applyTheme( resolveColorScheme( preferences?.colorScheme ), preferences ?? {} );
-	applyLocale( preferences?.locale );
+	await applyLocale( preferences?.locale );
 }
 
 /**
@@ -25,9 +25,9 @@ export async function applyUserPreferences( connector: Connector ): Promise< voi
  * element (locale-scoped CSS keys off `lang`; the index.html files ship with
  * `lang="en"`) and loads the stylesheets for that direction.
  */
-function applyLocale( locale: string | undefined ) {
+async function applyLocale( locale: string | undefined ) {
 	if ( locale && isSupportedLocale( locale ) ) {
-		const translations = getLocaleData( locale )?.messages;
+		const translations = ( await getLocaleData( locale ) )?.messages;
 		if ( translations ) {
 			defaultI18n.setLocaleData( translations );
 		}

@@ -51,17 +51,17 @@ describe( 'getSupportedLocale', () => {
 
 describe( 'getLocaleData', () => {
 	it( 'returns null for unsupported locales', async () => {
-		const localeData = getLocaleData( 'mi-NZ' );
+		const localeData = await getLocaleData( 'mi-NZ' );
 		expect( localeData ).toBeNull();
 	} );
 
 	it( 'returns null for English', async () => {
-		const localeData = getLocaleData( 'en' );
+		const localeData = await getLocaleData( 'en' );
 		expect( localeData ).toBeNull();
 	} );
 
 	it( 'returns locale data for supported locales', async () => {
-		const localeData = getLocaleData( 'ar' );
+		const localeData = await getLocaleData( 'ar' );
 		expect( localeData ).not.toBeNull();
 
 		// Do some translating with the loaded data

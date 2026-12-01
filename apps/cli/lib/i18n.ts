@@ -46,7 +46,7 @@ export async function getAppLocale(): Promise< SupportedLocale > {
 
 export async function loadTranslations() {
 	const locale = await getAppLocale();
-	const translations = getLocaleData( locale )?.messages;
+	const translations = ( await getLocaleData( locale ) )?.messages;
 
 	if ( translations ) {
 		defaultI18n.setLocaleData( translations );

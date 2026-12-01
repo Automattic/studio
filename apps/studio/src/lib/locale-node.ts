@@ -46,6 +46,6 @@ export function setMacAppLanguage( locale: string ) {
 	}
 }
 
-export function loadLocaleData( locale: string ) {
-	defaultI18n.resetLocaleData( getLocaleData( locale )?.messages );
+export async function loadLocaleData( locale: string ) {
+	defaultI18n.resetLocaleData( ( await getLocaleData( locale ) )?.messages );
 }

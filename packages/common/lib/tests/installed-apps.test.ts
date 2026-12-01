@@ -111,6 +111,11 @@ describe( 'isInstalled', () => {
 			expect( isInstalled( 'cmux' ) ).toBe( true );
 		} );
 
+		it( 'detects Herdr installed', () => {
+			mockPaths = [ '/Applications/Herdr.app' ];
+			expect( isInstalled( 'herdr' ) ).toBe( true );
+		} );
+
 		it( 'returns false when cmux is not installed', () => {
 			mockPaths = [];
 			expect( isInstalled( 'cmux' ) ).toBe( false );

@@ -18,6 +18,7 @@ import gemini from './assets/gemini.png';
 import ghostty from './assets/ghostty.png';
 import github from './assets/github.png';
 import grok from './assets/grok.svg';
+import herdr from './assets/herdr.png';
 import librewolf from './assets/librewolf.png';
 import opera from './assets/opera.png';
 import phpmyadmin from './assets/phpmyadmin.png';
@@ -53,6 +54,7 @@ const icons: Record< string, string > = {
 	github,
 	'github-copilot': copilot,
 	'grok-build': grok,
+	herdr,
 	librewolf,
 	openai: chatgpt,
 	opera,

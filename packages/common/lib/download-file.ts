@@ -25,6 +25,8 @@ export async function downloadFile(
 	// closes the connection while the file is still being written, as wordpress.org does
 	// (nodejs/undici#5360). undici 8 has the fix, and its own Agent keeps the download off Node's
 	// client. Imported here so that only downloads load it.
+	// HTTP/2 is off because undici receives large files about twice as slowly over it: the
+	// 33 MB Jetpack zip from wordpress.org took 30 to 38 s with it and 15 to 20 s without.
 	const { Agent, fetch } = await import( 'undici' );
 
 	const controller = new AbortController();
@@ -36,7 +38,7 @@ export async function downloadFile(
 	try {
 		response = await fetch( url, {
 			signal: signal ? AbortSignal.any( [ signal, controller.signal ] ) : controller.signal,
-			dispatcher: new Agent(),
+			dispatcher: new Agent( { allowH2: false } ),
 		} );
 	} finally {
 		clearTimeout( timer );

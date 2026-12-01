@@ -26,6 +26,7 @@ const execFileAsync = promisify( execFile );
 const MACOS_TERMINAL_BUNDLE_IDS: Record< SupportedTerminal, string > = {
 	warp: 'dev.warp.Warp-Stable',
 	ghostty: 'com.mitchellh.ghostty',
+	cmux: 'com.cmuxterm.app',
 	iterm: 'com.googlecode.iterm2',
 	terminal: 'com.apple.Terminal',
 };

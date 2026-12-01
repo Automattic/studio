@@ -65,6 +65,7 @@ type InstalledApps = {
 	iterm: boolean;
 	warp: boolean;
 	ghostty: boolean;
+	cmux: boolean;
 };
 
 type WithoutIpcEvent< T extends unknown[] > = T extends [ unknown, ...infer Rest ] ? Rest : [];

@@ -1,20 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getSettingsWpConfigConstants } from '@studio/common/lib/wp-config-constants';
-import { formatDbHost, type DatabaseConnection } from '@studio/database';
 import { parse as parseShellCommand } from 'shell-quote';
-import {
-	SQLITE_INTEGRATION_FOLDER,
-	SQLITE_WP_CONFIG_CONSTANTS,
-	getSqliteIntegrationPath,
-	updateSqliteIntegration,
-} from 'cli/lib/database/sqlite-integration';
 import {
 	getBlueprintsPharPath,
 	getPhpBinaryPath,
 	getWpCliPharPath,
 } from 'cli/lib/dependency-management/paths';
 import { getFullyResolvedTmpDirPath } from 'cli/lib/native-php/tmp-dir';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
 import { PhpCommandError, runPhpCommand } from './php-process';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
@@ -227,19 +221,6 @@ export function formatBlueprintRunnerError( error: PhpCommandError ): string {
 	return stderr ? truncate( stderr ) : error.message;
 }
 
-function getBlueprintDatabaseArgs( connection: DatabaseConnection ): string[] {
-	if ( connection.engine === 'sqlite' ) {
-		return [ '--db-engine=sqlite', `--db-path=${ connection.path }` ];
-	}
-	return [
-		'--db-engine=mysql',
-		`--db-host=${ formatDbHost( connection ) }`,
-		`--db-user=${ connection.user }`,
-		`--db-pass=${ connection.password }`,
-		`--db-name=${ connection.database }`,
-	];
-}
-
 export async function runBlueprint(
 	config: ServerConfig,
 	blueprint: NonNullable< ServerConfig[ 'blueprint' ] >,
@@ -252,7 +233,8 @@ export async function runBlueprint(
 	}
 
 	const defaultConstants: Record< string, boolean | string > = {
-		...( config.database.engine === 'sqlite' ? SQLITE_WP_CONFIG_CONSTANTS : {} ),
+		// The SQLite driver requires a non-empty DB_NAME at runtime.
+		DB_NAME: 'wordpress',
 		...getSettingsWpConfigConstants( config ),
 	};
 
@@ -292,12 +274,17 @@ export async function runBlueprint(
 	}
 
 	// blueprints.phar detects SQLite under plugins, while Studio installs it under mu-plugins.
-	const muPluginsSqlite = getSqliteIntegrationPath( config.sitePath );
+	const muPluginsSqlite = path.join(
+		config.sitePath,
+		'wp-content',
+		'mu-plugins',
+		'sqlite-database-integration'
+	);
 	const pluginsSqlite = path.join(
 		config.sitePath,
 		'wp-content',
 		'plugins',
-		SQLITE_INTEGRATION_FOLDER
+		'sqlite-database-integration'
 	);
 	const needsSymlink = fs.existsSync( muPluginsSqlite ) && ! fs.existsSync( pluginsSqlite );
 	if ( needsSymlink ) {
@@ -317,7 +304,8 @@ export async function runBlueprint(
 				'--mode=apply-to-existing-site',
 				`--site-path=${ config.sitePath }`,
 				`--site-url=${ config.absoluteUrl ?? `http://localhost:${ config.port }` }`,
-				...getBlueprintDatabaseArgs( config.database ),
+				'--db-engine=sqlite',
+				`--db-path=${ path.join( config.sitePath, 'wp-content', 'database', '.ht.sqlite' ) }`,
 			],
 			{
 				phpVersion,
@@ -349,7 +337,7 @@ export async function runBlueprint(
 			// Remove only the link created here, not content that replaced it.
 			await removeOwnedSqliteSymlink( pluginsSqlite, muPluginsSqlite );
 			// The runner may remove the symlink target while managing its SQLite driver.
-			await updateSqliteIntegration( config.sitePath );
+			await keepSqliteIntegrationUpdated( config.sitePath );
 		}
 	}
 }

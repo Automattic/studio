@@ -1,14 +1,9 @@
+import { SearchIcon } from '@studio/ds/icons';
 import {
 	findOwnFreeFormOptionLabel,
 	SKIPPED_QUESTION,
 	STOPPED_WITHOUT_ANSWER,
 } from '@studio/agent/protocol/tools';
-import { __, sprintf } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
-import { useState, type ReactNode, type Ref } from 'react';
-import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
-import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
-import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import {
 	Button,
 	IconButton,
@@ -18,7 +13,13 @@ import {
 	QuestionnaireChoices,
 	QuestionnaireDescription,
 	QuestionnaireTitle,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { __, sprintf } from '@wordpress/i18n';
+
+import { useState, type ReactNode, type Ref } from 'react';
+import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
+import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
 import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -160,7 +161,7 @@ export function AgentQuestion( {
 											option.image ? (
 												<IconButton
 													className={ styles.questionOptionZoom }
-													size="icon-2xs"
+													size="compact"
 													icon={ <SearchIcon /> }
 													label={ sprintf(
 														// translators: %s: name of a design option.
@@ -190,14 +191,8 @@ export function AgentQuestion( {
 					<div className={ styles.questionFooter }>
 						{ pager }
 						<div className={ styles.questionActions }>
-							{ onBack ? (
-								<Button variant="outline" onClick={ onBack }>
-									{ __( 'Back' ) }
-								</Button>
-							) : null }
-							<Button variant="outline" onClick={ onSkip }>
-								{ __( 'Skip' ) }
-							</Button>
+							{ onBack ? <Button onClick={ onBack }>{ __( 'Back' ) }</Button> : null }
+							<Button onClick={ onSkip }>{ __( 'Skip' ) }</Button>
 							<Button variant="accent" onClick={ onAnswer }>
 								{ submitLabel }
 							</Button>

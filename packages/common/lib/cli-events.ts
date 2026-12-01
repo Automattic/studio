@@ -4,7 +4,6 @@
  * The CLI emits these events via the `_events` command, and Studio
  * subscribes to them to maintain its state without reading config files.
  */
-import { databaseEngineSchema } from '@studio/database';
 import { z } from 'zod';
 import { authTokenSchema } from '@studio/common/lib/auth-token-schema';
 import { siteFileAccessSchema } from '@studio/common/lib/site-file-access';
@@ -25,7 +24,6 @@ export const siteDetailsSchema = z.object( {
 	url: z.string(),
 	phpVersion: z.string(),
 	fileAccess: siteFileAccessSchema.optional(),
-	databaseEngine: databaseEngineSchema.optional(),
 	customDomain: z.string().optional(),
 	enableHttps: z.boolean().optional(),
 	adminUsername: z.string().optional(),
@@ -47,6 +45,10 @@ export const siteDetailsSchema = z.object( {
 	// The folder the email the site sends is saved in.
 	emailPath: z.string().optional(),
 	phpMyAdminSupported: z.boolean().optional(),
+	// Studio's own settings for the site.
+	sortOrder: z.number().optional(),
+	autoStart: z.boolean().optional(),
+	hideFrontendAdminBar: z.boolean().optional(),
 } );
 
 export type SiteDetails = z.infer< typeof siteDetailsSchema >;

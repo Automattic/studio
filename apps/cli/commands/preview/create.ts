@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
+import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getEditedDefaultThemesWarning } from '@studio/common/lib/snapshots';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { type Snapshot } from '@studio/common/types/snapshot';
@@ -11,11 +12,9 @@ import { archiveSiteContent, cleanup } from 'cli/lib/archive';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { countSitePreviews, getNextSnapshotSequence } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { assertDatabaseCanBeTransferred } from 'cli/lib/database';
 import { findEditedDefaultThemes } from 'cli/lib/edited-default-themes';
 import { buildPreviewSite, getLivePreviewSite } from 'cli/lib/preview-sites';
 import { withSiteOperation } from 'cli/lib/site-operations';
-import { getSiteTracksProps } from 'cli/lib/site-tracks';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
@@ -26,7 +25,6 @@ import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { PreviewSite } from '@studio/providers';
-import type { SiteData } from 'cli/lib/cli-config/core';
 
 export type ReportPreviewStep = ( action: LoggerAction, message: string, progress: number ) => void;
 
@@ -69,7 +67,7 @@ export function reportLaunchUrl( launchUrl: string | undefined, logger: Logger< 
  * to an existing one (`siteId`). Shared by `preview create` and `preview update`.
  */
 export async function buildWpcomPreview( {
-	site,
+	siteId,
 	siteFolder,
 	archivePath,
 	target,
@@ -78,8 +76,9 @@ export async function buildWpcomPreview( {
 	reportStep,
 	onArchiveBytes,
 	liveSiteSelection,
+	existingPreview,
 }: {
-	site: SiteData;
+	siteId: string;
 	siteFolder: string;
 	archivePath: string;
 	target: { name: string } | { siteId: number };
@@ -88,22 +87,21 @@ export async function buildWpcomPreview( {
 	reportStep: ReportPreviewStep;
 	onArchiveBytes?: ( bytes: number | undefined ) => void;
 	liveSiteSelection?: string;
+	existingPreview?: import('@studio/common/types/snapshot').Snapshot;
 } ): Promise< {
 	preview: PreviewSite;
 	versionId: string;
 	liveSite: SyncSite | undefined;
 	warning: string | undefined;
 } > {
-	assertDatabaseCanBeTransferred( site );
-	const siteId = site.id;
-	const liveSite = await getLivePreviewSite( siteId, liveSiteSelection );
+	const liveSite = await getLivePreviewSite( siteId, liveSiteSelection, existingPreview );
 	await validateSiteSize( siteFolder, { onWpcom: true } );
 	const warning = await warnAboutEditedDefaultThemes( siteFolder, logger );
 
 	reportStep( LoggerAction.ARCHIVE, __( 'Creating archive…' ), 5 );
 	// The version is taken under the same lock as the archive, so it's what the preview holds.
 	const versionId = await withSiteOperation( siteFolder, 'export', async () => {
-		const version = await getSiteVersion( site );
+		const version = await getSiteVersion( siteId, siteFolder );
 		await archiveSiteContent( siteFolder, archivePath, { onWpcom: true } );
 		return version;
 	} );
@@ -179,7 +177,7 @@ export async function runCommand(
 		}
 
 		const { preview, versionId, liveSite, warning } = await buildWpcomPreview( {
-			site,
+			siteId: site.id,
 			liveSiteSelection,
 			siteFolder,
 			archivePath,
@@ -256,7 +254,7 @@ async function recordPreviewCreateEvent(
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, {
 			...props,
-			...( await getSiteTracksProps( siteFolder, snapshot ) ),
+			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
 			...getTracksOrigin(),
 		} );
 	} catch {

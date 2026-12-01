@@ -1,6 +1,6 @@
 import { GROUPS, getGroupLabel } from '@/features/commands/studio-commands';
 import type { GroupId, PaletteCommand } from '@/features/commands/studio-commands';
-import type { CommandGroup } from '@/lib/ui';
+import type { CommandGroup } from '@studio/ds';
 
 const byPriority = ( a: PaletteCommand, b: PaletteCommand ) =>
 	( a.priority ?? 0 ) - ( b.priority ?? 0 );
@@ -48,23 +48,26 @@ export function matchCommands( commands: PaletteCommand[], query: string ) {
 		.map( ( match ) => match.command );
 }
 
-// The matches as the list's groups, one per run of commands from the same group.
+// Keep each group at its first match, including later matches from that group.
 export function groupCommands( commands: PaletteCommand[] ): CommandGroup[] {
 	const groups: CommandGroup[] = [];
+	const byGroup = new Map< GroupId, CommandGroup >();
 	for ( const command of commands ) {
 		const label = getGroupLabel( command.group );
 		const item = {
 			value: command.id,
 			label: command.label,
+			excerpt: command.excerpt,
 			description: command.description,
 			icon: command.icon,
 		};
-		const last = groups.at( -1 );
-		if ( last?.label === label ) {
-			last.items.push( item );
-		} else {
-			groups.push( { label, heading: label, items: [ item ] } );
+		let group = byGroup.get( command.group );
+		if ( ! group ) {
+			group = { label, heading: label, items: [] };
+			byGroup.set( command.group, group );
+			groups.push( group );
 		}
+		group.items.push( item );
 	}
 	return groups;
 }

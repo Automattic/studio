@@ -1,4 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
+import { CodeBlock } from '@studio/ds';
+import { DesignSystemIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { isValidElement, memo, useMemo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
@@ -7,8 +9,6 @@ import { useConnector } from '@/data/core';
 import { CopyButton } from '@/features/chats/copy-button';
 import { ToolLink } from '@/features/chats/tool-link';
 import { CODE_TEXT_ATTRIBUTE } from '@/features/chats/use-text-context-menu';
-import { DesignSystemIcon } from '@/lib/icons';
-import { CodeBlock } from '@/lib/ui';
 import { closeOpenMarkdown, splitMarkdownBlocks } from './blocks';
 import styles from './style.module.css';
 import type { MouseEvent, ReactNode } from 'react';
@@ -38,11 +38,15 @@ function MarkdownCodeBlock( { children }: { children?: ReactNode } ) {
 		: undefined;
 	const language = /language-([\w-]+)/.exec( className ?? '' )?.[ 1 ];
 	return (
-		<CodeBlock code={ text } language={ language } { ...{ [ CODE_TEXT_ATTRIBUTE ]: text } }>
-			<div className={ styles.codeHeader }>
-				<span>{ language ?? 'text' }</span>
-				{ text ? <CopyButton text={ text } label={ __( 'Copy' ) } /> : null }
-			</div>
+		<CodeBlock
+			className={ styles.codeBlock }
+			code={ text }
+			language={ language }
+			{ ...{ [ CODE_TEXT_ATTRIBUTE ]: text } }
+		>
+			{ text ? (
+				<CopyButton className={ styles.codeCopy } text={ text } label={ __( 'Copy' ) } />
+			) : null }
 		</CodeBlock>
 	);
 }
@@ -67,9 +71,7 @@ const baseComponents: Components = {
 	hr: () => <hr className={ styles.hr } />,
 	table: ( { children } ) => (
 		<div className={ styles.tableWrap }>
-			<div className={ styles.tableScroll }>
-				<table className={ styles.table }>{ children }</table>
-			</div>
+			<table className={ styles.table }>{ children }</table>
 		</div>
 	),
 	th: ( { children } ) => <th className={ styles.th }>{ children }</th>,

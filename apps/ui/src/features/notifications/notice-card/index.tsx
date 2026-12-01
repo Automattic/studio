@@ -1,3 +1,11 @@
+import { Button, DismissButton, Spinner } from '@studio/ds';
+import {
+	ChevronRightIcon,
+	CircleXIcon,
+	CircleInfoIcon,
+	CircleCheckIcon,
+	TriangleAlertIcon,
+} from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -9,14 +17,6 @@ import {
 	type ToastAction,
 } from '@/data/app-messages';
 import { useCopyText } from '@/data/host/use-copy-text';
-import {
-	ChevronRightIcon,
-	CircleXIcon,
-	CircleInfoIcon,
-	CircleCheckIcon,
-	TriangleAlertIcon,
-} from '@/lib/icons';
-import { Button, DismissButton, Spinner } from '@/lib/ui';
 import styles from './style.module.css';
 
 function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studio' } ) {
@@ -38,8 +38,6 @@ function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studi
 function NoticeActionButton( { action, pending }: { action: ToastAction; pending?: boolean } ) {
 	return (
 		<Button
-			size="2xs"
-			variant="outline"
 			disabled={ pending }
 			aria-busy={ pending || undefined }
 			onClick={ async () => {
@@ -54,11 +52,7 @@ function NoticeActionButton( { action, pending }: { action: ToastAction; pending
 // Keep copy feedback on the button.
 function CopyNoticeButton( { notice }: { notice: Notice } ) {
 	const { copied, copy } = useCopyText( noticeToText( notice ) );
-	return (
-		<Button variant="outline" size="2xs" onClick={ copy }>
-			{ copied ? __( 'Copied' ) : __( 'Copy' ) }
-		</Button>
-	);
+	return <Button onClick={ copy }>{ copied ? __( 'Copied' ) : __( 'Copy' ) }</Button>;
 }
 
 // One line until clicked; error text can run to a stack trace. Closing
@@ -91,7 +85,11 @@ function NoticeDescription( {
 	const toggle = () => {
 		setExpanded( ! expanded );
 		// Without size interpolation the height snaps and no transition ends.
-		if ( ! expanded || ! globalThis.CSS?.supports( 'interpolate-size', 'allow-keywords' ) ) {
+		if (
+			! expanded ||
+			! globalThis.CSS?.supports( 'interpolate-size', 'allow-keywords' ) ||
+			window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches
+		) {
 			setClamped( expanded );
 		}
 	};

@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteSiteError } from '../../../errors';
 import { wpcomClient } from '../../api';
@@ -13,7 +14,12 @@ const siteId = 12345;
 const shareUrl = 'https://preview-site.wpcomstaging.com/?share=abc123';
 const launchUrl =
 	'https://wordpress.com/setup/launch-site?siteSlug=preview-site.wpcomstaging.com&hide_free_plan=1';
-const content: PushContent = { kind: 'archive', file: new Blob(), name: 'site.zip', size: 1 };
+const content: PushContent = {
+	kind: 'archive',
+	file: Readable.from( [] ),
+	name: 'site.zip',
+	size: 1,
+};
 const preview = {
 	id: siteId,
 	name: 'preview-site.wpcomstaging.com',
@@ -93,13 +99,43 @@ describe( 'previews', () => {
 		] );
 	} );
 
-	it( 'fails when the archive import fails', async () => {
+	it( 'fails when the archive import fails, and discards the site so it does not count toward the limit', async () => {
 		attachments( '678' );
 		get.mockResolvedValue( { importId: 'new', importStatus: 'importFailure' } );
 
 		await expect(
 			previews.create( config, content, { name: 'My Preview' }, vi.fn() )
-		).rejects.toThrow( RemoteSiteError );
+		).rejects.toThrow( 'The preview site could not be built from the archive.' );
+		expect( post ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: '/wow-funnel/pending/discard', body: { blog_id: siteId } } )
+		);
+	} );
+
+	it( 'reports the import failure when discarding the failed site fails too', async () => {
+		attachments( '678' );
+		get.mockResolvedValue( { importId: 'new', importStatus: 'importFailure' } );
+		post.mockImplementation( ( { path }: { path: string } ) =>
+			path === '/sites/new'
+				? Promise.resolve( { blog_details: { blogid: String( siteId ) } } )
+				: Promise.reject( new Error( 'Server error' ) )
+		);
+
+		await expect(
+			previews.create( config, content, { name: 'My Preview' }, vi.fn() )
+		).rejects.toThrow( 'The preview site could not be built from the archive.' );
+	} );
+
+	it( 'keeps the site when its import does not finish in time, since it may still finish', async () => {
+		attachments( '678' );
+		get.mockResolvedValue( { importId: 'new', importStatus: 'importPending' } );
+
+		const created = previews.create( config, content, { name: 'My Preview' }, vi.fn() );
+		const assertion = expect( created ).rejects.toThrow( RemoteSiteError );
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+		expect( post ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { path: '/wow-funnel/pending/discard' } )
+		);
 	} );
 
 	it( 'rebuilds a preview on a push to it, waiting for the new import', async () => {
@@ -152,6 +188,20 @@ describe( 'previews', () => {
 			},
 			{ ...preview, launchUrl: undefined },
 		] );
+	} );
+
+	it( 'lists the title and origin WordPress.com reports for a preview', async () => {
+		get.mockResolvedValue( {
+			preview_sites: [
+				{ blog_id: siteId, share_url: shareUrl, title: 'My Preview', origin_id: 'local-site' },
+				{ blog_id: 2, site_slug: 'blank.wpcomstaging.com', title: '', origin_id: '' },
+			],
+		} );
+
+		const [ named, blank ] = await previews.list( config );
+		expect( named ).toMatchObject( { title: 'My Preview', originId: 'local-site' } );
+		expect( blank.title ).toBeUndefined();
+		expect( blank.originId ).toBeUndefined();
 	} );
 
 	it( 'discards the site, and treats one already gone as deleted', async () => {

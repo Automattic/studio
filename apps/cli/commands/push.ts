@@ -1,12 +1,11 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
-import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { formatProgressLabel } from '@studio/common/lib/progress-label';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
-import { getRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
 import {
@@ -30,7 +29,6 @@ import {
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
-import { assertDatabaseCanBeTransferred, ensureSiteDatabaseReady } from 'cli/lib/database';
 import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { ExportOptions } from 'cli/lib/import-export/export/types';
 import { confirm, select } from 'cli/lib/prompts';
@@ -38,11 +36,18 @@ import { connectInTerminal } from 'cli/lib/providers';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { exportStaticContent } from 'cli/lib/static-content';
 import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites, toLoggerError } from 'cli/lib/sync-api';
 import { selectSyncItemsForPush } from 'cli/lib/sync-selector';
-import { findSyncSiteByIdentifier, pickSyncSite } from 'cli/lib/sync-site-picker';
+import {
+	connectedSites,
+	findRemoteSite,
+	findSyncSiteByIdentifier,
+	pickSyncSite,
+	resolveFormConnectedSite,
+} from 'cli/lib/sync-site-picker';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -154,6 +159,7 @@ type PushOutcome = {
 // Each remote step's label, and where it starts and how much it spans of the overall progress.
 const PUSH_PROGRESS: Record< PushStatus[ 'phase' ], [ () => string, number, number ] > = {
 	uploading: [ () => __( 'Uploading archive…' ), 20, 20 ],
+	waitingForRemote: [ () => __( 'Waiting for another update to the live site to finish…' ), 40, 0 ],
 	creatingRemoteBackup: [ () => __( 'Backing up remote site…' ), 40, 20 ],
 	applyingChanges: [ () => __( 'Applying changes…' ), 60, 35 ],
 	finishing: [ () => __( 'Almost there…' ), 99, 0 ],
@@ -162,7 +168,11 @@ const PUSH_PROGRESS: Record< PushStatus[ 'phase' ], [ () => string, number, numb
 
 const FAILURE_PHASES: Record< PushPhase, SyncFailurePhase > = {
 	creatingBackup: 'local_export',
+	startingSite: 'local_export',
+	generatingStaticSite: 'local_export',
+	stoppingSite: 'local_export',
 	uploading: 'upload',
+	waitingForRemote: 'remote_import',
 	creatingRemoteBackup: 'remote_backup',
 	applyingChanges: 'remote_import',
 	finishing: 'remote_import',
@@ -179,19 +189,12 @@ async function runPush(
 ): Promise< void > {
 	const { provider } = pushed;
 	const sites = getProviderSites( provider );
-	if ( ! sites.publish ) {
-		throw new LoggerError(
-			// translators: %s: the provider's name
-			sprintf( __( '%s only makes previews.' ), getProvider( provider ).label )
-		);
-	}
 	const service = getProviderServices( provider ).sites!;
 	const config = await requireConfig( provider );
 
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportSuccess( __( 'Site loaded' ) );
-	assertDatabaseCanBeTransferred( site );
 	pushed.siteId = site.id;
 	const reportPhase = ( phase?: PushPhase, progress?: number ) => {
 		if ( phase ) {
@@ -209,7 +212,12 @@ async function runPush(
 	reportPhase();
 
 	if ( sites.content !== 'static' ) {
-		await ensureSiteDatabaseReady( site, logger, LoggerAction.PREPARE_DATABASE );
+		logger.reportStart(
+			LoggerAction.INSTALL_SQLITE,
+			__( 'Setting up SQLite integration, if needed…' )
+		);
+		await keepSqliteIntegrationUpdated( siteFolder );
+		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 	}
 
 	const remoteSite = await forgetRejectedConfig( provider, () =>
@@ -223,8 +231,12 @@ async function runPush(
 	pushed.remoteSite = remoteSite;
 	reportPhase();
 
-	if ( provider === 'wpcom' ) {
-		await warnIfPreviewIsBehind( site, Number( remoteSite.id ), logger );
+	if ( sites.previews ) {
+		try {
+			await warnIfPreviewIsBehind( site, Number( remoteSite.id ), logger );
+		} catch {
+			// A preview comparison is advisory.
+		}
 	}
 
 	let optionsToSync: SyncOption[] = [ 'all' ];
@@ -246,23 +258,45 @@ async function runPush(
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
 
-	reportPhase( 'creatingBackup' );
+	if ( sites.content !== 'static' ) {
+		reportPhase( 'creatingBackup' );
+	}
 	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
 	const removeTempDir = () => fs.promises.rm( tempDir, { recursive: true, force: true } );
 	const forgetTempDir = onCancel( removeTempDir );
 
 	try {
-		const content =
-			sites.content === 'static'
-				? await exportStaticContent( site.path, remoteSite.url, path.join( tempDir, 'site' ) )
-				: await exportArchive(
-						provider,
-						site,
-						tempDir,
-						optionsToSync,
-						specificSelectionPaths,
-						logger
-				  );
+		let localVersionId: string | null = null;
+		const captureVersion = async () => {
+			if ( ! optionsToSync.includes( 'all' ) || specificSelectionPaths?.length ) return;
+			try {
+				localVersionId = await getSiteVersion( site.id, site.path );
+			} catch {
+				/* Comparison must not block publishing. */
+			}
+		};
+		let content: PushContent;
+		if ( sites.content === 'static' ) {
+			// Starting a stopped site can update its files. Capture the version after startup
+			// and before rendering the static pages.
+			content = await exportStaticContent(
+				site.path,
+				remoteSite.url,
+				path.join( tempDir, 'site' ),
+				captureVersion,
+				reportPhase
+			);
+		} else {
+			await captureVersion();
+			content = await exportArchive(
+				provider,
+				site,
+				tempDir,
+				optionsToSync,
+				specificSelectionPaths,
+				logger
+			);
+		}
 		const uploadLabel =
 			content.kind === 'archive' ? __( 'Uploading archive…' ) : __( 'Uploading files…' );
 
@@ -301,8 +335,8 @@ async function runPush(
 		try {
 			const result = await forgetRejectedConfig( provider, () =>
 				service.push(
-					config as never,
-					remoteSite as never,
+					config,
+					remoteSite,
 					content,
 					{ optionsToSync, specificSelectionPaths, launchAfterPush },
 					( { phase, progress } ) => {
@@ -341,9 +375,11 @@ async function runPush(
 		// Remember this connection so future push/pull runs (and the Desktop UI)
 		// can surface it without re-selecting from the full site list.
 		try {
-			await rememberRemoteSite( provider, site.id, remoteSite as never, 'push' );
+			if ( ! pushed.launchError ) {
+				await recordRemoteSitePublish( provider, site.id, remoteSite, localVersionId );
+			}
 		} catch ( error ) {
-			logger.reportError( new LoggerError( 'Failed to save connected site', error ), false );
+			throw toLoggerError( error, __( 'Failed to save connected site' ) );
 		}
 
 		logger.reportSuccess(
@@ -382,7 +418,10 @@ async function warnIfPreviewIsBehind(
 		site.id,
 		remoteSiteId
 	);
-	if ( preview?.versionId && ( await getSiteVersion( site ) ) !== preview.versionId ) {
+	if (
+		preview?.versionId &&
+		( await getSiteVersion( site.id, site.path ) ) !== preview.versionId
+	) {
 		logger.reportWarning( getPreviewPublishWarning( preview ) );
 	}
 }
@@ -391,11 +430,11 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 	if ( provider === 'wpcom' ) {
 		return { token: ( await requireAuthToken( 'auth' ) ).accessToken } as Config;
 	}
+	const { label, account } = getProvider( provider );
 	const config = await readProviderConfig( provider );
-	if ( config ) {
-		return config;
+	if ( config || ! account ) {
+		return config as Config;
 	}
-	const { label } = getProvider( provider );
 	if (
 		! process.stdin.isTTY ||
 		! ( await confirm( { message: sprintf( __( 'Connect %s now?' ), label ) } ) )
@@ -445,18 +484,13 @@ async function resolveRemoteSite(
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >
 ): Promise< RemoteSite | undefined > {
+	if ( getProviderSites( provider ).connect ) {
+		return resolveFormConnectedSite( provider, site.id, identifier, logger );
+	}
 	if ( ! identifier ) {
-		const [ last ] = ( await getRemoteSites( provider, site.id ) ).sort( ( a, b ) =>
-			( b.lastPushTimestamp ?? '' ).localeCompare( a.lastPushTimestamp ?? '' )
-		);
+		const [ last ] = await connectedSites( provider, site.id );
 		if ( last ) {
-			const {
-				localSiteId: _localSiteId,
-				lastPushTimestamp: _push,
-				lastPullTimestamp: _pull,
-				...remoteSite
-			} = last;
-			return remoteSite as RemoteSite;
+			return last;
 		}
 	}
 
@@ -468,24 +502,18 @@ async function resolveRemoteSite(
 	);
 	let remoteSites: RemoteSite[];
 	try {
-		remoteSites = await service.list( config as never );
+		remoteSites = await service.list( config );
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to load your %s sites' ), label ) );
 	}
 	logger.spinner.stop();
 
 	if ( identifier ) {
-		const normalized = normalizeHostname( identifier );
-		const remoteSite = remoteSites.find(
-			( candidate ) =>
-				String( candidate.id ) === identifier ||
-				normalizeHostname( candidate.url ) === normalized ||
-				( 'slug' in candidate && candidate.slug === identifier )
-		);
+		const remoteSite = findRemoteSite( remoteSites, identifier );
 		if ( ! remoteSite ) {
 			throw new LoggerError( sprintf( __( 'No site found matching "%s"' ), identifier ) );
 		}
-		const issue = getProviderSites( provider ).issue( remoteSite, 'push' );
+		const issue = getProviderSites( provider ).issue?.( remoteSite, 'push' );
 		if ( issue ) {
 			throw new LoggerError( issue );
 		}
@@ -514,7 +542,7 @@ async function resolveRemoteSite(
 	}
 	try {
 		return await forgetRejectedConfig( provider, () =>
-			service.create!( config as never, { name: site.name } )
+			service.create!( config, { name: site.name } )
 		);
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to create the %s site' ), label ) );

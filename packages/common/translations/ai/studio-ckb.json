@@ -1,13 +1,22 @@
 {
+	"%1$s, %2$s, and %3$s": [
+		"%1$s، %2$s و %3$s"
+	],
 	"%d image": [
 		"%d وێنە",
 		"%d وێنە"
 	],
-	"%s stopped reporting import progress, but the update may still be running. Check the live site before pushing again.": [
-		"%s ڕاگەیاندنی پێشکەوتنی هاوردنی ڕاگرت، بەڵام لەوانەیە بەڕۆژکردنەوەکە هێشتا بەردەوام بێت. پێش دووبارە پەستاوتنەوە ماڵپەڕە سەرهێڵەکە بپشکنە."
+	"%s (optional, saved for future use):": [
+		"%s (ئارەزوومەندانە، بۆ بەکارهێنانی داهاتوو پاشەکەوت دەکرێت):"
 	],
-	"A sync operation is already in progress on this site. Please wait for it to finish and try again.": [
-		"کردارێکی هاوکاتگەری پێشتر لەسەر ئەم ماڵپەڕە بەڕێوەدەچێت. تکایە چاوەڕێ بکە تا تەواو دەبێت و دووبارە هەوڵ بدەرەوە."
+	"%s models": [
+		"مۆدێلەکانی %s"
+	],
+	"%s only makes previews.": [
+		"%s تەنیا پێشبینین دروست دەکات."
+	],
+	"%s · Local changes": [
+		"%s · گۆڕانکارییە خۆماڵییەکان"
 	],
 	"API key": [
 		"کلیلی (API)"
@@ -24,47 +33,26 @@
 	"Activate theme": [
 		"چالاککردنی ڕووکار"
 	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"لە کاتی چوونەژوورەوەدا ڕێگە بە وۆردپرێس ستۆدیۆ بدە پلانی (ChatGPT)ـەکەت بەکاربهێنێت."
+	"Address is required": [
+		"ناونیشان پێویستە"
 	],
-	"Annotate site elements visually in a browser.": [
-		"لە وێبگەڕێکدا بە شێوەیەکی بینراو یاداشت بۆ توخمەکانی ماڵپەڕ بنووسە."
+	"Address to listen on": [
+		"ناونیشان بۆ گوێگرتن"
 	],
-	"Anthropic API key": [
-		"کلیلی (API)ـی (Anthropic)"
+	"All models": [
+		"هەموو مۆدێلەکان"
 	],
-	"Anthropic rejected this API key. Check the key and try again.": [
-		"(Anthropic) ئەم کلیلی (API)ـیەی ڕەتکردەوە. کلیلەکە بپشکنە و دووبارە هەوڵ بدەرەوە."
+	"Anyone can view your site": [
+		"هەر کەسێک دەتوانێت ماڵپەڕەکەت ببینێت"
 	],
-	"Anthropic rejected this token. Run claude setup-token again.": [
-		"(Anthropic) ئەم تۆکنەی ڕەتکردەوە. دووبارە claude setup-token جێبەجێ بکە."
-	],
-	"Ask user": [
-		"پرسیارکردن لە بەکارهێنەر"
-	],
-	"Audit SEO": [
-		"پشکنینی (SEO)"
-	],
-	"Audit performance": [
-		"پشکنینی کارایی"
-	],
-	"Backup timed out — no progress detected": [
-		"کاتی پاڵپشت بەسەرچوو — هیچ پێشکەوتنێک نەدۆزرایەوە"
-	],
-	"Backups": [
-		"پاڵپشتەکان"
+	"Anyone with the link": [
+		"هەر کەسێک بەستەرەکەی هەبێت"
 	],
 	"Balanced": [
 		"هاوسەنگ"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"گۆڕانکارییەکان پەستێوران، بەڵام ماڵپەڕەکە نەتوانرا بخرێتە کار. پلان و مۆڵەتەکانت بپشکنە، پاشان دووبارە بڵاوی بکەرەوە بۆ هەوڵدانەوەی خستنەکار."
-	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"گۆڕانکارییەکان پەستێوران، بەڵام ماڵپەڕەکە نەتوانرا بخرێتە کار. دووبارە بڵاوی بکەرەوە بۆ هەوڵدانەوەی خستنەکار."
-	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"گۆڕانکارییەکان پەستێوران، بەڵام ماڵپەڕەکە نەتوانرا بخرێتە کار. پۆستی ئەلیکترۆنییەکەت پشتڕاست بکەرەوە، پاشان دووبارە بڵاوی بکەرەوە بۆ هەوڵدانەوەی خستنەکار."
+	"Billing period": [
+		"ماوەی پارەدان"
 	],
 	"ChatGPT plan": [
 		"پلانی (ChatGPT)"
@@ -72,11 +60,11 @@
 	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
 		"بەکارهێنانی پلانی (ChatGPT) لە ئێستادا بەردەست نییە. کەمێکی تر دووبارە هەوڵ بدەرەوە."
 	],
-	"ChatGPT sent back an incomplete sign-in.": [
-		"(ChatGPT) چوونەژوورەوەیەکی ناتەواوی گەڕاندەوە."
+	"Choose a site": [
+		"ماڵپەڕێک هەڵبژێرە"
 	],
-	"ChatGPT sign-in could not be completed. Try again.": [
-		"چوونەژوورەوە بە (ChatGPT) تەواو نەکرا. دووبارە هەوڵ بدەرەوە."
+	"Choose your plan.": [
+		"پلانەکەت هەڵبژێرە."
 	],
 	"Claude subscription": [
 		"بەشداریکردنی (Claude)"
@@ -84,29 +72,44 @@
 	"Claude subscription token": [
 		"تۆکنی بەشداریکردنی (Claude)"
 	],
-	"Click anything on the page to leave a note": [
-		"کرتە لەسەر هەر شتێکی پەڕەکە بکە بۆ نووسینی تێبینییەک"
-	],
 	"Connect Spacefast to publish sites.": [
 		"(Spacefast) پەیوەست بکە بۆ بڵاوکردنەوەی ماڵپەڕەکان."
 	],
-	"Continue with GitHub": [
-		"بەردەوامبە لەگەڵ (GitHub)"
+	"Continue on %s": [
+		"بەردەوامبوون لەسەر %s"
 	],
-	"Could not reach Anthropic to verify the credential.": [
-		"نەتوانرا بگەیەنرێت بە (Anthropic) بۆ پشتڕاستکردنەوەی باوەڕنامەکە."
+	"Continue to checkout": [
+		"بەردەوامبوون بۆ پارەدان"
 	],
-	"Could not verify the credential with Anthropic.": [
-		"نەتوانرا باوەڕنامەکە لەگەڵ (Anthropic) پشتڕاست بکرێتەوە."
+	"Could not load %s sites.": [
+		"نەتوانرا ماڵپەڕەکانی %s بار بکرێن."
+	],
+	"Could not open the new preview. Please try again.": [
+		"نەتوانرا پێشبینینە نوێیەکە بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
+	],
+	"Could not publish. Please try again.": [
+		"نەتوانرا بڵاو بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
+	],
+	"Could not update your local site from this preview. Please try again.": [
+		"نەتوانرا ماڵپەڕە خۆماڵییەکەت لەم پێشبینینەوە بەڕۆژ بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
+	],
+	"Couldn’t check previews.": [
+		"نەتوانرا پێشبینینەکان بپشکنرێن."
+	],
+	"Couldn’t check whether you can pull from this preview.": [
+		"نەتوانرا بپشکنرێت ئایا دەتوانیت لەم پێشبینینەوە ڕابکێشیت."
+	],
+	"Couldn’t load publishing accounts": [
+		"نەتوانرا هەژمارەکانی بڵاوکردنەوە بار بکرێن"
+	],
+	"Couldn’t load your previews.": [
+		"نەتوانرا پێشبینینەکانت بار بکرێن."
 	],
 	"Create %s": [
 		"دروستکردنی %s"
 	],
 	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
 		"کلیلێک لە [Google AI Studio](https://aistudio.google.com/apikey) دروست بکە، پاشان لە خوارەوە بیلکێنە."
-	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"کلیلێک لە بەشی کلیلەکانی (API)ـی [داشبۆردی Meta Model API](https://dev.meta.ai) دروست بکە، پاشان لە خوارەوە بیلکێنە."
 	],
 	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
 		"کلیلێک لە [Claude Console](https://platform.claude.com/settings/keys) دروست بکە، پاشان لە خوارەوە بیلکێنە."
@@ -117,11 +120,23 @@
 	"Create user": [
 		"دروستکردنی بەکارهێنەر"
 	],
+	"Creating preview": [
+		"دروستکردنی پێشبینین"
+	],
+	"Creating preview link…": [
+		"دروستکردنی بەستەری پێشبینین…"
+	],
+	"Database only": [
+		"تەنیا بنکەدراوە"
+	],
 	"Deactivate all plugins": [
 		"ناچالاککردنی هەموو پێوەکراوەکان"
 	],
 	"Deactivate plugin": [
 		"ناچالاککردنی پێوەکراو"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"خۆکار"
 	],
 	"Delete %s": [
 		"سڕینەوەی %s"
@@ -135,11 +150,26 @@
 	"Delete user": [
 		"سڕینەوەی بەکارهێنەر"
 	],
-	"Domains": [
-		"دۆمەینەکان"
+	"Destination": [
+		"مەبەست"
+	],
+	"Disconnect site": [
+		"پچڕاندنی ماڵپەڕ"
+	],
+	"Download WordPress Studio": [
+		"داگرتنی وۆردپرێس ستۆدیۆ"
+	],
+	"Ends on %s": [
+		"لە %s کۆتایی دێت"
 	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"تۆکنێک لە claude setup-token بنووسە، نەک کلیلی (API)."
+	],
+	"Everyone": [
+		"هەمووان"
+	],
+	"Everything": [
+		"هەموو شتێک"
 	],
 	"Failed to check backup size": [
 		"پشکنینی قەبارەی پاڵپشت شکستی هێنا"
@@ -150,32 +180,17 @@
 	"Failed to check import status": [
 		"پشکنینی دۆخی هاوردن شکستی هێنا"
 	],
-	"Failed to create the Space": [
-		"دروستکردنی (Space)ەکە شکستی هێنا"
-	],
 	"Failed to find existing preview site in config": [
 		"دۆزینەوەی ماڵپەڕی پێشبینینی بەردەست لە شێوەپێدانەکەدا شکستی هێنا"
 	],
 	"Failed to initiate backup": [
 		"دەستپێکردنی پاڵپشت شکستی هێنا"
 	],
-	"Failed to initiate import on remote site": [
-		"دەستپێکردنی هاوردن لەسەر ماڵپەڕە دوورەکە شکستی هێنا"
-	],
-	"Failed to load your Spacefast Spaces": [
-		"بارکردنی (Space)ەکانی (Spacefast)ـەکەت شکستی هێنا"
-	],
-	"Failed to publish to Spacefast": [
-		"بڵاوکردنەوە لەسەر (Spacefast) شکستی هێنا"
-	],
-	"Finish activating hosting on WordPress.com before publishing.": [
-		"پێش بڵاوکردنەوە، چالاککردنی خانەخوێ لەسەر (WordPress.com) تەواو بکە."
+	"Files could not be loaded.": [
+		"نەتوانرا پەڕگەکان بار بکرێن."
 	],
 	"Flush cache": [
 		"پاککردنەوەی کاش"
-	],
-	"Flush permalinks": [
-		"نوێکردنەوەی بەستەرە هەمیشەییەکان"
 	],
 	"Gemini API key": [
 		"کلیلی (API)ـی (Gemini)"
@@ -183,17 +198,8 @@
 	"Generate images": [
 		"بەدیهێنانی وێنەکان"
 	],
-	"Get site info": [
-		"وەرگرتنی زانیاریی ماڵپەڕ"
-	],
-	"Get started with a one-time free allowance, then buy more as you go. No API key required.": [
-		"بە بڕێکی خۆڕایی بۆ یەکجار دەست پێ بکە، پاشان بەپێی پێویست زیاتر بکڕە. پێویستت بە کلیلی (API) نییە."
-	],
-	"GitHub sign-in was declined.": [
-		"چوونەژوورەوە بە (GitHub) ڕەتکرایەوە."
-	],
-	"Google rejected this API key. Check the key and try again.": [
-		"(Google) ئەم کلیلی (API)ـیەی ڕەتکردەوە. کلیلەکە بپشکنە و دووبارە هەوڵ بدەرەوە."
+	"How much should the model think?": [
+		"مۆدێلەکە چەند بیر بکاتەوە؟"
 	],
 	"Import media": [
 		"هاوردنی ڕەنگاڵە"
@@ -204,32 +210,26 @@
 	"Inspect design": [
 		"پشکنینی دیزاین"
 	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"ئەگەر هێشتا [Claude Code](https://code.claude.com/docs/en/setup)ت نییە، دایبمەزرێنە."
-	],
 	"Install plugin": [
 		"دامەزراندنی پێوەکراو"
-	],
-	"Install taxonomy scripts": [
-		"دامەزراندنی سکریپتەکانی پۆلێنبەندی"
 	],
 	"Install theme": [
 		"دامەزراندنی ڕووکار"
 	],
-	"Leave a note…": [
-		"تێبینییەک بنووسە…"
+	"Invited people": [
+		"کەسانی بانگهێشتکراو"
+	],
+	"Last updated %s": [
+		"دوایین بەڕۆژکردنەوە %s"
+	],
+	"Last updated on %s": [
+		"دوایین بەڕۆژکردنەوە لە %s"
 	],
 	"Liberate": [
 		"ئازادکردن"
 	],
-	"List": [
-		"لیستکردن"
-	],
 	"List %s": [
 		"لیستکردنی %s"
-	],
-	"List connected remote sites": [
-		"لیستکردنی ماڵپەڕە دوورە پەیوەستکراوەکان"
 	],
 	"List menus": [
 		"لیستکردنی لیستەکان"
@@ -252,11 +252,17 @@
 	"List users": [
 		"لیستکردنی بەکارهێنەران"
 	],
-	"Load skill": [
-		"بارکردنی شارەزایی"
+	"Loading destinations": [
+		"بارکردنی مەبەستەکان"
 	],
-	"Log in to WordPress.com to sync sites.": [
-		"بچۆ ژوورەوە بۆ (WordPress.com) بۆ هاوکاتگەریی ماڵپەڕەکان."
+	"Loading models…": [
+		"بارکردنی مۆدێلەکان…"
+	],
+	"Local and preview changes": [
+		"گۆڕانکارییە خۆماڵی و پێشبینینەکان"
+	],
+	"Local changes": [
+		"گۆڕانکارییە خۆماڵییەکان"
 	],
 	"Manage cache": [
 		"بەڕێوەبردنی کاش"
@@ -264,23 +270,23 @@
 	"Manage content": [
 		"بەڕێوەبردنی ناوەڕۆک"
 	],
+	"Manage credits": [
+		"بەڕێوەبردنی یەکەکان"
+	],
 	"Manage media": [
 		"بەڕێوەبردنی ڕەنگاڵە"
 	],
 	"Manage menus": [
 		"بەڕێوەبردنی لیستەکان"
 	],
-	"Manage on WordPress.com": [
-		"بەڕێوەبردن لەسەر (WordPress.com)"
+	"Manage on Spacefast": [
+		"بەڕێوەبردن لەسەر (Spacefast)"
 	],
 	"Manage permalinks": [
 		"بەڕێوەبردنی بەستەرە هەمیشەییەکان"
 	],
 	"Manage plugins": [
 		"بەڕێوەبردنی پێوەکراوەکان"
-	],
-	"Manage site options": [
-		"بەڕێوەبردنی هەڵبژاردەکانی ماڵپەڕ"
 	],
 	"Manage terms": [
 		"بەڕێوەبردنی زاراوەکان"
@@ -300,53 +306,77 @@
 	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
 		"(Meta) داواکارییەکانی سەر کلیلی (API)ـەکەت سنووردار دەکات. کەمێکی تر دووبارە هەوڵ بدەرەوە، یان سنوورەکانت لە dev.meta.ai بپشکنە."
 	],
-	"Meta rejected this API key. Check the key and try again.": [
-		"(Meta) ئەم کلیلی (API)ـیەی ڕەتکردەوە. کلیلەکە بپشکنە و دووبارە هەوڵ بدەرەوە."
+	"No files are available to choose.": [
+		"هیچ پەڕگەیەک بۆ هەڵبژاردن بەردەست نییە."
 	],
-	"Migrate & rebuild a site from a closed platform.": [
-		"ماڵپەڕێک لە سەکۆیەکی داخراوەوە بگوازەرەوە و دووبارە بنیاتی بنێرەوە."
+	"No models found.": [
+		"هیچ مۆدێلێک نەدۆزرایەوە."
 	],
-	"Open annotation browser": [
-		"کردنەوەی وێبگەڕی یاداشت"
+	"Off": [
+		"کوژاوە"
+	],
+	"Only if your server asks for one.": [
+		"تەنیا ئەگەر ڕاژەکارەکەت داوای بکات."
+	],
+	"Only you": [
+		"تەنیا تۆ"
+	],
+	"Open preview: %s": [
+		"کردنەوەی پێشبینین: %s"
 	],
 	"OpenAI API key": [
 		"کلیلی (API)ـی (OpenAI)"
 	],
-	"OpenAI rejected this API key. Check the key and try again.": [
-		"(OpenAI) ئەم کلیلی (API)ـیەی ڕەتکردەوە. کلیلەکە بپشکنە و دووبارە هەوڵ بدەرەوە."
+	"Opening %s": [
+		"کردنەوەی %s"
 	],
-	"Optimize category taxonomy with AI.": [
-		"پۆلێنبەندیی هاوپۆلەکان بە ژیریی دەستکرد باشتر بکە."
+	"Other files": [
+		"پەڕگەکانی تر"
 	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"ئەو تۆکنەی پیشانی دەدات بیلکێنە. بەکارهێنان لە پلانی (Claude)ـەکەت هەژمار دەکرێت."
+	"Pick at least one model OpenRouter offers.": [
+		"بەلایەنی کەمەوە یەک مۆدێل هەڵبژێرە کە (OpenRouter) پێشکەشی دەکات."
 	],
-	"Performance audit": [
-		"پشکنینی کارایی"
+	"Pick at least one model your server offers.": [
+		"بەلایەنی کەمەوە یەک مۆدێل هەڵبژێرە کە ڕاژەکارەکەت پێشکەشی دەکات."
 	],
-	"Pick design": [
-		"هەڵبژاردنی دیزاین"
+	"Plan": [
+		"پلان"
 	],
-	"Present design options": [
-		"پیشاندانی هەڵبژاردەکانی دیزاین"
+	"Plan ended": [
+		"پلان کۆتایی هات"
 	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"ڕوونووسێکی وەستاوی ماڵپەڕەکەت لە (Space)ێکی (Spacefast) بڵاو بکەرەوە. فۆڕمەکان، لێدوانەکان و تایبەتمەندییەکانی تر کە پێویستیان بە کارکردنی وۆردپرێس هەیە لە ڕوونووسەکەدا کار ناکەن."
+	"Preview details": [
+		"وردەکارییەکانی پێشبینین"
 	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"ڕوونووسێکی وەستاوی ماڵپەڕەکانت لە (Space)ێکی (Spacefast) بڵاو بکەرەوە."
+	"Preview expiration": [
+		"بەسەرچوونی پێشبینین"
 	],
-	"Publish to Spacefast": [
-		"بڵاوکردنەوە لەسەر (Spacefast)"
+	"Preview link is not available yet. Please try again.": [
+		"بەستەری پێشبینین هێشتا بەردەست نییە. تکایە دووبارە هەوڵ بدەرەوە."
 	],
-	"Publish to a new site and choose a domain, or use an existing site on WordPress.com or Pressable.": [
-		"لەسەر ماڵپەڕێکی نوێ بڵاوی بکەرەوە و دۆمەینێک هەڵبژێرە، یان ماڵپەڕێکی هەبوو لەسەر (WordPress.com) یان (Pressable) بەکاربهێنە."
+	"Preview link ready": [
+		"بەستەری پێشبینین ئامادەیە"
 	],
-	"Publishing and pulling require a supported WordPress.com or Pressable website.": [
-		"بڵاوکردنەوە و ڕاکێشان پێویستیان بە ماڵپەڕێکی پشتگیریکراوی (WordPress.com) یان (Pressable) هەیە."
+	"Publish again?": [
+		"دووبارە بڵاو بکرێتەوە؟"
+	],
+	"Publish options could not be loaded.": [
+		"نەتوانرا هەڵبژاردنەکانی بڵاوکردنەوە بار بکرێن."
+	],
+	"Publish to %s.": [
+		"بڵاوکردنەوە بۆ %s."
+	],
+	"Published site actions": [
+		"کردارەکانی ماڵپەڕی بڵاوکراوە"
+	],
+	"Pull from preview…": [
+		"ڕاکێشان لە پێشبینینەوە…"
 	],
 	"Pull site": [
 		"ڕاکێشانی ماڵپەڕ"
+	],
+	"Pulling from this preview is unavailable for this account.": [
+		"ڕاکێشان لەم پێشبینینەوە بۆ ئەم هەژمارە بەردەست نییە."
 	],
 	"Push site": [
 		"پەستاوتنی ماڵپەڕ"
@@ -357,9 +387,6 @@
 	"Read %s": [
 		"خوێندنەوەی %s"
 	],
-	"Read site option": [
-		"خوێندنەوەی هەڵبژاردەی ماڵپەڕ"
-	],
 	"Read site title": [
 		"خوێندنەوەی ناونیشانی ماڵپەڕ"
 	],
@@ -369,14 +396,11 @@
 	"Remote backup failed": [
 		"پاڵپشتی دوور شکستی هێنا"
 	],
-	"Reply in your own words instead of picking an option.": [
-		"لەبری هەڵبژاردنی بژاردەیەک، بە وشەکانی خۆت وەڵام بدەرەوە."
+	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
+		"%s لە وۆردپرێس ستۆدیۆ لاببرێت؟ ماڵپەڕە بڵاوکراوەکە و وۆردپرێسە خۆماڵییەکەت ناگۆڕێن."
 	],
-	"Request a feature or report a bug.": [
-		"داوای تایبەتمەندییەک بکە یان کەلێنێک ڕاپۆرت بکە."
-	],
-	"Run": [
-		"جێبەجێکردن"
+	"Renew": [
+		"نوێکردنەوە"
 	],
 	"Run WordPress code": [
 		"جێبەجێکردنی کۆدی وۆردپرێس"
@@ -384,54 +408,23 @@
 	"Run WordPress command": [
 		"جێبەجێکردنی فەرمانی وۆردپرێس"
 	],
-	"Run a performance audit on a site.": [
-		"پشکنینی کارایی بۆ ماڵپەڕێک ئەنجام بدە."
+	"Select the files and folders to publish.": [
+		"ئەو پەڕگە و بوخچانە هەڵبژێرە کە بڵاو دەکرێنەوە."
 	],
-	"Run an on-page SEO audit on a site.": [
-		"پشکنینی (SEO)ـی ناو پەڕە بۆ ماڵپەڕێک ئەنجام بدە."
+	"Share a preview or publish your site": [
+		"پێشبینینێک هاوبەش بکە یان ماڵپەڕەکەت بڵاو بکەرەوە"
 	],
-	"Run task": [
-		"جێبەجێکردنی ئەرک"
+	"Sign in with Grok": [
+		"چوونەژوورەوە بە (Grok)"
 	],
-	"Run this in a terminal, then sign in with your Claude account:": [
-		"ئەمە لە تێرمیناڵێکدا جێبەجێ بکە، پاشان بە هەژماری (Claude)ـەکەت بچۆ ژوورەوە:"
+	"Sign in with OpenRouter": [
+		"چوونەژوورەوە بە (OpenRouter)"
 	],
-	"SEO audit": [
-		"پشکنینی (SEO)"
+	"Sign in with WordPress.com": [
+		"چوونەژوورەوە بە (WordPress.com)"
 	],
-	"Save annotation (Enter)": [
-		"پاشەکەوتکردنی یاداشت (Enter)"
-	],
-	"Scaffold theme": [
-		"دروستکردنی چوارچێوەی ڕووکار"
-	],
-	"Send %d annotation": [
-		"ناردنی %d یاداشت",
-		"ناردنی %d یاداشت"
-	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"بە (ChatGPT) بچۆ ژوورەوە یان کلیلێکی (API)ـی (OpenAI) بەکاربهێنە."
-	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"بە هەژمارێکی (GitHub) بچۆ ژوورەوە کە دەستی بە (Copilot) بگات."
-	],
-	"Something went wrong while updating the live site.": [
-		"لە کاتی بەڕۆژکردنەوەی ماڵپەڕە سەرهێڵەکەدا هەڵەیەک ڕوویدا."
-	],
-	"Spacefast sign-in was declined.": [
-		"چوونەژوورەوە بۆ (Spacefast) ڕەتکرایەوە."
-	],
-	"Start signing in to Spacefast again.": [
-		"دووبارە دەست بە چوونەژوورەوە بۆ (Spacefast) بکەرەوە."
-	],
-	"Start signing in with ChatGPT again.": [
-		"دووبارە دەست بە چوونەژوورەوە بە (ChatGPT) بکەرەوە."
-	],
-	"Start signing in with GitHub again.": [
-		"دووبارە دەست بە چوونەژوورەوە بە (GitHub) بکەرەوە."
-	],
-	"Strong": [
-		"بەهێز"
+	"Site imported, but the WordPress server failed to start: %s": [
+		"ماڵپەڕەکە هاوردە کرا، بەڵام دەستپێکردنی ڕاژەکاری وۆردپرێس شکستی هێنا: %s"
 	],
 	"Taxonomist": [
 		"پۆلێنکار"
@@ -439,32 +432,29 @@
 	"Team": [
 		"تیم"
 	],
-	"The GitHub sign-in expired. Try again.": [
-		"چوونەژوورەوە بە (GitHub) بەسەرچوو. دووبارە هەوڵ بدەرەوە."
+	"The requested site is unavailable.": [
+		"ماڵپەڕی داواکراو بەردەست نییە."
 	],
-	"The Spacefast sign-in expired. Try again.": [
-		"چوونەژوورەوە بۆ (Spacefast) بەسەرچوو. دووبارە هەوڵ بدەرەوە."
+	"The transfer could not be completed. Please try again.": [
+		"نەتوانرا گواستنەوەکە تەواو بکرێت. تکایە دووبارە هەوڵ بدەرەوە."
 	],
-	"The database failed to import on the live site. Review your database and try again.": [
-		"هاوردنی بنکەدراوە لەسەر ماڵپەڕە سەرهێڵەکە شکستی هێنا. پێداچوونەوە بە بنکەدراوەکەتدا بکە و دووبارە هەوڵ بدەرەوە."
+	"Themes": [
+		"ڕووکارەکان"
 	],
-	"The live site timed out while importing, likely because the site is too large. Try reducing its content or files.": [
-		"کاتی ماڵپەڕە سەرهێڵەکە لە کاتی هاوردندا بەسەرچوو، لەوانەیە لەبەر ئەوەی ماڵپەڕەکە زۆر گەورەیە. هەوڵ بدە ناوەڕۆک یان پەڕگەکانی کەم بکەیتەوە."
+	"Thinking: %s": [
+		"بیرکردنەوە: %s"
 	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"ئەم هەژمارەی (GitHub) پلانی (Copilot)ـی نییە. پلانێک لە github.com/features/copilot هەڵبژێرە."
+	"Thinks before answering": [
+		"پێش وەڵامدانەوە بیر دەکاتەوە"
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"ئەمە کلیلێکی (Anthropic)ـە. لەبری ئەوە بیخە سەر (Anthropic)."
+	"Thinks briefly": [
+		"بە کورتی بیر دەکاتەوە"
 	],
-	"This site does not support pulling yet. Update Jetpack on the site to the latest version and try again.": [
-		"ئەم ماڵپەڕە هێشتا پشتگیریی ڕاکێشان ناکات. (Jetpack) لەسەر ماڵپەڕەکە بۆ نوێترین وەشان بەڕۆژ بکەرەوە و دووبارە هەوڵ بدەرەوە."
+	"This provider doesn’t make previews.": [
+		"ئەم دابینکەرە پێشبینین دروست ناکات."
 	],
 	"This website has been deleted. Choose another website.": [
 		"ئەم ماڵپەڕە سڕاوەتەوە. ماڵپەڕێکی تر هەڵبژێرە."
-	],
-	"This website needs a hosting plan that supports publishing from WordPress Studio.": [
-		"ئەم ماڵپەڕە پێویستی بە پلانێکی خانەخوێ هەیە کە پشتگیریی بڵاوکردنەوە لە وۆردپرێس ستۆدیۆوە بکات."
 	],
 	"Token is required": [
 		"تۆکن پێویستە"
@@ -472,8 +462,17 @@
 	"Unexpected response from server while checking backup status": [
 		"وەڵامێکی چاوەڕواننەکراو لە ڕاژەکارەوە لە کاتی پشکنینی دۆخی پاڵپشت"
 	],
+	"Unknown level %1$s. Choose one of: %2$s.": [
+		"ئاستی نەناسراو %1$s. یەکێک لەمانە هەڵبژێرە: %2$s."
+	],
 	"Update %s": [
 		"بەڕۆژکردنەوەی %s"
+	],
+	"Update WordPress Studio": [
+		"بەڕۆژکردنەوەی وۆردپرێس ستۆدیۆ"
+	],
+	"Update WordPress Studio.": [
+		"وۆردپرێس ستۆدیۆ بەڕۆژ بکەرەوە."
 	],
 	"Update all plugins": [
 		"بەڕۆژکردنەوەی هەموو پێوەکراوەکان"
@@ -481,86 +480,56 @@
 	"Update plugin": [
 		"بەڕۆژکردنەوەی پێوەکراو"
 	],
-	"Update site option": [
-		"بەڕۆژکردنەوەی هەڵبژاردەی ماڵپەڕ"
-	],
 	"Update site title": [
 		"بەڕۆژکردنەوەی ناونیشانی ماڵپەڕ"
-	],
-	"Update todo list": [
-		"بەڕۆژکردنەوەی لیستی ئەرکەکان"
 	],
 	"Update user": [
 		"بەڕۆژکردنەوەی بەکارهێنەر"
 	],
-	"Usage is billed through your Anthropic account.": [
-		"بەکارهێنان لە ڕێگەی هەژماری (Anthropic)ـەکەتەوە پارەی لێ وەردەگیرێت."
+	"Updating your workspace…": [
+		"بەڕۆژکردنەوەی شوێنی کارەکەت…"
 	],
-	"Usage is billed through your Google AI Studio project.": [
-		"بەکارهێنان لە ڕێگەی پڕۆژەی (Google AI Studio)ـەکەتەوە پارەی لێ وەردەگیرێت."
+	"Usage is paid with your OpenRouter credits.": [
+		"پارەی بەکارهێنان بە یەکەکانی (OpenRouter)ـەکەت دەدرێت."
 	],
-	"Usage is billed through your Meta Model API account.": [
-		"بەکارهێنان لە ڕێگەی هەژماری (Meta Model API)ـەکەتەوە پارەی لێ وەردەگیرێت."
+	"Using Grok plan": [
+		"بەکارهێنانی پلانی (Grok)"
 	],
-	"Usage is billed through your OpenAI account.": [
-		"بەکارهێنان لە ڕێگەی هەژماری (OpenAI)ـەکەتەوە پارەی لێ وەردەگیرێت."
+	"View backups": [
+		"بینینی پاڵپشتەکان"
 	],
-	"Use Gemini with a Gemini API key.": [
-		"(Gemini) بە کلیلێکی (API)ـی (Gemini) بەکاربهێنە."
-	],
-	"Use Muse models with your Meta API key.": [
-		"مۆدێلەکانی (Muse) بە کلیلی (API)ـی (Meta)ـەکەت بەکاربهێنە."
-	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"کلیلێکی (API)ـی (Anthropic) یان تۆکنێکی بەشداریکردنی (Claude) بەکاربهێنە."
-	],
-	"Using ChatGPT plan": [
-		"پلانی (ChatGPT) بەکاردێت"
-	],
-	"Using Claude plan": [
-		"پلانی (Claude) بەکاردێت"
-	],
-	"Using Copilot plan": [
-		"پلانی (Copilot) بەکاردێت"
-	],
-	"Validate blocks": [
-		"سەلماندنی بڵۆکەکان"
+	"View versions": [
+		"بینینی وەشانەکان"
 	],
 	"Visual Annotations": [
 		"یاداشتە بینراوەکان"
 	],
-	"WordPress.com API": [
-		"(API)ـی (WordPress.com)"
-	],
-	"WordPress.com does not support multisite. Publishing this network may cause problems.": [
-		"(WordPress.com) پشتگیریی فرە-ماڵپەڕ ناکات. بڵاوکردنەوەی ئەم تۆڕە لەوانەیە کێشە دروست بکات."
-	],
-	"Write": [
-		"نووسین"
-	],
-	"You need administrator access to publish or pull changes.": [
-		"بۆ بڵاوکردنەوە یان ڕاکێشانی گۆڕانکارییەکان پێویستت بە دەستپێگەیشتنی بەڕێوەبەر هەیە."
-	],
-	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
-		"گەیشتیتە سنووری بەکارهێنانی پلانی (ChatGPT)ـەکەت. بەکارهێنان لە chatgpt.com/settings/usage بەڕێوەببە."
-	],
-	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
-		"گەیشتیتە سنووری بەکارهێنانی پلانی (Copilot)ـەکەت. بەکارهێنان لە github.com/settings/copilot بەڕێوەببە."
+	"Yearly, save 20%": [
+		"ساڵانە، 20% پاشەکەوت بکە"
 	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"پلانی (ChatGPT)ـەکەت ناتوانرێت لە وۆردپرێس ستۆدیۆدا بەکاربهێنرێت."
 	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"چوونەژوورەوەکەت بە (ChatGPT) چیتر کار ناکات. لە ڕێکخستنەکاندا دووبارە (ChatGPT) پەیوەست بکەرەوە."
+	"Your Studio, in the cloud.": [
+		"ستۆدیۆکەت، لە هەوردا."
 	],
-	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
-		"پلانی (Copilot)ـەکەت ئەم مۆدێلە لەخۆ ناگرێت. مۆدێلێکی تر هەڵبژێرە، یان لە github.com/settings/copilot چالاکی بکە."
+	"Your WordPress is public": [
+		"وۆردپرێسەکەت گشتییە"
 	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"چوونەژوورەوەکەت بۆ (Spacefast) چیتر کار ناکات. دووبارە (Spacefast) پەیوەست بکەرەوە."
+	"Your local server refused the request: %s.": [
+		"ڕاژەکارە خۆماڵییەکەت داواکارییەکەی ڕەت کردەوە: %s."
 	],
-	"inline content": [
-		"ناوەڕۆکی ناوهێڵ"
+	"Your plan has ended.": [
+		"پلانەکەت کۆتایی هاتووە."
+	],
+	"Your server’s setting": [
+		"ڕێکخستنی ڕاژەکارەکەت"
+	],
+	"Your site is ready to publish": [
+		"ماڵپەڕەکەت ئامادەیە بۆ بڵاوکردنەوە"
+	],
+	"database": [
+		"بنکەدراوە"
 	],
 	"media item": [
 		"بڕگەی ڕەنگاڵە"
@@ -568,11 +537,11 @@
 	"media items": [
 		"بڕگەکانی ڕەنگاڵە"
 	],
+	"other files": [
+		"پەڕگەکانی تر"
+	],
 	"page": [
 		"پەڕە"
-	],
-	"pages": [
-		"پەڕەکان"
 	],
 	"post": [
 		"بابەت"
@@ -585,5 +554,11 @@
 	],
 	"products": [
 		"بەرهەمەکان"
+	],
+	"themes": [
+		"ڕووکارەکان"
+	],
+	"uploads": [
+		"بارکراوەکان"
 	]
 }

@@ -5,7 +5,6 @@ import {
 	SITE_FILE_ACCESS_SITE_DIRECTORY,
 } from '@studio/common/lib/site-file-access';
 import { RecommendedPHPVersion, SupportedPHPVersions } from '@studio/common/types/php-versions';
-import { DEFAULT_MYSQL_HOST, parseDbHost } from '@studio/database';
 import { __ } from '@wordpress/i18n';
 import { isUrl } from 'cli/lib/static-site-import/source';
 import { untildify } from 'cli/lib/utils';
@@ -140,48 +139,6 @@ export const builder = ( yargs: StudioArgv ) => {
 			type: 'string',
 			describe: __( 'Admin email (defaults to "admin@localhost.com")' ),
 		} )
-		.option( 'db-engine', {
-			type: 'string',
-			choices: [ 'sqlite', 'mysql' ] as const,
-			describe: __( 'Database engine: SQLite in the site directory, or your own MySQL server' ),
-			default: 'sqlite',
-			// Hidden until Studio can import, export, push and pull MySQL sites.
-			hidden: true,
-		} )
-		.option( 'db-host', {
-			type: 'string',
-			describe: __( 'MySQL server host, with an optional port (e.g. "127.0.0.1:3306")' ),
-			default: DEFAULT_MYSQL_HOST,
-			hidden: true,
-			coerce: ( value: string ) => {
-				try {
-					parseDbHost( value );
-				} catch {
-					throw new ValidationError(
-						'db-host',
-						value,
-						__( 'Must be a TCP host such as 127.0.0.1:3306, not localhost or a socket' )
-					);
-				}
-				return value;
-			},
-		} )
-		.option( 'db-user', {
-			type: 'string',
-			describe: __( 'MySQL user' ),
-			hidden: true,
-		} )
-		.option( 'db-password', {
-			type: 'string',
-			describe: __( 'MySQL password' ),
-			default: '',
-			hidden: true,
-		} )
-		.option( 'db-name', {
-			type: 'string',
-			describe: __( 'MySQL database, created if it doesn’t exist' ),
-			hidden: true,
-		} )
 		.option( 'start', {
 			type: 'boolean',
 			describe: __( 'Start the site after creation' ),
@@ -206,14 +163,6 @@ export const builder = ( yargs: StudioArgv ) => {
 		.check( ( argv ) => {
 			if ( argv.keepSource && ( ! argv.from || ! isUrl( argv.from ) ) ) {
 				throw new Error( __( '--keep-source requires --from with an HTTP(S) URL' ) );
-			}
-			if ( argv.dbEngine === 'mysql' ) {
-				if ( ! argv.dbUser || ! argv.dbName ) {
-					throw new Error( __( '--db-engine mysql requires --db-user and --db-name' ) );
-				}
-				if ( argv.from ) {
-					throw new Error( __( '--from can’t be used with --db-engine mysql yet' ) );
-				}
 			}
 			return true;
 		} );

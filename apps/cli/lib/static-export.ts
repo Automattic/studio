@@ -2,9 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
 import { extractZip } from '@studio/common/lib/extract-zip';
-import { copySqliteDatabase } from '@studio/database/node';
 import { __, sprintf } from '@wordpress/i18n';
-import { getSqliteDatabasePath } from 'cli/lib/database/sqlite-integration';
 import {
 	getBundledSimplyStaticZipPath,
 	getBundledStaticExportScriptPath,
@@ -12,7 +10,7 @@ import {
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { onCancel } from 'cli/lib/sync-activity';
 import { LoggerError } from 'cli/logger';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 // Staged inside the site folder, next to the site WP-CLI loads: the driver, the plugin, the
 // database copy and the output. One per export, removed afterwards.
@@ -20,7 +18,7 @@ const STAGING_PREFIX = '.studio-static-export-';
 const DATABASE_FILE = '.ht.sqlite';
 
 export type StaticExportOptions = {
-	site: SiteData;
+	site: ConfigSite;
 	// URL the running site is served on. Pages are crawled from it.
 	sourceUrl: string;
 	outputDir: string;
@@ -61,12 +59,7 @@ export async function exportStaticSite( {
 	const forgetStaging = onCancel( removeStaging );
 
 	try {
-		// Simply Static keeps its settings and crawl state in the database: a copy keeps those
-		// writes out of the site.
-		await copySqliteDatabase(
-			getSqliteDatabasePath( site.path ),
-			path.join( stagingDir, DATABASE_FILE )
-		);
+		await snapshotDatabase( site.path, path.join( stagingDir, DATABASE_FILE ) );
 		// The zip holds a single `simply-static/` folder.
 		await extractZip( getBundledSimplyStaticZipPath(), stagingDir );
 		await fs.promises.copyFile(
@@ -81,6 +74,8 @@ export async function exportStaticSite( {
 		await using command = await runWpCliCommand( site, [
 			'--no-color',
 			`--require=${ path.basename( stagingDir ) }/static-export.php`,
+			// A copy the site has installed itself would redeclare the bundled one's functions.
+			'--skip-plugins=simply-static',
 			'studio-static-export',
 		] );
 
@@ -111,4 +106,24 @@ export async function exportStaticSite( {
 function isSameOrInside( child: string, parent: string ): boolean {
 	const relative = path.relative( path.resolve( parent ), path.resolve( child ) );
 	return ! relative.startsWith( '..' ) && ! path.isAbsolute( relative );
+}
+
+// Simply Static keeps its settings and crawl state in the database. A consistent snapshot
+// (the site may be serving requests, possibly in WAL mode) keeps those writes out of the site.
+async function snapshotDatabase( sitePath: string, destination: string ): Promise< void > {
+	const { DatabaseSync } = await import( 'node:sqlite' );
+	const source = new DatabaseSync( path.join( sitePath, 'wp-content', 'database', DATABASE_FILE ), {
+		readOnly: true,
+	} );
+	try {
+		source.prepare( 'VACUUM INTO ?' ).run( destination );
+	} finally {
+		source.close();
+	}
+	const copy = new DatabaseSync( destination );
+	try {
+		copy.exec( 'PRAGMA journal_mode = DELETE' );
+	} finally {
+		copy.close();
+	}
 }

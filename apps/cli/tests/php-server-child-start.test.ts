@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { requestSetAdminCredentials } from 'cli/lib/admin-credentials';
-import { getSqliteDatabasePath } from 'cli/lib/database/sqlite-integration';
 import { runBlueprint } from 'cli/lib/native-php/blueprints';
 import { runPhpCommand } from 'cli/lib/native-php/php-process';
+import { getSiteDatabasePath } from 'cli/lib/sqlite-collations';
 import { childMessageFromProcessManagerSchema } from 'cli/lib/types/wordpress-server-ipc';
 
 vi.mock( 'cli/lib/native-php/php-process', () => ( {
@@ -77,12 +77,14 @@ it.each( [
 		const listeners = new Map( events.map( ( event ) => [ event, emitter.listeners( event ) ] ) );
 		const originalSend = process.send;
 		process.send = vi.fn();
-		let probes = 0;
 		vi.stubGlobal(
 			'fetch',
-			vi.fn( async () => {
-				// Only one worker needs to observe the installer redirect.
-				const redirect = probes++ === 2 ? scenario.redirect : undefined;
+			vi.fn( async ( url: string ) => {
+				// The start must not wait on the workers that warm up after it.
+				if ( /:900[2-4]\//.test( url ) ) {
+					return new Promise< never >( () => {} );
+				}
+				const redirect = scenario.redirect;
 				return new Response( null, {
 					status: redirect ? 302 : 200,
 					headers: redirect ? { location: redirect } : {},
@@ -90,6 +92,11 @@ it.each( [
 			} )
 		);
 		try {
+			if ( scenario.database ) {
+				const databasePath = getSiteDatabasePath( sitePath );
+				fs.mkdirSync( path.dirname( databasePath ), { recursive: true } );
+				fs.writeFileSync( databasePath, '' );
+			}
 			await import( 'cli/php-server-child' );
 			handleMessage = emitter.listeners( 'message' ).at( -1 ) as typeof handleMessage;
 			await handleMessage( {
@@ -100,8 +107,6 @@ it.each( [
 						siteId: 'test',
 						sitePath,
 						port: 0,
-						database: { engine: 'sqlite', path: getSqliteDatabasePath( sitePath ) },
-						databaseExists: Boolean( scenario.database ),
 						fileAccess: 'all-files',
 						...( scenario.blueprint ? { blueprint: { contents: {}, uri: 'test' } } : {} ),
 						...( scenario.imported ? { autoPrependFile: '/tmp/imported.php' } : {} ),
@@ -120,10 +125,7 @@ it.each( [
 				.flatMap( ( result ) =>
 					result.success && result.data.raw.topic === 'start-phase' ? [ result.data.raw.data ] : []
 				);
-			const firstWorker = phases.filter( ( { phase } ) => phase === 'php_first_worker' );
-			const allWorkers = phases.find( ( { phase } ) => phase === 'php_workers' );
-			expect( firstWorker ).toHaveLength( 1 );
-			expect( firstWorker[ 0 ].ms ).toBeLessThanOrEqual( allWorkers!.ms );
+			expect( phases.filter( ( { phase } ) => phase === 'php_workers' ) ).toHaveLength( 1 );
 			const commands = vi.mocked( runPhpCommand ).mock.calls.map( ( [ args ] ) => args );
 			expect(
 				commands.some(

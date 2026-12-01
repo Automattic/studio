@@ -8,6 +8,9 @@ export const SENTRY_DSN =
 export const HOUR_MS = 1000 * 60 * 60;
 export const DAY_MS = HOUR_MS * 24;
 
+// Match the 16:10 frame used by site thumbnails.
+export const SITE_THUMBNAIL_VIEWPORT = { width: 1040, height: 650 } as const;
+
 // Preview site constants
 export const DEMO_SITE_SIZE_LIMIT_GB = 2;
 export const DEMO_SITE_SIZE_LIMIT_BYTES = DEMO_SITE_SIZE_LIMIT_GB * 1024 * 1024 * 1024; // 2GB
@@ -19,12 +22,8 @@ export const PROTOCOL_PREFIX = 'wp-studio';
 export const DEFAULT_TOKEN_LIFETIME_MS = DAY_MS * 14;
 
 // Lockfile constants
-export const APP_CONFIG_LOCKFILE_NAME = 'app.json.lock';
-export const CLI_CONFIG_LOCKFILE_NAME = 'cli.json.lock';
-export const SHARED_CONFIG_LOCKFILE_NAME = 'shared.json.lock';
 export const SESSIONS_MIGRATION_LOCKFILE_NAME = 'sessions-migration.lock';
-export const LOCKFILE_STALE_TIME = 5000;
-export const LOCKFILE_WAIT_TIME = 5000;
+export const LOCKFILE_WAIT_TIME = 30_000;
 
 // Site server timeouts
 export const SITE_SERVER_INACTIVITY_TIMEOUT = 2 * 60 * 1000; // 2 minutes of no output = timeout
@@ -46,6 +45,7 @@ export const MINIMUM_WORDPRESS_VERSION = '6.2.1' as const; // https://wordpress.
 export const DEFAULT_WORDPRESS_VERSION = 'latest' as const;
 export const DEFAULT_PHP_VERSION: typeof RecommendedPHPVersion = RecommendedPHPVersion;
 export const PRESSABLE_PHP_VERSION: typeof PressablePHPVersion = PressablePHPVersion;
+export const SQLITE_FILENAME = 'sqlite-database-integration' as const;
 
 // Import file constants
 export const ACCEPTED_ADD_SITE_FILE_TYPES = [

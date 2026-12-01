@@ -29,6 +29,8 @@ const importResponseSchema = z
 // `preview_sites` is left out when the user has none. `expires_at` is in seconds. `share_url` is the
 // preview link WordPress.com creates when the site's first build is done, and '' until then.
 // `launch_url` is where the owner buys the preview; a preview of changes to a live site has none.
+// `title` is the site's title, and `origin_id` the `originId` it was made with, sent only to the app
+// that made it, so a preview whose local record is missing can still be put back with its local site.
 const pendingPreviewsSchema = z.object( {
 	preview_sites: z
 		.array(
@@ -39,6 +41,8 @@ const pendingPreviewsSchema = z.object( {
 				share_url: z.string().optional(),
 				live_site_id: z.number().optional(),
 				launch_url: z.string().optional(),
+				title: z.string().optional(),
+				origin_id: z.string().optional(),
 			} )
 		)
 		.optional(),
@@ -100,6 +104,9 @@ async function getLatestImport( token: string, siteId: number ) {
 	);
 }
 
+// WordPress.com finished the import and it failed: the site will never be built from this archive.
+class ImportFailedError extends RemoteSiteError {}
+
 // Waits for the site's archive import to finish. `previousImportId` is the import a rebuild
 // replaces, which reads as finished until the new one starts.
 async function waitForImport( token: string, siteId: number, previousImportId?: string ) {
@@ -112,7 +119,9 @@ async function waitForImport( token: string, siteId: number, previousImportId?: 
 				return;
 			}
 			if ( latest.importStatus === 'importFailure' ) {
-				throw new RemoteSiteError( __( 'The preview site could not be built from the archive.' ) );
+				throw new ImportFailedError(
+					__( 'The preview site could not be built from the archive.' )
+				);
 			}
 		}
 		await new Promise( ( resolve ) => setTimeout( resolve, IMPORT_POLL_INTERVAL_MS ) );
@@ -136,6 +145,8 @@ export async function listPreviews( token: string ): Promise< PreviewSite[] > {
 						expiresAt: site.expires_at === undefined ? undefined : site.expires_at * 1000,
 						liveSiteId: site.live_site_id,
 						launchUrl: site.launch_url || undefined,
+						title: site.title || undefined,
+						originId: site.origin_id || undefined,
 					},
 			  ]
 			: [];
@@ -173,7 +184,17 @@ export async function createPreview(
 		);
 		return response.blog_details.blogid;
 	} );
-	await waitForImport( token, siteId );
+	try {
+		await waitForImport( token, siteId );
+	} catch ( error ) {
+		// A site whose first build failed still counts toward the account's preview limit, and
+		// Studio never saved it, so the user couldn't find it to delete it. Discard it. A timeout
+		// keeps the site, since its import may still finish.
+		if ( error instanceof ImportFailedError ) {
+			await deletePreview( token, siteId ).catch( () => undefined );
+		}
+		throw error;
+	}
 	onStatus( { phase: 'finishing' } );
 	// WordPress.com creates the preview link once the site's first build is done.
 	const preview = ( await listPreviews( token ) ).find( ( item ) => item.id === siteId );

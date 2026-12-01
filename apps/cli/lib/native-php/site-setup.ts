@@ -8,11 +8,8 @@ import {
 	decodeAdminPassword,
 } from '@studio/common/lib/passwords';
 import { getSettingsWpConfigConstants } from '@studio/common/lib/wp-config-constants';
-import {
-	SQLITE_WP_CONFIG_CONSTANTS,
-	isSqliteIntegrationInstalled,
-} from 'cli/lib/database/sqlite-integration';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
+import { isSqliteIntegrationInstalled } from 'cli/lib/sqlite-integration';
 import { ensurePhpBinaryAvailable } from '../dependency-management/php-binary';
 import { runPhpCommand } from './php-process';
 import { getFullyResolvedTmpDirPath } from './tmp-dir';
@@ -24,6 +21,10 @@ const WP_CONFIG_TRANSFORMER_PATH = path.resolve(
 	'php',
 	'wp-config-transformer.php'
 );
+
+const DEFAULT_WP_CONFIG_CONSTANTS = { DB_NAME: 'wordpress' } as const;
+
+const WP_CONFIG_CONSTANTS_IF_UNDEFINED = { WP_DEVELOPMENT_MODE: 'theme' } as const;
 
 type Logger = ( ...args: Parameters< typeof console.log > ) => void;
 
@@ -40,56 +41,47 @@ export async function ensureWpConfig(
 	signal?: AbortSignal,
 	config?: EnsureWpConfigOptions
 ): Promise< void > {
-	const shouldSetDefaultDatabaseName =
-		config?.forceDefaultDatabaseName ?? isSqliteIntegrationInstalled( siteFolder );
-	await defineWpConfigConstants(
-		siteFolder,
-		phpVersion,
-		{
-			...( shouldSetDefaultDatabaseName ? SQLITE_WP_CONFIG_CONSTANTS : {} ),
-			...getSettingsWpConfigConstants( config ?? {} ),
-		},
-		signal
-	);
-}
-
-/**
- * Defines constants in the site's wp-config.php, creating it from wp-config-sample.php
- * when it doesn't exist yet.
- */
-export async function defineWpConfigConstants(
-	siteFolder: string,
-	phpVersion: SupportedPHPVersion,
-	constants: Record< string, unknown >,
-	signal?: AbortSignal
-): Promise< void > {
 	const wpConfigPath = path.join( siteFolder, 'wp-config.php' );
 	const wpConfigSamplePath = path.join( siteFolder, 'wp-config-sample.php' );
-	const defineConstantsScript = `
+	const ensureWpConfigScript = `
 $transformer_path = $argv[1] ?? '';
 $wp_config_path = $argv[2] ?? '';
 $constants = json_decode( $argv[3] ?? '', true );
+$constants_if_undefined = json_decode( $argv[4] ?? '{}', true );
 
 require_once $transformer_path;
 
 $transformer = WP_Config_Transformer::from_file( $wp_config_path );
 $transformer->define_constants( $constants );
+foreach ( $constants_if_undefined as $name => $value ) {
+	if ( ! $transformer->constant_exists( $name ) ) {
+		$transformer->define_constant( $name, $value );
+	}
+}
 $transformer->to_file( $wp_config_path );
 `;
 
 	if ( ! fs.existsSync( wpConfigPath ) && fs.existsSync( wpConfigSamplePath ) ) {
 		await fs.promises.copyFile( wpConfigSamplePath, wpConfigPath );
 	}
+
+	const shouldSetDefaultDatabaseName =
+		config?.forceDefaultDatabaseName ?? ( await isSqliteIntegrationInstalled( siteFolder ) );
+	const constants = {
+		...( shouldSetDefaultDatabaseName ? DEFAULT_WP_CONFIG_CONSTANTS : {} ),
+		...getSettingsWpConfigConstants( config ?? {} ),
+	};
 	await ensurePhpBinaryAvailable( phpVersion );
 
 	try {
 		await runPhpCommand(
 			[
 				'-r',
-				defineConstantsScript,
+				ensureWpConfigScript,
 				WP_CONFIG_TRANSFORMER_PATH,
 				wpConfigPath,
 				JSON.stringify( constants ),
+				JSON.stringify( WP_CONFIG_CONSTANTS_IF_UNDEFINED ),
 			],
 			{ phpVersion, signal }
 		);
@@ -100,39 +92,6 @@ $transformer->to_file( $wp_config_path );
 			}`
 		);
 	}
-}
-
-/**
- * Reads constants from the site's wp-config.php. A constant that isn't defined with a string
- * or number literal (e.g. read from an environment variable) comes back as null.
- */
-export async function readWpConfigConstants< Name extends string >(
-	siteFolder: string,
-	phpVersion: SupportedPHPVersion,
-	names: readonly Name[]
-): Promise< Record< Name, string | number | null > > {
-	const readConstantsScript = `
-require_once $argv[1];
-
-$transformer = WP_Config_Transformer::from_file( $argv[2] );
-$values = array();
-foreach ( json_decode( $argv[3], true ) as $name ) {
-	$values[ $name ] = $transformer->get_constant_value( $name );
-}
-echo json_encode( $values );
-`;
-	await ensurePhpBinaryAvailable( phpVersion );
-	const { stdout } = await runPhpCommand(
-		[
-			'-r',
-			readConstantsScript,
-			WP_CONFIG_TRANSFORMER_PATH,
-			path.join( siteFolder, 'wp-config.php' ),
-			JSON.stringify( names ),
-		],
-		{ phpVersion, mode: 'capture' }
-	);
-	return JSON.parse( stdout );
 }
 
 function getSiteUrlPrependContent( siteUrl: string, originalAutoPrependFile?: string ): string {

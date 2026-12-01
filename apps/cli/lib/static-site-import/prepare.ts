@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { readConfig } from '@studio/common/lib/config/store';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
-import { readCliConfig } from 'cli/lib/cli-config/core';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import {
 	captureCompareCommand,
@@ -10,8 +10,8 @@ import {
 	liberateWebsite,
 	type PartialCaptureReport,
 } from 'cli/lib/data-liberation-client';
-import { isSqliteIntegrationAvailable } from 'cli/lib/database/sqlite-integration';
 import { resolveStaticSiteImporterPlugin } from 'cli/lib/import-runtime';
+import { isSqliteIntegrationAvailable } from 'cli/lib/sqlite-integration';
 import {
 	STATIC_SITE_IMPORT_PROGRESS_INTERVAL_MS,
 	stagedUrlImport,
@@ -110,7 +110,7 @@ export async function prepareSourceImport(
 	}
 	let liberated: Awaited< ReturnType< typeof liberateWebsite > > | undefined;
 	if ( sourceUrl ) {
-		if ( ! isSqliteIntegrationAvailable() ) {
+		if ( ! ( await isSqliteIntegrationAvailable() ) ) {
 			throw new LoggerError(
 				__(
 					'Cannot set up WordPress. Bundled SQLite integration files not found. Please reinstall Studio.'
@@ -172,9 +172,7 @@ export async function completeSourceImport(
 			.rm( prepared.liberationOutputDir, { recursive: true, force: true } )
 			.catch( () => {} );
 	} else if ( prepared.compareCommand ) {
-		const site = ( await readCliConfig() ).sites.find(
-			( candidate ) => candidate.path === sitePath
-		);
+		const site = ( await readConfig() ).sites.find( ( candidate ) => candidate.path === sitePath );
 		if ( site ) {
 			console.log(
 				sprintf(

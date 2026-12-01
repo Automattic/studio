@@ -1,3 +1,4 @@
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import {
 	getMarkdownTheme,
 	ToolExecutionComponent,
@@ -34,7 +35,8 @@ import {
 } from '@studio/agent/protocol/errors';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
 import { randomThinkingMessage } from '@studio/agent/protocol/thinking-messages';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import { readConfig } from '@studio/common/lib/config/store';
 import {
 	fetchStudioAssistantQuota,
 	formatOutOfCreditsNotice,
@@ -63,13 +65,13 @@ import { getToolRenderDefinition } from 'cli/ai/tool-render-definitions';
 import { formatToolOutputLines } from 'cli/ai/tool-result-renderers';
 import { getWpComSites } from 'cli/lib/api';
 import { openBrowser } from 'cli/lib/browser';
-import { readCliConfig, type SiteData } from 'cli/lib/cli-config/core';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSitesRunningStatus, isSiteRunning } from 'cli/lib/site-utils';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const SITE_PICKER_TAB_LOCAL = 'local' as const;
 const SITE_PICKER_TAB_REMOTE = 'remote' as const;
@@ -253,7 +255,8 @@ export class AiChatUI implements AiOutputAdapter {
 	private loader: Loader;
 	private messages: Container;
 	private queuedContainer: Container;
-	private queuedPrompts: string[] = [];
+	private queuedPrompts: Array< { prompt: string; reply?: ReplyReference } > = [];
+	private reply: ReplyReference | undefined;
 	private currentResponseText = '';
 	private currentMarkdown: Markdown | null = null;
 	private submitResolve: ( ( text: string ) => void ) | null = null;
@@ -269,7 +272,7 @@ export class AiChatUI implements AiOutputAdapter {
 	private toolOutputExpanded = false;
 	private hasExpandableOutput = false;
 	private _inAgentTurn = false;
-	private _activeSiteData: SiteData | null = null;
+	private _activeSiteData: ConfigSite | null = null;
 	private siteSelectedCallback: ( ( site: SiteInfo ) => void ) | null = null;
 	private replayMode = false;
 	private replayTimestampMs: number | null = null;
@@ -303,7 +306,7 @@ export class AiChatUI implements AiOutputAdapter {
 	private sitePickerVisible = false;
 	private sitePickerContainer: Container | null = null;
 	private sitePickerItems: SiteInfo[] = [];
-	private sitePickerSiteData: SiteData[] = [];
+	private sitePickerSiteData: ConfigSite[] = [];
 	private sitePickerSelectList: SelectList | null = null;
 	private sitePickerItemMap: Map< string, SiteInfo > = new Map();
 	private sitePickerTab: SitePickerTab = SITE_PICKER_TAB_LOCAL;
@@ -458,7 +461,8 @@ export class AiChatUI implements AiOutputAdapter {
 			// No waiter → we're mid-turn. Stage the prompt so it fires after
 			// the current run ends; `waitForInput` drains the head.
 			if ( this._inAgentTurn ) {
-				this.queuedPrompts.push( trimmed );
+				this.queuedPrompts.push( { prompt: trimmed, reply: this.reply } );
+				this.reply = undefined;
 				this.editor.setText( '' );
 				this.renderQueuedContainer();
 			}
@@ -613,8 +617,8 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	private async openSitePicker(): Promise< void > {
-		const config = await readCliConfig();
-		const sites: SiteData[] = config.sites ?? [];
+		const config = await readConfig();
+		const { sites } = config;
 		if ( sites.length === 0 ) {
 			this.messages.addChild(
 				new Text( theme.fg( 'muted', '  ' + __( 'No sites found. Create one first.' ) ), 1, 0 )
@@ -839,7 +843,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	private async findSiteFromAppdata( nameOrPath: string ): Promise< SiteInfo | null > {
-		const config = await readCliConfig();
+		const config = await readConfig();
 		const site = config.sites.find(
 			( s ) => s.name.toLowerCase() === nameOrPath.toLowerCase() || s.path === nameOrPath
 		);
@@ -981,8 +985,8 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! this._activeSite && ! this._activeSiteData ) {
 			return false;
 		}
-		// Re-read appdata to get the current site state (port/domain may have changed)
-		const config = await readCliConfig();
+		// Re-read the config to get the current site state (port/domain may have changed)
+		const config = await readConfig();
 		const activeSiteName = this._activeSite?.name ?? this._activeSiteData?.name;
 		const freshSiteData = config.sites?.find( ( site ) => site.name === activeSiteName );
 		const siteData = freshSiteData ?? this._activeSiteData;
@@ -1266,13 +1270,43 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.stop();
 	}
 
+	get hasQueuedPrompts(): boolean {
+		return this.queuedPrompts.length > 0;
+	}
+	async chooseBranch(
+		options: Array< { label: string; description: string } >
+	): Promise< string | undefined > {
+		const question = __( 'Branch from a completed turn' );
+		const answers = await this.askUser( [ { question, options } ] );
+		if ( ! this._inAgentTurn ) this.hideLoader();
+		return answers[ question ];
+	}
+	setReply( reply: ReplyReference | undefined ): void {
+		this.reply = reply;
+		this.renderQueuedContainer();
+	}
+	consumeReply(): ReplyReference | undefined {
+		const reply = this.reply;
+		this.setReply( undefined );
+		return reply;
+	}
+	async chooseReply(
+		question: string,
+		options: Array< { label: string; description: string } >
+	): Promise< string | undefined > {
+		const answers = await this.askUser( [ { question, options } ] );
+		if ( ! this._inAgentTurn ) this.hideLoader();
+		return answers[ question ];
+	}
+
 	waitForInput(): Promise< string > {
 		this.hideLoader();
 		this.showEditor();
 		if ( this.queuedPrompts.length > 0 ) {
 			const next = this.queuedPrompts.shift()!;
+			this.reply = next.reply;
 			this.renderQueuedContainer();
-			return Promise.resolve( next );
+			return Promise.resolve( next.prompt );
 		}
 		return new Promise( ( resolve ) => {
 			this.submitResolve = resolve;
@@ -1297,8 +1331,16 @@ export class AiChatUI implements AiOutputAdapter {
 
 	private renderQueuedContainer(): void {
 		this.queuedContainer.clear();
+		if ( this.reply )
+			this.queuedContainer.addChild(
+				new Text(
+					theme.fg( 'muted', `↩ ${ getMessagePreview( this.reply.excerpt ).slice( 0, 150 ) }` ),
+					0,
+					0
+				)
+			);
 		for ( const prompt of this.queuedPrompts ) {
-			this.queuedContainer.addChild( new Text( '\n' + formatQueuedPrompt( prompt ), 0, 0 ) );
+			this.queuedContainer.addChild( new Text( '\n' + formatQueuedPrompt( prompt.prompt ), 0, 0 ) );
 		}
 		this.updateHints();
 		this.tui.requestRender();

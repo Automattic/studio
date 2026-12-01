@@ -4,11 +4,11 @@ import { generateBackupFilename } from '@studio/common/lib/generate-backup-filen
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { __, sprintf } from '@wordpress/i18n';
 import { move } from 'fs-extra';
-import { getSiteDatabase } from 'cli/lib/database';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import { replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
 import { summarizeWpCliStderr } from 'cli/lib/wp-cli-stderr';
 import { LoggerError } from 'cli/logger';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 async function createDatabaseExportError(
 	message: string,
@@ -23,13 +23,13 @@ async function createDatabaseExportError(
 }
 
 export async function exportDatabaseToFile(
-	site: SiteData,
+	site: ConfigSite,
 	finalDestination: string
 ): Promise< void > {
 	const tempFileName = `${ generateBackupFilename( 'db-export' ) }.sql`;
 
 	// Exports don't start the site, so the start-time collation fix may not have run yet.
-	await ( await getSiteDatabase( site ) ).repair();
+	await replaceMysql8OnlyCollations( site.path );
 
 	// Execute the command to export directly to a temp file in the site directory (cwd).
 	await using command = await runWpCliCommand(
@@ -54,10 +54,10 @@ export async function exportDatabaseToFile(
 }
 
 export async function exportDatabaseToMultipleFiles(
-	site: SiteData,
+	site: ConfigSite,
 	finalDestinationDir: string
 ): Promise< string[] > {
-	await ( await getSiteDatabase( site ) ).repair();
+	await replaceMysql8OnlyCollations( site.path );
 
 	await using command = await runWpCliCommand(
 		site,

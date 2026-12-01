@@ -7,6 +7,7 @@ import {
 	supportedEditorConfig,
 } from '@studio/common/lib/user-settings/editor';
 import { terminalConfig } from '@studio/common/lib/user-settings/terminal';
+import { CodeIcon, DatabaseIcon, ExternalLinkIcon, TerminalIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -14,8 +15,8 @@ import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { AppIcon } from '@/features/sites/app-icon';
+import { WordPressMark } from '@/features/sites/app-icon/wordpress-mark';
 import { DATABASE_HOME_PATH } from '@/features/sites/site-preview/address-bar';
-import { CodeIcon, DatabaseIcon, ExternalLinkIcon, TerminalIcon, WordPressIcon } from '@/lib/icons';
 import { getFileManager } from './get-file-manager';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
@@ -86,13 +87,8 @@ export function useOpenInDestinations(
 	};
 
 	const openSiteUrl = async ( path: string, options?: { autoLogin: boolean } ) => {
-		// A failed start reports itself. Studio on the web starts the site in
-		// openSiteUrl, which must open its tab before anything is awaited.
-		if (
-			connector.capabilities.nativeSites &&
-			! site.running &&
-			! ( await startSite.mutateAsync( site.id ).catch( () => false ) )
-		) {
+		// A failed start reports itself.
+		if ( ! site.running && ! ( await startSite.mutateAsync( site.id ).catch( () => false ) ) ) {
 			return;
 		}
 		if ( options ) {
@@ -120,7 +116,7 @@ export function useOpenInDestinations(
 					return openSiteUrl( '/', { autoLogin: false } );
 				} ),
 		},
-		connector.capabilities.nativeSites && {
+		connector.capabilities.localMachine && {
 			id: 'files',
 			label: fileManager.label,
 			logo: fileManager.logo,
@@ -131,7 +127,7 @@ export function useOpenInDestinations(
 					return connector.openSiteFolder( site.id );
 				} ),
 		},
-		connector.capabilities.nativeSites &&
+		connector.capabilities.localMachine &&
 			!! editor && {
 				id: 'editor',
 				label: editorLabel,
@@ -139,7 +135,7 @@ export function useOpenInDestinations(
 				disabled: false,
 				open: () => open( 'editor', editorLabel, () => connector.openSiteInEditor( site.id ) ),
 			},
-		connector.capabilities.nativeSites && {
+		connector.capabilities.localMachine && {
 			id: 'terminal',
 			label: terminalLabel,
 			logo: (
@@ -153,16 +149,16 @@ export function useOpenInDestinations(
 		},
 		{
 			id: 'wp-admin',
-			label: __( 'WordPress admin' ),
-			logo: <WordPressIcon />,
+			label: __( 'Admin' ),
+			logo: <WordPressMark />,
 			disabled: false,
 			open: () =>
-				open( 'wp-admin', __( 'WordPress admin' ), () => {
+				open( 'wp-admin', __( 'Admin' ), () => {
 					void connector.trackEvent( TRACKS_EVENTS.SITE_OPEN_WP_ADMIN, { browser: 'external' } );
 					return openSiteUrl( '/wp-admin/' );
 				} ),
 		},
-		connector.capabilities.nativeSites && {
+		{
 			id: 'phpmyadmin',
 			label: __( 'phpMyAdmin' ),
 			logo: <AppIcon app="phpmyadmin" fallback={ <DatabaseIcon /> } />,

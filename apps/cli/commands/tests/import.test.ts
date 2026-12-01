@@ -11,15 +11,15 @@ import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-a
 import { vi } from 'vitest';
 import { getSiteByFolder, updateSitePhpVersion } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
-import { ensureSiteDatabaseReady } from 'cli/lib/database';
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getImporter } from 'cli/lib/import-export/import/import-manager';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import { runCommand } from '../import';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { ImporterResult } from 'cli/lib/import-export/import/importers/importer';
 
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
@@ -28,9 +28,8 @@ vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSitePhpVersion: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client' );
-vi.mock( 'cli/lib/database', () => ( {
-	assertDatabaseCanBeTransferred: vi.fn(),
-	ensureSiteDatabaseReady: vi.fn(),
+vi.mock( 'cli/lib/sqlite-integration', () => ( {
+	keepSqliteIntegrationUpdated: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/wordpress-server-manager', () => ( {
 	isServerRunning: vi.fn(),
@@ -58,7 +57,7 @@ vi.mock( 'cli/lib/site-operations', () => ( {
 describe( 'CLI: studio import', () => {
 	const testSitePath = '/test/site';
 	const testImportPath = '/tmp/backup.zip';
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: testSitePath,
@@ -101,7 +100,7 @@ describe( 'CLI: studio import', () => {
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
 		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
 		vi.mocked( stopWordPressServer ).mockResolvedValue( undefined );
-		vi.mocked( ensureSiteDatabaseReady ).mockResolvedValue( undefined );
+		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
 		vi.mocked( isWordPressDirectory ).mockReturnValue( true );
 		vi.mocked( getServerFilesPath ).mockReturnValue( '/server-files' );
 		vi.mocked( recursiveCopyDirectory ).mockResolvedValue( undefined );
@@ -212,7 +211,7 @@ describe( 'CLI: studio import', () => {
 				throw new Error( 'import failed' );
 			} ) as never
 		);
-		vi.mocked( ensureSiteDatabaseReady ).mockRejectedValue( new Error( 'restart failed' ) );
+		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'restart failed' ) );
 
 		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow( 'import failed' );
 		expect( stopWordPressServer ).toHaveBeenCalledWith( testSite.id );
@@ -229,11 +228,26 @@ describe( 'CLI: studio import', () => {
 				);
 			} ) as never
 		);
-		vi.mocked( ensureSiteDatabaseReady ).mockRejectedValue( new Error( 'restart failed' ) );
+		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'restart failed' ) );
 
 		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow(
 			'Failed to extract backup: unexpected end of file'
 		);
+	} );
+
+	it( 'completes the import with a warning when the site fails to start afterwards', async () => {
+		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'start timed out' ) );
+		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
+
+		await runCommand( testSitePath, testImportPath, true );
+
+		expect( reportWarningSpy ).toHaveBeenCalledWith(
+			'Site imported, but the WordPress server failed to start: start timed out'
+		);
+		expect( reportSyncActivity ).toHaveBeenLastCalledWith( testSite.id, {
+			kind: 'success',
+			direction: 'import',
+		} );
 	} );
 
 	it( 'records a success Tracks event with the importer type', async () => {
@@ -316,7 +330,7 @@ describe( 'CLI: studio import', () => {
 				throw new LoggerError( 'Database import failed: x', undefined, 'database_import' );
 			} ) as never
 		);
-		vi.mocked( ensureSiteDatabaseReady ).mockRejectedValue( new Error( 'restart failed' ) );
+		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'restart failed' ) );
 
 		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow(
 			'Database import failed'

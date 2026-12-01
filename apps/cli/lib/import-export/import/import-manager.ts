@@ -7,8 +7,7 @@ import {
 	ValidatorEvents,
 } from '@studio/common/lib/import-export-events';
 import { __, sprintf } from '@wordpress/i18n';
-import { SiteData } from 'cli/lib/cli-config/core';
-import { getSiteDatabase } from 'cli/lib/database';
+import { resetSqliteJournalModeToRollback } from 'cli/lib/sqlite-journal-mode';
 import { LoggerError } from 'cli/logger';
 import { ImportExportEventEmitter } from '../events';
 import { BackupHandlerFactory } from './handlers/backup-handler-factory';
@@ -30,6 +29,7 @@ import { SqlValidator } from './validators/sql-validator';
 import { Validator } from './validators/validator';
 import { WpressValidator } from './validators/wpress-validator';
 import { XmlValidator } from './validators/xml-validator';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 interface ImporterOption {
 	validator: Validator;
@@ -85,7 +85,7 @@ class BackupImporter extends ImportExportEventEmitter implements Importer {
 		super();
 	}
 
-	async import( site: SiteData ): Promise< ImporterResult > {
+	async import( site: ConfigSite ): Promise< ImporterResult > {
 		const backupHandler = BackupHandlerFactory.create( this.backupFile );
 		if ( ! backupHandler ) {
 			throw new LoggerError(
@@ -141,7 +141,7 @@ class BackupImporter extends ImportExportEventEmitter implements Importer {
 			// server: the single point every importer and both `import` and `pull`
 			// funnel through. Site start does the same conversion, but doing it here
 			// keeps the imported database ready for whoever opens it first.
-			await ( await getSiteDatabase( site ) ).prepareForSharing();
+			await resetSqliteJournalModeToRollback( site.path );
 
 			return result;
 		} finally {

@@ -1,4 +1,5 @@
 import { isGzipFile } from '@studio/common/lib/archive-format';
+import { isSafeArchivePath } from '../backup-paths';
 import { BackupArchiveInfo } from '../types';
 import { BackupHandlerSql } from './backup-handler-sql';
 import { BackupHandlerTarGz } from './backup-handler-tar-gz';
@@ -18,7 +19,10 @@ const EXCLUDED_FILES_PATTERNS = [
 ];
 
 export function isFileAllowed( filePath: string ) {
-	return EXCLUDED_FILES_PATTERNS.every( ( pattern ) => ! pattern.test( filePath ) );
+	return (
+		isSafeArchivePath( filePath ) &&
+		EXCLUDED_FILES_PATTERNS.every( ( pattern ) => ! pattern.test( filePath ) )
+	);
 }
 
 export class BackupHandlerFactory {

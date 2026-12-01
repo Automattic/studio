@@ -22,6 +22,7 @@ import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { summarizeWpCliStderr } from 'cli/lib/wp-cli-stderr';
 import { LoggerError } from 'cli/logger';
 import { ImportExportEventEmitter } from '../../events';
+import { isSafeArchivePath } from '../backup-paths';
 import { BackupContents, MetaFileData } from '../types';
 import { updateSiteUrl } from '../update-site-url';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -60,6 +61,24 @@ export async function ensureDir( dir: string ): Promise< void > {
 		}
 		await fs.promises.mkdir( dir, { recursive: true } );
 	}
+}
+
+async function hasSymlinkBelowRoot( destination: string, root: string ): Promise< boolean > {
+	for ( let entry = destination; entry !== root; entry = path.dirname( entry ) ) {
+		try {
+			if ( ( await fs.promises.lstat( entry ) ).isSymbolicLink() ) {
+				return true;
+			}
+		} catch ( error ) {
+			if (
+				! isErrnoException( error ) ||
+				( error.code !== 'ENOENT' && error.code !== 'ENOTDIR' )
+			) {
+				throw error;
+			}
+		}
+	}
+	return false;
 }
 
 abstract class BaseImporter extends ImportExportEventEmitter implements Importer {
@@ -304,9 +323,11 @@ abstract class BaseBackupImporter extends BaseImporter {
 
 	protected async importWpContent( site: ConfigSite ): Promise< void > {
 		this.emit( ImportEvents.IMPORT_WP_CONTENT_START );
-		const extractionDirectory = this.backup.extractionDirectory;
-		const wpContentSourceDir = this.backup.wpContentDirectory;
-		const wpContentDestDir = path.join( site.path, 'wp-content' );
+		const wpContentSourceDir = path.join(
+			this.backup.extractionDirectory,
+			this.backup.wpContentDirectory
+		);
+		const wpContentDestDir = path.resolve( site.path, 'wp-content' );
 
 		const filesByType = this.categorizeWpContentFiles( this.backup.wpContentFiles );
 		let processedItems = 0;
@@ -314,9 +335,18 @@ abstract class BaseBackupImporter extends BaseImporter {
 
 		for ( const [ type, files ] of Object.entries( filesByType ) ) {
 			for ( const file of files ) {
+				const relativePath = path.relative( wpContentSourceDir, file );
+				if ( ! relativePath ) {
+					continue;
+				}
+				if ( ! isSafeArchivePath( relativePath ) ) {
+					console.warn( 'Skipped a backup entry outside wp-content.' );
+					continue;
+				}
+
 				try {
 					const stats = await fs.promises.lstat( file );
-					if ( stats.isDirectory() ) {
+					if ( ! stats.isFile() ) {
 						continue;
 					}
 				} catch {
@@ -328,12 +358,11 @@ abstract class BaseBackupImporter extends BaseImporter {
 					continue;
 				}
 
-				const relativePath = path.relative(
-					path.join( extractionDirectory, wpContentSourceDir ),
-					file
-				);
-
 				const destPath = path.join( wpContentDestDir, relativePath );
+				if ( await hasSymlinkBelowRoot( destPath, wpContentDestDir ) ) {
+					console.warn( 'Skipped a backup entry with a symbolic link in its destination.' );
+					continue;
+				}
 				await ensureDir( path.dirname( destPath ) );
 				await fs.promises.copyFile( file, destPath );
 

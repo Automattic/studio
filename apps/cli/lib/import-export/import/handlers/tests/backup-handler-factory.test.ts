@@ -2,13 +2,32 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
+import { create as createTar } from 'tar';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { BackupHandlerFactory } from '../backup-handler-factory';
+import { BackupHandlerFactory, isFileAllowed } from '../backup-handler-factory';
 import { BackupHandlerSql } from '../backup-handler-sql';
 import { BackupHandlerTarGz } from '../backup-handler-tar-gz';
 import { BackupHandlerWpress } from '../backup-handler-wpress';
 import { BackupHandlerXml } from '../backup-handler-xml';
 import { BackupHandlerZip } from '../backup-handler-zip';
+
+describe( 'archive entry names', () => {
+	it.each( [
+		'',
+		'..',
+		'uploads/../image.jpg',
+		'uploads\\..\\image.jpg',
+		'/image.jpg',
+		'C:image.jpg',
+	] )( 'rejects an unsafe archive entry name: %j', ( file ) =>
+		expect( isFileAllowed( file ) ).toBe( false )
+	);
+
+	it.each( [ 'uploads/image.jpg', './uploads/image.jpg', 'uploads/..cover.jpg', 'uploads/' ] )(
+		'accepts a relative archive entry name: %j',
+		( file ) => expect( isFileAllowed( file ) ).toBe( true )
+	);
+} );
 
 describe( 'BackupHandlerFactory', () => {
 	let temporaryDirectory: string;
@@ -60,6 +79,60 @@ describe( 'BackupHandlerFactory', () => {
 		const filePath = writeFixture( 'backup.tgz', Buffer.from( [ 0x1f, 0x8b, 0x08, 0x00 ] ) );
 		const handler = BackupHandlerFactory.create( { path: filePath, type: 'application/gzip' } );
 		expect( handler ).toBeInstanceOf( BackupHandlerTarGz );
+	} );
+
+	it( 'lists and extracts regular files while skipping tar links', async () => {
+		const fixturePath = writeFixture( 'file.txt', Buffer.from( 'sample content' ) );
+		await fs.promises.link( fixturePath, path.join( temporaryDirectory, 'linked.txt' ) );
+		const archivePath = path.join( temporaryDirectory, 'files.tgz' );
+		const extractPath = path.join( temporaryDirectory, 'extract' );
+		await fs.promises.mkdir( extractPath );
+		await createTar( { cwd: temporaryDirectory, file: archivePath, gzip: true }, [
+			'file.txt',
+			'linked.txt',
+		] );
+
+		const backup = { path: archivePath, type: 'application/gzip' };
+		const handler = new BackupHandlerTarGz();
+		await expect( handler.listFiles( backup ) ).resolves.toEqual( [ 'file.txt' ] );
+		await handler.extractFiles( backup, extractPath );
+		await expect(
+			fs.promises.readFile( path.join( extractPath, 'file.txt' ), 'utf8' )
+		).resolves.toBe( 'sample content' );
+		await expect(
+			fs.promises.lstat( path.join( extractPath, 'linked.txt' ) )
+		).rejects.toMatchObject( { code: 'ENOENT' } );
+	} );
+
+	it( 'imports tar entries that start with a slash', async () => {
+		writeFixture( 'rooted.txt', Buffer.from( 'rooted content' ) );
+		writeFixture( 'escape.txt', Buffer.from( 'escape content' ) );
+		const archivePath = path.join( temporaryDirectory, 'rooted.tar' );
+		const extractPath = path.join( temporaryDirectory, 'extract-rooted' );
+		await fs.promises.mkdir( extractPath );
+		await createTar(
+			{
+				cwd: temporaryDirectory,
+				file: archivePath,
+				onWriteEntry: ( entry ) => {
+					entry.path =
+						entry.path === 'rooted.txt' ? '/uploads/rooted.txt' : '/uploads/../../escape.txt';
+				},
+			},
+			[ 'rooted.txt', 'escape.txt' ]
+		);
+
+		const backup = { path: archivePath, type: 'application/x-tar' };
+		const handler = new BackupHandlerTarGz();
+		await expect( handler.listFiles( backup ) ).resolves.toEqual( [ 'uploads/rooted.txt' ] );
+		await handler.extractFiles( backup, extractPath );
+		await expect(
+			fs.promises.readFile( path.join( extractPath, 'uploads', 'rooted.txt' ), 'utf8' )
+		).resolves.toBe( 'rooted content' );
+		await expect( fs.promises.readdir( extractPath ) ).resolves.toEqual( [ 'uploads' ] );
+		await expect( fs.promises.readdir( path.join( extractPath, 'uploads' ) ) ).resolves.toEqual( [
+			'rooted.txt',
+		] );
 	} );
 
 	it( 'creates a BackupHandlerTarGz for a gzipped archive with a misleading extension', () => {

@@ -7,19 +7,30 @@ import { ImportExportEventEmitter } from '../../events';
 import { BackupArchiveInfo } from '../types';
 import { BackupHandler, isFileAllowed } from './backup-handler-factory';
 
+// Some tools write entries with a leading slash. tar.extract removes it too.
+function getRelativeEntryPath( entryPath: string ): string {
+	return entryPath.replace( /^\/+/, '' );
+}
+
+function isAllowedTarEntry( entry: fs.Stats | tar.ReadEntry ): boolean {
+	return (
+		entry instanceof tar.ReadEntry &&
+		( entry.type === 'File' ||
+			entry.type === 'OldFile' ||
+			entry.type === 'ContiguousFile' ||
+			entry.type === 'Directory' ) &&
+		isFileAllowed( getRelativeEntryPath( entry.path ) )
+	);
+}
+
 export class BackupHandlerTarGz extends ImportExportEventEmitter implements BackupHandler {
 	async listFiles( backup: BackupArchiveInfo ): Promise< string[] > {
 		const filesSet = new Set< string >();
 		await tar.t( {
 			file: backup.path,
+			filter: ( _path, entry ) => isAllowedTarEntry( entry ),
 			onReadEntry: ( entry ) => {
-				if ( isFileAllowed( entry.path ) ) {
-					let path = entry.path;
-					if ( entry.path.startsWith( '/' ) ) {
-						path = path.slice( 1 );
-					}
-					filesSet.add( path );
-				}
+				filesSet.add( getRelativeEntryPath( entry.path ) );
 			},
 		} );
 		return Array.from( filesSet );
@@ -74,19 +85,18 @@ export class BackupHandlerTarGz extends ImportExportEventEmitter implements Back
 				.pipe(
 					tar.extract( {
 						cwd: extractionDirectory,
+						filter: ( _path, entry ) => isAllowedTarEntry( entry ),
 						onwarn: ( _code, message ) => {
 							this.emit( ImportEvents.BACKUP_EXTRACT_WARNING, message );
 						},
 						onReadEntry: ( entry ) => {
-							if ( isFileAllowed( entry.path ) ) {
-								currentFile = entry.path;
-								processedFiles++;
-								this.emit( ImportEvents.BACKUP_EXTRACT_FILE_START, {
-									currentFile,
-									processedFiles,
-									totalFiles,
-								} );
-							}
+							currentFile = getRelativeEntryPath( entry.path );
+							processedFiles++;
+							this.emit( ImportEvents.BACKUP_EXTRACT_FILE_START, {
+								currentFile,
+								processedFiles,
+								totalFiles,
+							} );
 						},
 					} )
 				)

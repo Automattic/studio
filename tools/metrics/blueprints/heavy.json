@@ -1,56 +1,11 @@
 {
 	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
-	"plugins": [
-		"blaze-ads",
-		"gravatar-enhanced",
-		"woocommerce",
-		"woocommerce-payments",
-		"woocommerce-services"
-	],
 	"steps": [
 		{
-			"step": "installTheme",
-			"themeData": {
-				"resource": "wordpress.org/themes",
-				"slug": "purple"
-			},
-			"options": {
-				"activate": true
-			}
-		},
-		{
 			"step": "installPlugin",
 			"pluginData": {
 				"resource": "wordpress.org/plugins",
-				"slug": "akismet"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
-				"slug": "crowdsignal-forms"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
-				"slug": "polldaddy"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
-				"slug": "facebook-for-woocommerce"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
-				"slug": "google-listings-and-ads"
+				"slug": "woocommerce"
 			}
 		},
 		{
@@ -64,13 +19,6 @@
 			"step": "installPlugin",
 			"pluginData": {
 				"resource": "wordpress.org/plugins",
-				"slug": "layout-grid"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
 				"slug": "mailpoet"
 			}
 		},
@@ -78,21 +26,7 @@
 			"step": "installPlugin",
 			"pluginData": {
 				"resource": "wordpress.org/plugins",
-				"slug": "page-optimize"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
-				"slug": "pinterest-for-woocommerce"
-			}
-		},
-		{
-			"step": "installPlugin",
-			"pluginData": {
-				"resource": "wordpress.org/plugins",
-				"slug": "taxjar-simplified-taxes-for-woocommerce"
+				"slug": "google-listings-and-ads"
 			}
 		}
 	]

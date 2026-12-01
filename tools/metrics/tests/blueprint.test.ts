@@ -8,10 +8,10 @@ import { test } from '@playwright/test';
 import { findLatestBuild, parseElectronApp } from 'electron-playwright-helpers';
 
 const COMMAND_TIMEOUT_MS = 10 * 60_000;
-const TEST_TIMEOUT_MS = 30 * 60_000;
+const TEST_TIMEOUT_MS = 15 * 60_000;
 
-// The plugins of the Library's "Quick Start" and "Commerce" Blueprints, kept in the repository
-// so that the metrics follow Studio and not the edits to the Library.
+// Two small plugins, and four of the largest ones the Library's Blueprints install. Kept short:
+// the metrics job runs each of them six times.
 const BLUEPRINTS = { Light: 'light.json', Heavy: 'heavy.json' };
 
 /**
@@ -93,24 +93,30 @@ test.describe( 'Blueprint Metrics', () => {
 		test.setTimeout( TEST_TIMEOUT_MS );
 		const results: Record< string, number > = {};
 
-		for ( const [ weight, file ] of Object.entries( BLUEPRINTS ) ) {
-			const blueprint = path.resolve( __dirname, '../blueprints', file );
-			// Each Blueprint gets a Studio that has installed none of its plugins before.
-			const studio = new Studio();
-			try {
-				await test.step( `${ weight }: create a site without a Blueprint`, async () => {
-					// Not measured: the first site also sets up what every site shares.
-					await studio.createSite( 'first-site' );
-				} );
+		// One Studio for both: the Blueprints share no plugin, so each starts with none of its own.
+		const studio = new Studio();
+		try {
+			await test.step( 'Create a site without a Blueprint', async () => {
+				// Not measured: the first site also sets up what every site shares.
+				await studio.createSite( 'first-site' );
+			} );
+			for ( const [ weight, file ] of Object.entries( BLUEPRINTS ) ) {
+				const blueprint = path.resolve( __dirname, '../blueprints', file );
 				await test.step( `${ weight }: create a site, nothing downloaded before`, async () => {
-					results[ `blueprint${ weight }Cold` ] = await studio.createSite( 'cold', blueprint );
+					results[ `blueprint${ weight }Cold` ] = await studio.createSite(
+						`${ weight }-cold`,
+						blueprint
+					);
 				} );
 				await test.step( `${ weight }: create the same site again`, async () => {
-					results[ `blueprint${ weight }Warm` ] = await studio.createSite( 'warm', blueprint );
+					results[ `blueprint${ weight }Warm` ] = await studio.createSite(
+						`${ weight }-warm`,
+						blueprint
+					);
 				} );
-			} finally {
-				await studio.remove();
 			}
+		} finally {
+			await studio.remove();
 		}
 
 		await testInfo.attach( 'results', {

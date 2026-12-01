@@ -1293,6 +1293,9 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 			recursive: true,
 		} );
 
+		// Resolves when the pull, past its download, asks whether it is being cancelled.
+		let reachCancelCheck!: () => void;
+		const cancelChecked = new Promise< void >( ( resolve ) => ( reachCancelCheck = resolve ) );
 		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
 		const reprintSpy = vi
 			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
@@ -1324,7 +1327,10 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 					};
 				}
 				if ( args[ 0 ] === 'pull-files' ) {
-					vi.spyOn( syncActivity, 'isCancellingSync' ).mockReturnValue( true );
+					vi.spyOn( syncActivity, 'isCancellingSync' ).mockImplementation( () => {
+						reachCancelCheck();
+						return true;
+					} );
 					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
 				}
 				throw new Error( `Unexpected reprint command: ${ args[ 0 ] }` );
@@ -1332,15 +1338,13 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
 		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
 
-		// The cancel exits the process, so the pull never settles.
-		void runCommand( sitePath, 'https://example.com', false, {
+		// The cancel exits the process, so the pull never settles. Waited on without a timeout: on a
+		// slow machine, getting this far takes a while.
+		runCommand( sitePath, 'https://example.com', false, {
 			only: [ 'themes' ],
 			skipDatabase: true,
-		} );
-		await vi.waitFor( () =>
-			expect( reprintSpy.mock.calls.map( ( call ) => call[ 0 ][ 0 ] ) ).toContain( 'pull-files' )
-		);
-		await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+		} ).catch( () => undefined );
+		await cancelChecked;
 
 		expect( reprintSpy.mock.calls.map( ( call ) => call[ 0 ][ 0 ] ) ).toEqual( [
 			'preflight',

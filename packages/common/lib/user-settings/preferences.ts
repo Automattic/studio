@@ -10,6 +10,16 @@ export const DEFAULT_COLOR_SCHEME: ColorScheme = 'system';
 
 export const DEFAULT_HIDE_FRONTEND_ADMIN_BAR = false;
 
+export const PREVIEW_TOOLBAR_ACTIONS = [
+	'annotate',
+	'admin-bar',
+	'device-toolbar',
+	'screenshot',
+	'developer-tools',
+] as const;
+export type PreviewToolbarAction = ( typeof PREVIEW_TOOLBAR_ACTIONS )[ number ];
+export const DEFAULT_PREVIEW_TOOLBAR: readonly PreviewToolbarAction[] = [ 'annotate' ];
+
 export const QUIT_SITES_BEHAVIORS = [ 'stop', 'stop-and-auto-start', 'leave-running' ] as const;
 export type QuitSitesBehavior = ( typeof QUIT_SITES_BEHAVIORS )[ number ];
 

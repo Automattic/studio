@@ -7,6 +7,11 @@ import { ImportExportEventEmitter } from '../../events';
 import { BackupArchiveInfo } from '../types';
 import { BackupHandler, isFileAllowed } from './backup-handler-factory';
 
+// Some tools write entries with a leading slash. tar.extract removes it too.
+function getRelativeEntryPath( entryPath: string ): string {
+	return entryPath.replace( /^\/+/, '' );
+}
+
 function isAllowedTarEntry( entry: fs.Stats | tar.ReadEntry ): boolean {
 	return (
 		entry instanceof tar.ReadEntry &&
@@ -14,7 +19,7 @@ function isAllowedTarEntry( entry: fs.Stats | tar.ReadEntry ): boolean {
 			entry.type === 'OldFile' ||
 			entry.type === 'ContiguousFile' ||
 			entry.type === 'Directory' ) &&
-		isFileAllowed( entry.path )
+		isFileAllowed( getRelativeEntryPath( entry.path ) )
 	);
 }
 
@@ -25,7 +30,7 @@ export class BackupHandlerTarGz extends ImportExportEventEmitter implements Back
 			file: backup.path,
 			filter: ( _path, entry ) => isAllowedTarEntry( entry ),
 			onReadEntry: ( entry ) => {
-				filesSet.add( entry.path );
+				filesSet.add( getRelativeEntryPath( entry.path ) );
 			},
 		} );
 		return Array.from( filesSet );
@@ -85,7 +90,7 @@ export class BackupHandlerTarGz extends ImportExportEventEmitter implements Back
 							this.emit( ImportEvents.BACKUP_EXTRACT_WARNING, message );
 						},
 						onReadEntry: ( entry ) => {
-							currentFile = entry.path;
+							currentFile = getRelativeEntryPath( entry.path );
 							processedFiles++;
 							this.emit( ImportEvents.BACKUP_EXTRACT_FILE_START, {
 								currentFile,

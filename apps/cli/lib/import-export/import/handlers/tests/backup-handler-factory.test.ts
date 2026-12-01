@@ -104,6 +104,37 @@ describe( 'BackupHandlerFactory', () => {
 		).rejects.toMatchObject( { code: 'ENOENT' } );
 	} );
 
+	it( 'imports tar entries that start with a slash', async () => {
+		writeFixture( 'rooted.txt', Buffer.from( 'rooted content' ) );
+		writeFixture( 'escape.txt', Buffer.from( 'escape content' ) );
+		const archivePath = path.join( temporaryDirectory, 'rooted.tar' );
+		const extractPath = path.join( temporaryDirectory, 'extract-rooted' );
+		await fs.promises.mkdir( extractPath );
+		await createTar(
+			{
+				cwd: temporaryDirectory,
+				file: archivePath,
+				onWriteEntry: ( entry ) => {
+					entry.path =
+						entry.path === 'rooted.txt' ? '/uploads/rooted.txt' : '/uploads/../../escape.txt';
+				},
+			},
+			[ 'rooted.txt', 'escape.txt' ]
+		);
+
+		const backup = { path: archivePath, type: 'application/x-tar' };
+		const handler = new BackupHandlerTarGz();
+		await expect( handler.listFiles( backup ) ).resolves.toEqual( [ 'uploads/rooted.txt' ] );
+		await handler.extractFiles( backup, extractPath );
+		await expect(
+			fs.promises.readFile( path.join( extractPath, 'uploads', 'rooted.txt' ), 'utf8' )
+		).resolves.toBe( 'rooted content' );
+		await expect( fs.promises.readdir( extractPath ) ).resolves.toEqual( [ 'uploads' ] );
+		await expect( fs.promises.readdir( path.join( extractPath, 'uploads' ) ) ).resolves.toEqual( [
+			'rooted.txt',
+		] );
+	} );
+
 	it( 'creates a BackupHandlerTarGz for a gzipped archive with a misleading extension', () => {
 		const filePath = writeFixture( 'backup.tar', Buffer.from( [ 0x1f, 0x8b, 0x08, 0x00 ] ) );
 		const handler = BackupHandlerFactory.create( { path: filePath, type: '' } );

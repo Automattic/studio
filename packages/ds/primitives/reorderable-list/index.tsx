@@ -69,6 +69,8 @@ function insertIdAtIndex( ids: string[], movedId: string, targetIndex: number ) 
 // scrollTop), so captured rects stay valid while auto-scroll moves the list.
 type RowRect = { top: number; height: number };
 
+const VISIBLE_ROWS = ':scope > [data-reorder-id]:not([hidden])';
+
 function clampPreviewTop( top: number, bounds?: DragPreviewBounds ) {
 	return bounds ? Math.max( bounds.top, Math.min( top, bounds.bottom - bounds.height ) ) : top;
 }
@@ -80,7 +82,7 @@ function getPreviewTranslation( drag: ActiveDrag ) {
 
 function measureRowRects( list: HTMLElement | null, scrollOffset: number ) {
 	const rects = new Map< string, RowRect >();
-	for ( const element of list?.querySelectorAll( ':scope > [data-reorder-id]' ) ?? [] ) {
+	for ( const element of list?.querySelectorAll( VISIBLE_ROWS ) ?? [] ) {
 		const { top, height } = element.getBoundingClientRect();
 		rects.set( element.getAttribute( 'data-reorder-id' )!, { top: top + scrollOffset, height } );
 	}
@@ -99,6 +101,10 @@ function findScrollParent( element: HTMLElement | null ): HTMLElement | null {
 	return null;
 }
 
+function previewAnchor( row: Element, headerSelector?: string ) {
+	return ( headerSelector && row.querySelector( headerSelector ) ) || row;
+}
+
 function prefersReducedMotion() {
 	return window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
 }
@@ -114,6 +120,8 @@ export type ReorderableItemProps = {
 export type ReorderableListProps< T > = {
 	/** Full ordered list, dragged item included. */
 	items: T[];
+	/** Keep hidden items mounted outside the draggable order. */
+	hiddenItems?: T[];
 	getItemId: ( item: T ) => string;
 	/** Renders a list item spread with `props`; also used for the floating drag preview. */
 	renderItem: ( item: T, props: ReorderableItemProps ) => ReactNode;
@@ -125,6 +133,8 @@ export type ReorderableListProps< T > = {
 	excludeSelector?: string;
 	/** Restricts dragging and keyboard reordering to this handle. */
 	handleSelector?: string;
+	/** Drag a section by its header and align its header-only preview to it. */
+	headerSelector?: string;
 	/** Places the preview outside a floating surface's positioning container. */
 	portalPreview?: boolean;
 	/** Keeps the lifted row inside the list and moves the other rows into place during the drag. */
@@ -141,6 +151,7 @@ export type ReorderableListProps< T > = {
 
 export function ReorderableList< T >( {
 	items,
+	hiddenItems,
 	getItemId,
 	renderItem,
 	onReorder,
@@ -149,6 +160,7 @@ export function ReorderableList< T >( {
 	previewClassName,
 	excludeSelector,
 	handleSelector,
+	headerSelector,
 	portalPreview = false,
 	reorderOnDrag = false,
 	disabled = false,
@@ -192,6 +204,7 @@ export function ReorderableList< T >( {
 	const orderedItems = visibleOrder
 		? visibleOrder.map( ( id ) => items[ parentIds.indexOf( id ) ] )
 		: items;
+	const renderedItems = hiddenItems ? orderedItems.concat( hiddenItems ) : orderedItems;
 	const sourceIndex = activeDrag ? itemIds.indexOf( activeDrag.id ) : -1;
 	const draggedItem = activeDrag
 		? items.find( ( item ) => getItemId( item ) === activeDrag.id )
@@ -230,9 +243,7 @@ export function ReorderableList< T >( {
 		if ( ! duration ) return;
 
 		const scrollOffset = scrollParentRef.current?.scrollTop ?? 0;
-		const rows = containerRef.current?.querySelectorAll< HTMLElement >(
-			':scope > [data-reorder-id]'
-		);
+		const rows = containerRef.current?.querySelectorAll< HTMLElement >( VISIBLE_ROWS );
 		const moves = Array.from( rows ?? [], ( row ) => {
 			const id = row.getAttribute( 'data-reorder-id' )!;
 			const previous = before.rects.get( id );
@@ -262,7 +273,7 @@ export function ReorderableList< T >( {
 		}
 		// Keyboard interaction continues from the item the user just moved.
 		const list = containerRef.current;
-		const row = [ ...( list?.querySelectorAll( ':scope > [data-reorder-id]' ) ?? [] ) ].find(
+		const row = [ ...( list?.querySelectorAll( VISIBLE_ROWS ) ?? [] ) ].find(
 			( element ) => element.getAttribute( 'data-reorder-id' ) === landingId
 		);
 		if ( row && ! row.contains( document.activeElement ) ) {
@@ -281,7 +292,7 @@ export function ReorderableList< T >( {
 			return;
 		}
 		const from = preview.getBoundingClientRect();
-		const to = row.getBoundingClientRect();
+		const to = previewAnchor( row, headerSelector ).getBoundingClientRect();
 		const top = clampPreviewTop( to.top, activeDragRef.current?.previewBounds );
 		const animation = preview.animate(
 			[
@@ -298,7 +309,7 @@ export function ReorderableList< T >( {
 		);
 		animation.onfinish = land;
 		return () => animation.cancel();
-	}, [ landingId, previewId ] );
+	}, [ headerSelector, landingId, previewId ] );
 
 	// Tear down the window drag listeners and auto-scroll if the list unmounts
 	// mid-drag.
@@ -554,6 +565,7 @@ export function ReorderableList< T >( {
 
 	const handlePointerDown = ( event: ReactPointerEvent< HTMLElement > ) => {
 		const row = ( event.target as Element ).closest( '[data-reorder-id]' );
+		const dragHandle = headerSelector ?? handleSelector;
 		if (
 			! row ||
 			row.parentElement !== event.currentTarget ||
@@ -566,7 +578,7 @@ export function ReorderableList< T >( {
 			event.ctrlKey ||
 			event.shiftKey ||
 			event.altKey ||
-			( handleSelector && ! ( event.target as Element ).closest( handleSelector ) ) ||
+			( dragHandle && ! ( event.target as Element ).closest( dragHandle ) ) ||
 			( excludeSelector && ( event.target as HTMLElement ).closest( excludeSelector ) )
 		) {
 			return;
@@ -595,7 +607,8 @@ export function ReorderableList< T >( {
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			pointerOffsetY: event.clientY - rowRect.top,
+			pointerOffsetY:
+				event.clientY - previewAnchor( row, headerSelector ).getBoundingClientRect().top,
 			previewLeft: rowRect.left,
 			previewWidth: rowRect.width,
 			previewBounds,
@@ -702,7 +715,7 @@ export function ReorderableList< T >( {
 				onKeyDown={ handleKeyDown }
 				onClickCapture={ handleClickCapture }
 			>
-				{ orderedItems.map( ( item, index ) => {
+				{ renderedItems.map( ( item, index ) => {
 					const id = getItemId( item );
 					return (
 						<Fragment key={ id }>

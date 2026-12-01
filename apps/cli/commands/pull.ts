@@ -19,6 +19,7 @@ import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { wpcomPreviews } from 'cli/lib/preview-sites';
+import { isMysqlSite, parseDbHost, readSiteMysqlDatabase, type MysqlDatabase } from 'cli/lib/mysql';
 import { canUseExistingCore } from 'cli/lib/pull/local-core';
 import {
 	applySelection,
@@ -370,6 +371,9 @@ async function pullSite(
 
 			run.localChangesApplied = true;
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
+			if ( isMysqlSite( site ) ) {
+				studioMetadata.mysql = await readSiteMysqlDatabase( site.path );
+			}
 			await runFullPull(
 				studioMetadata,
 				apiUrl,
@@ -443,7 +447,7 @@ async function pullSite(
 			let localVersionId: string | null = null;
 			if ( pulledAt !== undefined ) {
 				try {
-					localVersionId = await getSiteVersion( site.id, site.path );
+					localVersionId = await getSiteVersion( site.id, site.path, site.databaseEngine );
 				} catch {
 					/* Keep a successful pull usable when comparison fails. */
 				}
@@ -651,6 +655,9 @@ export async function runFullPull(
 		!! selection.databaseOnly ||
 		! canUseExistingCore( metadata.sitePath, reprintMetadata.sourceSite.wordpressVersion );
 	const filesArgs = filesSelectionArgs( selection, contentDir, pullsCore );
+	const targetArgs = metadata.mysql
+		? mysqlTargetArgs( metadata.mysql )
+		: [ '--target-engine=sqlite', `--target-sqlite-path=${ sqlitePath }` ];
 
 	const runStep = ( progressLabel: string, args: string[] ) =>
 		runReprintCommandUntilComplete( args, ( progress ) => logger.reportProgress( progress ), {
@@ -677,7 +684,9 @@ export async function runFullPull(
 			] );
 		// A mirror deletes the files a previous pull brought in that the remote no longer has, the
 		// local database among them.
-		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
+		await ( ! metadata.mysql &&
+		selection.skipDatabase &&
+		sqlitePath.startsWith( metadata.rawDirectory + path.sep )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
 	}
@@ -686,8 +695,7 @@ export async function runFullPull(
 		await runStep( __( 'Pulling database' ), [
 			'pull-db',
 			apiUrl,
-			'--target-engine=sqlite',
-			`--target-sqlite-path=${ sqlitePath }`,
+			...targetArgs,
 			`--new-site-url=${ metadata.localUrl! }`,
 			'--no-adaptive',
 			...reprintKeyArgs(),
@@ -726,20 +734,36 @@ export async function runFullPull(
 		] );
 	}
 
-	// Last, so it picks up the database credentials pull-db stored. The SQLite
-	// target is passed explicitly for pulls that skipped the database.
+	// Last, so it picks up the database credentials pull-db stored. The target
+	// is passed explicitly for pulls that skipped the database.
 	await runStep( __( 'Preparing runtime' ), [
 		'apply-runtime',
 		apiUrl,
 		'--runtime=nginx-fpm',
-		'--target-engine=sqlite',
-		`--target-sqlite-path=${ sqlitePath }`,
+		...targetArgs,
 		`--output-dir=${ metadata.runtimeDirectory }`,
 		`--flat-document-root=${ metadata.sitePath }`,
 		`--state-dir=${ metadata.stateDirectory }`,
 	] );
 
 	logger.reportSuccess( __( 'Site pulled' ) );
+}
+
+function mysqlTargetArgs( mysql: MysqlDatabase ): string[] {
+	const { host, port, socket } = parseDbHost( mysql.host );
+	if ( socket ) {
+		throw new LoggerError(
+			__( 'Pulling into a MySQL database needs a host and port in DB_HOST, not a socket.' )
+		);
+	}
+	return [
+		'--target-engine=mysql',
+		`--target-host=${ host }`,
+		...( port ? [ `--target-port=${ port }` ] : [] ),
+		`--target-user=${ mysql.user }`,
+		`--target-pass=${ mysql.password }`,
+		`--target-db=${ mysql.name }`,
+	];
 }
 
 /** Reprint's selector for the WordPress core the remote runs, and only that version. */

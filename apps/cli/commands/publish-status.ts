@@ -11,12 +11,12 @@ import type { PreviewStatus } from '@studio/common/sites/snapshots';
 import type { SitesProviderId } from '@studio/providers';
 
 async function localChanges(
-	site: { id: string; path: string } | undefined,
+	site: { id: string; path: string; databaseEngine?: 'mysql' } | undefined,
 	version?: string | null
 ) {
 	if ( ! site || ! version ) return null;
 	try {
-		return ( await getSiteVersion( site.id, site.path ) ) !== version;
+		return ( await getSiteVersion( site.id, site.path, site.databaseEngine ) ) !== version;
 	} catch {
 		return null;
 	}

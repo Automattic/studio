@@ -7,6 +7,15 @@ import { type SiteFileAccess } from '@studio/common/lib/site-file-access';
 import { isWordPressDevVersion } from '@studio/common/lib/wordpress-version-utils';
 import type { Blueprint } from '@studio/blueprints';
 
+/** A database on the user's MySQL server, as wp-config.php names it. */
+export interface MysqlDatabase {
+	// WordPress's DB_HOST: `host`, `host:port` or `host:/path/to/socket`.
+	host: string;
+	user: string;
+	password: string;
+	name: string;
+}
+
 export interface SiteCreateOptions {
 	path: string;
 	name?: string;
@@ -22,6 +31,8 @@ export interface SiteCreateOptions {
 	adminUsername?: string;
 	adminPassword?: string;
 	adminEmail?: string;
+	// Runs the site on this database instead of SQLite.
+	mysql?: MysqlDatabase;
 	noStart?: boolean;
 	// Telemetry hint for the `studio_site_created` Tracks event. Not a functional site option — the
 	// CLI infers `blueprint` on its own, so only import/sync/duplicate are threaded through here.
@@ -70,6 +81,10 @@ export function buildSiteCreateArgs( options: SiteCreateOptions ): {
 	}
 	if ( options.adminEmail ) {
 		args.push( '--admin-email', options.adminEmail );
+	}
+	if ( options.mysql ) {
+		const { host, user, password, name } = options.mysql;
+		args.push( '--db-name', name, '--db-host', host, '--db-user', user, '--db-password', password );
 	}
 	if ( options.noStart ) {
 		args.push( '--no-start' );

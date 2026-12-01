@@ -270,7 +270,7 @@ async function runPush(
 		const captureVersion = async () => {
 			if ( ! optionsToSync.includes( 'all' ) || specificSelectionPaths?.length ) return;
 			try {
-				localVersionId = await getSiteVersion( site.id, site.path );
+				localVersionId = await getSiteVersion( site.id, site.path, site.databaseEngine );
 			} catch {
 				/* Comparison must not block publishing. */
 			}

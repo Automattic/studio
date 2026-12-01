@@ -9,6 +9,7 @@ import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access'
 import { RecommendedPHPVersion } from '@studio/common/types/php-versions';
 import { getFolderNameError, splitFolderPath } from './folder-path';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { MysqlDatabase } from '@studio/common/sites/create';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
@@ -23,6 +24,7 @@ export interface CreateSiteFormValues {
 	adminUsername: string;
 	adminPassword: string;
 	adminEmail: string;
+	mysql?: MysqlDatabase;
 }
 
 export type CreateSiteFormDraft = Partial< CreateSiteFormValues > & {
@@ -48,6 +50,11 @@ export interface FormData {
 	adminUsername: string;
 	adminPassword: string;
 	adminEmail: string;
+	database: 'sqlite' | 'mysql';
+	dbHost: string;
+	dbUser: string;
+	dbPassword: string;
+	dbName: string;
 }
 
 const SIMPLE_FIELDS = [
@@ -60,7 +67,11 @@ const SIMPLE_FIELDS = [
 	'adminPassword',
 	'adminEmail',
 ] as const satisfies readonly ( keyof CreateSiteFormValues )[];
-export const INITIAL_VALUE_FIELDS = [ ...SIMPLE_FIELDS, 'path', 'customDomain' ] as const;
+export const INITIAL_VALUE_FIELDS: readonly ( keyof CreateSiteFormValues )[] = [
+	...SIMPLE_FIELDS,
+	'path',
+	'customDomain',
+];
 
 export function createDefaultFormData(): FormData {
 	return {
@@ -79,7 +90,23 @@ export function createDefaultFormData(): FormData {
 		adminUsername: DEFAULT_ADMIN_USERNAME,
 		adminPassword: generatePassword(),
 		adminEmail: DEFAULT_ADMIN_EMAIL,
+		database: 'sqlite',
+		dbHost: '127.0.0.1:3306',
+		dbUser: 'root',
+		dbPassword: '',
+		dbName: '',
 	};
+}
+
+// A MySQL database name from the site's name, e.g. "My Site" → "my_site".
+export function getDefaultDatabaseName( siteName: string ): string {
+	return (
+		siteName
+			.toLowerCase()
+			.replace( /[^a-z0-9]+/g, '_' )
+			.replace( /^_+|_+$/g, '' )
+			.slice( 0, 64 ) || 'wordpress'
+	);
 }
 
 export function getSuggestedFields(
@@ -121,6 +148,7 @@ export function applyInitialValues(
 		adminUsername: { adminUsername: defaults.adminUsername },
 		adminPassword: { adminPassword: defaults.adminPassword },
 		adminEmail: { adminEmail: defaults.adminEmail },
+		mysql: {},
 	};
 	for ( const field of previousSuggestedFields ) {
 		if ( values[ field ] !== undefined || dirtyFields.has( field ) ) continue;
@@ -198,6 +226,15 @@ export function getSubmittedValues( data: FormData, suggestedName = '' ): Create
 		adminUsername: data.adminUsername,
 		adminPassword: data.adminPassword,
 		adminEmail: data.adminEmail,
+		mysql:
+			data.database === 'mysql'
+				? {
+						host: data.dbHost.trim(),
+						user: data.dbUser.trim(),
+						password: data.dbPassword,
+						name: data.dbName.trim() || getDefaultDatabaseName( name ),
+				  }
+				: undefined,
 	};
 }
 

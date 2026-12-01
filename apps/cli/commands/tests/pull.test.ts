@@ -779,6 +779,48 @@ describe( 'CLI: studio pull single pull phase', () => {
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
 
+	it( 'pulls a MySQL site into its MySQL database', async () => {
+		const technicalSiteDirectory = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-pull-mysql-' ) );
+		const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
+		const reprint = vi
+			.spyOn( reprintClient, 'runReprintCommandUntilComplete' )
+			.mockResolvedValue( { stdout: '{"ok":true}', stderr: '', exitCode: 0 } );
+
+		await runFullPull(
+			{
+				sitePath: path.join( technicalSiteDirectory, 'site' ),
+				technicalSiteDirectory,
+				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
+				stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+				runtimeDirectory,
+				runtimeBlueprintPath: path.join( runtimeDirectory, 'blueprint.json' ),
+				localUrl: 'http://localhost:8881',
+				mysql: { host: '127.0.0.1:3307', user: 'root', password: 'secret', name: 'my_site' },
+			},
+			'https://example.com/?reprint-api-jetpack',
+			false,
+			true
+		);
+
+		const target = [
+			'--target-engine=mysql',
+			'--target-host=127.0.0.1',
+			'--target-port=3307',
+			'--target-user=root',
+			'--target-pass=secret',
+			'--target-db=my_site',
+		];
+		const args = ( command: string ) =>
+			reprint.mock.calls
+				.map( ( call ) => call[ 0 ] as string[] )
+				.find( ( a ) => a[ 0 ] === command );
+		expect( args( 'pull-db' ) ).toEqual( expect.arrayContaining( target ) );
+		expect( args( 'apply-runtime' ) ).toEqual( expect.arrayContaining( target ) );
+		expect( reprint.mock.calls.flat( 2 ).join( ' ' ) ).not.toContain( 'sqlite' );
+
+		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
+
 	it( 'propagates the reprint error and writes no progress file (resume is by derivation)', async () => {
 		const technicalSiteDirectory = fs.mkdtempSync(
 			path.join( os.tmpdir(), 'studio-import-pull-fail-' )

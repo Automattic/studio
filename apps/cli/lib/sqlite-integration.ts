@@ -42,8 +42,13 @@ export async function isSqliteIntegrationInstalled( sitePath: string ) {
 export async function ensureSqliteIntegrationForImportedSite( site: {
 	path: string;
 	runtimeBlueprintPath?: string;
+	databaseEngine?: 'mysql';
 } ) {
-	if ( site.runtimeBlueprintPath && ! ( await provider.isSqliteInstalled( site.path ) ) ) {
+	if (
+		site.runtimeBlueprintPath &&
+		site.databaseEngine !== 'mysql' &&
+		! ( await provider.isSqliteInstalled( site.path ) )
+	) {
 		await provider.installSqliteIntegration( site.path );
 	}
 }

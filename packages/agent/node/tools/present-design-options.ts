@@ -23,7 +23,7 @@ const FRAME_FILL_RECIPE =
 	'make `body` a `min-height: 100vh` flex column and give the last section `flex: 1` and a background, so the page reaches the bottom edge whatever its copy length';
 
 const LOCAL_IMAGE_REFERENCE =
-	/(src=|url\()(["']?)((?:file:\/\/|\/)[^"')\s]+\.(?:jpe?g|png|webp))\2/gi;
+	/(src=|url\()(["']?)((?:file:\/\/|\/|[a-z]:[\\/])[^"')\s]+\.(?:jpe?g|png|webp))\2/gi;
 
 // The type a file's first bytes show, whatever its name says.
 function imageMimeType( bytes: Uint8Array ): string | undefined {

@@ -46,3 +46,7 @@ macOS application bundle icon on November 1, 2026, at 64 pixels.
 
 LibreWolf was exported from the [official macOS application bundle](https://librewolf.net/installation/macos/)
 with `sips` at 64 pixels.
+
+cmux uses the app icon from its
+[repository](https://github.com/manaflow-ai/cmux/blob/main/Assets.xcassets/AppIcon.appiconset/512@2x.png),
+downloaded on December 1, 2026, and resized to 64 pixels with `sips`.

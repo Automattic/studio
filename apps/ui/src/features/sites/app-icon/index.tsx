@@ -5,6 +5,7 @@ import chatgpt from './assets/chatgpt.png';
 import chrome from './assets/chrome.png';
 import chromium from './assets/chromium.png';
 import claude from './assets/claude.png';
+import cmux from './assets/cmux.png';
 import copilot from './assets/copilot.png';
 import cursor from './assets/cursor.png';
 import dia from './assets/dia.png';
@@ -38,6 +39,7 @@ const icons: Record< string, string > = {
 	chrome,
 	chromium,
 	'claude-code': claude,
+	cmux,
 	codex: chatgpt,
 	cursor,
 	dia,

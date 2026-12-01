@@ -72,6 +72,20 @@
 	align-items: center;
 }
 
+.needsInputBadge {
+	background-color: transparent;
+	color: var( --accent );
+}
+
+.needsInputBadge > svg {
+	/* Center the triangle's artwork within the icon slot. */
+	translate: 0 0.625px;
+}
+
+.chatNeedsInput {
+	padding-inline-end: var( --sidebar-row-action-inset );
+}
+
 .chats {
 	display: flex;
 	flex-direction: column;

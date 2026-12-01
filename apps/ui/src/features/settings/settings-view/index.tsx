@@ -148,6 +148,7 @@ function DefaultSiteDirectoryRow( {
 function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
+		! saved.sidebarGroupOrder?.length &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
 			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
 		)

@@ -156,6 +156,7 @@ export function SiteSection( {
 			>
 				{ needsInput ? (
 					<Badge
+						className={ styles.needsInputBadge }
 						variant="accent"
 						size="icon"
 						role="status"

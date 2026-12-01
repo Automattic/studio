@@ -46,6 +46,10 @@ const installSchema = z.looseObject( {
 	sentryUserId: optional( z.string() ),
 	// The stable id providers' sign-ins name this computer with.
 	signInHostId: optional( z.string() ),
+	// The `studio` command the Desktop app installed: its version, and the launcher it runs, which
+	// goes away with the app. Other CLIs (e.g. an npm install that comes first on PATH) compare
+	// themselves with it.
+	desktopCli: optional( z.object( { version: z.string(), launcherPath: z.string() } ) ),
 } );
 
 const providersSchema = z.looseObject( {

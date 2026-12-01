@@ -32,3 +32,4 @@ export {
 	getAnnotationsAttachment,
 } from './submission';
 export { AnnotationReviewChip } from './review-chip';
+export { AnnotationInlineThumbnails } from './inline-thumbnail';

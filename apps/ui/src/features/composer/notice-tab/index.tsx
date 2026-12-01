@@ -5,7 +5,35 @@ import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
-	action?: { label: string; onClick: () => void };
+	action?: { label: string; onClick: () => void; ariaLabel?: string };
+}
+
+export function NoticeTabRow( {
+	message,
+	action,
+	feedback,
+	role,
+}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert' } ) {
+	return (
+		<div
+			className={ styles.noticeContent }
+			role={ role }
+			data-marquee-row
+			data-feedback={ feedback ?? undefined }
+		>
+			<MarqueeLabel>{ message }</MarqueeLabel>
+			{ action ? (
+				<Button
+					shape="round"
+					variant={ feedback ? 'destructive' : 'outline' }
+					aria-label={ action.ariaLabel }
+					onClick={ action.onClick }
+				>
+					{ action.label }
+				</Button>
+			) : null }
+		</div>
+	);
 }
 
 // Queued messages and sending notices share the tab above the composer.
@@ -21,25 +49,7 @@ export function NoticeTab( {
 	return (
 		<div className={ styles.notice } data-feedback={ notice ? feedback ?? undefined : undefined }>
 			{ children }
-			{ notice ? (
-				<div
-					className={ styles.noticeContent }
-					role="alert"
-					data-marquee-row
-					data-feedback={ feedback ?? undefined }
-				>
-					<MarqueeLabel>{ notice.message }</MarqueeLabel>
-					{ notice.action ? (
-						<Button
-							shape="round"
-							variant={ feedback ? 'destructive' : 'outline' }
-							onClick={ notice.action.onClick }
-						>
-							{ notice.action.label }
-						</Button>
-					) : null }
-				</div>
-			) : null }
+			{ notice ? <NoticeTabRow { ...notice } role="alert" feedback={ feedback } /> : null }
 		</div>
 	);
 }

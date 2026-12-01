@@ -8,6 +8,7 @@
 		opacity: 0.35;
 	}
 
+	.itemWrapper[data-drag-source='hidden'],
 	.itemWrapper[data-dropping] {
 		opacity: 0;
 	}
@@ -64,6 +65,6 @@
 		background-color: var( --hover );
 		list-style: none;
 		pointer-events: none;
-		will-change: inset-block-start;
+		will-change: translate;
 	}
 }

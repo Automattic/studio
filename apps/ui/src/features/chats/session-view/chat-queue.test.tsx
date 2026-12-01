@@ -249,6 +249,70 @@ it.each( [ false, true ] )(
 	}
 );
 
+it( 'makes room for the lifted queue row and keeps it inside the queue', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	for ( const message of [ 'First change', 'Second change' ] ) {
+		setComposerText( input, message );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
+	}
+
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	const rows = () => within( queue ).getAllByRole( 'listitem' );
+	const [ first, second ] = rows();
+	const listBounds = vi
+		.spyOn( within( queue ).getByRole( 'list' ), 'getBoundingClientRect' )
+		.mockReturnValue( new DOMRect( 0, 0, 300, 65 ) );
+	vi.spyOn( first, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( 0, 0, 300, 32 ) );
+	vi.spyOn( second, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( 0, 33, 300, 32 ) );
+	const grip = within( second ).getByRole( 'button', { name: 'Reorder queued message 2' } );
+	const pointer = ( type: string, clientY: number ) =>
+		new MouseEvent( type, { bubbles: true, cancelable: true, clientY } );
+
+	fireEvent( grip, pointer( 'pointerdown', 49 ) );
+	fireEvent( window, pointer( 'pointermove', 8 ) );
+	expect( rows() ).toEqual( [ second, first ] );
+	expect( document.querySelector( '[data-reorder-preview]' ) ).toHaveTextContent( 'Second change' );
+	expect( queue.querySelector( '[data-drop-position]' ) ).toBeNull();
+	expect( second ).toHaveAttribute( 'data-drag-source', 'hidden' );
+	fireEvent.keyDown( window, { key: 'Escape' } );
+	expect( rows() ).toEqual( [ first, second ] );
+
+	fireEvent( grip, pointer( 'pointerdown', 49 ) );
+	fireEvent( window, pointer( 'pointermove', 8 ) );
+	setComposerText( input, 'Third change' );
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	await within( queue ).findByText( 'Third change' );
+	const third = rows()[ 2 ];
+	expect( rows() ).toEqual( [ first, second, third ] );
+	expect( document.querySelector( '[data-reorder-preview]' ) ).toBeNull();
+	listBounds.mockReturnValue( new DOMRect( 0, 0, 300, 98 ) );
+	vi.spyOn( third, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( 0, 66, 300, 32 ) );
+
+	fireEvent( within( second ).getByText( 'Second change' ), pointer( 'pointerdown', 49 ) );
+	fireEvent( window, pointer( 'pointermove', 150 ) );
+	const preview = document.querySelector< HTMLElement >( '[data-reorder-preview]' );
+	expect( preview?.style.translate ).toBe( '0 66px' );
+	fireEvent( window, pointer( 'pointermove', -50 ) );
+	expect( preview?.style.translate ).toBe( '0 0px' );
+	fireEvent( window, pointer( 'pointerup', -50 ) );
+	expect( rows() ).toEqual( [ second, first, third ] );
+	emitRun( connector, {
+		type: 'run.exited',
+		timestamp: new Date().toISOString(),
+		status: 'success',
+		code: 0,
+	} );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			'queue-chat',
+			'Second change',
+			expect.anything()
+		)
+	);
+} );
+
 it( 'pauses the queue without stopping the response and explains a failed delivery', async () => {
 	const { connector, input } = await setupQueue();
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );

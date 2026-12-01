@@ -3,7 +3,6 @@ import {
 	AttachmentChip,
 	Button,
 	IconButton,
-	Popover,
 	VisuallyHidden,
 	ReorderableList,
 	Spinner,
@@ -11,8 +10,6 @@ import {
 import {
 	AttachmentIcon,
 	DragHandleIcon,
-	PauseIcon,
-	PlayIcon,
 	PencilIcon,
 	TrashIcon,
 	ReplyIcon,
@@ -20,6 +17,8 @@ import {
 } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { AnnotationInlineThumbnails } from '@/features/annotations';
+import { NoticeTabRow } from '@/features/composer';
 import styles from './style.module.css';
 import type { QueuedPrompt, QueuePauseReason } from '@/data/agent-runs/use-agent-run';
 
@@ -72,43 +71,33 @@ export function QueuedPrompts( {
 	const reorderable = prompts.length > 1 && prompts.every( ( item ) => ! item.pendingDelivery );
 	if ( ! prompts.length ) return null;
 	return (
-		<section
-			className={ styles.root }
-			data-control-size="compact"
-			aria-label={ __( 'Queued messages' ) }
-		>
+		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
 				{ sprintf(
 					_n( '%d queued message', '%d queued messages', prompts.length ),
 					prompts.length
 				) }
 			</VisuallyHidden>
-			<div className={ styles.header }>
-				<span>
-					{ pauseReason === 'user'
-						? __( 'Queue paused' )
-						: pauseReason === 'stopped'
-						? __( 'Queue paused' )
-						: pauseReason === 'error'
+			<NoticeTabRow
+				message={
+					pauseReason === 'error'
 						? __( 'Waiting after an error' )
-						: __( 'Queued' ) }
-				</span>
-				<Button
-					variant="muted-ghost"
-					className={ styles.action }
-					onClick={ pauseReason ? onResume : onPause }
-					aria-label={
+						: pauseReason
+						? __( 'Queue paused' )
+						: __( 'Queued' )
+				}
+				action={ {
+					onClick: pauseReason ? onResume : onPause,
+					label:
+						pauseReason === 'error' ? __( 'Retry' ) : pauseReason ? __( 'Resume' ) : __( 'Pause' ),
+					ariaLabel:
 						pauseReason === 'error'
 							? __( 'Retry queue' )
 							: pauseReason
 							? __( 'Resume queue' )
-							: __( 'Pause queue' )
-					}
-				>
-					{ pauseReason ? <PlayIcon filled /> : <PauseIcon /> }
-					{ pauseReason === 'error' ? __( 'Retry' ) : pauseReason ? __( 'Resume' ) : __( 'Pause' ) }
-				</Button>
-			</div>
+							: __( 'Pause queue' ),
+				} }
+			/>
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }
@@ -116,8 +105,10 @@ export function QueuedPrompts( {
 					getItemLabel={ getQueuedPromptLabel }
 					onReorder={ onReorder }
 					className={ styles.list }
+					previewClassName={ styles.dragPreview }
 					handleSelector="[data-queue-reorder-handle]"
 					disabled={ ! reorderable }
+					reorderOnDrag
 					portalPreview
 					renderItem={ ( item, itemProps ) => {
 						const index = prompts.findIndex( ( prompt ) => prompt.id === item.id );
@@ -143,7 +134,6 @@ export function QueuedPrompts( {
 									) : (
 										<IconButton
 											variant="muted-ghost"
-											size="compact"
 											className={ styles.grip }
 											icon={ <DragHandleIcon /> }
 											tooltip={ false }
@@ -157,38 +147,12 @@ export function QueuedPrompts( {
 									) }
 
 									<div className={ styles.message }>
-										{ item.images?.length ? (
-											<div className={ styles.images }>
-												{ item.images.map( ( image ) => (
-													<Popover.Root key={ image.id }>
-														<Popover.Trigger
-															openOnHover
-															render={
-																<Button
-																	variant="muted-ghost"
-																	className={ styles.imageThumbnail }
-																	aria-label={ sprintf( __( 'Preview %s' ), image.name ) }
-																/>
-															}
-														>
-															<img
-																className={ styles.imageThumbnailContent }
-																src={ `data:${ image.mimeType };base64,${ image.dataBase64 }` }
-																alt=""
-															/>
-														</Popover.Trigger>
-														<Popover.Popup>
-															<img
-																className={ styles.preview }
-																src={ `data:${ image.mimeType };base64,${ image.dataBase64 }` }
-																alt={ image.name }
-															/>
-														</Popover.Popup>
-													</Popover.Root>
-												) ) }
-											</div>
-										) : null }
-										<span className={ styles.text } title={ label }>
+										<AnnotationInlineThumbnails images={ item.images } interactive />
+										<span
+											className={ styles.text }
+											title={ label }
+											data-queue-reorder-handle={ reorderable || undefined }
+										>
 											{ label }
 										</span>
 									</div>
@@ -196,19 +160,15 @@ export function QueuedPrompts( {
 										{ ! item.pendingDelivery &&
 										editingId !== item.id &&
 										( ! busy || steeringAvailable ) ? (
-											<Button
-												variant="muted-ghost"
-												className={ styles.action }
-												onClick={ () => onSend( item ) }
-											>
+											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
 												<ReplyIcon className={ styles.steerIcon } />
 												{ __( 'Steer' ) }
 											</Button>
 										) : null }
 										<IconButton
 											variant="muted-ghost"
-											size="compact"
 											label={ __( 'Edit queued message' ) }
+											tooltipLabel={ __( 'Edit' ) }
 											icon={ <PencilIcon /> }
 											disabled={ item.pendingDelivery || editingId === item.id }
 											onClick={ () => onEdit( item ) }
@@ -216,8 +176,8 @@ export function QueuedPrompts( {
 
 										<IconButton
 											variant="muted-ghost"
-											size="compact"
 											label={ __( 'Delete queued message' ) }
+											tooltipLabel={ __( 'Delete' ) }
 											icon={ <TrashIcon /> }
 											disabled={ item.pendingDelivery || editingId === item.id }
 											onClick={ () => onRemove( item.id ) }

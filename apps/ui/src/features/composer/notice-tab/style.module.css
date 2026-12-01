@@ -25,7 +25,7 @@
 	gap: var( --space-3 );
 }
 
-.noticeContent:not( :first-child ) {
+.notice > .noticeContent:not( :first-child ) {
 	margin-block-start: var( --space-2 );
 	padding-block-start: var( --space-2 );
 	border-block-start: var( --border-width ) solid var( --border );

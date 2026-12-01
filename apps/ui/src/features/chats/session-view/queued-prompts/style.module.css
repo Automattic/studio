@@ -1,28 +1,20 @@
 .root {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-1 );
-	color: var( --foreground );
-}
-.header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	min-height: var( --control-size-compact );
-	padding-block-end: var( --space-1 );
+	color: var( --muted-foreground );
 }
 .scroll {
 	max-height: min( 240px, 30dvh );
-	margin-inline: calc( -1 * var( --space-2 ) );
+	margin-inline: calc( -1 * var( --space-4 ) ) calc( -1 * var( --space-2 ) );
 	padding: var( --space-1 );
 	overflow-y: auto;
 	overflow-x: hidden;
+	color: var( --foreground );
 }
 
 .item {
-	padding-block: var( --space-1 );
 	min-width: 0;
-	border-radius: var( --radius-menu-row );
+	border-radius: var( --radius-md );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
 	touch-action: pan-y;
@@ -30,29 +22,34 @@
 
 .row {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 }
 
 .message {
 	display: flex;
 	flex: 1;
-	gap: var( --space-2 );
+	gap: var( --space-1_5 );
 	align-items: center;
 	min-width: 0;
-	min-height: var( --control-size-compact );
+	min-height: var( --control-size );
 }
 
 .grip {
+	--button-hover-background: transparent;
+
 	flex: none;
-	touch-action: none;
+}
+
+.dragPreview {
+	opacity: 1;
 }
 
 .queueIcon {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: var( --control-size-compact );
-	height: var( --control-size-compact );
+	width: var( --control-size );
+	height: var( --control-size );
 }
 
 .queueIcon svg {
@@ -60,12 +57,15 @@
 	height: var( --space-4 );
 }
 
-.grip:not( :disabled ) {
+.row [data-queue-reorder-handle] {
 	cursor: grab;
+	touch-action: none;
+	user-select: none;
 }
 
-.grip:not( :disabled ):active,
-.item[data-reorder-preview] .grip {
+.row [data-queue-reorder-handle]:active,
+.list[data-reordering] [data-queue-reorder-handle],
+.list[data-reordering] {
 	cursor: grabbing;
 }
 
@@ -73,30 +73,31 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var( --space-1 );
+	gap: 1px;
 	margin-inline-start: var( --space-2 );
 }
 
-.action {
-	font-size: var( --text-xs );
-}
-
-.list[data-reordering] .actions,
-.item[data-reorder-preview] .actions {
+.list[data-reordering] .actions {
 	pointer-events: none;
 }
 
 .text {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	flex: 1;
+	align-self: stretch;
+	align-content: center;
 	min-width: 0;
+}
+
+.row:has( .text[data-queue-reorder-handle]:hover ) .grip {
+	color: var( --foreground );
 }
 
 .details {
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-1 );
-	margin-inline-start: var( --control-size-compact );
+	margin-inline-start: var( --control-size );
 }
 
 .details:empty {
@@ -118,30 +119,6 @@
 	gap: var( --space-1 );
 	margin-block: var( --space-1 );
 }
-.images {
-	display: flex;
-	flex: none;
-	gap: var( --space-2 );
-}
-
-.imageThumbnail {
-	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
-	--button-hover-background: transparent;
-
-	border-radius: var( --radius-md );
-}
-
-.imageThumbnailContent {
-	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
-}
-
-.preview {
-	display: block;
-	max-width: min( 360px, 80vw );
-	max-height: 280px;
-	object-fit: contain;
-}
-
 .steerIcon {
 	rotate: 180deg;
 }

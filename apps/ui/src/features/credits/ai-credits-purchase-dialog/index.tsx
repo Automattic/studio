@@ -121,7 +121,7 @@ export function AiCreditsPurchaseDialog( {
 					) ) }
 				</div>
 				<DialogFooter>
-					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
+					<DialogClose render={ <Button /> }>{ __( 'Cancel' ) }</DialogClose>
 					<Button
 						variant="accent"
 						disabled={ ! selected }

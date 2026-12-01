@@ -25,7 +25,6 @@ import {
 	editAnnotation,
 	type AnnotationAnchor,
 	isAnnotationsBusy,
-	isSameAnnotationAnchor,
 	setAnnotating,
 	useSiteAnnotations,
 } from '@/features/annotations';
@@ -354,19 +353,12 @@ function SitePreviewContent( {
 		availableSize.height,
 		setAnnotationAnchor,
 	] );
-	const handleDesignAnchor = useCallback(
-		( anchor: AnnotationAnchor ) => {
-			const next = toViewportAnchor( anchor );
-			setAnnotationAnchor( ( current ) =>
-				isSameAnnotationAnchor( current, next ) ? current : next
-			);
-		},
-		[ setAnnotationAnchor, toViewportAnchor ]
-	);
+	const pageTools = activeSurfaceKey === 'site' || activeSurfaceKey === 'design';
 	const annotationTools = useAnnotationTools( {
 		siteId: site.id,
-		enabled: canAnnotate && activeSurfaceKey === 'site' && ! inactive && ! collapsed,
+		enabled: canAnnotate && pageTools && ! inactive && ! collapsed,
 		viewportRef,
+		surfaceKey: activeSurfaceKey,
 		onPick: handleAnnotationPick,
 	} );
 	const handleAnnotationToolEvent = annotationTools.handleEvent;
@@ -551,7 +543,7 @@ function SitePreviewContent( {
 							<AnnotateButton
 								{ ...annotate }
 								annotationCount={ batchNotes.length }
-								pageTools={ activeSurfaceKey === 'site' && canAnnotate }
+								pageTools={ pageTools && canAnnotate }
 							/>
 						</TooltipAppearanceProvider>,
 						annotationSpace
@@ -599,8 +591,10 @@ function SitePreviewContent( {
 													error={ siteDesign.error }
 													onRetry={ () => void siteDesign.refetch() }
 													retrying={ siteDesign.isFetching }
-													onAnnotationPick={ handleAnnotationPick }
-													onAnnotationAnchor={ handleDesignAnchor }
+													active={ active && ! inactive && ! collapsed }
+													tool={ annotationTools.tool }
+													clearSelection={ annotationTools.clearSelection }
+													onInspectorEvent={ handleInspectorEvent }
 												/>
 											) }
 										</Suspense>
@@ -628,9 +622,9 @@ function SitePreviewContent( {
 								annotations: key === 'site' && ! inactive ? annotations : undefined,
 								onInspectorReady: ( inspectorReady: boolean ) => {
 									patchSurface( key, { inspectorReady } );
-									if ( ! inspectorReady ) setAnnotationAnchor( null );
+									if ( active && ! inspectorReady ) setAnnotationAnchor( null );
 								},
-								onInspectorEvent: handleInspectorEvent,
+								onInspectorEvent: active ? handleInspectorEvent : undefined,
 							};
 							return (
 								<SurfaceLayer
@@ -743,7 +737,7 @@ function SitePreviewContent( {
 						visible={
 							! inactive && ! collapsed && annotations.active && canAnnotate && !! annotate
 						}
-						pageTools={ activeSurfaceKey === 'site' }
+						pageTools={ pageTools }
 						disabled={ isAnnotationsBusy( annotations ) }
 						onDiscard={ discard }
 					/>
@@ -875,7 +869,7 @@ export function SitePreview( props: SitePreviewProps ) {
 			if ( ! note ) return;
 			const path = note.email
 				? EMAIL_PREVIEW_PATH
-				: note.targetKey && note.path === 'DESIGN.md'
+				: note.path === 'DESIGN.md'
 				? DESIGN_SYSTEM_PREVIEW_PATH
 				: note.path ?? '/';
 			const match = workspace.tabs.find( ( tab ) => tab.path === path );

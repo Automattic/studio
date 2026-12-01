@@ -1,3 +1,5 @@
+import { loadDesignFrame } from '@/test/design-frame';
+import { composerText, setComposerText } from '@/test/composer-input';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -139,7 +141,7 @@ it( 'shows the captured page only while its browser tab is inactive', async () =
 		await user.unhover( first );
 		await user.hover( first );
 		// A negative assertion must outlast the tooltip's hover delay.
-		await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 300 ) ) );
+		await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 800 ) ) );
 		expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument();
 	};
 	await expectNoPreviewOnHover();
@@ -147,6 +149,8 @@ it( 'shows the captured page only while its browser tab is inactive', async () =
 	await newBrowserTab();
 	await user.unhover( first );
 	await user.hover( first );
+	await act( () => new Promise< void >( ( resolve ) => setTimeout( resolve, 350 ) ) );
+	expect( screen.queryByRole( 'img', { name: 'Preview of First' } ) ).not.toBeInTheDocument();
 	expect( await screen.findByRole( 'img', { name: 'Preview of First' } ) ).toHaveAttribute(
 		'src',
 		'data:image/png;base64,scrolled'
@@ -237,7 +241,7 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 		const { connector } = await setup( true, true );
 		const page = document.querySelector( 'iframe' );
 		const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-		fireEvent.change( composer, { target: { value: 'Keep this draft' } } );
+		setComposerText( composer, 'Keep this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 		expect( composer ).toBeVisible();
@@ -262,7 +266,7 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 			'data-workspace-layout',
 			'split'
 		);
-		expect( composer ).toHaveValue( 'Keep this draft' );
+		expect( composerText( composer ) ).toBe( 'Keep this draft' );
 	}
 );
 it.each( [ false, true ] )(
@@ -674,7 +678,7 @@ it( 'uses the same letter shortcuts in Tools without intercepting modified keys 
 	);
 	const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	await user.type( composer, 'bwdse' );
-	expect( composer ).toHaveValue( 'bwdse' );
+	expect( composerText( composer ) ).toBe( 'bwdse' );
 	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 	expect( connector.openSiteEmailFolder ).not.toHaveBeenCalled();
 } );
@@ -855,15 +859,14 @@ it( 'focuses the centered tools with the primary T shortcut on a stopped site', 
 	);
 } );
 
-it( 'opens a new tab with the primary T shortcut when the plus button is hidden', async () => {
-	await setup();
-	screen.getByRole( 'button', { name: 'New tab' } ).style.display = 'none';
+it( 'lets the user choose a tool before creating a tab with the primary T shortcut', async () => {
+	const { user } = await setup();
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
-	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
-	const tab = screen.getAllByRole( 'tab' )[ 1 ];
-	expect( tab ).toHaveAttribute( 'aria-selected', 'true' );
-	await waitFor( () => expect( tab ).toHaveFocus() );
+	const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
+	expect( screen.getAllByRole( 'tab', { hidden: true } ) ).toHaveLength( 1 );
+	await user.click( admin );
+	expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toHaveAttribute( 'aria-selected', 'true' );
 } );
 
 it( 'opens a new tab from the tab context menu', async () => {
@@ -892,9 +895,7 @@ it.each( [ 'composer', 'sidebar', 'palette' ] )(
 		if ( control === 'sidebar' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start First' } ) );
 		} else if ( control === 'composer' ) {
-			fireEvent.change( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), {
-				target: { value: '' },
-			} );
+			setComposerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), '' );
 			const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			fireEvent.click(
 				within( composer.closest( '[role="group"]' )! ).getByRole( 'button', {
@@ -1210,6 +1211,7 @@ it( 'reopens a batched design note in its existing tab without scrolling', async
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
 	await waitFor( () => expect( selectedTab() ).toHaveFocus() );
+	await loadDesignFrame();
 	let id = '';
 	act( () => {
 		setAnnotating( 'one', true );
@@ -1255,14 +1257,15 @@ it( 'opens a WordPress style board without DESIGN.md and reloads saved style cha
 	await act( () => queryClient.invalidateQueries( { queryKey: [ 'site-design', 'one' ] } ) );
 	await user.click( screen.getByRole( 'button', { name: 'New tab' } ) );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
-	expect( await screen.findByRole( 'heading', { name: 'Color' } ) ).toBeVisible();
-	expect( screen.getByText( '#123456' ) ).toBeVisible();
+	const boardQueries = await loadDesignFrame();
+	expect( await boardQueries.findByRole( 'heading', { name: 'Color' } ) ).toBeVisible();
+	expect( boardQueries.getByText( '#123456' ) ).toBeVisible();
 	expect( screen.queryByText( /DESIGN.md/ ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeEnabled();
 	connector.getSiteDesign.mockResolvedValue( board( '#654321' ) );
 	await user.click( screen.getByRole( 'button', { name: 'Reload' } ) );
-	expect( await screen.findByText( '#654321' ) ).toBeVisible();
-	expect( screen.queryByText( '#123456' ) ).not.toBeInTheDocument();
+	expect( await boardQueries.findByText( '#654321' ) ).toBeVisible();
+	expect( boardQueries.queryByText( '#123456' ) ).not.toBeInTheDocument();
 } );
 
 it.each( [ 'Database', 'Email log' ] )(

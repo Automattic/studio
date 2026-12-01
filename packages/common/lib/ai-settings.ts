@@ -23,7 +23,11 @@ import {
 	writeProviderConfig,
 	writeSelectedProvider,
 } from './provider-config';
-import { receiveRedirect } from './provider-connect';
+import {
+	assertProviderConnectAttempt,
+	cancelProviderConnect,
+	receiveRedirect,
+} from './provider-connect';
 
 // A provider's account as surfaces show it; never the credential itself.
 export type ProviderAccount = { connected: false } | ( { connected: true } & AccountDetails );
@@ -103,13 +107,26 @@ export async function connectProvider< Config >(
 	if ( ! account ) {
 		throw new Error( `${ id } has no account to connect` );
 	}
-	const config = await account.connect(
-		method,
-		getConnectMethod( id, method ).kind === 'loopback'
-			? await receiveRedirect( id, input, options.pasteUrl )
-			: input
-	);
-	await writeProviderConfig( id, config as ProviderConfigs[ ProviderId ] );
+	const { attemptId } = input;
+	if ( getConnectMethod( id, method ).kind === 'form' ) {
+		cancelProviderConnect( id );
+	}
+	if ( attemptId ) assertProviderConnectAttempt( id, attemptId );
+	try {
+		const config = await account.connect(
+			method,
+			getConnectMethod( id, method ).kind === 'loopback'
+				? await receiveRedirect( id, input, options.pasteUrl )
+				: input
+		);
+		await writeProviderConfig(
+			id,
+			config as ProviderConfigs[ ProviderId ],
+			attemptId ? () => assertProviderConnectAttempt( id, attemptId ) : undefined
+		);
+	} finally {
+		if ( attemptId ) cancelProviderConnect( id, attemptId );
+	}
 	// A chat provider becomes the default only when the current default can't be used, so
 	// connecting another provider never takes over from a connected WordPress.com.
 	const aiProvider = normalizeProviderId( id, AI_PROVIDER_IDS );
@@ -128,6 +145,7 @@ export async function disconnectProvider< Config >(
 	services: ProviderServices< Config >
 ): Promise< AiSettings > {
 	const { id } = services;
+	cancelProviderConnect( id );
 	const config = await readProviderConfig( id );
 	if ( config ) {
 		// Best-effort: disconnecting offline still forgets the account here.

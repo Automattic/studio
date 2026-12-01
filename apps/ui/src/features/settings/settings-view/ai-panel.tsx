@@ -10,7 +10,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { getProviderIntent } from '@/data/account-analytics';
 import { useConnector } from '@/data/core';
 import {
@@ -25,6 +25,7 @@ import { LearnMoreLink } from '@/features/onboarding';
 import { ProviderLogo } from './provider-logo';
 import { ProviderModels } from './provider-models';
 import { connectedBadge, SettingsGroup, SettingsRow } from './rows';
+import { ProviderSignInContext } from '../settings-dialog/context';
 import styles from './style.module.css';
 
 export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boolean ) {
@@ -44,6 +45,7 @@ export function ProviderRow( {
 	provider: ProviderId;
 	methods: ConnectMethod[];
 } ) {
+	const openSignIn = useContext( ProviderSignInContext );
 	const settings = useAiSettings();
 	const connect = useConnectProvider( provider );
 	const disconnect = useDisconnectProvider( provider );
@@ -73,7 +75,7 @@ export function ProviderRow( {
 			return;
 		}
 		closeForm();
-		connect.mutate( { method: method.id } );
+		openSignIn( provider, method.id );
 	};
 	const save = async () => {
 		await connect.mutateAsync( { method: formMethod!.id, input: values } );
@@ -84,7 +86,7 @@ export function ProviderRow( {
 	if ( methods.length > 1 && ! formMethod ) {
 		control = (
 			<Menu.Root>
-				<Menu.Trigger render={ <Button size="sm" variant="outline" disabled={ pending } /> }>
+				<Menu.Trigger render={ <Button disabled={ pending } /> }>
 					{ account?.connected ? __( 'Manage' ) : __( 'Connect' ) }
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>
@@ -109,9 +111,7 @@ export function ProviderRow( {
 	} else if ( onlyMethod.kind === 'form' || formMethod ) {
 		control = (
 			<Button
-				size="sm"
 				className={ styles.providerFormToggle }
-				variant="outline"
 				aria-expanded={ !! formMethod }
 				disabled={ pending }
 				onClick={ () => ( formMethod ? closeForm() : pick( onlyMethod ) ) }
@@ -122,21 +122,14 @@ export function ProviderRow( {
 		);
 	} else if ( account?.connected ) {
 		control = (
-			<Button
-				size="sm"
-				variant="outline"
-				disabled={ disconnect.isPending }
-				onClick={ () => disconnect.mutate() }
-			>
+			<Button disabled={ disconnect.isPending } onClick={ () => disconnect.mutate() }>
 				{ __( 'Disconnect' ) }
 			</Button>
 		);
 	} else {
 		control = (
 			<Button
-				size="sm"
 				className={ styles.externalConnect }
-				variant="outline"
 				disabled={ settings.isLoading || offline }
 				loading={ connect.isPending && ! signingIn }
 				onClick={ () => pick( onlyMethod ) }
@@ -222,11 +215,20 @@ export function ProviderRow( {
 									onChange={ ( event ) =>
 										setValues( { ...values, [ field.name ]: event.target.value } )
 									}
+									onPaste={ ( event ) => {
+										event.preventDefault();
+										const { value, selectionStart, selectionEnd } = event.currentTarget;
+										const pasted = event.clipboardData.getData( 'text' );
+										const next =
+											value.slice( 0, selectionStart ?? value.length ) +
+											pasted +
+											value.slice( selectionEnd ?? value.length );
+										setValues( { ...values, [ field.name ]: field.clean( next ) } );
+									} }
 								/>
 								{ index === fields.length - 1 ? (
 									<>
 										<Button
-											size="sm"
 											variant="accent"
 											type="submit"
 											disabled={ pending || ! filled }
@@ -237,20 +239,13 @@ export function ProviderRow( {
 										</Button>
 										{ account?.connected && methods.length === 1 ? (
 											<Button
-												size="sm"
-												variant="outline"
 												disabled={ pending }
 												onClick={ () => disconnect.mutate( undefined, { onSuccess: closeForm } ) }
 											>
 												{ __( 'Disconnect' ) }
 											</Button>
 										) : (
-											<Button
-												size="sm"
-												variant="outline"
-												disabled={ pending }
-												onClick={ closeForm }
-											>
+											<Button disabled={ pending } onClick={ closeForm }>
 												{ __( 'Cancel' ) }
 											</Button>
 										) }
@@ -320,9 +315,7 @@ export function AiProviders( {
 		>
 			{ settings.isError ? (
 				<SettingsRow title={ __( "Couldn't load providers." ) }>
-					<Button size="sm" variant="outline" onClick={ () => void settings.refetch() }>
-						{ __( 'Retry' ) }
-					</Button>
+					<Button onClick={ () => void settings.refetch() }>{ __( 'Retry' ) }</Button>
 				</SettingsRow>
 			) : null }
 			<SettingsRow
@@ -334,7 +327,6 @@ export function AiProviders( {
 				error={ login.error?.message }
 			>
 				<Button
-					size="sm"
 					className={ styles.externalConnect }
 					disabled={ userLoading || ( ! user && isOffline ) }
 					ref={ promptRef }

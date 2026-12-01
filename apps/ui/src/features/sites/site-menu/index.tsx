@@ -173,13 +173,15 @@ export type SiteActions = ReturnType< typeof useSiteActions >;
 export function SiteMenuItems( {
 	actions,
 	current = false,
-	showChatActions = true,
+	inSidebar = false,
+	sectionMenu,
 	closeMenu,
 }: {
 	actions: SiteActions;
 	// The menu of the current site, which ⌥⌘S starts or stops.
 	current?: boolean;
-	showChatActions?: boolean;
+	inSidebar?: boolean;
+	sectionMenu?: React.ReactNode;
 	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
@@ -218,7 +220,7 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			{ showChatActions && providerConnected ? (
+			{ ! inSidebar && providerConnected ? (
 				<>
 					<Menu.Item onClick={ actions.newChat }>
 						<SquarePenIcon />
@@ -353,9 +355,10 @@ export function SiteMenuItems( {
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
 			</Menu.Item>
+			{ sectionMenu }
 			<Menu.Separator />
 			<SiteShareMenuItem site={ site } disabled={ busy } />
-			<SitePublishMenu site={ site } />
+			{ ! inSidebar && <SitePublishMenu site={ site } /> }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>
 					<ExportIcon />
@@ -387,7 +390,6 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 								render={
 									<Button
 										variant="ghost"
-										size="sm"
 										aria-label={ label }
 										aria-busy={ actions.busy || undefined }
 										className={ styles.trigger }

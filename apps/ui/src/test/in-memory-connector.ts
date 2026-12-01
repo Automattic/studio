@@ -1,7 +1,9 @@
+import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
+import { applySidebarSectionChange } from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import {
 	AI_PROVIDER_IDS,
@@ -117,6 +119,8 @@ export function aiSettings(
 export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayName: 'Test User' };
 
 const defaultPreferences = (): UserPreferences => ( {
+	sidebarSections: [],
+	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
 	terminal: 'terminal',
@@ -323,6 +327,15 @@ export function createInMemoryConnector(
 		watchForPublishedSite: async () => {},
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
+		searchMessages: ( query, sessionIds, signal ) =>
+			searchMessagesInSessions(
+				query,
+				sessionIds.flatMap(
+					( id ) => state.sessions.find( ( session ) => session.summary.id === id )?.summary ?? []
+				),
+				async ( { id } ) => findSession( id ).entries,
+				signal
+			),
 		updateSessionMetadata: async ( id, patch ) => {
 			const session = findSession( id );
 			session.summary = { ...session.summary, ...patch };
@@ -383,8 +396,18 @@ export function createInMemoryConnector(
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( partial ) => {
-			state.preferences = { ...state.preferences, ...partial };
+		setUserPreferences: async ( { sidebarSectionChange, ...partial } ) => {
+			const preferences = { ...state.preferences, ...partial };
+			state.preferences = sidebarSectionChange
+				? {
+						...preferences,
+						...applySidebarSectionChange(
+							preferences.sidebarSections ?? [],
+							preferences.sidebarPins ?? [],
+							sidebarSectionChange
+						),
+				  }
+				: preferences;
 		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
@@ -407,6 +430,7 @@ export function createInMemoryConnector(
 		disconnectProvider: async () => aiSettings( 'wpcom', state.user ? [ 'wpcom' ] : [] ),
 		listProviderModels: async () => [],
 		selectProviderModels: async ( provider ) => aiSettings( 'wpcom', [ 'wpcom', provider ] ),
+		cancelProviderConnect: async () => {},
 		startProviderConnect: async () => ( {
 			url: 'https://auth.example.test/sign-in',
 			handoff: { state: 'state-1' },

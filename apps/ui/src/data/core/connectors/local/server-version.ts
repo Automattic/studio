@@ -31,6 +31,10 @@ export function supportsUserSkills( version: string | null ): boolean {
 	return !! version && compareVersions( version, USER_SKILLS_SERVER_VERSION ) >= 0;
 }
 
+export function supportsProviderConnectCancellation( version: string | null ): boolean {
+	return !! version && compareVersions( version, '2.5.0' ) >= 0;
+}
+
 export function supportsMessageReplies( version: string | null ): boolean {
 	return !! version && compareVersions( version, MESSAGE_REPLIES_SERVER_VERSION ) >= 0;
 }

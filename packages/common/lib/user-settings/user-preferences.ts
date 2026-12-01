@@ -20,6 +20,12 @@ import {
 } from '@studio/common/lib/user-settings/preferences';
 import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
+import {
+	applySidebarSectionChange,
+	sidebarSectionChangeSchema,
+	sidebarSectionsSchema,
+	type SidebarSection,
+} from './sidebar-sections';
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
@@ -50,6 +56,8 @@ export interface UserPreferences extends ColorTint {
 	defaultHostingProvider: SitesProviderId | null;
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins: string[];
+	sidebarSections: SidebarSection[];
+	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarChatSort: SidebarChatSort;
@@ -100,6 +108,8 @@ export const userPreferencesPatchSchema = z.object( {
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
+	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
@@ -134,6 +144,7 @@ const STORED_KEYS = [
 	[ 'defaultHostingProvider', 'defaultHostingProvider' ],
 	[ 'sidebarPins', 'sidebarPins' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
+	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
@@ -192,6 +203,8 @@ export async function readUserPreferences( {
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
+		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
+		sidebarSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -226,6 +239,13 @@ export function forgetSiteInSidebar( preferences: Preferences, siteId: string ):
 	const pins = sidebarPinsSchema.catch( [] ).parse( preferences.sidebarPins );
 	if ( pins.includes( `site:${ siteId }` ) ) {
 		preferences.sidebarPins = pins.filter( ( pin ) => pin !== `site:${ siteId }` );
+	}
+	const sections = sidebarSectionsSchema.safeParse( preferences.sidebarSections ).data;
+	if ( sections?.some( ( section ) => section.siteIds.includes( siteId ) ) ) {
+		preferences.sidebarSections = sections.map( ( section ) => ( {
+			...section,
+			siteIds: section.siteIds.filter( ( id ) => id !== siteId ),
+		} ) );
 	}
 	const chatOrder = sidebarChatOrderSchema.catch( {} ).parse( preferences.sidebarChatOrder );
 	if ( siteId in chatOrder ) {
@@ -328,6 +348,15 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.sidebarSectionChange ) {
+			const { sidebarSections, sidebarPins } = applySidebarSectionChange(
+				sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections ),
+				sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins ),
+				patch.sidebarSectionChange
+			);
+			stored.sidebarSections = sidebarSections;
+			stored.sidebarPins = sidebarPins;
 		}
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;

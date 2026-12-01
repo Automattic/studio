@@ -37,6 +37,7 @@ export type PaletteCommand = {
 	id: string;
 	group: GroupId;
 	label: string;
+	excerpt?: string;
 	icon: ComponentType< { className?: string } >;
 	description?: string;
 	// Other names, ranked like the label.
@@ -50,7 +51,7 @@ export type PaletteCommand = {
 	run: () => void;
 };
 
-export type PaletteChat = { session: AiSessionSummary; site: SiteDetails };
+export type PaletteChat = { session: AiSessionSummary; site?: SiteDetails };
 
 export type SettingToggles = Record<
 	string,
@@ -77,15 +78,13 @@ export function getGroupLabel( group: GroupId ) {
 	}[ group ];
 }
 
-// Unarchived chats of a known site, most recently updated first.
+// Most recently updated first.
 export function getPaletteChats(
 	sessions: AiSessionSummary[],
 	sites: SiteDetails[]
 ): PaletteChat[] {
 	return sessions
-		.filter( ( session ) => ! session.archived )
 		.map( ( session ) => ( { session, site: findAiSessionOwnerSite( sites, session ) } ) )
-		.filter( ( chat ): chat is PaletteChat => !! chat.site )
 		.sort(
 			( a, b ) =>
 				( Date.parse( b.session.updatedAt ) || 0 ) - ( Date.parse( a.session.updatedAt ) || 0 )
@@ -127,7 +126,9 @@ export function getAppCommands( {
 	const chatCommand = ( { session, site }: PaletteChat ) => ( {
 		label: getSessionTitle( session ),
 		icon: ChatIcon,
-		description: site.name,
+		description: [ site?.name, session.archived && __( 'Archived' ) ]
+			.filter( Boolean )
+			.join( ' · ' ),
 		run: () => openChat( session ),
 	} );
 
@@ -154,14 +155,17 @@ export function getAppCommands( {
 			],
 			run: openSettings,
 		},
-		...chats.slice( 0, RECENT_CHATS_LIMIT ).map(
-			( chat ): PaletteCommand => ( {
-				id: `recent-${ chat.session.id }`,
-				group: 'recent',
-				browseOnly: true,
-				...chatCommand( chat ),
-			} )
-		),
+		...chats
+			.filter( ( chat ) => chat.site && ! chat.session.archived )
+			.slice( 0, RECENT_CHATS_LIMIT )
+			.map(
+				( chat ): PaletteCommand => ( {
+					id: `recent-${ chat.session.id }`,
+					group: 'recent',
+					browseOnly: true,
+					...chatCommand( chat ),
+				} )
+			),
 		{
 			id: 'color-scheme',
 			group: 'commands',

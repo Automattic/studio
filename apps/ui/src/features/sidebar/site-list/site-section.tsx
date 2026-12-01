@@ -156,6 +156,7 @@ export function SiteSection( {
 			>
 				{ needsInput ? (
 					<Badge
+						className={ styles.needsInputBadge }
 						variant="accent"
 						size="icon"
 						role="status"
@@ -166,7 +167,7 @@ export function SiteSection( {
 				) : null }
 				<IconButton
 					variant="muted-ghost"
-					size="icon-inset"
+					size="compact"
 					icon={ <SquarePenIcon /> }
 					label={ sprintf( __( 'New chat for %s' ), site.name ) }
 					onClick={ () => {

@@ -109,7 +109,6 @@ function RemoteSiteCard( {
 				<Button
 					type="button"
 					variant="inline-accent"
-					size="sm"
 					className={ styles.siteAction }
 					onClick={ () =>
 						void connector.openExternalUrl( `https://wordpress.com/hosting-features/${ site.id }` )
@@ -123,7 +122,6 @@ function RemoteSiteCard( {
 				<Button
 					type="button"
 					variant="inline-accent"
-					size="sm"
 					className={ styles.siteAction }
 					onClick={ () =>
 						void connector.openExternalUrl( `https://wordpress.com/plans/${ site.id }` )
@@ -259,7 +257,7 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 					<AlertTitle>{ __( "We couldn't load your sites" ) }</AlertTitle>
 					<AlertDescription>{ __( 'Check your connection and try again.' ) }</AlertDescription>
 					<AlertActions>
-						<Button variant="outline" loading={ remoteSites.isFetching } onClick={ retry }>
+						<Button loading={ remoteSites.isFetching } onClick={ retry }>
 							{ __( 'Retry' ) }
 						</Button>
 					</AlertActions>
@@ -273,7 +271,6 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 					<Button
 						type="button"
 						variant="inline-accent"
-						size="sm"
 						onClick={ () => {
 							// `section=studio-sync`, no `autoOpenPush` — a create, not a publish.
 							void connector.trackEvent( TRACKS_EVENTS.SYNC_CREATE_SITE );
@@ -309,7 +306,6 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 						<Button
 							type="button"
 							variant="ghost"
-							size="2xs"
 							onClick={ () =>
 								void connector.openExternalUrl(
 									getLocalizedLink( locale, 'docsSyncSupportedSites' )

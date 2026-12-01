@@ -23,6 +23,9 @@ export function TooltipAppearanceProvider( {
 	);
 }
 
+export const TooltipPortalContainer =
+	createContext< ComponentProps< typeof BaseTooltip.Portal >[ 'container' ] >( undefined );
+
 export function TooltipProvider( {
 	delay = 700,
 	timeout = 400,
@@ -50,8 +53,9 @@ export function TooltipContent( {
 		motion?: 'tooltip' | 'popover';
 	} ) {
 	const appearance = useContext( TooltipAppearanceContext );
+	const container = useContext( TooltipPortalContainer );
 	return (
-		<BaseTooltip.Portal>
+		<BaseTooltip.Portal container={ container }>
 			<BaseTooltip.Positioner
 				align={ align }
 				alignOffset={ alignOffset }

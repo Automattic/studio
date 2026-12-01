@@ -161,7 +161,7 @@ export function ImportSiteDialog( {
 				</DialogHeader>
 				{ file ? <p className={ styles.fileName }>{ file.name }</p> : null }
 				<DialogFooter>
-					<Button ref={ cancelRef } variant="outline" onClick={ onCancel }>
+					<Button ref={ cancelRef } onClick={ onCancel }>
 						{ __( 'Cancel' ) }
 					</Button>
 					{ /* Not destructive: the importer moves the site's existing wp-content

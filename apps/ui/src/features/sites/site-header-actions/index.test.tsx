@@ -129,7 +129,7 @@ describe( 'SiteHeaderActions', () => {
 		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAttribute(
 			'data-variant',
-			'default'
+			'neutral'
 		);
 		expect(
 			screen.queryByRole( 'button', { name: 'Choose destination' } )

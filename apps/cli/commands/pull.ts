@@ -366,24 +366,40 @@ async function pullSite(
 
 		await withSiteOperation( site.path, 'import', async () => {
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
-			await runFullPull(
+			const plan = planReprintPull(
 				studioMetadata,
 				apiUrl,
 				verbose,
 				! isRepull,
 				selection,
-				reprintMetadata,
-				( phase ) => {
-					run.failurePhase = phase;
-				},
-				async () => {
-					run.localChangesApplied = true;
-					site.status = 'pulling';
-					await updateSiteRecord( site.id, ( record ) => {
-						record.status = 'pulling';
-					} );
-				}
+				reprintMetadata
 			);
+
+			// Until the site is marked `pulling` it is as it was, so a pull that stops leaves nothing
+			// to undo. The logger action goes first: it is what stops the pull being cancelled
+			// (`canCancelPull`), so a cancel can't land once the site is marked.
+			const startChangingSite = async ( message: string ) => {
+				logger.reportStart( LoggerAction.UPDATE_SITE, message );
+				run.localChangesApplied = true;
+				site.status = 'pulling';
+				await updateSiteRecord( site.id, ( record ) => {
+					record.status = 'pulling';
+				} );
+			};
+
+			// A first pull downloads into Reprint's own folder, which the site doesn't run from yet,
+			// so the download can be cancelled. A re-pull's site already runs from that folder.
+			if ( isRepull ) {
+				await startChangingSite( __( 'Pulling site…' ) );
+			} else {
+				logger.reportStart( LoggerAction.DOWNLOAD_FILES, __( 'Pulling site…' ) );
+			}
+			await downloadReprintPull( plan );
+			run.failurePhase = 'local_import';
+			if ( ! isRepull ) {
+				await startChangingSite( __( 'Setting up the pulled site…' ) );
+			}
+			await applyReprintPull( plan );
 
 			// The site keeps its own wp-config.php, so point it at the pulled tables. A site created
 			// without starting has none yet; the database settings are unused, as the site runs on SQLite.
@@ -609,23 +625,31 @@ async function runPreflight(
 	);
 }
 
+interface ReprintPullPlan {
+	metadata: PullSession;
+	apiUrl: string;
+	verbose: boolean;
+	isFirstPull: boolean;
+	selection: PullSelection;
+	sqlitePath: string;
+	pullsCore: boolean;
+	filesArgs: string[];
+}
+
 /**
- * Pulls the selected files and database into the site directory and
- * generates its runtime configuration. Each step is a separate Reprint
- * command, so a selection can skip the database.
+ * Works out what a Reprint pull fetches and where. The pull runs in two halves:
+ * `downloadReprintPull` fetches the selected files and database into Reprint's own folder, and
+ * `applyReprintPull` sets the site up from them. Each step is a separate Reprint command, so a
+ * selection can skip the database.
  */
-export async function runFullPull(
+export function planReprintPull(
 	metadata: PullSession,
 	apiUrl: string,
 	verbose: boolean,
 	isFirstPull: boolean,
 	selection: PullSelection = {},
-	reprintMetadata: ReprintMetadata = emptyReprintMetadata,
-	onPhase?: ( phase: SyncFailurePhase ) => void,
-	// Runs once, right before the pull first changes the site. Until then the site is as it was,
-	// so a cancelled or failed pull leaves nothing to undo.
-	beforeSiteChanges?: () => Promise< void >
-): Promise< void > {
+	reprintMetadata: ReprintMetadata = emptyReprintMetadata
+): ReprintPullPlan {
 	// The database lives in the pulled wp-content, or in the local one when
 	// the remote's location is unknown and the database isn't pulled.
 	const contentDir = reprintMetadata.sourceSite.contentDirectory;
@@ -663,26 +687,35 @@ export async function runFullPull(
 		! canUseExistingCore( metadata.sitePath, reprintMetadata.sourceSite.wordpressVersion );
 	const filesArgs = filesSelectionArgs( selection, contentDir, pullsCore );
 
-	const runStep = ( progressLabel: string, args: string[] ) =>
-		runReprintCommandUntilComplete( args, ( progress ) => logger.reportProgress( progress ), {
-			progressLabel,
-			verboseCommands: verbose,
-		} );
+	return {
+		metadata,
+		apiUrl,
+		verbose,
+		isFirstPull,
+		selection,
+		sqlitePath,
+		pullsCore,
+		filesArgs,
+	};
+}
 
-	// A first pull downloads into Reprint's own folder, so it can be cancelled. A re-pull's site
-	// already runs from that folder, so its download changes the site. The action goes first, so a
-	// cancel can't land once the site is marked as changing.
-	logger.reportStart(
-		isFirstPull ? LoggerAction.DOWNLOAD_FILES : LoggerAction.UPDATE_SITE,
-		__( 'Pulling site…' )
-	);
-	if ( ! isFirstPull ) {
-		await beforeSiteChanges?.();
-	}
+function runReprintStep( plan: ReprintPullPlan, progressLabel: string, args: string[] ) {
+	return runReprintCommandUntilComplete( args, ( progress ) => logger.reportProgress( progress ), {
+		progressLabel,
+		verboseCommands: plan.verbose,
+	} );
+}
+
+/**
+ * Fetches the selected files and database into Reprint's own folder. A first pull's site doesn't
+ * run from that folder yet; a re-pull's does, so its download changes the site.
+ */
+export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
+	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, filesArgs } = plan;
 
 	if ( ! selection.skipFiles ) {
 		const pullFiles = () =>
-			runStep( __( 'Pulling files' ), [
+			runReprintStep( plan, __( 'Pulling files' ), [
 				'pull-files',
 				apiUrl,
 				...filesArgs,
@@ -703,7 +736,7 @@ export async function runFullPull(
 	}
 
 	if ( ! selection.skipDatabase ) {
-		await runStep( __( 'Pulling database' ), [
+		await runReprintStep( plan, __( 'Pulling database' ), [
 			'pull-db',
 			apiUrl,
 			'--target-engine=sqlite',
@@ -715,12 +748,11 @@ export async function runFullPull(
 			`--fs-root=${ metadata.rawDirectory }`,
 		] );
 	}
+}
 
-	onPhase?.( 'local_import' );
-	logger.reportStart( LoggerAction.UPDATE_SITE, __( 'Setting up the pulled site…' ) );
-	if ( isFirstPull ) {
-		await beforeSiteChanges?.();
-	}
+/** Sets the site up from what `downloadReprintPull` fetched. */
+export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void > {
+	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, pullsCore } = plan;
 
 	// A pull without files leaves the layout as it is: the pulled tree has nothing new to link, and
 	// it may hold no core, or older core than the site's. A first pull always has files.
@@ -728,7 +760,7 @@ export async function runFullPull(
 		// Keeps the plugins, themes and uploads only the blank install has, which
 		// flat-docroot would otherwise replace. Later pulls have nothing to merge.
 		if ( isFirstPull ) {
-			await runStep( __( 'Merging local content' ), [
+			await runReprintStep( plan, __( 'Merging local content' ), [
 				'merge-wp-content',
 				apiUrl,
 				`--from=${ path.join( metadata.sitePath, 'wp-content' ) }`,
@@ -739,7 +771,7 @@ export async function runFullPull(
 
 		// `--force` replaces the blank install's wp-content on a first pull. Without it, a later pull
 		// never replaces the site's own files next to core.
-		await runStep( __( 'Flattening layout' ), [
+		await runReprintStep( plan, __( 'Flattening layout' ), [
 			'flat-docroot',
 			apiUrl,
 			`--flatten-to=${ metadata.sitePath }`,
@@ -752,7 +784,7 @@ export async function runFullPull(
 
 	// Last, so it picks up the database credentials pull-db stored. The SQLite
 	// target is passed explicitly for pulls that skipped the database.
-	await runStep( __( 'Preparing runtime' ), [
+	await runReprintStep( plan, __( 'Preparing runtime' ), [
 		'apply-runtime',
 		apiUrl,
 		'--runtime=nginx-fpm',

@@ -6,14 +6,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as reprintClient from 'cli/lib/pull/reprint-client';
 import { emptyReprintMetadata } from 'cli/lib/pull/reprint-metadata';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
-import { Logger } from 'cli/logger';
-import { runFullPull } from '../pull';
+import { applyReprintPull, downloadReprintPull, planReprintPull } from '../pull';
 import type { SyncSite } from '@studio/common/types/sync';
 
 // This file contains integration-style tests that reload the CLI module graph
 // and perform multiple atomic config writes. Those can exceed the default
 // timeout on CI.
 vi.setConfig( { testTimeout: 15_000 } );
+
+// Runs both halves of a Reprint pull, as `studio pull` does.
+async function runFullPull( ...args: Parameters< typeof planReprintPull > ) {
+	const plan = planReprintPull( ...args );
+	await downloadReprintPull( plan );
+	await applyReprintPull( plan );
+}
+
+// Returns the logger action `studio pull` last reported, which decides whether the pull can be
+// cancelled (`canCancelPull`). Call it after loading the pull, so it spies on the same `Logger`.
+async function trackLoggerAction() {
+	const { Logger } = await import( 'cli/logger' );
+	let action: string | undefined;
+	const reportStart = Logger.prototype.reportStart;
+	vi.spyOn( Logger.prototype, 'reportStart' ).mockImplementation( function (
+		this: InstanceType< typeof Logger< string > >,
+		next,
+		message
+	) {
+		action = next;
+		return reportStart.call( this, next, message );
+	} );
+	return () => action;
+}
 
 vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
@@ -107,92 +130,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 	afterEach( () => {
 		vi.restoreAllMocks();
 	} );
-
-	// Cancelling is allowed only during `downloadFiles` (`canCancelPull`): what a first pull
-	// downloads goes to Reprint's own folder, while a re-pull's download and every later step
-	// change the site.
-	it.each( [
-		[ 'first pull', true ],
-		[ 're-pull', false ],
-	] )(
-		'reports a cancellable action only while a %s downloads into its own folder',
-		async ( _name, isFirstPull ) => {
-			const technicalSiteDirectory = fs.mkdtempSync(
-				path.join( os.tmpdir(), 'studio-import-pull-' )
-			);
-			const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
-			fs.mkdirSync( path.join( technicalSiteDirectory, 'state' ), { recursive: true } );
-			fs.mkdirSync( path.join( technicalSiteDirectory, 'raw' ), { recursive: true } );
-			const timeline: string[] = [];
-			const reportStart = Logger.prototype.reportStart;
-			vi.spyOn( Logger.prototype, 'reportStart' ).mockImplementation( function (
-				this: Logger< string >,
-				action,
-				message
-			) {
-				timeline.push( `action:${ action }` );
-				return reportStart.call( this, action, message );
-			} );
-			vi.spyOn( reprintClient, 'runReprintCommandUntilComplete' ).mockImplementation(
-				async ( args ) => {
-					timeline.push( `step:${ args[ 0 ] }` );
-					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
-				}
-			);
-
-			await runFullPull(
-				{
-					version: 1,
-					importKey: 'abc',
-					normalizedUrl: 'https://example.com/',
-					siteName: 'example',
-					sitePath: path.join( technicalSiteDirectory, 'site' ),
-					technicalSiteDirectory,
-					rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
-					stateDirectory: path.join( technicalSiteDirectory, 'state' ),
-					runtimeDirectory,
-					runtimeBlueprintPath: path.join( runtimeDirectory, 'blueprint.json' ),
-					stage: 'initialized',
-					localUrl: 'http://localhost:8881',
-					remoteSiteUrl: 'https://example.com',
-				} as never,
-				'https://example.com/?reprint-api-jetpack',
-				false,
-				isFirstPull,
-				{},
-				undefined,
-				undefined,
-				async () => {
-					timeline.push( 'beforeSiteChanges' );
-				}
-			);
-
-			expect( timeline.slice( 0, 6 ) ).toEqual(
-				isFirstPull
-					? [
-							'action:downloadFiles',
-							'step:pull-files',
-							'step:pull-db',
-							'action:updateSite',
-							'beforeSiteChanges',
-							'step:merge-wp-content',
-					  ]
-					: [
-							'action:updateSite',
-							'beforeSiteChanges',
-							'step:pull-files',
-							'step:pull-db',
-							'action:updateSite',
-							'step:flat-docroot',
-					  ]
-			);
-			expect( timeline.filter( ( entry ) => entry === 'beforeSiteChanges' ) ).toHaveLength( 1 );
-			expect( timeline.filter( ( entry ) => entry === 'action:downloadFiles' ) ).toHaveLength(
-				isFirstPull ? 1 : 0
-			);
-			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
-		}
-	);
 
 	it( 'runs pull-files → pull-db → merge-wp-content → flat-docroot → apply-runtime with the sqlite target', async () => {
 		const technicalSiteDirectory = fs.mkdtempSync(
@@ -1177,7 +1114,7 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 		expect( logSpy.mock.calls.flat().join( '\n' ) ).toContain( 'Updating "My Completed Site"' );
 	} );
 
-	it( 'runs an essential-files reprint pull for a completed site without forcing', async () => {
+	it( 'runs an essential-files reprint pull for a completed site without forcing, marking it pulling before the download', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();
 
@@ -1197,6 +1134,7 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 			recursive: true,
 		} );
 
+		const currentAction = await trackLoggerAction();
 		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
 		const reprintSpy = vi
 			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
@@ -1230,6 +1168,9 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 
 				if ( args[ 0 ] === 'pull-files' ) {
 					expect( args ).not.toContain( '--filter=essential-files' );
+					// The site already runs from the folder a re-pull downloads into.
+					expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'pulling' );
+					expect( currentAction() ).toBe( 'updateSite' );
 					throw new Error( 'stop after files pull invocation' );
 				}
 
@@ -1365,6 +1306,9 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		let operationDuringPull: unknown;
 		let statusDuringDownload: unknown;
 		let statusDuringMerge: unknown;
+		let actionDuringDownload: unknown;
+		let actionDuringMerge: unknown;
+		const currentAction = await trackLoggerAction();
 		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
 		const reprintSpy = vi
 			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
@@ -1398,10 +1342,12 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 				if ( args[ 0 ] === 'pull-files' ) {
 					operationDuringPull = readSeededConfig( fakeHome ).sites[ 0 ].operation;
 					statusDuringDownload = readSeededConfig( fakeHome ).sites[ 0 ].status;
+					actionDuringDownload = currentAction();
 					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
 				}
 				if ( args[ 0 ] === 'merge-wp-content' ) {
 					statusDuringMerge = readSeededConfig( fakeHome ).sites[ 0 ].status;
+					actionDuringMerge = currentAction();
 					// Keeping the unselected local plugin and the kept database is
 					// Reprint's job now, through the merge this asks for.
 					expect( args ).toContain( `--from=${ path.join( sitePath, 'wp-content' ) }` );
@@ -1424,9 +1370,12 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		).rejects.toThrow( /stop after flat-docroot/ );
 
 		expect( operationDuringPull ).toMatchObject( { kind: 'import' } );
-		// A first pull's download leaves the site as it was, so stopping it leaves nothing to undo.
+		// A first pull's download leaves the site as it was, so it can be cancelled and stopping it
+		// leaves nothing to undo. Setting the site up changes it.
 		expect( statusDuringDownload ).toBe( 'ready' );
+		expect( actionDuringDownload ).toBe( 'downloadFiles' );
 		expect( statusDuringMerge ).toBe( 'pulling' );
+		expect( actionDuringMerge ).toBe( 'updateSite' );
 		const config = readSeededConfig( fakeHome );
 		expect( config.sites[ 0 ].operation ).toBeUndefined();
 		expect( config.sites[ 0 ].status ).toBe( 'pull-failed' );

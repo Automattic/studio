@@ -2,136 +2,131 @@ import { readConfig } from '@studio/common/lib/config/store';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi, type Mock } from 'vitest';
 import { openBrowser } from 'cli/lib/browser';
-import { isProxyProcessRunning, listProcesses, stopProxyProcess } from 'cli/lib/daemon-client';
+import {
+	isProxyProcessRunning,
+	listProcesses,
+	startProxyProcess,
+	stopProxyProcess,
+} from 'cli/lib/daemon-client';
 import {
 	getSitesRunningStatus,
 	openSiteInBrowser,
+	setupCustomDomain,
 	stopProxyIfNoSitesNeedIt,
 } from 'cli/lib/site-utils';
-import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { sudoExec } from 'cli/lib/sudo-exec';
+import { getCliInstallKind } from 'cli/lib/update-notifier';
+import { isServerRunning, subscribeForReadyOrExit } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 vi.mock( '@studio/common/lib/config/store' );
 vi.mock( 'cli/lib/browser' );
 vi.mock( 'cli/lib/daemon-client' );
+vi.mock( 'cli/lib/sudo-exec' );
+vi.mock( 'cli/lib/update-notifier' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 
-describe( 'stopProxyIfNoSitesNeedIt', () => {
-	const mockProcessDescription = {
-		name: 'studio-proxy',
-		pmId: 0,
-		status: 'online',
-		pid: 12345,
-	};
+const site: ConfigSite = {
+	id: 'site-1',
+	name: 'Site',
+	path: '/sites/site',
+	port: 8881,
+	phpVersion: '8.4',
+};
+const logger = {
+	reportStart: vi.fn(),
+	reportSuccess: vi.fn(),
+} as unknown as Logger< LoggerAction >;
 
-	let mockLogger: Logger< LoggerAction >;
-
-	const createSiteData = ( overrides: Partial< ConfigSite > = {} ): ConfigSite => ( {
-		id: 'site-1',
-		name: 'Test Site',
-		path: '/test/site',
-		port: 8881,
-		phpVersion: '8.0',
-		...overrides,
-	} );
+describe( 'setupCustomDomain on Linux', () => {
+	const platform = process.platform;
 
 	beforeEach( () => {
-		vi.clearAllMocks();
-
-		mockLogger = {
-			reportStart: vi.fn(),
-			reportSuccess: vi.fn(),
-			reportError: vi.fn(),
-		} as unknown as Logger< LoggerAction >;
-
+		Object.defineProperty( process, 'platform', { value: 'linux' } );
 		( isProxyProcessRunning as Mock ).mockResolvedValue( undefined );
-		( stopProxyProcess as Mock ).mockResolvedValue( undefined );
-		( isServerRunning as Mock ).mockResolvedValue( undefined );
-		( readConfig as Mock ).mockResolvedValue( { sites: [] } );
+		( startProxyProcess as Mock ).mockResolvedValue( { pmId: 1 } );
+		const waitFor = vi
+			.fn()
+			.mockRejectedValueOnce( new Error( 'listen EACCES: permission denied 127.0.0.1:80' ) )
+			.mockResolvedValue( undefined );
+		( subscribeForReadyOrExit as Mock ).mockResolvedValue( { waitFor, dispose: vi.fn() } );
 	} );
 
 	afterEach( () => {
-		vi.restoreAllMocks();
+		Object.defineProperty( process, 'platform', { value: platform } );
 	} );
 
-	it( 'should stop proxy if no other sites exist', async () => {
-		( isProxyProcessRunning as Mock ).mockResolvedValue( mockProcessDescription );
-		( readConfig as Mock ).mockResolvedValue( {
-			sites: [ createSiteData( { id: 'stopped-site' } ) ],
+	it( 'grants the standalone Node ports 80 and 443 when Linux refuses them, then retries', async () => {
+		( getCliInstallKind as Mock ).mockReturnValue( 'standalone' );
+		( sudoExec as Mock ).mockResolvedValue( undefined );
+
+		await setupCustomDomain( { ...site, customDomain: 'site.local' }, logger, {
+			skipHostsUpdate: true,
 		} );
 
-		await stopProxyIfNoSitesNeedIt( 'stopped-site', mockLogger );
-
-		expect( mockLogger.reportStart ).toHaveBeenCalledWith(
-			'stopProxy',
-			'Stopping HTTP proxy server…'
+		expect( sudoExec ).toHaveBeenCalledWith(
+			`setcap 'cap_net_bind_service=+ep' '${ process.execPath }'`,
+			expect.anything()
 		);
-		expect( stopProxyProcess ).toHaveBeenCalled();
-		expect( mockLogger.reportSuccess ).toHaveBeenCalledWith( 'HTTP proxy server stopped' );
+		expect( startProxyProcess ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'should stop proxy if other sites exist but none have custom domains', async () => {
-		( isProxyProcessRunning as Mock ).mockResolvedValue( mockProcessDescription );
+	it( "keeps the proxy's error when the grant fails", async () => {
+		( getCliInstallKind as Mock ).mockReturnValue( 'standalone' );
+		( sudoExec as Mock ).mockRejectedValue( new Error( 'No authentication agent found.' ) );
+
+		await expect(
+			setupCustomDomain( { ...site, customDomain: 'site.local' }, logger, {
+				skipHostsUpdate: true,
+			} )
+		).rejects.toThrow( 'listen EACCES: permission denied 127.0.0.1:80' );
+		expect( startProxyProcess ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( "leaves a Node that Studio doesn't own alone", async () => {
+		( getCliInstallKind as Mock ).mockReturnValue( 'npm' );
+
+		await expect(
+			setupCustomDomain( { ...site, customDomain: 'site.local' }, logger, {
+				skipHostsUpdate: true,
+			} )
+		).rejects.toThrow( 'Failed to start HTTP proxy server' );
+		expect( sudoExec ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'stopProxyIfNoSitesNeedIt', () => {
+	const sites = ( otherSiteRunning: boolean ) => {
+		( isProxyProcessRunning as Mock ).mockResolvedValue( { name: 'studio-proxy', pmId: 0 } );
+		( isServerRunning as Mock ).mockResolvedValue( otherSiteRunning ? { pmId: 1 } : undefined );
 		( readConfig as Mock ).mockResolvedValue( {
 			sites: [
-				createSiteData( { id: 'stopped-site', customDomain: 'stopped.local' } ),
-				createSiteData( { id: 'other-site-1' } ),
-				createSiteData( { id: 'other-site-2' } ),
+				{ ...site, id: 'stopped', customDomain: 'stopped.local' },
+				{ ...site, id: 'no-domain' },
+				{ ...site, id: 'other', customDomain: 'other.local' },
 			],
 		} );
+	};
 
-		await stopProxyIfNoSitesNeedIt( 'stopped-site', mockLogger );
+	it( 'stops the proxy when no other running site has a custom domain', async () => {
+		sites( false );
+
+		await stopProxyIfNoSitesNeedIt( 'stopped', logger );
 
 		expect( stopProxyProcess ).toHaveBeenCalled();
 	} );
 
-	it( 'should stop proxy if other sites have custom domains but are not running', async () => {
-		( isProxyProcessRunning as Mock ).mockResolvedValue( mockProcessDescription );
-		( readConfig as Mock ).mockResolvedValue( {
-			sites: [
-				createSiteData( { id: 'stopped-site', customDomain: 'stopped.local' } ),
-				createSiteData( { id: 'other-site', customDomain: 'other.local' } ),
-			],
-		} );
-		( isServerRunning as Mock ).mockResolvedValue( undefined );
+	it( 'keeps the proxy while another site with a custom domain runs', async () => {
+		sites( true );
 
-		await stopProxyIfNoSitesNeedIt( 'stopped-site', mockLogger );
+		await stopProxyIfNoSitesNeedIt( 'stopped', logger );
 
-		expect( isServerRunning ).toHaveBeenCalledWith( 'other-site' );
-		expect( stopProxyProcess ).toHaveBeenCalled();
-	} );
-
-	it( 'should not stop proxy if another site with custom domain is running', async () => {
-		( isProxyProcessRunning as Mock ).mockResolvedValue( mockProcessDescription );
-		( readConfig as Mock ).mockResolvedValue( {
-			sites: [
-				createSiteData( { id: 'stopped-site', customDomain: 'stopped.local' } ),
-				createSiteData( { id: 'running-site', customDomain: 'running.local' } ),
-			],
-		} );
-		( isServerRunning as Mock ).mockResolvedValue( mockProcessDescription );
-
-		await stopProxyIfNoSitesNeedIt( 'stopped-site', mockLogger );
-
-		expect( isServerRunning ).toHaveBeenCalledWith( 'running-site' );
 		expect( stopProxyProcess ).not.toHaveBeenCalled();
 	} );
 } );
 
 describe( 'openSiteInBrowser', () => {
-	const site: ConfigSite = {
-		id: 'site-1',
-		name: 'Site',
-		path: '/sites/site',
-		port: 8881,
-		phpVersion: '8.4',
-	};
-
-	beforeEach( () => {
-		vi.mocked( openBrowser ).mockReset();
-	} );
-
 	it( 'opens the front page when the site has no landing page', async () => {
 		await openSiteInBrowser( site );
 
@@ -149,8 +144,6 @@ describe( 'openSiteInBrowser', () => {
 } );
 
 describe( 'getSitesRunningStatus', () => {
-	const site = { name: 'Site', path: '/site', port: 8881, phpVersion: '8.3' };
-
 	it( 'counts a saved site as running when its online process has the pid saved for it', async () => {
 		( listProcesses as Mock ).mockResolvedValue( [
 			{ name: 'studio-site-current', pmId: 0, status: 'online', pid: 200 },

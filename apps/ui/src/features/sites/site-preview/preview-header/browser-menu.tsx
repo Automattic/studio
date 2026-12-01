@@ -1,7 +1,11 @@
-import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { Menu, IconButton } from '@studio/ds';
 import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { useIsSiteBusy, useStopSite } from '@/data/queries/use-sites';
+import type { SiteDetails } from '@/data/core';
+import themeStyles from '../preview-theme.module.css';
 import type { PreviewColorScheme } from '../preview-surface/webview';
+import type { PreviewThemeStyle } from '../preview-theme';
 import type { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 
 export interface PreviewBrowserActions {
@@ -26,24 +30,44 @@ export interface PreviewScreenshotActions {
 }
 
 interface BrowserMenuItemsProps {
+	runningSite?: SiteDetails;
 	actions?: PreviewBrowserActions;
 	adminBar?: ReturnType< typeof useFrontendAdminBar >;
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
 	disabled?: boolean;
 	annotation?: { active: boolean; disabled: boolean; disabledReason?: string; onClick: () => void };
+	themeStyle?: PreviewThemeStyle;
+}
+
+function StopSiteMenuItem( { site }: { site: SiteDetails } ) {
+	const stopSite = useStopSite();
+	const busy = useIsSiteBusy( site );
+	return (
+		<Menu.Item disabled={ busy } onClick={ () => stopSite.mutate( site.id ) }>
+			{ __( 'Stop site' ) }
+		</Menu.Item>
+	);
 }
 
 function BrowserMenuItems( {
+	runningSite,
 	actions,
 	adminBar,
 	responsive,
 	screenshot,
 	disabled,
 	annotation,
+	themeStyle,
 }: BrowserMenuItemsProps ) {
 	return (
 		<>
+			{ runningSite ? (
+				<>
+					<StopSiteMenuItem site={ runningSite } />
+					<Menu.Separator />
+				</>
+			) : null }
 			{ adminBar ? (
 				<Menu.Item
 					disabled={ disabled || adminBar.disabled }
@@ -83,7 +107,11 @@ function BrowserMenuItems( {
 				<>
 					<Menu.SubmenuRoot>
 						<Menu.SubmenuTrigger disabled={ disabled }>{ __( 'Appearance' ) }</Menu.SubmenuTrigger>
-						<Menu.SubmenuPopup>
+						<Menu.SubmenuPopup
+							className={ themeStyle ? themeStyles.popup : undefined }
+							style={ themeStyle }
+							data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
+						>
 							<Menu.RadioGroup
 								value={ actions.colorScheme }
 								onValueChange={ ( value ) =>
@@ -114,6 +142,7 @@ function BrowserMenuItems( {
 
 export function BrowserMenu( {
 	className,
+	themeStyle,
 	...props
 }: BrowserMenuItemsProps & { className?: string } ) {
 	return (
@@ -122,28 +151,25 @@ export function BrowserMenu( {
 				if ( open ) props.adminBar?.onRead();
 			} }
 		>
-			<Tooltip>
-				<Menu.Trigger
-					render={
-						<TooltipTrigger
-							render={
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									className={ className }
-									data-preview-browser-options
-									aria-label={ __( 'Browser options' ) }
-								/>
-							}
-						/>
-					}
-				>
-					<EllipsisVerticalIcon />
-				</Menu.Trigger>
-				<TooltipContent side="bottom">{ __( 'Browser options' ) }</TooltipContent>
-			</Tooltip>
-			<Menu.Popup side="bottom" align="end">
-				<BrowserMenuItems { ...props } />
+			<Menu.Trigger
+				render={
+					<IconButton
+						className={ className }
+						data-preview-browser-options
+						label={ __( 'Browser options' ) }
+						icon={ <EllipsisVerticalIcon /> }
+						tooltipSide={ props.responsive?.active ? 'top' : 'bottom' }
+					/>
+				}
+			/>
+			<Menu.Popup
+				side="bottom"
+				align="end"
+				className={ themeStyle ? themeStyles.popup : undefined }
+				style={ themeStyle }
+				data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
+			>
+				<BrowserMenuItems { ...props } themeStyle={ themeStyle } />
 			</Menu.Popup>
 		</Menu.Root>
 	);

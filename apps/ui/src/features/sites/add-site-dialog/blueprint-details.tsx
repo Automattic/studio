@@ -41,8 +41,6 @@ export function BlueprintDetails( {
 				? createPortal(
 						<>
 							<Button
-								variant="outline"
-								size="sm"
 								disabled={ busy }
 								onClick={ () => {
 									void connector
@@ -61,7 +59,6 @@ export function BlueprintDetails( {
 							<Button
 								ref={ createButton }
 								variant="accent"
-								size="sm"
 								loading={ busy }
 								loadingAnnouncement={ __( 'Adding site' ) }
 								onClick={ () => {

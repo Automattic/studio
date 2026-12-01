@@ -1,6 +1,7 @@
-import { Button, Popover } from '@studio/ds';
+import { ChevronLeftIcon } from '@studio/ds/icons';
+import { Popover, IconButton } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { ChevronLeftIcon } from 'lucide-react';
+
 import styles from './site-delivery-step.module.css';
 import type { ReactNode, Ref } from 'react';
 
@@ -25,16 +26,16 @@ export function SiteDeliveryStep( {
 		<section className={ styles.step } ref={ section }>
 			{ onBack && (
 				<header className={ styles.header }>
-					<Button
+					<IconButton
 						ref={ backButton }
-						aria-label={ __( 'Back' ) }
+						label={ __( 'Back' ) }
 						variant="outline"
-						size="icon-sm"
+						icon={ <ChevronLeftIcon /> }
+						tooltip={ false }
+						focusableWhenDisabled={ false }
 						disabled={ disabled }
 						onClick={ onBack }
-					>
-						<ChevronLeftIcon />
-					</Button>
+					/>
 					<Popover.Title className={ titleClassName }>{ title }</Popover.Title>
 				</header>
 			) }

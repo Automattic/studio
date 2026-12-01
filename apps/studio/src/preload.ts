@@ -151,6 +151,8 @@ const api: IpcApi = {
 	listAiProviderModels: ( provider ) => ipcRendererInvoke( 'listAiProviderModels', provider ),
 	selectAiProviderModels: ( provider, models ) =>
 		ipcRendererInvoke( 'selectAiProviderModels', provider, models ),
+	cancelProviderConnect: ( provider, attemptId ) =>
+		ipcRendererInvoke( 'cancelProviderConnect', provider, attemptId ),
 	startProviderConnect: ( provider, method ) =>
 		ipcRendererInvoke( 'startProviderConnect', provider, method ),
 	setAiProvider: ( provider ) => ipcRendererInvoke( 'setAiProvider', provider ),
@@ -166,6 +168,8 @@ const api: IpcApi = {
 		ipcRenderer.invoke( 'listLocalFileTree', siteId, path, maxDepth ),
 	readBlueprint: ( source ) => ipcRendererInvoke( 'readBlueprint', source ),
 	showTextContextMenu: ( context ) => ipcRendererInvoke( 'showTextContextMenu', context ),
+	setTrafficLightState: ( visible, flyoutOrigin ) =>
+		ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin ),
 	setWindowControlsSurface: ( surface ) => ipcRendererInvoke( 'setWindowControlsSurface', surface ),
 	updateSitesSortOrder: ( updates ) => ipcRendererInvoke( 'updateSitesSortOrder', updates ),
 	isStudioCliInstalled: () => ipcRendererInvoke( 'isStudioCliInstalled' ),
@@ -191,7 +195,13 @@ const api: IpcApi = {
 	recordAnalyticsEvent: ( eventName, props, siteId ) =>
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
+	searchAiSessionMessages: ( query, sessionIds, requestId ) =>
+		ipcRendererInvoke( 'searchAiSessionMessages', query, sessionIds, requestId ),
+	cancelAiSessionMessageSearch: ( requestId ) =>
+		ipcRendererInvoke( 'cancelAiSessionMessageSearch', requestId ),
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
+	branchAiSession: ( sessionId, entryId ) =>
+		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId ) => ipcRendererInvoke( 'createAiSession', siteId ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),

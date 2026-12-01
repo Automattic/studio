@@ -29,7 +29,7 @@
 
 :root[data-native-sidebar] {
 	--window-background: transparent;
-	--sidebar-background: color-mix( in oklab, var( --chrome ) 90%, transparent );
+	--sidebar-background: color-mix( in oklab, var( --sidebar-surface ) 90%, transparent );
 }
 
 body {
@@ -144,7 +144,7 @@ body {
 @media ( prefers-reduced-transparency: reduce ) {
 	:root[data-native-sidebar] {
 		--window-background: var( --chrome );
-		--sidebar-background: var( --chrome );
+		--sidebar-background: var( --sidebar-surface );
 	}
 
 	:root {
@@ -164,4 +164,26 @@ body {
 	:root {
 		--surface-alpha: 100%;
 	}
+}
+
+svg[data-chevron] {
+	color: var( --muted-foreground );
+}
+
+:where(
+		button,
+		a,
+		summary,
+		[role='menuitem'],
+		[role='option'],
+		[role='button'],
+		[role='combobox'],
+		[data-chevron-control]
+	):is( :hover, :focus-visible, [data-highlighted] ):not(
+		:disabled,
+		[data-disabled],
+		[aria-disabled='true']
+	)
+	svg[data-chevron] {
+	color: var( --foreground );
 }

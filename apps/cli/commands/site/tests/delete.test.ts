@@ -275,12 +275,15 @@ describe( 'CLI: studio site delete', () => {
 			);
 		} );
 
-		it( 'should unpin the site from the sidebar', async () => {
+		it( 'removes the site from sidebar pins and sections', async () => {
 			config.preferences.sidebarPins = [ `site:${ testSite.id }`, 'site:other' ];
+			const section = { id: 'client', name: 'Client', siteIds: [ 'other' ] };
+			config.preferences.sidebarSections = [ { ...section, siteIds: [ testSite.id, 'other' ] } ];
 
 			await runCommand( testSiteFolder, false );
 
 			expect( config.preferences.sidebarPins ).toEqual( [ 'site:other' ] );
+			expect( config.preferences.sidebarSections ).toEqual( [ section ] );
 		} );
 
 		it( 'should proceed and still emit the deleted event when moving files to trash fails', async () => {

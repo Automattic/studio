@@ -64,7 +64,8 @@ type RowRect = { top: number; height: number };
 
 function measureRowRects( list: HTMLElement | null, scrollOffset: number ) {
 	const rects = new Map< string, RowRect >();
-	for ( const element of list?.querySelectorAll( ':scope > [data-reorder-id]' ) ?? [] ) {
+	for ( const element of list?.querySelectorAll( ':scope > [data-reorder-id]:not([hidden])' ) ??
+		[] ) {
 		const { top, height } = element.getBoundingClientRect();
 		rects.set( element.getAttribute( 'data-reorder-id' )!, { top: top + scrollOffset, height } );
 	}
@@ -83,6 +84,10 @@ function findScrollParent( element: HTMLElement | null ): HTMLElement | null {
 	return null;
 }
 
+function previewAnchor( row: Element, handleSelector?: string ) {
+	return ( handleSelector && row.querySelector( handleSelector ) ) || row;
+}
+
 function prefersReducedMotion() {
 	return window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
 }
@@ -97,6 +102,8 @@ export type ReorderableItemProps = {
 export type ReorderableListProps< T > = {
 	/** Full ordered list, dragged item included. */
 	items: T[];
+	/** Keep hidden items mounted outside the draggable order. */
+	hiddenItems?: T[];
 	getItemId: ( item: T ) => string;
 	/** Renders a row as a `SidebarMenuItem` spread with `props`; also used for the floating drag preview. */
 	renderItem: ( item: T, props: ReorderableItemProps ) => ReactNode;
@@ -106,6 +113,8 @@ export type ReorderableListProps< T > = {
 	previewClassName?: string;
 	/** Pointer-downs inside a match of this selector never start a drag. */
 	excludeSelector?: string;
+	/** Only this part of a row can start its drag. */
+	handleSelector?: string;
 	/** No drag starts, e.g. while rows are being multi-selected. */
 	disabled?: boolean;
 	/** Names a dropped row when its new position is announced. */
@@ -118,6 +127,7 @@ export type ReorderableListProps< T > = {
 
 export function ReorderableList< T >( {
 	items,
+	hiddenItems,
 	getItemId,
 	renderItem,
 	onReorder,
@@ -125,6 +135,7 @@ export function ReorderableList< T >( {
 	itemClassName,
 	previewClassName,
 	excludeSelector,
+	handleSelector,
 	disabled = false,
 	getItemLabel,
 	onDragStart,
@@ -197,7 +208,7 @@ export function ReorderableList< T >( {
 			return;
 		}
 		const from = preview.getBoundingClientRect();
-		const to = row.getBoundingClientRect();
+		const to = previewAnchor( row, handleSelector ).getBoundingClientRect();
 		const animation = preview.animate(
 			[
 				{ transform: 'none' },
@@ -213,7 +224,7 @@ export function ReorderableList< T >( {
 		);
 		animation.onfinish = land;
 		return () => animation.cancel();
-	}, [ landingId ] );
+	}, [ landingId, handleSelector ] );
 
 	// Tear down the window drag listeners and auto-scroll if the list unmounts
 	// mid-drag.
@@ -433,6 +444,7 @@ export function ReorderableList< T >( {
 			event.ctrlKey ||
 			event.shiftKey ||
 			event.altKey ||
+			( handleSelector && ! ( event.target as Element ).closest( handleSelector ) ) ||
 			( excludeSelector && ( event.target as HTMLElement ).closest( excludeSelector ) )
 		) {
 			return;
@@ -452,7 +464,8 @@ export function ReorderableList< T >( {
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			pointerOffsetY: event.clientY - rowRect.top,
+			pointerOffsetY:
+				event.clientY - previewAnchor( row, handleSelector ).getBoundingClientRect().top,
 			previewLeft: rowRect.left,
 			previewWidth: rowRect.width,
 		};
@@ -496,20 +509,22 @@ export function ReorderableList< T >( {
 				onPointerDown={ handlePointerDown }
 				onClickCapture={ handleClickCapture }
 			>
-				{ orderedItems.map( ( item, index ) => {
-					const id = getItemId( item );
-					return (
-						<Fragment key={ id }>
-							{ renderItem( item, {
-								className: clsx( styles.itemWrapper, itemClassName ),
-								'data-reorder-id': id,
-								'data-drag-source': ( activeDrag?.id === id && ! landingId ) || undefined,
-								'data-dropping': landingId === id || undefined,
-								'data-drop-position': getDropPosition( index ),
-							} ) }
-						</Fragment>
-					);
-				} ) }
+				{ ( hiddenItems ? orderedItems.concat( hiddenItems ) : orderedItems ).map(
+					( item, index ) => {
+						const id = getItemId( item );
+						return (
+							<Fragment key={ id }>
+								{ renderItem( item, {
+									className: clsx( styles.itemWrapper, itemClassName ),
+									'data-reorder-id': id,
+									'data-drag-source': ( activeDrag?.id === id && ! landingId ) || undefined,
+									'data-dropping': landingId === id || undefined,
+									'data-drop-position': getDropPosition( index ),
+								} ) }
+							</Fragment>
+						);
+					}
+				) }
 				{ activeDrag && draggedItem !== undefined
 					? renderItem( draggedItem, {
 							'data-reorder-preview': true,

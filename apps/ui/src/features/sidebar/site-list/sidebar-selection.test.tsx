@@ -73,6 +73,30 @@ async function bulkMenu( name = 'a' ) {
 }
 
 describe( 'sidebar selection', () => {
+	it( 'creates a section from selected sites and moves them back to Sites together', async () => {
+		await setup( { pins: [ 'site:two' ] } );
+		select( 'two', 'three' );
+		fireEvent.click(
+			within( await bulkMenu( 'three' ) ).getByRole( 'menuitem', { name: 'Section' } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+			target: { value: 'Clients' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
+		await clients.findByRole( 'button', { name: 'Site two' } );
+		expect( clients.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+		select( 'two', 'three' );
+		fireEvent.click(
+			within( await bulkMenu( 'two' ) ).getByRole( 'menuitem', { name: 'Section' } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to Sites' } ) );
+		const sitesGroup = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		await sitesGroup.findByRole( 'button', { name: 'Site two' } );
+		expect( sitesGroup.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+	} );
+
 	it( 'adds the open chat, toggles items, highlights duplicates, and clears on navigation', async () => {
 		const { history } = await setup( { path: '/sessions/a', recent: true } );
 		fireEvent.click( row( 'c' ), { metaKey: true } );
@@ -277,7 +301,7 @@ describe( 'sidebar selection', () => {
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 		expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 2 );
 		menu = await bulkMenu( 'one' );
-		expect( within( menu ).getAllByRole( 'menuitem' ) ).toHaveLength( 3 );
+		expect( within( menu ).getByRole( 'menuitem', { name: 'Section' } ) ).toBeVisible();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Delete 2 sites/ } ) );
 		const dialog = await screen.findByRole( 'alertdialog' );
 		expect( dialog ).toHaveAccessibleName( 'Remove 2 sites from WordPress Studio?' );

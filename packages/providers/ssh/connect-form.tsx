@@ -131,7 +131,7 @@ function AddHostForm( {
 			onSubmit={ () => ready && ! pending && void add() }
 			actions={
 				<>
-					<Button variant="outline" disabled={ pending } onClick={ onCancel }>
+					<Button disabled={ pending } onClick={ onCancel }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button

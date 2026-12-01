@@ -1,5 +1,3 @@
-/* Rows are 36px tall with 8px padding, a 16px icon and a 6px gap, so a nested
-   row's label lines up 30px in. Trailing actions are 32px buttons inset 2px. */
 @layer ui {
 	.group {
 		display: flex;
@@ -19,15 +17,22 @@
 	}
 
 	.groupLabel {
+		min-width: 0;
 		display: inline-flex;
 		flex: 1;
 		align-items: center;
 		gap: var( --space-1_5 );
 		height: 100%;
 		padding: 0 var( --space-2 );
-		border-radius: var( --radius-md );
+		border-radius: var( --radius-control );
 		color: var( --muted-foreground );
 		font-weight: var( --font-weight-medium );
+	}
+
+	.groupTitle {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.groupLabel[aria-expanded] {
@@ -66,11 +71,9 @@
 	}
 
 	.item {
-		--sidebar-row-action-inset: var( --space-0_5 );
-		--sidebar-row-action-size: calc(
-			var( --control-size ) - 2 * var( --sidebar-row-action-inset )
-		);
-		--radius-sidebar-row: var( --radius-control );
+		--sidebar-row-action-inset: var( --space-control-inset );
+		--sidebar-row-action-gap: var( --space-0_5 );
+		--sidebar-row-action-size: var( --control-size-compact );
 
 		position: relative;
 		display: flex;
@@ -85,7 +88,7 @@
 		min-width: 0;
 		height: var( --control-size );
 		padding-inline: var( --space-2 );
-		border-radius: var( --radius-sidebar-row, var( --radius-control ) );
+		border-radius: var( --radius-control );
 		color: var( --foreground );
 		text-align: start;
 		outline: none;
@@ -124,7 +127,7 @@
 	}
 
 	.button[data-popup-open],
-	.item[data-popup-open] > .button {
+	.item:is( [data-popup-open], :has( > .actions [data-popup-open] ) ) > .button {
 		background-color: var( --hover );
 	}
 
@@ -160,20 +163,17 @@
 		inset-block-start: var( --sidebar-row-action-inset );
 		inset-inline-end: var( --sidebar-row-action-inset );
 		display: flex;
+		gap: var( --sidebar-row-action-gap );
 	}
 
 	.item > .actions > button {
-		--button-control-size: var( --sidebar-row-action-size );
 		--button-hover-background: transparent;
-		--radius-button: max(
-			0px,
-			calc( var( --radius-sidebar-row ) - var( --sidebar-row-action-inset ) )
-		);
 	}
 
 	/* While the row is idle, hover-only actions hide, apart from a busy one. */
 	.item:not(
 			[data-popup-open],
+			:has( > .actions [data-popup-open] ),
 			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),
 			:has( > .button :focus-visible ),
 			:has( > .actions:hover ),
@@ -186,16 +186,21 @@
 
 	/* Reserve the last action's slot when only its spinner is visible. */
 	.item:has( > .actions > [aria-busy='true'] ) > .button {
-		padding-inline-end: calc( var( --sidebar-row-action-size ) + var( --space-2 ) );
+		padding-inline-end: calc(
+			var( --sidebar-row-action-inset ) + var( --sidebar-row-action-size ) + var( --space-2 )
+		);
 	}
 
 	/* A trailing dot sits in the last action's slot, and gives way to the actions. */
 	.button:has( > [data-slot='notification-dot'][data-position='end'] ) {
-		padding-inline-end: calc( var( --sidebar-row-action-size ) + var( --space-2 ) );
+		padding-inline-end: calc(
+			var( --sidebar-row-action-inset ) + var( --sidebar-row-action-size ) + var( --space-2 )
+		);
 	}
 
 	.item:is(
 			[data-popup-open],
+			:has( > .actions [data-popup-open] ),
 			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),
 			:has( > .button :focus-visible ),
 			:has( > .actions:hover ),
@@ -208,20 +213,25 @@
 
 	.item:has( > .actions ):is(
 			[data-popup-open],
+			:has( > .actions [data-popup-open] ),
 			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),
 			:has( > .button :focus-visible ),
 			:has( > .actions:hover ),
 			:has( > .actions :focus-visible ),
-			:has( > .actions:not( [data-show-on-hover] ) )
+			:has( > .actions:not( [data-show-on-hover] ) ),
+			:has( > .actions > [aria-busy='true']:not( :last-child ) )
 		)
 		> .button {
-		padding-inline-end: calc( 2 * var( --sidebar-row-action-size ) + var( --space-2 ) );
+		padding-inline-end: calc(
+			var( --sidebar-row-action-inset ) + 2 * var( --sidebar-row-action-size ) +
+				var( --sidebar-row-action-gap ) + var( --space-2 )
+		);
 	}
 
 	.skeleton {
 		display: flex;
 		align-items: center;
-		height: 32px;
+		height: var( --control-size );
 	}
 
 	.skeletonLabel {

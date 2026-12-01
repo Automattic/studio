@@ -34,7 +34,6 @@ export function SiteFileUpload( { disabled = false, onFile }: SiteFileUploadProp
 			>
 				<Button
 					className={ styles.choose }
-					variant="outline"
 					disabled={ disabled }
 					data-site-file-upload
 					onClick={ () => fileInputRef.current?.click() }

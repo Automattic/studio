@@ -117,7 +117,7 @@ function DefaultSiteDirectoryRow( {
 						value={ draft ?? value }
 						onChange={ ( event ) => setDraft( event.target.value ) }
 					/>
-					<Button type="submit" variant="outline" disabled={ ! directory || directory === value }>
+					<Button type="submit" disabled={ ! directory || directory === value }>
 						{ __( 'Save' ) }
 					</Button>
 				</form>
@@ -126,8 +126,8 @@ function DefaultSiteDirectoryRow( {
 	}
 	return (
 		<SettingsRow title={ title } description={ description } stacked>
-			<button
-				type="button"
+			<Button
+				layout="inline"
 				className={ styles.pathPickerButton }
 				aria-label={
 					value
@@ -139,7 +139,7 @@ function DefaultSiteDirectoryRow( {
 				<span className={ value ? styles.pathPickerValue : styles.pathPickerPlaceholder }>
 					{ value || __( 'Choose a folder…' ) }
 				</span>
-			</button>
+			</Button>
 		</SettingsRow>
 	);
 }
@@ -148,6 +148,7 @@ function DefaultSiteDirectoryRow( {
 function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
+		! saved.sidebarGroupOrder?.length &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
 			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
 		)
@@ -332,7 +333,7 @@ function PreferencesPanel( {
 						'Restore default panel widths, theme, colors, and interface settings.'
 					) }
 				>
-					<Button variant="outline" disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
 						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
@@ -345,7 +346,6 @@ function PreferencesPanel( {
 					description={ __( 'Guides for building and managing sites with WordPress Studio.' ) }
 				>
 					<Button
-						variant="outline"
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
 						}
@@ -358,10 +358,7 @@ function PreferencesPanel( {
 					title={ __( 'Report an issue on GitHub' ) }
 					description={ __( 'Report a bug or request a feature.' ) }
 				>
-					<Button
-						variant="outline"
-						onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }
-					>
+					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
@@ -513,7 +510,6 @@ export function AppearanceSettings() {
 					) }
 				>
 					<Button
-						variant="outline"
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }
 					>

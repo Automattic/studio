@@ -294,7 +294,7 @@ function collectSeoScript( origin: string ) {
 
 async function checkResource( url: string ): Promise< { ok: boolean; body: string } > {
 	try {
-		const { status, body } = await fetchText( url );
+		const { status, body } = await fetchText( url, { siteCertificate: true } );
 		const ok = status >= 200 && status < 400;
 		return { ok, body: ok ? body : '' };
 	} catch {
@@ -335,7 +335,7 @@ export async function auditSeo( siteUrl: string, urlPath = '/' ): Promise< SeoAu
 	try {
 		const page = await openPage(
 			{ url: targetUrl },
-			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle' }
+			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle', siteCertificate: true }
 		);
 
 		try {

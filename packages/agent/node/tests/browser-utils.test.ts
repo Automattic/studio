@@ -33,10 +33,7 @@ describe( 'browser-utils', () => {
 		} );
 
 		// With no executable or channel, Playwright picks its headless shell.
-		expect( attempts ).toEqual( [
-			{ args: [ '--ignore-certificate-errors' ], timeout: 30_000 },
-			{ args: [ '--ignore-certificate-errors' ], executablePath, timeout: 30_000 },
-		] );
+		expect( attempts ).toEqual( [ { timeout: 30_000 }, { executablePath, timeout: 30_000 } ] );
 	} );
 
 	it( 'launches a window on the full Chromium build first', () => {
@@ -49,12 +46,11 @@ describe( 'browser-utils', () => {
 
 		expect( attempts ).toEqual( [
 			{
-				args: [ '--ignore-certificate-errors' ],
 				headless: false,
 				executablePath,
 				timeout: 30_000,
 			},
-			{ args: [ '--ignore-certificate-errors' ], headless: false, timeout: 30_000 },
+			{ headless: false, timeout: 30_000 },
 		] );
 	} );
 
@@ -64,9 +60,9 @@ describe( 'browser-utils', () => {
 		} );
 
 		expect( attempts ).toEqual( [
-			{ args: [ '--ignore-certificate-errors' ], timeout: 30_000 },
-			{ args: [ '--ignore-certificate-errors' ], channel: 'chrome', timeout: 30_000 },
-			{ args: [ '--ignore-certificate-errors' ], channel: 'msedge', timeout: 30_000 },
+			{ timeout: 30_000 },
+			{ channel: 'chrome', timeout: 30_000 },
+			{ channel: 'msedge', timeout: 30_000 },
 		] );
 	} );
 

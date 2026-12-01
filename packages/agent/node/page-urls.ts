@@ -80,11 +80,9 @@ export function parseWebUrl( url: string ): URL {
  * Which URLs a browser tool may load: public web pages, and addresses on this
  * machine or its network only when they are a Studio site's.
  */
-async function getPageUrlPolicy(
-	host: StudioAgentHost
-): Promise< ( url: string ) => boolean > {
+async function getSiteOrigins( host: StudioAgentHost ): Promise< Set< string > > {
 	const sites = await host.sites.all();
-	const siteOrigins = new Set(
+	return new Set(
 		sites.flatMap( ( site ) => {
 			try {
 				return [ originKey( new URL( site.url ) ) ];
@@ -93,6 +91,10 @@ async function getPageUrlPolicy(
 			}
 		} )
 	);
+}
+
+async function getPageUrlPolicy( host: StudioAgentHost ): Promise< ( url: string ) => boolean > {
+	const siteOrigins = await getSiteOrigins( host );
 	return ( url ) => {
 		let parsed: URL;
 		try {
@@ -127,6 +129,20 @@ export async function checkPageUrl(
 		);
 	}
 	return allowUrl;
+}
+
+/**
+ * Whether a URL is on a Studio site, whose HTTPS certificate comes from Studio's
+ * own CA; see `PageOptions.siteCertificate`.
+ */
+export async function isStudioSiteUrl( url: string, host: StudioAgentHost ): Promise< boolean > {
+	let parsed: URL;
+	try {
+		parsed = new URL( url );
+	} catch {
+		return false;
+	}
+	return ( await getSiteOrigins( host ) ).has( originKey( parsed ) );
 }
 
 /**

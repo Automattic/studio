@@ -1271,6 +1271,85 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		return mod;
 	}
 
+	// A cancel that lands between steps kills no PHP, so no step fails: the pull itself must stop
+	// before it changes the site.
+	it( 'stops a first pull cancelled after its download before it changes the site', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		mockWpComPullSource();
+		const syncActivity = await import( 'cli/lib/sync-activity' );
+
+		const sitePath = path.join( fakeHome, 'Studio', 'My-Cancelled-Site' );
+		seedConfigSites( fakeHome, [
+			makeSiteRecord( {
+				id: 'cancelled-id',
+				name: 'My Cancelled Site',
+				path: sitePath,
+				status: 'ready',
+			} ),
+		] );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'database' ), { recursive: true } );
+		fs.writeFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'local-db' );
+		fs.mkdirSync( path.join( fakeHome, '.studio', 'pulls', 'cancelled-id', 'state' ), {
+			recursive: true,
+		} );
+
+		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
+		const reprintSpy = vi
+			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'preflight' ) {
+					return {
+						stdout: JSON.stringify( {
+							data: {
+								ok: true,
+								database: { wp: { siteurl: 'https://example.com', table_prefix: 'wp_' } },
+								php: { version: '8.3' },
+							},
+						} ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				if ( args[ 0 ] === 'pull-metadata' ) {
+					return {
+						stdout: JSON.stringify( {
+							...emptyReprintMetadata,
+							sourceSite: {
+								...emptyReprintMetadata.sourceSite,
+								contentDirectory: '/srv/htdocs/wp-content',
+							},
+						} ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				if ( args[ 0 ] === 'pull-files' ) {
+					vi.spyOn( syncActivity, 'isCancellingSync' ).mockReturnValue( true );
+					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+				}
+				throw new Error( `Unexpected reprint command: ${ args[ 0 ] }` );
+			} );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		// The cancel exits the process, so the pull never settles.
+		void runCommand( sitePath, 'https://example.com', false, {
+			only: [ 'themes' ],
+			skipDatabase: true,
+		} );
+		await vi.waitFor( () =>
+			expect( reprintSpy.mock.calls.map( ( call ) => call[ 0 ][ 0 ] ) ).toContain( 'pull-files' )
+		);
+		await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+
+		expect( reprintSpy.mock.calls.map( ( call ) => call[ 0 ][ 0 ] ) ).toEqual( [
+			'preflight',
+			'pull-metadata',
+			'pull-files',
+		] );
+		expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'ready' );
+	} );
+
 	it( 'accepts --only/--skip-database on a first pull, adds core, merges local content, and marks the site pulling only once it changes', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();

@@ -39,6 +39,11 @@ function cleanUpAndExit( reported?: Promise< void > ) {
 }
 
 export function reportSyncActivity( siteId: string, activity: SyncActivity ): Promise< void > {
+	// The command keeps running until the process exits, but the cancel is the outcome: a later
+	// report would show the sync as running again, or failed.
+	if ( cancelling ) {
+		return Promise.resolve();
+	}
 	latest = { siteId, activity };
 	return emitCliEvent( { event: SYNC_EVENTS.ACTIVITY, data: latest } );
 }

@@ -1,13 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CANCEL_SYNC_MESSAGE } from '@studio/common/lib/sync/cancel';
-import { emitCliEvent } from 'cli/lib/daemon-client';
-import { killAllLivePhpProcesses } from 'cli/lib/native-php/php-process';
-import { exitOnCancel, isCancellingSync, onCancel, reportSyncActivity } from '../sync-activity';
 
 // Not automocked: that loads the real module graph, whose `when-exit` re-sends the emitted SIGTERM
 // and, on Windows, kills the test worker.
 vi.mock( 'cli/lib/daemon-client', () => ( { emitCliEvent: vi.fn() } ) );
 vi.mock( 'cli/lib/native-php/php-process', () => ( { killAllLivePhpProcesses: vi.fn() } ) );
+
+type SyncActivityModule = typeof import('../sync-activity');
+let emitCliEvent: typeof import('cli/lib/daemon-client').emitCliEvent;
+let killAllLivePhpProcesses: typeof import('cli/lib/native-php/php-process').killAllLivePhpProcesses;
+let exitOnCancel: SyncActivityModule[ 'exitOnCancel' ];
+let isCancellingSync: SyncActivityModule[ 'isCancellingSync' ];
+let onCancel: SyncActivityModule[ 'onCancel' ];
+let reportSyncActivity: SyncActivityModule[ 'reportSyncActivity' ];
+
+// A cancel is once per process, so each test gets a module that hasn't been cancelled.
+beforeEach( async () => {
+	vi.resetModules();
+	( { emitCliEvent } = await import( 'cli/lib/daemon-client' ) );
+	( { killAllLivePhpProcesses } = await import( 'cli/lib/native-php/php-process' ) );
+	( { exitOnCancel, isCancellingSync, onCancel, reportSyncActivity } = await import(
+		'../sync-activity'
+	) );
+} );
 
 describe( 'exitOnCancel', () => {
 	const existingListeners = {
@@ -115,5 +130,29 @@ describe( 'exitOnCancel', () => {
 				activity: { kind: 'cancelled', direction: 'push', provider: 'spacefast' },
 			},
 		} );
+	} );
+
+	// The command keeps running until the process exits; its progress mustn't replace the cancel.
+	it( 'reports nothing more once the sync is cancelling', async () => {
+		vi.mocked( emitCliEvent ).mockResolvedValue();
+		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
+		exitOnCancel();
+		await reportSyncActivity( 'site-1', {
+			kind: 'pending',
+			direction: 'pull',
+			action: 'downloadFiles',
+		} );
+		process.emit( 'SIGTERM' );
+		await vi.waitFor( () => expect( exit ).toHaveBeenCalledTimes( 1 ) );
+		vi.mocked( emitCliEvent ).mockClear();
+
+		await reportSyncActivity( 'site-1', {
+			kind: 'pending',
+			direction: 'pull',
+			action: 'updateSite',
+		} );
+		await reportSyncActivity( 'site-1', { kind: 'error', direction: 'pull', message: 'killed' } );
+
+		expect( emitCliEvent ).not.toHaveBeenCalled();
 	} );
 } );

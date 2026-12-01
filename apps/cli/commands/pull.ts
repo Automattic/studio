@@ -379,6 +379,11 @@ async function pullSite(
 			// to undo. The logger action goes first: it is what stops the pull being cancelled
 			// (`canCancelPull`), so a cancel can't land once the site is marked.
 			const startChangingSite = async ( message: string ) => {
+				if ( isCancellingSync() ) {
+					// A cancel that landed while no step was running, so nothing failed. The cancel
+					// exits the process; the site must not change before it does.
+					await new Promise< never >( () => {} );
+				}
 				logger.reportStart( LoggerAction.UPDATE_SITE, message );
 				run.localChangesApplied = true;
 				site.status = 'pulling';

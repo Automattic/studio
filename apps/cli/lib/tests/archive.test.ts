@@ -234,10 +234,9 @@ describe( 'Archive Module', () => {
 		} );
 
 		it( 'should size the remaining files when a listed file is removed before it is measured', async () => {
-			const walPath = path.join( mockWpContentPath, 'database/.ht.sqlite-wal' );
 			vol.fromJSON( {
 				[ path.join( mockWpContentPath, 'database/.ht.sqlite' ) ]: 'x'.repeat( 10 ),
-				[ walPath ]: 'x'.repeat( 1000 ),
+				[ path.join( mockWpContentPath, 'database/.ht.sqlite-wal' ) ]: 'x'.repeat( 1000 ),
 			} );
 			mockGlobResults( [ 'database/.ht.sqlite', 'database/.ht.sqlite-wal' ] );
 			// SQLite checkpoints right after the WAL is listed, removing it.
@@ -246,8 +245,8 @@ describe( 'Archive Module', () => {
 				filePath: string
 			) => {
 				const resolved = realpathSync( filePath );
-				if ( resolved === walPath ) {
-					fs.unlinkSync( walPath );
+				if ( path.basename( resolved ) === '.ht.sqlite-wal' ) {
+					fs.unlinkSync( resolved );
 				}
 				return resolved;
 			} ) as typeof fs.realpathSync );

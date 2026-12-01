@@ -17,7 +17,7 @@ set -eu
 #
 # Job types:
 #   - validation: Skip if changes are limited to documentation, config, localization, and non-code files.
-#                 Used for lint, unit tests, and CLI e2e tests.
+#                 Used for lint, unit tests, and CLI e2e tests. Agent skill changes always run it.
 #   - e2e: Same as validation, but also skips on Studio Code agent-only changes.
 #          The desktop E2E suite runs with AI features off, so it never runs agent code.
 #   - metrics: Same as validation, but also skips on test-only and agent-only changes.
@@ -97,6 +97,14 @@ AGENT_PATTERNS=(
   "scripts/eval/**"
 )
 
+# Agent skills: the agent bundles their Markdown, and the unit tests compare them
+# with the wp-studio plugin's copies. Validation runs for them, even though
+# COMMON_NON_CODE_PATTERNS matches their Markdown.
+SKILL_PATTERNS=(
+  "packages/agent/node/skills/**"
+  "plugins/wp-studio/skills/**"
+)
+
 # Fastlane / Ruby setup files - changes here affect the standalone fastlane
 # helper tests. Anything that the test runner reads (Fastfile, lib/, test/),
 # that defines the Ruby environment, or that implements this CI job's runner /
@@ -151,6 +159,8 @@ case "$1" in
   "validation")
     # Skip validation jobs (lint, unit tests, e2e) if ALL changes are in
     # non-code files OR localization-only changes
+    relevant=$("${changed_files_command[@]}" --stdout --any-match "${SKILL_PATTERNS[@]}") || run_job
+    [[ "$relevant" == false ]] || run_job
     PATTERNS=("${COMMON_NON_CODE_PATTERNS[@]}" "${LOCALIZATION_PATTERNS[@]}")
     if "${changed_files_command[@]}" --all-match "${PATTERNS[@]}"; then
       skip_job "Only docs, config or localization files changed"

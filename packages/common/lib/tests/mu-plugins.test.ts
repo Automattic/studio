@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import {
 	cleanupLegacyMuPlugins,
+	escapePhpSingleQuotedString,
 	getMuPlugins,
 	STUDIO_LOADER_MU_PLUGIN_FILENAME,
 	writeStudioMuPlugins,
@@ -385,7 +386,7 @@ describe( 'getMuPlugins local-only endpoints', () => {
 
 		// A page in the user's browser is local too, so the loopback check alone
 		// lets any website post here.
-		expect( content ).toContain( `'${ getAdminApiSecretPath() }'` );
+		expect( content ).toContain( `'${ escapePhpSingleQuotedString( getAdminApiSecretPath() ) }'` );
 		const checkIndex = content.indexOf(
 			'hash_equals( $studio_admin_api_secret, $studio_admin_api_given )'
 		);

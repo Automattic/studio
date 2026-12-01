@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -109,7 +109,17 @@ async function start( env = {}, { cwd, batch = false } = {} ) {
 		} );
 	} finally {
 		server.removeAllListeners( 'exit' );
-		server.kill();
+		if ( WINDOWS ) {
+			// Ends what the launcher started too, which would keep the folder open.
+			spawnSync( path.join( process.env.SystemRoot, 'System32', 'taskkill.exe' ), [
+				'/pid',
+				String( server.pid ),
+				'/t',
+				'/f',
+			] );
+		} else {
+			server.kill();
+		}
 	}
 }
 

@@ -19,16 +19,6 @@ const IGNORED_SITE_FOLDERS = [
 ];
 const IGNORED_FOLDER_NAMES = new Set( [ 'node_modules', '.git' ] );
 
-// Where wp-content, plugins and themes are commonly symlinked (a junction on Windows, as in a
-// Reprint pull). Native recursive watchers don't follow links, so each gets a watcher of its own.
-const LINKED_FOLDER_PARENTS = [
-	'',
-	'wp-content',
-	'wp-content/plugins',
-	'wp-content/themes',
-	'wp-content/mu-plugins',
-];
-
 interface PhpWatcher {
 	close: () => Promise< void >;
 }
@@ -93,9 +83,24 @@ export function mayBeRemovedFolder( relativePath: string ): boolean {
 	);
 }
 
-async function findLinkedFolders( root: string ): Promise< string[] > {
-	const linked: string[] = [];
-	for ( const parent of LINKED_FOLDER_PARENTS ) {
+/**
+ * Finds the symlinked folders (junctions, on Windows) that a native recursive watcher on the site
+ * folder can't see into, such as a Reprint pull's wp-content or a plugin linked in from elsewhere.
+ * Looks only at the entries of the folders where links are common, not the whole site, and
+ * returns each link's path relative to the site with the real folder it points to.
+ */
+async function findLinkedFolders(
+	root: string
+): Promise< { relativePath: string; target: string }[] > {
+	const parents = [
+		'',
+		'wp-content',
+		'wp-content/plugins',
+		'wp-content/themes',
+		'wp-content/mu-plugins',
+	];
+	const linked: { relativePath: string; target: string }[] = [];
+	for ( const parent of parents ) {
 		let entries: fs.Dirent[];
 		try {
 			entries = await fs.promises.readdir( nodePath.join( root, parent ), {
@@ -106,8 +111,19 @@ async function findLinkedFolders( root: string ): Promise< string[] > {
 		}
 		for ( const entry of entries ) {
 			const relativePath = parent ? `${ parent }/${ entry.name }` : entry.name;
-			if ( entry.isSymbolicLink() && ! isIgnoredRecoveryFolder( relativePath ) ) {
-				linked.push( relativePath );
+			if ( ! entry.isSymbolicLink() || isIgnoredRecoveryFolder( relativePath ) ) {
+				continue;
+			}
+			try {
+				const target = await fs.promises.realpath( nodePath.join( root, relativePath ) );
+				if ( ( await fs.promises.stat( target ) ).isDirectory() ) {
+					linked.push( { relativePath, target } );
+				}
+			} catch ( error ) {
+				// A dangling link has nothing to watch.
+				if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
+					console.error( `[PHP Recovery] Could not resolve ${ relativePath }:`, error );
+				}
 			}
 		}
 	}
@@ -159,17 +175,11 @@ async function watchPhpNative( root: string, onChange: () => void ): Promise< Ph
 	// Without a watcher on the site folder nothing could trigger a retry, so that one must work.
 	watchTree( root, '' );
 	try {
-		for ( const relativePath of await findLinkedFolders( root ) ) {
+		for ( const { relativePath, target } of await findLinkedFolders( root ) ) {
 			try {
-				const target = await fs.promises.realpath( nodePath.join( root, relativePath ) );
-				if ( ( await fs.promises.stat( target ) ).isDirectory() ) {
-					watchTree( target, relativePath );
-				}
+				watchTree( target, relativePath );
 			} catch ( error ) {
-				// A dangling link has nothing to watch.
-				if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
-					console.error( `[PHP Recovery] Could not watch ${ relativePath }:`, error );
-				}
+				console.error( `[PHP Recovery] Could not watch ${ relativePath }:`, error );
 			}
 		}
 	} catch ( error ) {

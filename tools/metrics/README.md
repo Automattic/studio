@@ -27,6 +27,7 @@ The performance tests simulate key user workflows and measure the time they take
 - **siteCreation**: How long it takes to create a new WordPress site and have it running
 - **siteStartup**: How long it takes to restart an existing site
 - **siteEditorLoad**: How long it takes to load the site editor (from navigation until the first block appears)
+- **blueprintLightCold**, **blueprintLightWarm**, **blueprintHeavyCold** and **blueprintHeavyWarm**: How long it takes to create a site from a Blueprint with 8 plugins (light) or with 16 plugins and a theme (heavy), the first time (cold) and again (warm)
 
 Two suites measure something other than time:
 

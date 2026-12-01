@@ -38,7 +38,7 @@ import {
 	isSqliteIntegrationAvailable,
 	keepSqliteIntegrationUpdated,
 } from 'cli/lib/sqlite-integration';
-import { buildCreateFromSourceBlueprint } from 'cli/lib/static-site-import/source';
+import { importerBlueprint } from 'cli/lib/static-site-import/source';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { setUpSite, startWordPressServer } from 'cli/lib/wordpress-server-manager';
@@ -107,7 +107,7 @@ vi.mock( 'cli/lib/import-runtime', () => ( {
 	resolveStaticSiteImporterPlugin: vi
 		.fn()
 		.mockResolvedValue( { path: staticSiteImporterFixture, version: '1.14.6' } ),
-	loadCaptureEngine: vi.fn(),
+	installCaptureCli: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 	const actual = await importActual< typeof import('cli/lib/tracks') >();
@@ -131,23 +131,81 @@ describe( 'CLI: studio create', () => {
 			},
 		},
 	} );
+	// The receipt Static Site Importer wrote to its `--receipt` file; `null` when it wrote none.
+	let ssiReceipt: string | null = null;
+	// A WP-CLI run. Running it leaves `receipt` as the import receipt the next read returns.
 	const mockWpCli = ( {
 		exitCode = 0,
-		stdout = completedSsiReceipt,
+		stdout = '',
 		stderr = '',
+		receipt = completedSsiReceipt,
 	}: {
 		exitCode?: number;
 		stdout?: string;
 		stderr?: string;
+		receipt?: string | null;
 	} = {} ) =>
 		( {
-			response: {
-				exitCode: Promise.resolve( exitCode ),
-				stdoutText: Promise.resolve( stdout ),
-				stderrText: Promise.resolve( stderr ),
+			get response() {
+				ssiReceipt = receipt;
+				return {
+					exitCode: Promise.resolve( exitCode ),
+					stdoutText: Promise.resolve( stdout ),
+					stderrText: Promise.resolve( stderr ),
+				};
 			},
 			[ Symbol.dispose ]: vi.fn(),
 		} ) as never;
+	const realReadFileSync = fs.readFileSync;
+	// Reads files from disk, except the SSI receipt and the `files` given.
+	const mockReadFileSync = ( files: Record< string, string > = {} ) =>
+		vi.spyOn( fs, 'readFileSync' ).mockImplementation( ( (
+			file: fs.PathOrFileDescriptor,
+			...rest: unknown[]
+		) => {
+			const name = Object.keys( files ).find( ( suffix ) => String( file ).endsWith( suffix ) );
+			if ( name ) {
+				return files[ name ];
+			}
+			if ( String( file ).endsWith( path.join( '.studio-import', 'receipt.json' ) ) ) {
+				if ( ssiReceipt === null ) {
+					throw Object.assign( new Error( 'ENOENT' ), { code: 'ENOENT' } );
+				}
+				return ssiReceipt;
+			}
+			return ( realReadFileSync as ( ...args: unknown[] ) => unknown )( file, ...rest );
+		} ) as typeof fs.readFileSync );
+	const receiptPath = ( sitePath: string ) =>
+		path.join( sitePath, '.studio-import', 'receipt.json' );
+	// The `wp static-site-importer import <path>` command Studio runs for a staged source.
+	const ssiImportArgs = (
+		sitePath: string,
+		stagedSource: string,
+		source: string,
+		siteTitle?: string
+	) => [
+		'static-site-importer',
+		'import',
+		stagedSource,
+		...( siteTitle ? [ `--name=${ siteTitle }`, `--site-title=${ siteTitle }` ] : [] ),
+		`--source-url=${ source }`,
+		'--overwrite',
+		`--receipt=${ receiptPath( sitePath ) }`,
+	];
+	// A `liberate` that writes a capture of `https://example.com` and reports `missingRoutes`.
+	const liberateInto = ( missingRoutes: Array< { url: string; reason: string } > = [] ) =>
+		vi.fn().mockImplementation( async ( _url: string, outputDir: string ) => {
+			const captureRoot = path.join( outputDir, 'example.com' );
+			const website = path.join( captureRoot, 'website' );
+			await fs.promises.mkdir( website, { recursive: true } );
+			await fs.promises.writeFile( path.join( website, 'index.html' ), '<main>Liberated</main>' );
+			return {
+				captureRoot,
+				routesDiscovered: missingRoutes.length + 1,
+				missingRoutes,
+				compareCommand: () => '',
+			};
+		} );
 
 	const defaultTestOptions = {
 		wpVersion: 'latest',
@@ -250,6 +308,9 @@ describe( 'CLI: studio create', () => {
 		vi.mocked( getPreferredSiteLanguage ).mockResolvedValue( 'en' );
 		vi.mocked( copyLanguagePackToSite ).mockResolvedValue( false );
 		vi.mocked( getWordPressVersion ).mockReturnValue( '6.5' );
+		ssiReceipt = null;
+		vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
+		mockReadFileSync();
 	} );
 
 	afterEach( () => {
@@ -272,14 +333,19 @@ describe( 'CLI: studio create', () => {
 		return artifactPath;
 	};
 
-	const buildCapturedSiteBlueprint = () => {
-		return buildCreateFromSourceBlueprint(
-			createCapturedSiteArtifact(),
-			'Captured Site',
-			'https://example.com/static-site-importer.zip',
-			'https://example.com/'
+	const buildCapturedSiteBlueprint = () =>
+		importerBlueprint( 'https://example.com/static-site-importer.zip', {
+			source: 'https://example.com/',
+			sourcePath: createCapturedSiteArtifact(),
+			siteTitle: 'Captured Site',
+		} );
+	const stagedArtifactImportArgs = ( sitePath = mockSitePath ) =>
+		ssiImportArgs(
+			sitePath,
+			path.join( sitePath, '.studio-import', 'source', 'artifact.json' ),
+			'https://example.com/',
+			'Captured Site'
 		);
-	};
 
 	describe( 'Port allocation', () => {
 		it( 'claims a port using sites saved by another create after initial validation', async () => {
@@ -473,16 +539,11 @@ describe( 'CLI: studio create', () => {
 	} );
 
 	describe( 'Success Cases', () => {
-		it( 'removes the URL source capture after importing by default', async () => {
+		it( 'captures a URL source, imports the capture and removes it by default', async () => {
 			const siteRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-url-import-' ) );
 			const sitePath = path.join( siteRoot, 'site' );
 			const capturePath = `${ sitePath }-source`;
-			const liberate = vi.fn().mockImplementation( async ( _url, outputDir ) => {
-				const website = path.join( outputDir, 'example.com', 'website' );
-				await fs.promises.mkdir( website, { recursive: true } );
-				await fs.promises.writeFile( path.join( website, 'index.html' ), '<main>Liberated</main>' );
-				return { websiteDir: website, compareCommand: () => '' };
-			} );
+			const liberate = liberateInto();
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
 			const copySpy = vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 			const parser = registerCommand(
@@ -506,33 +567,30 @@ describe( 'CLI: studio create', () => {
 					capturePath,
 					expect.objectContaining( { onProgress: expect.any( Function ) } )
 				);
+				const stagedSource = path.join( sitePath, '.studio-import', 'source' );
 				expect( copySpy ).toHaveBeenCalledWith(
 					path.join( capturePath, 'example.com' ),
-					path.join( sitePath, '.studio-import', 'source' ),
+					stagedSource,
 					{ recursive: true, errorOnExist: true, force: false }
 				);
+				expect( runWpCliCommand ).toHaveBeenCalledWith(
+					expect.objectContaining( { path: sitePath } ),
+					ssiImportArgs( sitePath, stagedSource, 'https://example.com', 'Liberated Site' ),
+					expect.objectContaining( { liveOutput: true } )
+				);
+				expect( process.exitCode ).toBeUndefined();
 				expect( fs.existsSync( capturePath ) ).toBe( false );
 			} finally {
 				await fs.promises.rm( siteRoot, { recursive: true, force: true } );
 			}
 		} );
 
-		it( 'names an interactive URL import from the captured title instead of prompting', async () => {
+		it( 'names an unnamed import with the title Static Site Importer gave it, without prompting', async () => {
 			const siteRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-url-tty-' ) );
 			const sitePath = path.join( siteRoot, 'site' );
-			const liberate = vi.fn().mockImplementation( async ( _url, outputDir ) => {
-				const website = path.join( outputDir, 'example.com', 'website' );
-				await fs.promises.mkdir( website, { recursive: true } );
-				await fs.promises.writeFile( path.join( website, 'index.html' ), '<main>Liberated</main>' );
-				await fs.promises.writeFile(
-					path.join( outputDir, 'example.com', 'capture-receipt.json' ),
-					JSON.stringify( {
-						schema: 'blocks-engine-capture/capture-receipt/v1',
-						title: 'Example Brand',
-					} )
-				);
-				return { websiteDir: website, compareCommand: () => '' };
-			} );
+			vi.mocked( runWpCliCommand ).mockImplementation( async ( _site, args ) =>
+				mockWpCli( { stdout: args[ 0 ] === 'option' ? 'Example Brand\n' : '' } )
+			);
 			vi.mocked( input ).mockResolvedValue( '' );
 			vi.mocked( password ).mockResolvedValue( '' );
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
@@ -541,7 +599,7 @@ describe( 'CLI: studio create', () => {
 			process.stdin.isTTY = true;
 			const parser = registerCommand(
 				yargs( [] ).option( 'path', { type: 'string', default: sitePath } ),
-				{ liberate }
+				{ liberate: liberateInto() }
 			).exitProcess( false );
 
 			try {
@@ -560,6 +618,15 @@ describe( 'CLI: studio create', () => {
 				expect( input ).not.toHaveBeenCalledWith(
 					expect.objectContaining( { message: 'Site name:' } )
 				);
+				expect( runWpCliCommand ).toHaveBeenCalledWith(
+					expect.anything(),
+					ssiImportArgs(
+						sitePath,
+						path.join( sitePath, '.studio-import', 'source' ),
+						'https://example.com'
+					),
+					expect.anything()
+				);
 				expect( storedConfig.sites ).toEqual(
 					expect.arrayContaining( [
 						expect.objectContaining( { path: sitePath, name: 'Example Brand' } ),
@@ -571,76 +638,11 @@ describe( 'CLI: studio create', () => {
 			}
 		} );
 
-		it.each( [
-			[ 'prompts for the name of a plain local directory', false, 'Typed Name' ],
-			[ 'names a capture directory from its receipt without prompting', true, 'Example Brand' ],
-		] )( '%s in an interactive terminal', async ( _label, captured, expectedName ) => {
-			const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-dir-tty-' ) );
-			const capture = path.join( root, 'capture' );
-			const website = path.join( capture, 'website' );
-			const sitePath = path.join( root, 'site' );
-			await fs.promises.mkdir( website, { recursive: true } );
-			await fs.promises.writeFile( path.join( website, 'index.html' ), '<main>Hello</main>' );
-			if ( captured ) {
-				await fs.promises.writeFile(
-					path.join( capture, 'capture-receipt.json' ),
-					JSON.stringify( {
-						schema: 'blocks-engine-capture/capture-receipt/v1',
-						websiteRoot: 'website',
-						title: 'Example Brand',
-					} )
-				);
-			}
-			vi.mocked( input ).mockImplementation( async ( { message } ) =>
-				message === 'Site name:' ? 'Typed Name' : ''
-			);
-			vi.mocked( password ).mockResolvedValue( '' );
-			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-			vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
-			const isTTY = process.stdin.isTTY;
-			process.stdin.isTTY = true;
-			const parser = registerCommand(
-				yargs( [] ).option( 'path', { type: 'string', default: sitePath } )
-			).exitProcess( false );
-
-			try {
-				await parser.parseAsync( [
-					'create',
-					'--from',
-					captured ? capture : website,
-					'--wp',
-					'latest',
-					'--php',
-					'8.3',
-					'--no-start',
-					'--skip-browser',
-				] );
-
-				const prompted = vi
-					.mocked( input )
-					.mock.calls.some( ( [ config ] ) => config.message === 'Site name:' );
-				expect( prompted ).toBe( ! captured );
-				expect( storedConfig.sites ).toEqual(
-					expect.arrayContaining( [
-						expect.objectContaining( { path: sitePath, name: expectedName } ),
-					] )
-				);
-			} finally {
-				process.stdin.isTTY = isTTY;
-				await fs.promises.rm( root, { recursive: true, force: true } );
-			}
-		} );
-
 		it( 'keeps the URL source capture when requested', async () => {
 			const siteRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-url-import-' ) );
 			const sitePath = path.join( siteRoot, 'site' );
 			const capturePath = `${ sitePath }-source`;
-			const liberate = vi.fn().mockImplementation( async ( _url, outputDir ) => {
-				const website = path.join( outputDir, 'example.com', 'website' );
-				await fs.promises.mkdir( website, { recursive: true } );
-				await fs.promises.writeFile( path.join( website, 'index.html' ), '<main>Liberated</main>' );
-				return { websiteDir: website, compareCommand: () => '' };
-			} );
+			const liberate = liberateInto();
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
 			vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 			const parser = registerCommand(
@@ -666,61 +668,6 @@ describe( 'CLI: studio create', () => {
 						'utf8'
 					)
 				).toBe( '<main>Liberated</main>' );
-			} finally {
-				await fs.promises.rm( siteRoot, { recursive: true, force: true } );
-			}
-		} );
-
-		it( 'retains failed captures without creating a WordPress site', async () => {
-			const siteRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-failed-capture-' ) );
-			const sitePath = path.join( siteRoot, 'site' );
-			const websiteDir = path.join( `${ sitePath }-source`, 'example.com', 'website' );
-			await fs.promises.mkdir( websiteDir, { recursive: true } );
-			await fs.promises.writeFile( path.join( websiteDir, 'index.html' ), '<main>Partial</main>' );
-			await fs.promises.writeFile(
-				path.join( websiteDir, '..', 'capture-receipt.json' ),
-				JSON.stringify( {
-					schema: 'blocks-engine-capture/capture-receipt/v1',
-					summary: { routesDiscovered: 13, routesCaptured: 10, routesSkipped: 0, routesFailed: 6 },
-				} )
-			);
-			const parser = registerCommand(
-				yargs( [] ).option( 'path', { type: 'string', default: sitePath } ),
-				{
-					liberate: ( url, outputBase, options ) =>
-						liberateWebsite( url, outputBase, {
-							...options,
-							loadEngine: async () => ( {
-								version: '9.9.9',
-								packageUrl: 'https://example.com/data-liberation-9.9.9.tgz',
-								captureWebsite: async ( { outputDir } ) => ( {
-									captureReceiptPath: path.join( outputDir, 'capture-receipt.json' ),
-									outputDir,
-									summary: {
-										routesDiscovered: 13,
-										routesCaptured: 10,
-										routesSkipped: 0,
-										routesFailed: 6,
-									},
-								} ),
-							} ),
-						} ),
-				}
-			).exitProcess( false );
-
-			try {
-				await parser.parseAsync( [
-					'create',
-					'--from',
-					'https://example.com',
-					'--name',
-					'Import',
-				] );
-				expect( process.exitCode ).toBe( 1 );
-				expect( storedConfig.sites ).toEqual( [] );
-				expect( setUpSite ).not.toHaveBeenCalled();
-				expect( fs.existsSync( websiteDir ) ).toBe( true );
-				expect( fs.existsSync( sitePath ) ).toBe( false );
 			} finally {
 				await fs.promises.rm( siteRoot, { recursive: true, force: true } );
 			}
@@ -800,40 +747,28 @@ describe( 'CLI: studio create', () => {
 		it( 'refuses a capture whose entry route failed', async () => {
 			const siteRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-entry-capture-' ) );
 			const sitePath = path.join( siteRoot, 'site' );
-			const websiteDir = path.join( `${ sitePath }-source`, 'example.com', 'website' );
-			await fs.promises.mkdir( websiteDir, { recursive: true } );
-			await fs.promises.writeFile( path.join( websiteDir, 'index.html' ), '<main>Stub</main>' );
-			await fs.promises.writeFile(
-				path.join( websiteDir, '..', 'capture-receipt.json' ),
-				JSON.stringify( {
-					schema: 'blocks-engine-capture/capture-receipt/v1',
-					entrypoint: 'website/index.html',
-					source: { url: 'https://example.com/' },
-					discoveryDiagnostics: [
-						{ code: 'route_capture_failed', url: 'https://example.com/', reason: 'HTTP 503' },
-					],
-					summary: { routesDiscovered: 14, routesCaptured: 13, routesSkipped: 0, routesFailed: 2 },
-				} )
+			const bin = path.join( siteRoot, 'data-liberation.mjs' );
+			fs.writeFileSync(
+				bin,
+				`process.stderr.write( ${ JSON.stringify(
+					`${ JSON.stringify( {
+						error: 'The entrypoint was not captured.',
+						code: 'entrypoint_not_captured',
+						evidence: { sourceUrl: 'https://example.com/' },
+					} ) }\n`
+				) } ); process.exitCode = 1;`
 			);
+			const reportErrorSpy = vi.spyOn( Logger.prototype, 'reportError' );
 			const parser = registerCommand(
 				yargs( [] ).option( 'path', { type: 'string', default: sitePath } ),
 				{
 					liberate: ( url, outputBase, options ) =>
 						liberateWebsite( url, outputBase, {
 							...options,
-							loadEngine: async () => ( {
+							loadCli: async () => ( {
 								version: '9.9.9',
 								packageUrl: 'https://example.com/data-liberation-9.9.9.tgz',
-								captureWebsite: async ( { outputDir } ) => ( {
-									captureReceiptPath: path.join( outputDir, 'capture-receipt.json' ),
-									outputDir,
-									summary: {
-										routesDiscovered: 14,
-										routesCaptured: 12,
-										routesSkipped: 0,
-										routesFailed: 2,
-									},
-								} ),
+								bin,
 							} ),
 						} ),
 				}
@@ -848,60 +783,37 @@ describe( 'CLI: studio create', () => {
 					'Import',
 				] );
 				expect( process.exitCode ).toBe( 1 );
+				expect( reportErrorSpy ).toHaveBeenCalledWith(
+					expect.objectContaining( {
+						message: expect.stringContaining(
+							'could not capture the entry route https://example.com/'
+						),
+					} )
+				);
+				expect( storedConfig.sites ).toEqual( [] );
 				expect( setUpSite ).not.toHaveBeenCalled();
-				expect( fs.existsSync( websiteDir ) ).toBe( true );
 				expect( fs.existsSync( sitePath ) ).toBe( false );
 			} finally {
 				await fs.promises.rm( siteRoot, { recursive: true, force: true } );
 			}
 		} );
 
-		it( 'imports a mostly-failed capture with a bounded warning and keeps it for review', async () => {
+		it( 'imports a partial capture with a bounded warning and keeps it for review', async () => {
 			const siteRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-partial-capture-' ) );
 			const sitePath = path.join( siteRoot, 'site' );
 			const capturePath = `${ sitePath }-source`;
-			const websiteDir = path.join( capturePath, 'example.com', 'website' );
-			await fs.promises.mkdir( websiteDir, { recursive: true } );
-			await fs.promises.writeFile( path.join( websiteDir, 'index.html' ), '<main>Home</main>' );
-			await fs.promises.writeFile(
-				path.join( websiteDir, '..', 'capture-receipt.json' ),
-				JSON.stringify( {
-					schema: 'blocks-engine-capture/capture-receipt/v1',
-					websiteRoot: 'website',
-					entrypoint: 'website/index.html',
-					source: { url: 'https://example.com/' },
-					discoveryDiagnostics: Array.from( { length: 13 }, ( _, index ) => ( {
-						code: 'route_capture_failed',
-						url: `https://example.com/page-${ index }`,
-						reason: 'HTTP 500',
-					} ) ),
-					summary: { routesDiscovered: 14, routesCaptured: 1, routesSkipped: 0, routesFailed: 13 },
-				} )
-			);
 			const reportWarning = vi.spyOn( Logger.prototype, 'reportWarning' );
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
 			vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 			const parser = registerCommand(
 				yargs( [] ).option( 'path', { type: 'string', default: sitePath } ),
 				{
-					liberate: ( url, outputBase, options ) =>
-						liberateWebsite( url, outputBase, {
-							...options,
-							loadEngine: async () => ( {
-								version: '9.9.9',
-								packageUrl: 'https://example.com/data-liberation-9.9.9.tgz',
-								captureWebsite: async ( { outputDir } ) => ( {
-									captureReceiptPath: path.join( outputDir, 'capture-receipt.json' ),
-									outputDir,
-									summary: {
-										routesDiscovered: 14,
-										routesCaptured: 1,
-										routesSkipped: 0,
-										routesFailed: 13,
-									},
-								} ),
-							} ),
-						} ),
+					liberate: liberateInto(
+						Array.from( { length: 13 }, ( _, index ) => ( {
+							url: `https://example.com/page-${ index }`,
+							reason: 'HTTP 500',
+						} ) )
+					),
 				}
 			).exitProcess( false );
 
@@ -918,121 +830,70 @@ describe( 'CLI: studio create', () => {
 
 				expect( process.exitCode ).toBeUndefined();
 				expect( setUpSite ).toHaveBeenCalled();
-				expect( reportWarning ).toHaveBeenCalledWith(
-					expect.stringContaining( 'could not capture 13 of 14 routes' )
-				);
-				expect( reportWarning ).toHaveBeenCalledWith(
-					expect.stringContaining( 'https://example.com/page-0: HTTP 500' )
-				);
-				expect( reportWarning ).toHaveBeenCalledWith(
-					expect.stringContaining( 'https://example.com/page-9: HTTP 500' )
-				);
-				expect( reportWarning ).not.toHaveBeenCalledWith(
-					expect.stringContaining( 'https://example.com/page-10' )
-				);
-				expect( reportWarning ).toHaveBeenCalledWith( expect.stringContaining( '…and 3 more.' ) );
-				expect( reportWarning ).toHaveBeenCalledWith(
-					expect.stringContaining( path.join( capturePath, 'example.com', 'diagnostics.json' ) )
-				);
+				const warning = reportWarning.mock.calls.map( ( [ message ] ) => message ).join( '\n' );
+				expect( warning ).toContain( 'could not capture 13 of 14 routes' );
+				expect( warning ).toContain( 'https://example.com/page-0: HTTP 500' );
+				expect( warning ).toContain( 'https://example.com/page-9: HTTP 500' );
+				expect( warning ).not.toContain( 'https://example.com/page-10' );
+				expect( warning ).toContain( '…and 3 more.' );
+				expect( warning ).toContain( path.join( capturePath, 'example.com' ) );
 				expect( fs.existsSync( capturePath ) ).toBe( true );
 			} finally {
 				await fs.promises.rm( siteRoot, { recursive: true, force: true } );
 			}
 		} );
 
-		it( 'copies a request-bundled directory into the site before import', async () => {
-			const sourceDir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-source-bundle-' ) );
-			fs.writeFileSync( path.join( sourceDir, 'index.html' ), '<main>Source bundle</main>' );
-			const blueprint = buildCreateFromSourceBlueprint(
-				sourceDir,
-				'Bundled Site',
-				'https://example.com/static-site-importer.zip'
-			);
-			const copySpy = vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
-			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
-
-			await runCommand( mockSitePath, { ...defaultTestOptions, blueprint, noStart: true } );
-
-			expect( copySpy ).toHaveBeenCalledWith(
-				sourceDir,
-				path.join( mockSitePath, '.studio-import', 'source' ),
-				{ recursive: true, errorOnExist: true, force: false }
-			);
-		} );
-
-		it( 'stages only the receipt, website root and declared reports of a capture', async () => {
-			const captureDir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-capture-copy-' ) );
-			const stagedDir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-capture-staged-' ) );
-			for ( const [ file, content ] of [
-				[ 'website/index.html', '<main>Home</main>' ],
-				[ 'website/about/index.html', '<main>About</main>' ],
-				[ 'reports/typography.json', '{"fonts":[]}' ],
-				[ 'interaction-states.json', '{"pages":[]}' ],
-				[ 'undeclared.json', '{}' ],
-				[ 'resources/blob.bin', 'large' ],
-				[ 'screenshots/home.png', 'large' ],
-			] ) {
-				await fs.promises.mkdir( path.dirname( path.join( captureDir, file ) ), {
-					recursive: true,
-				} );
-				await fs.promises.writeFile( path.join( captureDir, file ), content );
+		it.each( [
+			{ kind: 'a capture root', file: undefined },
+			{ kind: 'a zip archive', file: 'site.zip' },
+		] )( 'stages $kind in the site and imports it from there', async ( { file } ) => {
+			const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-capture-source-' ) );
+			let source = root;
+			if ( file ) {
+				source = path.join( root, file );
+				fs.writeFileSync( source, 'zip bytes' );
+			} else {
+				await fs.promises.mkdir( path.join( root, 'website' ) );
+				fs.writeFileSync( path.join( root, 'website', 'index.html' ), '<main>Home</main>' );
+				fs.writeFileSync(
+					path.join( root, 'capture-receipt.json' ),
+					JSON.stringify( {
+						schema: 'blocks-engine-capture/capture-receipt/v1',
+						websiteRoot: 'website',
+					} )
+				);
 			}
-			fs.writeFileSync(
-				path.join( captureDir, 'capture-receipt.json' ),
-				JSON.stringify( {
-					schema: 'blocks-engine-capture/capture-receipt/v1',
-					websiteRoot: 'website',
-					reports: [ 'interaction-states.json', 'reports/typography.json', '../outside.json' ],
-				} )
-			);
-			const blueprint = buildCreateFromSourceBlueprint(
-				captureDir,
-				'Liberated Site',
-				'https://example.com/static-site-importer.zip'
-			);
+			const blueprint = importerBlueprint( 'https://example.com/static-site-importer.zip', {
+				source,
+				sourcePath: source,
+			} );
 			const copySpy = vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
-			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
+			const writeSpy = vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
 			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
+			const stagedSource = file
+				? path.join( mockSitePath, '.studio-import', 'source', file )
+				: path.join( mockSitePath, '.studio-import', 'source' );
 
 			try {
 				await runCommand( mockSitePath, { ...defaultTestOptions, blueprint, noStart: true } );
 
-				expect( JSON.parse( blueprint.staticSiteImport.request ).source ).toEqual( {
-					type: 'files',
-					ref: 'request-bundle:source',
+				expect( copySpy ).toHaveBeenCalledWith( source, stagedSource, {
+					recursive: true,
+					errorOnExist: true,
+					force: false,
 				} );
-				expect( copySpy ).toHaveBeenCalledWith(
-					captureDir,
-					path.join( mockSitePath, '.studio-import', 'source' ),
-					expect.objectContaining( { recursive: true, filter: expect.any( Function ) } )
+				const args = ssiImportArgs( mockSitePath, stagedSource, source );
+				expect( writeSpy ).toHaveBeenCalledWith(
+					path.join( mockSitePath, '.studio-import', 'import.json' ),
+					JSON.stringify( { source, args } )
 				);
-				const [ , , options ] = copySpy.mock.calls[ 0 ];
-				copySpy.mockRestore();
-				const staged = path.join( stagedDir, 'source' );
-				await fs.promises.cp( captureDir, staged, options );
-
-				const stagedFiles = (
-					await fs.promises.readdir( staged, { recursive: true, withFileTypes: true } )
-				)
-					.filter( ( entry ) => entry.isFile() )
-					.map( ( entry ) =>
-						path
-							.relative( staged, path.join( entry.parentPath, entry.name ) )
-							.split( path.sep )
-							.join( '/' )
-					)
-					.sort();
-				expect( stagedFiles ).toEqual( [
-					'capture-receipt.json',
-					'interaction-states.json',
-					'reports/typography.json',
-					'website/about/index.html',
-					'website/index.html',
-				] );
+				expect( runWpCliCommand ).toHaveBeenCalledWith(
+					expect.objectContaining( { path: mockSitePath } ),
+					args,
+					expect.objectContaining( { liveOutput: true } )
+				);
 			} finally {
-				await fs.promises.rm( captureDir, { recursive: true, force: true } );
-				await fs.promises.rm( stagedDir, { recursive: true, force: true } );
+				await fs.promises.rm( root, { recursive: true, force: true } );
 			}
 		} );
 
@@ -1173,9 +1034,14 @@ describe( 'CLI: studio create', () => {
 			await fs.promises.mkdir( path.join( sitePath, '.studio-import', 'source' ), {
 				recursive: true,
 			} );
+			const stagedArgs = ssiImportArgs(
+				sitePath,
+				path.join( sitePath, '.studio-import', 'source' ),
+				'https://example.com'
+			);
 			fs.writeFileSync(
-				path.join( sitePath, '.studio-import', 'request.json' ),
-				JSON.stringify( { source_metadata: { source_path: 'https://example.com' } } )
+				path.join( sitePath, '.studio-import', 'import.json' ),
+				JSON.stringify( { source: 'https://example.com', args: stagedArgs } )
 			);
 			storedConfig.sites = [
 				{ ...mockExistingSite, path: sitePath, customDomain: 'imported.local' },
@@ -1205,6 +1071,13 @@ describe( 'CLI: studio create', () => {
 				const reportedErrors = reportErrorSpy.mock.calls.map( ( [ error ] ) => error.message );
 				expect( reportedErrors ).not.toContain( 'The selected directory is already in use.' );
 				expect( reportedErrors ).not.toContain( 'The domain name is already in use' );
+				expect( setUpSite ).not.toHaveBeenCalled();
+				expect( runWpCliCommand ).toHaveBeenCalledWith(
+					expect.objectContaining( { path: sitePath } ),
+					stagedArgs,
+					expect.objectContaining( { liveOutput: true } )
+				);
+				expect( process.exitCode ).toBeUndefined();
 			} finally {
 				await fs.promises.rm( sitePath, { recursive: true, force: true } );
 			}
@@ -1259,14 +1132,18 @@ describe( 'CLI: studio create', () => {
 			} );
 
 			it( 'resumes an import of the same source staged there', async () => {
-				const { request } = buildCreateFromSourceBlueprint(
-					source,
-					'Local Site',
-					{ path: staticSiteImporterFixture },
-					undefined,
-					true
-				).staticSiteImport;
-				fs.writeFileSync( path.join( sitePath, '.studio-import', 'request.json' ), request );
+				fs.writeFileSync(
+					path.join( sitePath, '.studio-import', 'import.json' ),
+					JSON.stringify( {
+						source,
+						args: ssiImportArgs(
+							sitePath,
+							path.join( sitePath, '.studio-import', 'source' ),
+							source,
+							'Local Site'
+						),
+					} )
+				);
 				const reportErrorSpy = vi.spyOn( Logger.prototype, 'reportError' );
 
 				await createFromLocalSource();
@@ -1278,46 +1155,25 @@ describe( 'CLI: studio create', () => {
 			} );
 		} );
 
-		it( 'invokes the SSI host command once and consumes its terminal receipt', async () => {
+		it( 'invokes the SSI host command once, reads its receipt and removes the importer', async () => {
 			const blueprint = buildCapturedSiteBlueprint();
-			const writeSpy = vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
+			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
+			vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 			const rmSpy = vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
 
 			await runCommand( mockSitePath, { ...defaultTestOptions, blueprint, noStart: true } );
 
-			const importCalls = vi
-				.mocked( runWpCliCommand )
-				.mock.calls.filter( ( call ) => call[ 1 ][ 0 ] === 'static-site-importer' );
-			expect( importCalls ).toEqual( [
+			const site = expect.objectContaining( { path: mockSitePath } );
+			expect( vi.mocked( runWpCliCommand ).mock.calls ).toEqual( [
 				[
-					expect.objectContaining( { path: mockSitePath } ),
-					[ 'static-site-importer', 'import', '--request=.studio-import/request.json' ],
+					site,
+					stagedArtifactImportArgs(),
 					{ liveOutput: true, onLiveOutput: expect.any( Function ) },
 				],
+				[ site, [ 'plugin', 'is-installed', 'static-site-importer' ], {} ],
+				[ site, [ 'plugin', 'deactivate', 'static-site-importer', '--quiet' ], {} ],
+				[ site, [ 'plugin', 'delete', 'static-site-importer' ], {} ],
 			] );
-			expect( writeSpy ).toHaveBeenCalledWith(
-				path.join( mockSitePath, '.studio-import', 'request.json' ),
-				blueprint.staticSiteImport.request
-			);
-			expect( runWpCliCommand ).toHaveBeenCalledTimes( 4 );
-			expect( runWpCliCommand ).toHaveBeenNthCalledWith(
-				2,
-				expect.objectContaining( { path: mockSitePath } ),
-				[ 'plugin', 'is-installed', 'static-site-importer' ],
-				{}
-			);
-			expect( runWpCliCommand ).toHaveBeenNthCalledWith(
-				3,
-				expect.objectContaining( { path: mockSitePath } ),
-				[ 'plugin', 'deactivate', 'static-site-importer', '--quiet' ],
-				{}
-			);
-			expect( runWpCliCommand ).toHaveBeenNthCalledWith(
-				4,
-				expect.objectContaining( { path: mockSitePath } ),
-				[ 'plugin', 'delete', 'static-site-importer' ],
-				{}
-			);
 			expect( rmSpy ).toHaveBeenCalledWith( path.join( mockSitePath, '.studio-import' ), {
 				recursive: true,
 				force: true,
@@ -1327,10 +1183,9 @@ describe( 'CLI: studio create', () => {
 		it( 'rejects a successful process without a terminal SSI receipt', async () => {
 			const blueprint = buildCapturedSiteBlueprint();
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
+			vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 			const rmSpy = vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
-			vi.mocked( runWpCliCommand ).mockResolvedValue(
-				mockWpCli( { stdout: '{"status":"completed"}' } )
-			);
+			vi.mocked( runWpCliCommand ).mockResolvedValue( mockWpCli( { receipt: null } ) );
 
 			await expect(
 				runCommand( mockSitePath, { ...defaultTestOptions, blueprint, noStart: true } )
@@ -1341,7 +1196,10 @@ describe( 'CLI: studio create', () => {
 			} );
 		} );
 
-		it( 'reruns a matching staged request without reprovisioning the site', async () => {
+		it.each( [
+			{ matches: true, label: 'reruns a matching staged import without reprovisioning the site' },
+			{ matches: false, label: 'rejects a registered site whose staged import does not match' },
+		] )( '$label', async ( { matches } ) => {
 			const blueprint = buildCapturedSiteBlueprint();
 			const existingSite = { ...mockExistingSite, path: mockSitePath };
 			storedConfig.sites = [ existingSite ];
@@ -1349,87 +1207,47 @@ describe( 'CLI: studio create', () => {
 			vi.mocked( isEmptyDir ).mockResolvedValue( false );
 			vi.mocked( isWordPressDirectory ).mockReturnValue( true );
 			vi.spyOn( fs, 'existsSync' ).mockImplementation( ( filePath ) =>
-				filePath.toString().endsWith( path.join( '.studio-import', 'request.json' ) )
+				filePath.toString().endsWith( path.join( '.studio-import', 'source' ) )
 			);
-			vi.spyOn( fs, 'readFileSync' ).mockReturnValue( blueprint.staticSiteImport.request );
+			const args = stagedArtifactImportArgs();
+			mockReadFileSync( {
+				[ path.join( '.studio-import', 'import.json' ) ]: JSON.stringify( {
+					source: 'https://example.com/',
+					args: matches ? args : [ ...args, '--slug=other' ],
+				} ),
+			} );
 			const writeSpy = vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
-
-			await runCommand( mockSitePath, { ...defaultTestOptions, blueprint, noStart: true } );
-
-			expect( setUpSite ).not.toHaveBeenCalled();
-			expect( writeSpy ).not.toHaveBeenCalledWith(
-				path.join( mockSitePath, '.studio-import', 'request.json' ),
-				expect.anything()
-			);
-			expect( runWpCliCommand ).toHaveBeenCalledWith(
-				existingSite,
-				[ 'static-site-importer', 'import', '--request=.studio-import/request.json' ],
-				expect.objectContaining( {
-					liveOutput: true,
-					onLiveOutput: expect.any( Function ),
-				} )
-			);
-		} );
-
-		it( 'rejects a registered site whose staged request does not match', async () => {
-			const blueprint = buildCapturedSiteBlueprint();
-			const existingSite = { ...mockExistingSite, path: mockSitePath };
-			storedConfig.sites = [ existingSite ];
-			createPathExistsMock( true );
-			vi.mocked( isEmptyDir ).mockResolvedValue( false );
-			vi.mocked( isWordPressDirectory ).mockReturnValue( true );
-			vi.spyOn( fs, 'existsSync' ).mockImplementation( ( filePath ) =>
-				filePath.toString().endsWith( path.join( '.studio-import', 'request.json' ) )
-			);
-			vi.spyOn( fs, 'readFileSync' ).mockReturnValue( '{"operation":"apply"}\n' );
 			const rmSpy = vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
 
-			await expect(
-				runCommand( mockSitePath, { ...defaultTestOptions, blueprint, noStart: true } )
-			).rejects.toThrow( 'The selected directory is already in use.' );
-
-			expect( runWpCliCommand ).not.toHaveBeenCalled();
-			expect( rmSpy ).not.toHaveBeenCalledWith( path.join( mockSitePath, '.studio-import' ), {
-				recursive: true,
-				force: true,
-			} );
-		} );
-
-		it( 'consumes a complete terminal receipt larger than the former 64 KiB tail', async () => {
-			const blueprint = buildCapturedSiteBlueprint();
-			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
-			vi.mocked( runWpCliCommand ).mockResolvedValue(
-				mockWpCli( {
-					stdout: JSON.stringify( {
-						schema: 'static-site-importer/import-cli-receipt/v1',
-						status: 'completed',
-						steps: 1,
-						response: { success: true, artifact: 'x'.repeat( 128 * 1024 ) },
-					} ),
-				} )
-			);
-
-			await runCommand( mockSitePath, {
+			const created = runCommand( mockSitePath, {
 				...defaultTestOptions,
 				blueprint,
 				noStart: true,
 			} );
 
+			if ( ! matches ) {
+				await expect( created ).rejects.toThrow( 'The selected directory is already in use.' );
+				expect( runWpCliCommand ).not.toHaveBeenCalled();
+				expect( rmSpy ).not.toHaveBeenCalledWith( path.join( mockSitePath, '.studio-import' ), {
+					recursive: true,
+					force: true,
+				} );
+				return;
+			}
+			await created;
+			expect( setUpSite ).not.toHaveBeenCalled();
+			expect( writeSpy ).not.toHaveBeenCalled();
 			expect( runWpCliCommand ).toHaveBeenCalledWith(
-				expect.objectContaining( { path: mockSitePath } ),
-				[ 'static-site-importer', 'import', '--request=.studio-import/request.json' ],
-				expect.objectContaining( {
-					liveOutput: true,
-					onLiveOutput: expect.any( Function ),
-				} )
+				existingSite,
+				args,
+				expect.objectContaining( { liveOutput: true } )
 			);
 		} );
 
 		it( 'keeps staging when plugin cleanup fails after a successful import', async () => {
 			const blueprint = buildCapturedSiteBlueprint();
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
+			vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 			const rmSpy = vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
 			const reportErrorSpy = vi.spyOn( Logger.prototype, 'reportError' );
 			vi.mocked( runWpCliCommand )
@@ -1810,7 +1628,7 @@ describe( 'CLI: studio create', () => {
 			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
 			vi.mocked( runWpCliCommand ).mockResolvedValueOnce(
 				mockWpCli( {
-					stdout: JSON.stringify( {
+					receipt: JSON.stringify( {
 						schema: 'static-site-importer/import-cli-receipt/v1',
 						status: 'completed',
 						response: {
@@ -1842,7 +1660,7 @@ describe( 'CLI: studio create', () => {
 			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
 			const fsRmSpy = vi.spyOn( fs.promises, 'rm' ).mockResolvedValue( undefined );
 			vi.mocked( runWpCliCommand ).mockResolvedValue(
-				mockWpCli( { exitCode: 1, stdout: failedImportReceipt } )
+				mockWpCli( { exitCode: 1, receipt: failedImportReceipt } )
 			);
 
 			await expect(
@@ -1867,7 +1685,7 @@ describe( 'CLI: studio create', () => {
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
 			vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
 			vi.mocked( runWpCliCommand ).mockResolvedValue(
-				mockWpCli( { exitCode: 1, stdout: failedImportReceipt } )
+				mockWpCli( { exitCode: 1, receipt: failedImportReceipt } )
 			);
 			const parser = registerCommand(
 				yargs( [] ).option( 'path', { type: 'string', default: mockSitePath } )
@@ -2255,15 +2073,7 @@ $table_prefix = 'wp_';
 						);
 					}
 				}
-				const liberate = vi.fn().mockImplementation( async ( _url: string, outputDir: string ) => {
-					const website = path.join( outputDir, 'example.com', 'website' );
-					await fs.promises.mkdir( website, { recursive: true } );
-					await fs.promises.writeFile(
-						path.join( website, 'index.html' ),
-						'<main>Liberated</main>'
-					);
-					return { websiteDir: website, compareCommand: () => '' };
-				} );
+				const liberate = liberateInto();
 				vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
 				vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 				const parser = registerCommand(

@@ -3,35 +3,6 @@ import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
 import { isSupportedBackupFilename } from '@studio/common/lib/backup-files';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { validateSelectedSitePath } from '@studio/common/lib/site-path-validation';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { __ } from '@wordpress/i18n';
-import { ChevronLeftIcon } from 'lucide-react';
-import {
-	useCallback,
-	useEffect,
-	useId,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from 'react';
-import { toast } from '@/data/app-messages';
-import { useConnector } from '@/data/core';
-import { usePathValidator } from '@/data/queries/use-create-site-helpers';
-import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { useCreateSite, useSites } from '@/data/queries/use-sites';
-import { useSiteSyncActivity } from '@/data/sync-activity';
-import { useFileDrop } from '@/data/use-composer-attachments';
-import { saveComposerDraft } from '@/features/composer';
-import { BlueprintErrorDialog } from '@/features/sites/blueprint-error-dialog';
-import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
-import { SiteFileUpload } from '@/features/sites/blueprint-upload';
-import { isBlueprintFile } from '@/features/sites/blueprint-upload/load-blueprint-file';
-import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-blueprint-upload';
-import { pendingBackupSlot } from '@/features/sites/pending-backup';
-import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
-import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
-import { CloudDownloadIcon, DownloadIcon, PlusIcon } from '@/lib/icons';
 import {
 	DropOverlay,
 	Button,
@@ -49,7 +20,36 @@ import {
 	TabsSidebar,
 	TabsTrigger,
 	VisuallyHidden,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { ChevronLeftIcon, CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { __ } from '@wordpress/i18n';
+
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react';
+import { toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
+import { usePathValidator } from '@/data/queries/use-create-site-helpers';
+import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { useCreateSite, useSites } from '@/data/queries/use-sites';
+import { useSiteSyncActivity } from '@/data/sync-activity';
+import { useFileDrop } from '@/data/use-composer-attachments';
+import { saveComposerDraft } from '@/features/composer';
+import { BlueprintErrorDialog } from '@/features/sites/blueprint-error-dialog';
+import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
+import { SiteFileUpload } from '@/features/sites/blueprint-upload';
+import { isBlueprintFile } from '@/features/sites/blueprint-upload/load-blueprint-file';
+import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-blueprint-upload';
+import { pendingBackupSlot } from '@/features/sites/pending-backup';
+import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
+import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
 import { BLUEPRINT_USE_CASES } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery, getUseCaseLabel, getUseCases } from './blueprint-gallery';
@@ -94,9 +94,10 @@ export function AddSiteDialog() {
 	const createSite = useCreateSite();
 	const addingBlueprint = useRef( false );
 	const navigate = useNavigate();
-	const { addSite, pin, settings } = useSearch( { strict: false } ) as {
+	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
 		pin?: true;
+		sidebarSection?: string;
 		settings?: string;
 	};
 	const [ openedWith, setOpenedWith ] = useState( addSite );
@@ -319,9 +320,15 @@ export function AddSiteDialog() {
 	);
 	const isDragging = useFileDrop( addSite && ! settings ? dropTarget : null, onFiles );
 
-	const { pins, setPins } = useSidebarPins();
-	const pinNewSite = ( siteId: string ) => {
-		if ( pin ) setPins( [ ...pins, sitePinKey( siteId ) ] );
+	const { pins, customSections, save } = useSidebarPreferences();
+	const placeNewSite = ( siteId: string ) => {
+		if ( pin ) {
+			save( { sidebarPins: [ ...new Set( [ ...pins, sitePinKey( siteId ) ] ) ] } );
+		} else if ( sidebarSection && customSections ) {
+			save( {
+				sidebarSectionChange: { type: 'moveSites', siteIds: [ siteId ], sectionId: sidebarSection },
+			} );
+		}
 	};
 	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );
 	const addBlueprint = async ( blueprint: SelectedBlueprint ) => {
@@ -349,7 +356,7 @@ export function AddSiteDialog() {
 				path,
 				blueprint: blueprint.source,
 			} );
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 		} catch {
 			selectBlueprint( blueprint );
@@ -365,7 +372,7 @@ export function AddSiteDialog() {
 		formActions,
 		isBlueprintValid,
 		setIsBlueprintValid,
-		pinNewSite,
+		placeNewSite,
 		setupDraft,
 		setSetupDraft,
 		source,
@@ -386,7 +393,12 @@ export function AddSiteDialog() {
 		void navigate( {
 			to: '.',
 			state: true,
-			search: ( { addSite: _section, pin: _pin, ...rest }: Record< string, unknown > ) => rest,
+			search: ( {
+				addSite: _section,
+				pin: _pin,
+				sidebarSection: _sidebarSection,
+				...rest
+			}: Record< string, unknown > ) => rest,
 			replace: true,
 		} );
 	};
@@ -478,7 +490,6 @@ export function AddSiteDialog() {
 						<div className={ styles.leading }>
 							<IconButton
 								variant="outline"
-								size="icon-sm"
 								icon={ <ChevronLeftIcon /> }
 								label={
 									previousView?.name === 'gallery' &&
@@ -563,13 +574,13 @@ export function AddSiteDialog() {
 						source.type === 'import' && source.backup ? (
 							<ImportPanel backup={ source.backup } />
 						) : (
-							<CreatePanel remote={ source.type === 'connect' ? source.remote : undefined } />
+							<CreatePanel />
 						)
 					) : null }
 					{ view.name === 'connect' ? (
 						<ConnectPanel
-							onConnect={ ( remote ) => {
-								setSource( { type: 'connect', remote } );
+							onConnect={ ( provider, remote ) => {
+								setSource( { type: 'connect', provider, remote } );
 								showSetup();
 							} }
 						/>
@@ -608,12 +619,7 @@ export function AddSiteDialog() {
 					<VisuallyHidden role="status">{ __( 'Loading file…' ) }</VisuallyHidden>
 				) : null }
 				{ hasSidebar ? (
-					<Tabs
-						orientation="vertical"
-						layout="sidebar"
-						value={ navValue }
-						onValueChange={ selectSection }
-					>
+					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
 						<TabsSidebar inert={ progress ? true : undefined }>
 							<TabsList variant="sidebar" aria-label={ __( 'Ways to add a site' ) }>
 								{ navItems.map( ( item ) => (

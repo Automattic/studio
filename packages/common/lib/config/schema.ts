@@ -11,7 +11,7 @@ import { snapshotSchema } from '@studio/common/types/snapshot';
  */
 
 // Bump only when existing data changes shape, with a step in `./migrations.ts`.
-export const CONFIG_VERSION = 1;
+export const CONFIG_VERSION = 2;
 
 const optional = < T extends z.ZodType >( schema: T ) => schema.optional().catch( undefined );
 
@@ -46,6 +46,10 @@ const installSchema = z.looseObject( {
 	sentryUserId: optional( z.string() ),
 	// The stable id providers' sign-ins name this computer with.
 	signInHostId: optional( z.string() ),
+	// The `studio` command the Desktop app installed: its version, and the launcher it runs, which
+	// goes away with the app. Other CLIs (e.g. an npm install that comes first on PATH) compare
+	// themselves with it.
+	desktopCli: optional( z.object( { version: z.string(), launcherPath: z.string() } ) ),
 } );
 
 const providersSchema = z.looseObject( {
@@ -71,7 +75,8 @@ const preferencesSchema = z.looseObject( {
 	onboardingHints: optional( z.record( z.string(), z.unknown() ) ),
 } );
 
-const siteConnectionSchema = z.looseObject( {
+export const siteConnectionSchema = z.looseObject( {
+	preview: z.literal( true ).optional(),
 	provider: z.string(),
 	// The account the connection belongs to, for providers whose sites depend on the signed-in
 	// account (the WordPress.com user id).
@@ -79,6 +84,7 @@ const siteConnectionSchema = z.looseObject( {
 	site: z.record( z.string(), z.unknown() ),
 	lastPushTimestamp: z.string().nullable().default( null ),
 	lastPullTimestamp: z.string().nullable().default( null ),
+	localVersionId: z.string().nullable().optional(),
 } );
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;

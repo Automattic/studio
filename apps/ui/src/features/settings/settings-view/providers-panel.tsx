@@ -1,5 +1,8 @@
-import { getProvider } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
+import { Button } from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { ExternalLinkIcon } from '@studio/ds/icons';
+import { getProvider, getProviderSites } from '@studio/providers';
+import { __, _x } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import {
 	useAiSettings,
@@ -7,13 +10,11 @@ import {
 	useSetImageProvider,
 } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
-import { useConnectedHostingProviders, usePublishProviders } from '@/data/queries/use-remote-sites';
+import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SETTINGS_AI_PROVIDER_IDS } from '@/data/settings-sections';
+import { ProviderBetaBadge } from '@/features/account';
 import { LearnMoreLink } from '@/features/onboarding';
-import { useOffline } from '@/lib/hooks';
-import { ExternalLinkIcon } from '@/lib/icons';
-import { Button } from '@/lib/ui';
 import { AiProviders, getProviderConnectMethods, ProviderRow } from './ai-panel';
 import { ProviderLogo } from './provider-logo';
 import { connectedBadge, SettingsGroup, SettingsRow, SettingsSelect } from './rows';
@@ -33,6 +34,7 @@ function DefaultProviderRow< Id extends ProviderId >( {
 	disabled,
 	error,
 	automatic,
+	implied,
 	onChange,
 }: {
 	title: string;
@@ -45,9 +47,15 @@ function DefaultProviderRow< Id extends ProviderId >( {
 	error?: string;
 	// Offers to pick automatically, as a null value.
 	automatic?: boolean;
+	// What's used while none is chosen, when not the only connected provider.
+	implied?: Id | null;
 	onChange: ( value: Id | null ) => void;
 } ) {
 	const onlyProvider = connected.length === 1 && ! automatic ? connected[ 0 ] : undefined;
+	const shown =
+		implied === undefined
+			? onlyProvider ?? value
+			: ( value && connected.includes( value ) ? value : null ) ?? implied;
 	const hasProviders = connected.length > 0;
 	const placeholder = hasProviders
 		? __( 'Choose a provider' )
@@ -64,11 +72,21 @@ function DefaultProviderRow< Id extends ProviderId >( {
 		>
 			<SettingsSelect< Id | typeof AUTOMATIC >
 				label={ title }
-				value={ onlyProvider ?? value ?? ( automatic && hasProviders ? AUTOMATIC : null ) }
+				value={ shown ?? ( automatic && hasProviders ? AUTOMATIC : null ) }
 				placeholder={ placeholder }
 				disabled={ disabled || ! hasProviders }
 				options={ [
-					...( automatic ? [ { value: AUTOMATIC, label: __( 'Automatic' ) } as const ] : [] ),
+					...( automatic
+						? [
+								{
+									value: AUTOMATIC,
+									label: _x(
+										'Auto',
+										'Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com'
+									),
+								} as const,
+						  ]
+						: [] ),
 					...connected.map( ( id ) => ( {
 						value: id,
 						label: getProvider( id ).label,
@@ -114,7 +132,7 @@ function ProviderDefaults( {
 			/>
 			<DefaultProviderRow
 				title={ __( 'Default image provider' ) }
-				description={ __( 'For generating images. Automatic uses the AI provider when it can.' ) }
+				description={ __( 'For generating images. Auto uses the AI provider when it can.' ) }
 				settingId="default-image-provider"
 				connected={ settings.data?.imageProviders ?? [] }
 				value={ settings.data?.imageProvider ?? null }
@@ -129,6 +147,8 @@ function ProviderDefaults( {
 				description={ __( 'For publishing sites.' ) }
 				settingId="default-hosting-provider"
 				connected={ hosting.connected }
+				// As Publish: a provider that only connects sites the user has isn't the default.
+				implied={ hosting.connected.find( ( id ) => getProviderSites( id ).newSite ) ?? null }
 				value={ preferences.data?.defaultHostingProvider ?? null }
 				loading={ hosting.isPending }
 				disabled={ ! preferences.data || save.isPending }
@@ -180,7 +200,6 @@ function HostingProviders( {
 						{ ! auth.data ? (
 							<Button
 								className={ styles.externalConnect }
-								variant="outline"
 								aria-label={ __( 'Connect to WordPress.com' ) }
 								disabled={ auth.isPending || login.isPending || offline }
 								onClick={ () => login.mutate() }
@@ -192,6 +211,15 @@ function HostingProviders( {
 					</SettingsRow>
 				) : id === 'spacefast' ? (
 					<SpacefastProviderRow key={ id } { ...spacefast } />
+				) : ! getProvider( id ).account ? (
+					<SettingsRow
+						key={ id }
+						title={ getProvider( id ).label }
+						settingId={ `${ id }-provider` }
+						icon={ <ProviderLogo provider={ id } /> }
+						description={ getProviderSites( id ).intro.description() }
+						badge={ <ProviderBetaBadge provider={ id } /> }
+					/>
 				) : (
 					<ProviderRow
 						key={ id }
@@ -215,8 +243,12 @@ export function ProvidersPanel( {
 	const aiProviders = SETTINGS_AI_PROVIDER_IDS.filter(
 		( id ) => id === 'wpcom' || getProviderConnectMethods( id, loopbackSignIn ).length > 0
 	);
-	const hostingProviders = usePublishProviders().filter(
-		( id ) => id === 'wpcom' || getProviderConnectMethods( id, loopbackSignIn ).length > 0
+	// A provider without an account has nothing to connect here, and is always ready.
+	const hostingProviders = useSitesProviders( 'publish' ).filter(
+		( id ) =>
+			id === 'wpcom' ||
+			! getProvider( id ).account ||
+			getProviderConnectMethods( id, loopbackSignIn ).length > 0
 	);
 
 	return (

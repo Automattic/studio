@@ -1,7 +1,3 @@
-import { __ } from '@wordpress/i18n';
-import { useConnector } from '@/data/core';
-import { useAddAiCreditsUrl } from '@/features/credits/use-add-ai-credits-url';
-import { useOpenAiCreditsCheckout } from '@/features/credits/use-open-ai-credits-checkout';
 import {
 	Dialog,
 	DialogClose,
@@ -11,7 +7,11 @@ import {
 	DialogHeader,
 	DialogTitle,
 	Button,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { __ } from '@wordpress/i18n';
+import { useConnector } from '@/data/core';
+import { useAddAiCreditsUrl } from '@/features/credits/use-add-ai-credits-url';
+import { useOpenAiCreditsCheckout } from '@/features/credits/use-open-ai-credits-checkout';
 import styles from './style.module.css';
 import type { MouseEvent } from 'react';
 
@@ -89,7 +89,7 @@ export function AiCreditsDetailsDialog( {
 					>
 						{ __( 'Learn more about AI credits' ) }
 					</a>
-					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Close' ) }</DialogClose>
+					<DialogClose render={ <Button /> }>{ __( 'Close' ) }</DialogClose>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

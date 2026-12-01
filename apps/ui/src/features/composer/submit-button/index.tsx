@@ -1,8 +1,8 @@
+import { IconButton } from '@studio/ds';
+import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { ArrowUpIcon, PlayIcon, SquareIcon } from '@/lib/icons';
-import { IconButton } from '@/lib/ui';
 import styles from './style.module.css';
-import type { SubmitFeedback } from '@/lib/hooks';
+import type { SubmitFeedback } from '@studio/ds/hooks';
 
 export function SendButton( {
 	label,
@@ -18,7 +18,6 @@ export function SendButton( {
 	return (
 		<IconButton
 			variant={ feedback ? 'destructive' : 'accent' }
-			size="icon"
 			shape="round"
 			onClick={ onSend }
 			disabled={ ! canSend }
@@ -41,7 +40,6 @@ export function StartButton( {
 	return (
 		<IconButton
 			variant="accent"
-			size="icon"
 			shape="round"
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
 			icon={ <PlayIcon filled /> }
@@ -63,7 +61,6 @@ export function StopButton( {
 	return (
 		<IconButton
 			variant="accent"
-			size="icon"
 			shape="round"
 			className={ styles.stopButton }
 			onClick={ onStop }

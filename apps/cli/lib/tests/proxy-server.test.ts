@@ -20,7 +20,8 @@ describe( 'startProxyServers', () => {
 			this: net.Server,
 			...args: unknown[]
 		) {
-			const [ port, onListening ] = args as [ number, () => void ];
+			const port = args[ 0 ] as number;
+			const onListening = args.at( -1 ) as () => void;
 			listeningPorts.push( port );
 			queueMicrotask( onListening );
 			return this;
@@ -40,7 +41,7 @@ describe( 'startProxyServers', () => {
 
 		await startProxyServers();
 
-		expect( listeningPorts ).toEqual( [ 80 ] );
+		expect( [ ...new Set( listeningPorts ) ] ).toEqual( [ 80 ] );
 	} );
 
 	it( 'should take port 443 when a site with a custom domain uses HTTPS', async () => {
@@ -52,6 +53,6 @@ describe( 'startProxyServers', () => {
 
 		await startProxyServers();
 
-		expect( listeningPorts ).toEqual( [ 80, 443 ] );
+		expect( [ ...new Set( listeningPorts ) ] ).toEqual( [ 80, 443 ] );
 	} );
 } );

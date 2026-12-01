@@ -1,6 +1,7 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
 beforeEach( () => localStorage.clear() );
@@ -85,7 +86,8 @@ it.each( [ 'Split view', 'Panel' ] as const )(
 				layout === 'Panel' ? 'panel' : 'split'
 			)
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop My site' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await waitFor( () =>
 			expect( screen.getByRole( 'button', { name: /^(Show|Hide) panel$/ } ) ).toHaveAttribute(
 				'data-workspace-layout',
@@ -104,7 +106,7 @@ it( 'remembers each site’s layout and preserves the draft across layout change
 	} );
 	renderApp( { connector, path: '/sites/one/new' } );
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-	fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+	setComposerText( input, 'Keep my draft' );
 	await chooseLayout( 'Panel' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Second' } ) );
 	await waitFor( () =>
@@ -119,9 +121,9 @@ it( 'remembers each site’s layout and preserves the draft across layout change
 		)
 	);
 	await chooseLayout( 'Split view' );
-	expect( await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toHaveValue(
-		'Keep my draft'
-	);
+	expect(
+		composerText( await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+	).toBe( 'Keep my draft' );
 	act( () => connector.emit( 'onTogglePanel' ) );
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: /^(Show|Hide) panel$/ } ) ).toHaveAttribute(
@@ -131,13 +133,14 @@ it( 'remembers each site’s layout and preserves the draft across layout change
 	);
 } );
 
-it( 'returns to chat using the panel and full-view controls while preserving the page and draft', async () => {
+it( 'returns to chat using the panel controls and site menu while preserving the page and draft', async () => {
 	const connector = createFakeConnector( {
 		sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
+		user: TEST_USER,
 	} );
 	const { user } = renderApp( { connector, path: '/sites/one/new' } );
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-	fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+	setComposerText( input, 'Keep this draft' );
 	await chooseLayout( 'Panel' );
 	await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 	const page = document.querySelector( 'iframe' );
@@ -146,9 +149,9 @@ it( 'returns to chat using the panel and full-view controls while preserving the
 	expect( await screen.findByRole( 'menuitem', { name: 'Settings' } ) ).toBeVisible();
 	await user.keyboard( '{Escape}' );
 	await user.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
-	expect( await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toHaveValue(
-		'Keep this draft'
-	);
+	expect(
+		composerText( await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+	).toBe( 'Keep this draft' );
 	expect( screen.getByRole( 'button', { name: 'Show panel' } ) ).toHaveAttribute(
 		'data-workspace-layout',
 		'chat'
@@ -159,13 +162,27 @@ it( 'returns to chat using the panel and full-view controls while preserving the
 	await user.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();
 	expect( screen.getByRole( 'tab', { name: 'First' } ) ).toHaveAttribute( 'aria-selected', 'true' );
-	await user.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
-	expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toHaveValue(
-		'Keep this draft'
+	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+	const showChat = await screen.findByRole( 'menuitem', { name: 'Show chat' } );
+	expect( showChat.previousElementSibling ).toBe(
+		screen.getByRole( 'menuitem', { name: 'New chat' } )
 	);
+	expect( showChat.nextElementSibling ).toHaveRole( 'separator' );
+	await user.click( showChat );
+	expect(
+		composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+	).toBe( 'Keep this draft' );
 	expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
 	expect( document.querySelector( 'iframe' ) ).toBe( page );
 	expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toHaveTextContent( 'First' );
+	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'New chat' } ) ).toBeVisible();
+	await user.click( screen.getByRole( 'menuitem', { name: 'Hide chat' } ) );
+	expect( screen.getByRole( 'button', { name: 'Hide panel' } ) ).toHaveAttribute(
+		'data-workspace-layout',
+		'panel'
+	);
+	expect( document.querySelector( 'iframe' ) ).toBe( page );
 	expect( connector.startSite ).not.toHaveBeenCalled();
 	expect( connector.stopSite ).not.toHaveBeenCalled();
 } );
@@ -185,24 +202,24 @@ it( 'switches full view immediately in both directions', async () => {
 	expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBeVisible();
 } );
 
-it( 'keeps the full-view and publish controls mounted through panel toggles', async () => {
+it( 'keeps the full-view and share controls mounted through panel toggles', async () => {
 	const connector = createFakeConnector( {
 		sites: [ makeSite( { id: 'one', running: true } ) ],
 	} );
 	const { user } = renderApp( { connector, path: '/sites/one/new' } );
 	const fullView = await screen.findByRole( 'button', { name: 'Expand panel' } );
-	const publish = screen.getByRole( 'button', { name: 'Publish…' } );
+	const share = screen.getByRole( 'button', { name: 'Publish…' } );
 
 	await user.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 	expect( fullView ).toBeInTheDocument();
 	expect( fullView.closest( '[inert]' ) ).not.toBeNull();
 	expect( screen.queryByRole( 'button', { name: 'Expand panel' } ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toBe( publish );
+	expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toBe( share );
 
 	await user.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
 	expect( screen.getByRole( 'button', { name: 'Expand panel' } ) ).toBe( fullView );
 	expect( fullView.closest( '[inert]' ) ).toBeNull();
-	expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toBe( publish );
+	expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toBe( share );
 } );
 
 it( 'opens chat from a standalone Browser page by hiding the panel', async () => {
@@ -229,7 +246,8 @@ it( 'keeps the layout unchanged when stopping after a manual layout choice', asy
 	renderApp( { connector, path: '/sites/one/new' } );
 	await chooseLayout( 'Chat' );
 	await chooseLayout( 'Split view' );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Stop My site' } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Start My site' } ) ).toBeVisible()
 	);

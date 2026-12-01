@@ -111,9 +111,12 @@ export async function liberateWebsite(
 	const outputDir = captureRootFor( parsed.href, outputBase );
 	fs.mkdirSync( outputDir, { recursive: true } );
 	options.onProgress?.( `Data Liberation ${ engine.version }` );
+	// The compare reference is only needed when the user runs compare, which freezes it then;
+	// deferring it keeps it off the import path.
 	const result = await engine.captureWebsite( {
 		url: parsed.href,
 		outputDir,
+		deferReference: true,
 		onProgress: ( progress ) => {
 			options.onProgress?.(
 				progress.phase === 'capturing' && progress.total
@@ -139,6 +142,17 @@ export async function liberateWebsite(
 	const websiteDir = path.join( outputDir, 'website' );
 	if ( ! fs.existsSync( websiteDir ) || ! fs.statSync( websiteDir ).isDirectory() ) {
 		throw new Error( 'Data Liberation completed without writing a website directory.' );
+	}
+	// The export points queued media references at files this stage downloads.
+	// A file that does not land is reported, not a reason to refuse the import.
+	if ( engine.runMediaQueue ) {
+		options.onProgress?.( '[liberate] media' );
+		const media = await engine.runMediaQueue( outputDir, { log: options.onProgress } );
+		if ( media.failed || media.pending ) {
+			options.onProgress?.(
+				`[liberate] media: ${ media.done }/${ media.total } downloaded, ${ media.failed } failed, ${ media.pending } pending`
+			);
+		}
 	}
 	return {
 		websiteDir,

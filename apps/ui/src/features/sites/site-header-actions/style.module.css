@@ -6,7 +6,7 @@
 	z-index: 1;
 	display: flex;
 	align-items: center;
-	/* Keep the width container from excluding the whole title bar from dragging. */
+	/* Keep the overlay from excluding the whole title bar from dragging. */
 	height: 0;
 	-webkit-app-region: no-drag;
 	pointer-events: none;
@@ -29,7 +29,6 @@
 	pointer-events: auto;
 }
 
-.item,
 .publish {
 	gap: var( --band-gap );
 	display: flex;
@@ -39,4 +38,13 @@
 .space {
 	flex-shrink: 0;
 	align-self: stretch;
+}
+
+.cancelStartIcon,
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
+	display: none;
+}
+
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
+	display: block;
 }

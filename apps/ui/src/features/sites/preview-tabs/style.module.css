@@ -1,9 +1,12 @@
 .root {
+	--tabs-start-inset: var( --band-inset );
 	display: flex;
 	align-items: center;
-	gap: var( --band-gap );
 	min-width: 0;
 	pointer-events: auto;
+}
+[data-panel-fullscreen] .root {
+	--tabs-start-inset: var( --band-gap );
 }
 .tabs {
 	--tabs-fade-left: 0px;
@@ -11,6 +14,9 @@
 
 	min-width: 0;
 	flex: 0 1 auto;
+	/* End padding also sets the gap before New tab. */
+	padding-block: var( --band-inset );
+	padding-inline: var( --tabs-start-inset ) var( --band-gap );
 	overflow-x: auto;
 	scrollbar-width: none;
 	scroll-padding-inline: var( --space-4 );
@@ -22,11 +28,6 @@
 		transparent
 	);
 }
-@container preview-tabs ( max-width: 200px ) {
-	.newTab {
-		display: none;
-	}
-}
 .tabs[data-overflow-left] {
 	--tabs-fade-left: var( --space-4 );
 }
@@ -37,33 +38,35 @@
 	gap: var( --band-gap );
 	align-items: center;
 }
+
+.tab,
+.dragPreview {
+	border-radius: var( --radius-control );
+}
+
 .tab {
 	position: relative;
 	flex: 1 1 var( --band-tab-width );
 	width: var( --band-tab-width );
 	max-width: var( --band-tab-width );
-	min-width: 0;
-	height: 32px;
-	border-radius: var( --radius-md );
-	background: var( --chat );
-	transition:
-		transform var( --motion-duration-layout ) ease-in-out,
-		background-color var( --motion-duration-feedback ) ease;
+	min-width: calc( 2 * var( --control-size ) );
+	height: var( --control-size );
+	transition: transform var( --motion-duration-quick ) ease-in-out;
 }
-.tab[data-preview-selected] {
+
+.selected {
 	--muted: inherit;
 	--surface: var( --muted );
 
-	background: var( --muted );
-	transition: transform var( --motion-duration-layout ) ease-in-out;
+	background-color: var( --surface );
 }
 .trigger {
 	width: 100%;
-	height: 32px;
+	height: 100%;
 	gap: var( --space-1_5 );
 	padding-inline: var( --space-2 );
-	padding-inline-end: 32px;
-	border-radius: var( --radius-md );
+
+	border-radius: var( --radius-control );
 	font-size: var( --text-xs );
 	color: var( --muted-foreground );
 	transition: none;
@@ -71,13 +74,11 @@
 	touch-action: pan-x;
 	user-select: none;
 }
-.list:not( [data-tab-dragging] ) .tab:hover {
-	--hover: inherit;
-	--surface: var( --hover );
-
-	background: var( --hover );
+.list:not( [data-tab-dragging] ) .tab:is( :hover, :has( .close:focus-visible ) ) .trigger {
+	padding-inline-end: var( --control-size );
 }
-.tab[data-preview-selected] .trigger {
+.selected .trigger,
+.dragPreview.selected > :is( .icon, .title ) {
 	color: var( --foreground );
 }
 .title {
@@ -93,20 +94,14 @@
 }
 .close {
 	position: absolute;
-	inset-inline-end: 4px;
-	top: 4px;
-	border-radius: var( --radius-sm );
+	inset-inline-end: var( --space-control-inset );
+	inset-block-start: var( --space-control-inset );
 	transition:
-		opacity var( --motion-duration-feedback ) ease,
 		color var( --motion-duration-feedback ) ease,
 		background-color var( --motion-duration-feedback ) ease,
 		border-color var( --motion-duration-feedback ) ease;
 	opacity: 0;
 	pointer-events: none;
-}
-.close svg {
-	width: 12px;
-	height: 12px;
 }
 .list:not( [data-tab-dragging] ) .tab:hover .close,
 .list:not( [data-tab-dragging] ) .close:focus-visible {
@@ -124,7 +119,7 @@
 	pointer-events: none;
 }
 .list[data-tab-drop-committed] .tab {
-	transition: background-color var( --motion-duration-feedback ) ease;
+	transition: none;
 }
 .list[data-tab-dragging] .trigger {
 	cursor: pointer;
@@ -138,18 +133,20 @@
 	align-items: center;
 	gap: var( --space-1_5 );
 	padding-inline: var( --space-2 );
-	padding-inline-end: 32px;
-	border-radius: var( --radius-md );
-	background-color: var( --hover );
-	box-shadow: var( --shadow-md );
-	color: var( --foreground );
+	padding-inline-end: var( --control-size );
 	font-size: var( --text-xs );
 	opacity: 1;
 	pointer-events: none;
 	will-change: transform;
 }
+.dragPreview:not( [data-preview-selected] ) {
+	background-color: var( --hover );
+	box-shadow: var( --shadow-md );
+	color: var( --foreground );
+}
+
 .dragPreview[data-landing] {
-	transition: transform var( --motion-duration-layout ) ease-in-out;
+	transition: transform var( --motion-duration-quick ) ease-in-out;
 }
 @media ( prefers-reduced-motion: reduce ) {
 	.tab,

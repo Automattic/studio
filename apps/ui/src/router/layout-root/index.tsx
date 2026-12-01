@@ -106,7 +106,7 @@ interface RootSearch {
 	settingsFocus?: string;
 	addSite?: AddSiteSection;
 	pin?: true;
-	welcome?: true;
+	sidebarSection?: string;
 	feedback?: true;
 }
 
@@ -116,8 +116,10 @@ export const rootRoute = createRootRouteWithContext< RouterContext >()( {
 		...( typeof search.settingsSite === 'string' ? { settingsSite: search.settingsSite } : {} ),
 		...( typeof search.settingsFocus === 'string' ? { settingsFocus: search.settingsFocus } : {} ),
 		...( isAddSiteSection( search.addSite ) ? { addSite: search.addSite } : {} ),
+		...( typeof search.sidebarSection === 'string' && isAddSiteSection( search.addSite )
+			? { sidebarSection: search.sidebarSection }
+			: {} ),
 		...( search.pin === true || search.pin === 'true' ? { pin: true } : {} ),
-		...( search.welcome === true || search.welcome === 'true' ? { welcome: true } : {} ),
 		...( search.feedback === true || search.feedback === 'true' ? { feedback: true } : {} ),
 	} ),
 	component: () => (

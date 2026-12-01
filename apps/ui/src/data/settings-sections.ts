@@ -1,28 +1,29 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
-	AI_PROVIDER_IDS,
-	getProvider,
-	getProviderSites,
-	SITES_PROVIDER_IDS,
-} from '@studio/providers';
-import { __ } from '@wordpress/i18n';
-import {
 	BugIcon,
-	FileTextIcon,
+	InstructionsIcon,
 	SettingsIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	CodeIcon,
 	ExternalLinkIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
-	PlugIcon,
-	UploadIcon,
+	ProvidersIcon,
+	ShareIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
 	TerminalIcon,
 	GaugeIcon,
-} from '@/lib/icons';
+} from '@studio/ds/icons';
+import {
+	AI_PROVIDER_IDS,
+	getProvider,
+	getProviderSites,
+	SITES_PROVIDER_IDS,
+	needsHost,
+} from '@studio/providers';
+import { __ } from '@wordpress/i18n';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
 
@@ -74,7 +75,8 @@ type Setting = {
 	description: string;
 	icon?: SectionIcon;
 	aliases?: string[];
-	nativeOnly?: boolean;
+	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
+	loopbackOnly?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -240,7 +242,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'appearance',
 			label: __( 'Appearance' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			settings: [
 				setting(
 					'navigate',
@@ -280,7 +282,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'providers',
 			label: __( 'Providers' ),
-			icon: PlugIcon,
+			icon: ProvidersIcon,
 			settings: [
 				{
 					...setting(
@@ -307,9 +309,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 							description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
-						nativeOnly: account.methods.every(
-							( { kind } ) => kind === 'device' || kind === 'loopback'
-						),
+						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
 				setting(
@@ -329,7 +329,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
 							id === 'wpcom' ? 'wpcom-hosting' : `${ id }-provider`
 						),
-						nativeOnly: getProviderSites( id ).content === 'static',
+						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
 					};
 				} ),
 			],
@@ -375,7 +375,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'sharing',
 			label: __( 'Sharing' ),
-			icon: UploadIcon,
+			icon: ShareIcon,
 			settings: [
 				{
 					...setting(
@@ -424,18 +424,16 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				setting(
 					'section',
-					__( 'WordPress skills' ),
-					__(
-						'Turn on WordPress skills for existing and new sites. Manage individual skills below.'
-					),
-					'wordpress-skills'
+					__( 'Skills for all sites' ),
+					__( 'Skills that work on every site.' ),
+					'global-skills'
 				),
 			],
 		},
 		{
 			id: 'instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting(
 					'section',
@@ -583,7 +581,7 @@ function getSiteSections(): Section[] {
 		{
 			id: 'site-instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting( 'section', __( 'Instructions on this site' ), '', 'site-agent-instructions' ),
 			],
@@ -591,41 +589,49 @@ function getSiteSections(): Section[] {
 	];
 }
 
-// Sections and settings for local apps, folders, the CLI, PHP and analytics,
-// which only exist where sites run natively.
-const NATIVE_ONLY_IDS = new Set( [
+// Sections and settings for the apps, folders and network of the computer the app runs on, which
+// a Studio running elsewhere (Studio Cloud) doesn't have.
+const LOCAL_MACHINE_IDS = new Set( [
 	'code-editor',
 	'browser',
 	'terminal',
 	'default-directory',
-	'usage-statistics',
 	'quit-behavior',
 	'mcp',
-	'skills',
-	'wordpress-version',
-	'automatic-updates',
 	'custom-domain',
 	'https',
 	'xdebug',
-	'php',
-	'site-skills',
-	'site-instructions',
 ] );
+
+export interface SectionCapabilities {
+	signedIn?: boolean;
+	localMachine?: boolean;
+	loopbackSignIn?: boolean;
+	// The host keeps the user's skills for all sites.
+	globalSkills?: boolean;
+}
 
 export function getSections(
 	scope: SettingsScope,
-	{ signedIn = true, nativeSites = true }: { signedIn?: boolean; nativeSites?: boolean } = {}
+	{
+		signedIn = true,
+		localMachine = true,
+		loopbackSignIn = true,
+		globalSkills = true,
+	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( nativeSites ) {
+	if ( localMachine && loopbackSignIn && globalSkills ) {
 		return sections;
 	}
+	const shown = ( id = '' ) =>
+		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) && ( globalSkills || id !== 'skills' );
 	return sections
-		.filter( ( section ) => ! NATIVE_ONLY_IDS.has( section.id ) )
+		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {
 			...section,
 			settings: section.settings.filter(
-				( entry ) => ! entry.nativeOnly && ! NATIVE_ONLY_IDS.has( entry.id ?? '' )
+				( entry ) => shown( entry.id ) && ( loopbackSignIn || ! entry.loopbackOnly )
 			),
 		} ) );
 }
@@ -672,7 +678,7 @@ export type SearchResult = { scope: SettingsScope; section: Section; setting?: S
 export function searchSettings(
 	query: string,
 	scope: SettingsScope,
-	{ hasSite, signedIn, nativeSites }: { hasSite: boolean; signedIn: boolean; nativeSites: boolean }
+	{ hasSite, ...capabilities }: SectionCapabilities & { hasSite: boolean }
 ): SearchResult[] {
 	const words = query.trim().toLocaleLowerCase().split( /\s+/ ).filter( Boolean );
 	if ( ! words.length ) {
@@ -690,7 +696,7 @@ export function searchSettings(
 	};
 	return scopes
 		.flatMap( ( candidate, scopeIndex ) =>
-			getSections( candidate, { signedIn, nativeSites } ).flatMap( ( section ) =>
+			getSections( candidate, capabilities ).flatMap( ( section ) =>
 				[
 					{ ...setting( 'navigate', section.label ), aliases: section.aliases },
 					...section.settings,

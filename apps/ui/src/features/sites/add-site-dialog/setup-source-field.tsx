@@ -1,11 +1,4 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { __ } from '@wordpress/i18n';
-import { FileIcon, LayoutTemplateIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
-import { toast } from '@/data/app-messages';
-import { useConnector } from '@/data/core';
-import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
-import { FileArchiveIcon, FolderIcon, XIcon, ShuffleIcon } from '@/lib/icons';
 import {
 	Button,
 	DropZone,
@@ -15,10 +8,17 @@ import {
 	Menu,
 	PreviewFrame,
 	PreviewImage,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { FileArchiveIcon, FolderIcon, XIcon, ShuffleIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import { FileIcon, LayoutTemplateIcon } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
+import { getRemoteSiteScreenshot } from '@/features/remote-site-picker';
+import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
 import { getBlueprintThumbnail } from './blueprint-screenshots';
 import { useAddSite } from './context';
-import { getRemoteSiteScreenshot } from './site-presentation';
 import styles from './style.module.css';
 
 export function SetupSourceField( { disabled = false }: { disabled?: boolean } ) {
@@ -27,6 +27,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		useAddSite();
 	const connector = useConnector();
 	const [ choosing, setChoosing ] = useState( false );
+	const [ failedImage, setFailedImage ] = useState< string >();
 	const fileInput = useRef< HTMLInputElement >( null );
 	const blueprint = source.type === 'blueprint' ? source.blueprint : undefined;
 	const backup = source.type === 'import' ? source.backup : undefined;
@@ -40,7 +41,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	const image = blueprint?.image
 		? getBlueprintThumbnail( { slug: blueprint.slug ?? '', image: blueprint.image } )
 		: remote
-		? getRemoteSiteScreenshot( remote )
+		? getRemoteSiteScreenshot( remote.url )
 		: undefined;
 	const description = blueprint
 		? __( 'Blueprint' )
@@ -69,7 +70,6 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	};
 	const actions = (
 		<Button
-			variant="outline"
 			disabled={ disabled || choosing || ! isBlueprintValid }
 			onClick={ () => void chooseFile() }
 			data-site-file-upload
@@ -99,13 +99,14 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			<div className={ styles.sourceArea }>
 				{ selected ? (
 					<div className={ styles.selectedSource }>
-						{ image ? (
+						{ image && image !== failedImage ? (
 							<PreviewFrame
 								className={ remote ? styles.sourceSiteThumbnail : styles.sourceThumbnail }
 							>
 								<PreviewImage
 									key={ image }
 									src={ image }
+									onError={ () => setFailedImage( image ) }
 									alt={ remote ? __( 'Site preview' ) : __( 'Blueprint preview' ) }
 									className={ remote ? undefined : styles.sourceScreenshot }
 								/>
@@ -145,14 +146,14 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 								<IconButton
 									icon={ <ShuffleIcon /> }
 									label={ __( 'Browse Blueprints' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled }
 									onClick={ browseBlueprints }
 								/>
 								<IconButton
 									icon={ <XIcon /> }
 									label={ __( 'Remove Blueprint' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled }
 									onClick={ () => setSource( { type: 'blank' } ) }
 								/>
@@ -186,7 +187,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 				{ ! selected && (
 					<DropZone
 						className={ styles.sourceDropZone }
-						size="sm"
+						compact
 						title={ null }
 						description={ __(
 							'Choose an existing WordPress folder, blueprint, backup, or export.'

@@ -47,7 +47,7 @@ describe( 'matchCommands', () => {
 } );
 
 describe( 'groupCommands', () => {
-	it( 'gives each run of one group a heading', () => {
+	it( 'gives each group a heading', () => {
 		const groups = groupCommands( matchCommands( commands, '' ) );
 		expect(
 			groups.map( ( { heading, items } ) => [ heading, items.map( ( i ) => i.value ) ] )
@@ -55,6 +55,20 @@ describe( 'groupCommands', () => {
 			[ 'Quick actions', [ 'new-site', 'settings' ] ],
 			[ 'Recent chats', [ 'recent' ] ],
 			[ 'Sites', [ 'sites' ] ],
+		] );
+	} );
+
+	it( 'keeps chat title and message matches together when other groups fall between them', () => {
+		const groups = groupCommands( [
+			command( 'chat', 'chats', 'Wool ideas' ),
+			command( 'site', 'sites', 'Wool site' ),
+			command( 'message', 'chats', 'Use wool texture' ),
+		] );
+		expect(
+			groups.map( ( { heading, items } ) => [ heading, items.map( ( item ) => item.value ) ] )
+		).toEqual( [
+			[ 'Chats', [ 'chat', 'message' ] ],
+			[ 'Sites', [ 'site' ] ],
 		] );
 	} );
 } );

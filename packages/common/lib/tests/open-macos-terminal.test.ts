@@ -1,6 +1,7 @@
 /**
  * @vitest-environment node
  */
+import path from 'node:path';
 import { vi } from 'vitest';
 import { openMacosTerminal } from '../user-settings/open-macos-terminal';
 
@@ -14,7 +15,8 @@ vi.mock( 'node:fs', () => ( { default: { existsSync: existsSyncMock } } ) );
 vi.mock( 'node:os', () => ( { default: { homedir: () => '/Users/example' } } ) );
 
 const SITE = '/Users/example/Studio/my site';
-const HERDR = '/Applications/Herdr.app/Contents/MacOS/Herdr';
+// Joined as the launcher joins it, so the tests also pass where the separator is a backslash.
+const HERDR = path.join( '/Applications', 'Herdr.app', 'Contents', 'MacOS', 'Herdr' );
 
 type ExecCallback = ( error: Error | null, stdout: string ) => void;
 

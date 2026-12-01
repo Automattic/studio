@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
 import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
@@ -6,6 +6,17 @@ import { validateBlocks, type ValidationReportBase } from '@studio/agent/node/bl
 import { generateUnifiedPatch } from '@studio/agent/node/unified-patch';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
+
+// The file must be the site's, through any symlink: the tool reads it and can write it back.
+async function resolveSiteFile( sitePath: string, filePath: string ): Promise< string > {
+	const site = await realpath( sitePath );
+	const file = await realpath( path.resolve( sitePath, filePath ) );
+	const relative = path.relative( site, file );
+	if ( ! relative || relative.startsWith( '..' ) || path.isAbsolute( relative ) ) {
+		throw new Error( `${ filePath } is not inside the site's folder.` );
+	}
+	return file;
+}
 
 function formatPreview( content: string ): string {
 	const compact = content.replace( /\s+/g, ' ' ).trim();
@@ -65,7 +76,7 @@ export const validateBlocksTool = defineTool(
 			let filePath: string | undefined;
 
 			if ( args.filePath ) {
-				filePath = path.resolve( site.path, args.filePath );
+				filePath = await resolveSiteFile( site.path, args.filePath );
 				blockContent = await readFile( filePath, 'utf8' );
 				fileName = filePath.split( path.sep ).slice( -2 ).join( '/' );
 			} else if ( args.content !== undefined ) {

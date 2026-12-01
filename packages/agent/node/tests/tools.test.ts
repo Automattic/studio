@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { type TSchema } from 'typebox';
@@ -221,6 +221,7 @@ describe( 'Studio AI MCP tools', () => {
 		const fixedContent =
 			'<!-- wp:separator {"opacity":"css","className":"section-rule"} -->\n<hr class="wp-block-separator has-css-opacity section-rule"/>\n<!-- /wp:separator -->';
 		await writeFile( filePath, originalContent );
+		vi.mocked( host.sites.resolve ).mockResolvedValue( { ...mockSite, path: tempDir } );
 		mockValidatedFix( fixedContent, 'core/separator' );
 
 		try {
@@ -235,6 +236,31 @@ describe( 'Studio AI MCP tools', () => {
 			expect( text ).not.toContain( 'Fixed block content:' );
 		} finally {
 			await rm( tempDir, { recursive: true, force: true } );
+		}
+	} );
+
+	it( 'refuses a filePath outside the site', async () => {
+		const siteDir = await mkdtemp( path.join( os.tmpdir(), 'studio-block-site-' ) );
+		const outsideDir = await mkdtemp( path.join( os.tmpdir(), 'studio-block-outside-' ) );
+		const outsideFile = path.join( outsideDir, 'config.json' );
+		await writeFile( outsideFile, '{"token":"secret"}' );
+		await symlink( outsideFile, path.join( siteDir, 'link.html' ) );
+		vi.mocked( host.sites.resolve ).mockResolvedValue( { ...mockSite, path: siteDir } );
+
+		try {
+			for ( const filePath of [
+				outsideFile,
+				'../' + path.basename( outsideDir ) + '/config.json',
+				'link.html',
+			] ) {
+				await expect(
+					getTool( 'validate_blocks' ).rawHandler( { nameOrPath: 'My Site', filePath } as never )
+				).rejects.toThrow( "is not inside the site's folder" );
+			}
+			expect( validateBlocks ).not.toHaveBeenCalled();
+		} finally {
+			await rm( siteDir, { recursive: true, force: true } );
+			await rm( outsideDir, { recursive: true, force: true } );
 		}
 	} );
 

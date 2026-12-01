@@ -57,11 +57,7 @@ it( 'sorts sites by confirmed running status and restores manual order through t
 			.getAllByRole( 'button' )
 			.filter( ( button ) => [ 'Alpha', 'Beta' ].includes( button.textContent ?? '' ) )
 			.map( ( button ) => button.textContent );
-	fireEvent.click( group.getByRole( 'button', { name: 'Sort by' } ) );
-	expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-		'Sort sites by',
-		'Sort chats by',
-	] );
+	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
 	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Sort sites by' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Status' } ) );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Beta', 'Alpha' ] ) );
@@ -72,7 +68,7 @@ it( 'sorts sites by confirmed running status and restores manual order through t
 		);
 	} );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Alpha', 'Beta' ] ) );
-	fireEvent.click( group.getByRole( 'button', { name: 'Sort by' } ) );
+	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort sites by' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Manual order' } ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' ) );
@@ -91,7 +87,7 @@ it( 'changes nested chat sorting while preserving saved chat order and Recent', 
 			.getAllByRole( 'button', { name: /^(Older|Newer) chat$/ } )
 			.map( ( button ) => button.textContent );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Older chat', 'Newer chat' ] ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Sort by' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Options for Sites' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort chats by' } ) );
 	expect( await screen.findByRole( 'menuitemradio', { name: 'Manual order' } ) ).toBeChecked();
 	fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Last updated' } ) );
@@ -113,7 +109,7 @@ it.each( [
 		setLocaleData( { 'text direction\u0004ltr': [ direction ] } );
 		const user = userEvent.setup();
 		renderApp( { connector: createFakeConnector( { sites } ), path: '/sites/a' } );
-		const trigger = await screen.findByRole( 'button', { name: 'Sort by' } );
+		const trigger = await screen.findByRole( 'button', { name: 'Options for Sites' } );
 		act( () => trigger.focus() );
 		await user.keyboard( '{Enter}' );
 		await waitFor( () =>

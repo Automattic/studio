@@ -121,7 +121,11 @@
 	isolation: isolate;
 }
 
-.group:first-child > .groupHeader {
+.sectionList {
+	gap: 0;
+}
+
+.sectionList > li:first-child > .group > .groupHeader {
 	margin-block-start: var( --space-1_5 );
 	top: var( --space-1_5 );
 }
@@ -171,4 +175,8 @@
 }
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
+}
+
+.sectionForm {
+	display: contents;
 }

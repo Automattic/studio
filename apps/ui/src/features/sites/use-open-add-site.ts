@@ -17,7 +17,10 @@ export function isAddSiteSection( value: unknown ): value is AddSiteSection {
 export function useOpenAddSite() {
 	const navigate = useNavigate();
 	return useCallback(
-		( section: AddSiteSection = 'create', { pin = false } = {} ) =>
+		(
+			section: AddSiteSection = 'create',
+			{ pin, sidebarSection }: { pin?: boolean; sidebarSection?: string } = {}
+		) =>
 			void navigate( {
 				to: '.',
 				state: true,
@@ -25,6 +28,7 @@ export function useOpenAddSite() {
 					...previous,
 					addSite: section,
 					pin: pin || undefined,
+					sidebarSection,
 				} ),
 			} ),
 		[ navigate ]

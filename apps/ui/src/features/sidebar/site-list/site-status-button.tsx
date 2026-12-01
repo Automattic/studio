@@ -1,16 +1,9 @@
 import { useState } from 'react';
-import {
-	Button,
-	IconButton,
-	Menu,
-	Spinner,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@studio/ds';
+import { IconButton, Menu, Spinner } from '@studio/ds';
 import { EllipsisVerticalIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useSiteLifecycleState } from '@/data/use-site-lifecycle-state';
+import { SiteSectionSubmenu } from './custom-sections';
 import { SiteMenuItems, type SiteActions } from '@/features/sites';
 import { getSiteStatus, getSiteStatusName } from './site-status';
 import styles from './style.module.css';
@@ -25,6 +18,7 @@ export function SiteStatusButton( {
 	isStopping: boolean;
 } ) {
 	const [ menuOpen, setMenuOpen ] = useState( false );
+	const [ suppressCancelHover, setSuppressCancelHover ] = useState( false );
 	const { site } = actions;
 	const {
 		activity,
@@ -62,7 +56,7 @@ export function SiteStatusButton( {
 					render={
 						<IconButton
 							variant="muted-ghost"
-							size="icon-inset"
+							size="compact"
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Actions for %s' ), site.name ) }
 							tooltipLabel={ __( 'Site menu' ) }
@@ -75,7 +69,8 @@ export function SiteStatusButton( {
 					<SiteMenuItems
 						closeMenu={ () => setMenuOpen( false ) }
 						actions={ actions }
-						showChatActions={ false }
+						inSidebar
+						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }
 					/>
 				</Menu.Popup>
 			</Menu.Root>
@@ -83,43 +78,44 @@ export function SiteStatusButton( {
 	}
 
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						className={ styles.statusButton }
-						variant="muted-ghost"
-						size="icon-inset"
-						aria-label={ visualBusy && ! canStopStart ? statusName : label }
-						aria-busy={ visualBusy || undefined }
-						disabled={ disabled }
-						focusableWhenDisabled
-						data-state={ visuallyStopped ? 'stopped' : status }
-						onClick={ canStopStart ? () => actions.stop( [ site ] ) : actions.toggleRunning }
-					>
-						{ visualBusy ? (
-							<>
-								<Spinner
-									aria-hidden="true"
-									className={ canStopStart ? styles.startSpinner : undefined }
-								/>
-								{ canStopStart && <SquareIcon className={ styles.cancelStartIcon } /> }
-							</>
-						) : visualRunning ? (
-							<SquareIcon />
-						) : (
-							<PlayIcon />
-						) }
-					</Button>
-				}
-			/>
-			<TooltipContent>
-				{ visualBusy && ! canStopStart
+		<IconButton
+			className={ styles.statusButton }
+			variant="muted-ghost"
+			size="compact"
+			label={ visualBusy && ! canStopStart ? statusName : label }
+			aria-busy={ visualBusy || undefined }
+			disabled={ disabled }
+			data-state={ visuallyStopped ? 'stopped' : status }
+			data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }
+			onPointerLeave={ () => setSuppressCancelHover( false ) }
+			onBlur={ () => setSuppressCancelHover( false ) }
+			onClick={ () => {
+				setSuppressCancelHover( ! visualRunning && ! visualBusy );
+				if ( canStopStart ) actions.stop( [ site ] );
+				else actions.toggleRunning();
+			} }
+			tooltipLabel={
+				visualBusy && ! canStopStart
 					? statusName
 					: visualRunning || canStopStart
 					? __( 'Stop site' )
-					: __( 'Start site' ) }
-			</TooltipContent>
-		</Tooltip>
+					: __( 'Start site' )
+			}
+			icon={
+				visualBusy ? (
+					<>
+						<Spinner
+							aria-hidden="true"
+							className={ canStopStart ? styles.startSpinner : undefined }
+						/>
+						{ canStopStart && <SquareIcon className={ styles.cancelStartIcon } /> }
+					</>
+				) : visualRunning ? (
+					<SquareIcon />
+				) : (
+					<PlayIcon size={ 14 } />
+				)
+			}
+		/>
 	);
 }

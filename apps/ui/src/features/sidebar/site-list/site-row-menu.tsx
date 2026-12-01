@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { useState, type MouseEvent, type PointerEvent, type ReactElement } from 'react';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
+import { SiteSectionSubmenu } from './custom-sections';
 import { SiteMenuItems, type SiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget } from './selection';
 
@@ -56,7 +57,8 @@ export function SiteRowMenu( {
 					<SiteMenuItems
 						closeMenu={ () => setMenuOpen( false ) }
 						actions={ actions }
-						showChatActions={ false }
+						inSidebar
+						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }
 					/>
 				</Menu.ContextPopup>
 			) }

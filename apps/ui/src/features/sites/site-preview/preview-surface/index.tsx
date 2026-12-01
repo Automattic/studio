@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { useCallback, useEffect, useRef } from 'react';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
 import { normalizeDocumentTitle } from '@/features/sites/site-preview/browser-state';
+import { forwardCommandPaletteShortcut } from '@/lib/keyboard';
 import { ResponsiveViewport } from '../responsive-preview/viewport';
 import styles from './style.module.css';
 import type { ResponsivePreviewSettings } from '@/data/responsive-preview';
@@ -251,17 +252,7 @@ export function FrameSurface( {
 				return;
 			}
 			if ( event.data?.type !== 'studio:preview-shortcuts:command-palette' ) return;
-			iframe.blur();
-			document.dispatchEvent(
-				new KeyboardEvent( 'keydown', {
-					key: 'k',
-					code: 'KeyK',
-					metaKey: isAppleOS(),
-					ctrlKey: ! isAppleOS(),
-					bubbles: true,
-					cancelable: true,
-				} )
-			);
+			forwardCommandPaletteShortcut( iframe );
 		};
 		window.addEventListener( 'message', onMessage );
 		return () => {

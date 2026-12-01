@@ -42,16 +42,19 @@ beforeEach( () => {
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'sidebar site menu', () => {
-	it( 'shows the same site actions from the title and sidebar context menu', async () => {
+	it( 'keeps chat and publishing actions in the site title menu', async () => {
 		setup();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 		const titleItems = await menuItems();
+		expect( titleItems ).toContain( 'Publish' );
 		fireEvent.keyDown( screen.getByRole( 'menu' ), { key: 'Escape' } );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.contextMenu( screen.getByRole( 'button', { name: 'My site' } ) );
-		expect( await menuItems() ).toEqual(
+		const sidebarItems = await menuItems();
+		expect( sidebarItems[ sidebarItems.indexOf( 'Settings' ) + 1 ] ).toBe( 'Section' );
+		expect( sidebarItems.filter( ( item ) => item !== 'Section' ) ).toEqual(
 			titleItems.filter(
-				( item ) => item !== 'New chat' && item !== 'Show chat' && item !== 'Hide chat'
+				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat', 'Publish' ].includes( item ?? '' )
 			)
 		);
 	} );

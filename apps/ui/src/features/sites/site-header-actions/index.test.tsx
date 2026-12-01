@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
@@ -83,6 +83,24 @@ describe( 'SiteHeaderActions', () => {
 		}
 	);
 
+	it( 'shows startup before revealing cancellation on a fresh hover', async () => {
+		const { connector } = await renderActions();
+		let finishStart!: () => void;
+		connector.startSite.mockImplementationOnce(
+			() =>
+				new Promise< void >( ( resolve ) => {
+					finishStart = resolve;
+				} )
+		);
+		const button = screen.getByRole( 'button', { name: 'Start site' } );
+		await userEvent.click( button );
+		await waitFor( () => expect( button ).toHaveAttribute( 'data-start-clicked' ) );
+		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
+		fireEvent.pointerLeave( button );
+		expect( button ).not.toHaveAttribute( 'data-start-clicked' );
+		await act( async () => finishStart() );
+	} );
+
 	it( 'cancels a startup from the header and disables repeated stops', async () => {
 		const { site, connector } = await renderActions( false, {
 			operation: { kind: 'start', pid: 123, cancelRequested: false },
@@ -111,7 +129,7 @@ describe( 'SiteHeaderActions', () => {
 		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAttribute(
 			'data-variant',
-			'default'
+			'neutral'
 		);
 		expect(
 			screen.queryByRole( 'button', { name: 'Choose destination' } )

@@ -26,13 +26,7 @@ export function ConnectionCard( { active = true }: { active?: boolean } ) {
 				) }
 				error={ signup.error?.message }
 			>
-				<Button
-					size="sm"
-					variant="outline"
-					disabled={ isOffline }
-					ref={ promptRef }
-					onClick={ () => signup.mutate() }
-				>
+				<Button disabled={ isOffline } ref={ promptRef } onClick={ () => signup.mutate() }>
 					{ __( 'Connect' ) }
 				</Button>
 			</SettingsRow>

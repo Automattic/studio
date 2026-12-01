@@ -1,22 +1,22 @@
-import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
 	AttachmentChip,
+	AttachmentChipTrigger,
 	AttachmentRemoveButton,
 	DropOverlay,
 	Button,
 	CommandSheet,
 	handleCommandKey,
 	InputGroup,
-	InputGroupTextarea,
 	Popover,
+	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, PlayIcon, ReplyIcon } from '@studio/ds/icons';
+import { GlobeIcon, PlusIcon, PlayIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
 import {
 	forwardRef,
 	useCallback,
@@ -52,6 +52,7 @@ import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
 import { useAddCredits } from '@/features/composer/use-add-credits';
+import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
@@ -73,7 +74,7 @@ export function ComposerSkeleton() {
 			<div className={ styles.shell }>
 				<textarea className={ styles.input } rows={ 1 } />
 				<div className={ styles.toolbar }>
-					<Button size="icon" />
+					<Button />
 				</div>
 			</div>
 		</div>
@@ -93,6 +94,7 @@ interface ComposerProps {
 		}
 	) => Promise< void >;
 	onAnswer?: ( answer: string ) => void;
+	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
 	draftKey?: string;
@@ -138,7 +140,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 		return true;
 	}
 	return ! target.closest(
-		'button, input, textarea, select, a, [role="button"], [role="menuitem"]'
+		'button, input, textarea, [contenteditable], select, a, [role="button"], [role="menuitem"]'
 	);
 }
 
@@ -149,6 +151,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		model,
 		onSend,
 		onAnswer,
+		onOpenReply,
 		onInterrupt,
 		sessionId,
 		draftKey = sessionId,
@@ -205,7 +208,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const { feedback: submitFeedback, shake } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
-	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
+	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
 	const insertedCursorRef = useRef< number | null >( null );
 	const commandListRef = useRef< HTMLDivElement | null >( null );
@@ -545,9 +548,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		? __( 'Queue message' )
 		: __( 'Send message' );
 	const addButton = (
-		<Button variant="ghost" size="icon" shape="round" aria-label={ __( 'Add' ) }>
-			<PlusIcon />
-		</Button>
+		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
 	);
 
 	return (
@@ -575,10 +576,30 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						: null }
 					{ reply ? (
 						<AttachmentChip className={ styles.replyContext }>
-							<ReplyIcon />
-							<span className={ styles.replyText } title={ getMessagePreview( reply.excerpt ) }>
-								<span>{ __( 'Replying to' ) }</span> { getMessagePreview( reply.excerpt ) }
-							</span>
+							<AttachmentChipTrigger
+								className={ styles.replyTrigger }
+								nativeButton={ false }
+								role="link"
+								render={
+									<a
+										href={ `/sessions/${ encodeURIComponent(
+											reply.sessionId
+										) }?message=${ encodeURIComponent( reply.entryId ) }` }
+									/>
+								}
+								onClick={ ( event ) => {
+									if (
+										onOpenReply &&
+										! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+									) {
+										event.preventDefault();
+										onOpenReply( reply );
+									}
+								} }
+								title={ getMessagePreview( reply.excerpt ) }
+							>
+								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
+							</AttachmentChipTrigger>
 							<AttachmentRemoveButton
 								className={ styles.replyRemove }
 								label={ __( 'Remove reply' ) }
@@ -595,35 +616,36 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					) : null }
 					<div className={ styles.inputArea }>
-						{ placeholderBusy && value.length === 0 ? (
+						{ value.length === 0 ? (
 							<span className={ styles.placeholder } aria-hidden="true">
-								<span className="studio-shimmer">{ placeholder }</span>
+								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
+									{ placeholder }
+								</span>
 							</span>
 						) : null }
-						<InputGroupTextarea
+						<SkillEditor
 							ref={ textareaRef }
-							className={ clsx( styles.input, placeholderBusy && styles.inputShimmering ) }
+							skills={ sheet.skills }
 							placeholder={ placeholder }
-							aria-label={
-								ariaLabel ??
-								( answerQuestion
-									? __( 'Answer WordPress Studio' )
-									: __( 'Message WordPress Studio' ) )
-							}
+							aria={ {
+								'aria-label':
+									ariaLabel ??
+									( answerQuestion
+										? __( 'Answer WordPress Studio' )
+										: __( 'Message WordPress Studio' ) ),
+								'aria-autocomplete': 'list',
+								'aria-haspopup': 'listbox',
+								'aria-expanded': sheet.open && ! sheet.addOpen,
+								'aria-controls': sheet.open && ! sheet.addOpen ? slashListId : undefined,
+								'aria-activedescendant':
+									! sheet.addOpen && sheet.activeCommand
+										? `${ slashListId }-${ sheet.activeCommand.value }`
+										: undefined,
+							} }
 							value={ value }
-							role="combobox"
-							aria-autocomplete="list"
-							aria-haspopup="listbox"
-							aria-expanded={ sheet.open && ! sheet.addOpen }
-							aria-controls={ sheet.open && ! sheet.addOpen ? slashListId : undefined }
-							aria-activedescendant={
-								! sheet.addOpen && sheet.activeCommand
-									? `${ slashListId }-${ sheet.activeCommand.value }`
-									: undefined
-							}
-							onChange={ ( event ) => {
-								setValue( event.target.value );
-								sheet.onDraftChange();
+							onChange={ ( text, endsInSkill ) => {
+								setValue( text );
+								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
 							onPaste={ pasteHandlers.onPaste }
 							onKeyDown={ ( event ) => {
@@ -660,7 +682,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									void send();
 								}
 							} }
-							rows={ 1 }
 						/>
 					</div>
 					<div className={ styles.toolbar }>
@@ -736,7 +757,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					id={ slashListId }
 					anchor={ rootNode }
 					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
-					finalFocus={ () => ( pendingCommandRef.current ? false : textareaRef.current ) }
+					finalFocus={ () =>
+						pendingCommandRef.current ? false : textareaRef.current?.element ?? null
+					}
 				/>
 			</div>
 			<FamilySwitchConfirmDialog

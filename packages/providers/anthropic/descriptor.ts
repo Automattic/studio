@@ -7,7 +7,7 @@ import type { AiModel, Provider } from '../types';
 export const ANTHROPIC_AI_MODELS = [
 	{ id: 'claude-sonnet-5-5', label: () => 'Sonnet 5.5' },
 	{ id: 'claude-opus-5-5', label: () => 'Opus 5.5' },
-	{ id: 'claude-fable-5-1', label: () => 'Fable 5.1' },
+	{ id: 'claude-fable-5-2', label: () => 'Fable 5.2' },
 	{ id: 'claude-haiku-5-5', label: () => 'Haiku 5.5' },
 ] as const satisfies readonly AiModel[];
 
@@ -31,7 +31,8 @@ export const anthropicSetupTokenInput = () =>
 	z.object( {
 		token: z
 			.string()
-			.trim()
+			// A token copied from a terminal can wrap onto two lines, or pick up spaces.
+			.overwrite( ( value ) => value.replace( /\s+/g, '' ) )
 			.min( 1, __( 'Token is required' ) )
 			.startsWith(
 				SETUP_TOKEN_PREFIX,

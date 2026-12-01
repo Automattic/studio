@@ -74,6 +74,35 @@ function getLoaderMuPluginContent( muPluginsDir: string, siteId?: string ): stri
 		`;
 }
 
+/**
+ * PHP for `studio_request_is_local()`: whether the request came from this computer. Sites listen
+ * on loopback only, so a request from elsewhere arrives through a proxy (Studio's custom-domain
+ * proxy, a tunnel such as ngrok), which adds the address it came from to `X-Forwarded-For`. A
+ * caller can add addresses of its own there, but not remove the one the proxy appends.
+ */
+function getRequestIsLocalPhp(): string {
+	return `
+		if ( ! function_exists( 'studio_request_is_local' ) ) {
+			function studio_request_is_local() {
+				if ( ! empty( $_SERVER['HTTP_FORWARDED'] ) ) {
+					return false;
+				}
+				$addresses = array( $_SERVER['REMOTE_ADDR'] ?? '' );
+				if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+					$addresses = array_merge( $addresses, explode( ',', $_SERVER['HTTP_X_FORWARDED_FOR'] ) );
+				}
+				foreach ( $addresses as $address ) {
+					$address = strtolower( trim( $address ) );
+					if ( '::1' !== $address && 0 !== strpos( $address, '127.' ) && 0 !== strpos( $address, '::ffff:127.' ) ) {
+						return false;
+					}
+				}
+				return true;
+			}
+		}
+	`;
+}
+
 function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 	const muPlugins: MuPlugin[] = [];
 	muPlugins.push( {
@@ -374,6 +403,13 @@ STUDIO_PREVIEW_SHORTCUTS;
 		if ( ! $is_api_request ) {
 			return;
 		}
+		${ getRequestIsLocalPhp() }
+		if ( ! studio_request_is_local() ) {
+			status_header( 403 );
+			header( 'Content-Type: application/json' );
+			echo json_encode( [ 'error' => 'Only available from this computer' ] );
+			exit;
+		}
 
 		// The API needs only WordPress core, so the site's plugins are not loaded for it.
 		add_filter( 'option_active_plugins', '__return_empty_array' );
@@ -540,6 +576,9 @@ STUDIO_PREVIEW_SHORTCUTS;
 		} );
 	}
 
+	// Studio Cloud's gate lets only the signed-in owner reach a site, from wherever they are.
+	const autoLoginGatedElsewhere = Boolean( process.env.STUDIO_SITE_URL_TEMPLATE );
+
 	// Auto-login functionality via dedicated endpoint
 	muPlugins.push( {
 		filename: '0-auto-login.php',
@@ -551,11 +590,17 @@ STUDIO_PREVIEW_SHORTCUTS;
 		 * Usage: /studio-auto-login?redirect_to=/wp-admin/
 		 */
 
+		${ getRequestIsLocalPhp() }
+
 		// Intercept requests to /studio-auto-login
 		add_action( 'init', function() {
 			$request_uri = $_SERVER['REQUEST_URI'] ?? '';
 			if ( strpos( $request_uri, '/studio-auto-login' ) === false ) {
 				return;
+			}
+
+			if ( ! ${ autoLoginGatedElsewhere ? 'true' : 'studio_request_is_local()' } ) {
+				wp_die( 'Auto-login works only from this computer.', '', array( 'response' => 403 ) );
 			}
 
 			if ( is_user_logged_in() ) {

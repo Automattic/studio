@@ -53,7 +53,6 @@ export function SkillActions( {
 			<Menu.Trigger
 				render={
 					<IconButton
-						size="icon-sm"
 						icon={ <EllipsisVerticalIcon /> }
 						/* translators: %s: a skill or instruction file name. */
 						label={ sprintf( __( 'Actions for %s' ), name ) }

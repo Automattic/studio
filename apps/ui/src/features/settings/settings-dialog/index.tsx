@@ -1,3 +1,4 @@
+import { getProvider, type ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	AlertDialog,
@@ -33,7 +34,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useSpacefastConnection } from '@/data/queries/use-ai-settings';
+import { useConnectProvider, useSpacefastConnection } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useSites } from '@/data/queries/use-sites';
@@ -43,7 +44,7 @@ import {
 	resolveSettingsLink,
 	searchSettings,
 } from '@/data/settings-sections';
-import { SpacefastConnectDialog } from '@/features/account';
+import { ProviderConnectDialog, SpacefastConnectDialog } from '@/features/account';
 import { pendingComposerDraftSlot } from '@/features/composer';
 import {
 	ProvidersPanel,
@@ -59,7 +60,7 @@ import {
 import { ProviderLogo } from '@/features/settings/settings-view/provider-logo';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
-import { SettingsDialogContext, SettingsLinkContext } from './context';
+import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
 import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
@@ -67,6 +68,49 @@ import type { SiteSettingsSectionId } from './context';
 import type { SkillDraft } from '@/data/core';
 import type { SearchResult, SettingsScope, SettingsSectionId } from '@/data/settings-sections';
 import type { SpacefastConnectControl } from '@/features/settings/settings-view/spacefast-provider-row';
+
+function ProviderSignIn( {
+	provider,
+	method,
+	onClose,
+}: {
+	provider: ProviderId;
+	method: string;
+	onClose: () => void;
+} ) {
+	const { mutate, cancel, pending, isPending, error, confirmBrowserOpened } = useConnectProvider(
+		provider,
+		{ openBrowser: false, waitForBrowser: true }
+	);
+	const start = useCallback(
+		() => mutate( { method }, { onSuccess: onClose } ),
+		[ method, mutate, onClose ]
+	);
+	useEffect( () => {
+		start();
+		return cancel;
+	}, [ start, cancel ] );
+	const names: Partial< Record< ProviderId, string > > = {
+		openai: 'ChatGPT',
+		xai: 'Grok',
+		'github-copilot': 'GitHub',
+	};
+	return (
+		<ProviderConnectDialog
+			open
+			explicitCancel
+			icon={ <ProviderLogo provider={ provider } /> }
+			provider={ provider }
+			service={ names[ provider ] ?? getProvider( provider ).label }
+			pending={ pending }
+			isPending={ isPending }
+			error={ error?.message }
+			onRetry={ start }
+			onClose={ onClose }
+			onBrowserOpened={ confirmBrowserOpened }
+		/>
+	);
+}
 
 const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'debugging', 'php' ];
 
@@ -211,9 +255,17 @@ export function SettingsDialog() {
 	const [ dirty, setDirty ] = useState( false );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
-	const restoreSpacefastFocus = useRef( false );
+	const restoreProviderFocus = useRef< ProviderId | null >( null );
+	const [ providerSignIn, setProviderSignIn ] = useState< {
+		provider: ProviderId;
+		method: string;
+	} | null >( null );
+	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [] );
+	const providerSignInOpen = !! settings && section === 'providers' && providerSignIn !== null;
+	if ( providerSignIn && ! providerSignInOpen ) setProviderSignIn( null );
 	const spacefast = useSpacefastConnection( () => setShowingSpacefast( false ) );
 	const spacefastOpen = !! settings && section === 'providers' && showingSpacefast;
+	const connectionOpen = spacefastOpen || providerSignInOpen;
 	if ( showingSpacefast && ! spacefastOpen ) {
 		setShowingSpacefast( false );
 	}
@@ -321,28 +373,28 @@ export function SettingsDialog() {
 	}, [ content, section ] );
 
 	useEffect( () => {
-		if ( spacefastOpen || ! restoreSpacefastFocus.current ) {
+		if ( connectionOpen || ! restoreProviderFocus.current ) {
 			return;
 		}
 		if ( ! settings || section !== 'providers' ) {
-			restoreSpacefastFocus.current = false;
+			restoreProviderFocus.current = null;
 		} else if ( content ) {
 			const frame = requestAnimationFrame( () => {
-				const row = findRow( content, 'spacefast-provider' );
+				const row = findRow( content, `${ restoreProviderFocus.current }-provider` );
 				if ( row ) {
 					row.scrollIntoView?.( { block: 'nearest' } );
 					focusControl( row );
 				}
-				restoreSpacefastFocus.current = false;
+				restoreProviderFocus.current = null;
 			} );
 			return () => cancelAnimationFrame( frame );
 		}
-	}, [ content, section, settings, spacefastOpen ] );
+	}, [ content, section, settings, connectionOpen ] );
 
 	// Reveals and focuses the setting a link or search result points at.
 	useEffect( () => {
 		const root = content;
-		if ( ! target || ! root || spacefastOpen ) {
+		if ( ! target || ! root || connectionOpen ) {
 			return;
 		}
 		let row: HTMLElement | undefined;
@@ -377,7 +429,7 @@ export function SettingsDialog() {
 			observer.disconnect();
 			row?.removeAttribute( 'data-settings-match' );
 		};
-	}, [ target, section, content, spacefastOpen ] );
+	}, [ target, section, content, connectionOpen ] );
 
 	// Leaves Settings for a new chat on the site, with the command and what the user typed
 	// so far as the draft: the agent asks the rest and saves the skill.
@@ -414,14 +466,14 @@ export function SettingsDialog() {
 	const settingsDialog = (
 		<Dialog
 			replaceable
-			open={ !! settings && ! spacefastOpen }
+			open={ !! settings && ! connectionOpen }
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 		>
 			<DialogContent
-				className={ clsx( styles.dialog, confirmingDiscard && styles.confirmingDiscard ) }
+				className={ confirmingDiscard ? styles.confirmingDiscard : undefined }
 				layout="settings"
-				finalFocus={ spacefastOpen ? false : undefined }
-				motion={ spacefastOpen ? 'none' : 'default' }
+				finalFocus={ connectionOpen ? false : undefined }
+				motion={ connectionOpen ? 'none' : 'default' }
 				onInputCapture={ () => {
 					pendingExit.current = null;
 				} }
@@ -439,7 +491,6 @@ export function SettingsDialog() {
 			>
 				<DialogTitle render={ <VisuallyHidden /> }>{ __( 'Settings' ) }</DialogTitle>
 				<Tabs
-					orientation="vertical"
 					layout="sidebar"
 					value={ searching ? null : section }
 					onValueChange={ ( next: SettingsSectionId ) => go( next ) }
@@ -485,7 +536,7 @@ export function SettingsDialog() {
 							{ query ? (
 								<InputGroupAddon align="inline-end">
 									<IconButton
-										size="icon-xs"
+										size="compact"
 										icon={ <XIcon /> }
 										label={ __( 'Clear search' ) }
 										onClick={ () => setQuery( '' ) }
@@ -549,7 +600,6 @@ export function SettingsDialog() {
 								leading={
 									<IconButton
 										variant="segmented"
-										size="icon-sm"
 										icon={ <ChevronLeftIcon /> }
 										label={ __( 'Back in settings' ) }
 										shortcut={ {
@@ -570,20 +620,27 @@ export function SettingsDialog() {
 						<SettingsDialogContext.Provider value={ { actions, setDirty, settle } }>
 							{ scope === 'studio' ? (
 								<SettingsLinkContext.Provider value>
-									<StudioSection
-										id={ section }
-										onNavigate={ go }
-										hasSite={ !! site }
-										onCreateSkillInChat={ createSkillInChat }
-										spacefast={ {
-											isPending: spacefast.isPending,
-											onConnect: () => {
-												restoreSpacefastFocus.current = true;
-												setShowingSpacefast( true );
-												spacefast.start();
-											},
+									<ProviderSignInContext.Provider
+										value={ ( provider, method ) => {
+											restoreProviderFocus.current = provider;
+											setProviderSignIn( { provider, method } );
 										} }
-									/>
+									>
+										<StudioSection
+											id={ section }
+											onNavigate={ go }
+											hasSite={ !! site }
+											onCreateSkillInChat={ createSkillInChat }
+											spacefast={ {
+												isPending: spacefast.isPending,
+												onConnect: () => {
+													restoreProviderFocus.current = 'spacefast';
+													setShowingSpacefast( true );
+													spacefast.start();
+												},
+											} }
+										/>
+									</ProviderSignInContext.Provider>
 								</SettingsLinkContext.Provider>
 							) : null }
 							{ site ? (
@@ -634,11 +691,7 @@ export function SettingsDialog() {
 						<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
-						<Button
-							ref={ discardCancelRef }
-							variant="outline"
-							onClick={ () => setConfirmingDiscard( false ) }
-						>
+						<Button ref={ discardCancelRef } onClick={ () => setConfirmingDiscard( false ) }>
 							{ __( 'Cancel' ) }
 						</Button>
 						<Button
@@ -660,6 +713,9 @@ export function SettingsDialog() {
 	return (
 		<>
 			{ settingsDialog }
+			{ providerSignInOpen && providerSignIn && (
+				<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
+			) }
 			<SpacefastConnectDialog
 				open={ spacefastOpen }
 				icon={ <ProviderLogo provider="spacefast" /> }

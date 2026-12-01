@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetAppMessagesForTests } from '@/data/app-messages';
@@ -142,7 +143,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await ready();
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		await waitFor( () => expect( input ).toBeEnabled() );
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		let navigations = 0;
 		const unsubscribe = history.subscribe( () => navigations++ );
 		const row = screen.getByRole( 'button', { name: 'My site' } );
@@ -150,7 +151,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		expect( row ).toHaveAttribute( 'aria-expanded', 'false' );
 		fireEvent.click( row );
 		expect( row ).toHaveAttribute( 'aria-expanded', 'true' );
-		expect( input ).toHaveValue( 'Keep this draft' );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( history.location.pathname ).toBe( '/sessions/active-chat' );
 		expect( navigations ).toBe( 0 );
 		unsubscribe();
@@ -219,7 +220,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/collapse-chat' ) );
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		await waitFor( () => expect( input ).toBeEnabled() );
-		fireEvent.change( input, { target: { value: 'Keep the selected chat draft' } } );
+		setComposerText( input, 'Keep the selected chat draft' );
 		expect( screen.getByRole( 'button', { name: 'Collapse all' } ) ).toBeVisible();
 		const groups = () =>
 			Object.keys( localStorage ).filter( ( key ) => key.startsWith( 'studio-ui-sidebar-group-' ) );
@@ -229,7 +230,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 			expect( screen.getByRole( 'button', { name } ) ).toHaveAttribute( 'aria-expanded', 'false' );
 		}
 		expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBe( input );
-		expect( input ).toHaveValue( 'Keep the selected chat draft' );
+		expect( composerText( input ) ).toBe( 'Keep the selected chat draft' );
 		expect( history.location.pathname ).toBe( '/sessions/collapse-chat' );
 		expect( screen.queryByRole( 'button', { name: 'Collapse all' } ) ).not.toBeInTheDocument();
 		expect( groups().map( ( key ) => localStorage.getItem( key ) ) ).toEqual( stored );

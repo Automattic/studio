@@ -59,7 +59,12 @@ async function readThumbnail( surface: HTMLElement, rendered: boolean ) {
 	}
 	const frame = rendered ? null : surface.querySelector( 'iframe' );
 	const design = surface.querySelector< HTMLElement >( '[data-design-surface]' );
+	const designFrame = design?.querySelector< HTMLIFrameElement >(
+		'[data-design-annotation-frame]'
+	);
+	const scrollTop = designFrame?.contentWindow?.scrollY ?? design?.scrollTop;
 	const page =
+		( designFrame?.contentDocument?.body.firstElementChild as HTMLElement | null ) ??
 		( design?.firstElementChild as HTMLElement | null ) ??
 		( frame ? frame.contentDocument?.body : surface );
 	const viewport = design ?? page;
@@ -73,11 +78,11 @@ async function readThumbnail( surface: HTMLElement, rendered: boolean ) {
 		canvasHeight: ( 480 * height ) / viewport.clientWidth,
 		pixelRatio: 1,
 		skipFonts: true,
-		style: design?.scrollTop
-			? { height: `${ page.scrollHeight }px`, transform: `translateY(-${ design.scrollTop }px)` }
+		style: scrollTop
+			? { height: `${ page.scrollHeight }px`, transform: `translateY(-${ scrollTop }px)` }
 			: undefined,
 	} );
-	if ( rendered ) await drawEmbeddedFrame( surface, height, canvas, toCanvas );
+	if ( rendered && ! design ) await drawEmbeddedFrame( surface, height, canvas, toCanvas );
 	return canvas.toDataURL( 'image/jpeg', 0.82 );
 }
 
@@ -122,11 +127,16 @@ export function useTabThumbnail(
 		schedule();
 		const observer = rendered ? new MutationObserver( schedule ) : null;
 		observer?.observe( surface, { subtree: true, childList: true, characterData: true } );
+		const designFrame = surface.querySelector< HTMLIFrameElement >(
+			'[data-design-annotation-frame]'
+		);
+		designFrame?.contentWindow?.addEventListener( 'scroll', schedule );
 		surface.addEventListener( 'did-finish-load', schedule, true );
 		return () => {
 			disposed = true;
 			clearTimeout( timer );
 			observer?.disconnect();
+			designFrame?.contentWindow?.removeEventListener( 'scroll', schedule );
 			surface.removeEventListener( 'did-finish-load', schedule, true );
 			const pane = surface.closest< HTMLElement >( '[data-active-tab]' );
 			if ( ! pane?.isConnected ) return;

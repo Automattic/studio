@@ -25,7 +25,7 @@ export default class Sidebar {
 	getSiteRow( siteName: string, { includeHidden = false } = {} ) {
 		// The performance comparison runs these page objects against trunk builds
 		// too, whose rows are sections rather than list items.
-		return this.locator.locator( 'li, section' ).filter( {
+		return this.locator.locator( 'li[data-slot="sidebar-menu-item"], section' ).filter( {
 			has: this.page.getByRole( 'button', { name: siteName, exact: true, includeHidden } ),
 		} );
 	}

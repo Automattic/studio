@@ -84,7 +84,7 @@ function NoSitesContent() {
 					<EmptyDescription>{ __( 'Try loading your sites again.' ) }</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					<Button variant="outline" loading={ sites.isFetching } onClick={ () => sites.refetch() }>
+					<Button loading={ sites.isFetching } onClick={ () => sites.refetch() }>
 						{ __( 'Try again' ) }
 					</Button>
 				</EmptyContent>
@@ -101,7 +101,7 @@ function NoSitesContent() {
 				<EmptyTitle className={ styles.title }>{ __( 'Welcome to WordPress Studio' ) }</EmptyTitle>
 			</EmptyHeader>
 			<EmptyContent>
-				<Button variant="accent" size="lg" data-add-first-site onClick={ () => openAddSite() }>
+				<Button variant="accent" size="xl" data-add-first-site onClick={ () => openAddSite() }>
 					{ __( 'Start here' ) }
 				</Button>
 			</EmptyContent>

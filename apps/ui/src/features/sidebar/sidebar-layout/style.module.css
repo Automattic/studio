@@ -10,7 +10,7 @@
 	--sidebar-flyout-top: var( --sidebar-flyout-inset );
 
 	/* The sidebar and its header/footer share one surface. */
-	--studio-sidebar-bg: var( --sidebar-background, var( --chrome ) );
+	--studio-sidebar-bg: var( --sidebar-background, var( --sidebar-surface ) );
 
 	position: relative;
 	display: flex;
@@ -38,7 +38,7 @@
 }
 
 .sidebar {
-	--surface: var( --chrome );
+	--surface: var( --sidebar-surface );
 	width: var( --sidebar-width, 320px );
 	/* Both bounds are owned by useResizablePanel, which clamps --sidebar-width
 	   on every path. CSS min/max widths would compete with that single source
@@ -232,19 +232,8 @@
 	flex-direction: column;
 	height: calc( 100dvh - var( --sidebar-flyout-top ) - var( --sidebar-flyout-inset ) );
 	min-height: 0;
+	padding-block-start: calc( var( --band-height ) - var( --sidebar-flyout-top ) );
 	-webkit-app-region: no-drag;
-}
-
-.flyoutNavigation {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	padding-inline: var( --space-3 );
-	flex: 0 0 calc( var( --band-height ) - var( --sidebar-flyout-top ) );
-}
-
-.flyoutNavigation:has( [role='group'] ) {
-	min-height: var( --control-size-sm );
 }
 
 .sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {

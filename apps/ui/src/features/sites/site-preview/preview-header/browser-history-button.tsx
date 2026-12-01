@@ -41,11 +41,9 @@ export function BrowserHistoryButton( {
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const trigger = (
 		<IconButton
-			size="icon-sm"
 			icon={ <WorkspaceNavigationIcon glyph={ direction } /> }
 			label={ label }
 			shortcut={ shortcut }
-			variant="ghost"
 			tooltip={ ! disabled }
 			tooltipSide="bottom"
 			disabled={ disabled }

@@ -13,7 +13,7 @@ export function BranchMarker( {
 	onOpen?: () => void;
 } ) {
 	return (
-		<Marker data-branch-origin>
+		<Marker className={ styles.marker } data-branch-origin>
 			<MarkerContent>
 				<BranchIcon className={ styles.icon } />
 				<span className={ styles.label }>{ __( 'Branched from' ) }</span>

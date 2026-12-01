@@ -140,6 +140,7 @@ export function createIpcConnector(): Connector {
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
+			providerConnectCancellation: true,
 			localMachine: true,
 			globalSkills: true,
 			skillEditing: true,
@@ -594,6 +595,17 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.listAiSessions() ) as AiSessionSummary[];
 		},
 
+		async searchMessages( query, sessionIds, signal ) {
+			signal?.throwIfAborted();
+			const requestId = crypto.randomUUID();
+			const cancel = () => void ipcApi.cancelAiSessionMessageSearch( requestId ).catch( () => {} );
+			signal?.addEventListener( 'abort', cancel, { once: true } );
+			try {
+				return await ipcApi.searchAiSessionMessages( query, sessionIds, requestId );
+			} finally {
+				signal?.removeEventListener( 'abort', cancel );
+			}
+		},
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},
@@ -737,6 +749,9 @@ export function createIpcConnector(): Connector {
 		},
 		async disconnectProvider( provider ): Promise< AiSettings > {
 			return unwrapIpcError( ipcApi.disconnectAiProvider( provider ) );
+		},
+		async cancelProviderConnect( provider, attemptId ) {
+			return unwrapIpcError( ipcApi.cancelProviderConnect( provider, attemptId ) );
 		},
 		async startProviderConnect( provider, method ) {
 			return unwrapIpcError( ipcApi.startProviderConnect( provider, method ) );

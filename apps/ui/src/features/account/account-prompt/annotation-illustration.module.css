@@ -50,8 +50,8 @@
 
 .tool {
 	display: grid;
-	width: var( --control-size );
-	height: var( --control-size );
+	width: 36px;
+	height: 36px;
 	place-items: center;
 	border-radius: var( --radius-full );
 	color: var( --foreground );

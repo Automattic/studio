@@ -57,11 +57,15 @@ it( 'captures a Studio-rendered email and its nested HTML body', async () => {
 } );
 
 it( 'captures the visible part of a scrolled design system', async () => {
-	const viewport = preview( '<div data-design-surface><div>Design content</div></div>' );
+	const viewport = preview(
+		'<div data-design-surface><iframe data-design-annotation-frame></iframe></div>'
+	);
 	const design = viewport.querySelector< HTMLElement >( '[data-design-surface]' )!;
-	const content = design.firstElementChild!;
+	const frame = design.querySelector( 'iframe' )!;
+	const content = frame.contentDocument!.createElement( 'div' );
+	frame.contentDocument!.body.append( content );
 	size( design, 800, 700 );
-	design.scrollTop = 400;
+	Object.defineProperty( frame.contentWindow!, 'scrollY', { value: 400 } );
 	Object.defineProperty( content, 'scrollHeight', { value: 1600 } );
 	toCanvas.mockResolvedValue( { width: 480, toDataURL: () => 'data:image/jpeg;base64,design' } );
 	const onThumbnail = vi.fn();

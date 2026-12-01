@@ -1,11 +1,12 @@
 import { ConnectError, type ConnectContext, type ProviderServices } from '@studio/providers';
 import { describe, expect, it, vi } from 'vitest';
 import { connectProvider } from '@studio/common/lib/ai-settings';
-import { startProviderConnect } from '@studio/common/lib/provider-connect';
+import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 
 vi.mock( '@studio/common/lib/provider-config', () => ( {
 	readSignInContext: async () => ( { hostId: 'host-1', remembered: { clientId: 'saved' } } ),
-	writeProviderConfig: async () => undefined,
+	writeProviderConfig: async ( _id: string, _config: unknown, beforeSave?: () => void ) =>
+		beforeSave?.(),
 	readProviderConfig: async () => undefined,
 	readSelectedProvider: async () => undefined,
 	writeSelectedProvider: async () => undefined,
@@ -60,4 +61,41 @@ describe( 'loopback sign-in', () => {
 			signIn( '', async () => 'http://127.0.0.1:1/auth/callback?code=pasted&state=state-1' )
 		).resolves.toMatchObject( { code: 'pasted', verifier: 'verifier-1' } );
 	} );
+} );
+
+it( 'refuses to save a device approval after its attempt is cancelled', async () => {
+	let finish!: ( config: Record< string, string > ) => void;
+	const approval = new Promise< Record< string, string > >( ( resolve ) => {
+		finish = resolve;
+	} );
+	const services = {
+		id: 'xai',
+		account: {
+			start: async () => ( { url: 'https://example.test', handoff: {} } ),
+			connect: () => approval,
+		},
+	} as unknown as ProviderServices;
+	const { handoff } = await startProviderConnect( services, 'grok' );
+	const connecting = connectProvider( services, 'grok', handoff );
+	const rejected = expect( connecting ).rejects.toThrow( 'This sign-in is no longer active.' );
+	cancelProviderConnect( 'xai', handoff.attemptId );
+	finish( { accessToken: 'late-token' } );
+	await rejected;
+} );
+
+it( 'invalidates an earlier device attempt when sign-in starts again', async () => {
+	const services = {
+		id: 'xai',
+		account: {
+			start: async () => ( { url: 'https://example.test', handoff: {} } ),
+			connect: vi.fn(),
+		},
+	} as unknown as ProviderServices;
+	const first = await startProviderConnect( services, 'grok' );
+	const second = await startProviderConnect( services, 'grok' );
+	await expect( connectProvider( services, 'grok', first.handoff ) ).rejects.toThrow(
+		'This sign-in is no longer active.'
+	);
+	expect( services.account!.connect ).not.toHaveBeenCalled();
+	cancelProviderConnect( 'xai', second.handoff.attemptId );
 } );

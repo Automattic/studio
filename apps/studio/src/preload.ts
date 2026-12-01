@@ -151,6 +151,8 @@ const api: IpcApi = {
 	listAiProviderModels: ( provider ) => ipcRendererInvoke( 'listAiProviderModels', provider ),
 	selectAiProviderModels: ( provider, models ) =>
 		ipcRendererInvoke( 'selectAiProviderModels', provider, models ),
+	cancelProviderConnect: ( provider, attemptId ) =>
+		ipcRendererInvoke( 'cancelProviderConnect', provider, attemptId ),
 	startProviderConnect: ( provider, method ) =>
 		ipcRendererInvoke( 'startProviderConnect', provider, method ),
 	setAiProvider: ( provider ) => ipcRendererInvoke( 'setAiProvider', provider ),
@@ -193,6 +195,10 @@ const api: IpcApi = {
 	recordAnalyticsEvent: ( eventName, props, siteId ) =>
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
+	searchAiSessionMessages: ( query, sessionIds, requestId ) =>
+		ipcRendererInvoke( 'searchAiSessionMessages', query, sessionIds, requestId ),
+	cancelAiSessionMessageSearch: ( requestId ) =>
+		ipcRendererInvoke( 'cancelAiSessionMessageSearch', requestId ),
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),

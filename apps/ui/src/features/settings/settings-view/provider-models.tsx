@@ -111,7 +111,7 @@ export function ProviderModels( {
 					empty={ catalog.isLoading ? __( 'Loading models…' ) : __( 'No models found.' ) }
 					footer={
 						recommended.length > 0 && ids.join() !== recommended.map( ( { id } ) => id ).join() ? (
-							<Button variant="ghost" size="sm" onClick={ () => pick( recommended ) }>
+							<Button variant="ghost" onClick={ () => pick( recommended ) }>
 								{ __( 'Reset to recommended' ) }
 							</Button>
 						) : null

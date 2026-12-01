@@ -161,7 +161,7 @@ export function AgentQuestion( {
 											option.image ? (
 												<IconButton
 													className={ styles.questionOptionZoom }
-													size="icon-2xs"
+													size="compact"
 													icon={ <SearchIcon /> }
 													label={ sprintf(
 														// translators: %s: name of a design option.
@@ -191,14 +191,8 @@ export function AgentQuestion( {
 					<div className={ styles.questionFooter }>
 						{ pager }
 						<div className={ styles.questionActions }>
-							{ onBack ? (
-								<Button variant="outline" onClick={ onBack }>
-									{ __( 'Back' ) }
-								</Button>
-							) : null }
-							<Button variant="outline" onClick={ onSkip }>
-								{ __( 'Skip' ) }
-							</Button>
+							{ onBack ? <Button onClick={ onBack }>{ __( 'Back' ) }</Button> : null }
+							<Button onClick={ onSkip }>{ __( 'Skip' ) }</Button>
 							<Button variant="accent" onClick={ onAnswer }>
 								{ submitLabel }
 							</Button>

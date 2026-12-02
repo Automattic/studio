@@ -18,7 +18,7 @@ import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { validateSiteSize } from 'cli/lib/validation';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -255,7 +255,6 @@ async function recordPreviewCreateEvent(
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail preview creation.

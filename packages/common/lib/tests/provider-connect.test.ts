@@ -42,7 +42,7 @@ describe( 'loopback sign-in', () => {
 	it( 'listens on a free port, and hands the redirect to the provider with its handoff', async () => {
 		const { services } = providerRedirecting( '' );
 		const { url } = await startProviderConnect( services, 'chatgpt' );
-		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\?$/ );
+		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\/[\w-]+\?$/ );
 
 		await expect( signIn( 'code=abc&state=state-1' ) ).resolves.toMatchObject( {
 			clientId: 'saved',
@@ -57,9 +57,74 @@ describe( 'loopback sign-in', () => {
 	} );
 
 	it( 'takes the address the browser landed on, when pasted', async () => {
+		const { services, connect } = providerRedirecting( '' );
+		const { url, handoff } = await startProviderConnect( services, 'chatgpt' );
+		const pasted = async () => `${ url }code=pasted&state=state-1`;
+		await connectProvider( services, 'chatgpt', handoff, { pasteUrl: pasted } );
+		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			code: 'pasted',
+			verifier: 'verifier-1',
+		} );
+	} );
+
+	it( 'refuses a pasted address for another attempt', async () => {
 		await expect(
 			signIn( '', async () => 'http://127.0.0.1:1/auth/callback?code=pasted&state=state-1' )
-		).resolves.toMatchObject( { code: 'pasted', verifier: 'verifier-1' } );
+		).rejects.toBeInstanceOf( ConnectError );
+	} );
+} );
+
+describe( 'loopback sign-in without state', () => {
+	function provider() {
+		const connect = vi.fn( async ( _method: string, input: Record< string, string > ) => input );
+		const services = {
+			id: 'openrouter',
+			account: {
+				start: async ( _method: string, { redirectUri }: ConnectContext ) => ( {
+					url: `https://openrouter.example/auth?callback_url=${ redirectUri }`,
+					handoff: { verifier: 'own-verifier' },
+				} ),
+				connect,
+			},
+		} as unknown as ProviderServices;
+		return { services, connect };
+	}
+
+	function callbackOf( url: string ) {
+		return new URL( new URL( url ).searchParams.get( 'callback_url' )! );
+	}
+
+	it( 'answers only on the path it gave the provider', async () => {
+		const { services, connect } = provider();
+		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
+		const callback = callbackOf( url );
+
+		const guessed = await fetch(
+			`${ callback.origin }/auth/callback?code=theirs&verifier=their-verifier`
+		);
+		expect( guessed.status ).toBe( 404 );
+
+		const connecting = connectProvider( services, 'sign-in', handoff );
+		await fetch( `${ callback }?code=mine` );
+		await connecting;
+		expect( connect ).toHaveBeenCalledTimes( 1 );
+		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			code: 'mine',
+			verifier: 'own-verifier',
+		} );
+	} );
+
+	it( 'keeps its own verifier when the redirect names another', async () => {
+		const { services, connect } = provider();
+		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
+		const connecting = connectProvider( services, 'sign-in', handoff );
+		await fetch( `${ callbackOf( url ) }?code=mine&verifier=their-verifier&attemptId=x` );
+		await connecting;
+		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			code: 'mine',
+			verifier: 'own-verifier',
+			attemptId: handoff.attemptId,
+		} );
 	} );
 } );
 

@@ -33,7 +33,13 @@ const CALLBACK_PATH = '/auth/callback';
 // The redirect each provider's loopback sign-in waits for; starting again replaces it.
 const listeners = new Map<
 	ProviderId,
-	{ id: string; redirect: Promise< URL >; deliver( url: URL ): void; close(): void }
+	{
+		id: string;
+		path: string;
+		redirect: Promise< URL >;
+		deliver( url: URL ): void;
+		close(): void;
+	}
 >();
 
 async function listenForRedirect( provider: ProviderId, attemptId: string ): Promise< string > {
@@ -47,6 +53,8 @@ async function listenForRedirect( provider: ProviderId, attemptId: string ): Pro
 	} );
 	redirect.catch( () => undefined );
 	const id = crypto.randomUUID();
+	// The path names this attempt, so only the provider's redirect knows where to come back to.
+	const path = `${ CALLBACK_PATH }/${ id }`;
 	const close = () => {
 		clearTimeout( timeout );
 		server.closeAllConnections();
@@ -63,7 +71,7 @@ async function listenForRedirect( provider: ProviderId, attemptId: string ): Pro
 	timeout.unref();
 	server.on( 'request', ( request, response ) => {
 		const url = new URL( request.url ?? '/', 'http://127.0.0.1' );
-		if ( url.pathname !== CALLBACK_PATH ) {
+		if ( url.pathname !== path ) {
 			response.writeHead( 404 ).end();
 			return;
 		}
@@ -77,9 +85,9 @@ async function listenForRedirect( provider: ProviderId, attemptId: string ): Pro
 		close();
 		assertProviderConnectAttempt( provider, attemptId );
 	}
-	listeners.set( provider, { id, redirect, deliver, close } );
+	listeners.set( provider, { id, path, redirect, deliver, close } );
 	const { port } = server.address() as { port: number };
-	return `http://127.0.0.1:${ port }${ CALLBACK_PATH }`;
+	return `http://127.0.0.1:${ port }${ path }`;
 }
 
 /**
@@ -131,13 +139,16 @@ export async function receiveRedirect(
 			listener.redirect,
 			...( pasteUrl ? [ pasteUrl().then( ( pasted ) => new URL( pasted.trim() ) ) ] : [] ),
 		] );
+		if ( url.pathname !== listener.path ) {
+			throw new ConnectError( __( 'That sign-in was for another attempt. Try again.' ) );
+		}
 		if ( url.searchParams.get( 'error' ) ) {
 			throw new ConnectError( __( 'Signing in was declined.' ), 'denied' );
 		}
 		if ( handoff.state && url.searchParams.get( 'state' ) !== handoff.state ) {
 			throw new ConnectError( __( 'That sign-in was for another attempt. Try again.' ) );
 		}
-		return { ...handoff, ...Object.fromEntries( url.searchParams ) };
+		return { ...Object.fromEntries( url.searchParams ), ...handoff };
 	} finally {
 		listener.close();
 	}

@@ -1,12 +1,14 @@
 import { Menu, IconButton } from '@studio/ds';
-import { EllipsisVerticalIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
-import { useIsSiteBusy, useStopSite } from '@/data/queries/use-sites';
-import type { SiteDetails } from '@/data/core';
+import { EllipsisVerticalIcon, PinIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
 import themeStyles from '../preview-theme.module.css';
+import styles from './style.module.css';
 import type { PreviewColorScheme } from '../preview-surface/webview';
 import type { PreviewThemeStyle } from '../preview-theme';
+import type { AnnotateButton } from './annotate-button';
+import type { ComponentProps, Ref } from 'react';
 import type { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
+import type { PreviewToolbarAction } from '@studio/common/lib/user-settings/preferences';
 
 export interface PreviewBrowserActions {
 	colorScheme: PreviewColorScheme;
@@ -29,29 +31,69 @@ export interface PreviewScreenshotActions {
 	onClick: () => void;
 }
 
-interface BrowserMenuItemsProps {
-	runningSite?: SiteDetails;
+export interface BrowserMenuItemsProps {
 	actions?: PreviewBrowserActions;
 	adminBar?: ReturnType< typeof useFrontendAdminBar >;
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
 	disabled?: boolean;
-	annotation?: { active: boolean; disabled: boolean; disabledReason?: string; onClick: () => void };
+	annotation?: ComponentProps< typeof AnnotateButton >;
 	themeStyle?: PreviewThemeStyle;
 }
 
-function StopSiteMenuItem( { site }: { site: SiteDetails } ) {
-	const stopSite = useStopSite();
-	const busy = useIsSiteBusy( site );
-	return (
-		<Menu.Item disabled={ busy } onClick={ () => stopSite.mutate( site.id ) }>
-			{ __( 'Stop site' ) }
+type BrowserMenuShortcut = {
+	label: string;
+	pinned: boolean;
+	onPinnedChange?: ( pinned: boolean ) => void;
+};
+
+export type BrowserMenuShortcuts = Partial< Record< PreviewToolbarAction, BrowserMenuShortcut > >;
+
+function ShortcutMenuItem( {
+	shortcut,
+	pinDisabled,
+	children,
+	...itemProps
+}: ComponentProps< typeof Menu.Item > & {
+	shortcut?: BrowserMenuShortcut;
+	pinDisabled: boolean;
+} ) {
+	const action = (
+		<Menu.Item
+			{ ...itemProps }
+			className={ shortcut?.onPinnedChange ? styles.shortcutMenuAction : undefined }
+		>
+			{ children }
 		</Menu.Item>
+	);
+	if ( ! shortcut?.onPinnedChange ) return action;
+
+	const pinLabel = sprintf( __( 'Pin %s to toolbar' ), shortcut.label );
+	return (
+		<Menu.Group className={ styles.shortcutMenuRow }>
+			{ action }
+			<Menu.CheckboxItem
+				className={ styles.shortcutMenuPin }
+				label={ pinLabel }
+				aria-label={ pinLabel }
+				checked={ shortcut.pinned }
+				onCheckedChange={ shortcut.onPinnedChange }
+				showIndicator={ false }
+				closeOnClick={ false }
+				disabled={ pinDisabled }
+			>
+				<PinIcon fill={ shortcut.pinned ? 'currentColor' : 'none' } />
+			</Menu.CheckboxItem>
+		</Menu.Group>
 	);
 }
 
+type BrowserMenuOptions = {
+	shortcuts: BrowserMenuShortcuts;
+	pinDisabled: boolean;
+};
+
 function BrowserMenuItems( {
-	runningSite,
 	actions,
 	adminBar,
 	responsive,
@@ -59,52 +101,64 @@ function BrowserMenuItems( {
 	disabled,
 	annotation,
 	themeStyle,
-}: BrowserMenuItemsProps ) {
+	shortcuts,
+	pinDisabled,
+}: BrowserMenuItemsProps & BrowserMenuOptions ) {
 	return (
 		<>
-			{ runningSite ? (
-				<>
-					<StopSiteMenuItem site={ runningSite } />
-					<Menu.Separator />
-				</>
-			) : null }
 			{ adminBar ? (
-				<Menu.Item
+				<ShortcutMenuItem
+					shortcut={ shortcuts[ 'admin-bar' ] }
+					pinDisabled={ pinDisabled }
 					disabled={ disabled || adminBar.disabled }
 					onClick={ () => adminBar.onChange( adminBar.value === 'show' ? 'hide' : 'show' ) }
 				>
 					{ adminBar.value === 'show' ? __( 'Hide admin bar' ) : __( 'Show admin bar' ) }
-				</Menu.Item>
+				</ShortcutMenuItem>
 			) : null }
 			{ responsive ? (
-				<Menu.Item disabled={ disabled || responsive.disabled } onClick={ responsive.onClick }>
-					{ responsive.active ? __( 'Hide device toolbar' ) : __( 'Show device toolbar' ) }
-				</Menu.Item>
-			) : null }
-			{ ( annotation || screenshot || actions ) && ( adminBar || responsive ) ? (
-				<Menu.Separator />
-			) : null }
-			{ annotation ? (
-				<Menu.Item
-					disabled={ disabled || annotation.disabled }
-					onClick={ annotation.onClick }
-					aria-description={ annotation.disabledReason }
+				<ShortcutMenuItem
+					shortcut={ shortcuts[ 'device-toolbar' ] }
+					pinDisabled={ pinDisabled }
+					disabled={ disabled || responsive.disabled }
+					onClick={ responsive.onClick }
 				>
-					{ annotation.active ? __( 'Stop annotating' ) : __( 'Annotate' ) }
-				</Menu.Item>
+					{ responsive.active ? __( 'Hide device toolbar' ) : __( 'Show device toolbar' ) }
+				</ShortcutMenuItem>
 			) : null }
 			{ screenshot ? (
-				<Menu.Item
+				<ShortcutMenuItem
+					shortcut={ shortcuts.screenshot }
+					pinDisabled={ pinDisabled }
 					disabled={ disabled || screenshot.disabled || screenshot.capturing }
 					aria-description={ screenshot.disabledReason }
 					aria-busy={ screenshot.capturing || undefined }
 					onClick={ screenshot.onClick }
 				>
 					{ screenshot.capturing ? __( 'Taking screenshot…' ) : __( 'Take screenshot' ) }
-				</Menu.Item>
+				</ShortcutMenuItem>
+			) : null }
+			{ annotation ? (
+				<ShortcutMenuItem
+					shortcut={ shortcuts.annotate }
+					pinDisabled={ pinDisabled }
+					disabled={ disabled || annotation.disabled }
+					onClick={ annotation.onClick }
+					aria-description={ annotation.disabledReason }
+				>
+					{ annotation.active ? __( 'Stop annotating' ) : __( 'Annotate' ) }
+				</ShortcutMenuItem>
 			) : null }
 			{ actions ? (
 				<>
+					<ShortcutMenuItem
+						shortcut={ shortcuts[ 'developer-tools' ] }
+						pinDisabled={ pinDisabled }
+						disabled={ disabled }
+						onClick={ actions.onOpenDevTools }
+					>
+						{ __( 'Developer tools' ) }
+					</ShortcutMenuItem>
 					<Menu.SubmenuRoot>
 						<Menu.SubmenuTrigger disabled={ disabled }>{ __( 'Appearance' ) }</Menu.SubmenuTrigger>
 						<Menu.SubmenuPopup
@@ -124,9 +178,11 @@ function BrowserMenuItems( {
 							</Menu.RadioGroup>
 						</Menu.SubmenuPopup>
 					</Menu.SubmenuRoot>
-					<Menu.Item disabled={ disabled } onClick={ actions.onOpenDevTools }>
-						{ __( 'Developer tools' ) }
-					</Menu.Item>
+				</>
+			) : null }
+
+			{ actions ? (
+				<>
 					<Menu.Separator />
 					<Menu.Item
 						disabled={ disabled || actions.clearing }
@@ -141,20 +197,26 @@ function BrowserMenuItems( {
 }
 
 export function BrowserMenu( {
-	className,
+	onClose,
+	triggerRef,
 	themeStyle,
 	...props
-}: BrowserMenuItemsProps & { className?: string } ) {
+}: BrowserMenuItemsProps &
+	BrowserMenuOptions & {
+		onClose: () => void;
+		triggerRef: Ref< HTMLButtonElement >;
+	} ) {
 	return (
 		<Menu.Root
 			onOpenChange={ ( open ) => {
 				if ( open ) props.adminBar?.onRead();
+				else onClose();
 			} }
 		>
 			<Menu.Trigger
 				render={
 					<IconButton
-						className={ className }
+						ref={ triggerRef }
 						data-preview-browser-options
 						label={ __( 'Browser options' ) }
 						icon={ <EllipsisVerticalIcon /> }

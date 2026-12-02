@@ -1,5 +1,6 @@
-import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import type {
+	SessionEntry,
 	StudioChatFileAttachment,
 	StudioChatImage,
 	StudioVisualAnnotationSummary,
@@ -11,7 +12,13 @@ export interface PendingQuestion {
 }
 
 export interface SendMessageOptions {
-	reply?: ReplyReference;
+	turnId?: string;
+	delivery?: 'steer' | 'queue';
+	annotationDraft?: {
+		text: string;
+		notes: import('@studio/agent/protocol/visual-annotations').VisualAnnotation[];
+	};
+	reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 	displayMessage?: string;
 	images?: StudioChatImage[];
 	files?: StudioChatFileAttachment[];
@@ -19,6 +26,7 @@ export interface SendMessageOptions {
 }
 
 export interface QueuedPrompt extends SendMessageOptions {
+	pendingDelivery?: boolean;
 	id: string;
 	prompt: string;
 }
@@ -28,6 +36,7 @@ export interface QueuedPrompt extends SendMessageOptions {
 // `winding_down` means the turn completed, but the subprocess is still draining.
 // `idle` means no active run.
 type RunPhase = 'idle' | 'starting' | 'running' | 'winding_down';
+export type QueuePauseReason = 'user' | 'stopped' | 'error';
 
 export interface AgentRunState {
 	phase: RunPhase;
@@ -38,6 +47,10 @@ export interface AgentRunState {
 	pendingQuestions: PendingQuestion[];
 	pendingAnswers: Record< string, string >;
 	queuedPrompts: QueuedPrompt[];
+	editingQueuedPromptId?: string;
+	// A failed start can reset the phase before its promise settles.
+	queueSubmissionId?: string;
+	queuePauseReason: QueuePauseReason | null;
 }
 
 export const initialAgentRunState: AgentRunState = {
@@ -48,6 +61,7 @@ export const initialAgentRunState: AgentRunState = {
 	pendingQuestions: [],
 	pendingAnswers: {},
 	queuedPrompts: [],
+	queuePauseReason: null,
 };
 
 export type AgentRunAction =
@@ -69,8 +83,15 @@ export type AgentRunAction =
 	| { type: 'batch_dispatched' }
 	| { type: 'queue_append'; prompt: QueuedPrompt }
 	| { type: 'queue_remove'; id: string }
-	| { type: 'queue_shift' }
-	| { type: 'queue_clear' };
+	| { type: 'queue_submit'; id: string }
+	| { type: 'queue_submission_ended'; id: string }
+	| { type: 'queue_pause'; reason?: QueuePauseReason }
+	| { type: 'queue_resume' }
+	| { type: 'queue_update'; prompt: QueuedPrompt }
+	| { type: 'queue_edit_start'; id: string }
+	| { type: 'queue_edit_end'; id: string }
+	| { type: 'queue_restore'; prompt: QueuedPrompt; index: number }
+	| { type: 'queue_reorder'; ids: string[] };
 
 function resolveRunStartedAt( state: AgentRunState, runId: string, startedAt: number ): number {
 	if ( state.phase === 'starting' || state.runId === runId ) {
@@ -120,17 +141,24 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				pendingAnswers: {},
 			};
 		case 'run_ended':
-			// Preserve the queue across run boundaries so staged follow-ups
-			// survive the transition. Everything else resets.
+			// Queue state survives run boundaries, including an edit in progress.
 			return {
 				...initialAgentRunState,
 				queuedPrompts: state.queuedPrompts,
+				queuePauseReason: state.queuedPrompts.length ? state.queuePauseReason : null,
+				editingQueuedPromptId: state.editingQueuedPromptId,
+				queueSubmissionId: state.queueSubmissionId,
 			};
 		case 'interrupt_requested':
 			return {
 				...state,
 				phase: 'winding_down',
 				isInterrupting: true,
+				queuePauseReason: state.queuedPrompts.length
+					? state.queuePauseReason === 'user'
+						? 'user'
+						: 'stopped'
+					: null,
 				pendingQuestions: [],
 				pendingAnswers: {},
 			};
@@ -151,16 +179,78 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		case 'batch_dispatched':
 			return { ...state, pendingQuestions: [], pendingAnswers: {} };
 		case 'queue_append':
-			return { ...state, queuedPrompts: [ ...state.queuedPrompts, action.prompt ] };
-		case 'queue_remove':
 			return {
 				...state,
-				queuedPrompts: state.queuedPrompts.filter( ( q ) => q.id !== action.id ),
+				queuePauseReason: state.queuePauseReason ?? ( state.isInterrupting ? 'stopped' : null ),
+				queuedPrompts: [ ...state.queuedPrompts, action.prompt ],
 			};
-		case 'queue_shift':
-			return { ...state, queuedPrompts: state.queuedPrompts.slice( 1 ) };
-		case 'queue_clear':
-			return { ...state, queuedPrompts: [] };
+		case 'queue_remove': {
+			const queuedPrompts = state.queuedPrompts.filter( ( q ) => q.id !== action.id );
+			return {
+				...state,
+				queuedPrompts,
+				queuePauseReason: queuedPrompts.length ? state.queuePauseReason : null,
+				editingQueuedPromptId:
+					state.editingQueuedPromptId === action.id ? undefined : state.editingQueuedPromptId,
+			};
+		}
+		case 'queue_pause':
+			return state.queuedPrompts.length
+				? {
+						...state,
+						queuePauseReason: state.queuePauseReason === 'user' ? 'user' : action.reason ?? 'user',
+				  }
+				: state;
+		case 'queue_resume':
+			return { ...state, queuePauseReason: null };
+		case 'queue_edit_start':
+			return state.queuedPrompts.some( ( item ) => item.id === action.id && ! item.pendingDelivery )
+				? { ...state, editingQueuedPromptId: action.id }
+				: state;
+		case 'queue_edit_end':
+			return state.editingQueuedPromptId === action.id
+				? { ...state, editingQueuedPromptId: undefined }
+				: state;
+		case 'queue_update':
+			return {
+				...state,
+				queuedPrompts: state.queuedPrompts.map( ( item ) =>
+					item.id === action.prompt.id ? action.prompt : item
+				),
+			};
+		case 'queue_restore': {
+			const queuedPrompts = [ ...state.queuedPrompts ];
+			queuedPrompts.splice( action.index, 0, action.prompt );
+			return {
+				...state,
+				queueSubmissionId:
+					state.queueSubmissionId === action.prompt.id ? undefined : state.queueSubmissionId,
+				queuedPrompts,
+				queuePauseReason: state.queuePauseReason === 'user' ? 'user' : 'error',
+			};
+		}
+		case 'queue_reorder': {
+			const positions = new Map( action.ids.map( ( id, index ) => [ id, index ] ) );
+			return {
+				...state,
+				queuedPrompts: [ ...state.queuedPrompts ].sort(
+					( a, b ) =>
+						( positions.get( a.id ) ?? positions.size ) -
+						( positions.get( b.id ) ?? positions.size )
+				),
+			};
+		}
+		case 'queue_submit':
+			return {
+				...state,
+				queueSubmissionId: action.id,
+				queuedPrompts: state.queuedPrompts.filter( ( item ) => item.id !== action.id ),
+				queuePauseReason: state.queuedPrompts.length > 1 ? state.queuePauseReason : null,
+			};
+		case 'queue_submission_ended':
+			return state.queueSubmissionId === action.id
+				? { ...state, queueSubmissionId: undefined }
+				: state;
 	}
 }
 
@@ -203,4 +293,14 @@ export function createSessionStateStore(): SessionStateStore {
 			};
 		},
 	};
+}
+
+export function getSubmittedInputIds( entries: SessionEntry[] ): Set< string > {
+	return new Set(
+		entries.flatMap( ( entry ) =>
+			isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) && entry.data?.inputId
+				? [ entry.data.inputId ]
+				: []
+		)
+	);
 }

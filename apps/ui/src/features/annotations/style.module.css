@@ -88,23 +88,6 @@
 	white-space: nowrap;
 }
 
-.submitTooltip {
-	flex-direction: column;
-	align-items: stretch;
-}
-
-.submitSeparator {
-	composes: separator from '@studio/ds/surface.module.css';
-	margin: 0;
-}
-
-.shortcutRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var( --space-4 );
-}
-
 .marker[data-active='true'] {
 	animation:
 		markerIn var( --motion-duration-reveal ) var( --motion-ease-spring ) both,

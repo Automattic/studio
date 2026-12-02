@@ -84,7 +84,7 @@
 		"picospinner": "^3.0.0",
 		"semver": "^7.7.4",
 		"shell-quote": "^1.10.0",
-		"tar": "^7.5.21",
+		"tar": "^8.0.0",
 		"typebox": "^1.1.38",
 		"vite": "^8.3.5",
 		"vite-plugin-static-copy": "^4.1.1",

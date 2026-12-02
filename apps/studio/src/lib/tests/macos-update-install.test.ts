@@ -5,10 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-	REOPEN_AFTER_INSTALL_SCRIPT,
-	removeStaleShipItTempDirs,
-} from 'src/lib/macos-update-install';
+import { REOPEN_SCRIPT, removeStaleShipItTempDirs } from 'src/lib/macos-update-install';
 
 it( 'removes only stale ShipIt temp copies of this app', async () => {
 	const tmpDir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-shipit-test-' ) );
@@ -35,49 +32,46 @@ it( 'removes only stale ShipIt temp copies of this app', async () => {
 } );
 
 it.skipIf( process.platform === 'win32' )(
-	'opens Studio only after the quitting process has exited and ShipIt has finished',
+	'opens Studio, with the given argument, only once the quitting process has exited',
 	async () => {
 		const dir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-reopen-test-' ) );
-		const shipItRunning = path.join( dir, 'shipit-running' );
 		const openLog = path.join( dir, 'open.log' );
-		// Stand-ins: `pgrep` finds ShipIt while the marker file exists, `open` records when it ran.
-		fs.writeFileSync( path.join( dir, 'pgrep' ), `#!/bin/sh\ntest -e "${ shipItRunning }"\n`, {
+		// Stand-in for `open` that records its arguments.
+		fs.writeFileSync( path.join( dir, 'open' ), `#!/bin/sh\necho "$*" >> "${ openLog }"\n`, {
 			mode: 0o755,
 		} );
-		fs.writeFileSync(
-			path.join( dir, 'open' ),
-			`#!/bin/sh\necho "$(test -e "${ shipItRunning }" && echo shipit-running) $*" > "${ openLog }"\n`,
-			{ mode: 0o755 }
-		);
-		const quittingStudio = spawn( 'sleep', [ '2' ] );
-		const quittingStudioExited = new Promise( ( resolve ) => quittingStudio.on( 'exit', resolve ) );
+		const runHelper = ( pid: number, arg?: string ) =>
+			spawn(
+				'/bin/sh',
+				[
+					'-c',
+					REOPEN_SCRIPT,
+					'sh',
+					'/Applications/Studio.app',
+					String( pid ),
+					...( arg ? [ arg ] : [] ),
+				],
+				{ env: { ...process.env, PATH: `${ dir }:${ process.env.PATH }` } }
+			);
+		const exited = ( child: ReturnType< typeof spawn > ) =>
+			new Promise( ( resolve ) => child.on( 'exit', resolve ) );
 
-		const helper = spawn(
-			'/bin/sh',
-			[
-				'-c',
-				REOPEN_AFTER_INSTALL_SCRIPT,
-				'sh',
-				'ShipIt',
-				'/Applications/Studio.app',
-				'30',
-				String( quittingStudio.pid ),
-			],
-			{ env: { ...process.env, PATH: `${ dir }:${ process.env.PATH }` } }
+		const quittingStudio = spawn( 'sleep', [ '1.5' ] );
+		const helper = runHelper( quittingStudio.pid!, '--relaunched-after-update' );
+		await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+		expect( fs.existsSync( openLog ) ).toBe( false );
+		await exited( quittingStudio );
+		await exited( helper );
+		expect( fs.readFileSync( openLog, 'utf-8' ) ).toBe(
+			'/Applications/Studio.app --args --relaunched-after-update\n'
 		);
-		await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
-		expect( fs.existsSync( openLog ) ).toBe( false );
-		// ShipIt starts installing once Studio has exited.
-		fs.writeFileSync( shipItRunning, '' );
-		await quittingStudioExited;
-		await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
-		expect( fs.existsSync( openLog ) ).toBe( false );
-		fs.rmSync( shipItRunning );
-		await new Promise( ( resolve ) => helper.on( 'exit', resolve ) );
 
-		expect( fs.readFileSync( openLog, 'utf-8' ).trim() ).toBe(
-			'/Applications/Studio.app --args --relaunched-after-update'
-		);
+		fs.rmSync( openLog );
+		const alreadyExited = spawn( 'true' );
+		await exited( alreadyExited );
+		await exited( runHelper( alreadyExited.pid! ) );
+		expect( fs.readFileSync( openLog, 'utf-8' ) ).toBe( '/Applications/Studio.app\n' );
+
 		fs.rmSync( dir, { recursive: true, force: true } );
 	},
 	15_000

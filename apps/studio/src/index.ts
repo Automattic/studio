@@ -54,8 +54,8 @@ import {
 	setMacAppLanguage,
 } from 'src/lib/locale-node';
 import {
-	handOffToRunningUpdateInstall,
 	reopenAfterUpdateInstall,
+	waitForRunningUpdateInstall,
 } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
@@ -227,7 +227,7 @@ function getYouTubeEmbedRequestHeaders( requestHeaders: Record< string, string >
 	return headers;
 }
 
-if ( gotTheLock && ! isInInstaller && ! handOffToRunningUpdateInstall() ) {
+if ( gotTheLock && ! isInInstaller && ! waitForRunningUpdateInstall() ) {
 	void appBoot();
 } else if ( ! gotTheLock ) {
 	app.quit();
@@ -661,7 +661,7 @@ async function appBoot() {
 	// Opening Studio while it quits would show a window the quit then closes, so the new launch waits
 	// for this instance to exit. On Windows, Squirrel's launcher next to the version folders starts the
 	// newest one, which is the update when one was installed meanwhile. On macOS, ShipIt installs the
-	// update only after this instance exits, so the new launch waits for ShipIt too.
+	// update only after this instance exits, so the new launch waits for it at startup.
 	function relaunchAfterQuit( links: string[] ) {
 		console.log( 'Studio was opened while quitting, it opens again once it has quit' );
 		if ( reopenAfterUpdateInstall() ) {

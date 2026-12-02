@@ -171,7 +171,6 @@ export function DeleteSiteDialog( {
 											label={ __( 'Exclude' ) }
 											/* translators: %s: site name. */
 											aria-label={ sprintf( __( 'Exclude “%s” from removal' ), site.name ) }
-											size="icon-sm"
 											disabled={ pending }
 											onClick={ () => {
 												focusIndex.current = index;
@@ -201,12 +200,7 @@ export function DeleteSiteDialog( {
 					</p>
 				) : null }
 				<DialogFooter>
-					<Button
-						ref={ cancelRef }
-						variant="outline"
-						disabled={ pending }
-						onClick={ () => onOpenChange( false ) }
-					>
+					<Button ref={ cancelRef } disabled={ pending } onClick={ () => onOpenChange( false ) }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button variant="destructive" loading={ pending } onClick={ () => void handleConfirm() }>

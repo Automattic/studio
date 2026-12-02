@@ -6,10 +6,10 @@ import {
 	DialogDismissButton,
 	IconButton,
 } from '@studio/ds';
-import { ChevronRightIcon } from '@studio/ds/icons';
+import { ChevronLeftIcon, ChevronRightIcon } from '@studio/ds/icons';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { ChevronLeftIcon } from 'lucide-react';
+
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import styles from './style.module.css';
 
@@ -57,18 +57,18 @@ export function QuestionOptionViewer( {
 				) : null }
 				<DialogClose
 					className={ styles.questionOptionZoomClose }
-					render={ <DialogDismissButton size="icon-2xs" /> }
+					render={ <DialogDismissButton size="compact" /> }
 				/>
 				<IconButton
 					className={ clsx( styles.questionOptionZoomStep, styles.questionOptionZoomPrevious ) }
-					size="icon-2xs"
+					size="compact"
 					icon={ previousIcon }
 					label={ __( 'Previous option' ) }
 					onClick={ () => step( -1 ) }
 				/>
 				<IconButton
 					className={ clsx( styles.questionOptionZoomStep, styles.questionOptionZoomNext ) }
-					size="icon-2xs"
+					size="compact"
 					icon={ nextIcon }
 					label={ __( 'Next option' ) }
 					onClick={ () => step( 1 ) }
@@ -77,7 +77,6 @@ export function QuestionOptionViewer( {
 					<Button
 						className={ styles.questionOptionZoomChoose }
 						variant="accent"
-						size="sm"
 						onClick={ () => {
 							onIndexChange( null );
 							onChoose( option.label );

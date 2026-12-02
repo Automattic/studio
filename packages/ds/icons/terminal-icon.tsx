@@ -1,14 +1,18 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function TerminalIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" { ...props }>
+		<StrokeIcon { ...props }>
 			<path
-				fillRule="evenodd"
-				clipRule="evenodd"
-				d="M4.29289 6.29289C4.68342 5.90237 5.31658 5.90237 5.70711 6.29289L10 10.5858C10.781 11.3668 10.781 12.6332 10 13.4142L5.70711 17.7071C5.31658 18.0976 4.68342 18.0976 4.29289 17.7071C3.90237 17.3166 3.90237 16.6834 4.29289 16.2929L8.58579 12L4.29289 7.70711C3.90237 7.31658 3.90237 6.68342 4.29289 6.29289ZM12 17C12 16.4477 12.4477 16 13 16H19C19.5523 16 20 16.4477 20 17C20 17.5523 19.5523 18 19 18H13C12.4477 18 12 17.5523 12 17Z"
-				fill="currentColor"
+				vectorEffect="non-scaling-stroke"
+				d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z"
 			/>
-		</svg>
+			<path vectorEffect="non-scaling-stroke" d="M17 15H14.5H12" />
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M7 10L7.2344 10.1953C8.51608 11.2634 9.15693 11.7974 9.15693 12.5C9.15693 13.2026 8.51608 13.7366 7.2344 14.8047L7 15"
+			/>
+		</StrokeIcon>
 	);
 }

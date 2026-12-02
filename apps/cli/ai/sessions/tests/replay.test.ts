@@ -41,6 +41,12 @@ describe( 'replaySessionHistory', () => {
 			toolProgress( 'Reading files…', '2026-06-01T00:00:01.000Z' ),
 			toolProgress( 'Running WP-CLI…', '2026-06-01T00:00:02.000Z' ),
 			{
+				type: 'custom',
+				customType: 'studio.user_prompt',
+				timestamp: '2026-06-01T00:00:02.500Z',
+				data: { source: 'steer', text: 'Use warmer colors' },
+			} as SessionEntry,
+			{
 				type: 'message',
 				timestamp: '2026-06-01T00:00:03.000Z',
 				message: {
@@ -60,6 +66,7 @@ describe( 'replaySessionHistory', () => {
 
 		expect( ui.setLoaderMessage ).not.toHaveBeenCalled();
 		expect( ui.addUserMessage ).toHaveBeenCalledWith( 'Create a landing page' );
+		expect( ui.addUserMessage ).toHaveBeenCalledWith( 'Use warmer colors' );
 		expect( ui.beginAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( ui.handleEvent ).toHaveBeenCalledTimes( 1 );
 		expect( ui.endAgentTurn ).toHaveBeenCalledTimes( 1 );

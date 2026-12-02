@@ -1,8 +1,8 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { clsx } from 'clsx';
-import { CheckIcon, SearchIcon } from 'lucide-react';
+
 import { useState } from 'react';
-import { ChevronDownIcon } from '../../icons';
+import { CheckIcon, ChevronDownIcon, SearchIcon } from '../../icons';
 import buttonStyles from '../button/style.module.css';
 import selectStyles from '../select/style.module.css';
 import surface from '../surface/style.module.css';
@@ -45,7 +45,6 @@ export function ComboboxTrigger( {
 	return (
 		<BaseCombobox.Trigger
 			data-slot="combobox-trigger"
-			data-size="default"
 			data-variant="outline"
 			className={ clsx( buttonStyles.button, selectStyles.trigger, className ) }
 			{ ...props }

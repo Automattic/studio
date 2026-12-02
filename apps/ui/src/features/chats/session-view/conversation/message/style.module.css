@@ -1,13 +1,28 @@
-.userTurn {
+.userTurn,
+.assistantTurn {
+	--message-body-width: min( 85cqw, 32rem );
+
 	container-type: inline-size;
+}
+
+.userTurn {
+	position: relative;
 	display: flex;
 	flex-direction: column;
+	align-items: flex-end;
+	row-gap: var( --chat-item-gap, var( --space-1 ) );
+}
+
+.userMessageRow {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var( --space-2 );
+	max-width: 100%;
 }
 
 .annotationAttachment {
-	align-self: flex-end;
 	max-width: min( 80%, 240px );
-	margin-top: var( --space-1 );
 }
 
 .annotationElementTag {
@@ -20,77 +35,95 @@
 	color: var( --muted-foreground );
 }
 
-.userTextRow,
-.assistantTurn {
-	display: flex;
-	align-items: center;
-	gap: var( --space-2 );
-}
-
-.userTextRow {
-	justify-content: flex-end;
-}
-
 .messageActions {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 0;
 	flex: none;
 	opacity: 0;
+	pointer-events: auto;
 }
 
-.userTextRow .messageActions {
-	order: -1;
+.userMessageRow > .messageActions {
+	width: fit-content;
+	align-self: center;
+	flex-direction: row-reverse;
 }
 
-:is( .userTextRow, .assistantTurn ):is( :hover, :focus-within ) .messageActions {
+.assistantTurn[data-actions-visible] > .messageActions,
+.userTurn:is( :hover, :focus-within ) .messageActions,
+.assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
+	pointer-events: auto;
 }
 
 @media ( hover: none ) {
 	.messageActions {
 		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
+@media ( hover: hover ) and ( pointer: fine ) {
+	.assistantTurn > .messageActions {
+		position: absolute;
+		inset-block-start: 100%;
+		inset-inline-start: 0;
+		z-index: 1;
+		padding-block-start: 0;
+	}
+
+	[data-speaker='assistant']:has( + [data-speaker='marker'] )
+		.assistantTurn[data-actions-visible]
+		> .messageActions {
+		position: static;
 	}
 }
 
 .userText,
-.assistantBubble {
+.assistantText {
 	--text-sm--line-height: calc( var( --text-sm ) * var( --leading-relaxed ) );
 
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-2 );
 	min-width: 0;
-	max-width: min( 85%, 32rem );
-	padding: var( --space-2_5 ) var( --space-3_5 );
-	border: none;
+	max-width: 100%;
+	padding-block: var( --space-2 );
 	line-height: var( --text-sm--line-height );
-	overflow: hidden;
 	overflow-wrap: break-word;
 }
 
 .userText {
-	composes: surface from '../bubble.module.css';
-	background-color: var( --primary );
-	color: var( --primary-foreground );
-}
-
-.userText:has( .userImageAttachment ) {
-	padding-inline: var( --space-2_5 );
+	composes: shape from '../bubble.module.css';
+	max-width: var( --message-body-width );
+	padding-inline: var( --space-3 );
+	border: none;
+	--muted: inherit;
+	--surface: var( --muted );
+	background-color: var( --surface );
+	color: var( --foreground );
 }
 
 .userTextBody {
 	white-space: pre-wrap;
 }
 
-.assistantBubble {
-	composes: surface from '../bubble.module.css';
+.assistantText {
+	padding-block: var( --space-1 );
 	width: fit-content;
-	background-color: var( --surface-2 );
+	max-width: calc( 100% - var( --space-6 ) );
+	color: var( --foreground );
 }
 
 .userAttachments {
+	min-width: 0;
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
 	align-items: flex-end;
-	gap: var( --space-2 );
+	gap: var( --chat-item-gap, var( --space-1 ) );
+	max-width: var( --message-body-width );
 }
 
 .userImageAttachment {
@@ -109,37 +142,54 @@
 }
 
 .userAttachment {
-	display: inline-flex;
-	align-items: center;
-	gap: var( --space-1_5 );
-	min-width: 0;
-	max-width: 256px;
-	padding: 0 var( --space-1_5 );
-	border: 1px solid var( --border );
-	border-radius: var( --radius-md );
-	font-weight: var( --font-weight-medium );
-}
-
-.userAttachmentPreview {
-	position: relative;
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 20px;
-	height: 20px;
-	overflow: hidden;
-	/* eslint-disable-next-line studio/use-theme-tokens -- the preview's fixed 4px corner, which doesn't scale with --radius. */
-	border-radius: 4px;
-	background-color: var( --background );
-	color: var( --muted-foreground );
-}
-
-.userAttachmentPreview svg {
-	width: 12px;
-	height: 12px;
+	max-width: min( 100%, 80cqw, 240px );
 }
 
 .userAttachmentName {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
+}
+
+.assistantTurn {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0;
+}
+
+.replyExcerpt {
+	padding-inline: var( --space-2 );
+	max-width: var( --message-body-width );
+	color: var( --muted-foreground );
+	font-weight: var( --font-weight-normal );
+}
+
+.replyExcerptText {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.userTurn[data-highlighted] .userText,
+.userTurn[data-highlighted]:not( :has( .userText ) ),
+.assistantTurn[data-highlighted]:not( :has( > .assistantText ) ),
+.assistantTurn[data-highlighted] > .assistantText {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-0_5 );
+}
+
+.userTurn[data-highlighted]:has( .userText ),
+.assistantTurn[data-highlighted]:has( > .assistantText ) {
+	outline: none;
+}
+
+:is( .userTurn, .assistantTurn )[data-highlighted] {
+	border-radius: var( --radius-md );
+}
+
+.userMessageRow > .messageActions .replyIcon,
+.assistantTurn:dir( rtl ) > .messageActions .replyIcon {
+	scale: -1 1;
+}
+.userMessageRow:dir( rtl ) > .messageActions .replyIcon {
+	scale: 1 1;
 }

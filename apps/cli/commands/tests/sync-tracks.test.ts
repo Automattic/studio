@@ -10,7 +10,7 @@ import { pickSyncSite } from 'cli/lib/sync-site-picker';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import { runCommand as runPull } from '../pull';
-import { runCommand as runBackupPull } from '../pull-legacy';
+import { runCommand as runBackupPull } from '../pull-archive';
 import { runCommand as runPush } from '../push';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { SyncSite } from '@studio/common/types/sync';
@@ -110,6 +110,7 @@ describe( 'CLI: studio pull Tracks events', () => {
 				success: false,
 				sync_type: 'pressable',
 				site_kind: 'site',
+				pull_engine: 'reprint',
 				failure_reason: 'remote_backup',
 				time_ms: expect.any( Number ),
 				// Proves `getTracksOrigin()` was spread in.
@@ -152,6 +153,7 @@ describe( 'CLI: studio pull Tracks events (Jetpack Backup engine)', () => {
 			expect.objectContaining( {
 				success: false,
 				sync_type: 'pressable',
+				pull_engine: 'backup',
 				failure_reason: 'remote_backup',
 				time_ms: expect.any( Number ),
 				// Proves `getTracksOrigin()` was spread in.

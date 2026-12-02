@@ -19,10 +19,9 @@ import { useSettingCommands } from '@/features/commands/use-setting-commands';
 import { useOpenWhatsNew } from '@/features/onboarding';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
-import type { PaletteCommand } from '@/features/commands/studio-commands';
 
 // The commands available everywhere: sites, chats, settings and the app's own.
-export function useAppCommands(): PaletteCommand[] {
+export function useAppCommands() {
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const openAddSite = useOpenAddSite();
@@ -47,9 +46,10 @@ export function useAppCommands(): PaletteCommand[] {
 	const openWhatsNew = useOpenWhatsNew();
 	const openFeedback = useOpenFeedback();
 
-	return getAppCommands( {
+	const chats = getPaletteChats( sessions, sites );
+	const commands = getAppCommands( {
 		sites,
-		chats: getPaletteChats( sessions, sites ),
+		chats,
 		colorScheme,
 		sidebarOpen,
 		settingCommands,
@@ -75,4 +75,5 @@ export function useAppCommands(): PaletteCommand[] {
 		openFeedback,
 		collapseAll,
 	} );
+	return { commands, chats };
 }

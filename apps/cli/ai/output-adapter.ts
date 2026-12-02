@@ -8,6 +8,7 @@ import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
+import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
 
 export interface AiOutputAdapter {
 	currentProvider: ProviderId;
@@ -15,6 +16,7 @@ export interface AiOutputAdapter {
 	activeSite: SiteInfo | null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null;
 	onInterrupt: ( () => void ) | null;
+	onSteer?: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null;
 
 	start(): void;
 	stop(): void;
@@ -47,6 +49,8 @@ export class JsonAdapter implements AiOutputAdapter {
 	activeSite: SiteInfo | null = null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null = null;
 	onInterrupt: ( () => void ) | null = null;
+	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
+		null;
 	onBeforeExit: ( () => Promise< void > ) | null = null;
 	permissionResponse: Record< string, string > | null = null;
 
@@ -61,6 +65,28 @@ export class JsonAdapter implements AiOutputAdapter {
 			return;
 		}
 		this.ipcMessageListener = ( message ) => {
+			if (
+				message &&
+				typeof message === 'object' &&
+				'type' in message &&
+				message.type === 'steer'
+			) {
+				const { id, payload } = message as { id?: string; payload?: StudioAiSessionInputPayload };
+				if ( typeof id === 'string' && typeof payload?.prompt === 'string' ) {
+					void ( this.onSteer?.( id, payload ) ?? Promise.resolve( false ) )
+						.catch( () => false )
+						.then( ( delivered ) => {
+							if ( ! delivered )
+								emitEvent( {
+									type: 'steer.result',
+									timestamp: new Date().toISOString(),
+									id,
+									delivered: false,
+								} );
+						} );
+				}
+				return;
+			}
 			if (
 				message &&
 				typeof message === 'object' &&

@@ -32,7 +32,7 @@ export function BlueprintErrorDialog( { error, onDismiss }: BlueprintErrorDialog
 					<DialogDescription className={ styles.message }>{ error }</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Close' ) }</DialogClose>
+					<DialogClose render={ <Button /> }>{ __( 'Close' ) }</DialogClose>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

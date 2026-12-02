@@ -29,8 +29,8 @@ const PANEL_MIN_CONTENT_WIDTH = 360;
 export const PANEL_SPLIT_MIN_WIDTH = PANEL_MIN_WIDTH + PANEL_MIN_CONTENT_WIDTH;
 
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
-	defaultWidth: 256,
-	minWidth: 256,
+	defaultWidth: 240,
+	minWidth: 200,
 	maxWidthRatio: 0.25,
 };
 
@@ -57,7 +57,7 @@ export function getViewportWidth(): number {
 export function getStoredResizablePanelWidth(
 	storageKey: string,
 	config: ResizablePanelConfig,
-	viewportWidth: number
+	viewportWidth = Number.POSITIVE_INFINITY
 ): number {
 	try {
 		const storedWidth = window.localStorage.getItem( storageKey );

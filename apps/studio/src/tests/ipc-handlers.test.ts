@@ -1,13 +1,20 @@
 /**
  * @vitest-environment node
  */
-import { IpcMainInvokeEvent, dialog, shell } from 'electron';
+import { BrowserWindow, IpcMainInvokeEvent, dialog, shell } from 'electron';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { getProviderServices } from '@studio/providers/services';
 import { vol } from 'memfs';
 import { vi } from 'vitest';
-import { listAccountSites, getFileSize, openURL, showOpenFolderDialog } from 'src/ipc-handlers';
+import {
+	listAccountSites,
+	getFileSize,
+	openURL,
+	setTrafficLightState,
+	showOpenFolderDialog,
+} from 'src/ipc-handlers';
 
 vi.mock( 'fs' );
 vi.mock( 'fs/promises', async () => {
@@ -15,6 +22,7 @@ vi.mock( 'fs/promises', async () => {
 	return { default: fs.promises };
 } );
 vi.mock( '@studio/common/sites/site-path' );
+vi.mock( '@studio/common/lib/sync/reprint-pull', () => ( { isReprintPullEnabled: vi.fn() } ) );
 vi.mock( '@studio/common/lib/provider-config', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/provider-config') >() ),
 	readProviderConfig: vi.fn(),
@@ -36,15 +44,13 @@ const mockIpcMainInvokeEvent = {
 } as unknown as IpcMainInvokeEvent;
 
 describe( 'listAccountSites', () => {
-	afterEach( () => vi.unstubAllEnvs() );
-
 	it.each( [
-		{ flag: undefined, planRequired: true },
-		{ flag: '1', planRequired: false },
+		{ reprint: false, planRequired: true },
+		{ reprint: true, planRequired: false },
 	] )(
-		'requires a plan: $planRequired with Reprint flag $flag',
-		async ( { flag, planRequired } ) => {
-			vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', flag );
+		'requires a plan: $planRequired when Reprint pulls: $reprint',
+		async ( { reprint, planRequired } ) => {
+			vi.mocked( isReprintPullEnabled ).mockReturnValue( reprint );
 			vi.mocked( readProviderConfig ).mockResolvedValue( { token: 'test-token' } );
 			const { list } = getProviderServices( 'wpcom' ).sites!;
 			vi.mocked( list ).mockResolvedValue( [] );
@@ -54,6 +60,39 @@ describe( 'listAccountSites', () => {
 			expect( list ).toHaveBeenCalledWith( { token: 'test-token' }, { planRequired } );
 		}
 	);
+} );
+
+describe.runIf( process.platform === 'darwin' )( 'setTrafficLightState', () => {
+	it( 'follows the flyout at the current zoom and restores the docked position', () => {
+		const win = {
+			isFullScreen: () => false,
+			setWindowButtonPosition: vi.fn(),
+			setWindowButtonVisibility: vi.fn(),
+		};
+		const event = { sender: { getZoomFactor: () => 1.5 } } as IpcMainInvokeEvent;
+		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
+			win as unknown as BrowserWindow
+		);
+		setTrafficLightState( event, true, { x: -24, y: 6 } );
+		expect( win.setWindowButtonPosition ).toHaveBeenLastCalledWith( { x: -16, y: 29 } );
+		expect( win.setWindowButtonVisibility ).toHaveBeenLastCalledWith( true );
+		expect( win.setWindowButtonVisibility ).toHaveBeenCalledBefore( win.setWindowButtonPosition );
+
+		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
+			win as unknown as BrowserWindow
+		);
+		setTrafficLightState( event, true );
+		expect( win.setWindowButtonPosition ).toHaveBeenLastCalledWith( { x: 20, y: 29 } );
+	} );
+
+	it( 'keeps the buttons hidden if fullscreen changes before the renderer responds', () => {
+		const win = { isFullScreen: () => true, setWindowButtonVisibility: vi.fn() };
+		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
+			win as unknown as BrowserWindow
+		);
+		setTrafficLightState( mockIpcMainInvokeEvent, true );
+		expect( win.setWindowButtonVisibility ).toHaveBeenCalledExactlyOnceWith( false );
+	} );
 } );
 
 describe( 'getFileSize', () => {

@@ -14,14 +14,20 @@
 	"%1$s screenshot %2$d": [
 		"%1$s 屏幕截图 %2$d"
 	],
+	"%1$s · %2$s context": [
+		"%1$s · %2$s 上下文"
+	],
 	"%d B": [
 		"%d B"
 	],
-	"%d annotation ready to send": [
-		"%d 条批注可以发送"
-	],
 	"%d image": [
 		"%d 张图片"
+	],
+	"%d model": [
+		"%d 个模型"
+	],
+	"%s (optional):": [
+		"%s（可选）："
 	],
 	"%s KB": [
 		"%s KB"
@@ -29,23 +35,53 @@
 	"%s connection": [
 		"%s 连接"
 	],
-	"%s is no longer installed. Choose another browser in Settings.": [
-		"%s 已不再安装。请在“设置”中选择其他浏览器。"
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s 未接受您的 SSH 密钥。Studio 采用无提示连接：`ssh %s` 必须能够在终端中免密码运行，且受密码保护的密钥需已加载到 ssh-agent 中。"
 	],
-	"%s isn’t installed on this computer.": [
-		"此计算机上未安装 %s。"
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"%s 的更新耗时超出预期，但更新可能仍在运行。请先检查实时站点，然后再重新推送。"
 	],
-	"%s preview is ready": [
-		"%s 的预览已准备就绪"
+	"%s sites can’t be pulled.": [
+		"无法拉取 %s 站点。"
+	],
+	"%s · Live site": [
+		"%s · 实时站点"
+	],
+	"%s · Local changes": [
+		"%s · 本地更改"
 	],
 	"(No subject)": [
 		"（无主题）"
 	],
+	"30 GB of storage": [
+		"30 GB 存储空间"
+	],
+	"6 GB of storage": [
+		"6 GB 存储空间"
+	],
+	"A WordPress site on your own server.": [
+		"您自己服务器上的 WordPress 站点。"
+	],
 	"A code editor with a built-in AI agent.": [
 		"内置 AI 智能体的代码编辑器。"
 	],
-	"AI apps": [
-		"AI 应用"
+	"A host from your SSH config.": [
+		"来自您的 SSH 配置的主机。"
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"私钥路径。留空则使用您的 SSH 代理或配置。"
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"技能是站点文件夹中 .agents/skills 下包含 SKILL.md 文件的文件夹。当请求与其描述匹配时，智能体就会加载该技能。"
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"技能是 ~/.studio/skills 中包含 SKILL.md 文件的文件夹。当请求与其描述匹配时，智能体就会加载该技能。"
+	],
+	"A skill named “%s” already exists.": [
+		"名为“%s”的技能已存在。"
+	],
+	"A static copy of your pages.": [
+		"您页面的静态副本。"
 	],
 	"API key": [
 		"API 密钥"
@@ -53,35 +89,44 @@
 	"API key is required": [
 		"需要 API 密钥"
 	],
+	"Access unknown": [
+		"访问权限未知"
+	],
 	"Activate plugin": [
 		"激活插件"
 	],
-	"Add annotation to batch": [
-		"将批注添加到批次"
+	"Add SSH host": [
+		"添加 SSH 主机"
 	],
-	"Add or delete this annotation before starting another.": [
-		"请先添加或删除此批注，然后再开始新的批注。"
+	"Add SSH host…": [
+		"添加 SSH 主机…"
 	],
-	"Admin bar hidden by default.": [
-		"已默认隐藏管理工具栏。"
+	"Add a description so agents know when to use it.": [
+		"添加描述，以便智能体知道何时使用它。"
 	],
-	"Admin bar shown by default.": [
-		"已默认显示管理工具栏。"
+	"Add a domain": [
+		"添加域名"
 	],
-	"Agent apps": [
-		"智能体应用"
+	"Add skill": [
+		"添加技能"
+	],
+	"Address is required": [
+		"地址为必填项"
+	],
+	"Address to listen on": [
+		"监听地址"
 	],
 	"Agents": [
 		"智能体"
 	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"登录时，请允许 WordPress Studio 使用您的 ChatGPT 套餐。"
+	"Agents read this only when the instructions point to it.": [
+		"仅当说明指向此文件时，智能体才会读取它。"
 	],
-	"An error occurred while updating the WordPress Studio CLI. Please try again.": [
-		"更新 WordPress Studio CLI 时发生错误。请重试。"
+	"All models": [
+		"所有模型"
 	],
-	"Annotation is available for design systems created by Studio Code.": [
-		"批注功能适用于由 Studio Code 创建的设计系统。"
+	"All sites": [
+		"所有站点"
 	],
 	"Annotation tools": [
 		"批注工具"
@@ -89,14 +134,17 @@
 	"Anonymous usage statistics enabled.": [
 		"匿名使用统计数据已启用。"
 	],
+	"Another operation is in progress.": [
+		"另一项操作正在进行中。"
+	],
+	"Answers right away, fastest": [
+		"立即回答，速度最快"
+	],
 	"Anthropic API key": [
 		"Anthropic API 密钥"
 	],
-	"Anthropic rejected this API key. Check the key and try again.": [
-		"Anthropic 拒绝了此 API 密钥。请检查密钥后重试。"
-	],
-	"Anthropic rejected this token. Run claude setup-token again.": [
-		"Anthropic 拒绝了此令牌。请重新运行 claude setup-token。"
+	"Anyone can view your site": [
+		"任何人都可以查看您的站点"
 	],
 	"Appearance reset.": [
 		"外观已重置。"
@@ -110,41 +158,29 @@
 	"At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
 		"至少需要提供一个选项（--name、--domain、--https、--php、--wp、--file-access、--xdebug、--php-workers、--admin-username、--admin-password、--admin-email、--debug-log、--debug-display、--script-debug、--environment-type）。"
 	],
+	"Attachment": [
+		"附件"
+	],
 	"Audit SEO": [
 		"审计 SEO"
 	],
 	"Audit performance": [
 		"审计性能"
 	],
-	"Automatic sidebar collapsing disabled.": [
-		"边栏自动折叠已禁用。"
-	],
-	"Automatic sidebar collapsing enabled.": [
-		"边栏自动折叠已启用。"
-	],
-	"Automatic site start on prompt disabled.": [
-		"发送提示时自动启动站点已禁用。"
-	],
-	"Automatic site start on prompt enabled.": [
-		"发送提示时自动启动站点已启用。"
-	],
 	"Back to email list": [
 		"返回电子邮件列表"
+	],
+	"Back to skills": [
+		"返回技能列表"
 	],
 	"Backup timed out — no progress detected": [
 		"备份超时 — 未检测到进度"
 	],
-	"Backups": [
-		"备份"
+	"Billed monthly": [
+		"按月计费"
 	],
-	"Batch notes": [
-		"批量批注"
-	],
-	"Batch notes disabled.": [
-		"批量批注已禁用。"
-	],
-	"Batch notes enabled.": [
-		"批量批注已启用。"
+	"Billing period": [
+		"计费周期"
 	],
 	"Blueprint file…": [
 		"蓝图文件…"
@@ -158,6 +194,21 @@
 	"Blueprints, backups, and WordPress exports": [
 		"蓝图、备份和 WordPress 导出文件"
 	],
+	"Branch from a completed turn": [
+		"从已完成的轮次创建分支"
+	],
+	"Branch in new chat": [
+		"在新聊天中分支"
+	],
+	"Branched conversation · using the same site": [
+		"分支对话 · 使用同一站点"
+	],
+	"Branched from": [
+		"分支自"
+	],
+	"Branched from chat %s": [
+		"已从聊天 %s 分支"
+	],
 	"Browse Blueprints": [
 		"浏览蓝图"
 	],
@@ -170,17 +221,17 @@
 	"Browsing data cleared": [
 		"浏览数据已清除"
 	],
+	"Can’t see screenshots": [
+		"无法查看屏幕截图"
+	],
 	"Cc": [
 		"抄送"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"更改已推送，但站点无法上线。请检查您的套餐和权限，然后再次发布以重试上线。"
+	"Change defaults…": [
+		"更改默认设置…"
 	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"更改已推送，但站点无法上线。请再次发布以重试上线。"
-	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"更改已推送，但站点无法上线。请验证您的电子邮件地址，然后再次发布以重试上线。"
+	"Changes published": [
+		"更改已发布"
 	],
 	"Changes to %s": [
 		"对 %s 的更改"
@@ -188,32 +239,47 @@
 	"ChatGPT plan": [
 		"ChatGPT 套餐"
 	],
-	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"ChatGPT 套餐用量暂时不可用。请稍后重试。"
-	],
 	"ChatGPT sent back an incomplete sign-in.": [
 		"ChatGPT 返回的登录信息不完整。"
-	],
-	"ChatGPT sign-in could not be completed. Try again.": [
-		"无法完成 ChatGPT 登录。请重试。"
 	],
 	"Check your internet connection and try again.": [
 		"请检查您的互联网连接，然后重试。"
 	],
+	"Checking access…": [
+		"正在检查访问权限…"
+	],
 	"Checking for updates…": [
 		"正在检查更新…"
 	],
-	"Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.": [
-		"选择 WordPress 站点文件夹、蓝图 JSON 文件或 ZIP 包。"
+	"Checking the host": [
+		"正在检查主机"
+	],
+	"Checking…": [
+		"正在检查…"
+	],
+	"Choose a host": [
+		"选择主机"
+	],
+	"Choose a plan to make it live: %s": [
+		"选择一个套餐以使其上线：%s"
+	],
+	"Choose a site": [
+		"选择站点"
 	],
 	"Choose a site source": [
 		"选择站点来源"
 	],
-	"Choose a topic": [
-		"选择主题"
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"使用 `--remote-site %s:<site>` 选择一个站点。"
 	],
 	"Choose color": [
 		"选择颜色"
+	],
+	"Choose specific files": [
+		"选择特定文件"
+	],
+	"Choose your plan.": [
+		"选择您的套餐。"
 	],
 	"Claude subscription": [
 		"Claude 订阅"
@@ -224,29 +290,20 @@
 	"Clear browsing data": [
 		"清除浏览数据"
 	],
-	"Click anything on the page to leave a note": [
-		"点击页面上的任意内容即可留下批注"
+	"Clear reply": [
+		"清除回复"
 	],
 	"Close %s": [
 		"关闭 %s"
 	],
-	"Close all tabs": [
-		"关闭所有标签页"
-	],
-	"Close other tabs": [
-		"关闭其他标签页"
-	],
-	"Close tab": [
-		"关闭标签页"
-	],
-	"Close tabs to the right": [
-		"关闭右侧标签页"
-	],
-	"Collect annotations and send them together instead of one at a time.": [
-		"收集批注并一起发送，而不是逐条发送。"
+	"Close other tab": [
+		"关闭其他选项卡"
 	],
 	"Color picker": [
 		"颜色选择器"
+	],
+	"Command:": [
+		"命令："
 	],
 	"Connect %s first.": [
 		"请先连接 %s。"
@@ -257,29 +314,29 @@
 	"Connect AI providers": [
 		"连接 AI 提供程序"
 	],
-	"Connect Spacefast to publish sites.": [
-		"连接 Spacefast 以发布站点。"
-	],
 	"Connect a provider": [
 		"连接提供程序"
 	],
-	"Connect to Spacefast": [
-		"连接到 Spacefast"
+	"Connect a site": [
+		"连接站点"
 	],
-	"Connect to an existing WordPress": [
-		"连接到现有的 WordPress"
-	],
-	"Connect your WordPress": [
-		"连接您的 WordPress"
+	"Connect to an existing site": [
+		"连接到现有站点"
 	],
 	"Connected %s.": [
 		"已连接 %s。"
 	],
+	"Connecting": [
+		"正在连接"
+	],
 	"Connecting to WordPress.com": [
 		"正在连接到 WordPress.com"
 	],
-	"Continue with GitHub": [
-		"使用 GitHub 继续"
+	"Connecting to the %s site…": [
+		"正在连接到 %s 站点…"
+	],
+	"Continue to checkout": [
+		"继续结账"
 	],
 	"Copy links": [
 		"复制链接"
@@ -287,29 +344,32 @@
 	"Could not clear browsing data": [
 		"无法清除浏览数据"
 	],
-	"Could not delete the old preview site. It will expire on its own.": [
-		"无法删除旧的预览站点。它将自动到期。"
+	"Could not connect to %1$s over SSH: %2$s": [
+		"无法通过 SSH 连接到 %1$s：%2$s"
 	],
-	"Could not migrate your sites": [
-		"无法迁移您的站点"
+	"Could not connect to WordPress.com": [
+		"无法连接到 WordPress.com"
+	],
+	"Could not connect to the %s site": [
+		"无法连接到 %s 站点"
+	],
+	"Could not load %s sites.": [
+		"无法加载 %s 站点。"
+	],
+	"Could not open %s": [
+		"无法打开 %s"
 	],
 	"Could not open DevTools": [
 		"无法打开开发者工具"
 	],
-	"Could not open Spacefast": [
-		"无法打开 Spacefast"
+	"Could not read the WordPress site in %s.": [
+		"无法读取 %s 中的 WordPress 站点。"
 	],
-	"Could not reach Anthropic to verify the credential.": [
-		"无法连接 Anthropic 以验证凭据。"
+	"Could not read your settings": [
+		"无法读取您的设置"
 	],
-	"Could not reset appearance. Please try again.": [
-		"无法重置外观。请重试。"
-	],
-	"Could not reset interface. Please try again.": [
-		"无法重置界面。请重试。"
-	],
-	"Could not reset tips. Please try again.": [
-		"无法重置提示。请重试。"
+	"Could not search chats.": [
+		"无法搜索聊天。"
 	],
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"无法在 wp-config.php 中将 $table_prefix 设置为“%s”。"
@@ -317,44 +377,47 @@
 	"Could not take screenshot": [
 		"无法截取屏幕截图"
 	],
-	"Could not update settings. Please try again.": [
-		"无法更新设置。请重试。"
-	],
-	"Could not update the admin bar setting. Please try again.": [
-		"无法更新管理工具栏设置。请重试。"
-	],
-	"Could not verify the credential with Anthropic.": [
-		"无法通过 Anthropic 验证凭据。"
-	],
 	"Couldn't load providers.": [
 		"无法加载提供程序。"
 	],
-	"Couldn’t sign in to WordPress.com": [
-		"无法登录 WordPress.com"
+	"Couldn’t change how much the model thinks": [
+		"无法更改模型的思考程度"
 	],
-	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
-		"在 [Google AI Studio](https://aistudio.google.com/apikey) 中创建密钥，然后粘贴到下方。"
+	"Couldn’t load publishing accounts": [
+		"无法加载发布账户"
 	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"在 [Meta Model API 仪表盘](https://dev.meta.ai)的 API keys 标签页中创建密钥，然后粘贴到下方。"
+	"Couldn’t load your %s sites": [
+		"无法加载您的 %s 站点"
 	],
-	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
-		"在 [Claude Console](https://platform.claude.com/settings/keys) 中创建密钥，然后粘贴到下方。"
+	"Couldn’t load your %s sites.": [
+		"无法加载您的 %s 站点。"
 	],
-	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
-		"在 [OpenAI Platform](https://platform.openai.com/api-keys) 中创建密钥，然后粘贴到下方。"
+	"Couldn’t load your previews.": [
+		"无法加载您的预览。"
 	],
-	"Create a new WordPress": [
-		"新建 WordPress"
+	"Create in chat instead": [
+		"改为在聊天中创建"
 	],
-	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
-		"请创建账户或登录，以连接您的 WordPress.com 或 Pressable 站点。"
-	],
-	"Create another preview": [
-		"创建另一个预览"
+	"Create skill": [
+		"创建技能"
 	],
 	"Create user": [
 		"创建用户"
+	],
+	"Creating preview": [
+		"正在创建预览"
+	],
+	"Creating preview link…": [
+		"正在创建预览链接…"
+	],
+	"Custom selection": [
+		"自定义选择"
+	],
+	"Database only": [
+		"仅数据库"
+	],
+	"Default": [
+		"默认"
 	],
 	"Default AI provider": [
 		"默认 AI 提供程序"
@@ -365,8 +428,11 @@
 	"Default code editor": [
 		"默认代码编辑器"
 	],
-	"Default terminal app": [
-		"默认终端应用"
+	"Default image provider": [
+		"默认图片提供程序"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"自动"
 	],
 	"Delete annotation: %s": [
 		"删除批注：%s"
@@ -374,14 +440,23 @@
 	"Delete plugin": [
 		"删除插件"
 	],
+	"Delete skill": [
+		"删除技能"
+	],
 	"Delete theme": [
 		"删除主题"
 	],
 	"Delete user": [
 		"删除用户"
 	],
-	"Describe the change": [
-		"描述更改内容"
+	"Delete “%1$s” from %2$s?": [
+		"要从 %2$s 中删除“%1$s”吗？"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"要从所有站点以及您的其他智能体使用的 ~/.agents/skills 中删除“%s”吗？"
+	],
+	"Delete “%s” from all sites?": [
+		"要从所有站点中删除“%s”吗？"
 	],
 	"Describe what you’d like to build or change (optional)…": [
 		"描述您想要构建或更改的内容（可选）…"
@@ -389,38 +464,23 @@
 	"Design system could not load.": [
 		"无法加载设计系统。"
 	],
-	"Design systems are available for block themes.": [
-		"设计系统适用于区块主题。"
-	],
-	"Disable automatic sidebar collapsing": [
-		"禁用边栏自动折叠"
-	],
-	"Disable automatic site start on prompt": [
-		"禁用发送提示时自动启动站点"
-	],
-	"Disable batch notes": [
-		"禁用批量批注"
-	],
 	"Discard changes?": [
 		"放弃更改？"
 	],
-	"Dismiss tip": [
-		"关闭提示"
+	"Disconnect site": [
+		"断开站点连接"
 	],
-	"Do more with WordPress": [
-		"使用 WordPress 实现更多功能"
+	"Disconnect site…": [
+		"断开站点连接…"
 	],
-	"Domains": [
-		"域名"
+	"Download WordPress Studio": [
+		"下载 WordPress Studio"
 	],
 	"Download update": [
 		"下载更新"
 	],
-	"Drop to add site": [
-		"拖放到此处以添加站点"
-	],
-	"Drop your file here": [
-		"将文件拖放到此处"
+	"Downloading site…": [
+		"正在下载站点…"
 	],
 	"Edit annotation: %s": [
 		"编辑批注：%s"
@@ -434,29 +494,38 @@
 	"Enable anonymous usage statistics": [
 		"启用匿名使用统计数据"
 	],
-	"Enable automatic sidebar collapsing": [
-		"启用边栏自动折叠"
+	"Enter a host from your SSH config, or user@server.": [
+		"输入来自您 SSH 配置的主机，或 user@server。"
 	],
-	"Enable automatic site start on prompt": [
-		"启用发送提示时自动启动站点"
+	"Enter a port number.": [
+		"请输入端口号。"
 	],
-	"Enable batch notes": [
-		"启用批量批注"
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"输入运行 PHP 的命令，例如 php 或 /opt/plesk/php/8.3/bin/php。"
 	],
-	"Enter a token from claude setup-token, not an API key.": [
-		"请输入 claude setup-token 生成的令牌，而不是 API 密钥。"
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"输入 WordPress 所在的文件夹，例如 /var/www/html。"
+	],
+	"Enter the path to a private key file.": [
+		"请输入私钥文件的路径。"
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"输入用户名和服务器，例如 deploy@example.com。"
 	],
 	"Esc": [
 		"Esc"
+	],
+	"Everyone": [
+		"所有人"
+	],
+	"Everything you need to build WordPress sites with Studio Code.": [
+		"使用 Studio Code 构建 WordPress 站点所需的一切。"
 	],
 	"Expand panel": [
 		"展开面板"
 	],
 	"Export site as static HTML files": [
 		"将站点导出为静态 HTML 文件"
-	],
-	"Failed after %s": [
-		"%s 后失败"
 	],
 	"Failed to back up the remote site": [
 		"备份远程站点失败"
@@ -467,8 +536,8 @@
 	"Failed to create the %s site": [
 		"创建 %s 站点失败"
 	],
-	"Failed to create the Space": [
-		"无法创建空间"
+	"Failed to download the site": [
+		"无法下载站点"
 	],
 	"Failed to export static site": [
 		"导出静态站点失败"
@@ -479,17 +548,14 @@
 	"Failed to find existing preview site in config": [
 		"未能在配置中找到现有的预览站点"
 	],
-	"Failed to load your Spacefast Spaces": [
-		"无法加载您的 Spacefast 空间"
-	],
-	"Failed to publish to Spacefast": [
-		"无法发布到 Spacefast"
+	"Failed to load your Spacefast teams": [
+		"无法加载您的 Spacefast 团队"
 	],
 	"Failed to save connected site": [
 		"保存已连接的站点失败"
 	],
-	"Feedback areas": [
-		"反馈领域"
+	"Failed to set up WordPress": [
+		"设置 WordPress 失败"
 	],
 	"Feedback sent": [
 		"反馈已发送"
@@ -497,17 +563,23 @@
 	"Feedback type": [
 		"反馈类型"
 	],
+	"Files": [
+		"文件"
+	],
+	"Files could not be loaded.": [
+		"无法加载文件。"
+	],
 	"File…": [
 		"文件…"
+	],
+	"Finish queued messages before branching.": [
+		"创建分支前请先完成队列中的消息。"
 	],
 	"Finish signing in to %s in your browser.": [
 		"请在浏览器中完成 %s 的登录。"
 	],
 	"First use": [
 		"首次使用"
-	],
-	"From many, one tool.\nFind strength in community\nfor a better web.": [
-		"众人成一器，\n社区聚力量，\n共建好网络。"
 	],
 	"Gemini API key": [
 		"Gemini API 密钥"
@@ -527,14 +599,17 @@
 	"GitHub sign-in was declined.": [
 		"GitHub 登录被拒绝。"
 	],
-	"Google rejected this API key. Check the key and try again.": [
-		"Google 拒绝了此 API 密钥。请检查密钥后重试。"
+	"Give the skill a name with letters or numbers.": [
+		"请为技能指定包含字母或数字的名称。"
 	],
-	"Hide admin bar": [
-		"隐藏管理工具栏"
+	"Grok sent back an incomplete sign-in.": [
+		"Grok 返回的登录信息不完整。"
 	],
-	"Hide admin bar by default": [
-		"默认隐藏管理工具栏"
+	"Grok sign-in was declined.": [
+		"Grok 登录被拒绝。"
+	],
+	"Hide chat": [
+		"隐藏聊天"
 	],
 	"Hide device toolbar": [
 		"隐藏设备工具栏"
@@ -542,20 +617,17 @@
 	"Hide panel": [
 		"隐藏面板"
 	],
-	"Hide recent chats": [
-		"隐藏最近的聊天"
-	],
-	"Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.": [
-		"默认在本地站点上隐藏 WordPress 管理工具栏。可在“浏览器选项”中为单个站点更改此设置。"
+	"High": [
+		"高"
 	],
 	"Hints": [
 		"提示"
 	],
-	"Hostname of the preview site": [
-		"预览站点的主机名"
-	],
 	"How to connect": [
 		"连接方式"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"当服务器上运行 PHP 的命令不是 php 时的指定方式。"
 	],
 	"Image annotation": [
 		"图片批注"
@@ -572,14 +644,8 @@
 	"Import site": [
 		"导入站点"
 	],
-	"Include this chat’s transcript": [
-		"附上此聊天的记录"
-	],
 	"Inspect design": [
 		"检查设计"
-	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"如果您还没有 [Claude Code](https://code.claude.com/docs/en/setup)，请先安装。"
 	],
 	"Install plugin": [
 		"安装插件"
@@ -596,8 +662,20 @@
 	"Interface theme": [
 		"界面主题"
 	],
-	"Liberate": [
-		"迁移站点"
+	"I’ve paid, continue": [
+		"我已付款，继续"
+	],
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"使用图库样板排版季节性画册文章。"
+	],
+	"Learn about %s": [
+		"了解 %s"
+	],
+	"Leave empty for 22.": [
+		"留空则默认使用 22。"
+	],
+	"Linked from ~/.agents/skills": [
+		"链接自 ~/.agents/skills"
 	],
 	"List connected remote sites": [
 		"列出已连接的远程站点"
@@ -629,11 +707,29 @@
 	"Loading file…": [
 		"正在加载文件…"
 	],
+	"Loading models…": [
+		"正在加载模型…"
+	],
+	"Local and preview changes": [
+		"本地和预览更改"
+	],
+	"Local changes": [
+		"本地更改"
+	],
 	"Log in or create account": [
 		"登录或创建账户"
 	],
-	"Log in to WordPress.com to sync sites.": [
-		"登录 WordPress.com 以同步站点。"
+	"Lookbook post": [
+		"画册文章"
+	],
+	"Low": [
+		"低"
+	],
+	"Make a preview site your live site": [
+		"将预览站点设为您的实时站点"
+	],
+	"Make it your live site: %s": [
+		"将其设为您的实时站点：%s"
 	],
 	"Manage AI credits": [
 		"管理 AI 积分"
@@ -644,11 +740,17 @@
 	"Manage content": [
 		"管理内容"
 	],
+	"Manage credits": [
+		"管理积分"
+	],
 	"Manage media": [
 		"管理媒体"
 	],
 	"Manage menus": [
 		"管理菜单"
+	],
+	"Manage on Spacefast": [
+		"在 Spacefast 上管理"
 	],
 	"Manage permalinks": [
 		"管理固定链接"
@@ -656,44 +758,41 @@
 	"Manage plugins": [
 		"管理插件"
 	],
-	"Manage sharing": [
-		"管理共享"
-	],
 	"Manage site options": [
 		"管理站点选项"
 	],
 	"Manage themes": [
 		"管理主题"
 	],
-	"Manage usage": [
-		"管理用量"
+	"Manage these access rules on Spacefast.": [
+		"请在 Spacefast 上管理这些访问规则。"
 	],
 	"Manage users": [
 		"管理用户"
 	],
+	"Manage visibility on Spacefast.": [
+		"请在 Spacefast 上管理可见性。"
+	],
 	"Meta API key": [
 		"Meta API 密钥"
 	],
-	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
-		"Meta 正在限制您 API 密钥的请求。请稍后重试，或在 dev.meta.ai 上查看您的限额。"
+	"More chat actions": [
+		"更多聊天操作"
 	],
-	"Meta rejected this API key. Check the key and try again.": [
-		"Meta 拒绝了此 API 密钥。请检查密钥后重试。"
-	],
-	"New WordPress Studio Site": [
-		"新建 WordPress Studio 站点"
+	"More matches found. Refine your search to see them.": [
+		"找到更多匹配项。请缩小搜索范围以查看。"
 	],
 	"New site \"%s\"": [
 		"新站点“%s”"
 	],
-	"New tab": [
-		"新建标签页"
+	"New skill": [
+		"新建技能"
 	],
-	"No design system is available for this theme.": [
-		"此主题没有可用的设计系统。"
+	"No completed turns to branch from yet.": [
+		"尚无可从中创建分支的已完成轮次。"
 	],
-	"No matching sites.": [
-		"没有匹配的站点。"
+	"No files are available to choose.": [
+		"没有可供选择的文件。"
 	],
 	"No provider is connected.": [
 		"未连接任何提供程序。"
@@ -704,6 +803,18 @@
 	"No recipient": [
 		"无收件人"
 	],
+	"No skills for all sites yet": [
+		"尚无适用于所有站点的技能"
+	],
+	"No skills found": [
+		"未找到技能"
+	],
+	"No skills found on this computer": [
+		"在此计算机上未找到技能"
+	],
+	"No skills on this site yet": [
+		"此站点上尚无技能"
+	],
 	"Open %s settings": [
 		"打开 %s 设置"
 	],
@@ -713,41 +824,86 @@
 	"Open Spacefast": [
 		"打开 Spacefast"
 	],
-	"Open a project page to annotate.": [
-		"打开项目页面以添加批注。"
-	],
-	"Open a site or Blueprint": [
-		"打开站点或蓝图"
-	],
 	"Open documentation": [
 		"打开文档"
 	],
 	"Open email log": [
 		"打开电子邮件日志"
 	],
+	"Open link in browser": [
+		"在浏览器中打开链接"
+	],
+	"Open link in new tab": [
+		"在新选项卡中打开链接"
+	],
 	"Open on GitHub": [
 		"在 GitHub 上打开"
+	],
+	"Open preview: %s": [
+		"打开预览：%s"
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"在浏览器中打开登录页面。确认代码一致后，批准此连接。"
 	],
 	"OpenAI API key": [
 		"OpenAI API 密钥"
 	],
-	"OpenAI rejected this API key. Check the key and try again.": [
-		"OpenAI 拒绝了此 API 密钥。请检查密钥后重试。"
+	"OpenRouter API key": [
+		"OpenRouter API 密钥"
+	],
+	"Opening %s": [
+		"正在打开 %s"
+	],
+	"Original chat": [
+		"原始聊天"
+	],
+	"Other files": [
+		"其他文件"
+	],
+	"PHP command": [
+		"PHP 命令"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"在 %s 上未找到 PHP。请安装 PHP，或在连接站点时设置运行 PHP 的命令。"
+	],
+	"Paid plan": [
+		"付费套餐"
 	],
 	"Parent folder": [
 		"父文件夹"
 	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"粘贴它输出的令牌。用量将计入您的 Claude 套餐。"
-	],
-	"Pending annotation": [
-		"待处理的批注"
-	],
 	"Performance audit": [
 		"性能审计"
 	],
+	"Pick at least one model OpenRouter offers.": [
+		"请至少选择一个 OpenRouter 提供的模型。"
+	],
+	"Pick at least one model your server offers.": [
+		"请至少选择一个您的服务器提供的模型。"
+	],
+	"Pick at least one model.": [
+		"请至少选择一个模型。"
+	],
 	"Pick design": [
 		"选择设计"
+	],
+	"Plan": [
+		"套餐"
+	],
+	"Plan ended": [
+		"套餐已结束"
+	],
+	"Port": [
+		"端口"
+	],
+	"Posts, pages, and settings": [
+		"文章、页面和设置"
+	],
+	"Powerful": [
+		"强大"
+	],
+	"Preparing sign-in…": [
+		"正在准备登录…"
 	],
 	"Present design options": [
 		"展示设计选项"
@@ -758,17 +914,14 @@
 	"Preview creation cancelled": [
 		"预览创建已取消"
 	],
+	"Preview creation is temporarily unavailable for your account.": [
+		"您的账户暂时无法创建预览。"
+	],
 	"Preview site not found": [
 		"未找到预览站点"
 	],
-	"Preview tabs": [
-		"预览标签页"
-	],
 	"Project tools": [
 		"项目工具"
-	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"将您站点的静态副本发布到 Spacefast 空间。表单、评论以及其他需要 WordPress 运行的功能在副本中将无法使用。"
 	],
 	"Publish a static copy of your sites to a Spacefast Space.": [
 		"将您站点的静态副本发布到 Spacefast 空间。"
@@ -776,17 +929,20 @@
 	"Publish new sites or update existing ones on WordPress.com or Pressable.": [
 		"在 WordPress.com 或 Pressable 上发布新站点或更新现有站点。"
 	],
+	"Publish options could not be loaded.": [
+		"无法加载发布选项。"
+	],
+	"Publish over SSH": [
+		"通过 SSH 发布"
+	],
+	"Publish to %s.": [
+		"发布到 %s。"
+	],
 	"Publish to Spacefast": [
 		"发布到 Spacefast"
 	],
-	"Publish your changes.": [
-		"发布您的更改。"
-	],
-	"Published sites": [
-		"已发布的站点"
-	],
-	"Published to": [
-		"已发布到"
+	"Publish to a site you already have.": [
+		"发布到您已有的站点。"
 	],
 	"Publishing cancelled": [
 		"发布已取消"
@@ -796,6 +952,9 @@
 	],
 	"Pull a WordPress.com or Pressable site to your local site": [
 		"将 WordPress.com 或 Pressable 站点拉取到您的本地站点"
+	],
+	"Pull from live site…": [
+		"从实时站点拉取…"
 	],
 	"Pull only the database (keeps the local files)": [
 		"仅拉取数据库（保留本地文件）"
@@ -809,6 +968,12 @@
 	"Push site": [
 		"推送站点"
 	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"向您通过 SSH 密钥访问且运行 PHP 的任何服务器上的 WordPress 站点推送或从中拉取。Studio 使用您现有的 SSH 设置，绝不存储密码。"
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"向您通过 SSH 访问的任何服务器上的 WordPress 站点推送或从中拉取。"
+	],
 	"Push your local site to a WordPress.com site, or publish it to Spacefast": [
 		"将您的本地站点推送到 WordPress.com 站点，或将其发布到 Spacefast"
 	],
@@ -818,17 +983,11 @@
 	"Read site title": [
 		"读取站点标题"
 	],
-	"Recent chats": [
-		"最近的聊天"
+	"Receipts": [
+		"收据"
 	],
-	"Recent chats hidden.": [
-		"已隐藏最近的聊天。"
-	],
-	"Recent chats shown.": [
-		"已显示最近的聊天。"
-	],
-	"Recent pages": [
-		"最近的页面"
+	"Recommended": [
+		"推荐"
 	],
 	"Refresh preview": [
 		"刷新预览"
@@ -839,17 +998,53 @@
 	"Remote environment: %s": [
 		"远程环境：%s"
 	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"远程站点 URL 或 ID，或使用 `<provider>[:<site>]` 指定其他提供商上的站点，例如使用 `spacefast` 将静态副本发布到 Spacefast，或使用 `ssh:<user@host:/path>` 指定通过 SSH 访问的服务器上的 WordPress 站点"
+	],
+	"Remove reply": [
+		"移除回复"
+	],
+	"Renew": [
+		"续订"
+	],
+	"Renew your plan": [
+		"续订您的套餐"
+	],
+	"Reopen sign-in page": [
+		"重新打开登录页面"
+	],
+	"Replace local site": [
+		"替换本地站点"
+	],
+	"Replace preview": [
+		"替换预览"
+	],
+	"Replace selected content": [
+		"替换所选内容"
+	],
 	"Replace the contents of a non-empty output directory": [
 		"替换非空输出目录中的内容"
+	],
+	"Reply": [
+		"回复"
+	],
+	"Reply to a message": [
+		"回复消息"
+	],
+	"Reply to an earlier message": [
+		"回复较早的消息"
+	],
+	"Replying to: %s": [
+		"回复：%s"
 	],
 	"Report an issue on GitHub": [
 		"在 GitHub 上报告问题"
 	],
-	"Request a feature or report a bug.": [
-		"请求新功能或报告错误。"
+	"Requires internet connection.": [
+		"需要连接互联网。"
 	],
-	"Reset tips": [
-		"重置提示"
+	"Reset to recommended": [
+		"重置为推荐设置"
 	],
 	"Resize panel": [
 		"调整面板大小"
@@ -862,9 +1057,6 @@
 	],
 	"Restart WordPress Studio to finish updating.": [
 		"请重新启动 WordPress Studio 以完成更新。"
-	],
-	"Restore the default interface theme, accent color, intensity, and contrast.": [
-		"恢复默认的界面主题、强调色、强度和对比度。"
 	],
 	"Rotate to landscape": [
 		"旋转为横向"
@@ -887,65 +1079,80 @@
 	"Run task": [
 		"运行任务"
 	],
-	"Run this in a terminal, then sign in with your Claude account:": [
-		"在终端中运行以下命令，然后使用您的 Claude 账户登录："
-	],
 	"SEO audit": [
 		"SEO 审计"
+	],
+	"SSH key": [
+		"SSH 密钥"
 	],
 	"Saturation and brightness": [
 		"饱和度和亮度"
 	],
-	"Save annotation (Enter)": [
-		"保存批注（Enter）"
+	"Saved in the folder of %s. It works on this site only.": [
+		"保存在 %s 的文件夹中。它仅在此站点上生效。"
 	],
-	"Select an email to read it.": [
-		"选择一封电子邮件进行阅读。"
+	"Saving the %s connection…": [
+		"正在保存 %s 连接…"
 	],
-	"Selected files, content, and settings in WordPress Studio will be overwritten. Your website stays unchanged.": [
-		"WordPress Studio 中的所选文件、内容和设置将被覆盖。您的网站将保持不变。"
+	"Say when agents should use the skill.": [
+		"说明智能体应在何时使用此技能。"
 	],
-	"Selected files, content, and settings on your website will be overwritten.": [
-		"您网站上的所选文件、内容和设置将被覆盖。"
+	"Search models": [
+		"搜索模型"
+	],
+	"Search skills": [
+		"搜索技能"
+	],
+	"Searching chats…": [
+		"正在搜索聊天…"
+	],
+	"Select at least one file or folder.": [
+		"请至少选择一个文件或文件夹。"
+	],
+	"Select the files and folders to publish.": [
+		"选择要发布的文件和文件夹。"
 	],
 	"Send %d annotation": [
 		"发送 %d 条批注"
 	],
-	"Share a temporary copy of your local site with anyone. A preview site expires if it goes about a week without an update.": [
-		"与任何人共享您本地站点的临时副本。预览站点如果约一周未更新，将会到期。"
+	"Server": [
+		"服务器"
 	],
-	"Share details (required)": [
-		"详细说明（必填）"
+	"Server address": [
+		"服务器地址"
 	],
-	"Show admin bar by default": [
-		"默认显示管理工具栏"
+	"Setting up WordPress…": [
+		"正在设置 WordPress…"
 	],
-	"Show chat beside the panel when starting a site.": [
-		"启动站点时在面板旁显示聊天。"
+	"Setting up your workspace…": [
+		"正在设置您的工作空间…"
+	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"设置未完成。已保留本地站点和 %s 连接"
+	],
+	"Share a preview or publish your site": [
+		"共享预览或发布您的站点"
+	],
+	"Share a temporary preview link.": [
+		"共享临时预览链接。"
 	],
 	"Show device toolbar": [
 		"显示设备工具栏"
 	],
-	"Show or hide the panel beside your chat.": [
-		"显示或隐藏聊天旁边的面板。"
+	"Show in site": [
+		"在站点中显示"
 	],
 	"Show panel": [
 		"显示面板"
 	],
-	"Show whether a preview site or its local site changed since they were synced": [
-		"显示预览站点或其本地站点自上次同步以来是否有更改"
-	],
 	"Sign in at %s": [
 		"请在 %s 登录"
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"使用 ChatGPT 登录，或使用 OpenAI API 密钥。"
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"在浏览器中登录 ChatGPT，然后返回 Studio。"
 	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"请使用拥有 Copilot 访问权限的 GitHub 账户登录。"
-	],
-	"Site annotation is not available in the browser yet": [
-		"浏览器中暂不支持站点批注"
+	"Sign in with OpenRouter": [
+		"使用 OpenRouter 登录"
 	],
 	"Site exported": [
 		"站点已导出"
@@ -956,14 +1163,32 @@
 	"Site sources": [
 		"站点来源"
 	],
-	"Sites could not be loaded. Check your internet connection and try again.": [
-		"无法加载站点。请检查您的互联网连接，然后重试。"
+	"Site start cancelled": [
+		"已取消启动站点"
 	],
-	"Sites will start with the panel expanded.": [
-		"站点启动时将展开面板。"
+	"Skill": [
+		"技能"
 	],
-	"Skills give AI agents guidance for WordPress development. Changes here apply to all existing sites and set the defaults for new sites.": [
-		"技能为 AI 智能体提供 WordPress 开发方面的指导。此处所做的更改将应用于所有现有站点，并作为新站点的默认设置。"
+	"Skills for all sites": [
+		"适用于所有站点的技能"
+	],
+	"Skills for this site": [
+		"此站点的技能"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"位于 ~/.agents/skills（您的其他智能体使用的文件夹）中的技能。开启其中一项即可将其添加到 Studio。"
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"保存在 %s 的文件夹中的技能。它们仅在此站点上生效。"
+	],
+	"Skills that work on every site.": [
+		"适用于每个站点的技能。"
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"适用于每个站点的技能。当请求与技能描述匹配，或您输入其命令时，智能体就会加载该技能。"
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"您的其他智能体保存在 ~/.agents/skills 中的技能会显示在此处。"
 	],
 	"Source is a temporary preview site.": [
 		"来源是一个临时预览站点。"
@@ -971,14 +1196,8 @@
 	"Spacefast sign-in was declined.": [
 		"Spacefast 登录被拒绝。"
 	],
-	"Split view": [
-		"分屏视图"
-	],
 	"Start building with free AI credits.": [
 		"使用免费 AI 积分开始构建。"
-	],
-	"Start here": [
-		"从这里开始"
 	],
 	"Start signing in again.": [
 		"请重新开始登录。"
@@ -992,6 +1211,12 @@
 	"Start signing in with GitHub again.": [
 		"请重新开始使用 GitHub 登录。"
 	],
+	"Start signing in with Grok again.": [
+		"请重新开始使用 Grok 登录。"
+	],
+	"Start signing in with OpenRouter again.": [
+		"请重新开始使用 OpenRouter 登录。"
+	],
 	"Start this site.": [
 		"启动此站点。"
 	],
@@ -1004,71 +1229,101 @@
 	"Stop annotating": [
 		"停止批注"
 	],
+	"Studio Cloud": [
+		"Studio Cloud"
+	],
+	"Studio already has a skill named “%s”.": [
+		"Studio 已有名为“%s”的技能。"
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio 暂不支持向多站点网络推送或从中拉取。"
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio 会检查该主机，然后将其保存到您的 SSH 配置中，这样在您的终端中也能使用。"
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio 不知道如何访问此站点。请重新连接。"
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio 已有名为“%s”的内置技能。请使用其他名称。"
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio 失去了对 %s 更新的跟踪，但更新可能仍在运行。请先检查实时站点，然后再重新推送。"
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio 需要 OpenSSH 客户端。请在“设置”→“系统”→“可选功能”中添加它，然后重试。"
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio 需要 ssh 命令。请安装 OpenSSH 客户端，然后重试。"
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio 会通过 SSH 以存档形式推送站点。"
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio 会使用 PHP 在服务器上运行 WP-CLI，但 %2$s 上没有 %1$s 命令。请在服务器上安装 PHP，或在连接站点时设置运行 PHP 的命令。"
+	],
 	"Sync is finishing": [
 		"同步即将完成"
 	],
 	"Taking screenshot…": [
 		"正在截取屏幕截图…"
 	],
-	"Taxonomist": [
-		"分类整理"
+	"Teach agents a task to do the same way each time.": [
+		"教导智能体每次以相同方式执行某项任务。"
 	],
 	"Team": [
 		"团队"
 	],
-	"Thanks for helping improve WordPress Studio. The reference ID for your feedback submission is <id>%s</id>.": [
-		"感谢您帮助改进 WordPress Studio。您提交的反馈的参考 ID 为 <id>%s</id>。"
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"%1$s 的 SSH 主机密钥已更改。如果服务器经过重新配置，请使用 `ssh-keygen -R '%1$s'` 移除旧密钥，然后重新连接该站点。"
 	],
-	"That file type is not supported. Choose a Blueprint, WordPress backup, or XML export file.": [
-		"不支持该文件类型。请选择蓝图、WordPress 备份或 XML 导出文件。"
+	"The SSH user and server.": [
+		"SSH 用户名和服务器。"
 	],
-	"The GitHub sign-in expired. Try again.": [
-		"GitHub 登录已过期。请重试。"
+	"The command on the server failed.": [
+		"服务器上的命令执行失败。"
 	],
-	"The Spacefast sign-in expired. Try again.": [
-		"Spacefast 登录已过期。请重试。"
+	"The description is too long.": [
+		"描述过长。"
 	],
-	"The first pull of a site has to include its files. Pull the whole site once, then pull only the database.": [
-		"首次拉取站点时必须包含其文件。请先完整拉取一次站点，之后再仅拉取数据库。"
+	"The folder with wp-config.php on the server.": [
+		"服务器上包含 wp-config.php 的文件夹。"
 	],
-	"The preview site could not be built from the archive.": [
-		"无法根据存档构建预览站点。"
+	"The instructions are too long.": [
+		"说明过长。"
 	],
-	"The preview site did not become ready within the timeout.": [
-		"预览站点未能在超时时间内准备就绪。"
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"实时站点正在与其暂存站点同步。请等待同步完成后重试。"
+	],
+	"The name is too long.": [
+		"名称过长。"
+	],
+	"The name, the description and the instructions.": [
+		"名称、描述和说明。"
 	],
 	"The preview site has no preview link.": [
 		"该预览站点没有预览链接。"
 	],
-	"The site archive exceeds the %d GB size limit.": [
-		"站点存档超出了 %d GB 的大小限制。"
+	"Themes": [
+		"主题"
 	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"此 GitHub 账户没有 Copilot 套餐。请在 github.com/features/copilot 上选择套餐。"
+	"There’s no SSH key at %s.": [
+		"%s 处没有 SSH 密钥。"
 	],
-	"This ZIP could not be used. Make sure it contains a valid blueprint.json file at the top level or inside one enclosing folder, and try again.": [
-		"无法使用此 ZIP 文件。请确保其顶层或某个外层文件夹中包含有效的 blueprint.json 文件，然后重试。"
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"此计算机尚未识别 %s 的 SSH 主机密钥。请重新连接该站点。"
 	],
-	"This email is gone.": [
-		"此电子邮件已不存在。"
+	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
+		"此预览站点无法上线：它已被购买、已结束或已删除，或者它显示的是对实时站点的更改。"
 	],
-	"This file took too long to load. Please try again or choose another file.": [
-		"此文件加载时间过长。请重试或选择其他文件。"
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"这将移除该技能的文件夹及其所有文件。此操作无法撤销。"
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"这是 Anthropic 密钥。请将其添加到 Anthropic。"
+	"This sign-in is no longer active.": [
+		"此登录已失效。"
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"此站点在 WordPress Studio 中已不可用。"
-	],
-	"This site is not ready to start. %s Re-run `studio pull` to finish the pull, or `studio delete` to remove the site.": [
-		"此站点尚未准备好启动。%s 请重新运行 `studio pull` 以完成拉取，或运行 `studio delete` 以移除该站点。"
-	],
-	"This site is over %d GB, so publishing it back to WordPress.com may fail. Publish a smaller selection of files instead.": [
-		"此站点超过 %d GB，因此将其发布回 WordPress.com 可能会失败。请改为发布较少的文件。"
-	],
-	"Tips reset.": [
-		"提示已重置。"
 	],
 	"To %s": [
 		"收件人：%s"
@@ -1076,8 +1331,11 @@
 	"Token is required": [
 		"需要令牌"
 	],
-	"Try downloading the update again.": [
-		"请尝试重新下载更新。"
+	"Try again to see where this WordPress is already connected.": [
+		"请重试，以查看此 WordPress 已连接到何处。"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"要从其拉取的远程站点的 URL 或 WordPress.com ID，或使用 `ssh:<address>` 指定通过 SSH 访问的服务器上的站点"
 	],
 	"Unable to open this folder.": [
 		"无法打开此文件夹。"
@@ -1087,6 +1345,9 @@
 	],
 	"Unsupported backup file": [
 		"不支持的备份文件"
+	],
+	"Update WordPress Studio": [
+		"更新 WordPress Studio"
 	],
 	"Update all plugins": [
 		"更新所有插件"
@@ -1103,35 +1364,23 @@
 	"Update user": [
 		"更新用户"
 	],
+	"Updating your workspace…": [
+		"正在更新您的工作空间…"
+	],
 	"Uploading files…": [
 		"正在上传文件…"
 	],
-	"Usage is billed through your Anthropic account.": [
-		"用量通过您的 Anthropic 账户计费。"
-	],
-	"Usage is billed through your Google AI Studio project.": [
-		"用量通过您的 Google AI Studio 项目计费。"
-	],
-	"Usage is billed through your Meta Model API account.": [
-		"用量通过您的 Meta Model API 账户计费。"
-	],
-	"Usage is billed through your OpenAI account.": [
-		"用量通过您的 OpenAI 账户计费。"
-	],
-	"Use Alt+Shift+Left or Right Arrow to move this tab.": [
-		"使用 Alt+Shift+左箭头或右箭头移动此标签页。"
+	"Uploads": [
+		"上传内容"
 	],
 	"Use Blueprint": [
 		"使用蓝图"
 	],
-	"Use Gemini with a Gemini API key.": [
-		"通过 Gemini API 密钥使用 Gemini。"
-	],
-	"Use Muse models with your Meta API key.": [
-		"通过您的 Meta API 密钥使用 Muse 模型。"
-	],
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"使用 Anthropic API 密钥或 Claude 订阅令牌。"
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"请使用字母、数字、点、短横线和下划线。"
 	],
 	"Using ChatGPT plan": [
 		"正在使用 ChatGPT 套餐"
@@ -1142,8 +1391,20 @@
 	"Using Copilot plan": [
 		"正在使用 Copilot 套餐"
 	],
+	"Using Grok plan": [
+		"正在使用 Grok 套餐"
+	],
 	"Validate blocks": [
 		"验证区块"
+	],
+	"View backups": [
+		"查看备份"
+	],
+	"View versions": [
+		"查看版本"
+	],
+	"Visibility settings are only available for WordPress.com sites.": [
+		"可见性设置仅适用于 WordPress.com 站点。"
 	],
 	"Visit previews": [
 		"访问预览"
@@ -1151,17 +1412,29 @@
 	"Visual Annotations": [
 		"可视化批注"
 	],
-	"Waiting for %s": [
-		"已等待 %s"
+	"Waiting for another update to the live site to finish…": [
+		"正在等待实时站点的另一项更新完成…"
 	],
 	"Waiting for approval…": [
 		"正在等待批准…"
 	],
+	"What to replace": [
+		"要替换的内容"
+	],
 	"What would you like to open?": [
 		"您想打开什么？"
 	],
-	"WordPress Studio CLI for terminal": [
-		"适用于终端的 WordPress Studio CLI"
+	"When should agents use it?": [
+		"智能体何时应使用此技能？"
+	],
+	"Where skills are kept": [
+		"技能存放位置"
+	],
+	"Where the site is hosted": [
+		"站点的托管位置"
+	],
+	"Who can view": [
+		"谁可以查看"
 	],
 	"WordPress Studio could not download this backup.": [
 		"WordPress Studio 无法下载此备份。"
@@ -1169,62 +1442,68 @@
 	"WordPress Studio could not open the email folder.": [
 		"WordPress Studio 无法打开电子邮件文件夹。"
 	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"WordPress Studio 无法打开该文件夹。请重试。"
-	],
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio 无法打开该站点。"
+	],
+	"WordPress Studio is missing some of its files": [
+		"WordPress Studio 缺少部分文件"
 	],
 	"WordPress Studio team": [
 		"WordPress Studio 团队"
 	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"WordPress Studio 内置的 WP-CLI 副本缺失。请重新安装 WordPress Studio。"
+	],
 	"WordPress export": [
 		"WordPress 导出文件"
+	],
+	"WordPress folder": [
+		"WordPress 文件夹"
 	],
 	"WordPress.com API": [
 		"WordPress.com API"
 	],
-	"Worked for %s": [
-		"共工作 %s"
+	"Works on every site.": [
+		"适用于每个站点。"
 	],
-	"Working for %s": [
-		"已工作 %s"
+	"Write the instructions the agent must follow.": [
+		"编写智能体必须遵循的说明。"
+	],
+	"Write the steps the agent must follow.": [
+		"编写智能体必须遵循的步骤。"
 	],
 	"You need administrator access to publish or pull changes.": [
 		"您需要管理员权限才能发布或拉取更改。"
 	],
-	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
-		"您已达到 ChatGPT 套餐的用量上限。请在 chatgpt.com/settings/usage 上管理用量。"
-	],
-	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
-		"您已达到 Copilot 套餐的用量上限。请在 github.com/settings/copilot 上管理用量。"
-	],
-	"You stopped after %s": [
-		"您在 %s 后停止了"
-	],
-	"You're not logged in to WordPress.com. Log in now?": [
-		"您尚未登录 WordPress.com。立即登录？"
-	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"您的 ChatGPT 套餐无法在 WordPress Studio 中使用。"
 	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"您的 ChatGPT 登录已失效。请在设置中重新连接 ChatGPT。"
+	"Your Grok or X plan can’t be used in WordPress Studio.": [
+		"您的 Grok 或 X 套餐无法在 WordPress Studio 中使用。"
 	],
-	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
-		"您的 Copilot 套餐不包含此模型。请选择其他模型，或在 github.com/settings/copilot 上启用它。"
+	"Your SSH config already has a host named %s.": [
+		"您的 SSH 配置中已有名为 %s 的主机。"
 	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"您的 Spacefast 登录已失效。请重新连接 Spacefast。"
+	"Your local server refused the request: %s.": [
+		"您的本地服务器拒绝了该请求：%s。"
 	],
-	"Your preview moved to WordPress.com, so its link changed. New link: %s": [
-		"您的预览已迁移到 WordPress.com，因此链接已更改。新链接：%s"
+	"Your plan has ended.": [
+		"您的套餐已结束。"
+	],
+	"Your server’s setting": [
+		"您服务器的设置"
 	],
 	"Your site was created, but the AI chat could not start.": [
 		"您的站点已创建，但 AI 聊天无法启动。"
 	],
 	"Your unsaved changes will be lost.": [
 		"您未保存的更改将会丢失。"
+	],
+	"database": [
+		"数据库"
+	],
+	"other files": [
+		"其他文件"
 	],
 	"page": [
 		"页面"
@@ -1243,6 +1522,12 @@
 	],
 	"products": [
 		"产品"
+	],
+	"themes": [
+		"主题"
+	],
+	"xAI API key": [
+		"xAI API 密钥"
 	],
 	"· %d%%": [
 		"· %d%%"

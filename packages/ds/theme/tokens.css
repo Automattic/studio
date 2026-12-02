@@ -15,21 +15,21 @@
 [data-color-scheme] {
 	color-scheme: light;
 	--surface-offset: 1%;
-	--surface-step: calc( 7% + var( --contrast, 0 ) * 0.033333% );
+	--surface-step: calc( -0.047 - var( --contrast, 0 ) * 0.0002 );
 	--surface-0: oklch( from #fff calc( l - var( --tint-intensity, 0 ) * 0.00025 ) calc( var( --tint-intensity, 0 ) * 0.00025 * var( --tint-saturation, 1 ) ) var( --tint-hue, 260 ) );
 	--surface-1: color-mix( in oklab, var( --foreground-base ) var( --surface-offset ), var( --surface-0 ) );
-	--surface-2: color-mix( in oklab, var( --foreground-base ) calc( var( --surface-offset ) + var( --surface-step ) ), var( --surface-0 ) );
-	--surface-3: color-mix( in oklab, var( --foreground-base ) calc( var( --surface-offset ) + var( --surface-step ) * 2 ), var( --surface-0 ) );
-	--surface-4: color-mix( in oklab, var( --foreground-base ) calc( var( --surface-offset ) + var( --surface-step ) * 3 ), var( --surface-0 ) );
+	--surface-2: oklch( from var( --surface-1 ) calc( l + var( --surface-step ) ) c h );
+	--surface-3: oklch( from var( --surface-2 ) calc( l + var( --surface-step ) ) c h );
+	--surface-4: oklch( from var( --surface-3 ) calc( l + var( --surface-step ) ) c h );
 
-	--background: var( --surface-0 );
+	--background: color-mix( in oklab, var( --foreground-base ) 1.25%, var( --surface-0 ) );
 	--surface: var( --background );
-	--composer: light-dark( var( --surface-0 ), var( --surface-3 ) );
-	--interaction-step: calc( -0.04 - var( --contrast, 0 ) * 0.0002 );
+	--composer: var( --popover );
 	--border-step: calc( -0.075 - var( --contrast, 0 ) * 0.0003 );
-	--chrome: var( --surface-1 );
-	--chat: var( --surface-0 );
-	--popover: var( --surface-0 );
+	--chrome: color-mix( in oklab, var( --foreground-base ) 5.5%, var( --surface-0 ) );
+	--chat: var( --background );
+	--sidebar-surface: color-mix( in oklab, var( --chrome ) 75%, var( --chat ) );
+	--popover: #fff;
 	--preview-dot: color-mix( in oklab, light-dark( var( --surface-4 ), var( --surface-3 ) ), var( --foreground-base ) 4% );
 
 	--foreground-base: oklch( calc( 0.275 - var( --contrast, 0 ) * 0.001 ) calc( var( --tint-intensity, 0 ) * 0.00025 * var( --tint-saturation, 1 ) ) var( --tint-hue, 260 ) );
@@ -96,9 +96,15 @@
 	--radius-xl: calc( var( --radius ) * 1.4 );
 	--radius-2xl: 1rem;
 	--radius-3xl: 1.5rem;
+	--radius-composer: var( --radius-3xl );
+	--composer-attachment-inset: var( --space-2 );
+	--radius-attachment-thumbnail: max(
+		0px,
+		calc( var( --radius-composer ) - var( --hairline-width ) - var( --composer-attachment-inset ) )
+	);
 	--radius-control: var( --radius-lg );
-	--radius-control-inset: max( 0px, calc( var( --radius-md ) - var( --space-control-inset ) ) );
-	--radius-menu-row: var( --radius-md );
+	--radius-control-compact: max( 0px, calc( var( --radius-control ) - var( --space-control-inset ) ) );
+	--radius-menu-row: var( --radius-control );
 	--radius-popup: calc( var( --radius-menu-row ) + var( --space-menu-inset ) );
 	--radius-notice: var( --radius-xl );
 	--radius-full: 9999px;
@@ -128,7 +134,11 @@
 	--font-weight-semibold: 600;
 
 	--shadow-xs: 0 1px 2px 0 rgb( 0 0 0 / 5% );
-	--shadow-sm: 0 0 3px 0 rgb( 0 0 0 / 8% );
+	--shadow-sm: 0 1px 3px rgb( 0 0 0 / 4% ), 0 2px 10px rgb( 0 0 0 / 4% );
+	--shadow-floating: 0 1px 2px light-dark( rgb( 0 0 0 / 10% ), rgb( 0 0 0 / 30% ) );
+	--shadow-composer:
+		0 0 2px light-dark( rgb( 0 0 0 / 3% ), rgb( 0 0 0 / 15% ) ),
+		0 1px 4px light-dark( rgb( 0 0 0 / 4% ), rgb( 0 0 0 / 20% ) );
 	--shadow-md: 0 4px 6px -1px rgb( 0 0 0 / 10% ), 0 2px 4px -2px rgb( 0 0 0 / 10% );
 	--shadow-preview: 0 1px 3px rgb( 0 0 0 / 10% );
 	--shadow-raised: 0 1px 3px rgb( 0 0 0 / 20% );
@@ -167,17 +177,16 @@
 
 	/* The workspace's top band, its controls, and the short column separators
 	   drawn inside it. */
-	--band-height: 48px;
+	--band-height: calc( var( --control-size ) + 2 * var( --band-inset ) );
 	--band-tab-width: 160px;
-	--control-size: 36px;
-	--control-size-sm: var( --space-8 );
-	--control-size-xs: var( --space-7 );
-	--control-size-2xs: var( --space-6 );
-	--control-size-inset: calc( var( --control-size-sm ) - 2 * var( --space-control-inset ) );
-	--space-attachment-chip-remove-inset: calc( ( var( --control-size-sm ) - var( --space-5 ) ) / 2 );
+	--control-size: var( --space-8 );
+	--control-size-lg: 36px;
+	--control-size-xl: 44px;
+	--control-size-compact: calc( var( --control-size ) - 2 * var( --space-control-inset ) );
 	--band-inset: var( --space-2 );
 	--band-separator-height: 16px;
 	--band-gap: var( --space-1 );
+	--sidebar-action-gap: 0px;
 	--band-group-gap: var( --space-2 );
 	/* Shared scroll-edge fade: length and soft opacity stops. */
 	--surface-fade-size: 24px;
@@ -288,21 +297,19 @@
 /* prettier-ignore */
 [data-color-scheme='dark'] {
 	color-scheme: dark;
+	--background: var( --surface-0 );
 	--surface-offset: 8%;
 	--border-step: calc( 0.07 + var( --contrast, 0 ) * 0.0003 );
 	--surface-0: oklch( from #111 calc( l - var( --contrast, 0 ) * 0.0006 ) calc( var( --tint-intensity, 0 ) * 0.00025 * var( --tint-saturation, 1 ) ) var( --tint-hue, 260 ) );
 
 	/* Equal perceptual lightness steps keep interactions consistent on each base. */
-	--surface-lift: calc( 0.08 + var( --contrast, 0 ) * 0.0002 );
-	--interaction-step: var( --surface-lift );
-	--surface-2: oklch( from var( --surface-1 ) calc( l + var( --surface-lift ) ) c h );
-	--surface-3: oklch( from var( --surface-2 ) calc( l + var( --surface-lift ) ) c h );
-	--surface-4: oklch( from var( --surface-3 ) calc( l + var( --surface-lift ) ) c h );
+	--surface-step: calc( 0.096 + var( --contrast, 0 ) * 0.0002 );
 
 	--foreground-base: oklch( calc( 0.83 + var( --contrast, 0 ) * 0.001 ) calc( var( --tint-intensity, 0 ) * 0.00025 * var( --tint-saturation, 1 ) ) var( --tint-hue, 260 ) );
 
-	--chrome: color-mix( in oklab, var( --foreground-base ) 5.5%, var( --surface-0 ) );
+	--chrome: color-mix( in oklab, var( --foreground-base ) 2.75%, var( --surface-0 ) );
 	--chat: var( --surface-0 );
+	--sidebar-surface: color-mix( in oklab, var( --foreground-base ) 1.4%, var( --surface-0 ) );
 	--popover: var( --surface-2 );
 	--primary: oklch( 0.97 0 0 );
 	--accent-lightness: 0.556431;
@@ -328,13 +335,13 @@
 /* prettier-ignore */
 @layer base {
 	* {
-		--muted: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --interaction-step ) ) ) c h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --interaction-step ) ) ) c h ) );
+		--muted: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) ) ) calc( c * var( --interaction-chroma, 1 ) ) h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) ) ) calc( c * var( --interaction-chroma, 1 ) ) h ) );
 		--hover: var( --muted );
-		--hover-subtle: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --interaction-step ) * 0.5 ) ) c h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --interaction-step ) * 0.5 ) ) c h ) );
-		--selected: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --interaction-step ) * 1.5 ) ) c h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --interaction-step ) * 1.5 ) ) c h ) );
+		--hover-subtle: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) * 0.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) * 0.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ) );
+		--selected: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) * 1.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) * 1.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ) );
 		--text-surface: var( --selected );
 		--text-lightness: light-dark( oklch( from var( --text-surface ) pow( max( 0, ( pow( l, 3 ) + 0.05 ) / 5.2 - 0.05 ), 0.333333 ) 0 h ), oklch( from var( --text-surface ) pow( max( 0, ( pow( l, 3 ) + 0.05 ) * 5.2 - 0.05 ), 0.333333 ) 0 h ) );
-		--foreground: light-dark( oklch( from var( --text-lightness ) min( l, 0.35 - var( --contrast, 0 ) * 0.001 ) 0 h ), oklch( from var( --text-lightness ) max( l, 0.78 + var( --contrast, 0 ) * 0.001 ) 0 h ) );
+		--foreground: light-dark( oklch( from var( --text-lightness ) min( l, 0.35 - var( --contrast, 0 ) * 0.001 ) 0 h ), oklch( from var( --text-lightness ) max( l, 0.86 + var( --contrast, 0 ) * 0.001 ) 0 h ) );
 		--muted-foreground: light-dark( oklch( from var( --surface ) pow( max( 0, ( pow( l, 3 ) + 0.05 ) / 4.8 - 0.05 ), 0.333333 ) 0 h ), oklch( from var( --surface ) pow( max( 0, ( pow( l, 3 ) + 0.05 ) * 4.8 - 0.05 ), 0.333333 ) 0 h ) );
 		--section-foreground: var( --muted-foreground );
 		--placeholder-foreground: var( --section-foreground );

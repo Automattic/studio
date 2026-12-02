@@ -23,8 +23,7 @@ import styles from './style.module.css';
  * logged-in events stay anonymous; new users see the same at onboarding and never get it.
  */
 export function UsageNotice() {
-	const { welcome, settings, addSite } = useSearch( { strict: false } ) as {
-		welcome?: true;
+	const { settings, addSite } = useSearch( { strict: false } ) as {
 		settings?: string;
 		addSite?: string;
 	};
@@ -34,7 +33,7 @@ export function UsageNotice() {
 	const openSettings = useOpenSettings();
 	const gotIt = useRef< HTMLButtonElement >( null );
 
-	if ( ! pending || welcome || settings || addSite || guideOpen ) {
+	if ( ! pending || settings || addSite || guideOpen ) {
 		return null;
 	}
 

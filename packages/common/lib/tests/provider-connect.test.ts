@@ -1,11 +1,12 @@
 import { ConnectError, type ConnectContext, type ProviderServices } from '@studio/providers';
 import { describe, expect, it, vi } from 'vitest';
 import { connectProvider } from '@studio/common/lib/ai-settings';
-import { startProviderConnect } from '@studio/common/lib/provider-connect';
+import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 
 vi.mock( '@studio/common/lib/provider-config', () => ( {
 	readSignInContext: async () => ( { hostId: 'host-1', remembered: { clientId: 'saved' } } ),
-	writeProviderConfig: async () => undefined,
+	writeProviderConfig: async ( _id: string, _config: unknown, beforeSave?: () => void ) =>
+		beforeSave?.(),
 	readProviderConfig: async () => undefined,
 	readSelectedProvider: async () => undefined,
 	writeSelectedProvider: async () => undefined,
@@ -41,7 +42,7 @@ describe( 'loopback sign-in', () => {
 	it( 'listens on a free port, and hands the redirect to the provider with its handoff', async () => {
 		const { services } = providerRedirecting( '' );
 		const { url } = await startProviderConnect( services, 'chatgpt' );
-		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\?$/ );
+		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\/[\w-]+\?$/ );
 
 		await expect( signIn( 'code=abc&state=state-1' ) ).resolves.toMatchObject( {
 			clientId: 'saved',
@@ -56,8 +57,110 @@ describe( 'loopback sign-in', () => {
 	} );
 
 	it( 'takes the address the browser landed on, when pasted', async () => {
+		const { services, connect } = providerRedirecting( '' );
+		const { url, handoff } = await startProviderConnect( services, 'chatgpt' );
+		const pasted = async () => `${ url }code=pasted&state=state-1`;
+		await connectProvider( services, 'chatgpt', handoff, { pasteUrl: pasted } );
+		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			code: 'pasted',
+			verifier: 'verifier-1',
+		} );
+	} );
+
+	it( 'refuses a pasted address for another attempt', async () => {
 		await expect(
 			signIn( '', async () => 'http://127.0.0.1:1/auth/callback?code=pasted&state=state-1' )
-		).resolves.toMatchObject( { code: 'pasted', verifier: 'verifier-1' } );
+		).rejects.toBeInstanceOf( ConnectError );
 	} );
+} );
+
+describe( 'loopback sign-in without state', () => {
+	function provider() {
+		const connect = vi.fn( async ( _method: string, input: Record< string, string > ) => input );
+		const services = {
+			id: 'openrouter',
+			account: {
+				start: async ( _method: string, { redirectUri }: ConnectContext ) => ( {
+					url: `https://openrouter.example/auth?callback_url=${ redirectUri }`,
+					handoff: { verifier: 'own-verifier' },
+				} ),
+				connect,
+			},
+		} as unknown as ProviderServices;
+		return { services, connect };
+	}
+
+	function callbackOf( url: string ) {
+		return new URL( new URL( url ).searchParams.get( 'callback_url' )! );
+	}
+
+	it( 'answers only on the path it gave the provider', async () => {
+		const { services, connect } = provider();
+		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
+		const callback = callbackOf( url );
+
+		const guessed = await fetch(
+			`${ callback.origin }/auth/callback?code=theirs&verifier=their-verifier`
+		);
+		expect( guessed.status ).toBe( 404 );
+
+		const connecting = connectProvider( services, 'sign-in', handoff );
+		await fetch( `${ callback }?code=mine` );
+		await connecting;
+		expect( connect ).toHaveBeenCalledTimes( 1 );
+		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			code: 'mine',
+			verifier: 'own-verifier',
+		} );
+	} );
+
+	it( 'keeps its own verifier when the redirect names another', async () => {
+		const { services, connect } = provider();
+		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
+		const connecting = connectProvider( services, 'sign-in', handoff );
+		await fetch( `${ callbackOf( url ) }?code=mine&verifier=their-verifier&attemptId=x` );
+		await connecting;
+		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			code: 'mine',
+			verifier: 'own-verifier',
+			attemptId: handoff.attemptId,
+		} );
+	} );
+} );
+
+it( 'refuses to save a device approval after its attempt is cancelled', async () => {
+	let finish!: ( config: Record< string, string > ) => void;
+	const approval = new Promise< Record< string, string > >( ( resolve ) => {
+		finish = resolve;
+	} );
+	const services = {
+		id: 'xai',
+		account: {
+			start: async () => ( { url: 'https://example.test', handoff: {} } ),
+			connect: () => approval,
+		},
+	} as unknown as ProviderServices;
+	const { handoff } = await startProviderConnect( services, 'grok' );
+	const connecting = connectProvider( services, 'grok', handoff );
+	const rejected = expect( connecting ).rejects.toThrow( 'This sign-in is no longer active.' );
+	cancelProviderConnect( 'xai', handoff.attemptId );
+	finish( { accessToken: 'late-token' } );
+	await rejected;
+} );
+
+it( 'invalidates an earlier device attempt when sign-in starts again', async () => {
+	const services = {
+		id: 'xai',
+		account: {
+			start: async () => ( { url: 'https://example.test', handoff: {} } ),
+			connect: vi.fn(),
+		},
+	} as unknown as ProviderServices;
+	const first = await startProviderConnect( services, 'grok' );
+	const second = await startProviderConnect( services, 'grok' );
+	await expect( connectProvider( services, 'grok', first.handoff ) ).rejects.toThrow(
+		'This sign-in is no longer active.'
+	);
+	expect( services.account!.connect ).not.toHaveBeenCalled();
+	cancelProviderConnect( 'xai', second.handoff.attemptId );
 } );

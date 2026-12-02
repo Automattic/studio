@@ -39,7 +39,17 @@ export * from './surface';
 export * from './switch';
 export * from './tabs';
 export * from './textarea';
+export * from './thumbnail-tooltip';
 export * from './tooltip';
 export * from './visually-hidden';
 
 export { StudioIcon } from './studio-icon';
+
+export * from './marker';
+export * from './trace';
+
+export {
+	ReorderableList,
+	type ReorderableItemProps,
+	type ReorderableListProps,
+} from './reorderable-list';

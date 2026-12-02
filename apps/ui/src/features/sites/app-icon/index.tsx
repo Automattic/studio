@@ -80,6 +80,7 @@ export function AppIcon( { app, fallback }: { app?: string; fallback: ReactNode 
 			src={ src }
 			alt=""
 			aria-hidden="true"
+			data-app={ app }
 			className={ tileIcons.has( src ) ? styles.tile : styles.icon }
 			onError={ () => setFailedSource( src ) }
 		/>

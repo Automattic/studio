@@ -48,6 +48,10 @@ const installSchema = z.looseObject( {
 	accountTracksKey: optional( z.string() ),
 	// The stable id providers' sign-ins name this computer with.
 	signInHostId: optional( z.string() ),
+	// The `studio` command the Desktop app installed: its version, and the launcher it runs, which
+	// goes away with the app. Other CLIs (e.g. an npm install that comes first on PATH) compare
+	// themselves with it.
+	desktopCli: optional( z.object( { version: z.string(), launcherPath: z.string() } ) ),
 } );
 
 const providersSchema = z.looseObject( {
@@ -69,6 +73,8 @@ const preferencesSchema = z.looseObject( {
 	selectedSkills: optional( z.array( z.string() ) ),
 	// False when the user switched their global agent instructions off.
 	globalInstructionsEnabled: optional( z.boolean() ),
+	// False when the user switched WordPress.com pulls back to a Jetpack Backup.
+	reprintPull: optional( z.boolean() ),
 	onboardingCompleted: optional( z.boolean() ),
 	// The person has seen that usage statistics are linked to their WordPress.com account, at
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.

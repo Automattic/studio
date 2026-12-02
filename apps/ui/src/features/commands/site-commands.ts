@@ -17,7 +17,7 @@ import {
 	PlayIcon,
 	CircleStopIcon,
 	SquareIcon,
-	CloudUploadIcon,
+	PublishIcon,
 	TerminalIcon,
 	UnpinIcon,
 	WordPressIcon,
@@ -244,7 +244,7 @@ export function getSiteCommands( {
 			id: 'publish',
 			group: 'commands',
 			label: __( 'Publish' ),
-			icon: CloudUploadIcon,
+			icon: PublishIcon,
 			description,
 			keywords: [
 				__( 'publish site sync push pull upload download' ),

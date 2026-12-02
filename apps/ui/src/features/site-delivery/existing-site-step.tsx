@@ -11,6 +11,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
@@ -164,13 +165,13 @@ export function ExistingSiteStep( {
 					onRefresh={ refresh }
 					renderItem={ ( { provider, site, label, details, issue, refreshing } ) => (
 						<RemoteSiteCard
-							name={ site.name || new URL( site.url ).hostname }
+							name={ getRemoteSiteName( site ) }
 							url={ site.url }
 							icon={ <ProviderLogo provider={ provider } compact /> }
 							description={ label }
 							disabled={ connect.isPending || refreshing || !! issue }
 							onSelect={ () => connect.mutate( { provider, site } ) }
-							onOpen={ () => void connector.openExternalUrl( site.url ) }
+							onOpen={ site.url ? () => void connector.openExternalUrl( site.url ) : undefined }
 							badges={ details.map( ( detail ) => (
 								<Badge key={ detail.title } variant="secondary">
 									{ detail.value }

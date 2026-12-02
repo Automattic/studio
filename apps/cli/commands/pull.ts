@@ -25,7 +25,9 @@ import {
 	type CliSelectionOptions,
 	pullSelectionFromSyncOptions,
 	clearPullSelection,
+	hasPulledFiles,
 	isFullPull,
+	markFilesPulled,
 	type PullSelection,
 } from 'cli/lib/pull/pull-selection';
 import { getPullSession, type PullSession, updateSiteRecord } from 'cli/lib/pull/pull-session';
@@ -718,7 +720,7 @@ function runReprintStep( plan: ReprintPullPlan, progressLabel: string, args: str
 export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
 	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, filesArgs } = plan;
 
-	if ( ! selection.skipFiles ) {
+	if ( ! selection.skipFiles && ! hasPulledFiles( metadata ) ) {
 		const pullFiles = () =>
 			runReprintStep( plan, __( 'Pulling files' ), [
 				'pull-files',
@@ -738,6 +740,7 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
+		markFilesPulled( metadata );
 	}
 
 	if ( ! selection.skipDatabase ) {

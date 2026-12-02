@@ -4,12 +4,6 @@
 	gap: var( --space-3 );
 }
 
-.share {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var( --space-2 );
-}
-
 .progress {
 	color: var( --foreground );
 	font-weight: var( --font-weight-medium );
@@ -18,13 +12,6 @@
 .terms {
 	color: var( --muted-foreground );
 	font-size: var( --text-sm );
-}
-
-.error {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var( --space-2 );
 }
 
 .skeletonText {

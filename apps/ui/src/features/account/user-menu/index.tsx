@@ -24,9 +24,9 @@ export function UserMenu() {
 	const openSettingsDialog = useOpenSettings();
 	const openSettings = () => openSettingsDialog();
 	const [ promptOpen, setPromptOpen ] = useState( false );
-	// Signed out, the invite asks for an account first, then shows the link once there is one.
 	const [ inviteOpen, setInviteOpen ] = useState( false );
-	const canInvite = !! useConnector().getStudioReferral;
+	const getStudioReferral = useConnector().getStudioReferral;
+	const canInvite = !! user && !! getStudioReferral;
 	if ( user && promptOpen ) {
 		setPromptOpen( false );
 	}
@@ -134,19 +134,7 @@ export function UserMenu() {
 				source="settings"
 				analytics={ { placement: 'account_menu', intent: 'account' } }
 			/>
-			{ user ? (
-				<InviteDialog open={ inviteOpen } onOpenChange={ setInviteOpen } />
-			) : (
-				<AccountPromptDialog
-					open={ inviteOpen }
-					onOpenChange={ setInviteOpen }
-					finalFocus={ trigger }
-					title={ __( 'Share WordPress Studio with a friend' ) }
-					description={ __( 'Log in to WordPress.com to get your invite link.' ) }
-					source="settings"
-					analytics={ { placement: 'account_menu', intent: 'account' } }
-				/>
-			) }
+			<InviteDialog open={ inviteOpen } onOpenChange={ setInviteOpen } />
 		</div>
 	);
 }

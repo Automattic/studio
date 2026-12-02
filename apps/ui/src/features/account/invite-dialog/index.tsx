@@ -13,53 +13,28 @@ import {
 	Skeleton,
 } from '@studio/ds';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useConnector } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import styles from './style.module.css';
 import type { StudioReferral } from '@/data/core';
 
-function shareUrls( inviteUrl: string ) {
-	const text = __( 'I build WordPress sites with WordPress Studio. Try it:' );
-	return {
-		x: `https://x.com/intent/post?text=${ encodeURIComponent( text ) }&url=${ encodeURIComponent(
-			inviteUrl
-		) }`,
-		linkedIn: `https://www.linkedin.com/sharing/share-offsite/?url=${ encodeURIComponent(
-			inviteUrl
-		) }`,
-	};
-}
-
 function InviteLink( { referral }: { referral: StudioReferral } ) {
-	const connector = useConnector();
 	const { copied, copy } = useCopyText( referral.inviteUrl );
-	const share = shareUrls( referral.inviteUrl );
 	return (
-		<>
-			<InputGroup>
-				<InputGroupInput
-					readOnly
-					value={ referral.inviteUrl }
-					aria-label={ __( 'Your invite link' ) }
-					onFocus={ ( event ) => event.currentTarget.select() }
-				/>
-				<InputGroupAddon align="inline-end">
-					<Button variant="accent" onClick={ copy }>
-						{ copied ? __( 'Copied' ) : __( 'Copy link' ) }
-					</Button>
-				</InputGroupAddon>
-			</InputGroup>
-			<div className={ styles.share }>
-				<Button onClick={ () => void connector.openExternalUrl( share.x ) }>
-					{ __( 'Share on X' ) }
+		<InputGroup>
+			<InputGroupInput
+				readOnly
+				value={ referral.inviteUrl }
+				aria-label={ __( 'Your invite link' ) }
+				onFocus={ ( event ) => event.currentTarget.select() }
+			/>
+			<InputGroupAddon align="inline-end">
+				<Button variant="accent" onClick={ copy }>
+					{ copied ? __( 'Copied' ) : __( 'Copy link' ) }
 				</Button>
-				<Button onClick={ () => void connector.openExternalUrl( share.linkedIn ) }>
-					{ __( 'Share on LinkedIn' ) }
-				</Button>
-			</div>
-		</>
+			</InputGroupAddon>
+		</InputGroup>
 	);
 }
 
@@ -130,10 +105,7 @@ export function InviteDialog( {
 							</p>
 						</>
 					) : referral.isError ? (
-						<div className={ styles.error }>
-							<p role="alert">{ __( 'Your invite link couldn’t be loaded.' ) }</p>
-							<Button onClick={ () => void referral.refetch() }>{ __( 'Try again' ) }</Button>
-						</div>
+						<p role="alert">{ __( 'Your invite link couldn’t be loaded.' ) }</p>
 					) : (
 						<div aria-busy="true" aria-label={ __( 'Loading your invite link' ) }>
 							<Skeleton className={ styles.skeletonText } />

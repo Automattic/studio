@@ -11,7 +11,7 @@ import {
 	getSnapshotsFromConfig,
 	isSnapshotExpired,
 } from 'cli/lib/snapshots';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -103,7 +103,7 @@ async function recordPreviewDeleteEvent(
 	props: { count?: number } = {}
 ): Promise< void > {
 	try {
-		await recordTracksEvent( event, { ...props, ...getTracksOrigin() } );
+		await recordTracksEvent( event, props );
 	} catch {
 		// Best-effort telemetry — never block or fail preview deletion.
 	}

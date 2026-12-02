@@ -43,6 +43,25 @@ describe( 'fetchLibraryBlueprints', () => {
 		] );
 	} );
 
+	it( 'leaves the Gutenberg plugin out of the Blueprints that do not need it', async () => {
+		const plugins = [ 'gravatar-enhanced', 'gutenberg' ];
+		respond( {
+			blueprints: [ 'quick-start', 'woo-shop', 'development' ].map( ( slug ) => ( {
+				...entry,
+				slug,
+				blueprint: { plugins },
+			} ) ),
+		} );
+
+		const library = await fetchLibraryBlueprints();
+
+		expect( library.map( ( { slug, blueprint } ) => [ slug, blueprint.plugins ] ) ).toEqual( [
+			[ 'quick-start', [ 'gravatar-enhanced' ] ],
+			[ 'woo-shop', [ 'gravatar-enhanced' ] ],
+			[ 'development', plugins ],
+		] );
+	} );
+
 	it( 'asks for the given locale', async () => {
 		const fetch = respond( { blueprints: [] } );
 		await fetchLibraryBlueprints( { locale: 'pt_BR' } );

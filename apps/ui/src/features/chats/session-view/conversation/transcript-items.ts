@@ -1,7 +1,6 @@
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	isAdminLinkWidget,
-	isDesignSystemPreviewWidget,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -152,7 +151,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 		}
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
-			if ( ! data || data.source !== 'prompt' ) continue;
+			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(
@@ -281,10 +280,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				continue;
 			}
 			const widgets = data.widgets.filter(
-				( widget ) =>
-					isRenderableMediaWidget( widget ) ||
-					isDesignSystemPreviewWidget( widget ) ||
-					isAdminLinkWidget( widget )
+				( widget ) => isRenderableMediaWidget( widget ) || isAdminLinkWidget( widget )
 			);
 			if ( widgets.length > 0 ) {
 				items.push( {
@@ -318,10 +314,6 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	}
 
 	return items;
-}
-
-function isDesignSystemArtifact( item: RenderItem ) {
-	return item.kind === 'chat-artifact' && item.widgets.every( isDesignSystemPreviewWidget );
 }
 
 function isAdminLinkArtifact( item: RenderItem ) {
@@ -375,16 +367,11 @@ export function entriesToTranscriptItems(
 		const worked = turnItems.some(
 			( item ) => item.kind === 'tool-use' || item.kind === 'progress'
 		);
-		// Repeated DESIGN.md writes in one turn offer the design system once, at the last write.
-		const lastDesignSystem = [ ...turnItems ].reverse().find( isDesignSystemArtifact );
 		const visible = turnItems.flatMap( ( item ): Exclude< RenderItem, { kind: 'progress' } >[] => {
 			if ( item.kind === 'progress' ) {
 				return [];
 			}
 			if ( isAdminLinkArtifact( item ) ) {
-				return [];
-			}
-			if ( isDesignSystemArtifact( item ) && item !== lastDesignSystem ) {
 				return [];
 			}
 			return [ item.kind === 'tool-use' && running ? { ...item, running } : item ];

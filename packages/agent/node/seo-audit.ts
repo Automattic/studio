@@ -9,6 +9,7 @@
  * data or rank tracking. Focus on structural fixes the user can apply.
  */
 
+import { sitePageUrl } from '@studio/agent/node/page-urls';
 import { fetchText, openPage, pageStatus } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------
@@ -293,7 +294,7 @@ function collectSeoScript( origin: string ) {
 
 async function checkResource( url: string ): Promise< { ok: boolean; body: string } > {
 	try {
-		const { status, body } = await fetchText( url );
+		const { status, body } = await fetchText( url, { siteCertificate: true } );
 		const ok = status >= 200 && status < 400;
 		return { ok, body: ok ? body : '' };
 	} catch {
@@ -329,12 +330,12 @@ const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
 
 export async function auditSeo( siteUrl: string, urlPath = '/' ): Promise< SeoAuditResult > {
 	const origin = siteUrl.replace( /\/+$/, '' );
-	const targetUrl = `${ origin }${ urlPath }`;
+	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
 		const page = await openPage(
 			{ url: targetUrl },
-			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle' }
+			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle', siteCertificate: true }
 		);
 
 		try {

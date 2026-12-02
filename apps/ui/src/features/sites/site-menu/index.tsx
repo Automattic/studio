@@ -174,12 +174,14 @@ export function SiteMenuItems( {
 	actions,
 	current = false,
 	inSidebar = false,
+	sectionMenu,
 	closeMenu,
 }: {
 	actions: SiteActions;
 	// The menu of the current site, which ⌥⌘S starts or stops.
 	current?: boolean;
 	inSidebar?: boolean;
+	sectionMenu?: React.ReactNode;
 	closeMenu: () => void;
 } ) {
 	const { site, busy, running, othersRunning } = actions;
@@ -353,6 +355,7 @@ export function SiteMenuItems( {
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
 			</Menu.Item>
+			{ sectionMenu }
 			<Menu.Separator />
 			<SiteShareMenuItem site={ site } disabled={ busy } />
 			{ ! inSidebar && <SitePublishMenu site={ site } /> }

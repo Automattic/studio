@@ -215,6 +215,16 @@ export function ProviderRow( {
 									onChange={ ( event ) =>
 										setValues( { ...values, [ field.name ]: event.target.value } )
 									}
+									onPaste={ ( event ) => {
+										event.preventDefault();
+										const { value, selectionStart, selectionEnd } = event.currentTarget;
+										const pasted = event.clipboardData.getData( 'text' );
+										const next =
+											value.slice( 0, selectionStart ?? value.length ) +
+											pasted +
+											value.slice( selectionEnd ?? value.length );
+										setValues( { ...values, [ field.name ]: field.clean( next ) } );
+									} }
 								/>
 								{ index === fields.length - 1 ? (
 									<>

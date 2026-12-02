@@ -133,7 +133,8 @@ it( 'returns to the annotation that was replied to', async () => {
 		{ comment: 'Second note' },
 	] );
 	const { connector, input } = await setup( original );
-	fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ 1 ] );
+	const lastNote = screen.getByText( 'Second note' ).closest< HTMLElement >( '[data-message-id]' )!;
+	fireEvent.click( within( lastNote ).getByRole( 'button', { name: 'Reply' } ) );
 	setComposerText( input, 'Make this larger' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 	await waitFor( () =>
@@ -155,12 +156,18 @@ it( 'returns to the annotation that was replied to', async () => {
 	);
 } );
 
-it( 'keeps copy available without offering replies on older hosts', async () => {
+it( 'keeps both speakers’ messages copyable on hosts without reply support', async () => {
 	const { connector } = await setup( promptEntry( 'Help with the palette' ), false );
 	expect( screen.queryByRole( 'button', { name: 'Reply' } ) ).not.toBeInTheDocument();
-	fireEvent.click( screen.getAllByRole( 'button', { name: 'Copy message' } )[ 0 ] );
+	const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
+	expect( buttons ).toHaveLength( 2 );
+	fireEvent.click( buttons[ 0 ] );
 	await waitFor( () =>
 		expect( connector.copyText ).toHaveBeenCalledWith( 'Help with the palette' )
+	);
+	fireEvent.click( buttons[ 1 ] );
+	await waitFor( () =>
+		expect( connector.copyText ).toHaveBeenCalledWith( 'Use a coral palette for the header.' )
 	);
 } );
 
@@ -193,6 +200,13 @@ it( 'jumps to the original message every time the same reply reference is clicke
 	const { user } = renderApp( { connector, path: '/sessions/reply-jump' } );
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	const reference = await screen.findByRole( 'link', { name: 'Keep the language casual.' } );
+	expect( reference ).toHaveAttribute(
+		'href',
+		`/sessions/${ summary.id }?message=${ encodeURIComponent( original.id ) }`
+	);
+	expect( screen.getByText( 'Which part?' ).closest( '[data-side="user"]' ) ).toHaveAttribute(
+		'data-joined-above'
+	);
 	const target = document.querySelector< HTMLElement >( `[data-message-id="${ original.id }"]` )!;
 	const jump = vi.spyOn( target, 'scrollIntoView' );
 	for ( const count of [ 1, 2 ] ) {
@@ -272,13 +286,15 @@ it( 'uses the durable prompt identity after the entry is persisted', async () =>
 	);
 } );
 
-it( 'shows message actions only after the final consecutive agent message', async () => {
+it( 'shows one action row on the last message from each speaker, even across tool activity', async () => {
 	const site = makeSite( { id: 'actions-site', path: '/sites/actions', running: true } );
 	const summary = makeSession( {
 		id: 'consecutive-actions',
 		ownerSiteId: site.id,
 		ownerSitePath: site.path,
 	} );
+	const lastUser = promptEntry( 'Make it shorter' );
+	const lastAssistant = assistantTextEntry( 'The heading is updated.' );
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
@@ -287,8 +303,10 @@ it( 'shows message actions only after the final consecutive agent message', asyn
 					summary,
 					entries: [
 						promptEntry( 'Update the heading' ),
-						assistantTextEntry( 'I will update the heading.' ),
-						assistantTextEntry( 'The heading is updated.' ),
+						lastUser,
+						assistantToolCallEntry( 'Read', { path: 'index.html' }, 'I will check the heading.' ),
+						toolResultEntry( 'Current heading' ),
+						lastAssistant,
 						turnClosedEntry( 'success' ),
 					],
 				},
@@ -297,14 +315,13 @@ it( 'shows message actions only after the final consecutive agent message', asyn
 		{ capabilities: { messageReplies: true } }
 	);
 	renderApp( { connector, path: '/sessions/consecutive-actions' } );
-	const first = await screen.findByText( 'I will update the heading.' );
-	const last = await screen.findByText( 'The heading is updated.' );
-	const firstMessage = first.closest( '[data-message-id]' )!;
-	const lastMessage = last.closest( '[data-message-id]' )!;
-	expect(
-		within( firstMessage as HTMLElement ).queryByRole( 'button', { name: 'Reply' } )
-	).not.toBeInTheDocument();
-	expect(
-		within( lastMessage as HTMLElement ).getByRole( 'button', { name: 'Reply' } )
-	).toBeInTheDocument();
+	await screen.findByText( 'The heading is updated.' );
+	const messagesWithAction = ( name: string ) =>
+		screen
+			.getAllByRole( 'button', { name } )
+			.map( ( button ) => button.closest< HTMLElement >( '[data-message-id]' )?.dataset.messageId );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Worked' } ) );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Copy message' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
 } );

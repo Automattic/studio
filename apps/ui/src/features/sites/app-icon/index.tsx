@@ -5,6 +5,7 @@ import chatgpt from './assets/chatgpt.png';
 import chrome from './assets/chrome.png';
 import chromium from './assets/chromium.png';
 import claude from './assets/claude.png';
+import cmux from './assets/cmux.png';
 import copilot from './assets/copilot.png';
 import cursor from './assets/cursor.png';
 import dia from './assets/dia.png';
@@ -17,6 +18,7 @@ import gemini from './assets/gemini.png';
 import ghostty from './assets/ghostty.png';
 import github from './assets/github.png';
 import grok from './assets/grok.svg';
+import herdr from './assets/herdr.png';
 import librewolf from './assets/librewolf.png';
 import opera from './assets/opera.png';
 import phpmyadmin from './assets/phpmyadmin.png';
@@ -38,6 +40,7 @@ const icons: Record< string, string > = {
 	chrome,
 	chromium,
 	'claude-code': claude,
+	cmux,
 	codex: chatgpt,
 	cursor,
 	dia,
@@ -51,6 +54,7 @@ const icons: Record< string, string > = {
 	github,
 	'github-copilot': copilot,
 	'grok-build': grok,
+	herdr,
 	librewolf,
 	openai: chatgpt,
 	opera,

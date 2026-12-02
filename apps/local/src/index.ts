@@ -36,6 +36,7 @@ import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands'
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { openBlueprint } from '@studio/blueprints/node';
+import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
 import {
@@ -165,6 +166,7 @@ import {
 	writeOnboardingHints,
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -647,7 +649,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.get( '/version', ( _req: Request, res: Response ) => {
-		res.json( { version: options.version ?? null, capabilities: { branchSession: true } } );
+		res.json( {
+			version: options.version ?? null,
+			capabilities: { agentSteering: true, branchSession: true },
+		} );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -1629,6 +1634,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			res.json( { path: dest } );
 		} )
 	);
+
+	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
+	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
+		const blueprint: unknown = req.body?.blueprint;
+		if ( ! blueprint || typeof blueprint !== 'object' || Array.isArray( blueprint ) ) {
+			res.status( 400 ).json( { error: 'A Blueprint is required' } );
+			return;
+		}
+		prefetchBlueprintPackages( execute, blueprint as Blueprint );
+		res.status( 204 ).end();
+	} );
 
 	// Reads an uploaded Blueprint file for the add-site preview, then removes the upload.
 	api.post(
@@ -2858,6 +2874,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.json( runManager.listActiveAgentRuns() );
 	} );
 
+	api.post(
+		'/runs/:runId/steer',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body.id !== 'string' || typeof req.body.payload?.prompt !== 'string' ) {
+				res.status( 400 ).json( { error: 'A message and input ID are required.' } );
+				return;
+			}
+			try {
+				res.json(
+					await runManager.steerAgentRun( req.params.runId, req.body.id, req.body.payload )
+				);
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+			}
+		} )
+	);
 	api.post( '/runs/:runId/interrupt', ( req: Request, res: Response ) => {
 		runManager.interruptAgentRun( req.params.runId );
 		res.sendStatus( 204 );

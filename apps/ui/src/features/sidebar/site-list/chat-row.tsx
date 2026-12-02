@@ -28,6 +28,7 @@ import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
+import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
@@ -116,6 +117,7 @@ export function ChatRow( {
 							<SidebarMenuButton
 								active={ active }
 								inset={ nested }
+								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
 								aria-pressed={ pressed }
 								tooltip={
@@ -141,8 +143,15 @@ export function ChatRow( {
 								>
 									{ title }
 								</SidebarMenuLabel>
+								{ session.unread && ! isCurrentChat ? (
+									<NotificationDot
+										position={ needsInput ? 'inline' : 'end' }
+										label={ __( 'Unread' ) }
+									/>
+								) : null }
 								{ needsInput ? (
 									<Badge
+										className={ styles.needsInputBadge }
 										size="icon"
 										variant="accent"
 										role="status"
@@ -150,9 +159,6 @@ export function ChatRow( {
 									>
 										<TriangleAlertIcon />
 									</Badge>
-								) : null }
-								{ session.unread && ! isCurrentChat ? (
-									<NotificationDot position="end" label={ __( 'Unread' ) } />
 								) : null }
 							</SidebarMenuButton>
 							{ needsInput ? null : (

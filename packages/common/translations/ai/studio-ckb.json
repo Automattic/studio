@@ -6,17 +6,26 @@
 		"%d وێنە",
 		"%d وێنە"
 	],
+	"%s (optional):": [
+		"%s (ئارەزوومەندانە):"
+	],
 	"%s (optional, saved for future use):": [
 		"%s (ئارەزوومەندانە، بۆ بەکارهێنانی داهاتوو پاشەکەوت دەکرێت):"
 	],
 	"%s models": [
 		"مۆدێلەکانی %s"
 	],
-	"%s only makes previews.": [
-		"%s تەنیا پێشبینین دروست دەکات."
+	"%s sites can’t be pulled.": [
+		"ماڵپەڕەکانی %s ناتوانرێت ڕابکێشرێن."
 	],
 	"%s · Local changes": [
 		"%s · گۆڕانکارییە خۆماڵییەکان"
+	],
+	"A WordPress site on your own server.": [
+		"ماڵپەڕێکی وۆردپرێس لەسەر ڕاژەکاری خۆت."
+	],
+	"A skill named “%s” already exists.": [
+		"شارەزاییەک بە ناوی «%s» پێشتر بوونی هەیە."
 	],
 	"API key": [
 		"کلیلی (API)"
@@ -33,14 +42,23 @@
 	"Activate theme": [
 		"چالاککردنی ڕووکار"
 	],
+	"Add SSH host": [
+		"زیادکردنی خانەخوێی (SSH)"
+	],
+	"Add SSH host…": [
+		"زیادکردنی خانەخوێی (SSH)…"
+	],
+	"Add skill": [
+		"زیادکردنی شارەزایی"
+	],
 	"Address is required": [
 		"ناونیشان پێویستە"
 	],
-	"Address to listen on": [
-		"ناونیشان بۆ گوێگرتن"
-	],
 	"All models": [
 		"هەموو مۆدێلەکان"
+	],
+	"All sites": [
+		"هەموو ماڵپەڕەکان"
 	],
 	"Anyone can view your site": [
 		"هەر کەسێک دەتوانێت ماڵپەڕەکەت ببینێت"
@@ -48,17 +66,29 @@
 	"Anyone with the link": [
 		"هەر کەسێک بەستەرەکەی هەبێت"
 	],
+	"Back to skills": [
+		"گەڕانەوە بۆ شارەزاییەکان"
+	],
 	"Balanced": [
 		"هاوسەنگ"
 	],
 	"Billing period": [
 		"ماوەی پارەدان"
 	],
+	"Change defaults…": [
+		"گۆڕینی بنەڕەتەکان…"
+	],
 	"ChatGPT plan": [
 		"پلانی (ChatGPT)"
 	],
 	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
 		"بەکارهێنانی پلانی (ChatGPT) لە ئێستادا بەردەست نییە. کەمێکی تر دووبارە هەوڵ بدەرەوە."
+	],
+	"Checking the host": [
+		"پشکنینی خانەخوێ"
+	],
+	"Choose a host": [
+		"خانەخوێیەک هەڵبژێرە"
 	],
 	"Choose a site": [
 		"ماڵپەڕێک هەڵبژێرە"
@@ -72,8 +102,14 @@
 	"Claude subscription token": [
 		"تۆکنی بەشداریکردنی (Claude)"
 	],
+	"Command:": [
+		"فەرمان:"
+	],
 	"Connect Spacefast to publish sites.": [
 		"(Spacefast) پەیوەست بکە بۆ بڵاوکردنەوەی ماڵپەڕەکان."
+	],
+	"Connecting to the %s site…": [
+		"پەیوەستبوون بە ماڵپەڕی %s…"
 	],
 	"Continue on %s": [
 		"بەردەوامبوون لەسەر %s"
@@ -83,6 +119,9 @@
 	],
 	"Could not load %s sites.": [
 		"نەتوانرا ماڵپەڕەکانی %s بار بکرێن."
+	],
+	"Could not open %s": [
+		"نەتوانرا %s بکرێتەوە"
 	],
 	"Could not open the new preview. Please try again.": [
 		"نەتوانرا پێشبینینە نوێیەکە بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
@@ -117,6 +156,9 @@
 	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
 		"کلیلێک لە [OpenAI Platform](https://platform.openai.com/api-keys) دروست بکە، پاشان لە خوارەوە بیلکێنە."
 	],
+	"Create skill": [
+		"دروستکردنی شارەزایی"
+	],
 	"Create user": [
 		"دروستکردنی بەکارهێنەر"
 	],
@@ -144,6 +186,9 @@
 	"Delete plugin": [
 		"سڕینەوەی پێوەکراو"
 	],
+	"Delete skill": [
+		"سڕینەوەی شارەزایی"
+	],
 	"Delete theme": [
 		"سڕینەوەی ڕووکار"
 	],
@@ -159,11 +204,17 @@
 	"Download WordPress Studio": [
 		"داگرتنی وۆردپرێس ستۆدیۆ"
 	],
+	"Downloading site…": [
+		"داگرتنی ماڵپەڕ…"
+	],
 	"Ends on %s": [
 		"لە %s کۆتایی دێت"
 	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"تۆکنێک لە claude setup-token بنووسە، نەک کلیلی (API)."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"ئەو بوخچەیە بنووسە کە وۆردپرێسی تێدایە، وەک /var/www/html."
 	],
 	"Everyone": [
 		"هەمووان"
@@ -177,14 +228,17 @@
 	"Failed to check backup status": [
 		"پشکنینی دۆخی پاڵپشت شکستی هێنا"
 	],
-	"Failed to check import status": [
-		"پشکنینی دۆخی هاوردن شکستی هێنا"
+	"Failed to download the site": [
+		"داگرتنی ماڵپەڕەکە شکستی هێنا"
 	],
 	"Failed to find existing preview site in config": [
 		"دۆزینەوەی ماڵپەڕی پێشبینینی بەردەست لە شێوەپێدانەکەدا شکستی هێنا"
 	],
 	"Failed to initiate backup": [
 		"دەستپێکردنی پاڵپشت شکستی هێنا"
+	],
+	"Files": [
+		"پەڕگەکان"
 	],
 	"Files could not be loaded.": [
 		"نەتوانرا پەڕگەکان بار بکرێن."
@@ -197,6 +251,12 @@
 	],
 	"Generate images": [
 		"بەدیهێنانی وێنەکان"
+	],
+	"Hide chat": [
+		"شاردنەوەی چات"
+	],
+	"Host": [
+		"خانەخوێ"
 	],
 	"How much should the model think?": [
 		"مۆدێلەکە چەند بیر بکاتەوە؟"
@@ -228,6 +288,9 @@
 	"Liberate": [
 		"ئازادکردن"
 	],
+	"Linked from ~/.agents/skills": [
+		"بەستراوەتەوە لە ~/.agents/skills"
+	],
 	"List %s": [
 		"لیستکردنی %s"
 	],
@@ -257,9 +320,6 @@
 	],
 	"Loading models…": [
 		"بارکردنی مۆدێلەکان…"
-	],
-	"Local and preview changes": [
-		"گۆڕانکارییە خۆماڵی و پێشبینینەکان"
 	],
 	"Local changes": [
 		"گۆڕانکارییە خۆماڵییەکان"
@@ -306,11 +366,23 @@
 	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
 		"(Meta) داواکارییەکانی سەر کلیلی (API)ـەکەت سنووردار دەکات. کەمێکی تر دووبارە هەوڵ بدەرەوە، یان سنوورەکانت لە dev.meta.ai بپشکنە."
 	],
+	"New skill": [
+		"شارەزایی نوێ"
+	],
 	"No files are available to choose.": [
 		"هیچ پەڕگەیەک بۆ هەڵبژاردن بەردەست نییە."
 	],
 	"No models found.": [
 		"هیچ مۆدێلێک نەدۆزرایەوە."
+	],
+	"No skills for all sites yet": [
+		"هێشتا هیچ شارەزاییەک بۆ هەموو ماڵپەڕەکان نییە"
+	],
+	"No skills found": [
+		"هیچ شارەزاییەک نەدۆزرایەوە"
+	],
+	"No skills found on this computer": [
+		"هیچ شارەزاییەک لەسەر ئەم کۆمپیوتەرە نەدۆزرایەوە"
 	],
 	"Off": [
 		"کوژاوە"
@@ -321,6 +393,9 @@
 	"Only you": [
 		"تەنیا تۆ"
 	],
+	"Open link in browser": [
+		"کردنەوەی بەستەر لە وێبگەڕدا"
+	],
 	"Open preview: %s": [
 		"کردنەوەی پێشبینین: %s"
 	],
@@ -330,8 +405,14 @@
 	"Opening %s": [
 		"کردنەوەی %s"
 	],
+	"Original chat": [
+		"چاتی سەرەکی"
+	],
 	"Other files": [
 		"پەڕگەکانی تر"
+	],
+	"PHP command": [
+		"فەرمانی (PHP)"
 	],
 	"Pick at least one model OpenRouter offers.": [
 		"بەلایەنی کەمەوە یەک مۆدێل هەڵبژێرە کە (OpenRouter) پێشکەشی دەکات."
@@ -339,11 +420,20 @@
 	"Pick at least one model your server offers.": [
 		"بەلایەنی کەمەوە یەک مۆدێل هەڵبژێرە کە ڕاژەکارەکەت پێشکەشی دەکات."
 	],
+	"Pick at least one model.": [
+		"لانیکەم یەک مۆدێل هەڵبژێرە."
+	],
 	"Plan": [
 		"پلان"
 	],
 	"Plan ended": [
 		"پلان کۆتایی هات"
+	],
+	"Powerful": [
+		"بەهێز"
+	],
+	"Preparing sign-in…": [
+		"ئامادەکردنی چوونەژوورەوە…"
 	],
 	"Preview details": [
 		"وردەکارییەکانی پێشبینین"
@@ -356,6 +446,9 @@
 	],
 	"Preview link ready": [
 		"بەستەری پێشبینین ئامادەیە"
+	],
+	"Preview of %s": [
+		"پێشبینینی %s"
 	],
 	"Publish again?": [
 		"دووبارە بڵاو بکرێتەوە؟"
@@ -399,14 +492,32 @@
 	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
 		"%s لە وۆردپرێس ستۆدیۆ لاببرێت؟ ماڵپەڕە بڵاوکراوەکە و وۆردپرێسە خۆماڵییەکەت ناگۆڕێن."
 	],
+	"Remove reply": [
+		"لابردنی وەڵام"
+	],
 	"Renew": [
 		"نوێکردنەوە"
+	],
+	"Reply to a message": [
+		"وەڵامدانەوەی پەیامێک"
+	],
+	"Reply to an earlier message": [
+		"وەڵامدانەوەی پەیامێکی پێشووتر"
+	],
+	"Replying to: %s": [
+		"وەڵامدانەوە بۆ: %s"
 	],
 	"Run WordPress code": [
 		"جێبەجێکردنی کۆدی وۆردپرێس"
 	],
 	"Run WordPress command": [
 		"جێبەجێکردنی فەرمانی وۆردپرێس"
+	],
+	"SSH key": [
+		"کلیلی (SSH)"
+	],
+	"Search skills": [
+		"گەڕان لە شارەزاییەکاندا"
 	],
 	"Select the files and folders to publish.": [
 		"ئەو پەڕگە و بوخچانە هەڵبژێرە کە بڵاو دەکرێنەوە."
@@ -426,11 +537,41 @@
 	"Site imported, but the WordPress server failed to start: %s": [
 		"ماڵپەڕەکە هاوردە کرا، بەڵام دەستپێکردنی ڕاژەکاری وۆردپرێس شکستی هێنا: %s"
 	],
+	"Skill": [
+		"شارەزایی"
+	],
+	"Skills for all sites": [
+		"شارەزاییەکان بۆ هەموو ماڵپەڕەکان"
+	],
+	"Skills for this site": [
+		"شارەزاییەکان بۆ ئەم ماڵپەڕە"
+	],
+	"Studio": [
+		"ستۆدیۆ"
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"ستۆدیۆ نازانێت چۆن بگاتە ئەم ماڵپەڕە. دووبارە پەیوەستی بکەرەوە."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"ستۆدیۆ پێویستی بە ڕاژەخوازی (OpenSSH) هەیە. لە ڕێکخستنەکان ← سیستەم ← تایبەتمەندییە ئارەزوومەندانەکان زیادی بکە، پاشان دووبارە هەوڵ بدەرەوە."
+	],
 	"Taxonomist": [
 		"پۆلێنکار"
 	],
 	"Team": [
 		"تیم"
+	],
+	"The SSH user and server.": [
+		"بەکارهێنەر و ڕاژەکاری (SSH)."
+	],
+	"The command on the server failed.": [
+		"فەرمانەکە لەسەر ڕاژەکارەکە شکستی هێنا."
+	],
+	"The instructions are too long.": [
+		"ڕێنماییەکان زۆر درێژن."
+	],
+	"The name is too long.": [
+		"ناوەکە زۆر درێژە."
 	],
 	"The requested site is unavailable.": [
 		"ماڵپەڕی داواکراو بەردەست نییە."
@@ -440,6 +581,9 @@
 	],
 	"Themes": [
 		"ڕووکارەکان"
+	],
+	"There’s no SSH key at %s.": [
+		"هیچ کلیلێکی (SSH) لە %s نییە."
 	],
 	"Thinking: %s": [
 		"بیرکردنەوە: %s"
@@ -452,6 +596,9 @@
 	],
 	"This provider doesn’t make previews.": [
 		"ئەم دابینکەرە پێشبینین دروست ناکات."
+	],
+	"This sign-in is no longer active.": [
+		"ئەم چوونەژوورەوەیە چیتر چالاک نییە."
 	],
 	"This website has been deleted. Choose another website.": [
 		"ئەم ماڵپەڕە سڕاوەتەوە. ماڵپەڕێکی تر هەڵبژێرە."
@@ -504,8 +651,23 @@
 	"Visual Annotations": [
 		"یاداشتە بینراوەکان"
 	],
+	"Where skills are kept": [
+		"شوێنی هەڵگرتنی شارەزاییەکان"
+	],
+	"Where the site is hosted": [
+		"ئەو شوێنەی ماڵپەڕەکەی لێ خانەخوێ کراوە"
+	],
+	"WordPress folder": [
+		"بوخچەی وۆردپرێس"
+	],
+	"Works on every site.": [
+		"لەسەر هەموو ماڵپەڕێک کار دەکات."
+	],
 	"Yearly, save 20%": [
 		"ساڵانە، 20% پاشەکەوت بکە"
+	],
+	"You": [
+		"تۆ"
 	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"پلانی (ChatGPT)ـەکەت ناتوانرێت لە وۆردپرێس ستۆدیۆدا بەکاربهێنرێت."

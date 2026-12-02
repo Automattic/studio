@@ -31,6 +31,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - A modal: `Dialog` with `DialogContent`. All dialogs share the settings dialog’s popover surface, popover-border outline, small shadow, and rounding. Dialog sidebars use the same background as their content. Settings field groups share the same muted fill in both color schemes. Small info dialogs and forms: `layout="compact"` (16px leading inset, standard 12px padding elsewhere, and extra space above actions). Confirmations: `AlertDialog` with `layout="confirmation"` (the same spacing at a wider width). Two panes: `DialogPanel`. Its optional `footer` accepts a `DialogFooter` outside the scrolling body, using the standard dialog inset.
 - Menu text: Use `Menu.ItemLabel` for item text that should truncate instead of widening the menu.
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
+- Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
 - Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.
 - Sidebar groups and rows: `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`.
@@ -48,7 +49,7 @@ When none fits, add one here rather than styling a `div` in a feature.
 - Use `muted-ghost` for secondary toolbar utilities, link variants for navigation within copy, and `destructive` for destructive actions or error feedback.
 - Add the `destructive` prop to a quiet `Button` or `IconButton` to use a destructive foreground on hover, press, and keyboard focus, with the standard neutral highlight. Use `variant="destructive"` for a filled destructive action.
 - The Publish menu trigger uses the neutral filled variant, `variant="neutral"`.
-- Ordinary buttons, select triggers and single-line fields are 32px tall. Omit `size` for these controls. Use `<IconButton size="compact">` for 24px actions with smaller corners, including standalone message actions and buttons embedded in a row.
+- Ordinary buttons, select triggers and single-line fields are 32px tall. Omit `size` for these controls. Use `<IconButton size="sm">` for 28px message actions or `<IconButton size="compact">` for 24px actions embedded in a row.
 - Use `<Button size="xl">` for prominent 44px actions such as Create account and Start here.
 - Set the size once for a group. The Publish footer uses `data-control-size="lg"` for its 36px action buttons. A toolbar with `data-control-size="compact"` gives its buttons and single-line inputs the same 24px height and compact corners.
 

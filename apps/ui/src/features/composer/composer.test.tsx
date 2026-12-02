@@ -294,6 +294,36 @@ describe( 'Chat composer', () => {
 		}
 	);
 
+	it( 'restores the notice and queue after switching between composer trays', async () => {
+		const { user } = await setup( {
+			notice: { message: 'Connect a provider to continue.' },
+			queue: <section aria-label="Queued messages">Update the heading</section>,
+		} );
+		const notice = screen.getByRole( 'alert' );
+		const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
+		const model = await modelButton();
+
+		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await waitFor( () =>
+			expect( screen.getByRole( 'listbox', { name: 'Commands' } ) ).toHaveFocus()
+		);
+		expect( notice ).not.toBeVisible();
+		expect( queue ).not.toBeVisible();
+
+		await user.click( model );
+		await waitFor( () =>
+			expect( screen.getByRole( 'listbox', { name: 'Choose a model' } ) ).toHaveFocus()
+		);
+		expect( screen.queryByRole( 'listbox', { name: 'Commands' } ) ).not.toBeInTheDocument();
+		expect( notice ).not.toBeVisible();
+		expect( queue ).not.toBeVisible();
+
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( model ).toHaveFocus() );
+		expect( notice ).toBeVisible();
+		expect( queue ).toBeVisible();
+	} );
+
 	it( 'opens provider settings from the add menu without changing or sending the draft', async () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );
@@ -681,11 +711,23 @@ describe( 'Chat composer', () => {
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
 		setComposerText( input, 'Follow up' );
-		expect( screen.queryByRole( 'button', { name: 'Stop response' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop response' } ) );
 		expect( interrupt ).toHaveBeenCalledOnce();
+	} );
+
+	it( 'queues modified Enter when steering is unavailable', async () => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
+		const { input, onSend } = await setup( { busy: true } );
+		setComposerText( input, 'Wait for the current task' );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend ).toHaveBeenCalledWith( 'Wait for the current task', {
+			images: [],
+			files: [],
+		} );
 	} );
 
 	it( 'keeps force stop available with an empty input', async () => {
@@ -895,12 +937,18 @@ describe( 'Annotation attachments in the composer', () => {
 	);
 
 	it( 'answers the active question while preserving annotations for the next message', async () => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 		saveComposerDraft( 'test', { text: 'Keep my message', attachments: [] } );
 		stageNote( 'Make the heading shorter' );
 		const onAnswer = vi.fn();
-		const { input, onSend } = await setup( { busy: true, onAnswer, annotationSiteId: SITE } );
+		const { input, onSend } = await setup( {
+			busy: true,
+			steeringAvailable: true,
+			onAnswer,
+			annotationSiteId: SITE,
+		} );
 		setComposerText( input, 'The page title' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 		await waitFor( () => expect( onAnswer ).toHaveBeenCalledWith( 'The page title' ) );
 		expect( onSend ).not.toHaveBeenCalled();
 		expect( composerText( input ) ).toBe( '' );
@@ -964,13 +1012,15 @@ describe( 'Annotation attachments in the composer', () => {
 		const unsubscribe = subscribeAnnotationReview( SITE, review );
 		try {
 			const { user } = await setup( { annotationSiteId: SITE } );
-			await user.click( screen.getByRole( 'button', { name: '2 annotations' } ) );
+			const chip = screen.getByRole( 'button', { name: '2 annotations' } );
+			expect( within( chip ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			await user.click( chip );
 			const firstEdit = await screen.findByRole( 'button', {
 				name: 'Edit annotation: Make the heading shorter',
 			} );
 			expect( firstEdit ).not.toHaveFocus();
 			expect( firstEdit ).toHaveTextContent( /^Make the heading shorter$/ );
-			expect( screen.getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			expect( within( firstEdit ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			await user.keyboard( '{Enter}' );
 			await waitFor( () =>
@@ -1275,6 +1325,8 @@ describe( 'Composer as a form field', () => {
 		expect( input ).toHaveAttribute( 'aria-placeholder', 'Describe the site' );
 		setComposerText( input, 'A bright ceramics portfolio' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
+		fireEvent.keyDown( input, { key: 'Enter', ctrlKey: true } );
+		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 		expect( onSend ).not.toHaveBeenCalled();
 
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {

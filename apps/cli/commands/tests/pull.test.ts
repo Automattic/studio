@@ -6,13 +6,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as reprintClient from 'cli/lib/pull/reprint-client';
 import { emptyReprintMetadata } from 'cli/lib/pull/reprint-metadata';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
-import { runFullPull } from '../pull';
+import { applyReprintPull, downloadReprintPull, planReprintPull } from '../pull';
 import type { SyncSite } from '@studio/common/types/sync';
 
 // This file contains integration-style tests that reload the CLI module graph
 // and perform multiple atomic config writes. Those can exceed the default
 // timeout on CI.
 vi.setConfig( { testTimeout: 15_000 } );
+
+// Runs both halves of a Reprint pull, as `studio pull` does.
+async function runFullPull( ...args: Parameters< typeof planReprintPull > ) {
+	const plan = planReprintPull( ...args );
+	await downloadReprintPull( plan );
+	await applyReprintPull( plan );
+}
+
+// Returns the logger action `studio pull` last reported, which decides whether the pull can be
+// cancelled (`canCancelPull`). Call it after loading the pull, so it spies on the same `Logger`.
+async function trackLoggerAction() {
+	const { Logger } = await import( 'cli/logger' );
+	let action: string | undefined;
+	const reportStart = Logger.prototype.reportStart;
+	vi.spyOn( Logger.prototype, 'reportStart' ).mockImplementation( function (
+		this: InstanceType< typeof Logger< string > >,
+		next,
+		message
+	) {
+		action = next;
+		return reportStart.call( this, next, message );
+	} );
+	return () => action;
+}
 
 vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
@@ -824,6 +848,69 @@ describe( 'CLI: studio pull single pull phase', () => {
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
+
+	it( 'resumes an interrupted pull-db without running pull-files again', async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-resume-' )
+		);
+		const stateDirectory = path.join( technicalSiteDirectory, 'state' );
+		const rawDirectory = path.join( technicalSiteDirectory, 'raw' );
+		const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
+		fs.mkdirSync( stateDirectory, { recursive: true } );
+		fs.mkdirSync( rawDirectory, { recursive: true } );
+
+		// The first pull-db stops partway. Reprint then refuses `pull-files` until pull-db resumes.
+		let pullDbFails = true;
+		const reprint = vi
+			.spyOn( reprintClient, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'pull-db' && pullDbFails ) {
+					pullDbFails = false;
+					throw new Error( 'SQL execution error at statement 2' );
+				}
+				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+			} );
+
+		const metadata = {
+			sitePath: path.join( technicalSiteDirectory, 'site' ),
+			technicalSiteDirectory,
+			rawDirectory,
+			stateDirectory,
+			runtimeDirectory,
+			runtimeBlueprintPath: path.join( runtimeDirectory, 'blueprint.json' ),
+			localUrl: 'http://localhost:8881',
+		} as never;
+		const reprintMetadata = {
+			...emptyReprintMetadata,
+			sourceSite: {
+				...emptyReprintMetadata.sourceSite,
+				contentDirectory: '/srv/htdocs/wp-content',
+			},
+		};
+		const pull = () =>
+			runFullPull(
+				metadata,
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				true,
+				{},
+				reprintMetadata
+			);
+
+		await expect( pull() ).rejects.toThrow( 'SQL execution error' );
+		reprint.mockClear();
+		await pull();
+
+		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
+		expect( commands ).toEqual( [
+			'pull-db',
+			'merge-wp-content',
+			'flat-docroot',
+			'apply-runtime',
+		] );
+
+		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
 } );
 
 describe( 'CLI: studio pull requires an existing site', () => {
@@ -1090,7 +1177,7 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 		expect( logSpy.mock.calls.flat().join( '\n' ) ).toContain( 'Updating "My Completed Site"' );
 	} );
 
-	it( 'runs an essential-files reprint pull for a completed site without forcing', async () => {
+	it( 'runs an essential-files reprint pull for a completed site without forcing, marking it pulling before the download', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();
 
@@ -1110,6 +1197,7 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 			recursive: true,
 		} );
 
+		const currentAction = await trackLoggerAction();
 		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
 		const reprintSpy = vi
 			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
@@ -1143,6 +1231,9 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 
 				if ( args[ 0 ] === 'pull-files' ) {
 					expect( args ).not.toContain( '--filter=essential-files' );
+					// The site already runs from the folder a re-pull downloads into.
+					expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'pulling' );
+					expect( currentAction() ).toBe( 'updateSite' );
 					throw new Error( 'stop after files pull invocation' );
 				}
 
@@ -1243,7 +1334,90 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		return mod;
 	}
 
-	it( 'accepts --only/--skip-database on a first pull, adds core, and merges local content', async () => {
+	// A cancel that lands between steps kills no PHP, so no step fails: the pull itself must stop
+	// before it changes the site.
+	it( 'stops a first pull cancelled after its download before it changes the site', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		mockWpComPullSource();
+		const syncActivity = await import( 'cli/lib/sync-activity' );
+
+		const sitePath = path.join( fakeHome, 'Studio', 'My-Cancelled-Site' );
+		seedConfigSites( fakeHome, [
+			makeSiteRecord( {
+				id: 'cancelled-id',
+				name: 'My Cancelled Site',
+				path: sitePath,
+				status: 'ready',
+			} ),
+		] );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'database' ), { recursive: true } );
+		fs.writeFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'local-db' );
+		fs.mkdirSync( path.join( fakeHome, '.studio', 'pulls', 'cancelled-id', 'state' ), {
+			recursive: true,
+		} );
+
+		// Resolves when the pull, past its download, asks whether it is being cancelled.
+		let reachCancelCheck!: () => void;
+		const cancelChecked = new Promise< void >( ( resolve ) => ( reachCancelCheck = resolve ) );
+		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
+		const reprintSpy = vi
+			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'preflight' ) {
+					return {
+						stdout: JSON.stringify( {
+							data: {
+								ok: true,
+								database: { wp: { siteurl: 'https://example.com', table_prefix: 'wp_' } },
+								php: { version: '8.3' },
+							},
+						} ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				if ( args[ 0 ] === 'pull-metadata' ) {
+					return {
+						stdout: JSON.stringify( {
+							...emptyReprintMetadata,
+							sourceSite: {
+								...emptyReprintMetadata.sourceSite,
+								contentDirectory: '/srv/htdocs/wp-content',
+							},
+						} ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				if ( args[ 0 ] === 'pull-files' ) {
+					vi.spyOn( syncActivity, 'isCancellingSync' ).mockImplementation( () => {
+						reachCancelCheck();
+						return true;
+					} );
+					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+				}
+				throw new Error( `Unexpected reprint command: ${ args[ 0 ] }` );
+			} );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		// The cancel exits the process, so the pull never settles. Waited on without a timeout: on a
+		// slow machine, getting this far takes a while.
+		runCommand( sitePath, 'https://example.com', false, {
+			only: [ 'themes' ],
+			skipDatabase: true,
+		} ).catch( () => undefined );
+		await cancelChecked;
+
+		expect( reprintSpy.mock.calls.map( ( call ) => call[ 0 ][ 0 ] ) ).toEqual( [
+			'preflight',
+			'pull-metadata',
+			'pull-files',
+		] );
+		expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'ready' );
+	} );
+
+	it( 'accepts --only/--skip-database on a first pull, adds core, merges local content, and marks the site pulling only once it changes', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();
 
@@ -1276,6 +1450,11 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		fs.mkdirSync( stateDirectory, { recursive: true } );
 
 		let operationDuringPull: unknown;
+		let statusDuringDownload: unknown;
+		let statusDuringMerge: unknown;
+		let actionDuringDownload: unknown;
+		let actionDuringMerge: unknown;
+		const currentAction = await trackLoggerAction();
 		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
 		const reprintSpy = vi
 			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
@@ -1308,9 +1487,13 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 				}
 				if ( args[ 0 ] === 'pull-files' ) {
 					operationDuringPull = readSeededConfig( fakeHome ).sites[ 0 ].operation;
+					statusDuringDownload = readSeededConfig( fakeHome ).sites[ 0 ].status;
+					actionDuringDownload = currentAction();
 					return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
 				}
 				if ( args[ 0 ] === 'merge-wp-content' ) {
+					statusDuringMerge = readSeededConfig( fakeHome ).sites[ 0 ].status;
+					actionDuringMerge = currentAction();
 					// Keeping the unselected local plugin and the kept database is
 					// Reprint's job now, through the merge this asks for.
 					expect( args ).toContain( `--from=${ path.join( sitePath, 'wp-content' ) }` );
@@ -1333,6 +1516,12 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		).rejects.toThrow( /stop after flat-docroot/ );
 
 		expect( operationDuringPull ).toMatchObject( { kind: 'import' } );
+		// A first pull's download leaves the site as it was, so it can be cancelled and stopping it
+		// leaves nothing to undo. Setting the site up changes it.
+		expect( statusDuringDownload ).toBe( 'ready' );
+		expect( actionDuringDownload ).toBe( 'downloadFiles' );
+		expect( statusDuringMerge ).toBe( 'pulling' );
+		expect( actionDuringMerge ).toBe( 'updateSite' );
 		const config = readSeededConfig( fakeHome );
 		expect( config.sites[ 0 ].operation ).toBeUndefined();
 		expect( config.sites[ 0 ].status ).toBe( 'pull-failed' );

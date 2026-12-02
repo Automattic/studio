@@ -148,6 +148,7 @@ function DefaultSiteDirectoryRow( {
 function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
+		! saved.sidebarGroupOrder?.length &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
 			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
 		)
@@ -251,6 +252,18 @@ function PreferencesPanel( {
 							onSelect={ onDefaultSiteDirectorySelect }
 							onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
 						/>
+						<SettingsRow
+							title={ __( 'Pull with Reprint' ) }
+							description={ __(
+								'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
+							) }
+						>
+							<SettingsToggle
+								label={ __( 'Pull with Reprint' ) }
+								checked={ data.reprintPull }
+								onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
+							/>
+						</SettingsRow>
 						<SettingsRow
 							title={ __( 'Improve WordPress Studio for everyone' ) }
 							description={ __( 'Share anonymous usage statistics to improve WordPress Studio.' ) }

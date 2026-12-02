@@ -88,7 +88,7 @@ describe( 'connecting', () => {
 		method.kind === 'form' ? getFormFields( method.input() ) : [];
 
 	it( 'describes a form’s fields for any surface to render', () => {
-		const [ apiKey, ...others ] = formFields( getConnectMethod( 'anthropic' ) );
+		const [ apiKey, ...others ] = formFields( getConnectMethod( 'anthropic', 'api-key' ) );
 
 		expect( others ).toEqual( [] );
 		expect( apiKey ).toMatchObject( {
@@ -112,11 +112,11 @@ describe( 'connecting', () => {
 
 	it( 'finds a method by id, or the first', () => {
 		expect( getProvider( 'anthropic' ).account!.methods.map( ( { id } ) => id ) ).toEqual( [
-			'api-key',
 			'setup-token',
+			'api-key',
 		] );
 		expect( getConnectMethod( 'anthropic', 'setup-token' ).id ).toBe( 'setup-token' );
-		expect( getConnectMethod( 'anthropic', 'unknown' ).id ).toBe( 'api-key' );
+		expect( getConnectMethod( 'anthropic', 'unknown' ).id ).toBe( 'setup-token' );
 		expect( formFields( getConnectMethod( 'anthropic', 'setup-token' ) ) ).toMatchObject( [
 			{ name: 'token', placeholder: 'sk-ant-oat01-…', secret: true },
 		] );

@@ -83,9 +83,7 @@ async function linksToNowhere(
 			const at = link.index ?? 0;
 			const part = parts.find( ( { start, end } ) => at >= start && at < end );
 			const place = part ? `the ${ part.tag } template part` : "the page's content";
-			const text = decode( textOf( link[ 2 ] ) )
-				.replace( /\s+/g, ' ' )
-				.trim();
+			const text = decode( textOf( link[ 2 ] ) ).replace( /\s+/g, ' ' ).trim();
 			const label = text ? `"${ text }"` : 'one with no text';
 			return {
 				place,
@@ -153,6 +151,7 @@ const MADE_WITH = 'theme the site was made with';
 
 export const linksToNowhereChanges: SiteChangeSource = {
 	name: 'links to nowhere',
+	bootsWordPress: true,
 	async read( sitePath, last, host, created = false ) {
 		const versions = await readRenderedVersions( sitePath );
 		const [ theme, stylesheet ] = (

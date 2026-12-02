@@ -526,13 +526,19 @@ async function createStudioAgentSession(
 	// the request has one, reported on its result.
 	const siteChanges =
 		config.subagentOf?.siteChanges ??
-		new SiteChanges( config.host, openProblems, async () => {
-			const sites = await config.host.sites.all();
-			const pinned = sitePin.localSitePaths();
-			return pinned.length
-				? sites.filter( ( { path: sitePath } ) => pinned.includes( path.resolve( sitePath ) ) )
-				: sites;
-		} );
+		new SiteChanges(
+			config.host,
+			openProblems,
+			async () => {
+				const sites = await config.host.sites.all();
+				const pinned = sitePin.localSitePaths();
+				return pinned.length
+					? sites.filter( ( { path: sitePath } ) => pinned.includes( path.resolve( sitePath ) ) )
+					: sites;
+			},
+			undefined,
+			( sitePath ) => sitePin.localSitePaths().includes( path.resolve( sitePath ) )
+		);
 	const afterChecks = new AfterChecks( pendingWork );
 	const fileViews = new FileViews();
 

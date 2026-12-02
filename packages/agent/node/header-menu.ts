@@ -67,6 +67,7 @@ const FIRST_SEEN = 'header menu as first seen';
 
 export const headerMenuChanges: SiteChangeSource = {
 	name: 'header menu',
+	bootsWordPress: true,
 	async read( sitePath, last, host ) {
 		const versions = await readRenderedVersions( sitePath );
 		if ( last?.[ FIRST_SEEN ] !== undefined ) {

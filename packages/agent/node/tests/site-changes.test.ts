@@ -209,3 +209,20 @@ describe( 'SiteChanges.created', () => {
 		expect( reads ).toEqual( [ '/a false', '/b true', '/a false', '/b true' ] );
 	} );
 } );
+
+describe( 'SiteChanges with a source that boots WordPress', () => {
+	it( "reads only the request's sites, as booting WordPress saves to a site", async () => {
+		const log: string[] = [];
+		const booting = { ...source( 'render', 1, log ), bootsWordPress: true };
+		const changes = new SiteChanges(
+			createFakeHost(),
+			undefined,
+			async () => sites,
+			[ booting ],
+			( sitePath ) => sitePath === '/b'
+		);
+		await changes.snapshot();
+		await changes.settle();
+		expect( log ).toEqual( [ 'start render /b', 'end render /b' ] );
+	} );
+} );

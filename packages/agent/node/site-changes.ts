@@ -68,6 +68,12 @@ export interface SiteChangeSource {
 	 */
 	saves?: boolean;
 	/**
+	 * The read boots WordPress, which saves to the site as it loads (as
+	 * WP_Theme::get_block_patterns() caches a theme's pattern files in a
+	 * transient), so it reads only the request's sites, never the user's others.
+	 */
+	bootsWordPress?: boolean;
+	/**
 	 * The check of a call that wrote `file` moves, deletes or rewrites it, so
 	 * that call's result waits for its checks: the agent's next call would
 	 * otherwise reach for the file where the call left it.
@@ -143,8 +149,14 @@ export class SiteChanges {
 		private readonly host: StudioAgentHost,
 		private readonly open?: OpenProblems,
 		private readonly sites: () => Promise< HostSite[] > = () => host.sites.all(),
-		private readonly sources: SiteChangeSource[] = SITE_CHANGE_SOURCES
+		private readonly sources: SiteChangeSource[] = SITE_CHANGE_SOURCES,
+		// Whether a site is the request's: until a request has one, Studio reads every site.
+		private readonly isRequestSite: ( sitePath: string ) => boolean = () => true
 	) {}
+
+	private readsOn( source: SiteChangeSource, site: HostSite ): boolean {
+		return ! source.bootsWordPress || this.isRequestSite( site.path );
+	}
 
 	/**
 	 * Records each site it checks as it is now. Calls the model makes at once
@@ -231,24 +243,27 @@ export class SiteChanges {
 		await Promise.all(
 			( await this.sites() ).map( async ( site ) => {
 				const open = this.open;
-				if ( open ) {
+				// Its checks boot WordPress, as a source's read may.
+				if ( open && this.isRequestSite( site.path ) ) {
 					await this.timed( 'open problems', () => open.see( site.path ) );
 				}
 				await Promise.all(
-					this.sources.map( async ( source ) => {
-						const key = `${ source.name } ${ site.path }`;
-						this.snapshots.set(
-							key,
-							await this.timed( `read ${ source.name }`, () =>
-								source.read(
-									site.path,
-									this.snapshots.get( key ),
-									this.host,
-									this.made.has( site.path )
+					this.sources
+						.filter( ( source ) => this.readsOn( source, site ) )
+						.map( async ( source ) => {
+							const key = `${ source.name } ${ site.path }`;
+							this.snapshots.set(
+								key,
+								await this.timed( `read ${ source.name }`, () =>
+									source.read(
+										site.path,
+										this.snapshots.get( key ),
+										this.host,
+										this.made.has( site.path )
+									)
 								)
-							)
-						);
-					} )
+							);
+						} )
 				);
 			} )
 		);
@@ -310,6 +325,9 @@ export class SiteChanges {
 	// Each source's reports on a site, in the sources' order.
 	private async settleSite( site: HostSite ): Promise< ChangeReport[][] > {
 		const settleSource = async ( source: SiteChangeSource ): Promise< ChangeReport[] > => {
+			if ( ! this.readsOn( source, site ) ) {
+				return [];
+			}
 			const key = `${ source.name } ${ site.path }`;
 			const before = this.snapshots.get( key );
 			const after = await this.timed( `read ${ source.name }`, () =>

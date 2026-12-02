@@ -118,8 +118,10 @@ export class OpenProblems {
 	 * turn saying each page validates.
 	 */
 	async raise(): Promise< string[] > {
+		// Only on the sites seen before a call: those checks boot WordPress, and
+		// without their problems from then, each would be raised as the call's.
 		const siteProblems = await Promise.all(
-			this.sites.map( async ( site ) => {
+			[ ...this.before.keys() ].map( async ( site ) => {
 				const before = ( await this.before.get( site ) ) ?? [];
 				return ( await this.siteProblems( site ) ).filter(
 					( problem ) => ! before.includes( problem )

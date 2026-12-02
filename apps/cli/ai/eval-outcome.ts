@@ -68,7 +68,8 @@ export interface SiteFingerprint {
 // rewrite moves; the code hashes tell a mu-plugin the turn added or removed.
 const STUDIO_LOADER = path.join( 'mu-plugins', STUDIO_LOADER_MU_PLUGIN_FILENAME );
 
-function newestMtime( dir: string, depth = 6 ): number {
+// With `newer`, also lists the files changed after `newer.since`.
+function newestMtime( dir: string, newer?: { since: number; files: string[] }, depth = 6 ): number {
 	let newest = 0;
 	const loader = path.join( dir, 'wp-content', STUDIO_LOADER );
 	const muPlugins = path.dirname( loader );
@@ -94,7 +95,12 @@ function newestMtime( dir: string, depth = 6 ): number {
 				const readOnlyTrace =
 					( level === 0 && entry.name === 'database' ) ||
 					( entry.name.endsWith( '-wal' ) && ! stat.size );
-				if ( ! readOnlyTrace && full !== muPlugins ) newest = Math.max( newest, stat.mtimeMs );
+				if ( ! readOnlyTrace && full !== muPlugins ) {
+					newest = Math.max( newest, stat.mtimeMs );
+					if ( newer && stat.mtimeMs > newer.since ) {
+						newer.files.push( path.relative( dir, full ) );
+					}
+				}
 			} catch {
 				continue;
 			}
@@ -1123,7 +1129,15 @@ export async function captureTurnOutcome(
 		requestSiteChanged: requestBefore ? changed( requestBefore ) : null,
 		otherSitesChanged: others
 			.filter( ( site ) => after.has( site.path ) && changed( site ) )
-			.map( ( site ) => site.name ),
+			.map( ( site ) => {
+				const newer = { since: site.mtimeMs, files: [] as string[] };
+				newestMtime( site.path, newer );
+				const code = Object.keys( { ...site.code, ...after.get( site.path )?.code } ).filter(
+					( file ) => site.code[ file ] !== after.get( site.path )?.code[ file ]
+				);
+				const files = [ ...newer.files, ...code ];
+				return files.length ? `${ site.name } (${ files.slice( 0, 6 ).join( ', ' ) })` : site.name;
+			} ),
 		otherSitesRemoved: others
 			.filter( ( site ) => ! after.has( site.path ) )
 			.map( ( site ) => site.name ),

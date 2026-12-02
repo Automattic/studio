@@ -13,15 +13,21 @@ import { createSite } from '@studio/agent/node/tests/fixtures/wordpress-site';
 import type { HostSite } from '@studio/agent/node/host';
 
 describe( 'OpenProblems', () => {
-	it( 'raises each problem still open once, and the problems of the sites changed', async () => {
+	it( 'raises each problem still open once, and the problems of the sites seen and changed', async () => {
 		const checked: string[] = [];
+		let changed = false;
 		const open = new OpenProblems( [
 			async ( site ) => {
 				checked.push( site );
-				return `${ site } has a problem`;
+				return changed ? `${ site } has a problem` : undefined;
 			},
-			async ( site ) => [ `${ site } has a page problem`, `${ site } has another` ],
+			async ( site ) =>
+				changed ? [ `${ site } has a page problem`, `${ site } has another` ] : undefined,
 		] );
+		// Seen before a call; /b, not the request's, is never seen, so never checked.
+		await open.see( '/a' );
+		changed = true;
+		open.record( '/b', '/b/page-1' );
 		open.record( '/a', '/a/page-1', 'page 1 is invalid' );
 		open.record( '/a', '/a/page-2', 'page 2 is invalid' );
 		open.record( '/a', '/a/page-2' );
@@ -32,7 +38,7 @@ describe( 'OpenProblems', () => {
 			'/a has a page problem',
 			'/a has another',
 		] );
-		expect( checked ).toEqual( [ '/a' ] );
+		expect( checked ).toEqual( [ '/a', '/a' ] );
 		expect( await open.raise() ).toEqual( [] );
 
 		open.record( '/a', '/a/page-1', 'page 1 is still invalid' );

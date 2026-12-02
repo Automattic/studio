@@ -28,7 +28,7 @@ export function __bumpStat( group: string, stat: string, bumpInDev = false ) {
 	}
 
 	if ( isAutomatedRun() || ( process.env.NODE_ENV === 'development' && ! bumpInDev ) ) {
-		console.info( `Would have bumped stat: ${ group }=${ stat }` );
+		console.error( `Would have bumped stat: ${ group }=${ stat }` );
 		return false;
 	}
 

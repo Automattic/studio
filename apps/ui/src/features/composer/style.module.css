@@ -81,34 +81,16 @@
 }
 
 .replyContext {
-	--surface: inherit;
-
-	border: var( --border-width ) solid var( --border );
-	background-color: transparent;
 	max-width: none;
-	margin: var( --composer-toolbar-inset ) var( --composer-toolbar-inset ) 0;
-	border-radius: var( --radius-composer-action );
-	padding: 0;
+	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
 }
-.replyTrigger {
-	padding-inline: var( --space-2 ) var( --space-8 );
-	color: var( --muted-foreground );
-}
+
 .replyText {
 	color: var( --muted-foreground );
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	flex: 1;
 	min-width: 0;
 }
-.replyRemove {
-	inset-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
-	inset-block-start: 50%;
-	translate: 0 -50%;
-	opacity: 1;
-	transform: none;
-	pointer-events: auto;
-}
-
 .skillEditor {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );

@@ -1,5 +1,5 @@
 .shape {
-	border-radius: var( --radius-2xl );
+	border-radius: var( --radius-composer );
 	transition: border-radius var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 

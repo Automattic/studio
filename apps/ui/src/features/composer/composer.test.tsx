@@ -982,13 +982,15 @@ describe( 'Annotation attachments in the composer', () => {
 		const unsubscribe = subscribeAnnotationReview( SITE, review );
 		try {
 			const { user } = await setup( { annotationSiteId: SITE } );
-			await user.click( screen.getByRole( 'button', { name: '2 annotations' } ) );
+			const chip = screen.getByRole( 'button', { name: '2 annotations' } );
+			expect( within( chip ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			await user.click( chip );
 			const firstEdit = await screen.findByRole( 'button', {
 				name: 'Edit annotation: Make the heading shorter',
 			} );
 			expect( firstEdit ).not.toHaveFocus();
 			expect( firstEdit ).toHaveTextContent( /^Make the heading shorter$/ );
-			expect( screen.getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			expect( within( firstEdit ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			await user.keyboard( '{Enter}' );
 			await waitFor( () =>

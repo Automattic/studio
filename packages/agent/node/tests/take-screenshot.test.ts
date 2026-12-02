@@ -6,7 +6,6 @@ import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screensh
 vi.mock( '@studio/agent/node/tools/screenshot-helpers', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/agent/node/tools/screenshot-helpers') >() ),
 	captureScreenshotBuffer: async (
-		_pages: unknown,
 		{ url }: { url: string },
 		viewport: { width: number },
 		options: { fullPage: boolean }
@@ -55,7 +54,7 @@ describe( 'take_screenshot', () => {
 	] )( 'captures $args as fullPage $fullPage', async ( { args, fullPage, says } ) => {
 		const tool = bindTool( createTakeScreenshotTool( { visionEnabled: false } ), createFakeHost() );
 		const result = await tool.rawHandler( {
-			url: 'http://localhost:8881',
+			url: 'http://localhost:8888',
 			viewport: 'desktop',
 			...args,
 		} );
@@ -65,8 +64,8 @@ describe( 'take_screenshot', () => {
 	} );
 
 	it.each( [
-		[ 'http://localhost:8881/checkout/', true ],
-		[ 'http://localhost:8881', false ],
+		[ 'http://localhost:8888/checkout/', true ],
+		[ 'http://localhost:8888', false ],
 	] )( 'names the page rendered for %s only after a redirect', async ( url, redirected ) => {
 		const tool = bindTool( createTakeScreenshotTool( { visionEnabled: false } ), createFakeHost() );
 		expect(
@@ -79,18 +78,18 @@ describe( 'take_screenshot', () => {
 	it( 'captures every page it is given at desktop and mobile in one call', async () => {
 		const tool = bindTool( createTakeScreenshotTool( { visionEnabled: true } ), createFakeHost() );
 		const result = await tool.rawHandler( {
-			url: [ 'http://localhost:8881/', 'http://localhost:8881/about/' ],
+			url: [ 'http://localhost:8888/', 'http://localhost:8888/about/' ],
 		} );
 
 		expect( captured ).toEqual( [
-			'http://localhost:8881/ 1040',
-			'http://localhost:8881/ 390',
-			'http://localhost:8881/about/ 1040',
-			'http://localhost:8881/about/ 390',
+			'http://localhost:8888/ 1040',
+			'http://localhost:8888/ 390',
+			'http://localhost:8888/about/ 1040',
+			'http://localhost:8888/about/ 390',
 		] );
 		expect( result.content.filter( ( block ) => block.type === 'image' ) ).toHaveLength( 4 );
 		expect( await text( result ) ).toContain(
-			'- http://localhost:8881/about/ mobile: captured the first screen'
+			'- http://localhost:8888/about/ mobile: captured the first screen'
 		);
 	} );
 
@@ -105,7 +104,7 @@ describe( 'take_screenshot', () => {
 				createTakeScreenshotTool( { visionEnabled: false } ),
 				createFakeHost()
 			);
-			const result = await tool.rawHandler( { url: 'http://localhost:8881', display } );
+			const result = await tool.rawHandler( { url: 'http://localhost:8888', display } );
 
 			expect( Boolean( result.studioArtifacts ) ).toBe( shown );
 		}
@@ -113,7 +112,7 @@ describe( 'take_screenshot', () => {
 
 	it( 'states text against the edge and words the browser breaks, under their own headings, to a model that views the capture too', async () => {
 		const tool = bindTool( createTakeScreenshotTool( { visionEnabled: true } ), createFakeHost() );
-		const result = await tool.rawHandler( { url: 'http://localhost:8881' } );
+		const result = await tool.rawHandler( { url: 'http://localhost:8888' } );
 
 		expect( await text( result ) ).toContain(
 			[
@@ -134,7 +133,7 @@ describe( 'take_screenshot', () => {
 			createFakeHost()
 		);
 		const lines = async ( display?: boolean ) =>
-			text( await tool.rawHandler( { url: 'http://localhost:8881', display } ) );
+			text( await tool.rawHandler( { url: 'http://localhost:8888', display } ) );
 
 		expect( await lines( true ) ).toContain( '![Screenshot (desktop)](file:///tmp/desktop.jpg)' );
 		expect( await lines() ).not.toContain( '![' );

@@ -38,7 +38,7 @@ const STUDIO_SECTIONS = [
 	'instructions',
 	'keyboard',
 ] as const;
-const SITE_SECTIONS = [ 'site', 'debugging', 'php', 'site-skills' ] as const;
+const SITE_SECTIONS = [ 'site', 'debugging', 'php', 'site-skills', 'site-instructions' ] as const;
 
 export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]

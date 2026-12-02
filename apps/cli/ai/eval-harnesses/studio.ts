@@ -113,11 +113,10 @@ export async function runStudioConversation(
 					connectedSites: ( site: HostSite ) => connectedRemoteSites( site, false ),
 				},
 		  }
-		: cliAgentHost;
+		: evalHost;
 	// A site the agent creates becomes the active site of the turns after it,
 	// as the app makes it (selectSite in commands/ai).
 	let selectedSite: SiteInfo | undefined;
-		: evalHost;
 	const agent = createAgent( {
 		host: {
 			...host,

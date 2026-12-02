@@ -26,17 +26,17 @@ import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { captureScreenshotBuffer } from '@studio/agent/node';
-import { blockEditorOf } from '@studio/agent/node/block-validation-gate';
-import { validateBlocks } from '@studio/agent/node/block-validator';
-import { openSharedPage } from '@studio/agent/node/browser-utils';
 import {
+	blockEditorOf,
+	captureScreenshotBuffer,
 	markedEmails,
 	markedRows,
+	openSharedPage,
 	sendForm,
 	storedPlaces,
+	validateBlocks,
 	visitorForms,
-} from '@studio/agent/node/form-submission';
+} from '@studio/agent/node';
 import { readConfig } from '@studio/common/lib/config/store';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
@@ -379,7 +379,10 @@ function siteEmailDirectory( siteId: string ): string | undefined {
 export async function sendPageForms( sitePath: string, siteId: string, links: string[] ) {
 	const sent: Array< { page: string; marker: string; afterText: string; error?: string } > = [];
 	for ( const link of links ) {
-		const page = await openSharedPage( { viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true } );
+		const page = await openSharedPage( {
+			viewport: { width: 1280, height: 900 },
+			ignoreHTTPSErrors: true,
+		} );
 		const marker = `studio-eval-message-${ sent.length + 1 }-${ Date.now() }`;
 		try {
 			await page.goto( link, { waitUntil: 'load', timeout: 30000 } );
@@ -438,7 +441,10 @@ async function withHomePage< T >(
 	fn: ( page: Page ) => Promise< T >
 ): Promise< T | { error: string } > {
 	try {
-		const page = await openSharedPage( { viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true } );
+		const page = await openSharedPage( {
+			viewport: { width: 1280, height: 900 },
+			ignoreHTTPSErrors: true,
+		} );
 		try {
 			await page.goto( url, { waitUntil: 'load', timeout: 30000 } );
 			return await fn( page );

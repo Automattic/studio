@@ -1,4 +1,3 @@
-import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { TooltipAppearanceProvider, VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
@@ -156,6 +155,10 @@ function SitePreviewContent( {
 		active: ! inactive,
 	} );
 	const globalStyles = useGlobalStyles( site );
+	const onDesignReady = useCallback(
+		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
+		[ patchSurface ]
+	);
 	const annotations = useSiteAnnotations( site.id );
 	// Surfaces Studio draws itself, with no page to load.
 	const rendered = activeSurfaceKey === 'design' || activeSurfaceKey === 'email';
@@ -198,10 +201,7 @@ function SitePreviewContent( {
 		activeSurfaceKey !== 'database' &&
 		( connector.capabilities.annotatePreview || rendered );
 	const canAnnotate =
-		canAnnotateSurface &&
-		( activeSurfaceKey === 'design'
-			? !! globalStyles.data
-			: activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
 		viewportRef,
@@ -571,11 +571,14 @@ function SitePreviewContent( {
 												<DesignSystemView
 													siteId={ site.id }
 													globalStyles={ globalStyles.data ?? null }
+													onReadyChange={ onDesignReady }
 													error={ globalStyles.error }
 													onRetry={ () => void globalStyles.refetch() }
 													retrying={ globalStyles.isFetching }
-													onAnnotationPick={ handleAnnotationPick }
-													onAnnotationAnchor={ handleDesignAnchor }
+													active={ active && ! inactive && ! collapsed }
+													tool={ annotationTools.tool }
+													clearSelection={ annotationTools.clearSelection }
+													onInspectorEvent={ handleInspectorEvent }
 												/>
 											) }
 										</Suspense>
@@ -848,11 +851,7 @@ export function SitePreview( props: SitePreviewProps ) {
 				? requested
 				: current.notes.find( ( note ) => note.id === current.editingId );
 			if ( ! note ) return;
-			const path = note.email
-				? EMAIL_PREVIEW_PATH
-				: note.targetKey
-				? DESIGN_SYSTEM_PREVIEW_PATH
-				: note.path ?? '/';
+			const path = note.email ? EMAIL_PREVIEW_PATH : note.path ?? '/';
 			const match = workspace.tabs.find( ( tab ) => tab.path === path );
 			if ( match ) select( match.id );
 			else navigate( workspace.selectedId, path );

@@ -5,12 +5,12 @@ import {
 	studioMessage,
 	validationLines,
 	type AnyStudioAgentTool,
+	type BlockValidationGate,
 	type SettledChanges,
 	type SiteChanges,
 	type SiteNotes,
 	type StudioAgentHost,
 } from '@studio/agent/node';
-import type { BlockValidationGate } from '@studio/agent/node/block-validation-gate';
 
 /** What checks the calls of one MCP session, as a Studio Code session's calls are checked. */
 export interface ServedChecks {

@@ -8,7 +8,7 @@ import {
 	type Blueprint,
 } from '@studio/blueprints';
 import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
-import { installSelectedSkillsToSite } from '@studio/common/lib/agent-skills';
+import { installAiInstructionsToSite } from '@studio/common/lib/agent-skills';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { getDomainNameValidationError } from '@studio/common/lib/domains';
@@ -60,7 +60,10 @@ import {
 	listProcesses,
 } from 'cli/lib/daemon-client';
 import { type liberateWebsite } from 'cli/lib/data-liberation-client';
-import { getBundledSkillsPath, getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
+import {
+	getAiInstructionsPath,
+	getWordPressVersionPath,
+} from 'cli/lib/dependency-management/paths';
 import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
@@ -342,7 +345,7 @@ export async function runCommand(
 			await installAiInstructionsToSite( { path: sitePath }, getAiInstructionsPath() );
 		} catch ( error ) {
 			logger.reportError(
-				new LoggerError( __( 'Failed to install agent skills. Proceeding anyway…' ), error ),
+				new LoggerError( __( 'Failed to install AI instructions. Proceeding anyway…' ), error ),
 				false
 			);
 		}

@@ -10,7 +10,7 @@ import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
 import type { ProviderSites, SitesProviderId } from '@studio/providers';
 
-type ProgressCallback = ( message: string, update?: boolean ) => void;
+export type ProgressCallback = ( message: string, update?: boolean ) => void;
 
 // A local site as the agent's tools see it.
 export interface HostSite {

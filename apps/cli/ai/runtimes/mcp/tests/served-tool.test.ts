@@ -131,9 +131,8 @@ it( 'reports the block validation of post content the call changed, on any site'
 	fixture.save( 9, 'page', 'home', '<!-- wp:paragraph -->\n<p>Hi</p>\n<!-- /wp:paragraph -->' );
 	const root = mkdtempSync( path.join( tmpdir(), 'served-tool-' ) );
 	const site = { id: '1', name: 'Bakery', path: fixture.root, port: 8881, phpVersion: '8.3' };
-	writeFileSync( path.join( root, 'cli.json' ), JSON.stringify( { version: 1, sites: [ site ] } ) );
-	vi.stubEnv( 'E2E', '1' );
-	vi.stubEnv( 'E2E_CLI_CONFIG_PATH', root );
+	writeFileSync( path.join( root, 'config.json' ), JSON.stringify( { version: 2, sites: [ site ] } ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', root );
 
 	// As `wp post update` would, with the content from any file or inline.
 	const tool = defineTool(
@@ -181,9 +180,8 @@ it( 'reports on the next call what the client changed between calls, by its own 
 	fixture.save( 9, 'page', 'home', '<!-- wp:paragraph -->\n<p>Hi</p>\n<!-- /wp:paragraph -->' );
 	const root = mkdtempSync( path.join( tmpdir(), 'served-tool-' ) );
 	const site = { id: '1', name: 'Bakery', path: fixture.root, port: 8881, phpVersion: '8.3' };
-	writeFileSync( path.join( root, 'cli.json' ), JSON.stringify( { version: 1, sites: [ site ] } ) );
-	vi.stubEnv( 'E2E', '1' );
-	vi.stubEnv( 'E2E_CLI_CONFIG_PATH', root );
+	writeFileSync( path.join( root, 'config.json' ), JSON.stringify( { version: 2, sites: [ site ] } ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', root );
 	const { blockValidation: gate, openProblems: open } = getSessionState( host, {} );
 	const siteNotes = createSiteNotes( host, { gate, open } );
 	const siteChanges = new SiteChanges( host );
@@ -219,9 +217,8 @@ it( "leaves the fix Studio saves to a file the client wrote out of the next call
 	const fixture = createSite();
 	const root = mkdtempSync( path.join( tmpdir(), 'served-tool-' ) );
 	const site = { id: '1', name: 'Bakery', path: fixture.root, port: 8881, phpVersion: '8.3' };
-	writeFileSync( path.join( root, 'cli.json' ), JSON.stringify( { version: 1, sites: [ site ] } ) );
-	vi.stubEnv( 'E2E', '1' );
-	vi.stubEnv( 'E2E_CLI_CONFIG_PATH', root );
+	writeFileSync( path.join( root, 'config.json' ), JSON.stringify( { version: 2, sites: [ site ] } ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', root );
 	const { blockValidation: gate, openProblems: open } = getSessionState( host, {} );
 	const siteNotes = createSiteNotes( host, { gate, open } );
 	const siteChanges = new SiteChanges( host );

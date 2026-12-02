@@ -205,7 +205,7 @@ export interface WpCliProcess {
  * its mu-plugins, written. Spawn it with the environment of getPhpChildEnv().
  */
 export async function prepareWpCliCommand(
-	site: SiteData,
+	site: ConfigSite,
 	args: string[],
 	options: RunWpCliCommandOptions = {}
 ): Promise< WpCliProcess > {

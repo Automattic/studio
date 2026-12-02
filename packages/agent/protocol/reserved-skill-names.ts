@@ -3,19 +3,12 @@
 // the apps can check a name without loading them; a test keeps the two the same.
 export const RESERVED_SKILL_NAMES = [
 	'annotate',
-	'block-content',
 	'build-site',
 	'create-skill',
-	'edit-manage-remote-site',
-	'edit-manage-site',
 	'feedback',
-	'hosting-plans-helper',
-	'imagery',
 	'liberate',
 	'need-for-speed',
 	'plugin-recommendations',
 	'rank-me-up',
 	'taxonomist',
-	'visual-design',
-	'visual-polish',
 ];

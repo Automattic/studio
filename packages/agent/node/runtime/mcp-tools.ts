@@ -4,7 +4,7 @@ import path from 'path';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { declinedResult, type Confirmer } from './confirmation';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import type { Client } from '@modelcontextprotocol/client';
 import type { McpApproval, RemoteHost } from '@studio/agent/node/remote-hosts';
 
 // Studio Code's tools from MCP servers: each host's own, when the user is
@@ -122,7 +122,7 @@ function listTools( server: McpServerSpec ): Promise< Listing > {
 	if ( ! listing ) {
 		listing = ( async () => {
 			const [ { Client }, transport ] = await Promise.all( [
-				import( '@modelcontextprotocol/sdk/client/index.js' ),
+				import( '@modelcontextprotocol/client' ),
 				createTransport( server ),
 			] );
 			const client: Client = new Client(
@@ -188,15 +188,13 @@ export function prepareMcpServers( remoteHosts: Record< string, RemoteHost > ): 
 
 async function createTransport( server: McpServerSpec ) {
 	if ( server.url ) {
-		const { StreamableHTTPClientTransport } = await import(
-			'@modelcontextprotocol/sdk/client/streamableHttp.js'
-		);
+		const { StreamableHTTPClientTransport } = await import( '@modelcontextprotocol/client' );
 		return new StreamableHTTPClientTransport( new URL( server.url ), {
 			requestInit: { headers: server.headers },
 		} );
 	}
 	const { StdioClientTransport, getDefaultEnvironment } = await import(
-		'@modelcontextprotocol/sdk/client/stdio.js'
+		'@modelcontextprotocol/client/stdio'
 	);
 	return new StdioClientTransport( {
 		command: server.command as string,
@@ -303,7 +301,7 @@ function createMcpTool(
 	const call = async ( args: Record< string, unknown >, signal?: AbortSignal ) => {
 		const result = await (
 			await client()
-		).callTool( { name: tool.name, arguments: args }, undefined, {
+		).callTool( { name: tool.name, arguments: args }, {
 			signal,
 			timeout: 10 * 60_000,
 		} );

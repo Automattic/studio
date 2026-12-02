@@ -3,7 +3,7 @@ import { cliAgentHost } from 'cli/ai/host';
 import { resolveWpCliProcess } from 'cli/commands/wp';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 // A WordPress install a test made, as the site of the CLI's own host: WP-CLI
 // runs on it as it does on a registered site.
@@ -31,11 +31,11 @@ export function liveHost( ...sites: HostSite[] ): StudioAgentHost {
 				resolveWpCliProcess( cwd, argv, env, async ( folder ) => {
 					const site = byFolder( folder );
 					return site
-						? ( site as unknown as SiteData )
+						? ( site as unknown as ConfigSite )
 						: Promise.reject( new Error( `No site at ${ folder }` ) );
 				} ),
 			wpCli: async ( site, args ) => {
-				await using command = await runWpCliCommand( site as unknown as SiteData, args );
+				await using command = await runWpCliCommand( site as unknown as ConfigSite, args );
 				return {
 					exitCode: await command.response.exitCode,
 					stdout: await command.response.stdoutText,

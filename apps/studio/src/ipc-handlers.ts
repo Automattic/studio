@@ -166,7 +166,7 @@ import {
 	stopErrorRecovery,
 } from 'src/lib/php-error-recovery';
 import { getOwnedWebviewContents } from 'src/lib/preview-browser';
-import { getBundledSkillsPath } from 'src/lib/server-files-paths';
+import { getAiInstructionsPath } from 'src/lib/server-files-paths';
 import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getSite, getSites } from 'src/lib/sites';
 import {
@@ -556,20 +556,23 @@ export async function updateSkill(
 
 export async function getSiteAgentFiles(
 	_event: IpcMainInvokeEvent,
-	siteId: string
+	siteId: string,
+	kind: SiteAgentFileKind
 ): Promise< SiteAgentFile[] > {
-	return readSiteAgentFiles( await requireSitePath( siteId ) );
+	return readSiteAgentFiles( await requireSitePath( siteId ), kind );
 }
 
 export async function setSiteAgentFileEnabled(
 	_event: IpcMainInvokeEvent,
 	siteId: string,
+	kind: SiteAgentFileKind,
 	id: string,
 	enabled: boolean
 ): Promise< void > {
 	await writeSiteAgentFileEnabled(
 		await requireSitePath( siteId ),
-		getBundledSkillsPath(),
+		getAiInstructionsPath(),
+		kind,
 		id,
 		enabled
 	);
@@ -578,9 +581,10 @@ export async function setSiteAgentFileEnabled(
 export async function removeSiteAgentFile(
 	_event: IpcMainInvokeEvent,
 	siteId: string,
+	kind: SiteAgentFileKind,
 	id: string
 ): Promise< void > {
-	await deleteSiteAgentFile( await requireSitePath( siteId ), id );
+	await deleteSiteAgentFile( await requireSitePath( siteId ), kind, id );
 }
 
 export async function getGlobalInstructionsEnabled(): Promise< boolean > {

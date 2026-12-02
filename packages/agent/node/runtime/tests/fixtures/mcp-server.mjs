@@ -2,11 +2,8 @@
 // user_confirmed, the way WordPress.com asks for the user's approval. Reading
 // `grow` adds a tool and says the server's tools changed. Each listing is counted in
 // `read`'s answer. Started with `slow`, it takes a second to answer.
-// eslint-disable-next-line import-x/no-unresolved -- subpath resolved via package's wildcard export, which the lint resolver doesn't follow
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-// eslint-disable-next-line import-x/no-unresolved -- subpath resolved via package's wildcard export, which the lint resolver doesn't follow
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { Server } from '@modelcontextprotocol/server';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
 const server = new Server(
 	{ name: 'fixture', version: '1' },
@@ -20,7 +17,7 @@ const id = { type: 'string' };
 let listed = 0;
 let grown = false;
 
-server.setRequestHandler( ListToolsRequestSchema, async () => ( {
+server.setRequestHandler( 'tools/list', async () => ( {
 	tools: [
 		...( ( listed++, grown ) ? [ { name: 'grown', inputSchema: { type: 'object' } } ] : [] ),
 		{
@@ -40,7 +37,7 @@ server.setRequestHandler( ListToolsRequestSchema, async () => ( {
 	],
 } ) );
 
-server.setRequestHandler( CallToolRequestSchema, async ( { params } ) => {
+server.setRequestHandler( 'tools/call', async ( { params } ) => {
 	const args = params.arguments ?? {};
 	if ( params.name === 'read' && args.id === 'grow' ) {
 		grown = true;

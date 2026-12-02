@@ -2,12 +2,7 @@
 // around it. The session store, settings and run-manager that only show the
 // agent stay importable on their own, so those apps never load the runtime.
 export { createAgent, type StudioAgent } from './agent';
-export type {
-	HostRemoteSite,
-	HostSite,
-	ProgressCallback,
-	StudioAgentHost,
-} from './host';
+export type { HostRemoteSite, HostSite, ProgressCallback, StudioAgentHost } from './host';
 export type { StudioAgentTurnConfig, StudioAgentTurnHandle } from './runtime';
 export {
 	remoteSiteFromStored,
@@ -66,3 +61,5 @@ export {
 } from './browser-utils';
 export { captureScreenshotBuffer } from './tools/screenshot-helpers';
 export { validateBlocks } from './block-validator';
+export { blockEditorOf, type BlockValidationGate } from './block-validation-gate';
+export { markedEmails, markedRows, sendForm, storedPlaces, visitorForms } from './form-submission';

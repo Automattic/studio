@@ -79,8 +79,8 @@ interface SiteNotesOptions {
 
 // The notes every surface adds to a result, such as the settings of the core
 // blocks it shows.
-function resultNotesSource( host: StudioAgentHost ): Sources[ 'result' ][ number ] {
-	const notes = createResultNotes( host );
+function resultNotesSource(): Sources[ 'result' ][ number ] {
+	const notes = createResultNotes();
 	return async ( sitePath, text ) => [ await notes( sitePath, text ) ].filter( Boolean );
 }
 
@@ -157,7 +157,7 @@ function sources(
 			'front page template': frontPageTemplateNotes,
 		},
 		result: {
-			'block settings': resultNotesSource( host ),
+			'block settings': resultNotesSource(),
 			'block examples': createBlockExampleNotes( host ),
 			'site facts': siteFactsSource( host, stated ),
 		},

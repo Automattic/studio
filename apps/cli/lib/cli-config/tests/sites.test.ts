@@ -2,11 +2,11 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readCliConfig } from 'cli/lib/cli-config/core';
+import { readConfig } from '@studio/common/lib/config/store';
 import { getSiteContainingFolder } from 'cli/lib/cli-config/sites';
 
-vi.mock( 'cli/lib/cli-config/core', () => ( {
-	readCliConfig: vi.fn(),
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	readConfig: vi.fn(),
 } ) );
 
 describe( 'getSiteContainingFolder', () => {
@@ -17,9 +17,9 @@ describe( 'getSiteContainingFolder', () => {
 		root = fs.realpathSync( fs.mkdtempSync( path.join( os.tmpdir(), 'studio-sites-' ) ) );
 		sitePath = path.join( root, 'my-site' );
 		fs.mkdirSync( path.join( sitePath, 'wp-content', 'themes', 'demo' ), { recursive: true } );
-		vi.mocked( readCliConfig ).mockResolvedValue( {
+		vi.mocked( readConfig ).mockResolvedValue( {
 			sites: [ { id: '1', name: 'My Site', path: sitePath } ],
-		} as unknown as Awaited< ReturnType< typeof readCliConfig > > );
+		} as unknown as Awaited< ReturnType< typeof readConfig > > );
 	} );
 
 	afterEach( () => {

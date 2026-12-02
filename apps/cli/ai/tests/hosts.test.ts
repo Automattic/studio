@@ -1,12 +1,12 @@
 import { remoteSiteFromStored, storedFromRemoteSite } from '@studio/agent/node';
 import { buildSystemPrompt } from '@studio/agent/node/system-prompt';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { describe, expect, it, vi } from 'vitest';
 import { HOSTS } from 'cli/ai/hosts';
 import { getWpComSites } from 'cli/lib/api';
 
-vi.mock( '@studio/common/lib/shared-config', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/common/lib/shared-config') >() ),
+vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/api', () => ( { getWpComSites: vi.fn() } ) );

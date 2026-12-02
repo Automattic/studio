@@ -148,7 +148,11 @@ function StudioSection( {
 				/>
 			);
 		case 'instructions':
-			return <InstructionsSettings />;
+			return (
+				<InstructionsSettings
+					onManageSite={ hasSite ? () => onNavigate( 'site-instructions' ) : undefined }
+				/>
+			);
 		case 'keyboard':
 			return <KeyboardPanel />;
 		default:
@@ -239,7 +243,7 @@ export function SettingsDialog() {
 	if ( scope === 'site' && section !== siteSection ) {
 		setSiteSection( section );
 	}
-	// The form stays on its last section while the skills section shows.
+	// The form stays on its last section while a skills or instructions section shows.
 	const [ formSection, setFormSection ] = useState< SiteSettingsSectionId >( 'site' );
 	if ( SITE_FORM_SECTIONS.includes( siteSection ) && siteSection !== formSection ) {
 		setFormSection( siteSection as SiteSettingsSectionId );

@@ -146,6 +146,7 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 			interrupt: vi.fn(),
 			hasTool: () => true,
 			steer,
+			systemPrompt: () => undefined,
 		} );
 		const prompt = 'Check this image';
 		const command = runCommand( { adapter, initialMessage: prompt } );

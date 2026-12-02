@@ -1,5 +1,6 @@
 import { loadDesignFrame } from '@/test/design-frame';
 import { composerText, setComposerText } from '@/test/composer-input';
+import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -1198,7 +1199,10 @@ it( 'reopens a batched design note in its existing tab without scrolling', async
 	let id = '';
 	act( () => {
 		setAnnotating( 'one', true );
-		id = pickAnnotation( 'one', { targetKey: 'link' } )!;
+		id = pickAnnotation( 'one', {
+			targetKey: 'link',
+			path: DESIGN_SYSTEM_PREVIEW_PATH,
+		} )!;
 		changeAnnotation( 'one', id, { comment: 'Give this title more space' } );
 		stageAnnotations( 'one', [ id ], true );
 		setAnnotating( 'one', false );

@@ -8,9 +8,9 @@ import {
 	type Style,
 } from '@studio/common/sites/design-sheet';
 import { __, sprintf } from '@wordpress/i18n';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { useDesignAnnotations, type DesignAnnotationProps } from './annotations';
+import { DesignAnnotationFrame, designTarget, type DesignAnnotationProps } from './annotations';
 import styles from './style.module.css';
 import type { GlobalStyles } from '@/data/core';
 import type { CSSProperties } from 'react';
@@ -82,8 +82,6 @@ export function DesignSystemView( {
 			return { error: error instanceof Error ? error.message : String( error ) };
 		}
 	}, [ globalStyles ] );
-	const [ root, attachRoot ] = useState< HTMLDivElement | null >( null );
-	const annotate = useDesignAnnotations( { siteId, root, onAnnotationPick, onAnnotationAnchor } );
 
 	if ( error || ( view && 'error' in view ) ) {
 		return (
@@ -142,11 +140,10 @@ export function DesignSystemView( {
 				className={ styles.tile }
 				data-background={ value === sheet.background || undefined }
 				style={ { backgroundColor: value, color: sheet.ink( value ) } }
-				{ ...annotate.target( token, slug ?? name, value, token ) }
+				{ ...designTarget( token, slug ?? name, value, token ) }
 			>
 				<span className={ styles.tileHex }>{ value }</span>
 				<span className={ styles.tileName }>{ slug ?? name }</span>
-				{ annotate.marker( token ) }
 			</div>
 		);
 	};
@@ -206,14 +203,13 @@ export function DesignSystemView( {
 							<div
 								key={ name }
 								className={ styles.scaleRow }
-								{ ...annotate.target(
+								{ ...designTarget(
 									STYLE_PATHS[ name ],
 									titleCase( name ),
 									styleSpecs( style ),
 									STYLE_PATHS[ name ]
 								) }
 							>
-								{ annotate.marker( STYLE_PATHS[ name ] ) }
 								<div className={ styles.scaleMeta }>
 									<span className={ styles.scaleName }>{ titleCase( name ) }</span>
 									<span className={ styles.scaleSpecs }>{ styleSpecs( style ) }</span>
@@ -253,7 +249,7 @@ export function DesignSystemView( {
 										borderRadius: dimension( sheet.button.rounded ),
 										padding: dimension( sheet.button.padding ),
 									} }
-									{ ...annotate.target(
+									{ ...designTarget(
 										'styles.elements.button',
 										__( 'Primary button' ),
 										undefined,
@@ -261,7 +257,6 @@ export function DesignSystemView( {
 									) }
 								>
 									{ __( 'Button' ) }
-									{ annotate.marker( 'styles.elements.button' ) }
 								</span>
 								<span
 									className={ styles.button }
@@ -320,7 +315,7 @@ export function DesignSystemView( {
 								<div
 									key={ name }
 									className={ styles.spacingRow }
-									{ ...annotate.target(
+									{ ...designTarget(
 										`var:preset|spacing|${ name }`,
 										sprintf(
 											/* translators: %s: spacing step name, e.g. "md" */
@@ -331,7 +326,6 @@ export function DesignSystemView( {
 										`var:preset|spacing|${ name }`
 									) }
 								>
-									{ annotate.marker( `var:preset|spacing|${ name }` ) }
 									<span className={ styles.spacingName }>{ name }</span>
 									<span
 										className={ styles.spacingBar }
@@ -347,14 +341,13 @@ export function DesignSystemView( {
 									<figure
 										key={ String( name ) }
 										className={ styles.corner }
-										{ ...annotate.target(
+										{ ...designTarget(
 											'styles.elements.button.border.radius',
 											__( 'Button corners' ),
 											dimension( value ),
 											'styles.elements.button.border.radius'
 										) }
 									>
-										{ annotate.marker( 'styles.elements.button.border.radius' ) }
 										<div style={ { borderRadius: `min(${ dimension( value ) }, 32px)` } } />
 										<figcaption>{ dimension( value ) }</figcaption>
 									</figure>
@@ -369,7 +362,7 @@ export function DesignSystemView( {
 	return (
 		<DesignAnnotationFrame
 			siteId={ siteId }
-			path={ siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH }
+			path={ DESIGN_SYSTEM_PREVIEW_PATH }
 			fontsUrl={ fontsUrl }
 			onReadyChange={ onReadyChange }
 			{ ...inspector }

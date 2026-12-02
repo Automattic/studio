@@ -4,8 +4,9 @@ import path from 'path';
 import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSkills } from '@studio/agent/node/skills';
-import { resolveConversationTools, resolveExternalTools } from '@studio/agent/node/tools';
+import { resolveConversationTools } from '@studio/agent/node/tools';
 import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createStudioInstructionsTool } from '@studio/agent/node/tools/studio-instructions';
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { createFakeHost, fakeSite } from './fake-host';
@@ -93,7 +94,7 @@ describe( 'the create-skill skill', () => {
 
 	it( 'is offered in the / menu, with save_skill in every conversation', () => {
 		expect( getAiSkillCommands().map( ( command ) => command.name ) ).toContain( 'create-skill' );
-		const tools = resolveConversationTools( createFakeHost(), { tracks: {} as never } );
+		const tools = resolveConversationTools( createFakeHost(), {} );
 		expect( tools.map( ( tool ) => tool.name ) ).toContain( 'save_skill' );
 		expect( tools.find( ( tool ) => tool.name === 'Skill' )?.description ).toContain(
 			'- create-skill:'
@@ -101,10 +102,6 @@ describe( 'the create-skill skill', () => {
 	} );
 
 	it( 'stays out of the instructions of an agent that has no save_skill', () => {
-		const tools = resolveExternalTools( createFakeHost() );
-		expect( tools.map( ( tool ) => tool.name ) ).not.toContain( 'save_skill' );
-		expect(
-			JSON.stringify( tools.find( ( tool ) => tool.name === 'studio_instructions' ) )
-		).not.toContain( 'create-skill' );
+		expect( JSON.stringify( createStudioInstructionsTool() ) ).not.toContain( 'create-skill' );
 	} );
 } );

@@ -12,7 +12,7 @@ import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { Blueprint } from '@studio/blueprints';
 import type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
-import type { SiteAgentFile } from '@studio/common/lib/agent-skills';
+import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-skills';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
@@ -716,12 +716,22 @@ export interface Connector {
 	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
 
-	// One site's skills. Switching one off keeps its edits, out of the
-	// folders agents read.
-	getSiteAgentFiles( siteId: string ): Promise< SiteAgentFile[] >;
-	setSiteAgentFileEnabled( siteId: string, id: string, enabled: boolean ): Promise< void >;
-	removeSiteAgentFile( siteId: string, id: string ): Promise< void >;
-	openSiteAgentFile( siteId: string, id: string, target: SiteAgentFileOpenTarget ): Promise< void >;
+	// One site's skills and instruction files. Switching one off keeps its
+	// edits, out of the folders agents read.
+	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
+	setSiteAgentFileEnabled(
+		siteId: string,
+		kind: SiteAgentFileKind,
+		id: string,
+		enabled: boolean
+	): Promise< void >;
+	removeSiteAgentFile( siteId: string, kind: SiteAgentFileKind, id: string ): Promise< void >;
+	openSiteAgentFile(
+		siteId: string,
+		kind: SiteAgentFileKind,
+		id: string,
+		target: SiteAgentFileOpenTarget
+	): Promise< void >;
 
 	// Whether the UI should render a button that opens the app menu via
 	// `popupAppMenu`. True only in the Windows/Linux desktop app, which has no

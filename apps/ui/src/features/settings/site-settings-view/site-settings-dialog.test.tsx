@@ -117,6 +117,9 @@ describe( 'site settings', () => {
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );
 		await screen.findByText( 'WordPress Studio CLI' );
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Instructions' } ) );
+		await screen.findByText( 'AGENTS.md' );
+		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'navigates from sidebar search to PHP version and saves the change', async () => {
@@ -413,11 +416,16 @@ describe( 'site settings', () => {
 	it( 'installs site-specific files immediately without saving the draft', async () => {
 		const { connector } = setup();
 		await siteName();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );
-		await screen.findByText( 'WordPress Studio CLI' );
-		fireEvent.click( screen.getByRole( 'switch', { name: 'WordPress Studio CLI' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Instructions' } ) );
+		await screen.findByText( 'AGENTS.md' );
+		fireEvent.click( screen.getByRole( 'switch', { name: 'AGENTS.md' } ) );
 		await waitFor( () =>
-			expect( connector.setSiteAgentFileEnabled ).toHaveBeenCalledWith( 'one', 'studio-cli', true )
+			expect( connector.setSiteAgentFileEnabled ).toHaveBeenCalledWith(
+				'one',
+				'instructions',
+				'agents',
+				true
+			)
 		);
 		expect( connector.updateSite ).not.toHaveBeenCalled();
 	} );

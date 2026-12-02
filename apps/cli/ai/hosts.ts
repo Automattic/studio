@@ -10,7 +10,7 @@ import {
 	type RemoteHost,
 	withTimeout,
 } from '@studio/agent/node';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { getWpComSites } from 'cli/lib/api';
 
 const errorText = ( error: unknown ) =>

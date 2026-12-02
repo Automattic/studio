@@ -70,17 +70,17 @@ const RESERVE_ATTACHMENTS = `$upload = wp_upload_dir();
 $reserved = array();
 foreach ( $data as $name ) {
 	$filename = wp_unique_filename( $upload['path'], $name );
-	$id = wp_insert_attachment( array( 'guid' => $upload['url'] . '/' . $filename, 'post_mime_type' => wp_check_filetype( $filename )['type'] ?: 'image/png', 'post_title' => pathinfo( $filename, PATHINFO_FILENAME ), 'post_content' => '', 'post_status' => 'inherit' ), $upload['path'] . '/' . $filename );
+	$id = wp_insert_attachment( array( 'guid' => $upload['url'] . '/' . $filename, 'post_mime_type' => wp_check_filetype( $filename )['type'] ?: 'image/webp', 'post_title' => pathinfo( $filename, PATHINFO_FILENAME ), 'post_content' => '', 'post_status' => 'inherit' ), $upload['path'] . '/' . $filename );
 	$reserved[] = array( 'id' => $id, 'file' => substr( $upload['path'], strlen( ABSPATH ) ) . '/' . $filename, 'url' => wp_get_attachment_url( $id ) );
 }
 echo wp_json_encode( $reserved );`;
 
 /**
- * The image model delivers PNGs. An image whose path names another format,
+ * The image model delivers WebPs. An image whose path names another format,
  * such as a.jpg, is saved in it by WordPress's image editor, which takes the
  * type from the extension (WP_Image_Editor::get_output_format()), where
  * wp_image_editor_supports() says it saves the type wp_check_filetype()
- * gives the extension (wp-includes/media.php). The PNG is removed either way; an image WordPress
+ * gives the extension (wp-includes/media.php). The WebP is removed either way; an image WordPress
  * cannot save gets WordPress's reason.
  */
 const CONVERT_IMAGES = `require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -129,7 +129,7 @@ export const generateImagesTool = defineTool(
 			Type.Object( {
 				path: Type.String( {
 					description:
-						"Absolute file path to write the generated image to, inside the Studio sites directory. Its extension picks the format: .png as generated, or another WordPress's image editor saves, such as .jpg or .webp. Under a site's wp-content/uploads/, the image is imported into the media library: the file moves to the uploads folder WordPress picks, and the result gives that path, its attachment ID and its URL. Anywhere else, such as a theme's assets/images, the file stays at this path.",
+						"Absolute file path to write the generated image to, inside the Studio sites directory. Its extension picks the format: .webp as generated, or another WordPress's image editor saves, such as .jpg or .png. Under a site's wp-content/uploads/, the image is imported into the media library: the file moves to the uploads folder WordPress picks, and the result gives that path, its attachment ID and its URL. Anywhere else, such as a theme's assets/images, the file stays at this path.",
 				} ),
 				subject: Type.String( {
 					description:
@@ -179,7 +179,7 @@ export const generateImagesTool = defineTool(
 			);
 		}
 		const uploadsDirectory = path.sep + path.join( 'wp-content', 'uploads' ) + path.sep;
-		const isPng = ( file: string ) => path.extname( file ).toLowerCase() === '.png';
+		const isWebp = ( file: string ) => path.extname( file ).toLowerCase() === '.webp';
 
 		const siteFolders = ( await host.sites.all() ).map( ( site ) => site.path );
 		const targets = args.images.map( ( image ) => ( {
@@ -260,7 +260,7 @@ export const generateImagesTool = defineTool(
 							return;
 						}
 						const file = fileOf( target );
-						if ( isPng( file ) ) {
+						if ( isWebp( file ) ) {
 							await mkdir( path.dirname( file ), { recursive: true } );
 							await writeFile( file, result.bytes );
 							return;
@@ -271,10 +271,10 @@ export const generateImagesTool = defineTool(
 							failures.push( `FAILED ${ named( target ) }: ${ error }` );
 							return;
 						}
-						const png = path.join( path.dirname( file ), `.${ path.basename( file ) }.png` );
-						await mkdir( path.dirname( png ), { recursive: true } );
-						await writeFile( png, result.bytes );
-						conversions.push( { from: png, to: file } );
+						const webp = path.join( path.dirname( file ), `.${ path.basename( file ) }.webp` );
+						await mkdir( path.dirname( webp ), { recursive: true } );
+						await writeFile( webp, result.bytes );
+						conversions.push( { from: webp, to: file } );
 					} )
 				);
 				if ( forSite && conversions.length ) {

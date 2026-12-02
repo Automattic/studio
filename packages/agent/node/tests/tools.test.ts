@@ -33,11 +33,6 @@ vi.mock( '@studio/agent/node/browser-utils', () => ( {
 	openSharedPage: vi.fn(),
 } ) );
 
-vi.mock( '@studio/common/lib/shared-config', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/common/lib/shared-config') >() ),
-	readAuthToken: vi.fn(),
-} ) );
-
 describe( 'Studio AI MCP tools', () => {
 	const mockSite = fakeSite;
 	let host: StudioAgentHost;
@@ -69,7 +64,7 @@ describe( 'Studio AI MCP tools', () => {
 		scaledBuffer?: Buffer;
 	} ) => ( {
 		emulateMedia: vi.fn(),
-		url: () => 'http://localhost:8903/',
+		url: () => 'http://localhost:8888/',
 		goto: vi.fn(),
 		route: vi.fn(),
 		frames: vi.fn( () => [] ),
@@ -177,7 +172,7 @@ describe( 'Studio AI MCP tools', () => {
 
 			const tool = bindTool( createTakeScreenshotTool( { visionEnabled: false } ), host );
 			const result = await tool.rawHandler( {
-				url: 'http://localhost:8903/',
+				url: 'http://localhost:8888/',
 				viewport: 'desktop',
 				display: false,
 			} as never );
@@ -195,7 +190,8 @@ describe( 'Studio AI MCP tools', () => {
 				documentHeight: 900,
 			} );
 			mockScreenshotBrowser( page );
-			await getTool( 'take_screenshot' ).rawHandler( args as never );
+			// One viewport, so one page.
+			await getTool( 'take_screenshot' ).rawHandler( { viewport: 'desktop', ...args } as never );
 			return page.goto.mock.calls[ 0 ]?.[ 0 ];
 		};
 
@@ -256,7 +252,7 @@ describe( 'Studio AI MCP tools', () => {
 					( definition ) => definition.name === 'take_screenshot'
 				);
 				const result = await tool!.rawHandler( {
-					url: 'http://localhost:8903/',
+					url: 'http://localhost:8888/',
 					viewport: 'desktop',
 					display,
 				} as never );
@@ -751,8 +747,8 @@ describe( 'Studio AI MCP tools', () => {
 			.mockResolvedValueOnce( {
 				exitCode: 0,
 				stdout: JSON.stringify( [
-					{ id: 7, file: 'wp-content/uploads/2026/09/hero.png', url: urlOf( 'hero.png' ) },
-					{ id: 8, file: 'wp-content/uploads/2026/09/buns-1.png', url: urlOf( 'buns-1.png' ) },
+					{ id: 7, file: 'wp-content/uploads/2026/09/hero.webp', url: urlOf( 'hero.webp' ) },
+					{ id: 8, file: 'wp-content/uploads/2026/09/buns-1.webp', url: urlOf( 'buns-1.webp' ) },
 				] ),
 				stderr: '',
 			} )
@@ -773,14 +769,14 @@ describe( 'Studio AI MCP tools', () => {
 					'hero.webp'
 				) }`
 			);
-			// As the markup was told to use it: WordPress names it apart from a buns.png already there.
+			// As the markup was told to use it: WordPress names it apart from a buns.webp already there.
 			expect( await result.pending ).toContain(
 				`FAILED ${ path.join(
 					uploads,
 					'2026',
 					'09',
-					'buns-1.png'
-				) }, attachment ID 8, URL ${ urlOf( 'buns-1.png' ) }: Timed out`
+					'buns-1.webp'
+				) }, attachment ID 8, URL ${ urlOf( 'buns-1.webp' ) }: Timed out`
 			);
 			await expect(
 				readFile( path.join( uploads, '2026', '09', 'hero.webp' ), 'utf8' )

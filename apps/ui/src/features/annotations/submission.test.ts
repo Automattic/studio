@@ -1,4 +1,3 @@
-import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import {
 	MAX_VISUAL_ANNOTATIONS,
 	validateStudioVisualAnnotations,
@@ -145,16 +144,6 @@ describe( 'annotationSubmission', () => {
 		] );
 		expect( prompt ).toContain( 'design token `var:preset|color|primary`' );
 		expect( prompt ).toContain( "- Page: Design system (the site's Styles)" );
-	} );
-
-	it( 'identifies a theme design note as WordPress Global Styles in chat', () => {
-		const { prompt } = annotationSubmission(
-			'',
-			[],
-			[ note( { designToken: 'colors.accent', path: DESIGN_SYSTEM_PREVIEW_PATH } ) ]
-		);
-		expect( prompt ).toContain( 'Design system (WordPress Global Styles)' );
-		expect( prompt ).not.toContain( 'DESIGN.md' );
 	} );
 
 	it( 'refuses more images than one message carries', () => {

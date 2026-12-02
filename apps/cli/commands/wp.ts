@@ -13,7 +13,7 @@ import { untildify, validatePhpVersion } from 'cli/lib/utils';
 import { getUnsupportedWpCliOptionMessage } from 'cli/lib/wp-cli-options';
 import { Logger, LoggerError } from 'cli/logger';
 import { GlobalOptions } from 'cli/types';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const logger = new Logger< '' >();
 
@@ -61,7 +61,7 @@ export async function resolveWpCliProcess(
 	cwd: string,
 	argv: string[],
 	env: NodeJS.ProcessEnv,
-	findSite: ( folder: string ) => Promise< SiteData > = getSiteContainingFolder
+	findSite: ( folder: string ) => Promise< ConfigSite > = getSiteContainingFolder
 ): Promise< WpCliProcess & { env: NodeJS.ProcessEnv } > {
 	const { args, phpVersion } = parseWpCliArgv( argv );
 	// `studio wp`'s site is its global --path (-p) option, as yargs reads it.

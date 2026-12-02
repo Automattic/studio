@@ -129,7 +129,10 @@ import {
 	trustRootCA,
 } from '@studio/common/lib/root-ca-trust';
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
-import { getSiteAgentFilePaths } from '@studio/common/lib/site-agent-file-paths';
+import {
+	getSiteAgentFileFolder,
+	getSiteAgentFilePaths,
+} from '@studio/common/lib/site-agent-file-paths';
 import {
 	isSitePreviewPath,
 	readSitePreview,
@@ -2573,28 +2576,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- A site's skills ---------------------------------------------------------
+	// --- A site's skills and instruction files ---------------------------------
 	const readAgentFileRequest = async ( req: Request, res: Response ) => {
+		const kind = req.params.kind;
 		const sitePath = await readSitePath( req.params.id );
-		if ( ! sitePath ) {
+		if ( ( kind !== 'skills' && kind !== 'instructions' ) || ! sitePath ) {
 			res.status( 404 ).json( { error: 'Not found' } );
 			return null;
 		}
-		return { sitePath };
+		return { sitePath, kind: kind as SiteAgentFileKind };
 	};
 
 	api.get(
-		'/sites/:id/skills',
+		'/sites/:id/agent-files/:kind',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const target = await readAgentFileRequest( req, res );
 			if ( target ) {
-				res.json( await getSiteAgentFiles( target.sitePath ) );
+				res.json( await getSiteAgentFiles( target.sitePath, target.kind ) );
 			}
 		} )
 	);
 
 	api.put(
-		'/sites/:id/skills/:fileId',
+		'/sites/:id/agent-files/:kind/:fileId',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const target = await readAgentFileRequest( req, res );
 			if ( ! target ) {
@@ -2607,6 +2611,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			await setSiteAgentFileEnabled(
 				target.sitePath,
 				bundledSkillsPath,
+				target.kind,
 				req.params.fileId,
 				req.body.enabled
 			);
@@ -2615,26 +2620,26 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/sites/:id/skills/:fileId/open',
+		'/sites/:id/agent-files/:kind/:fileId/open',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const target = await readAgentFileRequest( req, res );
 			if ( ! target ) {
 				return;
 			}
 			// The path uses the catalog's id, never the requested one, so it stays inside the site.
-			const file = ( await getSiteAgentFiles( target.sitePath ) ).find(
+			const file = ( await getSiteAgentFiles( target.sitePath, target.kind ) ).find(
 				( candidate ) => candidate.id === req.params.fileId
 			);
 			const relative =
 				file &&
-				getSiteAgentFilePaths( file.id ).find( ( candidate ) =>
+				getSiteAgentFilePaths( target.kind, file.id ).find( ( candidate ) =>
 					existsSync( path.join( target.sitePath, candidate ) )
 				);
 			if ( ! relative ) {
 				res.status( 404 ).json( { error: 'File not found' } );
 				return;
 			}
-			const folder = path.join( target.sitePath, relative );
+			const folder = path.join( target.sitePath, getSiteAgentFileFolder( target.kind, relative ) );
 			if ( req.body?.target === 'editor' ) {
 				const editor = await readPreferredEditor();
 				if ( ! editor ) {
@@ -2652,11 +2657,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.delete(
-		'/sites/:id/skills/:fileId',
+		'/sites/:id/agent-files/:kind/:fileId',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const target = await readAgentFileRequest( req, res );
 			if ( target ) {
-				await removeSiteAgentFile( target.sitePath, req.params.fileId );
+				await removeSiteAgentFile( target.sitePath, target.kind, req.params.fileId );
 				res.sendStatus( 204 );
 			}
 		} )

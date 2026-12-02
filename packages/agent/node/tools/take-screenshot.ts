@@ -45,6 +45,13 @@ function getCaptureLabel( target: CaptureTarget ): string {
 	return [ target.url, target.viewportType, target.colorScheme ].filter( Boolean ).join( ' ' );
 }
 
+// One leading slash, whether or not the site URL already ends with one.
+function sitePageUrl( siteUrl: string, path?: string ): string {
+	const base = siteUrl.replace( /\/+$/, '' );
+	const relative = ( path ?? '' ).trim().replace( /^\/+/, '' );
+	return `${ base }/${ relative }`;
+}
+
 // The pages one call captures, each at every viewport it asks for.
 const MAX_URLS = 6;
 
@@ -65,7 +72,8 @@ export function createTakeScreenshotTool( {
 } ) {
 	return defineTool(
 		'take_screenshot',
-		'Takes a screenshot of a URL: the first screen, or the whole page with `fullPage: true`. ' +
+		'Takes a screenshot of a page: the first screen, or the whole page with `fullPage: true`. ' +
+			'Pass `url` for any address, or `nameOrPath` for a local Studio site with an optional `path` (defaults to `/`). When both `url` and `nameOrPath` are given, `url` is used and `nameOrPath` and `path` are ignored. ' +
 			( visionEnabled
 				? 'Returns the screenshot as an image that you can analyze visually; tall pages are scaled down to 2000 pixels on their longest side, and the saved file keeps full resolution. '
 				: `${ TEXT_ONLY_NOTE } ` ) +
@@ -77,9 +85,25 @@ export function createTakeScreenshotTool( {
 				? 'pass `display: true` for one to show the user, which comes back with image lines to put in your reply.'
 				: 'pass `display: true` to show one to the user in the chat as well.' ),
 		{
-			url: Type.Union(
-				[ Type.String(), Type.Array( Type.String(), { minItems: 1, maxItems: MAX_URLS } ) ],
-				{ description: `The URL to screenshot, or up to ${ MAX_URLS } URLs to capture together` }
+			url: Type.Optional(
+				Type.Union(
+					[ Type.String(), Type.Array( Type.String(), { minItems: 1, maxItems: MAX_URLS } ) ],
+					{
+						description: `The absolute URL to screenshot, or up to ${ MAX_URLS } URLs to capture together. When set, \`nameOrPath\` and \`path\` are ignored.`,
+					}
+				)
+			),
+			nameOrPath: Type.Optional(
+				Type.String( {
+					description:
+						'Local site name or file system path. Used only when `url` is omitted; the site must be running.',
+				} )
+			),
+			path: Type.Optional(
+				Type.String( {
+					description:
+						'Site-relative path to screenshot with `nameOrPath` (for example "/", "/about"). Defaults to "/". Ignored when `url` is set.',
+				} )
 			),
 			viewport: Type.Optional( screenshotViewportSchema ),
 			colorScheme: Type.Optional( screenshotColorSchemeSchema ),
@@ -104,7 +128,15 @@ export function createTakeScreenshotTool( {
 		},
 		async ( args, context ) => {
 			try {
-				const urls = typeof args.url === 'string' ? [ args.url ] : args.url;
+				let urls = typeof args.url === 'string' ? [ args.url ] : args.url;
+				if ( ! urls?.length ) {
+					const nameOrPath = args.nameOrPath?.trim();
+					if ( ! nameOrPath ) {
+						throw new Error( 'Provide either `url` or `nameOrPath`.' );
+					}
+					const site = await context.host.sites.resolve( nameOrPath );
+					urls = [ sitePageUrl( site.url, args.path ) ];
+				}
 				// Each page may load only web pages and Studio sites; a Studio site's
 				// certificate comes from Studio's own CA.
 				const access = new Map(

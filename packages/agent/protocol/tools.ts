@@ -432,12 +432,21 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			return getAskUserDetail( input );
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
-		case 'take_screenshot':
-			return typeof input.url === 'string'
-				? input.url
-				: Array.isArray( input.url )
-				? input.url.join( ', ' )
-				: '';
+		case 'take_screenshot': {
+			if ( Array.isArray( input.url ) ) {
+				return input.url.join( ', ' );
+			}
+			const url = getInputString( input, 'url' );
+			if ( url ) {
+				return url;
+			}
+			const nameOrPath = getInputString( input, 'nameOrPath' );
+			if ( ! nameOrPath ) {
+				return '';
+			}
+			const sitePath = getInputString( input, 'path' );
+			return sitePath && sitePath !== '/' ? `${ nameOrPath } ${ sitePath }` : nameOrPath;
+		}
 		case 'open_annotation_browser': {
 			const nameOrPath = getInputString( input, 'nameOrPath' );
 			const page = getInputString( input, 'page' );

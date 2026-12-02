@@ -8,11 +8,11 @@ import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 export const SITE_AGENT_FILES_QUERY_KEY = [ 'site-agent-files' ] as const;
 export const GLOBAL_SKILLS_QUERY_KEY = [ 'global-skills' ] as const;
 
-export function useSiteAgentFiles( siteId: string ) {
+export function useSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ) {
 	const connector = useConnector();
 	return useQuery( {
-		queryKey: [ ...SITE_AGENT_FILES_QUERY_KEY, siteId ],
-		queryFn: () => connector.getSiteAgentFiles( siteId ),
+		queryKey: [ ...SITE_AGENT_FILES_QUERY_KEY, siteId, kind ],
+		queryFn: () => connector.getSiteAgentFiles( siteId, kind ),
 	} );
 }
 
@@ -68,11 +68,11 @@ export function useUpdateSiteAgentFiles( siteId: string, kind: SiteAgentFileKind
 			change: { ids: string[]; enabled: boolean } | { remove: string }
 		): Promise< void > => {
 			if ( 'remove' in change ) {
-				await connector.removeSiteAgentFile( siteId, change.remove );
+				await connector.removeSiteAgentFile( siteId, kind, change.remove );
 				return;
 			}
 			for ( const id of change.ids ) {
-				await connector.setSiteAgentFileEnabled( siteId, id, change.enabled );
+				await connector.setSiteAgentFileEnabled( siteId, kind, id, change.enabled );
 			}
 		},
 		onMutate: async ( change ) => {

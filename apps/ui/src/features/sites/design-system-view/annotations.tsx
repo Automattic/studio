@@ -56,7 +56,7 @@ export function DesignAnnotationFrame( {
 	const sync = useEffectEvent( () => {
 		if ( ! frame || ! win || ! doc ) return;
 		const notes = annotations.notes
-			.filter( ( note ) => note.path === 'DESIGN.md' || note.path === DESIGN_SYSTEM_PREVIEW_PATH )
+			.filter( ( note ) => note.path === DESIGN_SYSTEM_PREVIEW_PATH )
 			.map( ( note ) => ( {
 				...note,
 				url: doc.URL,
@@ -151,26 +151,31 @@ export function DesignAnnotationFrame( {
 			setReady( false );
 			onReadyChange?.( false );
 		};
-	}, [ root, editing?.targetKey, editing?.point, onAnnotationAnchor ] );
-
-	const target = ( key: string, label: string, value?: string, token?: string ) => {
-		targets.current.set( key, {
-			targetKey: key,
-			designToken: token,
-			nearbyText: value ? `${ label }: ${ value }` : label,
-		} );
-		return { [ TARGET_ATTRIBUTE ]: key };
-	};
-
-	const marker = ( key: string ) => {
-		const note = notes.find( ( item ) => item.targetKey === key );
-		return note ? (
-			<AnnotationMarker
-				active={ active }
-				blockedNavigation={ blockedNavigation }
-				editing={ note.id === editingId }
-				className={ styles.annotationMarker }
-				number={ note.number }
+	}, [ doc, win, frame, onReadyChange ] );
+	useEffect( () => {
+		if ( ! doc || ! fontsUrl ) return;
+		const link = doc.createElement( 'link' );
+		link.rel = 'stylesheet';
+		link.href = fontsUrl;
+		doc.head.append( link );
+		return () => link.remove();
+	}, [ doc, fontsUrl ] );
+	useEffect( () => {
+		if ( ready ) sync();
+	}, [ ready, active, annotations, tool, path ] );
+	useEffect( () => {
+		if ( ready && clearSelection )
+			win?.dispatchEvent(
+				new CustomEvent( INSPECTOR_COMMAND_EVENT, { detail: { clearSelection } } )
+			);
+	}, [ ready, win, clearSelection ] );
+	return (
+		<>
+			<iframe
+				className={ styles.frame }
+				title={ __( 'Design System' ) }
+				ref={ setFrame }
+				data-design-annotation-frame
 			/>
 			{ doc && createPortal( children, doc.body ) }
 		</>

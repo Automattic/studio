@@ -1,3 +1,4 @@
+import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pendingPromptSlot } from '@/features/composer';
@@ -21,7 +22,7 @@ afterEach( () => {
 async function setup(
 	state: FakeConnectorInitialState = {},
 	overrides: Partial< Connector > = {},
-	blueprints: object[] = [
+	blueprints: GalleryEntry[] = [
 		{
 			slug: 'portfolio',
 			title: 'Portfolio',
@@ -34,7 +35,7 @@ async function setup(
 ) {
 	vi.stubGlobal(
 		'fetch',
-		vi.fn( async () => Response.json( { blueprints } ) )
+		vi.fn( async ( url ) => blueprintLibraryResponse( url, blueprints ) )
 	);
 	const connector = createFakeConnector( state, overrides );
 	const view = renderApp( { connector, path: '/?addSite=blank' } );
@@ -169,20 +170,6 @@ describe( 'Add site › blank setup', () => {
 
 	it( 'restores the form and its brief after browsing and selecting a Blueprint', async () => {
 		const { connector } = await setup();
-		vi.mocked( fetch ).mockResolvedValue(
-			Response.json( {
-				blueprints: [
-					{
-						slug: 'portfolio',
-						title: 'Portfolio',
-						excerpt: 'A portfolio',
-						image: 'https://example.test/portfolio.png',
-						playground_url: 'https://example.test/preview',
-						blueprint: { steps: [] },
-					},
-				],
-			} )
-		);
 		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My portfolio' } } );
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Instructions' } ), {
 			target: { value: 'Add my photography projects' },

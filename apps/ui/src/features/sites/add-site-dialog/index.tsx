@@ -36,6 +36,7 @@ import {
 } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
@@ -50,24 +51,23 @@ import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-bluepr
 import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
-import { BLUEPRINT_USE_CASES } from './blueprint-catalog';
+import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
-import { BlueprintGallery, getUseCaseLabel, getUseCases } from './blueprint-gallery';
+import { BlueprintGallery } from './blueprint-gallery';
 import { ConnectPanel } from './connect-panel';
 import { AddSiteContext, type CreatedSetupSite } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
 import styles from './style.module.css';
 import { useSetupSource } from './use-setup-source';
-import type { BlueprintUseCase } from './blueprint-catalog';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormDraft } from '@/features/sites/create-site-form';
 import type { AddSiteSection } from '@/features/sites/use-open-add-site';
 import type { LibraryBlueprint } from '@studio/blueprints';
 
 type View =
-	| { name: 'gallery'; useCase?: BlueprintUseCase }
-	| { name: 'details'; blueprint: LibraryBlueprint; useCase?: BlueprintUseCase }
+	| { name: 'gallery'; useCase?: string }
+	| { name: 'details'; blueprint: LibraryBlueprint; useCase?: string }
 	| { name: 'setup'; from?: View }
 	| { name: 'connect' }
 	| { name: 'import' };
@@ -104,6 +104,9 @@ export function AddSiteDialog() {
 	const [ chosenView, replaceView ] = useState< View | null >( null );
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
 	const view = chosenView ?? initialView;
+	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
+	const { data: blueprints } = useBlueprints( !! addSite && ! settings && hasSidebar );
+	const useCases = getUseCases( blueprints ?? [] );
 	const scrollArea = useRef< HTMLDivElement >( null );
 	const scrollPositions = useRef( new Map< View, number >() );
 	const [ viewHistory, setViewHistory ] = useState< View[] >( [] );
@@ -205,7 +208,7 @@ export function AddSiteDialog() {
 			setIsBlueprintValid( true );
 			showSetup();
 		},
-		[ connector, setSource, showSetup ]
+		[ connector, setIsBlueprintValid, setSource, showSetup ]
 	);
 	const selectBackup = useCallback(
 		( backup: File | { name: string; path: string } ) => {
@@ -442,11 +445,15 @@ export function AddSiteDialog() {
 			: view.name === 'import'
 			? __( 'Import a blueprint or backup' )
 			: view.useCase
-			? getUseCaseLabel( view.useCase )
+			? useCases.find( ( category ) => category.slug === view.useCase )?.name ?? view.useCase
 			: __( 'Create a new WordPress' );
 
-	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
-	const navValue = view.name === 'gallery' ? view.useCase ?? 'create' : view.name;
+	const navValue =
+		view.name === 'gallery'
+			? view.useCase
+				? `category:${ view.useCase }`
+				: 'create'
+			: view.name;
 	const navItems = [
 		{ value: 'create', label: __( 'New' ), icon: <PlusIcon /> },
 		{ value: 'connect', label: __( 'Connect' ), icon: <CloudDownloadIcon /> },
@@ -455,14 +462,14 @@ export function AddSiteDialog() {
 
 	const selectSection = ( value: string ) => {
 		if ( progress ) return;
+		const useCase = value.startsWith( 'category:' ) ? value.slice( 'category:'.length ) : undefined;
 		if (
 			value !== navValue &&
-			( BLUEPRINT_USE_CASES.some( ( useCase ) => useCase === value ) ||
-				( value === 'create' && view.name === 'gallery' && view.useCase ) )
+			( useCase || ( value === 'create' && view.name === 'gallery' && view.useCase ) )
 		) {
 			void connector
 				.trackEvent( TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, {
-					use_case: value === 'create' ? 'all' : value,
+					use_case: useCase ?? 'all',
 				} )
 				.catch( () => undefined );
 		}
@@ -473,7 +480,7 @@ export function AddSiteDialog() {
 				? ( { name: value } as View )
 				: {
 						name: 'gallery',
-						useCase: value === 'create' ? undefined : ( value as BlueprintUseCase ),
+						useCase,
 				  }
 		);
 	};
@@ -639,11 +646,11 @@ export function AddSiteDialog() {
 									role="heading"
 									aria-level={ 2 }
 								>
-									<span className={ styles.useCaseHeading }>{ __( 'Categories' ) }</span>
+									<span className={ styles.useCaseHeading }>{ __( 'Blueprints' ) }</span>
 								</SidebarGroupHeader>
-								{ getUseCases().map( ( useCase ) => (
-									<TabsTrigger key={ useCase.value } value={ useCase.value }>
-										{ useCase.label }
+								{ useCases.map( ( { slug, name } ) => (
+									<TabsTrigger key={ slug } value={ `category:${ slug }` }>
+										{ name }
 									</TabsTrigger>
 								) ) }
 							</TabsList>

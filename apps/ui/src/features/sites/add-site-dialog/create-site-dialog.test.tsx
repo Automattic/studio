@@ -265,6 +265,20 @@ describe( 'Add site flow', () => {
 		);
 	} );
 
+	it( 'starts downloading a Blueprint’s plugins when its details open, not before', async () => {
+		const { connector } = setup();
+		const card = await screen.findByRole( 'button', { name: 'View Portfolio' } );
+		expect( connector.prefetchBlueprintPackages ).not.toHaveBeenCalled();
+
+		fireEvent.click( card );
+
+		await waitFor( () =>
+			expect( connector.prefetchBlueprintPackages ).toHaveBeenCalledExactlyOnceWith(
+				portfolio.blueprint
+			)
+		);
+	} );
+
 	it( 'shows only a spinner while Blueprints load, then focuses Blank', async () => {
 		setup();
 		let resolve!: ( response: Response ) => void;

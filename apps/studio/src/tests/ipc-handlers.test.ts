@@ -85,13 +85,18 @@ describe.runIf( process.platform === 'darwin' )( 'setTrafficLightState', () => {
 		expect( win.setWindowButtonPosition ).toHaveBeenLastCalledWith( { x: 20, y: 29 } );
 	} );
 
-	it( 'keeps the buttons hidden if fullscreen changes before the renderer responds', () => {
-		const win = { isFullScreen: () => true, setWindowButtonVisibility: vi.fn() };
+	it( 'leaves the buttons to the macOS title bar in fullscreen', () => {
+		const win = {
+			isFullScreen: () => true,
+			setWindowButtonPosition: vi.fn(),
+			setWindowButtonVisibility: vi.fn(),
+		};
 		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
 			win as unknown as BrowserWindow
 		);
-		setTrafficLightState( mockIpcMainInvokeEvent, true );
-		expect( win.setWindowButtonVisibility ).toHaveBeenCalledExactlyOnceWith( false );
+		setTrafficLightState( mockIpcMainInvokeEvent, false );
+		expect( win.setWindowButtonVisibility ).toHaveBeenCalledExactlyOnceWith( true );
+		expect( win.setWindowButtonPosition ).not.toHaveBeenCalled();
 	} );
 } );
 

@@ -563,7 +563,8 @@ describe( 'pi runtime', () => {
 			} );
 		try {
 			await runRuntime( { prompt: 'hello', session: newSession() } );
-			const image = `${ mocks.studioRoot }/oak/wp-content/themes/oak/hero.png`;
+			// Absolute, as Studio resolves it, with a drive on Windows.
+			const image = path.resolve( mocks.studioRoot, 'oak/wp-content/themes/oak/hero.png' );
 			await getCreatedTool( 'generate_images' ).execute( 't', {
 				images: [ { path: image, subject: 'a bench' } ],
 			} );

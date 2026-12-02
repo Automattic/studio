@@ -20,10 +20,15 @@ export async function writeOnboardingCompleted( completed: boolean ): Promise< b
 	} );
 }
 
-// People onboarded before usage statistics were linked to the account see the notice once.
+// People onboarded before usage statistics were linked to the account see the notice once, unless
+// they turned usage statistics off: nothing is linked for them.
 export async function readUsageNoticePending(): Promise< boolean > {
 	const { preferences } = await readConfig();
-	return preferences.onboardingCompleted === true && preferences.usageNoticeSeen !== true;
+	return (
+		preferences.onboardingCompleted === true &&
+		preferences.usageNoticeSeen !== true &&
+		preferences.analyticsOptOut !== true
+	);
 }
 
 export async function writeUsageNoticeSeen(): Promise< void > {

@@ -124,6 +124,11 @@ describe( 'Add site flow', () => {
 				'src',
 				expect.stringContaining( encodeURIComponent( remote.url ) )
 			);
+			const preview = screen.getByRole( 'img', { name: 'Site preview' } );
+			const source = preview.parentElement!.parentElement!;
+			fireEvent.error( preview );
+			expect( source.querySelector( '[data-slot="preview-frame"]' ) ).toBeNull();
+			expect( source.querySelector( 'svg' ) ).toBeInTheDocument();
 			await submit();
 			await waitFor( () =>
 				expect( connector.trackEvent ).toHaveBeenCalledWith(
@@ -168,7 +173,7 @@ describe( 'Add site flow', () => {
 		connector.resolveRemoteSite.mockResolvedValue( sshSite );
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Connect' } ) );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH Beta' } ) );
 		fireEvent.click( screen.getByRole( 'combobox', { name: 'Host' } ) );
 		const host = await screen.findByRole( 'option', { name: 'acme' } );
 		fireEvent.pointerDown( host, { pointerType: 'mouse' } );

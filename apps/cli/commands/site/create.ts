@@ -89,10 +89,9 @@ import {
 import {
 	classifySourceImport,
 	isUrl,
-	sourceSiteName,
 	type StaticSiteImportPlan,
 } from 'cli/lib/static-site-import/source';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StatsGroup } from 'cli/lib/types/bump-stats';
 import { classifySiteCreateFailure, untildify } from 'cli/lib/utils';
 import { setUpSite, startWordPressServer } from 'cli/lib/wordpress-server-manager';
@@ -189,7 +188,7 @@ async function validateBeforeSourceImport(
 	if ( isSiteInUse ) {
 		// A staged import resumes on the existing site, so its creation options aren't reapplied.
 		const canResume = isUrl( source )
-			? Boolean( stagedUrlImport( sitePath, source ) )
+			? stagedUrlImport( sitePath, source )
 			: hasStagedImportOf( sitePath, source );
 		if ( canResume ) {
 			return;
@@ -298,7 +297,7 @@ export async function runCommand(
 			logger.reportSuccess( __( 'Site directory created' ) );
 		}
 
-		if ( options.wpVersion === 'latest' ) {
+		if ( ! isWordPressDirResult && options.wpVersion === 'latest' ) {
 			const bundledWPPath = path.join( getServerFilesPath(), 'wordpress-versions', 'latest' );
 
 			if ( ! ( await pathExists( bundledWPPath ) ) ) {
@@ -343,12 +342,7 @@ export async function runCommand(
 		logger.reportSuccess( __( 'SQLite integration configured' ) );
 
 		try {
-			const selectedSkills = ( await readConfig() ).preferences.selectedSkills ?? [];
-			await installAiInstructionsToSite(
-				{ path: sitePath },
-				getAiInstructionsPath(),
-				selectedSkills
-			);
+			await installAiInstructionsToSite( { path: sitePath }, getAiInstructionsPath() );
 		} catch ( error ) {
 			logger.reportError(
 				new LoggerError( __( 'Failed to install AI instructions. Proceeding anyway…' ), error ),
@@ -411,7 +405,7 @@ export async function runCommand(
 				phpVersion,
 				fileAccess: options.fileAccess,
 				status: 'ready',
-				isWpAutoUpdating: options.wpVersion === DEFAULT_WORDPRESS_VERSION,
+				isWpAutoUpdating: ! isWordPressDirResult && options.wpVersion === DEFAULT_WORDPRESS_VERSION,
 				customDomain: options.customDomain,
 				enableHttps: options.enableHttps,
 				landingPage: normalizeLandingPage( blueprint?.landingPage ),
@@ -543,7 +537,6 @@ export async function runCommand(
 				ssl_enabled: !! options.enableHttps,
 				time_ms: Date.now() - createStartedAt,
 				...( await getSiteTracksProps( { siteFolder: sitePath } ) ),
-				...getTracksOrigin(),
 			} );
 		} catch {
 			// Best-effort telemetry — never block or fail a site creation.
@@ -571,8 +564,7 @@ export async function commandHandler(
 	argv: CommandArgs< typeof builder >,
 	dependencies: { liberate?: typeof liberateWebsite } = {}
 ) {
-	const sourceUrl = argv.from && isUrl( argv.from ) ? argv.from : undefined;
-	let siteName = argv.from ? sourceSiteName( argv.from, argv.name ) : argv.name;
+	let siteName = argv.name;
 	let sitePath = argv.path;
 	let wpVersion = argv.wp;
 	let phpVersion = argv.php;
@@ -634,7 +626,8 @@ export async function commandHandler(
 
 	try {
 		if ( process.stdin.isTTY ) {
-			if ( ! siteName && ! sourceUrl ) {
+			// Static Site Importer titles a `--from` site the user does not name.
+			if ( ! siteName && ! argv.from ) {
 				const defaultName = await generateSiteName();
 				siteName = await input( {
 					message: __( 'Site name:' ),
@@ -780,14 +773,12 @@ export async function commandHandler(
 		if ( argv.from ) {
 			await validateBeforeSourceImport( sitePath, argv.from, config );
 			preparedImport = await prepareSourceImport( argv.from, sitePath, siteName, defaultLogger, {
-				siteNameIsExplicit: argv.name !== undefined,
 				staticSiteImporter: argv.staticSiteImporterPath
 					? { path: argv.staticSiteImporterPath }
 					: argv.staticSiteImporterUrl,
 				liberate: dependencies.liberate,
 			} );
 			config.blueprint = preparedImport.blueprint;
-			config.name = preparedImport.siteName;
 		} else if ( openedBlueprint ) {
 			config.blueprint = { contents: openedBlueprint.blueprint, uri: openedBlueprint.path };
 		}
@@ -819,7 +810,6 @@ export async function commandHandler(
 				source: config.source,
 				failure_reason: classifySiteCreateFailure( error, step ),
 				time_ms: Date.now() - startedAt,
-				...getTracksOrigin(),
 			} );
 		} catch {
 			// Best-effort telemetry — never mask the creation error.

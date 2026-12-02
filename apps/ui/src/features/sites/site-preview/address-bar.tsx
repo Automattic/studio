@@ -1,11 +1,8 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { TRACKS_EVENTS, type TracksEventName } from '@studio/common/lib/record-tracks-event';
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
+	IconButton,
 	Popover,
-	Button,
 	Input,
 	CommandList,
 	handleCommandKey,
@@ -17,14 +14,18 @@ import {
 	ExternalLinkIcon,
 	GlobeIcon,
 	PaperPlaneIcon,
+	SlidersVerticalIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './address-bar.module.css';
 import { PREVIEW_HISTORY_CLEARED_EVENT } from './preview-browser-settings';
+import themeStyles from './preview-theme.module.css';
+import type { PreviewThemeStyle } from './preview-theme';
 import type { SiteDetails } from '@/data/core';
-import type { ComponentType, FormEvent, ReactNode } from 'react';
+import type { ComponentType, FormEvent } from 'react';
 
 export function getPathFromPreviewUrl( url: string, baseUrl: string ) {
 	try {
@@ -142,9 +143,11 @@ interface PreviewAddressBarProps {
 	pageTitle?: string | null;
 	loading?: boolean;
 	onOpenExternal?: () => void;
+	onOpenSiteSettings?: () => void;
 	onExternalNavigate?: ( url: string ) => void;
 	disabled?: boolean;
 	compact?: boolean;
+	themeStyle?: PreviewThemeStyle;
 }
 
 interface RecentPreviewLocation {
@@ -240,41 +243,6 @@ function getDisplayUrl( siteUrl: string, path: string ): string {
 	}
 }
 
-// Address actions share the field’s compact button treatment.
-function AddressAction( {
-	icon,
-	label,
-	tooltip = label,
-	onClick,
-	disabled,
-}: {
-	icon: ReactNode;
-	label: string;
-	tooltip?: string;
-	onClick: () => void;
-	disabled?: boolean;
-} ) {
-	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						variant="ghost"
-						size="icon-2xs"
-						className={ styles.action }
-						aria-label={ label }
-						disabled={ disabled }
-						onClick={ onClick }
-					/>
-				}
-			>
-				{ icon }
-			</TooltipTrigger>
-			<TooltipContent side="bottom">{ tooltip }</TooltipContent>
-		</Tooltip>
-	);
-}
-
 export function PreviewAddressBar( {
 	site,
 	siteUrl,
@@ -284,9 +252,11 @@ export function PreviewAddressBar( {
 	pageTitle,
 	loading = false,
 	onOpenExternal,
+	onOpenSiteSettings,
 	onExternalNavigate,
 	disabled = false,
 	compact = false,
+	themeStyle,
 }: PreviewAddressBarProps ) {
 	const displayUrl = getDisplayUrl( siteUrl, path );
 	const [ value, setValue ] = useState( displayUrl );
@@ -497,10 +467,29 @@ export function PreviewAddressBar( {
 				</span>
 				{ onOpenExternal ? (
 					<span className={ styles.actions } data-address-action>
-						<AddressAction
+						{ onOpenSiteSettings && (
+							<IconButton
+								type="button"
+								variant="muted-ghost"
+								size="compact"
+								focusableWhenDisabled={ false }
+								tooltipSide="bottom"
+								icon={ <SlidersVerticalIcon width={ 12 } height={ 12 } /> }
+								label={ __( 'Site settings' ) }
+								aria-haspopup="dialog"
+								onClick={ onOpenSiteSettings }
+								disabled={ disabled }
+							/>
+						) }
+						<IconButton
+							type="button"
+							variant="muted-ghost"
+							size="compact"
+							focusableWhenDisabled={ false }
+							tooltipSide="bottom"
 							icon={ <ExternalLinkIcon /> }
 							label={ __( 'Open this page in your browser' ) }
-							tooltip={ __( 'Open in browser' ) }
+							tooltipLabel={ __( 'Open in browser' ) }
 							onClick={ onOpenExternal }
 							disabled={ disabled }
 						/>
@@ -516,12 +505,13 @@ export function PreviewAddressBar( {
 				initialFocus={ false }
 				finalFocus={ false }
 				aria-label={ __( 'Recent pages' ) }
-				className={ styles.recentPopup }
+				className={ clsx( styles.recentPopup, themeStyle && themeStyles.popup ) }
+				style={ themeStyle }
+				data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
 			>
 				<CommandList
 					id={ recentId }
 					label={ __( 'Recent pages' ) }
-					radius="menu"
 					groups={ recentGroups }
 					highlighted={ highlighted }
 					onHighlight={ setHighlighted }

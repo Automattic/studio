@@ -48,7 +48,7 @@ import {
 	pickSyncSite,
 	resolveFormConnectedSite,
 } from 'cli/lib/sync-site-picker';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
@@ -189,12 +189,6 @@ async function runPush(
 ): Promise< void > {
 	const { provider } = pushed;
 	const sites = getProviderSites( provider );
-	if ( ! sites.publish ) {
-		throw new LoggerError(
-			// translators: %s: the provider's name
-			sprintf( __( '%s only makes previews.' ), getProvider( provider ).label )
-		);
-	}
 	const service = getProviderServices( provider ).sites!;
 	const config = await requireConfig( provider );
 
@@ -341,8 +335,8 @@ async function runPush(
 		try {
 			const result = await forgetRejectedConfig( provider, () =>
 				service.push(
-					config as never,
-					remoteSite as never,
+					config,
+					remoteSite,
 					content,
 					{ optionsToSync, specificSelectionPaths, launchAfterPush },
 					( { phase, progress } ) => {
@@ -382,7 +376,7 @@ async function runPush(
 		// can surface it without re-selecting from the full site list.
 		try {
 			if ( ! pushed.launchError ) {
-				await recordRemoteSitePublish( provider, site.id, remoteSite as never, localVersionId );
+				await recordRemoteSitePublish( provider, site.id, remoteSite, localVersionId );
 			}
 		} catch ( error ) {
 			throw toLoggerError( error, __( 'Failed to save connected site' ) );
@@ -508,7 +502,7 @@ async function resolveRemoteSite(
 	);
 	let remoteSites: RemoteSite[];
 	try {
-		remoteSites = await service.list( config as never );
+		remoteSites = await service.list( config );
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to load your %s sites' ), label ) );
 	}
@@ -519,7 +513,7 @@ async function resolveRemoteSite(
 		if ( ! remoteSite ) {
 			throw new LoggerError( sprintf( __( 'No site found matching "%s"' ), identifier ) );
 		}
-		const issue = getProviderSites( provider ).issue( remoteSite, 'push' );
+		const issue = getProviderSites( provider ).issue?.( remoteSite, 'push' );
 		if ( issue ) {
 			throw new LoggerError( issue );
 		}
@@ -548,7 +542,7 @@ async function resolveRemoteSite(
 	}
 	try {
 		return await forgetRejectedConfig( provider, () =>
-			service.create!( config as never, { name: site.name } )
+			service.create!( config, { name: site.name } )
 		);
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to create the %s site' ), label ) );
@@ -627,7 +621,6 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 		await recordTracksEvent( TRACKS_EVENTS.SYNC_PUSH, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder } ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the push.
@@ -635,7 +628,7 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 }
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
@@ -647,5 +640,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Push failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

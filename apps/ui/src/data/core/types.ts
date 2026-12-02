@@ -2,6 +2,7 @@ import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
+import type { MessageSearchResult } from '@studio/agent/protocol/sessions/message-search';
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
@@ -16,6 +17,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import type { StudioFeedback } from '@studio/common/lib/feedback';
+import type { GlobalSkill, GlobalSkillSource } from '@studio/common/lib/global-skills';
 import type { SupportedLocale } from '@studio/common/lib/locale';
 import type {
 	TracksAuthSource,
@@ -27,6 +29,7 @@ import type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
+import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
 import type { SnapshotUsage } from '@studio/common/lib/snapshots';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
@@ -34,12 +37,17 @@ import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
+	PreviewToolbarAction,
 	SidebarPinnedSort,
 	SidebarSiteSort,
 	SidebarChatSort,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
+import type {
+	SidebarSection,
+	SidebarSectionChange,
+} from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
@@ -53,6 +61,7 @@ import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 import type { DesignFix } from '@studio/design-md';
 import type {
+	NewSite,
 	SiteCreationVisibility,
 	SiteVisibilityDetails,
 	SiteVisibility,
@@ -201,6 +210,7 @@ export interface AuthUser {
 // "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
 // have fewer.
 interface ConnectorCapabilities {
+	messageReplies?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -218,10 +228,17 @@ interface ConnectorCapabilities {
 	// A sign-in on a provider's site runs in the host: a `loopback` one comes back to a local port,
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
+	providerConnectCancellation?: boolean;
 	// The sites' files are on the computer the app runs on, so they can open in its apps (folder,
 	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
 	// natively on a machine somewhere else.
 	localMachine: boolean;
+	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
+	// machine on an older Studio doesn't.
+	globalSkills: boolean;
+	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
+	// A Studio Cloud machine on an older Studio only lists them.
+	skillEditing: boolean;
 }
 
 export interface Connector {
@@ -420,14 +437,16 @@ export interface Connector {
 		localSiteId: string,
 		remoteSiteId: string | number
 	): Promise< void >;
-	getSiteCreationVisibility( provider: SitesProviderId ): Promise< SiteCreationVisibility | null >;
+	getSiteCreationVisibility(
+		provider: SitesProviderId,
+		input?: NewSite[ 'input' ]
+	): Promise< SiteCreationVisibility | null >;
 	// Creates a site on a provider whose `sites.newSite` is `create`, and connects the local
 	// site to it.
 	createRemoteSite(
 		provider: SitesProviderId,
 		localSiteId: string,
-		name: string,
-		visibility?: SiteCreationVisibility,
+		site: NewSite,
 		connect?: boolean
 	): Promise< ProviderSites[ SitesProviderId ] >;
 	// Pushes the local site to a connected remote site: everything, or what `options` selects.
@@ -493,11 +512,17 @@ export interface Connector {
 	// AI sessions (shared with the CLI — stored as JSONL on disk)
 	getSessions(): Promise< AiSessionSummary[] >;
 	getSession( sessionId: string ): Promise< LoadedAiSession >;
+	searchMessages(
+		query: string,
+		sessionIds: string[],
+		signal?: AbortSignal
+	): Promise< MessageSearchResult[] >;
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 
 	// Create an empty session file so it appears immediately. When `siteId`
 	// is omitted, the session is a user chat with no owner site.
 	createSession( siteId?: string ): Promise< AiSessionSummary >;
+	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
 	// that identifies the in-flight agent run; live events for that run stream
@@ -507,6 +532,7 @@ export interface Connector {
 		prompt: string,
 		options?: {
 			turnId?: string;
+			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			displayMessage?: string;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
@@ -530,6 +556,11 @@ export interface Connector {
 	): Promise< void >;
 	// Point the session's next turn at its local site or its connected live site.
 	setSessionEnvironment( sessionId: string, environment: 'local' | 'live' ): Promise< void >;
+	steerAgentRun?(
+		runId: string,
+		id: string,
+		payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+	): Promise< boolean >;
 	interruptAgentRun( runId: string ): Promise< void >;
 	answerAgentQuestion( runId: string, answers: Record< string, string > ): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
@@ -590,6 +621,7 @@ export interface Connector {
 		input: Record< string, string >
 	): Promise< AiSettings >;
 	// Starts connecting with a method that signs in on the provider's site (`loopback` or `device`).
+	cancelProviderConnect?( provider: ProviderId, attemptId: string ): Promise< void >;
 	startProviderConnect( provider: ProviderId, method: string ): Promise< PendingConnect >;
 	disconnectProvider( provider: ProviderId ): Promise< AiSettings >;
 	// The catalog of a provider whose account picks its models (`Provider.ai.catalog`), and
@@ -671,10 +703,21 @@ export interface Connector {
 
 	popupAppMenu( position: { x: number; y: number } ): Promise< void >;
 
-	// WordPress agent skills applied to all existing and future sites.
-	getWordPressSkillsStatusAllSites(): Promise< SkillStatus[] >;
-	installWordPressSkillToAllSites( skillId: string ): Promise< void >;
-	removeWordPressSkillFromAllSites( skillId: string ): Promise< void >;
+	// The user's skills for all sites: Studio's own, and the ones other agents on this
+	// computer keep in `~/.agents/skills`. Switching one off keeps its files; only
+	// Studio's own can be deleted.
+	getGlobalSkills(): Promise< GlobalSkill[] >;
+	setGlobalSkillEnabled( source: GlobalSkillSource, id: string, enabled: boolean ): Promise< void >;
+	removeGlobalSkill( id: string ): Promise< void >;
+	// Shows the skill's folder in the file manager.
+	openGlobalSkill( source: GlobalSkillSource, id: string ): Promise< void >;
+
+	// A skill of the user's, made and changed in the app: one site's when `siteId` is set,
+	// otherwise one of Studio's for all sites. Both writes return the skill's id, which a new
+	// name changes.
+	createSkill( siteId: string | null, draft: SkillDraft ): Promise< string >;
+	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
+	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
@@ -726,6 +769,10 @@ export interface Connector {
 	// `isFullscreen` — macOS hides the traffic lights in fullscreen — to decide
 	// when to actually leave the gap (see `useTrafficLightSpace`).
 	reservesTrafficLightSpace: boolean;
+	setTrafficLightState?(
+		visible: boolean,
+		flyoutOrigin?: { x: number; y: number }
+	): Promise< void >;
 
 	// Tells the host which surface the Windows/Linux window-controls overlay is
 	// sitting on, so it can repaint them to match (see
@@ -838,14 +885,14 @@ export interface OnboardingHintsState {
 	annotateHintDismissed?: boolean;
 }
 
-export type { SiteAgentFile, SiteAgentFileKind };
-
-export interface SkillStatus {
-	id: string;
-	displayName: string;
-	description: string;
-	installed: boolean;
-}
+export type {
+	GlobalSkill,
+	GlobalSkillSource,
+	SiteAgentFile,
+	SiteAgentFileKind,
+	SkillDetails,
+	SkillDraft,
+};
 
 export interface UserPreferences {
 	editor: SupportedEditor | null;
@@ -867,11 +914,15 @@ export interface UserPreferences {
 	studioCliExternallyManaged: boolean;
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins?: string[];
+	sidebarSections?: SidebarSection[];
+	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
+	// The pinned browser shortcuts, in toolbar order.
+	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;
@@ -881,6 +932,8 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
+	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
+	reprintPull?: boolean;
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;
@@ -900,9 +953,10 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged'
+	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
 > & {
 	locale: SupportedLocale;
+	sidebarSectionChange: SidebarSectionChange;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

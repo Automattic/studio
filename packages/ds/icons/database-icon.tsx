@@ -1,19 +1,23 @@
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
 export function DatabaseIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 256 256"
-			fill="currentColor"
-			stroke="currentColor"
-			strokeWidth="4"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			{ ...props }
-		>
-			<path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z" />
-		</svg>
+		<StrokeIcon { ...props }>
+			<path vectorEffect="non-scaling-stroke" d="M4 18V6" />
+			<path vectorEffect="non-scaling-stroke" d="M20 6V18" />
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M4 6C4 8.20914 7.58172 10 12 10C16.4183 10 20 8.20914 20 6C20 3.79086 16.4183 2 12 2C7.58172 2 4 3.79086 4 6Z"
+			/>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M20 12C20 14.2091 16.4183 16 12 16C7.58172 16 4 14.2091 4 12"
+			/>
+			<path
+				vectorEffect="non-scaling-stroke"
+				d="M20 18C20 20.2091 16.4183 22 12 22C7.58172 22 4 20.2091 4 18"
+			/>
+		</StrokeIcon>
 	);
 }

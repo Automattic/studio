@@ -24,9 +24,7 @@ function SelectionWave() {
 	return (
 		<>
 			<PreviewParticles selectionTime={ selectionTime } />
-			<Button variant="outline" size="sm" onClick={ () => setSelectionTime( performance.now() ) }>
-				Send a wave
-			</Button>
+			<Button onClick={ () => setSelectionTime( performance.now() ) }>Send a wave</Button>
 		</>
 	);
 }
@@ -36,7 +34,7 @@ function Toggle() {
 	return (
 		<>
 			<PreviewParticles active={ active } showLogo={ active } />
-			<Button variant="outline" size="sm" onClick={ () => setActive( ! active ) }>
+			<Button onClick={ () => setActive( ! active ) }>
 				{ active ? 'Settle' : 'Start loading' }
 			</Button>
 		</>
@@ -55,11 +53,7 @@ function ChatLoading() {
 		>
 			<div className={ sessionStyles.emptyState }>
 				<PreviewParticles active={ active } showLogo={ active } />
-				{ ! active ? (
-					<Button variant="outline" onClick={ () => setActive( true ) }>
-						Start site
-					</Button>
-				) : null }
+				{ ! active ? <Button onClick={ () => setActive( true ) }>Start site</Button> : null }
 			</div>
 		</SessionFrame>
 	);

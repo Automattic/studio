@@ -112,7 +112,12 @@ test.describe( 'Publish', () => {
 			page.getByRole( 'option', { name: 'Anyone with the link', selected: true } )
 		).toBeVisible();
 		await page.getByRole( 'option', { name: 'Everyone', exact: true } ).click();
-		await dialog.getByRole( 'button', { name: 'Continue on WordPress.com', exact: true } ).click();
+		const checkoutButton = dialog.getByRole( 'button', {
+			name: 'Continue on WordPress.com',
+			exact: true,
+		} );
+		await expect( checkoutButton ).toHaveCSS( 'height', '36px' );
+		await checkoutButton.click();
 		await expect( dialog ).toBeVisible();
 		const checkoutUrl = () =>
 			session.electronApp.evaluate(

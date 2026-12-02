@@ -6,7 +6,7 @@ import { getConfigPath, readConfig, updateConfig } from '@studio/common/lib/conf
 import { __recordTracksEvent, TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { startLocalServer, type LocalServer } from '@studio/local';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 
 const startAgentRun = vi.hoisted( () => vi.fn() );
 vi.mock( '@studio/agent/node/run-manager', () => ( {
@@ -22,7 +22,7 @@ const wrappedRecord = vi.fn(
 	(
 		event: Parameters< typeof recordTracksEvent >[ 0 ],
 		props?: Parameters< typeof recordTracksEvent >[ 1 ]
-	) => recordTracksEvent( event, { ...getTracksOrigin(), ...props } )
+	) => recordTracksEvent( event, props )
 );
 const site = {
 	id: 'private@example.test',
@@ -46,7 +46,7 @@ let server: LocalServer;
 beforeEach( async () => {
 	directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-web-annotation-submit-' ) );
 	vi.stubEnv( 'DEV_CONFIG_DIR', directory );
-	vi.stubEnv( 'STUDIO_TRACKS_ORIGIN', 'studio-web:v2' );
+	vi.stubEnv( 'STUDIO_TRACKS_ORIGIN', 'studio-browser:v2' );
 	vi.stubEnv( 'STUDIO_FORCE_CLI_TELEMETRY', '' );
 	vi.stubGlobal( '__ENABLE_CLI_TELEMETRY__', true );
 	vi.stubGlobal( '__STUDIO_CLI_VERSION__', 'test-version' );
@@ -105,7 +105,7 @@ it.each( [ 1, 3, 100 ] )( 'records one safe browser event for %i annotations', a
 			arch: process.arch,
 			app_version: 'test-version',
 			is_a11n: false,
-			channel: 'studio-web',
+			channel: 'studio-browser',
 			ui_version: 'v2',
 			annotation_count: count,
 			site_id: config.sites[ 0 ].tracksId,

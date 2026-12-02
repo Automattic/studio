@@ -144,6 +144,46 @@ describe( 'createLocalConnector Connect contracts', () => {
 		} );
 	} );
 
+	it.each( [ false, true ] )(
+		'only offers remote steering when the server advertises support: %s',
+		async ( supported ) => {
+			fetchMock.mockResolvedValue(
+				Response.json( { version: '2.5.0', capabilities: { agentSteering: supported } } )
+			);
+			vi.stubGlobal(
+				'EventSource',
+				class extends EventTarget {
+					close() {}
+				}
+			);
+			const connector = createLocalConnector( {
+				apiBaseUrl: 'http://localhost:8081',
+				remote: {
+					signIn: vi.fn(),
+					signOut: vi.fn().mockResolvedValue( undefined ),
+					getBilling: vi.fn(),
+				},
+			} );
+			expect( connector.steerAgentRun ).toBeUndefined();
+			await connector.init?.();
+			if ( ! supported ) {
+				expect( connector.steerAgentRun ).toBeUndefined();
+				return;
+			}
+			fetchMock.mockResolvedValue( Response.json( true ) );
+			await expect(
+				connector.steerAgentRun!( 'run/a', 'input-1', { prompt: 'Shorter' } )
+			).resolves.toBe( true );
+			expect( fetchMock ).toHaveBeenLastCalledWith(
+				'http://localhost:8081/api/runs/run%2Fa/steer',
+				expect.objectContaining( {
+					method: 'POST',
+					body: JSON.stringify( { id: 'input-1', payload: { prompt: 'Shorter' } } ),
+				} )
+			);
+		}
+	);
+
 	it( 'requests the signup-aware login URL', async () => {
 		fetchMock.mockResolvedValue(
 			new Response( JSON.stringify( { url: 'https://wordpress.com/start' } ) )
@@ -275,7 +315,47 @@ describe( 'createLocalConnector Connect contracts', () => {
 		} );
 	} );
 
+	it.each( [ undefined, { branchSession: true } ] )(
+		'negotiates branching on newer hosts (%j)',
+		async ( capabilities ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce( Response.json( { version: '2.4.0', capabilities } ) );
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			if ( ! capabilities ) {
+				expect( connector.branchSession ).toBeUndefined();
+				return;
+			}
+			fetchMock.mockResolvedValueOnce( Response.json( { id: 'branched' } ) );
+			await expect( connector.branchSession?.( 'source', 'message' ) ).resolves.toMatchObject( {
+				id: 'branched',
+			} );
+			expect( fetchMock ).toHaveBeenLastCalledWith(
+				'http://localhost:8081/api/sessions/source/branch',
+				expect.objectContaining( {
+					method: 'POST',
+					body: JSON.stringify( { entryId: 'message' } ),
+				} )
+			);
+		}
+	);
+	it( 'preserves the reply reference on send', async () => {
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		expect( connector.capabilities.messageReplies ).toBe( true );
+		const reply = { sessionId: 'source', entryId: 'message', excerpt: 'Earlier message' };
+		fetchMock.mockResolvedValueOnce( Response.json( { runId: 'reply-run' } ) );
+		await connector.continueSession( 'chat', 'Which part?', { reply } );
+		const body = JSON.parse( String( fetchMock.mock.calls.at( -1 )![ 1 ]?.body ) );
+		expect( body ).toMatchObject( { prompt: 'Which part?', reply } );
+	} );
+
 	it( 'relays the sync activity on the local server event stream', async () => {
+		fetchMock.mockResolvedValueOnce( Response.json( { version: '2.4.0' } ) );
 		const stream: { onMessage?: ( event: MessageEvent ) => void } = {};
 		class MockEventSource {
 			set onmessage( listener: ( event: MessageEvent ) => void ) {
@@ -479,6 +559,20 @@ describe( 'createLocalConnector for a remote server', () => {
 		streams.filter( ( { url } ) => url === `${ origin }/api/events` );
 	const checkIns = ( origin: string ) =>
 		fetchMock.mock.calls.filter( ( [ url ] ) => url === `${ origin }/api/health` ).length;
+
+	it( 'gates newer features on the server version', async () => {
+		expect( ( await start( 'https://new.cloud.test' ) ).capabilities ).toMatchObject( {
+			globalSkills: true,
+			skillEditing: true,
+			messageReplies: true,
+		} );
+		fetchMock.mockImplementation( async () => Response.json( { version: '2.4.0' } ) );
+		expect( ( await start( 'https://old.cloud.test' ) ).capabilities ).toMatchObject( {
+			globalSkills: false,
+			skillEditing: false,
+			messageReplies: false,
+		} );
+	} );
 
 	it( 'keeps the event stream open only while the page has focus', async () => {
 		await start( 'https://m1.cloud.test' );

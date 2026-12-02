@@ -18,7 +18,7 @@ import {
 } from 'cli/lib/cli-config/snapshots';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 
-vi.unmock( 'lockfile' );
+vi.unmock( 'proper-lockfile' );
 vi.mock( '@studio/common/lib/config/store', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('@studio/common/lib/config/store') >();
 	return { ...actual, updateConfig: vi.fn( actual.updateConfig ) };
@@ -237,6 +237,7 @@ it.each( [ TRACKS_EVENTS.PREVIEW_SITE_CREATE, TRACKS_EVENTS.PREVIEW_SITE_UPDATE 
 			arch: process.arch,
 			app_version: 'test',
 			is_a11n: 'false',
+			channel: 'studio-cli',
 			...props,
 		} );
 		send.mockClear();

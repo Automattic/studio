@@ -1,6 +1,13 @@
 import { CollapsiblePanel, SidebarGroup, SidebarGroupHeader, SidebarGroupLabel } from '@studio/ds';
 import { useStoredFlag } from '@studio/ds/hooks';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+	useEffect,
+	useImperativeHandle,
+	type Ref,
+	useLayoutEffect,
+	useRef,
+	type ReactNode,
+} from 'react';
 import styles from './style.module.css';
 
 // Opens a collapsed group when something is added to it, e.g. a new site.
@@ -27,6 +34,7 @@ export function SiteListGroup( {
 	foldable = true,
 	hidden = false,
 	onFold,
+	openRef,
 	children,
 }: {
 	id: string;
@@ -36,10 +44,12 @@ export function SiteListGroup( {
 	foldable?: boolean;
 	// An empty group stays mounted, hidden, so its first item still opens it.
 	hidden?: boolean;
+	openRef?: Ref< () => void >;
 	onFold?: () => void;
 	children: ReactNode;
 } ) {
 	const [ storedExpanded, setExpanded ] = useStoredFlag( `studio-ui-sidebar-group-${ id }`, true );
+	useImperativeHandle( openRef, () => () => setExpanded( true ), [ setExpanded ] );
 	const headerRef = useRef< HTMLDivElement >( null );
 	const panelRef = useRef< HTMLDivElement >( null );
 	useEffect( () => {

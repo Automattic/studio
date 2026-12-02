@@ -9,6 +9,8 @@ import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	DEFAULT_COLOR_SCHEME,
 	DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
+	DEFAULT_PREVIEW_TOOLBAR,
+	PREVIEW_TOOLBAR_ACTIONS,
 	getColorTint,
 	getDefaultSidebarChatSort,
 	SIDEBAR_PINNED_SORTS,
@@ -20,11 +22,18 @@ import {
 } from '@studio/common/lib/user-settings/preferences';
 import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
+import {
+	applySidebarSectionChange,
+	sidebarSectionChangeSchema,
+	sidebarSectionsSchema,
+	type SidebarSection,
+} from './sidebar-sections';
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
 	ColorScheme,
 	ColorTint,
+	PreviewToolbarAction,
 	QuitSitesBehavior,
 	SidebarPinnedSort,
 	SidebarSiteSort,
@@ -50,11 +59,15 @@ export interface UserPreferences extends ColorTint {
 	defaultHostingProvider: SitesProviderId | null;
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins: string[];
+	sidebarSections: SidebarSection[];
+	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarChatSort: SidebarChatSort;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
+	// The pinned browser shortcuts, in toolbar order.
+	previewToolbar: PreviewToolbarAction[];
 	showRecentChats: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites: boolean;
@@ -63,6 +76,8 @@ export interface UserPreferences extends ColorTint {
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
+	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
+	reprintPull: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -83,6 +98,9 @@ const optionalTerminal = z.enum( SUPPORTED_TERMINALS ).nullable().catch( null );
 const colorSchemeWithDefault = z.enum( SUPPORTED_COLOR_SCHEMES ).catch( DEFAULT_COLOR_SCHEME );
 const optionalQuitSitesBehavior = z.enum( QUIT_SITES_BEHAVIORS ).optional().catch( undefined );
 const nonEmptyString = z.string().nonempty();
+const previewToolbarSchema = z
+	.array( z.enum( PREVIEW_TOOLBAR_ACTIONS ) )
+	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 
@@ -100,6 +118,9 @@ export const userPreferencesPatchSchema = z.object( {
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	previewToolbar: previewToolbarSchema.nullish(),
+	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
+	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
@@ -110,6 +131,7 @@ export const userPreferencesPatchSchema = z.object( {
 	openChatOnSiteStart: z.boolean().nullish(),
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
+	reprintPull: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -133,7 +155,9 @@ const STORED_KEYS = [
 	[ 'defaultSiteDirectory', 'defaultSiteDirectory' ],
 	[ 'defaultHostingProvider', 'defaultHostingProvider' ],
 	[ 'sidebarPins', 'sidebarPins' ],
+	[ 'previewToolbar', 'previewToolbar' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
+	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
@@ -143,6 +167,7 @@ const STORED_KEYS = [
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'reprintPull', 'reprintPull' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -192,6 +217,11 @@ export async function readUserPreferences( {
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
+		previewToolbar: previewToolbarSchema
+			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
+			.parse( config.previewToolbar ),
+		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
+		sidebarSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -213,6 +243,7 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
+		reprintPull: config.reprintPull !== false,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -226,6 +257,13 @@ export function forgetSiteInSidebar( preferences: Preferences, siteId: string ):
 	const pins = sidebarPinsSchema.catch( [] ).parse( preferences.sidebarPins );
 	if ( pins.includes( `site:${ siteId }` ) ) {
 		preferences.sidebarPins = pins.filter( ( pin ) => pin !== `site:${ siteId }` );
+	}
+	const sections = sidebarSectionsSchema.safeParse( preferences.sidebarSections ).data;
+	if ( sections?.some( ( section ) => section.siteIds.includes( siteId ) ) ) {
+		preferences.sidebarSections = sections.map( ( section ) => ( {
+			...section,
+			siteIds: section.siteIds.filter( ( id ) => id !== siteId ),
+		} ) );
 	}
 	const chatOrder = sidebarChatOrderSchema.catch( {} ).parse( preferences.sidebarChatOrder );
 	if ( siteId in chatOrder ) {
@@ -328,6 +366,15 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.sidebarSectionChange ) {
+			const { sidebarSections, sidebarPins } = applySidebarSectionChange(
+				sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections ),
+				sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins ),
+				patch.sidebarSectionChange
+			);
+			stored.sidebarSections = sidebarSections;
+			stored.sidebarPins = sidebarPins;
 		}
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;

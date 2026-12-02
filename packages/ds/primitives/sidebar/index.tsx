@@ -40,8 +40,13 @@ export function SidebarGroupLabel( {
 	onExpandedChange?: ( expanded: boolean ) => void;
 	children: string;
 } ) {
+	const title = (
+		<span className={ styles.groupTitle } title={ children }>
+			{ children }
+		</span>
+	);
 	if ( expanded === undefined ) {
-		return <span className={ styles.groupLabel }>{ children }</span>;
+		return <span className={ styles.groupLabel }>{ title }</span>;
 	}
 	return (
 		<button
@@ -50,7 +55,7 @@ export function SidebarGroupLabel( {
 			aria-expanded={ expanded }
 			onClick={ () => onExpandedChange?.( ! expanded ) }
 		>
-			{ children }
+			{ title }
 			<ChevronRightIcon />
 		</button>
 	);

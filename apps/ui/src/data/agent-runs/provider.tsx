@@ -10,12 +10,18 @@ import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import {
+	GLOBAL_SKILLS_QUERY_KEY,
+	SITE_AGENT_FILES_QUERY_KEY,
+} from '@/data/queries/use-site-agent-files';
 import { AgentRunContext, type AgentRunStore } from './context';
 import { QueueDispatchers } from './queue-dispatchers';
 import {
 	createSessionStateStore,
+	getSubmittedInputIds,
 	initialAgentRunState,
 	type AgentRunAction,
+	type QueuedPrompt,
 	type SendMessageOptions,
 } from './store';
 import { streamingReplyEntry, type StreamingReply } from './streaming-reply';
@@ -75,6 +81,29 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			stateStore.dispatch( sessionId, action );
 		},
 		[ stateStore ]
+	);
+
+	const reconcileQueue = useCallback(
+		async ( sessionId: string ) => {
+			const revision = sessionRevisionsRef.current.get( sessionId );
+			const fresh = await connector.getSession( sessionId );
+			const live = stateStore.getState()[ sessionId ];
+			if ( live?.phase !== 'idle' || sessionRevisionsRef.current.get( sessionId ) !== revision )
+				return false;
+			const submitted = getSubmittedInputIds( fresh.entries );
+			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], fresh );
+			for ( const item of live.queuedPrompts ) {
+				if ( submitted.has( item.id ) )
+					dispatchSession( sessionId, { type: 'queue_remove', id: item.id } );
+				else if ( item.pendingDelivery )
+					dispatchSession( sessionId, {
+						type: 'queue_update',
+						prompt: { ...item, pendingDelivery: false },
+					} );
+			}
+			return true;
+		},
+		[ connector, dispatchSession, queryClient, stateStore ]
 	);
 
 	const updateCache = useCallback(
@@ -176,6 +205,9 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			// The finished run consumed AI credits; refresh the balance shown
 			// in the composer and in Settings → Usage.
 			void queryClient.invalidateQueries( { queryKey: ASSISTANT_QUOTA_QUERY_KEY } );
+			// The run may have saved or changed a skill, which the `/` menu and Settings list.
+			void queryClient.invalidateQueries( { queryKey: GLOBAL_SKILLS_QUERY_KEY } );
+			void queryClient.invalidateQueries( { queryKey: SITE_AGENT_FILES_QUERY_KEY } );
 			if ( ! hasQueuedFollowUp ) {
 				// Refetch to replace optimistic entries with disk-backed ones.
 				// `cancelRefetch: false` so a run ending as its site is deleted
@@ -193,7 +225,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				payload.event.type === 'run.exited' || payload.event.type === 'run.interrupted';
 			if ( ignoredRunIdsRef.current.has( payload.runId ) ) {
 				if ( exited ) {
-					ignoredRunIdsRef.current.delete( payload.runId );
+					if ( payload.event.type === 'run.exited' )
+						ignoredRunIdsRef.current.delete( payload.runId );
 					if ( stateStore.getState()[ payload.sessionId ]?.runId === payload.runId ) {
 						endRun( payload.sessionId );
 					}
@@ -223,6 +256,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					toast.error( event.message, { id: `chat-error-${ payload.sessionId }` } );
 					return;
 				case 'turn.completed': {
+					if ( event.status === 'error' || event.status === 'max_turns' )
+						dispatchSession( payload.sessionId, {
+							type: 'queue_pause',
+							reason: 'error',
+						} );
 					const captured = accountJourneysRef.current.get( payload.sessionId );
 					if ( captured && event.turnId && event.turnId !== captured.turnId ) return;
 					if ( captured && event.turnId === captured.turnId ) {
@@ -248,6 +286,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				case 'run.exited':
 				case 'run.interrupted': {
 					accountJourneysRef.current.delete( payload.sessionId );
+					if ( event.type === 'run.interrupted' || event.status === 'error' )
+						dispatchSession( payload.sessionId, {
+							type: 'queue_pause',
+							reason: event.type === 'run.interrupted' ? 'stopped' : 'error',
+						} );
 					if ( event.type === 'run.interrupted' ) {
 						// Synthetic studio.turn_closed for immediate "Interrupted
 						// by you" rendering; the CLI also writes a real one.
@@ -320,6 +363,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						updateCache( payload.sessionId, ( entries ) =>
 							replaceEntry( entries, {
 								type: 'message',
+								pendingPersistence: true,
 								id: reply?.entryId ?? shortEntryId(),
 								parentId: null,
 								timestamp: event.timestamp,
@@ -377,6 +421,23 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					}
 					return;
 				}
+				case 'steer.result':
+					if ( event.delivered )
+						dispatchSession( payload.sessionId, { type: 'queue_remove', id: event.id } );
+					if ( event.delivered && event.prompt )
+						updateCache( payload.sessionId, ( entries ) =>
+							getSubmittedInputIds( entries ).has( event.id )
+								? entries
+								: replaceEntry( entries, {
+										type: 'custom',
+										id: event.id,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.user_prompt',
+										data: { ...event.prompt, inputId: event.id },
+								  } as SessionEntry )
+						);
+					return;
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
@@ -422,7 +483,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				sessionId,
 			] )?.summary;
 			const ownerSiteId = summary?.ownerSiteId;
-			const turnId = crypto.randomUUID();
+			const turnId = options.turnId ?? crypto.randomUUID();
 			accountJourneysRef.current.set( sessionId, {
 				turnId,
 				journeys: [
@@ -437,6 +498,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			const images = options.images ?? [];
 			const files = options.files ?? [];
 			const visualAnnotations = options.visualAnnotations;
+			const reply = options.reply;
 			// Synchronous, so a second send in the same tick queues behind this one.
 			dispatchSession( sessionId, {
 				type: 'send_pending',
@@ -448,13 +510,15 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 
 			const optimisticEntry: SessionEntry = {
 				type: 'custom',
-				id: shortEntryId(),
+				id: turnId,
 				parentId: null,
 				timestamp: nowIso(),
 				customType: 'studio.user_prompt',
 				data: {
 					text: displayMessage,
 					source: 'prompt',
+					inputId: turnId,
+					...( reply ? { reply } : {} ),
 					attachments: buildChatAttachmentSummaries( images, files ),
 					visualAnnotations,
 				},
@@ -469,6 +533,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					images,
 					files,
 					visualAnnotations,
+					...( reply ? { reply } : {} ),
 				} );
 				if ( interruptPendingStartSessionIdsRef.current.has( sessionId ) ) {
 					interruptPendingStartSessionIdsRef.current.delete( sessionId );
@@ -510,6 +575,29 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 		},
 		[ connector, dispatchSession, queryClient, updateCache ]
+	);
+
+	const startQueuedPrompt = useCallback(
+		async ( sessionId: string, item: QueuedPrompt ) => {
+			const live = stateStore.getState()[ sessionId ];
+			if (
+				live?.phase !== 'idle' ||
+				live.queueSubmissionId ||
+				live.editingQueuedPromptId === item.id ||
+				item.pendingDelivery
+			)
+				return;
+			const index = live.queuedPrompts.indexOf( item );
+			if ( index < 0 ) return;
+			dispatchSession( sessionId, { type: 'queue_submit', id: item.id } );
+			try {
+				await startRun( sessionId, item.prompt, { ...item, turnId: item.id } );
+				dispatchSession( sessionId, { type: 'queue_submission_ended', id: item.id } );
+			} catch {
+				dispatchSession( sessionId, { type: 'queue_restore', prompt: item, index } );
+			}
+		},
+		[ dispatchSession, startRun, stateStore ]
 	);
 
 	const interrupt = useCallback(
@@ -653,12 +741,23 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		() => ( {
 			stateStore,
 			dispatchSession,
+			reconcileQueue,
 			startRun,
+			startQueuedPrompt,
 			interrupt,
 			answerQuestion,
 			clearQuestionAnswer,
 		} ),
-		[ answerQuestion, clearQuestionAnswer, dispatchSession, interrupt, startRun, stateStore ]
+		[
+			answerQuestion,
+			clearQuestionAnswer,
+			dispatchSession,
+			interrupt,
+			reconcileQueue,
+			startRun,
+			startQueuedPrompt,
+			stateStore,
+		]
 	);
 
 	return (

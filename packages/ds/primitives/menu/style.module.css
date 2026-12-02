@@ -15,7 +15,13 @@
 		min-width: 160px;
 	}
 
+	.boundedPopup {
+		max-height: var( --available-height );
+		overflow-y: auto;
+	}
+
 	.destructive {
+		--destructive: inherit;
 		--item-hover-foreground: var( --destructive );
 
 		color: var( --destructive );
@@ -32,9 +38,14 @@
 		rotate: 90deg;
 	}
 
-	.radioIndicator {
+	.checkIndicator {
 		display: flex;
+		flex-shrink: 0;
 		margin-inline-start: auto;
+	}
+
+	.checkboxItem[aria-checked='false'] .checkIndicator {
+		visibility: hidden;
 	}
 
 	.shortcut {

@@ -1,10 +1,12 @@
 import { IpcMainInvokeEvent } from 'electron';
+import * as Sentry from '@sentry/electron/main';
 import {
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
 	connectPublishingSite,
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
+import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility as readCreationVisibility,
@@ -23,8 +25,8 @@ import { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import {
 	normalizeProviderId,
 	SITES_PROVIDER_IDS,
+	type NewSite,
 	type ProviderSites,
-	type SiteCreationVisibility,
 	type SitesProviderId,
 	SiteVisibility,
 } from '@studio/providers';
@@ -70,7 +72,7 @@ export async function connectRemoteSite(
 	localSiteId: string,
 	site: ProviderSites[ SitesProviderId ]
 ): Promise< void > {
-	await connectPublishingSite( parseProvider( provider ), localSiteId, site as never );
+	await connectPublishingSite( parseProvider( provider ), localSiteId, site );
 }
 
 export async function resolveRemoteSite(
@@ -78,7 +80,7 @@ export async function resolveRemoteSite(
 	provider: string,
 	input: Record< string, string >
 ): Promise< ProviderSites[ SitesProviderId ] > {
-	return resolveRemoteSiteOnProvider( getProviderServices( parseProvider( provider ) ), input );
+	return resolveRemoteSiteOnProvider( getProviderServices( parseProvider( provider ) ), { input } );
 }
 
 export async function runSitesAction(
@@ -96,28 +98,58 @@ export async function disconnectRemoteSite(
 	localSiteId: string,
 	remoteSiteId: string | number
 ): Promise< void > {
-	await forgetRemoteSite( parseProvider( provider ), localSiteId, remoteSiteId as never );
+	await forgetRemoteSite( parseProvider( provider ), localSiteId, remoteSiteId );
 }
 
-export function getSiteCreationVisibility( _event: IpcMainInvokeEvent, provider: string ) {
-	return readCreationVisibility( getProviderServices( parseProvider( provider ) ) );
+export function getSiteCreationVisibility(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	input?: NewSite[ 'input' ]
+) {
+	return readCreationVisibility( getProviderServices( parseProvider( provider ) ), input );
 }
 
 export async function createRemoteSite(
 	_event: IpcMainInvokeEvent,
 	provider: string,
 	localSiteId: string,
-	name: string,
-	visibility?: SiteCreationVisibility,
+	site: NewSite,
 	connect = true
 ): Promise< ProviderSites[ SitesProviderId ] > {
 	return createRemoteSiteOnProvider(
 		getProviderServices( parseProvider( provider ) ),
 		localSiteId,
-		name,
-		visibility,
+		site,
 		connect
 	);
+}
+
+/**
+ * The app starts pushes and pulls with `STUDIO_HOST_REPORTS_CLI_ERRORS`, so the CLI leaves their
+ * failures to the app to report. Errors the CLI marks as expected, like being offline, are dropped
+ * by `beforeSend`; a cancel resolves and is never reported.
+ */
+async function reportingSyncFailure(
+	direction: 'push' | 'pull',
+	provider: SitesProviderId,
+	sync: () => Promise< SyncResult >
+): Promise< SyncResult > {
+	try {
+		return await sync();
+	} catch ( error ) {
+		Sentry.captureException( error, {
+			tags: {
+				provider: 'cli',
+				sync_direction: direction,
+				sync_provider: provider,
+				// Only WordPress.com pulls choose between Reprint and a Jetpack Backup.
+				...( direction === 'pull' && provider === 'wpcom'
+					? { pull_engine: isReprintPullEnabled() ? 'reprint' : 'backup' }
+					: {} ),
+			},
+		} );
+		throw error;
+	}
 }
 
 // A cancel resolves rather than rejects, so it isn't logged as a handler error in
@@ -129,11 +161,10 @@ export async function pushSite(
 	remoteSiteId: string | number,
 	options?: PushSyncOptions
 ): Promise< SyncResult > {
-	return syncRunner.push(
-		siteId,
-		await requireSitePath( siteId ),
-		{ provider: parseProvider( provider ), id: remoteSiteId },
-		options
+	const providerId = parseProvider( provider );
+	const sitePath = await requireSitePath( siteId );
+	return reportingSyncFailure( 'push', providerId, () =>
+		syncRunner.push( siteId, sitePath, { provider: providerId, id: remoteSiteId }, options )
 	);
 }
 
@@ -144,11 +175,10 @@ export async function pullSite(
 	remoteSiteId: string | number,
 	options?: PullSyncOptions
 ): Promise< SyncResult > {
-	return syncRunner.pull(
-		siteId,
-		await requireSitePath( siteId ),
-		{ provider: parseProvider( provider ), id: remoteSiteId },
-		options
+	const providerId = parseProvider( provider );
+	const sitePath = await requireSitePath( siteId );
+	return reportingSyncFailure( 'pull', providerId, () =>
+		syncRunner.pull( siteId, sitePath, { provider: providerId, id: remoteSiteId }, options )
 	);
 }
 
@@ -170,10 +200,7 @@ export async function getRemoteBackupId(
 	provider: string,
 	remoteSiteId: string | number
 ): Promise< string | null > {
-	return readRemoteBackupId(
-		getProviderServices( parseProvider( provider ) ),
-		remoteSiteId as never
-	);
+	return readRemoteBackupId( getProviderServices( parseProvider( provider ) ), remoteSiteId );
 }
 
 /**
@@ -190,7 +217,7 @@ export async function listRemoteBackupFiles(
 ): Promise< Record< string, unknown > > {
 	return readRemoteBackupFiles(
 		getProviderServices( parseProvider( provider ) ),
-		remoteSiteId as never,
+		remoteSiteId,
 		backupId,
 		path
 	);
@@ -210,7 +237,7 @@ export function getSiteVisibility(
 	provider: string,
 	id: string | number
 ) {
-	return readVisibility( getProviderServices( parseProvider( provider ) ), id as never );
+	return readVisibility( getProviderServices( parseProvider( provider ) ), id );
 }
 export function setSiteVisibility(
 	_event: IpcMainInvokeEvent,
@@ -218,5 +245,5 @@ export function setSiteVisibility(
 	id: string | number,
 	value: SiteVisibility
 ) {
-	return writeVisibility( getProviderServices( parseProvider( provider ) ), id as never, value );
+	return writeVisibility( getProviderServices( parseProvider( provider ) ), id, value );
 }

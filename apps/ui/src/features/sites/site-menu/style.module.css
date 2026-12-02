@@ -1,9 +1,7 @@
 .trigger {
-	--control-size: 32px;
 	min-width: 0;
 	max-width: var( --site-menu-max-width, 100% );
 	flex-shrink: 1;
-	padding-inline-end: var( --space-1_5 );
 	color: var( --foreground );
 	-webkit-app-region: no-drag;
 }
@@ -15,6 +13,18 @@
 
 .items {
 	min-width: 180px;
+}
+
+.externalIndicator {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+}
+
+.stopLabel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	inset-inline-end: var( --control-size );
 }
 
 .databaseReason {

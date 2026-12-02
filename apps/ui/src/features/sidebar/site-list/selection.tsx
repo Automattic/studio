@@ -13,6 +13,7 @@ import { useSites } from '@/data/queries/use-sites';
 import { useLeaveArchivedChat } from '@/features/chats';
 import { useDeleteBlockedReason, DeleteSiteDialog } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
+import { SiteSectionSubmenu } from './custom-sections';
 import styles from './style.module.css';
 import type {
 	KeyboardEvent,
@@ -423,6 +424,16 @@ export function BulkMenu( {
 				{ __( 'Unpin' ) }
 				{ allPinned ? <Menu.Shortcut>{ displayShortcut.primaryAlt( 'p' ) }</Menu.Shortcut> : null }
 			</Menu.Item>
+			{ siteIds.length > 0 && ! chatIds.length && (
+				<SiteSectionSubmenu
+					siteIds={ siteIds }
+					pinned={ ! nonePinned }
+					onChoose={ () => {
+						onClose();
+						clear();
+					} }
+				/>
+			) }
 			<Menu.Separator />
 			{ chatIds.length > 0 ? (
 				<Menu.Group>

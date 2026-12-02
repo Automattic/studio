@@ -1,7 +1,7 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { PlusIcon, DuplicateIcon, ExternalLinkIcon, GlobeIcon, UploadIcon } from '@studio/ds/icons';
+import { PlusIcon, DuplicateIcon, ExternalLinkIcon, GlobeIcon, ShareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -70,7 +70,7 @@ export function SiteShareMenuItem( { site, disabled }: { site: SiteDetails; disa
 	return (
 		<Menu.SubmenuRoot>
 			<Menu.SubmenuTrigger disabled={ disabled }>
-				<UploadIcon />
+				<ShareIcon />
 				{ __( 'Share' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>

@@ -41,7 +41,9 @@ dir="$base/.studio-sync/${ run }"`;
 
 /**
  * Shell lines that move into the site's folder and define `studio_wp`, which runs Studio's WP-CLI
- * there, the phar `uploadWpCli` named.
+ * there, the phar `uploadWpCli` named. Its global flags come before the command, where a server that
+ * sets `WP_CLI_STRICT_ARGS_MODE` accepts them. Hosts such as WordPress.com and Pressable keep
+ * WordPress itself in a folder of its own, which the site's `wp-load.php` links into.
  */
 export function inSite(
 	{ path, php }: Pick< SshConnection, 'path' | 'php' >,
@@ -49,7 +51,12 @@ export function inSite(
 ): string {
 	return `${ studioBase( path ) }
 cd ${ shellQuote( path ) }
-studio_wp() { ${ php } "$base/.studio-sync/${ wpCli }" "$@" $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes; }`;
+studio_core=
+if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
+	studio_core=$(dirname "$(readlink wp-load.php)")
+	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
+fi
+studio_wp() { ${ php } "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
 }
 
 // Windows ships the OpenSSH client, which an app's PATH doesn't always include.
@@ -102,20 +109,29 @@ function sshArgs(
 		...( port ? [ '-p', String( port ) ] : [] ),
 		'--',
 		destination,
-		command,
+		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
+		// back as 254.
+		`(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"`,
 	];
 }
 
-function sshError( target: SshHost, exitCode: number | null, stderr: string ): RemoteSiteError {
+const lastLine = ( text: string ) =>
+	text
+		.trim()
+		.split( '\n' )
+		.pop()
+		?.replace( /^Error:\s*/, '' ) ?? '';
+
+function sshError(
+	target: SshHost,
+	exitCode: number | null,
+	stderr: string,
+	stdout = ''
+): RemoteSiteError {
 	const hostname = target.destination.replace( /^.*@/, '' );
 	// How known_hosts names it: a host on another port is `[host]:port`.
 	const host = target.port ? `[${ hostname }]:${ target.port }` : hostname;
-	const detail =
-		stderr
-			.trim()
-			.split( '\n' )
-			.pop()
-			?.replace( /^Error:\s*/, '' ) ?? '';
+	const detail = lastLine( stderr );
 	if ( exitCode === 255 ) {
 		if ( stderr.includes( 'Host key verification failed' ) ) {
 			return new RemoteSiteError(
@@ -151,12 +167,18 @@ function sshError( target: SshHost, exitCode: number | null, stderr: string ): R
 			);
 		}
 		return new RemoteSiteError(
-			sprintf(
-				// translators: 1: an SSH destination, 2: the error ssh reported
-				__( 'Could not connect to %1$s over SSH: %2$s' ),
-				target.destination,
-				detail
-			),
+			detail
+				? sprintf(
+						// translators: 1: an SSH destination, 2: the error ssh reported
+						__( 'Could not connect to %1$s over SSH: %2$s' ),
+						target.destination,
+						detail
+				  )
+				: sprintf(
+						// translators: %s: an SSH destination
+						__( 'The SSH connection to %s closed unexpectedly.' ),
+						target.destination
+				  ),
 			'ssh_connect'
 		);
 	}
@@ -172,7 +194,11 @@ function sshError( target: SshHost, exitCode: number | null, stderr: string ): R
 			'ssh_wp_cli'
 		);
 	}
-	return new RemoteSiteError( detail || __( 'The command on the server failed.' ), 'ssh_command' );
+	// PHP prints a fatal error to stdout.
+	return new RemoteSiteError(
+		detail || lastLine( stdout ) || __( 'The command on the server failed.' ),
+		'ssh_command'
+	);
 }
 
 function spawnError( error: NodeJS.ErrnoException ): Error {
@@ -233,7 +259,7 @@ export function runSsh(
 		child.on( 'close', ( exitCode ) => {
 			if ( exitCode !== 0 ) {
 				void output?.abort().catch( () => undefined );
-				reject( sshError( target, exitCode, stderr ) );
+				reject( sshError( target, exitCode, stderr, stdout ) );
 			} else if ( output ) {
 				output.close().then( () => resolve( '' ), reject );
 			} else {

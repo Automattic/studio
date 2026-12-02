@@ -212,6 +212,8 @@ export function createInMemoryConnector(
 		setOnboardingCompleted: async ( completed ) => {
 			state.onboardingCompleted = completed;
 		},
+		getUsageNoticePending: async () => false,
+		setUsageNoticeSeen: async () => {},
 		getSites: async () => state.sites,
 		createSite: async ( params ) => {
 			const site = makeSite( {
@@ -472,6 +474,7 @@ export function createInMemoryConnector(
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
+		prefetchBlueprintPackages: () => {},
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),

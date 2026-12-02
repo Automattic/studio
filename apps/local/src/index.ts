@@ -36,6 +36,7 @@ import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands'
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { openBlueprint } from '@studio/blueprints/node';
+import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
 import {
@@ -152,7 +153,9 @@ import {
 } from '@studio/common/lib/user-settings/installed-apps';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
@@ -165,6 +168,7 @@ import {
 	writeOnboardingHints,
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -1632,6 +1636,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
+	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
+		const blueprint: unknown = req.body?.blueprint;
+		if ( ! blueprint || typeof blueprint !== 'object' || Array.isArray( blueprint ) ) {
+			res.status( 400 ).json( { error: 'A Blueprint is required' } );
+			return;
+		}
+		prefetchBlueprintPackages( execute, blueprint as Blueprint );
+		res.status( 204 ).end();
+	} );
+
 	// Reads an uploaded Blueprint file for the add-site preview, then removes the upload.
 	api.post(
 		'/blueprints/read',
@@ -1861,6 +1876,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					...parsed.data.analytics,
 				} );
 			}
+			res.status( 204 ).end();
+		} )
+	);
+
+	api.get(
+		'/usage-notice',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readUsageNoticePending() );
+		} )
+	);
+
+	api.put(
+		'/usage-notice/seen',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			await writeUsageNoticeSeen();
 			res.status( 204 ).end();
 		} )
 	);

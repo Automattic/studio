@@ -187,6 +187,14 @@ export function createIpcConnector(): Connector {
 			await ipcApi.saveOnboarding( completed, analytics );
 		},
 
+		async getUsageNoticePending(): Promise< boolean > {
+			return ipcApi.getUsageNoticePending();
+		},
+
+		async setUsageNoticeSeen(): Promise< void > {
+			await ipcApi.saveUsageNoticeSeen();
+		},
+
 		// Sites
 		async getSites(): Promise< SiteDetails[] > {
 			return ( await ipcApi.getSiteDetails() ) as SiteDetails[];
@@ -845,6 +853,10 @@ export function createIpcConnector(): Connector {
 				throw new Error( 'Debug log not found.' );
 			}
 			ipcApi.openLocalPath( logPath );
+		},
+
+		prefetchBlueprintPackages( blueprint ) {
+			ipcApi.prefetchBlueprintPackages( blueprint );
 		},
 
 		async openStudioLogs(): Promise< void > {

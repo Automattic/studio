@@ -75,6 +75,8 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'generateNumberedNameFromList', baseName, usedSites ),
 	openLocalPath: ( path ) => ipcRendererSend( 'openLocalPath', path ),
 	openStudioLogs: () => ipcRendererSend( 'openStudioLogs' ),
+	prefetchBlueprintPackages: ( blueprint ) =>
+		ipcRendererSend( 'prefetchBlueprintPackages', blueprint ),
 	getThumbnailData: ( id ) => ipcRendererInvoke( 'getThumbnailData', id ),
 	captureAnnotationRegion: ( request ) => ipcRendererInvoke( 'captureAnnotationRegion', request ),
 	captureSitePreview: ( siteId, guestId, pagePath ) =>
@@ -87,6 +89,8 @@ const api: IpcApi = {
 	getOnboardingData: () => ipcRendererInvoke( 'getOnboardingData' ),
 	saveOnboarding: ( onboardingCompleted, analytics ) =>
 		ipcRendererInvoke( 'saveOnboarding', onboardingCompleted, analytics ),
+	getUsageNoticePending: () => ipcRendererInvoke( 'getUsageNoticePending' ),
+	saveUsageNoticeSeen: () => ipcRendererInvoke( 'saveUsageNoticeSeen' ),
 	openAppAtPath: ( editorKey, filePath, otherFiles?: string[] ) =>
 		ipcRendererInvoke( 'openAppAtPath', editorKey, filePath, otherFiles ),
 	openTerminalAtPath: ( targetPath ) => ipcRendererInvoke( 'openTerminalAtPath', targetPath ),

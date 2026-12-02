@@ -267,6 +267,11 @@ export interface Connector {
 	// first-run welcome screen.
 	getOnboardingCompleted(): Promise< boolean >;
 	setOnboardingCompleted( completed: boolean, analytics?: OnboardingAnalytics ): Promise< void >;
+	// Whether the one-time notice that usage statistics are linked to the WordPress.com account is
+	// due: the person was onboarded before it existed and hasn't dismissed it. Until it is seen,
+	// logged-in events stay anonymous.
+	getUsageNoticePending(): Promise< boolean >;
+	setUsageNoticeSeen(): Promise< void >;
 
 	// Sites
 	getSites(): Promise< SiteDetails[] >;
@@ -670,6 +675,11 @@ export interface Connector {
 
 	// Open Studio's own log file. Gated by `capabilities.studioLogs`.
 	openStudioLogs(): Promise< void >;
+
+	// Starts downloading the WordPress.org plugins and themes a Blueprint installs, so they are
+	// on disk by the time the user creates the site. Fire and forget; a host without it
+	// downloads them during the site creation, as before.
+	prefetchBlueprintPackages?( blueprint: Blueprint ): void;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.

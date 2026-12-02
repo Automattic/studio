@@ -334,13 +334,16 @@ async function main() {
 		const [
 			{ registerCommand: registerBlueprintListCommand },
 			{ registerCommand: registerBlueprintUseCommand },
+			{ registerCommand: registerBlueprintPrefetchCommand },
 		] = await Promise.all( [
 			import( 'cli/commands/blueprint/list' ),
 			import( 'cli/commands/blueprint/use' ),
+			import( 'cli/commands/blueprint/prefetch' ),
 		] );
 
 		registerBlueprintListCommand( blueprintYargs );
 		registerBlueprintUseCommand( blueprintYargs );
+		registerBlueprintPrefetchCommand( blueprintYargs );
 		blueprintYargs
 			.version( false )
 			.demandCommand( 1, __( 'You must provide a valid blueprint command' ) );

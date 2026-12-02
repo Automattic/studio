@@ -108,7 +108,9 @@ import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
@@ -118,6 +120,7 @@ import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-pre
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
+import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
 	SiteStartRefusedError,
@@ -1265,6 +1268,10 @@ export async function openLocalPath( _event: IpcMainInvokeEvent, path: string ) 
 	await shell.openPath( path );
 }
 
+export function prefetchBlueprintPackages( _event: IpcMainInvokeEvent, blueprint: Blueprint ) {
+	prefetchBlueprintPackagesViaCli( executeCliCommand, blueprint );
+}
+
 export async function openStudioLogs( _event: IpcMainInvokeEvent ) {
 	await shell.openPath( getLogsFilePath() );
 }
@@ -1306,6 +1313,14 @@ export async function saveOnboarding(
 			...onboardingAnalyticsSchema.safeParse( analytics ).data,
 		} );
 	}
+}
+
+export async function getUsageNoticePending( _event: IpcMainInvokeEvent ): Promise< boolean > {
+	return readUsageNoticePending();
+}
+
+export async function saveUsageNoticeSeen( _event: IpcMainInvokeEvent ): Promise< void > {
+	await writeUsageNoticeSeen();
 }
 
 export { getAppUpdateStatus, checkForAppUpdates, installAppUpdate } from 'src/updates';

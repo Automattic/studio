@@ -3108,6 +3108,22 @@ it( 'keeps available sites selectable when another provider cannot load', async 
 	expect( dialog.getByRole( 'button', { name: /Live.*lente.blog/ } ) ).toBeEnabled();
 } );
 
+it( 'lists a site with neither a name nor an address', async () => {
+	const { user } = setup( {
+		getRemoteSites: async () => [],
+		listAccountSites: async ( provider ) =>
+			provider === 'spacefast' ? [ { ...space, id: 'spc_blank', name: '', url: '' } ] : [ live ],
+	} );
+	await openFirstDestination();
+	await openExistingSitePicker( user );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Choose an existing site' } ) );
+	const blank = ( await dialog.findByText( 'WordPress site' ) ).closest( 'button' );
+	expect( blank ).toHaveAccessibleDescription( 'Spacefast' );
+	expect( blank ).toBeEnabled();
+	expect( dialog.queryByRole( 'button', { name: 'Open WordPress site' } ) ).not.toBeInTheDocument();
+	expect( dialog.getByRole( 'button', { name: /Live.*lente.blog/ } ) ).toBeEnabled();
+} );
+
 it( 'offers publishing somewhere else without disconnecting the current site', async () => {
 	const { user, connector } = setup( {
 		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),

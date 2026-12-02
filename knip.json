@@ -19,6 +19,7 @@
 		},
 		"apps/cli": {
 			"entry": [
+				"entries/*.ts",
 				"index.ts",
 				"php-server-child.ts",
 				"process-manager-daemon.ts",

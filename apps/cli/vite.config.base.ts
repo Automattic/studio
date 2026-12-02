@@ -247,10 +247,10 @@ export const baseConfig = defineConfig( {
 		emptyOutDir: true,
 		lib: {
 			entry: {
-				main: resolve( __dirname, 'index.ts' ),
-				'process-manager-daemon': resolve( __dirname, 'process-manager-daemon.ts' ),
-				'proxy-daemon': resolve( __dirname, 'proxy-daemon.ts' ),
-				'php-server-child': resolve( __dirname, 'php-server-child.ts' ),
+				main: resolve( __dirname, 'entries/main.ts' ),
+				'process-manager-daemon': resolve( __dirname, 'entries/process-manager-daemon.ts' ),
+				'proxy-daemon': resolve( __dirname, 'entries/proxy-daemon.ts' ),
+				'php-server-child': resolve( __dirname, 'entries/php-server-child.ts' ),
 				// pi starts its image resizing worker from `image-resize-worker.js` next to its own code,
 				// which is bundled here.
 				'image-resize-worker': resolve(

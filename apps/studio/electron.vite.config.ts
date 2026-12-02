@@ -14,6 +14,19 @@ const uploadSourceMaps = ! isDevEnvironment && !! process.env.SENTRY_AUTH_TOKEN;
 export default defineConfig( {
 	main: {
 		plugins: [
+			// `index.js` turns on V8's on-disk code cache before it loads the bundle, `app.js`, so
+			// later launches skip compiling it.
+			{
+				name: 'compile-cache-bootstrap',
+				generateBundle() {
+					this.emitFile( {
+						type: 'asset',
+						fileName: 'index.js',
+						source:
+							"'use strict';\ntry {\n\trequire( 'node:module' ).enableCompileCache?.();\n} catch {}\nrequire( './app.js' );\n",
+					} );
+				},
+			},
 			uploadSourceMaps &&
 				sentryVitePlugin( {
 					authToken: process.env.SENTRY_AUTH_TOKEN,
@@ -45,7 +58,7 @@ export default defineConfig( {
 			sourcemap: uploadSourceMaps ? 'hidden' : false,
 			rolldownOptions: {
 				input: {
-					index: resolve( __dirname, 'src/index.ts' ),
+					app: resolve( __dirname, 'src/index.ts' ),
 				},
 				output: {
 					entryFileNames: '[name].js',

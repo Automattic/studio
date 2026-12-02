@@ -52,7 +52,7 @@ import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
@@ -223,7 +223,7 @@ export async function runCommand(
 					hint: { code: findFailureCode( pullError ), phase: run.failurePhase },
 				} ),
 				site_kind: getSiteKind( run ),
-				...getTracksOrigin(),
+				pull_engine: 'reprint',
 			} );
 		} catch {
 			// Best-effort telemetry: never fail the pull over it.

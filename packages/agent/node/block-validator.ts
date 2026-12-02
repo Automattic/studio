@@ -1,3 +1,4 @@
+import { sitePageUrl } from '@studio/agent/node/page-urls';
 import { openPage } from '@studio/agent/node/pages';
 import { withTimeout } from '@studio/agent/node/tools/utils';
 import type { Page } from 'playwright';
@@ -83,10 +84,10 @@ async function describeEditorPage( page: Page ): Promise< string > {
 }
 
 async function loadEditorPage( siteUrl: string ): Promise< Page > {
-	const page = await openPage( {
-		url: `${ siteUrl.replace( /\/+$/, '' ) }/wp-admin/post-new.php`,
-		signIn: true,
-	} );
+	const page = await openPage(
+		{ url: sitePageUrl( siteUrl, 'wp-admin/post-new.php' ), signIn: true },
+		{ siteCertificate: true }
+	);
 	try {
 		await page.waitForFunction( blocksRegistered, undefined, { timeout: EDITOR_LOAD_TIMEOUT_MS } );
 	} catch ( error ) {

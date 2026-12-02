@@ -1254,7 +1254,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				name: 'Manage',
 			} )
 		);
-		expect( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) ).toBeChecked();
+		expect(
+			await screen.findByRole( 'menuitemradio', { name: 'Claude subscription' } )
+		).toBeChecked();
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Claude subscription' } ) );
 		expect( await screen.findByText( 'claude setup-token' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();

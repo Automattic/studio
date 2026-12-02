@@ -54,6 +54,11 @@ export function getMuPluginSettingsPath(): string {
 	return path.join( getMuPluginsPath(), 'settings.json' );
 }
 
+// In the mu-plugins directory, which the site servers' open_basedir already allows.
+export function getAdminApiSecretPath(): string {
+	return path.join( getMuPluginsPath(), 'admin-api-secret' );
+}
+
 export function getAiPayloadsPath(): string {
 	return path.join( getConfigDirectory(), 'tmp', 'ai-payloads' );
 }

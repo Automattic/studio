@@ -1,15 +1,13 @@
 import { isStudioChatImageMimeType } from '@studio/agent/protocol/chat-images';
 import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
-import { placeOutsideTarget } from '@studio/agent/protocol/inspector/page-script';
 import {
 	DropOverlay,
 	FieldError,
 	AttachmentRemoveButton,
 	IconButton,
-	Kbd,
 	Textarea,
 	Tooltip,
-	TooltipContent,
+	TooltipShortcutContent,
 	TooltipTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
@@ -36,32 +34,11 @@ import {
 import styles from './style.module.css';
 import { ANNOTATION_SHAKE_MS, useAnnotationFeedback } from './use-annotation-feedback';
 import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
-import type { InspectorAnchor } from '@studio/agent/protocol/inspector/page-script';
 import type { CSSProperties } from 'react';
 
-export type AnnotationAnchor = InspectorAnchor;
-
-export function isSameAnnotationAnchor( a: AnnotationAnchor | null, b: AnnotationAnchor | null ) {
-	if ( ! a || ! b ) return a === b;
-	return (
-		a.left === b.left &&
-		a.top === b.top &&
-		a.rect?.left === b.rect?.left &&
-		a.rect?.top === b.rect?.top &&
-		a.rect?.width === b.rect?.width &&
-		a.rect?.height === b.rect?.height
-	);
-}
-
-interface EditorPosition {
+export interface AnnotationAnchor {
 	left: number;
 	top: number;
-	maxHeight: number;
-}
-
-interface Size {
-	width: number;
-	height: number;
 }
 
 interface AnnotationOverlayProps {
@@ -75,46 +52,6 @@ interface AnnotationOverlayProps {
 
 const EDGE = 8;
 const CORNER_OFFSET = 8;
-
-/**
- * Hangs the editor off the marker, on the side away from the annotated target.
- * A marker that sits on its target gets a spot just outside it instead. With
- * no room on that side, the editor flips to the other one.
- */
-export function placeAnnotationEditor(
-	anchor: AnnotationAnchor,
-	editor: Size,
-	container: Size
-): EditorPosition {
-	const { rect } = anchor;
-	const at = rect
-		? placeOutsideTarget( anchor, rect, container, 0, {
-				width: editor.width + CORNER_OFFSET + EDGE,
-				height: editor.height + CORNER_OFFSET + EDGE,
-		  } )
-		: anchor;
-	const leftOfTarget = !! rect && at.left <= rect.left;
-	const aboveTarget = !! rect && at.top <= rect.top;
-
-	const toLeft = at.left - CORNER_OFFSET - editor.width;
-	const toRight = at.left + CORNER_OFFSET;
-	const goLeft = leftOfTarget ? toLeft >= EDGE : toRight + editor.width > container.width - EDGE;
-	const desiredLeft = goLeft ? toLeft : toRight;
-	const left = Math.max( EDGE, Math.min( desiredLeft, container.width - editor.width - EDGE ) );
-	const markerOffset = left === desiredLeft ? CORNER_OFFSET : 22;
-
-	const below = Math.max( 0, container.height - EDGE - at.top - markerOffset );
-	const above = Math.max( 0, at.top - markerOffset - EDGE );
-	const [ wanted, other ] = aboveTarget ? [ above, below ] : [ below, above ];
-	const goBelow =
-		( editor.height <= wanted || ( editor.height > other && wanted >= other ) ) !== aboveTarget;
-	const maxHeight = goBelow ? below : above;
-	const top = goBelow
-		? at.top + markerOffset
-		: at.top - markerOffset - Math.min( editor.height, maxHeight );
-	return { left, top, maxHeight };
-}
-
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
@@ -218,11 +155,23 @@ function NoteEditor( {
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
 		const measure = () => {
-			const { left, top, maxHeight } = placeAnnotationEditor(
-				anchor,
-				{ width: editor.offsetWidth, height: Math.max( editor.offsetHeight, editor.scrollHeight ) },
-				{ width: container.clientWidth, height: container.clientHeight }
+			const desiredLeft =
+				anchor.left + CORNER_OFFSET + editor.offsetWidth <= container.clientWidth - EDGE
+					? anchor.left + CORNER_OFFSET
+					: anchor.left - CORNER_OFFSET - editor.offsetWidth;
+			const left = Math.max(
+				EDGE,
+				Math.min( desiredLeft, container.clientWidth - editor.offsetWidth - EDGE )
 			);
+			const markerOffset = left === desiredLeft ? CORNER_OFFSET : 22;
+			const height = Math.max( editor.offsetHeight, editor.scrollHeight );
+			const below = Math.max( 0, container.clientHeight - EDGE - anchor.top - markerOffset );
+			const above = Math.max( 0, anchor.top - markerOffset - EDGE );
+			const placeBelow = height <= below || ( height > above && below >= above );
+			const maxHeight = placeBelow ? below : above;
+			const top = placeBelow
+				? anchor.top + markerOffset
+				: anchor.top - markerOffset - Math.min( height, maxHeight );
 			setPosition( ( old ) =>
 				old.left === left && old.top === top && old.maxHeight === maxHeight
 					? old
@@ -347,21 +296,14 @@ function NoteEditor( {
 							/>
 						}
 					/>
-					<TooltipContent className={ styles.submitTooltip }>
-						<span className={ styles.shortcutRow }>
-							{ batchNotes ? __( 'Add' ) : __( 'Send' ) }
-							<Kbd>{ '↵' }</Kbd>
-						</span>
-						{ batchNotes && (
-							<>
-								<span className={ styles.submitSeparator } aria-hidden="true" />
-								<span className={ styles.shortcutRow }>
-									{ __( 'Send' ) }
-									<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-								</span>
-							</>
-						) }
-					</TooltipContent>
+					<TooltipShortcutContent
+						shortcuts={ [
+							{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+							...( batchNotes
+								? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
+								: [] ),
+						] }
+					/>
 				</Tooltip>
 			</div>
 		</div>

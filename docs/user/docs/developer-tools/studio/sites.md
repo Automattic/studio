@@ -62,9 +62,9 @@ In the desktop app, you can also choose **File → Open Folder…** (⌘O, or Ct
 
 ## Start and stop a site
 
-<span id="starting-and-stopping-sites"></span>A site needs to be running to show in the site preview. Each site in the sidebar has a **Start site** or **Stop site** button next to its name. Click it to start or stop the site.
+<span id="starting-and-stopping-sites"></span>A site needs to be running to show in the site preview. Click **Stop site** beside **Publish** in the site header to stop a running site, or click **Start site** next to its name in the sidebar (or in the site header) to start a stopped one.
 
-![A running site in the WordPress Studio sidebar, with the Stop site tooltip over the stop button next to the site's name.](../../../screenshots/images/site-status-button.webp)
+![The WordPress Studio site header with Publish and the Stop site tooltip over the Stop site button.](../../../screenshots/images/site-status-button.webp)
 
 When a site is stopped, WordPress Studio shows a saved image of the site’s home page with a start button over it. Click the image to start the site. The send button in the chat box also becomes **Start site**.
 
@@ -73,6 +73,7 @@ When a site is stopped, WordPress Studio shows a saved image of the site’s hom
 Other ways to start and stop sites:
 
 -   Choose **Start** or **Stop** from the [site menu](https://wordpress.studio/docs/sites/#site-menu). When several sites are running, **Stop** is a submenu with **Stop site**, **Stop other sites**, and **Stop all sites**.
+-   Choose **Stop site** from **Browser options** (**⋮**) at the end of the preview address bar.
 -   Press ⌥⌘S (Ctrl+Alt+S on Windows and Linux) to start or stop the active site.
 -   To restart a running site, search for **Restart site** in the command palette.
 -   If you open a stopped site in your browser from the site menu’s **Open in** submenu, or open one of its **Tools**, WordPress Studio starts it first.
@@ -83,7 +84,7 @@ To have WordPress Studio start a stopped site when you send it a WordPress Studi
 
 ## View a site in the preview
 
-<span id="view-sites"></span>The selected site is shown in the panel on the right of the WordPress Studio window. The panel works like a small browser: it has tabs, and each tab has **Back**, **Forward**, and **Reload** buttons, an address bar, **Annotate**, and **Browser options** (**⋮**). Above the tabs you’ll find **Publish**, **Expand panel**, and **Hide panel**.
+<span id="view-sites"></span>The selected site is shown in the panel on the right of the WordPress Studio window. The panel works like a small browser: it has tabs, and each tab has **Back**, **Forward**, and **Reload** buttons, an address bar (with **Site settings**, **Open this page in your browser**, **Annotate**, and **Browser options** (**⋮**)), and **Publish**, **Start/Stop site**, **Expand panel**, and **Hide panel** above the tabs. Its colors adapt to the site’s declared palette.
 
 To open something in a new tab, click **New tab** (**+**) next to the tabs and choose:
 
@@ -93,31 +94,33 @@ To open something in a new tab, click **New tab** (**+**) next to the tabs and c
 -   **Database**: phpMyAdmin (see [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/))
 -   **Email log**: the emails the site has sent (see [Site email](https://wordpress.studio/docs/sites/#site-email))
 
-Each one has a single-letter shortcut, shown in the menu (B, A, S, D, and E), which works when a new tab is open. The same list is in the site menu, under **Tools**.
+Each one has a single-letter shortcut, shown in the menu (B, A, S, D, and E), which works when a new tab is open. The same list (except **Admin**, which is a top-level **WordPress admin** item) is in the site menu, under **Tools**.
 
 ![The New tab menu in WordPress Studio's site preview, open next to the preview tab, with Browser, Admin, Design System, Database, and Email log and their B, A, S, D, and E shortcuts.](../../../screenshots/images/preview-destinations.webp)
 
-Drag tabs to reorder them. Right-click a tab for **New tab**, **Close tab**, **Close other tabs**, **Close tabs to the right**, and **Close all tabs**, or to open its page in your browser.
+Hover over an inactive tab to preview it, and drag tabs to reorder them. Right-click a tab for **New tab**, **Close tab**, **Close other tab(s)**, and **Close all tabs**, or to open its page in your default browser or file manager. Closing the last tab hides the panel and stops the local site.
 
-In the address bar, type a path or an address on the site and press Enter. Click the address bar to go back to a page under **Recent pages**.
+In the address bar, type a path or an address on the site and press Enter. Click the address bar to go back to a page under **Recent pages**, or click **Site settings** (the sliders icon) to jump straight to this site’s settings.
 
 You do not need a username or password to view your site’s dashboard in the preview, as you will be automatically logged in.
 
 To view a running site in your browser:
 
--   **Open this page**: Click **Open this page in your browser** at the end of the address bar to open the page shown in the preview in your browser.
+-   **Open this page**: Click **Open this page in your browser** in the address bar to open the page shown in the preview in your browser.
 -   **Open site**: Open the site menu and choose **Open in → Browser** to open your local site’s homepage. The front end opens in your external browser without logging you into WP Admin.
 
-Links in the site preview that open a new window, such as **View post** and the editor’s **Preview**, open in the preview. Links to other websites open in your system browser.
+Links in the site preview that open a new window, such as **View post** and the editor’s **Preview**, open in background preview tabs. Links to other websites open in your system browser.
 
-To give the preview more room, click **Expand panel** in the header, which hides the chat. Click **Show chat**, or choose **Show chat** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), to bring it back. To hide the panel instead, click **Hide panel** or press ⇧⌘B (Ctrl+Shift+B on Windows and Linux). In the desktop app, the **View** menu also switches between **Chat** (⌘1), **Split view** (⌘2), and **Panel** (⌘3). You can also drag the divider beside the sidebar, the chat, or the panel past its narrowest width to close it. When you open it again, it comes back at the width it had before. Each site remembers its layout and how wide the chat and panel are. To restore the defaults, click **Reset interface** in **Settings → General**.
+To give the preview more room, click **Expand panel** in the header (or choose **Hide chat** from the [site menu](https://wordpress.studio/docs/sites/#site-menu)). Click **Show chat**, or choose **Show chat** from the site menu, to bring it back. To hide the panel instead, click **Hide panel** or press ⇧⌘B (Ctrl+Shift+B on Windows and Linux). In the desktop app, the **View** menu also switches between **Chat** (⌘1), **Split view** (⌘2), and **Panel** (⌘3). You can also drag the divider beside the sidebar, the chat, or the panel past its narrowest width to close it. When you open it again, it comes back at the width it had before. Each site remembers its layout and how wide the chat and panel are. To restore the defaults, click **Reset interface** in **Settings → General**.
 
 ### Browser options
 
 The **Browser options** (**⋮**) menu at the end of the address bar has:
 
--   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](https://wordpress.studio/docs/sites/#device-toolbar)
+-   **Stop site**: stops the running local site
 -   **Show admin bar** or **Hide admin bar**: shows or hides the WordPress admin bar on the site’s front end, for this site. To hide it on all your local sites by default, turn on **Hide admin bar** in **Settings → General**.
+-   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](https://wordpress.studio/docs/sites/#device-toolbar)
+-   **Annotate** / **Stop annotating** and **Take screenshot**: see [Annotate the site preview](https://wordpress.studio/docs/studio-code/#annotate) and [Add files and images](https://wordpress.studio/docs/studio-code/#add-files-and-images)
 
 In the desktop app, the menu also has **Appearance** (**System**, **Light**, or **Dark**: the color scheme the previewed page is shown in), **Developer tools**, and **Clear browsing data**.
 
@@ -143,15 +146,16 @@ Each site keeps its device toolbar settings until you stop the site or quit Word
 
 Each site has a menu with quick access to everything you can do with it. To open it, click the **Site menu** button, which shows the site’s name, at the top left of the site’s header, or right-click the site in the sidebar.
 
-![The site menu in WordPress Studio, open from the button with the site's name in the site's header, with Stop, Tools, and Open in, then Pin, Rename, Duplicate, and Settings, then Share, Publish, and Export, and Delete.](../../../screenshots/images/site-menu.webp)
+![The site menu in WordPress Studio, open from the button with the site's name in the site's header, with Stop, Tools, Open in, and Admin, then Pin, Rename, Duplicate, and Settings, then Share, Publish, and Export, and Delete.](../../../screenshots/images/site-menu.webp)
 
 The site menu groups its items:
 
 -   **New chat**: starts a new [WordPress Studio Code](https://wordpress.studio/docs/studio-code/) chat for the site, once you’ve logged in or connected an AI provider
--   **Show chat**: brings back the chat when you’ve hidden it with **Expand panel**
+-   **Show chat** or **Hide chat**: shows or hides the chat beside the preview
 -   **Start** or **Stop**. When several sites are running, **Stop** is a submenu with **Stop site**, **Stop other sites**, and **Stop all sites**.
--   **Tools**: opens the site’s **Browser**, **Admin**, **Design System** (when it has one), **Database**, or **Email log** in the site preview (see [View sites](https://wordpress.studio/docs/sites/#view-a-site-in-the-preview))
--   **Open in**: opens the site in other apps (see below)
+-   **Tools**: opens the site’s **Browser**, **Design System** (when it has one), **Database**, or **Email log** in the site preview (see [View sites](https://wordpress.studio/docs/sites/#view-a-site-in-the-preview))
+-   **Open in**: opens the site in other apps (see below), with **Change defaults…** at the bottom
+-   **WordPress admin**: opens WP Admin, logged in, in your browser
 -   **Pin** or **Unpin**: keeps the site in the **Pinned** section at the top of the sidebar
 -   **Rename**
 -   **Duplicate**: a notice shows the progress while WordPress Studio copies the site
@@ -181,12 +185,11 @@ Each email is saved as an `.eml` file, which opens in your mail app. The folder 
 -   **Finder** (macOS), **File Explorer** (Windows), or your **File manager** (Linux)
 -   Your code editor
 -   Your terminal
--   **WordPress admin**: WP Admin, logged in, in your browser
 -   **phpMyAdmin**
 
-If the site is stopped, **Browser**, **WordPress admin**, and **phpMyAdmin** start it first. For a site that uses an external MySQL server instead of SQLite, **phpMyAdmin** is unavailable, because WordPress Studio’s phpMyAdmin supports SQLite only. Use a separate database client for that site.
+Choose **Change defaults…** at the bottom of **Open in** to pick a preferred editor, browser, or terminal in **Settings → General**. If the site is stopped, **Browser**, **WordPress admin**, and **phpMyAdmin** start it first. For a site that uses an external MySQL server instead of SQLite, **phpMyAdmin** is unavailable, because WordPress Studio’s phpMyAdmin supports SQLite only. Use a separate database client for that site.
 
-![The site menu in WordPress Studio with its Open in submenu open, showing Browser, Finder, Terminal, WordPress admin, and phpMyAdmin.](../../../screenshots/images/site-menu-open-in.webp)
+![The site menu in WordPress Studio with its Open in submenu open, showing Browser, Finder, Terminal, and phpMyAdmin.](../../../screenshots/images/site-menu-open-in.webp)
 
 WordPress Studio can open sites in the following code editors:
 
@@ -205,6 +208,8 @@ You can also open your sites with several terminal applications:
 -   iTerm (macOS)
 -   Warp
 -   Ghostty (macOS and Linux)
+-   cmux (macOS)
+-   Herdr (macOS)
 
 To select a preferred code editor, browser, or terminal application, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, choose a **Default code editor**, **Default browser**, and **Default terminal app**. With **Default browser** set to **System**, sites open in your computer’s default browser. You can choose another installed browser instead, such as Google Chrome, Safari, Firefox, Microsoft Edge, Brave, Arc, or LibreWolf.
 
@@ -251,9 +256,11 @@ You can’t start, stop, or edit a site while a publish, pull, import, or export
 Each site in the sidebar can be expanded to show its WordPress Studio Code chats. To keep the sidebar tidy:
 
 -   **Pin** the sites and chats you use most, from their menus or with ⌥⌘P (Ctrl+Alt+P on Windows and Linux). They appear in the **Pinned** section at the top of the sidebar.
+-   Hover over a site in the sidebar to see a preview thumbnail, or click its actions (**⋯**) button for site and chat actions.
 -   Drag sites and chats to reorder them, or use the **Sort by** menu next to **Sites** to sort sites by **Status** or **Manual order**, and chats by **Last updated** or **Manual order**.
 -   ⌘-click (Ctrl-click on Windows and Linux) or Shift-click to select several sites or chats and act on them together, for example to pin, mark as read, archive, or delete them.
 -   In **Settings → General**, turn on **Collapse sidebar groups** so that opening a site closes all others, or turn off **Show recent chats** to hide the **Recent** section. You can also change these from the command palette.
+-   When the sidebar is hidden, move your pointer to the window edge to peek at it temporarily, and WordPress Studio restores your preferred sidebar width after window resizes.
 -   Click **Collapse all** next to **Sites** to close every site’s list of chats.
 
 ## Delete a site

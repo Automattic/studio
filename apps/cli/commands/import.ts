@@ -27,7 +27,7 @@ import { assertStorageAvailable } from 'cli/lib/site-capacity';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyImportFailure } from 'cli/lib/utils';
 import {
 	isServerRunning,
@@ -451,7 +451,6 @@ async function recordSiteImportEvent( props: {
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_IMPORT, {
 			...props,
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the import.

@@ -1,0 +1,62 @@
+.thumbnails {
+	display: inline-flex;
+	flex: none;
+	isolation: isolate;
+}
+
+.thumbnail {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+
+	--button-background: var( --muted );
+	--button-hover-background: var( --muted );
+
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	width: var( --space-5 );
+	height: var( --space-5 );
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: max( 0px, calc( var( --radius-md ) - var( --space-1_5 ) ) );
+	background-color: var( --muted );
+}
+
+.thumbnails:has( > .thumbnail + .thumbnail ) > .thumbnail {
+	box-shadow: 0 0 0 var( --border-width ) var( --surface );
+}
+
+.thumbnail + .thumbnail {
+	margin-inline-start: calc( -1 * var( --space-1 ) );
+}
+
+.thumbnail:is( :hover, [aria-expanded='true'] ) {
+	z-index: 1;
+}
+
+.thumbnail:focus-visible {
+	z-index: 2;
+}
+
+.thumbnail img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.preview {
+	width: min( 320px, calc( 100vw - var( --space-4 ) ) );
+	padding: var( --space-1 );
+	border: 1px solid var( --border );
+	border-radius: var( --radius-md );
+	background-color: var( --popover );
+	box-shadow: var( --shadow-md );
+}
+
+.preview img {
+	display: block;
+	width: 100%;
+	max-height: 240px;
+	object-fit: contain;
+}

@@ -13,7 +13,7 @@ import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { ExportOptions } from 'cli/lib/import-export/export/types';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyExportFailure } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import type { builder } from 'cli/commands/export.command';
@@ -248,7 +248,6 @@ async function recordSiteExportEvent(
 		await recordTracksEvent( TRACKS_EVENTS.SITE_EXPORT, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder } ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the export.

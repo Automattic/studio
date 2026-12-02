@@ -27,18 +27,20 @@ The agent needs one AI provider before it can build. Use a plan or key you alrea
 | Provider | What you need | Who bills you | Models | Makes images |
 | --- | --- | --- | --- | --- |
 | **WordPress.com** | A WordPress.com account | Nothing at first. You get a one-time free allowance, then you can buy [AI credits](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) | Fast, Balanced, Strong | Yes |
-| **OpenAI** | A ChatGPT plan, or an OpenAI API key | Your ChatGPT plan, or your OpenAI account | GPT-6.1 Terra, GPT-6.1 Sol | With an API key only |
-| **Anthropic** | A Claude subscription, or an Anthropic API key | Your Claude plan, or your Anthropic account | Sonnet 5.5, Opus 5.5 | No |
-| **Google Gemini** | A Gemini API key | Your Google AI Studio project | Gemini 3.8 Flash, Gemini 4 Argon | Yes |
-| **GitHub Copilot** | A GitHub account with a Copilot plan | Your Copilot plan | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, and Gemini 4 Argon | No |
-| **Meta** | A Meta API key | Your Meta Model API account | Muse Spark 1.3, Muse Wonder | Yes |
-| **xAI** | A SuperGrok or X Premium plan, or an xAI API key | Your Grok plan, or your xAI account | Grok 4.7, Grok 4.3 | Yes |
+| **OpenAI** | A ChatGPT plan, or an OpenAI API key | Your ChatGPT plan, or your OpenAI account | GPT-6.1 Terra, GPT-6.2 Sol, or others your account runs | With an API key only |
+| **Anthropic** | A Claude subscription, or an Anthropic API key | Your Claude plan, or your Anthropic account | Sonnet 5.5, Opus 5.5, Fable 5.2, Haiku 5.5, or others your account runs | No |
+| **Google Gemini** | A Gemini API key | Your Google AI Studio project | Gemini 3.8 Flash, Gemini 4 Argon, or others your account runs | Yes |
+| **GitHub Copilot** | A GitHub account with a Copilot plan | Your Copilot plan | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, Gemini 4 Argon, and others | No |
+| **Meta** | A Meta API key | Your Meta Model API account | Muse Spark 1.3, Muse Wonder, or others your account runs | Yes |
+| **xAI** | A SuperGrok or X Premium plan, or an xAI API key | Your Grok plan, or your xAI account | Grok 4.7, Grok 4.3, or others your account runs | Yes |
 | **OpenRouter** | An OpenRouter account, or an OpenRouter API key | Your OpenRouter credits | Sonnet 5.5, Opus 5.5, GPT-6.1 Terra, Gemini 4 Argon, Grok 4.7, DeepSeek V4.1 Flash, and Kimi K3, or others you pick | No |
 | **Local LLM** | A model server you run, such as Ollama or LM Studio | Nobody | The ones your server serves | No |
 
 An API key is a long code that lets an app use your account with an AI company. You create one on that company’s site and paste it into WordPress Studio.
 
-Each provider has a **Connect** button. When there is more than one way to sign in, the button opens a menu.
+Each provider has a **Connect** button. When there is more than one way to sign in, the button opens a menu. Browser sign-ins open a focused **Connect to** dialog with a button to open the sign-in page and, where needed, a code to confirm. API keys and local server addresses save inline on the **Providers** page.
+
+Once a provider is connected, a **Models** row appears under it (for every AI provider except WordPress.com). Open it to search and pick any model your account runs, grouped under **Recommended** and **All models**, or click **Reset to recommended** to go back to the default list.
 
 ### WordPress.com
 
@@ -54,8 +56,9 @@ WordPress.com offers three models named Fast, Balanced, and Strong. See [Choosin
 To sign in with ChatGPT:
 
 1.  Click **Connect** next to **OpenAI** and choose **ChatGPT plan**.
-2.  Sign in with ChatGPT in the browser window that opens, and approve.
-3.  Go back to WordPress Studio. If you closed the browser tab, click **Try again**.
+2.  In the **Connect to ChatGPT** dialog, click **Continue to ChatGPT**.
+3.  Sign in with ChatGPT in the browser window that opens, and approve.
+4.  Go back to WordPress Studio. If you closed the browser tab, click **Reopen sign-in page**, or **Try again** if sign-in timed out.
 
 Your use counts against your [ChatGPT plan](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).
 
@@ -96,8 +99,8 @@ Google bills your Google AI Studio project for what you use.
 
 ### GitHub Copilot
 
-1.  Click **Connect** next to **GitHub Copilot**. WordPress Studio shows a sign-in code.
-2.  Approve that code on GitHub in your browser. Use a GitHub account that has a [Copilot plan](https://github.com/features/copilot/plans).
+1.  Click **Connect** next to **GitHub Copilot**. The **Connect to GitHub** dialog shows a sign-in code.
+2.  Click **Continue to GitHub** and approve that code on GitHub in your browser. Use a GitHub account that has a [Copilot plan](https://github.com/features/copilot/plans).
 
 Your use counts against your Copilot plan. You only see the models your plan includes.
 
@@ -113,8 +116,8 @@ Meta bills your Meta Model API account for what you use.
 
 To sign in with a Grok plan, such as SuperGrok or X Premium:
 
-1.  Click **Connect** next to **xAI** and choose **Sign in with Grok**.
-2.  In the browser window that opens, approve the code WordPress Studio shows.
+1.  Click **Connect** next to **xAI** and choose **Sign in with Grok**. The **Connect to Grok** dialog shows a sign-in code.
+2.  Click **Continue to Grok** and approve that code in the browser window that opens.
 
 Your use counts against your Grok plan. If your plan can’t be used, WordPress Studio says “Your Grok or X plan can’t be used in WordPress Studio.”
 
@@ -135,7 +138,8 @@ OpenRouter offers models from many AI companies, paid with your OpenRouter credi
 To sign in:
 
 1.  Click **Connect** next to **OpenRouter** and choose **Sign in with OpenRouter**.
-2.  Sign in to OpenRouter in the browser window that opens, and approve. You can set a credit limit for WordPress Studio there.
+2.  In the **Connect to OpenRouter** dialog, click **Continue to OpenRouter**.
+3.  Sign in to OpenRouter in the browser window that opens, and approve. You can set a credit limit for WordPress Studio there.
 
 To use an API key:
 
@@ -192,6 +196,7 @@ A hosting provider is where **Publish** sends your site.
 | --- | --- | --- |
 | **WordPress.com** | Publish to a new site, or update one you already have on WordPress.com or Pressable. You can also pull a site into WordPress Studio and share a [preview](https://wordpress.studio/docs/preview-sites/) | A WordPress.com account |
 | **Spacefast** | Publish a static copy of your site. Forms, comments, and other features that need WordPress running won’t work in the copy | A Spacefast account |
+| **SSH** *(Beta)* | Push to and pull from a WordPress site on any server you reach over SSH with a key and PHP, including WordPress.com and Pressable SSH hosts | An OpenSSH client, key-based SSH access, and PHP on the server |
 
 ### WordPress.com and Pressable
 
@@ -204,7 +209,13 @@ Pressable doesn’t have its own entry. Your Pressable sites show up next to you
 1.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
 2.  Click **Open Spacefast**, check that the code in your browser matches, and approve.
 
-To remove Spacefast, click **Disconnect**. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) for what the copy includes.
+When your Spacefast account belongs to more than one team, the **Publish** panel lets you pick which **Team** a new Space goes in. To remove Spacefast, click **Disconnect**. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) for what the copy includes.
+
+### SSH (Beta)
+
+SSH doesn’t connect a single account on the **Providers** page. Instead, you connect each site from **Publish** or **Add site → Connect**, using a host from your SSH config or by clicking **Add SSH host…**. WordPress Studio uses your local OpenSSH client and never stores a password.
+
+SSH is available in the desktop app, in `studio ui` on the same computer, and in the CLI. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh) for requirements and steps.
 
 ### Choose where Publish goes
 
@@ -239,9 +250,9 @@ You can build with the agent without a WordPress.com account, as long as you hav
 
 ## Agent plugins are separate
 
-A provider brings an AI into WordPress Studio. An agent plugin does the opposite. It brings WordPress Studio Code into an agent you already use, such as Claude Code, ChatGPT (Codex), Cursor, or Grok Build, and that agent keeps using its own account.
+A provider brings an AI into WordPress Studio. An agent plugin does the opposite. It brings WordPress Studio Code into an agent you already use, such as Claude Code, ChatGPT (Codex), Cursor, Grok Build, or Google Antigravity, and that agent keeps using its own account.
 
-You install agent plugins on the **Agents** page of Settings. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
+You install agent plugins on the **Agents** page of Settings, or from the terminal for Google Antigravity. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
 
 ## Troubleshooting
 

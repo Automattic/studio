@@ -266,7 +266,6 @@ describe( 'CLI: studio import', () => {
 				success: true,
 				importer_type: 'jetpack',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 			} )
 		);
 		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(

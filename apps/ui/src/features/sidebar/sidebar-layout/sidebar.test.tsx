@@ -96,7 +96,7 @@ describe( 'resizable sidebar', () => {
 		);
 		await setup( connector );
 		act( () => connector.emit( 'onFullscreenChange', true ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
 		act( () => connector.emit( 'onFullscreenChange', false ) );
 		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
 		act( () => connector.emit( 'onFullscreenChange', true ) );

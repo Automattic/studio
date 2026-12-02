@@ -50,10 +50,13 @@ async function waitForServer( url: string ): Promise< void > {
 	throw new Error( 'PHP server did not start' );
 }
 
-async function request( requestPath: string ): Promise< { status: number; body: string } > {
+async function request(
+	requestPath: string,
+	headers: http.OutgoingHttpHeaders = {}
+): Promise< { status: number; body: string } > {
 	return await new Promise( ( resolve, reject ) => {
 		http
-			.get( `${ baseUrl }${ requestPath }`, ( response ) => {
+			.get( `${ baseUrl }${ requestPath }`, { headers }, ( response ) => {
 				let body = '';
 				response.setEncoding( 'utf8' );
 				response.on( 'data', ( chunk ) => ( body += chunk ) );
@@ -115,6 +118,7 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 				...process.env,
 				STUDIO_PHPMYADMIN_PATH: path.join( fixtureDirectory, 'phpmyadmin' ),
 				STUDIO_PHPMYADMIN_SUPPORTED: '0',
+				STUDIO_SITE_HOST: 'my-site.test',
 			},
 		} );
 		await waitForServer( baseUrl );
@@ -169,6 +173,28 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	] )( 'does not serve dotfiles or the database directory: %s', async ( requestPath ) => {
 		expect( ( await request( requestPath ) ).status ).toBe( 404 );
 	} );
+
+	it.each( [ 'rebind.attacker.example:8881', 'rebind.attacker.example', 'studio.local' ] )(
+		'refuses a Host that is not this computer or the site: %s',
+		async ( host ) => {
+			for ( const requestPath of [ '/', '/phpmyadmin/index.php', '/.well-known/security.txt' ] ) {
+				expect( await request( requestPath, { host } ) ).toEqual( {
+					status: 403,
+					body: 'This site answers only on localhost or its own domain.',
+				} );
+			}
+		}
+	);
+
+	it.each( [ 'localhost:8881', '127.0.0.1:8881', '[::1]:8881', 'LOCALHOST', 'My-Site.test:443' ] )(
+		'answers on localhost names and the site host: %s',
+		async ( host ) => {
+			expect( await request( '/.well-known/security.txt', { host } ) ).toEqual( {
+				status: 200,
+				body: '.well-known/security.txt',
+			} );
+		}
+	);
 
 	it( 'serves .well-known files', async () => {
 		expect( await request( '/.well-known/security.txt' ) ).toEqual( {

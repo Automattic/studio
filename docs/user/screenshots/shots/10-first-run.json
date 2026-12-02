@@ -52,7 +52,10 @@
 		{
 			"name": "add-site",
 			"description": "Add site dialog: New / Connect / Import, Blueprint categories, and the Blueprints library",
-			"meta": { "pages": [ "sites.md", "blueprints/index.md" ], "replaces": [ "2025/01/add-a-site.png" ] },
+			"meta": {
+				"pages": [ "sites.md", "blueprints/index.md" ],
+				"replaces": [ "2025/01/add-a-site.png" ]
+			},
 			"steps": [
 				{
 					"helper": "openAddSite"
@@ -79,7 +82,10 @@
 		{
 			"name": "blueprints-library",
 			"description": "Add site → Blueprints → Business category",
-			"meta": { "pages": [ "blueprints/index.md" ], "replaces": [ "2025/10/blueprints-library.png" ] },
+			"meta": {
+				"pages": [ "blueprints/index.md" ],
+				"replaces": [ "2025/10/blueprints-library.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -114,7 +120,10 @@
 		{
 			"name": "blueprint-details",
 			"description": "A Blueprint’s details, with Preview in browser and Use Blueprint",
-			"meta": { "pages": [ "blueprints/index.md" ], "replaces": [ "2025/10/create-site-from-blueprint.png" ] },
+			"meta": {
+				"pages": [ "blueprints/index.md" ],
+				"replaces": [ "2025/10/create-site-from-blueprint.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -201,7 +210,10 @@
 		{
 			"name": "add-site-import",
 			"description": "Add site → Import: Drop your file here / Choose file, for Blueprints, backups and WordPress exports",
-			"meta": { "pages": [ "import-export.md", "blueprints/index.md" ], "replaces": [ "2025/01/add-a-site-1.png" ] },
+			"meta": {
+				"pages": [ "import-export.md", "blueprints/index.md" ],
+				"replaces": [ "2025/01/add-a-site-1.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -265,7 +277,10 @@
 		{
 			"name": "create-site-advanced",
 			"description": "Add site form → Advanced (WordPress and PHP versions, File access, WordPress credentials, Domain name and HTTPS)",
-			"meta": { "pages": [ "sites.md", "php-runtimes.md" ], "replaces": [ "2025/01/create-site-advanced.png" ] },
+			"meta": {
+				"pages": [ "sites.md", "php-runtimes.md" ],
+				"replaces": [ "2025/01/create-site-advanced.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -361,7 +376,7 @@
 				},
 				{
 					"waitFor": {
-						"css": "button[aria-label=\"Stop My WordPress Website\"]",
+						"css": "button[aria-label=\"Actions for My WordPress Website\"][data-state=\"running\"]",
 						"first": true
 					},
 					"timeout": 120000

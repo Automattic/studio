@@ -112,6 +112,7 @@ import {
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
+import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
@@ -193,6 +194,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
 	startAgentRun,
@@ -474,6 +476,15 @@ export async function setAiSessionEnvironment(
 	environment: 'local' | 'live'
 ): Promise< void > {
 	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
+}
+
+export async function steerAiAgentRun(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return steerAgentRun( runId, id, payload );
 }
 
 export async function interruptAiAgentRun(
@@ -1353,13 +1364,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 	void recordTracksEvent( TRACKS_EVENTS.SITE_OPEN_IN_TERMINAL, { terminal: preferredTerminal } );
 
 	if ( platform === 'darwin' ) {
-		const bundleIds = {
-			warp: 'dev.warp.Warp-Stable',
-			ghostty: 'com.mitchellh.ghostty',
-			iterm: 'com.googlecode.iterm2',
-			terminal: 'com.apple.Terminal',
-		};
-		return promiseExecFile( 'open', [ '-b', bundleIds[ preferredTerminal ], targetPath ] );
+		return openMacosTerminal( preferredTerminal, targetPath );
 	} else if ( platform === 'win32' ) {
 		const defaultShell = process.env.ComSpec || 'cmd.exe';
 
@@ -1589,7 +1594,12 @@ export function setTrafficLightState(
 	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
 	const win = BrowserWindow.fromWebContents( event.sender );
 	if ( ! win ) return;
-	if ( ! visible || win.isFullScreen() ) {
+	// In fullscreen, macOS shows the buttons in the title bar it reveals at the top of the screen.
+	if ( win.isFullScreen() ) {
+		win.setWindowButtonVisibility( true );
+		return;
+	}
+	if ( ! visible ) {
 		win.setWindowButtonVisibility( false );
 		return;
 	}

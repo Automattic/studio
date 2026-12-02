@@ -82,12 +82,7 @@ import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
-import {
-	getTracksOrigin,
-	recordTracksEvent,
-	TRACKS_EVENTS,
-	type TracksEventName,
-} from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
@@ -671,7 +666,6 @@ export async function runCommand( options: {
 		// the provider, model and outcome together. `channel` separates them.
 		const tracksProps = {
 			turn_id: z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID(),
-			...getTracksOrigin(),
 			...getAiTracksIdentity( sessionId ),
 			...( await getAiTurnTracksProps( currentProvider, currentModel ) ),
 			thinking: thinking ?? 'default',

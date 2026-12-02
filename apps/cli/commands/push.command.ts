@@ -1,5 +1,5 @@
 import { __ } from '@wordpress/i18n';
-import { parseSyncOptions } from 'cli/lib/sync-api';
+import { parseSyncOptions } from 'cli/lib/sync-options';
 import { StudioArgv } from 'cli/types';
 
 export const builder = ( yargs: StudioArgv ) => {

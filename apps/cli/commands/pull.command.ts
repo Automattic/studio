@@ -1,6 +1,6 @@
 import { isReprintPullEnabled, usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import { __ } from '@wordpress/i18n';
-import { parseSyncOptions } from 'cli/lib/sync-api';
+import { parseSyncOptions } from 'cli/lib/sync-options';
 import { StudioArgv } from 'cli/types';
 
 // Both engines' options are accepted so the app can send both; help shows the active engine's.

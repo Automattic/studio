@@ -1,3 +1,5 @@
+import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import {
 	getMarkdownTheme,
 	ToolExecutionComponent,
@@ -75,6 +77,13 @@ import type { ConfigSite } from '@studio/common/lib/config/schema';
 const SITE_PICKER_TAB_LOCAL = 'local' as const;
 const SITE_PICKER_TAB_REMOTE = 'remote' as const;
 type SitePickerTab = typeof SITE_PICKER_TAB_LOCAL | typeof SITE_PICKER_TAB_REMOTE;
+
+type QueuedTerminalPrompt = {
+	id: string;
+	prompt: string;
+	reply?: ReplyReference;
+	pending?: boolean;
+};
 
 const sitePickerTheme: SelectListTheme = {
 	selectedPrefix: ( text ) => theme.fg( 'accent', text ),
@@ -254,7 +263,14 @@ export class AiChatUI implements AiOutputAdapter {
 	private loader: Loader;
 	private messages: Container;
 	private queuedContainer: Container;
-	private queuedPrompts: string[] = [];
+	private queuedPrompts: QueuedTerminalPrompt[] = [];
+	private queuePaused = false;
+	private reply: ReplyReference | undefined;
+	private editingQueue: string | undefined;
+	private queueDraft = '';
+	private pickerQueue: Promise< void > = Promise.resolve();
+	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
+		null;
 	private currentResponseText = '';
 	private currentMarkdown: Markdown | null = null;
 	private submitResolve: ( ( text: string ) => void ) | null = null;
@@ -444,26 +460,7 @@ export class AiChatUI implements AiOutputAdapter {
 			new DescriptionAwareAutocompleteProvider( getActiveSlashCommands(), process.cwd() )
 		);
 
-		this.editor.onSubmit = ( text ) => {
-			const trimmed = text.trim();
-			if ( ! trimmed ) {
-				return;
-			}
-			this.editor.addToHistory( trimmed );
-			if ( this.submitResolve ) {
-				const resolve = this.submitResolve;
-				this.submitResolve = null;
-				resolve( trimmed );
-				return;
-			}
-			// No waiter → we're mid-turn. Stage the prompt so it fires after
-			// the current run ends; `waitForInput` drains the head.
-			if ( this._inAgentTurn ) {
-				this.queuedPrompts.push( trimmed );
-				this.editor.setText( '' );
-				this.renderQueuedContainer();
-			}
-		};
+		this.editor.onSubmit = ( text ) => this.submitPrompt( text );
 		// Ctrl+C to exit, Escape to interrupt/close picker, arrow keys for picker
 		this.tui.addInputListener( ( data ) => {
 			// Ignore key release events (Kitty protocol sends press + release)
@@ -473,6 +470,28 @@ export class AiChatUI implements AiOutputAdapter {
 			if ( matchesKey( data, 'ctrl+c' ) ) {
 				this.stop();
 				process.exit( 0 );
+			}
+			if (
+				matchesKey( data, 'ctrl+enter' ) &&
+				this.editorVisible &&
+				! this.optionPickerSelectList &&
+				! this.sitePickerVisible
+			) {
+				const text = this.editor.getText();
+				this.editor.setText( '' );
+				void this.submitPrompt( text, true );
+				return { consume: true };
+			}
+			if ( matchesKey( data, 'escape' ) && this.editingQueue ) {
+				this.editingQueue = undefined;
+				this.editor.setText( this.queueDraft );
+				this.dispatchQueuedPrompt();
+				this.renderQueuedContainer();
+				return { consume: true };
+			}
+			if ( matchesKey( data, 'escape' ) && this.optionPickerSelectList ) {
+				this.cancelOptionPicker();
+				return { consume: true };
 			}
 			if ( matchesKey( data, 'escape' ) && this.requestInterrupt() ) {
 				return { consume: true };
@@ -592,6 +611,8 @@ export class AiChatUI implements AiOutputAdapter {
 				matchesKey( data, 'backspace' ) &&
 				this.editorVisible &&
 				this.queuedPrompts.length > 0 &&
+				! this.editingQueue &&
+				! this.queuedPrompts.at( -1 )?.pending &&
 				this.editor.getText() === ''
 			) {
 				this.queuedPrompts.pop();
@@ -1267,16 +1288,201 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.stop();
 	}
 
+	get hasQueuedPrompts(): boolean {
+		return this.queuedPrompts.length > 0;
+	}
+	async chooseBranch(
+		options: Array< { label: string; description: string } >
+	): Promise< string | undefined > {
+		const question = __( 'Branch from a completed turn' );
+		const answers = await this.askUser( [ { question, options } ] );
+		if ( ! this._inAgentTurn ) this.hideLoader();
+		return answers[ question ];
+	}
+	setReply( reply: ReplyReference | undefined ): void {
+		this.reply = reply;
+		this.renderQueuedContainer();
+	}
+	consumeReply(): ReplyReference | undefined {
+		const reply = this.reply;
+		this.setReply( undefined );
+		return reply;
+	}
+	pauseQueue(): void {
+		this.queuePaused = true;
+		this.renderQueuedContainer();
+	}
+	async chooseReply(
+		question: string,
+		options: Array< { label: string; description: string } >
+	): Promise< string | undefined > {
+		const answers = await this.askUser( [ { question, options } ] );
+		if ( ! this._inAgentTurn ) this.hideLoader();
+		return answers[ question ];
+	}
+	private async submitPrompt( text: string, steer = false ): Promise< void > {
+		const trimmed = text.trim();
+		if ( ! trimmed ) return;
+		this.editor.addToHistory( trimmed );
+		if ( this.editingQueue ) {
+			const item = this.queuedPrompts.find( ( item ) => item.id === this.editingQueue );
+			if ( item ) item.prompt = trimmed;
+			this.editingQueue = undefined;
+			this.editor.setText( this.queueDraft );
+			this.dispatchQueuedPrompt();
+			this.renderQueuedContainer();
+			return;
+		}
+		try {
+			if ( /^\/queue(?:\s|$)/.test( trimmed ) ) {
+				await this.manageQueue( trimmed );
+				return;
+			}
+		} catch ( error ) {
+			this.showError( String( error ) );
+			this.showEditor();
+			return;
+		}
+		if ( this.submitResolve ) {
+			const resolve = this.submitResolve;
+			this.submitResolve = null;
+			resolve( trimmed );
+			return;
+		}
+		if ( this._inAgentTurn ) {
+			const item = { id: crypto.randomUUID(), prompt: trimmed, reply: this.reply };
+			this.queuedPrompts.push( item );
+			this.reply = undefined;
+			this.editor.setText( '' );
+			if ( steer && ! trimmed.startsWith( '/' ) ) this.steerQueuedPrompt( item );
+			this.renderQueuedContainer();
+		}
+	}
+	private steerQueuedPrompt( item: QueuedTerminalPrompt ): void {
+		if ( ! this._inAgentTurn || ! this.onSteer || this.wasInterrupted ) return;
+		item.pending = true;
+		void this.onSteer( item.id, { prompt: item.prompt, reply: item.reply } )
+			.then( ( delivered ) => {
+				if ( delivered )
+					this.queuedPrompts = this.queuedPrompts.filter( ( next ) => next !== item );
+				else item.pending = false;
+				this.dispatchQueuedPrompt();
+				this.renderQueuedContainer();
+			} )
+			.catch( ( error ) => {
+				item.pending = false;
+				this.pauseQueue();
+				this.showError( String( error ) );
+			} );
+	}
+	private dispatchQueuedPrompt(): void {
+		const next = this.queuedPrompts[ 0 ];
+		if (
+			this._inAgentTurn ||
+			this.queuePaused ||
+			! this.submitResolve ||
+			! next ||
+			next.pending ||
+			next.id === this.editingQueue
+		)
+			return;
+		this.queuedPrompts.shift();
+		this.reply = next.reply;
+		const resolve = this.submitResolve;
+		this.submitResolve = null;
+		resolve( next.prompt );
+	}
+	private async manageQueue( command: string ): Promise< void > {
+		const text = command.replace( /^\/queue\b/, '' ).trim();
+		if ( text === 'pause' ) {
+			this.pauseQueue();
+			return;
+		}
+		if ( text === 'resume' ) {
+			if ( this._inAgentTurn && this.wasInterrupted ) {
+				this.showInfo( __( 'Wait for the current run to stop before resuming the queue.' ) );
+				return;
+			}
+			this.queuePaused = false;
+			this.dispatchQueuedPrompt();
+			this.renderQueuedContainer();
+			return;
+		}
+		if ( text ) {
+			this.queuedPrompts.push( { id: crypto.randomUUID(), prompt: text, reply: this.reply } );
+			this.reply = undefined;
+			this.dispatchQueuedPrompt();
+			this.renderQueuedContainer();
+			return;
+		}
+		if ( ! this.queuedPrompts.length ) {
+			this.showInfo( __( 'No queued messages. Use /queue followed by a message.' ) );
+			return;
+		}
+		const prompts = [ ...this.queuedPrompts ];
+		const labels = prompts.map( ( item, index ) => ( {
+			label: `${ index + 1 }. ${ item.prompt.slice( 0, 70 ) }`,
+			description: item.pending ? __( 'Sending…' ) : item.reply?.excerpt ?? '',
+		} ) );
+		labels.unshift( {
+			label: this.queuePaused ? __( 'Resume queue' ) : __( 'Pause queue' ),
+			description: '',
+		} );
+		const choice = await this.chooseReply( __( 'Queued messages' ), labels );
+		if ( choice === labels[ 0 ].label ) {
+			await this.manageQueue( this.queuePaused ? '/queue resume' : '/queue pause' );
+			return;
+		}
+		const selected = prompts[ labels.findIndex( ( item ) => item.label === choice ) - 1 ];
+		if (
+			! selected ||
+			! this.queuedPrompts.some( ( item ) => item.id === selected.id ) ||
+			selected.pending
+		)
+			return;
+		const action = await this.chooseReply(
+			__( 'Message actions' ),
+			[
+				__( 'Steer' ),
+				__( 'Edit message' ),
+				__( 'Move up' ),
+				__( 'Move down' ),
+				__( 'Remove' ),
+			].map( ( label ) => ( { label, description: '' } ) )
+		);
+		const index = this.queuedPrompts.findIndex( ( item ) => item.id === selected.id );
+		const item = this.queuedPrompts[ index ];
+		if ( ! item || item.pending ) return;
+		if ( action === __( 'Edit message' ) ) {
+			this.queueDraft = this.editor.getText();
+			this.editingQueue = item.id;
+			this.editor.setText( item.prompt );
+			this.showEditor();
+		} else if ( action === __( 'Remove' ) ) this.queuedPrompts.splice( index, 1 );
+		else if ( action === __( 'Move up' ) && index > 0 )
+			this.queuedPrompts.splice( index - 1, 0, this.queuedPrompts.splice( index, 1 )[ 0 ] );
+		else if ( action === __( 'Move down' ) && index < this.queuedPrompts.length - 1 )
+			this.queuedPrompts.splice( index + 1, 0, this.queuedPrompts.splice( index, 1 )[ 0 ] );
+		else if ( action === __( 'Steer' ) ) {
+			if ( this._inAgentTurn && this.onSteer ) {
+				this.steerQueuedPrompt( item );
+			} else if ( this.submitResolve ) {
+				this.queuedPrompts.splice( index, 1 );
+				this.reply = item.reply;
+				const resolve = this.submitResolve;
+				this.submitResolve = null;
+				resolve( item.prompt );
+			}
+		}
+		this.renderQueuedContainer();
+	}
 	waitForInput(): Promise< string > {
 		this.hideLoader();
 		this.showEditor();
-		if ( this.queuedPrompts.length > 0 ) {
-			const next = this.queuedPrompts.shift()!;
-			this.renderQueuedContainer();
-			return Promise.resolve( next );
-		}
 		return new Promise( ( resolve ) => {
 			this.submitResolve = resolve;
+			this.dispatchQueuedPrompt();
+			this.renderQueuedContainer();
 		} );
 	}
 
@@ -1298,8 +1504,42 @@ export class AiChatUI implements AiOutputAdapter {
 
 	private renderQueuedContainer(): void {
 		this.queuedContainer.clear();
+		if ( this.reply )
+			this.queuedContainer.addChild(
+				new Text(
+					theme.fg( 'muted', `↩ ${ getMessagePreview( this.reply.excerpt ).slice( 0, 150 ) }` ),
+					0,
+					0
+				)
+			);
+		if ( this.queuedPrompts.length )
+			this.queuedContainer.addChild(
+				new Text(
+					theme.fg(
+						'muted',
+						this.queuePaused
+							? __( 'Queue paused · /queue to manage' )
+							: __( 'Up next · /queue to manage' )
+					),
+					0,
+					0
+				)
+			);
 		for ( const prompt of this.queuedPrompts ) {
-			this.queuedContainer.addChild( new Text( '\n' + formatQueuedPrompt( prompt ), 0, 0 ) );
+			this.queuedContainer.addChild(
+				new Text(
+					'\n' +
+						formatQueuedPrompt(
+							prompt.prompt +
+								( prompt.pending ? ' · ' + __( 'Sending…' ) : '' ) +
+								( prompt.reply
+									? `\n↩ ${ getMessagePreview( prompt.reply.excerpt ).slice( 0, 100 ) }`
+									: '' )
+						),
+					0,
+					0
+				)
+			);
 		}
 		this.updateHints();
 		this.tui.requestRender();
@@ -1358,6 +1598,11 @@ export class AiChatUI implements AiOutputAdapter {
 
 	private updateHints(): void {
 		const hints: string[] = [];
+		if ( this.editingQueue ) hints.push( __( 'enter save · esc cancel' ) );
+		else if ( this._inAgentTurn ) {
+			hints.push( __( 'enter queue' ) );
+			if ( ! this.wasInterrupted ) hints.push( __( 'ctrl+enter steer' ) );
+		}
 		if ( ! this._inAgentTurn ) {
 			hints.push( __( '↓ select site' ) );
 		}
@@ -1365,7 +1610,7 @@ export class AiChatUI implements AiOutputAdapter {
 			hints.push( this.toolOutputExpanded ? __( 'ctrl+o collapse' ) : __( 'ctrl+o expand' ) );
 		}
 		if ( this.queuedPrompts.length > 0 ) {
-			hints.push( __( 'backspace to unqueue' ) );
+			hints.push( __( '/queue manage' ) );
 		}
 		if ( this.interruptCallback ) {
 			hints.push( __( 'esc to interrupt' ) );
@@ -1393,9 +1638,10 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	/**
-	 * Begin an agent turn: hide editor, show loader, prepare response area.
+	 * Begin an agent turn, keeping the editor available for course corrections.
 	 */
 	beginAgentTurn(): void {
+		this.showEditor();
 		this._inAgentTurn = true;
 		this.updateHints();
 		this.showLoader( randomThinkingMessage() );
@@ -1737,6 +1983,19 @@ export class AiChatUI implements AiOutputAdapter {
 	 * Called via canUseTool when the agent uses AskUserQuestion.
 	 */
 	async askUser( questions: AskUserQuestion[] ): Promise< Record< string, string > > {
+		const previous = this.pickerQueue;
+		let release!: () => void;
+		this.pickerQueue = new Promise< void >( ( resolve ) => {
+			release = resolve;
+		} );
+		await previous;
+		try {
+			return await this.askQuestions( questions );
+		} finally {
+			release();
+		}
+	}
+	private async askQuestions( questions: AskUserQuestion[] ): Promise< Record< string, string > > {
 		this.hideLoader();
 
 		// Close off the current markdown block so questions appear after the text so far

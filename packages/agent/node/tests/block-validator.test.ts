@@ -75,9 +75,9 @@ describe( 'validateBlocks', () => {
 
 		expect( reports ).toEqual( [ report, report, report ] );
 		expect( openPage ).toHaveBeenCalledTimes( 1 );
-		expect( openPage ).toHaveBeenCalledWith( {
-			url: 'http://localhost:8882/wp-admin/post-new.php',
-			signIn: true,
-		} );
+		expect( openPage ).toHaveBeenCalledWith(
+			{ url: 'http://localhost:8882/wp-admin/post-new.php', signIn: true },
+			{ siteCertificate: true }
+		);
 	} );
 } );

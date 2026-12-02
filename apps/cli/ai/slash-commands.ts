@@ -62,6 +62,8 @@ export interface SlashCommandContext {
 	readThinking(): Promise< ThinkingLevel | undefined >;
 	persistThinking( thinking: ThinkingSetting ): Promise< void >;
 	clearSession(): Promise< void >;
+	branchChat(): Promise< void >;
+	replyToMessage( query: string ): Promise< void >;
 }
 
 type SlashCommandHandler = (
@@ -174,6 +176,7 @@ async function pickProvider< Id extends ProviderId >(
 }
 
 export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
+	{ name: 'queue', description: __( 'Queue a message or manage queued work' ) },
 	{
 		name: 'browser',
 		description: __( 'Open the active site in the browser' ),
@@ -276,7 +279,12 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 		argument: '[provider]',
 		description: __( 'Connect a provider' ),
 		handler: async ( prompt, ctx ) => {
-			const provider = await pickProvider( ctx, prompt, PROVIDER_IDS, __( 'Connect a provider' ) );
+			const provider = await pickProvider(
+				ctx,
+				prompt,
+				PROVIDER_IDS.filter( ( id ) => getProvider( id ).account ),
+				__( 'Connect a provider' )
+			);
 			if ( ! provider ) {
 				return 'continue';
 			}
@@ -332,7 +340,7 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				return 'continue';
 			}
 			// Disconnecting WordPress.com is signing out of Studio.
-			if ( getProvider( provider ).account.methods[ 0 ].kind === 'redirect' ) {
+			if ( getProvider( provider ).account?.methods[ 0 ].kind === 'redirect' ) {
 				ctx.ui.stop();
 				await runLogoutCommand();
 				ctx.ui.start();
@@ -403,6 +411,28 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 			return 'continue';
 		},
 	},
+	{
+		name: 'branch',
+		description: __( 'Branch in new chat' ),
+		handler: async ( _prompt, ctx ) => {
+			try {
+				await ctx.branchChat();
+			} catch ( error ) {
+				ctx.ui.showError( error instanceof Error ? error.message : String( error ) );
+			}
+			return 'continue';
+		},
+	},
+	{
+		name: 'reply',
+		description: __( 'Reply to an earlier message' ),
+		argument: '[search text]',
+		handler: async ( prompt, ctx ) => {
+			await ctx.replyToMessage( prompt.replace( /^\/reply\b/, '' ).trim() );
+			return 'continue';
+		},
+	},
+
 	{
 		name: 'model',
 		description: __( 'Switch the AI model' ),

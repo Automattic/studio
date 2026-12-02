@@ -50,7 +50,7 @@ export function PreviewOverwriteConfirmation( {
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" disabled={ pending } onClick={ onCancel }>
+					<Button ref={ cancel } disabled={ pending } onClick={ onCancel }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button

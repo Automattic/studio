@@ -1,6 +1,5 @@
 @layer ui {
 	.chip {
-		composes: raised from '../surface/style.module.css';
 		--muted: inherit;
 		--surface: var( --muted );
 
@@ -10,16 +9,24 @@
 		align-items: center;
 		min-width: 0;
 		max-width: 240px;
-		height: var( --control-size-sm );
+		height: var( --control-size );
 		padding-inline: var( --space-2 ) var( --space-2_5 );
+		border: var( --hairline-width ) solid var( --popover-border );
 		border-radius: var( --radius-composer-attachment, var( --radius-md ) );
+		background-color: var( --surface );
+		color: var( --popover-foreground );
 		font-size: var( --text-xs );
 		line-height: var( --text-xs--line-height );
 		user-select: none;
 	}
 
 	.chip > [data-slot='attachment-remove'] {
-		--attachment-remove-inset: var( --space-attachment-chip-remove-inset );
+		--attachment-remove-inset: var( --space-control-inset );
+	}
+
+	.chip > [data-slot='attachment-remove'] > span {
+		box-shadow: none;
+		border: var( --hairline-width ) solid var( --popover-border );
 	}
 
 	.chip:has( > [data-slot='attachment-remove'] )::before {

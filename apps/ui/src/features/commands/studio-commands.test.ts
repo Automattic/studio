@@ -86,9 +86,11 @@ describe( 'getAppCommands', () => {
 	const ids = ( group: string ) =>
 		commands.filter( ( command ) => command.group === group ).map( ( { id } ) => id );
 
-	it( 'lists the five latest chats as recent and every live chat for search', () => {
+	it( 'lists the five latest chats as recent and includes archived and site-less chats in search', () => {
 		expect( ids( 'recent' ) ).toEqual( [ 5, 4, 3, 2, 1 ].map( ( day ) => `recent-oak-${ day }` ) );
 		expect( ids( 'chats' ) ).toEqual( [
+			'chat-archived',
+			'chat-orphan',
 			...[ 5, 4, 3, 2, 1 ].map( ( day ) => `chat-oak-${ day }` ),
 			'chat-old',
 		] );

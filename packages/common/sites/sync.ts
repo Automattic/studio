@@ -1,5 +1,9 @@
 import { killChild } from '@studio/common/lib/cli-process';
-import { isSyncCancelledError, SyncCancelledError } from '@studio/common/lib/sync/cancel';
+import {
+	CANCEL_SYNC_MESSAGE,
+	isSyncCancelledError,
+	SyncCancelledError,
+} from '@studio/common/lib/sync/cancel';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import type { SitesProviderId } from '@studio/providers';
@@ -33,7 +37,11 @@ function runSyncCommand(
 		const cancel = () => {
 			cancelRequested = true;
 			try {
-				killChild( child, { force: false } );
+				if ( child.connected ) {
+					child.send( CANCEL_SYNC_MESSAGE );
+				} else {
+					killChild( child, { force: false } );
+				}
 			} catch ( error ) {
 				console.error( 'Failed to stop the CLI process for', args[ 0 ], error );
 				reject( new SyncCancelledError() );

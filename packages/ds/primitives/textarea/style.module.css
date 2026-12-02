@@ -16,11 +16,6 @@
 		field-sizing: fixed;
 	}
 
-	.textarea[data-size='sm'] {
-		min-height: var( --control-size );
-		max-height: 160px;
-	}
-
 	.textarea::placeholder {
 		color: var( --placeholder-foreground );
 	}

@@ -47,7 +47,11 @@ export function SiteChats( {
 	onSiteOpen?: () => void;
 } ) {
 	const [ chatCount, setChatCount ] = useState( CHATS_INITIAL_COUNT );
-	const visibleChats = chats.slice( 0, chatCount );
+	const visibleCount = Math.max(
+		chatCount,
+		chats.findIndex( ( chat ) => chat.id === activeSessionId ) + 1
+	);
+	const visibleChats = chats.slice( 0, visibleCount );
 	const panelRef = useRef< HTMLDivElement >( null );
 	const previousHeight = useRef< number | undefined >( undefined );
 	const expansion = useRef< Animation | undefined >( undefined );
@@ -83,14 +87,14 @@ export function SiteChats( {
 		/>
 	);
 	const showMore =
-		chats.length > chatCount ? (
+		chats.length > visibleCount ? (
 			<SidebarMenuItem>
 				<SidebarMenuButton
 					muted
 					inset
 					onClick={ () => {
 						previousHeight.current = panelRef.current?.getBoundingClientRect().height;
-						setChatCount( ( count ) => count + CHATS_PAGE_SIZE );
+						setChatCount( visibleCount + CHATS_PAGE_SIZE );
 					} }
 				>
 					<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>

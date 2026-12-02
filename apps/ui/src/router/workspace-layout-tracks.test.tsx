@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -88,7 +89,7 @@ it.each( [ 'slash', 'palette' ] )(
 				fireEvent.change( input, { target: { value: 'panel' } } );
 			} else {
 				const input = await screen.findByRole( 'combobox' );
-				fireEvent.change( input, { target: { value: 'Keep this draft /panel' } } );
+				setComposerText( input, 'Keep this draft /panel' );
 			}
 			fireEvent.click(
 				await screen.findByRole( 'option', {
@@ -101,7 +102,7 @@ it.each( [ 'slash', 'palette' ] )(
 			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 			await waitFor( () => expect( toggle() ).toHaveAttribute( 'data-workspace-layout', layout ) );
 			if ( source === 'slash' ) {
-				expect( screen.getByRole( 'combobox' ) ).toHaveValue( 'Keep this draft ' );
+				expect( composerText( screen.getByRole( 'combobox' ) ) ).toBe( 'Keep this draft ' );
 			}
 		}
 		expect( layoutEvents( connector ) ).toEqual(
@@ -153,7 +154,8 @@ it.each( [ true, false ] )(
 		await waitFor( () =>
 			expect( toggle() ).toHaveAttribute( 'data-workspace-layout', split ? 'split' : 'panel' )
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop My site' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await screen.findByRole( 'button', { name: 'Start My site' } );
 		expect( layoutEvents( connector ) ).toEqual( [] );
 	}
@@ -236,7 +238,7 @@ it( 'does not attribute a site-start layout change during pending layout navigat
 		} );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 		fireEvent.load( document.querySelector( 'iframe' )! );
-		await screen.findByRole( 'button', { name: 'Stop My site' } );
+		await screen.findByRole( 'button', { name: 'Actions for My site' } );
 		await act( async () => {
 			finish();
 			await navigation;
@@ -304,9 +306,10 @@ it( 'records a pending draft revealing chat from panel-only view', async () => {
 	} );
 	connector.createSession.mockImplementation( () => new Promise< never >( () => {} ) );
 	const { user } = renderApp( { connector, path: '/sites/one/new' } );
-	fireEvent.change( await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } ), {
-		target: { value: 'Build a gallery' },
-	} );
+	setComposerText(
+		await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } ),
+		'Build a gallery'
+	);
 	await user.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 	const draft = await screen.findByRole( 'button', { name: 'Build a gallery' } );
 	await user.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );

@@ -9,6 +9,18 @@ import type { PushPhase } from '@studio/common/types/sync';
 // IPC and HTTP, so the message is the wire format — see `isSyncCancelledError`.
 export const SYNC_CANCELLED_MESSAGE = 'STUDIO_SYNC_CANCELLED';
 
+// The IPC message a host sends a CLI sync command to cancel it. Signals can't do this: on
+// Windows, `child.kill()` terminates the process outright.
+export const CANCEL_SYNC_MESSAGE = { topic: 'cancelSync' } as const;
+
+export function isCancelSyncMessage( message: unknown ): boolean {
+	return (
+		typeof message === 'object' &&
+		message !== null &&
+		( message as { topic?: unknown } ).topic === CANCEL_SYNC_MESSAGE.topic
+	);
+}
+
 export class SyncCancelledError extends Error {
 	constructor() {
 		super( SYNC_CANCELLED_MESSAGE );
@@ -24,15 +36,16 @@ export function isSyncCancelledError( error: unknown ): boolean {
 	return message.includes( SYNC_CANCELLED_MESSAGE );
 }
 
-// The phases where the work is still local — the export and the upload. Like
-// `PULL_REMOTE_ACTIONS` below this is an allow-list, so the remote phases added
-// after the import starts stay uncancellable by default.
+// The phases before the remote import starts. Like `CANCELLABLE_PULL_ACTIONS` below
+// this is an allow-list, so the phases added after the import starts stay
+// uncancellable by default.
 const CANCELLABLE_PUSH_PHASES: PushPhase[] = [
 	'creatingBackup',
 	'startingSite',
 	'generatingStaticSite',
 	'stoppingSite',
 	'uploading',
+	'waitingForRemote',
 ];
 
 /**
@@ -46,11 +59,14 @@ export function canCancelPush( phase: PushPhase | undefined ): boolean {
 
 // Everything the CLI's `pull` reports before it writes to the local site. This is an allow-list
 // rather than a deny-list: an action we don't recognise is treated as local work in progress.
-const PULL_REMOTE_ACTIONS: string[] = [
+const CANCELLABLE_PULL_ACTIONS: string[] = [
 	// The Reprint pull.
 	PullCommandLoggerAction.LOAD_SITES,
 	PullCommandLoggerAction.LOAD_WPCOM_SITES,
 	PullCommandLoggerAction.PREFLIGHT,
+	// A first Reprint pull's download, into Reprint's own folder; a re-run resumes it. A re-pull's
+	// download and the steps after it report `UPDATE_SITE` instead, as they change the site.
+	PullCommandLoggerAction.DOWNLOAD_FILES,
 	// The Jetpack Backup pull: its first local write is `stopSite`.
 	SyncCommandLoggerAction.START_DAEMON,
 	SyncCommandLoggerAction.FETCH_REMOTE_SITES,
@@ -65,7 +81,7 @@ const PULL_REMOTE_ACTIONS: string[] = [
  */
 export function canCancelPull( action: string | undefined ): boolean {
 	// No progress reported yet: the CLI has not started doing anything local.
-	return action === undefined || PULL_REMOTE_ACTIONS.includes( action );
+	return action === undefined || CANCELLABLE_PULL_ACTIONS.includes( action );
 }
 
 /**

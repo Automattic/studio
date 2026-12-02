@@ -11,10 +11,12 @@ import {
 	accountSitesQueryKey,
 	publishTargetQueryKey,
 	remotePublishTargetKey,
-	usePublishProviders,
+	useConnectedHostingProviders,
+	useSitesProviders,
 } from '@/data/queries/use-remote-sites';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSnapshotName } from '@/data/snapshot-name';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { getSyncActivity, getSyncActivityRunId, useSiteSyncActivity } from '@/data/sync-activity';
@@ -37,9 +39,10 @@ export function usePublishTargets(
 ) {
 	const connector = useConnector();
 	const client = useQueryClient();
-	const providers = usePublishProviders();
+	const providers = useSitesProviders( 'publish' );
 	const user = useAuthUser();
 	const accounts = useAiSettings();
+	const connectedProviders = useConnectedHostingProviders( providers ).connected;
 	const snapshots = useSnapshots( user.data?.id );
 	const activity = useSiteSyncActivity( siteId );
 	const connections = useQueries( {
@@ -82,9 +85,8 @@ export function usePublishTargets(
 	const targets: PublishTarget[] = providers.flatMap( ( provider, index ) => {
 		const descriptor = getProviderSites( provider );
 		const stored = connections[ index ].data ?? [];
-		const remotes = accountSites[ index ].data
-			? descriptor.withDetails( stored, accountSites[ index ].data! )
-			: stored;
+		const account = accountSites[ index ].data;
+		const remotes = ( account && descriptor.withDetails?.( stored, account ) ) || stored;
 		return remotes
 			.filter(
 				( remote ) =>
@@ -97,7 +99,7 @@ export function usePublishTargets(
 			)
 			.map( ( remote ) => ( {
 				key: remotePublishTargetKey( provider, remote.id ),
-				label: remote.name?.trim() || new URL( remote.url ).hostname,
+				label: getRemoteSiteName( remote ),
 				provider,
 				remote,
 			} ) );
@@ -191,9 +193,7 @@ export function usePublishTargets(
 				return { ...result, checkedRunId };
 			},
 			enabled:
-				( target.provider === 'wpcom'
-					? !! user.data
-					: !! accounts.data?.accounts[ target.provider ].connected ) &&
+				connectedProviders.includes( target.provider ) &&
 				activity?.kind !== 'pending' &&
 				( open || target.key === selected?.key ),
 			// The selected preview's usePreviewStatus observer owns its polling interval.

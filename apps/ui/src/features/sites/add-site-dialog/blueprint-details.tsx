@@ -35,14 +35,17 @@ export function BlueprintDetails( {
 		createButton.current?.focus();
 	}, [ actions ] );
 
+	// "Add site" creates the site at once, so the downloads start here, while the user reads.
+	useEffect( () => {
+		connector.prefetchBlueprintPackages?.( blueprint.blueprint );
+	}, [ connector, blueprint ] );
+
 	return (
 		<>
 			{ actions
 				? createPortal(
 						<>
 							<Button
-								variant="outline"
-								size="sm"
 								disabled={ busy }
 								onClick={ () => {
 									void connector
@@ -61,7 +64,6 @@ export function BlueprintDetails( {
 							<Button
 								ref={ createButton }
 								variant="accent"
-								size="sm"
 								loading={ busy }
 								loadingAnnouncement={ __( 'Adding site' ) }
 								onClick={ () => {

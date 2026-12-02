@@ -62,7 +62,7 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”
 
-The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. It asks you to confirm the site before it publishes. After the agent builds a site, it suggests a performance audit and an SEO audit.
+The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. It asks you to confirm the site before it publishes. After the agent builds a site, it suggests a performance audit and an SEO audit. WordPress Studio Code does not read or edit WordPress Studio’s settings folder (`~/.studio`, except `tmp`, `skills`, and `knowledge`), where sign-ins and API keys are stored.
 
 To give the agent instructions for every new chat, across all your sites, add them under **Custom instructions** in **Settings → Instructions** in the desktop app. For example: “Always answer in French. My sites are for restaurants.” A site’s own instruction files, such as `AGENTS.md`, are listed on the **Instructions** page of that site’s settings.
 
@@ -89,10 +89,10 @@ The Fast tier reads text only. To send an image, choose Balanced or Strong, or a
 
 ## Annotate the site preview
 
-<span id="annotate"></span>Instead of describing which part of the page you mean, point at it. Annotate works on a local site’s preview in the desktop app. If the site is stopped, turning on Annotate starts it.
+<span id="annotate"></span>Instead of describing which part of the page you mean, point at it. Annotate works on a local site’s preview and on the **Design System** board (including Global Styles) in the desktop app, and on the **Design System** board in `studio ui`. If the site is stopped, turning on Annotate starts it.
 
 1.  Click **Annotate** at the end of the site preview’s address bar. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
-2.  With **Select**, click an element in the preview, or drag to select an area. With **Draw**, sketch on the page. A numbered marker appears, with a note box.
+2.  With **Select**, click an element in the preview (or a token on the Design System board), or drag to select an area. With **Draw**, sketch on the page or Design System board. A numbered marker appears, with a note box.
 3.  Type your note in **Describe the change**.
 4.  Press Enter. The note is staged in the chat box, shown as one attachment such as “2 annotations”.
 5.  Add more notes the same way.
@@ -123,7 +123,7 @@ If the agent is still replying, a note you send waits in the queue until the rep
 - Send screenshots of selected areas and drawings with a model that reads images, not Fast.
 - You can add up to 100 notes before you send them.
 - Annotate isn’t available for the **Database** view or for chats that work on the live site.
-- In the `studio ui` browser app, you can annotate the design system but not the site itself yet.
+- In the `studio ui` browser app, you can annotate the **Design System** board, though not the site preview itself yet.
 
 ## Work on WordPress.com sites
 
@@ -150,7 +150,7 @@ To switch tiers, including mid-conversation:
 - **Desktop:** click the model button in the chat box, which shows the current tier, such as **Fast**. You can also type `/model` and choose **Choose model**.
 - **Terminal:** run `/model`.
 
-With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic.
+With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Thinking** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
 
 ## AI providers
 
@@ -162,8 +162,11 @@ With another provider, the model menu lists that provider’s models by name ins
 - **Google Gemini**, with an API key
 - **GitHub Copilot**, with a Copilot plan
 - **Meta**, with an API key
+- **xAI**, with a SuperGrok or X Premium plan, or an API key
+- **OpenRouter**, with an OpenRouter sign-in or an API key
+- **Local LLM**, with a model server you run, such as Ollama or LM Studio
 
-![The Providers page of WordPress Studio's Settings: Default AI provider and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI, Anthropic, Google Gemini, GitHub Copilot, and Meta with Connect buttons.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
+![The Providers page of WordPress Studio's Settings: Default AI provider, Default image provider, and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI and Anthropic with Connect buttons.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
 Set them up in **Settings → Providers** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
 
@@ -171,10 +174,24 @@ Set them up in **Settings → Providers** in the desktop app, or with `/connect`
 
 ## Start a new chat
 
-- <span id="new-conversations"></span>**Desktop:** hover over the site in the sidebar and click **New chat** (the pencil icon). You can also choose **New chat** from the site menu or the command palette, or press ⇧⌘N (Ctrl+Shift+N on Windows and Linux).
+- <span id="new-conversations"></span>**Desktop:** hover over the site in the sidebar and click **New chat** (the pencil icon). You can also choose **New chat** from the site menu or the command palette, type `/new` in the chat box, or press ⇧⌘N (Ctrl+Shift+N on Windows and Linux).
 - **Terminal:** run `/clear`.
 
-In the desktop app, each site’s chats are listed under the site in the sidebar, and your latest chats also appear under **Recent**. When you switch to another site and back, WordPress Studio reopens the chat you last had open there. Right-click a chat to **Pin**, **Rename**, **Mark as unread**, or **Archive** it. Archiving removes the chat from the sidebar. To bring it back, click **Undo** in the notification.
+In the desktop app, each site’s chats are listed under the site in the sidebar, and your latest chats also appear under **Recent**. When you switch to another site and back, WordPress Studio reopens the chat you last had open there. Hover over a chat in the sidebar to open its menu and **Pin**, **Rename**, **Mark as unread**, or **Archive** it (or right-click it). Archiving removes the chat from the sidebar; click **Undo** in the notification to bring it back. To find any chat later—including archived chats—press ⌘K (Ctrl+K on Windows and Linux) and search by chat title or message content.
+
+### Reply to an earlier message
+
+To reply to a specific part of a conversation:
+
+- **Desktop:** hover over any message and click **Reply**, or select text in an assistant reply, right-click, and choose **Quote in composer**. Click the reply chip in the chat box or above a sent message to jump back to the original message.
+- **Terminal:** run `/reply` (or `/reply <search text>`) to pick a message to reply to.
+
+### Branch a conversation
+
+To take a completed conversation in a new direction without losing the original thread:
+
+- **Desktop:** hover over a completed reply and click **Branch in new chat**. The new chat shows a **Branched from** divider; click the original chat’s name there to jump back.
+- **Terminal:** run `/branch` and pick a completed turn to branch from.
 
 ## Send feedback from a chat
 
@@ -190,7 +207,7 @@ You can also ask the agent in your own words to report something to the WordPres
 
 ## Slash commands
 
-In the desktop app, type `/` in the chat box to list the commands and skills that match, or click **+** to see the common ones: **Add files** and the commands first, then the skills under **Skills**. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`.
+In the desktop app, type `/` in the chat box to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones: **Add files** and the commands first, then the skills under **Skills**. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the chat box; click one to see what the skill does.
 
 ![The chat box + menu open, listing Add files, Annotate, and Connect AI providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
 
@@ -198,10 +215,12 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | --- | --- | --- |
 | `/annotate` | Open a visual inspector to annotate page elements and give the agent instructions | Terminal and desktop |
 | `/auto-start` | Start stopped sites when you send a chat message (shown as **Auto-start** while it’s off) | Desktop |
+| `/branch` | Branch from a completed turn into a new chat | Terminal |
 | `/browser` | Open the active site in your browser | Terminal |
 | `/clear` | Clear the conversation and start a new session | Terminal |
-| `/connect` | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, or `/connect meta` | Terminal |
+| `/connect` | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal |
 | `/connect-provider` | Open **Settings → Providers** to choose what powers chat (shown as **Connect AI providers**) | Desktop |
+| `/create-skill` | Teach agents a task to do the same way each time (shown as **Create skill**) | Terminal and desktop |
 | `/credits` | Show your AI credit balance and buy more AI credits | Terminal |
 | `/disconnect` | Disconnect a provider | Terminal |
 | `/exit` | Exit the chat | Terminal |
@@ -212,11 +231,14 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | `/logout` | Log out of WordPress.com | Terminal |
 | `/model` | Switch the AI model or tier (shown as **Choose model** in the desktop app) | Terminal and desktop |
 | `/need-for-speed` | Run a performance audit on your site | Terminal and desktop |
+| `/new` | Start a new chat for the active site (shown as **New chat** when typed) | Desktop |
 | `/preview` | Create or update a preview of the active site on WordPress.com | Terminal |
 | `/provider` | Switch the AI provider, such as WordPress.com, Anthropic, or OpenAI | Terminal |
 | `/publish` | Publish the active site to WordPress.com | Terminal |
 | `/rank-me-up` | Run an on-page SEO audit on your site | Terminal and desktop |
+| `/reply` | Reply to an earlier message in the conversation | Terminal |
 | `/start`, `/stop` | Start or stop the active site (shown as **Start site** and **Stop site**) | Desktop |
+| `/thinking` | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Thinking** in the model menu | Terminal |
 | `/swag` | Treat yourself to some WordPress swag | Terminal |
 | `/taxonomist` | Optimize your category taxonomy | Terminal and desktop |
 

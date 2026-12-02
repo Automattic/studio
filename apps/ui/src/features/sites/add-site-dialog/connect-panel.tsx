@@ -9,21 +9,36 @@ import {
 	Empty,
 	Button,
 	Spinner,
+	Tabs,
+	TabsList,
+	TabsScopeIndicator,
+	TabsTrigger,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { ExternalLinkIcon } from '@studio/ds/icons';
+import {
+	getProvider,
+	getProviderSites,
+	type ProviderSites,
+	type SitesProviderId,
+} from '@studio/providers';
 import { __, _x } from '@wordpress/i18n';
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAuthUser } from '@/data/queries/use-auth-user';
-import { useAccountSites } from '@/data/queries/use-remote-sites';
+import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { AccountPrompt } from '@/features/account';
-import { RemoteSiteCard as SiteCard, RemoteSitePicker } from '@/features/remote-site-picker';
+import { AccountPrompt, ProviderBetaBadge } from '@/features/account';
+import {
+	ConnectSiteForm,
+	RemoteSiteCard as SiteCard,
+	RemoteSitePicker,
+} from '@/features/remote-site-picker';
 import { pendingRemoteSiteSlot } from '@/features/sites/pending-remote-site';
 import styles from './connect-panel.module.css';
-import { getRemoteSiteName, presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
+import { presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
 import dialogStyles from './style.module.css';
 import type { SyncSite } from '@/data/core';
 
@@ -95,7 +110,6 @@ function RemoteSiteCard( {
 				<Button
 					type="button"
 					variant="inline-accent"
-					size="sm"
 					className={ styles.siteAction }
 					onClick={ () =>
 						void connector.openExternalUrl( `https://wordpress.com/hosting-features/${ site.id }` )
@@ -109,7 +123,6 @@ function RemoteSiteCard( {
 				<Button
 					type="button"
 					variant="inline-accent"
-					size="sm"
 					className={ styles.siteAction }
 					onClick={ () =>
 						void connector.openExternalUrl( `https://wordpress.com/plans/${ site.id }` )
@@ -123,7 +136,44 @@ function RemoteSiteCard( {
 	);
 }
 
-export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) {
+// The sites the user can create a local copy of: from each provider that pulls.
+export function ConnectPanel( {
+	onConnect,
+}: {
+	onConnect: ( provider: SitesProviderId, site: ProviderSites[ SitesProviderId ] ) => void;
+} ) {
+	const providers = useSitesProviders( 'pull' );
+	const [ provider, setProvider ] = useState( providers[ 0 ] );
+
+	return (
+		<div className={ styles.page }>
+			{ providers.length > 1 && (
+				<Tabs value={ provider } onValueChange={ setProvider }>
+					<TabsList variant="scope" aria-label={ __( 'Where the site is hosted' ) }>
+						{ providers.map( ( id ) => (
+							<TabsTrigger key={ id } value={ id }>
+								{ getProvider( id ).label }
+								<ProviderBetaBadge provider={ id } />
+							</TabsTrigger>
+						) ) }
+						<TabsScopeIndicator />
+					</TabsList>
+				</Tabs>
+			) }
+			{ getProviderSites( provider ).connect ? (
+				<ConnectSiteForm
+					key={ provider }
+					provider={ provider }
+					onSite={ ( site ) => onConnect( provider, site ) }
+				/>
+			) : (
+				<WpcomSites onConnect={ ( site ) => onConnect( 'wpcom', site ) } />
+			) }
+		</div>
+	);
+}
+
+function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) {
 	const connector = useConnector();
 	const { data: user, isLoading: isAuthLoading } = useAuthUser();
 	const locale = useUserLocale();
@@ -191,7 +241,7 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 	}
 
 	return (
-		<div className={ styles.page }>
+		<>
 			<p className={ styles.intro }>
 				{ __( 'Select a WordPress.com or Pressable site to bring into your WordPress Studio.' ) }
 			</p>
@@ -208,7 +258,7 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 					<AlertTitle>{ __( "We couldn't load your sites" ) }</AlertTitle>
 					<AlertDescription>{ __( 'Check your connection and try again.' ) }</AlertDescription>
 					<AlertActions>
-						<Button variant="outline" loading={ remoteSites.isFetching } onClick={ retry }>
+						<Button loading={ remoteSites.isFetching } onClick={ retry }>
 							{ __( 'Retry' ) }
 						</Button>
 					</AlertActions>
@@ -222,7 +272,6 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 					<Button
 						type="button"
 						variant="inline-accent"
-						size="sm"
 						onClick={ () => {
 							// `section=studio-sync`, no `autoOpenPush` — a create, not a publish.
 							void connector.trackEvent( TRACKS_EVENTS.SYNC_CREATE_SITE );
@@ -258,7 +307,6 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 						<Button
 							type="button"
 							variant="ghost"
-							size="2xs"
 							onClick={ () =>
 								void connector.openExternalUrl(
 									getLocalizedLink( locale, 'docsSyncSupportedSites' )
@@ -271,6 +319,6 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 					}
 				/>
 			) }
-		</div>
+		</>
 	);
 }

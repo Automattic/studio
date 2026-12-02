@@ -338,7 +338,6 @@ export function SiteSettingsForm( {
 			{ ( control ) => (
 				<SiteSelect
 					{ ...control }
-					size="default"
 					aria-label={ title }
 					value={
 						key === 'wpVersion' && data[ key ] === '' ? AUTO_UPDATE_SELECT_VALUE : data[ key ]
@@ -362,7 +361,7 @@ export function SiteSettingsForm( {
 		</SettingsRow>
 	);
 	const copyButton = ( key: TextKey, label: string ) => (
-		<CopyButton text={ data[ key ] } label={ label } size="icon" />
+		<CopyButton text={ data[ key ] } label={ label } />
 	);
 
 	const resolvedPhpVersion = getClosestSupportedPhpVersion( data.phpVersion ) ?? data.phpVersion;
@@ -476,7 +475,7 @@ export function SiteSettingsForm( {
 							endAdornment: (
 								<IconButton
 									variant="muted-ghost"
-									size="icon-xs"
+									size="compact"
 									icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
 									label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
 									aria-pressed={ isPasswordVisible }
@@ -570,9 +569,7 @@ export function SiteSettingsForm( {
 							{ __( 'Write PHP errors to wp-content/debug.log.' ) }
 							{ logExists ? (
 								<span className={ styles.debugLogAction }>
-									<Button variant="outline" size="default" onClick={ handleOpenLog }>
-										{ __( 'Open log file' ) }
-									</Button>
+									<Button onClick={ handleOpenLog }>{ __( 'Open log file' ) }</Button>
 								</span>
 							) : null }
 						</>
@@ -615,8 +612,6 @@ export function SiteSettingsForm( {
 				? createPortal(
 						<>
 							<Button
-								variant="outline"
-								size="sm"
 								disabled={ updateSite.isPending }
 								onClick={ () => {
 									setData( initial );
@@ -629,7 +624,6 @@ export function SiteSettingsForm( {
 								type="submit"
 								form={ FORM_ID }
 								variant={ canSubmit ? 'accent' : 'outline' }
-								size="sm"
 								disabled={ ! canSubmit }
 								loading={ updateSite.isPending }
 								loadingAnnouncement={ __( 'Saving settings' ) }

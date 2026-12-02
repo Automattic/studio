@@ -1,3 +1,4 @@
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -7,6 +8,10 @@ import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
+import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
+import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
+import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import {
 	getCreatedSiteFromArtifact,
 	setAiSessionSitePlacement,
@@ -40,6 +45,8 @@ interface AgentRun {
 	interruptAttempts: number;
 	eventQueue: Promise< void >;
 	startedAt: number;
+	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
+	steeringRequests: Map< string, Promise< boolean > >;
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
 }
 
@@ -66,6 +73,7 @@ export interface AgentRunManagerConfig {
 }
 
 export interface StartAgentRunOptions {
+	reply?: ReplyReference;
 	turnId?: string;
 	sessionId: string;
 	prompt: string;
@@ -78,6 +86,11 @@ export interface StartAgentRunOptions {
 export interface AgentRunManager {
 	startAgentRun( options: StartAgentRunOptions ): { runId: string };
 	listActiveAgentRuns(): ActiveAgentRun[];
+	steerAgentRun(
+		runId: string,
+		id: string,
+		payload: StudioAiSessionInputPayload
+	): Promise< boolean >;
 	interruptAgentRun( runId: string ): void;
 	answerAgentRun( runId: string, answers: Record< string, string > ): void;
 }
@@ -145,6 +158,10 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 				message: error instanceof Error ? error.message : 'Failed to update session placement',
 			} );
 		}
+		if ( event.type === 'steer.result' ) {
+			run.pendingSteers.get( event.id )?.( event.delivered );
+			run.pendingSteers.delete( event.id );
+		}
 		if ( event.type === 'question.asked' ) {
 			run.pendingQuestions.push( ...event.questions );
 		}
@@ -172,6 +189,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			files = [],
 			visualAnnotations,
 			turnId,
+			reply,
 		} = options;
 
 		if ( runsBySessionId.has( sessionId ) ) {
@@ -181,7 +199,11 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		const runId = crypto.randomUUID();
 		const startedAt = Date.now();
 		const inputPayload =
-			turnId || images.length > 0 || files.length > 0 || ( visualAnnotations?.length ?? 0 ) > 0
+			reply ||
+			turnId ||
+			images.length > 0 ||
+			files.length > 0 ||
+			( visualAnnotations?.length ?? 0 ) > 0
 				? writeInputPayloadFile( {
 						prompt,
 						displayMessage,
@@ -189,6 +211,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 						files,
 						visualAnnotations,
 						turnId,
+						reply,
 				  } )
 				: undefined;
 		const args = [ 'code', 'sessions', 'resume', sessionId ];
@@ -228,6 +251,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			eventQueue: Promise.resolve(),
 			startedAt,
 			pendingQuestions: [],
+			pendingSteers: new Map(),
+			steeringRequests: new Map(),
 		};
 
 		runsBySessionId.set( sessionId, run );
@@ -248,7 +273,11 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			}
 		} );
 
+		let cleaned = false;
 		const cleanup = ( code: number | null ) => {
+			if ( cleaned ) return;
+			cleaned = true;
+
 			runsBySessionId.delete( sessionId );
 			runsById.delete( runId );
 
@@ -263,6 +292,9 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			}
 
 			void run.eventQueue.finally( async () => {
+				// A child can exit after saving an input but before acknowledging it.
+				for ( const settle of run.pendingSteers.values() ) settle();
+				run.pendingSteers.clear();
 				// Opening the chat in any Studio app clears it. Written before
 				// `run.exited` so the refetch that event triggers sees it.
 				if ( ! run.interrupted ) {
@@ -290,6 +322,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 
 		child.on( 'exit', cleanup );
+		child.on( 'close', cleanup );
 
 		return { runId };
 	}
@@ -311,9 +344,6 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		}
 		run.interrupted = true;
 		run.interruptAttempts += 1;
-		if ( runsBySessionId.get( run.sessionId ) === run ) {
-			runsBySessionId.delete( run.sessionId );
-		}
 
 		// Second click escalates: the graceful path is in flight but evidently
 		// not landing fast enough, so skip the grace period.
@@ -350,5 +380,49 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		run.pendingQuestions = [];
 	}
 
-	return { startAgentRun, listActiveAgentRuns, interruptAgentRun, answerAgentRun };
+	function steerAgentRun(
+		runId: string,
+		id: string,
+		payload: StudioAiSessionInputPayload
+	): Promise< boolean > {
+		if ( typeof id !== 'string' || ! id || typeof payload?.prompt !== 'string' ) {
+			return Promise.reject( new Error( 'A message and input ID are required.' ) );
+		}
+		const run = runsById.get( runId );
+		if ( ! run || run.interrupted || ! run.child.connected ) return Promise.resolve( false );
+		const existing = run.steeringRequests.get( id );
+		if ( existing ) return existing;
+		const images = validateStudioChatImages( payload.images );
+		const input: StudioAiSessionInputPayload = {
+			prompt: payload.prompt,
+			displayMessage: payload.displayMessage,
+			images,
+			files: validateStudioChatFiles( payload.files ),
+			reply: validateReplyReference( payload.reply ),
+			visualAnnotations: validateStudioVisualAnnotations( payload.visualAnnotations, images ),
+		};
+		const request = new Promise< boolean >( ( resolve, reject ) => {
+			run.pendingSteers.set( id, ( delivered ) => {
+				if ( delivered === undefined )
+					reject( new Error( 'Steering delivery could not be confirmed.' ) );
+				else resolve( delivered );
+			} );
+			run.child.send( { type: 'steer', id, payload: input }, ( error ) => {
+				if ( error ) {
+					run.pendingSteers.delete( id );
+					reject( error );
+				}
+			} );
+		} );
+		run.steeringRequests.set( id, request );
+		void request.then(
+			( delivered ) => {
+				if ( ! delivered && run.steeringRequests.get( id ) === request )
+					run.steeringRequests.delete( id );
+			},
+			() => {}
+		);
+		return request;
+	}
+	return { steerAgentRun, startAgentRun, listActiveAgentRuns, interruptAgentRun, answerAgentRun };
 }

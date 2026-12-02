@@ -1,4 +1,3 @@
-import { __ } from '@wordpress/i18n';
 import type { SyncSite } from '@/data/core';
 
 export type ConnectSiteGroup = 'available' | 'needs-transfer' | 'needs-upgrade' | 'unavailable';
@@ -34,13 +33,4 @@ export function searchRemoteSites(
 			.filter( Boolean )
 			.some( ( value ) => value?.toLowerCase().includes( needle ) )
 	);
-}
-
-export function getRemoteSiteName( site: SyncSite ): string {
-	if ( site.name.trim() ) return site.name.trim();
-	try {
-		return new URL( site.url ).hostname;
-	} catch {
-		return __( 'WordPress site' );
-	}
 }

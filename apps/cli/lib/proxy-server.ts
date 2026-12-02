@@ -1,6 +1,7 @@
 import http from 'http';
 import https from 'https';
 import { stat } from 'node:fs/promises';
+import type { Socket } from 'node:net';
 import { createSecureContext } from 'node:tls';
 import { domainToASCII } from 'node:url';
 import { getConfigPath, readConfig } from '@studio/common/lib/config/store';
@@ -8,8 +9,15 @@ import httpProxy from 'http-proxy';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-let httpProxyServer: http.Server | null = null;
-let httpsProxyServer: https.Server | null = null;
+// Custom domains resolve to loopback through the hosts file, so the proxy answers only there:
+// on every interface, anyone on the network could reach the sites, which trust local callers.
+// macOS lets a user listen on ports below 1024 on every interface only, so there the proxy does
+// that and closes each connection that doesn't come from this computer.
+const LOOPBACK_HOSTS = [ '127.0.0.1', '::1' ];
+const LISTEN_ON_ALL_INTERFACES = process.platform === 'darwin';
+
+let httpProxyServers: http.Server[] = [];
+let httpsProxyServers: https.Server[] = [];
 let isHttpProxyRunning = false;
 let isHttpsProxyRunning = false;
 
@@ -68,6 +76,69 @@ function handleHealthCheck( res: http.ServerResponse ) {
 			timestamp: Date.now(),
 		} )
 	);
+}
+
+function listen( server: http.Server, port: number, host?: string ): Promise< void > {
+	return new Promise( ( resolve, reject ) => {
+		server.once( 'error', reject );
+		const onListening = () => {
+			server.off( 'error', reject );
+			resolve();
+		};
+		if ( host ) {
+			server.listen( port, host, onListening );
+		} else {
+			server.listen( port, onListening );
+		}
+	} );
+}
+
+function isLoopbackAddress( address: string | undefined ): boolean {
+	return (
+		address === '::1' || !! address?.startsWith( '127.' ) || !! address?.startsWith( '::ffff:127.' )
+	);
+}
+
+// Prepended so the socket closes before the server parses HTTP or starts a TLS handshake.
+function closeNonLocalConnections( server: http.Server ): void {
+	server.prependListener( 'connection', ( socket: Socket ) => {
+		if ( ! isLoopbackAddress( socket.remoteAddress ) ) {
+			socket.destroy();
+		}
+	} );
+}
+
+/**
+ * Listens on `port` for connections from this computer only, with servers from `createServer`.
+ * On loopback, IPv4 is required; IPv6 is skipped where the system has no `::1`.
+ */
+export async function listenLocalOnly< T extends http.Server >(
+	createServer: () => T,
+	port: number
+): Promise< T[] > {
+	const servers: T[] = [];
+	for ( const host of LISTEN_ON_ALL_INTERFACES ? [ undefined ] : LOOPBACK_HOSTS ) {
+		const server = createServer();
+		closeNonLocalConnections( server );
+		try {
+			await listen( server, port, host );
+			servers.push( server );
+		} catch ( error ) {
+			const err = error as NodeJS.ErrnoException;
+			if ( host === '::1' && ( err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT' ) ) {
+				console.warn( `[Proxy] IPv6 loopback unavailable, skipping ${ host }:${ port }` );
+				continue;
+			}
+			logProxyBindError( err, port );
+			await Promise.all( servers.map( closeServer ) );
+			throw err;
+		}
+	}
+	return servers;
+}
+
+function closeServer( server: http.Server ): Promise< void > {
+	return new Promise( ( resolve ) => server.close( () => resolve() ) );
 }
 
 /**
@@ -132,20 +203,12 @@ async function startHttpProxy(): Promise< void > {
 		return;
 	}
 
-	return new Promise< void >( ( resolve, reject ) => {
-		httpProxyServer = http.createServer( ( req, res ) => handleProxyRequest( req, res, false ) );
-
-		httpProxyServer
-			.listen( 80, () => {
-				console.log( '[Proxy] HTTP server started on port 80' );
-				isHttpProxyRunning = true;
-				resolve();
-			} )
-			.on( 'error', ( err ) => {
-				logProxyBindError( err, 80 );
-				reject( err );
-			} );
-	} );
+	httpProxyServers = await listenLocalOnly(
+		() => http.createServer( ( req, res ) => handleProxyRequest( req, res, false ) ),
+		80
+	);
+	isHttpProxyRunning = true;
+	console.log( '[Proxy] HTTP server started on port 80' );
 }
 
 /**
@@ -157,48 +220,39 @@ async function startHttpsProxy(): Promise< void > {
 		return;
 	}
 
-	return new Promise< void >( ( resolve, reject ) => {
-		const defaultOptions: https.ServerOptions = {
-			SNICallback: async ( servername, cb ) => {
-				try {
-					const site = await getSiteByHost( servername );
-					if ( ! site || ! site.customDomain || ! site.enableHttps ) {
-						console.error( `[Proxy] SNI: Invalid hostname: ${ servername }` );
-						cb( new Error( `Invalid hostname: ${ servername }` ) );
-						return;
-					}
-
-					const { cert, key } = await generateSiteCertificate( site.customDomain );
-
-					const ctx = createSecureContext( {
-						key,
-						cert,
-						minVersion: 'TLSv1.2',
-					} );
-
-					cb( null, ctx );
-				} catch ( error ) {
-					console.error( `[Proxy] SNI callback error for ${ servername }:`, error );
-					cb( error as Error );
+	const defaultOptions: https.ServerOptions = {
+		SNICallback: async ( servername, cb ) => {
+			try {
+				const site = await getSiteByHost( servername );
+				if ( ! site || ! site.customDomain || ! site.enableHttps ) {
+					console.error( `[Proxy] SNI: Invalid hostname: ${ servername }` );
+					cb( new Error( `Invalid hostname: ${ servername }` ) );
+					return;
 				}
-			},
-		};
 
-		httpsProxyServer = https.createServer( defaultOptions, ( req, res ) =>
-			handleProxyRequest( req, res, true )
-		);
+				const { cert, key } = await generateSiteCertificate( site.customDomain );
 
-		httpsProxyServer
-			.listen( 443, () => {
-				console.log( '[Proxy] HTTPS server started on port 443' );
-				isHttpsProxyRunning = true;
-				resolve();
-			} )
-			.on( 'error', ( err ) => {
-				logProxyBindError( err, 443 );
-				reject( err );
-			} );
-	} );
+				const ctx = createSecureContext( {
+					key,
+					cert,
+					minVersion: 'TLSv1.2',
+				} );
+
+				cb( null, ctx );
+			} catch ( error ) {
+				console.error( `[Proxy] SNI callback error for ${ servername }:`, error );
+				cb( error as Error );
+			}
+		},
+	};
+
+	httpsProxyServers = await listenLocalOnly(
+		() =>
+			https.createServer( defaultOptions, ( req, res ) => handleProxyRequest( req, res, true ) ),
+		443
+	);
+	isHttpsProxyRunning = true;
+	console.log( '[Proxy] HTTPS server started on port 443' );
 }
 
 /**
@@ -207,35 +261,11 @@ async function startHttpsProxy(): Promise< void > {
 async function stopProxyServers(): Promise< void > {
 	console.log( '[Proxy] Stopping proxy servers…' );
 
-	const promises: Promise< void >[] = [];
-
-	if ( httpProxyServer ) {
-		promises.push(
-			new Promise< void >( ( resolve ) => {
-				httpProxyServer!.close( () => {
-					httpProxyServer = null;
-					isHttpProxyRunning = false;
-					console.log( '[Proxy] HTTP server stopped' );
-					resolve();
-				} );
-			} )
-		);
-	}
-
-	if ( httpsProxyServer ) {
-		promises.push(
-			new Promise< void >( ( resolve ) => {
-				httpsProxyServer!.close( () => {
-					httpsProxyServer = null;
-					isHttpsProxyRunning = false;
-					console.log( '[Proxy] HTTPS server stopped' );
-					resolve();
-				} );
-			} )
-		);
-	}
-
-	await Promise.all( promises );
+	await Promise.all( [ ...httpProxyServers, ...httpsProxyServers ].map( closeServer ) );
+	httpProxyServers = [];
+	httpsProxyServers = [];
+	isHttpProxyRunning = false;
+	isHttpsProxyRunning = false;
 	console.log( '[Proxy] All servers stopped' );
 }
 

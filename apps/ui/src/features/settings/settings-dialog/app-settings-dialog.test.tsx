@@ -40,20 +40,6 @@ async function setup( {
 	nativeFolderPicker?: boolean;
 } = {} ) {
 	let connection = aiSettings( 'wpcom', signedIn ? [ 'wpcom', 'anthropic' ] : [ 'anthropic' ] );
-	let skills = [
-		{
-			id: 'studio-cli',
-			displayName: 'WordPress Studio CLI',
-			description: 'CLI workflows',
-			installed: false,
-		},
-		{
-			id: 'wordpress',
-			displayName: 'WordPress',
-			description: 'WordPress workflows',
-			installed: false,
-		},
-	];
 	const connector = createFakeConnector(
 		{
 			sites: [ makeSite( { id: 'one' } ) ],
@@ -77,17 +63,6 @@ async function setup( {
 			setAiProvider: async ( provider ) => {
 				connection = { ...connection, provider };
 				return connection;
-			},
-			getWordPressSkillsStatusAllSites: async () => skills,
-			installWordPressSkillToAllSites: async ( id ) => {
-				skills = skills.map( ( skill ) =>
-					skill.id === id ? { ...skill, installed: true } : skill
-				);
-			},
-			removeWordPressSkillFromAllSites: async ( id ) => {
-				skills = skills.map( ( skill ) =>
-					skill.id === id ? { ...skill, installed: false } : skill
-				);
 			},
 			getStudioAssistantQuota: async () => null,
 			getSnapshotUsage: async () => ( { siteCount: 2, siteLimit: 10 } ) as never,
@@ -179,6 +154,7 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
+		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
 		await setup( { preferences } );
@@ -188,10 +164,13 @@ describe( 'WordPress Studio settings', () => {
 	it( 'restores sidebar sorting without removing pins or saved chat order', async () => {
 		const sidebarPins = [ 'site:one' ];
 		const sidebarChatOrder = { one: [ 'chat-one', 'chat-two' ] };
+		const sidebarSections = [ { id: 'client', name: 'Client', siteIds: [ 'one' ] } ];
 		const { connector } = await setup( {
 			preferences: {
 				sidebarPinnedSort: 'manual',
 				sidebarSiteSort: 'status',
+				sidebarGroupOrder: [ 'recent', 'custom-client', 'sites', 'pinned' ],
+				sidebarSections,
 				sidebarChatSort: 'manual',
 				sidebarPins,
 				sidebarChatOrder,
@@ -202,6 +181,8 @@ describe( 'WordPress Studio settings', () => {
 			expect( connector.state.preferences ).toMatchObject( {
 				sidebarPinnedSort: 'type',
 				sidebarSiteSort: 'manual',
+				sidebarGroupOrder: [],
+				sidebarSections,
 				sidebarChatSort: 'updated',
 				sidebarPins,
 				sidebarChatOrder,
@@ -226,7 +207,7 @@ describe( 'WordPress Studio settings', () => {
 			expect( screen.getByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled()
 		);
 		expect( connector.setUserPreferences ).toHaveBeenCalledExactlyOnceWith(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS },
+			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
 			undefined
 		);
 		expect( screen.getByRole( 'switch', { name: 'Hide admin bar' } ) ).not.toBeChecked();
@@ -976,7 +957,21 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.setAiProvider ).toHaveBeenCalledOnce();
 	} );
 
-	it( 'shows empty defaults and selects the only connected host over a stale choice', async () => {
+	it( 'lists SSH as a beta with nothing to connect, and offers it as the default hosting provider', async () => {
+		const { connector } = await setup( { section: 'providers' } );
+		const ssh = await findProviderRow( 'ssh-provider' );
+		expect( within( ssh ).getByText( 'Beta' ) ).toBeInTheDocument();
+		expect( within( ssh ).queryByRole( 'button', { name: /connect/i } ) ).not.toBeInTheDocument();
+		await choose( 'Default hosting provider', 'SSH' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ defaultHostingProvider: 'ssh' },
+				undefined
+			)
+		);
+	} );
+
+	it( 'shows empty defaults and selects the connected host that creates sites over a stale choice', async () => {
 		const { connector } = await setup( {
 			section: 'providers',
 			signedIn: false,
@@ -985,12 +980,13 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		} );
 		const ai = screen.getByRole( 'combobox', { name: 'Default AI provider' } );
 		const hosting = screen.getByRole( 'combobox', { name: 'Default hosting provider' } );
+		// SSH needs no account, but only connects sites the user already has: it isn't implied.
 		await waitFor( () => {
 			expect( ai ).toHaveTextContent( 'No providers' );
-			expect( hosting ).toHaveTextContent( 'No providers' );
+			expect( hosting ).toHaveTextContent( 'Choose a provider' );
 		} );
 		expect( ai ).toBeDisabled();
-		expect( hosting ).toBeDisabled();
+		expect( hosting ).toBeEnabled();
 		expect( ai ).toHaveAccessibleDescription( 'For working on sites.' );
 		expect( hosting ).toHaveAccessibleDescription( 'For publishing sites.' );
 
@@ -1070,6 +1066,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			} )
 		);
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'ChatGPT plan' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } ) );
 		await waitFor( () =>
 			expect( connector.connectProvider ).toHaveBeenCalledWith( 'openai', 'chatgpt', {
 				state: 'state-1',
@@ -1078,7 +1075,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://auth.example.test/sign-in' );
 	} );
 
-	it( 'connects with an API key while a ChatGPT sign-in waits on the browser', async () => {
+	it( 'returns to Providers to connect with an API key after cancelling ChatGPT sign-in', async () => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockImplementation( async ( _provider, method ) =>
 			method === 'chatgpt' ? new Promise( () => {} ) : aiSettings( 'wpcom', [ 'openai' ] )
@@ -1091,7 +1088,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			);
 		await connect();
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'ChatGPT plan' } ) );
-		await screen.findByText( 'Finish signing in to OpenAI in your browser.' );
+		await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } );
+		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
 		await connect();
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) );
 		fireEvent.change( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ), {
@@ -1116,6 +1116,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					studioLogs: false,
 					loopbackSignIn: false,
 					localMachine: false,
+					globalSkills: true,
+					skillEditing: true,
 				},
 			},
 		} );
@@ -1131,8 +1133,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		// GitHub Copilot only signs in on its site, so the web offers nothing for it at all.
 		expect( row( 'github-copilot-provider' ) ).toBeNull();
 		expect( row( 'spacefast-provider' ) ).toBeNull();
-		// Nor can a page reach a model server on the user's computer.
+		// Nor can a page reach a model server on the user's computer, or use its SSH setup.
 		expect( row( 'local-llm-provider' ) ).toBeNull();
+		expect( row( 'ssh-provider' ) ).toBeNull();
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
 		expect( screen.queryByRole( 'tab', { name: 'Local LLM' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Clear search' } ) );
@@ -1194,7 +1197,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			if ( connected ) {
 				current.accounts[ 'local-llm' ] = {
 					connected: true,
-					...getProvider( 'local-llm' ).account.describe( {
+					...getProvider( 'local-llm' ).account!.describe( {
 						method: 'server',
 						baseUrl: 'http://localhost:11434/v1',
 						models: [ { name: 'qwen3:0.6b', images: false } ],
@@ -1251,13 +1254,16 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				name: 'Manage',
 			} )
 		);
-		expect( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) ).toBeChecked();
+		expect(
+			await screen.findByRole( 'menuitemradio', { name: 'Claude subscription' } )
+		).toBeChecked();
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Claude subscription' } ) );
 		expect( await screen.findByText( 'claude setup-token' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();
-		fireEvent.change(
+		// A token that wrapped in the terminal comes with a line break and the indent.
+		fireEvent.paste(
 			await screen.findByLabelText( 'Claude subscription token', { selector: 'input' } ),
-			{ target: { value: 'sk-ant-oat01-token' } }
+			{ clipboardData: { getData: () => ' sk-ant-oat01-to\n  ken \n' } }
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 

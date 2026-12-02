@@ -133,6 +133,7 @@ Unreleased
 * Outline chat question cards and emphasize composer skills #6301
 * Select and draw on the Design System board #6281
 * Use focused dialogs for provider sign-in #6274
+* Report a command that fails on the server over SSH with its own error #6355
 * @rtio made their first contribution in https://github.com/Automattic/studio/pull/6107
 **Full Changelog**: https://github.com/Automattic/studio/compare/v2.4.0...v2.5.0
 

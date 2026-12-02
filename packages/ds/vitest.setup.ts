@@ -24,9 +24,10 @@ if ( typeof window !== 'undefined' && ! window.matchMedia ) {
 	} );
 }
 
-// Base UI checks for animations before it measures a scroll area.
-if ( typeof Element !== 'undefined' ) {
-	Element.prototype.getAnimations ??= () => [];
+// Scroll areas query animations in jsdom, but popups should still finish transitions synchronously.
+if ( typeof Element !== 'undefined' && ! Element.prototype.getAnimations ) {
+	Element.prototype.getAnimations = () => [];
+	Object.assign( globalThis, { BASE_UI_ANIMATIONS_DISABLED: true } );
 }
 
 // Observers jsdom lacks, which scroll fades and popups use.

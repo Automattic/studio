@@ -16,6 +16,7 @@ import {
 } from '@/data/queries/use-remote-sites';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSnapshotName } from '@/data/snapshot-name';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { getSyncActivity, getSyncActivityRunId, useSiteSyncActivity } from '@/data/sync-activity';
@@ -98,7 +99,7 @@ export function usePublishTargets(
 			)
 			.map( ( remote ) => ( {
 				key: remotePublishTargetKey( provider, remote.id ),
-				label: remote.name?.trim() || new URL( remote.url ).hostname,
+				label: getRemoteSiteName( remote ),
 				provider,
 				remote,
 			} ) );

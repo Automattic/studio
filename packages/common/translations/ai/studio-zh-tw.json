@@ -113,9 +113,6 @@
 	"All sites": [
 		"所有網站"
 	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"登入時，請允許 WordPress Studio 使用你的 ChatGPT 方案。"
-	],
 	"Annotation tools": [
 		"註解工具"
 	],
@@ -124,12 +121,6 @@
 	],
 	"Anthropic API key": [
 		"Anthropic API 金鑰"
-	],
-	"Anthropic rejected this API key. Check the key and try again.": [
-		"Anthropic 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
-	],
-	"Anthropic rejected this token. Run claude setup-token again.": [
-		"Anthropic 拒絕了此權杖。請重新執行 claude setup-token。"
 	],
 	"Anthropic’s AI coding agent.": [
 		"Anthropic 的 AI 程式設計代理程式。"
@@ -215,26 +206,8 @@
 	"Changes published": [
 		"變更已發佈"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"變更已推送，但無法啟用網站。請檢查你的方案和權限，然後再次發佈以重新嘗試啟用。"
-	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"變更已推送，但無法啟用網站。請再次發佈以重新嘗試啟用。"
-	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"變更已推送，但無法啟用網站。請驗證你的電子郵件，然後再次發佈以重新嘗試啟用。"
-	],
 	"ChatGPT plan": [
 		"ChatGPT 方案"
-	],
-	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"目前無法使用 ChatGPT 方案用量，請稍後再試。"
-	],
-	"ChatGPT sent back an incomplete sign-in.": [
-		"ChatGPT 傳回的登入資訊不完整。"
-	],
-	"ChatGPT sign-in could not be completed. Try again.": [
-		"無法完成 ChatGPT 登入，請再試一次。"
 	],
 	"Check again": [
 		"再次檢查"
@@ -281,9 +254,6 @@
 	"Clear reply": [
 		"清除回覆"
 	],
-	"Click anything on the page to leave a note": [
-		"按一下頁面上的任何內容即可留下註解"
-	],
 	"Close all tabs": [
 		"關閉所有分頁"
 	],
@@ -319,9 +289,6 @@
 	],
 	"Continue to %s": [
 		"繼續前往 %s"
-	],
-	"Continue with GitHub": [
-		"使用 GitHub 繼續"
 	],
 	"Copy links": [
 		"複製連結"
@@ -388,15 +355,6 @@
 	],
 	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
 		"在 [Google AI Studio](https://aistudio.google.com/apikey) 中建立金鑰，然後貼到下方。"
-	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"在 [Meta Model API 控制台](https://dev.meta.ai)的 API keys 分頁中建立金鑰，然後貼到下方。"
-	],
-	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
-		"在 [Claude Console](https://platform.claude.com/settings/keys) 中建立金鑰，然後貼到下方。"
-	],
-	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
-		"在 [OpenAI Platform](https://platform.openai.com/api-keys) 中建立金鑰，然後貼到下方。"
 	],
 	"Create a new WordPress": [
 		"建立新的 WordPress"
@@ -494,9 +452,6 @@
 	"Enter a port number.": [
 		"輸入連接埠號。"
 	],
-	"Enter a token from claude setup-token, not an API key.": [
-		"請輸入 claude setup-token 產生的權杖，而非 API 金鑰。"
-	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"輸入執行 PHP 的指令，例如 php 或 /opt/plesk/php/8.3/bin/php。"
 	],
@@ -551,9 +506,6 @@
 	"Failed to find existing preview site in config": [
 		"在設定中找不到現有的預覽網站"
 	],
-	"Failed to load your Spacefast Spaces": [
-		"無法載入你的 Spacefast 空間"
-	],
 	"Failed to load your Spacefast teams": [
 		"無法載入你的 Spacefast 團隊"
 	],
@@ -599,14 +551,8 @@
 	"Giant Steps": [
 		"Giant Steps"
 	],
-	"GitHub sign-in was declined.": [
-		"GitHub 登入遭拒。"
-	],
 	"Give the skill a name with letters or numbers.": [
 		"請為技能提供包含字母或數字的名稱。"
-	],
-	"Google rejected this API key. Check the key and try again.": [
-		"Google 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -659,9 +605,6 @@
 	"Inspect design": [
 		"檢查設計"
 	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"如果你還沒有 [Claude Code](https://code.claude.com/docs/en/setup)，請先安裝。"
-	],
 	"Install plugin": [
 		"安裝外掛程式"
 	],
@@ -688,9 +631,6 @@
 	],
 	"Leave empty for 22.": [
 		"留空則預設為 22。"
-	],
-	"Liberate": [
-		"遷移網站"
 	],
 	"Linked from ~/.agents/skills": [
 		"連結自 ~/.agents/skills"
@@ -767,20 +707,11 @@
 	"Manage themes": [
 		"管理佈景主題"
 	],
-	"Manage usage": [
-		"管理用量"
-	],
 	"Manage users": [
 		"管理使用者"
 	],
 	"Meta API key": [
 		"Meta API 金鑰"
-	],
-	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
-		"Meta 正在限制你的 API 金鑰的要求。請稍後再試，或在 dev.meta.ai 查看你的限制。"
-	],
-	"Meta rejected this API key. Check the key and try again.": [
-		"Meta 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
 	],
 	"Mood Indigo": [
 		"Mood Indigo"
@@ -857,9 +788,6 @@
 	"OpenAI API key": [
 		"OpenAI API 金鑰"
 	],
-	"OpenAI rejected this API key. Check the key and try again.": [
-		"OpenAI 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
-	],
 	"OpenAI’s coding agent in the ChatGPT app.": [
 		"ChatGPT 應用程式中的 OpenAI 程式設計代理程式。"
 	],
@@ -883,9 +811,6 @@
 	],
 	"Parent folder": [
 		"上層資料夾"
-	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"貼上它輸出的權杖。用量會計入你的 Claude 方案。"
 	],
 	"Performance audit": [
 		"效能稽核"
@@ -937,12 +862,6 @@
 	],
 	"Project tools": [
 		"專案工具"
-	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"將你網站的靜態副本發佈至 Spacefast 空間。表單、留言和其他需要 WordPress 執行的功能，在副本中將無法運作。"
-	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"將你網站的靜態副本發佈至 Spacefast 空間。"
 	],
 	"Publish again?": [
 		"要再次發佈嗎？"
@@ -1034,9 +953,6 @@
 	"Report an issue on GitHub": [
 		"在 GitHub 上回報問題"
 	],
-	"Request a feature or report a bug.": [
-		"提出功能要求或回報錯誤。"
-	],
 	"Requires internet connection.": [
 		"需要網際網路連線。"
 	],
@@ -1061,9 +977,6 @@
 	"Run WordPress code": [
 		"執行 WordPress 程式碼"
 	],
-	"Run this in a terminal, then sign in with your Claude account:": [
-		"在終端機中執行此指令，然後使用你的 Claude 帳號登入："
-	],
 	"SEO audit": [
 		"SEO 稽核"
 	],
@@ -1072,9 +985,6 @@
 	],
 	"Saturation and brightness": [
 		"飽和度和亮度"
-	],
-	"Save annotation (Enter)": [
-		"儲存註解（Enter）"
 	],
 	"Saved in the folder of %s. It works on this site only.": [
 		"儲存在「%s」的資料夾中，僅適用於此網站。"
@@ -1124,17 +1034,11 @@
 	"Sign in to create a preview link.": [
 		"登入以建立預覽連結。"
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"使用 ChatGPT 登入，或使用 OpenAI API 金鑰。"
-	],
 	"Sign in with Grok": [
 		"使用 Grok 登入"
 	],
 	"Sign in with OpenRouter": [
 		"使用 OpenRouter 登入"
-	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"請使用具有 Copilot 存取權的 GitHub 帳號登入。"
 	],
 	"Sign in with an eligible Grok account or use an xAI API key.": [
 		"使用符合資格的 Grok 帳號登入，或使用 xAI API 金鑰。"
@@ -1187,20 +1091,8 @@
 	"Source is a temporary preview site.": [
 		"來源是暫時的預覽網站。"
 	],
-	"Spacefast sign-in was declined.": [
-		"Spacefast 登入遭拒。"
-	],
 	"Start building with free AI credits.": [
 		"使用免費 AI 點數開始建置。"
-	],
-	"Start signing in to Spacefast again.": [
-		"請重新開始登入 Spacefast。"
-	],
-	"Start signing in with ChatGPT again.": [
-		"請重新開始使用 ChatGPT 登入。"
-	],
-	"Start signing in with GitHub again.": [
-		"請重新開始使用 GitHub 登入。"
 	],
 	"Start this site.": [
 		"啟動此網站。"
@@ -1250,26 +1142,17 @@
 	"Take Five": [
 		"Take Five"
 	],
-	"Taxonomist": [
-		"分類整理"
-	],
 	"Teach agents a task to do the same way each time.": [
 		"教導代理程式每次以相同方式執行特定任務。"
 	],
 	"Team": [
 		"團隊"
 	],
-	"The GitHub sign-in expired. Try again.": [
-		"GitHub 登入已過期，請再試一次。"
-	],
 	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
 		"%1$s 的 SSH 主機金鑰已變更。若伺服器曾重新設定，請先使用 `ssh-keygen -R '%1$s'` 移除舊金鑰，然後重新連結網站。"
 	],
 	"The SSH user and server.": [
 		"SSH 使用者與伺服器。"
-	],
-	"The Spacefast sign-in expired. Try again.": [
-		"Spacefast 登入已過期，請再試一次。"
 	],
 	"The command on the server failed.": [
 		"伺服器上的指令執行失敗。"
@@ -1307,26 +1190,17 @@
 	"Thinking: %s": [
 		"思考：%s"
 	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"此 GitHub 帳號沒有 Copilot 方案。請在 github.com/features/copilot 選擇方案。"
-	],
 	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
 		"這台電腦尚未認識 %s 的 SSH 主機金鑰。請重新連結該網站。"
 	],
 	"This destination cannot create a site from this panel yet.": [
 		"此目的地尚無法從此面板建立網站。"
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"這是 Anthropic 金鑰，請改為新增至 Anthropic。"
-	],
 	"This removes the skill’s folder and all its files. You can’t undo this.": [
 		"這會移除技能資料夾及其所有檔案。此動作無法復原。"
 	],
 	"This sign-in is no longer active.": [
 		"此登入已失效。"
-	],
-	"Token is required": [
-		"必須提供權杖"
 	],
 	"Try downloading the update again.": [
 		"請嘗試重新下載更新。"
@@ -1373,47 +1247,17 @@
 	"Update user": [
 		"更新使用者"
 	],
-	"Usage is billed through your Anthropic account.": [
-		"用量將透過你的 Anthropic 帳號計費。"
-	],
-	"Usage is billed through your Google AI Studio project.": [
-		"用量將透過你的 Google AI Studio 專案計費。"
-	],
-	"Usage is billed through your Meta Model API account.": [
-		"用量將透過你的 Meta Model API 帳號計費。"
-	],
-	"Usage is billed through your OpenAI account.": [
-		"用量將透過你的 OpenAI 帳號計費。"
-	],
-	"Use Gemini with a Gemini API key.": [
-		"透過 Gemini API 金鑰使用 Gemini。"
-	],
-	"Use Muse models with your Meta API key.": [
-		"透過你的 Meta API 金鑰使用 Muse 模型。"
-	],
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"使用 Anthropic API 金鑰或 Claude 訂閱權杖。"
 	],
 	"Use letters, numbers, dots, dashes and underscores.": [
 		"請使用字母、數字、點號、連字號和底線。"
 	],
-	"Using ChatGPT plan": [
-		"正在使用 ChatGPT 方案"
-	],
-	"Using Claude plan": [
-		"正在使用 Claude 方案"
-	],
-	"Using Copilot plan": [
-		"正在使用 Copilot 方案"
-	],
 	"Validate blocks": [
 		"驗證區塊"
 	],
 	"Visibility settings are only available for WordPress.com sites.": [
 		"可見度設定僅適用於 WordPress.com 網站。"
-	],
-	"Visual Annotations": [
-		"視覺化註解"
 	],
 	"Waiting for another update to the live site to finish…": [
 		"正在等待已上線網站的另一項更新完成…"
@@ -1481,26 +1325,8 @@
 	"You can close this tab and return to WordPress Studio.": [
 		"你可以關閉此分頁並返回 WordPress Studio。"
 	],
-	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
-		"你已達到 ChatGPT 方案的用量上限。請在 chatgpt.com/settings/usage 管理用量。"
-	],
-	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
-		"你已達到 Copilot 方案的用量上限。請在 github.com/settings/copilot 管理用量。"
-	],
-	"Your ChatGPT plan can’t be used in WordPress Studio.": [
-		"你的 ChatGPT 方案無法在 WordPress Studio 中使用。"
-	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"你的 ChatGPT 登入已失效。請在「設定」中重新連結 ChatGPT。"
-	],
-	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
-		"你的 Copilot 方案不包含此模型。請選擇其他模型，或在 github.com/settings/copilot 開啟此模型。"
-	],
 	"Your SSH config already has a host named %s.": [
 		"你的 SSH 設定中已有名為 %s 的主機。"
-	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"你的 Spacefast 登入已失效，請重新連結 Spacefast。"
 	],
 	"Your plan has ended.": [
 		"你的方案已結束。"

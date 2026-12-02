@@ -2,13 +2,14 @@
 
 Install the WordPress Studio plugin in Codex, in the ChatGPT app or the Codex CLI, and Codex can create, run, and change your local WordPress sites.
 
-The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Codex. It carries its own WordPress Studio CLI, so you don’t need anything else. In the ChatGPT app, the plugin also adds a **WordPress** tab to the sidebar and shows design options you can click.
+The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Codex. It carries its own WordPress Studio CLI. In the ChatGPT app, the plugin also adds a **WordPress** tab to the sidebar and shows design options you can click.
 
 **Applies to:** Codex in the ChatGPT desktop app or in the Codex CLI, on a ChatGPT plan that includes Codex. The steps match WordPress Studio 2.5.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
 - The ChatGPT desktop app or the Codex CLI, signed in.
+- For a standalone Codex CLI install, Node.js 22 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js; a plugin installed from the WordPress Studio app uses that app’s Node.js instead.
 
 ## Install the plugin from WordPress Studio
 
@@ -67,7 +68,7 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 
 Replace Coffee Shop with the name of one of your sites. Pulling a site and creating a preview need a WordPress.com login.
 
-When you start a new site, Codex shows rendered design options for its look and layout, and you click the one you want. Codex makes site images with its own image tool, on your ChatGPT plan, rather than through WordPress Studio.
+In the ChatGPT app, when you start a new site, Codex shows rendered design options for its look and layout, and you click the one you want. Codex in the ChatGPT app makes site images with its own image tool, on your ChatGPT plan, rather than through WordPress Studio.
 
 ## Troubleshooting
 
@@ -78,6 +79,10 @@ WordPress Studio didn’t find Codex. On a Mac, it looks for the Codex inside th
 ### Why doesn’t Codex see WordPress Studio after I install the plugin?
 
 Codex loads plugins when it starts. Restart the ChatGPT app, or start a new Codex CLI session.
+
+### Why does the WordPress Studio server fail to start in the Codex CLI?
+
+The standalone Codex CLI doesn’t supply Node.js. Run `node --version` and check that it is version 22 or later, or make sure `studio --help` works in your terminal. Install Node.js or the [WordPress Studio CLI](https://wordpress.studio/docs/cli/#installation), then start a new Codex CLI session. You can also install the plugin from the WordPress Studio app to use the app’s own Node.js and CLI.
 
 ### Why doesn’t the WordPress tab appear in the ChatGPT app?
 

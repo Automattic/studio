@@ -103,7 +103,7 @@ Replace Coffee Shop with the name of one of your sites.
 
 ### Why doesn’t my agent start the WordPress Studio server?
 
-The agent can’t find the `studio` command. Apps started from the Dock, the Start menu, or a desktop launcher often don’t get the `PATH` your terminal has. Run `which studio` on macOS or Linux, or `where studio` on Windows, and put that full path in `command` instead of `studio`. Then restart the agent.
+The agent can’t find the `studio` command. Apps started from the Dock, the Start menu, or a desktop launcher often don’t get the `PATH` your terminal has. Run `which studio` on macOS or Linux, or `where.exe studio` in PowerShell or Command Prompt on Windows, and put that full path in `command` instead of `studio`. In JSON, escape each Windows backslash as `\\`. Then restart the agent.
 
 ### Why does studio mcp print instructions instead of starting a server?
 

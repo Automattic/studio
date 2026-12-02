@@ -87,7 +87,7 @@ A plugin installed from the terminal runs with the Node.js on your `PATH`, which
 
 ### Why doesn’t the server in my mcp.json start?
 
-An MCP server entry that runs `studio` needs the WordPress Studio CLI on the `PATH` Cursor starts with. Install the CLI, then restart Cursor. If Cursor still doesn’t find it, put the full path of `studio` in `command`. Run `which studio` on macOS or Linux, or `where studio` on Windows, to get it.
+An MCP server entry that runs `studio` needs the WordPress Studio CLI on the `PATH` Cursor starts with. Install the CLI, then restart Cursor. If Cursor still doesn’t find it, put the full path of `studio` in `command`. Run `which studio` on macOS or Linux, or `where.exe studio` in PowerShell or Command Prompt on Windows, to get it.
 
 ## Related
 

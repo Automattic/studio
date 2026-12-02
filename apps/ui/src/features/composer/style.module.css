@@ -1,8 +1,28 @@
 .root {
 	--composer-input-inset: var( --space-3_5 );
+	--composer-tray-surface: var( --muted );
 
 	display: flex;
 	flex-direction: column;
+}
+
+/* Continue the tray behind the composer's rounded top corners. */
+.root[data-tray-open] {
+	background: linear-gradient(
+		var( --composer-tray-surface ) var( --radius-composer ),
+		transparent var( --radius-composer )
+	);
+}
+
+.traySurface {
+	--surface: var( --composer-tray-surface );
+	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
+	background-color: var( --surface );
+}
+
+.commandTray {
+	composes: traySurface;
+	box-shadow: none;
 }
 
 .shell {

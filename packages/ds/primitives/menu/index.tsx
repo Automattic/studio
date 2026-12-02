@@ -62,6 +62,7 @@ type ContextPopupProps = Omit<
 };
 
 type PopupProps = ContextPopupProps & {
+	container?: ComponentPropsWithoutRef< typeof BaseMenu.Portal >[ 'container' ];
 	/** Side relative to the trigger. Defaults to `top` (opens upward). */
 	side?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'side' ];
 	anchor?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'anchor' ];
@@ -78,6 +79,7 @@ type PopupProps = ContextPopupProps & {
  */
 export function Popup( {
 	children,
+	container,
 	side = 'top',
 	anchor,
 	align = 'start',
@@ -89,7 +91,7 @@ export function Popup( {
 }: PopupProps ) {
 	const collisionPadding = useContext( CollisionPaddingContext );
 	return (
-		<BaseMenu.Portal>
+		<BaseMenu.Portal container={ container }>
 			<BaseMenu.Positioner
 				collisionPadding={ collisionPadding }
 				side={ side }

@@ -294,6 +294,36 @@ describe( 'Chat composer', () => {
 		}
 	);
 
+	it( 'restores the notice and queue after switching between composer trays', async () => {
+		const { user } = await setup( {
+			notice: { message: 'Connect a provider to continue.' },
+			queue: <section aria-label="Queued messages">Update the heading</section>,
+		} );
+		const notice = screen.getByRole( 'alert' );
+		const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
+		const model = await modelButton();
+
+		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await waitFor( () =>
+			expect( screen.getByRole( 'listbox', { name: 'Commands' } ) ).toHaveFocus()
+		);
+		expect( notice ).not.toBeVisible();
+		expect( queue ).not.toBeVisible();
+
+		await user.click( model );
+		await waitFor( () =>
+			expect( screen.getByRole( 'listbox', { name: 'Choose a model' } ) ).toHaveFocus()
+		);
+		expect( screen.queryByRole( 'listbox', { name: 'Commands' } ) ).not.toBeInTheDocument();
+		expect( notice ).not.toBeVisible();
+		expect( queue ).not.toBeVisible();
+
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( model ).toHaveFocus() );
+		expect( notice ).toBeVisible();
+		expect( queue ).toBeVisible();
+	} );
+
 	it( 'opens provider settings from the add menu without changing or sending the draft', async () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );

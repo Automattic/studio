@@ -105,6 +105,16 @@ describe( 'isInstalled', () => {
 			mockPaths = [ '/Applications/PhpStorm.app' ];
 			expect( isInstalled( 'phpstorm' ) ).toBe( true );
 		} );
+
+		it( 'detects cmux installed', () => {
+			mockPaths = [ '/Applications/cmux.app' ];
+			expect( isInstalled( 'cmux' ) ).toBe( true );
+		} );
+
+		it( 'returns false when cmux is not installed', () => {
+			mockPaths = [];
+			expect( isInstalled( 'cmux' ) ).toBe( false );
+		} );
 	} );
 
 	describe( 'on Windows (win32)', () => {

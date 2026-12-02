@@ -1366,6 +1366,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 		const bundleIds = {
 			warp: 'dev.warp.Warp-Stable',
 			ghostty: 'com.mitchellh.ghostty',
+			cmux: 'com.cmuxterm.app',
 			iterm: 'com.googlecode.iterm2',
 			terminal: 'com.apple.Terminal',
 		};

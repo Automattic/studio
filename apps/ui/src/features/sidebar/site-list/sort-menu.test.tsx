@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createFakeConnector, makeSite, makeSession } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, makeSession, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
 beforeEach( () => localStorage.clear() );
@@ -121,3 +121,34 @@ it.each( [
 		await waitFor( () => expect( trigger ).toHaveFocus() );
 	}
 );
+
+it( 'sorts only the chats of live sites, which keep alphabetical order', async () => {
+	const connector = createFakeConnector(
+		{
+			sites,
+			user: TEST_USER,
+			preferences: { sidebarMode: 'live', sidebarSiteSort: 'status' },
+		},
+		{
+			listAccountSites: async () =>
+				[
+					{ id: 2, name: 'Zeta', url: 'https://zeta.example', syncSupport: 'syncable' },
+					{ id: 1, name: 'Eta', url: 'https://eta.example', syncSupport: 'syncable' },
+				] as never,
+		}
+	);
+	renderApp( { connector, path: '/sites/a' } );
+	const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	await group.findByRole( 'button', { name: 'Zeta' } );
+	expect(
+		group
+			.getAllByRole( 'button' )
+			.map( ( button ) => button.textContent )
+			.filter( ( label ) => label === 'Eta' || label === 'Zeta' )
+	).toEqual( [ 'Eta', 'Zeta' ] );
+	fireEvent.click( group.getByRole( 'button', { name: 'Sort chats by' } ) );
+	expect(
+		( await screen.findAllByRole( 'menuitemradio' ) ).map( ( item ) => item.textContent )
+	).toEqual( [ 'Last updated', 'Manual order' ] );
+	expect( screen.queryByRole( 'menuitem', { name: 'Sort sites by' } ) ).not.toBeInTheDocument();
+} );

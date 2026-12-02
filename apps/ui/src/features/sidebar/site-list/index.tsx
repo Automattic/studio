@@ -174,7 +174,8 @@ export function SiteList( {
 			pins: sections ? pins : [],
 			chatOrder,
 			pinnedSort,
-			siteSort,
+			// Live sites stay in alphabetical order: none of them stops.
+			siteSort: live ? 'manual' : siteSort,
 			chatSort,
 		}
 	);
@@ -447,7 +448,12 @@ export function SiteList( {
 							onClick={ collapseAll }
 						/>
 					) : null }
-					<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
+					<SitesSortMenu
+						siteSort={ siteSort }
+						chatSort={ chatSort }
+						save={ save }
+						sortSites={ ! live }
+					/>
 					{ live ? null : (
 						<IconButton
 							variant="muted-ghost"

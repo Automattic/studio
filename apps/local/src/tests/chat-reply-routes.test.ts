@@ -25,6 +25,22 @@ it( 'rejects malformed reply references before starting a run', async () => {
 		} );
 		expect( response.status ).toBe( 400 );
 		expect( await response.json() ).toMatchObject( { error: 'Invalid reply reference.' } );
+		const version = await fetch( `${ server.url }/api/version` ).then( ( result ) =>
+			result.json()
+		);
+		expect( version ).toMatchObject( { capabilities: { agentSteering: true } } );
+		const malformedSteer = await fetch( `${ server.url }/api/runs/missing/steer`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { payload: { prompt: 'Shorter' } } ),
+		} );
+		expect( malformedSteer.status ).toBe( 400 );
+		const lateSteer = await fetch( `${ server.url }/api/runs/missing/steer`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { id: 'correction', payload: { prompt: 'Shorter' } } ),
+		} );
+		expect( await lateSteer.json() ).toBe( false );
 	} finally {
 		await server.close();
 		if ( previous === undefined ) delete process.env.DEV_CONFIG_DIR;

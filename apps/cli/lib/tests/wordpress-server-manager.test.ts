@@ -315,7 +315,6 @@ describe( 'WordPress Server Manager', () => {
 
 			const [ , props ] = vi.mocked( recordTracksEvent ).mock.calls[ 0 ];
 			expect( props ).toEqual( {
-				channel: 'studio-cli',
 				command: 'start',
 				success: false,
 				cpu_count: expect.any( Number ),

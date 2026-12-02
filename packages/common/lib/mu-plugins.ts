@@ -10,7 +10,11 @@ import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'fs/prom
 import path from 'path';
 import { syncMuPluginSettings } from './mu-plugin-settings.ts';
 import { PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
-import { getMuPluginsPath, getMuPluginSettingsPath } from './well-known-paths.ts';
+import {
+	getAdminApiSecretPath,
+	getMuPluginsPath,
+	getMuPluginSettingsPath,
+} from './well-known-paths.ts';
 
 export interface MuPlugin {
 	filename: string;
@@ -408,6 +412,23 @@ STUDIO_PREVIEW_SHORTCUTS;
 			status_header( 403 );
 			header( 'Content-Type: application/json' );
 			echo json_encode( [ 'error' => 'Only available from this computer' ] );
+			exit;
+		}
+
+		// The user's browser is local too, so any page they open could post here.
+		// Only Studio knows the secret, and a cross-site form can't send a header.
+		$studio_admin_api_secret = trim( (string) @file_get_contents( '${ escapePhpSingleQuotedString(
+			getAdminApiSecretPath()
+		) }' ) );
+		$studio_admin_api_given = $_SERVER['HTTP_X_STUDIO_ADMIN_SECRET'] ?? '';
+		if (
+			'' === $studio_admin_api_secret ||
+			! is_string( $studio_admin_api_given ) ||
+			! hash_equals( $studio_admin_api_secret, $studio_admin_api_given )
+		) {
+			status_header( 403 );
+			header( 'Content-Type: application/json' );
+			echo json_encode( [ 'error' => 'Missing or wrong admin API secret' ] );
 			exit;
 		}
 

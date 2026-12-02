@@ -1,30 +1,50 @@
-import { IconButton } from '@studio/ds';
+import { IconButton, Tooltip, TooltipShortcutContent, TooltipTrigger } from '@studio/ds';
 import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { displayShortcut } from '@wordpress/keycodes';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
 
 export function SendButton( {
 	label,
+	tooltipLabel = label,
 	canSend,
+	steeringAvailable = false,
 	feedback,
 	onSend,
 }: {
 	label: string;
+	tooltipLabel?: string;
 	canSend: boolean;
+	steeringAvailable?: boolean;
 	feedback: SubmitFeedback;
 	onSend: () => void;
 } ) {
 	return (
-		<IconButton
-			variant={ feedback ? 'destructive' : 'accent' }
-			shape="round"
-			onClick={ onSend }
-			disabled={ ! canSend }
-			label={ label }
-			shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
-			icon={ <ArrowUpIcon /> }
-		/>
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<IconButton
+						variant={ feedback ? 'destructive' : 'accent' }
+						shape="round"
+						onClick={ onSend }
+						disabled={ ! canSend }
+						label={ label }
+						shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
+						icon={ <ArrowUpIcon /> }
+						tooltip={ false }
+					/>
+				}
+			/>
+			<TooltipShortcutContent
+				shortcuts={ [
+					{ label: tooltipLabel, shortcut: '↵' },
+					...( steeringAvailable
+						? [ { label: __( 'Steer' ), shortcut: displayShortcut.primary( '↵' ) } ]
+						: [] ),
+				] }
+			/>
+		</Tooltip>
 	);
 }
 
@@ -54,13 +74,15 @@ export function StartButton( {
 export function StopButton( {
 	isInterrupting,
 	onStop,
+	variant = 'accent',
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
+	variant?: 'accent' | 'ghost';
 } ) {
 	return (
 		<IconButton
-			variant="accent"
+			variant={ variant }
 			shape="round"
 			className={ styles.stopButton }
 			onClick={ onStop }

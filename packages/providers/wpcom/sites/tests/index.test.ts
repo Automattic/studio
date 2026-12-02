@@ -5,6 +5,7 @@ import {
 	fetchLatestRewindId,
 	initiateBackup,
 	initiateImport,
+	lacksJetpackBackup,
 	launchSite,
 	pollImportStatus,
 } from '../api';
@@ -98,6 +99,7 @@ describe( 'push', () => {
 
 	beforeEach( () => {
 		vi.useFakeTimers();
+		vi.mocked( lacksJetpackBackup ).mockResolvedValue( false );
 		vi.mocked( createTusUpload ).mockImplementation( ( { onProgress } ) => {
 			onProgress?.( 100 );
 			return { promise: Promise.resolve( 'attachment-1' ), abort: vi.fn() };
@@ -240,6 +242,26 @@ describe( 'push', () => {
 
 		await expect( push() ).rejects.toMatchObject( { code: 'remote_import' } );
 		expect( pollImportStatus ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'stops before uploading when the site has no Jetpack Backup', async () => {
+		vi.mocked( lacksJetpackBackup ).mockResolvedValueOnce( true );
+
+		await expect( push() ).rejects.toMatchObject( {
+			message: expect.stringContaining( 'Live needs Jetpack Backup' ),
+			code: 'missing_backup',
+		} );
+		expect( createTusUpload ).not.toHaveBeenCalled();
+	} );
+
+	it( 'pushes when the Jetpack Backup check fails', async () => {
+		vi.mocked( lacksJetpackBackup ).mockRejectedValueOnce( new Error( 'Bad Gateway' ) );
+		vi.mocked( pollImportStatus ).mockResolvedValue( {
+			success: true,
+			status: 'finished',
+		} as never );
+
+		await expect( push() ).resolves.toBeUndefined();
 	} );
 
 	it( 'explains a database the live site failed to import', async () => {

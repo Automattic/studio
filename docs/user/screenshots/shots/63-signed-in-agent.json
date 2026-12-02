@@ -45,7 +45,10 @@
 				{ "press": "Escape" },
 				{ "waitFor": { "role": "dialog", "name": "Welcome to WordPress Studio" }, "hidden": true },
 				{
-					"waitFor": { "css": "button[aria-label=\"Stop My WordPress Website\"]", "first": true },
+					"waitFor": {
+						"css": "button[aria-label=\"Actions for My WordPress Website\"][data-state=\"running\"]",
+						"first": true
+					},
 					"timeout": 120000
 				},
 				{

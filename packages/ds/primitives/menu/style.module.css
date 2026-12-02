@@ -38,9 +38,14 @@
 		rotate: 90deg;
 	}
 
-	.radioIndicator {
+	.checkIndicator {
 		display: flex;
+		flex-shrink: 0;
 		margin-inline-start: auto;
+	}
+
+	.checkboxItem[aria-checked='false'] .checkIndicator {
+		visibility: hidden;
 	}
 
 	.shortcut {

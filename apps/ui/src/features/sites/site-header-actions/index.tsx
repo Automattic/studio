@@ -17,8 +17,6 @@ interface SiteHeaderContextValue {
 	host: 'chat' | 'panel' | null;
 	layout: SiteHeaderLayout;
 	actionsWidth: number;
-	annotationSpace: HTMLElement | null;
-	attachAnnotationSpace: ( node: HTMLElement | null ) => void;
 	attachBrowserHeader: ( node: HTMLElement | null ) => void;
 	attachActions: ( node: HTMLElement | null ) => void;
 }
@@ -27,8 +25,6 @@ const SiteHeaderContext = createContext< SiteHeaderContextValue >( {
 	host: null,
 	layout: 'inline',
 	actionsWidth: 0,
-	annotationSpace: null,
-	attachAnnotationSpace: () => undefined,
 	attachBrowserHeader: () => undefined,
 	attachActions: () => undefined,
 } );
@@ -43,7 +39,6 @@ export function SiteHeaderActionsProvider( {
 	host: 'chat' | 'panel';
 	children: ReactNode;
 } ) {
-	const [ annotationSpace, attachAnnotationSpace ] = useState< HTMLElement | null >( null );
 	const [ actions, attachActions ] = useState< HTMLElement | null >( null );
 	const [ browserHeader, attachBrowserHeader ] = useState< HTMLElement | null >( null );
 	const { layout, actionsWidth } = useSiteHeaderLayout( actions, browserHeader );
@@ -54,8 +49,6 @@ export function SiteHeaderActionsProvider( {
 				host,
 				layout,
 				actionsWidth,
-				annotationSpace,
-				attachAnnotationSpace,
 				attachBrowserHeader,
 				attachActions,
 			} }

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
+import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type { PreferenceChangeSource, UserPreferences, WritableUserPreferences } from '@/data/core';
 
 export const USER_PREFERENCES_QUERY_KEY = [ 'user-preferences' ] as const;
@@ -65,6 +66,10 @@ export function useSaveUserPreferences() {
 			// A fetch that started during the save may have read the preferences
 			// before it landed; cancel it so its result can't overwrite the save.
 			await queryClient.cancelQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
+			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
+			if ( 'reprintPull' in partial ) {
+				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+			}
 			// Reload settings whose committed values are computed by the host.
 			if ( 'hideFrontendAdminBar' in partial || 'sidebarSectionChange' in partial ) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );

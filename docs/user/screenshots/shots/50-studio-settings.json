@@ -78,7 +78,10 @@
 		{
 			"name": "settings-ai-providers",
 			"description": "Settings → Providers (WordPress.com and Anthropic)",
-			"meta": { "pages": [ "studio-code/index.md" ], "replaces": [ "2026/04/app-settings-ai.png" ] },
+			"meta": {
+				"pages": [ "studio-code/index.md" ],
+				"replaces": [ "2026/04/app-settings-ai.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -102,8 +105,11 @@
 		},
 		{
 			"name": "settings-skills",
-			"description": "Settings → Skills",
-			"meta": { "pages": [ "agent-skills-wordpress-studio.md" ], "replaces": [ "2026/04/app-settings-skills.png" ] },
+			"description": "Settings → Skills: Skills for all sites, Studio and Global tabs, and Add skill",
+			"meta": {
+				"pages": [ "agent-skills-wordpress-studio.md" ],
+				"replaces": [ "2026/04/app-settings-skills.png" ]
+			},
 			"steps": [
 				{
 					"click": {

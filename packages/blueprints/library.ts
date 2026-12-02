@@ -13,6 +13,22 @@ const libraryEntrySchema = z.object( {
 	bundle_url: z.string().nullable().optional(),
 } );
 
+// These Blueprints list the Gutenberg plugin, which they don't need: WordPress has the block
+// editor already. It is a 53 MB download that unpacks to 247 MB, a third of what "Commerce"
+// downloads. Studio leaves it out until the Library's own copies do.
+const BLUEPRINTS_WITHOUT_GUTENBERG = [ 'woo-shop', 'quick-start' ];
+
+function withoutGutenberg( slug: string, blueprint: Blueprint ): Blueprint {
+	const plugins: unknown = blueprint.plugins;
+	if ( ! BLUEPRINTS_WITHOUT_GUTENBERG.includes( slug ) || ! Array.isArray( plugins ) ) {
+		return blueprint;
+	}
+	return {
+		...blueprint,
+		plugins: plugins.filter( ( plugin ) => plugin !== 'gutenberg' ),
+	} as Blueprint;
+}
+
 export interface LibraryBlueprint {
 	slug: string;
 	title: string;
@@ -48,7 +64,7 @@ export async function fetchLibraryBlueprints( { locale }: { locale?: string } = 
 			...rest,
 			playgroundUrl: playground_url,
 			bundleUrl: bundle_url ?? undefined,
-			blueprint: blueprint as Blueprint,
+			blueprint: withoutGutenberg( rest.slug, blueprint as Blueprint ),
 		};
 	} );
 }

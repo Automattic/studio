@@ -46,7 +46,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
@@ -284,7 +284,7 @@ export const cliAgentHost: StudioAgentHost = {
 		},
 	},
 	tracks: {
-		record: ( event, props ) => recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		record: recordTracksEvent,
 	},
 	sendFeedback: async ( feedback ) => {
 		const token = await readAuthToken();

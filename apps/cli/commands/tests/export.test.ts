@@ -188,7 +188,6 @@ describe( 'CLI: studio export', () => {
 				success: true,
 				export_type: 'full',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 				site_id: siteTracksId,
 			} )
 		);

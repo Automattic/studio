@@ -104,6 +104,17 @@ export function getPhpMyAdminVersionsPath(): string {
 	return path.join( getServerFilesPath(), 'phpmyadmin-versions' );
 }
 
+// The plugin and theme zips from WordPress.org that Blueprints install, kept between site
+// creations; see `wporg-packages.ts`.
+export function getWpOrgPackagesPath(): string {
+	return path.join( getServerFilesPath(), 'wporg-packages' );
+}
+
+// The Blueprint bundles downloaded from the Blueprint Library, kept between site creations.
+export function getBlueprintBundlesPath(): string {
+	return path.join( getServerFilesPath(), 'blueprint-bundles' );
+}
+
 export function getBlueprintsPharPath(): string {
 	return path.join( getWpFilesPath(), 'blueprints', 'blueprints.phar' );
 }

@@ -1164,18 +1164,18 @@ describe( 'preview browser menu', () => {
 		screen.getByRole( 'button', { name: 'Browser options' } ).focus();
 		await user.keyboard( '{ArrowDown}' );
 		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-			'Stop site',
 			'Show admin bar',
 			'Show device toolbar',
-			'Annotate',
 			'Take screenshot',
-			'Appearance',
+			'Annotate',
 			'Developer tools',
+			'Appearance',
 			'Clear browsing data',
 		] );
 		expect(
-			screen.getByRole( 'menuitem', { name: 'Annotate' } ).querySelector( 'svg' )
-		).toBeNull();
+			within( screen.getByRole( 'menu', { name: 'Browser options' } ) ).getByRole( 'separator' )
+				.nextElementSibling
+		).toHaveTextContent( 'Clear browsing data' );
 		await user.click( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) );
 		expect( openWebviewDevTools ).toHaveBeenCalledExactlyOnceWith( 42 );
 	} );

@@ -40,7 +40,7 @@ import { recordSiteRuntimeUsage } from 'cli/lib/site-runtime-stats';
 import { getSiteDatabasePath, replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
 import { resetSqliteJournalModeToRollback } from 'cli/lib/sqlite-journal-mode';
 import { diagnoseStalledPhp } from 'cli/lib/stalled-php';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription, SITE_PROCESS_PREFIX } from 'cli/lib/types/process-manager-ipc';
 import {
 	ServerConfig,
@@ -316,7 +316,6 @@ export async function startWordPressServer(
 		// try/catch so best-effort telemetry can never block or fail the site start.
 		try {
 			await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-				...getTracksOrigin(),
 				command,
 				success: true,
 				...getMachineProps(),
@@ -345,7 +344,6 @@ export async function startWordPressServer(
 					: undefined;
 			if ( ! startSignal?.aborted )
 				await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-					...getTracksOrigin(),
 					command,
 					success: false,
 					...getMachineProps(),

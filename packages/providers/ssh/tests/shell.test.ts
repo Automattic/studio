@@ -37,6 +37,17 @@ describe.skipIf( process.platform === 'win32' )( 'SSH connections', () => {
 		expect( calls().filter( ( call ) => call === 'own' ) ).toHaveLength( 1 );
 	} );
 
+	it( 'reports a command that exits with 255, as PHP does on a fatal error, as its own error', async () => {
+		await expect(
+			withSsh( site(), ( ssh ) =>
+				ssh.run( 'echo "PHP Fatal error:  Allowed memory size exhausted"; exit 255' )
+			)
+		).rejects.toMatchObject( {
+			code: 'ssh_command',
+			message: 'PHP Fatal error:  Allowed memory size exhausted',
+		} );
+	} );
+
 	it( 'says so when the server has no PHP', async () => {
 		rmSync( path.join( server.dir, 'php' ) );
 		vi.stubEnv( 'PATH', `${ server.dir }${ path.delimiter }/usr/bin${ path.delimiter }/bin` );

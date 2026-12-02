@@ -186,6 +186,19 @@ export async function fetchLatestRewindId(
 	return parsed.rewind_id;
 }
 
+// Jetpack gives these reasons when the site has no plan that includes Backup, or VaultPress has
+// never set the site up.
+export async function lacksJetpackBackup(
+	token: string,
+	remoteSiteId: number
+): Promise< boolean > {
+	const rawResponse = await wpcomClient( token ).req.get( `/sites/${ remoteSiteId }/rewind`, {
+		apiNamespace: 'wpcom/v2',
+	} );
+	const { reason } = z.object( { reason: z.string().optional() } ).parse( rawResponse );
+	return reason === 'missing_plan' || reason === 'no_site_found';
+}
+
 /** Raw contents of a remote backup directory (rewind backup `ls`), keyed by entry name. */
 export async function fetchRemoteFileTreeContents(
 	token: string,

@@ -12,7 +12,7 @@ import { isFrontendRunning, stopFrontendServer } from 'cli/lib/frontend/server';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import {
 	getRunningSiteCount,
 	isServerRunning,
@@ -31,7 +31,6 @@ const defaultLogger = new Logger< LoggerAction >();
 async function recordSiteStop( runningSiteCount: number | undefined ): Promise< void > {
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_STOP, {
-			...getTracksOrigin(),
 			running_site_count: runningSiteCount,
 		} );
 	} catch {

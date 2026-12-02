@@ -1,3 +1,4 @@
+import { DEFAULT_PREVIEW_TOOLBAR } from '@studio/common/lib/user-settings/preferences';
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
@@ -131,6 +132,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
+	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
 } );
 
 const installedApps = () =>
@@ -401,6 +403,7 @@ export function createInMemoryConnector(
 			const session = findSession( id );
 			session.summary = { ...session.summary, activeEnvironment: environment };
 		},
+		steerAgentRun: async () => false,
 		interruptAgentRun: async () => {},
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
@@ -480,6 +483,7 @@ export function createInMemoryConnector(
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
+		prefetchBlueprintPackages: () => {},
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),

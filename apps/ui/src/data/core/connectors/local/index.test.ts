@@ -168,6 +168,46 @@ describe( 'createLocalConnector Connect contracts', () => {
 		} );
 	} );
 
+	it.each( [ false, true ] )(
+		'only offers remote steering when the server advertises support: %s',
+		async ( supported ) => {
+			fetchMock.mockResolvedValue(
+				Response.json( { version: '2.5.0', capabilities: { agentSteering: supported } } )
+			);
+			vi.stubGlobal(
+				'EventSource',
+				class extends EventTarget {
+					close() {}
+				}
+			);
+			const connector = createLocalConnector( {
+				apiBaseUrl: 'http://localhost:8081',
+				remote: {
+					signIn: vi.fn(),
+					signOut: vi.fn().mockResolvedValue( undefined ),
+					getBilling: vi.fn(),
+				},
+			} );
+			expect( connector.steerAgentRun ).toBeUndefined();
+			await connector.init?.();
+			if ( ! supported ) {
+				expect( connector.steerAgentRun ).toBeUndefined();
+				return;
+			}
+			fetchMock.mockResolvedValue( Response.json( true ) );
+			await expect(
+				connector.steerAgentRun!( 'run/a', 'input-1', { prompt: 'Shorter' } )
+			).resolves.toBe( true );
+			expect( fetchMock ).toHaveBeenLastCalledWith(
+				'http://localhost:8081/api/runs/run%2Fa/steer',
+				expect.objectContaining( {
+					method: 'POST',
+					body: JSON.stringify( { id: 'input-1', payload: { prompt: 'Shorter' } } ),
+				} )
+			);
+		}
+	);
+
 	it( 'requests the signup-aware login URL', async () => {
 		fetchMock.mockResolvedValue(
 			new Response( JSON.stringify( { url: 'https://wordpress.com/start' } ) )

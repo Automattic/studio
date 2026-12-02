@@ -26,6 +26,7 @@ import { __, _x } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -37,7 +38,7 @@ import {
 } from '@/features/remote-site-picker';
 import { pendingRemoteSiteSlot } from '@/features/sites/pending-remote-site';
 import styles from './connect-panel.module.css';
-import { getRemoteSiteName, presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
+import { presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
 import dialogStyles from './style.module.css';
 import type { SyncSite } from '@/data/core';
 

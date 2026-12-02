@@ -199,11 +199,13 @@ export function AddSiteDialog() {
 	}, [ addSite, pendingFolder, setSource, setView, source.type, view ] );
 	const selectBlueprint = useCallback(
 		( blueprint: SelectedBlueprint ) => {
+			// For a Blueprint that didn't come through its details: an upload, or a link.
+			connector.prefetchBlueprintPackages?.( blueprint.blueprint );
 			setSource( { type: 'blueprint', blueprint } );
 			setIsBlueprintValid( true );
 			showSetup();
 		},
-		[ setSource, showSetup ]
+		[ connector, setSource, showSetup ]
 	);
 	const selectBackup = useCallback(
 		( backup: File | { name: string; path: string } ) => {

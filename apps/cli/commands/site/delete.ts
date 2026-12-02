@@ -26,7 +26,7 @@ import { withSiteOperations } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
 import { deleteSiteVersionData } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapshots';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { untildify } from 'cli/lib/utils';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
@@ -536,7 +536,6 @@ async function deleteSite(
 	// Best-effort — wrapped so telemetry can never fail a delete.
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_DELETE, {
-			...getTracksOrigin(),
 			delete_files: deleteFiles,
 		} );
 	} catch {

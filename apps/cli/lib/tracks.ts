@@ -89,6 +89,7 @@ export async function recordTracksEvent(
 	__recordTracksEvent(
 		event,
 		{ type: 'anon', id: installId },
-		{ ...( await commonProps() ), ...props }
+		// Every CLI event carries its origin, and only `STUDIO_TRACKS_ORIGIN` decides it.
+		{ ...( await commonProps() ), ...props, ...getTracksOrigin() }
 	);
 }

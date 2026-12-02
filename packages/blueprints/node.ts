@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +15,14 @@ export interface OpenedBlueprint extends AsyncDisposable {
 	path: string;
 }
 
+export interface OpenBlueprintOptions {
+	locale?: string;
+	// Where downloaded bundles are kept between opens. Nothing is kept without it.
+	cacheDirectory?: string;
+}
+
+const CACHED_DOWNLOAD_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 // Library slugs have no path separator or extension, so a missing `site.json` still reports
 // the missing file.
 const SLUG_PATTERN = /^[\w-]+$/;
@@ -25,13 +34,13 @@ const SLUG_PATTERN = /^[\w-]+$/;
  */
 export async function openBlueprint(
 	source: string | LibraryBlueprint,
-	{ locale }: { locale?: string } = {}
+	{ locale, cacheDirectory }: OpenBlueprintOptions = {}
 ): Promise< OpenedBlueprint > {
 	if ( typeof source !== 'string' ) {
-		return openLibraryBlueprint( source );
+		return openLibraryBlueprint( source, cacheDirectory );
 	}
 	if ( /^https?:\/\//i.test( source ) ) {
-		return openUrl( source );
+		return openUrl( source, cacheDirectory );
 	}
 
 	const filePath = path.resolve( source );
@@ -51,12 +60,15 @@ export async function openBlueprint(
 			)
 		);
 	}
-	return openLibraryBlueprint( entry );
+	return openLibraryBlueprint( entry, cacheDirectory );
 }
 
-async function openLibraryBlueprint( entry: LibraryBlueprint ): Promise< OpenedBlueprint > {
+async function openLibraryBlueprint(
+	entry: LibraryBlueprint,
+	cacheDirectory?: string
+): Promise< OpenedBlueprint > {
 	if ( entry.bundleUrl ) {
-		return openUrl( entry.bundleUrl );
+		return openUrl( entry.bundleUrl, cacheDirectory );
 	}
 	return inTempDir( async ( tempDir ) => {
 		const filePath = path.join( tempDir, 'blueprint.json' );
@@ -65,12 +77,69 @@ async function openLibraryBlueprint( entry: LibraryBlueprint ): Promise< OpenedB
 	} );
 }
 
-async function openUrl( url: string ): Promise< OpenedBlueprint > {
+// A download the server names, as the Blueprint Library does for its bundles
+// (`apparel-v0.1.6-….zip`), is kept under that name and its size, so the same release of a
+// bundle is downloaded once. Not every name has a version in it, which is what the size is for.
+function getCachedDownloadPath(
+	cacheDirectory: string | undefined,
+	url: string,
+	headers: Headers
+): string | undefined {
+	const filename = headers
+		.get( 'content-disposition' )
+		?.match( /filename="?([\w][\w.-]*)"?/i )?.[ 1 ];
+	const size = Number( headers.get( 'content-length' ) );
+	if ( ! cacheDirectory || ! filename || ! Number.isInteger( size ) || size <= 0 ) {
+		return undefined;
+	}
+	const urlHash = crypto.createHash( 'sha256' ).update( url ).digest( 'hex' ).slice( 0, 16 );
+	return path.join( cacheDirectory, urlHash, `${ size }-${ filename }` );
+}
+
+// Keeps one release per URL, and drops the downloads nothing has opened for a month.
+async function saveCachedDownload( cachePath: string, contents: Buffer ): Promise< void > {
+	const directory = path.dirname( cachePath );
+	await fs.promises.rm( directory, { recursive: true, force: true } );
+	await fs.promises.mkdir( directory, { recursive: true } );
+	const partialPath = `${ cachePath }.partial-${ process.pid }`;
+	await fs.promises.writeFile( partialPath, contents );
+	await fs.promises.rename( partialPath, cachePath );
+
+	const root = path.dirname( directory );
+	for ( const name of await fs.promises.readdir( root ) ) {
+		const stats = await fs.promises.stat( path.join( root, name ) ).catch( () => undefined );
+		if ( stats && Date.now() - stats.mtimeMs > CACHED_DOWNLOAD_MAX_AGE_MS ) {
+			await fs.promises.rm( path.join( root, name ), { recursive: true, force: true } );
+		}
+	}
+}
+
+async function fetchUrl( url: string, cacheDirectory?: string ): Promise< Buffer > {
 	const response = await fetch( url );
 	if ( ! response.ok ) {
 		throw new Error( sprintf( __( 'Failed to fetch Blueprint: HTTP %d' ), response.status ) );
 	}
+	const cachePath = getCachedDownloadPath( cacheDirectory, url, response.headers );
+	if ( ! cachePath ) {
+		return Buffer.from( await response.arrayBuffer() );
+	}
+	try {
+		const cached = await fs.promises.readFile( cachePath );
+		await response.body?.cancel();
+		const now = new Date();
+		await fs.promises.utimes( path.dirname( cachePath ), now, now ).catch( () => {} );
+		return cached;
+	} catch {
+		// Not downloaded yet.
+	}
 	const contents = Buffer.from( await response.arrayBuffer() );
+	// The cache only saves time, so a failure to write it never fails the open.
+	await saveCachedDownload( cachePath, contents ).catch( () => {} );
+	return contents;
+}
+
+async function openUrl( url: string, cacheDirectory?: string ): Promise< OpenedBlueprint > {
+	const contents = await fetchUrl( url, cacheDirectory );
 	if ( isZip( contents ) ) {
 		return openZip( contents );
 	}

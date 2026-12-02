@@ -1,4 +1,3 @@
-import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
 import {
 	AttachmentChip,
 	AttachmentChipTrigger,
@@ -6,14 +5,12 @@ import {
 	Button,
 	IconButton,
 	Popover,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
 } from '@studio/ds';
 import { StickerIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { AnnotationInlineThumbnails } from './inline-thumbnail';
 import styles from './review-chip.module.css';
 import {
 	isAnnotationsBusy,
@@ -142,25 +139,7 @@ export function AnnotationReviewChip( {
 									} }
 								>
 									<span className={ styles.content }>
-										{ note.images.map( ( image ) => (
-											<Tooltip key={ image.id }>
-												<TooltipTrigger render={ <span className={ styles.thumbnail } /> }>
-													<img
-														src={ getComposerAttachmentImageSrc( image ) ?? undefined }
-														alt={ image.name }
-													/>
-												</TooltipTrigger>
-												<TooltipContent
-													side="right"
-													align="start"
-													className={ styles.imagePreview }
-													role="tooltip"
-													aria-label={ image.name }
-												>
-													<img src={ getComposerAttachmentImageSrc( image ) ?? undefined } alt="" />
-												</TooltipContent>
-											</Tooltip>
-										) ) }
+										<AnnotationInlineThumbnails images={ note.images } />
 										<span className={ styles.label }>
 											{ note.comment || __( 'Image annotation' ) }
 										</span>

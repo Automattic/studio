@@ -110,10 +110,9 @@ describe( 'CLI: studio pull Tracks events', () => {
 				success: false,
 				sync_type: 'pressable',
 				site_kind: 'site',
+				pull_engine: 'reprint',
 				failure_reason: 'remote_backup',
 				time_ms: expect.any( Number ),
-				// Proves `getTracksOrigin()` was spread in.
-				channel: 'studio-cli',
 			} )
 		);
 		expect( vi.mocked( reportSyncActivity ).mock.calls.at( -1 ) ).toEqual( [
@@ -152,10 +151,9 @@ describe( 'CLI: studio pull Tracks events (Jetpack Backup engine)', () => {
 			expect.objectContaining( {
 				success: false,
 				sync_type: 'pressable',
+				pull_engine: 'backup',
 				failure_reason: 'remote_backup',
 				time_ms: expect.any( Number ),
-				// Proves `getTracksOrigin()` was spread in.
-				channel: 'studio-cli',
 			} )
 		);
 	} );
@@ -220,7 +218,6 @@ describe( 'CLI: studio push Tracks events', () => {
 				success: false,
 				sync_type: 'pressable',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 				site_id: siteTracksId,
 			} )
 		);
@@ -237,7 +234,7 @@ describe( 'CLI: studio push Tracks events', () => {
 
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: false, sync_type: 'unknown', channel: 'studio-cli' } )
+			expect.objectContaining( { success: false, sync_type: 'unknown' } )
 		);
 		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
 	} );

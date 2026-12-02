@@ -654,6 +654,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionEnvironment( sessionId, environment );
 		},
 
+		async steerAgentRun( runId, id, payload ) {
+			return ( await ipcApi.steerAiAgentRun( runId, id, payload ) ) as boolean;
+		},
 		async interruptAgentRun( runId ) {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
@@ -848,6 +851,10 @@ export function createIpcConnector(): Connector {
 				throw new Error( 'Debug log not found.' );
 			}
 			ipcApi.openLocalPath( logPath );
+		},
+
+		prefetchBlueprintPackages( blueprint ) {
+			ipcApi.prefetchBlueprintPackages( blueprint );
 		},
 
 		async openStudioLogs(): Promise< void > {

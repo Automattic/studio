@@ -46,10 +46,23 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
 const THEME_MARKUP =
 	/[\\/]wp-content[\\/]themes[\\/][^\\/]+[\\/](templates|parts)[\\/][^\\/]+\.html$/;
-// A theme's patterns are the PHP files in its patterns folder, which WordPress
-// includes for what they output (WP_Theme::get_block_patterns(),
-// WP_Block_Patterns_Registry::get_content()).
-const THEME_PATTERN = /[\\/]wp-content[\\/]themes[\\/][^\\/]+[\\/]patterns[\\/].+\.php$/;
+// A theme's patterns are the PHP files in its patterns folder, at any depth
+// (WP_Theme::get_block_patterns() scans it with WP_Theme::scandir()), which
+// WordPress includes for what they output (WP_Block_Patterns_Registry::get_content()).
+function isThemePattern( file: string ): boolean {
+	const parts = file.split( /[\\/]/ );
+	return (
+		file.endsWith( '.php' ) &&
+		parts.some(
+			( part, at ) =>
+				part === 'wp-content' &&
+				parts[ at + 1 ] === 'themes' &&
+				Boolean( parts[ at + 2 ] ) &&
+				parts[ at + 3 ] === 'patterns' &&
+				at + 4 < parts.length
+		)
+	);
+}
 
 /** The editor that edits markup: the Site Editor a theme's template or part, saved or a file. */
 export function blockEditorOf( place: { file?: string; type?: string } ): BlockEditor {
@@ -92,7 +105,7 @@ export function isBlockMarkupFile( filePath: string ): boolean {
 	}
 	try {
 		const content = readFileSync( filePath, 'utf8' );
-		return THEME_PATTERN.test( filePath )
+		return isThemePattern( filePath )
 			? splitPattern( content ) !== undefined
 			: opensWithBlock( content );
 	} catch {
@@ -409,8 +422,8 @@ export async function validateBlockMarkupFile(
 	const label = filePath.split( path.sep ).slice( -2 ).join( '/' );
 	const content = await readFile( filePath, 'utf8' );
 	// A pattern is validated for the markup it outputs, and saved under its header.
-	const pattern = THEME_PATTERN.test( filePath ) ? splitPattern( content ) : undefined;
-	if ( THEME_PATTERN.test( filePath ) && ! pattern ) {
+	const pattern = isThemePattern( filePath ) ? splitPattern( content ) : undefined;
+	if ( isThemePattern( filePath ) && ! pattern ) {
 		return { contentHash: hash( content ), summary: `${ label }: not validated, as it holds PHP` };
 	}
 

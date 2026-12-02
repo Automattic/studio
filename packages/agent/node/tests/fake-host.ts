@@ -14,7 +14,7 @@ export const fakeSite: HostSite = {
 	adminPassword: 'password',
 };
 
-export const fakePreview: Snapshot = {
+const fakePreview: Snapshot = {
 	url: 'demo.wp.build',
 	atomicSiteId: 12345,
 	localSiteId: 'site-123',

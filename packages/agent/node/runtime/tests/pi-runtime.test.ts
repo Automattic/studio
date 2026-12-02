@@ -931,7 +931,8 @@ describe( 'pi runtime', () => {
 			const second = await write();
 			expect( second.checkStagesMs.previousChecks ).toBeGreaterThanOrEqual( 30 );
 			expect( second.checksMs ).toBeGreaterThanOrEqual( second.checkStagesMs.previousChecks );
-			expect( second.checksMs ).toBeLessThan( 60 );
+			// Without the time of the run itself, however slow the machine.
+			expect( second.checksMs ).toBeLessThan( second.checkStagesMs.previousChecks + 60 );
 			// With the time of the first call's checks, which ran after it returned.
 			expect( second.checkStagesMs[ 'after siteChanges' ] ).toBeGreaterThanOrEqual( 30 );
 			expect( Object.keys( second.checkStagesMs ).sort() ).toEqual( [
@@ -1183,7 +1184,8 @@ describe( 'pi runtime', () => {
 	// agent's next Read or Edit of the file it wrote found nothing there.
 	it( "says on a write's own result that a check moved the file it wrote", async () => {
 		await runRuntime( { prompt: 'hello', session: newSession() } );
-		const workspace = path.join( mocks.configRoot, 'workspace/site-id' );
+		// Absolute, as the Write tool resolves it, with a drive on Windows.
+		const workspace = path.resolve( mocks.configRoot, 'workspace/site-id' );
 		const file = path.join( workspace, 'page/private-events.html' );
 		const copy = path.join( workspace, 'page/44.html' );
 		const created = `Studio created page 44 "Private Events" (/private-events/) from ${ file }; its content is now in ${ copy }.`;

@@ -11,7 +11,7 @@ function shellQuote( value: string ): string {
 }
 
 // The environment variable that holds the address of the agent's WP-CLI server.
-export const WP_CLI_SERVER_ENV = 'STUDIO_AGENT_WP_CLI';
+const WP_CLI_SERVER_ENV = 'STUDIO_AGENT_WP_CLI';
 
 /**
  * The commands of the agent's shell that run the Studio running the agent:

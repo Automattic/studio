@@ -13,7 +13,7 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
  * still its publish time. The Privacy Policy draft stays: it is not public and
  * wp_page_for_privacy_policy names it.
  */
-export const DELETE_INSTALL_DEFAULTS_PHP = `foreach ( array(
+const DELETE_INSTALL_DEFAULTS_PHP = `foreach ( array(
 	array( 1, 'post', '/?p=1', array( 'hello-world', sanitize_title( _x( 'hello-world', 'Default post slug' ) ) ) ),
 	array( 2, 'page', '/?page_id=2', array( 'sample-page', __( 'sample-page' ) ) ),
 ) as list( $id, $type, $guid, $slugs ) ) {

@@ -29,7 +29,7 @@ export interface McpApproval {
 }
 
 /** A host's own MCP server, for the signed-in user. */
-export interface HostMcpServer {
+interface HostMcpServer {
 	url: string;
 	headers?: Record< string, string >;
 	approval?: McpApproval;

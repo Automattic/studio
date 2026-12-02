@@ -1738,13 +1738,15 @@ export function pageEscapedText( page: Page ): Promise< string[] > {
 			const from = flat.indexOf( found[ 0 ][ 0 ] );
 			const start = Math.max( 0, from - 24 );
 			const end = from + found[ 0 ][ 0 ].length + 24;
-			const excerpt =
-				( start > 0 ? '…' : '' ) +
-				flat
-					.slice( start, end )
-					.replace( start > 0 ? /^\S*\s/ : /^/, '' )
-					.replace( end < flat.length ? /\s\S*$/ : /$/, '' ) +
-				( end < flat.length ? '…' : '' );
+			// Cut at whole words where the excerpt starts or ends inside the text.
+			let middle = flat.slice( start, end );
+			if ( start > 0 ) {
+				middle = middle.replace( /^\S*\s/, '' );
+			}
+			if ( end < flat.length ) {
+				middle = middle.replace( /\s\S*$/, '' );
+			}
+			const excerpt = ( start > 0 ? '…' : '' ) + middle + ( end < flat.length ? '…' : '' );
 			const escapes = [ ...new Set( found.map( ( match ) => match[ 0 ] ) ) ]
 				.map(
 					( match ) =>

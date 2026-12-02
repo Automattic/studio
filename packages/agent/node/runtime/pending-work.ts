@@ -130,7 +130,15 @@ function realPath( file: string ): string {
 // Whether a text names a file as a path, not only in a URL: markup that
 // shows an image being generated, as `<img src="http://…/wp-content/uploads/a.jpg">`
 // or `/wp-content/uploads/a.jpg`, reads nothing of it.
+// A file named by its path, with the system's separators or, as a Windows shell
+// takes too, with `/`.
 function namesFile( text: string, file: string ): boolean {
+	return [ ...new Set( [ file, file.split( path.sep ).join( '/' ) ] ) ].some( ( name ) =>
+		namesPath( text, name )
+	);
+}
+
+function namesPath( text: string, file: string ): boolean {
 	for ( let at = text.indexOf( file ); at !== -1; at = text.indexOf( file, at + 1 ) ) {
 		const token =
 			text

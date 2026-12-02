@@ -266,13 +266,13 @@ export function describeStillInvalid( lines: string[] ): string | undefined {
 }
 
 /** A check of a site's state at the end of the turn: its problems, if any. */
-export type TurnEndCheck = (
+type TurnEndCheck = (
 	host: StudioAgentHost,
 	sitePath: string
 ) => Promise< string | string[] | undefined >;
 
 /** Studio's checks of a site at the end of the turn, in the order their problems are raised. */
-export const TURN_END_CHECKS: TurnEndCheck[] = [
+const TURN_END_CHECKS: TurnEndCheck[] = [
 	unrenderedPages,
 	( _host, sitePath ) => frontPageIsPostsPage( sitePath ),
 	( _host, sitePath ) => postsPageContent( sitePath ),

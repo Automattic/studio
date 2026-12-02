@@ -83,7 +83,7 @@ export const describeThrown = ( thrown: Thrown ) =>
 		thrown.at
 	}), so a visitor gets a PHP fatal error instead of the page. Give the block the attributes its code takes.`;
 
-export interface HookedBlock {
+interface HookedBlock {
 	name: string;
 	position: string;
 	anchor: string;

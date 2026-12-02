@@ -284,7 +284,7 @@ describe( 'self-hosted theme fonts', () => {
 		const requested: string[] = [];
 		vi.stubGlobal( 'fetch', async ( url: string ) => {
 			requested.push( url );
-			if ( url.includes( 'offline.example.com' ) ) {
+			if ( new URL( url ).hostname === 'offline.example.com' ) {
 				throw new TypeError( 'fetch failed' );
 			}
 			if ( url.includes( 'gone' ) ) {

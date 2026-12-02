@@ -166,7 +166,7 @@ export async function visitorForms( page: Page ): Promise< PageForm[] > {
 }
 
 /** What a visitor typed into a field, by its label; the marker reads as "a test message" ("a test address" in an email field). */
-export interface Typed {
+interface Typed {
 	field: string;
 	value: string;
 }

@@ -81,11 +81,11 @@ describe( 'FileViews', () => {
 		const quoted = [ ...note.matchAll( /now read:\n~~~\n([\s\S]*?)\n~~~/g ) ].map(
 			( [ , text ] ) => text
 		);
-		expect( note ).toMatch(
-			new RegExp(
-				`^Studio changed ${ file } after the write; every other line reads as written\\.`
+		expect(
+			note.startsWith(
+				`Studio changed ${ file } after the write; every other line reads as written.`
 			)
-		);
+		).toBe( true );
 		expect( note ).not.toContain( 'not quoted' );
 		// Each quote is lines the file now holds, in one piece, for an Edit to quote.
 		for ( const text of quoted ) {

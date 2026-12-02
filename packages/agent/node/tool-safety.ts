@@ -41,8 +41,9 @@ function stringParam( params: unknown, key: string ): string | undefined {
 }
 
 // The folders of Studio's settings directory the agent works in: payload files,
-// the user's skills and their global instructions. The rest holds sign-ins and API keys.
-const AGENT_SETTINGS_FOLDERS = new Set( [ 'tmp', 'skills', 'knowledge' ] );
+// the user's skills, their global instructions and the copies of a site's posts
+// (post-copies.ts). The rest holds sign-ins and API keys.
+const AGENT_SETTINGS_FOLDERS = new Set( [ 'tmp', 'skills', 'knowledge', 'workspace' ] );
 
 const SETTINGS_REFUSAL =
 	"Studio's settings folder holds the user's sign-ins and API keys, so Studio Code doesn't read or change it. Use Studio's tools for sites, previews and WordPress.com instead.";

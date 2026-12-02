@@ -342,7 +342,7 @@ describe( 'resolvePhpTransformer', () => {
 		const requested: string[] = [];
 		const downloading = ( async ( url: string ) => {
 			requested.push( String( url ) );
-			if ( String( url ).includes( 'api.github.com' ) ) {
+			if ( new URL( String( url ) ).hostname === 'api.github.com' ) {
 				return new Response( JSON.stringify( newerRelease ) );
 			}
 			// The release download does not finish during this conversion.

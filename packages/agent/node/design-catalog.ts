@@ -53,7 +53,7 @@ export function designCatalog( kind: 'directions' | 'layouts' ): DesignEntry[] {
 }
 
 // The looks a new theme gets to choose from.
-export const LOOK_OPTIONS = 3;
+const LOOK_OPTIONS = 3;
 
 /** Different looks to choose from and one layout, drawn at random. */
 export function drawDesign( random: () => number = Math.random ) {

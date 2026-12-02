@@ -2985,8 +2985,9 @@ export function dropCommentsBetweenBlocks( content: string ): BetweenBlockCommen
 	// stands between top-level blocks and holds only comments, beside the
 	// paragraph tags and line breaks autop adds.
 	const keep = ( text: string, between: boolean ) => {
-		const bare = text.replace( /<!--[^]*?-->/g, '' );
-		if ( ! between || bare === text || ! /^(?:\s|<\/?p>|<br\s*\/?>)*$/i.test( bare ) ) {
+		const onlyComments =
+			text.includes( '<!--' ) && /^(?:\s|<\/?p>|<br\s*\/?>|<!--[^]*?-->)*$/i.test( text );
+		if ( ! between || ! onlyComments ) {
 			kept.push( text );
 			return;
 		}

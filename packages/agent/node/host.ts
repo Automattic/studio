@@ -25,7 +25,7 @@ export interface HostSite {
 }
 
 /** A process to spawn: its binary, arguments, directory and environment. */
-export interface WpCliProcess {
+interface WpCliProcess {
 	command: string;
 	args: string[];
 	cwd: string;
@@ -127,7 +127,7 @@ interface HostSync {
 	>;
 }
 
-export interface HostTracks {
+interface HostTracks {
 	record( event: TracksEventName, props: TracksProps ): Promise< void >;
 }
 

@@ -69,7 +69,8 @@ async function linksToNowhere(
 			const at = link.index ?? 0;
 			const part = parts.find( ( { start, end } ) => at >= start && at < end );
 			const place = part ? `the ${ part.tag } template part` : "the page's content";
-			const text = decode( link[ 2 ].replace( /<[^>]*>/g, '' ) )
+			// The link's text, without its tags or what is left of one.
+			const text = decode( link[ 2 ].replace( /<[^>]*>/g, '' ).replace( /[<>]/g, '' ) )
 				.replace( /\s+/g, ' ' )
 				.trim();
 			const label = text ? `"${ text }"` : 'one with no text';

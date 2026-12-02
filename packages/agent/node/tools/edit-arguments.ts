@@ -5,7 +5,7 @@ import type { TSchema } from 'typebox';
 // that send Edit's `edits` as a JSON string sometimes leave a file's tabs in
 // it raw, which JSON.parse rejects, so pi's own repair of string `edits`
 // (prepareEditArguments) leaves the call to fail validation.
-export function escapeControlCharactersInStrings( json: string ): string {
+function escapeControlCharactersInStrings( json: string ): string {
 	let inString = false;
 	let escaped = false;
 	let out = '';

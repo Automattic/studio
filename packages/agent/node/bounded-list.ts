@@ -4,7 +4,7 @@
  * there are. Every list Studio cuts short is cut here, so each one ends the
  * same way and says how much it left out.
  */
-export function bounded< T >( items: T[], max: number ): { shown: T[]; more: number } {
+function bounded< T >( items: T[], max: number ): { shown: T[]; more: number } {
 	return { shown: items.slice( 0, max ), more: Math.max( 0, items.length - max ) };
 }
 

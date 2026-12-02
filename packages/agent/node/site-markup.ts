@@ -141,5 +141,10 @@ export async function saveMarkup(
 }
 
 /** Where a piece of markup is held, for a note. */
+// A theme's file by its path in the theme, with `/` as WordPress names it on every system.
 export const placeOf = ( item: Markup, from?: string ) =>
-	item.file ? ( from ? path.relative( from, item.file ) : item.file ) : `post ${ item.post }`;
+	item.file
+		? from
+			? path.relative( from, item.file ).split( path.sep ).join( '/' )
+			: item.file
+		: `post ${ item.post }`;

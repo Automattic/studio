@@ -63,7 +63,7 @@ export type ScreenshotColorScheme = ( typeof SCREENSHOT_COLOR_SCHEME_VALUES )[ n
  * every check reads styles under the same prefers-color-scheme mode
  * `take_screenshot` renders.
  */
-export function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
+function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
 	return { reducedMotion: true, ...( colorScheme ? { colorScheme } : {} ) };
 }
 

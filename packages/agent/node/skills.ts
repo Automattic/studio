@@ -20,7 +20,7 @@ const SKILL_FILES = import.meta.glob< string >( './skills/**/*.{md,php}', {
 	eager: true,
 } );
 
-export function parseSkillFile( contents: string ): Skill | null {
+function parseSkillFile( contents: string ): Skill | null {
 	const match = contents.match( /^---\n([\s\S]*?)\n---\n([\s\S]*)$/ );
 	if ( ! match ) return null;
 	const [ , frontmatter, body ] = match;

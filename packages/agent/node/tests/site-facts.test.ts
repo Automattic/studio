@@ -358,8 +358,8 @@ it.each( [
 			`Address: ${ address } (home_url()). ${ state }`,
 			`WP-CLI: \`studio wp <command>\` run in ${ site.root } runs it on this site, on Studio's PHP and with its SQLite database (wp-content/db.php).`,
 			logged
-				? `PHP errors: WordPress logs them to ${ site.root }/wp-content/debug.log (WP_DEBUG_LOG, wp_debug_mode() in wp-includes/load.php).`
-				: `PHP errors: WordPress logs none, as WP_DEBUG_LOG is off (wp_debug_mode() in wp-includes/load.php). \`studio config set --debug-log\` run in ${ site.root } turns it on and restarts the site, and WordPress then logs them to ${ site.root }/wp-content/debug.log; Studio defines WP_DEBUG and WP_DEBUG_LOG in wp-config.php from that setting each time the site starts.`,
+				? `PHP errors: WordPress logs them to ${ path.join( site.root, 'wp-content', 'debug.log' ) } (WP_DEBUG_LOG, wp_debug_mode() in wp-includes/load.php).`
+				: `PHP errors: WordPress logs none, as WP_DEBUG_LOG is off (wp_debug_mode() in wp-includes/load.php). \`studio config set --debug-log\` run in ${ site.root } turns it on and restarts the site, and WordPress then logs them to ${ path.join( site.root, 'wp-content', 'debug.log' ) }; Studio defines WP_DEBUG and WP_DEBUG_LOG in wp-config.php from that setting each time the site starts.`,
 			`Email it sends: ${ email } (one .eml file per message).`,
 			...BASE,
 		] );

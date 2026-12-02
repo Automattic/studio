@@ -384,7 +384,7 @@ const blockStyleJson = ( name: string, blockTypes: string[], css: string ) =>
 	) + '\n';
 
 /** A theme's file for the block style `name`. */
-export const blockStyleFile = ( themeDir: string, name: string ) =>
+const blockStyleFile = ( themeDir: string, name: string ) =>
 	path.join( themeDir, 'styles', 'blocks', `${ name }.json` );
 
 /**

@@ -3,6 +3,7 @@
  * validation and pending work it waits for, the checks of what the call
  * changed on the sites, and the notes they leave on the result.
  */
+import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { type AgentTool } from '@earendil-works/pi-agent-core';
 import { type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { classicThemeQuestion } from '@studio/agent/node/block-theme';
@@ -147,6 +148,9 @@ export function toToolDefinition(
 			if ( incompleteToolCallReason ) {
 				throw new Error( incompleteToolCallReason );
 			}
+			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
+				resolveToolPath( file, host.sitesRoot )
+			);
 			// An irreversible call names its site in its own question, so it
 			// needs no second one about which site it changes.
 			const destructive = describeDestructiveCall( tool.name, params );

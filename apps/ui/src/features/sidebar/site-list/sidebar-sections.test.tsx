@@ -141,6 +141,21 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () => expect( selected() ).toBe( pinnedChat ) );
 	} );
 
+	it( 'starts a chat from Recent in the currently open site', async () => {
+		const { connector, history, user } = setup( {
+			sessions: [ chat( 'first-chat', 'one' ), chat( 'second-chat', 'two' ) ],
+		} );
+		const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+		expect( recent.getByRole( 'button', { name: 'New chat in My site' } ) ).toBeVisible();
+		await user.click( recent.getByRole( 'button', { name: 'Second-chat' } ) );
+		await user.click( await recent.findByRole( 'button', { name: 'New chat in Second site' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
+		expect(
+			await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+		).toHaveFocus();
+		expect( connector.createSession ).not.toHaveBeenCalled();
+	} );
+
 	it( 'opens a Recent chat without expanding its site', async () => {
 		const { history } = setup( {
 			sessions: [ chat( 'first', 'one' ), chat( 'second-chat', 'two' ) ],

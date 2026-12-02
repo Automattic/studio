@@ -659,6 +659,9 @@ describe( 'Studio workspace', () => {
 		expect( composer() ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'New tab' } ) );
+		expect( await screen.findByRole( 'menuitem', { name: /^Browser/ } ) ).toBeVisible();
+		expect( screen.queryByRole( 'menuitem', { name: /^Admin/ } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'starts a live site’s new chat on the remote site', async () => {

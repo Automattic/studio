@@ -1,6 +1,8 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
 	IconButton,
+	InputGroup,
+	InputGroupInput,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
 	SidebarMenu,
@@ -23,12 +25,14 @@ import {
 	type ReactNode,
 } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
+import { isLiveSiteId, useLiveMode, useLiveSites } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
+import { LiveSiteSection } from './live-site-section';
 import { useProvideCollapseAll } from './collapse-all';
 import {
 	SiteSectionContext,
@@ -105,20 +109,8 @@ export function SiteList( {
 	sections?: boolean;
 } ) {
 	const openAddSite = useOpenAddSite();
-	const { data: sites, isLoading: sitesLoading } = useSites();
-	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = useSessions();
-	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
-	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
-	const scheduleNavigation = useSidebarNavigation();
-	const activeSessionId = params.sessionId;
-	const sessions = useMemo( () => getListedSessions( allSessions ), [ allSessions ] );
-	const activeSiteId = params.siteId;
-	const chatNavigation = useRouterState( {
-		select: ( state ) => state.location.state.chatNavigation,
-	} );
-	const updateSitesSortOrder = useUpdateSitesSortOrder();
 	const {
-		customSections,
+		customSections: allCustomSections,
 		groupOrder,
 		pins,
 		chatOrder,
@@ -129,6 +121,37 @@ export function SiteList( {
 		autoCollapseSites,
 		save,
 	} = useSidebarPreferences();
+	// Live mode lists the remote sites a chat works on directly, and their chats.
+	const { live } = useLiveMode();
+	const localSites = useSites();
+	const liveSites = useLiveSites();
+	const { data: listedSites, isLoading: sitesLoading } = live ? liveSites : localSites;
+	const [ filter, setFilter ] = useState( '' );
+	const sites = useMemo( () => {
+		const query = live ? filter.trim().toLowerCase() : '';
+		return query
+			? listedSites?.filter( ( site ) =>
+					`${ site.name } ${ site.url }`.toLowerCase().includes( query )
+			  )
+			: listedSites;
+	}, [ filter, listedSites, live ] );
+	const customSections = live ? undefined : allCustomSections;
+	const sessionsQuery = useSessions();
+	const { isLoading: sessionsLoading, isError: sessionsError } = sessionsQuery;
+	const allSessions = useMemo(
+		() => sessionsQuery.data?.filter( ( session ) => isLiveSiteId( session.ownerSiteId ) === live ),
+		[ live, sessionsQuery.data ]
+	);
+	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
+	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
+	const scheduleNavigation = useSidebarNavigation();
+	const activeSessionId = params.sessionId;
+	const sessions = useMemo( () => getListedSessions( allSessions ), [ allSessions ] );
+	const activeSiteId = params.siteId;
+	const chatNavigation = useRouterState( {
+		select: ( state ) => state.location.state.chatNavigation,
+	} );
+	const updateSitesSortOrder = useUpdateSitesSortOrder();
 
 	const orderedSites = useMemo( () => sortSites( [ ...( sites ?? [] ) ] ), [ sites ] );
 	const rows = useMemo(
@@ -215,52 +238,56 @@ export function SiteList( {
 		return () => cancelAnimationFrame( frame );
 	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
 
-	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => (
-		<SiteSection
-			key={ row.site.id }
-			itemProps={ itemProps }
-			row={ row }
-			chats={ chatsBySite.get( row.site.id ) ?? [] }
-			isChatActive={ ! activeChatIsShortcut && row.site.id === activeChatSiteKey }
-			isContextActive={ row.site.id === activeContextSiteKey }
-			activeSessionId={ activeChatIsShortcut ? undefined : activeSessionId }
-			expanded={ sections && revealed.has( row.site.id ) }
-			loadError={ sessionsError }
-			reorderable={ reorderable }
-			onOpen={
-				sections
-					? ( openSite ) => {
-							toggle( row.site.id );
-							scheduleNavigation( openSite );
-					  }
-					: undefined
-			}
-			onReorderChats={ ( ids ) =>
-				save(
-					{
-						sidebarChatSort: 'manual',
-						sidebarChatOrder: {
-							...chatOrder,
-							[ row.site.id ]: mergeVisibleOrder(
-								[
-									...new Set( [
-										...( chatOrder[ row.site.id ] ?? [] ),
-										...row.chats.map( ( chat ) => chat.id ),
-									] ),
-								],
-								ids
-							),
+	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
+		const Section = live ? LiveSiteSection : SiteSection;
+		return (
+			<Section
+				key={ row.site.id }
+				itemProps={ itemProps }
+				row={ row }
+				chats={ chatsBySite.get( row.site.id ) ?? [] }
+				isChatActive={ ! activeChatIsShortcut && row.site.id === activeChatSiteKey }
+				isContextActive={ row.site.id === activeContextSiteKey }
+				activeSessionId={ activeChatIsShortcut ? undefined : activeSessionId }
+				expanded={ sections && revealed.has( row.site.id ) }
+				loadError={ sessionsError }
+				reorderable={ reorderable }
+				onOpen={
+					sections
+						? ( openSite ) => {
+								toggle( row.site.id );
+								scheduleNavigation( openSite );
+						  }
+						: undefined
+				}
+				onReorderChats={ ( ids ) =>
+					save(
+						{
+							sidebarChatSort: 'manual',
+							sidebarChatOrder: {
+								...chatOrder,
+								[ row.site.id ]: mergeVisibleOrder(
+									[
+										...new Set( [
+											...( chatOrder[ row.site.id ] ?? [] ),
+											...row.chats.map( ( chat ) => chat.id ),
+										] ),
+									],
+									ids
+								),
+							},
 						},
-					},
-					__( 'Couldn’t save the chat order' )
-				)
-			}
-			onSiteOpen={ onSiteOpen }
-		/>
-	);
+						__( 'Couldn’t save the chat order' )
+					)
+				}
+				onSiteOpen={ onSiteOpen }
+			/>
+		);
+	};
 
 	const renderList = ( groupRows: SiteRow[] ) => {
-		if ( ! reorderable ) {
+		// Remote sites keep their accounts' order.
+		if ( ! reorderable || live ) {
 			return <SidebarMenu>{ groupRows.map( ( row ) => renderSiteRow( row ) ) }</SidebarMenu>;
 		}
 		return (
@@ -300,7 +327,15 @@ export function SiteList( {
 			</SidebarMenu>
 		);
 	} else if ( rows.length === 0 ) {
-		listContent = sections ? null : <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
+		if ( live ) {
+			listContent = (
+				<p className={ styles.empty }>
+					{ filter.trim() ? __( 'No matching sites' ) : __( 'No sites in your account' ) }
+				</p>
+			);
+		} else {
+			listContent = sections ? null : <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
+		}
 	} else {
 		listContent = renderList( ungrouped );
 	}
@@ -366,12 +401,14 @@ export function SiteList( {
 			action={
 				<>
 					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
-					<IconButton
-						variant="muted-ghost"
-						icon={ <PlusIcon /> }
-						label={ __( 'Add pinned site' ) }
-						onClick={ () => openAddSite( 'create', { pin: true } ) }
-					/>
+					{ live ? null : (
+						<IconButton
+							variant="muted-ghost"
+							icon={ <PlusIcon /> }
+							label={ __( 'Add pinned site' ) }
+							onClick={ () => openAddSite( 'create', { pin: true } ) }
+						/>
+					) }
 				</>
 			}
 		>
@@ -398,7 +435,7 @@ export function SiteList( {
 			title={ __( 'Sites' ) }
 			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
 			onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
-			foldable={ sitesLoading || ungrouped.length > 0 }
+			foldable={ sitesLoading || ungrouped.length > 0 || live }
 			action={
 				<>
 					{ canCollapseAll ? (
@@ -411,15 +448,28 @@ export function SiteList( {
 						/>
 					) : null }
 					<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
-					<IconButton
-						variant="muted-ghost"
-						icon={ <PlusIcon /> }
-						label={ __( 'Add site' ) }
-						onClick={ () => openAddSite() }
-					/>
+					{ live ? null : (
+						<IconButton
+							variant="muted-ghost"
+							icon={ <PlusIcon /> }
+							label={ __( 'Add site' ) }
+							onClick={ () => openAddSite() }
+						/>
+					) }
 				</>
 			}
 		>
+			{ live && listedSites?.length ? (
+				<InputGroup className={ styles.filter }>
+					<InputGroupInput
+						type="search"
+						placeholder={ __( 'Filter sites' ) }
+						aria-label={ __( 'Filter sites' ) }
+						value={ filter }
+						onChange={ ( event ) => setFilter( event.target.value ) }
+					/>
+				</InputGroup>
+			) : null }
 			{ listContent }
 		</SiteListGroup>,
 		...( customSections ?? [] ).map( ( section ) => {

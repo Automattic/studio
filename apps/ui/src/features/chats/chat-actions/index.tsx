@@ -33,7 +33,7 @@ import {
 	useSidebarPins,
 	useSidebarPreferences,
 } from '@/data/queries/use-sidebar-pins';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { getSessionTitle } from '@/features/chats/session-view/session-chat-actions';
 import { useItemShortcuts } from '@/features/sites';
 import styles from './style.module.css';
@@ -48,7 +48,7 @@ declare module '@tanstack/react-router' {
 export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 	const navigate = useNavigate();
 	const navigation = useRouterState( { select: ( state ) => state.location.state.chatNavigation } );
-	const { data: sites } = useSites();
+	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const needingInput = useSessionsNeedingInput();
 	const { pins, chatOrder, showRecentChats } = useSidebarPreferences();

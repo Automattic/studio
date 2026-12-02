@@ -47,6 +47,29 @@ function chat( overrides: Partial< AiSessionSummary >, entries: SessionEntry[] =
 	};
 }
 
+const liveChat = chat( {
+	id: 'live-chat',
+	title: 'Live conversation',
+	ownerSiteId: 'wpcom:123',
+	ownerSitePath: undefined,
+	ownerSiteName: 'Live site',
+} );
+
+// Live mode, on an account with one WordPress.com site.
+function liveMode( sessions: ReturnType< typeof chat >[] = [] ) {
+	return {
+		signedIn: true,
+		sessions,
+		preferences: { sidebarMode: 'live' } as FakeConnectorState[ 'preferences' ],
+		overrides: {
+			listAccountSites: async () =>
+				[
+					{ id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' },
+				] as never,
+		},
+	};
+}
+
 function prompt( text: string ) {
 	return {
 		type: 'custom',
@@ -208,6 +231,7 @@ describe( 'Studio workspace', () => {
 					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
+					remoteChats: true,
 				},
 			},
 		} );
@@ -620,26 +644,12 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps a resolved live preview beside chat while the local site is stopped', async () => {
-		const { connector, refreshSessions, history } = setup( {
-			signedIn: true,
-			overrides: {
-				getRemoteSites: async () =>
-					[ { id: 123, url: 'https://example.test', name: 'Live site' } ] as never,
-			},
-		} );
+	it( 'previews a live site’s chat at the site’s own address', async () => {
+		const { connector, history } = setup( liveMode( [ liveChat ] ) );
 		await findComposer();
-		await refreshSessions( [
-			chat( {
-				id: 'live-chat',
-				title: 'Live conversation',
-				activeEnvironment: 'live',
-				lastSelectedWpcomSiteId: 123,
-			} ),
-		] );
 		fireEvent.click(
 			await within( screen.getByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
-				name: /^Live conversation$/,
+				name: 'Live site',
 			} )
 		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
@@ -647,7 +657,47 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
+		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'starts a live site’s new chat on the remote site', async () => {
+		const { connector, history } = setup( liveMode() );
+		await findComposer();
+		fireEvent.click(
+			await within( screen.getByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
+				name: 'New chat for Live site',
+			} )
+		);
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:123/new' )
+		);
+		const input = await findComposer();
+		await waitFor( () => expect( input ).toBeEnabled() );
+		setComposerText( input, 'Add a contact page' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () =>
+			expect( connector.createSession ).toHaveBeenCalledWith( undefined, {
+				id: 'wpcom:123',
+				name: 'Live site',
+				url: 'https://example.test',
+			} )
+		);
+	} );
+
+	it( 'switches the sidebar between local and live sites', async () => {
+		const { connector } = setup( { signedIn: true, overrides: liveMode().overrides } );
+		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
+		expect( await within( sites ).findByRole( 'button', { name: 'My site' } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Live' } ) );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ sidebarMode: 'live' },
+				undefined
+			)
+		);
+		expect( await within( sites ).findByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
+		expect( within( sites ).queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'keeps chat beside the preview after manual startup', async () => {
@@ -1407,6 +1457,7 @@ describe( 'Studio workspace', () => {
 					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
+					remoteChats: true,
 				},
 			},
 		} );
@@ -1677,26 +1728,14 @@ describe( 'Studio workspace', () => {
 		} );
 
 		it( 'does not start the local site for a live conversation', async () => {
-			const { connector, history, refreshSessions } = setup( {
-				signedIn: true,
-				preferences: { autoStartSiteOnChat: true } as never,
-				overrides: {
-					getRemoteSites: async () =>
-						[ { id: 123, url: 'https://example.test', name: 'Live site' } ] as never,
-				},
+			const { connector, history } = setup( {
+				...liveMode( [ liveChat ] ),
+				preferences: { autoStartSiteOnChat: true, sidebarMode: 'live' } as never,
 			} );
 			await findComposer();
-			await refreshSessions( [
-				chat( {
-					id: 'live-chat',
-					title: 'Live conversation',
-					activeEnvironment: 'live',
-					lastSelectedWpcomSiteId: 123,
-				} ),
-			] );
 			fireEvent.click(
 				await within( screen.getByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
-					name: /^Live conversation$/,
+					name: 'Live site',
 				} )
 			);
 			await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );

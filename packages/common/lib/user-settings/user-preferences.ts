@@ -16,6 +16,7 @@ import {
 	SIDEBAR_PINNED_SORTS,
 	SIDEBAR_SITE_SORTS,
 	SIDEBAR_CHAT_SORTS,
+	SIDEBAR_MODES,
 	INTERFACE_PREFERENCE_DEFAULTS,
 	QUIT_SITES_BEHAVIORS,
 	SUPPORTED_COLOR_SCHEMES,
@@ -38,6 +39,7 @@ import type {
 	SidebarPinnedSort,
 	SidebarSiteSort,
 	SidebarChatSort,
+	SidebarMode,
 } from '@studio/common/lib/user-settings/preferences';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
@@ -64,6 +66,7 @@ export interface UserPreferences extends ColorTint {
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarChatSort: SidebarChatSort;
+	sidebarMode: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -124,6 +127,7 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
+	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	autoCollapseSites: z.boolean().nullish(),
@@ -161,6 +165,7 @@ const STORED_KEYS = [
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
+	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
@@ -232,6 +237,7 @@ export async function readUserPreferences( {
 			.enum( SIDEBAR_CHAT_SORTS )
 			.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
 			.parse( config.sidebarChatSort ),
+		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z

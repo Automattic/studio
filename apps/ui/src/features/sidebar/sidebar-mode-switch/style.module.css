@@ -1,0 +1,11 @@
+.root {
+	padding: 0 var( --space-3 ) var( --space-2 );
+}
+
+.list {
+	inline-size: 100%;
+}
+
+.trigger {
+	flex: 1;
+}

@@ -24,6 +24,7 @@ import {
 import { UserMenu } from '@/features/account';
 import { AppMessageCards, AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
+import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
@@ -52,6 +53,9 @@ function SidebarContents( {
 } ) {
 	return (
 		<>
+			<div inert={ ! active }>
+				<SidebarModeSwitch />
+			</div>
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
 				<Menu.CollisionPaddingContext.Provider
 					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }

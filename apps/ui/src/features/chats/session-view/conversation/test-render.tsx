@@ -92,7 +92,6 @@ export function loadedSession( entries: SessionEntry[] ): LoadedAiSession {
 			filePath: '/tmp/session-1.json',
 			createdAt: '2026-06-05T12:00:00.000Z',
 			updatedAt: '2026-06-05T12:00:00.000Z',
-			activeEnvironment: 'local',
 			eventCount: entries.length,
 		},
 		entries,

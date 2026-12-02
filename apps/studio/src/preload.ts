@@ -202,7 +202,8 @@ const api: IpcApi = {
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
-	createAiSession: ( siteId ) => ipcRendererInvoke( 'createAiSession', siteId ),
+	createAiSession: ( siteId, remoteSite ) =>
+		ipcRendererInvoke( 'createAiSession', siteId, remoteSite ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),
 	continueAiSession: ( sessionId, prompt, options ) =>
@@ -214,8 +215,6 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model ),
 	setAiSessionThinking: ( sessionId, model, thinking ) =>
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
-	setAiSessionEnvironment: ( sessionId, environment ) =>
-		ipcRendererInvoke( 'setAiSessionEnvironment', sessionId, environment ),
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( runId, answers ) =>

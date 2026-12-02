@@ -8,7 +8,7 @@ import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { createServeGate } from 'cli/lib/serve-gate';
 import { ensureMachineTls, startLocalTls, syncHostsFile } from 'cli/lib/serve-local-tls';
 import { getHostSiteLimits } from 'cli/lib/site-capacity';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import type { builder } from 'cli/commands/serve.command';
 import type { CommandArgs } from 'cli/types';
@@ -84,8 +84,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		sitesRoot: STUDIO_SITES_ROOT,
 		port,
 		host,
-		recordTracksEvent: ( event, props ) =>
-			recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		recordTracksEvent,
 		capturePreview,
 		userAgent: getStudioUserAgent( __STUDIO_CLI_VERSION__ ),
 		version: __STUDIO_CLI_VERSION__,

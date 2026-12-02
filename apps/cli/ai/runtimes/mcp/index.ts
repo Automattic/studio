@@ -38,7 +38,7 @@ import {
 	readServedSkillFile,
 	servedStudioSkills,
 } from 'cli/ai/runtimes/mcp/skills';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 
 interface ClientSupport {
 	// Renders MCP Apps, such as the design picker.
@@ -211,7 +211,6 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		};
 		tools = createClientTools();
 		void recordTracksEvent( TRACKS_EVENTS.MCP_SESSION_START, {
-			...getTracksOrigin(),
 			mcp_apps: client.apps,
 		} ).catch( () => undefined );
 	};

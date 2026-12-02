@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getConfigPath } from '@studio/common/lib/config/store';
 import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
 	readUserPreferences,
 	userPreferencesPatchSchema,
@@ -205,6 +206,18 @@ it( 'opens chat on site start by default and persists the opt-out', async () => 
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( false );
 	await writeUserPreferences( { openChatOnSiteStart: null }, context );
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
+} );
+
+it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
+	expect( usesReprintPull( '123' ) ).toBe( true );
+	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
+
+	await writeUserPreferences( userPreferencesPatchSchema.parse( { reprintPull: false } ), context );
+
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
+	expect( usesReprintPull( '123' ) ).toBe( false );
 } );
 
 it( 'saves and clears the browser preference without changing the editor', async () => {

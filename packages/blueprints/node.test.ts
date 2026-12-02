@@ -80,6 +80,45 @@ describe( 'openBlueprint', () => {
 		await expectBundle( 'https://example.com/formwork.zip' );
 	} );
 
+	it( 'downloads a bundle the server names once, and again when its release changes', async () => {
+		const cacheDirectory = path.join( directory, 'cache' );
+		const url = 'https://example.com/?blueprint=7';
+		let release = { name: 'formwork-v1.zip', body: BUNDLE };
+		// A download the cache makes unnecessary is cancelled once its name is known.
+		let cancelled = 0;
+		vi.spyOn( globalThis, 'fetch' ).mockImplementation( async () => {
+			const { name, body } = release;
+			const stream = new ReadableStream( {
+				start( controller ) {
+					controller.enqueue( new Uint8Array( body ) );
+					controller.close();
+				},
+				cancel() {
+					cancelled++;
+				},
+			} );
+			return new Response( stream, {
+				headers: {
+					'content-disposition': `attachment; filename="${ name }"`,
+					'content-length': String( body.length ),
+				},
+			} );
+		} );
+		const open = async () => {
+			await using opened = await openBlueprint( url, { cacheDirectory } );
+			return opened.blueprint;
+		};
+
+		expect( await open() ).toEqual( { landingPage: '/formwork' } );
+		expect( cancelled ).toBe( 0 );
+		expect( await open() ).toEqual( { landingPage: '/formwork' } );
+		expect( cancelled ).toBe( 1 );
+
+		release = { name: 'formwork-v2.zip', body: Buffer.from( '{"landingPage":"/v2"}' ) };
+		expect( await open() ).toEqual( { landingPage: '/v2' } );
+		expect( cancelled ).toBe( 1 );
+	} );
+
 	it( 'opens a Library slug or entry, preferring its bundle', async () => {
 		serve( BUNDLE );
 		await expectBundle( { ...library, bundleUrl: 'https://example.com/formwork.zip' } );

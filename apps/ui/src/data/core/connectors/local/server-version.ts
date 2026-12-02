@@ -35,6 +35,12 @@ export function supportsProviderConnectCancellation( version: string | null ): b
 	return !! version && compareVersions( version, '2.5.0' ) >= 0;
 }
 
+// The first Studio whose server downloads a Blueprint's plugins ahead of the site creation
+// (`/api/blueprints/prefetch`).
+export function supportsBlueprintPrefetch( version: string | null ): boolean {
+	return !! version && compareVersions( version, '2.5.0' ) >= 0;
+}
+
 export function supportsMessageReplies( version: string | null ): boolean {
 	return !! version && compareVersions( version, MESSAGE_REPLIES_SERVER_VERSION ) >= 0;
 }

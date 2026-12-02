@@ -15,6 +15,9 @@ const ORIENTATION_GUIDE_VERSION = 2;
 
 export type PersistedSite = { id: string; name: string; path: string; port: number };
 
+// For tests that launch the app themselves, like the startup metric.
+export { electron };
+
 export type LaunchOptions = {
 	firstRun?: boolean;
 	// Merged into the initial app data, e.g. `{ onboardingCompleted: false }`.

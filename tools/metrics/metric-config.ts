@@ -13,6 +13,7 @@ const METRIC_CONFIG: Record< string, MetricConfig > = {
 	appSizeMac: { label: 'App Size (Mac)', format: sizeFormatter, threshold: BYTES_PER_MB },
 	memoryIdle: { label: 'Memory (Idle)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
 	memoryPeak: { label: 'Memory (Peak)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
+	appStartup: { label: 'App Startup', format: timeFormatter, threshold: 50 },
 };
 
 const DEFAULT_METRIC_CONFIG: MetricConfig = { label: '', format: timeFormatter, threshold: 50 };

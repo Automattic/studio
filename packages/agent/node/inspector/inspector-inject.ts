@@ -8,6 +8,7 @@
 import { randomUUID } from 'crypto';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
 import { launchChromiumWithInstall } from '@studio/agent/node/browser-utils';
+import { parseWebUrl } from '@studio/agent/node/page-urls';
 import {
 	getStudioChatImageDecodedBytes,
 	isStudioChatImageMimeType,
@@ -24,6 +25,7 @@ import {
 	type InspectorEvent,
 } from '@studio/agent/protocol/inspector/page-script';
 import { NOTE_EDITOR_BINDING, NOTE_EDITOR_EVENT, NOTE_EDITOR_SCRIPT } from './note-editor';
+import type { PageOptions } from '@studio/agent/node/pages';
 import type { VisualAnnotation } from '@studio/agent/protocol/visual-annotations';
 
 // A note the user left on a page, with the images they attached to it.
@@ -283,15 +285,16 @@ async function inject( current: Session ): Promise< void > {
 export async function annotateInBrowser(
 	siteUrl: string,
 	timeoutMs = 30 * 60 * 1000,
-	signal?: AbortSignal
+	options: Pick< PageOptions, 'siteCertificate' > & { signal?: AbortSignal } = {}
 ): Promise< BrowserAnnotation[] | null > {
 	if ( session ) {
 		await session.page.bringToFront().catch( () => undefined );
 		await inject( session ).catch( () => undefined );
 	} else if ( ! pending ) {
-		await launch( siteUrl );
+		await launch( siteUrl, options );
 	}
 	const done = pending as Promise< BrowserAnnotation[] | null >;
+	const { signal } = options;
 	const stop = () => session?.finish( null );
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	let timer: NodeJS.Timeout | undefined;
@@ -316,19 +319,26 @@ export async function annotateInBrowser(
 	}
 }
 
-async function launch( siteUrl: string ): Promise< void > {
+async function launch(
+	siteUrl: string,
+	options: Pick< PageOptions, 'siteCertificate' >
+): Promise< void > {
+	parseWebUrl( siteUrl );
 	const browser = await launchChromiumWithInstall(
 		{
 			headless: false,
 			// 1280x800 fits a 13" MacBook once the macOS and Chrome chrome are
 			// accounted for, so the bottom Send bar stays on screen.
-			args: [ '--ignore-certificate-errors', '--window-size=1280,800' ],
+			args: [ '--window-size=1280,800' ],
 		},
 		'the Studio annotation browser'
 	);
 	// `viewport: null` makes the page follow the window size, so the fixed
 	// editor and bar land inside the visible region.
-	const page = await browser.newPage( { viewport: null, ignoreHTTPSErrors: true } );
+	const page = await browser.newPage( {
+		viewport: null,
+		ignoreHTTPSErrors: !! options.siteCertificate,
+	} );
 	let finish: Session[ 'finish' ] = () => undefined;
 	pending = new Promise( ( resolve ) => {
 		let finished = false;

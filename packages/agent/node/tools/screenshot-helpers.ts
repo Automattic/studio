@@ -197,6 +197,8 @@ export async function captureScreenshotBuffer(
 		offset?: number;
 		colorScheme?: ScreenshotColorScheme;
 		forModel?: boolean;
+		allowUrl?: ( url: string ) => boolean;
+		siteCertificate?: boolean;
 	}
 ): Promise< ScreenshotCapture > {
 	const page = await loadPage( target, viewport, options );
@@ -211,12 +213,20 @@ export async function captureScreenshotBuffer(
 async function loadPage(
 	target: { url: string } | { html: string },
 	viewport: { width: number; height: number },
-	options: { fullPage: boolean; deviceScaleFactor?: number; colorScheme?: ScreenshotColorScheme }
+	options: {
+		fullPage: boolean;
+		deviceScaleFactor?: number;
+		colorScheme?: ScreenshotColorScheme;
+		allowUrl?: ( url: string ) => boolean;
+		siteCertificate?: boolean;
+	}
 ): Promise< Page > {
 	const page = await openPage( target, {
 		viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
 		...screenshotPageOptions( options.colorScheme ),
+		allowUrl: options.allowUrl,
+		siteCertificate: options.siteCertificate,
 	} );
 	try {
 		await settleImages( page, options.fullPage );
@@ -471,7 +481,7 @@ export async function renderedCapture(
 	if ( ! captured ) {
 		return undefined;
 	}
-	const html = await fetchText( url )
+	const html = await fetchText( url, { siteCertificate: true } )
 		.then( ( { body } ) => body )
 		.catch( () => undefined );
 	if ( html === undefined || ( await pageVersion( html ) ) !== captured.version ) {
@@ -497,7 +507,8 @@ export async function inspectPage(
 	let render: Render | undefined;
 	let page: Page | undefined;
 	try {
-		page = await loadPage( { url }, viewport, { fullPage: true } );
+		// Studio inspects its own sites' pages.
+		page = await loadPage( { url }, viewport, { fullPage: true, siteCertificate: true } );
 		const status = pageStatus( page );
 		const textFit = await pageTextFit( page );
 		const body = await bodyFontSize( page );

@@ -1,4 +1,5 @@
 import { Type } from 'typebox';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	captureScreenshotBuffer,
@@ -104,6 +105,22 @@ export function createTakeScreenshotTool( {
 		async ( args, context ) => {
 			try {
 				const urls = typeof args.url === 'string' ? [ args.url ] : args.url;
+				// Each page may load only web pages and Studio sites; a Studio site's
+				// certificate comes from Studio's own CA.
+				const access = new Map(
+					await Promise.all(
+						urls.map(
+							async ( url ) =>
+								[
+									url,
+									{
+										allowUrl: await checkPageUrl( url, context.host ),
+										siteCertificate: await isStudioSiteUrl( url, context.host ),
+									},
+								] as const
+						)
+					)
+				);
 				const viewportTypes = resolveViewportTypes( args.viewport );
 				const colorSchemes = resolveColorSchemes( args.colorScheme );
 				const captureTargets: CaptureTarget[] = urls.flatMap( ( url ) =>
@@ -143,6 +160,7 @@ export function createTakeScreenshotTool( {
 									offset: args.offset,
 									colorScheme,
 									forModel: visionEnabled,
+									...access.get( url ),
 								}
 							) );
 						const screenshotFile = await saveScreenshotFile( context.host, capture.buffer, {

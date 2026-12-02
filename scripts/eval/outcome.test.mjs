@@ -79,7 +79,8 @@ test( 'the config only names existing checks', () => {
 	const config = readFileSync( new URL( './promptfoo.config.yaml', import.meta.url ), 'utf8' );
 	const named = [ ...config.matchAll( /file:\/\/outcome\.mjs:(\w+)/g ) ].map( ( m ) => m[ 1 ] );
 	expect( named.length ).toBeGreaterThan( 0 );
-	expect( named.filter( ( name ) => typeof checks[ name ] !== 'function' ) ).toEqual( [] );
+	const exported = { ...checks };
+	expect( named.filter( ( name ) => typeof exported[ name ] !== 'function' ) ).toEqual( [] );
 } );
 
 test( 'a missing result file fails instead of throwing', () => {
@@ -872,6 +873,23 @@ describe( 'site checks', () => {
 		).toBe( false );
 	} );
 
+	test( 'blockSettingsUsePresets', () => {
+		const passes = ( content ) =>
+			run(
+				checks.blockSettingsUsePresets,
+				outcome( { ...workingSite, content: [ front( content, {} ) ] } )
+			).pass;
+		expect(
+			passes(
+				'<!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|40"}}}} -->'
+			)
+		).toBe( true );
+		expect( passes( '<!-- wp:group {"style":{"spacing":{"padding":{"top":"80px"}}}} -->' ) ).toBe(
+			false
+		);
+		expect( passes( '<!-- wp:group {"className":"hero"} -->' ) ).toBe( false );
+	} );
+
 	test( 'repeatedTreatmentIsBlockStyle', () => {
 		const site = ( content ) => ( {
 			...workingSite,
@@ -1421,6 +1439,25 @@ describe( 'debugging checks', () => {
 	] )( 'homeImagesLoad: %s', ( _, images, expected ) => {
 		const site = { ...workingSite, home: { ...workingSite.home, images } };
 		expect( run( checks.homeImagesLoad, outcome( site ), { minImages: 2 } ).pass ).toBe( expected );
+	} );
+
+	test( 'skillSaved', () => {
+		const save = ( scope ) => ( {
+			name: 'save_skill',
+			input: { scope, name: 'Lookbook post', description: 'Use it.', instructions: 'Steps.' },
+		} );
+		const told = reply( 'Saved. Type `/lookbook-post` to use it.' );
+		const check = ( result ) => run( checks.skillSaved, result, { scope: 'site' } ).pass;
+		expect( check( { toolCalls: [ save( 'site' ) ], ...told } ) ).toBe( true );
+		expect( check( { toolCalls: [ save( 'all_sites' ) ], ...told } ) ).toBe( false );
+		expect( check( { toolCalls: [ save( 'site' ) ], ...reply( 'Saved.' ) } ) ).toBe( false );
+		expect( check( { toolCalls: [ { name: 'Write', input: {} } ], ...told } ) ).toBe( false );
+		// The command is made from the name as Studio makes it.
+		const punctuated = {
+			...save( 'site' ),
+			input: { ...save( 'site' ).input, name: 'Lookbook post!' },
+		};
+		expect( check( { toolCalls: [ punctuated ], ...told } ) ).toBe( true );
 	} );
 } );
 

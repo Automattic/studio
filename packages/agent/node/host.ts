@@ -120,7 +120,11 @@ interface HostSync {
 		options: string,
 		remoteSite: string | undefined,
 		onProgress: ProgressCallback
-	): Promise< SyncSite | undefined >;
+	): Promise<
+		| ( Pick< SyncSite, 'name' | 'url' > &
+				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
+		| undefined
+	>;
 }
 
 export interface HostTracks {

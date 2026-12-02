@@ -6,7 +6,7 @@ import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
 import { sendStudioFeedback } from '@studio/common/lib/feedback';
 import { getRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
-import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
+import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import { listAccountSites } from '@studio/common/sites/remote-sites';
 import { getProviderSites, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -35,7 +35,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
@@ -57,9 +57,10 @@ export async function connectedRemoteSites(
 				fillIn && stored.length
 					? await listAccountSites( getProviderServices( provider ) ).catch( () => undefined )
 					: undefined;
-			return ( account ? getProviderSites( provider ).withDetails( stored, account ) : stored ).map(
-				( remote ) => ( { provider, site: remote } )
-			);
+			return (
+				( account && getProviderSites( provider ).withDetails?.( stored, account ) ) ||
+				stored
+			).map( ( remote ) => ( { provider, site: remote } ) );
 		} )
 	);
 	return connected.flat();
@@ -213,7 +214,7 @@ export const cliAgentHost: StudioAgentHost = {
 			);
 		},
 		pull: async ( site, options, remoteSite, onProgress ) => {
-			if ( isReprintPullEnabled() ) {
+			if ( usesReprintPull( remoteSite ) ) {
 				const [ { runCommand }, { pullSelectionFromSyncOptions } ] = await Promise.all( [
 					import( 'cli/commands/pull' ),
 					import( 'cli/lib/pull/pull-selection' ),
@@ -226,7 +227,7 @@ export const cliAgentHost: StudioAgentHost = {
 					onProgress
 				);
 			}
-			const { runCommand } = await import( 'cli/commands/pull-legacy' );
+			const { runCommand } = await import( 'cli/commands/pull-archive' );
 			return runCommand(
 				site.path,
 				parseSyncOptions( options ),
@@ -237,7 +238,7 @@ export const cliAgentHost: StudioAgentHost = {
 		},
 	},
 	tracks: {
-		record: ( event, props ) => recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		record: recordTracksEvent,
 	},
 	sendFeedback: async ( feedback ) => {
 		const token = await readAuthToken();

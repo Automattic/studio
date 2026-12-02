@@ -8,20 +8,68 @@
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
 		"%1$s は WordPress Studio プラグインを更新できませんでした: %2$s"
 	],
+	"%1$s, %2$s, and %3$s": [
+		"%1$s、%2$s、%3$s"
+	],
 	"%d B": [
 		"%d B"
+	],
+	"%s (optional):": [
+		"%s (任意):"
 	],
 	"%s KB": [
 		"%s KB"
 	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s が SSH 鍵を受け付けませんでした。Studio はプロンプトなしで接続します。パスフレーズで保護された鍵を ssh-agent に読み込んだ状態で、ターミナルで `ssh %s` がパスワード入力なしで動作する必要があります。"
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"%s の更新に予想以上の時間がかかっていますが、更新はまだ実行中の可能性があります。再度プッシュする前にライブサイトを確認してください。"
+	],
 	"%s isn’t installed on this computer.": [
 		"%s はこのコンピューターにインストールされていません。"
+	],
+	"%s models": [
+		"%s のモデル"
 	],
 	"%s preview is ready": [
 		"%s のプレビューの準備ができました"
 	],
+	"%s sites can’t be pulled.": [
+		"%s のサイトはプルできません。"
+	],
+	"%s · Live site": [
+		"%s · ライブサイト"
+	],
+	"30 GB of storage": [
+		"30 GB のストレージ"
+	],
+	"6 GB of storage": [
+		"6 GB のストレージ"
+	],
+	"A WordPress site on your own server.": [
+		"ご自身のサーバー上の WordPress サイト。"
+	],
 	"A coding agent that runs in your terminal.": [
 		"ターミナルで動作するコーディングエージェント。"
+	],
+	"A host from your SSH config.": [
+		"SSH 設定のホスト。"
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"秘密鍵。SSH エージェントまたは設定を使用する場合は空のままにします。"
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"スキルは、サイトのフォルダー内の .agents/skills に SKILL.md ファイルを含むフォルダーです。リクエストが説明に一致すると、エージェントが読み込みます。"
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"スキルは ~/.studio/skills 内の SKILL.md ファイルを含むフォルダーです。リクエストが説明に一致すると、エージェントが読み込みます。"
+	],
+	"A skill named “%s” already exists.": [
+		"「%s」という名前のスキルはすでに存在します。"
+	],
+	"A static copy of your pages.": [
+		"ページの静的コピー。"
 	],
 	"AI apps": [
 		"AI アプリ"
@@ -44,26 +92,41 @@
 	"Activate theme": [
 		"テーマを有効化"
 	],
+	"Add SSH host": [
+		"SSH ホストを追加"
+	],
+	"Add SSH host…": [
+		"SSH ホストを追加…"
+	],
+	"Add a description so agents know when to use it.": [
+		"エージェントがいつ使用すればよいか分かるように説明を追加してください。"
+	],
+	"Add a domain": [
+		"ドメインを追加"
+	],
+	"Add skill": [
+		"スキルを追加"
+	],
 	"Agent apps": [
 		"エージェントアプリ"
 	],
 	"Agents": [
 		"エージェント"
 	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"ログイン時に、WordPress Studio に ChatGPT プランの使用を許可してください。"
+	"Agents read this only when the instructions point to it.": [
+		"エージェントは手順で参照されている場合のみこれを読み込みます。"
+	],
+	"All models": [
+		"すべてのモデル"
 	],
 	"Annotation tools": [
 		"注釈ツール"
 	],
+	"Another operation is in progress.": [
+		"別の操作が進行中です。"
+	],
 	"Anthropic API key": [
 		"Anthropic API キー"
-	],
-	"Anthropic rejected this API key. Check the key and try again.": [
-		"Anthropic がこの API キーを拒否しました。キーを確認して、もう一度お試しください。"
-	],
-	"Anthropic rejected this token. Run claude setup-token again.": [
-		"Anthropic がこのトークンを拒否しました。claude setup-token をもう一度実行してください。"
 	],
 	"Anthropic’s AI coding agent.": [
 		"Anthropic の AI コーディングエージェント。"
@@ -83,8 +146,14 @@
 	"Back to Blueprints": [
 		"ブループリントに戻る"
 	],
-	"Backups": [
-		"バックアップ"
+	"Back to skills": [
+		"スキル一覧に戻る"
+	],
+	"Beta": [
+		"ベータ"
+	],
+	"Billing period": [
+		"請求期間"
 	],
 	"Blueprint file…": [
 		"ブループリントファイル…"
@@ -94,6 +163,21 @@
 	],
 	"Blueprints, backups, and WordPress exports": [
 		"ブループリント、バックアップ、WordPress エクスポート"
+	],
+	"Branch from a completed turn": [
+		"完了したターンから分岐"
+	],
+	"Branch in new chat": [
+		"新しいチャットに分岐"
+	],
+	"Branched conversation · using the same site": [
+		"分岐した会話 · 同じサイトを使用"
+	],
+	"Branched from": [
+		"分岐元"
+	],
+	"Branched from chat %s": [
+		"チャット %s から分岐"
 	],
 	"Browse Blueprints": [
 		"ブループリントを参照"
@@ -107,44 +191,50 @@
 	"Browsing data cleared": [
 		"閲覧データを消去しました"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"変更はプッシュされましたが、サイトをローンチできませんでした。プランと権限を確認してから再度公開して、ローンチをやり直してください。"
+	"Change defaults…": [
+		"デフォルトを変更…"
 	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"変更はプッシュされましたが、サイトをローンチできませんでした。再度公開して、ローンチをやり直してください。"
-	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"変更はプッシュされましたが、サイトをローンチできませんでした。メールアドレスを確認してから再度公開して、ローンチをやり直してください。"
+	"Changes published": [
+		"変更を公開しました"
 	],
 	"ChatGPT plan": [
 		"ChatGPT プラン"
 	],
-	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"現在、ChatGPT プランを利用できません。しばらくしてからもう一度お試しください。"
-	],
-	"ChatGPT sent back an incomplete sign-in.": [
-		"ChatGPT から返されたログイン情報が不完全です。"
-	],
-	"ChatGPT sign-in could not be completed. Try again.": [
-		"ChatGPT へのログインを完了できませんでした。もう一度お試しください。"
+	"Check again": [
+		"再確認"
 	],
 	"Check your internet connection and try again.": [
 		"インターネット接続を確認して、もう一度お試しください。"
 	],
+	"Checking access…": [
+		"アクセスを確認中…"
+	],
+	"Checking the host": [
+		"ホストを確認中"
+	],
 	"Choose a Blueprint or backup": [
 		"ブループリントまたはバックアップを選択"
+	],
+	"Choose a host": [
+		"ホストを選択"
 	],
 	"Choose a provider": [
 		"プロバイダーを選択"
 	],
+	"Choose a site": [
+		"サイトを選択"
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"`--remote-site %s:<site>` でサイトを選択してください。"
+	],
 	"Choose a topic": [
 		"トピックを選択"
 	],
-	"Choose another host": [
-		"別のホストを選択"
-	],
 	"Choose color": [
 		"色を選択"
+	],
+	"Choose specific files": [
+		"特定のファイルを選択"
 	],
 	"Claude subscription": [
 		"Claude サブスクリプション"
@@ -152,8 +242,8 @@
 	"Claude subscription token": [
 		"Claude サブスクリプショントークン"
 	],
-	"Click anything on the page to leave a note": [
-		"ページ上の任意の要素をクリックしてメモを残します"
+	"Clear reply": [
+		"返信をクリア"
 	],
 	"Close %s": [
 		"%s を閉じる"
@@ -161,14 +251,11 @@
 	"Close all tabs": [
 		"すべてのタブを閉じる"
 	],
-	"Close other tabs": [
+	"Close other tab": [
 		"他のタブを閉じる"
 	],
 	"Close tab": [
 		"タブを閉じる"
-	],
-	"Close tabs to the right": [
-		"右側のタブを閉じる"
 	],
 	"Color may be adapted for your theme.": [
 		"色はテーマに合わせて調整される場合があります。"
@@ -176,20 +263,35 @@
 	"Color picker": [
 		"カラーピッカー"
 	],
+	"Command:": [
+		"コマンド:"
+	],
 	"Connect AI providers": [
 		"AI プロバイダーを連携"
-	],
-	"Connect Spacefast to publish sites.": [
-		"サイトを公開するには Spacefast に接続してください。"
 	],
 	"Connect a provider": [
 		"プロバイダーを連携"
 	],
+	"Connect a site": [
+		"サイトを連携"
+	],
+	"Connect to %s": [
+		"%s と連携"
+	],
+	"Connect to publish": [
+		"連携して公開"
+	],
+	"Connect to share previews": [
+		"連携してプレビューを共有"
+	],
 	"Connect your WordPress": [
 		"WordPress を連携"
 	],
-	"Continue with GitHub": [
-		"GitHub で続行"
+	"Connecting to the %s site…": [
+		"%s サイトに接続中…"
+	],
+	"Continue on %s": [
+		"%s で続行"
 	],
 	"Copy links": [
 		"リンクをコピー"
@@ -197,62 +299,83 @@
 	"Could not clear browsing data": [
 		"閲覧データを消去できませんでした"
 	],
-	"Could not migrate your sites": [
-		"サイトを移行できませんでした"
+	"Could not connect to %1$s over SSH: %2$s": [
+		"SSH 経由で %1$s に接続できませんでした: %2$s"
 	],
-	"Could not open Spacefast": [
-		"Spacefast を開けませんでした"
+	"Could not connect to WordPress.com": [
+		"WordPress.com に接続できませんでした"
 	],
-	"Could not reach Anthropic to verify the credential.": [
-		"認証情報を確認するために Anthropic に接続できませんでした。"
+	"Could not connect to the %s site": [
+		"%s サイトに接続できませんでした"
+	],
+	"Could not open %s": [
+		"%s を開けませんでした"
+	],
+	"Could not read the WordPress site in %s.": [
+		"%s の WordPress サイトを読み込めませんでした。"
 	],
 	"Could not read the table prefix from wp-config.php": [
 		"wp-config.php からテーブル接頭辞を読み取れませんでした"
 	],
+	"Could not read your settings": [
+		"設定を読み込めませんでした"
+	],
+	"Could not search chats.": [
+		"チャットを検索できませんでした。"
+	],
 	"Could not take screenshot": [
 		"スクリーンショットを撮影できませんでした"
-	],
-	"Could not verify the credential with Anthropic.": [
-		"Anthropic で認証情報を確認できませんでした。"
 	],
 	"Couldn't load providers.": [
 		"プロバイダーを読み込めませんでした。"
 	],
+	"Couldn’t check for preview edits": [
+		"プレビューの編集を確認できませんでした"
+	],
+	"Couldn’t check previews.": [
+		"プレビューを確認できませんでした。"
+	],
+	"Couldn’t check whether you can pull from this preview.": [
+		"このプレビューからプルできるかどうかを確認できませんでした。"
+	],
 	"Couldn’t load apps.": [
 		"アプリを読み込めませんでした。"
 	],
-	"Couldn’t sign in to WordPress.com": [
-		"WordPress.com にログインできませんでした"
+	"Couldn’t load your previews.": [
+		"プレビューを読み込めませんでした。"
 	],
 	"Create %s": [
 		"%sを作成"
 	],
-	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
-		"[Google AI Studio](https://aistudio.google.com/apikey) でキーを作成し、下に貼り付けてください。"
-	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"[Meta Model API ダッシュボード](https://dev.meta.ai)の「API キー」タブでキーを作成し、下に貼り付けてください。"
-	],
-	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
-		"[Claude Console](https://platform.claude.com/settings/keys) でキーを作成し、下に貼り付けてください。"
-	],
-	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
-		"[OpenAI Platform](https://platform.openai.com/api-keys) でキーを作成し、下に貼り付けてください。"
-	],
 	"Create a new WordPress": [
 		"新しい WordPress を作成"
 	],
-	"Create another preview": [
-		"別のプレビューを作成"
+	"Create in chat instead": [
+		"代わりにチャットで作成"
+	],
+	"Create skill": [
+		"スキルを作成"
 	],
 	"Create user": [
 		"ユーザーを作成"
+	],
+	"Creating preview": [
+		"プレビューを作成中"
+	],
+	"Custom selection": [
+		"カスタム選択"
+	],
+	"Database only": [
+		"データベースのみ"
 	],
 	"Deactivate all plugins": [
 		"すべてのプラグインを無効化"
 	],
 	"Deactivate plugin": [
 		"プラグインを無効化"
+	],
+	"Default": [
+		"デフォルト"
 	],
 	"Default AI provider": [
 		"デフォルトの AI プロバイダー"
@@ -262,6 +385,12 @@
 	],
 	"Default code editor": [
 		"デフォルトのコードエディター"
+	],
+	"Default image provider": [
+		"デフォルトの画像プロバイダー"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"自動"
 	],
 	"Default terminal app": [
 		"デフォルトのターミナルアプリ"
@@ -275,11 +404,23 @@
 	"Delete plugin": [
 		"プラグインを削除"
 	],
+	"Delete skill": [
+		"スキルを削除"
+	],
 	"Delete theme": [
 		"テーマを削除"
 	],
 	"Delete user": [
 		"ユーザーを削除"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"%2$s から「%1$s」を削除しますか ?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"すべてのサイト、および他のエージェントが使用している ~/.agents/skills から「%s」を削除しますか ?"
+	],
+	"Delete “%s” from all sites?": [
+		"すべてのサイトから「%s」を削除しますか ?"
 	],
 	"Design system could not load.": [
 		"デザインシステムを読み込めませんでした。"
@@ -299,8 +440,11 @@
 	"Do more with WordPress": [
 		"WordPress でもっと多くのことを"
 	],
-	"Domains": [
-		"ドメイン"
+	"Download WordPress Studio": [
+		"WordPress Studio をダウンロード"
+	],
+	"Downloading site…": [
+		"サイトをダウンロード中…"
 	],
 	"Drop to add site": [
 		"ドロップしてサイトを追加"
@@ -326,11 +470,32 @@
 	"Enter a folder name other than “.” or “..”.": [
 		"「.」または「..」以外のフォルダー名を入力してください。"
 	],
-	"Enter a token from claude setup-token, not an API key.": [
-		"API キーではなく、claude setup-token で取得したトークンを入力してください。"
+	"Enter a host from your SSH config, or user@server.": [
+		"SSH 設定のホスト、または user@server を入力してください。"
+	],
+	"Enter a port number.": [
+		"ポート番号を入力してください。"
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"php や /opt/plesk/php/8.3/bin/php など、PHP を実行するコマンドを入力してください。"
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"/var/www/html など、WordPress があるフォルダーを入力してください。"
+	],
+	"Enter the path to a private key file.": [
+		"秘密鍵ファイルのパスを入力してください。"
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"deploy@example.com のようにユーザー名とサーバーを入力してください。"
 	],
 	"Esc": [
 		"Esc"
+	],
+	"Everyone": [
+		"全員"
+	],
+	"Everything": [
+		"すべて"
 	],
 	"Existing WordPress site": [
 		"既存の WordPress サイト"
@@ -353,8 +518,8 @@
 	"Failed to check the preview site": [
 		"プレビューサイトを確認できませんでした"
 	],
-	"Failed to create the Space": [
-		"Space を作成できませんでした"
+	"Failed to download the site": [
+		"サイトのダウンロードに失敗しました"
 	],
 	"Failed to find existing preview site in config": [
 		"設定内に既存のプレビューサイトが見つかりませんでした"
@@ -365,17 +530,23 @@
 	"Failed to initiate import on remote site": [
 		"リモートサイトでインポートを開始できませんでした"
 	],
-	"Failed to load your Spacefast Spaces": [
-		"Spacefast の Space を読み込めませんでした"
-	],
-	"Failed to publish to Spacefast": [
-		"Spacefast に公開できませんでした"
+	"Failed to load your Spacefast teams": [
+		"Spacefast チームを読み込めませんでした"
 	],
 	"Feedback sent": [
 		"フィードバックを送信しました"
 	],
+	"Files": [
+		"ファイル"
+	],
+	"Files could not be loaded.": [
+		"ファイルを読み込めませんでした。"
+	],
 	"File…": [
 		"ファイル…"
+	],
+	"Finish queued messages before branching.": [
+		"分岐する前にキュー内のメッセージを完了してください。"
 	],
 	"Flush cache": [
 		"キャッシュをフラッシュ"
@@ -383,23 +554,26 @@
 	"For publishing sites.": [
 		"サイトの公開用。"
 	],
+	"Free": [
+		"無料"
+	],
 	"Gemini API key": [
 		"Gemini API キー"
 	],
 	"Generate images": [
 		"画像を生成"
 	],
-	"GitHub sign-in was declined.": [
-		"GitHub へのログインが拒否されました。"
-	],
-	"Google rejected this API key. Check the key and try again.": [
-		"Google がこの API キーを拒否しました。キーを確認して、もう一度お試しください。"
+	"Give the skill a name with letters or numbers.": [
+		"スキル名には英字または数字を含めてください。"
 	],
 	"Hide admin bar": [
 		"管理バーを非表示"
 	],
 	"Hide admin bar by default": [
 		"管理バーをデフォルトで非表示"
+	],
+	"Hide chat": [
+		"チャットを非表示"
 	],
 	"Hide device toolbar": [
 		"デバイスツールバーを非表示"
@@ -413,11 +587,17 @@
 	"Hints": [
 		"ヒント"
 	],
+	"Host": [
+		"ホスト"
+	],
 	"Hostname of the preview site": [
 		"プレビューサイトのホスト名"
 	],
 	"How to connect": [
 		"連携方法"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"サーバー上で php 以外で PHP を実行する方法。"
 	],
 	"Hue": [
 		"色相"
@@ -433,9 +613,6 @@
 	],
 	"Inspect design": [
 		"デザインを検査"
-	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"まだお持ちでない場合は、[Claude Code](https://code.claude.com/docs/en/setup) をインストールしてください。"
 	],
 	"Install taxonomy scripts": [
 		"タクソノミースクリプトをインストール"
@@ -455,11 +632,26 @@
 	"Interface theme": [
 		"インターフェースのテーマ"
 	],
+	"Last updated %s": [
+		"最終更新: %s"
+	],
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"ギャラリーパターンを使って季節のルックブック投稿をレイアウトします。"
+	],
+	"Learn about %s": [
+		"%s について詳しく見る"
+	],
 	"Leave a note…": [
 		"メモを残す…"
 	],
-	"Liberate": [
-		"サイト移行"
+	"Leave empty for 22.": [
+		"22 の場合は空のままにします。"
+	],
+	"Lightweight": [
+		"軽量"
+	],
+	"Linked from ~/.agents/skills": [
+		"~/.agents/skills からリンク"
 	],
 	"List %s": [
 		"%sを一覧表示"
@@ -485,11 +677,20 @@
 	"List users": [
 		"ユーザーを一覧表示"
 	],
+	"Loading models…": [
+		"モデルを読み込み中…"
+	],
 	"Log in or create account": [
 		"ログインまたはアカウントを作成"
 	],
-	"Log in to WordPress.com to sync sites.": [
-		"サイトを同期するには WordPress.com にログインしてください。"
+	"Lookbook post": [
+		"ルックブック投稿"
+	],
+	"Low": [
+		"低"
+	],
+	"Make a preview site your live site": [
+		"プレビューサイトをライブサイトにする"
 	],
 	"Manage AI credits": [
 		"AI クレジットを管理"
@@ -500,17 +701,20 @@
 	"Manage content": [
 		"コンテンツを管理"
 	],
+	"Manage credits": [
+		"クレジットを管理"
+	],
 	"Manage media": [
 		"メディアを管理"
+	],
+	"Manage on Spacefast": [
+		"Spacefast で管理"
 	],
 	"Manage on WordPress.com": [
 		"WordPress.com で管理"
 	],
 	"Manage permalinks": [
 		"パーマリンクを管理"
-	],
-	"Manage sharing": [
-		"共有を管理"
 	],
 	"Manage site options": [
 		"サイトのオプションを管理"
@@ -521,23 +725,23 @@
 	"Manage themes": [
 		"テーマを管理"
 	],
-	"Manage usage": [
-		"使用量を管理"
-	],
 	"Manage users": [
 		"ユーザーを管理"
 	],
 	"Manual MCP setup": [
 		"MCP の手動設定"
 	],
+	"Medium": [
+		"中"
+	],
 	"Meta API key": [
 		"Meta API キー"
 	],
-	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
-		"Meta が API キーのリクエストを制限しています。しばらくしてからもう一度お試しいただくか、dev.meta.ai で制限を確認してください。"
+	"More chat actions": [
+		"その他のチャット操作"
 	],
-	"Meta rejected this API key. Check the key and try again.": [
-		"Meta がこの API キーを拒否しました。キーを確認して、もう一度お試しください。"
+	"More matches found. Refine your search to see them.": [
+		"さらに一致する結果があります。絞り込んで表示してください。"
 	],
 	"New WordPress Studio Site": [
 		"新しい WordPress Studio サイト"
@@ -545,8 +749,32 @@
 	"New site \"%s\"": [
 		"新しいサイト「%s」"
 	],
+	"New skill": [
+		"新規スキル"
+	],
+	"No completed turns to branch from yet.": [
+		"分岐元となる完了したターンがまだありません。"
+	],
+	"No files are available to choose.": [
+		"選択できるファイルがありません。"
+	],
 	"No providers": [
 		"プロバイダーがありません"
+	],
+	"No skills for all sites yet": [
+		"すべてのサイト用のスキルはまだありません"
+	],
+	"No skills found": [
+		"スキルが見つかりません"
+	],
+	"No skills found on this computer": [
+		"このコンピューターでスキルが見つかりませんでした"
+	],
+	"No skills on this site yet": [
+		"このサイトにはまだスキルがありません"
+	],
+	"Off": [
+		"オフ"
 	],
 	"Open Folder…": [
 		"フォルダーを開く…"
@@ -566,20 +794,47 @@
 	"Open email log": [
 		"メールログを開く"
 	],
+	"Open link in browser": [
+		"リンクをブラウザーで開く"
+	],
+	"Open link in new tab": [
+		"リンクを新しいタブで開く"
+	],
 	"Open on GitHub": [
 		"GitHub で開く"
+	],
+	"Open preview: %s": [
+		"プレビューを開く: %s"
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"ブラウザーでログインページを開きます。コードが一致していることを確認し、接続を承認してください。"
 	],
 	"OpenAI API key": [
 		"OpenAI API キー"
 	],
-	"OpenAI rejected this API key. Check the key and try again.": [
-		"OpenAI がこの API キーを拒否しました。キーを確認して、もう一度お試しください。"
+	"OpenRouter API key": [
+		"OpenRouter API キー"
+	],
+	"Opening %s": [
+		"%s を開いています"
+	],
+	"Original chat": [
+		"元のチャット"
+	],
+	"Other files": [
+		"その他のファイル"
+	],
+	"PHP command": [
+		"PHP コマンド"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"%s で PHP が見つかりませんでした。インストールするか、サイトの接続時に PHP を実行するコマンドを設定してください。"
+	],
+	"Paid plan": [
+		"有料プラン"
 	],
 	"Parent folder": [
 		"親フォルダー"
-	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"表示されたトークンを貼り付けてください。使用量は Claude プランから差し引かれます。"
 	],
 	"Pending annotation": [
 		"保留中の注釈"
@@ -587,11 +842,44 @@
 	"Performance audit": [
 		"パフォーマンス監査"
 	],
+	"Pick at least one model.": [
+		"モデルを1つ以上選択してください。"
+	],
 	"Pick design": [
 		"デザインを選択"
 	],
+	"Plan": [
+		"プラン"
+	],
+	"Plan ended": [
+		"プランが終了しました"
+	],
+	"Port": [
+		"ポート"
+	],
+	"Posts, pages, and settings": [
+		"投稿、固定ページ、設定"
+	],
+	"Powerful": [
+		"高性能"
+	],
+	"Preparing sign-in…": [
+		"ログインを準備中…"
+	],
 	"Preview creation cancelled": [
 		"プレビューの作成をキャンセルしました"
+	],
+	"Preview expiration": [
+		"プレビューの有効期限"
+	],
+	"Preview limit reached": [
+		"プレビューの上限に達しました"
+	],
+	"Preview link ready": [
+		"プレビューリンクの準備ができました"
+	],
+	"Preview of %s": [
+		"%s のプレビュー"
 	],
 	"Preview site not found": [
 		"プレビューサイトが見つかりません"
@@ -599,23 +887,32 @@
 	"Project tools": [
 		"プロジェクトツール"
 	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"サイトの静的コピーを Spacefast の Space に公開します。フォームやコメントなど、WordPress の実行が必要な機能はコピーでは動作しません。"
+	"Publish again?": [
+		"もう一度公開しますか ?"
 	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"サイトの静的コピーを Spacefast の Space に公開します。"
+	"Publish options could not be loaded.": [
+		"公開オプションを読み込めませんでした。"
+	],
+	"Publish over SSH": [
+		"SSH 経由で公開"
+	],
+	"Publish to %s.": [
+		"%s に公開します。"
 	],
 	"Publish to Spacefast": [
 		"Spacefast に公開"
 	],
-	"Publish to another site…": [
-		"別のサイトに公開…"
-	],
-	"Publish your changes.": [
-		"変更を公開します。"
-	],
 	"Publishing cancelled": [
 		"公開をキャンセルしました"
+	],
+	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
+		"データベースを公開すると、新しいコメントや注文など、ライブサイトで行われた変更が置き換えられます。"
+	],
+	"Pull from live site…": [
+		"ライブサイトからプル…"
+	],
+	"Pull from preview…": [
+		"プレビューからプル…"
 	],
 	"Pull preview": [
 		"プレビューをプル"
@@ -625,6 +922,12 @@
 	],
 	"Push site": [
 		"サイトをプッシュ"
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"鍵認証で SSH 接続でき、PHP が動作する任意のサーバー上の WordPress サイトへプッシュおよびプルします。Studio はお使いの SSH 設定を使用し、パスワードは一切保存しません。"
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"SSH 経由で接続できる任意のサーバー上の WordPress サイトへプッシュおよびプルします。"
 	],
 	"Recent chats hidden.": [
 		"最近のチャットを非表示にしました。"
@@ -638,23 +941,62 @@
 	"Remote environment: %s": [
 		"リモート環境: %s"
 	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"リモートサイトの URL または ID、あるいは他のプロバイダーのサイトを示す `<provider>[:<site>]` (静的コピーを Spacefast に公開する場合は `spacefast`、SSH 経由で接続するサーバー上の WordPress サイトの場合は `ssh:<user@host:/path>`)"
+	],
 	"Remove Blueprint": [
 		"ブループリントを削除"
+	],
+	"Remove reply": [
+		"返信を削除"
+	],
+	"Renew": [
+		"更新"
+	],
+	"Renew your plan": [
+		"プランを更新"
+	],
+	"Reopen sign-in page": [
+		"ログインページを再度開く"
+	],
+	"Replace preview changes?": [
+		"プレビューの変更を置き換えますか ?"
+	],
+	"Replace preview contents?": [
+		"プレビューの内容を置き換えますか ?"
+	],
+	"Reply": [
+		"返信"
+	],
+	"Reply to a message": [
+		"メッセージに返信"
+	],
+	"Reply to an earlier message": [
+		"以前のメッセージに返信"
+	],
+	"Replying to: %s": [
+		"返信先: %s"
 	],
 	"Report an issue on GitHub": [
 		"GitHub で問題を報告"
 	],
-	"Request a feature or report a bug.": [
-		"機能をリクエストするか、バグを報告します。"
+	"Requires internet connection.": [
+		"インターネット接続が必要です。"
 	],
 	"Reset tips": [
 		"ヒントをリセット"
+	],
+	"Reset to recommended": [
+		"おすすめにリセット"
 	],
 	"Resize panel": [
 		"パネルのサイズを変更"
 	],
 	"Responsive preview": [
 		"レスポンシブプレビュー"
+	],
+	"Restricted": [
+		"制限付き"
 	],
 	"Rotate to landscape": [
 		"横向きに回転"
@@ -665,17 +1007,47 @@
 	"Run": [
 		"実行"
 	],
-	"Run this in a terminal, then sign in with your Claude account:": [
-		"ターミナルで次のコマンドを実行し、Claude アカウントでログインしてください:"
-	],
 	"SEO audit": [
 		"SEO 監査"
 	],
 	"Save annotation (Enter)": [
 		"注釈を保存 (Enter)"
 	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"%s のフォルダーに保存されています。このサイトでのみ機能します。"
+	],
+	"Saving the %s connection…": [
+		"%s 連携を保存中…"
+	],
+	"Say when agents should use the skill.": [
+		"エージェントがスキルを使用するタイミングを指定してください。"
+	],
 	"Screenshots are available in the desktop app.": [
 		"スクリーンショットはデスクトップアプリで利用できます。"
+	],
+	"Search models": [
+		"モデルを検索"
+	],
+	"Search skills": [
+		"スキルを検索"
+	],
+	"Searching chats…": [
+		"チャットを検索中…"
+	],
+	"Server": [
+		"サーバー"
+	],
+	"Server address": [
+		"サーバーアドレス"
+	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"セットアップが完了しませんでした。ローカルサイトと %s 連携は保持されました"
+	],
+	"Share a preview or publish your site": [
+		"プレビューを共有、またはサイトを公開"
+	],
+	"Share a temporary preview link.": [
+		"一時的なプレビューリンクを共有します。"
 	],
 	"Show admin bar": [
 		"管理バーを表示"
@@ -686,17 +1058,29 @@
 	"Show device toolbar": [
 		"デバイスツールバーを表示"
 	],
+	"Show in site": [
+		"サイトで表示"
+	],
 	"Show or hide the panel beside your chat.": [
 		"チャットの横のパネルを表示または非表示にします。"
 	],
 	"Show panel": [
 		"パネルを表示"
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"ChatGPT でログインするか、OpenAI API キーを使用します。"
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"ブラウザーで ChatGPT にログインしてから、Studio に戻ってください。"
 	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"Copilot にアクセスできる GitHub アカウントでログインします。"
+	"Sign in with Grok": [
+		"Grok でログイン"
+	],
+	"Sign in with OpenRouter": [
+		"OpenRouter でログイン"
+	],
+	"Sign in with an eligible Grok account or use an xAI API key.": [
+		"対象の Grok アカウントでログインするか、xAI API キーを使用します。"
+	],
+	"Sign out": [
+		"ログアウト"
 	],
 	"Signing in was declined.": [
 		"ログインが拒否されました。"
@@ -710,20 +1094,38 @@
 	"Site folder is required.": [
 		"サイトフォルダーは必須です。"
 	],
+	"Site start cancelled": [
+		"サイトの起動がキャンセルされました"
+	],
+	"Skill": [
+		"スキル"
+	],
+	"Skills for all sites": [
+		"すべてのサイトのスキル"
+	],
+	"Skills for this site": [
+		"このサイトのスキル"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"他のエージェントが使用するフォルダー ~/.agents/skills 内のスキルです。オンに切り替えると Studio に追加されます。"
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"%s のフォルダーに保存されたスキルです。このサイトでのみ機能します。"
+	],
+	"Skills that work on every site.": [
+		"すべてのサイトで機能するスキル。"
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"すべてのサイトで機能するスキルです。リクエストが説明に一致したとき、またはコマンドを入力したときにエージェントが読み込みます。"
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"他のエージェントが ~/.agents/skills に保存したスキルがここに表示されます。"
+	],
+	"Some destinations could not be loaded": [
+		"一部の公開先を読み込めませんでした"
+	],
 	"Source is a temporary preview site.": [
 		"ソースは一時的なプレビューサイトです。"
-	],
-	"Spacefast sign-in was declined.": [
-		"Spacefast へのログインが拒否されました。"
-	],
-	"Start signing in to Spacefast again.": [
-		"Spacefast へのログインを最初からやり直してください。"
-	],
-	"Start signing in with ChatGPT again.": [
-		"ChatGPT でのログインを最初からやり直してください。"
-	],
-	"Start signing in with GitHub again.": [
-		"GitHub でのログインを最初からやり直してください。"
 	],
 	"Static export failed: %s": [
 		"静的エクスポートに失敗しました: %s"
@@ -731,38 +1133,107 @@
 	"Strong": [
 		"強力"
 	],
-	"Taxonomist": [
-		"カテゴリー整理"
+	"Studio Cloud": [
+		"Studio Cloud"
+	],
+	"Studio already has a skill named “%s”.": [
+		"Studio にはすでに「%s」という名前のスキルがあります。"
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio はまだマルチサイトネットワークへのプッシュやプルに対応していません。"
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio はホストを確認してから SSH 設定に保存するため、ターミナルからも使用できます。"
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio はこのサイトへの接続方法を認識できません。再度接続してください。"
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio には「%s」という組み込みスキルがあります。別の名前を使用してください。"
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio は %s への更新の追跡を見失いましたが、更新はまだ実行中の可能性があります。再度プッシュする前にライブサイトを確認してください。"
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio には OpenSSH クライアントが必要です。「設定」→「システム」→「オプション機能」から追加して、もう一度お試しください。"
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio には ssh コマンドが必要です。OpenSSH クライアントをインストールして、もう一度お試しください。"
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio はサイトをアーカイブとして SSH 経由でプッシュします。"
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio はサーバー上で PHP を使って WP-CLI を実行しますが、%2$s には %1$s コマンドがありません。そこに PHP をインストールするか、サイトの接続時に PHP を実行するコマンドを設定してください。"
+	],
+	"Teach agents a task to do the same way each time.": [
+		"毎回同じ方法で実行するタスクをエージェントに教えます。"
 	],
 	"Team": [
 		"チーム"
 	],
-	"The GitHub sign-in expired. Try again.": [
-		"GitHub へのログインの有効期限が切れました。もう一度お試しください。"
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"%1$s の SSH ホスト鍵が変更されました。サーバーを再構築した場合は、`ssh-keygen -R '%1$s'` で古い鍵を削除してから、サイトを再度接続してください。"
 	],
-	"The Spacefast sign-in expired. Try again.": [
-		"Spacefast へのログインの有効期限が切れました。もう一度お試しください。"
+	"The SSH user and server.": [
+		"SSH ユーザー名とサーバー。"
+	],
+	"The command on the server failed.": [
+		"サーバー上のコマンドが失敗しました。"
 	],
 	"The default browser for your sites.": [
 		"サイトのデフォルトブラウザー。"
 	],
+	"The description is too long.": [
+		"説明が長すぎます。"
+	],
+	"The folder with wp-config.php on the server.": [
+		"サーバー上で wp-config.php があるフォルダー。"
+	],
+	"The instructions are too long.": [
+		"手順が長すぎます。"
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"ライブサイトがステージングサイトと同期しています。完了するまで待ってからもう一度お試しください。"
+	],
+	"The name is too long.": [
+		"名前が長すぎます。"
+	],
+	"The name, the description and the instructions.": [
+		"名前、説明、および手順。"
+	],
 	"The output directory %s is not empty.": [
 		"出力ディレクトリ %s は空ではありません。"
+	],
+	"The requested site is unavailable.": [
+		"リクエストされたサイトは利用できません。"
+	],
+	"Themes": [
+		"テーマ"
 	],
 	"Then add this configuration to your app.": [
 		"次に、この設定をアプリに追加します。"
 	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"この GitHub アカウントには Copilot プランがありません。github.com/features/copilot でプランを選択してください。"
+	"There’s no SSH key at %s.": [
+		"%s に SSH 鍵が見つかりません。"
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"これは Anthropic のキーです。代わりに Anthropic に追加してください。"
+	"Thinking: %s": [
+		"思考: %s"
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"このコンピューターはまだ %s の SSH ホスト鍵を認識していません。サイトを再度接続してください。"
+	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"これにより、スキルのフォルダーとすべてのファイルが削除されます。この操作は元に戻せません。"
+	],
+	"This sign-in is no longer active.": [
+		"このログインは有効ではなくなりました。"
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"このサイトは WordPress Studio で利用できなくなりました。"
 	],
-	"This website needs a hosting plan that supports publishing from WordPress Studio.": [
-		"このサイトには、WordPress Studio からの公開に対応したホスティングプランが必要です。"
+	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
+		"このサイトには、WordPress Studio へのプルに対応したホスティングプランが必要です。"
 	],
 	"Tips reset.": [
 		"ヒントをリセットしました。"
@@ -772,6 +1243,9 @@
 	],
 	"Token is required": [
 		"トークンは必須です"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"プル元のリモートサイトの URL または WordPress.com ID。SSH 経由で接続するサーバー上のサイトの場合は `ssh:<address>`"
 	],
 	"Unable to open this folder.": [
 		"このフォルダーを開けません。"
@@ -784,6 +1258,9 @@
 	],
 	"Update %s": [
 		"%sを更新"
+	],
+	"Update WordPress Studio": [
+		"WordPress Studio を更新"
 	],
 	"Update all plugins": [
 		"すべてのプラグインを更新"
@@ -800,17 +1277,8 @@
 	"Update user": [
 		"ユーザーを更新"
 	],
-	"Usage is billed through your Anthropic account.": [
-		"使用料金は Anthropic アカウントを通じて請求されます。"
-	],
-	"Usage is billed through your Google AI Studio project.": [
-		"使用料金は Google AI Studio プロジェクトを通じて請求されます。"
-	],
-	"Usage is billed through your Meta Model API account.": [
-		"使用料金は Meta Model API アカウントを通じて請求されます。"
-	],
-	"Usage is billed through your OpenAI account.": [
-		"使用料金は OpenAI アカウントを通じて請求されます。"
+	"Uploads": [
+		"アップロード"
 	],
 	"Use Gemini with a Gemini API key.": [
 		"Gemini API キーで Gemini を使用します。"
@@ -821,17 +1289,20 @@
 	"Use an Anthropic API key or a Claude subscription token.": [
 		"Anthropic API キーまたは Claude サブスクリプショントークンを使用します。"
 	],
-	"Using ChatGPT plan": [
-		"ChatGPT プランを使用中"
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"英字、数字、ドット、ダッシュ、アンダースコアを使用してください。"
 	],
-	"Using Claude plan": [
-		"Claude プランを使用中"
-	],
-	"Using Copilot plan": [
-		"Copilot プランを使用中"
+	"Using Grok plan": [
+		"Grok プランを使用中"
 	],
 	"View Blueprint": [
 		"ブループリントを表示"
+	],
+	"View backups": [
+		"バックアップを表示"
+	],
+	"View versions": [
+		"バージョンを表示"
 	],
 	"Visit previews": [
 		"プレビューを表示"
@@ -842,11 +1313,20 @@
 	"Waiting for %s": [
 		"%s 待機中"
 	],
+	"Waiting for another update to the live site to finish…": [
+		"ライブサイトへの別の更新が完了するのを待っています…"
+	],
 	"What would you like to open?": [
 		"何を開きますか ?"
 	],
-	"Where do you want to publish?": [
-		"どこに公開しますか ?"
+	"When should agents use it?": [
+		"エージェントはいつ使用しますか ?"
+	],
+	"Where skills are kept": [
+		"スキルの保存場所"
+	],
+	"Where the site is hosted": [
+		"サイトのホスト先"
 	],
 	"WordPress Studio CLI for terminal": [
 		"ターミナル用 WordPress Studio CLI"
@@ -857,8 +1337,14 @@
 	"WordPress Studio team": [
 		"WordPress Studio チーム"
 	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"WordPress Studio に同梱されている WP-CLI が見つかりません。WordPress Studio を再インストールしてください。"
+	],
 	"WordPress export": [
 		"WordPress エクスポート"
+	],
+	"WordPress folder": [
+		"WordPress フォルダー"
 	],
 	"WordPress.com API": [
 		"WordPress.com API"
@@ -869,26 +1355,35 @@
 	"Working for %s": [
 		"%s 作業中"
 	],
+	"Works on every site.": [
+		"すべてのサイトで機能します。"
+	],
 	"Workspace navigation": [
 		"ワークスペースのナビゲーション"
 	],
-	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
-		"ChatGPT プランの使用量の上限に達しました。chatgpt.com/settings/usage で使用量を管理してください。"
+	"Write the instructions the agent must follow.": [
+		"エージェントが従うべき手順を記述してください。"
 	],
-	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
-		"Copilot プランの使用量の上限に達しました。github.com/settings/copilot で使用量を管理してください。"
+	"Write the steps the agent must follow.": [
+		"エージェントが従うべき手順を記述してください。"
 	],
-	"Your ChatGPT plan can’t be used in WordPress Studio.": [
-		"ご利用の ChatGPT プランは WordPress Studio では使用できません。"
+	"You": [
+		"あなた"
 	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"ChatGPT のログインが無効になりました。設定で ChatGPT を再度連携してください。"
+	"Your SSH config already has a host named %s.": [
+		"SSH 設定にはすでに %s という名前のホストが存在します。"
 	],
-	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
-		"ご利用の Copilot プランにはこのモデルが含まれていません。別のモデルを選択するか、github.com/settings/copilot で有効にしてください。"
+	"Your local server refused the request: %s.": [
+		"ローカルサーバーがリクエストを拒否しました: %s。"
 	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"Spacefast のログインが無効になりました。Spacefast に再度接続してください。"
+	"Your plan has ended.": [
+		"プランが終了しました。"
+	],
+	"Your server’s setting": [
+		"サーバーの設定"
+	],
+	"Your site is ready to publish": [
+		"サイトを公開する準備ができました"
 	],
 	"Your site was created, but the AI chat could not start.": [
 		"サイトは作成されましたが、AI チャットを開始できませんでした。"
@@ -896,8 +1391,14 @@
 	"Your unsaved changes will be lost.": [
 		"保存されていない変更は失われます。"
 	],
+	"database": [
+		"データベース"
+	],
 	"inline content": [
 		"インラインコンテンツ"
+	],
+	"other files": [
+		"その他のファイル"
 	],
 	"page": [
 		"ページ"
@@ -910,6 +1411,15 @@
 	],
 	"product": [
 		"商品"
+	],
+	"themes": [
+		"テーマ"
+	],
+	"uploads": [
+		"アップロード"
+	],
+	"xAI API key": [
+		"xAI API キー"
 	],
 	"· %d%%": [
 		"· %d%%"

@@ -379,7 +379,7 @@ function siteEmailDirectory( siteId: string ): string | undefined {
 export async function sendPageForms( sitePath: string, siteId: string, links: string[] ) {
 	const sent: Array< { page: string; marker: string; afterText: string; error?: string } > = [];
 	for ( const link of links ) {
-		const page = await openSharedPage( { viewport: { width: 1280, height: 900 } } );
+		const page = await openSharedPage( { viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true } );
 		const marker = `studio-eval-message-${ sent.length + 1 }-${ Date.now() }`;
 		try {
 			await page.goto( link, { waitUntil: 'load', timeout: 30000 } );
@@ -438,7 +438,7 @@ async function withHomePage< T >(
 	fn: ( page: Page ) => Promise< T >
 ): Promise< T | { error: string } > {
 	try {
-		const page = await openSharedPage( { viewport: { width: 1280, height: 900 } } );
+		const page = await openSharedPage( { viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true } );
 		try {
 			await page.goto( url, { waitUntil: 'load', timeout: 30000 } );
 			return await fn( page );

@@ -10,8 +10,6 @@ export interface Skill {
 	// Tools this skill brings (`tools: a, b`). A tool any skill declares is
 	// available only once a skill that declares it is loaded.
 	tools: string[];
-	// The skill's folder, for a skill the user added: its body may name files beside it.
-	folder?: string;
 }
 
 // Every file of every skill, by its path from here (`./skills/<name>/…`),
@@ -62,30 +60,11 @@ export function loadSkills(): Skill[] {
 	return cachedSkills;
 }
 
-interface SkillCatalog {
-	skills: Skill[];
-	// User skills left out because a Studio skill has the same name.
-	shadowed: string[];
+export function findSkill( name: string ): Skill | undefined {
+	return loadSkills().find( ( skill ) => skill.name === name );
 }
 
-// Studio's skills, then `userSkills`, the user's own. A Studio skill keeps its name.
-export function loadSkillCatalog( userSkills: Skill[] = [] ): SkillCatalog {
-	const studio = loadSkills();
-	const taken = new Set( studio.map( ( skill ) => skill.name ) );
-	return {
-		skills: [ ...studio, ...userSkills.filter( ( skill ) => ! taken.has( skill.name ) ) ],
-		shadowed: userSkills
-			.filter( ( skill ) => taken.has( skill.name ) )
-			.map( ( skill ) => skill.folder ?? skill.name ),
-	};
-}
-
-export function findSkill( name: string, userSkills: Skill[] = [] ): Skill | undefined {
-	return loadSkillCatalog( userSkills ).skills.find( ( skill ) => skill.name === name );
-}
-
-// Every tool a Studio skill brings; these start inactive. A user skill can name
-// one to bring it, and naming any other tool hides nothing.
+// Every tool a Studio skill brings; these start inactive.
 export function getSkillScopedToolNames(): Set< string > {
 	return new Set( loadSkills().flatMap( ( skill ) => skill.tools ) );
 }

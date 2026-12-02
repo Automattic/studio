@@ -8,7 +8,7 @@ import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { createServeGate } from 'cli/lib/serve-gate';
 import { ensureMachineTls, startLocalTls, syncHostsFile } from 'cli/lib/serve-local-tls';
 import { getHostSiteLimits } from 'cli/lib/site-capacity';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import type { builder } from 'cli/commands/serve.command';
 import type { CommandArgs } from 'cli/types';
@@ -25,6 +25,8 @@ const HOSTS_SYNC_MS = 3000;
  *   `https://<site id>--<machine>.<domain>`, where the machine is `STUDIO_SERVE_MACHINE_ID` or
  *   Fly's `FLY_MACHINE_ID`. Sites are then private to the signed-in user, and the machine reaches
  *   them itself over HTTPS on 127.0.0.1 (see `serve-local-tls`).
+ * - `STUDIO_SERVE_KEEPALIVE_URL`: requested every few minutes while an agent run is in progress,
+ *   for a host that pauses idle servers. Typically this server's public `/api/health`.
  */
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const host = argv.host as string;
@@ -62,7 +64,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		await syncHosts().catch( ( error ) => console.error( 'Couldn’t update /etc/hosts:', error ) );
 		setInterval( () => void syncHosts().catch( () => undefined ), HOSTS_SYNC_MS ).unref();
 	}
-	process.env.STUDIO_TRACKS_ORIGIN = 'studio-web:v2';
+	process.env.STUDIO_TRACKS_ORIGIN = 'studio-cloud:v2';
 
 	const allowedOrigins = ( process.env.STUDIO_SERVE_ALLOWED_ORIGINS ?? '' )
 		.split( ',' )
@@ -82,13 +84,13 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		sitesRoot: STUDIO_SITES_ROOT,
 		port,
 		host,
-		recordTracksEvent: ( event, props ) =>
-			recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		recordTracksEvent,
 		capturePreview,
 		userAgent: getStudioUserAgent( __STUDIO_CLI_VERSION__ ),
 		version: __STUDIO_CLI_VERSION__,
 		allowedOrigins,
 		siteLimits: getHostSiteLimits(),
+		keepAliveUrl: process.env.STUDIO_SERVE_KEEPALIVE_URL || undefined,
 		middleware: secret
 			? [ createServeGate( { secret, machineId, apiOrigin, siteHostSuffix, allowedOrigins } ) ]
 			: [],

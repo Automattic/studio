@@ -412,7 +412,7 @@ export class FormCheck {
 		private readonly host: StudioAgentHost,
 		private readonly open?: OpenProblems,
 		private readonly newPage: () => Promise< Page > = () =>
-			openSharedPage( { viewport: { width: 1280, height: 900 } } )
+			openSharedPage( { viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true } )
 	) {}
 
 	/** After a call that can change a site. */

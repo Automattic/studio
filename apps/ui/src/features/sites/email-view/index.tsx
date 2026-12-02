@@ -1,3 +1,15 @@
+import {
+	CodeBlock,
+	IconButton,
+	SidebarGroupHeader,
+	Skeleton,
+	Spinner,
+	Tabs,
+	TabsList,
+	TabsScopeIndicator,
+	TabsTrigger,
+} from '@studio/ds';
+import { ArrowLeftIcon, FolderOpenIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	useEffect,
@@ -14,18 +26,6 @@ import { useSiteEmail, useSiteEmails } from '@/data/queries/use-site-emails';
 import { useSiteAnnotations, type PreviewAnnotation } from '@/features/annotations';
 import { getFileManager } from '@/features/sites/open-in-menu/get-file-manager';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { ArrowLeftIcon, FolderOpenIcon } from '@/lib/icons';
-import {
-	CodeBlock,
-	IconButton,
-	SidebarGroupHeader,
-	Skeleton,
-	Spinner,
-	Tabs,
-	TabsList,
-	TabsScopeIndicator,
-	TabsTrigger,
-} from '@/lib/ui';
 import { useEmailAnnotations, type EmailAnnotationProps } from './annotations';
 import { EmailHtml, EmailText } from './email-body';
 import styles from './style.module.css';
@@ -218,7 +218,6 @@ function EmailMessage( {
 					className={ styles.back }
 					icon={ <ArrowLeftIcon /> }
 					label={ __( 'Back to email list' ) }
-					size="icon-sm"
 					onClick={ onBack }
 				/>
 				<h2 className={ styles.subject }>{ email.subject || __( '(No subject)' ) }</h2>
@@ -401,13 +400,12 @@ export function EmailView( {
 							<IconButton
 								className={ styles.folderButton }
 								variant="muted-ghost"
-								icon={ <FolderOpenIcon /> }
+								icon={ <FolderOpenIcon closed /> }
 								label={ sprintf(
 									/* translators: %s: the system file manager, e.g. "Finder". */
 									__( 'Open in %s' ),
 									fileManager.label
 								) }
-								size="icon-sm"
 								onClick={ () =>
 									connector.openSiteEmailFolder( siteId ).catch( () =>
 										showToast( {

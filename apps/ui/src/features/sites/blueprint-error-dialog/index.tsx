@@ -1,4 +1,3 @@
-import { __ } from '@wordpress/i18n';
 import {
 	Button,
 	Dialog,
@@ -8,7 +7,8 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { __ } from '@wordpress/i18n';
 import styles from './style.module.css';
 
 interface BlueprintErrorDialogProps {
@@ -32,7 +32,7 @@ export function BlueprintErrorDialog( { error, onDismiss }: BlueprintErrorDialog
 					<DialogDescription className={ styles.message }>{ error }</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Close' ) }</DialogClose>
+					<DialogClose render={ <Button /> }>{ __( 'Close' ) }</DialogClose>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

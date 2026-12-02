@@ -7,7 +7,13 @@ import { download, menuShortcuts } from '../browser-tab';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
-import { isSupportedServerVersion, UnsupportedServerError } from './server-version';
+import {
+	isSupportedServerVersion,
+	supportsMessageReplies,
+	supportsProviderConnectCancellation,
+	supportsUserSkills,
+	UnsupportedServerError,
+} from './server-version';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -26,7 +32,8 @@ import type {
 	SiteLimits,
 	Billing,
 	SiteAgentFile,
-	SkillStatus,
+	GlobalSkill,
+	SkillDetails,
 	PreviewStatus,
 	Snapshot,
 	SnapshotUsage,
@@ -45,6 +52,7 @@ import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { CatalogModel } from '@studio/providers';
 
 const WAPUU_SCORE_STORAGE_KEY = 'studio-local-wapuu-score';
+const CHECK_IN_INTERVAL_MS = 5 * 60_000;
 
 type ServerUserPreferences = Omit<
 	UserPreferences,
@@ -105,11 +113,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	const snapshotEventListeners = new Set< ( event: SnapshotEvent ) => void >();
 	const authListeners = new Set< () => void >();
 	let eventSource: EventSource | undefined;
+	let lastRequestAt = 0;
 	const connectionRestoredListeners = new Set< () => void >();
 
 	function request( path: string, init?: RequestInit ): Promise< Response > {
 		const url = `${ base }${ path }`;
 		if ( remote ) {
+			lastRequestAt = Date.now();
 			return fetch( url, { ...init, credentials: 'include' } );
 		}
 		return init ? fetch( url, init ) : fetch( url );
@@ -216,21 +226,65 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		};
 	}
 
+	// Where a site's own skills are made and changed, or Studio's for all sites.
+	const skillsPath = ( siteId: string | null ) =>
+		siteId ? `/sites/${ encodeURIComponent( siteId ) }/skills` : '/global-skills/studio';
+
+	// Browser served by the local CLI: no native file dialogs, but the server
+	// runs on the user's machine so it can still open paths in OS apps. The
+	// preview is a cross-origin iframe, so the annotation inspector can't run.
+	let agentSteering = ! remote;
+	let serverCapabilities: { branchSession?: boolean; agentSteering?: boolean } = {};
+	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
+		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
+			method: 'POST',
+			body: JSON.stringify( { entryId } ),
+		} );
+
+	const capabilities = {
+		messageReplies: ! remote,
+		nativeFolderPicker: false,
+		annotatePreview: false,
+		studioLogs: false,
+		localMachine: ! remote,
+		loopbackSignIn: ! remote,
+		providerConnectCancellation: ! remote,
+		// `studio ui` serves this UI itself; a remote server says in `init()`.
+		globalSkills: ! remote,
+		skillEditing: ! remote,
+	};
+
 	return {
 		async init() {
+			const server = await api< {
+				version: string | null;
+				capabilities?: typeof serverCapabilities;
+			} >( '/version' );
+			serverCapabilities = server.capabilities ?? {};
 			if ( remote ) {
-				const { version } = await api< { version: string | null } >( '/version' );
+				const { version } = server;
+				agentSteering = serverCapabilities.agentSteering === true;
 				if ( ! isSupportedServerVersion( version ) ) {
 					throw new UnsupportedServerError( version );
 				}
+				capabilities.globalSkills = supportsUserSkills( version );
+				capabilities.skillEditing = supportsUserSkills( version );
+				capabilities.messageReplies = supportsMessageReplies( version );
+				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
-				// preview's frame counts), and reopening it refetches what changed meanwhile.
+				// preview's frame counts), and reopening it refetches what changed meanwhile. The
+				// stream doesn't count as use either, so a focused page checks in when it has sent
+				// nothing for a while.
+				const checkIn = () => void request( '/health' ).catch( () => undefined );
 				const followFocus = () => {
-					if ( ! document.hasFocus() ) {
+					if ( document.visibilityState !== 'visible' || ! document.hasFocus() ) {
 						eventSource?.close();
 					} else if ( eventSource?.readyState === EventSource.CLOSED ) {
 						openEvents( true );
+						checkIn();
+					} else if ( Date.now() - lastRequestAt >= CHECK_IN_INTERVAL_MS ) {
+						checkIn();
 					}
 				};
 				window.addEventListener( 'focus', followFocus );
@@ -243,16 +297,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			openEvents( false );
 		},
 
-		// Browser served by the local CLI: no native file dialogs, but the server
-		// runs on the user's machine so it can still open paths in OS apps. The
-		// preview is a cross-origin iframe, so the annotation inspector can't run.
-		capabilities: {
-			nativeFolderPicker: false,
-			annotatePreview: false,
-			studioLogs: false,
-			localMachine: ! remote,
-			loopbackSignIn: ! remote,
-		},
+		capabilities,
 
 		// Auth — surfaces the WordPress.com user the CLI is already logged in as
 		// (read from the shared auth token by the server). The app isn't gated on
@@ -640,6 +685,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { name } ),
 			} );
 		},
+		async getSitePublishStatus( siteId, remoteSiteId, provider ) {
+			return api(
+				`/sites/${ encodeURIComponent( siteId ) }/publish-status/${ encodeURIComponent(
+					remoteSiteId
+				) }?provider=${ provider ?? 'wpcom' }`
+			);
+		},
 		async getPreviewStatus( hostname ): Promise< PreviewStatus > {
 			return api< PreviewStatus >( `/snapshots/${ encodeURIComponent( hostname ) }/status` );
 		},
@@ -650,6 +702,15 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				}`
 			);
 		},
+		async getSiteVisibility( provider, id ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );
+		},
+		async setSiteVisibility( provider, id, visibility ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility`, {
+				method: 'POST',
+				body: JSON.stringify( { visibility } ),
+			} );
+		},
 		async listAccountSites( provider ) {
 			return api( `/remote-sites/${ provider }/account` );
 		},
@@ -657,6 +718,18 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			await api( `/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }`, {
 				method: 'POST',
 				body: JSON.stringify( site ),
+			} );
+		},
+		async runSitesAction( provider, action, input = {} ) {
+			return api( `/remote-sites/${ provider }/actions/${ action }`, {
+				method: 'POST',
+				body: JSON.stringify( input ),
+			} );
+		},
+		async resolveRemoteSite( provider, input ) {
+			return api( `/remote-sites/${ provider }/resolve`, {
+				method: 'POST',
+				body: JSON.stringify( input ),
 			} );
 		},
 		async disconnectRemoteSite( provider, localSiteId, remoteSiteId ) {
@@ -667,10 +740,14 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				{ method: 'DELETE' }
 			);
 		},
-		async createRemoteSite( provider, localSiteId, name ) {
+		async getSiteCreationVisibility( provider, input = {} ) {
+			const query = new URLSearchParams( input ).toString();
+			return api( `/remote-sites/${ provider }/creation-visibility${ query && `?${ query }` }` );
+		},
+		async createRemoteSite( provider, localSiteId, site, connect ) {
 			return api( `/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }/new`, {
 				method: 'POST',
-				body: JSON.stringify( { name } ),
+				body: JSON.stringify( { ...site, connect } ),
 			} );
 		},
 		onSyncConnectSite( listener ) {
@@ -771,6 +848,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		async getSessions(): Promise< AiSessionSummary[] > {
 			return api< AiSessionSummary[] >( '/sessions' );
 		},
+		searchMessages: ( query, sessionIds, signal ) =>
+			api( '/sessions/search-messages', {
+				method: 'POST',
+				body: JSON.stringify( { query, sessionIds } ),
+				signal,
+			} ),
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return api< LoadedAiSession >( `/sessions/${ encodeURIComponent( sessionId ) }` );
 		},
@@ -786,12 +869,17 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { siteId } ),
 			} );
 		},
+		get branchSession() {
+			return serverCapabilities.branchSession ? branchSession : undefined;
+		},
+
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
 			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
 				method: 'POST',
 				body: JSON.stringify( {
 					prompt,
 					turnId: options?.turnId,
+					reply: options?.reply,
 					displayMessage: options?.displayMessage,
 					images: options?.images,
 					files: options?.files,
@@ -825,6 +913,19 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				method: 'POST',
 				body: JSON.stringify( { environment } ),
 			} );
+		},
+		get steerAgentRun() {
+			return agentSteering
+				? (
+						runId: string,
+						id: string,
+						payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+				  ) =>
+						api< boolean >( `/runs/${ encodeURIComponent( runId ) }/steer`, {
+							method: 'POST',
+							body: JSON.stringify( { id, payload } ),
+						} )
+				: undefined;
 		},
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );
@@ -931,6 +1032,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { models } ),
 			} );
 		},
+		async cancelProviderConnect( provider, attemptId ) {
+			if ( ! capabilities.providerConnectCancellation ) return;
+			await api( `/ai-settings/providers/${ provider }/cancel`, {
+				method: 'POST',
+				body: JSON.stringify( { attemptId } ),
+			} );
+		},
 		async startProviderConnect( provider, method ) {
 			return api( `/ai-settings/providers/${ provider }/start`, {
 				method: 'POST',
@@ -1035,14 +1143,39 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { relativeUrl, autoLogin } ),
 			} );
 		},
-		async getWordPressSkillsStatusAllSites() {
-			return api< SkillStatus[] >( '/skills' );
+		async getGlobalSkills() {
+			return api< GlobalSkill[] >( '/global-skills' );
 		},
-		async installWordPressSkillToAllSites( skillId ) {
-			await api( `/skills/${ encodeURIComponent( skillId ) }`, { method: 'POST' } );
+		async setGlobalSkillEnabled( source, id, enabled ) {
+			await api( `/global-skills/${ source }/${ encodeURIComponent( id ) }`, {
+				method: 'PUT',
+				body: JSON.stringify( { enabled } ),
+			} );
 		},
-		async removeWordPressSkillFromAllSites( skillId ) {
-			await api( `/skills/${ encodeURIComponent( skillId ) }`, { method: 'DELETE' } );
+		async removeGlobalSkill( id ) {
+			await api( `/global-skills/studio/${ encodeURIComponent( id ) }`, { method: 'DELETE' } );
+		},
+		async openGlobalSkill( source, id ) {
+			await api( `/global-skills/${ source }/${ encodeURIComponent( id ) }/open`, {
+				method: 'POST',
+			} );
+		},
+		async createSkill( siteId, draft ) {
+			const { id } = await api< { id: string } >( skillsPath( siteId ), {
+				method: 'POST',
+				body: JSON.stringify( draft ),
+			} );
+			return id;
+		},
+		async getSkill( siteId, id ) {
+			return api< SkillDetails >( `${ skillsPath( siteId ) }/${ encodeURIComponent( id ) }` );
+		},
+		async updateSkill( siteId, id, draft ) {
+			const saved = await api< { id: string } >(
+				`${ skillsPath( siteId ) }/${ encodeURIComponent( id ) }${ siteId ? '' : '/content' }`,
+				{ method: 'PUT', body: JSON.stringify( draft ) }
+			);
+			return saved.id;
 		},
 		async getSiteAgentFiles( siteId ) {
 			return api< SiteAgentFile[] >( `/sites/${ encodeURIComponent( siteId ) }/skills` );

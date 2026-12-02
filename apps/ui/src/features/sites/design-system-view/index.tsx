@@ -1,3 +1,4 @@
+import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import {
 	designSheet,
 	fontFamilyName,
@@ -57,14 +58,15 @@ export function DesignSystemView( {
 	error,
 	onRetry,
 	retrying,
-	onAnnotationPick,
-	onAnnotationAnchor,
+	onReadyChange,
+	...inspector
 }: {
 	siteId: string;
 	globalStyles: GlobalStyles;
 	error?: Error | null;
 	onRetry: () => void;
 	retrying?: boolean;
+	onReadyChange?: ( ready: boolean ) => void;
 } & DesignAnnotationProps ) {
 	const view = useMemo( () => {
 		if ( ! globalStyles ) {
@@ -151,14 +153,13 @@ export function DesignSystemView( {
 	const specimen = ( style: Style ) => (
 		<figure
 			className={ styles.specimen }
-			{ ...annotate.target(
+			{ ...designTarget(
 				styleToken( style ),
 				titleCase( styleName( style ) ),
 				styleSpecs( style ),
 				styleToken( style )
 			) }
 		>
-			{ annotate.marker( styleToken( style ) ) }
 			<div className={ styles.aa } style={ fontStyle( style ) }>
 				Aa
 			</div>
@@ -168,14 +169,8 @@ export function DesignSystemView( {
 		</figure>
 	);
 
-	return (
-		<div
-			ref={ attachRoot }
-			className={ annotate.isPicking ? `${ styles.root } ${ styles.picking }` : styles.root }
-			style={ rootStyle }
-			onClickCapture={ annotate.onClickCapture }
-		>
-			{ fontsUrl ? <link rel="stylesheet" href={ fontsUrl } precedence="default" /> : null }
+	const board = (
+		<div className={ styles.root } style={ rootStyle }>
 			<header className={ styles.header }>
 				<p className={ styles.eyebrow } style={ fontStyle( sheet.label ) }>
 					{ __( 'Design System' ) }
@@ -276,43 +271,37 @@ export function DesignSystemView( {
 										borderRadius: dimension( sheet.button.rounded ),
 										padding: dimension( sheet.button.padding ),
 									} }
-									{ ...annotate.target( 'button-secondary', __( 'Secondary button' ) ) }
+									{ ...designTarget( 'button-secondary', __( 'Secondary button' ) ) }
 								>
 									{ __( 'Button' ) }
-									{ annotate.marker( 'button-secondary' ) }
 								</span>
-								<span className={ styles.link } { ...annotate.target( 'link', __( 'Link' ) ) }>
+								<span className={ styles.link } { ...designTarget( 'link', __( 'Link' ) ) }>
 									{ __( 'Link' ) }
-									{ annotate.marker( 'link' ) }
 								</span>
 							</div>
 							<div className={ styles.row }>
-								<span className={ styles.input } { ...annotate.target( 'input', __( 'Input' ) ) }>
+								<span className={ styles.input } { ...designTarget( 'input', __( 'Input' ) ) }>
 									{ __( 'Input' ) }
-									{ annotate.marker( 'input' ) }
 								</span>
 							</div>
 							<div className={ styles.row }>
 								<span
 									className={ styles.tag }
 									style={ fontStyle( sheet.label ) }
-									{ ...annotate.target( 'tag', __( 'Tag' ) ) }
+									{ ...designTarget( 'tag', __( 'Tag' ) ) }
 								>
 									{ __( 'Tag' ) }
-									{ annotate.marker( 'tag' ) }
 								</span>
 								<span
 									className={ `${ styles.tag } ${ styles.tagAccent }` }
 									style={ fontStyle( sheet.label ) }
-									{ ...annotate.target( 'tag-accent', __( 'Accent tag' ) ) }
+									{ ...designTarget( 'tag-accent', __( 'Accent tag' ) ) }
 								>
 									{ __( 'Tag' ) }
-									{ annotate.marker( 'tag-accent' ) }
 								</span>
 							</div>
 						</div>
-						<div className={ styles.card } { ...annotate.target( 'card', __( 'Card' ) ) }>
-							{ annotate.marker( 'card' ) }
+						<div className={ styles.card } { ...designTarget( 'card', __( 'Card' ) ) }>
 							<span className={ styles.tag } style={ fontStyle( sheet.label ) }>
 								{ __( 'Card' ) }
 							</span>
@@ -376,5 +365,16 @@ export function DesignSystemView( {
 				) : null }
 			</div>
 		</div>
+	);
+	return (
+		<DesignAnnotationFrame
+			siteId={ siteId }
+			path={ siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH }
+			fontsUrl={ fontsUrl }
+			onReadyChange={ onReadyChange }
+			{ ...inspector }
+		>
+			{ board }
+		</DesignAnnotationFrame>
 	);
 }

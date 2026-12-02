@@ -1,25 +1,23 @@
 import { isStudioChatImageMimeType } from '@studio/agent/protocol/chat-images';
 import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
+import {
+	DropOverlay,
+	FieldError,
+	AttachmentRemoveButton,
+	IconButton,
+	Textarea,
+	Tooltip,
+	TooltipShortcutContent,
+	TooltipTrigger,
+	VisuallyHidden,
+} from '@studio/ds';
+import { PaperclipIcon, ArrowUpIcon, TrashIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
-import { PaperclipIcon, ArrowUpIcon, TrashIcon } from '@/lib/icons';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
-import {
-	DropOverlay,
-	FieldError,
-	AttachmentRemoveButton,
-	Button,
-	IconButton,
-	Kbd,
-	Textarea,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-	VisuallyHidden,
-} from '@/lib/ui';
 import {
 	changeAnnotation,
 	closeAnnotationEditor,
@@ -241,7 +239,6 @@ function NoteEditor( {
 				rows={ 1 }
 				maxLength={ 10000 }
 				variant="group"
-				size="sm"
 				aria-label={ __( 'Describe the change' ) }
 				placeholder={ __( 'Describe the change' ) }
 				value={ note.comment }
@@ -258,14 +255,12 @@ function NoteEditor( {
 			{ attachmentError ? <FieldError role="alert">{ attachmentError }</FieldError> : null }
 			<div className={ styles.toolbar }>
 				<IconButton
-					size="icon"
 					shape="round"
 					icon={ <PaperclipIcon /> }
 					label={ __( 'Attach image' ) }
 					onClick={ () => fileInputRef.current?.click() }
 				/>
 				<IconButton
-					size="icon"
 					shape="round"
 					destructive
 					icon={ <TrashIcon /> }
@@ -288,36 +283,27 @@ function NoteEditor( {
 				<Tooltip>
 					<TooltipTrigger
 						render={
-							<Button
+							<IconButton
 								variant="accent"
-								size="icon"
+								icon={ <ArrowUpIcon /> }
+								tooltip={ false }
+								focusableWhenDisabled={ false }
 								shape="round"
 								className={ styles.save }
-								aria-label={
-									batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' )
-								}
+								label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
 								disabled={ ! hasContent || busy }
 								onClick={ () => submit() }
 							/>
 						}
-					>
-						<ArrowUpIcon />
-					</TooltipTrigger>
-					<TooltipContent className={ styles.submitTooltip }>
-						<span className={ styles.shortcutRow }>
-							{ batchNotes ? __( 'Add' ) : __( 'Send' ) }
-							<Kbd>{ '↵' }</Kbd>
-						</span>
-						{ batchNotes && (
-							<>
-								<span className={ styles.submitSeparator } aria-hidden="true" />
-								<span className={ styles.shortcutRow }>
-									{ __( 'Send' ) }
-									<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-								</span>
-							</>
-						) }
-					</TooltipContent>
+					/>
+					<TooltipShortcutContent
+						shortcuts={ [
+							{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+							...( batchNotes
+								? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
+								: [] ),
+						] }
+					/>
 				</Tooltip>
 			</div>
 		</div>

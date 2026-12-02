@@ -18,7 +18,7 @@ import {
 	updateSnapshotInConfig,
 } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
@@ -76,6 +76,7 @@ export async function runCommand(
 		preview = snapshotToUpdate;
 		const site = await getSiteByFolder( siteFolder );
 		siteId = site.id;
+
 		const reportStep = ( action: LoggerAction, message: string, progress: number ) => {
 			step = action;
 			logger.reportStart( action, message );
@@ -102,6 +103,7 @@ export async function runCommand(
 			warning,
 		} = await buildWpcomPreview( {
 			siteId: site.id,
+			existingPreview: isWpcomPreview( snapshotToUpdate ) ? snapshotToUpdate : undefined,
 			liveSiteSelection,
 			siteFolder,
 			archivePath,
@@ -183,7 +185,6 @@ async function recordPreviewUpdateEvent(
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_UPDATE, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail preview updates.

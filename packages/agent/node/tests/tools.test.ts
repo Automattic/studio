@@ -1,6 +1,8 @@
 import { mkdtemp, readdir, readFile, rm } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { type TSchema } from 'typebox';
+import { Value } from 'typebox/value';
 import { vi } from 'vitest';
 import { openSharedPage } from '@studio/agent/node/browser-utils';
 import {
@@ -69,6 +71,8 @@ describe( 'Studio AI MCP tools', () => {
 		emulateMedia: vi.fn(),
 		url: () => 'http://localhost:8903/',
 		goto: vi.fn(),
+		route: vi.fn(),
+		frames: vi.fn( () => [] ),
 		on: vi.fn(),
 		// The page layout's scripts read the page's blocks and return lines.
 		evaluate: vi.fn( async ( script: unknown, args?: { source?: string } ) => {
@@ -144,7 +148,7 @@ describe( 'Studio AI MCP tools', () => {
 			);
 
 			const result = await getTool( 'take_screenshot' ).rawHandler( {
-				url: 'http://localhost:8903/',
+				url: 'http://localhost:8888/',
 				viewport: 'all',
 				fullPage: true,
 				display: true,
@@ -183,6 +187,63 @@ describe( 'Studio AI MCP tools', () => {
 				text: expect.stringContaining( '\n  main: y 0–900 (900px tall), x 0–1040\n' ),
 			} );
 			expect( result.studioArtifacts ).toBeUndefined();
+		} );
+
+		const openedUrl = async ( args: Record< string, unknown > ) => {
+			const page = createMockPage( {
+				buffer: Buffer.from( 'jpeg' ),
+				documentHeight: 900,
+			} );
+			mockScreenshotBrowser( page );
+			await getTool( 'take_screenshot' ).rawHandler( args as never );
+			return page.goto.mock.calls[ 0 ]?.[ 0 ];
+		};
+
+		it( 'screenshots the home page of a site resolved from nameOrPath', async () => {
+			const tool = getTool( 'take_screenshot' );
+			expect( Value.Check( tool.parameters as TSchema, { nameOrPath: 'My Site' } ) ).toBe( true );
+
+			await expect( openedUrl( { nameOrPath: 'My Site' } ) ).resolves.toBe(
+				'http://localhost:8888/'
+			);
+			expect( host.sites.resolve ).toHaveBeenCalledWith( 'My Site' );
+		} );
+
+		it( 'appends a normalized path to the resolved site url', async () => {
+			vi.mocked( host.sites.resolve ).mockResolvedValue( {
+				...mockSite,
+				url: 'http://localhost:8888/',
+			} );
+
+			await expect( openedUrl( { nameOrPath: '/sites/my-site', path: 'about' } ) ).resolves.toBe(
+				'http://localhost:8888/about'
+			);
+			await expect( openedUrl( { nameOrPath: 'My Site', path: '//blog/' } ) ).resolves.toBe(
+				'http://localhost:8888/blog/'
+			);
+			expect( host.sites.resolve ).toHaveBeenCalledWith( '/sites/my-site' );
+			expect( host.sites.resolve ).toHaveBeenCalledWith( 'My Site' );
+		} );
+
+		it( 'errors when neither url nor nameOrPath is provided', async () => {
+			const tool = getTool( 'take_screenshot' );
+			expect( Value.Check( tool.parameters as TSchema, {} ) ).toBe( true );
+
+			await expect( tool.rawHandler( {} as never ) ).rejects.toThrow(
+				'Screenshot failed: Provide either `url` or `nameOrPath`.'
+			);
+			expect( host.sites.resolve ).not.toHaveBeenCalled();
+		} );
+
+		it( 'uses url and ignores nameOrPath when both are given', async () => {
+			await expect(
+				openedUrl( {
+					url: 'http://example.test/exact',
+					nameOrPath: 'My Site',
+					path: '/about',
+				} )
+			).resolves.toBe( 'http://example.test/exact' );
+			expect( host.sites.resolve ).not.toHaveBeenCalled();
 		} );
 
 		it( 'says when the user sees only the saved file path', async () => {
@@ -678,13 +739,13 @@ describe( 'Studio AI MCP tools', () => {
 		const sitePath = await mkdtemp( path.join( os.tmpdir(), 'studio-generate-images-' ) );
 		const site = { ...mockSite, path: sitePath };
 		const uploads = path.join( sitePath, 'wp-content', 'uploads' );
-		const themeImage = path.join( sitePath, 'wp-content/themes/acme/assets/images/band.png' );
+		const themeImage = path.join( sitePath, 'wp-content/themes/acme/assets/images/band.webp' );
 		const urlOf = ( name: string ) => `http://localhost:8888/wp-content/uploads/2026/09/${ name }`;
 		vi.mocked( host.sites.all ).mockResolvedValue( [ mockSite, site ] );
 		const generateImages = vi.fn().mockResolvedValue( [
-			{ ok: true, bytes: Buffer.from( 'jpeg' ) },
+			{ ok: true, bytes: Buffer.from( 'webp' ) },
 			{ ok: false, error: 'Timed out' },
-			{ ok: true, bytes: Buffer.from( 'jpeg' ) },
+			{ ok: true, bytes: Buffer.from( 'webp' ) },
 		] );
 		vi.mocked( host.sites.wpCli )
 			.mockResolvedValueOnce( {
@@ -701,15 +762,15 @@ describe( 'Studio AI MCP tools', () => {
 			host.imageGenerator = async () => generateImages;
 			const result = await getTool( 'generate_images' ).rawHandler( {
 				images: [
-					{ path: path.join( uploads, 'hero.png' ), subject: 'A café counter at dawn' },
-					{ path: path.join( uploads, 'buns.png' ), subject: 'Cardamom buns on a tray' },
+					{ path: path.join( uploads, 'hero.webp' ), subject: 'A café counter at dawn' },
+					{ path: path.join( uploads, 'buns.webp' ), subject: 'Cardamom buns on a tray' },
 					{ path: themeImage, subject: 'Pebbles on a beach' },
 				],
 			} as never );
 
 			expect( getTextContent( result ) ).toContain(
-				`- ${ path.join( uploads, '2026', '09', 'hero.png' ) }, attachment ID 7, URL ${ urlOf(
-					'hero.png'
+				`- ${ path.join( uploads, '2026', '09', 'hero.webp' ) }, attachment ID 7, URL ${ urlOf(
+					'hero.webp'
 				) }`
 			);
 			// As the markup was told to use it: WordPress names it apart from a buns.png already there.
@@ -722,9 +783,9 @@ describe( 'Studio AI MCP tools', () => {
 				) }, attachment ID 8, URL ${ urlOf( 'buns-1.png' ) }: Timed out`
 			);
 			await expect(
-				readFile( path.join( uploads, '2026', '09', 'hero.png' ), 'utf8' )
-			).resolves.toBe( 'jpeg' );
-			await expect( readFile( themeImage, 'utf8' ) ).resolves.toBe( 'jpeg' );
+				readFile( path.join( uploads, '2026', '09', 'hero.webp' ), 'utf8' )
+			).resolves.toBe( 'webp' );
+			await expect( readFile( themeImage, 'utf8' ) ).resolves.toBe( 'webp' );
 			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ][ 1 ];
 			expect(
 				JSON.parse(

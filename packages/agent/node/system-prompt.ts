@@ -20,6 +20,11 @@ export interface BuildSystemPromptOptions {
 	remoteHosts?: Record< string, RemoteHost >;
 	// Facts about the computer Bash commands run on, one line each.
 	environmentFacts?: string[];
+	// The user's own skills for all sites, for an external agent: Studio Code finds its
+	// own in the Skill tool instead.
+	userSkills?: { name: string; description: string }[];
+	// The names of Studio's skills an external agent's app offers as skills of its own.
+	hostSkills?: string[];
 }
 
 // What a turn starts from that can change between turns: the site the user has
@@ -91,23 +96,34 @@ const environment = (
 	.map( ( fact ) => `\n- ${ fact }` )
 	.join( '' ) }`;
 
-const externalEnvironment = ( remoteHosts: Record< string, RemoteHost > ) => `## Environment
+const externalEnvironment = (
+	remoteHosts: Record< string, RemoteHost >,
+	hostSkills: string[] = []
+) => `## Environment
 
 - Studio runs the user's local WordPress sites on this computer. Each one is a complete WordPress install in its own folder (site_info and site_create report it): WordPress core (\`wp-includes/\`, \`wp-admin/\`) and every installed theme and plugin (\`wp-content/\`) are on disk.${ hostEnvironment(
 	remoteHosts
 ) }
-- Studio's skills are runbooks for its workflows, served by \`studio_instructions\` with \`skill\` set to the skill's name. Where a runbook says Write or Edit, that is your own file tools.
+- Studio's skills are runbooks for its workflows, served by \`studio_instructions\` with \`skill\` set to the skill's name${
+	hostSkills.length
+		? `; your app offers ${ hostSkills
+				.map( ( name ) => `\`${ name }\`` )
+				.join( ', ' ) } as skills of its own, so load those there`
+		: ''
+}. Where a runbook says Write or Edit, that is your own file tools.
 - A runbook step that asks the user ends the turn; the answer arrives as the user's next message.`;
 
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
 	const identity = options.external ? EXTERNAL_IDENTITY : AGENT_IDENTITY;
 	const remoteHosts = options.remoteHosts ?? {};
 	const environmentSection = options.external
-		? externalEnvironment( remoteHosts )
+		? externalEnvironment( remoteHosts, options.hostSkills )
 		: environment( remoteHosts, options.environmentFacts );
 	return `${ identity }
 
-${ environmentSection }${ buildUserInstructionsSection( options.userInstructions ) }
+${ environmentSection }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
+		options.userInstructions
+	) }
 `;
 }
 
@@ -137,6 +153,19 @@ function buildActiveSiteSection(
 	return `\n\n## Active site\n\n${ [ formatActiveSite( site, remoteHosts ), ...facts ].join(
 		'\n'
 	) }`;
+}
+
+function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {
+	if ( ! userSkills.length ) {
+		return '';
+	}
+	return `
+
+## The user's own skills
+
+The user saved these skills in Studio, for all their sites. When the request matches a skill's description, or the user names the skill (also as \`/\` and its name), load it with \`studio_instructions\` (\`user_skill\` set to its name) and follow it.
+
+${ userSkills.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` ).join( '\n' ) }`;
 }
 
 function buildUserInstructionsSection( userInstructions?: string ): string {

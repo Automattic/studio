@@ -2,6 +2,7 @@ export { AddSiteDialog } from './add-site-dialog';
 export { AppIcon } from './app-icon';
 export { createSelectedBlueprint } from './blueprint-selection';
 export { DeleteSiteDialog } from './delete-site-dialog';
+export { getFileManager } from './open-in-menu/get-file-manager';
 export { getSiteUrl } from './get-site-url';
 export {
 	type OpenInDestination,
@@ -13,7 +14,13 @@ export { pendingRemoteSiteSlot } from './pending-remote-site';
 export { pendingSiteFolderSlot } from './pending-site-folder';
 export { PreviewParticles } from './preview-particles';
 export { PanelSplitFrame, type PanelSplitFramePanelProps } from './panel-split-frame';
-export { SiteMenu, SiteMenuItems, useDeleteBlockedReason, useSiteActions } from './site-menu';
+export {
+	SiteMenu,
+	SiteMenuItems,
+	type SiteActions,
+	useDeleteBlockedReason,
+	useSiteActions,
+} from './site-menu';
 export {
 	CertificateTrustNotice,
 	getEnvironmentTypeOptions,

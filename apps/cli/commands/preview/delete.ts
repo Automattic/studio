@@ -1,5 +1,6 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
+import { forgetRemoteSite } from '@studio/common/lib/remote-sites';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { deleteAllSnapshotsForUserFromConfig } from 'cli/lib/cli-config/snapshots';
@@ -10,7 +11,7 @@ import {
 	getSnapshotsFromConfig,
 	isSnapshotExpired,
 } from 'cli/lib/snapshots';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -58,6 +59,12 @@ export async function runCommand(
 				await deleteSnapshotSite( snapshotToDelete, token.accessToken );
 			}
 			await deleteSnapshotFromConfig( snapshotToDelete.url );
+			if ( snapshotToDelete.localSiteId )
+				await forgetRemoteSite(
+					'wpcom',
+					snapshotToDelete.localSiteId,
+					snapshotToDelete.atomicSiteId
+				);
 			await emitCliEvent( {
 				event: SNAPSHOT_EVENTS.DELETED,
 				data: { snapshotUrl: snapshotToDelete.url },
@@ -73,6 +80,10 @@ export async function runCommand(
 				if ( ! isSnapshotExpired( snapshot ) ) {
 					await deleteSnapshotSite( snapshot, token.accessToken );
 				}
+			}
+			for ( const snapshot of snapshots ) {
+				if ( snapshot.localSiteId )
+					await forgetRemoteSite( 'wpcom', snapshot.localSiteId, snapshot.atomicSiteId );
 			}
 			await deleteAllSnapshotsForUserFromConfig( token.id );
 			await emitCliEvent( { event: SNAPSHOT_EVENTS.DELETED_ALL } );
@@ -92,7 +103,7 @@ async function recordPreviewDeleteEvent(
 	props: { count?: number } = {}
 ): Promise< void > {
 	try {
-		await recordTracksEvent( event, { ...props, ...getTracksOrigin() } );
+		await recordTracksEvent( event, props );
 	} catch {
 		// Best-effort telemetry — never block or fail preview deletion.
 	}

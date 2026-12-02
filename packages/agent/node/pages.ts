@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getSharedBrowser, openSharedPage } from '@studio/agent/node/browser-utils';
+import { parseWebUrl } from '@studio/agent/node/page-urls';
 import type { Page, Response } from 'playwright';
 
 export interface PageOptions {
@@ -16,6 +17,11 @@ export interface PageOptions {
 	// 'networkidle' waits up to 30 seconds for the network to go quiet; by default
 	// the page is ready once its DOM is, plus up to 2.5 seconds of quiet.
 	waitUntil?: 'networkidle';
+	// Which URLs the page may load, redirects and frames included; see `checkPageUrl`.
+	allowUrl?: ( url: string ) => boolean;
+	// The page is a Studio site's, served with a certificate from Studio's own CA,
+	// which this browser may not trust. Other pages keep certificate checks.
+	siteCertificate?: boolean;
 }
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
@@ -67,10 +73,13 @@ export async function openPage(
 	target: { url: string; signIn?: boolean } | { html: string },
 	options: PageOptions = {}
 ): Promise< Page > {
+	if ( 'url' in target ) {
+		parseWebUrl( target.url );
+	}
 	const page = await openSharedPage( {
 		viewport: options.viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
-		ignoreHTTPSErrors: true,
+		ignoreHTTPSErrors: !! options.siteCertificate,
 	} );
 	try {
 		if ( options.reducedMotion || options.colorScheme ) {
@@ -78,6 +87,12 @@ export async function openPage(
 				...( options.reducedMotion ? { reducedMotion: 'reduce' as const } : {} ),
 				...( options.colorScheme ? { colorScheme: options.colorScheme } : {} ),
 			} );
+		}
+		const { allowUrl } = options;
+		if ( allowUrl ) {
+			await page.route( '**/*', ( route ) =>
+				allowUrl( route.request().url() ) ? route.continue() : route.abort( 'blockedbyclient' )
+			);
 		}
 		const openRequests = trackRequests( page );
 		if ( options.initScript ) {
@@ -108,6 +123,13 @@ export async function openPage(
 		if ( options.waitUntil !== 'networkidle' ) {
 			await waitForPageToSettle( page, openRequests );
 		}
+		// Routes miss the requests a redirect makes, so check where the page and its frames ended up.
+		const blocked = allowUrl && page.frames().find( ( frame ) => ! allowUrl( frame.url() ) );
+		if ( blocked ) {
+			throw new Error(
+				`The page went to ${ new URL( blocked.url() ).origin }, which cannot be opened.`
+			);
+		}
 		statuses.set( page, response?.status() ?? 0 );
 		if ( response && ! ( 'html' in target ) ) {
 			responses.set( page, response );
@@ -130,9 +152,13 @@ export async function pageHtml( page: Page ): Promise< string | undefined > {
 }
 
 // Fetches a text resource, such as a site's robots.txt, without a page.
-export async function fetchText( url: string ): Promise< { status: number; body: string } > {
+export async function fetchText(
+	url: string,
+	options: Pick< PageOptions, 'siteCertificate' > = {}
+): Promise< { status: number; body: string } > {
+	parseWebUrl( url );
 	const browser = await getSharedBrowser();
-	const context = await browser.newContext( { ignoreHTTPSErrors: true } );
+	const context = await browser.newContext( { ignoreHTTPSErrors: !! options.siteCertificate } );
 	try {
 		const response = await context.request.get( url, {
 			failOnStatusCode: false,

@@ -18,9 +18,15 @@
 }
 
 .noticeContent {
-	composes: errorShake from '@/lib/theme/recipes.module.css';
+	composes: errorShake from '@studio/ds/theme/recipes.module.css';
 	display: flex;
 	min-height: 36px;
 	align-items: center;
 	gap: var( --space-3 );
+}
+
+.notice > .noticeContent:not( :first-child ) {
+	margin-block-start: var( --space-2 );
+	padding-block-start: var( --space-2 );
+	border-block-start: var( --border-width ) solid var( --border );
 }

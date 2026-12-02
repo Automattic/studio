@@ -5,8 +5,11 @@ import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/use
 import {
 	getColorTint,
 	INTERFACE_PREFERENCE_DEFAULTS,
+	isDefaultColorTint,
 } from '@studio/common/lib/user-settings/preferences';
 import { SUPPORTED_TERMINALS, terminalConfig } from '@studio/common/lib/user-settings/terminal';
+import { Input, Button } from '@studio/ds';
+import { ExternalLinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -23,9 +26,6 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { ExternalLinkIcon } from '@/lib/icons';
-import { isDefaultColorTint } from '@/lib/theme';
-import { Input, Button } from '@/lib/ui';
 import { ConnectionCard } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
@@ -116,7 +116,7 @@ function DefaultSiteDirectoryRow( {
 						value={ draft ?? value }
 						onChange={ ( event ) => setDraft( event.target.value ) }
 					/>
-					<Button type="submit" variant="outline" disabled={ ! directory || directory === value }>
+					<Button type="submit" disabled={ ! directory || directory === value }>
 						{ __( 'Save' ) }
 					</Button>
 				</form>
@@ -125,8 +125,8 @@ function DefaultSiteDirectoryRow( {
 	}
 	return (
 		<SettingsRow title={ title } description={ description } stacked>
-			<button
-				type="button"
+			<Button
+				layout="inline"
 				className={ styles.pathPickerButton }
 				aria-label={
 					value
@@ -138,7 +138,7 @@ function DefaultSiteDirectoryRow( {
 				<span className={ value ? styles.pathPickerValue : styles.pathPickerPlaceholder }>
 					{ value || __( 'Choose a folder…' ) }
 				</span>
-			</button>
+			</Button>
 		</SettingsRow>
 	);
 }
@@ -147,6 +147,7 @@ function DefaultSiteDirectoryRow( {
 function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
+		! saved.sidebarGroupOrder?.length &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
 			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
 		)
@@ -251,6 +252,18 @@ function PreferencesPanel( {
 							onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
 						/>
 						<SettingsRow
+							title={ __( 'Pull with Reprint' ) }
+							description={ __(
+								'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
+							) }
+						>
+							<SettingsToggle
+								label={ __( 'Pull with Reprint' ) }
+								checked={ data.reprintPull }
+								onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
+							/>
+						</SettingsRow>
+						<SettingsRow
 							title={ __( 'Improve WordPress Studio for everyone' ) }
 							description={ __( 'Share anonymous usage statistics to improve WordPress Studio.' ) }
 						>
@@ -331,7 +344,7 @@ function PreferencesPanel( {
 						'Restore default panel widths, theme, colors, and interface settings.'
 					) }
 				>
-					<Button variant="outline" disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
 						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
@@ -344,7 +357,6 @@ function PreferencesPanel( {
 					description={ __( 'Guides for building and managing sites with WordPress Studio.' ) }
 				>
 					<Button
-						variant="outline"
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
 						}
@@ -357,10 +369,7 @@ function PreferencesPanel( {
 					title={ __( 'Report an issue on GitHub' ) }
 					description={ __( 'Report a bug or request a feature.' ) }
 				>
-					<Button
-						variant="outline"
-						onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }
-					>
+					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
@@ -512,7 +521,6 @@ export function AppearanceSettings() {
 					) }
 				>
 					<Button
-						variant="outline"
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }
 					>

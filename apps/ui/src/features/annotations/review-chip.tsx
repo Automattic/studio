@@ -1,8 +1,3 @@
-import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
-import { __, sprintf } from '@wordpress/i18n';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { AnnotateIcon, TrashIcon } from '@/lib/icons';
 import {
 	AttachmentChip,
 	AttachmentChipTrigger,
@@ -10,10 +5,12 @@ import {
 	Button,
 	IconButton,
 	Popover,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { StickerIcon, TrashIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { AnnotationInlineThumbnails } from './inline-thumbnail';
 import styles from './review-chip.module.css';
 import {
 	isAnnotationsBusy,
@@ -76,15 +73,10 @@ export function AnnotationReviewChip( {
 			>
 				<Popover.Trigger
 					render={
-						<AttachmentChipTrigger
-							ref={ trigger }
-							className={ styles.trigger }
-							disabled={ busy }
-							aria-label={ label }
-						/>
+						<AttachmentChipTrigger ref={ trigger } disabled={ busy } aria-label={ label } />
 					}
 				>
-					<AnnotateIcon />
+					<StickerIcon />
 					<span className={ styles.label }>{ label }</span>
 				</Popover.Trigger>
 				<Popover.Popup
@@ -133,7 +125,6 @@ export function AnnotationReviewChip( {
 								<Button
 									data-annotation-edit
 									variant="ghost"
-									size="sm"
 									className={ styles.note }
 									disabled={ busy }
 									aria-label={ sprintf(
@@ -148,25 +139,7 @@ export function AnnotationReviewChip( {
 									} }
 								>
 									<span className={ styles.content }>
-										{ note.images.map( ( image ) => (
-											<Tooltip key={ image.id }>
-												<TooltipTrigger render={ <span className={ styles.thumbnail } /> }>
-													<img
-														src={ getComposerAttachmentImageSrc( image ) ?? undefined }
-														alt={ image.name }
-													/>
-												</TooltipTrigger>
-												<TooltipContent
-													side="right"
-													align="start"
-													className={ styles.imagePreview }
-													role="tooltip"
-													aria-label={ image.name }
-												>
-													<img src={ getComposerAttachmentImageSrc( image ) ?? undefined } alt="" />
-												</TooltipContent>
-											</Tooltip>
-										) ) }
+										<AnnotationInlineThumbnails images={ note.images } />
 										<span className={ styles.label }>
 											{ note.comment || __( 'Image annotation' ) }
 										</span>
@@ -177,7 +150,7 @@ export function AnnotationReviewChip( {
 									destructive
 									className={ styles.delete }
 									icon={ <TrashIcon /> }
-									size="icon-2xs"
+									size="compact"
 									tooltipSide="bottom"
 									label={ sprintf(
 										__( 'Delete annotation: %s' ),
@@ -187,7 +160,7 @@ export function AnnotationReviewChip( {
 									onClick={ ( event ) => {
 										const input = trigger.current
 											?.closest( '[data-slot="input-group"]' )
-											?.querySelector< HTMLTextAreaElement >( 'textarea' );
+											?.querySelector< HTMLElement >( '[role="combobox"]' );
 										const next = Array.from(
 											list.current?.querySelectorAll< HTMLButtonElement >(
 												'[data-annotation-edit]'

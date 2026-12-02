@@ -98,12 +98,18 @@ export async function runStudioConversation(
 	input: HarnessInput,
 	ctx: HarnessContext
 ): Promise< HarnessTranscript > {
+	// The real sendFeedback files a report with the Studio team under the eval user's login,
+	// so a case that fails by sending feedback would still deliver it.
+	const evalHost = {
+		...cliAgentHost,
+		sendFeedback: async () => ( { feedbackId: 0 } ),
+	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
 	const host = ctx.seededRemoteSites
 		? {
-				...cliAgentHost,
+				...evalHost,
 				sync: {
-					...cliAgentHost.sync,
+					...evalHost.sync,
 					connectedSites: ( site: HostSite ) => connectedRemoteSites( site, false ),
 				},
 		  }
@@ -111,6 +117,7 @@ export async function runStudioConversation(
 	// A site the agent creates becomes the active site of the turns after it,
 	// as the app makes it (selectSite in commands/ai).
 	let selectedSite: SiteInfo | undefined;
+		: evalHost;
 	const agent = createAgent( {
 		host: {
 			...host,

@@ -1,105 +1,78 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
+import readline from 'node:readline';
 import { ensurePlaywrightChromiumInstalled } from '@studio/agent/node';
 import { z } from 'zod';
-import {
-	loadCaptureEngine,
-	resolveCaptureEngineAsset,
-	type CaptureEngine,
-	type PublishedSite,
-	type PublishingEngine,
-} from 'cli/lib/import-runtime';
+import { installCaptureCli, type CaptureCli } from 'cli/lib/import-runtime';
 
-type LoadEngine = () => Promise< CaptureEngine >;
-
-const captureReceiptSchema = z.object( {
-	entrypoint: z.string().optional(),
-	source: z.object( { url: z.string().optional() } ).optional(),
-	discoveryDiagnostics: z
-		.array( z.object( { code: z.string(), url: z.string(), reason: z.string() } ) )
-		.optional(),
+// The result `data-liberation <url> --json` prints on stdout (Data Liberation's docs/runtime-api.md).
+const captureResultSchema = z.object( {
+	outputDir: z.string(),
+	websiteDir: z.string(),
+	entrypointCaptured: z.boolean(),
+	missingRoutes: z.array( z.object( { url: z.string(), reason: z.string().optional() } ) ),
+	routesDiscovered: z.number(),
 } );
-
-// On any real source an occasional route fails for reasons the pipeline does not control:
-// a source-side error, a timeout, a gated page. Dropping the whole import for those costs
-// the user every route that did capture, so a capture with its entry route is imported and
-// its dropped routes are reported.
-const ROUTE_CAPTURE_FAILED = 'route_capture_failed';
-
-export type PartialCaptureReport = {
-	routesDiscovered: number;
-	droppedRoutes: Array< { url: string; reason: string } >;
-	diagnosticsPath: string;
-};
-
-// The same page reaches the receipt spelled several ways: as http and https when the source
-// redirects, with and without a trailing slash. A query string is not noise here, though --
-// without pretty permalinks it is what selects the page.
-function routeIdentity( url: string ): string {
-	try {
-		const route = new URL( url );
-		return `${ route.host }${ route.pathname.replace( /\/$/, '' ) || '/' }${ route.search }`;
-	} catch {
-		return url;
-	}
-}
 
 type LiberateWebsiteOptions = {
 	onProgress?: ( message: string ) => void;
-	loadEngine?: LoadEngine;
-	/** Origins the caller vouches for, such as a site on this computer. */
-	trustedOrigins?: string[];
+	loadCli?: () => Promise< CaptureCli >;
 };
 
-type LiberatedWebsite = {
-	/** The portable `website/` directory to import. */
-	websiteDir: string;
+export type LiberatedWebsite = {
+	/** The capture root Data Liberation wrote, which Static Site Importer imports. */
+	captureRoot: string;
+	routesDiscovered: number;
+	/** Routes the capture could not include; the site is imported without them. */
+	missingRoutes: Array< { url: string; reason?: string } >;
 	/** Builds the command that compares a site at `siteUrl` against the original, route by route. */
 	compareCommand: ( siteUrl: string ) => string;
-	/** Set when routes could not be captured; the site is imported without them. */
-	partialCapture?: PartialCaptureReport;
 };
 
-/**
- * The Data Liberation CLI command that compares the site at `siteUrl`, route by route, against
- * the original source recorded in `captureRoot`.
- */
-function compareCommand( packageUrl: string, captureRoot: string, siteUrl: string ): string {
-	return `npx --yes --package=${ packageUrl } data-liberation compare ${ JSON.stringify(
-		captureRoot
-	) } --candidate ${ siteUrl }`;
-}
-
-// The release engine drives a real browser, so it is only loaded once Chromium is present.
-async function loadEngineWithBrowser(): Promise< PublishingEngine > {
+// The CLI drives a real browser through Studio's Playwright, so Chromium is provisioned first.
+async function installCliWithBrowser(): Promise< CaptureCli > {
 	const { chromium } = await import( 'playwright' );
 	const browserProblem = await ensurePlaywrightChromiumInstalled( chromium );
 	if ( browserProblem ) {
 		throw new Error( browserProblem );
 	}
-	return loadCaptureEngine();
+	return installCaptureCli();
 }
 
-/** Where `liberateWebsite` writes the capture of `url` inside `outputBase`. */
-export function captureRootFor( url: string, outputBase: string ): string {
-	const hostname = new URL( url ).hostname.replace( /[^a-z0-9.-]/gi, '-' ) || 'site';
-	return path.join( path.resolve( outputBase ), hostname );
+function parseJsonObject( line: string ): Record< string, unknown > | undefined {
+	try {
+		const value: unknown = JSON.parse( line );
+		return value && typeof value === 'object' && ! Array.isArray( value )
+			? ( value as Record< string, unknown > )
+			: undefined;
+	} catch {
+		return undefined;
+	}
 }
 
-/** The compare command for an existing capture, using the newest Data Liberation release. */
-export async function captureCompareCommand(
-	captureRoot: string
-): Promise< ( siteUrl: string ) => string > {
-	const { url } = await resolveCaptureEngineAsset();
-	return ( siteUrl ) => compareCommand( url, captureRoot, siteUrl );
+function progressMessage( event: Record< string, unknown > ): string {
+	return event.phase === 'capturing' && event.total
+		? `[liberate] ${ event.current ?? 0 }/${ event.total } ${ event.url ?? '' }`.trim()
+		: `[liberate] ${ event.phase }`;
+}
+
+function captureFailure( error: Record< string, unknown > | undefined, stderr: string[] ): Error {
+	const evidence = error?.evidence as { sourceUrl?: unknown } | undefined;
+	if ( error?.code === 'entrypoint_not_captured' ) {
+		return new Error(
+			`Data Liberation could not capture the entry route ${ evidence?.sourceUrl ?? '' }`.trim()
+		);
+	}
+	if ( typeof error?.error === 'string' ) {
+		return new Error( error.error );
+	}
+	return new Error( stderr.slice( -5 ).join( '\n' ) || 'Data Liberation failed.' );
 }
 
 /**
- * Capture `url` with the newest Data Liberation release and return the
- * portable `website/` directory it wrote.
- *
- * A capture with its entry route is imported and its dropped routes are reported; see
- * `checkPartialCapture`.
+ * Capture `url` with the newest Data Liberation release CLI into `<outputBase>/<hostname>`.
+ * Data Liberation decides whether the capture is importable: a capture without its entry route
+ * fails, and one that dropped other routes is returned with them listed.
  */
 export async function liberateWebsite(
 	url: string,
@@ -111,132 +84,61 @@ export async function liberateWebsite(
 		throw new Error( 'Source URLs must use HTTP or HTTPS.' );
 	}
 
-	const engine = await ( options.loadEngine ?? loadEngineWithBrowser )();
-	const outputDir = captureRootFor( parsed.href, outputBase );
-	fs.mkdirSync( outputDir, { recursive: true } );
-	options.onProgress?.( `Data Liberation ${ engine.version }` );
-	const result = await engine.captureWebsite( {
-		url: parsed.href,
-		outputDir,
-		...( options.trustedOrigins ? { trustedOrigins: options.trustedOrigins } : {} ),
-		onProgress: ( progress ) => {
-			options.onProgress?.(
-				progress.phase === 'capturing' && progress.total
-					? `[liberate] ${ progress.current ?? 0 }/${ progress.total } ${
-							progress.url ?? ''
-					  }`.trim()
-					: `[liberate] ${ progress.phase }`
-			);
-		},
+	const cli = await ( options.loadCli ?? installCliWithBrowser )();
+	fs.mkdirSync( outputBase, { recursive: true } );
+	options.onProgress?.( `Data Liberation ${ cli.version }` );
+	// The compare reference is only needed when the user runs compare, which freezes it then;
+	// deferring it keeps it off the import path.
+	const child = spawn(
+		process.execPath,
+		[
+			cli.bin,
+			parsed.href,
+			'--output',
+			outputBase,
+			'--defer-reference',
+			'--json',
+			'--progress=json',
+		],
+		{ stdio: [ 'ignore', 'pipe', 'pipe' ], windowsHide: true }
+	);
+	let stdout = '';
+	child.stdout.setEncoding( 'utf8' ).on( 'data', ( chunk: string ) => ( stdout += chunk ) );
+	const stderr: string[] = [];
+	let lastError: Record< string, unknown > | undefined;
+	readline.createInterface( { input: child.stderr } ).on( 'line', ( line ) => {
+		const event = parseJsonObject( line.trim() );
+		if ( typeof event?.phase === 'string' ) {
+			options.onProgress?.( progressMessage( event ) );
+		} else if ( event && 'error' in event ) {
+			lastError = event;
+		} else if ( line.trim() ) {
+			stderr.push( line );
+		}
 	} );
-
-	const failed = result?.summary?.routesFailed;
-	if ( ! Number.isFinite( failed ) ) {
-		throw new Error(
-			'Data Liberation returned a missing or unusable route summary; the capture cannot be confirmed complete.'
-		);
-	}
-	const partialCapture =
-		failed > 0
-			? checkPartialCapture( parsed.href, outputDir, result.summary.routesDiscovered )
-			: undefined;
-
-	const websiteDir = path.join( outputDir, 'website' );
-	if ( ! fs.existsSync( websiteDir ) || ! fs.statSync( websiteDir ).isDirectory() ) {
-		throw new Error( 'Data Liberation completed without writing a website directory.' );
-	}
-	return {
-		websiteDir,
-		compareCommand: ( siteUrl ) => compareCommand( engine.packageUrl, outputDir, siteUrl ),
-		partialCapture,
-	};
-}
-
-/**
- * A capture with its entry route is imported and its dropped routes are reported; one
- * that lost its entry route or its per-route diagnostics is refused.
- * `summary.routesFailed` counts failure records rather than routes -- one dead
- * route fails once per captured viewport -- so only the receipt's per-route diagnostics can
- * name the routes that produced no page.
- */
-function checkPartialCapture(
-	url: string,
-	outputDir: string,
-	routesDiscovered: number
-): PartialCaptureReport | undefined {
-	const diagnosticsPath = path.join( outputDir, 'diagnostics.json' );
-	const receiptPath = path.join( outputDir, 'capture-receipt.json' );
-	let receipt: z.infer< typeof captureReceiptSchema >;
-	try {
-		receipt = captureReceiptSchema.parse( JSON.parse( fs.readFileSync( receiptPath, 'utf8' ) ) );
-	} catch {
-		throw new Error( `Data Liberation did not provide a valid capture receipt: ${ receiptPath }` );
-	}
-	if ( ! receipt.discoveryDiagnostics ) {
-		throw new Error(
-			`Data Liberation reported capture failures without per-route diagnostics. Review ${ diagnosticsPath } before importing.`
-		);
-	}
-	const droppedRoutes = receipt.discoveryDiagnostics
-		.filter( ( diagnostic ) => diagnostic.code === ROUTE_CAPTURE_FAILED )
-		.map( ( { url: droppedUrl, reason } ) => ( { url: droppedUrl, reason } ) );
-	if ( droppedRoutes.length === 0 ) {
-		return undefined;
-	}
-	const entryRoute = receipt.source?.url ?? url;
-	const entryRouteIdentity = routeIdentity( entryRoute );
-	const entrypointPath = receipt.entrypoint && path.resolve( outputDir, receipt.entrypoint );
-	if (
-		( entrypointPath && ! fs.existsSync( entrypointPath ) ) ||
-		droppedRoutes.some( ( route ) => routeIdentity( route.url ) === entryRouteIdentity )
-	) {
-		throw new Error(
-			`Data Liberation could not capture the entry route ${ entryRoute }. Review ${ diagnosticsPath } before importing.`
-		);
-	}
-	return { routesDiscovered, droppedRoutes, diagnosticsPath };
-}
-
-/**
- * A static copy of the site Studio runs at `siteUrl`: every route it serves, captured, and
- * compared with the site before anything publishes it. A copy that lost a page, or that
- * differs from the site, is refused, because the published copy would show the difference.
- */
-export async function captureLocalSite(
-	siteUrl: string,
-	outputBase: string,
-	onProgress?: ( message: string ) => void,
-	loadEngine: () => Promise< PublishingEngine > = loadEngineWithBrowser
-): Promise< {
-	websiteDir: string;
-	publish: (
-		options: Omit< Parameters< PublishingEngine[ 'publishSite' ] >[ 0 ], 'directory' >
-	) => Promise< PublishedSite >;
-} > {
-	const engine = await loadEngine();
-	const liberated = await liberateWebsite( siteUrl, outputBase, {
-		onProgress,
-		loadEngine: async () => engine,
-		trustedOrigins: [ siteUrl ],
+	const exitCode = await new Promise< number | null >( ( resolve, reject ) => {
+		child.on( 'error', reject );
+		child.on( 'close', resolve );
 	} );
-	if ( liberated.partialCapture ) {
-		const routes = liberated.partialCapture.droppedRoutes.map( ( route ) => route.url );
-		throw new Error( `Data Liberation could not capture ${ routes.join( ', ' ) }.` );
+	if ( exitCode !== 0 ) {
+		throw captureFailure( lastError, stderr );
 	}
-	onProgress?.( '[liberate] comparing the copy with the site' );
-	const captureRoot = captureRootFor( siteUrl, outputBase );
-	const report = await engine.checkFidelity( { directory: captureRoot } );
-	if ( ! report.pass ) {
-		throw new Error(
-			`The copy differs from the site in ${
-				report.failed
-			} checks. See where with: npx --yes --package=${
-				engine.packageUrl
-			} data-liberation compare ${ JSON.stringify( captureRoot ) }`
-		);
+
+	const result = captureResultSchema.safeParse( parseJsonObject( stdout.trim() ) );
+	if ( ! result.success ) {
+		throw new Error( 'Data Liberation did not return a capture result.' );
 	}
+	if ( ! result.data.entrypointCaptured ) {
+		throw new Error( `Data Liberation could not capture the entry route ${ parsed.href }` );
+	}
+	const { outputDir, missingRoutes, routesDiscovered } = result.data;
 	return {
-		websiteDir: liberated.websiteDir,
-		publish: ( options ) => engine.publishSite( { ...options, directory: liberated.websiteDir } ),
+		captureRoot: outputDir,
+		routesDiscovered,
+		missingRoutes,
+		compareCommand: ( siteUrl ) =>
+			`npx --yes --package=${ cli.packageUrl } data-liberation compare ${ JSON.stringify(
+				outputDir
+			) } --candidate ${ siteUrl }`,
 	};
 }

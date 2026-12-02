@@ -7,9 +7,19 @@ import {
 	getAiCreditsMeterIntent,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
+import {
+	Progress,
+	Menu,
+	Field,
+	FieldDescription,
+	FieldTitle,
+	Button,
+	IconButton,
+} from '@studio/ds';
+import { CircleHelpIcon, EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { EllipsisIcon } from 'lucide-react';
+
 import { useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
@@ -33,8 +43,6 @@ import {
 import { LearnMoreLink } from '@/features/onboarding';
 import { SigninNotice } from '@/features/settings/agentic-signin-banner';
 import { OfflineNotice } from '@/features/settings/offline-banner';
-import { CircleHelpIcon } from '@/lib/icons';
-import { Progress, Menu, Field, FieldDescription, FieldTitle, Button, IconButton } from '@/lib/ui';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { PlanPurchase, SiteLimit } from '@/data/core';
@@ -135,7 +143,7 @@ function AiCreditsHelp() {
 	return (
 		<>
 			<IconButton
-				size="icon-2xs"
+				size="compact"
 				variant="muted-ghost"
 				icon={ <CircleHelpIcon /> }
 				label={ __( 'How AI credits work' ) }
@@ -350,8 +358,7 @@ function PreviewSitesRow( { userId }: { userId: number } ) {
 					<Menu.Trigger
 						render={
 							<IconButton
-								size="icon-sm"
-								icon={ <EllipsisIcon /> }
+								icon={ <EllipsisVerticalIcon /> }
 								label={ __( 'Preview site actions' ) }
 								disabled={ isDisabled }
 							/>

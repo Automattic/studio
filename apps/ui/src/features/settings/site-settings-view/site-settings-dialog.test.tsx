@@ -28,15 +28,26 @@ function setup( {
 		{
 			getWpVersion: async () => wpVersion,
 			siteDebugLogExists: async () => logExists,
-			getSiteAgentFiles: async () => [
-				{
-					id: 'studio-cli',
-					displayName: 'WordPress Studio CLI',
-					description: 'CLI',
-					installed: false,
-					enabled: false,
-				},
-			],
+			getSiteAgentFiles: async ( _siteId, kind ) =>
+				kind === 'skills'
+					? [
+							{
+								id: 'studio-cli',
+								displayName: 'WordPress Studio CLI',
+								description: 'CLI',
+								installed: true,
+								enabled: true,
+							},
+					  ]
+					: [
+							{
+								id: 'agents',
+								displayName: 'AGENTS.md',
+								description: 'Instructions',
+								installed: false,
+								enabled: false,
+							},
+					  ],
 		}
 	);
 	connector.updateSite.mockImplementation( async ( updated ) => {

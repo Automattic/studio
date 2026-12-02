@@ -1,3 +1,4 @@
+import { Menu } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -11,7 +12,6 @@ import {
 	SettingsToggle,
 } from '@/features/settings/settings-view/rows';
 import { useOpenInDestinations } from '@/features/sites';
-import { Menu } from '@/lib/ui';
 import { SkillActions } from '../skill-actions';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -19,7 +19,7 @@ import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file
 
 const OPEN_TARGETS: string[] = [ 'editor', 'files', 'terminal' ];
 
-/** A site's skills, each switched on or off for this site only. */
+/** A site's instruction files, each switched on or off for this site only. */
 export function SiteAgentFiles( {
 	site,
 	onManageAll,
@@ -28,8 +28,8 @@ export function SiteAgentFiles( {
 	onManageAll: () => void;
 } ) {
 	const connector = useConnector();
-	const { data: files, isError, refetch } = useSiteAgentFiles( site.id );
-	const update = useUpdateSiteAgentFiles( site.id );
+	const { data: files, isError, refetch } = useSiteAgentFiles( site.id, 'instructions' );
+	const update = useUpdateSiteAgentFiles( site.id, 'instructions' );
 	const destinations = useOpenInDestinations( site ).filter( ( destination ) =>
 		OPEN_TARGETS.includes( destination.id )
 	);
@@ -37,24 +37,24 @@ export function SiteAgentFiles( {
 		return <SettingsLoadState loadFailed={ isError } onRetry={ () => void refetch() } />;
 	}
 	const open = ( id: string, target: SiteAgentFileOpenTarget ) =>
-		connector.openSiteAgentFile( site.id, id, target ).catch( ( error: Error ) => {
+		connector.openSiteAgentFile( site.id, 'instructions', id, target ).catch( ( error: Error ) => {
 			toast.error( error.message );
 		} );
-	const title = __( 'WordPress skills' );
+	const title = __( 'Agent instructions' );
 
 	return (
 		<div className={ styles.sections }>
 			{ update.error ? <p className={ styles.error }>{ update.error.message }</p> : null }
 			<SettingsGroup>
 				<SettingsRow
-					settingId="site-wordpress-skills"
+					settingId="site-agent-instructions"
 					title={ title }
 					description={ __(
-						'Turn on WordPress skills for this site. Manage individual skills below. Turning skills off keeps their files and edits.'
+						'Turn on agent instructions for this site. Manage individual files below. Turning instructions off keeps their files and edits.'
 					) }
 					additionalContent={
 						<SettingsSectionLink onClick={ onManageAll }>
-							{ __( 'Manage skills for all sites' ) }
+							{ __( 'Manage instructions for all sites' ) }
 						</SettingsSectionLink>
 					}
 				>
@@ -74,20 +74,19 @@ export function SiteAgentFiles( {
 				</SettingsRow>
 			</SettingsGroup>
 			<SettingsGroup
-				title={ __( 'Skills installed on this site' ) }
+				title={ __( 'Instructions installed on this site' ) }
 				description={
 					<>
 						{ __(
-							'Skills give AI agents guidance for WordPress development. Changes here apply only to this site.'
+							'Instruction files guide AI agents working with this site. Changes here apply only to this site.'
 						) }{ ' ' }
-						<LearnMoreLink docsLinksKey="docsSkills" />
+						<LearnMoreLink docsLinksKey="docsCli" />
 					</>
 				}
 			>
 				{ files.map( ( file ) => (
 					<SettingsRow key={ file.id } title={ file.displayName } description={ file.description }>
 						<SkillActions
-							id={ file.id }
 							name={ file.displayName }
 							disabled={ update.isPending }
 							onRemove={ file.installed ? () => update.mutate( { remove: file.id } ) : undefined }

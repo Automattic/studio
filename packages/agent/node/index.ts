@@ -34,8 +34,8 @@ export {
 	type ToolResult,
 } from './tools/define-tool';
 export type { StudioToolsOptions } from './tools';
-export { renderSkill } from './tools/skill';
-export { createStudioInstructionsTool } from './tools/studio-instructions';
+export { renderHostSkill, renderSkill, selectUserSkills } from './tools/skill';
+export { createStudioInstructionsTool, type HostSkills } from './tools/studio-instructions';
 export { siteOfCall, textResult, withTimeout } from './tools/utils';
 export { loadSkills } from './skills';
 export { buildSystemPrompt } from './system-prompt';

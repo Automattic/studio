@@ -12,8 +12,8 @@
 }
 
 .tools {
-	composes: floatingReveal from '@/lib/theme/recipes.module.css';
-	composes: floating padded from '@/lib/ui/surface/style.module.css';
+	composes: floatingReveal from '@studio/ds/theme/recipes.module.css';
+	composes: floating padded from '@studio/ds/surface.module.css';
 	--floating-reveal-opacity: opacity 0s linear var( --motion-duration-layout );
 	--floating-reveal-duration: var( --motion-duration-layout );
 	--floating-reveal-easing: var( --motion-ease-layout );
@@ -27,6 +27,10 @@
 	transform: translateY( calc( 50% + var( --space-4 ) + var( --space-2 ) ) ) scale( 0 );
 	/* The mask handles the fade; opacity changes only after the toolbar leaves. */
 	transition: var( --floating-reveal-transition );
+}
+
+.tools [aria-pressed='false'] {
+	color: var( --foreground );
 }
 
 .tools[data-visible] {

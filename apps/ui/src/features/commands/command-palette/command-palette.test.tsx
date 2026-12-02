@@ -11,6 +11,7 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import { assistantTextEntry, promptEntry } from '@/test/session-entries';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -75,6 +76,87 @@ describe( 'command palette', () => {
 			);
 		}
 	);
+
+	it( 'shows each matching chat once and opens the conversation', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( {
+						id: 'design',
+						title: 'Homepage refresh',
+						ownerSiteId: testSite.id,
+					} ),
+					entries: [
+						promptEntry( 'Try terracotta' ),
+						assistantTextEntry( 'Use **terracotta** for the cards.' ),
+					],
+				},
+				{
+					summary: makeSession( { id: 'archive', title: 'Terracotta ideas', archived: true } ),
+					entries: [ promptEntry( 'Terracotta samples' ) ],
+				},
+			],
+		} );
+		const { history, user } = await renderPalette( { connector } );
+		await openPalette();
+		search( 'terracotta' );
+		const match = await screen.findByRole( 'option', {
+			name: /Homepage refresh.*Test site.*Use terracotta for the cards/,
+		} );
+		const group = screen.getByRole( 'group', { name: 'Chats' } );
+		expect( within( group ).getAllByRole( 'option' ) ).toHaveLength( 2 );
+		expect(
+			within( group ).getByRole( 'option', {
+				name: /Terracotta ideas.*Archived.*Terracotta samples/,
+			} )
+		).toBeVisible();
+		await user.click( match );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/design' ) );
+		expect( searchParams( history ).message ).toBeUndefined();
+	} );
+
+	it( 'refreshes results when a chat receives a new message', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{ summary: makeSession( { id: 'chat', ownerSiteId: testSite.id } ), entries: [] },
+			],
+		} );
+		const { queryClient } = await renderPalette( { connector } );
+		await openPalette();
+		search( 'wool' );
+		await waitFor( () => expect( connector.searchMessages ).toHaveBeenCalled() );
+		connector.state.sessions[ 0 ].entries.push( promptEntry( 'Add wool texture' ) );
+		connector.state.sessions[ 0 ].summary = {
+			...connector.state.sessions[ 0 ].summary,
+			eventCount: connector.state.sessions[ 0 ].summary.eventCount + 1,
+		};
+		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ], exact: true } ) );
+		expect( await screen.findByRole( 'option', { name: /Add wool texture/ } ) ).toBeVisible();
+	} );
+
+	it( 'cancels an in-flight search as soon as the query changes', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{ summary: makeSession( { id: 'chat', ownerSiteId: testSite.id } ), entries: [] },
+			],
+		} );
+		connector.searchMessages.mockImplementation(
+			( _query, _ids, signal ) =>
+				new Promise( ( _resolve, reject ) => {
+					signal?.addEventListener( 'abort', () => reject( signal.reason ), { once: true } );
+				} )
+		);
+		await renderPalette( { connector } );
+		await openPalette();
+		search( 'first query' );
+		await waitFor( () => expect( connector.searchMessages ).toHaveBeenCalled() );
+		const signal = connector.searchMessages.mock.calls[ 0 ][ 2 ];
+		search( 'second query' );
+		await waitFor( () => expect( signal?.aborted ).toBe( true ) );
+	} );
 
 	it( 'opens a new chat for the current site from the application menu', async () => {
 		const connector = createFakeConnector( { sites: [ testSite ] } );
@@ -152,55 +234,50 @@ describe( 'command palette', () => {
 		await waitFor( () => expect( searchParams( history ).settings ).toBe( tab ) );
 	} );
 
-	it.each( [
-		[ 'Skills on this site', 'Skills', 'site-skills', 'WordPress skills', 'site-wordpress-skills' ],
-	] )(
-		'opens the canonical destination for %s without changing settings',
-		async ( query, label, section, setting, id ) => {
-			const { history, user, connector } = await renderPalette();
-			await openPalette();
-			search( query );
-			expect( screen.getAllByRole( 'option' ) ).toHaveLength( 1 );
-			await user.click( option( new RegExp( `^${ label }` ) ) );
-			await waitFor( () => expect( searchParams( history ).settings ).toBe( section ) );
-			await revealed( setting );
-			expect( document.querySelector( '[data-settings-match]' ) ).toHaveAttribute(
-				'data-setting-id',
-				id
-			);
-			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
-			expect( connector.installWordPressSkillToAllSites ).not.toHaveBeenCalled();
-			expect( connector.removeWordPressSkillFromAllSites ).not.toHaveBeenCalled();
-		}
-	);
+	it( "opens the site's skills library for Skills on this site without changing settings", async () => {
+		const { history, user, connector } = await renderPalette();
+		await openPalette();
+		search( 'Skills on this site' );
+		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 1 );
+		await user.click( option( /^Skills/ ) );
+		await waitFor( () => expect( searchParams( history ).settings ).toBe( 'site-skills' ) );
+		await waitFor( () =>
+			expect(
+				document.querySelector( '[data-settings-target="site-wordpress-skills"]' )
+			).toBeInTheDocument()
+		);
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		expect( connector.setSiteAgentFileEnabled ).not.toHaveBeenCalled();
+		expect( connector.removeSiteAgentFile ).not.toHaveBeenCalled();
+	} );
 
-	it( 'highlights the app Skills control through its consolidated destination', async () => {
+	it( 'opens the skills for all sites through the app Skills destination', async () => {
 		const connector = createFakeConnector( { sites: [ testSite ] } );
-		connector.getWordPressSkillsStatusAllSites.mockResolvedValue( [
+		connector.getGlobalSkills.mockResolvedValue( [
 			{
-				id: 'wp-test',
-				displayName: 'Test skill',
-				description: 'Test',
-				installed: true,
+				id: 'brand-voice',
+				displayName: 'Brand voice',
+				description: 'Write in the house voice.',
+				enabled: true,
+				source: 'studio',
+				directory: '/skills/brand-voice',
 			},
 		] );
 		const { user } = await renderPalette( { connector } );
 		await openPalette();
 		search( 'skills' );
 		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 2 );
-		expect(
-			screen.queryByRole( 'option', { name: /^(Enable|Disable) WordPress skills/ } )
-		).not.toBeInTheDocument();
 		await user.click(
 			within( screen.getByRole( 'group', { name: 'App settings' } ) ).getByRole( 'option', {
 				name: 'Skills',
 			} )
 		);
-		await revealed( 'WordPress skills' );
-		expect( document.querySelector( '[data-settings-match]' ) ).toHaveAttribute(
-			'data-setting-id',
-			'wordpress-skills'
+		await waitFor( () =>
+			expect( document.querySelector( '[data-settings-target="global-skills"]' ) ).toContainElement(
+				screen.getByText( '/brand-voice' )
+			)
 		);
+		expect( connector.setGlobalSkillEnabled ).not.toHaveBeenCalled();
 	} );
 
 	it( 'uses Rename site as the only Site name destination and focuses its stable target', async () => {

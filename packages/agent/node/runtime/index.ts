@@ -25,6 +25,8 @@ import {
 	type AgentSessionEvent,
 	SessionManager,
 } from '@earendil-works/pi-coding-agent';
+import { readSkillsForAgent } from '@studio/common/lib/global-skills';
+import { type UserSkill } from '@studio/common/lib/user-skills';
 import { type TSchema } from 'typebox';
 import { environmentFacts } from '@studio/agent/node/environment-facts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
@@ -36,7 +38,6 @@ import {
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { readActiveSiteFacts } from '@studio/agent/node/site-facts';
 import { createSiteNotes } from '@studio/agent/node/site-notes';
-import { readUserSkills } from '@studio/agent/node/user-skills';
 import {
 	findLastAssistant,
 	getEmptyStopContinuation,
@@ -72,7 +73,6 @@ import { type StudioToolPayloadGuardState, updateStudioToolPayloadGuardState } f
 import { serveWpCli } from './wp-cli-server';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { Skill } from '@studio/agent/node/skills';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
 import type { AiConnection, ThinkingLevel } from '@studio/providers';
 
@@ -224,6 +224,7 @@ interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
 export interface StudioAgentTurnHandle {
 	result: Promise< void >;
 	interrupt(): Promise< void >;
+	steer( text: string, images?: StudioChatImage[] ): Promise< boolean >;
 	/** Whether `name` is one of the turn's registered tools, not a name the model made up. */
 	hasTool( name: string ): boolean;
 	/** The system prompt the turn's model requests carry, once its session is set up. */
@@ -237,6 +238,10 @@ export function runStudioAgentTurn(
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
 	let systemPrompt: string | undefined;
+	let resolveReady!: () => void;
+	const ready = new Promise< void >( ( resolve ) => {
+		resolveReady = resolve;
+	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
@@ -246,10 +251,24 @@ export function runStudioAgentTurn(
 	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
 		activeSession = session;
 		systemPrompt = session?.systemPrompt ?? systemPrompt;
+		resolveReady();
 	} );
 
 	return {
 		result,
+		async steer( text, images = [] ) {
+			await ready;
+			if ( ! activeSession || controller.signal.aborted ) return false;
+			await activeSession.steer(
+				text,
+				images.map( ( image ) => ( {
+					type: 'image' as const,
+					mimeType: image.mimeType,
+					data: image.dataBase64,
+				} ) )
+			);
+			return true;
+		},
 		async interrupt() {
 			controller.abort();
 			await activeSession?.abort();
@@ -472,6 +491,7 @@ async function createStudioAgentSession(
 		mcpServers,
 		wpCliServer,
 		localSites,
+		userSkills,
 	] = await Promise.all( [
 		readGlobalInstructions(),
 		config.host.imageGenerator?.().then( Boolean ) ?? false,
@@ -480,6 +500,10 @@ async function createStudioAgentSession(
 		serveWpCli( config.host ),
 		// With no active site, the turn's context names the user's sites.
 		config.activeSite ? undefined : config.host.sites.all(),
+		// A WordPress.com site has no folder of its own skills, only the global ones.
+		readSkillsForAgent(
+			config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
+		),
 	] );
 
 	const {
@@ -512,8 +536,7 @@ async function createStudioAgentSession(
 	const afterChecks = new AfterChecks( pendingWork );
 	const fileViews = new FileViews();
 
-	const userSkills = readUserSkills();
-	const skillScope = new SkillToolScope( config.session, userSkills );
+	const skillScope = new SkillToolScope( config.session );
 	let activateTools: () => void = () => {};
 	const tools = buildAgentTools(
 		config,
@@ -761,7 +784,7 @@ function buildAgentTools(
 	imageGenerationEnabled: boolean,
 	visionEnabled: boolean,
 	wpCliServer: string | undefined,
-	userSkills: Skill[],
+	userSkills: UserSkill[],
 	onSkillLoad: ( skillName: string ) => void
 ): AgentToolAny[] {
 	const { host } = config;

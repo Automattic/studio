@@ -433,12 +433,16 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
 		case 'take_screenshot':
-		case 'open_annotation_browser':
 			return typeof input.url === 'string'
 				? input.url
 				: Array.isArray( input.url )
 				? input.url.join( ', ' )
 				: '';
+		case 'open_annotation_browser': {
+			const nameOrPath = getInputString( input, 'nameOrPath' );
+			const page = getInputString( input, 'page' );
+			return page && page !== '/' ? `${ nameOrPath } ${ page }` : nameOrPath;
+		}
 		case 'generate_images': {
 			const count = Array.isArray( input.images ) ? input.images.length : 0;
 			return count > 0 ? sprintf( _n( '%d image', '%d images', count ), count ) : '';
@@ -474,10 +478,27 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 	}
 }
 
+// The skill a `Skill` call loaded. The chat shows it in place of the skill's instructions.
+export interface ToolResultSkill {
+	name: string;
+	description: string;
+}
+
 export interface NormalizedToolResult {
 	text: string;
 	isError: boolean;
 	diff?: string;
+	skill?: ToolResultSkill;
+}
+
+export function getToolResultSkill( details: unknown ): ToolResultSkill | undefined {
+	if ( ! details || typeof details !== 'object' ) {
+		return undefined;
+	}
+	const skill = ( details as { skill?: Partial< ToolResultSkill > } ).skill;
+	return typeof skill?.name === 'string' && typeof skill.description === 'string'
+		? { name: skill.name, description: skill.description }
+		: undefined;
 }
 
 export function getToolResultDiff( details: unknown ): string | undefined {

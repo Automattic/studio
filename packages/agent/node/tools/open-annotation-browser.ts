@@ -1,5 +1,6 @@
 import { Type } from 'typebox';
 import { annotateInBrowser } from '@studio/agent/node/inspector/inspector-inject';
+import { sitePageUrl } from '@studio/agent/node/page-urls';
 import { formatVisualAnnotationsPrompt } from '@studio/agent/protocol/visual-annotations';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { failsAs, textResult } from './utils';
@@ -28,13 +29,12 @@ export const openAnnotationBrowserTool = defineTool(
 	( args, context ) =>
 		failsAs( 'Annotation browser', async () => {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			const url = new URL( args.page ?? '/', site.url ).href;
+			const url = sitePageUrl( site.url, args.page );
 			context.onProgress( `Opening annotation browser at ${ url }…` );
-			const notes = await annotateInBrowser(
-				url,
-				( args.timeoutMinutes ?? 30 ) * 60 * 1000,
-				context.signal
-			);
+			const notes = await annotateInBrowser( url, ( args.timeoutMinutes ?? 30 ) * 60 * 1000, {
+				signal: context.signal,
+				siteCertificate: true,
+			} );
 			if ( ! notes ) {
 				return textResult( 'The user closed the annotation browser without sending annotations.' );
 			}

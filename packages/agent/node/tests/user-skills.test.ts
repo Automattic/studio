@@ -1,84 +1,83 @@
-import fs from 'fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { readSiteSkills, type UserSkill } from '@studio/common/lib/user-skills';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFakeHost } from '@studio/agent/node/tests/fake-host';
-import { readUserSkills } from '@studio/agent/node/user-skills';
-import { bindTool } from '@studio/agent/node/tools/define-tool';
 import { createSkillTool } from '@studio/agent/node/tools/skill';
-import { SkillToolScope } from '../runtime/skill-tool-scope';
-import type { SessionManager } from '@earendil-works/pi-coding-agent';
+import type { StudioToolDefinition } from '@studio/agent/node/tools/define-tool';
 
-const emptySession = {
-	buildSessionContext: () => ( { messages: [] } ),
-} as unknown as SessionManager;
+describe( 'site skills in the Skill tool', () => {
+	let sitePath: string;
 
-function textOf( result: { content: Array< { type: string; text?: string } > } ): string {
-	return result.content.map( ( part ) => part.text ?? '' ).join( '' );
-}
+	const addSkill = async ( name: string, contents: string ) => {
+		const directory = path.join( sitePath, '.agents', 'skills', name );
+		await mkdir( directory, { recursive: true } );
+		await writeFile( path.join( directory, 'SKILL.md' ), contents );
+		return directory;
+	};
+	const loadSkill = async ( tool: StudioToolDefinition | null, name: string ) => {
+		const result = await tool!.handler( { name } as never, {} as never );
+		return result.content.map( ( part ) => ( part.type === 'text' ? part.text : '' ) ).join( '' );
+	};
 
-describe( "the user's own skills", () => {
-	// os.homedir() reads HOME, or USERPROFILE on Windows.
-	const homeVariable = process.platform === 'win32' ? 'USERPROFILE' : 'HOME';
-	const originalHome = process.env[ homeVariable ];
-	let home: string;
-
-	beforeEach( () => {
-		home = fs.mkdtempSync( path.join( os.tmpdir(), 'user-skills-' ) );
-		process.env[ homeVariable ] = home;
+	beforeEach( async () => {
+		sitePath = await mkdtemp( path.join( os.tmpdir(), 'studio-site-skills-' ) );
 	} );
 
-	afterEach( () => {
-		process.env[ homeVariable ] = originalHome;
-		fs.rmSync( home, { recursive: true, force: true } );
+	afterEach( async () => {
+		await rm( sitePath, { recursive: true, force: true } );
 	} );
 
-	function addSkill( folder: string, frontmatter: string, body: string ): string {
-		const dir = path.join( home, '.agents', 'skills', folder );
-		fs.mkdirSync( dir, { recursive: true } );
-		fs.writeFileSync( path.join( dir, 'SKILL.md' ), `---\n${ frontmatter }\n---\n${ body }\n` );
-		return dir;
-	}
+	it( 'lists the site skills with a description and loads their latest instructions', async () => {
+		const directory = await addSkill(
+			'lookbook-post',
+			'---\ndescription: Lay out a lookbook post.\n---\nAsk for the season.'
+		);
+		await addSkill( 'size-guide', '# No description' );
+		const tool = createSkillTool( { userSkills: await readSiteSkills( sitePath ) } );
 
-	it( 'lists and loads a skill from ~/.agents/skills, with its folder and the Studio tools it names', async () => {
-		const dir = addSkill(
-			'launch-checklist',
-			'name: launch-checklist\ndescription: Checks a site before launch\ntools: need_for_speed, Read',
-			'Run the speed check, then read checklist.md.'
-		);
-		const tool = createSkillTool( { userSkills: readUserSkills() } )!;
-		expect( tool.description ).toContain(
-			'- launch-checklist: Checks a site before launch (brings need_for_speed, Read)'
-		);
-		const loaded = textOf(
-			await bindTool( tool, createFakeHost() ).execute( 'call', {
-				name: 'launch-checklist',
-			} as never )
-		);
-		expect( loaded ).toContain( 'Run the speed check, then read checklist.md.' );
-		expect( loaded ).toContain( `The skill's folder: ${ dir }` );
-		expect( loaded ).toContain( 'Now available: need_for_speed, Read.' );
+		expect( tool?.description ).toContain( '- lookbook-post: Lay out a lookbook post.' );
+		expect( tool?.description ).not.toContain( 'size-guide' );
+		expect( await loadSkill( tool, 'lookbook-post' ) ).toContain( 'Ask for the season.' );
+		expect( await loadSkill( tool, 'lookbook-post' ) ).toContain( directory );
 
-		const scope = new SkillToolScope( emptySession, readUserSkills() );
-		expect( scope.activeToolNames( [ 'need_for_speed', 'Read' ] ) ).toEqual( [ 'Read' ] );
-		scope.unlock( 'launch-checklist' );
-		expect( scope.activeToolNames( [ 'need_for_speed', 'Read' ] ) ).toEqual( [
-			'need_for_speed',
-			'Read',
-		] );
+		await addSkill(
+			'lookbook-post',
+			'---\ndescription: Lay out a lookbook post.\n---\nAsk for the photo folder.'
+		);
+		expect( await loadSkill( tool, 'lookbook-post' ) ).toContain( 'Ask for the photo folder.' );
 	} );
 
-	it( 'keeps a Studio skill whose name a user skill reuses, and names the folder left out', async () => {
-		const dir = addSkill( 'mine', 'name: taxonomist\ndescription: Mine', 'My version.' );
-		const tool = createSkillTool( { userSkills: readUserSkills() } )!;
-		expect( tool.description ).toContain(
-			`Not loaded, since a Studio skill has the same name: ${ dir }`
+	it( "keeps Studio's skill when a site skill has the same name", async () => {
+		const own: UserSkill = {
+			name: 'build-site',
+			description: 'A site skill with a reserved name.',
+			directory: await addSkill( 'build-site', '---\ndescription: x\n---\nSITE-SKILL-BODY' ),
+		};
+		const tool = createSkillTool( { userSkills: [ own ] } );
+
+		expect( tool?.description ).not.toContain( own.description );
+		expect( await loadSkill( tool, 'build-site' ) ).not.toContain( 'SITE-SKILL-BODY' );
+	} );
+
+	it( 'tells the app which skill it loaded, apart from the instructions', async () => {
+		await addSkill(
+			'lookbook-post',
+			'---\ndescription: Lay out a lookbook post.\n---\nAsk for the season.'
 		);
-		expect( tool.description ).not.toContain( '- taxonomist: Mine' );
-		const loaded = textOf(
-			await bindTool( tool, createFakeHost() ).execute( 'call', { name: 'taxonomist' } as never )
-		);
-		expect( loaded ).not.toContain( 'My version.' );
-		expect( loaded ).not.toContain( "The skill's folder" );
+		const tool = createSkillTool( { userSkills: await readSiteSkills( sitePath ) } );
+		const details = async ( name: string ) =>
+			( await tool!.handler( { name } as never, {} as never ) ).details;
+
+		expect( await details( 'lookbook-post' ) ).toEqual( {
+			skill: { name: 'lookbook-post', description: 'Lay out a lookbook post.' },
+		} );
+		expect( await details( 'build-site' ) ).toEqual( {
+			skill: { name: 'build-site', description: expect.stringMatching( /\S/ ) },
+		} );
+	} );
+
+	it( 'says nothing about user skills when the site has none', () => {
+		expect( createSkillTool()?.description ).not.toContain( "user's own skills" );
 	} );
 } );

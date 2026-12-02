@@ -5,14 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { pathToFileURL } from 'node:url';
 import { extractZip } from '@studio/common/lib/extract-zip';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import * as tar from 'tar';
 
 /**
  * The import pipeline behind `studio create --from` runs the newest stable
- * Data Liberation engine and Static Site Importer, resolved at launch and verified against the
+ * Data Liberation CLI and Static Site Importer, resolved at launch and verified against the
  * SHA-256 digest GitHub publishes for each release asset. Shipping either
  * project therefore changes Studio's imports without a Studio release.
  */
@@ -24,52 +23,12 @@ export type ReleaseAsset = {
 	sha256: string;
 };
 
-export type CaptureEngine = {
+/** An installed Data Liberation release, run as `node <bin>` (its `data-liberation` command). */
+export type CaptureCli = {
 	version: string;
 	/** The verified release tarball, runnable as `npx --package=<url> data-liberation`. */
 	packageUrl: string;
-	captureWebsite: ( options: {
-		url: string;
-		outputDir: string;
-		/** Origins the caller vouches for, such as a local site, which the capture may fetch from. */
-		trustedOrigins?: string[];
-		onProgress?: ( progress: {
-			phase: string;
-			current?: number;
-			total?: number;
-			url?: string;
-		} ) => void;
-	} ) => Promise< {
-		captureReceiptPath: string;
-		outputDir: string;
-		summary: {
-			routesDiscovered: number;
-			routesCaptured: number;
-			routesSkipped: number;
-			routesFailed: number;
-		};
-	} >;
-};
-
-/** The capture engine, with the comparison and publishing that the same release carries. */
-export type PublishingEngine = CaptureEngine & {
-	/** Compares the frozen capture in `directory` with the source it was captured from. */
-	checkFidelity: ( options: { directory: string } ) => Promise< { pass: boolean; failed: number } >;
-	publishSite: ( options: {
-		directory: string;
-		target: string;
-		token?: string;
-		/** The target's id for the space to publish into; a new one when omitted. */
-		space?: string;
-	} ) => Promise< PublishedSite >;
-};
-
-export type PublishedSite = {
-	liveUrl: string;
-	spaceId?: string;
-	private?: boolean;
-	claim?: { url: string; key?: string; expiresAt?: string };
-	notes: string[];
+	bin: string;
 };
 
 const DATA_LIBERATION_REPO = 'Automattic/data-liberation-agent';
@@ -287,8 +246,8 @@ export function publishStagedInstall(
 }
 
 /**
- * Make the engine's external Playwright import resolve to the copy this Studio
- * ships, so the release bundle runs without its own dependency install.
+ * Make the CLI's external Playwright import resolve to the copy this Studio
+ * ships, so the release package runs without its own dependency install.
  *
  * The runtime cache outlives any one Studio install: an update or a moved
  * checkout leaves the link pointing at a Playwright that no longer exists. The
@@ -361,7 +320,7 @@ function removeOlderVersions( directory: string, installed: string ): void {
 }
 
 /** The newest Data Liberation release package. */
-export function resolveCaptureEngineAsset(): Promise< ReleaseAsset > {
+function resolveCaptureEngineAsset(): Promise< ReleaseAsset > {
 	return resolveLatestReleaseAsset(
 		DATA_LIBERATION_REPO,
 		( name, version ) => name === `data-liberation-${ version }.tgz`
@@ -369,15 +328,15 @@ export function resolveCaptureEngineAsset(): Promise< ReleaseAsset > {
 }
 
 /**
- * Install (once per version) and load the newest Data Liberation capture engine;
+ * Install (once per version) the newest Data Liberation release and return its CLI;
  * installing one removes the versions before the previous one.
  */
-export async function loadCaptureEngine(): Promise< PublishingEngine > {
+export async function installCaptureCli(): Promise< CaptureCli > {
 	const asset = await resolveCaptureEngineAsset();
 	const engineRoot = path.join( runtimeDirectory(), 'data-liberation', asset.version );
-	const bundlePath = path.join( engineRoot, 'dist', 'capture-engine.bundle.mjs' );
+	const bin = path.join( engineRoot, 'dist', 'cli.js' );
 	const isCompleteEngine = ( directory: string ) =>
-		fs.existsSync( path.join( directory, 'dist', 'capture-engine.bundle.mjs' ) );
+		fs.existsSync( path.join( directory, 'dist', 'cli.js' ) );
 	if ( ! isCompleteEngine( engineRoot ) ) {
 		const staging = `${ engineRoot }.staging-${ uniqueSuffix() }`;
 		fs.mkdirSync( staging, { recursive: true } );
@@ -391,11 +350,11 @@ export async function loadCaptureEngine(): Promise< PublishingEngine > {
 			) as { version?: string };
 			if ( manifest.version !== asset.version ) {
 				throw new Error(
-					`Data Liberation engine is ${ manifest.version }, expected ${ asset.version }.`
+					`Data Liberation package is ${ manifest.version }, expected ${ asset.version }.`
 				);
 			}
 			if ( ! isCompleteEngine( staging ) ) {
-				throw new Error( 'Data Liberation release is missing its capture engine bundle.' );
+				throw new Error( 'Data Liberation release is missing its CLI.' );
 			}
 			publishStagedInstall( staging, engineRoot, isCompleteEngine );
 		} finally {
@@ -404,13 +363,7 @@ export async function loadCaptureEngine(): Promise< PublishingEngine > {
 		removeOlderVersions( path.dirname( engineRoot ), asset.version );
 	}
 	linkPlaywright( engineRoot );
-	const engine = ( await import(
-		pathToFileURL( bundlePath ).href
-	) ) as Partial< PublishingEngine >;
-	if ( typeof engine.captureWebsite !== 'function' ) {
-		throw new Error( `Data Liberation ${ asset.version } does not export the capture engine API.` );
-	}
-	return { ...( engine as PublishingEngine ), version: asset.version, packageUrl: asset.url };
+	return { version: asset.version, packageUrl: asset.url, bin };
 }
 
 /**

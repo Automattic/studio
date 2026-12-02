@@ -101,6 +101,21 @@ describe( 'tool display helpers', () => {
 		expect( getToolDisplayName( 'open_annotation_browser' ) ).toBe( 'Open annotation browser' );
 	} );
 
+	it( 'shows the screenshot URLs and the annotated site page', () => {
+		expect( getToolDetail( 'take_screenshot', { url: 'http://localhost:8888/pricing' } ) ).toBe(
+			'http://localhost:8888/pricing'
+		);
+		expect(
+			getToolDetail( 'take_screenshot', { url: [ 'http://a.test/', 'http://b.test/' ] } )
+		).toBe( 'http://a.test/, http://b.test/' );
+		expect( getToolDetail( 'open_annotation_browser', { nameOrPath: 'My Site' } ) ).toBe(
+			'My Site'
+		);
+		expect(
+			getToolDetail( 'open_annotation_browser', { nameOrPath: 'My Site', page: '/about' } )
+		).toBe( 'My Site /about' );
+	} );
+
 	it( 'summarizes Ask User questions without exposing the raw tool name', () => {
 		expect(
 			getToolDetail( 'AskUserQuestion', {

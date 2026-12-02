@@ -62,7 +62,7 @@ describe( 'open_annotation_browser', () => {
 						selector: 'h1',
 						tag: 'h1',
 						nearbyText: 'Welcome',
-						url: 'http://localhost:8881/',
+						url: 'http://localhost:8888/',
 					},
 					anchor: { left: 10, top: 20 },
 				} ),

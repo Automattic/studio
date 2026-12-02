@@ -31,7 +31,7 @@ import type {
 	SelectedSiteFolder,
 	SiteDetails,
 	SiteAgentFile,
-	SkillStatus,
+	GlobalSkill,
 	PreviewStatus,
 	Snapshot,
 	SnapshotUsage,
@@ -132,11 +132,15 @@ export function createIpcConnector(): Connector {
 
 		// Native desktop app: every affordance is available.
 		capabilities: {
+			messageReplies: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
+			providerConnectCancellation: true,
 			localMachine: true,
+			globalSkills: true,
+			skillEditing: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -461,6 +465,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.renamePreviewSite( hostname, name );
 		},
 
+		async getSitePublishStatus( siteId, remoteSiteId, provider ) {
+			return ipcApi.getSitePublishStatus( siteId, remoteSiteId, provider );
+		},
 		async getPreviewStatus( hostname ): Promise< PreviewStatus > {
 			return ( await ipcApi.getPreviewStatus( hostname ) ) as PreviewStatus;
 		},
@@ -470,6 +477,12 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.getRemoteSites( provider, localSiteId );
 		},
 
+		async getSiteVisibility( provider, id ) {
+			return ipcApi.getSiteVisibility( provider, id );
+		},
+		async setSiteVisibility( provider, id, value ) {
+			return ipcApi.setSiteVisibility( provider, id, value );
+		},
 		async listAccountSites( provider ) {
 			return await ipcApi.listAccountSites( provider );
 		},
@@ -478,12 +491,23 @@ export function createIpcConnector(): Connector {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
 
+		async runSitesAction( provider, action, input ) {
+			return unwrapIpcError( ipcApi.runSitesAction( provider, action, input ) );
+		},
+
+		async resolveRemoteSite( provider, input ) {
+			return unwrapIpcError( ipcApi.resolveRemoteSite( provider, input ) );
+		},
+
 		async disconnectRemoteSite( provider, localSiteId, remoteSiteId ): Promise< void > {
 			await ipcApi.disconnectRemoteSite( provider, localSiteId, remoteSiteId );
 		},
 
-		async createRemoteSite( provider, localSiteId, name ) {
-			return unwrapIpcError( ipcApi.createRemoteSite( provider, localSiteId, name ) );
+		async getSiteCreationVisibility( provider, input ) {
+			return unwrapIpcError( ipcApi.getSiteCreationVisibility( provider, input ) );
+		},
+		async createRemoteSite( provider, localSiteId, site, connect ) {
+			return unwrapIpcError( ipcApi.createRemoteSite( provider, localSiteId, site, connect ) );
 		},
 
 		onSyncConnectSite( listener ) {
@@ -565,6 +589,17 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.listAiSessions() ) as AiSessionSummary[];
 		},
 
+		async searchMessages( query, sessionIds, signal ) {
+			signal?.throwIfAborted();
+			const requestId = crypto.randomUUID();
+			const cancel = () => void ipcApi.cancelAiSessionMessageSearch( requestId ).catch( () => {} );
+			signal?.addEventListener( 'abort', cancel, { once: true } );
+			try {
+				return await ipcApi.searchAiSessionMessages( query, sessionIds, requestId );
+			} finally {
+				signal?.removeEventListener( 'abort', cancel );
+			}
+		},
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},
@@ -575,6 +610,10 @@ export function createIpcConnector(): Connector {
 
 		async createSession( siteId ): Promise< AiSessionSummary > {
 			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		},
+
+		async branchSession( sessionId, entryId ) {
+			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
 
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
@@ -603,6 +642,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionEnvironment( sessionId, environment );
 		},
 
+		async steerAgentRun( runId, id, payload ) {
+			return ( await ipcApi.steerAiAgentRun( runId, id, payload ) ) as boolean;
+		},
 		async interruptAgentRun( runId ) {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
@@ -704,6 +746,9 @@ export function createIpcConnector(): Connector {
 		},
 		async disconnectProvider( provider ): Promise< AiSettings > {
 			return unwrapIpcError( ipcApi.disconnectAiProvider( provider ) );
+		},
+		async cancelProviderConnect( provider, attemptId ) {
+			return unwrapIpcError( ipcApi.cancelProviderConnect( provider, attemptId ) );
 		},
 		async startProviderConnect( provider, method ) {
 			return unwrapIpcError( ipcApi.startProviderConnect( provider, method ) );
@@ -859,16 +904,26 @@ export function createIpcConnector(): Connector {
 			await ipcApi.openSiteURL( siteId, relativeUrl, options );
 		},
 
-		async getWordPressSkillsStatusAllSites(): Promise< SkillStatus[] > {
-			return ( await ipcApi.getWordPressSkillsStatusAllSites() ) as SkillStatus[];
+		async getGlobalSkills() {
+			return ( await ipcApi.getGlobalSkills() ) as GlobalSkill[];
 		},
-
-		async installWordPressSkillToAllSites( skillId: string ): Promise< void > {
-			await ipcApi.installWordPressSkillsToAllSites( { skillId } );
+		async setGlobalSkillEnabled( source, id, enabled ) {
+			await unwrapIpcError( ipcApi.setGlobalSkillEnabled( source, id, enabled ) );
 		},
-
-		async removeWordPressSkillFromAllSites( skillId: string ): Promise< void > {
-			await ipcApi.removeWordPressSkillFromAllSites( skillId );
+		async removeGlobalSkill( id ) {
+			await unwrapIpcError( ipcApi.removeGlobalSkill( id ) );
+		},
+		async openGlobalSkill( source, id ) {
+			await unwrapIpcError( ipcApi.openGlobalSkill( source, id ) );
+		},
+		async createSkill( siteId, draft ) {
+			return unwrapIpcError( ipcApi.createSkill( siteId, draft ) );
+		},
+		async getSkill( siteId, id ) {
+			return unwrapIpcError( ipcApi.getSkill( siteId, id ) );
+		},
+		async updateSkill( siteId, id, draft ) {
+			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
 		async getSiteAgentFiles( siteId ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId ) ) as SiteAgentFile[];
@@ -884,6 +939,7 @@ export function createIpcConnector(): Connector {
 		// macOS overlays the traffic lights on the content (so we reserve
 		// space for them); Windows and Linux don't.
 		reservesTrafficLightSpace: isMacOS,
+		setTrafficLightState: isMacOS ? ipcApi.setTrafficLightState : undefined,
 
 		async setWindowControlsSurface( surface ) {
 			await ipcApi.setWindowControlsSurface( surface );

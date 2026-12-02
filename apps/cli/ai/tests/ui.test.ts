@@ -912,3 +912,178 @@ describe( 'AiChatUI.showTurnStats', () => {
 		expect( renderedContainerText( messages ) ).not.toContain( 'credits left' );
 	} );
 } );
+
+describe( 'terminal message queue', () => {
+	it.each( [ 'selection', 'action' ] )(
+		'keeps the selected message when the queue drains during %s',
+		async ( step ) => {
+			const ui = new AiChatUI();
+			const state = ui as unknown as {
+				_inAgentTurn: boolean;
+				queuedPrompts: Array< { id: string; prompt: string } >;
+				manageQueue: ( command: string ) => Promise< void >;
+			};
+			const first = { id: 'first', prompt: 'First' };
+			const second = { id: 'second', prompt: 'Second' };
+			const third = { id: 'third', prompt: 'Third' };
+			state.queuedPrompts = [ first, second, third ];
+			state._inAgentTurn = true;
+			const finishRun = async () => {
+				state._inAgentTurn = false;
+				await expect( ui.waitForInput() ).resolves.toBe( 'First' );
+			};
+			vi.spyOn( ui, 'chooseReply' )
+				.mockImplementationOnce( async () => {
+					if ( step === 'selection' ) await finishRun();
+					return '2. Second';
+				} )
+				.mockImplementationOnce( async () => {
+					if ( step === 'action' ) await finishRun();
+					return 'Remove';
+				} );
+			await state.manageQueue( '/queue' );
+			expect( state.queuedPrompts ).toEqual( [ third ] );
+		}
+	);
+
+	it.each( [ 'queue menu', 'Ctrl+Enter' ] )(
+		'queues Enter submissions and steers via %s',
+		async ( method ) => {
+			const ui = new AiChatUI();
+			const state = ui as unknown as {
+				_inAgentTurn: boolean;
+				editorVisible: boolean;
+				editingQueue?: string;
+				queueDraft: string;
+				editor: {
+					setText: ( text: string ) => void;
+					getText: () => string;
+					handleInput: ( input: string ) => void;
+					render: ( width: number ) => string[];
+				};
+				queuedPrompts: Array< { id: string; prompt: string; reply?: unknown; pending?: boolean } >;
+				renderQueuedContainer: () => void;
+				updateHints: () => void;
+				tui: {
+					requestRender: () => void;
+					inputListeners: Set< ( data: string ) => unknown >;
+				};
+			};
+			state._inAgentTurn = true;
+			state.editorVisible = true;
+			state.renderQueuedContainer = vi.fn();
+			state.tui.requestRender = vi.fn();
+			const reply = { sessionId: 'chat', entryId: 'source', excerpt: 'Earlier message' };
+			ui.setReply( reply );
+			let acknowledge!: ( delivered: boolean ) => void;
+			ui.onSteer = vi.fn(
+				() => new Promise< boolean >( ( resolve ) => ( acknowledge = resolve ) )
+			);
+
+			state.editor.setText( 'A correction' );
+			state.editor.handleInput( '\r' );
+
+			expect( ui.onSteer ).not.toHaveBeenCalled();
+			expect( state.queuedPrompts ).toEqual( [
+				{ id: expect.any( String ), prompt: 'A correction', reply },
+			] );
+			expect( state.editor.getText() ).toBe( '' );
+			state.updateHints();
+			const editorText = stripAnsi( state.editor.render( 120 ).join( '\n' ) );
+			expect( editorText ).toContain( 'enter queue' );
+			expect( editorText ).toContain( 'ctrl+enter steer' );
+			expect( editorText ).toContain( '/queue manage' );
+			const item = state.queuedPrompts[ 0 ];
+			if ( method === 'queue menu' ) {
+				vi.spyOn( ui, 'chooseReply' )
+					.mockResolvedValueOnce( '1. A correction' )
+					.mockResolvedValueOnce( 'Steer' );
+				state.editor.setText( '/queue' );
+				state.editor.handleInput( '\r' );
+			} else {
+				ui.setReply( reply );
+				state.editor.setText( 'A correction' );
+				for ( const listener of state.tui.inputListeners ) listener( '\x1b[13;5u' );
+			}
+			const sent = state.queuedPrompts.at( -1 )!;
+			await vi.waitFor( () => {
+				expect( ui.onSteer ).toHaveBeenCalledWith( sent.id, {
+					prompt: 'A correction',
+					reply,
+				} );
+			} );
+			expect( sent.pending ).toBe( true );
+			acknowledge( true );
+			await vi.waitFor( () =>
+				expect( state.queuedPrompts ).toEqual( method === 'queue menu' ? [] : [ item ] )
+			);
+			if ( method === 'Ctrl+Enter' ) {
+				state.editingQueue = item.id;
+				state.queueDraft = 'Keep my draft';
+				state.editor.setText( 'Revised queued message' );
+				for ( const listener of state.tui.inputListeners ) listener( '\x1b[13;5u' );
+				expect( item.prompt ).toBe( 'Revised queued message' );
+				expect( state.editor.getText() ).toBe( 'Keep my draft' );
+				expect( ui.onSteer ).toHaveBeenCalledOnce();
+				state._inAgentTurn = false;
+				state.queuedPrompts = [];
+				const next = ui.waitForInput();
+				state.editor.setText( 'An idle request' );
+				for ( const listener of state.tui.inputListeners ) listener( '\x1b[13;5u' );
+				await expect( next ).resolves.toBe( 'An idle request' );
+				expect( state.editor.getText() ).toBe( '' );
+			}
+		}
+	);
+
+	it( 'keeps explicit queued work separate from steering and holds it until Resume', async () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			manageQueue: ( command: string ) => Promise< void >;
+			[ key: string ]: unknown;
+		};
+		Object.assign( ui, {
+			queuedPrompts: [],
+			queuePaused: false,
+			_inAgentTurn: true,
+			reply: { sessionId: 'chat', entryId: 'source', excerpt: 'Earlier message' },
+			renderQueuedContainer: vi.fn(),
+			onSteer: vi.fn(),
+			showInfo: vi.fn(),
+		} );
+		await ui.manageQueue( '/queue A later instruction' );
+		expect( ui.onSteer ).not.toHaveBeenCalled();
+		expect( ui.queuedPrompts ).toHaveLength( 1 );
+		await ui.manageQueue( '/queue pause' );
+		expect( ui.queuePaused ).toBe( true );
+		ui._inAgentTurn = false;
+		const delivered = vi.fn();
+		ui.submitResolve = delivered;
+		await ui.manageQueue( '/queue resume' );
+		expect( delivered ).toHaveBeenCalledWith( 'A later instruction' );
+		expect( ui.reply ).toMatchObject( { entryId: 'source' } );
+		expect( ui.queuedPrompts ).toEqual( [] );
+	} );
+	it( 'holds a queued message being edited while a turn finishes', async () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			waitForInput: () => Promise< string >;
+			manageQueue: ( command: string ) => Promise< void >;
+			[ key: string ]: unknown;
+		};
+		const item = { id: 'editing', prompt: 'Original instruction' };
+		Object.assign( ui, {
+			queuedPrompts: [ item ],
+			queuePaused: false,
+			editingQueue: item.id,
+			_inAgentTurn: false,
+			hideLoader: vi.fn(),
+			showEditor: vi.fn(),
+			renderQueuedContainer: vi.fn(),
+		} );
+		const next = ui.waitForInput();
+		expect( ui.queuedPrompts ).toEqual( [ item ] );
+		item.prompt = 'Revised instruction';
+		ui.editingQueue = undefined;
+		await ui.manageQueue( '/queue resume' );
+		await expect( next ).resolves.toBe( 'Revised instruction' );
+	} );
+} );

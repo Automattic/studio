@@ -10,6 +10,16 @@ export const DEFAULT_COLOR_SCHEME: ColorScheme = 'system';
 
 export const DEFAULT_HIDE_FRONTEND_ADMIN_BAR = false;
 
+export const PREVIEW_TOOLBAR_ACTIONS = [
+	'annotate',
+	'admin-bar',
+	'device-toolbar',
+	'screenshot',
+	'developer-tools',
+] as const;
+export type PreviewToolbarAction = ( typeof PREVIEW_TOOLBAR_ACTIONS )[ number ];
+export const DEFAULT_PREVIEW_TOOLBAR: readonly PreviewToolbarAction[] = [ 'annotate' ];
+
 export const QUIT_SITES_BEHAVIORS = [ 'stop', 'stop-and-auto-start', 'leave-running' ] as const;
 export type QuitSitesBehavior = ( typeof QUIT_SITES_BEHAVIORS )[ number ];
 
@@ -40,6 +50,20 @@ export function getColorTint( config: {
 		tintIntensity: percent( config.tintIntensity, DEFAULT_TINT_INTENSITY ),
 		contrast: percent( config.contrast, DEFAULT_CONTRAST ),
 	};
+}
+
+export const DEFAULT_COLOR_TINT: ColorTint = {
+	accentColor: DEFAULT_ACCENT_COLOR,
+	tintIntensity: DEFAULT_TINT_INTENSITY,
+	contrast: DEFAULT_CONTRAST,
+};
+
+export function isDefaultColorTint( tint: ColorTint ): boolean {
+	return (
+		tint.accentColor === DEFAULT_ACCENT_COLOR &&
+		tint.tintIntensity === DEFAULT_TINT_INTENSITY &&
+		tint.contrast === DEFAULT_CONTRAST
+	);
 }
 
 /**

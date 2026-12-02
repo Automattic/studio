@@ -8,6 +8,7 @@ import {
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarMenuLabel,
+	Spinner,
 	VisuallyHidden,
 } from '@studio/ds';
 import {
@@ -145,7 +146,7 @@ export function ChatRow( {
 								</SidebarMenuLabel>
 								{ session.unread && ! isCurrentChat ? (
 									<NotificationDot
-										position={ needsInput ? 'inline' : 'end' }
+										position={ needsInput || actions.archiveBlocked ? 'inline' : 'end' }
 										label={ __( 'Unread' ) }
 									/>
 								) : null }
@@ -162,22 +163,32 @@ export function ChatRow( {
 								) : null }
 							</SidebarMenuButton>
 							{ needsInput ? null : (
-								<SidebarMenuActions showOnHover={ ! active || nested } data-reorder-exclude>
-									<IconButton
-										variant="muted-ghost"
-										size="compact"
-										icon={ actions.archiveBlocked ? null : <ArchiveIcon /> }
-										label={ actions.archiveBlocked ? __( 'Working…' ) : __( 'Archive chat' ) }
-										loading={ actions.archiveBlocked }
-										onClick={ () => void actions.archive() }
-									/>
+								<SidebarMenuActions
+									showOnHover={ ! actions.archiveBlocked && ( ! active || nested ) }
+									data-reorder-exclude
+								>
+									{ ! actions.archiveBlocked && (
+										<IconButton
+											variant="muted-ghost"
+											size="compact"
+											icon={ <ArchiveIcon /> }
+											label={ __( 'Archive chat' ) }
+											onClick={ () => void actions.archive() }
+										/>
+									) }
 									<Menu.Root modal={ false }>
 										<Menu.Trigger
 											render={
 												<IconButton
 													variant="muted-ghost"
 													size="compact"
-													icon={ <EllipsisVerticalIcon /> }
+													icon={
+														actions.archiveBlocked ? (
+															<Spinner aria-hidden="true" />
+														) : (
+															<EllipsisVerticalIcon />
+														)
+													}
 													label={ __( 'More chat actions' ) }
 													aria-describedby={ titleId }
 												/>

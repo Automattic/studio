@@ -64,6 +64,22 @@ describe( 'AnnotationOverlay', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	it( 'focuses the end of the comment when reopening a note', async () => {
+		await setup();
+		annotate();
+		pick();
+		const comment = 'Change this heading';
+		fireEvent.change( screen.getByRole( 'textbox' ), { target: { value: comment } } );
+		act( () => setAnnotating( SITE, false ) );
+		annotate();
+		const input = screen.getByRole< HTMLTextAreaElement >( 'textbox' );
+		expect( input ).toHaveFocus();
+		expect( [ input.selectionStart, input.selectionEnd ] ).toEqual( [
+			comment.length,
+			comment.length,
+		] );
+	} );
+
 	it.each( [ false, true ] )(
 		'uses Enter to add and primary Enter to send while batching (%s)',
 		async ( send ) => {

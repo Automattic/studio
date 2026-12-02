@@ -34,6 +34,7 @@ import {
 	ConnectSiteForm,
 	RemoteSiteCard as SiteCard,
 	RemoteSitePicker,
+	RemoteSitePickerSkeleton,
 } from '@/features/remote-site-picker';
 import { pendingRemoteSiteSlot } from '@/features/sites/pending-remote-site';
 import styles from './connect-panel.module.css';
@@ -211,14 +212,10 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 		void remoteSites.refetch();
 	}, [ remoteSites ] );
 
-	if ( isAuthLoading || ( user && ! isOffline && isLoadingSites ) ) {
+	if ( isAuthLoading ) {
 		return (
 			<div className={ dialogStyles.loading }>
-				<Spinner
-					aria-label={
-						isAuthLoading ? __( 'Checking your account…' ) : __( 'Loading your sites…' )
-					}
-				/>
+				<Spinner aria-label={ __( 'Checking your account…' ) } />
 			</div>
 		);
 	}
@@ -244,6 +241,10 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 			<p className={ styles.intro }>
 				{ __( 'Select a WordPress.com or Pressable site to bring into your WordPress Studio.' ) }
 			</p>
+
+			{ user && ! isOffline && isLoadingSites && (
+				<RemoteSitePickerSkeleton label={ __( 'Loading your sites…' ) } />
+			) }
 
 			{ user && isOffline && (
 				<div className={ styles.state } role="status">

@@ -1,7 +1,7 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncType } from '@studio/common/lib/sync/sync-type';
-import { Button, Badge, Spinner } from '@studio/ds';
+import { Button, Badge } from '@studio/ds';
 import {
 	getProvider,
 	getProviderSites,
@@ -16,7 +16,12 @@ import {
 	remoteSitesQueryKey,
 	usePickableSitesByProvider,
 } from '@/data/queries/use-remote-sites';
-import { ConnectSiteForm, RemoteSitePicker, RemoteSiteCard } from '@/features/remote-site-picker';
+import {
+	ConnectSiteForm,
+	RemoteSitePicker,
+	RemoteSitePickerSkeleton,
+	RemoteSiteCard,
+} from '@/features/remote-site-picker';
 import styles from './existing-site-step.module.css';
 import { ProviderLogo } from './provider-logo';
 
@@ -137,7 +142,9 @@ export function ExistingSiteStep( {
 					) ) }
 				</>
 			) }
-			{ loading && <Spinner aria-label={ __( 'Loading websites…' ) } /> }
+			{ loading && eligible.length === 0 && (
+				<RemoteSitePickerSkeleton compact label={ __( 'Loading websites…' ) } />
+			) }
 			{ failed.map( ( { provider } ) => (
 				<p role="alert" key={ provider }>
 					{ sprintf(

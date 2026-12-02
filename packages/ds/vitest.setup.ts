@@ -24,6 +24,11 @@ if ( typeof window !== 'undefined' && ! window.matchMedia ) {
 	} );
 }
 
+// Base UI checks for animations before it measures a scroll area.
+if ( typeof Element !== 'undefined' ) {
+	Element.prototype.getAnimations ??= () => [];
+}
+
 // Observers jsdom lacks, which scroll fades and popups use.
 if ( typeof window !== 'undefined' ) {
 	class NoopObserver {

@@ -53,3 +53,10 @@ export {
 	type ReorderableItemProps,
 	type ReorderableListProps,
 } from './reorderable-list';
+
+export {
+	ScrollAreaRoot,
+	ScrollAreaViewport,
+	ScrollAreaContent,
+	ScrollAreaScrollbar,
+} from './scroll-area';

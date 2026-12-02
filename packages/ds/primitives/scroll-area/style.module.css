@@ -1,0 +1,25 @@
+@layer ui {
+	.scrollbar {
+		width: var( --space-4 );
+		margin-block: var( --space-1 );
+		padding-inline: var( --space-2_5 ) var( --space-0_5 );
+		opacity: 0;
+		transition: opacity var( --motion-duration-feedback ) ease;
+	}
+
+	.scrollbar:is( :hover, :active, [data-scrolling] ) {
+		opacity: 1;
+	}
+
+	.thumb {
+		width: 100%;
+		border-radius: var( --radius-full );
+		background: var( --border );
+	}
+
+	@media ( forced-colors: active ) {
+		.thumb {
+			background: ButtonText;
+		}
+	}
+}

@@ -157,26 +157,19 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 	pointer-events: auto;
 }
 
-/* Centers the 8px hit area on the content/panel boundary. */
+/* Keep the divider's hit area clear of the chat scrollbar. */
 .panelResizeHandle {
 	position: absolute;
 	inset-block: 0;
-	inset-inline-start: var( --panel-frame-boundary );
+	inset-inline-start: calc( var( --panel-frame-boundary ) - var( --workspace-scroll-inset ) );
 	z-index: 3;
 	display: flex;
 	opacity: 0;
-	transform: translateX( -4px );
 	width: 8px;
 }
 
 .panelResizeGrip {
 	flex: 1;
-}
-
-/* In RTL the handle is offset from the right edge, so the centering nudge
-   flips too. */
-.panelResizeHandle:dir( rtl ) {
-	transform: translateX( 4px );
 }
 
 .rootWithHeader .contentColumn {

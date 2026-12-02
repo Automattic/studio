@@ -57,7 +57,7 @@ function chatConnector( {
 
 const composer = () =>
 	waitFor( () => expect( screen.getByRole( 'combobox', COMPOSER ) ).toBeVisible() );
-const scroller = () => document.querySelector( '[data-chat-transcript]' )!.parentElement!;
+const scroller = () => document.querySelector< HTMLDivElement >( '[data-chat-viewport]' )!;
 const jumpButton = () => screen.getByRole( 'button', { name: 'Jump to latest' } );
 const sleep = ( ms: number ) =>
 	act( () => new Promise( ( resolve ) => setTimeout( resolve, ms ) ) );
@@ -255,6 +255,42 @@ describe( 'SessionView scrolling', () => {
 		setScrollMetrics( node, { scrollTop: 300 } );
 		fireEvent.scroll( node );
 		expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
+	} );
+
+	it( 'shows a spinner in Jump to latest while the agent is working', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		expect(
+			within( jumpButton() ).queryByRole( 'status', { hidden: true } )
+		).not.toBeInTheDocument();
+		act( () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId: 'chat',
+				runId: 'test-run',
+				event: { type: 'run.started', timestamp: new Date().toISOString() },
+			} )
+		);
+		await waitFor( () =>
+			expect( within( jumpButton() ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument()
+		);
+		act( () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId: 'chat',
+				runId: 'test-run',
+				event: {
+					type: 'run.exited',
+					timestamp: new Date().toISOString(),
+					status: 'success',
+					code: 0,
+				},
+			} )
+		);
+		await waitFor( () =>
+			expect(
+				within( jumpButton() ).queryByRole( 'status', { hidden: true } )
+			).not.toBeInTheDocument()
+		);
 	} );
 
 	it( 'wires the scroller when the chat loads before the entitlement check resolves', async () => {

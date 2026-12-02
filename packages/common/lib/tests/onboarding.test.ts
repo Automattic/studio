@@ -12,6 +12,7 @@ import {
 import {
 	readOnboardingHints,
 	writeOnboardingHints,
+	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 
 let configDir: string;
@@ -79,4 +80,30 @@ it( 'shows the usage notice once to people onboarded before it existed', async (
 	expect( await readUsageNoticePending() ).toBe( true );
 	await writeUsageNoticeSeen();
 	expect( await readUsageNoticePending() ).toBe( false );
+} );
+
+it( 'does not show the usage notice to people who turned usage statistics off', async () => {
+	await updateConfig( ( { preferences } ) => {
+		preferences.onboardingCompleted = true;
+		preferences.analyticsOptOut = true;
+	} );
+	expect( await readUsageNoticePending() ).toBe( false );
+} );
+
+it( 'counts turning usage statistics back on as seeing the usage notice', async () => {
+	await updateConfig( ( { preferences } ) => {
+		preferences.onboardingCompleted = true;
+		preferences.analyticsOptOut = true;
+	} );
+	await writeUserPreferences( { analyticsEnabled: true }, { sitesRoot: configDir } );
+	expect( ( await readConfig() ).preferences.usageNoticeSeen ).toBe( true );
+	expect( await readUsageNoticePending() ).toBe( false );
+} );
+
+it( 'keeps the usage notice due when usage statistics were already on', async () => {
+	await updateConfig( ( { preferences } ) => {
+		preferences.onboardingCompleted = true;
+	} );
+	await writeUserPreferences( { analyticsEnabled: true }, { sitesRoot: configDir } );
+	expect( await readUsageNoticePending() ).toBe( true );
 } );

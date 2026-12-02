@@ -12,8 +12,6 @@ describe( 'getComposerCommands', () => {
 		canAutoStart: false,
 		autoStartOn: false,
 		canChooseModel: false,
-		environment: 'local' as const,
-		canChangeEnvironment: false,
 	};
 
 	it( 'always offers attachments and connecting a provider', () => {

@@ -4,7 +4,6 @@ import {
 	getLocalMediaPath,
 	getMediaAltText,
 	getSafeMediaUrl,
-	isDesignSystemPreviewWidget,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -39,13 +38,9 @@ const ChatArtifact = memo( function ChatArtifact( {
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
 } ) {
-	const mediaWidgets = widgets.filter( ( widget ) => ! isDesignSystemPreviewWidget( widget ) );
-	if ( ! mediaWidgets.length ) {
-		return null;
-	}
 	return (
 		<div className={ styles.mediaArtifacts }>
-			{ mediaWidgets.map( ( widget, index ) => (
+			{ widgets.map( ( widget, index ) => (
 				<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
 			) ) }
 		</div>
@@ -118,6 +113,20 @@ function useStableItems< T >( value: T ): T {
 	return next;
 }
 
+function getFinalReplyKey( item: TranscriptItem | undefined ) {
+	const reply = item?.kind === 'activity' && item.status !== 'running' ? item.items.at( -1 ) : item;
+	return reply?.kind === 'assistant-text' && ! reply.streaming ? reply.key : undefined;
+}
+
+function getLastMessageKey( items: TranscriptItem[] ) {
+	for ( let index = items.length - 1; index >= 0; index-- ) {
+		const item = items[ index ];
+		if ( item.kind === 'user-text' ) return item.key;
+		if ( item.kind === 'assistant-text' || item.kind === 'activity' )
+			return getFinalReplyKey( item );
+	}
+}
+
 export const Conversation = memo( function Conversation( {
 	data,
 	isRunning,
@@ -163,20 +172,17 @@ export const Conversation = memo( function Conversation( {
 	const lastAgentItem = [ ...items ]
 		.reverse()
 		.find( ( item ) => getSender( item ) === 'assistant' );
-	const latestResponse =
-		lastAgentItem?.kind === 'activity' && lastAgentItem.status !== 'running'
-			? lastAgentItem.items.at( -1 )
-			: lastAgentItem;
-	const visibleActionsKey =
-		latestResponse?.kind === 'assistant-text' && ! latestResponse.streaming
-			? latestResponse.key
-			: undefined;
+	const visibleActionsKey = getFinalReplyKey( lastAgentItem );
 
-	const renderItems = ( rows: TranscriptItem[], visibleRows = rows ): ReactNode =>
+	const renderItems = (
+		rows: TranscriptItem[],
+		lastMessageKey: string | undefined,
+		visibleRows = rows
+	): ReactNode =>
 		rows.map( ( item ) => {
 			const index = visibleRows.indexOf( item );
 			const joined = {
-				joinedAbove: canJoinBubbles( item, visibleRows[ index - 1 ] ),
+				joinedAbove: canJoinBubbles( visibleRows[ index - 1 ], item ),
 				joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
 			};
 			switch ( item.kind ) {
@@ -193,6 +199,7 @@ export const Conversation = memo( function Conversation( {
 					return (
 						<UserTurn
 							entryId={ item.entryId }
+							showActions={ item.key === lastMessageKey }
 							reply={ item.reply }
 							onOpenReply={ onOpenReply }
 							onReply={
@@ -218,7 +225,7 @@ export const Conversation = memo( function Conversation( {
 					return (
 						<AssistantText
 							actionsVisible={ item.key === visibleActionsKey }
-							showActions={ visibleRows[ index + 1 ]?.kind !== 'assistant-text' }
+							showActions={ item.key === lastMessageKey }
 							entryId={ item.entryId }
 							onBranch={
 								item.entryId &&
@@ -277,7 +284,7 @@ export const Conversation = memo( function Conversation( {
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (
 								<div className={ styles.activityItems }>
-									{ renderItems( activityItems, visibleItems ) }
+									{ renderItems( activityItems, lastMessageKey, visibleItems ) }
 								</div>
 							) }
 						/>
@@ -304,7 +311,7 @@ export const Conversation = memo( function Conversation( {
 					className={ styles.speakerGroup }
 					data-speaker={ group.sender }
 				>
-					{ renderItems( group.items ) }
+					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
 				</div>
 			) ) }
 		</div>

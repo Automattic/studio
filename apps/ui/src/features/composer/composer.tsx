@@ -7,7 +7,6 @@ import {
 	AttachmentRemoveButton,
 	DropOverlay,
 	Button,
-	CommandSheet,
 	handleCommandKey,
 	InputGroup,
 	Popover,
@@ -46,6 +45,7 @@ import {
 import { AttachmentChips } from '@/features/composer/attachment-chips';
 import { applyCommandToDraft, getComposerCommands } from '@/features/composer/composer-commands';
 import { composerSubmission } from '@/features/composer/composer-submission';
+import { ComposerTray } from '@/features/composer/composer-tray';
 import {
 	getComposerDraft,
 	saveComposerDraft,
@@ -233,6 +233,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		provider,
 	} );
+	const showModelPicker = ! draftEdit.editing && providers.length > 0;
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const { openAddCredits, purchase, closePurchase } = useAddCredits();
@@ -265,7 +266,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
 			autoStartOn,
-			canChooseModel: ! busy && ! draftEdit.editing && providers.length > 0,
+			canChooseModel: showModelPicker && ! busy,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
@@ -332,17 +333,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	}, [ value ] );
 
-	// The sheet floats above dialogs, so it closes once focus moves elsewhere, as
-	// when a shortcut opens Settings. Its blur reaches the root through the portal.
 	const closeSheetOnFocusOut = ( event: FocusEvent< HTMLDivElement > ) => {
 		const next = event.relatedTarget;
-		const popup = commandListRef.current?.parentElement;
-		if (
-			sheet.open &&
-			next &&
-			! event.currentTarget.contains( next ) &&
-			! popup?.contains( next )
-		) {
+		if ( sheet.open && next && ! event.currentTarget.contains( next ) ) {
 			sheet.close();
 		}
 	};
@@ -604,11 +597,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const addButton = (
 		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
 	);
+	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
 
 	return (
 		<Popover.Root
 			open={ sheet.open }
-			onOpenChange={ sheet.onOpenChange }
+			onOpenChange={ ( open, details ) => {
+				if ( open ) {
+					setModelOpen( false );
+				}
+				sheet.onOpenChange( open, details );
+			} }
 			onOpenChangeComplete={ ( open ) => {
 				const pending = pendingCommandRef.current;
 				pendingCommandRef.current = undefined;
@@ -617,9 +616,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				}
 			} }
 		>
-			<div className={ styles.root } ref={ setRootNode } onBlur={ closeSheetOnFocusOut }>
+			<div
+				className={ styles.root }
+				ref={ setRootNode }
+				onBlur={ closeSheetOnFocusOut }
+				data-tray-open={ trayOpen || undefined }
+			>
 				{ notice || queue ? (
-					<NoticeTab notice={ notice } feedback={ submitFeedback }>
+					<NoticeTab notice={ notice } feedback={ submitFeedback } hidden={ trayOpen }>
 						{ queue }
 					</NoticeTab>
 				) : null }
@@ -633,9 +637,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						? createPortal( <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay>, fileDropTarget )
 						: null }
 					{ reply ? (
-						<AttachmentChip className={ styles.replyContext }>
+						<AttachmentChip variant="outline" className={ styles.replyContext }>
 							<AttachmentChipTrigger
-								className={ styles.replyTrigger }
 								nativeButton={ false }
 								role="link"
 								render={
@@ -659,7 +662,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
 							</AttachmentChipTrigger>
 							<AttachmentRemoveButton
-								className={ styles.replyRemove }
+								variant="inset"
 								label={ __( 'Remove reply' ) }
 								onClick={ () => setReply( undefined ) }
 							/>
@@ -774,10 +777,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</div>
 						<div className={ styles.rightActions }>
-							{ ! draftEdit.editing && providers.length ? (
+							{ showModelPicker ? (
 								<ModelPicker
 									open={ modelOpen }
-									onOpenChange={ setModelOpen }
+									onOpenChange={ ( open ) => {
+										if ( open && sheet.open ) {
+											sheet.close();
+										}
+										setModelOpen( open );
+									} }
 									model={ model }
 									providers={ providers }
 									sessionProvider={ sessionProvider }
@@ -830,7 +838,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						</div>
 					</div>
 				</InputGroup>
-				<CommandSheet
+				<ComposerTray
 					label={ __( 'Commands' ) }
 					groups={ sheet.groups }
 					highlighted={ sheet.highlight }
@@ -841,7 +849,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					anchor={ rootNode }
 					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
 					finalFocus={ () =>
-						pendingCommandRef.current ? false : textareaRef.current?.element ?? null
+						modelOpen || pendingCommandRef.current ? false : textareaRef.current?.element ?? null
 					}
 				/>
 			</div>

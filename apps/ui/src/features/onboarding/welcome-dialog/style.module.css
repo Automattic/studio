@@ -4,6 +4,7 @@
 	flex-direction: column;
 	gap: var( --space-4 );
 	margin-top: auto;
+	padding-bottom: var( --space-3 );
 }
 
 .privacy::before {
@@ -16,6 +17,7 @@
 
 .analytics {
 	justify-content: center;
+	column-gap: var( --space-3 );
 }
 
 .analyticsLabel {
@@ -30,7 +32,7 @@
 
 .legal {
 	max-width: 320px;
-	margin: 0;
+	margin: 0 0 var( --space-2 );
 	text-align: center;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );

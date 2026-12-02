@@ -237,6 +237,7 @@ it.each( [ TRACKS_EVENTS.PREVIEW_SITE_CREATE, TRACKS_EVENTS.PREVIEW_SITE_UPDATE 
 			arch: process.arch,
 			app_version: 'test',
 			is_a11n: 'false',
+			channel: 'studio-cli',
 			...props,
 		} );
 		send.mockClear();

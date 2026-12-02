@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import semver from 'semver';
 
 // Identifies a db.php that Studio generated from db.copy (see the auto-generated
 // header in that template). Stock drop-ins are refreshed on every run; custom,
@@ -100,12 +101,21 @@ export abstract class SqliteIntegrationProvider {
 		const databasePath = path.join( wpContentPath, 'database' );
 		const sqliteSourcePath = this.getSqlitePluginSourcePath();
 		const sqliteDirname = this.getSqliteDirname();
+		const sqliteDestPath = path.join( wpContentPath, 'mu-plugins', sqliteDirname );
+
+		// Never put an older driver back over a database a newer Studio may have migrated: keep the
+		// site's copy, and write the drop-in from it.
+		const installedVersion = await this.getPluginVersion( sqliteDestPath );
+		const bundledVersion = await this.getPluginVersion( sqliteSourcePath );
+		const keepInstalled =
+			!! installedVersion && !! bundledVersion && semver.gt( installedVersion, bundledVersion );
+		const dropinSourcePath = keepInstalled ? sqliteDestPath : sqliteSourcePath;
 
 		await fs.promises.mkdir( databasePath, { recursive: true } );
 
 		if ( await this.shouldReplaceDbDropin( sitePath ) ) {
 			const dbCopyContent = await fs.promises.readFile(
-				path.join( sqliteSourcePath, 'db.copy' ),
+				path.join( dropinSourcePath, 'db.copy' ),
 				'utf8'
 			);
 			const updatedContent = dbCopyContent
@@ -120,11 +130,19 @@ export abstract class SqliteIntegrationProvider {
 			await fs.promises.rm( path.join( databasePath, 'db-path.php' ), { force: true } );
 		}
 
-		const sqliteDestPath = path.join( wpContentPath, 'mu-plugins', sqliteDirname );
-		await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
-		await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
-			recursive: true,
-			verbatimSymlinks: true,
+		if ( ! keepInstalled ) {
+			await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
+			await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
+				recursive: true,
+				verbatimSymlinks: true,
+			} );
+		}
+	}
+
+	// Plugin headers aren't always full semver (e.g. "3.2").
+	private async getPluginVersion( pluginPath: string ): Promise< semver.SemVer | null > {
+		return semver.coerce( await this.getSqliteVersionFromInstallation( pluginPath ), {
+			includePrerelease: true,
 		} );
 	}
 

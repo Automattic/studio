@@ -5,10 +5,9 @@ import {
 	FieldError,
 	AttachmentRemoveButton,
 	IconButton,
-	Kbd,
 	Textarea,
 	Tooltip,
-	TooltipContent,
+	TooltipShortcutContent,
 	TooltipTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
@@ -297,21 +296,14 @@ function NoteEditor( {
 							/>
 						}
 					/>
-					<TooltipContent className={ styles.submitTooltip }>
-						<span className={ styles.shortcutRow }>
-							{ batchNotes ? __( 'Add' ) : __( 'Send' ) }
-							<Kbd>{ '↵' }</Kbd>
-						</span>
-						{ batchNotes && (
-							<>
-								<span className={ styles.submitSeparator } aria-hidden="true" />
-								<span className={ styles.shortcutRow }>
-									{ __( 'Send' ) }
-									<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-								</span>
-							</>
-						) }
-					</TooltipContent>
+					<TooltipShortcutContent
+						shortcuts={ [
+							{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+							...( batchNotes
+								? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
+								: [] ),
+						] }
+					/>
 				</Tooltip>
 			</div>
 		</div>

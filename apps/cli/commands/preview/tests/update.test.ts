@@ -196,7 +196,6 @@ describe( 'Preview Update Command', () => {
 				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 			} )
 		);
 	} );
@@ -230,7 +229,7 @@ describe( 'Preview Update Command', () => {
 		await runCommand( mockFolder, mockSiteUrl, false );
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
-			expect.objectContaining( { success: true, channel: 'studio-cli' } )
+			expect.objectContaining( { success: true } )
 		);
 	} );
 
@@ -247,7 +246,6 @@ describe( 'Preview Update Command', () => {
 				success: false,
 				failure_reason: 'upload',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 			} )
 		);
 	} );

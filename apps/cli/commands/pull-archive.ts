@@ -1,7 +1,7 @@
 /**
- * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup, unless
- * `STUDIO_ENABLE_PULL_REPRINT` selects the Reprint pull in `./pull`, and the archive a provider
- * that sends the site writes (`pullArchive`), such as a site over SSH.
+ * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup when the
+ * user turned off the Reprint pull in `./pull` (the `reprintPull` preference), and the archive a
+ * provider that sends the site writes (`pullArchive`), such as a site over SSH.
  */
 import fs from 'fs';
 import os from 'os';
@@ -47,7 +47,7 @@ import {
 	pickSyncSite,
 	resolveFormConnectedSite,
 } from 'cli/lib/sync-site-picker';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import {
 	isServerRunning,
@@ -357,15 +357,17 @@ export async function runCommand(
 	// size warning returns early without setting either flag, and emits nothing — cancels aren't
 	// failures.
 	if ( pullCompleted || pullError !== undefined ) {
-		await recordSyncPullEvent(
-			buildSyncEventProps( {
+		await recordSyncPullEvent( {
+			...buildSyncEventProps( {
 				startedAt,
 				site: remoteSite,
 				selection: selectionProps,
 				error: pullError,
 				hint: { code: findFailureCode( pullError ), phase: failurePhase },
-			} )
-		);
+			} ),
+			// A WordPress.com site is imported from its Jetpack Backup; other providers send an archive.
+			pull_engine: provider === 'wpcom' ? 'backup' : 'archive',
+		} );
 	}
 
 	// Attach the restart error only when the pull error has no cause of its own — overwriting an
@@ -416,15 +418,17 @@ function reportPullProgress(
 	} );
 }
 
-async function recordSyncPullEvent( props: SyncEventProps ): Promise< void > {
+async function recordSyncPullEvent(
+	props: SyncEventProps & { pull_engine: 'backup' | 'archive' }
+): Promise< void > {
 	try {
-		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, { ...props, ...getTracksOrigin() } );
+		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, props );
 	} catch {
 		// Best-effort telemetry — never block or fail the pull.
 	}
 }
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand(
 			argv.path,
@@ -453,5 +457,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Pull failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

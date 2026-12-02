@@ -106,7 +106,7 @@ describe( 'Preview Delete Command', () => {
 
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_DELETE,
-			expect.objectContaining( { channel: 'studio-cli' } )
+			expect.any( Object )
 		);
 	} );
 
@@ -176,7 +176,7 @@ describe( 'Preview Delete Command', () => {
 
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_DELETE_ALL,
-			expect.objectContaining( { count: 1, channel: 'studio-cli' } )
+			expect.objectContaining( { count: 1 } )
 		);
 	} );
 

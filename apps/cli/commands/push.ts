@@ -48,7 +48,7 @@ import {
 	pickSyncSite,
 	resolveFormConnectedSite,
 } from 'cli/lib/sync-site-picker';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
@@ -621,7 +621,6 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 		await recordTracksEvent( TRACKS_EVENTS.SYNC_PUSH, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder } ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the push.
@@ -629,7 +628,7 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 }
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
@@ -641,5 +640,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Push failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

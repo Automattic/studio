@@ -13,6 +13,9 @@ export interface FormField {
 	required: boolean;
 	// An error message for the value, or undefined when it is valid.
 	validate( value: string ): string | undefined;
+	// The value as the provider stores it, such as a pasted token without its line breaks; one
+	// the schema rejects comes back as given.
+	clean( value: string ): string;
 }
 
 // The provider's method with that id, or its first.
@@ -51,6 +54,10 @@ export function getFormFields( input: FormSchema ): FormField[] {
 			validate: ( value ) => {
 				const result = schema.safeParse( value );
 				return result.success ? undefined : result.error.issues[ 0 ]?.message;
+			},
+			clean: ( value ) => {
+				const result = schema.safeParse( value );
+				return result.success ? result.data : value;
 			},
 		};
 	} );

@@ -88,6 +88,8 @@ To set it up with Visual Studio Code or PhpStorm, see [Xdebug in WordPress Studi
 
 WordPress Studio writes `WP_DEBUG`, `WP_DEBUG_LOG`, `WP_DEBUG_DISPLAY`, `SCRIPT_DEBUG`, and `WP_ENVIRONMENT_TYPE` to the site’s `wp-config.php` each time the site starts, using the **Debug** page settings. Change them on the **Debug** page or with `studio config set` instead.
 
+WordPress Studio also sets `WP_DEVELOPMENT_MODE` to `'theme'` in `wp-config.php` when none is set, so new block theme patterns show up right away without clearing the cache. Any `WP_DEVELOPMENT_MODE` value you set yourself is kept, and the default `'theme'` value is left out when you push or export.
+
 ### Why is there no Open log file button?
 
 The button appears once `wp-content/debug.log` exists. WordPress creates the file the first time it logs something. Load a page of the site, then check again.

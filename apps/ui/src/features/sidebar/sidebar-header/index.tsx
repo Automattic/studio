@@ -30,8 +30,8 @@ export function SidebarHeader( { action }: { action?: ReactNode } ) {
 				/>
 			) }
 			<div className={ styles.action }>
-				{ collapsed ? null : <SidebarModeSwitch /> }
 				<WorkspaceNavigation hidden={ collapsed } />
+				{ collapsed ? null : <SidebarModeSwitch /> }
 				{ action }
 			</div>
 		</div>

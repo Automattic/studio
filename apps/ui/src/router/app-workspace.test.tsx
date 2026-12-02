@@ -700,6 +700,30 @@ describe( 'Studio workspace', () => {
 		expect( within( sites ).queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'follows the site going back opens to its side of the sidebar', async () => {
+		const { connector, history } = setup( {
+			...liveMode( [ liveChat ] ),
+			preferences: {} as FakeConnectorState[ 'preferences' ],
+		} );
+		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Live' } ) );
+		fireEvent.click( await within( sites ).findByRole( 'button', { name: 'Live site' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
+		connector.setUserPreferences.mockClear();
+		act( () => history.back() );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ sidebarMode: 'local' },
+				undefined
+			)
+		);
+		expect( await within( sites ).findByRole( 'button', { name: 'My site' } ) ).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'Local' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+	} );
+
 	it( 'keeps chat beside the preview after manual startup', async () => {
 		const { connector } = setup( {
 			signedIn: true,

@@ -48,23 +48,27 @@ describe( 'Usage notice', () => {
 		expect( screen.queryByRole( 'alertdialog', { name: TITLE } ) ).not.toBeInTheDocument();
 	} );
 
-	it.each( [ 'Open Settings', 'Settings' ] )(
-		'%s marks it seen and lands on the usage statistics toggle',
-		async ( label ) => {
-			const { connector, history } = launch();
-			const notice = await screen.findByRole( 'alertdialog', { name: TITLE } );
+	it( 'Open Settings marks it seen and lands on the usage statistics toggle and its docs', async () => {
+		const { connector, history } = launch();
+		const notice = await screen.findByRole( 'alertdialog', { name: TITLE } );
+		expect( within( notice ).getAllByRole( 'button', { name: /Settings/ } ) ).toHaveLength( 1 );
 
-			fireEvent.click( within( notice ).getByRole( 'button', { name: label } ) );
+		fireEvent.click( within( notice ).getByRole( 'button', { name: 'Open Settings' } ) );
 
-			const toggle = await screen.findByRole( 'switch', {
-				name: 'Improve WordPress Studio for everyone',
-			} );
-			await waitFor( () => expect( toggle ).toHaveFocus() );
-			expect( history.location.search ).toContain( 'settings=general' );
-			expect( connector.setUsageNoticeSeen ).toHaveBeenCalledTimes( 1 );
-			expect( screen.queryByRole( 'alertdialog', { name: TITLE } ) ).not.toBeInTheDocument();
-		}
-	);
+		const toggle = await screen.findByRole( 'switch', {
+			name: 'Improve WordPress Studio for everyone',
+		} );
+		await waitFor( () => expect( toggle ).toHaveFocus() );
+		expect( history.location.search ).toContain( 'settings=general' );
+		expect( connector.setUsageNoticeSeen ).toHaveBeenCalledTimes( 1 );
+		expect( screen.queryByRole( 'alertdialog', { name: TITLE } ) ).not.toBeInTheDocument();
+
+		const description = screen.getByText( /usage statistics to improve WordPress Studio/ );
+		fireEvent.click( within( description ).getByRole( 'button', { name: 'Learn more…' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.studio/docs/telemetry/'
+		);
+	} );
 
 	it( 'is not shown to someone who is not due it', async () => {
 		const { connector } = launch( { getUsageNoticePending: async () => false } );

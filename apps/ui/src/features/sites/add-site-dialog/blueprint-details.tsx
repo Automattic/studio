@@ -35,6 +35,11 @@ export function BlueprintDetails( {
 		createButton.current?.focus();
 	}, [ actions ] );
 
+	// "Add site" creates the site at once, so the downloads start here, while the user reads.
+	useEffect( () => {
+		connector.prefetchBlueprintPackages?.( blueprint.blueprint );
+	}, [ connector, blueprint ] );
+
 	return (
 		<>
 			{ actions

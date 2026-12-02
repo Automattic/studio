@@ -1594,7 +1594,12 @@ export function setTrafficLightState(
 	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
 	const win = BrowserWindow.fromWebContents( event.sender );
 	if ( ! win ) return;
-	if ( ! visible || win.isFullScreen() ) {
+	// In fullscreen, macOS shows the buttons in the title bar it reveals at the top of the screen.
+	if ( win.isFullScreen() ) {
+		win.setWindowButtonVisibility( true );
+		return;
+	}
+	if ( ! visible ) {
 		win.setWindowButtonVisibility( false );
 		return;
 	}

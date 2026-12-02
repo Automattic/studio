@@ -47,7 +47,7 @@ Screenshots and design previews wait for the images to finish. If an image fails
 
 ## What gets produced
 
-Every generated image is a PNG, on one of three canvas sizes: 1024×1024 (square), 1536×1024 (landscape), or 1024×1536 (portrait).
+Every generated image is saved as a WebP file (`.webp`), on one of three canvas sizes: 1024×1024 (square), 1536×1024 (landscape), or 1024×1536 (portrait).
 
 The agent asks for a shape that fits the layout slot. WordPress Studio renders it on the nearest canvas, except Google Gemini and xAI, which render the shape’s own ratio. The page’s CSS then crops the image to its slot:
 
@@ -86,7 +86,7 @@ WordPress Studio Code only saves images inside your WordPress Studio sites folde
 ## Limits
 
 - One request can cover up to 20 images, so a whole page, or a small site, is usually one batch.
-- Images are PNGs, on the three canvas sizes above.
+- Images are saved as WebP files, on the three canvas sizes above.
 - The agent doesn’t generate images with text written in them.
 
 ## Troubleshooting

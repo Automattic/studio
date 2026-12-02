@@ -50,6 +50,7 @@ export function AccountPrompt( {
 	flush,
 	showStudioIcon = true,
 	illustration = 'sites',
+	beforeActions,
 	className,
 }: {
 	title: string;
@@ -69,6 +70,8 @@ export function AccountPrompt( {
 	flush?: boolean;
 	showStudioIcon?: boolean;
 	illustration?: 'sites' | 'annotations';
+	/** Shown just above the buttons, such as the terms both of them accept. */
+	beforeActions?: ReactNode;
 	className?: string;
 } ) {
 	const offline = useOffline();
@@ -109,6 +112,7 @@ export function AccountPrompt( {
 				</p>
 			) : null }
 			<div className={ styles.actions }>
+				{ beforeActions }
 				<Button
 					variant="accent"
 					loadingMode="replace"

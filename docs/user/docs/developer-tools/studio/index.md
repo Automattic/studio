@@ -72,7 +72,7 @@ The first time you open WordPress Studio, it walks you through a short setup:
 
 If you’re upgrading from an earlier version of WordPress Studio, your existing sites carry over, and the same guide opens with **Welcome to WordPress Studio 2.0**. If you’ve already seen the guide, a short **What’s New** guide introduces what changed instead. To see either one again, choose **Help → Getting Started** or **Help → What’s New** in the menu bar (on Windows and Linux, click **Menu** at the top of the sidebar to open it).
 
-![The Welcome to WordPress Studio dialog with the Continue with WordPress.com and Not now buttons and the Share usage statistics checkbox](../../../screenshots/images/welcome.webp)
+![The Welcome to WordPress Studio dialog with the Terms of Service line above the Continue with WordPress.com and Not now buttons, and the Share usage statistics checkbox](../../../screenshots/images/welcome.webp)
 
 ### [Find your way around](#find-your-way-around)
 

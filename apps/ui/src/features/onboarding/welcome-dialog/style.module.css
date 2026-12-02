@@ -29,7 +29,8 @@
 }
 
 .legal {
-	padding: 0 var( --space-8 ) var( --space-2 );
+	max-width: 320px;
+	margin: 0;
 	text-align: center;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );

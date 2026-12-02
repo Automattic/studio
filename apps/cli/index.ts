@@ -30,6 +30,7 @@ import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { setupServerFiles } from 'cli/lib/dependency-management/setup';
 import { setupErrorReporting } from 'cli/lib/error-reporting';
 import { loadTranslations } from 'cli/lib/i18n';
+import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
 import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
 import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
@@ -38,6 +39,7 @@ import { StudioArgv } from 'cli/types';
 
 const version = __STUDIO_CLI_VERSION__;
 
+keepStdoutForMcp( process.argv.slice( 2 ) );
 suppressPunycodeWarning();
 // The WP-CLI the SSH sites provider runs on the servers it reaches.
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();

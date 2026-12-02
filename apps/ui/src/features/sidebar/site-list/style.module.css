@@ -128,7 +128,7 @@
 	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
 	margin-block-start: var( --space-3 );
-	margin-block-end: var( --space-0_5 );
+	margin-block-end: 1px;
 	position: sticky;
 	top: 0;
 	z-index: 1;
@@ -140,8 +140,9 @@
 }
 
 .sectionList > li:first-child > .group > .groupHeader {
-	margin-block-start: var( --space-1_5 );
-	top: var( --space-1_5 );
+	--first-group-inset: calc( var( --band-inset ) + 1px );
+	margin-block-start: var( --first-group-inset );
+	top: var( --first-group-inset );
 }
 
 .groupPanel {

@@ -32,7 +32,7 @@
 
 .legal {
 	max-width: 320px;
-	margin: 0 0 var( --space-2 );
+	margin: 0 0 var( --space-3 );
 	text-align: center;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );

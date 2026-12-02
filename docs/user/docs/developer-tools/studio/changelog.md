@@ -23,7 +23,7 @@ While you can always [view technical release notes on GitHub](https://github.com
     -   Start a new chat from the chat box with `/new`
     -   Pick any model your AI provider account runs, including GPT-6.2 Sol and Fable 5.2, and connect browser-based AI providers through focused sign-in dialogs
     -   Generated images are saved as WebP instead of full-size PNGs
-    -   Use **Select** and **Draw** annotations on Design System boards backed by Global Styles, with markers and note boxes placed outside the element
+    -   Use **Select** and **Draw** annotations on Design System boards backed by Global Styles
     -   WordPress Studio Code builds menus linked to their WordPress pages, prefers block settings over custom CSS, and stays out of `~/.studio` settings files
 -   Workspace and preview
     -   Search chats by title or message content (including archived chats) in the command palette (`⌘K` / `Ctrl+K`)
@@ -45,7 +45,7 @@ While you can always [view technical release notes on GitHub](https://github.com
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v2.5.0)
 
-*TBD*
+*December 2, 2026*
 
 ## [2.4.0](#0-2-4-0)
 

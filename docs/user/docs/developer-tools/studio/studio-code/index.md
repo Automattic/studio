@@ -92,7 +92,7 @@ The Fast tier reads text only. To send an image, choose Balanced or Strong, or a
 <span id="annotate"></span>Instead of describing which part of the page you mean, point at it. Annotate works on a local site’s preview and on the **Design System** board (including Global Styles) in the desktop app, and on the **Design System** board in `studio ui`. If the site is stopped, turning on Annotate starts it.
 
 1.  Click **Annotate** at the end of the site preview’s address bar. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
-2.  With **Select**, click an element in the preview (or a token on the Design System board), or drag to select an area. With **Draw**, sketch on the page or Design System board. A numbered marker appears outside the element, with a note box.
+2.  With **Select**, click an element in the preview (or a token on the Design System board), or drag to select an area. With **Draw**, sketch on the page or Design System board. A numbered marker appears, with a note box.
 3.  Type your note in **Describe the change**.
 4.  Press Enter. The note is staged in the chat box, shown as one attachment such as “2 annotations”.
 5.  Add more notes the same way.

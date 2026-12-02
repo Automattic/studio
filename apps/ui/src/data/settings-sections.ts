@@ -1,22 +1,28 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
 	BugIcon,
-	FileTextIcon,
+	InstructionsIcon,
 	SettingsIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	CodeIcon,
 	ExternalLinkIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
-	PlugIcon,
-	UploadIcon,
+	ProvidersIcon,
+	ShareIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
 	TerminalIcon,
 	GaugeIcon,
 } from '@studio/ds/icons';
-import { AI_PROVIDER_IDS, getProvider, SITES_PROVIDER_IDS, needsHost } from '@studio/providers';
+import {
+	AI_PROVIDER_IDS,
+	getProvider,
+	getProviderSites,
+	SITES_PROVIDER_IDS,
+	needsHost,
+} from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
@@ -69,7 +75,7 @@ type Setting = {
 	description: string;
 	icon?: SectionIcon;
 	aliases?: string[];
-	// Shown only where a provider's sign-in can come back to this computer.
+	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
 };
 
@@ -238,7 +244,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'appearance',
 			label: __( 'Appearance' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			settings: [
 				setting(
 					'navigate',
@@ -278,7 +284,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'providers',
 			label: __( 'Providers' ),
-			icon: PlugIcon,
+			icon: ProvidersIcon,
 			settings: [
 				{
 					...setting(
@@ -305,7 +311,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 							description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
-						loopbackOnly: account.methods.every( needsHost ),
+						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
 				setting(
@@ -325,6 +331,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
 							id === 'wpcom' ? 'wpcom-hosting' : `${ id }-provider`
 						),
+						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
 					};
 				} ),
 			],
@@ -370,7 +377,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'sharing',
 			label: __( 'Sharing' ),
-			icon: UploadIcon,
+			icon: ShareIcon,
 			settings: [
 				{
 					...setting(
@@ -419,18 +426,16 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				setting(
 					'section',
-					__( 'WordPress skills' ),
-					__(
-						'Turn on WordPress skills for existing and new sites. Manage individual skills below.'
-					),
-					'wordpress-skills'
+					__( 'Skills for all sites' ),
+					__( 'Skills that work on every site.' ),
+					'global-skills'
 				),
 			],
 		},
 		{
 			id: 'instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting(
 					'section',
@@ -578,7 +583,7 @@ function getSiteSections(): Section[] {
 		{
 			id: 'site-instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting( 'section', __( 'Instructions on this site' ), '', 'site-agent-instructions' ),
 			],
@@ -604,17 +609,25 @@ export interface SectionCapabilities {
 	signedIn?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
+	// The host keeps the user's skills for all sites.
+	globalSkills?: boolean;
 }
 
 export function getSections(
 	scope: SettingsScope,
-	{ signedIn = true, localMachine = true, loopbackSignIn = true }: SectionCapabilities = {}
+	{
+		signedIn = true,
+		localMachine = true,
+		loopbackSignIn = true,
+		globalSkills = true,
+	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn ) {
+	if ( localMachine && loopbackSignIn && globalSkills ) {
 		return sections;
 	}
-	const shown = ( id = '' ) => localMachine || ! LOCAL_MACHINE_IDS.has( id );
+	const shown = ( id = '' ) =>
+		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) && ( globalSkills || id !== 'skills' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {

@@ -1,6 +1,7 @@
+import { CheckIcon, MinusIcon } from '../../icons';
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { clsx } from 'clsx';
-import { CheckIcon, MinusIcon } from 'lucide-react';
+
 import styles from './style.module.css';
 import type { ComponentProps } from 'react';
 
@@ -17,7 +18,7 @@ export function Checkbox( {
 			{ ...props }
 		>
 			<BaseCheckbox.Indicator className={ styles.indicator }>
-				{ indeterminate ? <MinusIcon /> : <CheckIcon /> }
+				{ indeterminate ? <MinusIcon data-icon="minus" /> : <CheckIcon /> }
 			</BaseCheckbox.Indicator>
 		</BaseCheckbox.Root>
 	);

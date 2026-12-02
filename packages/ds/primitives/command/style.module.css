@@ -5,21 +5,13 @@
 	}
 
 	.list {
-		--radius-command-row: var( --radius-command-inset, var( --radius-control ) );
+		--radius-command-row: var( --radius-command-inset, var( --radius-menu-row ) );
 
 		max-height: 288px;
 		overflow-x: hidden;
 		overflow-y: auto;
 		scroll-padding-block: var( --space-1 );
 		outline: none;
-	}
-
-	.list[data-radius='control'] {
-		--radius-command-row: var( --radius-control );
-	}
-
-	.list[data-radius='menu'] {
-		--radius-command-row: var( --radius-menu-row );
 	}
 
 	.empty {
@@ -40,7 +32,7 @@
 		display: flex;
 		gap: var( --space-1_5 );
 		align-items: center;
-		height: 32px;
+		height: var( --control-size );
 		padding: var( --space-1_5 ) var( --space-2 );
 		border-radius: var( --radius-command-row );
 		font-size: var( --text-xs );
@@ -64,7 +56,6 @@
 
 	.menuItem {
 		composes: item from '../surface/style.module.css';
-		min-height: var( --control-size );
 		padding-inline: var( --space-2_5 );
 	}
 
@@ -109,24 +100,24 @@
 	}
 
 	/* The palette's long list scrolls without a bar. */
-	.list[data-size='default'] {
+	.list[data-layout='palette'] {
 		scrollbar-width: none;
 	}
 
-	.list[data-size='default'] .menuItem {
+	.list[data-layout='palette'] .menuItem {
 		padding-inline-end: var( --space-4 );
 	}
 
-	.list[data-size='default'] .icon {
+	.list[data-layout='palette'] .icon {
 		width: 16px;
 		height: 16px;
 	}
 
-	.list[data-size='default'] .text {
+	.list[data-layout='palette'] .text {
 		gap: var( --space-3 );
 	}
 
-	.list[data-size='default'] .label {
+	.list[data-layout='palette'] .label {
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
@@ -134,10 +125,25 @@
 		white-space: nowrap;
 	}
 
-	.list[data-size='default'] .description {
+	.list[data-layout='palette'] .description {
 		max-width: 45%;
 		margin-inline-start: auto;
 		font-size: var( --text-xs );
 		text-align: end;
+	}
+
+	.menuItem[data-has-excerpt] {
+		display: grid;
+		grid-template-columns: auto minmax( 0, 1fr );
+		row-gap: var( --space-0_5 );
+		height: auto;
+		padding-block: var( --space-2 );
+	}
+
+	.excerpt {
+		composes: truncate from '../../theme/recipes.module.css';
+		grid-column: 2;
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
 	}
 }

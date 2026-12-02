@@ -116,7 +116,7 @@ export function AccountPrompt( {
 				<Button
 					variant="accent"
 					loadingMode="replace"
-					size="lg"
+					size="xl"
 					disabled={ ( ! onContinue && offline ) || pending }
 					loading={ busy }
 					onClick={ () => {

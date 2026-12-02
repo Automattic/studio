@@ -20,6 +20,12 @@
 	"\"%s\" is not a Blueprint file, URL or Library slug.": [
 		"A(z) „%s” nem Blueprint fájl, URL vagy könyvtárbeli slug."
 	],
+	"$10 of AI credits every month": [
+		"Havonta 10 $ értékű AI-kredit"
+	],
+	"$30 of AI credits every month": [
+		"Havonta 30 $ értékű AI-kredit"
+	],
 	"%1$d of %2$d active preview site": [
 		"%1$d / %2$d aktív előnézeti oldal",
 		"%1$d / %2$d aktív előnézeti oldal"
@@ -29,6 +35,14 @@
 	],
 	"%1$d of %2$d points": [
 		"%1$d / %2$d pont"
+	],
+	"%1$d of %2$d site": [
+		"%1$d / %2$d oldal",
+		"%1$d / %2$d oldal"
+	],
+	"%1$d of %2$d site running at once": [
+		"%1$d / %2$d oldal fut egyszerre",
+		"%1$d / %2$d oldal fut egyszerre"
 	],
 	"%1$d of %2$d sites deleted. %3$d failed: %4$s": [
 		"%2$d oldalból %1$d törölve. %3$d sikertelen: %4$s"
@@ -46,8 +60,21 @@
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
+	"%1$s / %2$s": [
+		"%1$s / %2$s"
+	],
+	"%1$s / %2$s per million tokens": [
+		"%1$s / %2$s millió tokenenként"
+	],
+	"%1$s GB of %2$s GB of storage used": [
+		"%1$s GB / %2$s GB tárhely felhasználva"
+	],
 	"%1$s Use /connect %2$s to connect it.": [
 		"%1$s A csatlakoztatáshoz használd a /connect %2$s parancsot."
+	],
+	"%1$s and %2$d other": [
+		"%1$s és további %2$d",
+		"%1$s és további %2$d"
 	],
 	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
 		"A(z) %1$s nem tudta telepíteni a WordPress Studio bővítményt: %2$s"
@@ -73,11 +100,17 @@
 	"%1$s · %2$s": [
 		"%1$s · %2$s"
 	],
+	"%1$s · %2$s context": [
+		"%1$s · %2$s kontextus"
+	],
 	"%1$s — %2$s": [
 		"%1$s — %2$s"
 	],
 	"%1$s%% · %2$s": [
 		"%1$s%% · %2$s"
+	],
+	"%1$s, %2$s, and %3$s": [
+		"%1$s, %2$s és %3$s"
 	],
 	"%1$s: returned %2$s": [
 		"%1$s: visszaadva: %2$s"
@@ -120,6 +153,10 @@
 		"%d elem frissítve",
 		"%d elem frissítve"
 	],
+	"%d model": [
+		"%d modell",
+		"%d modell"
+	],
 	"%d site selected": [
 		"%d oldal kijelölve",
 		"%d oldal kijelölve"
@@ -130,6 +167,12 @@
 	],
 	"%ds": [
 		"%d mp"
+	],
+	"%s (optional):": [
+		"%s (nem kötelező):"
+	],
+	"%s (optional, saved for future use):": [
+		"%s (nem kötelező, későbbi használatra mentve):"
 	],
 	"%s (saved for future use):": [
 		"%s (elmentve későbbi használatra):"
@@ -142,6 +185,9 @@
 	],
 	"%s KB": [
 		"%s KB"
+	],
+	"%s billed yearly": [
+		"%s évente számlázva"
 	],
 	"%s chats": [
 		"%s csevegései"
@@ -158,11 +204,20 @@
 	"%s credits remaining": [
 		"%s kredit maradt"
 	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"A(z) %s nem fogadta el az SSH-kulcsodat. A Studio kérdések nélkül csatlakozik: az `ssh %s` parancsnak jelszókérés nélkül kell működnie a terminálban, az ssh-agentbe betöltött jelmondattal védett kulccsal."
+	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"A(z) %s már nincs telepítve. Válassz másik böngészőt a Beállításokban."
 	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"A(z) %s frissítése a vártnál tovább tart, de a frissítés még futhat. Ellenőrizd az élő oldalt, mielőtt újra feltöltenél."
+	],
 	"%s isn’t installed on this computer.": [
 		"A(z) %s nincs telepítve ezen a számítógépen."
+	],
+	"%s models": [
+		"%s modelljei"
 	],
 	"%s of monthly limit used": [
 		"A havi keret %s-a felhasználva"
@@ -173,11 +228,17 @@
 	"%s screenshot": [
 		"%s képernyőkép"
 	],
-	"%s stopped reporting import progress, but the update may still be running. Check the live site before pushing again.": [
-		"A(z) %s oldal nem jelzi tovább az importálás előrehaladását, de a frissítés még futhat. Ellenőrizd az élő oldalt, mielőtt újra feltöltenéd."
+	"%s sites can’t be pulled.": [
+		"A(z) %s-oldalak nem kérhetők le."
 	],
 	"%s used": [
 		"%s felhasználva"
+	],
+	"%s · Live site": [
+		"%s · Élő oldal"
+	],
+	"%s · Local changes": [
+		"%s · Helyi változtatások"
 	],
 	"(No subject)": [
 		"(Nincs tárgy)"
@@ -203,6 +264,15 @@
 	"... output truncated": [
 		"... kimenet csonkolva"
 	],
+	"/month": [
+		"/hó"
+	],
+	"30 GB of storage": [
+		"30 GB tárhely"
+	],
+	"6 GB of storage": [
+		"6 GB tárhely"
+	],
 	"<b>Build</b> block themes with striking, memorable designs": [
 		"Blokksablonok <b>építése</b> feltűnő, emlékezetes dizájnnal"
 	],
@@ -224,6 +294,9 @@
 	"<b>Validate</b> all block content to ensure it's editor-compatible": [
 		"Minden blokktartalom <b>ellenőrzése</b>, hogy kompatibilis legyen a szerkesztővel"
 	],
+	"A WordPress site on your own server.": [
+		"Egy WordPress-oldal a saját szervereden."
+	],
 	"A blueprint slug is required in non-interactive mode. Run \"studio blueprint list\" to see available slugs.": [
 		"Nem interaktív módban meg kell adni a Blueprint slugját. Az elérhető slugok megtekintéséhez futtasd a „studio blueprint list” parancsot."
 	],
@@ -233,8 +306,26 @@
 	"A coding agent that runs in your terminal.": [
 		"Kódoló ügynök, amely a terminálodban fut."
 	],
+	"A host from your SSH config.": [
+		"Egy hoszt az SSH-konfigurációdból."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"Privát kulcs. Hagyd üresen az SSH-ügynök vagy a konfiguráció használatához."
+	],
 	"A pull is in progress or was interrupted before it finished.": [
 		"Egy lekérés folyamatban van, vagy befejezés előtt megszakadt."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"A képesség egy SKILL.md fájlt tartalmazó mappa az oldal mappájának .agents/skills könyvtárában. Az ügynökök akkor töltik be, amikor egy kérés megfelel a leírásának."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"A képesség egy SKILL.md fájlt tartalmazó mappa a ~/.studio/skills könyvtárban. Az ügynökök akkor töltik be, amikor egy kérés megfelel a leírásának."
+	],
+	"A skill named “%s” already exists.": [
+		"Már létezik „%s” nevű képesség."
+	],
+	"A static copy of your pages.": [
+		"Az oldalaid statikus másolata."
 	],
 	"AI Credits are how you pay for AI usage in WordPress Studio — things like generating code, building out a site, or running other AI-powered features. They’re not money. You can’t withdraw them, exchange them for cash, or use them outside WordPress Studio.": [
 		"Az AI-kreditekkel fizetsz az AI használatáért a WordPress Studióban — például kódgenerálásért, egy oldal felépítéséért vagy más AI-alapú funkciók futtatásáért. A kreditek nem pénzt jelentenek: nem veheted fel, nem válthatod készpénzre, és nem használhatod őket a WordPress Studión kívül."
@@ -278,6 +369,9 @@
 	"Accent tag": [
 		"Kiemelő címke"
 	],
+	"Access unknown": [
+		"Ismeretlen hozzáférés"
+	],
 	"Actions for %s": [
 		"Műveletek ehhez: %s"
 	],
@@ -299,8 +393,20 @@
 	"Add AI credits to send another message.": [
 		"Újabb üzenet küldéséhez adj hozzá AI-krediteket."
 	],
+	"Add SSH host": [
+		"SSH-hoszt hozzáadása"
+	],
+	"Add SSH host…": [
+		"SSH-hoszt hozzáadása…"
+	],
 	"Add a contact form to the homepage": [
 		"Adj kapcsolatfelvételi űrlapot a kezdőlaphoz"
+	],
+	"Add a description so agents know when to use it.": [
+		"Adj meg egy leírást, hogy az ügynökök tudják, mikor használják."
+	],
+	"Add a domain": [
+		"Domain hozzáadása"
 	],
 	"Add a payment method to use WordPress.com AI.": [
 		"A WordPress.com AI használatához adj meg egy fizetési módot."
@@ -329,11 +435,20 @@
 	"Add pinned site": [
 		"Rögzített oldal hozzáadása"
 	],
+	"Add skill": [
+		"Képesség hozzáadása"
+	],
 	"Add your own guidance for WordPress Studio.": [
 		"Add meg a saját útmutatásodat a WordPress Studio számára."
 	],
 	"Adding site": [
 		"Oldal hozzáadása"
+	],
+	"Address is required": [
+		"A cím megadása kötelező"
+	],
+	"Address to listen on": [
+		"A cím, amelyen a szerver figyel"
 	],
 	"Adjust the strength of the color tint.": [
 		"A színárnyalat erősségének beállítása."
@@ -359,8 +474,17 @@
 	"Agents": [
 		"Ügynökök"
 	],
+	"Agents read this only when the instructions point to it.": [
+		"Az ügynökök csak akkor olvassák el ezt, ha az utasítások hivatkoznak rá."
+	],
+	"All but %s": [
+		"Minden, kivéve: %s"
+	],
 	"All files": [
 		"Összes fájl"
+	],
+	"All models": [
+		"Összes modell"
 	],
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Bejelentkezéskor engedélyezd, hogy a WordPress Studio használja a ChatGPT-csomagodat."
@@ -392,9 +516,6 @@
 	"Annotate site elements visually in a browser.": [
 		"Megjegyzések fűzése az oldal elemeihez a böngészőben."
 	],
-	"Annotation is available for design systems created by Studio Code.": [
-		"Megjegyzéseket a Studio Code által létrehozott dizájnrendszerekhez lehet hozzáadni."
-	],
 	"Annotation tools": [
 		"Megjegyzéseszközök"
 	],
@@ -407,11 +528,17 @@
 	"Another app is using port %s, which Studio needs for custom domains. Quit that app and try again, or turn off the custom domain to use localhost": [
 		"Egy másik alkalmazás használja a(z) %s portot, amelyre a Studiónak az egyedi domainekhez szüksége van. Lépj ki abból az alkalmazásból, és próbáld újra, vagy kapcsold ki az egyedi domaint a localhost használatához"
 	],
+	"Another operation is in progress.": [
+		"Egy másik művelet van folyamatban."
+	],
 	"Answer WordPress Studio": [
 		"Válasz a WordPress Studiónak"
 	],
 	"Answer with an option": [
 		"Válasz egy lehetőséggel"
+	],
+	"Answers right away, fastest": [
+		"Azonnal válaszol, a leggyorsabb"
 	],
 	"Anthropic API key": [
 		"Anthropic API-kulcs"
@@ -427,6 +554,15 @@
 	],
 	"Antigravity IDE": [
 		"Antigravity IDE"
+	],
+	"Anyone can view your site": [
+		"Bárki megtekintheti az oldaladat"
+	],
+	"Anyone with the link": [
+		"Bárki, akinél a link van"
+	],
+	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
+		"Mindenki, akinél a link van, elveszíti a hozzáférést, és ez nem vonható vissza. A helyi WordPress nem változik."
 	],
 	"Anyone you’ve shared this preview with will no longer be able to view it. Your site will not be deleted.": [
 		"Akikkel megosztottad ezt az előnézetet, többé nem fogják látni. Az oldalad nem törlődik."
@@ -461,6 +597,9 @@
 	],
 	"Archive chat": [
 		"Csevegés archiválása"
+	],
+	"Archived": [
+		"Archivált"
 	],
 	"Archiver warning:": [
 		"Archiváló figyelmeztetés:"
@@ -555,20 +694,17 @@
 	"Back to Blueprints": [
 		"Vissza a Blueprintekhez"
 	],
-	"Back to Publish": [
-		"Vissza a Közzétételhez"
-	],
 	"Back to email list": [
 		"Vissza az e-mailek listájához"
+	],
+	"Back to skills": [
+		"Vissza a képességekhez"
 	],
 	"Backup": [
 		"Biztonsági mentés"
 	],
 	"Backup node ids to pull when using the \"paths\" option": [
 		"A lekérendő biztonsági mentési csomópontok azonosítói a „paths” opció használatakor"
-	],
-	"Backups": [
-		"Biztonsági mentések"
 	],
 	"Balanced": [
 		"Kiegyensúlyozott"
@@ -581,6 +717,18 @@
 	],
 	"Batch notes enabled.": [
 		"Megjegyzések kötegelése bekapcsolva."
+	],
+	"Billed monthly": [
+		"Havi számlázás"
+	],
+	"Billed monthly, renews on %s": [
+		"Havi számlázás, megújul: %s"
+	],
+	"Billed yearly, renews on %s": [
+		"Éves számlázás, megújul: %s"
+	],
+	"Billing period": [
+		"Számlázási időszak"
 	],
 	"Birdland": [
 		"Birdland"
@@ -626,6 +774,21 @@
 	],
 	"Body font": [
 		"Szövegtörzs betűtípusa"
+	],
+	"Branch from a completed turn": [
+		"Elágaztatás egy befejezett üzenetváltásból"
+	],
+	"Branch in new chat": [
+		"Elágaztatás új csevegésben"
+	],
+	"Branched conversation · using the same site": [
+		"Elágaztatott beszélgetés · ugyanazt az oldalt használja"
+	],
+	"Branched from": [
+		"Elágaztatva innen:"
+	],
+	"Branched from chat %s": [
+		"Elágaztatva a(z) %s csevegésből"
 	],
 	"Bring your WordPress ideas to life through conversation. Use AI credits to build sites, shape content, and refine your design. A one-time free allowance helps you get started.": [
 		"Keltsd életre a WordPress-ötleteidet beszélgetés útján. Használj AI-krediteket oldalak építéséhez, tartalom formálásához és a dizájn csiszolásához. Az induláshoz egyszeri ingyenes keret segít."
@@ -681,20 +844,17 @@
 	"By continuing, you agree to our Terms of Service and have read our Privacy Policy.": [
 		"A folytatással elfogadod a Felhasználási feltételeinket, és kijelented, hogy elolvastad az Adatvédelmi irányelveinket."
 	],
-	"Cancel publishing": [
-		"Közzététel megszakítása"
-	],
 	"Canceled.": [
 		"Megszakítva."
-	],
-	"Cancelling…": [
-		"Megszakítás…"
 	],
 	"Cannot run %1$s: %2$s is already in progress for this site. Wait for it to finish and try again.": [
 		"Nem futtatható: %1$s. Ennél az oldalnál már folyamatban van: %2$s. Várd meg, amíg befejeződik, majd próbáld újra."
 	],
 	"Cannot set up WordPress. Bundled SQLite integration files not found. Please reinstall Studio.": [
 		"Nem sikerült beállítani a WordPresst. A csomagolt SQLite-integrációs fájlok nem találhatók. Kérlek, telepítsd újra a Studiót."
+	],
+	"Can’t see screenshots": [
+		"Nem látja a képernyőképeket"
 	],
 	"Card": [
 		"Kártya"
@@ -708,14 +868,20 @@
 	"Change color": [
 		"Szín módosítása"
 	],
+	"Change defaults…": [
+		"Alapértelmezések módosítása…"
+	],
 	"Changelog: %s": [
 		"Változásnapló: %s"
 	],
+	"Changes on %s will be replaced with your local files and database.": [
+		"A(z) %s oldalon végzett változtatásokat felülírják a helyi fájljaid és az adatbázisod."
+	],
+	"Changes published": [
+		"Változtatások közzétéve"
+	],
 	"Changes pulled into %s": [
 		"Változtatások lekérve ide: %s"
-	],
-	"Changes pulled into WordPress Studio": [
-		"Változtatások lekérve a WordPress Studióba"
 	],
 	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
 		"A változtatások feltöltve, de az oldalt nem sikerült elindítani. Ellenőrizd a csomagodat és a jogosultságaidat, majd tedd közzé újra az indítás megismétléséhez."
@@ -756,6 +922,9 @@
 	"Check WordPress Studio Logs for more details.": [
 		"További részletekért nézd meg a WordPress Studio naplóit."
 	],
+	"Check again": [
+		"Ellenőrzés újra"
+	],
 	"Check that the file is still available and readable, then try again or choose another backup.": [
 		"Ellenőrizd, hogy a fájl továbbra is elérhető és olvasható-e, majd próbáld újra, vagy válassz másik biztonsági mentést."
 	],
@@ -768,11 +937,23 @@
 	"Checking WordPress version…": [
 		"WordPress verzió ellenőrzése…"
 	],
+	"Checking access…": [
+		"Hozzáférés ellenőrzése…"
+	],
 	"Checking for updates…": [
 		"Frissítések keresése…"
 	],
+	"Checking the host": [
+		"Hoszt ellenőrzése"
+	],
+	"Checking whether you can pull from this preview…": [
+		"Annak ellenőrzése, hogy lekérhetsz-e ebből az előnézetből…"
+	],
 	"Checking your account…": [
 		"Fiók ellenőrzése…"
+	],
+	"Checking…": [
+		"Ellenőrzés…"
 	],
 	"Choose a <strong>one-time</strong> AI credit amount to check out securely on WordPress.com. AI credits do not expire.": [
 		"Válassz egy <strong>egyszeri</strong> AI-kreditmennyiséget, és fizess biztonságosan a WordPress.com-on. Az AI-kreditek nem járnak le."
@@ -798,6 +979,9 @@
 	"Choose a folder…": [
 		"Mappa kiválasztása…"
 	],
+	"Choose a host": [
+		"Válassz egy hosztot"
+	],
 	"Choose a model": [
 		"Válassz modellt"
 	],
@@ -810,6 +994,9 @@
 	"Choose a one-time AI credit amount to check out securely on WordPress.com. AI credits do not expire.": [
 		"Válassz egy egyszeri AI-kreditmennyiséget, és fizess biztonságosan a WordPress.com-on. Az AI-kreditek nem járnak le."
 	],
+	"Choose a plan to make it live: %s": [
+		"Válassz csomagot az élesítéshez: %s"
+	],
 	"Choose a provider": [
 		"Válassz szolgáltatót"
 	],
@@ -818,6 +1005,9 @@
 	],
 	"Choose a site with `--remote-site %s:<site>` (its ID or URL).": [
 		"Válassz oldalt a `--remote-site %s:<site>` kapcsolóval (azonosító vagy URL)."
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"Válassz ki egy oldalt a `--remote-site %s:<site>` kapcsolóval."
 	],
 	"Choose a topic": [
 		"Válassz témát"
@@ -840,11 +1030,11 @@
 	"Choose an existing site": [
 		"Válassz egy meglévő oldalt"
 	],
-	"Choose another host": [
-		"Másik tárhely választása"
-	],
 	"Choose color": [
 		"Szín kiválasztása"
+	],
+	"Choose files": [
+		"Fájlok kiválasztása"
 	],
 	"Choose files…": [
 		"Fájlok kiválasztása…"
@@ -854,6 +1044,9 @@
 	],
 	"Choose model": [
 		"Modell kiválasztása"
+	],
+	"Choose specific files": [
+		"Adott fájlok kiválasztása"
 	],
 	"Choose the WordPress release for this site.": [
 		"Válaszd ki az oldalhoz használt WordPress kiadást."
@@ -866,6 +1059,12 @@
 	],
 	"Choose whether this site can access only its own folder or other files on your computer.": [
 		"Válaszd ki, hogy az oldal csak a saját mappájához vagy a számítógéped más fájljaihoz is hozzáférhet-e."
+	],
+	"Choose which live site this preview shows changes to.": [
+		"Válaszd ki, melyik élő oldal változtatásait mutatja ez az előnézet."
+	],
+	"Choose your plan.": [
+		"Válaszd ki a csomagodat."
 	],
 	"Choose…": [
 		"Kiválasztás…"
@@ -881,6 +1080,9 @@
 	],
 	"Clear browsing data": [
 		"Böngészési adatok törlése"
+	],
+	"Clear reply": [
+		"Válasz törlése"
 	],
 	"Clear the conversation and start a fresh session": [
 		"A beszélgetés törlése és új munkamenet indítása"
@@ -906,14 +1108,12 @@
 	"Close game": [
 		"Játék bezárása"
 	],
-	"Close other tabs": [
-		"A többi lap bezárása"
+	"Close other tab": [
+		"Másik lap bezárása",
+		"Többi lap bezárása"
 	],
 	"Close tab": [
 		"Lap bezárása"
-	],
-	"Close tabs to the right": [
-		"A jobbra lévő lapok bezárása"
 	],
 	"Collapse %s": [
 		"%s összecsukása"
@@ -942,6 +1142,9 @@
 	"Command line": [
 		"Parancssor"
 	],
+	"Command:": [
+		"Parancs:"
+	],
 	"Commands": [
 		"Parancsok"
 	],
@@ -956,9 +1159,6 @@
 	],
 	"Composer": [
 		"Üzenetszerkesztő"
-	],
-	"Connect %s": [
-		"%s csatlakoztatása"
 	],
 	"Connect %s first.": [
 		"Előbb csatlakoztasd ezt: %s."
@@ -987,29 +1187,32 @@
 	"Connect a provider to build and edit your site.": [
 		"Az oldalad építéséhez és szerkesztéséhez csatlakoztass egy szolgáltatót."
 	],
+	"Connect a provider to see your existing sites.": [
+		"A meglévő oldalaid megtekintéséhez csatlakoztass egy szolgáltatót."
+	],
+	"Connect a site": [
+		"Oldal csatlakoztatása"
+	],
 	"Connect an AI provider to turn your notes and ideas into changes to your site.": [
 		"Csatlakoztass egy AI-szolgáltatót, hogy a megjegyzéseidből és ötleteidből változtatások legyenek az oldaladon."
 	],
 	"Connect provider": [
 		"Szolgáltató csatlakoztatása"
 	],
-	"Connect to Spacefast": [
-		"Csatlakozás a Spacefasthoz"
-	],
 	"Connect to an existing WordPress": [
 		"Csatlakozás egy meglévő WordPresshez"
 	],
+	"Connect to an existing site": [
+		"Csatlakozás egy meglévő oldalhoz"
+	],
+	"Connect to publish": [
+		"Csatlakozz a közzétételhez"
+	],
+	"Connect to share previews": [
+		"Csatlakozz az előnézetek megosztásához"
+	],
 	"Connect to the internet to create an account or log in.": [
 		"Fiók létrehozásához vagy bejelentkezéshez csatlakozz az internethez."
-	],
-	"Connect to the internet to create or update a preview.": [
-		"Előnézet létrehozásához vagy frissítéséhez csatlakozz az internethez."
-	],
-	"Connect to the internet to publish or pull changes.": [
-		"A változtatások közzétételéhez vagy lekéréséhez csatlakozz az internethez."
-	],
-	"Connect to the internet to publish your site.": [
-		"Az oldalad közzétételéhez csatlakozz az internethez."
 	],
 	"Connect your WordPress": [
 		"Csatlakoztasd a WordPressedet"
@@ -1020,8 +1223,17 @@
 	"Connected live site ID, or none": [
 		"A csatlakoztatott élő oldal azonosítója, vagy none"
 	],
+	"Connecting": [
+		"Kapcsolódás"
+	],
+	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
+		"Egy meglévő oldal csatlakoztatása leválasztja a jelenlegi célhelyet a WordPress Studióról. Annak tartalma nem változik."
+	],
 	"Connecting to WordPress.com": [
 		"Csatlakozás a WordPress.com-hoz"
+	],
+	"Connecting to the %s site…": [
+		"Csatlakozás a(z) %s oldalhoz…"
 	],
 	"Content and settings": [
 		"Tartalom és beállítások"
@@ -1031,6 +1243,12 @@
 	],
 	"Continue for %s": [
 		"Tovább: %s"
+	],
+	"Continue on %s": [
+		"Folytatás itt: %s"
+	],
+	"Continue to %s": [
+		"Tovább ide: %s"
 	],
 	"Continue with GitHub": [
 		"Folytatás GitHubbal"
@@ -1092,17 +1310,26 @@
 	"Could not capture the area. Your selection is kept. Try again.": [
 		"Nem sikerült rögzíteni a területet. A kijelölésed megmaradt. Próbáld újra."
 	],
+	"Could not check Spacefast team access": [
+		"Nem sikerült ellenőrizni a Spacefast-csapat hozzáférését"
+	],
 	"Could not clear browsing data": [
 		"Nem sikerült törölni a böngészési adatokat"
+	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Nem sikerült csatlakozni a(z) %1$s szerverhez SSH-n keresztül: %2$s"
+	],
+	"Could not connect to WordPress.com": [
+		"Nem sikerült csatlakozni a WordPress.com-hoz"
+	],
+	"Could not connect to the %s site": [
+		"Nem sikerült csatlakozni a(z) %s oldalhoz"
 	],
 	"Could not connect to the remote site.": [
 		"Nem sikerült csatlakozni a távoli oldalhoz."
 	],
 	"Could not copy": [
 		"Nem sikerült másolni"
-	],
-	"Could not delete the old preview site. It will expire on its own.": [
-		"Nem sikerült törölni a régi előnézeti oldalt. Magától le fog járni."
 	],
 	"Could not determine the remote wp-content path from preflight state, so --only cannot be used for this site. Run a full pull, or try again.": [
 		"Az előzetes ellenőrzés alapján nem sikerült meghatározni a távoli wp-content elérési útját, ezért a --only nem használható ennél az oldalnál. Futtass teljes lekérést, vagy próbáld újra."
@@ -1119,17 +1346,23 @@
 	"Could not get list of database tables. The WP CLI output: %s": [
 		"Nem sikerült lekérni az adatbázistáblák listáját. A WP CLI kimenete: %s"
 	],
+	"Could not load %s sites.": [
+		"Nem sikerült betölteni az oldalakat innen: %s."
+	],
 	"Could not log out": [
 		"Nem sikerült kijelentkezni"
 	],
-	"Could not migrate your sites": [
-		"Nem sikerült átköltöztetni az oldalaidat"
+	"Could not open %s": [
+		"Nem sikerült megnyitni: %s"
 	],
 	"Could not open DevTools": [
 		"Nem sikerült megnyitni a fejlesztői eszközöket"
 	],
-	"Could not open Spacefast": [
-		"Nem sikerült megnyitni a Spacefastot"
+	"Could not open the new preview. Please try again.": [
+		"Nem sikerült megnyitni az új előnézetet. Próbáld újra."
+	],
+	"Could not open the setup page. Please try again.": [
+		"Nem sikerült megnyitni a beállítási oldalt. Próbáld újra."
 	],
 	"Could not parse information about installed plugins to create meta.json file.": [
 		"Nem sikerült feldolgozni a telepített bővítmények adatait a meta.json fájl létrehozásához."
@@ -1143,11 +1376,20 @@
 	"Could not parse themes list. The WP CLI output: %s": [
 		"Nem sikerült feldolgozni a sablonlistát. A WP CLI kimenete: %s"
 	],
+	"Could not publish. Please try again.": [
+		"Nem sikerült a közzététel. Próbáld újra."
+	],
 	"Could not reach Anthropic to verify the credential.": [
 		"Nem sikerült elérni az Anthropicot a hitelesítő adat ellenőrzéséhez."
 	],
+	"Could not read the WordPress site in %s.": [
+		"Nem sikerült beolvasni a WordPress-oldalt itt: %s."
+	],
 	"Could not read the table prefix from wp-config.php": [
 		"Nem sikerült beolvasni a táblaelőtagot a wp-config.php fájlból"
+	],
+	"Could not read your settings": [
+		"Nem sikerült beolvasni a beállításaidat"
 	],
 	"Could not reset appearance. Please try again.": [
 		"Nem sikerült visszaállítani a megjelenést. Kérlek, próbáld újra."
@@ -1157,6 +1399,9 @@
 	],
 	"Could not reset tips. Please try again.": [
 		"Nem sikerült visszaállítani a tippeket. Kérlek, próbáld újra."
+	],
+	"Could not search chats.": [
+		"Nem sikerült keresni a csevegésekben."
 	],
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"Nem sikerült a $table_prefix értékét „%s” értékre állítani a wp-config.php fájlban."
@@ -1170,8 +1415,14 @@
 	"Could not update the admin bar setting. Please try again.": [
 		"Nem sikerült frissíteni az adminsáv beállítását. Kérlek, próbáld újra."
 	],
+	"Could not update your local site from this preview. Please try again.": [
+		"Nem sikerült frissíteni a helyi oldaladat ebből az előnézetből. Próbáld újra."
+	],
 	"Could not verify the credential with Anthropic.": [
 		"Nem sikerült ellenőrizni a hitelesítő adatot az Anthropicnál."
+	],
+	"Could not watch for your new site. Please try again.": [
+		"Nem sikerült követni az új oldalad létrejöttét. Próbáld újra."
 	],
 	"Couldn't copy the live site. Try again.": [
 		"Nem sikerült lemásolni az élő oldalt. Próbáld újra."
@@ -1200,14 +1451,41 @@
 	"Couldn’t archive the chat": [
 		"Nem sikerült archiválni a csevegést"
 	],
+	"Couldn’t change how much the model thinks": [
+		"Nem sikerült módosítani a modell gondolkodási szintjét"
+	],
+	"Couldn’t check for preview edits": [
+		"Nem sikerült ellenőrizni az előnézet szerkesztéseit"
+	],
+	"Couldn’t check previews.": [
+		"Nem sikerült ellenőrizni az előnézeteket."
+	],
+	"Couldn’t check whether you can pull from this preview.": [
+		"Nem sikerült ellenőrizni, hogy lekérhetsz-e ebből az előnézetből."
+	],
+	"Couldn’t check who can view new sites for this team.": [
+		"Nem sikerült ellenőrizni, ki láthatja a csapat új oldalait."
+	],
 	"Couldn’t create site: %s": [
 		"Nem sikerült létrehozni az oldalt: %s"
 	],
 	"Couldn’t load apps.": [
 		"Nem sikerült betölteni az alkalmazásokat."
 	],
+	"Couldn’t load publishing accounts": [
+		"Nem sikerült betölteni a közzétételi fiókokat"
+	],
+	"Couldn’t load your %s sites": [
+		"Nem sikerült betölteni az oldalaidat innen: %s"
+	],
+	"Couldn’t load your %s sites.": [
+		"Nem sikerült betölteni az oldalaidat innen: %s."
+	],
 	"Couldn’t load your AI provider.": [
 		"Nem sikerült betölteni az AI-szolgáltatódat."
+	],
+	"Couldn’t load your previews.": [
+		"Nem sikerült betölteni az előnézeteidet."
 	],
 	"Couldn’t open %s": [
 		"Nem sikerült megnyitni: %s"
@@ -1232,9 +1510,6 @@
 	],
 	"Couldn’t save the site order": [
 		"Nem sikerült menteni az oldalak sorrendjét"
-	],
-	"Couldn’t sign in to WordPress.com": [
-		"Nem sikerült bejelentkezni a WordPress.com-ra"
 	],
 	"Couldn’t switch the site this chat works on": [
 		"Nem sikerült átváltani az oldalt, amelyen ez a csevegés dolgozik"
@@ -1269,6 +1544,12 @@
 	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
 		"Hozz létre egy kulcsot az [OpenAI Platform](https://platform.openai.com/api-keys) felületén, majd illeszd be alább."
 	],
+	"Create a key in the [xAI Console](https://console.x.ai), then paste it below.": [
+		"Hozz létre egy kulcsot az [xAI Console](https://console.x.ai) felületén, majd illeszd be alább."
+	],
+	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
+		"Hozz létre egy kulcsot az [OpenRouter-beállításaidban](https://openrouter.ai/settings/keys), majd illeszd be alább."
+	],
 	"Create a new WordPress": [
 		"Új WordPress létrehozása"
 	],
@@ -1278,17 +1559,17 @@
 	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
 		"Hozz létre fiókot, vagy jelentkezz be, hogy csatlakoztathasd a WordPress.com vagy Pressable oldalaidat."
 	],
-	"Create an account or log in to publish a website and keep your sites in sync.": [
-		"Hozz létre fiókot, vagy jelentkezz be, hogy weboldalt tehess közzé, és szinkronban tarthasd az oldalaidat."
-	],
 	"Create an account or log in to share previews and keep your sites in sync.": [
 		"Hozz létre fiókot, vagy jelentkezz be, hogy előnézeteket oszthass meg, és szinkronban tarthasd az oldalaidat."
 	],
-	"Create another preview": [
-		"Újabb előnézet létrehozása"
-	],
 	"Create chat": [
 		"Csevegés létrehozása"
+	],
+	"Create in chat instead": [
+		"Létrehozás inkább csevegésben"
+	],
+	"Create skill": [
+		"Képesség létrehozása"
 	],
 	"Create the site from a static import source": [
 		"Az oldal létrehozása statikus importforrásból"
@@ -1301,6 +1582,12 @@
 	],
 	"Created site %s": [
 		"Oldal létrehozva: %s"
+	],
+	"Creating preview": [
+		"Előnézet létrehozása"
+	],
+	"Creating preview link…": [
+		"Előnézeti link létrehozása…"
 	],
 	"Creating preview…": [
 		"Előnézet létrehozása…"
@@ -1319,6 +1606,9 @@
 	],
 	"Custom instructions": [
 		"Egyéni utasítások"
+	],
+	"Custom selection": [
+		"Egyéni kijelölés"
 	],
 	"DESIGN.md %1$s, theme.json %2$s": [
 		"DESIGN.md: %1$s, theme.json: %2$s"
@@ -1344,11 +1634,17 @@
 	"Database import failed: %s": [
 		"Az adatbázis importálása sikertelen: %s"
 	],
+	"Database only": [
+		"Csak adatbázis"
+	],
 	"Deactivate all plugins": [
 		"Összes bővítmény deaktiválása"
 	],
 	"Deactivate plugin": [
 		"Bővítmény deaktiválása"
+	],
+	"Default": [
+		"Alapértelmezett"
 	],
 	"Default AI provider": [
 		"Alapértelmezett AI-szolgáltató"
@@ -1368,6 +1664,12 @@
 	"Default hosting provider": [
 		"Alapértelmezett tárhelyszolgáltató"
 	],
+	"Default image provider": [
+		"Alapértelmezett képszolgáltató"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"Automatikus"
+	],
 	"Default language for WordPress Studio.": [
 		"A WordPress Studio alapértelmezett nyelve."
 	],
@@ -1381,6 +1683,12 @@
 		"%d oldal törlése",
 		"%d oldal törlése"
 	],
+	"Delete a preview in Sharing settings to create another.": [
+		"Újabb létrehozásához törölj egy előnézetet a Megosztás beállításaiban."
+	],
+	"Delete a site to create a new one.": [
+		"Új oldal létrehozásához törölj egy oldalt."
+	],
 	"Delete annotation": [
 		"Megjegyzés törlése"
 	],
@@ -1390,6 +1698,12 @@
 	"Delete plugin": [
 		"Bővítmény törlése"
 	],
+	"Delete sites you no longer need to free up space.": [
+		"Hely felszabadításához töröld a már nem szükséges oldalakat."
+	],
+	"Delete skill": [
+		"Képesség törlése"
+	],
 	"Delete theme": [
 		"Sablon törlése"
 	],
@@ -1398,6 +1712,15 @@
 	],
 	"Delete your Studio config in %s?": [
 		"Törlöd a Studio konfigurációdat itt: %s?"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"Törlöd a(z) „%1$s” elemet innen: %2$s?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"Törlöd a(z) „%s” képességet minden oldalról, valamint a ~/.agents/skills mappából, ahol a többi ügynököd használja?"
+	],
+	"Delete “%s” from all sites?": [
+		"Törlöd a(z) „%s” képességet minden oldalról?"
 	],
 	"Deleted %d site": [
 		"%d oldal törölve",
@@ -1423,6 +1746,9 @@
 	],
 	"Design systems are available for block themes.": [
 		"Dizájnrendszerek a blokksablonokhoz érhetők el."
+	],
+	"Destination": [
+		"Célhely"
 	],
 	"Developer tools": [
 		"Fejlesztői eszközök"
@@ -1454,8 +1780,8 @@
 	"Disconnect a provider": [
 		"Szolgáltató leválasztása"
 	],
-	"Disconnect website?": [
-		"Leválasztod a weboldalt?"
+	"Disconnect site…": [
+		"Oldal leválasztása…"
 	],
 	"Disconnected %s.": [
 		"Leválasztva: %s."
@@ -1481,11 +1807,17 @@
 	"Download & copy command": [
 		"Letöltés és parancs másolása"
 	],
+	"Download WordPress Studio": [
+		"WordPress Studio letöltése"
+	],
 	"Download update": [
 		"Frissítés letöltése"
 	],
 	"Downloading WordPress %s…": [
 		"WordPress %s letöltése…"
+	],
+	"Downloading site…": [
+		"Oldal letöltése…"
 	],
 	"Downloading the ARM version of WordPress Studio will provide better performance.": [
 		"A WordPress Studio ARM verziójának letöltésével jobb teljesítményt érhetsz el."
@@ -1559,17 +1891,38 @@
 	"Enable hosting features on WordPress.com before connecting this site.": [
 		"Az oldal csatlakoztatása előtt engedélyezd a tárhelyfunkciókat a WordPress.com-on."
 	],
+	"Ends on %s": [
+		"Lejár: %s"
+	],
 	"Enter a folder name other than “.” or “..”.": [
 		"Adj meg a „.” és „..” nevektől eltérő mappanevet."
+	],
+	"Enter a host from your SSH config, or user@server.": [
+		"Adj meg egy hosztot az SSH-konfigurációdból, vagy user@server formátumban."
 	],
 	"Enter a path or an address on this site.": [
 		"Adj meg egy elérési utat vagy címet ezen az oldalon."
 	],
+	"Enter a port number.": [
+		"Adj meg egy portszámot."
+	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"A claude setup-token által adott tokent add meg, ne API-kulcsot."
 	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Add meg a PHP-t futtató parancsot, például: php vagy /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Add meg a mappát, amelyben a WordPress található, például: /var/www/html."
+	],
 	"Enter the folder’s full path.": [
 		"Add meg a mappa teljes elérési útját."
+	],
+	"Enter the path to a private key file.": [
+		"Add meg egy privát kulcsfájl elérési útját."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Add meg a felhasználót és a szervert, például: deploy@example.com."
 	],
 	"Entire site": [
 		"Teljes oldal"
@@ -1592,20 +1945,23 @@
 	"Every site you build lives in the sidebar on the left. Switch between them anytime. The sidebar is where you’ll find site settings and a quick way to start and stop your site.": [
 		"Minden oldalad a bal oldali oldalsávban található. Bármikor válthatsz közöttük. Az oldalsávban éred el az oldalbeállításokat, és gyorsan el is indíthatod vagy leállíthatod az oldaladat."
 	],
+	"Everyone": [
+		"Mindenki"
+	],
+	"Everything": [
+		"Minden"
+	],
 	"Everything you built in WordPress Studio is right here in the sidebar. Same sites, same files with a new workbench around them.": [
 		"Minden, amit a WordPress Studióban építettél, itt van az oldalsávban. Ugyanazok az oldalak, ugyanazok a fájlok, csak új munkakörnyezettel."
+	],
+	"Everything you need to build WordPress sites with Studio Code.": [
+		"Minden, ami a WordPress-oldalak Studio Code-dal való építéséhez kell."
 	],
 	"Exclude “%s” from removal": [
 		"„%s” kihagyása az eltávolításból"
 	],
 	"Existing WordPress site": [
 		"Meglévő WordPress oldal"
-	],
-	"Existing sites": [
-		"Meglévő oldalak"
-	],
-	"Existing site…": [
-		"Meglévő oldal…"
 	],
 	"Exit annotations": [
 		"Kilépés a megjegyzésekből"
@@ -1649,9 +2005,6 @@
 	"Failed to back up the remote site": [
 		"Nem sikerült biztonsági mentést készíteni a távoli oldalról"
 	],
-	"Failed to check import status": [
-		"Nem sikerült ellenőrizni az importálás állapotát"
-	],
 	"Failed to check the preview site": [
 		"Nem sikerült ellenőrizni az előnézeti oldalt"
 	],
@@ -1670,6 +2023,9 @@
 	"Failed to delete the email files. Proceeding anyway…": [
 		"Nem sikerült törölni az e-mail fájlokat. Folytatás ennek ellenére…"
 	],
+	"Failed to download the site": [
+		"Nem sikerült letölteni az oldalt"
+	],
 	"Failed to enable the reprint exporter": [
 		"Nem sikerült engedélyezni a reprint exportálót"
 	],
@@ -1687,6 +2043,9 @@
 	],
 	"Failed to find existing preview site in config": [
 		"Nem található meglévő előnézeti oldal a konfigurációban"
+	],
+	"Failed to find the preview site’s launch link": [
+		"Nem található az előnézeti oldal élesítési linkje"
 	],
 	"Failed to get site plugins: %s": [
 		"Nem sikerült lekérni az oldal bővítményeit: %s"
@@ -1727,8 +2086,8 @@
 	"Failed to load your Spacefast Spaces": [
 		"Nem sikerült betölteni a Spacefast Space-eidet"
 	],
-	"Failed to move site files to trash. Proceeding anyway…": [
-		"Nem sikerült a kukába helyezni az oldal fájljait. Folytatás ennek ellenére…"
+	"Failed to load your Spacefast teams": [
+		"Nem sikerült betölteni a Spacefast-csapataidat"
 	],
 	"Failed to open WordPress.com checkout.": [
 		"Nem sikerült megnyitni a WordPress.com pénztárat."
@@ -1754,11 +2113,11 @@
 	"Failed to read the attached image": [
 		"Nem sikerült beolvasni a csatolt képet"
 	],
-	"Failed to remove WordPress.com connections. Proceeding anyway…": [
-		"Nem sikerült eltávolítani a WordPress.com kapcsolatokat. Folytatás ennek ellenére…"
-	],
 	"Failed to save connected site": [
 		"Nem sikerült menteni a csatlakoztatott oldalt"
+	],
+	"Failed to set up WordPress": [
+		"Nem sikerült beállítani a WordPresst"
 	],
 	"Failed to start HTTP proxy server": [
 		"Nem sikerült elindítani a HTTP proxyszervert"
@@ -1808,11 +2167,14 @@
 	"File manager": [
 		"Fájlkezelő"
 	],
+	"Files": [
+		"Fájlok"
+	],
+	"Files could not be loaded.": [
+		"Nem sikerült betölteni a fájlokat."
+	],
 	"Files only": [
 		"Csak fájlok"
-	],
-	"Files, content, and settings": [
-		"Fájlok, tartalom és beállítások"
 	],
 	"Files…": [
 		"Fájlok…"
@@ -1825,6 +2187,15 @@
 	],
 	"Finish activating hosting on WordPress.com before publishing.": [
 		"A közzététel előtt fejezd be a tárhely aktiválását a WordPress.com-on."
+	],
+	"Finish activating hosting on WordPress.com before pulling.": [
+		"A lekérés előtt fejezd be a tárhely aktiválását a WordPress.com-on."
+	],
+	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
+		"Fejezd be a fizetést a WordPress.com lapon, majd gyere vissza ide. A munkaterületed automatikusan beállítja magát, amint a csomagod aktív."
+	],
+	"Finish queued messages before branching.": [
+		"Elágaztatás előtt fejezd be a sorban álló üzeneteket."
 	],
 	"Finish signing in to %s in your browser.": [
 		"Fejezd be a bejelentkezést a böngésződben ide: %s."
@@ -1843,6 +2214,9 @@
 	],
 	"Folder…": [
 		"Mappa…"
+	],
+	"For generating images. Auto uses the AI provider when it can.": [
+		"Képek generálásához. Az Automatikus beállítás az AI-szolgáltatót használja, ha lehetséges."
 	],
 	"For publishing sites.": [
 		"Az oldalak közzétételéhez."
@@ -1865,6 +2239,9 @@
 	"Found %d blueprint": [
 		"%d Blueprint található",
 		"%d Blueprint található"
+	],
+	"Free": [
+		"Ingyenes"
 	],
 	"Free credits remaining: %s": [
 		"Hátralévő ingyenes kreditek: %s"
@@ -1920,6 +2297,9 @@
 	"GitHub sign-in was declined.": [
 		"A GitHub-bejelentkezést elutasították."
 	],
+	"Give the skill a name with letters or numbers.": [
+		"Adj a képességnek betűkből vagy számokból álló nevet."
+	],
 	"Go back in preview": [
 		"Vissza az előnézetben"
 	],
@@ -1934,6 +2314,15 @@
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
+	],
+	"Grok sent back an incomplete sign-in.": [
+		"A Grok hiányos bejelentkezési adatokat küldött vissza."
+	],
+	"Grok sign-in could not be started. Try again.": [
+		"A Grok-bejelentkezést nem sikerült elindítani. Próbáld újra."
+	],
+	"Grok sign-in was declined.": [
+		"A Grok-bejelentkezést elutasították."
 	],
 	"Guideline: %s": [
 		"Irányelv: %s"
@@ -1956,6 +2345,9 @@
 	"Hide admin bar by default": [
 		"Adminsáv elrejtése alapértelmezés szerint"
 	],
+	"Hide chat": [
+		"Csevegés elrejtése"
+	],
 	"Hide chat when starting sites": [
 		"Csevegés elrejtése oldalak indításakor"
 	],
@@ -1977,6 +2369,9 @@
 	"Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.": [
 		"A WordPress adminsáv alapértelmezett elrejtése a helyi oldalakon. Az egyes oldalaknál ezt a Böngésző beállításaiban módosíthatod."
 	],
+	"High": [
+		"Magas"
+	],
 	"Hints": [
 		"Tippek"
 	],
@@ -1992,8 +2387,14 @@
 	"How do you want to connect %s?": [
 		"Hogyan szeretnéd csatlakoztatni ezt: %s?"
 	],
+	"How much should the model think?": [
+		"Mennyit gondolkodjon a modell?"
+	],
 	"How to connect": [
 		"Csatlakozás módja"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"Hogyan futtatható a PHP a szerveren, ha nem a php paranccsal."
 	],
 	"How usage is calculated": [
 		"Hogyan számoljuk a használatot"
@@ -2130,14 +2531,17 @@
 	"Invalid AI session input payload.": [
 		"Érvénytelen AI-munkamenet bemeneti adat."
 	],
+	"Invited people": [
+		"Meghívott személyek"
+	],
 	"It resets on %s.": [
 		"Visszaállás ekkor: %s."
 	],
 	"Its last pull failed and the site is incomplete.": [
 		"A legutóbbi lekérés sikertelen volt, és az oldal hiányos."
 	],
-	"Its shared link will stop working.": [
-		"A megosztott linkje megszűnik működni."
+	"I’ve paid, continue": [
+		"Fizettem, tovább"
 	],
 	"JSON-encoded permission response for a paused session": [
 		"JSON-kódolt engedélyválasz egy szüneteltetett munkamenethez"
@@ -2177,11 +2581,29 @@
 	"Kind of Blue": [
 		"Kind of Blue"
 	],
-	"Last pulled": [
-		"Utolsó lekérés"
+	"Last updated %s": [
+		"Utoljára frissítve: %s"
+	],
+	"Last updated just now": [
+		"Utoljára frissítve: az imént"
+	],
+	"Last updated on %s": [
+		"Utoljára frissítve: %s"
+	],
+	"Launch a public site with a paid plan.": [
+		"Indíts nyilvános oldalt fizetős csomaggal."
+	],
+	"Launch on %s": [
+		"Élesítés itt: %s"
 	],
 	"Launching site…": [
 		"Oldal elindítása…"
+	],
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"Állíts össze egy szezonális lookbook-bejegyzést a galéria mintával."
+	],
+	"Learn about %s": [
+		"További információ: %s"
 	],
 	"Learn more about AI credits": [
 		"További információ az AI-kreditekről"
@@ -2197,6 +2619,9 @@
 	],
 	"Leave a note…": [
 		"Írj megjegyzést…"
+	],
+	"Leave empty for 22.": [
+		"Hagyd üresen a 22-es porthoz."
 	],
 	"Leave page with unsaved changes?": [
 		"Elhagyod az oldalt a mentetlen változtatásokkal?"
@@ -2219,8 +2644,14 @@
 	"Light mode": [
 		"Világos mód"
 	],
+	"Lightweight": [
+		"Könnyű"
+	],
 	"Link copied": [
 		"Link kimásolva"
+	],
+	"Linked from ~/.agents/skills": [
+		"Csatolva innen: ~/.agents/skills"
 	],
 	"List %s": [
 		"Listázás: %s"
@@ -2285,11 +2716,17 @@
 	"Loading apps…": [
 		"Alkalmazások betöltése…"
 	],
+	"Loading destinations": [
+		"Célhelyek betöltése"
+	],
 	"Loading file…": [
 		"Fájl betöltése…"
 	],
 	"Loading image…": [
 		"Kép betöltése…"
+	],
+	"Loading models…": [
+		"Modellek betöltése…"
 	],
 	"Loading site preview": [
 		"Oldalelőnézet betöltése"
@@ -2302,6 +2739,12 @@
 	],
 	"Local Static Site Importer plugin zip for --from imports, including a paired build from the importer’s build:dev-package": [
 		"Helyi Static Site Importer bővítmény zip --from importokhoz, beleértve az importáló build:dev-package parancsával készült párosított buildet"
+	],
+	"Local and preview changes": [
+		"Helyi és előnézeti változtatások"
+	],
+	"Local changes": [
+		"Helyi változtatások"
 	],
 	"Local domain": [
 		"Helyi domain"
@@ -2321,14 +2764,29 @@
 	"Look Up “%s”": [
 		"„%s” keresése"
 	],
+	"Lookbook post": [
+		"Lookbook-bejegyzés"
+	],
+	"Low": [
+		"Alacsony"
+	],
 	"Maiden Voyage": [
 		"Maiden Voyage"
 	],
 	"Mail": [
 		"Levelek"
 	],
+	"Make a preview site your live site": [
+		"Előnézeti oldal élő oldallá tétele"
+	],
+	"Make it your live site: %s": [
+		"Tedd élő oldallá: %s"
+	],
 	"Make it yours": [
 		"Szabd magadra"
+	],
+	"Make sure the codes match in your browser, then approve the connection.": [
+		"Ellenőrizd, hogy a kódok egyeznek-e a böngésződben, majd hagyd jóvá a kapcsolatot."
 	],
 	"Manage AI credits": [
 		"AI-kreditek kezelése"
@@ -2338,6 +2796,9 @@
 	],
 	"Manage content": [
 		"Tartalom kezelése"
+	],
+	"Manage credits": [
+		"Kreditek kezelése"
 	],
 	"Manage instructions for all sites": [
 		"Utasítások kezelése az összes oldalhoz"
@@ -2351,6 +2812,9 @@
 	"Manage menus": [
 		"Menük kezelése"
 	],
+	"Manage on Spacefast": [
+		"Kezelés a Spacefaston"
+	],
 	"Manage on WordPress.com": [
 		"Kezelés a WordPress.com-on"
 	],
@@ -2360,20 +2824,11 @@
 	"Manage plugins": [
 		"Bővítmények kezelése"
 	],
-	"Manage sharing": [
-		"Megosztás kezelése"
-	],
 	"Manage site configuration": [
 		"Oldalkonfiguráció kezelése"
 	],
 	"Manage site options": [
 		"Oldalbeállítások kezelése"
-	],
-	"Manage skills for all sites": [
-		"Képességek kezelése az összes oldalhoz"
-	],
-	"Manage skills for this site": [
-		"Az oldal képességeinek kezelése"
 	],
 	"Manage terms": [
 		"Kifejezések kezelése"
@@ -2381,11 +2836,17 @@
 	"Manage themes": [
 		"Sablonok kezelése"
 	],
+	"Manage these access rules on Spacefast.": [
+		"Ezeket a hozzáférési szabályokat a Spacefaston kezelheted."
+	],
 	"Manage usage": [
 		"Használat kezelése"
 	],
 	"Manage users": [
 		"Felhasználók kezelése"
+	],
+	"Manage visibility on Spacefast.": [
+		"A láthatóságot a Spacefaston kezelheted."
 	],
 	"Manual MCP setup": [
 		"Kézi MCP-beállítás"
@@ -2398,6 +2859,9 @@
 	],
 	"Media uploads…": [
 		"Feltöltött médiafájlok…"
+	],
+	"Medium": [
+		"Közepes"
 	],
 	"Meet the new WordPress Studio": [
 		"Ismerd meg az új WordPress Studiót"
@@ -2440,6 +2904,15 @@
 	],
 	"Mood Indigo": [
 		"Mood Indigo"
+	],
+	"More chat actions": [
+		"További csevegési műveletek"
+	],
+	"More matches found. Refine your search to see them.": [
+		"További találatok vannak. Szűkítsd a keresést a megjelenítésükhöz."
+	],
+	"More room and more AI, for building every day.": [
+		"Több hely és több AI a mindennapi építéshez."
 	],
 	"Move site files to trash (use --no-files to keep files)": [
 		"Az oldal fájljainak kukába helyezése (a fájlok megtartásához használd a --no-files kapcsolót)"
@@ -2486,8 +2959,8 @@
 	"New site \"%s\"": [
 		"Új oldal: „%s”"
 	],
-	"New site…": [
-		"Új oldal…"
+	"New skill": [
+		"Új képesség"
 	],
 	"New tab": [
 		"Új lap"
@@ -2519,17 +2992,29 @@
 	"No commands found.": [
 		"Nem található parancs."
 	],
+	"No completed turns to branch from yet.": [
+		"Még nincs befejezett üzenetváltás, amelyből elágaztathatnál."
+	],
 	"No design system is available for this theme.": [
 		"Ehhez a sablonhoz nem érhető el dizájnrendszer."
 	],
 	"No existing sites.": [
 		"Nincsenek meglévő oldalak."
 	],
+	"No files are available to choose.": [
+		"Nincsenek választható fájlok."
+	],
 	"No forward history": [
 		"Nincs következő oldal az előzményekben"
 	],
+	"No local server answered at %s. Check the address, and that your server is running.": [
+		"Egyetlen helyi szerver sem válaszolt ezen a címen: %s. Ellenőrizd a címet, és hogy fut-e a szervered."
+	],
 	"No matching sites.": [
 		"Nincs egyező oldal."
+	],
+	"No models found.": [
+		"Nem található modell."
 	],
 	"No provider is connected.": [
 		"Nincs csatlakoztatott szolgáltató."
@@ -2555,8 +3040,17 @@
 	"No sites yet": [
 		"Még nincsenek oldalak"
 	],
-	"No skills are available.": [
-		"Nincsenek elérhető képességek."
+	"No skills for all sites yet": [
+		"Még nincsenek minden oldalra érvényes képességek"
+	],
+	"No skills found": [
+		"Nem található képesség"
+	],
+	"No skills found on this computer": [
+		"Nem találhatók képességek ezen a számítógépen"
+	],
+	"No skills on this site yet": [
+		"Még nincsenek képességek ezen az oldalon"
 	],
 	"No top-up selected.": [
 		"Nincs kiválasztott kreditcsomag."
@@ -2573,20 +3067,38 @@
 	"Number of PHP workers, which caps how many requests the site serves at once (default %d)": [
 		"A PHP workerek száma, amely korlátozza, hány kérést szolgálhat ki egyszerre az oldal (alapértelmezett: %d)"
 	],
+	"Off": [
+		"Ki"
+	],
 	"Once the download finishes, quit WordPress Studio, open a terminal, and paste the command to install:": [
 		"Ha a letöltés befejeződött, lépj ki a WordPress Studióból, nyiss meg egy terminált, és a telepítéshez illeszd be a parancsot:"
+	],
+	"One more step": [
+		"Még egy lépés"
 	],
 	"Only PNG, JPEG, GIF, and WebP images can be attached": [
 		"Csak PNG, JPEG, GIF és WebP képek csatolhatók"
 	],
+	"Only if your server asks for one.": [
+		"Csak ha a szervered kéri."
+	],
 	"Only push these paths from the selection made with --options": [
 		"Csak ezen útvonalak feltöltése a --options kapcsolóval kiválasztottak közül"
+	],
+	"Only you": [
+		"Csak te"
+	],
+	"Only you and people you invite can view.": [
+		"Csak te és az általad meghívott személyek láthatják."
 	],
 	"Open %s": [
 		"%s megnyitása"
 	],
 	"Open %s settings": [
 		"%s beállítások megnyitása"
+	],
+	"Open Config File (dev only)": [
+		"Konfigurációs fájl megnyitása (csak fejlesztéshez)"
 	],
 	"Open Design System": [
 		"Dizájnrendszer megnyitása"
@@ -2596,9 +3108,6 @@
 	],
 	"Open Spacefast": [
 		"Spacefast megnyitása"
-	],
-	"Open Spacefast in your browser. Make sure the codes match, then approve the connection.": [
-		"Nyisd meg a Spacefastot a böngésződben. Ellenőrizd, hogy a kódok egyeznek, majd hagyd jóvá a kapcsolatot."
 	],
 	"Open WordPress Admin": [
 		"WordPress adminfelület megnyitása"
@@ -2624,17 +3133,29 @@
 	"Open email log": [
 		"E-mail-napló megnyitása"
 	],
+	"Open link in browser": [
+		"Link megnyitása böngészőben"
+	],
+	"Open link in new tab": [
+		"Link megnyitása új lapon"
+	],
 	"Open logs": [
 		"Naplók megnyitása"
 	],
 	"Open on GitHub": [
 		"Megnyitás a GitHubon"
 	],
+	"Open preview: %s": [
+		"Előnézet megnyitása: %s"
+	],
 	"Open the UI in your default browser": [
 		"A felület megnyitása az alapértelmezett böngésződben"
 	],
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Meglévő WordPress mappa hozzáadásához nyisd meg a WordPress Studio alkalmazást."
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"Nyisd meg a bejelentkezési oldalt a böngésződben. Ellenőrizd, hogy a kódok egyeznek-e, majd hagyd jóvá a kapcsolatot."
 	],
 	"Open this page in your browser": [
 		"A lap megnyitása a böngésződben"
@@ -2648,6 +3169,30 @@
 	"OpenAI’s coding agent in the ChatGPT app.": [
 		"Az OpenAI kódoló ügynöke a ChatGPT alkalmazásban."
 	],
+	"OpenRouter API key": [
+		"OpenRouter API-kulcs"
+	],
+	"OpenRouter is limiting requests on your key. Try again shortly.": [
+		"Az OpenRouter korlátozza a kulcsod kéréseit. Próbáld újra hamarosan."
+	],
+	"OpenRouter is limiting requests right now. Wait a moment and try again.": [
+		"Az OpenRouter jelenleg korlátozza a kéréseket. Várj egy kicsit, és próbáld újra."
+	],
+	"OpenRouter rejected the API key. Connect OpenRouter again in Settings.": [
+		"Az OpenRouter elutasította az API-kulcsot. Csatlakoztasd újra az OpenRoutert a Beállításokban."
+	],
+	"OpenRouter rejected this API key. Check the key and try again.": [
+		"Az OpenRouter elutasította ezt az API-kulcsot. Ellenőrizd a kulcsot, és próbáld újra."
+	],
+	"OpenRouter sign-in could not be completed. Try again.": [
+		"Az OpenRouter-bejelentkezést nem sikerült befejezni. Próbáld újra."
+	],
+	"OpenRouter’s moderation refused this request.": [
+		"Az OpenRouter moderálása elutasította ezt a kérést."
+	],
+	"Opening %s": [
+		"%s megnyitása"
+	],
 	"Opening WordPress.com checkout. If your browser didn’t open, use the link below:": [
 		"A WordPress.com pénztár megnyitása. Ha a böngésző nem nyílt meg, használd az alábbi linket:"
 	],
@@ -2659,6 +3204,12 @@
 	],
 	"Opening the local site…": [
 		"Helyi oldal megnyitása…"
+	],
+	"Original chat": [
+		"Eredeti csevegés"
+	],
+	"Other files": [
+		"Egyéb fájlok"
 	],
 	"Other files…": [
 		"Egyéb fájlok…"
@@ -2678,8 +3229,17 @@
 	"PHP can access any file on your system.": [
 		"A PHP a rendszered bármely fájljához hozzáférhet."
 	],
+	"PHP command": [
+		"PHP-parancs"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"Nem található PHP itt: %s. Telepítsd, vagy az oldal csatlakoztatásakor add meg az azt futtató parancsot."
+	],
 	"PHP workers must be a whole number from 1 to 64.": [
 		"A PHP workerek száma 1 és 64 közötti egész szám lehet."
+	],
+	"Paid plan": [
+		"Fizetős csomag"
 	],
 	"Panel": [
 		"Panel"
@@ -2705,6 +3265,15 @@
 	"Performance audit": [
 		"Teljesítményelemzés"
 	],
+	"Pick at least one model OpenRouter offers.": [
+		"Válassz legalább egy modellt az OpenRouter kínálatából."
+	],
+	"Pick at least one model your server offers.": [
+		"Válassz legalább egy modellt a szervered kínálatából."
+	],
+	"Pick at least one model.": [
+		"Válassz legalább egy modellt."
+	],
 	"Pick design": [
 		"Dizájn kiválasztása"
 	],
@@ -2729,6 +3298,9 @@
 	"Plan complex builds and solve harder problems": [
 		"Összetett projektek tervezése és nehezebb problémák megoldása"
 	],
+	"Plan ended": [
+		"A csomag lejárt"
+	],
 	"Please review the attached files.": [
 		"Kérlek, nézd át a csatolt fájlokat."
 	],
@@ -2744,14 +3316,26 @@
 	"Points Claude Code to AGENTS.md.": [
 		"A Claude Code-ot az AGENTS.md fájlhoz irányítja."
 	],
+	"Port": [
+		"Port"
+	],
 	"Port to listen on": [
 		"A figyelt port"
+	],
+	"Posts, pages, and settings": [
+		"Bejegyzések, oldalak és beállítások"
+	],
+	"Powerful": [
+		"Nagy teljesítményű"
 	],
 	"Preparing backup…": [
 		"Biztonsági mentés előkészítése…"
 	],
 	"Preparing runtime": [
 		"Futtatókörnyezet előkészítése"
+	],
+	"Preparing sign-in…": [
+		"Bejelentkezés előkészítése…"
 	],
 	"Preparing source website with Data Liberation…": [
 		"A forrásweboldal előkészítése a Data Liberationnel…"
@@ -2774,17 +3358,44 @@
 	"Preview creation cancelled": [
 		"Előnézet létrehozása megszakítva"
 	],
+	"Preview creation is temporarily unavailable for your account.": [
+		"Az előnézetek létrehozása átmenetileg nem érhető el a fiókodban."
+	],
+	"Preview details": [
+		"Előnézet részletei"
+	],
+	"Preview expiration": [
+		"Előnézet lejárata"
+	],
+	"Preview has changes": [
+		"Az előnézeten változtatások vannak"
+	],
 	"Preview in browser": [
 		"Előnézet böngészőben"
 	],
+	"Preview limit reached": [
+		"Elérted az előnézetek korlátját"
+	],
+	"Preview link is not available yet. Please try again.": [
+		"Az előnézeti link még nem érhető el. Próbáld újra."
+	],
+	"Preview link ready": [
+		"Az előnézeti link elkészült"
+	],
 	"Preview name": [
 		"Előnézet neve"
+	],
+	"Preview of %s": [
+		"Előnézet: %s"
 	],
 	"Preview site actions": [
 		"Előnézeti oldal műveletei"
 	],
 	"Preview site not found": [
 		"Az előnézeti oldal nem található"
+	],
+	"Preview sites are temporary. Updating your preview resets the expiration date.": [
+		"Az előnézeti oldalak ideiglenesek. Az előnézet frissítése újraindítja a lejárati időt."
 	],
 	"Preview tabs": [
 		"Előnézeti lapok"
@@ -2801,6 +3412,9 @@
 	"Privacy Policy: %s": [
 		"Adatvédelmi irányelvek: %s"
 	],
+	"Private sites and preview links": [
+		"Privát oldalak és előnézeti linkek"
+	],
 	"Project tools": [
 		"Projekteszközök"
 	],
@@ -2816,6 +3430,9 @@
 	"Publish a static copy of your sites to a Spacefast Space.": [
 		"Tedd közzé az oldalaid statikus másolatát egy Spacefast Space-ben."
 	],
+	"Publish again?": [
+		"Újra közzéteszed?"
+	],
 	"Publish and share": [
 		"Közzététel és megosztás"
 	],
@@ -2825,14 +3442,20 @@
 	"Publish changes": [
 		"Változtatások közzététele"
 	],
-	"Publish changes or get the latest updates.": [
-		"Tedd közzé a változtatásaidat, vagy kérd le a legfrissebb módosításokat."
-	],
-	"Publish details": [
-		"Közzététel részletei"
+	"Publish changes?": [
+		"Közzéteszed a változtatásokat?"
 	],
 	"Publish new sites or update existing ones on WordPress.com or Pressable.": [
 		"Új oldalak közzététele vagy meglévők frissítése a WordPress.com-on vagy a Pressable-ön."
+	],
+	"Publish options could not be loaded.": [
+		"Nem sikerült betölteni a közzétételi beállításokat."
+	],
+	"Publish over SSH": [
+		"Közzététel SSH-n keresztül"
+	],
+	"Publish somewhere else": [
+		"Közzététel máshol"
 	],
 	"Publish the active site to WordPress.com": [
 		"Az aktív oldal közzététele a WordPress.com-on"
@@ -2843,6 +3466,9 @@
 	"Publish to %s to apply these changes.": [
 		"A változtatások érvényesítéséhez tedd közzé itt: %s."
 	],
+	"Publish to %s.": [
+		"Közzététel ide: %s."
+	],
 	"Publish to Spacefast": [
 		"Közzététel a Spacefaston"
 	],
@@ -2852,14 +3478,11 @@
 	"Publish to a real WordPress.com site when you're ready": [
 		"Ha készen állsz, tedd közzé egy valódi WordPress.com oldalon"
 	],
-	"Publish to another site…": [
-		"Közzététel egy másik oldalon…"
+	"Publish to a site you already have.": [
+		"Közzététel egy már meglévő oldaladon."
 	],
 	"Publish your WordPress": [
 		"Tedd közzé a WordPressedet"
-	],
-	"Publish your changes.": [
-		"Tedd közzé a változtatásaidat."
 	],
 	"Publish your site when it’s ready, or share a preview through WordPress.com.": [
 		"Tedd közzé az oldaladat, ha elkészült, vagy ossz meg egy előnézetet a WordPress.com-on keresztül."
@@ -2867,14 +3490,8 @@
 	"Publish, at the top of the preview, replaces Sync: push your site to WordPress.com or pull changes back. Share sends anyone a preview link.": [
 		"Az előnézet tetején lévő Közzététel váltja a Szinkronizálást: töltsd fel az oldaladat a WordPress.com-ra, vagy kérd le a változtatásokat. A Megosztással bárkinek küldhetsz előnézeti linket."
 	],
-	"Published %s": [
-		"Közzétéve: %s"
-	],
-	"Published sites": [
-		"Közzétett oldalak"
-	],
-	"Published to": [
-		"Közzétéve itt"
+	"Published site actions": [
+		"Közzétett oldal műveletei"
 	],
 	"Published to %s": [
 		"Közzétéve itt: %s"
@@ -2891,8 +3508,11 @@
 	"Publishing didn’t finish": [
 		"A közzététel nem fejeződött be"
 	],
-	"Publishing progress": [
-		"Közzététel állapota"
+	"Publishing requires a supported plan.": [
+		"A közzétételhez támogatott csomag szükséges."
+	],
+	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
+		"Az adatbázis közzététele felülírja az élő oldalon végzett változtatásokat, köztük az új hozzászólásokat és rendeléseket is."
 	],
 	"Publishing to %s… this may take several minutes.": [
 		"Közzététel ide: %s… ez több percig is eltarthat."
@@ -2903,8 +3523,11 @@
 	"Pull a WordPress.com or Pressable site to your local site": [
 		"WordPress.com vagy Pressable oldal lekérése a helyi oldaladra"
 	],
-	"Pull changes": [
-		"Változtatások lekérése"
+	"Pull from live site…": [
+		"Lekérés az élő oldalról…"
+	],
+	"Pull from preview…": [
+		"Lekérés az előnézetből…"
 	],
 	"Pull only the database (keeps the local files)": [
 		"Csak az adatbázis lekérése (a helyi fájlok megmaradnak)"
@@ -2912,8 +3535,8 @@
 	"Pull preview": [
 		"Előnézet lekérése"
 	],
-	"Pull progress": [
-		"Lekérés állapota"
+	"Pull replaces your local copy. Update replaces the preview.": [
+		"A lekérés lecseréli a helyi példányt. A frissítés lecseréli az előnézetet."
 	],
 	"Pull site": [
 		"Oldal lekérése"
@@ -2933,6 +3556,9 @@
 	"Pulling files": [
 		"Fájlok lekérése"
 	],
+	"Pulling from this preview is unavailable for this account.": [
+		"Ennél a fióknál nem érhető el a lekérés ebből az előnézetből."
+	],
 	"Pulling site…": [
 		"Oldal lekérése…"
 	],
@@ -2951,14 +3577,17 @@
 	"Push site": [
 		"Oldal feltöltése"
 	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"Feltöltés és lekérés bármely, kulccsal SSH-n keresztül elért és PHP-t futtató szerveren lévő WordPress-oldalról. A Studio a meglévő SSH-beállításaidat használja, és soha nem tárol jelszót."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"Feltöltés és lekérés bármely, SSH-n keresztül elért szerveren található WordPress-oldalról."
+	],
 	"Push your local site to a WordPress.com site, or publish it to Spacefast": [
 		"A helyi oldalad feltöltése egy WordPress.com oldalra, vagy közzététele a Spacefaston"
 	],
 	"Put your feedback to work": [
 		"Váltsd tettekre a visszajelzéseidet"
-	],
-	"Quality validation failed.": [
-		"A minőségellenőrzés sikertelen."
 	],
 	"Question %1$d of %2$d": [
 		"%1$d. kérdés / %2$d"
@@ -2993,6 +3622,9 @@
 	"Read site title": [
 		"Oldalcím olvasása"
 	],
+	"Receipts": [
+		"Nyugták"
+	],
 	"Recent chats": [
 		"Legutóbbi csevegések"
 	],
@@ -3004,6 +3636,9 @@
 	],
 	"Recent pages": [
 		"Legutóbbi lapok"
+	],
+	"Recommended": [
+		"Ajánlott"
 	],
 	"Reconnect to load your WordPress.com and Pressable sites.": [
 		"Csatlakozz újra a WordPress.com és Pressable oldalaid betöltéséhez."
@@ -3020,9 +3655,6 @@
 	"Reload App": [
 		"Alkalmazás újratöltése"
 	],
-	"Reload availability": [
-		"Elérhetőség újratöltése"
-	],
 	"Remember my choice": [
 		"Választásom megjegyzése"
 	],
@@ -3032,8 +3664,8 @@
 	"Remote environment: %s": [
 		"Távoli környezet: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast": [
-		"Távoli oldal URL-je vagy azonosítója, vagy `<provider>[:<site>]` egy másik szolgáltatónál lévő oldalhoz, például `spacefast` egy statikus másolat Spacefastra történő közzétételéhez"
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"Távoli oldal URL-je vagy azonosítója, illetve `<provider>[:<site>]` egy másik szolgáltatónál lévő oldalhoz, például `spacefast` statikus másolat Spacefaston való közzétételéhez, vagy `ssh:<user@host:/path>` egy SSH-n keresztül elért szerveren lévő WordPress-oldalhoz"
 	],
 	"Remote site preflight check failed.": [
 		"A távoli oldal előzetes ellenőrzése sikertelen."
@@ -3041,6 +3673,9 @@
 	"Remove %d site from WordPress Studio?": [
 		"Eltávolítasz %d oldalt a WordPress Studióból?",
 		"Eltávolítasz %d oldalt a WordPress Studióból?"
+	],
+	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
+		"Eltávolítod a(z) %s oldalt a WordPress Studióból? A közzétett oldal és a helyi WordPress nem változik."
 	],
 	"Remove Blueprint": [
 		"Blueprint eltávolítása"
@@ -3053,6 +3688,9 @@
 	],
 	"Remove queued message": [
 		"Sorban álló üzenet eltávolítása"
+	],
+	"Remove reply": [
+		"Válasz eltávolítása"
 	],
 	"Remove site": [
 		"Oldal eltávolítása",
@@ -3079,17 +3717,53 @@
 	"Rename the focused site or chat": [
 		"A kijelölt oldal vagy csevegés átnevezése"
 	],
+	"Renew": [
+		"Megújítás"
+	],
+	"Renew your plan": [
+		"Csomag megújítása"
+	],
+	"Reopen sign-in page": [
+		"Bejelentkezési oldal újranyitása"
+	],
+	"Replace local site": [
+		"Helyi oldal cseréje"
+	],
+	"Replace preview": [
+		"Előnézet cseréje"
+	],
+	"Replace preview changes?": [
+		"Felülírod az előnézet változtatásait?"
+	],
+	"Replace preview contents?": [
+		"Lecseréled az előnézet tartalmát?"
+	],
+	"Replace selected content": [
+		"Kijelölt tartalom cseréje"
+	],
 	"Replace the contents of a non-empty output directory": [
 		"Nem üres kimeneti könyvtár tartalmának felülírása"
 	],
 	"Replay": [
 		"Visszajátszás"
 	],
+	"Reply": [
+		"Válasz"
+	],
 	"Reply in your own words instead of picking an option.": [
 		"Válaszolj a saját szavaiddal ahelyett, hogy egy lehetőséget választanál."
 	],
 	"Reply to": [
 		"Válaszcím"
+	],
+	"Reply to a message": [
+		"Válasz egy üzenetre"
+	],
+	"Reply to an earlier message": [
+		"Válasz egy korábbi üzenetre"
+	],
+	"Replying to: %s": [
+		"Válasz erre: %s"
 	],
 	"Report": [
 		"Jelentés"
@@ -3109,6 +3783,9 @@
 	"Request failed": [
 		"A kérés sikertelen"
 	],
+	"Requires internet connection.": [
+		"Internetkapcsolatot igényel."
+	],
 	"Reset appearance": [
 		"Megjelenés visszaállítása"
 	],
@@ -3123,6 +3800,9 @@
 	],
 	"Reset tips": [
 		"Tippek visszaállítása"
+	],
+	"Reset to recommended": [
+		"Visszaállítás az ajánlottra"
 	],
 	"Resize panel": [
 		"Panel átméretezése"
@@ -3160,6 +3840,9 @@
 	],
 	"Restrict the pull to specific wp-content files or folders (e.g. plugins/akismet, themes, uploads/index.php); repeatable.": [
 		"A lekérés korlátozása adott wp-content fájlokra vagy mappákra (pl. plugins/akismet, themes, uploads/index.php); többször is megadható."
+	],
+	"Restricted": [
+		"Korlátozott"
 	],
 	"Restricts the site's file access to the site directory.": [
 		"Az oldal fájlhozzáférését az oldal könyvtárára korlátozza."
@@ -3249,11 +3932,17 @@
 	"SEO audit": [
 		"SEO-elemzés"
 	],
+	"SSH key": [
+		"SSH-kulcs"
+	],
 	"Saturation and brightness": [
 		"Telítettség és fényerő"
 	],
 	"Save annotation (Enter)": [
 		"Megjegyzés mentése (Enter)"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"A(z) %s mappájába mentve. Csak ezen az oldalon működik."
 	],
 	"Saved site preview": [
 		"Mentett oldalelőnézet"
@@ -3261,11 +3950,14 @@
 	"Saving settings": [
 		"Beállítások mentése"
 	],
-	"Saving the WordPress.com connection…": [
-		"A WordPress.com kapcsolat mentése…"
+	"Saving the %s connection…": [
+		"A(z) %s-kapcsolat mentése…"
 	],
 	"Saving the instructions failed. Please try again.": [
 		"Nem sikerült menteni az utasításokat. Kérlek, próbáld újra."
+	],
+	"Say when agents should use the skill.": [
+		"Add meg, mikor használják az ügynökök a képességet."
 	],
 	"Scaffold theme": [
 		"Sablonváz létrehozása"
@@ -3279,8 +3971,17 @@
 	"Search commands": [
 		"Parancsok keresése"
 	],
+	"Search models": [
+		"Modellek keresése"
+	],
 	"Search settings": [
 		"Beállítások keresése"
+	],
+	"Search skills": [
+		"Képességek keresése"
+	],
+	"Searching chats…": [
+		"Keresés a csevegésekben…"
 	],
 	"Secondary button": [
 		"Másodlagos gomb"
@@ -3318,23 +4019,23 @@
 	"Select an email to read it.": [
 		"Válassz egy e-mailt az elolvasásához."
 	],
+	"Select at least one file or folder.": [
+		"Válassz ki legalább egy fájlt vagy mappát."
+	],
 	"Select default site directory": [
 		"Alapértelmezett oldalkönyvtár kiválasztása"
+	],
+	"Select something to publish.": [
+		"Válaszd ki, mit szeretnél közzétenni."
+	],
+	"Select the files and folders to publish.": [
+		"Válaszd ki a közzéteendő fájlokat és mappákat."
 	],
 	"Select what to pull from the remote site": [
 		"Válaszd ki, mit szeretnél lekérni a távoli oldalról"
 	],
 	"Selected area": [
 		"Kijelölt terület"
-	],
-	"Selected files and content": [
-		"Kiválasztott fájlok és tartalom"
-	],
-	"Selected files, content, and settings in WordPress Studio will be overwritten. Your website stays unchanged.": [
-		"A WordPress Studióban a kiválasztott fájlok, tartalmak és beállítások felülíródnak. A weboldalad változatlan marad."
-	],
-	"Selected files, content, and settings on your website will be overwritten.": [
-		"A weboldaladon a kiválasztott fájlok, tartalmak és beállítások felülíródnak."
 	],
 	"Send %d annotation": [
 		"%d megjegyzés küldése",
@@ -3349,14 +4050,26 @@
 	"Send or delete some annotations before adding more": [
 		"Újabbak hozzáadása előtt küldj el vagy törölj néhány megjegyzést"
 	],
+	"Set STUDIO_SERVE_SECRET to serve beyond this computer.": [
+		"Állítsd be a STUDIO_SERVE_SECRET változót, hogy más gépekről is elérhető legyen."
+	],
 	"Set WP_ENVIRONMENT_TYPE": [
 		"WP_ENVIRONMENT_TYPE beállítása"
 	],
 	"Set coding standards, preferred tools, and response style for new chats across all sites.": [
 		"Kódolási szabványok, előnyben részesített eszközök és válaszstílus beállítása az összes oldal új csevegéseihez."
 	],
+	"Set how much the model thinks in this chat": [
+		"A modell gondolkodási szintjének beállítása ebben a csevegésben"
+	],
 	"Sets the value returned by wp_get_environment_type().": [
 		"A wp_get_environment_type() által visszaadott értéket állítja be."
+	],
+	"Setting up WordPress…": [
+		"WordPress beállítása…"
+	],
+	"Setting up your workspace…": [
+		"A munkaterületed beállítása…"
 	],
 	"Settings scope": [
 		"Beállítások hatóköre"
@@ -3367,14 +4080,14 @@
 	"Setup could not be saved. Please try again.": [
 		"Nem sikerült menteni a beállítást. Kérlek, próbáld újra."
 	],
-	"Setup did not finish. The local site and WordPress.com connection were kept": [
-		"A beállítás nem fejeződött be. A helyi oldal és a WordPress.com kapcsolat megmaradt"
-	],
-	"Share a preview": [
-		"Előnézet megosztása"
+	"Setup did not finish. The local site and %s connection were kept": [
+		"A beállítás nem fejeződött be. A helyi oldal és a(z) %s-kapcsolat megmaradt"
 	],
 	"Share a preview of your site": [
 		"Oszd meg az oldalad előnézetét"
+	],
+	"Share a preview or publish your site": [
+		"Ossz meg egy előnézetet, vagy tedd közzé az oldaladat"
 	],
 	"Share a temporary copy of your local site with anyone.": [
 		"Oszd meg a helyi oldalad ideiglenes másolatát bárkivel."
@@ -3382,11 +4095,8 @@
 	"Share a temporary copy of your local site with anyone. A preview site expires if it goes about a week without an update.": [
 		"Oszd meg a helyi oldalad ideiglenes másolatát bárkivel. Az előnézeti oldal lejár, ha körülbelül egy hétig nem frissül."
 	],
-	"Share a temporary preview of your site. Update it when you want to share your latest changes.": [
-		"Oszd meg az oldalad ideiglenes előnézetét. Frissítsd, amikor meg szeretnéd osztani a legújabb változtatásaidat."
-	],
-	"Share and publish": [
-		"Megosztás és közzététel"
+	"Share a temporary preview link.": [
+		"Ideiglenes előnézeti link megosztása."
 	],
 	"Share anonymous usage statistics": [
 		"Névtelen használati statisztikák megosztása"
@@ -3442,6 +4152,9 @@
 	"Show expired previews (%d)": [
 		"Lejárt előnézetek megjelenítése (%d)"
 	],
+	"Show in site": [
+		"Megjelenítés az oldalnál"
+	],
 	"Show or hide the panel beside your chat.": [
 		"A csevegés melletti panel megjelenítése vagy elrejtése."
 	],
@@ -3469,8 +4182,14 @@
 	"Sign in at %s": [
 		"Jelentkezz be itt: %s"
 	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"Jelentkezz be a ChatGPT-be a böngésződben, majd térj vissza a Studióba."
+	],
 	"Sign in to WordPress Studio": [
 		"Bejelentkezés a WordPress Studióba"
+	],
+	"Sign in to create a preview link.": [
+		"Előnézeti link létrehozásához jelentkezz be."
 	],
 	"Sign in to do more with WordPress Studio": [
 		"Jelentkezz be, hogy többet hozhass ki a WordPress Studióból"
@@ -3481,8 +4200,20 @@
 	"Sign in with ChatGPT or use an OpenAI API key.": [
 		"Jelentkezz be a ChatGPT-vel, vagy használj OpenAI API-kulcsot."
 	],
+	"Sign in with Grok": [
+		"Bejelentkezés Grokkal"
+	],
+	"Sign in with OpenRouter": [
+		"Bejelentkezés OpenRouterrel"
+	],
 	"Sign in with a GitHub account that has Copilot access.": [
 		"Jelentkezz be egy Copilot-hozzáféréssel rendelkező GitHub-fiókkal."
+	],
+	"Sign in with an eligible Grok account or use an xAI API key.": [
+		"Jelentkezz be egy jogosult Grok-fiókkal, vagy használj xAI API-kulcsot."
+	],
+	"Sign out": [
+		"Kijelentkezés"
 	],
 	"Sign-in details for this site and its previews.": [
 		"Bejelentkezési adatok ehhez az oldalhoz és előnézeteihez."
@@ -3541,11 +4272,17 @@
 	"Site exported": [
 		"Oldal exportálva"
 	],
+	"Site files left on disk": [
+		"A lemezen maradt oldalfájlok"
+	],
 	"Site folder": [
 		"Oldal mappája"
 	],
 	"Site folder is required.": [
 		"Az oldal mappájának megadása kötelező."
+	],
+	"Site imported, but the WordPress server failed to start: %s": [
+		"Az oldal importálva, de a WordPress szervert nem sikerült elindítani: %s"
 	],
 	"Site is busy": [
 		"Az oldal foglalt"
@@ -3568,6 +4305,9 @@
 	"Site sources": [
 		"Oldalforrások"
 	],
+	"Site start cancelled": [
+		"Oldal indítása megszakítva"
+	],
 	"Site status: Running": [
 		"Oldal állapota: fut"
 	],
@@ -3583,17 +4323,32 @@
 	"Sites will start with the panel expanded.": [
 		"Az oldalak kibontott panellel indulnak."
 	],
-	"Skills give AI agents guidance for WordPress development. Changes here apply only to this site.": [
-		"A képességek útmutatást adnak az AI-ügynököknek a WordPress-fejlesztéshez. Az itteni módosítások csak erre az oldalra vonatkoznak."
+	"Skill": [
+		"Képesség"
 	],
-	"Skills give AI agents guidance for WordPress development. Changes here apply to all existing sites and set the defaults for new sites.": [
-		"A képességek útmutatást adnak az AI-ügynököknek a WordPress-fejlesztéshez. Az itteni módosítások az összes meglévő oldalra vonatkoznak, és az új oldalak alapértelmezéseit is meghatározzák."
+	"Skills for all sites": [
+		"Képességek minden oldalhoz"
 	],
-	"Skills installed on this site": [
-		"Az oldalon telepített képességek"
+	"Skills for this site": [
+		"Képességek ehhez az oldalhoz"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"Képességek a ~/.agents/skills mappában, amelyet a többi ügynököd használ. Kapcsolj be egyet a Studióhoz való hozzáadáshoz."
 	],
 	"Skills on this site": [
 		"Képességek ezen az oldalon"
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"A képességek a(z) %s mappájába vannak mentve. Csak ezen az oldalon működnek."
+	],
+	"Skills that work on every site.": [
+		"Minden oldalon működő képességek."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"Minden oldalon működő képességek. Az ügynökök akkor töltenek be egyet, amikor egy kérés megfelel a leírásának, vagy amikor beírod a parancsát."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Itt jelennek meg azok a képességek, amelyeket a többi ügynököd a ~/.agents/skills mappába ment."
 	],
 	"Skipped because the batch could not start.": [
 		"Kihagyva, mert a köteg nem tudott elindulni."
@@ -3603,6 +4358,9 @@
 	],
 	"Snapshots": [
 		"Pillanatképek"
+	],
+	"Some destinations could not be loaded": [
+		"Néhány célhelyet nem sikerült betölteni"
 	],
 	"Something went wrong and this turn was stopped. Please try again.": [
 		"Hiba történt, és ez a lépés leállt. Kérlek, próbáld újra."
@@ -3624,6 +4382,9 @@
 	],
 	"Source website prepared": [
 		"Forrásweboldal előkészítve"
+	],
+	"Spacefast is still applying the visibility change. Check access on Spacefast.": [
+		"A Spacefast még alkalmazza a láthatóság módosítását. Ellenőrizd a hozzáférést a Spacefaston."
 	],
 	"Spacefast sign-in was declined.": [
 		"A Spacefast-bejelentkezést elutasították."
@@ -3685,6 +4446,12 @@
 	"Start signing in with GitHub again.": [
 		"Kezdd újra a bejelentkezést a GitHubbal."
 	],
+	"Start signing in with Grok again.": [
+		"Kezdd újra a bejelentkezést a Grokkal."
+	],
+	"Start signing in with OpenRouter again.": [
+		"Kezdd újra a bejelentkezést az OpenRouterrel."
+	],
 	"Start site when sending a prompt": [
 		"Oldal indítása üzenet küldésekor"
 	],
@@ -3706,6 +4473,9 @@
 	"Start with Blank site": [
 		"Kezdés üres oldallal"
 	],
+	"Start your model server with at least one model, then enter the address it listens on. Studio offers the models it serves.": [
+		"Indítsd el a modellszerveredet legalább egy modellel, majd add meg a címet, amelyen figyel. A Studio felkínálja a szerver által elérhetővé tett modelleket."
+	],
 	"Starting %s": [
 		"%s indítása"
 	],
@@ -3723,9 +4493,6 @@
 	],
 	"Static Site Importer cleanup failed. The imported site and staged request were preserved.": [
 		"A Static Site Importer takarítása sikertelen. Az importált oldal és az előkészített kérés megmaradt."
-	],
-	"Static Site Importer materialized a preview but did not accept it. The site and staged request were preserved: %s": [
-		"A Static Site Importer elkészített egy előnézetet, de nem fogadta el. Az oldal és az előkészített kérés megmaradt: %s"
 	],
 	"Static Site Importer plugin zip URL for --from imports": [
 		"A Static Site Importer bővítmény zip URL-je --from importokhoz"
@@ -3753,6 +4520,9 @@
 	],
 	"Stop %s": [
 		"%s leállítása"
+	],
+	"Stop a site to start another.": [
+		"Egy másik oldal indításához állíts le egyet."
 	],
 	"Stop annotating": [
 		"Megjegyzések befejezése"
@@ -3784,6 +4554,9 @@
 	"Studio CLI uninstalled. Removed:": [
 		"A Studio CLI eltávolítva. Eltávolított elemek:"
 	],
+	"Studio Cloud": [
+		"Studio Cloud"
+	],
 	"Studio Code AI is blocked for this WordPress.com account. If you believe this is a mistake, <supportLink>contact WordPress.com support</supportLink>.": [
 		"A Studio Code AI le van tiltva ennél a WordPress.com fióknál. Ha úgy gondolod, hogy ez tévedés, <supportLink>fordulj a WordPress.com támogatásához</supportLink>."
 	],
@@ -3799,8 +4572,47 @@
 	"Studio Code limits are temporarily unavailable.": [
 		"A Studio Code korlátai átmenetileg nem érhetők el."
 	],
+	"Studio Code sets how much %s thinks.": [
+		"A Studio Code állítja be, mennyit gondolkodjon a(z) %s."
+	],
 	"Studio Code, right beside your site": [
 		"Studio Code, közvetlenül az oldalad mellett"
+	],
+	"Studio already has a skill named “%s”.": [
+		"A Studióban már van „%s” nevű képesség."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"A Studio még nem tud multisite-hálózatba feltölteni vagy onnan lekérni."
+	],
+	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
+		"A Studio nem tudja futtatni az oldalaidat, mert eltávolították az egyik fájlját, gyakran egy vírusirtó. A visszaállításához telepítsd újra a WordPress Studiót. Ha újra előfordul, engedélyezd a WordPress Studiót a vírusirtód beállításaiban."
+	],
+	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
+		"A Studio nem tudja megállapítani, hogy szerkesztette-e valaki ezt: %s. Az előnézet frissítése lecseréli a helyi oldaladra."
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"A Studio ellenőrzi a hosztot, majd elmenti az SSH-konfigurációdba, így a terminálból is működik."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"A Studio nem tudja, hogyan érje el ezt az oldalt. Csatlakoztasd újra."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"A Studiónak már van saját „%s” nevű képessége. Használj másik nevet."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"A Studio elvesztette a(z) %s frissítésének követését, de a frissítés még futhat. Ellenőrizd az élő oldalt, mielőtt újra feltöltenél."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"A Studiónak szüksége van az OpenSSH kliensre. Add hozzá a Gépház → Rendszer → Választható funkciók menüben, majd próbáld újra."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"A Studiónak szüksége van az ssh parancsra. Telepíts egy OpenSSH klienst, majd próbáld újra."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"A Studio archívumként tölt fel egy oldalt SSH-n keresztül."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"A Studio PHP-val futtatja a WP-CLI-t a szerveren, de a(z) %2$s szerveren nincs %1$s parancs. Telepítsd ott a PHP-t, vagy az oldal csatlakoztatásakor add meg az azt futtató parancsot."
 	],
 	"Studio was updated, and the site \"%s\" could not be started again.": [
 		"A Studio frissült, és a(z) „%s” oldalt nem sikerült újraindítani."
@@ -3850,6 +4662,9 @@
 	"Taxonomist": [
 		"Taxonómus"
 	],
+	"Teach agents a task to do the same way each time.": [
+		"Taníts meg az ügynököknek egy feladatot, amelyet minden alkalommal ugyanúgy végeznek el."
+	],
 	"Team": [
 		"Csapat"
 	],
@@ -3880,8 +4695,17 @@
 	"The GitHub sign-in expired. Try again.": [
 		"A GitHub-bejelentkezés lejárt. Próbáld újra."
 	],
+	"The Grok sign-in expired. Try again.": [
+		"A Grok-bejelentkezés lejárt. Próbáld újra."
+	],
 	"The PHP version used to run WordPress on this site.": [
 		"Az oldalon a WordPress futtatásához használt PHP-verzió."
+	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"A(z) %1$s SSH-hosztkulcsa megváltozott. Ha a szervert újratelepítették, távolítsd el a régi kulcsot az `ssh-keygen -R '%1$s'` paranccsal, majd csatlakoztasd újra az oldalt."
+	],
+	"The SSH user and server.": [
+		"Az SSH-felhasználó és a szerver."
 	],
 	"The Spacefast sign-in expired. Try again.": [
 		"A Spacefast-bejelentkezés lejárt. Próbáld újra."
@@ -3904,8 +4728,14 @@
 	"The capture was kept for review: %s": [
 		"A rögzítés megmaradt áttekintésre: %s"
 	],
+	"The command on the server failed.": [
+		"A szerveren futtatott parancs sikertelen volt."
+	],
 	"The configuration couldn't be changed to speed up site creation.\n\nTo initiate this process again, please go to \"Help > How can I make WordPress Studio faster?\" in the application menu.": [
 		"Nem sikerült módosítani a konfigurációt az oldalak gyorsabb létrehozásához.\n\nA folyamat újraindításához válaszd az alkalmazásmenüben a „Segítség > Hogyan tehetem gyorsabbá a WordPress Studio-t?” lehetőséget."
+	],
+	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
+		"A(z) %s modell kontextusa túl kicsi a Studio Code-hoz. Növeld a kontextushosszt a szervered beállításaiban."
 	],
 	"The database failed to import on the live site. Review your database and try again.": [
 		"Az adatbázis importálása nem sikerült az élő oldalon. Ellenőrizd az adatbázist, és próbáld újra."
@@ -3919,6 +4749,9 @@
 	"The default terminal for your sites.": [
 		"Az oldalaidhoz használt alapértelmezett terminál."
 	],
+	"The description is too long.": [
+		"A leírás túl hosszú."
+	],
 	"The email address used to log in to WordPress Admin.": [
 		"A WordPress adminfelületére való bejelentkezéshez használt e-mail-cím."
 	],
@@ -3931,8 +4764,14 @@
 	"The folder where WordPress Studio creates new sites.": [
 		"A mappa, ahol a WordPress Studio az új oldalakat létrehozza."
 	],
+	"The folder with wp-config.php on the server.": [
+		"A wp-config.php fájlt tartalmazó mappa a szerveren."
+	],
 	"The footer now lists the hours for every day.": [
 		"A lábléc most már minden nap nyitvatartását felsorolja."
+	],
+	"The full WordPress, with a domain.": [
+		"A teljes WordPress, saját domainnel."
 	],
 	"The import failed, and WordPress Studio could not remove “%s”. Remove the incomplete site before trying this location again.": [
 		"Az importálás sikertelen volt, és a WordPress Studio nem tudta eltávolítani ezt: „%s”. Mielőtt újra megpróbálod ezt a helyet, távolítsd el a hiányos oldalt."
@@ -3943,17 +4782,38 @@
 	"The importer did not return a receipt.": [
 		"Az importáló nem adott vissza nyugtát."
 	],
+	"The instructions are too long.": [
+		"Az utasítások túl hosszúak."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"Az élő oldal szinkronizál a staging oldalával. Várd meg, amíg befejeződik, majd próbáld újra."
+	],
 	"The live site must be a qualifying connected site of this local site.": [
 		"Az élő oldalnak a helyi oldalhoz csatlakoztatott, megfelelő oldalnak kell lennie."
 	],
 	"The live site timed out while importing, likely because the site is too large. Try reducing its content or files.": [
 		"Az élő oldalon időtúllépés történt az importálás közben, valószínűleg azért, mert az oldal túl nagy. Próbáld csökkenteni a tartalmát vagy a fájljait."
 	],
+	"The local server at %s isn’t answering. Start it, then send your message again.": [
+		"A helyi szerver nem válaszol ezen a címen: %s. Indítsd el, majd küldd el újra az üzenetedet."
+	],
+	"The local server has no chat model yet. Add one to your server, then connect again.": [
+		"A helyi szerveren még nincs csevegőmodell. Adj hozzá egyet a szerveredhez, majd csatlakozz újra."
+	],
+	"The local server refused the API key. Check the key, and connect again.": [
+		"A helyi szerver elutasította az API-kulcsot. Ellenőrizd a kulcsot, és csatlakozz újra."
+	],
 	"The local site has no database yet (it is created the first time the site starts), so the database cannot be excluded from this pull. Include the database, or start the site once and pull again.": [
 		"A helyi oldalnak még nincs adatbázisa (az oldal első indításakor jön létre), ezért az adatbázis nem hagyható ki ebből a lekérésből. Vedd fel az adatbázist, vagy indítsd el egyszer az oldalt, és kérd le újra."
 	],
 	"The maximum number of running sites has been reached. Stop some running sites before starting new ones.": [
 		"Elérted a futó oldalak maximális számát. Újak indítása előtt állíts le néhány futó oldalt."
+	],
+	"The name is too long.": [
+		"A név túl hosszú."
+	],
+	"The name, the description and the instructions.": [
+		"A név, a leírás és az utasítások."
 	],
 	"The output directory %s is not empty.": [
 		"A(z) %s kimeneti könyvtár nem üres."
@@ -3979,14 +4839,20 @@
 	"The remote site responded with HTML instead of the expected export API.": [
 		"A távoli oldal a várt export API helyett HTML-lel válaszolt."
 	],
+	"The requested site is unavailable.": [
+		"A kért oldal nem érhető el."
+	],
 	"The same site was specified more than once.": [
 		"Ugyanaz az oldal többször is meg lett adva."
 	],
-	"The site archive exceeds the %d GB size limit.": [
-		"Az oldal archívuma meghaladja a(z) %d GB-os méretkorlátot."
+	"The site files could not be moved to trash. Delete them yourself: %s": [
+		"Az oldal fájljait nem sikerült a kukába helyezni. Töröld őket kézzel: %s"
 	],
 	"The site is running and can be inspected.": [
 		"Az oldal fut, és megvizsgálható."
+	],
+	"The site requested for this pull is unavailable.": [
+		"A lekéréshez kért oldal nem érhető el."
 	],
 	"The specified directory is not added to Studio. Use `studio create` to add it.": [
 		"A megadott könyvtár nincs hozzáadva a Studióhoz. A hozzáadáshoz használd a `studio create` parancsot."
@@ -3994,11 +4860,20 @@
 	"The sync will keep running after you quit WordPress Studio.": [
 		"A szinkronizálás a WordPress Studio bezárása után is folytatódik."
 	],
+	"The transfer could not be completed. Please try again.": [
+		"Az átvitelt nem sikerült befejezni. Próbáld újra."
+	],
 	"The username used to log in to WordPress Admin.": [
 		"A WordPress adminfelületére való bejelentkezéshez használt felhasználónév."
 	],
+	"The visibility change could not be applied. Check access on Spacefast.": [
+		"A láthatóság módosítását nem sikerült alkalmazni. Ellenőrizd a hozzáférést a Spacefaston."
+	],
 	"Theme file edits won’t show. Your changes to %s’s files are left out: this preview uses WordPress.com’s original copy of the theme. Make them in the Site Editor or a child theme to see them in previews.": [
 		"A sablonfájlok módosításai nem jelennek meg. A(z) %s fájljain végzett változtatásaid kimaradnak: ez az előnézet a sablon eredeti WordPress.com-os példányát használja. Ahhoz, hogy az előnézetekben is lásd őket, a Webhelyszerkesztőben vagy egy gyermeksablonban végezd el a módosításokat."
+	],
+	"Themes": [
+		"Sablonok"
 	],
 	"Themes…": [
 		"Sablonok…"
@@ -4006,8 +4881,26 @@
 	"Then add this configuration to your app.": [
 		"Ezután add hozzá ezt a konfigurációt az alkalmazásodhoz."
 	],
+	"There’s no SSH key at %s.": [
+		"Nincs SSH-kulcs ezen az útvonalon: %s."
+	],
 	"These sites cannot currently be connected to WordPress Studio.": [
 		"Ezek az oldalak jelenleg nem csatlakoztathatók a WordPress Studióhoz."
+	],
+	"Thinking: %s": [
+		"Gondolkodás: %s"
+	],
+	"Thinks before answering": [
+		"Válasz előtt gondolkodik"
+	],
+	"Thinks briefly": [
+		"Röviden gondolkodik"
+	],
+	"Thinks longest, slowest": [
+		"A leghosszabban gondolkodik, a leglassabb"
+	],
+	"This API key is blocked or disabled. Check it in the xAI Console.": [
+		"Ez az API-kulcs le van tiltva vagy ki van kapcsolva. Ellenőrizd az xAI Console-ban."
 	],
 	"This Blueprint JSON file could not be read. Check that it contains valid JSON and try again.": [
 		"Ez a Blueprint JSON fájl nem olvasható. Ellenőrizd, hogy érvényes JSON-t tartalmaz-e, és próbáld újra."
@@ -4020,6 +4913,9 @@
 	],
 	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
 		"Ehhez a GitHub-fiókhoz nem tartozik Copilot-csomag. Válassz csomagot itt: github.com/features/copilot."
+	],
+	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
+		"Ennek a Grok-fióknak elfogyott a kreditje. Adj hozzá krediteket, vagy fizess elő a SuperGrokra a grok.com oldalon."
 	],
 	"This Studio CLI is bundled with the Studio desktop app. Uninstall the app to remove it.": [
 		"Ez a Studio CLI a Studio asztali alkalmazással együtt érkezik. Az eltávolításához távolítsd el az alkalmazást."
@@ -4048,6 +4944,12 @@
 	"This chat could not load.": [
 		"Ezt a csevegést nem sikerült betölteni."
 	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Ez a számítógép még nem ismeri a(z) %s SSH-hosztkulcsát. Csatlakoztasd újra az oldalt."
+	],
+	"This destination cannot create a site from this panel yet.": [
+		"Ez a célhely még nem tud oldalt létrehozni ebből a panelből."
+	],
 	"This email is gone.": [
 		"Ez az e-mail már nem létezik."
 	],
@@ -4069,11 +4971,32 @@
 	"This is an Anthropic key. Add it to Anthropic instead.": [
 		"Ez egy Anthropic-kulcs. Inkább az Anthropichoz add hozzá."
 	],
+	"This needs about %1$s GB of storage and your plan has %2$s GB left. Delete sites you no longer need, then try again.": [
+		"Ehhez körülbelül %1$s GB tárhely kell, a csomagodban pedig %2$s GB maradt. Töröld a már nem szükséges oldalakat, majd próbáld újra."
+	],
+	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
+		"Ez az előnézeti oldal nem tehető élővé: már megvásárolták, lejárt vagy törölték, vagy egy élő oldal változtatásait mutatja."
+	],
+	"This provider doesn’t make previews.": [
+		"Ez a szolgáltató nem készít előnézeteket."
+	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"Ez eltávolítja a képesség mappáját és az összes fájlját. Ez nem vonható vissza."
+	],
+	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
+		"Ez a helyi oldalad kijelölt részeit lecseréli arra, ami itt található: %s. Az ezekben a részekben végzett helyi változtatások elvesznek."
+	],
+	"This replaces your local site with the preview. Any local changes will be lost.": [
+		"Ez lecseréli a helyi oldaladat az előnézetre. Minden helyi változtatás elvész."
+	],
 	"This selection exceeds the %s GB publishing limit. Choose fewer files to continue.": [
 		"Ez a kijelölés meghaladja a(z) %s GB-os közzétételi korlátot. A folytatáshoz válassz kevesebb fájlt."
 	],
 	"This setting is not available on this device": [
 		"Ez a beállítás nem érhető el ezen az eszközön"
+	],
+	"This sign-in is no longer active.": [
+		"Ez a bejelentkezés már nem aktív."
 	],
 	"This site and its preview both changed": [
 		"Az oldal és az előnézete is megváltozott"
@@ -4117,11 +5040,11 @@
 	"This website has been deleted. Choose another website.": [
 		"Ezt az oldalt törölték. Válassz másik oldalt."
 	],
-	"This website is no longer available to this account. Choose another website.": [
-		"Ez a weboldal már nem érhető el ehhez a fiókhoz. Válassz másik weboldalt."
+	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
+		"Ehhez a weboldalhoz olyan tárhelycsomag szükséges, amely támogatja a WordPress Studióba való lekérést."
 	],
-	"This website needs a hosting plan that supports publishing from WordPress Studio.": [
-		"Ehhez az oldalhoz olyan tárhelycsomag kell, amely támogatja a WordPress Studióból történő közzétételt."
+	"This xAI account has no credits left. Add credits in the xAI Console.": [
+		"Ennek az xAI-fióknak elfogyott a kreditje. Adj hozzá krediteket az xAI Console-ban."
 	],
 	"Tips reset.": [
 		"Tippek visszaállítva."
@@ -4153,11 +5076,14 @@
 	"Track your preview site usage.": [
 		"Kövesd nyomon az előnézeti oldalaid használatát."
 	],
-	"Transfer cancelled. You can try again.": [
-		"Az átvitel megszakítva. Újra megpróbálhatod."
-	],
 	"Treat yourself to some WordPress swag": [
 		"Lepd meg magad néhány WordPress-ajándéktárggyal"
+	],
+	"Try again to see where this WordPress is already connected.": [
+		"Próbáld újra, hogy lásd, hová csatlakozik már ez a WordPress."
+	],
+	"Try another search.": [
+		"Próbálkozz másik kereséssel."
 	],
 	"Try downloading the update again.": [
 		"Próbáld újra letölteni a frissítést."
@@ -4168,23 +5094,11 @@
 	"Try nightly builds?": [
 		"Kipróbálod a nightly buildeket?"
 	],
-	"Try publishing again": [
-		"Közzététel újrapróbálása"
-	],
-	"Try pulling again": [
-		"Lekérés újrapróbálása"
-	],
 	"Try starting the chat again, or open your site.": [
 		"Próbáld újra elindítani a csevegést, vagy nyisd meg az oldaladat."
 	],
 	"Turn off “%s”": [
 		"„%s” kikapcsolása"
-	],
-	"Turn on WordPress skills for existing and new sites. Manage individual skills below.": [
-		"WordPress képességek bekapcsolása a meglévő és új oldalakhoz. Az egyes képességeket lent kezelheted."
-	],
-	"Turn on WordPress skills for this site. Manage individual skills below. Turning skills off keeps their files and edits.": [
-		"WordPress képességek bekapcsolása ehhez az oldalhoz. Az egyes képességeket lent kezelheted. A képességek kikapcsolásakor a fájljaik és módosításaik megmaradnak."
 	],
 	"Turn on agent instructions for this site. Manage individual files below. Turning instructions off keeps their files and edits.": [
 		"Ügynök-utasítások bekapcsolása ehhez az oldalhoz. Az egyes fájlokat lent kezelheted. Az utasítások kikapcsolásakor a fájljaik és módosításaik megmaradnak."
@@ -4192,20 +5106,20 @@
 	"Turn on “%s”": [
 		"„%s” bekapcsolása"
 	],
+	"Twice the CPU for faster builds": [
+		"Kétszeres CPU a gyorsabb építésért"
+	],
 	"Type scale": [
 		"Betűméret-skála"
 	],
-	"URL or WordPress.com ID of the remote site to pull from": [
-		"A lekérendő távoli oldal URL-je vagy WordPress.com azonosítója"
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"A távoli oldal URL-je vagy WordPress.com-azonosítója, ahonnan lekérni szeretnél, vagy `ssh:<address>` egy SSH-n keresztül elért szerveren lévő oldalhoz"
 	],
 	"URL the static site will be hosted at. Links are root-relative when omitted.": [
 		"Az URL, ahol a statikus oldal elérhető lesz. Ha nincs megadva, a linkek a gyökérhez viszonyítottak."
 	],
 	"Unable to access the selected backup. Please try again.": [
 		"Nem sikerült hozzáférni a kiválasztott biztonsági mentéshez. Kérlek, próbáld újra."
-	],
-	"Unable to check preview availability.": [
-		"Nem sikerült ellenőrizni az előnézetek elérhetőségét."
 	],
 	"Unable to delete the site. Please try again.": [
 		"Nem sikerült törölni az oldalt. Kérlek, próbáld újra."
@@ -4240,6 +5154,9 @@
 	"Unknown deletion error.": [
 		"Ismeretlen törlési hiba."
 	],
+	"Unknown level %1$s. Choose one of: %2$s.": [
+		"Ismeretlen szint: %1$s. Válassz ezek közül: %2$s."
+	],
 	"Unknown provider %1$s. Choose one of: %2$s.": [
 		"Ismeretlen szolgáltató: %1$s. Válassz ezek közül: %2$s."
 	],
@@ -4248,6 +5165,9 @@
 	],
 	"Unknown version": [
 		"Ismeretlen verzió"
+	],
+	"Unlimited sites, 5 running at once": [
+		"Korlátlan számú oldal, egyszerre 5 futhat"
 	],
 	"Unpin": [
 		"Rögzítés feloldása"
@@ -4258,11 +5178,26 @@
 	"Unsupported backup file": [
 		"Nem támogatott biztonsági mentési fájl"
 	],
+	"Unsupported visibility setting.": [
+		"Nem támogatott láthatósági beállítás."
+	],
+	"Up to 10 sites, 2 running at once": [
+		"Legfeljebb 10 oldal, egyszerre 2 futhat"
+	],
+	"Update WordPress Studio": [
+		"WordPress Studio frissítése"
+	],
+	"Update WordPress Studio.": [
+		"Frissítsd a WordPress Studiót."
+	],
 	"Update all plugins": [
 		"Összes bővítmény frissítése"
 	],
 	"Update available: %1$s → %2$s": [
 		"Frissítés érhető el: %1$s → %2$s"
+	],
+	"Update local site from %s?": [
+		"Frissíted a helyi oldalt innen: %s?"
 	],
 	"Update plugin": [
 		"Bővítmény frissítése"
@@ -4276,11 +5211,17 @@
 	"Update site title": [
 		"Oldalcím frissítése"
 	],
+	"Update the Studio CLI with `%s`.": [
+		"Frissítsd a Studio CLI-t ezzel: `%s`."
+	],
 	"Update user": [
 		"Felhasználó frissítése"
 	],
 	"Updated %s": [
 		"Frissítve: %s"
+	],
+	"Updating %s will replace any edits made on the preview with your local copy.": [
+		"A(z) %s frissítése az előnézeten végzett összes szerkesztést lecseréli a helyi példányodra."
 	],
 	"Updating WordPress version…": [
 		"WordPress verzió frissítése…"
@@ -4294,6 +5235,9 @@
 	"Updating preview…": [
 		"Előnézet frissítése…"
 	],
+	"Updating your workspace…": [
+		"A munkaterületed frissítése…"
+	],
 	"Upgrade this site to a supported plan before connecting it.": [
 		"Csatlakoztatás előtt válts támogatott csomagra ennél az oldalnál."
 	],
@@ -4302,6 +5246,9 @@
 	],
 	"Uploading files…": [
 		"Fájlok feltöltése…"
+	],
+	"Uploads": [
+		"Feltöltések"
 	],
 	"Usage is billed through your Anthropic account.": [
 		"A használatot az Anthropic-fiókodon keresztül számolják el."
@@ -4314,6 +5261,12 @@
 	],
 	"Usage is billed through your OpenAI account.": [
 		"A használatot az OpenAI-fiókodon keresztül számolják el."
+	],
+	"Usage is billed through your xAI account.": [
+		"A használat számlázása az xAI-fiókodon keresztül történik."
+	],
+	"Usage is paid with your OpenRouter credits.": [
+		"A használatot az OpenRouter-kreditjeidből fizeted."
 	],
 	"Use /connect %1$s to connect %2$s again.": [
 		"A(z) %2$s újbóli csatlakoztatásához használd a /connect %1$s parancsot."
@@ -4357,8 +5310,17 @@
 	"Use dark mode": [
 		"Sötét mód használata"
 	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Használj betűket, számokat, pontokat, kötőjeleket és aláhúzásokat."
+	],
 	"Use light mode": [
 		"Világos mód használata"
+	],
+	"Use models from many labs with your OpenRouter credits.": [
+		"Számos AI-labor modelljei az OpenRouter-kreditjeiddel."
+	],
+	"Use the models a server you run serves, such as on this computer.": [
+		"Egy általad futtatott szerver modelljeit használja, például ezen a számítógépen."
 	],
 	"Use the studio command in any terminal to manage sites and run WP-CLI.": [
 		"Használd a studio parancsot bármelyik terminálban az oldalak kezeléséhez és a WP-CLI futtatásához."
@@ -4378,17 +5340,26 @@
 	"Using Copilot plan": [
 		"A Copilot-csomagodat használja"
 	],
+	"Using Grok plan": [
+		"A Grok-csomagodat használja"
+	],
 	"Using your only connected WordPress.com site:": [
 		"Az egyetlen csatlakoztatott WordPress.com oldalad használata:"
 	],
 	"Validate blocks": [
 		"Blokkok ellenőrzése"
 	],
+	"Versatile": [
+		"Sokoldalú"
+	],
 	"View %s larger": [
 		"%s megtekintése nagyobb méretben"
 	],
 	"View Blueprint": [
 		"Blueprint megtekintése"
+	],
+	"View backups": [
+		"Biztonsági mentések megtekintése"
 	],
 	"View notification: %s": [
 		"Értesítés megtekintése: %s"
@@ -4402,14 +5373,23 @@
 	"View usage": [
 		"Használat megtekintése"
 	],
-	"Visit preview": [
-		"Előnézet megtekintése"
+	"View versions": [
+		"Verziók megtekintése"
+	],
+	"Visibility could not be confirmed. Check access on Spacefast.": [
+		"Nem sikerült megerősíteni a láthatóságot. Ellenőrizd a hozzáférést a Spacefaston."
+	],
+	"Visibility settings are only available for WordPress.com sites.": [
+		"A láthatósági beállítások csak WordPress.com-oldalaknál érhetők el."
 	],
 	"Visit previews": [
 		"Előnézetek megtekintése"
 	],
 	"Visit wapuu.studio": [
 		"A wapuu.studio meglátogatása"
+	],
+	"Visitors see a coming soon page": [
+		"A látogatók egy „Hamarosan” oldalt látnak"
 	],
 	"Visual Annotations": [
 		"Vizuális megjegyzések"
@@ -4432,11 +5412,11 @@
 	"Wait for the current site operation to finish before changing settings.": [
 		"A beállítások módosítása előtt várd meg, amíg az oldal aktuális művelete befejeződik."
 	],
-	"Wait for the current site operation to finish before creating or updating a preview.": [
-		"Előnézet létrehozása vagy frissítése előtt várd meg, amíg az oldal aktuális művelete befejeződik."
-	],
 	"Waiting for %s": [
 		"Várakozás: %s"
+	],
+	"Waiting for another update to the live site to finish…": [
+		"Várakozás az élő oldal egy másik frissítésének befejezésére…"
 	],
 	"Waiting for approval…": [
 		"Várakozás jóváhagyásra…"
@@ -4456,9 +5436,6 @@
 	"We couldn't load your sites": [
 		"Nem sikerült betölteni az oldalaidat"
 	],
-	"Website actions": [
-		"Weboldal műveletei"
-	],
 	"Welcome to WordPress Studio 2.0": [
 		"Üdvözöl a WordPress Studio 2.0"
 	],
@@ -4468,8 +5445,8 @@
 	"What to publish": [
 		"Mit szeretnél közzétenni"
 	],
-	"What to pull": [
-		"Mit szeretnél lekérni"
+	"What to replace": [
+		"Mit cseréljen le"
 	],
 	"What would you like to open?": [
 		"Mit szeretnél megnyitni?"
@@ -4480,14 +5457,26 @@
 	"When WordPress Studio quits": [
 		"A WordPress Studio bezárásakor"
 	],
-	"Where do you want to publish?": [
-		"Hol szeretnéd közzétenni?"
+	"When should agents use it?": [
+		"Mikor használják az ügynökök?"
+	],
+	"Where skills are kept": [
+		"A képességek tárolási helye"
+	],
+	"Where the site is hosted": [
+		"Ahol az oldal tárolva van"
 	],
 	"Where this site’s files are stored.": [
 		"Az oldal fájljainak tárolási helye."
 	],
+	"Where your server listens, as it prints it when it starts.": [
+		"A cím, amelyen a szervered figyel, ahogy induláskor kiírja."
+	],
 	"Which files PHP can access: the site directory only, or all files": [
 		"Mely fájlokhoz férhet hozzá a PHP: csak az oldal könyvtárához vagy az összes fájlhoz"
+	],
+	"Who can view": [
+		"Ki láthatja"
 	],
 	"WordPress Studio %s is available": [
 		"Elérhető a WordPress Studio %s"
@@ -4525,11 +5514,17 @@
 	"WordPress Studio could not open the site.": [
 		"A WordPress Studio nem tudta megnyitni az oldalt."
 	],
+	"WordPress Studio could not read its settings in %s. Restart WordPress Studio to try again. If this keeps happening, contact support with the details below.": [
+		"A WordPress Studio nem tudta beolvasni a beállításait innen: %s. Indítsd újra a WordPress Studiót, és próbáld újra. Ha ez továbbra is előfordul, fordulj az ügyfélszolgálathoz az alábbi részletekkel."
+	],
 	"WordPress Studio instructions": [
 		"WordPress Studio utasítások"
 	],
 	"WordPress Studio is finishing an update": [
 		"A WordPress Studio egy frissítést fejez be"
+	],
+	"WordPress Studio is missing some of its files": [
+		"A WordPress Studio néhány fájlja hiányzik"
 	],
 	"WordPress Studio is running at:": [
 		"A WordPress Studio itt fut:"
@@ -4539,6 +5534,9 @@
 	],
 	"WordPress Studio is running from: %s": [
 		"A WordPress Studio innen fut: %s"
+	],
+	"WordPress Studio is serving at:": [
+		"A WordPress Studio itt érhető el:"
 	],
 	"WordPress Studio is unable to open PHPStorm. Please ensure it is functioning correctly.": [
 		"A WordPress Studio nem tudja megnyitni a PHPStormot. Ellenőrizd, hogy megfelelően működik-e."
@@ -4573,8 +5571,8 @@
 	"WordPress Studio will use this WordPress site in place. No files will be moved.": [
 		"A WordPress Studio a helyén használja ezt a WordPress oldalt. Egyetlen fájl sem lesz áthelyezve."
 	],
-	"WordPress admin": [
-		"WordPress adminfelület"
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"A WordPress Studio WP-CLI-példánya hiányzik. Telepítsd újra a WordPress Studiót."
 	],
 	"WordPress credentials": [
 		"WordPress belépési adatok"
@@ -4587,6 +5585,9 @@
 	],
 	"WordPress files downloaded": [
 		"WordPress fájlok letöltve"
+	],
+	"WordPress folder": [
+		"WordPress mappa"
 	],
 	"WordPress installs updates on its own schedule.": [
 		"A WordPress a saját ütemezése szerint telepíti a frissítéseket."
@@ -4603,6 +5604,9 @@
 	"WordPress server restarted": [
 		"WordPress szerver újraindítva"
 	],
+	"WordPress set up": [
+		"WordPress beállítva"
+	],
 	"WordPress site": [
 		"WordPress oldal"
 	],
@@ -4610,7 +5614,7 @@
 		"A(z) „%1$s” WordPress verzió nem érhető el. Elérhető verziók: %2$s"
 	],
 	"WordPress version. Use \"%1$s\" to let the site auto-update, or pin a version (e.g., \"6.4\", \"6.4.1\"). Replaces the legacy \"%2$s\" option, which still works.": [
-		"WordPress verzió. Használd a „%1$s” értéket az oldal automatikus frissítéséhez, vagy rögzíts egy verziót (pl. „6.4”, „6.4.1”). A régi „%2$s” opciót váltja, amely továbbra is működik."
+		"WordPress verzió. Használd az „%1$s” értéket az oldal automatikus frissítéséhez, vagy rögzíts egy verziót (pl. „6.4”, „6.4.1”). A régi „%2$s” opciót váltja, amely továbbra is működik."
 	],
 	"WordPress version: %1$s → %2$s": [
 		"WordPress verzió: %1$s → %2$s"
@@ -4626,6 +5630,9 @@
 	],
 	"WordPress.com does not support multisite. Publishing this network may cause problems.": [
 		"A WordPress.com nem támogatja a multisite-ot. Ennek a hálózatnak a közzététele problémákat okozhat."
+	],
+	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
+		"A WordPress.com még nem erősítette meg a láthatóság módosítását. Próbáld újra."
 	],
 	"WordPress.com hosting": [
 		"WordPress.com tárhely"
@@ -4651,6 +5658,9 @@
 	"Working for %s": [
 		"Dolgozik: %s"
 	],
+	"Works on every site.": [
+		"Minden oldalon működik."
+	],
 	"Workspace navigation": [
 		"Munkaterület navigáció"
 	],
@@ -4666,14 +5676,26 @@
 	"Write an About page": [
 		"Írj egy Rólunk oldalt"
 	],
+	"Write the instructions the agent must follow.": [
+		"Írd meg az ügynök által követendő utasításokat."
+	],
+	"Write the steps the agent must follow.": [
+		"Írd le az ügynök által követendő lépéseket."
+	],
 	"Xdebug enabled": [
 		"Xdebug engedélyezve"
 	],
 	"Xdebug is enabled on another site: %s": [
 		"Az Xdebug egy másik oldalon van engedélyezve: %s"
 	],
+	"Yearly, save 20%": [
+		"Éves, 20% megtakarítás"
+	],
 	"Yes, new chat": [
 		"Igen, új csevegés"
+	],
+	"You": [
+		"Te"
 	],
 	"You are offline. Reconnect to send a message.": [
 		"Nincs internetkapcsolat. Üzenet küldéséhez csatlakozz újra."
@@ -4711,6 +5733,9 @@
 	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
 		"Elérted a Copilot-csomagod használati korlátját. A használatot itt kezelheted: github.com/settings/copilot."
 	],
+	"You reached your Grok plan’s usage limit. Check your usage on grok.com.": [
+		"Elérted a Grok-csomagod használati korlátját. A használatodat a grok.com oldalon ellenőrizheted."
+	],
 	"You stopped": [
 		"Leállítottad"
 	],
@@ -4726,9 +5751,6 @@
 	"You're on the latest version (%s)": [
 		"A legújabb verziót használod (%s)"
 	],
-	"You've used all %d preview sites available on your account.": [
-		"Felhasználtad a fiókodhoz elérhető mind a(z) %d előnézeti oldalt."
-	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"A ChatGPT-csomagod nem használható a WordPress Studióban."
 	],
@@ -4738,8 +5760,29 @@
 	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
 		"A Copilot-csomagod nem tartalmazza ezt a modellt. Válassz másikat, vagy kapcsold be itt: github.com/settings/copilot."
 	],
+	"Your Grok or X plan can’t be used in WordPress Studio.": [
+		"A Grok- vagy X-csomagod nem használható a WordPress Studióban."
+	],
+	"Your Grok sign-in no longer works. Connect xAI again in Settings.": [
+		"A Grok-bejelentkezésed már nem működik. Csatlakoztasd újra az xAI-t a Beállításokban."
+	],
+	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
+		"Elfogytak az OpenRouter-kreditjeid, vagy ez a kulcs elérte a kreditkorlátját. Adj hozzá krediteket az openrouter.ai oldalon."
+	],
+	"Your SSH config already has a host named %s.": [
+		"Az SSH-konfigurációdban már van %s nevű hoszt."
+	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"A Spacefast-bejelentkezésed már nem működik. Csatlakoztasd újra a Spacefastot."
+	],
+	"Your Studio, in the cloud.": [
+		"A Studiód a felhőben."
+	],
+	"Your WordPress exceeds the %s GB publishing limit.": [
+		"A WordPressed meghaladja a(z) %s GB-os közzétételi korlátot."
+	],
+	"Your WordPress is public": [
+		"A WordPressed nyilvános"
 	],
 	"Your account doesn't have permission to manage this site.": [
 		"A fiókodnak nincs jogosultsága az oldal kezeléséhez."
@@ -4750,8 +5793,8 @@
 	"Your first %s AI credits are on us.": [
 		"Az első %s AI-kreditet mi álljuk."
 	],
-	"Your local site is saved. Retry to finish bringing in its content.": [
-		"A helyi oldalad mentve van. A tartalom behozatalának befejezéséhez próbáld újra."
+	"Your local server refused the request: %s.": [
+		"A helyi szervered elutasította a kérést: %s."
 	],
 	"Your new website isn’t available yet. Refresh the website list to try again.": [
 		"Az új weboldalad még nem érhető el. Az újrapróbálkozáshoz frissítsd a weboldalak listáját."
@@ -4759,11 +5802,27 @@
 	"Your next idea is ready when you are. Top up to bring it to life.": [
 		"A következő ötleted készen áll, amikor te is. Vásárolj krediteket, és keltsd életre."
 	],
+	"Your plan allows %d site. Delete a site to create a new one.": [
+		"A csomagod %d oldalt engedélyez. Új oldal létrehozásához törölj egyet.",
+		"A csomagod %d oldalt engedélyez. Új oldal létrehozásához törölj egyet."
+	],
+	"Your plan has ended.": [
+		"A csomagod lejárt."
+	],
 	"Your preference could not be saved. Please try again.": [
 		"Nem sikerült menteni a beállításodat. Kérlek, próbáld újra."
 	],
 	"Your preview moved to WordPress.com, so its link changed. New link: %s": [
 		"Az előnézeted átkerült a WordPress.com-ra, ezért megváltozott a linkje. Új link: %s"
+	],
+	"Your selected files are unavailable. Retry the backup check or choose another option to continue.": [
+		"A kijelölt fájlok nem érhetők el. A folytatáshoz ismételd meg a biztonsági mentés ellenőrzését, vagy válassz másik lehetőséget."
+	],
+	"Your server’s setting": [
+		"A szervered beállítása"
+	],
+	"Your settings were saved by a newer version of the Studio CLI. Update WordPress Studio to keep using them.": [
+		"A beállításaidat a Studio CLI egy újabb verziója mentette. Frissítsd a WordPress Studiót, hogy továbbra is használhasd őket."
 	],
 	"Your site can stay available in the background after WordPress Studio quits.": [
 		"Az oldalad a WordPress Studio bezárása után is elérhető maradhat a háttérben.",
@@ -4771,6 +5830,9 @@
 	],
 	"Your site has changed since the preview “%s” was last updated. Publishing will send your current local site, including changes not shown in that preview.": [
 		"Az oldalad megváltozott a(z) „%s” előnézet legutóbbi frissítése óta. A közzététel a jelenlegi helyi oldaladat küldi el, beleértve azokat a változtatásokat is, amelyek abban az előnézetben nem látszanak."
+	],
+	"Your site is ready to publish": [
+		"Az oldalad készen áll a közzétételre"
 	],
 	"Your site is shown on the right, automatically refreshing as you make changes with Studio Code. Switch between the front-end, wp-admin, and the database from the toolbar.": [
 		"Az oldalad jobb oldalon látható, és automatikusan frissül, ahogy a Studio Code-dal módosítod. Az eszköztárról válthatsz a front-end, a wp-admin és az adatbázis között."
@@ -4781,23 +5843,26 @@
 	"Your site's backup exceeds %d GB. Pulling it will prevent you from pushing the site back.": [
 		"Az oldalad biztonsági mentése meghaladja a(z) %d GB-ot. A lekérés után nem fogod tudni visszaküldeni az oldalt."
 	],
+	"Your sites and Studio Code on a machine of your own, from any browser. Sign in with your WordPress.com account to open your workspace.": [
+		"Az oldalaid és a Studio Code egy saját gépen, bármilyen böngészőből. A munkaterületed megnyitásához jelentkezz be a WordPress.com-fiókoddal."
+	],
 	"Your sites and their chats now share one sidebar. Hide the chat when you want the preview to fill the window.": [
 		"Az oldalaid és csevegéseik most egy közös oldalsávban vannak. Rejtsd el a csevegést, ha azt szeretnéd, hogy az előnézet kitöltse az ablakot."
 	],
-	"Your sites are still listed in %s. Restart WordPress Studio to try again. If this keeps happening, contact support with the details below.": [
-		"Az oldalaid továbbra is szerepelnek itt: %s. Az újrapróbálkozáshoz indítsd újra a WordPress Studiót. Ha a probléma ismétlődik, fordulj a támogatáshoz az alábbi részletekkel."
+	"Your sites are kept until %s. Renew to pick up where you left off, or choose a plan below.": [
+		"Az oldalaidat eddig őrizzük meg: %s. Újítsd meg a csomagot, hogy ott folytathasd, ahol abbahagytad, vagy válassz alább egy csomagot."
+	],
+	"Your team and people you give access to": [
+		"A csapatod és azok, akiknek hozzáférést adsz"
+	],
+	"Your team only allows restricted sites.": [
+		"A csapatod csak korlátozott hozzáférésű oldalakat engedélyez."
 	],
 	"Your unsaved changes will be lost.": [
 		"A mentetlen változtatásaid elvesznek."
 	],
-	"Your website wasn’t changed.": [
-		"A weboldalad nem változott."
-	],
-	"Your website will be replaced with this site as it is now.": [
-		"A weboldaladat felváltja ennek az oldalnak a jelenlegi állapota."
-	],
-	"You’ll need to connect a website again to publish or pull changes. Your local site and live website will stay unchanged.": [
-		"A változtatások közzétételéhez vagy lekéréséhez újra csatlakoztatnod kell egy weboldalt. A helyi oldalad és az élő weboldalad változatlan marad."
+	"Your workspace runs on a Studio Cloud plan. Checkout opens on WordPress.com, and your workspace is ready about a minute after you pay.": [
+		"A munkaterületed Studio Cloud-csomagon fut. A fizetés a WordPress.com-on nyílik meg, és a munkaterületed körülbelül egy perccel a fizetés után elkészül."
 	],
 	"You’re on a roll. Top up now and keep building.": [
 		"Jól haladsz. Vásárolj most krediteket, és építs tovább."
@@ -4862,6 +5927,9 @@
 	"no files": [
 		"nincsenek fájlok"
 	],
+	"other files": [
+		"egyéb fájlok"
+	],
 	"page": [
 		"oldal"
 	],
@@ -4881,7 +5949,7 @@
 		"termékek"
 	],
 	"publish site sync push pull upload download": [
-		"közzététel oldal szinkronizálás feltöltés lekérés letöltés publish sync push pull"
+		"közzététel oldal szinkronizálás feltöltés lekérés letöltés publish site sync push pull upload download"
 	],
 	"space to toggle · enter to confirm": [
 		"szóköz a váltáshoz · enter a megerősítéshez"
@@ -4894,6 +5962,21 @@
 	],
 	"theme.json matches DESIGN.md": [
 		"A theme.json egyezik a DESIGN.md fájllal"
+	],
+	"uploads": [
+		"feltöltések"
+	],
+	"xAI API key": [
+		"xAI API-kulcs"
+	],
+	"xAI refused the API key. Check its permissions and credits in the xAI Console.": [
+		"Az xAI elutasította az API-kulcsot. Ellenőrizd a jogosultságait és a krediteket az xAI Console-ban."
+	],
+	"xAI rejected the API key. Connect xAI again in Settings.": [
+		"Az xAI elutasította az API-kulcsot. Csatlakoztasd újra az xAI-t a Beállításokban."
+	],
+	"xAI rejected this API key. Check the key and try again.": [
+		"Az xAI elutasította ezt az API-kulcsot. Ellenőrizd a kulcsot, és próbáld újra."
 	],
 	"· %d%%": [
 		"· %d%%"

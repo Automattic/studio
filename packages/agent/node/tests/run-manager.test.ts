@@ -143,12 +143,91 @@ it( 'passes the exact dispatched turn ID through the existing input payload', ()
 		emit: vi.fn(),
 	} );
 	const turnId = crypto.randomUUID();
-	manager.startAgentRun( { sessionId: 'correlated', prompt: 'hello', turnId } );
+	const reply = { sessionId: 'source', entryId: 'source-message', excerpt: 'Keep it simple.' };
+	manager.startAgentRun( { sessionId: 'correlated', prompt: 'hello', turnId, reply } );
 	const args = mockFork.mock.calls.at( -1 )![ 1 ] as string[];
 	const input = args[ args.indexOf( '--input-payload' ) + 1 ];
 	expect( JSON.parse( fs.readFileSync( input, 'utf8' ) ) ).toMatchObject( {
 		prompt: 'hello',
 		turnId,
+		reply,
 	} );
 	child.emit( 'exit', 0 );
+} );
+
+describe( 'steering delivery and run ownership', () => {
+	it( 'waits for a correlated result, keeps the session locked through Stop, and settles pending input on exit', async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			emit: vi.fn(),
+		} );
+		const { runId } = manager.startAgentRun( { sessionId: 'steering-test', prompt: 'Start' } );
+		const delivered = manager.steerAgentRun( runId, 'input-1', { prompt: 'Use coral' } );
+		expect( manager.steerAgentRun( runId, 'input-1', { prompt: 'Use coral' } ) ).toBe( delivered );
+		expect( child.send ).toHaveBeenCalledTimes( 1 );
+		expect( child.send ).toHaveBeenCalledWith(
+			expect.objectContaining( { type: 'steer', id: 'input-1' } ),
+			expect.any( Function )
+		);
+		child.emit( 'message', {
+			type: 'steer.result',
+			id: 'input-1',
+			delivered: true,
+			timestamp: '',
+		} );
+		await expect( delivered ).resolves.toBe( true );
+		const early = manager.steerAgentRun( runId, 'retryable', { prompt: 'Ready yet?' } );
+		child.emit( 'message', {
+			type: 'steer.result',
+			id: 'retryable',
+			delivered: false,
+			timestamp: '',
+		} );
+		await expect( early ).resolves.toBe( false );
+		const retry = manager.steerAgentRun( runId, 'retryable', { prompt: 'Ready yet?' } );
+		expect( retry ).not.toBe( early );
+		child.emit( 'message', {
+			type: 'steer.result',
+			id: 'retryable',
+			delivered: true,
+			timestamp: '',
+		} );
+		await expect( retry ).resolves.toBe( true );
+		const missed = manager.steerAgentRun( runId, 'input-2', { prompt: 'A late correction' } );
+		manager.interruptAgentRun( runId );
+		expect( () => manager.startAgentRun( { sessionId: 'steering-test', prompt: 'Next' } ) ).toThrow(
+			'already in progress'
+		);
+		child.emit( 'exit', 0 );
+		await expect( missed ).rejects.toThrow( /confirm/i );
+		expect( () =>
+			manager.startAgentRun( { sessionId: 'steering-test', prompt: 'Next' } )
+		).not.toThrow();
+	} );
+
+	it( 'rejects malformed attachments and cleans up a child that fails to spawn only once', async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const emit = vi.fn();
+		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
+		const { runId } = manager.startAgentRun( { sessionId: 'failed-spawn', prompt: 'Start' } );
+		expect( () =>
+			manager.steerAgentRun( runId, 'input', {
+				prompt: 'Change this',
+				images: [ { mimeType: 'text/plain' } as never ],
+			} )
+		).toThrow();
+		child.emit( 'error', new Error( 'Spawn failed' ) );
+		child.emit( 'close', -1 );
+		child.emit( 'exit', -1 );
+		await vi.waitFor( () =>
+			expect(
+				emit.mock.calls.filter( ( [ payload ] ) => payload.event.event.type === 'run.exited' )
+			).toHaveLength( 1 )
+		);
+		expect( manager.listActiveAgentRuns() ).toEqual( [] );
+	} );
 } );

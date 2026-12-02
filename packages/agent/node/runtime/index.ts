@@ -27,7 +27,9 @@ import {
 	type SessionManager,
 	type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
+import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { type UserSkill } from '@studio/common/lib/user-skills';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/chat-artifacts';
@@ -188,6 +190,7 @@ interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
 export interface StudioAgentTurnHandle {
 	result: Promise< void >;
 	interrupt(): Promise< void >;
+	steer( text: string, images?: StudioChatImage[] ): Promise< boolean >;
 	/** Whether `name` is one of the turn's registered tools, not a name the model made up. */
 	hasTool( name: string ): boolean;
 }
@@ -198,6 +201,10 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
+	let resolveReady!: () => void;
+	const ready = new Promise< void >( ( resolve ) => {
+		resolveReady = resolve;
+	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
@@ -206,10 +213,24 @@ export function runStudioAgentTurn(
 
 	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
 		activeSession = session;
+		resolveReady();
 	} );
 
 	return {
 		result,
+		async steer( text, images = [] ) {
+			await ready;
+			if ( ! activeSession || controller.signal.aborted ) return false;
+			await activeSession.steer(
+				text,
+				images.map( ( image ) => ( {
+					type: 'image' as const,
+					mimeType: image.mimeType,
+					data: image.dataBase64,
+				} ) )
+			);
+			return true;
+		},
 		async interrupt() {
 			controller.abort();
 			await activeSession?.abort();
@@ -335,13 +356,17 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath ] = await Promise.all( [
+	const [ userInstructions, imageGenerationEnabled, designPath, userSkills ] = await Promise.all( [
 		readGlobalInstructions(),
 		config.host.imageGenerator?.().then( Boolean ) ?? false,
 		findActiveSiteDesign( config.activeSite ),
+		// A WordPress.com site has no folder of its own skills, only the global ones.
+		readSkillsForAgent(
+			config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
+		),
 	] );
 
-	const tools = buildAgentTools( config, imageGenerationEnabled, visionEnabled );
+	const tools = buildAgentTools( config, imageGenerationEnabled, visionEnabled, userSkills );
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
@@ -553,7 +578,8 @@ function toToolDefinition(
 function buildAgentTools(
 	config: ResolvedStudioAgentTurnConfig,
 	imageGenerationEnabled: boolean,
-	visionEnabled: boolean
+	visionEnabled: boolean,
+	userSkills: UserSkill[]
 ): AgentToolAny[] {
 	const { host } = config;
 
@@ -577,6 +603,7 @@ function buildAgentTools(
 		visionEnabled,
 		onAskUser: config.onAskUser,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
+		userSkills,
 	} ) as unknown as AgentToolAny[];
 	return [ ...conversationTools, ...piTools ];
 }

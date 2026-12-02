@@ -80,13 +80,13 @@ export function ResponsiveToolbar( {
 		<div
 			className={ styles.responsiveToolbar }
 			role="toolbar"
+			data-control-size="compact"
+			data-preview-device-controls
 			aria-label={ __( 'Responsive preview' ) }
 		>
 			<div className={ styles.responsiveControls }>
 				<Menu.Root>
-					<Menu.Trigger
-						render={ <Button variant="ghost" size="2xs" className={ styles.device } /> }
-					>
+					<Menu.Trigger render={ <Button variant="ghost" className={ styles.device } /> }>
 						<span>{ settings.preset === 'responsive' ? __( 'Responsive' ) : settings.preset }</span>
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>
@@ -137,9 +137,6 @@ export function ResponsiveToolbar( {
 					/>
 				</div>
 				<IconButton
-					className={ styles.rotate }
-					variant="ghost"
-					size="icon-xs"
 					label={
 						isSquare
 							? __( 'Rotate viewport' )
@@ -154,7 +151,7 @@ export function ResponsiveToolbar( {
 				/>
 				<span className={ styles.divider } aria-hidden="true" />
 				<Menu.Root>
-					<Menu.Trigger render={ <Button variant="ghost" size="2xs" /> }>
+					<Menu.Trigger render={ <Button variant="ghost" /> }>
 						{ settings.zoom === 'fit' ? __( 'Fit' ) : `${ settings.zoom * 100 }%` }
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>
@@ -185,8 +182,6 @@ export function ResponsiveToolbar( {
 			</div>
 			<IconButton
 				className={ styles.close }
-				variant="ghost"
-				size="icon-xs"
 				icon={ <XIcon /> }
 				label={ __( 'Hide device toolbar' ) }
 				tooltipSide="bottom"

@@ -1,11 +1,10 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
 import { clsx } from 'clsx';
-import { CheckIcon } from 'lucide-react';
-import { ChevronDownIcon } from '../../icons';
+
+import { CheckIcon, ChevronDownIcon } from '../../icons';
 import buttonStyles from '../button/style.module.css';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
-import type { ButtonSize, ButtonVariant } from '../button';
 import type { ComponentProps, ReactNode } from 'react';
 
 export const Select = BaseSelect.Root;
@@ -22,31 +21,26 @@ export function SelectValue( { className, ...props }: ComponentProps< typeof Bas
 
 export function SelectTrigger( {
 	className,
-	size = 'default',
 	variant = 'outline',
 	fullWidth = false,
 	children,
 	...props
 }: ComponentProps< typeof BaseSelect.Trigger > & {
-	size?: ButtonSize;
-	variant?: ButtonVariant;
+	variant?: 'outline' | 'ghost';
 	fullWidth?: boolean;
 } ) {
 	return (
 		<BaseSelect.Trigger
 			data-slot="select-trigger"
-			data-size={ size }
 			data-variant={ variant }
 			data-full-width={ fullWidth || undefined }
 			className={ clsx( buttonStyles.button, styles.trigger, className ) }
 			{ ...props }
 		>
 			{ children }
-			{ size !== 'icon-sm' && (
-				<BaseSelect.Icon data-icon="inline-end" data-dropdown-indicator className={ styles.icon }>
-					<ChevronDownIcon />
-				</BaseSelect.Icon>
-			) }
+			<BaseSelect.Icon data-icon="inline-end" data-dropdown-indicator className={ styles.icon }>
+				<ChevronDownIcon />
+			</BaseSelect.Icon>
 		</BaseSelect.Trigger>
 	);
 }

@@ -9,16 +9,16 @@ import {
 	Spinner,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon, DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { ProviderLogo } from '@/features/account/provider-logo';
 import styles from './style.module.css';
-import type { PendingConnect } from '@studio/providers';
+import type { PendingConnect, ProviderId } from '@studio/providers';
 import type { ReactNode } from 'react';
 
 function SignInCode( { code }: { code: string } ) {
@@ -26,7 +26,7 @@ function SignInCode( { code }: { code: string } ) {
 	return (
 		<div className={ styles.codeRow }>
 			<code className={ styles.code }>{ code }</code>
-			<Button variant="outline" size="sm" onClick={ copy }>
+			<Button onClick={ copy }>
 				{ copied ? <CheckIcon /> : <DuplicateIcon /> }
 				<span aria-live="polite">{ copied ? __( 'Copied' ) : __( 'Copy code' ) }</span>
 			</Button>
@@ -34,7 +34,11 @@ function SignInCode( { code }: { code: string } ) {
 	);
 }
 
-export function SpacefastConnectDialog( {
+export function ProviderConnectDialog( {
+	provider = 'spacefast',
+	service = 'Spacefast',
+	onBrowserOpened,
+	explicitCancel = false,
 	open,
 	autoOpen = false,
 	pending,
@@ -44,6 +48,10 @@ export function SpacefastConnectDialog( {
 	onRetry,
 	onClose,
 }: {
+	provider?: ProviderId;
+	service?: string;
+	onBrowserOpened?: () => void;
+	explicitCancel?: boolean;
 	open: boolean;
 	autoOpen?: boolean;
 	pending: PendingConnect | null;
@@ -60,18 +68,21 @@ export function SpacefastConnectDialog( {
 	const code = pending?.code;
 	const url = pending?.url;
 	const waiting = !! pending && pending === opened;
-	const openSpacefast = useCallback(
+	const openSignIn = useCallback(
 		( attempt: PendingConnect ) => {
 			void connector
 				.openExternalUrl( attempt.url )
-				.then( () => setOpened( attempt ) )
+				.then( () => {
+					setOpened( attempt );
+					onBrowserOpened?.();
+				} )
 				.catch( ( openError ) => {
-					toast.error( __( 'Could not open Spacefast' ), {
+					toast.error( sprintf( __( 'Could not open %s' ), service ), {
 						description: errorMessage( openError ),
 					} );
 				} );
 		},
-		[ connector ]
+		[ connector, onBrowserOpened, service ]
 	);
 	useEffect( () => {
 		if ( ! open || ! pending ) {
@@ -80,8 +91,8 @@ export function SpacefastConnectDialog( {
 		}
 		if ( ! autoOpen || offline || attempted.current === pending ) return;
 		attempted.current = pending;
-		openSpacefast( pending );
-	}, [ open, autoOpen, pending, offline, openSpacefast ] );
+		openSignIn( pending );
+	}, [ open, autoOpen, pending, offline, openSignIn ] );
 
 	return (
 		<Dialog open={ open } onOpenChange={ ( isOpen ) => ! isOpen && onClose() }>
@@ -89,12 +100,13 @@ export function SpacefastConnectDialog( {
 				className={ styles.dialog }
 				layout="compact"
 				finalFocus={ false }
+				showCloseButton={ ! explicitCancel }
 				motion="none"
 			>
 				<DialogHeader>
 					<DialogTitle className={ styles.title }>
-						{ icon ?? <ProviderLogo provider="spacefast" /> }
-						{ __( 'Connect to Spacefast' ) }
+						{ icon ?? <ProviderLogo provider={ provider } /> }
+						{ sprintf( __( 'Connect to %s' ), service ) }
 					</DialogTitle>
 					{ url ? (
 						<DialogDescription>
@@ -102,8 +114,10 @@ export function SpacefastConnectDialog( {
 								? autoOpen
 									? __( 'Make sure the codes match in your browser, then approve the connection.' )
 									: __(
-											'Open Spacefast in your browser. Make sure the codes match, then approve the connection.'
+											'Open the sign-in page in your browser. Make sure the codes match, then approve the connection.'
 									  )
+								: provider === 'openai'
+								? __( 'Sign in to ChatGPT in your browser, then return to Studio.' )
 								: __( 'Approve the connection in your browser.' ) }
 						</DialogDescription>
 					) : null }
@@ -117,12 +131,17 @@ export function SpacefastConnectDialog( {
 				) : isPending && ! url ? (
 					<div className={ styles.status } role="status">
 						<Spinner aria-hidden="true" />
-						{ __( 'Getting your sign-in code…' ) }
+						{ explicitCancel ? __( 'Preparing sign-in…' ) : __( 'Getting your sign-in code…' ) }
 					</div>
 				) : null }
-				{ url || error ? (
+				{ url || error || explicitCancel ? (
 					<DialogFooter className={ styles.footer }>
-						{ url ? (
+						{ explicitCancel && (
+							<Button variant="outline" onClick={ onClose }>
+								{ __( 'Cancel' ) }
+							</Button>
+						) }
+						{ url && ! error ? (
 							<>
 								<div className={ styles.status } role="status">
 									{ waiting && (
@@ -135,20 +154,28 @@ export function SpacefastConnectDialog( {
 								<Button
 									variant="accent"
 									disabled={ offline }
-									onClick={ () => pending && openSpacefast( pending ) }
+									onClick={ () => pending && openSignIn( pending ) }
 								>
-									{ __( 'Open Spacefast' ) }
+									{ explicitCancel
+										? waiting
+											? __( 'Reopen sign-in page' )
+											: sprintf( __( 'Continue to %s' ), service )
+										: __( 'Open Spacefast' ) }
 									<ExternalLinkIcon data-icon="inline-end" />
 								</Button>
 							</>
-						) : (
+						) : error ? (
 							<Button variant="accent" disabled={ offline } onClick={ onRetry }>
 								{ __( 'Try again' ) }
 							</Button>
-						) }
+						) : null }
 					</DialogFooter>
 				) : null }
 			</DialogContent>
 		</Dialog>
 	);
+}
+
+export function SpacefastConnectDialog( props: Parameters< typeof ProviderConnectDialog >[ 0 ] ) {
+	return <ProviderConnectDialog { ...props } />;
 }

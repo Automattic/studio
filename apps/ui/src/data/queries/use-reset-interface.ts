@@ -13,7 +13,7 @@ export function useResetInterface() {
 	const reset = () => {
 		if ( save.isPending ) return;
 		save.mutate(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS },
+			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
 			{
 				onSuccess: () => {
 					resetPanelLayout();

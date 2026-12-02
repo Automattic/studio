@@ -30,8 +30,8 @@
 		color: var( --popover-foreground );
 		outline: none;
 		box-shadow:
-			0 0 0 var( --hairline-width ) var( --popover-border ),
-			var( --shadow-sm );
+			0 0 0 var( --hairline-width ) color-mix( in srgb, var( --popover-border ) 90%, transparent ),
+			var( --shadow-floating );
 	}
 
 	.popup {
@@ -113,7 +113,7 @@
 		display: flex;
 		gap: var( --space-1_5 );
 		align-items: center;
-		min-height: 32px;
+		min-height: var( --control-size );
 		padding-block: var( --space-1_5 );
 		padding-inline: var( --space-2 ) var( --item-padding-inline-end, var( --space-2 ) );
 		border-radius: var( --radius-menu-row );

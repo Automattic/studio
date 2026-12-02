@@ -40,18 +40,10 @@
 
 	.group[data-variant='composer'] {
 		--input-group-border-width: var( --hairline-width );
-		--radius-composer: var( --radius-3xl );
 		--composer-toolbar-inset: var( --space-composer-toolbar-inset );
-		--composer-attachment-inset: var( --space-2 );
-		--attachment-remove-inset: var( --space-attachment-chip-remove-inset );
+		--attachment-remove-inset: var( --space-control-inset );
 		--attachment-remove-hover-scale: 1;
-		--radius-composer-attachment: max(
-			0px,
-			calc(
-				var( --radius-composer ) - var( --input-group-border-width ) -
-					var( --composer-attachment-inset )
-			)
-		);
+		--radius-composer-attachment: var( --radius-attachment-thumbnail );
 		--radius-composer-action: max(
 			0px,
 			calc(
@@ -60,10 +52,15 @@
 			)
 		);
 		--surface: var( --popover );
-		box-shadow: var( --shadow-sm );
+		box-shadow: var( --shadow-composer );
 		border-color: var( --popover-border );
 		border-radius: var( --radius-composer );
-		background-color: var( --surface );
+		background-color: color-mix(
+			in srgb,
+			var( --surface ) var( --surface-alpha, 88% ),
+			transparent
+		);
+		backdrop-filter: blur( 12px );
 		color: var( --popover-foreground );
 	}
 
@@ -109,11 +106,13 @@
 	}
 
 	.addon[data-align='inline-start']:has( > button ) {
-		margin-inline-start: -0.3rem;
+		padding-inline-start: calc( var( --space-control-inset ) - var( --input-group-border-width ) );
+		padding-block: 0;
 	}
 
 	.addon[data-align='inline-end']:has( > button ) {
-		margin-inline-end: -0.3rem;
+		padding-inline-end: calc( var( --space-control-inset ) - var( --input-group-border-width ) );
+		padding-block: 0;
 	}
 
 	.control {

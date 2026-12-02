@@ -1,11 +1,11 @@
 /**
  * @vitest-environment node
  */
-import { spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { REOPEN_SCRIPT, removeStaleShipItTempDirs } from 'src/lib/macos-update-install';
+import { removeStaleShipItTempDirs, waitForProcessExit } from 'src/lib/macos-update-install';
 
 it( 'removes only stale ShipIt temp copies of this app', async () => {
 	const tmpDir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-shipit-test-' ) );
@@ -32,47 +32,19 @@ it( 'removes only stale ShipIt temp copies of this app', async () => {
 } );
 
 it.skipIf( process.platform === 'win32' )(
-	'opens Studio, with the given argument, only once the quitting process has exited',
+	'waits for a process to exit, and gives up at the timeout',
 	async () => {
-		const dir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-reopen-test-' ) );
-		const openLog = path.join( dir, 'open.log' );
-		// Stand-in for `open` that records its arguments.
-		fs.writeFileSync( path.join( dir, 'open' ), `#!/bin/sh\necho "$*" >> "${ openLog }"\n`, {
-			mode: 0o755,
-		} );
-		const runHelper = ( pid: number, arg?: string ) =>
-			spawn(
-				'/bin/sh',
-				[
-					'-c',
-					REOPEN_SCRIPT,
-					'sh',
-					'/Applications/Studio.app',
-					String( pid ),
-					...( arg ? [ arg ] : [] ),
-				],
-				{ env: { ...process.env, PATH: `${ dir }:${ process.env.PATH }` } }
-			);
-		const exited = ( child: ReturnType< typeof spawn > ) =>
-			new Promise( ( resolve ) => child.on( 'exit', resolve ) );
-
-		const quittingStudio = spawn( 'sleep', [ '1.5' ] );
-		const helper = runHelper( quittingStudio.pid!, '--relaunched-after-update' );
-		await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
-		expect( fs.existsSync( openLog ) ).toBe( false );
-		await exited( quittingStudio );
-		await exited( helper );
-		expect( fs.readFileSync( openLog, 'utf-8' ) ).toBe(
-			'/Applications/Studio.app --args --relaunched-after-update\n'
+		// Not a child of the test, which would linger unreaped while the wait blocks the event loop.
+		const pid = Number(
+			execFileSync( '/bin/sh', [
+				'-c',
+				'sleep 0.6 </dev/null >/dev/null 2>&1 & echo $!',
+			] ).toString()
 		);
+		const started = Date.now();
 
-		fs.rmSync( openLog );
-		const alreadyExited = spawn( 'true' );
-		await exited( alreadyExited );
-		await exited( runHelper( alreadyExited.pid! ) );
-		expect( fs.readFileSync( openLog, 'utf-8' ) ).toBe( '/Applications/Studio.app\n' );
-
-		fs.rmSync( dir, { recursive: true, force: true } );
-	},
-	15_000
+		expect( waitForProcessExit( pid, 100 ) ).toBe( false );
+		expect( waitForProcessExit( pid, 5000 ) ).toBe( true );
+		expect( Date.now() - started ).toBeGreaterThanOrEqual( 400 );
+	}
 );

@@ -51,20 +51,58 @@ function getAppBundlePath(): string {
 	return path.resolve( app.getPath( 'exe' ), '..', '..', '..' );
 }
 
-/**
- * The shell script for the detached helper that opens Studio again: it waits for the process `$2`
- * to exit, then opens the bundle `$1`, passing it `$3` when given.
- */
-export const REOPEN_SCRIPT = [
-	'while kill -0 "$2" 2>/dev/null; do sleep 0.2; done',
-	'open "$1" ${3:+--args "$3"}',
-].join( '\n' );
+const WAIT_FOR_PID_ARG = '--wait-for-pid';
+const MAX_QUIT_WAIT_MS = 60 * 1000;
 
-function reopenOnceExited( appBundlePath: string, arg = '' ) {
-	spawn( '/bin/sh', [ '-c', REOPEN_SCRIPT, 'sh', appBundlePath, String( process.pid ), arg ], {
-		detached: true,
-		stdio: 'ignore',
-	} ).unref();
+function isProcessRunning( pid: number ): boolean {
+	try {
+		process.kill( pid, 0 );
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Blocks until the process `pid` has exited, at most `timeoutMs`. Returns false on timeout.
+ */
+export function waitForProcessExit( pid: number, timeoutMs: number ): boolean {
+	const deadline = Date.now() + timeoutMs;
+	while ( isProcessRunning( pid ) ) {
+		if ( Date.now() >= deadline ) {
+			return false;
+		}
+		Atomics.wait( new Int32Array( new SharedArrayBuffer( 4 ) ), 0, 0, SHIPIT_POLL_MS );
+	}
+	return true;
+}
+
+/**
+ * Opens a new instance of Studio through Launch Services right away, so its Dock icon starts
+ * bouncing, and has it wait for this process to exit in `waitForQuittingInstance`.
+ */
+function reopenOnceExited( appBundlePath: string, extraArgs: string[] = [] ) {
+	spawn(
+		'/usr/bin/open',
+		[ '-n', appBundlePath, '--args', `${ WAIT_FOR_PID_ARG }=${ process.pid }`, ...extraArgs ],
+		{ detached: true, stdio: 'ignore' }
+	).unref();
+}
+
+/**
+ * Called before Studio takes its single-instance lock: when opened by `reopenOnceExited`, holds the
+ * launch until the instance that opened it has quit and released the lock.
+ */
+export function waitForQuittingInstance(): void {
+	if ( process.platform !== 'darwin' ) {
+		return;
+	}
+	const pid = Number(
+		process.argv.find( ( arg ) => arg.startsWith( `${ WAIT_FOR_PID_ARG }=` ) )?.split( '=' )[ 1 ]
+	);
+	if ( Number.isInteger( pid ) && pid > 0 ) {
+		waitForProcessExit( pid, MAX_QUIT_WAIT_MS );
+	}
 }
 
 let reopenScheduled = false;
@@ -73,8 +111,8 @@ let reopenScheduled = false;
  * Studio is opened again while it quits with a downloaded update, as after "Restart to Apply
  * Updates". `app.relaunch()` would start the old bundle before ShipIt replaces it, and that old
  * copy keeps running, since ShipIt's own relaunch then finds Studio already open. Instead, opens
- * Studio through Launch Services once this process has exited, so the new launch waits for the
- * install in `waitForRunningUpdateInstall`. Returns true when it took over the relaunch.
+ * a new instance that waits for this one to exit, then for the install in
+ * `waitForRunningUpdateInstall`. Returns true when it took over the relaunch.
  */
 export function reopenAfterUpdateInstall(): boolean {
 	if ( reopenScheduled ) {
@@ -131,7 +169,7 @@ export function waitForRunningUpdateInstall(): boolean {
 	}
 
 	console.log( `Opening the installed version ${ installedVersion }` );
-	reopenOnceExited( appBundlePath, RELAUNCHED_AFTER_UPDATE_ARG );
+	reopenOnceExited( appBundlePath, [ RELAUNCHED_AFTER_UPDATE_ARG ] );
 	app.exit( 0 );
 	return true;
 }

@@ -55,6 +55,7 @@ import {
 } from 'src/lib/locale-node';
 import {
 	reopenAfterUpdateInstall,
+	waitForQuittingInstance,
 	waitForRunningUpdateInstall,
 } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
@@ -204,6 +205,7 @@ suppressPunycodeWarning();
 
 const isInInstaller = require( 'electron-squirrel-startup' );
 
+waitForQuittingInstance();
 const gotTheLock = app.requestSingleInstanceLock();
 
 let finishedInitialization = false;

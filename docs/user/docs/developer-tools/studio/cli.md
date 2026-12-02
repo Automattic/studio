@@ -380,7 +380,7 @@ studio preview delete --all
 
 ## Publish and pull
 
-<span id="syncing-with-wordpresscom-and-pressable"></span>Use `studio push` to publish a local site to its connected WordPress.com or Pressable site, and `studio pull` to bring that site into the local site. Both need a WordPress.com login. See [Publish and pull your site](https://wordpress.studio/docs/sync/).
+<span id="syncing-with-wordpresscom-and-pressable"></span>Use `studio push` to publish a local site to its connected WordPress.com, Pressable, Spacefast, or SSH site, and `studio pull` to bring a WordPress.com, Pressable, or SSH site into the local site. WordPress.com and Pressable sites need a WordPress.com login; Spacefast and SSH work with their own connections. See [Publish and pull your site](https://wordpress.studio/docs/sync/).
 
 ```bash
 # Publish the local site to its connected website
@@ -394,9 +394,15 @@ studio push --remote-site example.com --options plugins,themes
 
 # Publish a static copy to Spacefast
 studio push --remote-site spacefast
+
+# Push to or pull from a WordPress site over SSH (Beta)
+studio push --remote-site ssh:user@example.com:/var/www/html
+studio pull --remote-site ssh:acme-production:/var/www/html
 ```
 
-`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
+`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) and [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
+
+If a WordPress.com pull fails mid-way, `studio pull` prints a resume command including `--remote-site`. Running `studio pull` again with a different selection replaces the interrupted selection.
 
 ## Import and export
 

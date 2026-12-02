@@ -1,6 +1,6 @@
 # MCP on WordPress Studio
 
-Connect Claude Code, Codex, Cursor, Grok Build, or another AI agent to WordPress Studio, so it can create, run, and work on your local sites.
+Connect Claude Code, Codex, Cursor, Grok Build, Google Antigravity, or another AI agent to WordPress Studio, so it can create, run, and work on your local sites.
 
 WordPress Studio has a Model Context Protocol (MCP) server, which is a standard way for AI agents to use outside tools. Agent instruction files in a site tell an agent how to work with it, but only the MCP server gives the agent direct access to your sites. The quickest way to connect is the WordPress Studio plugin. Any other agent that supports MCP can connect with a manual configuration.
 
@@ -8,12 +8,12 @@ WordPress Studio has a Model Context Protocol (MCP) server, which is a standard 
 
 ## Before you start
 
-- An agent app, such as Claude Code, Codex in the ChatGPT app, Cursor, or Grok Build, installed on the same computer as WordPress Studio.
+- An agent app, such as Claude Code, Codex in the ChatGPT app, Cursor, Grok Build, or Google Antigravity, installed on the same computer as WordPress Studio.
 - For the Claude Code plugin, Node.js 22 or later on your `PATH`.
 
 ## Install the WordPress Studio plugin
 
-The WordPress Studio plugin connects Claude Code, Codex, Cursor, or Grok Build to WordPress Studio. It includes the WordPress Studio CLI, so there’s nothing else to install.
+The WordPress Studio plugin connects Claude Code, Codex, Cursor, Grok Build, or Google Antigravity to WordPress Studio. It includes the WordPress Studio CLI, so there’s nothing else to install.
 
 ### From WordPress Studio
 
@@ -51,6 +51,14 @@ codex plugin add wp-studio@studio
 ```
 
 If you use Codex in the ChatGPT app, restart the app afterwards.
+
+### Google Antigravity
+
+To install the plugin in Google Antigravity, run this command in your terminal:
+
+```bash
+agy plugin install https://github.com/Automattic/studio-plugins/tree/trunk/wp-studio
+```
 
 ## Connect with manual MCP configuration
 
@@ -98,7 +106,7 @@ For each agent’s own steps, see the setup guides for [Claude Code](https://cod
 
 Once connected, the agent can use WordPress Studio tools, such as creating sites, running WP-CLI commands, and taking screenshots of a page or of a local site by its name or folder. It can also read the instruction files and skills already in the site’s folder. The agent also gets:
 
-- **WordPress Studio’s instructions and skills, on demand.** The agent calls a `studio_instructions` tool before its first WordPress task, so it follows the same workflow and rules as WordPress Studio Code, without WordPress Studio filling the agent’s context in every conversation.
+- **WordPress Studio’s instructions and skills, on demand.** Clients that support the MCP Skills extension receive your enabled global skills (`~/.studio/skills`)—and, when running `studio mcp` directly, WordPress Studio’s own skills—over the Skills extension automatically. Other clients call `studio_instructions` to load them on demand without filling every conversation’s context.
 - **Local and WordPress.com sites.** The agent can work on your local WordPress Studio sites and on your WordPress.com sites, and can copy content between them.
 - **A picker for your site’s look and layout.** When you start a site, the agent can show rendered design options to choose from. In agents that render MCP Apps, such as Codex, you click an option. In other agents, the agent shows the previews in the chat and you reply with your choice. See [Designing a site](https://wordpress.studio/docs/studio-code/#designing-a-site).
 - **A WordPress tab.** In agent apps that render MCP Apps and support sidebar entries, a **WordPress** tab lists your local WordPress Studio sites and your WordPress.com sites.

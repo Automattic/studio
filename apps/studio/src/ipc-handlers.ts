@@ -112,6 +112,7 @@ import {
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
+import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
@@ -1363,14 +1364,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 	void recordTracksEvent( TRACKS_EVENTS.SITE_OPEN_IN_TERMINAL, { terminal: preferredTerminal } );
 
 	if ( platform === 'darwin' ) {
-		const bundleIds = {
-			warp: 'dev.warp.Warp-Stable',
-			ghostty: 'com.mitchellh.ghostty',
-			cmux: 'com.cmuxterm.app',
-			iterm: 'com.googlecode.iterm2',
-			terminal: 'com.apple.Terminal',
-		};
-		return promiseExecFile( 'open', [ '-b', bundleIds[ preferredTerminal ], targetPath ] );
+		return openMacosTerminal( preferredTerminal, targetPath );
 	} else if ( platform === 'win32' ) {
 		const defaultShell = process.env.ComSpec || 'cmd.exe';
 

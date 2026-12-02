@@ -4,6 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/user-settings/editor';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
+import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
@@ -21,15 +22,6 @@ import type { SupportedTerminal } from '@studio/common/lib/user-settings/termina
  */
 
 const execFileAsync = promisify( execFile );
-
-// macOS bundle IDs for terminals (editors carry theirs in the shared config).
-const MACOS_TERMINAL_BUNDLE_IDS: Record< SupportedTerminal, string > = {
-	warp: 'dev.warp.Warp-Stable',
-	ghostty: 'com.mitchellh.ghostty',
-	cmux: 'com.cmuxterm.app',
-	iterm: 'com.googlecode.iterm2',
-	terminal: 'com.apple.Terminal',
-};
 
 export function isEditor( key: string ): key is SupportedEditor {
 	return ( SUPPORTED_EDITORS as readonly string[] ).includes( key );
@@ -101,7 +93,7 @@ export async function openInTerminal(
 	target: string
 ): Promise< void > {
 	if ( process.platform === 'darwin' ) {
-		await execFileAsync( 'open', [ '-b', MACOS_TERMINAL_BUNDLE_IDS[ terminal ], target ] );
+		await openMacosTerminal( terminal, target );
 		return;
 	}
 	if ( process.platform === 'win32' ) {

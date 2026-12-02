@@ -75,6 +75,7 @@ const installationPaths: Record< string, PlatformPaths > = {
 		warp: [ 'Warp.app' ],
 		ghostty: [ 'Ghostty.app' ],
 		cmux: [ 'cmux.app' ],
+		herdr: [ 'Herdr.app' ],
 	},
 	linux: {
 		antigravity: [],
@@ -90,6 +91,7 @@ const installationPaths: Record< string, PlatformPaths > = {
 		warp: [],
 		ghostty: [],
 		cmux: [],
+		herdr: [],
 	},
 	win32: {
 		antigravity: [
@@ -130,6 +132,7 @@ const installationPaths: Record< string, PlatformPaths > = {
 		],
 		ghostty: [],
 		cmux: [],
+		herdr: [],
 	},
 };
 

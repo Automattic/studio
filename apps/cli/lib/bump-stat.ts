@@ -75,7 +75,7 @@ type InstallTypeLaunchStatGroups = {
 	totalLaunches: StatsGroup;
 };
 
-export function getInstallTypeLaunchStatGroups(): InstallTypeLaunchStatGroups {
+function getInstallTypeLaunchStatGroups(): InstallTypeLaunchStatGroups {
 	const installKind = getCliInstallKind();
 
 	if ( installKind === 'npm' ) {

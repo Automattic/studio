@@ -25,6 +25,43 @@ describe( 'browser-utils', () => {
 		vi.unstubAllEnvs();
 	} );
 
+	it( 'closes the shared browser once no page is open, and starts a new one when asked', async () => {
+		vi.useFakeTimers();
+		try {
+			const idle = { contexts: vi.fn( () => [] ), close: vi.fn( async () => {} ) };
+			const next = { contexts: vi.fn( () => [] ), close: vi.fn( async () => {} ) };
+			vi.mocked( chromium.launch )
+				.mockResolvedValueOnce( idle as never )
+				.mockResolvedValueOnce( next as never );
+			const { getSharedBrowser } = await import( '@studio/agent/node/browser-utils' );
+
+			expect( await getSharedBrowser() ).toBe( idle );
+			await vi.advanceTimersByTimeAsync( 3000 );
+
+			expect( idle.close ).toHaveBeenCalled();
+			expect( await getSharedBrowser() ).toBe( next );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
+	it( 'keeps the shared browser while a page is open', async () => {
+		vi.useFakeTimers();
+		try {
+			const busy = { contexts: vi.fn( () => [ {} ] ), close: vi.fn( async () => {} ) };
+			vi.mocked( chromium.launch ).mockResolvedValueOnce( busy as never );
+			const { getSharedBrowser } = await import( '@studio/agent/node/browser-utils' );
+
+			await getSharedBrowser();
+			await vi.advanceTimersByTimeAsync( 30_000 );
+
+			expect( busy.close ).not.toHaveBeenCalled();
+			expect( await getSharedBrowser() ).toBe( busy );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
 	it( 'launches a headless browser on the headless shell before the full Chromium build', () => {
 		const executablePath = process.execPath;
 

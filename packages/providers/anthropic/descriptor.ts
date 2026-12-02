@@ -61,16 +61,6 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 		configSchema: anthropicConfigSchema,
 		methods: [
 			{
-				id: 'api-key',
-				label: () => __( 'API key' ),
-				kind: 'form',
-				input: anthropicConnectInput,
-				instructions: () =>
-					__(
-						'Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.'
-					),
-			},
-			{
 				id: 'setup-token',
 				label: () => __( 'Claude subscription' ),
 				kind: 'form',
@@ -86,6 +76,16 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 						'   claude setup-token',
 						'   ```',
 					].join( '\n' ),
+			},
+			{
+				id: 'api-key',
+				label: () => __( 'API key' ),
+				kind: 'form',
+				input: anthropicConnectInput,
+				instructions: () =>
+					__(
+						'Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.'
+					),
 			},
 		],
 		describe: ( config ) => {

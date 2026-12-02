@@ -7,6 +7,7 @@ import { App } from '@/app';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { pendingPromptSlot } from '@/features/composer';
+import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import { isScrolledAwayFromLatest, useAnchoredScroll } from './use-anchored-scroll';
@@ -237,6 +238,112 @@ describe( 'SessionView entitlement', () => {
 } );
 
 describe( 'SessionView scrolling', () => {
+	it.each( [
+		{ end: 'turn.completed', readingHistory: false },
+		{ end: 'turn.completed', readingHistory: true },
+		{ end: 'Stop', readingHistory: false },
+		{ end: 'Stop', readingHistory: true },
+	] )(
+		'keeps the reading position on $end (reading history: $readingHistory)',
+		async ( { end, readingHistory } ) => {
+			const contentResizes = new Set< () => void >();
+			class ContentResizeObserver extends ResizeObserver {
+				private readonly notify: () => void;
+				constructor( resize: ResizeObserverCallback ) {
+					super( resize );
+					this.notify = () => resize( [], this );
+				}
+				observe( target: Element ) {
+					if ( target.matches( '[data-chat-viewport] > :has(> [data-chat-transcript])' ) ) {
+						contentResizes.add( this.notify );
+					}
+				}
+				disconnect() {
+					contentResizes.delete( this.notify );
+				}
+			}
+			vi.spyOn( window, 'ResizeObserver' ).mockImplementation( ContentResizeObserver );
+
+			const connector = chatConnector( { entries: [ prompt( 'Earlier message' ) ] } );
+			connector.continueSession.mockResolvedValue( { runId: 'test-run' } );
+			renderApp( { connector, path: PATH } );
+			await composer();
+			const node = scroller();
+			const transcript = node.querySelector< HTMLElement >( '[data-chat-transcript]' )!;
+			const spacer = () => transcript.nextElementSibling as HTMLElement | null;
+			expect( spacer() ).toBeNull();
+
+			// jsdom has no layout or native scroll clamping.
+			let transcriptHeight = 1000;
+			setScrollMetrics( node, { clientHeight: 400 } );
+			vi.spyOn( node, 'scrollHeight', 'get' ).mockImplementation(
+				() => transcriptHeight + ( parseFloat( spacer()?.style.height ?? '' ) || 0 )
+			);
+			let position = 0;
+			const bottom = () => node.scrollHeight - node.clientHeight;
+			Object.defineProperty( node, 'scrollTop', {
+				get: () => {
+					position = Math.min( position, bottom() );
+					return position;
+				},
+				set: ( top: number ) => {
+					position = Math.min( Math.max( top, 0 ), bottom() );
+				},
+			} );
+
+			setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Next question' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+			await waitFor( () =>
+				expect( parseFloat( spacer()?.style.height ?? '' ) ).toBeGreaterThan( 0 )
+			);
+			expect( node.scrollTop ).toBe( bottom() );
+			expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
+			if ( readingHistory ) {
+				node.scrollTop = 200;
+				fireEvent.scroll( node );
+				expect( jumpButton() ).toHaveAttribute( 'data-visible' );
+			}
+
+			if ( end === 'Stop' ) {
+				fireEvent.click( screen.getByRole( 'button', { name: 'Stop response' } ) );
+				await waitFor( () =>
+					expect( connector.interruptAgentRun ).toHaveBeenCalledWith( 'test-run' )
+				);
+			} else {
+				act( () =>
+					connector.emit( 'onAgentEvent', {
+						sessionId: 'chat',
+						runId: 'test-run',
+						event: {
+							type: 'turn.completed',
+							sessionId: 'chat',
+							status: 'success',
+							timestamp: new Date().toISOString(),
+						},
+					} )
+				);
+			}
+			await waitFor( () => expect( spacer() ).toBeNull() );
+			const resizeContent = () => act( () => contentResizes.forEach( ( resize ) => resize() ) );
+			resizeContent();
+			function expectReadingPosition() {
+				if ( readingHistory ) {
+					expect( node.scrollTop ).toBe( 200 );
+					expect( jumpButton() ).toHaveAttribute( 'data-visible' );
+				} else {
+					expect( node.scrollTop ).toBe( bottom() );
+					expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
+				}
+			}
+			expectReadingPosition();
+
+			// Late content can still resize the wrapper before the agent process exits.
+			transcriptHeight += 120;
+			resizeContent();
+			expectReadingPosition();
+		}
+	);
+
 	it( 'shows Jump to latest only while scrolled away and scrolls down on click', async () => {
 		renderApp( { connector: chatConnector(), path: PATH } );
 		await composer();

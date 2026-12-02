@@ -73,16 +73,11 @@ export function useAnchoredScroll( {
 
 	const settle = useCallback( () => {
 		const spacer = spacerRef.current;
-		if ( ! scrollNode || ! spacer ) {
+		if ( ! scrollNode ) {
 			return;
 		}
 		let state = stateRef.current;
 		const { count, last } = getLastAnchor( scrollNode );
-		const style = getComputedStyle( scrollNode );
-		const insetTop = parseFloat( style.paddingTop ) || 0;
-		const insetBottom = parseFloat( style.paddingBottom ) || 0;
-		const anchorOffset = () =>
-			getViewTop( scrollNode, last ) + scrollNode.scrollTop - insetTop - ANCHOR_PEEK_PX;
 
 		if ( state.sessionId !== sessionId ) {
 			state = stateRef.current = {
@@ -96,10 +91,12 @@ export function useAnchoredScroll( {
 				heldAt: 0,
 				lastTop: 0,
 			};
-			spacer.style.height = '0px';
+			spacer?.style.removeProperty( 'height' );
 		}
 		if ( state.holding && last && count === state.anchors ) {
-			scrollTo( scrollNode, anchorOffset() );
+			const insetTop = parseFloat( getComputedStyle( scrollNode ).paddingTop ) || 0;
+			const anchorTop = getViewTop( scrollNode, last ) + scrollNode.scrollTop;
+			scrollTo( scrollNode, anchorTop - insetTop - ANCHOR_PEEK_PX );
 			state.heldTop = scrollNode.scrollTop;
 			state.heldAt = getViewTop( scrollNode, last );
 			const away = isScrolledAwayFromLatest( scrollNode );
@@ -115,7 +112,10 @@ export function useAnchoredScroll( {
 			setIsScrolledAway( false );
 		}
 		state.anchors = count;
-		if ( state.pinned && last ) {
+		if ( state.pinned && spacer && last ) {
+			const style = getComputedStyle( scrollNode );
+			const insetTop = parseFloat( style.paddingTop ) || 0;
+			const insetBottom = parseFloat( style.paddingBottom ) || 0;
 			const tail = spacer.getBoundingClientRect().top - last.getBoundingClientRect().top;
 			const room = scrollNode.clientHeight - insetTop - insetBottom - ANCHOR_PEEK_PX;
 			spacer.style.height = `${ Math.max( 0, room - tail ) }px`;

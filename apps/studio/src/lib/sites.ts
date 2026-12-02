@@ -25,6 +25,23 @@ export async function getSites(): Promise< SiteListItem[] > {
 	);
 }
 
+// The listing made while the app starts. Starting a CLI process takes longer than loading the
+// window, so the window's first request takes this one instead of starting another.
+let startupListing: Promise< SiteListItem[] > | undefined;
+
+export function listSitesAtStartup(): Promise< SiteListItem[] > {
+	startupListing = getSites();
+	startupListing.catch( () => undefined );
+	return startupListing;
+}
+
+/** The startup listing to the first caller, a fresh listing after that. */
+export function getSitesForWindow(): Promise< SiteListItem[] > {
+	const listing = startupListing;
+	startupListing = undefined;
+	return listing ?? getSites();
+}
+
 export async function getSite( id: string ): Promise< SiteListItem | undefined > {
 	return ( await getSites() ).find( ( site ) => site.id === id );
 }

@@ -231,7 +231,7 @@
 		},
 		{
 			"name": "publish-destination",
-			"description": "Publish panel → Destination open: WordPress.com, Spacefast, and Connect to an existing site",
+			"description": "Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{ "click": { "role": "combobox", "name": "Destination" } },
@@ -515,7 +515,7 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, listing the account’s WordPress.com and Pressable sites",
+			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{

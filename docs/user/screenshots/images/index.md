@@ -1,6 +1,6 @@
 # Studio screenshots
 
-Captured from Studio 2.4.0-beta1 by `npm run screenshots`, signed out except the signed-in suites (`signedIn` in their JSON), which sign in as a made-up demo person.
+Captured from Studio 2.4.0 by `npm run screenshots`, signed out except the signed-in suites (`signedIn` in their JSON), which sign in as a made-up demo person.
 Upload to WordPress.com; a file named `<name>.webp` becomes `https://developer.wordpress.com/wp-content/uploads/YYYY/MM/<name>.webp`.
 Shots with annotations also have a `<name>-annotated.webp`.
 
@@ -18,15 +18,15 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `design-system.webp` | workspace | Site preview → Design System: the demo site’s DESIGN.md as colors, type, components and guidelines | `studio-code/index.md` | — |
 | `responsive-mode-presets.webp` | workspace | Device toolbar: the device menu open, with Responsive and the device sizes | `sites.md` | — |
 | `responsive-mode.webp` | workspace | The device toolbar at a phone size (iPhone 17), above the preview | `sites.md` | — |
-| `site-status-button.webp` | workspace | Sidebar site row with its Stop button and tooltip | `sites.md` | `2025/01/site-status-tooltip.png` |
+| `site-status-button.webp` | workspace | Site header with Publish and the Stop site button and tooltip | `sites.md` | `2025/01/site-status-tooltip.png` |
 | `site-stopped.webp` | workspace | A stopped site: Start button in the sidebar and the saved preview image | `sites.md` | `2025/01/site-stopped.png` |
 | `site-menu.webp` | site-menu | The site menu, opened from the site’s name at the top of the chat | `sites.md` | `2025/01/sidebar-site-menu.png` |
-| `site-menu-open-in.webp` | site-menu | Site menu → Open in (browser, file manager, editor, terminal, phpMyAdmin) | `sites.md` | — |
+| `site-menu-open-in.webp` | site-menu | Site menu → Open in (browser, file manager, editor, terminal, phpMyAdmin, Change defaults…) | `sites.md` | — |
 | `delete-site-dialog.webp` | site-menu | Delete confirmation, with Also move files and database to Trash | `sites.md` | `2025/01/delete-site-dialog.png` |
 | `site-settings.webp` | site-settings | Settings dialog, Site scope → Settings (site name, WordPress version, local domain, credentials) | `sites.md` | `2025/01/site-settings.png` |
 | `site-settings-php.webp` | site-settings | Site settings → PHP (PHP version, File access) | `php-runtimes.md` | `2025/01/site-settings-php.png` |
 | `settings-studio-cli.webp` | studio-settings | Settings → General → Studio CLI for terminal | `cli.md` | `2025/05/app-settings-account.png` |
-| `settings-skills.webp` | studio-settings | Settings → Skills | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
+| `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, Studio and Global tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
 | `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
 | `main-window-signed-in.webp` | signed-in | Main window, signed in: the account menu button at the bottom of the sidebar | `index.md` | — |
 | `account-menu.webp` | signed-in | Account menu: name, email, Providers, Usage, Support, Settings, Log out | `index.md` | — |
@@ -34,7 +34,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `annotate-note.webp` | signed-in | Annotate: two saved notes on the page, and a third open on the hero photo, being typed | `studio-code/index.md` | — |
 | `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the chat box as "2 annotations" | `studio-code/index.md` | — |
 | `publish-setup.webp` | signed-in | Publish panel on a site with nothing published yet: Destination (WordPress.com), Who can view (Anyone with the link), Launch on WordPress.com and Create preview | `sync.md`<br>`preview-sites.md` | — |
-| `publish-destination.webp` | signed-in | Publish panel → Destination open: WordPress.com, Spacefast, and Connect to an existing site | `sync.md` | — |
+| `publish-destination.webp` | signed-in | Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site | `sync.md` | — |
 | `publish-choose-site.webp` | signed-in | Publish → Destination → Connect to an existing site: Choose an existing site, listing the account’s WordPress.com and Pressable sites | `sync.md` | `2025/01/studio-connect-live-site.png` |
 | `model-menu.webp` | signed-in | Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
 | `add-ai-credits.webp` | signed-in | Add AI credits: the four one-time credit amounts | `studio-code/ai-credits-guidelines.md` | — |
@@ -43,7 +43,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-ai-providers-signed-in.webp` | signed-in | Settings → Providers, signed in: WordPress.com connected | `studio-code/index.md` | — |
 | `settings-provider-xai.webp` | signed-in | Settings → Providers → xAI → Connect: Sign in with Grok and API key | `providers.md` | — |
 | `settings-provider-local-llm.webp` | signed-in | Settings → Providers → Local LLM → Connect: Server address, API key, Save and Cancel | `providers.md` | — |
-| `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, listing the account’s WordPress.com and Pressable sites | `sync.md` | — |
+| `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites | `sync.md` | — |
 | `send-feedback.webp` | signed-in | Send feedback dialog, opened from the account menu → Support: Topic, Area, Message, Cancel and Send | `feedback/index.md` | — |
 | `publish-chooser.webp` | signed-in-previews | Publish panel on a site with two previews: Choose a site, listing the previews, then Publish somewhere else and Connect to an existing site | `preview-sites.md` | `2025/01/studio-new-site-preview-link.png` |
 | `preview-details.webp` | signed-in-previews | Publish → a preview: Preview details, with its link, Who can view, Update and when it expires | `preview-sites.md` | — |

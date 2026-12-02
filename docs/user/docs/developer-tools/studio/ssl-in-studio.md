@@ -17,7 +17,7 @@ WordPress Studio creates its own certificate authority (CA), which is the certif
 - **Certificate authority:** WordPress Studio creates the WordPress Studio CA the first time you turn on HTTPS, and saves it as `~/.studio/certificates/studio-ca.crt`.
 - **Site certificates:** each site with HTTPS on gets its own certificate, signed by the WordPress Studio CA.
 - **Trust:** on Windows and Linux, WordPress Studio adds the WordPress Studio CA to your system’s trusted certificates. On macOS, you trust it yourself in Keychain Access.
-- **Redirects:** requests to `http://` addresses of an HTTPS site redirect to `https://`.
+- **Redirects and local access:** requests to `http://` addresses of an HTTPS site redirect to `https://`. Custom domain proxies listen on loopback addresses (`127.0.0.1` and `::1`) only, and WordPress Studio auto-login works only from this computer.
 
 ## Turn on HTTPS for a new site
 

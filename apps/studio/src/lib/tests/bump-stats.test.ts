@@ -26,8 +26,7 @@ beforeEach( () => {
 } );
 
 afterEach( () => {
-	vi.spyOn( Date, 'now' ).mockRestore();
-	vi.spyOn( console, 'error' ).mockRestore();
+	vi.restoreAllMocks();
 	global.fetch = originalFetch;
 	process.env = { ...originalEnv };
 } );
@@ -108,29 +107,25 @@ describe( 'bumpStat', () => {
 	} );
 
 	test( 'should not bump stat when group exceeds 27 characters', () => {
-		const errorLogger = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 		const longGroup = 'this-is-a-very-long-group-name-over-27-chars' as StatsGroup;
 
 		const result = bumpStat( longGroup, StatsMetric.SUCCESS );
 
 		expect( result ).toBe( false );
-		expect( errorLogger ).toHaveBeenCalledWith(
+		expect( logger ).toHaveBeenCalledWith(
 			expect.stringContaining( 'exceeds maximum length of 27 characters' )
 		);
-		errorLogger.mockRestore();
 	} );
 
 	test( 'should not bump stat when stat exceeds 32 characters', () => {
-		const errorLogger = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 		const longStat = 'this-is-a-very-long-stat-name-over-32-characters' as StatsMetric;
 
 		const result = bumpStat( StatsGroup.STUDIO_APP_LAUNCH, longStat );
 
 		expect( result ).toBe( false );
-		expect( errorLogger ).toHaveBeenCalledWith(
+		expect( logger ).toHaveBeenCalledWith(
 			expect.stringContaining( 'exceeds maximum length of 32 characters' )
 		);
-		errorLogger.mockRestore();
 	} );
 } );
 

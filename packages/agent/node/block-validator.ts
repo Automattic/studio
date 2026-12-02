@@ -2966,6 +2966,18 @@ interface BetweenBlockCommentsResult {
 	comments: number;
 }
 
+// Text without its HTML comments; an unclosed one runs to the end, as in HTML.
+function withoutComments( text: string ): string {
+	let bare = '';
+	let from = 0;
+	for ( let open = text.indexOf( '<!--' ); open !== -1; open = text.indexOf( '<!--', from ) ) {
+		bare += text.slice( from, open );
+		const close = text.indexOf( '-->', open + 4 );
+		from = close === -1 ? text.length : close + 3;
+	}
+	return bare + text.slice( from );
+}
+
 /**
  * Drops HTML comments that stand between blocks, as text, so each block
  * stays as written. The editor parses text
@@ -2985,8 +2997,8 @@ export function dropCommentsBetweenBlocks( content: string ): BetweenBlockCommen
 	// stands between top-level blocks and holds only comments, beside the
 	// paragraph tags and line breaks autop adds.
 	const keep = ( text: string, between: boolean ) => {
-		const onlyComments =
-			text.includes( '<!--' ) && /^(?:\s|<\/?p>|<br\s*\/?>|<!--[^]*?-->)*$/i.test( text );
+		const bare = withoutComments( text );
+		const onlyComments = bare !== text && /^(?:\s|<\/?p>|<br\s*\/?>)*$/i.test( bare );
 		if ( ! between || ! onlyComments ) {
 			kept.push( text );
 			return;

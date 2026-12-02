@@ -28,6 +28,20 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 const decode = ( text: string ) =>
 	text.replace( /&#0*39;|&#x0*27;/gi, "'" ).replace( /&amp;/g, '&' );
 
+// HTML's text: what stands outside its tags.
+function textOf( html: string ): string {
+	let text = '';
+	let inTag = false;
+	for ( const char of html ) {
+		if ( char === '<' || char === '>' ) {
+			inTag = char === '<';
+		} else if ( ! inTag ) {
+			text += char;
+		}
+	}
+	return text;
+}
+
 interface NowhereLink {
 	place: string;
 	label: string;
@@ -69,8 +83,7 @@ async function linksToNowhere(
 			const at = link.index ?? 0;
 			const part = parts.find( ( { start, end } ) => at >= start && at < end );
 			const place = part ? `the ${ part.tag } template part` : "the page's content";
-			// The link's text, without its tags or what is left of one.
-			const text = decode( link[ 2 ].replace( /<[^>]*>/g, '' ).replace( /[<>]/g, '' ) )
+			const text = decode( textOf( link[ 2 ] ) )
 				.replace( /\s+/g, ' ' )
 				.trim();
 			const label = text ? `"${ text }"` : 'one with no text';

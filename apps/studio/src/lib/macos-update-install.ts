@@ -64,6 +64,65 @@ function getAppBundlePath(): string {
 }
 
 /**
+ * The shell script for the detached helper that opens Studio again: it waits for the process
+ * `$4` (when given) to exit, then for ShipIt (`$1`) to finish, at most `$3` seconds in all, and
+ * opens the bundle `$2`.
+ */
+export const REOPEN_AFTER_INSTALL_SCRIPT = [
+	'i=0',
+	'while [ -n "$4" ] && kill -0 "$4" 2>/dev/null && [ "$i" -lt "$3" ]; do sleep 1; i=$((i+1)); done',
+	'while pgrep -f "$1" >/dev/null 2>&1 && [ "$i" -lt "$3" ]; do sleep 1; i=$((i+1)); done',
+	'sleep 1',
+	`open "$2" --args ${ RELAUNCHED_AFTER_UPDATE_ARG }`,
+].join( '\n' );
+
+function spawnReopenAfterInstall( bundleId: string, appBundlePath: string, waitForPid?: number ) {
+	spawn(
+		'/bin/sh',
+		[
+			'-c',
+			REOPEN_AFTER_INSTALL_SCRIPT,
+			'sh',
+			getShipItProcessPattern( bundleId ),
+			appBundlePath,
+			String( MAX_INSTALL_WAIT_SECONDS ),
+			waitForPid ? String( waitForPid ) : '',
+		],
+		{ detached: true, stdio: 'ignore' }
+	).unref();
+}
+
+let reopenAfterInstallScheduled = false;
+
+/**
+ * Studio is opened again while it quits with a downloaded update, as after "Restart to Apply
+ * Updates". `app.relaunch()` would start the old bundle before ShipIt replaces it, and that old
+ * copy keeps running, since ShipIt's own relaunch then finds Studio already open. Instead, opens
+ * Studio once this process has exited and ShipIt has installed the update. Returns true when it
+ * took over the relaunch.
+ */
+export function reopenAfterUpdateInstall(): boolean {
+	if ( reopenAfterInstallScheduled ) {
+		return true;
+	}
+	if ( process.platform !== 'darwin' || ! app.isPackaged || process.env.E2E ) {
+		return false;
+	}
+
+	const appBundlePath = getAppBundlePath();
+	const bundleId = readBundleIdentifier( appBundlePath );
+	// ShipIt starts when the update finishes downloading and waits for Studio to quit.
+	if ( ! bundleId || ! isShipItRunning( bundleId ) ) {
+		return false;
+	}
+
+	console.log( 'Studio will open again once the update is installed' );
+	reopenAfterInstallScheduled = true;
+	spawnReopenAfterInstall( bundleId, appBundlePath, process.pid );
+	return true;
+}
+
+/**
  * When Studio is opened while ShipIt is installing an update, quits and starts a detached helper
  * that opens Studio again once ShipIt is done. Returns true when it took over the launch.
  */
@@ -93,24 +152,7 @@ export function handOffToRunningUpdateInstall(): boolean {
 			),
 			buttons: [ __( 'OK' ) ],
 		} );
-		const script = [
-			'i=0',
-			'while pgrep -f "$1" >/dev/null 2>&1 && [ "$i" -lt "$3" ]; do sleep 1; i=$((i+1)); done',
-			'sleep 1',
-			`open "$2" --args ${ RELAUNCHED_AFTER_UPDATE_ARG }`,
-		].join( '\n' );
-		spawn(
-			'/bin/sh',
-			[
-				'-c',
-				script,
-				'sh',
-				getShipItProcessPattern( bundleId ),
-				appBundlePath,
-				String( MAX_INSTALL_WAIT_SECONDS ),
-			],
-			{ detached: true, stdio: 'ignore' }
-		).unref();
+		spawnReopenAfterInstall( bundleId, appBundlePath );
 		app.exit( 0 );
 	} );
 	return true;

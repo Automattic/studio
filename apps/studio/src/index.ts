@@ -53,7 +53,10 @@ import {
 	loadLocaleData,
 	setMacAppLanguage,
 } from 'src/lib/locale-node';
-import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
+import {
+	handOffToRunningUpdateInstall,
+	reopenAfterUpdateInstall,
+} from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
 import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
@@ -657,9 +660,13 @@ async function appBoot() {
 
 	// Opening Studio while it quits would show a window the quit then closes, so the new launch waits
 	// for this instance to exit. On Windows, Squirrel's launcher next to the version folders starts the
-	// newest one, which is the update when one was installed meanwhile.
+	// newest one, which is the update when one was installed meanwhile. On macOS, ShipIt installs the
+	// update only after this instance exits, so the new launch waits for ShipIt too.
 	function relaunchAfterQuit( links: string[] ) {
 		console.log( 'Studio was opened while quitting, it opens again once it has quit' );
+		if ( reopenAfterUpdateInstall() ) {
+			return;
+		}
 		const squirrelLauncher = path.resolve(
 			process.execPath,
 			'..',

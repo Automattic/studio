@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { headerMenuChanges } from '@studio/agent/node/header-menu';
 import { createFakeHostWithSites } from '@studio/agent/node/tests/fake-host';
-import type { HostSite } from '@studio/agent/shared/host';
+import type { HostSite } from '@studio/agent/node/host';
 
 // The front page WordPress renders; none when WordPress cannot render it.
 const page = vi.hoisted( () => ( { html: undefined as string | undefined } ) );

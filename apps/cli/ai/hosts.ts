@@ -1,6 +1,6 @@
 /**
  * The hosts built into Studio, as the agent's remote hosts (see
- * `@studio/agent/shared/remote-hosts`): the sites Studio works on besides
+ * `@studio/agent/node/remote-hosts`): the sites Studio works on besides
  * local ones. Publishing to any provider's sites is the host's `sync`.
  */
 import {

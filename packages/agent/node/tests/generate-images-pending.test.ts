@@ -1,8 +1,8 @@
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { createFakeHostWithSites } from '@studio/agent/node/tests/fake-host';
-import { bindTool } from '@studio/agent/shared/tools/define-tool';
-import { generateImagesTool } from '@studio/agent/shared/tools/generate-images';
+import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { generateImagesTool } from '@studio/agent/node/tools/generate-images';
 
 const STUDIO_SITES_ROOT = path.resolve( '/sites' );
 const SITE = path.join( STUDIO_SITES_ROOT, 'studio-test-oak' );

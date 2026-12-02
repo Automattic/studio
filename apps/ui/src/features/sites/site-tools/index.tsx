@@ -2,7 +2,6 @@ import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifact
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef } from 'react';
-import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useGlobalStyles } from '@/data/queries/use-global-styles';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
@@ -96,14 +95,11 @@ export function useSiteToolActions(
 }
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
-	const { nativeSites } = useConnector().capabilities;
 	const designAvailable = !! useGlobalStyles( site ).data;
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
 		.filter(
 			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) &&
-				( id !== 'design' || designAvailable ) &&
-				( nativeSites || ( id !== 'database' && id !== 'email' ) )
+				( ! live || id === 'frontend' || id === 'admin' ) && ( id !== 'design' || designAvailable )
 		)
 		.map( ( id ) => ( {
 			id,

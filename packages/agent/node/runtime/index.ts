@@ -36,7 +36,6 @@ import {
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { readActiveSiteFacts } from '@studio/agent/node/site-facts';
 import { createSiteNotes } from '@studio/agent/node/site-notes';
-import { nodeStudioToolDefinitions } from '@studio/agent/node/tools';
 import { readUserSkills } from '@studio/agent/node/user-skills';
 import {
 	findLastAssistant,
@@ -45,11 +44,11 @@ import {
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
-import { createConnectionStream } from '@studio/agent/shared/models';
-import { studioMessage } from '@studio/agent/shared/studio-message';
-import { buildSystemPrompt, buildTurnContext } from '@studio/agent/shared/system-prompt';
-import { resolveConversationTools } from '@studio/agent/shared/tools';
-import { withStringEdits } from '@studio/agent/shared/tools/edit-arguments';
+import { createConnectionStream } from '@studio/agent/node/models';
+import { studioMessage } from '@studio/agent/node/studio-message';
+import { buildSystemPrompt, buildTurnContext } from '@studio/agent/node/system-prompt';
+import { resolveConversationTools } from '@studio/agent/node/tools';
+import { withStringEdits } from '@studio/agent/node/tools/edit-arguments';
 import { withDefaultTimeout } from './bash-timeout';
 import { placeCallNotes } from './call-notes';
 import { createConfirmer } from './confirmation';
@@ -72,9 +71,9 @@ import { AfterChecks, toToolDefinition } from './tool-checks';
 import { type StudioToolPayloadGuardState, updateStudioToolPayloadGuardState } from './tool-safety';
 import { serveWpCli } from './wp-cli-server';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
-import type { Skill } from '@studio/agent/shared/skills';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/shared/types';
+import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { Skill } from '@studio/agent/node/skills';
+import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
 import type { AiConnection, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -799,7 +798,6 @@ function buildAgentTools(
 		onAskUser: config.onAskUser,
 		userSkills,
 		onSkillLoad: ( skill ) => onSkillLoad( skill.name ),
-		definitions: nodeStudioToolDefinitions,
 	} ) as unknown as AgentToolAny[];
 	// A subagent's turn is this turn's, from a fresh session and with nobody to
 	// ask: confirmations still reach the user. Its active site is this

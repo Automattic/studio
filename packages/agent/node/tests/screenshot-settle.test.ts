@@ -3,16 +3,14 @@ import http from 'http';
 import { chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeSharedBrowser, getSharedBrowser } from '@studio/agent/node/browser-utils';
-import { nodeHostServices } from '@studio/agent/node/node-host';
 import {
 	captureScreenshotBuffer,
 	inspectPage,
 	renderedCapture,
 	forgetRenders,
-} from '@studio/agent/shared/tools/screenshot-helpers';
+} from '@studio/agent/node/tools/screenshot-helpers';
 import type { AddressInfo } from 'net';
 
-const { pages } = nodeHostServices();
 
 // A real Chromium to load pages with, when one is installed.
 const CHROMIUM = existsSync( chromium.executablePath() );
@@ -74,7 +72,6 @@ describe.runIf( CHROMIUM )( 'capturing a page', () => {
 		'reports the redirected address (fullPage=%s)',
 		async ( fullPage ) => {
 			const capture = await captureScreenshotBuffer(
-				pages,
 				{ url: `${ siteUrl }/checkout` },
 				{ width: 400, height: 300 },
 				{ fullPage }
@@ -85,8 +82,8 @@ describe.runIf( CHROMIUM )( 'capturing a page', () => {
 
 	it( 'keeps redirect identity when reusing a rendered capture', async () => {
 		const viewport = { width: 400, height: 300 };
-		await inspectPage( pages, `${ siteUrl }/checkout`, viewport );
-		expect( ( await renderedCapture( pages, `${ siteUrl }/checkout`, viewport, true ) )?.url ).toBe(
+		await inspectPage( `${ siteUrl }/checkout`, viewport );
+		expect( ( await renderedCapture( `${ siteUrl }/checkout`, viewport, true ) )?.url ).toBe(
 			`${ siteUrl }/cart`
 		);
 		forgetRenders();
@@ -96,7 +93,6 @@ describe.runIf( CHROMIUM )( 'capturing a page', () => {
 		'waits for what %s loads before it captures',
 		async ( page ) => {
 			const capture = await captureScreenshotBuffer(
-				pages,
 				{ url: `${ siteUrl }${ page }` },
 				{ width: 400, height: 300 },
 				{ fullPage: true, format: 'jpeg' }
@@ -109,7 +105,6 @@ describe.runIf( CHROMIUM )( 'capturing a page', () => {
 
 	it( 'paints backgrounds fixed to the viewport below the first screen of a full page', async () => {
 		const capture = await captureScreenshotBuffer(
-			pages,
 			{ url: `${ siteUrl }/fixed` },
 			{ width: 400, height: 300 },
 			{ fullPage: true }
@@ -139,7 +134,6 @@ describe.runIf( CHROMIUM )( 'capturing a page', () => {
 	it( 'captures a page once its requests finish, short of the most it waits', async () => {
 		const started = Date.now();
 		await captureScreenshotBuffer(
-			pages,
 			{ url: `${ siteUrl }/still` },
 			{ width: 400, height: 300 },
 			{ fullPage: false, format: 'jpeg' }

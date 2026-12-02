@@ -12,7 +12,7 @@ import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import { getSessionState } from '../session-state';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { AiModelId } from '@studio/providers';
 
 const mocks = vi.hoisted( () => ( {
@@ -138,8 +138,8 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 } );
 
 // Each trigger answers with what it was fired with.
-vi.mock( '@studio/agent/shared/tools/utils', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/agent/shared/tools/utils') >() ),
+vi.mock( '@studio/agent/node/tools/utils', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/tools/utils') >() ),
 	siteOfCall: async ( _host: unknown, _tool: unknown, args: { nameOrPath?: string } ) =>
 		args?.nameOrPath ? { path: `/sites/${ args.nameOrPath }` } : undefined,
 } ) );

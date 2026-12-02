@@ -7,8 +7,8 @@
  * naming the block in a call that reads its plugin's code or the registry.
  */
 import { savedExamples } from '@studio/agent/node/block-validator';
-import { describeAttribute } from '@studio/agent/shared/block-settings';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import { describeAttribute } from '@studio/agent/node/block-settings';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 // A block type's metadata, as block.json declares it: its API version and its
 // namespaced name (register_block_type_from_metadata() in wp-includes/blocks.php).

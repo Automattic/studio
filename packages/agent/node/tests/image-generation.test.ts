@@ -1,12 +1,11 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { nodeHostServices } from '@studio/agent/node/node-host';
 import {
 	composeImagePrompt,
 	fitToTokens,
 	withoutName,
-} from '@studio/agent/shared/image-generation';
-import { resolveImageFilePath } from '@studio/agent/shared/tools/generate-images';
+} from '@studio/agent/node/image-generation';
+import { resolveImageFilePath } from '@studio/agent/node/tools/generate-images';
 
 const SITES_ROOT = path.resolve( '/studio-sites' );
 
@@ -91,21 +90,20 @@ describe( 'fitToTokens', () => {
 	} );
 } );
 
-const hostPath = nodeHostServices().path;
 
 describe( 'resolveImageFilePath', () => {
 	// eval9 picky 1: `spoke-chain/wp-content/uploads/hero.jpg` was refused.
 	it( 'accepts paths inside the sites root, a relative one from it as Write takes it', () => {
 		const target = path.join( SITES_ROOT, 'my-site', 'wp-content', 'a.png' );
-		expect( resolveImageFilePath( hostPath, SITES_ROOT, [], target ) ).toBe( target );
-		expect( resolveImageFilePath( hostPath, SITES_ROOT, [], 'my-site/wp-content/a.png' ) ).toBe(
+		expect( resolveImageFilePath( SITES_ROOT, [], target ) ).toBe( target );
+		expect( resolveImageFilePath( SITES_ROOT, [], 'my-site/wp-content/a.png' ) ).toBe(
 			target
 		);
 	} );
 
 	it( 'rejects paths escaping the sites root', () => {
 		expect( () =>
-			resolveImageFilePath( hostPath, SITES_ROOT, [], path.join( SITES_ROOT, '..', 'escape.png' ) )
+			resolveImageFilePath( SITES_ROOT, [], path.join( SITES_ROOT, '..', 'escape.png' ) )
 		).toThrow( /inside the Studio sites directory/ );
 	} );
 } );

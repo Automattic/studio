@@ -1,7 +1,7 @@
 import { seenBlockCode } from '@studio/agent/node/block-code';
-import { withTimeout } from '@studio/agent/shared/tools/utils';
+import { withTimeout } from '@studio/agent/node/tools/utils';
 import { EditorPage } from './browser-utils';
-import type { BlockAttribute } from '@studio/agent/shared/block-settings';
+import type { BlockAttribute } from '@studio/agent/node/block-settings';
 import type { Page } from 'playwright';
 
 const BLOCK_EVALUATION_TIMEOUT_MS = 60_000;

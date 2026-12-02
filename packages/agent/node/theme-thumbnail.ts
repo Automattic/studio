@@ -5,10 +5,10 @@ import { readdirSync } from 'fs';
 import { readFile, writeFile } from 'fs/promises';
 import path from 'path';
 import { parentThemeDir } from '@studio/agent/node/themes';
-import { renderDesignBoard } from '@studio/agent/shared/design-board';
-import { captureScreenshotBuffer } from '@studio/agent/shared/tools/screenshot-helpers';
+import { renderDesignBoard } from '@studio/agent/node/design-board';
+import { captureScreenshotBuffer } from '@studio/agent/node/tools/screenshot-helpers';
 import type { SiteFile } from '@studio/agent/node/site-file';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 const THUMBNAIL = { width: 1200, height: 900 } as const;
 
@@ -85,7 +85,6 @@ async function makeThemeThumbnail(
 		return [];
 	}
 	const { buffer } = await captureScreenshotBuffer(
-		host.pages,
 		{ html: renderDesignBoard( JSON.stringify( themeJson ) ) },
 		THUMBNAIL,
 		{ fullPage: false, format: 'png' }

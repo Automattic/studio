@@ -45,11 +45,11 @@ import { keepThemePresets } from '@studio/agent/node/theme-presets';
 import { themeRootPaddingNotes } from '@studio/agent/node/theme-root-padding';
 import { themeStyleOverrideNotes } from '@studio/agent/node/theme-style-overrides';
 import { writeThemeThumbnail } from '@studio/agent/node/theme-thumbnail';
-import { createResultNotes } from '@studio/agent/shared/result-notes';
+import { createResultNotes } from '@studio/agent/node/result-notes';
 import type { BlockValidationGate } from '@studio/agent/node/block-validation-gate';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
 import type { SettledChanges } from '@studio/agent/node/site-changes';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 type Notes = string[] | Promise< string[] >;
 

@@ -33,8 +33,8 @@ import {
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { OpenProblems } from '@studio/agent/node/open-problems';
 import { SiteChanges } from '@studio/agent/node/site-changes';
-import { validateHtmlBlockPolicy } from '@studio/agent/shared/block-content-policy';
-import type { HostSite, StudioAgentHost } from '@studio/agent/shared/host';
+import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
+import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 import type { ChildProcess } from 'child_process';
 
 // Runs the site's own block editor, so it needs a running WordPress site:

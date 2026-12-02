@@ -5,7 +5,7 @@ import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { declinedResult, type Confirmer } from './confirmation';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import type { McpApproval, RemoteHost } from '@studio/agent/shared/remote-hosts';
+import type { McpApproval, RemoteHost } from '@studio/agent/node/remote-hosts';
 
 // Studio Code's tools from MCP servers: each host's own, when the user is
 // signed in to it, and any the user lists in ~/.studio/mcp.json under "mcpServers",

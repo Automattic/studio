@@ -38,11 +38,11 @@ import { hash } from '@studio/agent/node/post-copies';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { themePresets } from '@studio/agent/node/theme-presets';
 import { themesDir } from '@studio/agent/node/themes';
-import { validateHtmlBlockPolicy } from '@studio/agent/shared/block-content-policy';
-import { boundedText } from '@studio/agent/shared/bounded-list';
-import { printedJson, wpEval } from '@studio/agent/shared/tools/utils';
+import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
+import { boundedText } from '@studio/agent/node/bounded-list';
+import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
-import type { HostSite, StudioAgentHost } from '@studio/agent/shared/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
 const THEME_MARKUP =
 	/[\\/]wp-content[\\/]themes[\\/][^\\/]+[\\/](templates|parts)[\\/][^\\/]+\.html$/;

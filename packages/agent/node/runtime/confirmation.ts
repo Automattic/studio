@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
-import { closedWithoutAnswering } from '@studio/agent/shared/tools/ask-user-question';
-import type { Confirmation } from '@studio/agent/shared/remote-hosts';
-import type { AskUserHandler, AskUserQuestion } from '@studio/agent/shared/types';
+import { closedWithoutAnswering } from '@studio/agent/node/tools/ask-user-question';
+import type { Confirmation } from '@studio/agent/node/remote-hosts';
+import type { AskUserHandler, AskUserQuestion } from '@studio/agent/node/types';
 
 // The harness asks the user before calls that need their yes, so the agent
 // cannot skip the question and needs no rule telling it to ask. Calls that

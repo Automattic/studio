@@ -11,9 +11,9 @@ import { validateBlocks } from '@studio/agent/node/block-validator';
 import { resolveSiteFile } from '@studio/agent/node/site-file';
 import { getSiteFileWriteRefusal } from '@studio/agent/node/site-file-guards';
 import { saveMarkup } from '@studio/agent/node/site-markup';
-import { defineTool, LOCAL_CHANGE } from '@studio/agent/shared/tools/define-tool';
-import { failsAs, textResult, wpEvalJson } from '@studio/agent/shared/tools/utils';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/node/tools/define-tool';
+import { failsAs, textResult, wpEvalJson } from '@studio/agent/node/tools/utils';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 interface SupportStylesheet {
 	placement: string;

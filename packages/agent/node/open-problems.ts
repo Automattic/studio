@@ -17,9 +17,9 @@ import { frontPageTemplateProblem } from '@studio/agent/node/front-page-template
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { missingSourceText } from '@studio/agent/node/source-text';
 import { isUpdatableTheme } from '@studio/agent/node/themes';
-import { studioMessage } from '@studio/agent/shared/studio-message';
-import { wpEvalJson } from '@studio/agent/shared/tools/utils';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import { studioMessage } from '@studio/agent/node/studio-message';
+import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 export class OpenProblems {
 	// The sites changed, whose state is checked at the end of the turn.

@@ -4,8 +4,8 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
 import { readUserSkills } from '@studio/agent/node/user-skills';
-import { bindTool } from '@studio/agent/shared/tools/define-tool';
-import { createSkillTool } from '@studio/agent/shared/tools/skill';
+import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { createSkillTool } from '@studio/agent/node/tools/skill';
 import { SkillToolScope } from '../runtime/skill-tool-scope';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
 

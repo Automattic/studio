@@ -25,8 +25,8 @@ import {
 	updatableThemeChangeHome,
 } from '@studio/agent/node/theme-file-changes';
 import { isUpdatableTheme, parentThemeDir, wordPressOrgNamesake } from '@studio/agent/node/themes';
-import { coreFileRefusal } from '@studio/agent/shared/tool-safety';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import { coreFileRefusal } from '@studio/agent/node/tool-safety';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 /**
  * Why a write to this file of a Studio site would be lost, and where the

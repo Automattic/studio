@@ -14,7 +14,7 @@
  */
 import { readRenderedVersions, renderFrontPage } from '@studio/agent/node/front-page-render';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
-import type { HostSite, StudioAgentHost } from '@studio/agent/shared/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
 // A header or footer template part WordPress renders (wp-includes/blocks/template-part.php),
 // to its own closing tag, past any element of the same tag inside it.

@@ -12,11 +12,11 @@
  */
 import fs from 'fs';
 import { jsonSyntaxError } from '@studio/agent/node/json-syntax';
-import { boundedText } from '@studio/agent/shared/bounded-list';
-import { printedJson, wpEval } from '@studio/agent/shared/tools/utils';
+import { boundedText } from '@studio/agent/node/bounded-list';
+import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
 import type { SiteFile } from '@studio/agent/node/site-file';
-import type { HostSite, StudioAgentHost } from '@studio/agent/shared/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
 // WP_Theme_JSON::__construct's own steps up to sanitize, which removes what
 // the schema has no place for. What goes into sanitize, against what comes

@@ -1,27 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { getSkillScopedToolNames, loadSkills } from '@studio/agent/shared/skills';
+import { getSkillScopedToolNames, loadSkills } from '@studio/agent/node/skills';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
 	AGENT_IDENTITY,
-} from '@studio/agent/shared/system-prompt';
-import { resolveStudioTools } from '@studio/agent/shared/tools';
-import { nodeHostServices } from '../node-host';
-import { nodeStudioToolDefinitions } from '../tools';
+} from '@studio/agent/node/system-prompt';
+import { resolveStudioTools } from '@studio/agent/node/tools';
 import { createFakeHost, fakeWpcom } from './fake-host';
 
 // Every tool Studio has: an app shows the conversation, Studio generates images,
-// opens the annotation browser and sends feedback.
+// and sends feedback.
 const allTools = () =>
 	resolveStudioTools(
 		{
 			...createFakeHost(),
 			ui: { showArtifact: () => {}, reloadPreview: () => {} },
-			annotate: nodeHostServices().annotate,
 			sendFeedback: async () => ( { feedbackId: 1 } ),
 		},
-		{ imageGeneration: true },
-		nodeStudioToolDefinitions
+		{ imageGeneration: true }
 	);
 
 describe( 'buildSystemPrompt', () => {

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { parseSkillFile, type Skill } from '@studio/agent/shared/skills';
+import { parseSkillFile, type Skill } from '@studio/agent/node/skills';
 
 // The user's own skills, in ~/.agents/skills: the folder agents share for skills
 // across projects. Read on each call, so a skill added between turns is there.

@@ -10,8 +10,8 @@ const host = createFakeHost();
 // The design board each capture was given.
 const boards: string[] = [];
 
-vi.mock( '@studio/agent/shared/tools/screenshot-helpers', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/agent/shared/tools/screenshot-helpers') >() ),
+vi.mock( '@studio/agent/node/tools/screenshot-helpers', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/tools/screenshot-helpers') >() ),
 	captureScreenshotBuffer: async ( _pages: unknown, { html }: { html: string } ) => {
 		boards.push( html );
 		return { buffer: Buffer.from( 'png' ), mimeType: 'image/png' };

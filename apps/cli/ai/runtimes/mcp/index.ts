@@ -11,21 +11,16 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import {
 	bindTool,
-	buildSystemPrompt,
 	createAgent,
 	createSiteNotes,
-	defineTool,
+	createStudioInstructionsTool,
 	getSessionState,
-	loadSkills,
-	READ_ONLY,
-	renderSkill,
 	SiteChanges,
-	textResult,
+	type AnyStudioAgentTool,
 	type StudioAgent,
 	type StudioAgentHost,
-	type StudioAgentTool,
 } from '@studio/agent/node';
-import { Type, type TSchema } from 'typebox';
+import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { cliAgentHost } from 'cli/ai/host';
 import { createLibraryTools, libraryPage, MCP_APP_MIME_TYPE } from 'cli/ai/runtimes/mcp/library';
@@ -57,7 +52,7 @@ function describeClient( server: Server ): ClientSupport {
 }
 
 interface ServedTool {
-	tool: StudioAgentTool;
+	tool: AnyStudioAgentTool;
 	// What the tools list adds to the tool, such as the MCP App page it opens.
 	listing?: Record< string, unknown >;
 }
@@ -68,45 +63,22 @@ function createTools(
 	client: ClientSupport,
 	imageGeneration: boolean
 ): ServedTool[] {
-	const imageLink = ( file: string ) =>
-		client.fileImageLinks ? pathToFileURL( file ).href : file;
-	const definitions = agent.tools( {
+	const tools = agent.tools( {
 		imageGeneration: imageGeneration && ! client.ownImageTool,
-		imageLink,
+		imageLink: ( file ) => ( client.fileImageLinks ? pathToFileURL( file ).href : file ),
 	} );
-	// Fetched on demand rather than sent as the server's instructions, which
-	// hosts keep in context for every conversation and may truncate.
-	const instructionsTool = defineTool(
-		'studio_instructions',
-		"Returns how to build and manage WordPress sites with the Studio tools: the rules every task follows and when to load which skill. Call it before your first WordPress site task and follow it. With `skill`, returns that skill's runbook instead. The skills for what users ask directly:\n" +
-			loadSkills()
-				.filter( ( skill ) => skill.userInvokable )
-				.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` )
-				.join( '\n' ),
-		{
-			skill: Type.Optional(
-				Type.Enum(
-					loadSkills().map( ( skill ) => skill.name ),
-					{ description: 'A skill the instructions name.' }
-				)
-			),
-		},
-		async ( args ) =>
-			textResult(
-				args.skill ? renderSkill( args.skill ) : buildSystemPrompt( { external: true } )
-			),
-		{ annotations: READ_ONLY }
-	);
 	const library = client.apps ? libraryPage() : null;
 	return [
-		...[ bindTool( instructionsTool, host ), ...definitions ].map( ( tool ) => ( { tool } ) ),
+		...[ bindTool( createStudioInstructionsTool(), host ), ...tools ].map( ( tool ) => ( {
+			tool: tool as AnyStudioAgentTool,
+		} ) ),
 		...( library
 			? createLibraryTools( library.uri ).map( ( { tool, listing } ) => ( {
-					tool: bindTool( tool, host ),
+					tool: bindTool( tool, host ) as AnyStudioAgentTool,
 					listing,
 			  } ) )
 			: [] ),
-	] as ServedTool[];
+	];
 }
 
 // The MCP App pages: the WordPress library, once built.

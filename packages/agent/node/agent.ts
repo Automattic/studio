@@ -1,4 +1,4 @@
-import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/shared/tools';
+import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
 import {
 	runStudioAgentTurn,
 	type StudioAgentTurnConfig,
@@ -12,8 +12,8 @@ import {
 	type CreateStudioSessionOptions,
 } from './sessions/pi-session';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
-import type { AnyStudioAgentTool } from '@studio/agent/shared/tools/define-tool';
+import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { AnyStudioAgentTool } from '@studio/agent/node/tools/define-tool';
 
 export interface StudioAgent {
 	// Runs one turn of a conversation: the prompt, the model's tool calls, its answer.

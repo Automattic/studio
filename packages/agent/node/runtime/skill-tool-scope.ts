@@ -1,4 +1,4 @@
-import { findSkill, getSkillScopedToolNames, type Skill } from '@studio/agent/shared/skills';
+import { findSkill, getSkillScopedToolNames, type Skill } from '@studio/agent/node/skills';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
 
 // Tools a skill brings stay out of the model's tool list until that skill is

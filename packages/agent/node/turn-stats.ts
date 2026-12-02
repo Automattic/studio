@@ -1,14 +1,15 @@
+import { findSkill } from '@studio/agent/node/skills';
 import {
 	isAiAccessRequiredError,
 	isAiBlockedError,
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
-import { findSkill } from '@studio/agent/shared/skills';
+import { findSkill } from '@studio/agent/node/skills';
 import { addAssistantMessageUsage, addToolCallUsage, createTokenUsage } from './token-usage';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
-import type { RemoteSite } from '@studio/agent/shared/remote-hosts';
+import type { RemoteSite } from '@studio/agent/node/remote-hosts';
 
 // Per-turn stats for `studio_code_turn_completed`. Every prop is a count, a
 // boolean or a value from a fixed list, so no text from the user, the model, a

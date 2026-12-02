@@ -1,5 +1,5 @@
 import { remoteSiteFromStored, storedFromRemoteSite } from '@studio/agent/node';
-import { buildSystemPrompt } from '@studio/agent/shared/system-prompt';
+import { buildSystemPrompt } from '@studio/agent/node/system-prompt';
 import { readAuthToken } from '@studio/common/lib/shared-config';
 import { describe, expect, it, vi } from 'vitest';
 import { HOSTS } from 'cli/ai/hosts';

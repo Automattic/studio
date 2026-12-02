@@ -3,26 +3,25 @@ import os from 'os';
 import path from 'path';
 import { vi } from 'vitest';
 import { openSharedPage } from '@studio/agent/node/browser-utils';
-import { nodeHostServices } from '@studio/agent/node/node-host';
 import {
 	resolveStudioTools,
 	studioToolDefinitions,
 	withChatArtifactEmission,
 	type StudioToolsOptions,
-} from '@studio/agent/shared/tools';
-import { createSiteTool } from '@studio/agent/shared/tools/create-site';
+} from '@studio/agent/node/tools';
+import { createSiteTool } from '@studio/agent/node/tools/create-site';
 import {
 	bindTool,
 	LOCAL_CHANGE,
 	READ_ONLY,
 	REMOTE_READ,
 	type AnyStudioAgentTool,
-} from '@studio/agent/shared/tools/define-tool';
-import { enrichPreviewListOutput } from '@studio/agent/shared/tools/list-previews';
-import { createTakeScreenshotTool } from '@studio/agent/shared/tools/take-screenshot';
-import { splitCommandArgs } from '@studio/agent/shared/wp-cli-args';
+} from '@studio/agent/node/tools/define-tool';
+import { enrichPreviewListOutput } from '@studio/agent/node/tools/list-previews';
+import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
+import { splitCommandArgs } from '@studio/agent/node/wp-cli-args';
 import { createFakeHost, fakeRemoteSite, fakeSite, fakeWpcom } from './fake-host';
-import type { StudioAgentHost } from '@studio/agent/shared/host';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 
 vi.mock( '@studio/agent/node/block-validator', () => ( {
 	validateBlocks: vi.fn(),
@@ -98,8 +97,7 @@ describe( 'Studio AI MCP tools', () => {
 	};
 	beforeEach( () => {
 		vi.resetAllMocks();
-		// The Node pages over a faked Playwright browser.
-		host = { ...createFakeHost( os.tmpdir() ), pages: nodeHostServices().pages };
+		host = createFakeHost( os.tmpdir() );
 	} );
 
 	it( 'marks only reads and non-destructive local changes as safe to run without asking', () => {
@@ -129,9 +127,7 @@ describe( 'Studio AI MCP tools', () => {
 
 		beforeEach( async () => {
 			screenshotDirectory = await mkdtemp( path.join( os.tmpdir(), 'studio-screenshots-' ) );
-			host.saveImage = nodeHostServices( {
-				imagesDirectory: () => screenshotDirectory,
-			} ).saveImage;
+			host.imagesDirectory = () => screenshotDirectory;
 		} );
 
 		afterEach( async () => {

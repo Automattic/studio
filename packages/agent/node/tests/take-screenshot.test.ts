@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
-import { bindTool } from '@studio/agent/shared/tools/define-tool';
-import { createTakeScreenshotTool } from '@studio/agent/shared/tools/take-screenshot';
+import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
 
-vi.mock( '@studio/agent/shared/tools/screenshot-helpers', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/agent/shared/tools/screenshot-helpers') >() ),
+vi.mock( '@studio/agent/node/tools/screenshot-helpers', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/tools/screenshot-helpers') >() ),
 	captureScreenshotBuffer: async (
 		_pages: unknown,
 		{ url }: { url: string },

@@ -60,8 +60,7 @@ export type PushSyncOptions = {
 };
 /**
  * What a pull includes. By default, all files and the database. A pick of files is sent both as
- * Backup node ids for the Jetpack Backup pull and as paths for the Reprint pull
- * (`STUDIO_ENABLE_PULL_REPRINT`).
+ * Backup node ids for the Jetpack Backup pull and as paths for the Reprint pull.
  */
 export type PullSyncOptions = {
 	optionsToSync?: SyncOption[];

@@ -219,9 +219,29 @@ export const RadioItem = forwardRef<
 			{ ...props }
 		>
 			{ children }
-			<BaseMenu.RadioItemIndicator className={ styles.radioIndicator }>
+			<BaseMenu.RadioItemIndicator className={ styles.checkIndicator }>
 				<CheckIcon />
 			</BaseMenu.RadioItemIndicator>
 		</BaseMenu.RadioItem>
+	);
+} );
+
+export const CheckboxItem = forwardRef<
+	ElementRef< typeof BaseMenu.CheckboxItem >,
+	ComponentPropsWithoutRef< typeof BaseMenu.CheckboxItem > & { showIndicator?: boolean }
+>( function CheckboxItem( { className, children, showIndicator = true, ...props }, ref ) {
+	return (
+		<BaseMenu.CheckboxItem
+			ref={ ref }
+			className={ clsx( surface.item, styles.checkboxItem, className ) }
+			{ ...props }
+		>
+			{ children }
+			{ showIndicator ? (
+				<BaseMenu.CheckboxItemIndicator keepMounted className={ styles.checkIndicator }>
+					<CheckIcon />
+				</BaseMenu.CheckboxItemIndicator>
+			) : null }
+		</BaseMenu.CheckboxItem>
 	);
 } );

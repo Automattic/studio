@@ -5,6 +5,7 @@
  * composition metrics via the native Performance API and PerformanceObserver.
  */
 
+import { sitePageUrl } from '@studio/agent/node/page-urls';
 import { openPage } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------
@@ -207,14 +208,19 @@ const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
 const POST_LOAD_DELAY_MS = 2000;
 
 export async function auditPerformance( siteUrl: string, urlPath = '/' ): Promise< AuditResult > {
-	const targetUrl = `${ siteUrl.replace( /\/+$/, '' ) }${ urlPath }`;
+	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
 		// The observers go in before the page's own scripts so FCP/LCP/CLS are
 		// captured from the start; admin pages open signed in.
 		const page = await openPage(
 			{ url: targetUrl, signIn: urlPath.startsWith( '/wp-admin' ) },
-			{ viewport: AUDIT_VIEWPORT, initScript: observerSetupScript, waitUntil: 'networkidle' }
+			{
+				viewport: AUDIT_VIEWPORT,
+				initScript: observerSetupScript,
+				waitUntil: 'networkidle',
+				siteCertificate: true,
+			}
 		);
 
 		try {

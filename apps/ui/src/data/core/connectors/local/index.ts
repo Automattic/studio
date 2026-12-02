@@ -234,7 +234,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// Browser served by the local CLI: no native file dialogs, but the server
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
-	let serverCapabilities: { branchSession?: boolean } = {};
+	let agentSteering = ! remote;
+	let serverCapabilities: { branchSession?: boolean; agentSteering?: boolean } = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
@@ -265,6 +266,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			if ( remote ) {
 				const { version } = server;
+				agentSteering = serverCapabilities.agentSteering === true;
 				if ( ! isSupportedServerVersion( version ) ) {
 					throw new UnsupportedServerError( version );
 				}
@@ -921,6 +923,19 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				method: 'POST',
 				body: JSON.stringify( { environment } ),
 			} );
+		},
+		get steerAgentRun() {
+			return agentSteering
+				? (
+						runId: string,
+						id: string,
+						payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+				  ) =>
+						api< boolean >( `/runs/${ encodeURIComponent( runId ) }/steer`, {
+							method: 'POST',
+							body: JSON.stringify( { id, payload } ),
+						} )
+				: undefined;
 		},
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );

@@ -110,6 +110,7 @@ describe( 'CLI: studio pull Tracks events', () => {
 				success: false,
 				sync_type: 'pressable',
 				site_kind: 'site',
+				pull_engine: 'reprint',
 				failure_reason: 'remote_backup',
 				time_ms: expect.any( Number ),
 				// Proves `getTracksOrigin()` was spread in.
@@ -152,6 +153,7 @@ describe( 'CLI: studio pull Tracks events (Jetpack Backup engine)', () => {
 			expect.objectContaining( {
 				success: false,
 				sync_type: 'pressable',
+				pull_engine: 'backup',
 				failure_reason: 'remote_backup',
 				time_ms: expect.any( Number ),
 				// Proves `getTracksOrigin()` was spread in.

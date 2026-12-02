@@ -47,7 +47,7 @@ function editingId(): string {
 describe( 'open_annotation_browser', () => {
 	it( 'returns the notes once the user clicks Send', async () => {
 		const result = bindTool( openAnnotationBrowserTool, createFakeHost() ).rawHandler( {
-			url: 'http://localhost:8881',
+			url: 'http://localhost:8888',
 		} );
 		await vi.waitFor( () => expect( page.editor ).toBeDefined() );
 
@@ -60,7 +60,7 @@ describe( 'open_annotation_browser', () => {
 						selector: 'h1',
 						tag: 'h1',
 						nearbyText: 'Welcome',
-						url: 'http://localhost:8881/',
+						url: 'http://localhost:8888/',
 					},
 					anchor: { left: 10, top: 20 },
 				} ),

@@ -223,6 +223,7 @@ export async function runCommand(
 					hint: { code: findFailureCode( pullError ), phase: run.failurePhase },
 				} ),
 				site_kind: getSiteKind( run ),
+				pull_engine: 'reprint',
 				...getTracksOrigin(),
 			} );
 		} catch {

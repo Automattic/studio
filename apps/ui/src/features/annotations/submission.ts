@@ -2,6 +2,7 @@ import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import {
 	toComposerSendAttachments,
 	type ComposerAttachment,
+	type ComposerSendAttachments,
 	type ComposerFileAttachment,
 } from '@studio/agent/protocol/composer-attachments';
 import {
@@ -9,6 +10,7 @@ import {
 	MAX_VISUAL_ANNOTATIONS,
 	validateStudioVisualAnnotations,
 	type StudioVisualAnnotationSummary,
+	type VisualAnnotation,
 } from '@studio/agent/protocol/visual-annotations';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { PreviewAnnotation } from './store';
@@ -22,7 +24,7 @@ function truncateText( text: string, maxLength: number ): string {
 
 /* Short CSS-ish handle for the chip in the transcript: the tag plus up to two
  * of the element's own classes, e.g. `h1.hero-title`. */
-function describeElement( note: PreviewAnnotation ): string | undefined {
+function describeElement( note: VisualAnnotation ): string | undefined {
 	if ( note.kind === 'region' ) return __( 'Selected area' );
 	if ( note.kind === 'drawing' ) return __( 'Drawing' );
 	if ( note.designToken ) return note.designToken;
@@ -42,9 +44,35 @@ export function annotationSubmission(
 	attachments: ComposerAttachment[],
 	notes: PreviewAnnotation[]
 ) {
-	const ordinary = toComposerSendAttachments( attachments );
-	const noteImages = toComposerSendAttachments( notes.flatMap( ( note ) => note.images ) ).images;
-	const images = [ ...ordinary.images, ...noteImages ];
+	const all = toComposerSendAttachments( [
+		...attachments,
+		...notes.flatMap( ( note ) => note.images ),
+	] );
+	return buildAnnotationSubmission(
+		text,
+		all,
+		notes.map(
+			( {
+				staged: _staged,
+				batched: _batched,
+				drawing: _drawing,
+				capturedImageId: _captured,
+				images,
+				...note
+			} ) => ( { ...note, images: images.map( ( { id } ) => ( { id } ) ) } )
+		)
+	);
+}
+
+export function buildAnnotationSubmission(
+	text: string,
+	{ images, files }: ComposerSendAttachments,
+	notes: VisualAnnotation[]
+) {
+	const noteImageIds = new Set(
+		notes.flatMap( ( note ) => note.images.map( ( image ) => image.id ) )
+	);
+	const ordinaryImages = images.filter( ( image ) => ! noteImageIds.has( image.id ) );
 	const message = text.trim();
 	const visualAnnotations: StudioVisualAnnotationSummary[] = notes.map( ( note ) => ( {
 		comment: note.comment.trim(),
@@ -53,12 +81,10 @@ export function annotationSubmission(
 		nearbyText: note.nearbyText?.trim() ? truncateText( note.nearbyText.trim(), 120 ) : undefined,
 		...( note.images.length ? { imageIds: note.images.map( ( image ) => image.id ) } : {} ),
 	} ) );
-	if ( message || ordinary.images.length ) {
+	if ( message || ordinaryImages.length ) {
 		visualAnnotations.unshift( {
 			comment: message,
-			...( ordinary.images.length
-				? { imageIds: ordinary.images.map( ( image ) => image.id ) }
-				: {} ),
+			...( ordinaryImages.length ? { imageIds: ordinaryImages.map( ( image ) => image.id ) } : {} ),
 		} );
 	}
 	if ( visualAnnotations.length > MAX_VISUAL_ANNOTATIONS ) {
@@ -75,21 +101,7 @@ export function annotationSubmission(
 	validateStudioChatImages( images );
 	validateStudioVisualAnnotations( visualAnnotations, images );
 	return {
-		prompt: [
-			message,
-			formatVisualAnnotationsPrompt(
-				notes.map(
-					( {
-						staged: _staged,
-						batched: _batched,
-						drawing: _drawing,
-						capturedImageId: _capturedImageId,
-						...note
-					} ) => note
-				),
-				images
-			),
-		]
+		prompt: [ message, formatVisualAnnotationsPrompt( notes, images ) ]
 			.filter( Boolean )
 			.join( '\n\n' ),
 		options: {
@@ -100,7 +112,8 @@ export function annotationSubmission(
 					notes.length
 				),
 			images,
-			files: ordinary.files,
+			files,
+			annotationDraft: { text: message, notes },
 			visualAnnotations,
 		},
 	};

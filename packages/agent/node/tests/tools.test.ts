@@ -67,6 +67,8 @@ describe( 'Studio AI MCP tools', () => {
 	} ) => ( {
 		emulateMedia: vi.fn(),
 		goto: vi.fn(),
+		route: vi.fn(),
+		frames: vi.fn( () => [] ),
 		waitForLoadState: vi.fn().mockResolvedValue( undefined ),
 		evaluate: vi.fn( async ( _script: unknown, args?: { source?: string } ) =>
 			args?.source ? scaledBuffer.toString( 'base64' ) : documentHeight
@@ -294,7 +296,7 @@ describe( 'Studio AI MCP tools', () => {
 			);
 
 			const result = await getTool( 'take_screenshot' ).rawHandler( {
-				url: 'http://localhost:8903/',
+				url: 'http://localhost:8888/',
 				viewport: 'all',
 			} as never );
 
@@ -321,7 +323,7 @@ describe( 'Studio AI MCP tools', () => {
 
 			const tool = bindTool( createTakeScreenshotTool( { visionEnabled: false } ), host );
 			const result = await tool.rawHandler( {
-				url: 'http://localhost:8903/',
+				url: 'http://localhost:8888/',
 				display: false,
 			} as never );
 
@@ -396,7 +398,7 @@ describe( 'Studio AI MCP tools', () => {
 					( definition ) => definition.name === 'take_screenshot'
 				);
 				const result = await tool!.rawHandler( {
-					url: 'http://localhost:8903/',
+					url: 'http://localhost:8888/',
 					display,
 				} as never );
 				return result.content.find( ( block ) => block.type === 'text' )?.text ?? '';
@@ -434,6 +436,8 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			route: vi.fn(),
+			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
 			evaluate: vi.fn().mockResolvedValueOnce( undefined ).mockResolvedValueOnce( report ),
 			hover: vi.fn(),
@@ -444,7 +448,7 @@ describe( 'Studio AI MCP tools', () => {
 		vi.mocked( getSharedBrowser ).mockResolvedValue( browser as never );
 
 		const result = await getTool( 'inspect_design' ).rawHandler( {
-			url: 'http://localhost:8903/',
+			url: 'http://localhost:8888/',
 			selectors: [ '.wp-block-button__link' ],
 		} as never );
 
@@ -465,6 +469,8 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			route: vi.fn(),
+			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
 			evaluate: vi.fn().mockResolvedValueOnce( undefined ).mockResolvedValueOnce( report ),
 			hover: vi.fn(),
@@ -475,7 +481,7 @@ describe( 'Studio AI MCP tools', () => {
 		vi.mocked( getSharedBrowser ).mockResolvedValue( browser as never );
 
 		const result = await getTool( 'inspect_design' ).rawHandler( {
-			url: 'http://localhost:8903/',
+			url: 'http://localhost:8888/',
 			selectors: [ '.hero' ],
 			colorScheme: 'dark',
 		} as never );
@@ -493,6 +499,8 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			route: vi.fn(),
+			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
 			evaluate: vi
 				.fn()
@@ -507,7 +515,7 @@ describe( 'Studio AI MCP tools', () => {
 		vi.mocked( getSharedBrowser ).mockResolvedValue( browser as never );
 
 		const result = await getTool( 'inspect_design' ).rawHandler( {
-			url: 'http://localhost:8903/',
+			url: 'http://localhost:8888/',
 			selectors: [ '.wp-block-button__link' ],
 			viewport: 'mobile',
 			includeHover: true,

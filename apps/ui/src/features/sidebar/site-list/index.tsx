@@ -503,7 +503,7 @@ export function SiteList( {
 						hiddenItems={ ordered.filter( ( group ) => group.props.hidden ) }
 						getItemId={ ( group ) => group.props.id }
 						getItemLabel={ ( group ) => group.props.title }
-						handleSelector={ `.${ styles.groupHeader } > :first-child` }
+						headerSelector={ `.${ styles.groupHeader } > :first-child` }
 						disabled={ ! groupOrder || visible.length < 2 }
 						onReorder={ ( visibleIds ) =>
 							save( { sidebarGroupOrder: mergeVisibleOrder( ids, visibleIds ) } )

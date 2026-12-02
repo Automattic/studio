@@ -194,6 +194,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
 	startAgentRun,
@@ -475,6 +476,15 @@ export async function setAiSessionEnvironment(
 	environment: 'local' | 'live'
 ): Promise< void > {
 	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
+}
+
+export async function steerAiAgentRun(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return steerAgentRun( runId, id, payload );
 }
 
 export async function interruptAiAgentRun(

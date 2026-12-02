@@ -55,7 +55,7 @@ Long-term, we might want to move in that direction, but for now, we are still bu
 
 ### Pulling a remote site (`pull`)
 
-`studio pull` refreshes an **existing** local Studio site from a connected WordPress.com or Pressable source. It has two engines: a Jetpack Backup pull by default (`--options`, `--include-path-list`), and the Reprint pull described here when `STUDIO_ENABLE_PULL_REPRINT` is set in the CLI's or the Studio app's environment. The flag lasts while Reprint is trialled; the Backup engine is then deleted. It is a state-transition on a site, not a site creator. The Studio app runs the same command for its pulls. The source needs Jetpack's Reprint exporter, but no sync plan, so unpaid sites such as preview sites can be pulled. Third-party WordPress hosts are not supported: a source URL must resolve to a site returned by the user's authenticated WordPress.com Jetpack API site list.
+`studio pull` refreshes an **existing** local Studio site from a connected WordPress.com or Pressable source. It has two engines: the Reprint pull described here by default, and a Jetpack Backup pull (`--options`, `--include-path-list`) when the user turns off Settings ▸ Pull with Reprint (the `reprintPull` preference in `~/.studio/config.json`, read by both the app and the CLI). The setting is a self-serve escape hatch while Reprint replaces the Backup pull. It is a state-transition on a site, not a site creator. The Studio app runs the same command for its pulls. The source needs Jetpack's Reprint exporter, but no sync plan, so unpaid sites such as preview sites can be pulled. Third-party WordPress hosts are not supported: a source URL must resolve to a site returned by the user's authenticated WordPress.com Jetpack API site list.
 
 The flow is:
 

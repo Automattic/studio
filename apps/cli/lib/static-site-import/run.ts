@@ -1,41 +1,61 @@
 import fs from 'fs';
 import path from 'path';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { runWpCliCommand, type RunWpCliCommandOptions } from 'cli/lib/run-wp-cli-command';
-import {
-	SSI_PLUGIN_SLUG,
-	isDataLiberationCaptureRoot,
-	type StaticSiteImportPlan,
-} from 'cli/lib/static-site-import/source';
+import { SSI_PLUGIN_SLUG, type StaticSiteImportPlan } from 'cli/lib/static-site-import/source';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 export const STATIC_SITE_IMPORT_PROGRESS_INTERVAL_MS = 30_000;
 const STATIC_SITE_IMPORT_DIR = '.studio-import';
-const STATIC_SITE_IMPORT_REQUEST = `${ STATIC_SITE_IMPORT_DIR }/request.json`;
 const STATIC_SITE_IMPORT_RECEIPT_SCHEMA = 'static-site-importer/import-cli-receipt/v1';
 
 type WpCliResult = { exitCode: number; stdout: string; stderr: string };
+// The import staged in a site: its `--from` source and the command that imports it.
+type StagedImport = { source: string; args: string[] };
 
-function staticSiteImportRequestPath( sitePath: string ): string {
-	return path.join( sitePath, STATIC_SITE_IMPORT_REQUEST );
+function stagedImportPath( sitePath: string ): string {
+	return path.join( sitePath, STATIC_SITE_IMPORT_DIR, 'import.json' );
+}
+
+function receiptPath( sitePath: string ): string {
+	return path.join( sitePath, STATIC_SITE_IMPORT_DIR, 'receipt.json' );
 }
 
 export function staticSiteImportSourcePath( sitePath: string ): string {
 	return path.join( sitePath, STATIC_SITE_IMPORT_DIR, 'source' );
 }
 
-/**
- * The request of an unfinished import of `sourceUrl` staged in `sitePath`, if there is one.
- * Its staged source travels with it, so resuming needs neither the original capture nor a new one.
- */
-export function stagedUrlImport( sitePath: string, sourceUrl: string ): string | undefined {
-	const staged = readStagedImport( sitePath );
-	return staged?.source === sourceUrl && fs.existsSync( staticSiteImportSourcePath( sitePath ) )
-		? staged.request
+function readJsonObject( filePath: string ): Record< string, unknown > | undefined {
+	try {
+		const value: unknown = JSON.parse( fs.readFileSync( filePath, 'utf-8' ) );
+		return value && typeof value === 'object' && ! Array.isArray( value )
+			? ( value as Record< string, unknown > )
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function readStagedImport( sitePath: string ): StagedImport | undefined {
+	const staged = readJsonObject( stagedImportPath( sitePath ) );
+	return typeof staged?.source === 'string' && Array.isArray( staged.args )
+		? ( staged as StagedImport )
 		: undefined;
+}
+
+/**
+ * Whether `sitePath` holds an unfinished import of `sourceUrl`. Its staged source travels with
+ * it, so resuming needs neither the original capture nor a new one.
+ */
+export function stagedUrlImport( sitePath: string, sourceUrl: string ): boolean {
+	return (
+		readStagedImport( sitePath )?.source === sourceUrl &&
+		fs.existsSync( staticSiteImportSourcePath( sitePath ) )
+	);
 }
 
 /** Whether `sitePath` holds an unfinished import of `source`, which re-running the command resumes. */
@@ -43,88 +63,36 @@ export function hasStagedImportOf( sitePath: string, source: string ): boolean {
 	return readStagedImport( sitePath )?.source === source;
 }
 
-function readStagedImport( sitePath: string ): { request: string; source: unknown } | undefined {
-	try {
-		const request = fs.readFileSync( staticSiteImportRequestPath( sitePath ), 'utf-8' );
-		const staged = JSON.parse( request ) as { source_metadata?: { source_path?: unknown } };
-		return { request, source: staged.source_metadata?.source_path };
-	} catch {
-		return undefined;
-	}
+// Where `plan`'s source is staged in the site, so the WP-CLI runtime can read it.
+function stagedSourcePath( sitePath: string, plan: StaticSiteImportPlan ): string {
+	const directory = staticSiteImportSourcePath( sitePath );
+	return fs.statSync( plan.sourcePath, { throwIfNoEntry: false } )?.isFile()
+		? path.join( directory, path.basename( plan.sourcePath ) )
+		: directory;
 }
 
-export function decodeStaticSiteImportReceipt(
-	output: string
-): Record< string, unknown > | undefined {
-	const lines = output.trim().split( /\r?\n/ );
-	for ( let index = lines.length - 1; index >= 0; index-- ) {
-		try {
-			const receipt = JSON.parse( lines[ index ] );
-			if ( receipt && typeof receipt === 'object' && ! Array.isArray( receipt ) ) {
-				return receipt as Record< string, unknown >;
-			}
-		} catch {
-			// WP-CLI may print informational lines before the terminal JSON receipt.
-		}
-	}
-	return undefined;
+/** The `wp static-site-importer import <path>` command for `plan`, with only host facts. */
+function importArgs( sitePath: string, plan: StaticSiteImportPlan ): string[] {
+	return [
+		'static-site-importer',
+		'import',
+		stagedSourcePath( sitePath, plan ),
+		...( plan.siteTitle
+			? [ `--name=${ plan.siteTitle }`, `--site-title=${ plan.siteTitle }` ]
+			: [] ),
+		// SSI records this as the source path, so the import names the user's source, not the staging copy.
+		`--source-url=${ plan.source }`,
+		'--overwrite',
+		`--receipt=${ receiptPath( sitePath ) }`,
+	];
 }
 
-function receiptResponseError(
-	receipt: Record< string, unknown > | undefined
-): Record< string, unknown > | undefined {
-	const response = receipt?.response;
-	if ( ! response || typeof response !== 'object' || Array.isArray( response ) ) {
-		return undefined;
-	}
-	const error = ( response as Record< string, unknown > ).error;
-	if ( ! error || typeof error !== 'object' || Array.isArray( error ) ) {
-		return undefined;
-	}
-	return error as Record< string, unknown >;
-}
-
-export function staticSiteImportReceiptError(
-	receipt: Record< string, unknown > | undefined
-): string {
-	const error = receiptResponseError( receipt );
-	if ( ! error ) {
-		return '';
-	}
-	const code = error.code;
-	const message = error.message;
-	const detail = [ code, message ]
+function staticSiteImportReceiptError( receipt: Record< string, unknown > | undefined ): string {
+	const response = receipt?.response as { error?: { code?: unknown; message?: unknown } };
+	const error = response?.error;
+	return [ error?.code, error?.message ]
 		.filter( ( value ) => typeof value === 'string' && value )
 		.join( ': ' );
-	return detail;
-}
-
-// A capture root stages only what SSI reads from it: the receipt, the website root and the
-// reports the receipt declares, leaving evidence trees such as `resources/` behind.
-function captureStagingFilter( captureRoot: string ): ( source: string ) => boolean {
-	const receipt = JSON.parse(
-		fs.readFileSync( path.join( captureRoot, 'capture-receipt.json' ), 'utf-8' )
-	) as { websiteRoot?: unknown; reports?: unknown };
-	const kept = [
-		'capture-receipt.json',
-		receipt.websiteRoot,
-		...( Array.isArray( receipt.reports ) ? receipt.reports : [] ),
-	]
-		.filter( ( entry ): entry is string => typeof entry === 'string' && Boolean( entry.trim() ) )
-		.map( ( entry ) => path.normalize( entry ) )
-		.filter( ( entry ) => entry !== '..' && ! entry.startsWith( `..${ path.sep }` ) );
-	return ( source ) => {
-		const relative = path.relative( captureRoot, source );
-		return (
-			! relative ||
-			kept.some(
-				( entry ) =>
-					relative === entry ||
-					relative.startsWith( `${ entry }${ path.sep }` ) ||
-					entry.startsWith( `${ relative }${ path.sep }` )
-			)
-		);
-	};
 }
 
 function staticSiteImportProgressMessage( phase: 'import' | 'finalization', elapsedMs: number ) {
@@ -178,13 +146,33 @@ async function cleanupStaticSiteImporterPlugin(
 		logger.reportError(
 			new LoggerError(
 				__(
-					'Static Site Importer cleanup failed. The imported site and staged request were preserved.'
+					'Static Site Importer cleanup failed. The imported site and staged import were preserved.'
 				),
 				error
 			),
 			false
 		);
 		return false;
+	}
+}
+
+// Without a name from the user, the site takes the title Static Site Importer gave it.
+async function nameSiteFromImport( site: ConfigSite ): Promise< void > {
+	try {
+		const { exitCode, stdout } = await runWpCli( site, [ 'option', 'get', 'blogname' ] );
+		const title = stdout.trim();
+		if ( exitCode !== 0 || ! title || title === site.name ) {
+			return;
+		}
+		await updateConfig( ( config ) => {
+			const saved = config.sites.find( ( candidate ) => candidate.id === site.id );
+			if ( saved ) {
+				saved.name = title;
+			}
+		} );
+		site.name = title;
+	} catch {
+		// The site keeps the name it was created with.
 	}
 }
 
@@ -203,13 +191,13 @@ function reportRetainedImportedSite( site: ConfigSite ): void {
 
 /**
  * One static import into the site at `sitePath`, tracking how far it got so a failure keeps
- * whatever the import touched (the site and its staged request) for a rerun.
+ * whatever the import touched (the site and its staged import) for a rerun.
  */
 export class StaticSiteImportRun {
 	// `attempted` means the site now holds real import state, so failure handling must
-	// preserve it (and the staged request) for a rerun instead of tearing the site down.
+	// preserve it (and the staged import) for a rerun instead of tearing the site down.
 	private outcome: 'not-attempted' | 'attempted' | 'succeeded' = 'not-attempted';
-	// A site already registered at this path owns its own staged request; never clean it up.
+	// A site already registered at this path owns its own staged import; never clean it up.
 	private siteAlreadyExisted = false;
 
 	constructor(
@@ -221,13 +209,12 @@ export class StaticSiteImportRun {
 	/** Records the site already registered at the path, and whether its staged import is this one. */
 	canResumeOn( existingSite: ConfigSite | undefined ): existingSite is ConfigSite {
 		this.siteAlreadyExisted = Boolean( existingSite );
-		const requestPath = staticSiteImportRequestPath( this.sitePath );
+		const staged = readStagedImport( this.sitePath );
 		return Boolean(
 			existingSite &&
-				fs.existsSync( requestPath ) &&
-				( ! this.plan.sourcePath ||
-					fs.existsSync( staticSiteImportSourcePath( this.sitePath ) ) ) &&
-				fs.readFileSync( requestPath, 'utf-8' ) === this.plan.request
+				staged &&
+				fs.existsSync( staticSiteImportSourcePath( this.sitePath ) ) &&
+				JSON.stringify( staged.args ) === JSON.stringify( importArgs( this.sitePath, this.plan ) )
 		);
 	}
 
@@ -242,25 +229,20 @@ export class StaticSiteImportRun {
 
 	async run( site: ConfigSite, resume = false ): Promise< void > {
 		this.outcome = 'attempted';
-		const { logger } = this;
-		const { request, sourcePath } = this.plan;
-		const requestPath = staticSiteImportRequestPath( site.path );
-		// A resumed run already verified its staged request in `canResumeOn`.
+		const { logger, plan } = this;
+		const args = importArgs( site.path, plan );
+		// A resumed run already verified its staged import in `canResumeOn`.
 		if ( ! resume ) {
-			fs.mkdirSync( path.dirname( requestPath ), { recursive: true } );
-			if ( sourcePath ) {
-				const stagedSource = staticSiteImportSourcePath( site.path );
-				await fs.promises.cp( sourcePath, stagedSource, {
-					recursive: true,
-					errorOnExist: true,
-					force: false,
-					...( isDataLiberationCaptureRoot( sourcePath )
-						? { filter: captureStagingFilter( sourcePath ) }
-						: {} ),
-				} );
-			}
-			fs.writeFileSync( requestPath, request );
+			fs.mkdirSync( path.dirname( stagedImportPath( site.path ) ), { recursive: true } );
+			await fs.promises.cp( plan.sourcePath, stagedSourcePath( site.path, plan ), {
+				recursive: true,
+				errorOnExist: true,
+				force: false,
+			} );
+			const staged: StagedImport = { source: plan.source, args };
+			fs.writeFileSync( stagedImportPath( site.path ), JSON.stringify( staged ) );
 		}
+		fs.rmSync( receiptPath( site.path ), { force: true } );
 
 		const startedAt = Date.now();
 		logger.reportStart( LoggerAction.IMPORT_SITE, staticSiteImportProgressMessage( 'import', 0 ) );
@@ -271,18 +253,17 @@ export class StaticSiteImportRun {
 
 		let result: WpCliResult;
 		try {
-			result = await runWpCli(
-				site,
-				[ 'static-site-importer', 'import', `--request=${ STATIC_SITE_IMPORT_REQUEST }` ],
-				{ liveOutput: true, onLiveOutput: () => logger.spinner.stop() }
-			);
+			result = await runWpCli( site, args, {
+				liveOutput: true,
+				onLiveOutput: () => logger.spinner.stop(),
+			} );
 		} finally {
 			clearInterval( progressTimer );
 		}
 
 		logger.reportProgress( staticSiteImportProgressMessage( 'import', Date.now() - startedAt ) );
-		const { exitCode, stdout } = result;
-		const receipt = decodeStaticSiteImportReceipt( stdout );
+		const { exitCode } = result;
+		const receipt = readJsonObject( receiptPath( site.path ) );
 		const receiptError = staticSiteImportReceiptError( receipt );
 		if ( exitCode !== 0 ) {
 			throw new LoggerError(
@@ -294,11 +275,12 @@ export class StaticSiteImportRun {
 		if ( receipt?.schema !== STATIC_SITE_IMPORT_RECEIPT_SCHEMA || receipt.status !== 'completed' ) {
 			throw new LoggerError(
 				__( 'Static site import returned an invalid terminal receipt.' ),
-				new Error(
-					receiptError || stdout.trim() || __( 'The importer did not return a receipt.' )
-				),
+				new Error( receiptError || __( 'The importer did not write a receipt.' ) ),
 				'ssi_import'
 			);
+		}
+		if ( ! plan.siteTitle ) {
+			await nameSiteFromImport( site );
 		}
 		const finalizationStartedAt = Date.now();
 		logger.reportProgress( staticSiteImportProgressMessage( 'finalization', 0 ) );
@@ -319,7 +301,7 @@ export class StaticSiteImportRun {
 		return true;
 	}
 
-	/** Removes the staged request unless it is resumable: the import ran but did not finish. */
+	/** Removes the staged import unless it is resumable: the import ran but did not finish. */
 	finish(): void {
 		if (
 			this.outcome === 'succeeded' ||

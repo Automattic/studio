@@ -1,6 +1,6 @@
 import type { ComposerAttachment } from '@studio/agent/protocol/composer-attachments';
 
-interface ComposerDraft {
+export interface ComposerDraft {
 	reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 	text: string;
 	attachments: ComposerAttachment[];

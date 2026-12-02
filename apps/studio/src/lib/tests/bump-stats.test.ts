@@ -27,7 +27,7 @@ beforeEach( () => {
 
 afterEach( () => {
 	vi.spyOn( Date, 'now' ).mockRestore();
-	vi.spyOn( console, 'info' ).mockRestore();
+	vi.spyOn( console, 'error' ).mockRestore();
 	global.fetch = originalFetch;
 	process.env = { ...originalEnv };
 } );
@@ -66,7 +66,7 @@ describe( 'bumpStat', () => {
 	let logger: ReturnType< typeof vi.spyOn >;
 
 	beforeEach( () => {
-		logger = vi.spyOn( console, 'info' ).mockImplementation( () => {} );
+		logger = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 	} );
 
 	test( 'record stat with GET request to b.gif', async () => {

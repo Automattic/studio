@@ -275,7 +275,7 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 			// console every time snapshots are fetched.
 			const logPrefix = options.logPrefix ? `[CLI - ${ options.logPrefix }]` : null;
 			// Without a prefix a dev run would see nothing, so echo the analytics output
-			// only — never a JSON payload. The "Would have recorded" line is followed by a
+			// (on stderr) only. The "Would have recorded" line is followed by a
 			// pretty-printed props object, so echoing continues until it closes.
 			const echoAnalytics = ! logPrefix && isDevRun();
 			let echoingAnalytics = false;
@@ -286,6 +286,16 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 					const trimmed = text.trimEnd();
 					if ( trimmed ) {
 						console.log( `${ logPrefix } ${ trimmed }` );
+					}
+				}
+			} );
+			child.stderr?.on( 'data', ( data: Buffer ) => {
+				const text = data.toString();
+				stderr += text;
+				const trimmed = text.trimEnd();
+				if ( echoStderr && ! options.suppressStderrEcho ) {
+					if ( trimmed ) {
+						console.error( `${ logPrefix ?? '[CLI]' } ${ trimmed }` );
 					}
 				} else if ( echoAnalytics ) {
 					for ( const line of text.split( '\n' ) ) {
@@ -300,14 +310,6 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 						}
 						console.log( `[CLI] ${ line.trimEnd() }` );
 					}
-				}
-			} );
-			child.stderr?.on( 'data', ( data: Buffer ) => {
-				const text = data.toString();
-				stderr += text;
-				const trimmed = text.trimEnd();
-				if ( echoStderr && ! options.suppressStderrEcho && trimmed ) {
-					console.error( `${ logPrefix ?? '[CLI]' } ${ trimmed }` );
 				}
 			} );
 		}

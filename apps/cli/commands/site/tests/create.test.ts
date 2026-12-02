@@ -1901,35 +1901,27 @@ $table_prefix = 'wp_';
 
 		const testBlueprint: Blueprint = { steps: [] };
 
-		it.each( [
-			{ origin: '', channel: 'studio-cli' },
-			{ origin: 'studio-ui:v2', channel: 'studio-ui' },
-		] )(
-			'emits the creation UUID with config, timing and $channel origin',
-			async ( { origin, channel } ) => {
-				vi.stubEnv( 'STUDIO_TRACKS_ORIGIN', origin );
-				await runCommand( mockSitePath, { ...defaultTestOptions } );
+		it( 'emits the creation UUID with config and timing', async () => {
+			await runCommand( mockSitePath, { ...defaultTestOptions } );
 
-				expect( mockRecord ).toHaveBeenCalledTimes( 1 );
-				expect( mockRecord ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.SITE_CREATE,
-					expect.objectContaining( {
-						flow_type: 'new',
-						php_version: '8.3',
-						wp_version: '6.5',
-						custom_domain: false,
-						ssl_enabled: false,
-						channel,
-						site_id: expect.stringMatching(
-							/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-						),
-					} )
-				);
-				const props = mockRecord.mock.calls[ 0 ][ 1 ] as Record< string, unknown >;
-				expect( typeof props.time_ms ).toBe( 'number' );
-				expect( props.time_ms as number ).toBeGreaterThanOrEqual( 0 );
-			}
-		);
+			expect( mockRecord ).toHaveBeenCalledTimes( 1 );
+			expect( mockRecord ).toHaveBeenCalledWith(
+				TRACKS_EVENTS.SITE_CREATE,
+				expect.objectContaining( {
+					flow_type: 'new',
+					php_version: '8.3',
+					wp_version: '6.5',
+					custom_domain: false,
+					ssl_enabled: false,
+					site_id: expect.stringMatching(
+						/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+					),
+				} )
+			);
+			const props = mockRecord.mock.calls[ 0 ][ 1 ] as Record< string, unknown >;
+			expect( typeof props.time_ms ).toBe( 'number' );
+			expect( props.time_ms as number ).toBeGreaterThanOrEqual( 0 );
+		} );
 
 		it( 'persists a separate UUID and reuses it for preview create/update', async () => {
 			const operationalId = crypto.randomUUID();
@@ -1990,7 +1982,6 @@ $table_prefix = 'wp_';
 				TRACKS_EVENTS.SITE_CREATE,
 				expect.objectContaining( {
 					flow_type: 'new',
-					channel: 'studio-cli',
 					time_ms: expect.any( Number ),
 				} )
 			);
@@ -2153,7 +2144,6 @@ $table_prefix = 'wp_';
 							source,
 							failure_reason: reason,
 							time_ms: expect.any( Number ),
-							channel: 'studio-cli',
 						} )
 					);
 				} finally {

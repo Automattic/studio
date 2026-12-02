@@ -266,7 +266,6 @@ describe( 'Preview Create Command', () => {
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
 				time_ms: expect.any( Number ),
 				site_preview_count: 2,
-				channel: 'studio-cli',
 			} )
 		);
 	} );
@@ -308,7 +307,7 @@ describe( 'Preview Create Command', () => {
 		await runCommand( mockFolder );
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
-			expect.objectContaining( { success: true, channel: 'studio-cli' } )
+			expect.objectContaining( { success: true } )
 		);
 	} );
 
@@ -325,7 +324,6 @@ describe( 'Preview Create Command', () => {
 				success: false,
 				failure_reason: 'upload',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 			} )
 		);
 	} );

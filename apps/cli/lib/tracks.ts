@@ -94,7 +94,8 @@ export async function recordTracksEvent(
 	}
 
 	const identified = await identifyTracksEvent(
-		{ ...( await commonProps() ), ...props },
+		// Every CLI event carries its origin, and only `STUDIO_TRACKS_ORIGIN` decides it.
+		{ ...( await commonProps() ), ...props, ...getTracksOrigin() },
 		{ linkAccount: isStudioAppOrigin() }
 	);
 	__recordTracksEvent( event, identified.identity, identified.props );

@@ -91,7 +91,7 @@ import {
 	isUrl,
 	type StaticSiteImportPlan,
 } from 'cli/lib/static-site-import/source';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StatsGroup } from 'cli/lib/types/bump-stats';
 import { classifySiteCreateFailure, untildify } from 'cli/lib/utils';
 import { setUpSite, startWordPressServer } from 'cli/lib/wordpress-server-manager';
@@ -537,7 +537,6 @@ export async function runCommand(
 				ssl_enabled: !! options.enableHttps,
 				time_ms: Date.now() - createStartedAt,
 				...( await getSiteTracksProps( { siteFolder: sitePath } ) ),
-				...getTracksOrigin(),
 			} );
 		} catch {
 			// Best-effort telemetry — never block or fail a site creation.
@@ -811,7 +810,6 @@ export async function commandHandler(
 				source: config.source,
 				failure_reason: classifySiteCreateFailure( error, step ),
 				time_ms: Date.now() - startedAt,
-				...getTracksOrigin(),
 			} );
 		} catch {
 			// Best-effort telemetry — never mask the creation error.

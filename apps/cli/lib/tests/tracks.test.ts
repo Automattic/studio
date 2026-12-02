@@ -154,9 +154,7 @@ describe( 'recordTracksEvent', () => {
 	} );
 
 	it( 'sends with anonymous identity and common props when enabled and opted in', async () => {
-		await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-			channel: 'studio-cli',
-		} );
+		await recordTracksEvent( TRACKS_EVENTS.SITE_START );
 
 		expect( mockRecord ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SITE_START,
@@ -170,6 +168,24 @@ describe( 'recordTracksEvent', () => {
 			} )
 		);
 	} );
+
+	// Every CLI event carries the origin, so a caller can't leave out `channel` by forgetting to add
+	// it, or label an event with an origin it doesn't have.
+	it.each( [
+		[ 'studio-ui:v2', {}, { channel: 'studio-ui', ui_version: 'v2' } ],
+		[ 'studio-mcp', {}, { channel: 'studio-mcp', mcp_client: 'claude-code' } ],
+		[ 'studio-ui:v2', { channel: 'studio-browser' }, { channel: 'studio-ui', ui_version: 'v2' } ],
+	] )(
+		'records the %s origin whatever the caller passes (%o)',
+		async ( origin, props, expected ) => {
+			process.env.STUDIO_TRACKS_ORIGIN = origin;
+			process.env.STUDIO_MCP_CLIENT = 'claude-code';
+
+			await recordTracksEvent( TRACKS_EVENTS.SITE_START, props );
+
+			expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( expected );
+		}
+	);
 } );
 
 it.each( [

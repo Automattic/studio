@@ -5,7 +5,6 @@ import { requestStudioReferral, STUDIO_REFERRAL_URL } from '@studio/common/lib/s
 const response = {
 	invite_url: 'https://wordpress.com/studio/invite/abc123/',
 	reward_amount: 50000,
-	max_rewards: 20,
 	joined: 2,
 	pending: 1,
 	rewarded: 1,
@@ -22,7 +21,6 @@ describe( 'requestStudioReferral', () => {
 		await expect( requestStudioReferral( 'token' ) ).resolves.toEqual( {
 			inviteUrl: response.invite_url,
 			rewardAmount: 50000,
-			maxRewards: 20,
 			joined: 2,
 			pending: 1,
 			rewarded: 1,

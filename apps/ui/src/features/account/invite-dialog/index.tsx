@@ -126,13 +126,7 @@ export function InviteDialog( {
 							<InviteLink referral={ referral.data } />
 							<InviteProgress referral={ referral.data } locale={ locale } />
 							<p className={ styles.terms }>
-								{ sprintf(
-									/* translators: %d: most friends who can earn the inviter a reward. */
-									__(
-										'Credits arrive once the purchase can no longer be refunded, for up to %d friends.'
-									),
-									referral.data.maxRewards
-								) }
+								{ __( 'Credits arrive once the purchase can no longer be refunded.' ) }
 							</p>
 						</>
 					) : referral.isError ? (

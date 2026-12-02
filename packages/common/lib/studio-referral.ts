@@ -8,7 +8,6 @@ export const studioReferralSchema = z
 	.object( {
 		invite_url: z.string().url(),
 		reward_amount: z.number(),
-		max_rewards: z.number(),
 		joined: z.number(),
 		pending: z.number(),
 		rewarded: z.number(),
@@ -17,7 +16,6 @@ export const studioReferralSchema = z
 	.transform( ( data ) => ( {
 		inviteUrl: data.invite_url,
 		rewardAmount: data.reward_amount,
-		maxRewards: data.max_rewards,
 		joined: data.joined,
 		pending: data.pending,
 		rewarded: data.rewarded,

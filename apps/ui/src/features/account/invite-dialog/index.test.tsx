@@ -9,7 +9,6 @@ import type { ConnectorOverrides } from '@/test/in-memory-connector';
 const REFERRAL: StudioReferral = {
 	inviteUrl: 'https://wordpress.com/studio/invite/abc123/',
 	rewardAmount: 50000,
-	maxRewards: 20,
 	joined: 2,
 	pending: 1,
 	rewarded: 1,

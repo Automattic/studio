@@ -1,11 +1,18 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { promisify } from 'node:util';
+import {
+	findEditorExecutable,
+	findWindowsPath,
+	openInMacApp,
+	spawnDetached,
+} from '@studio/common/lib/user-settings/app-paths';
 import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/user-settings/editor';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
-import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
+import {
+	getWindowsTerminalLaunch,
+	SUPPORTED_TERMINALS,
+} from '@studio/common/lib/user-settings/terminal';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
@@ -29,15 +36,6 @@ export function isEditor( key: string ): key is SupportedEditor {
 
 export function isTerminal( key: string ): key is SupportedTerminal {
 	return ( SUPPORTED_TERMINALS as readonly string[] ).includes( key );
-}
-
-function existsOnPath( command: string ): boolean {
-	const dirs = ( process.env.PATH ?? '' ).split( path.delimiter ).filter( Boolean );
-	return dirs.some( ( dir ) => existsSync( path.join( dir, command ) ) );
-}
-
-function expandWinEnv( p: string ): string {
-	return p.replace( /%([^%]+)%/g, ( _m, name ) => process.env[ name ] ?? '' );
 }
 
 export async function openUrl( url: string ): Promise< void > {
@@ -67,22 +65,13 @@ export async function openPath( target: string ): Promise< void > {
 export async function openInEditor( editor: SupportedEditor, target: string ): Promise< void > {
 	const config = supportedEditorConfig[ editor ];
 	if ( process.platform === 'darwin' ) {
-		await execFileAsync( 'open', [ '-b', config.macOSBundleId, target ] );
+		await openInMacApp( config.macOSBundleIds, [ target ] );
 		return;
 	}
-	if ( process.platform === 'linux' ) {
-		const command = config.linuxCommands.find( ( c ) => existsOnPath( c ) );
-		if ( command ) {
-			await execFileAsync( command, [ target ] );
-			return;
-		}
-	}
-	if ( process.platform === 'win32' ) {
-		const exe = config.winPaths.map( expandWinEnv ).find( ( p ) => existsSync( p ) );
-		if ( exe ) {
-			await execFileAsync( exe, [ target ] );
-			return;
-		}
+	const executable = findEditorExecutable( editor );
+	if ( executable ) {
+		await execFileAsync( executable, [ target ] );
+		return;
 	}
 	// Fall back to the editor's URL scheme via the OS opener.
 	await openUrl( config.url( target ) );
@@ -97,6 +86,11 @@ export async function openInTerminal(
 		return;
 	}
 	if ( process.platform === 'win32' ) {
+		const launch = getWindowsTerminalLaunch( terminal, target, findWindowsPath );
+		if ( launch ) {
+			await spawnDetached( launch.file, launch.args, { cwd: launch.cwd } );
+			return;
+		}
 		await execFileAsync(
 			'cmd',
 			[ '/c', 'start', 'Command Prompt', process.env.ComSpec || 'cmd.exe' ],

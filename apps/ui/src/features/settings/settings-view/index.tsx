@@ -1,6 +1,12 @@
 import { getLocalizedLink, REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
 import { supportedLocaleNames } from '@studio/common/lib/locale';
-import { SUPPORTED_BROWSERS, browserConfig } from '@studio/common/lib/user-settings/browser';
+import {
+	SUPPORTED_BROWSERS,
+	browserConfig,
+	getBrowserName,
+	type BrowserPreference,
+	type InstalledBrowser,
+} from '@studio/common/lib/user-settings/browser';
 import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/user-settings/editor';
 import {
 	getColorTint,
@@ -51,7 +57,7 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 
-// "System" first, then the installed apps and the saved one, even if it's gone.
+// "System" first, then the installed apps by name and the saved one, even if it's gone.
 function appElements< TApp extends keyof InstalledApps >(
 	apps: readonly TApp[],
 	installedApps: InstalledApps | undefined,
@@ -62,7 +68,29 @@ function appElements< TApp extends keyof InstalledApps >(
 		{ value: UNSET, label: __( 'System' ) },
 		...apps
 			.filter( ( app ) => ! installedApps || installedApps[ app ] || app === saved )
-			.map( ( app ) => ( { value: app, label: label( app ) } ) ),
+			.map( ( app ) => ( { value: app, label: label( app ) } ) )
+			.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
+	];
+}
+
+// Every browser found, or with an older `studio serve`, the known ones installed.
+function browserElements(
+	installedApps: InstalledApps | undefined,
+	saved: BrowserPreference | typeof UNSET
+) {
+	const browsers: InstalledBrowser[] =
+		installedApps?.browsers ??
+		SUPPORTED_BROWSERS.filter( ( browser ) => installedApps?.[ browser ] ).map( ( browser ) => ( {
+			id: browser,
+			name: browserConfig[ browser ].name,
+		} ) );
+	const options = browsers.map( ( { id, name } ) => ( { value: id, label: name } ) );
+	if ( saved !== UNSET && ! browsers.some( ( { id } ) => id === saved ) ) {
+		options.push( { value: saved, label: getBrowserName( saved ) } );
+	}
+	return [
+		{ value: UNSET, label: __( 'System' ) },
+		...options.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
 	];
 }
 
@@ -217,17 +245,7 @@ function PreferencesPanel( {
 							<SettingsSelect
 								label={ __( 'Default browser' ) }
 								value={ data.browser }
-								options={ [
-									{ value: UNSET, label: __( 'System' ) },
-									...SUPPORTED_BROWSERS.filter(
-										( browser ) => installedApps?.[ browser ] || browser === data.browser
-									)
-										.map( ( browser ) => ( {
-											value: browser,
-											label: browserConfig[ browser ].name,
-										} ) )
-										.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
-								] }
+								options={ browserElements( installedApps, data.browser ) }
 								onChange={ ( browser ) => onChange( { browser } ) }
 							/>
 						</SettingsRow>

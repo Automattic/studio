@@ -1,5 +1,4 @@
-import { spawn } from 'node:child_process';
-import { findOnPath } from '@studio/common/lib/user-settings/installed-apps';
+import { findOnPath, spawnDetached } from '@studio/common/lib/user-settings/app-paths';
 import { resolveLinuxTerminalLaunch } from '@studio/common/lib/user-settings/terminal';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
@@ -17,16 +16,5 @@ export async function openLinuxTerminal(
 		throw new Error( 'No supported terminal emulator found on $PATH' );
 	}
 
-	await new Promise< void >( ( resolve, reject ) => {
-		const child = spawn( launch.file, launch.args, {
-			cwd: launch.cwd,
-			detached: true,
-			stdio: 'ignore',
-		} );
-		child.once( 'error', reject );
-		child.once( 'spawn', () => {
-			child.unref();
-			resolve();
-		} );
-	} );
+	await spawnDetached( launch.file, launch.args, { cwd: launch.cwd } );
 }

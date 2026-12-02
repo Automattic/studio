@@ -12,7 +12,7 @@ import type {
 	UserPreferences,
 	WritableUserPreferences,
 } from '@/data/core';
-import type { SupportedBrowser } from '@studio/common/lib/user-settings/browser';
+import type { BrowserPreference } from '@studio/common/lib/user-settings/browser';
 
 // Non-empty on purpose: @base-ui's Select treats an item whose value
 // stringifies to '' as "no selection" and renders the placeholder instead of
@@ -21,7 +21,7 @@ export const UNSET = 'unset' as const;
 
 export interface PreferencesFormData {
 	editor: SupportedEditor | typeof UNSET;
-	browser: SupportedBrowser | typeof UNSET;
+	browser: BrowserPreference | typeof UNSET;
 	terminal: SupportedTerminal | typeof UNSET;
 	colorScheme: ColorScheme;
 	quitSitesBehavior: QuitSitesBehavior | typeof UNSET;

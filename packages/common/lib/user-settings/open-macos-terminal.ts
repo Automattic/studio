@@ -2,16 +2,11 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
-
-const MACOS_TERMINAL_BUNDLE_IDS: Record< SupportedTerminal, string > = {
-	terminal: 'com.apple.Terminal',
-	iterm: 'com.googlecode.iterm2',
-	warp: 'dev.warp.Warp-Stable',
-	ghostty: 'com.mitchellh.ghostty',
-	cmux: 'com.cmuxterm.app',
-	herdr: 'dev.herdr.app',
-};
+import {
+	getMacTerminalLaunch,
+	terminalConfig,
+	type SupportedTerminal,
+} from '@studio/common/lib/user-settings/terminal';
 
 const HERDR_READY_TIMEOUT_MS = 10_000;
 const HERDR_RETRY_DELAY_MS = 250;
@@ -47,7 +42,7 @@ async function openHerdrSpace( herdr: string, cwd: string ): Promise< string | n
  * space. A Herdr that has only just started refuses commands for a moment, hence the retries.
  */
 async function openHerdr( cwd: string ): Promise< void > {
-	await run( 'open', [ '-b', MACOS_TERMINAL_BUNDLE_IDS.herdr ] );
+	await run( 'open', [ '-b', terminalConfig.herdr.macOSBundleId ?? 'dev.herdr.app' ] );
 
 	const herdr = findHerdrExecutable();
 	if ( ! herdr ) {
@@ -75,5 +70,10 @@ export async function openMacosTerminal(
 	if ( preferredTerminal === 'herdr' ) {
 		return openHerdr( cwd );
 	}
-	await run( 'open', [ '-b', MACOS_TERMINAL_BUNDLE_IDS[ preferredTerminal ], cwd ] );
+	// A terminal with no macOS build, saved on another platform, falls back to Terminal.
+	const launch =
+		getMacTerminalLaunch( preferredTerminal, cwd ) ?? getMacTerminalLaunch( 'terminal', cwd );
+	if ( launch ) {
+		await run( launch.file, launch.args );
+	}
 }

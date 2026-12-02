@@ -9,6 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectAgentApp, detectAgentApps, refreshAgentPlugins } from '../connect-agent-app';
 
 vi.mock( 'node:child_process', () => ( { execFile: vi.fn() } ) );
+// Cursor is found as an app, through Launch Services on macOS, not through its CLI.
+vi.mock( '@studio/common/lib/user-settings/installed-apps', () => ( {
+	isInstalled: vi.fn( async () => false ),
+} ) );
 
 type Callback = ( error: Error | null, stdout: string, stderr: string ) => void;
 

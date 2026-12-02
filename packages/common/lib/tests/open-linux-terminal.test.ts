@@ -10,8 +10,9 @@ const { spawnMock, findOnPathMock } = vi.hoisted( () => ( {
 	findOnPathMock: vi.fn(),
 } ) );
 
-vi.mock( 'node:child_process', () => ( { spawn: spawnMock } ) );
-vi.mock( '@studio/common/lib/user-settings/installed-apps', () => ( {
+vi.mock( 'node:child_process', () => ( { spawn: spawnMock, execFile: vi.fn() } ) );
+vi.mock( '@studio/common/lib/user-settings/app-paths', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/lib/user-settings/app-paths') >() ),
 	findOnPath: findOnPathMock,
 } ) );
 

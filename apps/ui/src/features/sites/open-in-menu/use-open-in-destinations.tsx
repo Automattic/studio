@@ -1,7 +1,7 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { browserConfig } from '@studio/common/lib/user-settings/browser';
+import { getBrowserName } from '@studio/common/lib/user-settings/browser';
 import {
 	getFirstInstalledEditor,
 	supportedEditorConfig,
@@ -60,7 +60,7 @@ export function useOpenInDestinations(
 	const { data: userPreferences } = useUserPreferences();
 	const { data: installedApps } = useInstalledApps();
 	const browserLabel = userPreferences?.browser
-		? browserConfig[ userPreferences.browser ].name
+		? getBrowserName( userPreferences.browser, installedApps?.browsers )
 		: installedApps?.defaultBrowser?.name ?? __( 'Browser' );
 	const startSite = useStartSiteWithChat();
 

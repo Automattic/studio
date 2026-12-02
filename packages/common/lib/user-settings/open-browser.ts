@@ -4,13 +4,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { __, sprintf } from '@wordpress/i18n';
 import { readConfig } from '@studio/common/lib/config/store';
-import { browserConfig, SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
+import {
+	browserConfig,
+	isAppBrowserId,
+	isBrowserPreference,
+	SUPPORTED_BROWSERS,
+	type BrowserPreference,
+	type SupportedBrowser,
+} from './browser';
+import { discoverBrowsers } from './discover-browsers';
 
-export async function readPreferredBrowser(): Promise< SupportedBrowser | null > {
+export async function readPreferredBrowser(): Promise< BrowserPreference | null > {
 	const { preferredBrowser } = ( await readConfig() ).preferences;
-	return SUPPORTED_BROWSERS.includes( preferredBrowser as SupportedBrowser )
-		? ( preferredBrowser as SupportedBrowser )
-		: null;
+	return isBrowserPreference( preferredBrowser ) ? preferredBrowser : null;
 }
 
 export function getBrowserPath( browser: SupportedBrowser ): string | null {
@@ -77,19 +83,35 @@ export async function openSiteInBrowser(
 		await openDefault( parsed.toString() );
 		return;
 	}
-	const executable = getBrowserPath( browser );
-	if ( ! executable ) {
-		throw new Error(
-			sprintf(
-				__( '%s is no longer installed. Choose another browser in Settings.' ),
-				browserConfig[ browser ].name
-			)
-		);
+	const { file, args } = await getBrowserLaunch( browser );
+	await launch( file, [ ...args, parsed.toString() ] );
+}
+
+// A known browser is looked for where it usually lives, then like any other
+// through the OS, which also finds it elsewhere.
+async function getBrowserLaunch( browser: BrowserPreference ) {
+	const executable = isAppBrowserId( browser ) ? null : getBrowserPath( browser );
+	if ( executable ) {
+		return process.platform === 'darwin'
+			? { file: 'open', args: [ '-a', executable ] }
+			: { file: executable, args: [] };
 	}
-	const command = process.platform === 'darwin' ? 'open' : executable;
-	const args =
-		process.platform === 'darwin' ? [ '-a', executable, parsed.toString() ] : [ parsed.toString() ];
-	await new Promise< void >( ( resolve, reject ) => {
+	const found = ( await discoverBrowsers() ).find( ( { id } ) => id === browser );
+	if ( found ) {
+		return found.launch;
+	}
+	throw new Error(
+		isAppBrowserId( browser )
+			? __( 'The browser chosen in Settings is no longer installed. Choose another browser there.' )
+			: sprintf(
+					__( '%s is no longer installed. Choose another browser in Settings.' ),
+					browserConfig[ browser ].name
+			  )
+	);
+}
+
+function launch( command: string, args: string[] ): Promise< void > {
+	return new Promise< void >( ( resolve, reject ) => {
 		const child = spawn( command, args, { detached: true, stdio: 'ignore' } );
 		child.once( 'error', reject );
 		if ( process.platform === 'darwin' ) {

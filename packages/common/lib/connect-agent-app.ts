@@ -447,7 +447,7 @@ export async function detectAgentApps( studio: StudioCli ): Promise< AgentApp[] 
 	return Promise.all(
 		AGENT_APP_IDS.map( async ( id ) => {
 			const installed =
-				id === 'cursor' ? isInstalled( 'cursor' ) : !! ( await findCli( plans[ id ] ) );
+				id === 'cursor' ? await isInstalled( 'cursor' ) : !! ( await findCli( plans[ id ] ) );
 			const connected =
 				id === 'cursor'
 					? ( await readCursorPlugin() ) !== null

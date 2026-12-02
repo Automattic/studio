@@ -111,8 +111,15 @@ import {
 	writeOnboardingCompleted,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import {
+	findEditorExecutable,
+	findWindowsPath,
+	openInMacApp,
+	spawnDetached,
+} from '@studio/common/lib/user-settings/app-paths';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
+import { getWindowsTerminalLaunch } from '@studio/common/lib/user-settings/terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
@@ -205,8 +212,6 @@ import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { isStudioCliInstalled } from 'src/modules/cli/lib/ipc-handlers';
 import { STABLE_BIN_DIR_PATH } from 'src/modules/cli/lib/windows-installation-manager';
 import { getDefaultSiteDirectory } from 'src/modules/user-settings/lib/ipc-handlers';
-import { linuxFindEditorPath } from 'src/modules/user-settings/lib/linux-editor-path';
-import { winFindEditorPath } from 'src/modules/user-settings/lib/win-editor-path';
 import { getSiteThumbnailPath } from 'src/storage/paths';
 import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
@@ -1389,6 +1394,11 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 			}
 		}
 
+		const launch = getWindowsTerminalLaunch( preferredTerminal, targetPath, findWindowsPath );
+		if ( launch ) {
+			return spawnDetached( launch.file, launch.args, { cwd: launch.cwd, env } );
+		}
+
 		return promiseExec( `start "Command Prompt" ${ defaultShell }`, {
 			cwd: targetPath,
 			env,
@@ -1412,11 +1422,11 @@ export async function openAppAtPath(
 	const allPaths = [ filePath, ...otherFiles ];
 
 	if ( platform === 'darwin' ) {
-		return promiseExecFile( 'open', [ '-b', editor.macOSBundleId, ...allPaths ] );
+		return openInMacApp( editor.macOSBundleIds, allPaths );
 	}
 
 	if ( platform === 'win32' ) {
-		const editorPath = await winFindEditorPath( editorKey );
+		const editorPath = findEditorExecutable( editorKey );
 		if ( ! editorPath ) {
 			// Fall back to URL scheme for each path
 			for ( const p of allPaths ) {
@@ -1429,7 +1439,7 @@ export async function openAppAtPath(
 	}
 
 	if ( platform === 'linux' ) {
-		const editorPath = await linuxFindEditorPath( editorKey );
+		const editorPath = findEditorExecutable( editorKey );
 		if ( ! editorPath ) {
 			// Fall back to URL scheme for each path
 			for ( const p of allPaths ) {

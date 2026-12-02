@@ -34,7 +34,12 @@ import type { SnapshotUsage } from '@studio/common/lib/snapshots';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
-import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
+import type {
+	BrowserPreference,
+	InstalledBrowser,
+	SupportedBrowser,
+	SystemBrowser,
+} from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
 	PreviewToolbarAction,
@@ -108,7 +113,11 @@ export type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
 export type InstalledApps = Record<
 	SupportedEditor | SupportedTerminal | SupportedBrowser,
 	boolean
-> & { defaultBrowser?: SystemBrowser | null };
+> & {
+	defaultBrowser?: SystemBrowser | null;
+	// Every browser found, sorted by name. Older `studio serve` servers don't send it.
+	browsers?: InstalledBrowser[];
+};
 
 interface AiSessionSitePlacement {
 	kind: 'site';
@@ -896,7 +905,7 @@ export type {
 
 export interface UserPreferences {
 	editor: SupportedEditor | null;
-	browser: SupportedBrowser | null;
+	browser: BrowserPreference | null;
 	terminal: SupportedTerminal | null;
 	colorScheme: ColorScheme;
 	// `null` clears it back to "ask every time".

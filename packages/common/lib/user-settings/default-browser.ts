@@ -11,7 +11,7 @@ var bundle = $.NSBundle.bundleWithURL(url);
 JSON.stringify({name: ObjC.unwrap(bundle.objectForInfoDictionaryKey('CFBundleDisplayName')) || ObjC.unwrap(bundle.objectForInfoDictionaryKey('CFBundleName'))});
 `;
 
-function readCommand( command: string, args: string[] ): Promise< string > {
+export function readCommand( command: string, args: string[] ): Promise< string > {
 	return new Promise( ( resolve, reject ) => {
 		execFile(
 			command,

@@ -7,6 +7,10 @@ export const SUPPORTED_TERMINALS = [
 	'ghostty',
 	'cmux',
 	'herdr',
+	'alacritty',
+	'kitty',
+	'wezterm',
+	'windows-terminal',
 ] as const;
 export type SupportedTerminal = ( typeof SUPPORTED_TERMINALS )[ number ];
 
@@ -42,6 +46,14 @@ const LINUX_SYSTEM_TERMINALS: { command: string; args: ( cwd: string ) => string
 export type TerminalConfig = {
 	name: () => string;
 	platforms: TerminalPlatform[];
+	macOSBundleId?: string;
+	// Arguments that open a new window in `cwd` on macOS. Without them the folder is
+	// handed to the app, as Finder's Open With does.
+	macOSArgs?: ( cwd: string ) => string[];
+	// Where the app is on Windows, `%VAR%` expanded. With `winArgs` the path is the
+	// executable they're passed to; Command Prompt and Warp have their own launch.
+	winPaths?: string[];
+	winArgs?: ( cwd: string ) => string[];
 	linuxCommands: string[];
 	// Arguments that open the terminal in `cwd` on Linux. "Terminal" has none: it resolves to the
 	// first of `LINUX_SYSTEM_TERMINALS` found, each with its own.
@@ -52,18 +64,22 @@ export const terminalConfig: Record< SupportedTerminal, TerminalConfig > = {
 	terminal: {
 		name: () => __( 'Terminal' ),
 		platforms: [ 'darwin', 'linux', 'win32' ],
+		macOSBundleId: 'com.apple.Terminal',
 		linuxCommands: LINUX_SYSTEM_TERMINALS.map( ( { command } ) => command ),
 	},
 	iterm: {
 		// translators: "iTerm" is the brand name for a terminal app and does not need to be translated
 		name: () => __( 'iTerm' ),
 		platforms: [ 'darwin' ],
+		macOSBundleId: 'com.googlecode.iterm2',
 		linuxCommands: [],
 	},
 	warp: {
 		// translators: "Warp" is the brand name for a terminal app and does not need to be translated
 		name: () => __( 'Warp' ),
 		platforms: [ 'darwin', 'win32', 'linux' ],
+		macOSBundleId: 'dev.warp.Warp-Stable',
+		winPaths: [ '%LOCALAPPDATA%\\Programs\\Warp', '%PROGRAMFILES%\\Warp' ],
 		linuxCommands: [ 'warp-terminal' ],
 		// Warp ignores `--working-directory`, its URL scheme's `path=` and the spawn cwd
 		// (warpdotdev/Warp#4974, #6357); launching with `cwd` set is the best we can do.
@@ -73,6 +89,7 @@ export const terminalConfig: Record< SupportedTerminal, TerminalConfig > = {
 		// translators: "Ghostty" is the brand name for a terminal app and does not need to be translated
 		name: () => __( 'Ghostty' ),
 		platforms: [ 'darwin', 'linux' ],
+		macOSBundleId: 'com.mitchellh.ghostty',
 		linuxCommands: [ 'ghostty' ],
 		linuxArgs: ( cwd ) => [ `--working-directory=${ cwd }` ],
 	},
@@ -80,15 +97,92 @@ export const terminalConfig: Record< SupportedTerminal, TerminalConfig > = {
 		// translators: "cmux" is the brand name for a terminal app and does not need to be translated
 		name: () => __( 'cmux' ),
 		platforms: [ 'darwin' ],
+		macOSBundleId: 'com.cmuxterm.app',
 		linuxCommands: [],
 	},
 	herdr: {
 		// translators: "Herdr" is the brand name for a terminal app and does not need to be translated
 		name: () => __( 'Herdr' ),
 		platforms: [ 'darwin' ],
+		macOSBundleId: 'dev.herdr.app',
+		linuxCommands: [],
+	},
+	alacritty: {
+		// translators: "Alacritty" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'Alacritty' ),
+		platforms: [ 'darwin', 'linux', 'win32' ],
+		macOSBundleId: 'org.alacritty',
+		macOSArgs: ( cwd ) => [ '--working-directory', cwd ],
+		winPaths: [ '%PROGRAMFILES%\\Alacritty\\alacritty.exe' ],
+		winArgs: ( cwd ) => [ '--working-directory', cwd ],
+		linuxCommands: [ 'alacritty' ],
+		linuxArgs: ( cwd ) => [ '--working-directory', cwd ],
+	},
+	kitty: {
+		// translators: "kitty" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'kitty' ),
+		platforms: [ 'darwin', 'linux' ],
+		macOSBundleId: 'net.kovidgoyal.kitty',
+		macOSArgs: ( cwd ) => [ '--directory', cwd ],
+		linuxCommands: [ 'kitty' ],
+		linuxArgs: ( cwd ) => [ '--directory', cwd ],
+	},
+	wezterm: {
+		// translators: "WezTerm" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'WezTerm' ),
+		platforms: [ 'darwin', 'linux', 'win32' ],
+		macOSBundleId: 'com.github.wez.wezterm',
+		macOSArgs: ( cwd ) => [ 'start', '--cwd', cwd ],
+		winPaths: [ '%PROGRAMFILES%\\WezTerm\\wezterm-gui.exe' ],
+		winArgs: ( cwd ) => [ 'start', '--cwd', cwd ],
+		linuxCommands: [ 'wezterm' ],
+		linuxArgs: ( cwd ) => [ 'start', '--cwd', cwd ],
+	},
+	'windows-terminal': {
+		// translators: "Windows Terminal" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'Windows Terminal' ),
+		platforms: [ 'win32' ],
+		winPaths: [ '%LOCALAPPDATA%\\Microsoft\\WindowsApps\\wt.exe' ],
+		winArgs: ( cwd ) => [ '-d', cwd ],
 		linuxCommands: [],
 	},
 };
+
+export type TerminalLaunch = { file: string; args: string[]; cwd: string };
+
+/**
+ * How to open `cwd` in `terminal` on macOS: a new window with the terminal's own
+ * arguments, or the folder handed to the app. Returns `null` for a terminal that
+ * isn't on macOS.
+ */
+export function getMacTerminalLaunch(
+	terminal: SupportedTerminal,
+	cwd: string
+): TerminalLaunch | null {
+	const { macOSBundleId, macOSArgs } = terminalConfig[ terminal ];
+	if ( ! macOSBundleId ) {
+		return null;
+	}
+	const args = macOSArgs
+		? [ '-n', '-b', macOSBundleId, '--args', ...macOSArgs( cwd ) ]
+		: [ '-b', macOSBundleId, cwd ];
+	return { file: 'open', args, cwd };
+}
+
+/**
+ * How to open `cwd` in `terminal` on Windows, for terminals launched by their
+ * executable. `findPath` returns the first of the patterns that exists. Returns
+ * `null` for the others (Command Prompt, Warp), which have their own launch.
+ */
+export function getWindowsTerminalLaunch(
+	terminal: SupportedTerminal,
+	cwd: string,
+	findPath: ( patterns: string[] ) => string | null
+): TerminalLaunch | null {
+	const { winPaths, winArgs } = terminalConfig[ terminal ];
+	const file = winPaths && winArgs ? findPath( winPaths ) : null;
+	return file && winArgs ? { file, args: winArgs( cwd ), cwd } : null;
+}
 
 export function getTerminalsSupportedOnPlatform( platform: TerminalPlatform ): SupportedTerminal[] {
 	return ( Object.keys( terminalConfig ) as SupportedTerminal[] ).filter( ( terminal ) =>
@@ -110,8 +204,6 @@ export function getTerminalName(
 	return terminalConfig[ terminal ].name();
 }
 
-export type LinuxTerminalLaunch = { file: string; args: string[]; cwd: string };
-
 /**
  * Resolves how to open `cwd` in a terminal on Linux: the preferred terminal if it's on $PATH, else
  * the first system terminal found. `findOnPath` returns a command's absolute path, or `null`.
@@ -121,7 +213,7 @@ export function resolveLinuxTerminalLaunch(
 	preferredTerminal: SupportedTerminal,
 	cwd: string,
 	findOnPath: ( command: string ) => string | null
-): LinuxTerminalLaunch | null {
+): TerminalLaunch | null {
 	const { linuxCommands, linuxArgs } = terminalConfig[ preferredTerminal ];
 	if ( linuxArgs ) {
 		for ( const command of linuxCommands ) {

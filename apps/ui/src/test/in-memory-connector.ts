@@ -141,7 +141,7 @@ const installedApps = () =>
 			app,
 			app === 'vscode' || app === 'terminal',
 		] )
-	) as Omit< InstalledApps, 'defaultBrowser' >;
+	) as Omit< InstalledApps, 'defaultBrowser' | 'browsers' >;
 
 /**
  * A `Connector` over in-memory state, for rendering real providers and

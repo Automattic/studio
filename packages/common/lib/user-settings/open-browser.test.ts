@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readConfig } from '@studio/common/lib/config/store';
+import { discoverBrowsers } from './discover-browsers';
 import { getBrowserPath, openSiteInBrowser } from './open-browser';
 
 vi.mock( 'node:child_process', () => ( { spawn: vi.fn() } ) );
 vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( './discover-browsers', () => ( { discoverBrowsers: vi.fn( async () => [] ) } ) );
 vi.mock( 'node:fs', () => ( {
 	default: {
 		existsSync: vi.fn( () => true ),
@@ -83,6 +85,37 @@ describe( 'site browser selection', () => {
 			expect( child.unref ).toHaveBeenCalled();
 		}
 	);
+	it( 'opens a browser found through the OS with its own launch', async () => {
+		vi.spyOn( process, 'platform', 'get' ).mockReturnValue( 'darwin' );
+		preferBrowser( 'app:org.example.orbit' );
+		vi.mocked( discoverBrowsers ).mockResolvedValue( [
+			{
+				id: 'app:org.example.orbit',
+				name: 'Orbit',
+				launch: { file: 'open', args: [ '-b', 'org.example.orbit' ] },
+			},
+		] );
+		const child = Object.assign( new EventEmitter(), { unref: vi.fn() } );
+		vi.mocked( spawn ).mockImplementation( () => {
+			queueMicrotask( () => child.emit( 'exit', 0 ) );
+			return child as never;
+		} );
+		await openSiteInBrowser( 'https://example.test/', vi.fn() );
+		expect( spawn ).toHaveBeenCalledWith(
+			'open',
+			[ '-b', 'org.example.orbit', 'https://example.test/' ],
+			{ detached: true, stdio: 'ignore' }
+		);
+	} );
+	it( 'reports a browser found through the OS that is gone', async () => {
+		preferBrowser( 'app:org.example.orbit' );
+		vi.mocked( discoverBrowsers ).mockResolvedValue( [] );
+		const fallback = vi.fn();
+		await expect( openSiteInBrowser( 'https://example.test/', fallback ) ).rejects.toThrow(
+			'no longer installed'
+		);
+		expect( fallback ).not.toHaveBeenCalled();
+	} );
 	it( 'reports a selected browser that is no longer installed', async () => {
 		vi.spyOn( process, 'platform', 'get' ).mockReturnValue( 'darwin' );
 		vi.mocked( fs.existsSync ).mockReturnValue( false );

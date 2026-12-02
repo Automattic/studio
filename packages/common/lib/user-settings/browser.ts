@@ -16,6 +16,26 @@ export const SUPPORTED_BROWSERS = [
 ] as const;
 export type SupportedBrowser = ( typeof SUPPORTED_BROWSERS )[ number ];
 
+// A browser Studio has no entry for, found through the OS: `app:` and its macOS bundle
+// ID, its Windows StartMenuInternet key or its Linux desktop file ID.
+export type AppBrowserId = `app:${ string }`;
+export type BrowserPreference = SupportedBrowser | AppBrowserId;
+
+const APP_BROWSER_ID = /^app:[\w .()+-]{1,200}$/;
+
+export function isAppBrowserId( value: unknown ): value is AppBrowserId {
+	return typeof value === 'string' && APP_BROWSER_ID.test( value );
+}
+
+export function isBrowserPreference( value: unknown ): value is BrowserPreference {
+	return isAppBrowserId( value ) || ( SUPPORTED_BROWSERS as readonly unknown[] ).includes( value );
+}
+
+export interface InstalledBrowser {
+	id: BrowserPreference;
+	name: string;
+}
+
 export interface SystemBrowser {
 	name: string;
 	browser?: SupportedBrowser;
@@ -115,3 +135,15 @@ export const browserConfig: Record<
 		linuxCommands: [],
 	},
 };
+
+// A browser's name, from the browsers found when it's among them.
+export function getBrowserName(
+	browser: BrowserPreference,
+	installed: InstalledBrowser[] = []
+): string {
+	const found = installed.find( ( { id } ) => id === browser );
+	if ( found ) {
+		return found.name;
+	}
+	return isAppBrowserId( browser ) ? browser.slice( 'app:'.length ) : browserConfig[ browser ].name;
+}

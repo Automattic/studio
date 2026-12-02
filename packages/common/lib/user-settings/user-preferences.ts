@@ -21,7 +21,7 @@ import {
 	SUPPORTED_COLOR_SCHEMES,
 } from '@studio/common/lib/user-settings/preferences';
 import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
-import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
+import { isBrowserPreference, type BrowserPreference } from './browser';
 import {
 	applySidebarSectionChange,
 	sidebarSectionChangeSchema,
@@ -49,7 +49,7 @@ import type { SupportedTerminal } from '@studio/common/lib/user-settings/termina
 export interface UserPreferences extends ColorTint {
 	// `null` is the default: the first installed editor, the system terminal.
 	editor: SupportedEditor | null;
-	browser: SupportedBrowser | null;
+	browser: BrowserPreference | null;
 	terminal: SupportedTerminal | null;
 	colorScheme: ColorScheme;
 	quitSitesBehavior?: QuitSitesBehavior;
@@ -92,6 +92,7 @@ export interface UserPreferencesWriteContext {
 }
 
 const editorSchema = z.enum( SUPPORTED_EDITORS );
+const browserSchema = z.custom< BrowserPreference >( isBrowserPreference );
 const terminalWithDefault = z.enum( SUPPORTED_TERMINALS ).catch( DEFAULT_TERMINAL );
 const optionalEditor = editorSchema.nullable().catch( null );
 const optionalTerminal = z.enum( SUPPORTED_TERMINALS ).nullable().catch( null );
@@ -108,7 +109,7 @@ const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 // so a clear can't travel as one.
 export const userPreferencesPatchSchema = z.object( {
 	editor: editorSchema.nullish(),
-	browser: z.enum( SUPPORTED_BROWSERS ).nullish(),
+	browser: browserSchema.nullish(),
 	terminal: z.enum( SUPPORTED_TERMINALS ).nullish(),
 	colorScheme: z.enum( SUPPORTED_COLOR_SCHEMES ).nullish(),
 	quitSitesBehavior: z.enum( QUIT_SITES_BEHAVIORS ).nullish(),
@@ -200,8 +201,7 @@ export async function readUserPreferences( {
 	const sidebarChatOrder = sidebarChatOrderSchema.catch( {} ).parse( config.sidebarChatOrder );
 	return {
 		editor: optionalEditor.parse( config.preferredEditor ?? null ),
-		browser: z
-			.enum( SUPPORTED_BROWSERS )
+		browser: browserSchema
 			.nullable()
 			.catch( null )
 			.parse( config.preferredBrowser ?? null ),

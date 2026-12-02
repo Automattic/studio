@@ -1935,7 +1935,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 
 	const readPreferredEditor = async () =>
 		( await readUserPreferences( preferencesContext() ) ).editor ??
-		getFirstInstalledEditor( detectInstalledApps() );
+		getFirstInstalledEditor( await detectInstalledApps() );
 	// No preference (or an unknown one) falls back to the system terminal.
 	const readPreferredTerminal = async () => {
 		const terminal = ( await readUserPreferences( preferencesContext() ) ).terminal;

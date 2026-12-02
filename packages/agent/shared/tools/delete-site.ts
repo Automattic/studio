@@ -16,8 +16,12 @@ export const deleteSiteTool = defineTool(
 	( args, context ) =>
 		failsAs( 'Failed to delete site', async () => {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			await context.host.sites.delete( site, args.deleteFiles ?? true, context.onProgress );
-			return textResult( `Site "${ site.name }" deleted.` );
+			const { warnings } = await context.host.sites.delete(
+				site,
+				args.deleteFiles ?? true,
+				context.onProgress
+			);
+			return textResult( [ `Site "${ site.name }" deleted.`, ...warnings ].join( '\n' ) );
 		} ),
 	{
 		annotations: LOCAL_OVERWRITE,

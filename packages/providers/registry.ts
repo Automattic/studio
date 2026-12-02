@@ -1,11 +1,13 @@
 import { anthropicProvider } from './anthropic/descriptor';
-import { customProvider } from './custom/descriptor';
 import { geminiProvider } from './gemini/descriptor';
 import { githubCopilotProvider } from './github-copilot/descriptor';
+import { localLlmProvider } from './local-llm/descriptor';
 import { metaProvider } from './meta/descriptor';
 import { openaiProvider } from './openai/descriptor';
+import { openrouterProvider } from './openrouter/descriptor';
 import { spacefastProvider } from './spacefast/descriptor';
 import { wpcomProvider } from './wpcom/descriptor';
+import { xaiProvider } from './xai/descriptor';
 import type {
 	AiProviderId,
 	Provider,
@@ -24,7 +26,9 @@ export const AI_PROVIDER_IDS = [
 	'gemini',
 	'github-copilot',
 	'meta',
-	'custom',
+	'xai',
+	'openrouter',
+	'local-llm',
 ] as const satisfies readonly AiProviderId[];
 
 // The providers with remote sites, in the order the publish panel offers them.
@@ -49,8 +53,10 @@ const PROVIDERS: {
 	gemini: geminiProvider,
 	'github-copilot': githubCopilotProvider,
 	meta: metaProvider,
+	xai: xaiProvider,
+	openrouter: openrouterProvider,
 	spacefast: spacefastProvider,
-	custom: customProvider,
+	'local-llm': localLlmProvider,
 };
 
 export function getProvider< Id extends ProviderId >(
@@ -65,6 +71,12 @@ export function getProviderSites( provider: SitesProviderId ): ProviderSitesInfo
 	return getProvider( provider ).sites as unknown as ProviderSitesInfo;
 }
 
+// Whether the provider generates images with `config`.
+export function generatesImages( id: ProviderId, config: unknown ): boolean {
+	const { ai } = getProvider( id ) as { ai?: { generatesImages?( config: unknown ): boolean } };
+	return ai?.generatesImages?.( config ) ?? false;
+}
+
 // Builds before the `anthropic` id stored `anthropic-api-key` in shared.json
 // and session entries. Older builds fall back to WordPress.com on an id they
 // don't know, so writers keep storing the legacy id.
@@ -75,8 +87,10 @@ const STORED_PROVIDER_IDS: Record< ProviderId, string > = {
 	gemini: 'gemini',
 	'github-copilot': 'github-copilot',
 	meta: 'meta',
+	xai: 'xai',
+	openrouter: 'openrouter',
 	spacefast: 'spacefast',
-	custom: 'custom',
+	'local-llm': 'local-llm',
 };
 
 // The provider a stored or typed id names, among `ids`.

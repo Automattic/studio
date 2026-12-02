@@ -1,7 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
-import { type Credential, type CredentialInfo, type CredentialStore } from '@earendil-works/pi-ai';
+import {
+	isContextOverflow,
+	type Credential,
+	type CredentialInfo,
+	type CredentialStore,
+} from '@earendil-works/pi-ai';
+import { MIN_ANSWER_TOKENS } from '@earendil-works/pi-ai/api/simple-options';
+import { estimateTextTokens } from '@earendil-works/pi-ai/utils/estimate';
 import {
 	createAgentSession,
 	createBashTool,
@@ -37,6 +44,7 @@ import {
 	isEmptyStop,
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
+import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import { createConnectionStream } from '@studio/agent/shared/models';
 import { studioMessage } from '@studio/agent/shared/studio-message';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/shared/system-prompt';
@@ -67,7 +75,7 @@ import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { StudioAgentHost } from '@studio/agent/shared/host';
 import type { Skill } from '@studio/agent/shared/skills';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/shared/types';
-import type { AiConnection } from '@studio/providers';
+import type { AiConnection, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -80,12 +88,115 @@ const STUDIO_COMPACTION_SETTINGS = {
 	keepRecentTokens: 20_000,
 };
 
+// What pi leaves out of the window for the reply: its safety margin, which it doesn't export, and
+// the smallest reply.
+const REPLY_TOKENS = 4096 + MIN_ANSWER_TOKENS;
+
+/**
+ * The compaction settings for an exact window, given the tokens the system prompt and tools take:
+ * the conversation's share of what a request holds sets them where today's sizes don't fit, so
+ * compaction starts once the conversation fills half its share, and keeps a quarter of it, so a
+ * request after compacting still fits.
+ */
+function getCompactionSettings( contextWindow: number, baseTokens: number ) {
+	const share = Math.max( 0, contextWindow - baseTokens - REPLY_TOKENS );
+	return {
+		...STUDIO_COMPACTION_SETTINGS,
+		reserveTokens: Math.min(
+			STUDIO_COMPACTION_SETTINGS.reserveTokens,
+			Math.floor( share / 2 ) + REPLY_TOKENS
+		),
+		keepRecentTokens: Math.min(
+			STUDIO_COMPACTION_SETTINGS.keepRecentTokens,
+			Math.max( 1, Math.floor( share / 4 ) )
+		),
+	};
+}
+
+type AgentEndEvent = Extract< AgentSessionEvent, { type: 'agent_end' } >;
+
+/**
+ * On a connection whose window is exact, a turn that ends on a context overflow ends with the
+ * connection's words, in place of pi's or the server's. pi ends a run on an overflow before it
+ * compacts the conversation to retry it, so that end isn't final until the compaction is: a retry
+ * ends the turn itself, a compaction that fails for another reason, such as a server that stopped
+ * answering, ends the turn with that failure, and one the user stopped ends it as interrupted.
+ */
+function createOverflowEnding( ai: AiConnection ) {
+	const words = ai.exactContextWindow?.overflowMessage;
+	let pending: AgentEndEvent | undefined;
+	let compacting = false;
+
+	// The overflowed run's end, final: with `errorMessage`, or as interrupted without one.
+	const end = ( event: AgentEndEvent, errorMessage?: string ): AgentEndEvent => {
+		const last = findLastAssistant( event.messages );
+		const ending =
+			errorMessage === undefined
+				? { stopReason: 'aborted' as const, errorMessage: undefined }
+				: { errorMessage };
+		return {
+			...event,
+			willRetry: false,
+			messages: event.messages.map( ( message ) =>
+				message === last ? { ...last, ...ending } : message
+			),
+		};
+	};
+
+	return {
+		handle( event: AgentSessionEvent ): AgentSessionEvent[] {
+			if ( ! words ) {
+				return [ event ];
+			}
+			if ( event.type === 'agent_end' && ! event.willRetry ) {
+				const last = findLastAssistant( event.messages );
+				if ( last && isContextOverflow( last ) ) {
+					pending = event;
+					return [ { ...event, willRetry: true } ];
+				}
+			}
+			if ( event.type === 'compaction_start' && event.reason === 'overflow' ) {
+				compacting = true;
+			}
+			if ( event.type !== 'compaction_end' || event.reason !== 'overflow' || ! pending ) {
+				return [ event ];
+			}
+			const overflowed = pending;
+			const summaryFailed = compacting;
+			compacting = false;
+			pending = undefined;
+			if ( event.willRetry ) {
+				return [ event ];
+			}
+			if ( event.aborted ) {
+				return [ event, end( overflowed ) ];
+			}
+			const last = findLastAssistant( overflowed.messages )!;
+			const failure =
+				summaryFailed &&
+				event.errorMessage &&
+				! isContextOverflow( { ...last, errorMessage: event.errorMessage } )
+					? event.errorMessage
+					: words;
+			return [ { ...event, errorMessage: undefined }, end( overflowed, failure ) ];
+		},
+		/** The end of a turn pi left on an overflow without compacting it, or that was interrupted. */
+		flush( interrupted: boolean ): AgentSessionEvent[] {
+			const overflowed = pending;
+			pending = undefined;
+			return overflowed ? [ end( overflowed, interrupted ? undefined : words ) ] : [];
+		},
+	};
+}
+
 export interface StudioAgentTurnConfig {
 	prompt: string;
 	images?: StudioChatImage[];
 	session: SessionManager;
 	// The model to run on, as the provider serving it connects to it.
 	ai: AiConnection;
+	// How much the model thinks; without it, Studio's default.
+	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
 	onAskUser?: AskUserHandler;
 	// Answers the harness's confirmations of irreversible calls. Defaults to
@@ -217,8 +328,7 @@ async function runAgentSessionTurn(
 		// continues: consumers wait for the turn's real end. So is a reply that
 		// would end it, and what follows it, until Studio's checks of the turn.
 		let heldEnd: Extract< AgentSessionEvent, { type: 'agent_end' } > | undefined;
-		unsubscribe = session.subscribe( ( event ) => {
-			updateStudioToolPayloadGuardState( event, payloadGuardState );
+		const route = ( event: AgentSessionEvent ) => {
 			if ( event.type === 'agent_end' && ! event.willRetry ) {
 				heldEnd = event;
 				return;
@@ -228,6 +338,11 @@ async function runAgentSessionTurn(
 				return;
 			}
 			emit( event );
+		};
+		const overflowEnding = createOverflowEnding( config.ai );
+		unsubscribe = session.subscribe( ( event ) => {
+			updateStudioToolPayloadGuardState( event, payloadGuardState );
+			overflowEnding.handle( event ).forEach( route );
 		} );
 		const continueFrom = session.agent.transformContext;
 		session.agent.transformContext = async ( messages, signal ) =>
@@ -321,6 +436,13 @@ async function runAgentSessionTurn(
 				break;
 			}
 			await session.sendCustomMessage( { ...next, display: false }, { triggerTurn: true } );
+		}
+		// A turn pi left on an overflow without compacting it ends with the connection's words.
+		const overflowed = overflowEnding.flush( controller.signal.aborted );
+		if ( overflowed.length ) {
+			heldReply.forEach( emit );
+			heldReply = [];
+			overflowed.forEach( emit );
 		}
 		await pendingWork.settle();
 	} catch ( error ) {
@@ -453,7 +575,23 @@ async function createStudioAgentSession(
 		} )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
-	const settingsManager = createSettingsManager();
+	const settingsManager = createSettingsManager(
+		config.ai.exactContextWindow
+			? getCompactionSettings(
+					config.ai.model.contextWindow,
+					estimateTextTokens(
+						systemPrompt +
+							JSON.stringify(
+								toolDefinitions.map( ( { name, description, parameters } ) => ( {
+									name,
+									description,
+									parameters,
+								} ) )
+							)
+					)
+			  )
+			: STUDIO_COMPACTION_SETTINGS
+	);
 	const { sitesRoot } = config.host;
 	const resourceLoader = new DefaultResourceLoader( {
 		cwd: sitesRoot,
@@ -474,7 +612,7 @@ async function createStudioAgentSession(
 		agentDir: sitesRoot,
 		modelRuntime,
 		model,
-		thinkingLevel: 'medium',
+		thinkingLevel: config.thinking ?? DEFAULT_THINKING_LEVEL,
 		sessionManager: config.session,
 		settingsManager,
 		resourceLoader,
@@ -592,11 +730,11 @@ function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 	};
 }
 
-function createSettingsManager(): SettingsManager {
+function createSettingsManager( compaction: typeof STUDIO_COMPACTION_SETTINGS ): SettingsManager {
 	return SettingsManager.inMemory(
 		{
 			defaultThinkingLevel: 'high',
-			compaction: STUDIO_COMPACTION_SETTINGS,
+			compaction,
 		},
 		{ projectTrusted: false }
 	);

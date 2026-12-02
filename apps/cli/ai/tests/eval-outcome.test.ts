@@ -7,12 +7,13 @@ import { closeSharedBrowser } from '@studio/agent/node/browser-utils';
 import { seenFields, visitorValue } from '@studio/agent/node/form-submission';
 import { readSiteFacts } from '@studio/agent/node/site-facts';
 import { createSite } from '@studio/agent/node/tests/fixtures/wordpress-site';
+import { type Config } from '@studio/common/lib/config/schema';
+import { readConfig } from '@studio/common/lib/config/store';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { chromium } from 'playwright';
 import { expect, it, vi } from 'vitest';
 import { captureTurnOutcome, fingerprintSites, sendPageForms } from 'cli/ai/eval-outcome';
 import { cliAgentHost } from 'cli/ai/host';
-import { readCliConfig } from 'cli/lib/cli-config/core';
 
 // The site's WordPress is not run: what its code registers is read by admin-capabilities' tests.
 vi.mock( 'cli/lib/daemon-client', () => ( {
@@ -29,9 +30,9 @@ const emailRoot = mkdtempSync( path.join( os.tmpdir(), 'eval-outcome-email-' ) )
 vi.mock( '@studio/common/sites/site-email', () => ( {
 	getSiteEmailDirectory: ( siteId: string ) => path.join( emailRoot, siteId ),
 } ) );
-vi.mock( 'cli/lib/cli-config/core', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('cli/lib/cli-config/core') >() ),
-	readCliConfig: vi.fn(),
+vi.mock( '@studio/common/lib/config/store', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/lib/config/store') >() ),
+	readConfig: vi.fn(),
 } ) );
 
 // As run 42's active-site-different-name turn only read its site (01a1…6ddc2961).
@@ -42,9 +43,9 @@ it( 'fingerprints a site a turn only reads as unchanged, and one it writes to as
 	const db = new DatabaseSync( database );
 	db.exec( 'PRAGMA journal_mode=WAL' );
 	db.close();
-	vi.mocked( readCliConfig ).mockResolvedValue( {
+	vi.mocked( readConfig ).mockResolvedValue( {
 		sites: [ { id: 'site', name: 'Site', path: root, port: 8881 } ],
-	} as Awaited< ReturnType< typeof readCliConfig > > );
+	} as Config );
 	// The facts a turn's start reads.
 	await readSiteFacts( cliAgentHost, root );
 	// The site's last request closed the database, which removed its WAL files;
@@ -75,9 +76,9 @@ it( 'fingerprints a site a turn only reads as unchanged, and one it writes to as
 // loader of a site the turn only read, after a build changed Studio's mu-plugins.
 it( "fingerprints a site whose Studio loader Studio rewrote as unchanged, and a mu-plugin of the site's as changed", async () => {
 	const { root } = createSite();
-	vi.mocked( readCliConfig ).mockResolvedValue( {
+	vi.mocked( readConfig ).mockResolvedValue( {
 		sites: [ { id: 'site', name: 'Site', path: root, port: 8881 } ],
-	} as Awaited< ReturnType< typeof readCliConfig > > );
+	} as Config );
 	const muPlugins = path.join( root, 'wp-content/mu-plugins' );
 	const loader = path.join( muPlugins, STUDIO_LOADER_MU_PLUGIN_FILENAME );
 	mkdirSync( muPlugins, { recursive: true } );

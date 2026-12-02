@@ -70,6 +70,10 @@
 		currentColor var( --chat-fade-height );
 	position: absolute;
 	inset: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	scrollbar-gutter: stable both-edges;
+	scrollbar-width: thin;
 	overscroll-behavior-y: contain;
 	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
 	z-index: 0;

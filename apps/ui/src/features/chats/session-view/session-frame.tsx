@@ -1,10 +1,4 @@
-import {
-	ScrollAreaRoot,
-	ScrollAreaViewport,
-	ScrollAreaContent,
-	ScrollAreaScrollbar,
-	TooltipPortalContainer,
-} from '@studio/ds';
+import { TooltipPortalContainer } from '@studio/ds';
 import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useCallback,
@@ -84,7 +78,7 @@ export function SessionFrame( {
 	return (
 		<>
 			{ session ? <ActiveChatShortcuts session={ session } /> : null }
-			<ScrollAreaRoot
+			<div
 				ref={ ( node ) => {
 					rootRef.current = node;
 					onRootNode?.( node );
@@ -109,25 +103,20 @@ export function SessionFrame( {
 				>
 					{ header }
 				</div>
-				<ScrollAreaViewport
-					ref={ setScroller }
-					className={ styles.scroll }
-					style={ { overflow: 'hidden auto' } }
-					data-chat-viewport
-				>
-					<ScrollAreaContent style={ { minWidth: 0 } }>
+				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
+					{ /* Observe the transcript and its temporary spacer as one height. */ }
+					<div>
 						<TooltipPortalContainer.Provider value={ scroller }>
 							{ children }
 						</TooltipPortalContainer.Provider>
-					</ScrollAreaContent>
-				</ScrollAreaViewport>
-				<ScrollAreaScrollbar />
+					</div>
+				</div>
 				{ composer ? (
 					<div ref={ composerRef } className={ styles.composerOuter }>
 						{ composer }
 					</div>
 				) : null }
-			</ScrollAreaRoot>
+			</div>
 		</>
 	);
 }

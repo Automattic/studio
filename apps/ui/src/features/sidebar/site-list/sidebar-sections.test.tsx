@@ -621,6 +621,9 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () =>
 			expect( within( chatButton ).getByText( 'Working…' ) ).toBeInTheDocument()
 		);
+		const chatRow = within( chatButton.parentElement! );
+		expect( chatRow.queryByRole( 'button', { name: 'Archive chat' } ) ).not.toBeInTheDocument();
+		expect( chatRow.getByRole( 'button', { name: 'More chat actions' } ) ).toBeEnabled();
 		let finish!: () => void;
 		connector.startSite.mockImplementationOnce(
 			() =>
@@ -643,7 +646,6 @@ describe( 'sidebar site sections', () => {
 		);
 		expect( screen.queryByRole( 'group', { name: 'Needs input' } ) ).not.toBeInTheDocument();
 		expect( chatButton ).toBeVisible();
-		const chatRow = within( chatButton.parentElement! );
 		expect( chatRow.queryByRole( 'button', { name: 'Pin chat' } ) ).not.toBeInTheDocument();
 		expect( chatRow.queryByRole( 'button', { name: 'Archive chat' } ) ).not.toBeInTheDocument();
 		expect( within( siteButton ).queryByText( 'Needs input' ) ).not.toBeInTheDocument();

@@ -174,7 +174,7 @@ import {
 import { getOwnedWebviewContents } from 'src/lib/preview-browser';
 import { getAiInstructionsPath } from 'src/lib/server-files-paths';
 import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
-import { getSite, getSites, getSitesForWindow } from 'src/lib/sites';
+import { getSite, getSitesForWindow } from 'src/lib/sites';
 import {
 	recordTracksEvent,
 	TRACKS_EVENTS,

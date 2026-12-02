@@ -20,6 +20,7 @@ import {
 	useSites,
 } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { PanelCommandContext } from '@/data/use-panel-command';
@@ -99,7 +100,7 @@ function DashboardLayout() {
 	const navigate = useNavigate();
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
-	const narrow = useMediaQuery( '(max-width: 540px)' );
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const inlineEndControlsInset = useInlineEndControlsInset();
 	const { data: aiSettings } = useAiSettings();
 	const [ providerPromptOpen, setProviderPromptOpen ] = useState( false );

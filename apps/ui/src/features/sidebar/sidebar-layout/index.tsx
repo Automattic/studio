@@ -369,6 +369,14 @@ export function SidebarLayout( {
 											finalFocus={ () => {
 												if ( ! restoreSidebarFlyoutFocus.current ) return false;
 												restoreSidebarFlyoutFocus.current = false;
+												const focused = document.activeElement;
+												if (
+													focused &&
+													workspaceRef.current?.contains( focused ) &&
+													! focused.closest( `.${ styles.sidebarFlyout }` )
+												) {
+													return false;
+												}
 												return findToggle() ?? false;
 											} }
 											aria-label={ __( 'Sidebar' ) }

@@ -103,10 +103,13 @@ export function SessionFrame( {
 				>
 					{ header }
 				</div>
-				<div ref={ setScroller } className={ styles.scroll }>
-					<TooltipPortalContainer.Provider value={ scroller }>
-						{ children }
-					</TooltipPortalContainer.Provider>
+				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
+					{ /* Observe the transcript and its temporary spacer as one height. */ }
+					<div>
+						<TooltipPortalContainer.Provider value={ scroller }>
+							{ children }
+						</TooltipPortalContainer.Provider>
+					</div>
 				</div>
 				{ composer ? (
 					<div ref={ composerRef } className={ styles.composerOuter }>

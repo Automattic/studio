@@ -76,6 +76,7 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	autoStartSiteOnChat: false,
 	openChatOnSiteStart: true,
 	hideFrontendAdminBar: DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
+	previewToolbar: Array.from( DEFAULT_PREVIEW_TOOLBAR ),
 	batchAnnotations: true,
 	showRecentChats: true,
 	autoCollapseSites: true,

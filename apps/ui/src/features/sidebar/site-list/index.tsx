@@ -9,7 +9,7 @@ import {
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
 } from '@studio/ds';
-import { CollapseAllIcon, PlusIcon } from '@studio/ds/icons';
+import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -29,6 +29,7 @@ import { isLiveSiteId, useLiveMode, useLiveSites } from '@/data/queries/use-live
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
@@ -109,6 +110,7 @@ export function SiteList( {
 	sections?: boolean;
 } ) {
 	const openAddSite = useOpenAddSite();
+	const openNewChat = useOpenNewChat();
 	const {
 		customSections: allCustomSections,
 		groupOrder,
@@ -206,6 +208,7 @@ export function SiteList( {
 			showRecentChats &&
 			recentChats.some( ( session ) => session.id === activeSessionId ) );
 	const activeSiteKey = activeChatSiteKey ?? activeContextSiteKey;
+	const currentSite = orderedSites.find( ( site ) => site.id === activeSiteKey );
 	const listRef = useRef< HTMLDivElement >( null );
 	const [ revealChatId, setRevealChatId ] = useState< string >();
 	const openSites = useRef< () => void >( null );
@@ -522,6 +525,19 @@ export function SiteList( {
 			title={ __( 'Recent' ) }
 			hidden={ ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
+			action={
+				currentSite && (
+					<IconButton
+						variant="muted-ghost"
+						icon={ <SquarePenIcon /> }
+						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
+						onClick={ () => {
+							onSiteOpen?.();
+							openNewChat( currentSite.id );
+						} }
+					/>
+				)
+			}
 		>
 			<SidebarMenu>
 				{ sessionsError ? (

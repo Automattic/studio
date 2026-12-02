@@ -176,6 +176,11 @@
 		color: var( --foreground );
 	}
 
+	.button[data-variant='outline']:focus-visible {
+		border-color: transparent;
+		outline-offset: calc( -1 * var( --focus-width ) );
+	}
+
 	.button:is( [data-variant='outline'], [data-variant='segmented'] ):is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
 			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(

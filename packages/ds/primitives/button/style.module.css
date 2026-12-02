@@ -374,6 +374,16 @@
 		}
 	}
 
+	.button[data-icon-button='sm'] {
+		--button-size: var( --space-7 );
+		--radius-button: var( --radius-md );
+
+		& > svg:not( [data-size] ) {
+			max-width: var( --space-4 );
+			max-height: var( --space-4 );
+		}
+	}
+
 	.button[data-shape='round'] {
 		--radius-button: var( --radius-full );
 	}

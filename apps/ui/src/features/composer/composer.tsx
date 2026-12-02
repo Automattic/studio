@@ -644,9 +644,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						? createPortal( <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay>, fileDropTarget )
 						: null }
 					{ reply ? (
-						<AttachmentChip className={ styles.replyContext }>
+						<AttachmentChip variant="outline" className={ styles.replyContext }>
 							<AttachmentChipTrigger
-								className={ styles.replyTrigger }
 								nativeButton={ false }
 								role="link"
 								render={
@@ -670,7 +669,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
 							</AttachmentChipTrigger>
 							<AttachmentRemoveButton
-								className={ styles.replyRemove }
+								variant="inset"
 								label={ __( 'Remove reply' ) }
 								onClick={ () => setReply( undefined ) }
 							/>

@@ -47,7 +47,7 @@ import {
 	pickSyncSite,
 	resolveFormConnectedSite,
 } from 'cli/lib/sync-site-picker';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import {
 	isServerRunning,
@@ -422,7 +422,7 @@ async function recordSyncPullEvent(
 	props: SyncEventProps & { pull_engine: 'backup' | 'archive' }
 ): Promise< void > {
 	try {
-		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, { ...props, ...getTracksOrigin() } );
+		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, props );
 	} catch {
 		// Best-effort telemetry — never block or fail the pull.
 	}

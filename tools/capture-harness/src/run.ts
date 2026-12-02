@@ -154,7 +154,11 @@ async function assertFirstRunWelcome( ctx: Ctx, version: string ) {
  */
 async function ensureSiteRunning( ctx: Ctx, site: ResolvedSite, log: ( m: string ) => void ) {
 	const button = ( verb: string ) =>
-		ctx.w.getByRole( 'button', { name: `${ verb } ${ site.name }`, exact: true } ).first();
+		ctx.w
+			.locator( '[data-site-header-actions]' )
+			.getByRole( 'button', { name: `${ verb } site`, exact: true } )
+			.or( ctx.w.getByRole( 'button', { name: `${ verb } ${ site.name }`, exact: true } ) )
+			.first();
 	const previewTitle = async () =>
 		( await ctx.studio.inPreviews< string | null >( 'document.title' ) )[ 0 ]?.result ?? '';
 	for ( let attempt = 1; ; attempt++ ) {

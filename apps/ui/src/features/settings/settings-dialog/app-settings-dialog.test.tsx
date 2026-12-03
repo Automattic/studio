@@ -155,6 +155,8 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
+		{ sidebarLiveSiteSort: 'status' as const },
+		{ sidebarLiveSiteOrder: [ 'one' ] },
 		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
@@ -169,6 +171,7 @@ describe( 'WordPress Studio settings', () => {
 		const { connector } = await setup( {
 			preferences: {
 				sidebarPinnedSort: 'manual',
+				sidebarLiveSiteSort: 'status',
 				sidebarSiteSort: 'status',
 				sidebarGroupOrder: [ 'recent', 'custom-client', 'sites', 'pinned' ],
 				sidebarSections,
@@ -181,6 +184,7 @@ describe( 'WordPress Studio settings', () => {
 		await waitFor( () => {
 			expect( connector.state.preferences ).toMatchObject( {
 				sidebarPinnedSort: 'type',
+				sidebarLiveSiteSort: 'name',
 				sidebarSiteSort: 'manual',
 				sidebarGroupOrder: [],
 				sidebarSections,

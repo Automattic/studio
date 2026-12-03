@@ -82,6 +82,7 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	autoCollapseSites: true,
 	sidebarPinnedSort: 'type',
 	sidebarSiteSort: 'manual',
+	sidebarLiveSiteSort: 'name',
 	sidebarChatSort: 'updated',
 	accentColor: DEFAULT_ACCENT_COLOR,
 	tintIntensity: DEFAULT_TINT_INTENSITY,

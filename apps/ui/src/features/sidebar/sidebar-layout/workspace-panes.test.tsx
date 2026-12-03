@@ -72,14 +72,14 @@ describe( 'workspace sidebar layout', () => {
 		await setup();
 		const handle = screen.getByRole( 'separator', { name: 'Resize sidebar' } );
 		fireEvent.keyDown( handle, { key: 'ArrowRight', shiftKey: true } );
-		fireEvent.mouseDown( handle, { button: 0, clientX: 320 } );
+		fireEvent.mouseDown( handle, { button: 0, clientX: 312 } );
 		fireEvent.mouseUp( document, { clientX: end } );
 		expect( docked() ).toBe( ! closed );
 		if ( closed ) {
 			fireEvent.click( toggle() );
 			expect( screen.getByRole( 'separator', { name: 'Resize sidebar' } ) ).toHaveAttribute(
 				'aria-valuenow',
-				'320'
+				'312'
 			);
 		}
 	} );

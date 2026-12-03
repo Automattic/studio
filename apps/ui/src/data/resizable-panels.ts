@@ -31,7 +31,7 @@ const NARROW_WORKSPACE_MAX_WIDTH = 540;
 export const NARROW_WORKSPACE_QUERY = `(max-width: ${ NARROW_WORKSPACE_MAX_WIDTH }px)`;
 
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
-	defaultWidth: 280,
+	defaultWidth: 272,
 	minWidth: 264,
 	maxWidthRatio: 0.25,
 };

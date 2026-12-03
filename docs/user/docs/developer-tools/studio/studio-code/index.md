@@ -217,6 +217,7 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | `/auto-start` | Start stopped sites when you send a chat message (shown as **Auto-start** while it’s off) | Desktop |
 | `/branch` | Branch from a completed turn into a new chat | Terminal |
 | `/browser` | Open the active site in your browser | Terminal |
+| `/classic-to-blocks` | Convert the active classic theme to a block theme that looks the same (shown as **Classic to blocks**) | Terminal and desktop |
 | `/clear` | Clear the conversation and start a new session | Terminal |
 | `/connect` | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal |
 | `/connect-provider` | Open **Settings → Providers** to choose what powers chat (shown as **Connect AI providers**) | Desktop |

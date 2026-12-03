@@ -28,6 +28,11 @@ export const getAiSkillCommands = (): SkillSlashCommand[] => [
 		description: __( 'Run an on-page SEO audit on a site.' ),
 	},
 	{
+		name: 'classic-to-blocks',
+		displayName: __( 'Classic to blocks' ),
+		description: __( 'Convert a classic theme to a block theme.' ),
+	},
+	{
 		name: 'liberate',
 		displayName: __( 'Liberate' ),
 		description: __( 'Migrate & rebuild a site from a closed platform.' ),

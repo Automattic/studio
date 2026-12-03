@@ -201,7 +201,7 @@
 				{
 					"click": {
 						"role": "button",
-						"name": "Delete annotation",
+						"name": "Discard",
 						"exact": true
 					}
 				},

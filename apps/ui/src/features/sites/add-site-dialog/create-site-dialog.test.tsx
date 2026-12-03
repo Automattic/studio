@@ -1,6 +1,14 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	createEvent,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -397,6 +405,7 @@ describe( 'Add site flow', () => {
 		expect( target ).not.toHaveAttribute( 'data-dragging' );
 		fireEvent.dragEnter( target, { dataTransfer } );
 		expect( dialog ).toHaveAttribute( 'data-dragging' );
+		expect( within( dialog ).getByText( 'Drop to add site' ) ).toBeVisible();
 		expect( target ).not.toHaveAttribute( 'data-dragging' );
 		fireEvent.dragLeave( target, { dataTransfer } );
 		expect( dialog ).not.toHaveAttribute( 'data-dragging' );
@@ -405,6 +414,44 @@ describe( 'Add site flow', () => {
 			await within( screen.getByRole( 'dialog', { name: 'Add site' } ) ).findByRole( 'button', {
 				name: 'Add site',
 			} )
+		).toBeVisible();
+	} );
+
+	it.each( [ 'create', 'blank' ] )( 'ignores a PNG dropped on the %s dialog', async ( section ) => {
+		const { connector, history } = setup( { path: `/?addSite=${ section }`, strict: true } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const file = new File( [ 'reference image' ], 'reference.png', { type: 'image/png' } );
+		const dataTransfer = { types: [ 'Files' ], items: [ { kind: 'file', type: file.type } ] };
+
+		fireEvent.dragEnter( dialog, { dataTransfer: { ...dataTransfer, files: [] } } );
+		expect( dialog ).not.toHaveAttribute( 'data-dragging' );
+		expect( within( dialog ).queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		expect( within( dialog ).queryByText( 'Drop to add site' ) ).not.toBeInTheDocument();
+
+		const drop = createEvent.drop( dialog, { dataTransfer: { ...dataTransfer, files: [ file ] } } );
+		await act( async () => void fireEvent( dialog, drop ) );
+		expect( drop.defaultPrevented ).toBe( true );
+		expect( history.location.search ).toBe( `?addSite=${ section }` );
+		expect(
+			within( dialog ).queryByRole( 'listitem', { name: 'reference.png' } )
+		).not.toBeInTheDocument();
+		expect( screen.getAllByRole( 'dialog' ) ).toEqual( [ dialog ] );
+		expect( connector.createSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'attaches a PNG dropped on the Instructions field', async () => {
+		setup( { path: '/?addSite=blank' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const instructions = within( dialog ).getByRole( 'textbox', { name: 'Instructions' } );
+		const file = new File( [ 'reference image' ], 'reference.png', { type: 'image/png' } );
+		const dataTransfer = { types: [ 'Files' ], items: [ { kind: 'file', type: file.type } ] };
+
+		fireEvent.dragEnter( instructions, { dataTransfer: { ...dataTransfer, files: [] } } );
+		expect( within( dialog ).getByText( 'Drop to attach' ) ).toBeVisible();
+		expect( dialog ).not.toHaveAttribute( 'data-dragging' );
+		fireEvent.drop( instructions, { dataTransfer: { ...dataTransfer, files: [ file ] } } );
+		expect(
+			await within( dialog ).findByRole( 'listitem', { name: 'reference.png' } )
 		).toBeVisible();
 	} );
 

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SITES_QUERY_KEY } from './use-sites';
 import { useConnector } from '@/data/core';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type { PreferenceChangeSource, UserPreferences, WritableUserPreferences } from '@/data/core';
@@ -71,6 +72,13 @@ export function useSaveUserPreferences() {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
 			}
 			// Reload settings whose committed values are computed by the host.
+			if ( partial.sidebarSectionChange?.type === 'reorderSite' ) {
+				await Promise.all( [
+					queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } ),
+					queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } ),
+				] );
+				return;
+			}
 			if ( 'hideFrontendAdminBar' in partial || 'sidebarSectionChange' in partial ) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
 			}

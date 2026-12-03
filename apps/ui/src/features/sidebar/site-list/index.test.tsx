@@ -84,6 +84,18 @@ function drag( row: HTMLElement, toY: number ) {
 	fireEvent( window, pointer( 'pointermove', toY ) );
 }
 
+function pointAt( element: HTMLElement ) {
+	const original = Object.getOwnPropertyDescriptor( document, 'elementFromPoint' );
+	Object.defineProperty( document, 'elementFromPoint', {
+		configurable: true,
+		value: () => element,
+	} );
+	return () => {
+		if ( original ) Object.defineProperty( document, 'elementFromPoint', original );
+		else Reflect.deleteProperty( document, 'elementFromPoint' );
+	};
+}
+
 beforeEach( () => localStorage.clear() );
 
 describe( 'sidebar site list', () => {
@@ -114,6 +126,42 @@ describe( 'sidebar site list', () => {
 				name: 'My site',
 			} )
 		).toBeVisible();
+	} );
+
+	it( 'reorders even an empty section from its heading with the keyboard', async () => {
+		const { user, connector } = await setup( {
+			preferences: { sidebarSections: [ { id: 'client', name: 'Clients', siteIds: [] } ] },
+		} );
+		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
+		await user.click( clients.getByRole( 'button', { name: 'Options for Clients' } ) );
+		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
+			'Rename',
+			'New section',
+			'Delete section',
+		] );
+		await user.keyboard( '{Escape}' );
+		await user.tab( { shift: true } );
+		const heading = document.activeElement;
+		expect( heading ).toHaveAttribute( 'aria-keyshortcuts', 'ArrowUp ArrowDown' );
+		await user.keyboard( '{ArrowUp}' );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+				'pinned',
+				'custom-client',
+				'sites',
+				'recent',
+			] )
+		);
+		await waitFor( () => expect( heading ).toHaveFocus() );
+		await user.keyboard( '{ArrowDown}' );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+				'pinned',
+				'sites',
+				'custom-client',
+				'recent',
+			] )
+		);
 	} );
 
 	it( 'returns Pinned to the top after its last item is unpinned', async () => {
@@ -315,7 +363,7 @@ describe( 'sidebar site list', () => {
 		);
 
 		drag( latest, 60 );
-		expect( older ).toHaveAttribute( 'data-drop-position', 'after' );
+		expect( older.nextElementSibling ).toBe( latest );
 		fireEvent( window, pointer( 'pointerup', 60 ) );
 
 		expect( titles() ).toEqual( [ 'Prompt of older', 'Prompt of latest' ] );
@@ -374,13 +422,13 @@ it( 'switches a status-sorted site drag to manual order and retains pinned site 
 		await siteButton( 'My site' ),
 	] );
 	drag( running, 60 );
-	expect( stopped ).toHaveAttribute( 'data-drop-position', 'after' );
+	expect( stopped.nextElementSibling ).toBe( running );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' ) );
-	expect( connector.updateSitesSortOrder ).toHaveBeenCalledWith( [
-		{ siteId: 'one', sortOrder: 1000 },
-		{ siteId: 'hidden', sortOrder: 2000 },
-		{ siteId: 'two', sortOrder: 3000 },
+	expect( connector.state.sites.map( ( { id, sortOrder } ) => [ id, sortOrder ] ) ).toEqual( [
+		[ 'one', 1000 ],
+		[ 'hidden', 2000 ],
+		[ 'two', 3000 ],
 	] );
 } );
 
@@ -399,7 +447,7 @@ it( 'switches a type-sorted pin drag to manual order without dropping hidden pin
 		pinned.getByRole( 'button', { name: 'Prompt of old' } ),
 	] );
 	drag( site, 60 );
-	expect( chatRow ).toHaveAttribute( 'data-drop-position', 'after' );
+	expect( chatRow.nextElementSibling ).toBe( site );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarPinnedSort ).toBe( 'manual' ) );
 	expect( connector.state.preferences.sidebarPins ).toEqual( [
@@ -431,7 +479,7 @@ it( 'retains pinned, archived, and paginated chats when dragging nested chats', 
 	);
 	const [ first, second ] = stackRows( chats.getAllByRole( 'button', { name: /^Prompt of / } ) );
 	drag( first, 60 );
-	expect( second ).toHaveAttribute( 'data-drop-position', 'after' );
+	expect( second.nextElementSibling ).toBe( first );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	fireEvent.click( first );
 	await waitFor( () => expect( connector.state.preferences.sidebarChatSort ).toBe( 'manual' ) );
@@ -447,4 +495,52 @@ it( 'retains pinned, archived, and paginated chats when dragging nested chats', 
 	] );
 	fireEvent.click( chats.getByRole( 'button', { name: 'Show more' } ) );
 	expect( await chats.findByRole( 'button', { name: 'Prompt of six' } ) ).toBeVisible();
+} );
+
+it( 'moves a site onto an empty section header and onto a populated section row', async () => {
+	const sections = [
+		{ id: 'clients', name: 'Clients', siteIds: [] },
+		{ id: 'personal', name: 'Personal', siteIds: [ 'three' ] },
+	];
+	const { connector } = await setup( {
+		sites: [ mySite, runningSite, makeSite( { id: 'three', name: 'Blog' } ) ],
+		preferences: { sidebarSiteSort: 'status', sidebarSections: sections },
+	} );
+	let source = await siteButton( 'Running site' );
+	const clients = within( screen.getByRole( 'group', { name: 'Clients' } ) );
+	const personal = within( screen.getByRole( 'group', { name: 'Personal' } ) );
+	for ( const [ group, target ] of [
+		[ clients, clients.getByText( 'Clients' ) ],
+		[ personal, personal.getByRole( 'button', { name: 'Blog' } ) ],
+	] as const ) {
+		const [ row ] = stackRows( [ source ] );
+		const restore = pointAt( target );
+		try {
+			drag( row, 60 );
+			expect( target.closest( '[data-site-section]' ) ).toHaveAttribute( 'data-reorder-target' );
+			expect( document.querySelector( '[data-reorder-preview]' ) ).toBeVisible();
+			fireEvent( window, pointer( 'pointerup', 60 ) );
+			source = await group.findByRole( 'button', { name: 'Running site' } );
+			expect( source ).toBeVisible();
+		} finally {
+			restore();
+		}
+	}
+	expect( connector.updateSitesSortOrder ).not.toHaveBeenCalled();
+	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'status' );
+} );
+
+it( 'restores the order within a section when saving a reorder fails', async () => {
+	const { connector } = await setup( { preferences: { sidebarSiteSort: 'status' } } );
+	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Save failed' ) );
+	const [ source, neighbor ] = stackRows( [
+		await siteButton( 'Running site' ),
+		await siteButton( 'My site' ),
+	] );
+	drag( source, 60 );
+	expect( neighbor.nextElementSibling ).toBe( source );
+	fireEvent( window, pointer( 'pointerup', 60 ) );
+	await waitFor( () => expect( source.nextElementSibling ).toBe( neighbor ) );
+	expect( connector.setUserPreferences ).toHaveBeenCalledTimes( 1 );
+	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'status' );
 } );

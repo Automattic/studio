@@ -40,14 +40,20 @@ export function NoticeTabRow( {
 export function NoticeTab( {
 	notice,
 	feedback,
+	hidden,
 	children,
 }: {
 	notice?: ComposerNotice;
 	feedback: SubmitFeedback;
+	hidden?: boolean;
 	children?: ReactNode;
 } ) {
 	return (
-		<div className={ styles.notice } data-feedback={ notice ? feedback ?? undefined : undefined }>
+		<div
+			className={ styles.notice }
+			hidden={ hidden }
+			data-feedback={ notice ? feedback ?? undefined : undefined }
+		>
 			{ children }
 			{ notice ? <NoticeTabRow { ...notice } role="alert" feedback={ feedback } /> : null }
 		</div>

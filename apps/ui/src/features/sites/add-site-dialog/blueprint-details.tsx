@@ -8,9 +8,7 @@ import { useConnector } from '@/data/core';
 import { toSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { getBlueprintPreviewUrl } from './blueprint-catalog';
 import styles from './blueprint-gallery.module.css';
-import { getBlueprintScreenshots } from './blueprint-screenshots';
 import { useAddSite } from './context';
-import type { BlueprintUseCase } from './blueprint-catalog';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { LibraryBlueprint } from '@studio/blueprints';
 
@@ -22,11 +20,14 @@ export function BlueprintDetails( {
 	onSelect,
 }: {
 	blueprint: LibraryBlueprint;
-	useCase?: BlueprintUseCase;
+	useCase?: string;
 	choosingBlueprint: boolean;
 	busy: boolean;
 	onSelect: ( blueprint: SelectedBlueprint ) => void;
 } ) {
+	const screenshots = blueprint.images?.length
+		? blueprint.images
+		: [ { url: blueprint.image, alt: '' } ];
 	const connector = useConnector();
 	const { actions } = useAddSite();
 	const createButton = useRef< HTMLButtonElement >( null );
@@ -85,16 +86,19 @@ export function BlueprintDetails( {
 				: null }
 			<div className={ styles.details }>
 				<div className={ styles.screenshots }>
-					{ getBlueprintScreenshots( blueprint ).map( ( src, index ) => (
-						<PreviewFrame key={ src }>
+					{ screenshots.map( ( { url, alt }, index ) => (
+						<PreviewFrame key={ `${ index }-${ url }` }>
 							<PreviewImage
-								src={ src }
-								alt={ sprintf(
-									// translators: %1$s is a Blueprint name, %2$d is the screenshot number.
-									index === 0 ? __( '%s screenshot' ) : __( '%1$s screenshot %2$d' ),
-									blueprint.title,
-									index + 1
-								) }
+								src={ url }
+								alt={
+									alt ||
+									sprintf(
+										// translators: %1$s is a Blueprint name, %2$d is the screenshot number.
+										index === 0 ? __( '%s screenshot' ) : __( '%1$s screenshot %2$d' ),
+										blueprint.title,
+										index + 1
+									)
+								}
 							/>
 						</PreviewFrame>
 					) ) }

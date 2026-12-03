@@ -211,6 +211,8 @@ export interface AuthUser {
 // have fewer.
 interface ConnectorCapabilities {
 	messageReplies?: boolean;
+	/** A site reorder saves its position and the Manual sort setting together. */
+	sidebarSiteReorder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;

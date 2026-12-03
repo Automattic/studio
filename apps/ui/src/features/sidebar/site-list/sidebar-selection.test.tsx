@@ -73,8 +73,8 @@ async function bulkMenu( name = 'a' ) {
 }
 
 describe( 'sidebar selection', () => {
-	it( 'creates a section from selected sites and moves them back to Sites together', async () => {
-		await setup( { pins: [ 'site:two' ] } );
+	it( 'creates a section below the group that opened the bulk menu and toggles it off', async () => {
+		const { connector } = await setup( { pins: [ 'site:two' ], recent: true } );
 		select( 'two', 'three' );
 		fireEvent.click(
 			within( await bulkMenu( 'three' ) ).getByRole( 'menuitem', { name: 'Section' } )
@@ -87,12 +87,21 @@ describe( 'sidebar selection', () => {
 		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
 		await clients.findByRole( 'button', { name: 'Site two' } );
 		expect( clients.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+		expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+			'pinned',
+			'sites',
+			`custom-${ connector.state.preferences.sidebarSections?.[ 0 ].id }`,
+			'recent',
+		] );
 		select( 'two', 'three' );
 		fireEvent.click(
 			within( await bulkMenu( 'two' ) ).getByRole( 'menuitem', { name: 'Section' } )
 		);
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to Sites' } ) );
-		const sitesGroup = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		expect( screen.queryByRole( 'menuitem', { name: 'Move to Sites' } ) ).not.toBeInTheDocument();
+		fireEvent.click(
+			await screen.findByRole( 'menuitemcheckbox', { name: 'Clients', checked: true } )
+		);
+		const sitesGroup = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		await sitesGroup.findByRole( 'button', { name: 'Site two' } );
 		expect( sitesGroup.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
 	} );

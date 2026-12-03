@@ -4,10 +4,8 @@ import yargsParser from 'yargs-parser';
 import { getSiteContainingFolder } from 'cli/lib/cli-config/sites';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { validatePhpVersion } from 'cli/lib/utils';
-import { Logger, LoggerError } from 'cli/logger';
+import { LoggerError } from 'cli/lib/logger-error';
 import { GlobalOptions } from 'cli/types';
-
-const logger = new Logger< '' >();
 
 export async function runCommand(
 	siteFolder: string,
@@ -66,6 +64,8 @@ export async function commandHandler( argv: ArgumentsCamelCase< GlobalOptions > 
 
 		await runCommand( argv.path, wpCliArgv, { phpVersion } );
 	} catch ( error ) {
+		const { Logger } = await import( 'cli/logger' );
+		const logger = new Logger< '' >();
 		if ( error instanceof LoggerError ) {
 			logger.reportError( error );
 		} else {

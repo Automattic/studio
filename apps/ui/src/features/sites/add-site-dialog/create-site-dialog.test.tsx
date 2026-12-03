@@ -1,3 +1,4 @@
+import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import {
@@ -47,16 +48,16 @@ function setup( {
 	colorScheme = 'light',
 	strict = false,
 }: {
-	blueprint?: object | null;
+	blueprint?: GalleryEntry | null;
 	path?: string;
 	colorScheme?: 'light' | 'dark';
 	strict?: boolean;
 } = {} ) {
 	vi.stubGlobal(
 		'fetch',
-		vi.fn( async () =>
+		vi.fn( async ( url ) =>
 			blueprint
-				? Response.json( { blueprints: [ blueprint ] } )
+				? blueprintLibraryResponse( url, [ blueprint ] )
 				: new Response( null, { status: 500 } )
 		)
 	);
@@ -289,13 +290,17 @@ describe( 'Add site flow', () => {
 
 	it( 'shows only a spinner while Blueprints load, then focuses Blank', async () => {
 		setup();
-		let resolve!: ( response: Response ) => void;
-		vi.mocked( fetch ).mockReturnValue( new Promise( ( done ) => ( resolve = done ) ) );
+		let resolve!: () => void;
+		const loading = new Promise< void >( ( done ) => ( resolve = done ) );
+		vi.mocked( fetch ).mockImplementation( async ( url ) => {
+			await loading;
+			return blueprintLibraryResponse( url, [ portfolio ] );
+		} );
 		expect( await screen.findByRole( 'status', { name: 'Loading sites…' } ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'button', { name: 'Start with Blank site' } )
 		).not.toBeInTheDocument();
-		await act( async () => resolve( Response.json( { blueprints: [ portfolio ] } ) ) );
+		await act( async () => resolve() );
 		await waitFor( () =>
 			expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus()
 		);
@@ -316,29 +321,27 @@ describe( 'Add site flow', () => {
 		expect( screen.getAllByText( 'Create a new WordPress' ) ).toHaveLength( 1 );
 		expect(
 			within( screen.getByRole( 'tablist', { name: 'Ways to add a site' } ) ).getAllByRole( 'tab' )
-		).toHaveLength( 9 );
+		).toHaveLength( 5 );
 		const card = await screen.findByRole( 'button', { name: 'View Portfolio' } );
 		expect( within( card ).getByText( 'View Blueprint' ) ).toBeInTheDocument();
 		expect( within( card ).queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'uses the Personal Blog homepage thumbnail and shows its three screenshots', async () => {
-		setup( { blueprint: { ...portfolio, slug: 'substrata', title: 'Personal Blog' } } );
-		const card = await screen.findByRole( 'button', { name: 'View Personal Blog' } );
-		const thumbnail = within( card ).getByRole( 'img' ).getAttribute( 'src' );
-		expect( thumbnail ).toContain( '/personal-blog/home.webp' );
+	it( 'displays the library screenshots in order', async () => {
+		const images = Array.from( { length: 5 }, ( _, i ) => ( {
+			url: `https://example.test/${ i }.jpg`,
+			alt: i === 0 ? 'Homepage' : '',
+		} ) );
+		setup( { blueprint: { ...portfolio, images } } );
+		const card = await screen.findByRole( 'button', { name: 'View Portfolio' } );
+		expect( within( card ).getByRole( 'img' ) ).toHaveAttribute( 'src', portfolio.image );
 		fireEvent.click( card );
-		expect(
-			await screen.findByRole( 'img', { name: 'Personal Blog screenshot' } )
-		).toHaveAttribute( 'src', expect.stringContaining( '/personal-blog/home.webp' ) );
-		expect( screen.getByRole( 'img', { name: 'Personal Blog screenshot 2' } ) ).toHaveAttribute(
-			'src',
-			expect.stringContaining( '/personal-blog/olive-tree.webp' )
+		const first = await screen.findByRole( 'img', { name: 'Homepage' } );
+		const gallery = within( first.closest( '[data-slot="preview-frame"]' )!.parentElement! );
+		expect( gallery.getAllByRole( 'img' ).map( ( image ) => image.getAttribute( 'src' ) ) ).toEqual(
+			images.map( ( image ) => image.url )
 		);
-		expect( screen.getByRole( 'img', { name: 'Personal Blog screenshot 3' } ) ).toHaveAttribute(
-			'src',
-			expect.stringContaining( '/personal-blog/coastal-rituals.webp' )
-		);
+		expect( gallery.getByRole( 'img', { name: 'Portfolio screenshot 5' } ) ).toBeVisible();
 	} );
 
 	it( 'keeps an uploaded Blueprint while browsing the gallery', async () => {
@@ -476,6 +479,34 @@ describe( 'Add site flow', () => {
 		).toBeVisible();
 	} );
 
+	it( 'updates sidebar categories and filtering from the library response', async () => {
+		const { queryClient, user } = setup();
+		await screen.findByRole( 'button', { name: 'View Portfolio' } );
+		expect( screen.queryByRole( 'tab', { name: 'Business' } ) ).not.toBeInTheDocument();
+		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+		expect( screen.getByRole( 'button', { name: 'View Portfolio' } ) ).toBeVisible();
+		vi.mocked( fetch ).mockImplementation( async ( url ) =>
+			blueprintLibraryResponse( url, [
+				{
+					...portfolio,
+					blueprint: { meta: { categories: [ 'Recipes', 'Connect' ] }, steps: [] },
+				},
+			] )
+		);
+		await act( async () => queryClient.invalidateQueries( { queryKey: [ 'blueprints' ] } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'tab', { name: 'Gallery' } ) ).not.toBeInTheDocument()
+		);
+		expect( screen.getByText( 'No matching sites.' ) ).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Clear filters' } ) );
+		await user.click( screen.getByRole( 'tab', { name: 'Recipes' } ) );
+		expect( screen.getByRole( 'heading', { name: 'Recipes' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'View Portfolio' } ) ).toBeVisible();
+		await user.click( screen.getAllByRole( 'tab', { name: 'Connect' } )[ 1 ] );
+		expect( screen.getByRole( 'heading', { name: 'Connect' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'View Portfolio' } ) ).toBeVisible();
+	} );
+
 	it( 'filters by use case and restores the gallery when filters are cleared', async () => {
 		setup();
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
@@ -494,9 +525,8 @@ describe( 'Add site flow', () => {
 		expect( screen.getByRole( 'button', { name: 'Blueprints' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Blueprints' } ) );
 		expect( screen.getByText( 'Create a new WordPress' ) ).toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Blog' } ) );
-		expect( await screen.findByText( 'No matching sites.' ) ).toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Clear filters' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Blueprints' } ) );
 		expect(
 			await screen.findByRole( 'button', { name: 'Start with Blank site' } )
 		).toBeInTheDocument();
@@ -1009,8 +1039,8 @@ it( 'returns to all sites from a category breadcrumb after switching filters', a
 	await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 	fireEvent.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
 	expect( await screen.findByRole( 'heading', { name: 'Portfolio' } ) ).toBeVisible();
-	fireEvent.click( screen.getByRole( 'tab', { name: 'Blog' } ) );
-	expect( await screen.findByRole( 'heading', { name: 'Blog' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+	expect( await screen.findByRole( 'heading', { name: 'Gallery' } ) ).toBeVisible();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Blueprints' } ) );
 	expect( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) ).toBeVisible();
 	expect( screen.getByRole( 'tab', { name: 'New' } ) ).toHaveAttribute( 'aria-selected', 'true' );
@@ -1097,20 +1127,13 @@ describe( 'Add site Blueprint Tracks actions', () => {
 		}
 	);
 
-	it.each( [
-		[ 'Business', 'business' ],
-		[ 'Blog', 'blog' ],
-		[ 'Portfolio', 'portfolio' ],
-		[ 'Store', 'store' ],
-		[ 'Events', 'events' ],
-		[ 'Development', 'development' ],
-	] )( 'records the %s category once and ignores unchanged selections', async ( label, value ) => {
+	it( 'records a category once and ignores unchanged selections', async () => {
 		const { connector, user } = setup();
 		await screen.findByRole( 'button', { name: 'View Portfolio' } );
-		await user.click( screen.getByRole( 'tab', { name: label } ) );
-		await user.click( screen.getByRole( 'tab', { name: label } ) );
+		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
 		expect( blueprintEvents( connector ) ).toStrictEqual( [
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: value } ],
+			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'gallery' } ],
 		] );
 	} );
 
@@ -1119,8 +1142,8 @@ describe( 'Add site Blueprint Tracks actions', () => {
 		await screen.findByRole( 'button', { name: 'View Portfolio' } );
 		await user.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
 		await user.click( screen.getByRole( 'button', { name: 'Back to Blueprints' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Blog' } ) );
-		await user.click( screen.getByRole( 'button', { name: 'Clear filters' } ) );
+		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Blueprints' } ) );
 		await user.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
 		await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 		await user.click( screen.getByRole( 'tab', { name: 'Import' } ) );
@@ -1128,7 +1151,7 @@ describe( 'Add site Blueprint Tracks actions', () => {
 		await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 		expect( blueprintEvents( connector ) ).toStrictEqual( [
 			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'portfolio' } ],
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'blog' } ],
+			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'gallery' } ],
 			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'all' } ],
 			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'portfolio' } ],
 			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'all' } ],
@@ -1215,8 +1238,8 @@ describe( 'Add site Blueprint Tracks actions', () => {
 			);
 			await act( async () => history.push( '/?addSite=create' ) );
 			await screen.findByRole( 'button', { name: 'View Portfolio' } );
-			await user.click( screen.getByRole( 'tab', { name: 'Blog' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'Clear filters' } ) );
+			await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Blueprints' } ) );
 			await user.click( screen.getByRole( 'button', { name: 'View Portfolio' } ) );
 			await user.click( screen.getByRole( 'button', { name: 'Preview in browser' } ) );
 			expect( connector.openExternalUrl ).toHaveBeenCalledOnce();

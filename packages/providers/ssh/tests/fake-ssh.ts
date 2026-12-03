@@ -4,7 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 // An `ssh` that records its arguments and runs the remote command on this computer, as a server
-// would, in a home folder of its own.
+// would, in a home folder of its own. Like WP Engine's SSH gateway, it turns the command's newlines
+// into spaces.
 const FAKE_SSH = `#!/bin/sh
 if [ "$1" = -G ]; then printf 'user deploy\\nhostname %s.test\\nport 22\\n' "$3"; exit 0; fi
 printf '%s\\n' "$*" | tr '\\n' ' ' >> "$FAKE_SSH_ARGS.log"; echo >> "$FAKE_SSH_ARGS.log"
@@ -12,7 +13,7 @@ printf '%s\\n' "$*" | tr '\\n' ' ' >> "$FAKE_SSH_ARGS.log"; echo >> "$FAKE_SSH_A
 printf '%s\\n' "$@" > "$FAKE_SSH_ARGS"
 if [ -n "$FAKE_SSH_FAIL" ]; then echo "$FAKE_SSH_FAIL" >&2; exit 255; fi
 for command; do :; done
-exec sh -c "$command"
+exec sh -c "$(printf '%s' "$command" | tr '\\n' ' ')"
 `;
 
 // A `php` that logs its arguments and runs the fake WP-CLI with what follows the phar's global

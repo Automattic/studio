@@ -111,8 +111,23 @@ function sshArgs(
 		destination,
 		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
 		// back as 254.
-		`(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"`,
+		oneLine( `(\n${ command }\n)` ) +
+			'; status=$?; [ "$status" != 255 ] || status=254; exit "$status"',
 	];
+}
+
+const PRINTF_ESCAPES: Record< string, string > = {
+	'\\': '\\\\',
+	'%': '%%',
+	'\n': '\\n',
+	'\t': '\\t',
+};
+
+// Runs a script from one line: some hosts, such as WP Engine's SSH gateway, turn the newlines of a
+// command into spaces.
+function oneLine( script: string ): string {
+	const format = script.replace( /[\\%\n\t]/g, ( char ) => PRINTF_ESCAPES[ char ] );
+	return `eval "$(printf ${ shellQuote( format ) })"`;
 }
 
 const lastLine = ( text: string ) =>

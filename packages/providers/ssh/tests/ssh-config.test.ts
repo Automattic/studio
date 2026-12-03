@@ -45,7 +45,7 @@ describe.skipIf( process.platform === 'win32' )( 'SSH config hosts', () => {
 			'Include ~/.ssh/studio_config\n\nHost *\n\tUser root\n'
 		);
 		expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain(
-			'acme\n(\ntrue\n)'
+			`acme\neval "$(printf '(\\ntrue\\n)')"`
 		);
 
 		await addSshHost( { name: 'shop', server: 'shop.com' } );

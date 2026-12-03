@@ -391,6 +391,11 @@ function outcome(
 		}
 		return `WordPress stored it only as a ${ postType } post with status ${ postStatus }, and the site sent no email. ${ then }`;
 	}
+	// Sent only as email: nothing on the site keeps it, as Contact Form 7 keeps
+	// nothing it sends without a plugin that stores its submissions.
+	if ( emails.length && ! rows.length ) {
+		return `WordPress stored what was typed nowhere on the site; only the email wp_mail() sent holds it, so the site's admin lists no submission and one whose email is lost is gone. A Jetpack Forms form (jetpack/contact-form) saves each submission as a Form Responses post as well as emailing it. ${ then }`;
+	}
 	return undefined;
 }
 

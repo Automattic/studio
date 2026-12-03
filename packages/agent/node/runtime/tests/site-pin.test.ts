@@ -53,6 +53,29 @@ describe( 'SitePin', () => {
 		}
 	} );
 
+	it( "asks before a shell command runs WP-CLI on another site, reading or not, and runs it on the request's own", async () => {
+		const pin = new SitePin( siteHost(), shop );
+		const question =
+			'Run WP-CLI on "Blog"? This request is about "Shop", and WordPress writes to a site\'s database each time WP-CLI boots it, even for a command that only reads.';
+		for ( const command of [
+			'cd blog && studio wp option get home',
+			'for d in shop blog; do ( cd $d && wp post list ); done',
+			'studio wp --path=/sites/blog plugin list',
+		] ) {
+			expect( ( await pin.confirmationFor( 'Bash', { command } ) )?.confirmation.question ).toBe(
+				question
+			);
+		}
+		for ( const command of [ 'cd shop && studio wp option update blogname X', 'ls blog' ] ) {
+			expect( await pin.confirmationFor( 'Bash', { command } ) ).toBeUndefined();
+		}
+		expect(
+			await new SitePin( siteHost(), null ).confirmationFor( 'Bash', {
+				command: 'cd blog && wp option get home',
+			} )
+		).toBeUndefined();
+	} );
+
 	it( 'reads other sites freely', async () => {
 		const pin = new SitePin( siteHost(), shop );
 		expect(

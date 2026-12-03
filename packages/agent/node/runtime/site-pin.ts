@@ -26,7 +26,15 @@ const WP_CLI_READS =
 interface SiteTarget {
 	key: string;
 	label: string;
+	// What the call does there, when it is not plainly a change.
+	does?: string;
 }
+
+// A shell command that runs WP-CLI, as `wp` or `studio wp`. WordPress writes
+// to the database of each site it boots in (wp_options rows such as cron and
+// transients), even for a command that only reads, and a shell command gives
+// no reliable way to tell a read from a change: loops, pipes and `wp eval`.
+const RUNS_WP_CLI = /(?:^|[\s;&|(`])(?:studio\s+)?wp\s/;
 
 function localTarget( sitePath: string, name: string ): SiteTarget {
 	return { key: path.resolve( sitePath ), label: `"${ name }"` };
@@ -75,6 +83,35 @@ async function targetOf(
 	}
 }
 
+// The sites a shell command runs WP-CLI in: each site whose folder the command
+// names, as a path absolute or relative to the sites' folder, or as --path.
+async function shellWpCliTargets(
+	host: StudioAgentHost,
+	command: string
+): Promise< SiteTarget[] > {
+	if ( ! RUNS_WP_CLI.test( command ) ) {
+		return [];
+	}
+	const sites = await host.sites.all();
+	const named = new Map< string, SiteTarget >();
+	for ( const word of command.split( /[\s;&|()'"`=]+/ ) ) {
+		if ( ! word || word.includes( '$' ) ) {
+			continue;
+		}
+		const file = path.resolve( host.sitesRoot, word );
+		const site = sites
+			.filter( ( candidate ) => isInside( file, path.resolve( candidate.path ) ) )
+			.sort( ( a, b ) => b.path.length - a.path.length )[ 0 ];
+		if ( site ) {
+			named.set( path.resolve( site.path ), {
+				...localTarget( site.path, site.name ),
+				does: 'Run WP-CLI on',
+			} );
+		}
+	}
+	return [ ...named.values() ];
+}
+
 export class SitePin {
 	private readonly allowed = new Set< string >();
 	private requestSite?: SiteTarget;
@@ -117,8 +154,22 @@ export class SitePin {
 				},
 			};
 		}
-		const target = await targetOf( this.host, toolName, params );
-		if ( ! target || this.allowed.has( target.key ) ) {
+		// A shell command asks only once the request has a site: it may list
+		// several sites, and running WP-CLI is no claim to one of them.
+		if ( toolName === 'Bash' && ! this.requestSite ) {
+			return undefined;
+		}
+		const targets =
+			toolName === 'Bash'
+				? await shellWpCliTargets(
+						this.host,
+						String( ( params as { command?: unknown } | undefined )?.command ?? '' )
+				  )
+				: [ await targetOf( this.host, toolName, params ) ];
+		const target = targets.find(
+			( candidate ) => candidate && ! this.allowed.has( candidate.key )
+		);
+		if ( ! target ) {
 			return undefined;
 		}
 		if ( ! this.requestSite ) {
@@ -128,7 +179,9 @@ export class SitePin {
 		}
 		return {
 			confirmation: {
-				question: `Also change ${ target.label }? This request is about ${ this.requestSite.label }.`,
+				question: target.does
+					? `${ target.does } ${ target.label }? This request is about ${ this.requestSite.label }, and WordPress writes to a site's database each time WP-CLI boots it, even for a command that only reads.`
+					: `Also change ${ target.label }? This request is about ${ this.requestSite.label }.`,
 				consequence: `Lets this request change ${ target.label } as well.`,
 			},
 			allow: () => this.allowed.add( target.key ),

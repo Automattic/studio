@@ -40,12 +40,7 @@
 .shell[data-inline] {
 	grid-template-columns: auto minmax( 0, 1fr ) auto;
 	reading-flow: grid-rows;
-	padding-block: var( --composer-toolbar-inset );
 	border-radius: var( --radius-full );
-}
-
-.shell[data-inline] :is( .leftActions, .rightActions ) {
-	padding-block: 0;
 }
 
 .shell[data-inline] .leftActions {
@@ -101,6 +96,7 @@
 .leftActions,
 .rightActions {
 	display: flex;
+	align-self: end;
 	align-items: center;
 	padding-block: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
 }

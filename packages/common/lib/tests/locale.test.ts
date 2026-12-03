@@ -1,4 +1,6 @@
-import { getLocaleData, getLocaleDataAsync, isSupportedLocale, supportedLocales } from '../locale';
+import { isSupportedLocale, supportedLocales } from '../locale';
+import { getLocaleDataAsync } from '../locale-data-async';
+import { getLocaleData } from '../locale-data';
 
 describe( 'asynchronous locale data', () => {
 	it.each( supportedLocales )( 'loads the existing catalog for %s', async ( locale ) => {

@@ -1,5 +1,5 @@
 // This file can be used in React and Node
-import { localeDataDictionary } from '@studio/common/translations';
+import type { localeDataDictionary } from '@studio/common/translations';
 
 export const DEFAULT_LOCALE = 'en';
 
@@ -32,27 +32,9 @@ export const supportedLocaleNames: Record< SupportedLocale, string > = {
 
 export const supportedLocales = Object.keys( supportedLocaleNames ).filter( isSupportedLocale );
 
-export function getLocaleData( locale: string ) {
-	if ( isSupportedLocale( locale ) ) {
-		return localeDataDictionary[ locale ];
-	}
-	return null;
-}
-
-export async function getLocaleDataAsync(
-	locale: string
-): Promise< ReturnType< typeof getLocaleData > > {
-	if ( locale === DEFAULT_LOCALE || ! isSupportedLocale( locale ) ) {
-		return null;
-	}
-	const { locale_data } = await import( `../translations/studio-${ locale }.jed.json` );
-	return locale_data;
-}
-
 export function isSupportedLocale( locale: string | undefined ): locale is SupportedLocale {
 	if ( ! locale ) {
 		return false;
 	}
-	// Checking names lets CLI builds tree-shake the synchronous catalog dictionary.
 	return Object.prototype.hasOwnProperty.call( supportedLocaleNames, locale );
 }

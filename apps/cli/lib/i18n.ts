@@ -1,10 +1,6 @@
 import { readConfig } from '@studio/common/lib/config/store';
-import {
-	SupportedLocale,
-	getLocaleDataAsync,
-	DEFAULT_LOCALE,
-	isSupportedLocale,
-} from '@studio/common/lib/locale';
+import { SupportedLocale, DEFAULT_LOCALE, isSupportedLocale } from '@studio/common/lib/locale';
+import { getLocaleDataAsync } from '@studio/common/lib/locale-data-async';
 import { defaultI18n } from '@wordpress/i18n';
 
 async function getLocaleFromSharedConfig(): Promise< SupportedLocale | undefined > {

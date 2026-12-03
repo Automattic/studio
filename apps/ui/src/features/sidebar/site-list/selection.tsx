@@ -274,10 +274,12 @@ export function BulkMenu( {
 	onClose,
 	onClick,
 	onPointerDown,
+	sourceSiteId,
 }: {
 	onClose: () => void;
 	onClick?: MouseEventHandler< HTMLElement >;
 	onPointerDown?: PointerEventHandler< HTMLElement >;
+	sourceSiteId?: string;
 } ) {
 	const { selection, clear, deselect, reselect, deleteSites } = useContext( SelectionContext );
 	const params = useParams( { strict: false } ) as { sessionId?: string };
@@ -427,6 +429,7 @@ export function BulkMenu( {
 			{ siteIds.length > 0 && ! chatIds.length && (
 				<SiteSectionSubmenu
 					siteIds={ siteIds }
+					sourceSiteId={ sourceSiteId }
 					pinned={ ! nonePinned }
 					onChoose={ () => {
 						onClose();

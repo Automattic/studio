@@ -4,7 +4,10 @@ import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
-import { applySidebarSectionChange } from '@studio/common/lib/user-settings/sidebar-sections';
+import {
+	applySidebarSiteOrder,
+	applySidebarSectionChange,
+} from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import {
 	AI_PROVIDER_IDS,
@@ -404,11 +407,19 @@ export function createInMemoryConnector(
 			state.preferences = sidebarSectionChange
 				? {
 						...preferences,
-						...applySidebarSectionChange(
-							preferences.sidebarSections ?? [],
-							preferences.sidebarPins ?? [],
-							sidebarSectionChange
-						),
+						...( sidebarSectionChange.type === 'reorderSite'
+							? applySidebarSiteOrder(
+									state.sites,
+									preferences.sidebarSections ?? [],
+									preferences.sidebarPins ?? [],
+									sidebarSectionChange,
+									preferences.sidebarSiteSort !== 'status'
+							  )
+							: applySidebarSectionChange(
+									preferences.sidebarSections ?? [],
+									preferences.sidebarPins ?? [],
+									sidebarSectionChange
+							  ) ),
 				  }
 				: preferences;
 		},
@@ -472,6 +483,7 @@ export function createInMemoryConnector(
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
+		prefetchBlueprintPackages: () => {},
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
@@ -544,6 +556,7 @@ export function createInMemoryConnector(
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
+			sidebarSiteReorder: true,
 			globalSkills: true,
 			skillEditing: true,
 			...overrides.capabilities,

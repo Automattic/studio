@@ -197,9 +197,6 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 
 	useEffect( () => {
 		const endRun = ( sessionId: string ) => {
-			const hasQueuedFollowUp =
-				( stateStore.getState()[ sessionId ] ?? initialAgentRunState ).queuedPrompts.length > 0;
-			dispatchSession( sessionId, { type: 'run_ended' } );
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
 			// The finished run consumed AI credits; refresh the balance shown
@@ -208,16 +205,15 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			// The run may have saved or changed a skill, which the `/` menu and Settings list.
 			void queryClient.invalidateQueries( { queryKey: GLOBAL_SKILLS_QUERY_KEY } );
 			void queryClient.invalidateQueries( { queryKey: SITE_AGENT_FILES_QUERY_KEY } );
-			if ( ! hasQueuedFollowUp ) {
-				// Refetch to replace optimistic entries with disk-backed ones.
-				// `cancelRefetch: false` so a run ending as its site is deleted
-				// can't cancel the redirect route's in-flight fetch (which would
-				// throw a CancelledError into the router's error boundary).
-				void queryClient.invalidateQueries(
-					{ queryKey: SESSIONS_QUERY_KEY },
-					{ cancelRefetch: false }
-				);
-			}
+			void queryClient.invalidateQueries(
+				{ queryKey: SESSIONS_QUERY_KEY, exact: true },
+				{ cancelRefetch: false }
+			);
+			void queryClient.invalidateQueries( {
+				queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
+				exact: true,
+			} );
+			dispatchSession( sessionId, { type: 'run_ended' } );
 		};
 
 		return connector.onAgentEvent( ( payload: AgentRunEvent ) => {

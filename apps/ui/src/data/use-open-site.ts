@@ -5,7 +5,9 @@ import { useSyncExternalStore } from 'react';
 import { useConnector } from '@/data/core';
 import { resumeChat } from '@/data/last-visited';
 import { useSessions } from '@/data/queries/use-sessions';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import type { SiteDetails } from '@/data/core';
 
 // When the site was last opened this way, for the wave across its dot field.
@@ -49,4 +51,20 @@ export function useOpenSite( { animateSelection = true } = {} ) {
 			void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 		}
 	};
+}
+
+export function useOpenNewChat() {
+	const navigate = useNavigate();
+	const preview = useOptionalSessionPreviewUI();
+	const runLayoutTransition = useUserWorkspaceLayoutTransition();
+
+	return ( siteId: string ) =>
+		runLayoutTransition( () => {
+			if ( window.matchMedia( NARROW_WORKSPACE_QUERY ).matches ) {
+				preview?.setOpen( false, { siteId } );
+			} else {
+				preview?.setChatHidden( false, siteId );
+			}
+			return navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+		}, siteId );
 }

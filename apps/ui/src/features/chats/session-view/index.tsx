@@ -8,7 +8,7 @@ import {
 } from '@studio/agent/protocol/sessions/model';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
-import { Button, IconButton, VisuallyHidden } from '@studio/ds';
+import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { ArrowDownIcon } from '@studio/ds/icons';
 import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
@@ -522,7 +522,7 @@ function SessionViewContent( {
 					<div className={ styles.scrollToLatestWrap }>
 						<IconButton
 							className={ styles.scrollToLatestButton }
-							icon={ <ArrowDownIcon /> }
+							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
 							label={ __( 'Jump to latest' ) }
 							variant="outline"
 							shape="round"
@@ -716,7 +716,7 @@ function SessionViewContent( {
 					/>
 				) : null }
 			</div>
-			<div ref={ spacerRef } aria-hidden="true" />
+			{ isRunning && <div ref={ spacerRef } aria-hidden="true" /> }
 		</SessionFrame>
 	);
 }

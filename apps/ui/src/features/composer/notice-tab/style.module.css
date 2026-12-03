@@ -1,12 +1,10 @@
 /* A tab above the composer, which overlaps its bottom edge. */
 .notice {
-	--muted: inherit;
-	--surface: var( --muted );
+	composes: traySurface from '../style.module.css';
 
-	margin-bottom: calc( var( --space-6 ) * -1 );
-	padding: var( --space-1_5 ) var( --space-2_5 ) 30px var( --space-4 );
-	border-radius: var( --radius-3xl ) var( --radius-3xl ) 0 0;
-	background-color: var( --surface );
+	margin-block-end: calc( -1 * var( --radius-composer ) );
+	padding: var( --space-1_5 ) var( --space-2_5 )
+		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --space-4 );
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );

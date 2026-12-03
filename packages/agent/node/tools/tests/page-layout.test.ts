@@ -5,6 +5,8 @@ import {
 	pageBlankButtons,
 	pageBreakage,
 	pageEscapedText,
+	pageGlobalStyleOverrides,
+	pageHeadingCase,
 	pageContrast,
 	pageHeaderWraps,
 	pageLargeText,
@@ -318,6 +320,15 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 				'p "Right": its text ends at the viewport\'s right edge (x 1000).',
 			],
 		],
+		// eval68 redo 1: a site title's mark and a button's fill flush with the window.
+		[
+			'a link whose mark or fill reaches the edge its text does not',
+			'<style>.mark::before{content:"";position:absolute;left:0;top:6px;width:10px;height:10px;background:red}</style><p><a class="mark" style="position:relative;padding-left:18px;font:20px/1 monospace">Black Lantern</a></p><p style="text-align:right"><a class="book" style="display:inline-block;padding:8px 16px;background:#f40;font:20px/1 monospace">Book</a></p><p><a class="plain" style="padding-left:18px;font:20px/1 monospace">Plain</a></p>',
+			[
+				'a.mark "Black Lantern": its painted box starts at the viewport\'s left edge (x 0).',
+				'a.book "Book": its painted box ends at the viewport\'s right edge (x 1000).',
+			],
+		],
 		// As every theme of run h2h5 that left styles.spacing.padding unset.
 		[
 			"text against the edge of a block theme's page with core's 0px root padding",
@@ -599,6 +610,30 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 		).toEqual( [
 			"`div.wp-block-group.site-header` is position: sticky inside `header.wp-block-template-part`, a wrapper exactly its height, so it scrolls away with that wrapper: a sticky element sticks within its parent's box. WordPress wraps each template part in that element, so the wrapper is the one to make sticky.",
 			"`aside.pin` is position: sticky inside `div.row`, a wrapper exactly its height, so it scrolls away with that wrapper: a sticky element sticks within its parent's box.",
+		] );
+	} );
+
+	it( "names the theme's rules that keep rendered elements from Global Styles, and the case each heading level renders in", async () => {
+		expect(
+			await open(
+				`<style id="global-styles-inline-css">:root :where(h1, h2, h3, h4, h5, h6){text-transform:lowercase;font-weight:500}:root :where(.wp-block-site-title){font-weight:700}</style>
+				<style id="ember-style-inline-css">.site-footer .wp-block-heading{text-transform:uppercase}h4{font-weight:500}</style>
+				<style id="wp-block-library-inline-css">h3{font-style:italic;font-weight:bold}</style>
+				<h2 class="wp-block-heading">Our work</h2>
+				<h3 class="wp-block-heading">Tune-ups</h3>
+				<h2 class="wp-block-heading" style="text-transform:none">Normal title</h2>
+				<footer class="site-footer"><h4 class="wp-block-heading">Hours</h4><h4 class="wp-block-heading">Good to know</h4></footer>`,
+				async ( page ) => [
+					...( await pageGlobalStyleOverrides( page ) ),
+					...( await pageHeadingCase( page ) ),
+				]
+			)
+		).toEqual( [
+			'`.site-footer .wp-block-heading` in the style element #ember-style-inline-css sets text-transform: uppercase where Global Styles set lowercase for `h1, h2, h3, h4, h5, h6`, on h4 "Hours", h4 "Good to know".',
+			'h2 lowercase',
+			'h3 lowercase',
+			'h2 none',
+			'h4 uppercase',
 		] );
 	} );
 

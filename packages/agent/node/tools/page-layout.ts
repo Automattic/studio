@@ -650,8 +650,30 @@ export async function pageTextFit( page: Page ): Promise< TextFit > {
 			if ( ! rects.length ) {
 				continue;
 			}
-			const textLeft = Math.min( ...rects.map( ( rect ) => rect.left ) );
-			const textRight = Math.max( ...rects.map( ( rect ) => rect.right ) );
+			// An inline box that paints around its text, as a link's background,
+			// border or ::before mark, shows where it is as part of the text.
+			const paints = ( at: Element ) => {
+				const atStyle = getComputedStyle( at );
+				const pseudo = [ '::before', '::after' ].some(
+					( part ) => ! [ 'none', 'normal' ].includes( getComputedStyle( at, part ).content )
+				);
+				return (
+					atStyle.display.startsWith( 'inline' ) &&
+					( pseudo ||
+						atStyle.backgroundColor.replace( /\s/g, '' ).match( /rgba\(.*,0\)$|transparent/ ) ===
+							null ||
+						atStyle.backgroundImage !== 'none' ||
+						parseFloat( atStyle.borderLeftWidth ) > 0 ||
+						parseFloat( atStyle.borderRightWidth ) > 0 )
+				);
+			};
+			const painted = paints( element ) ? [ element.getBoundingClientRect() ] : [];
+			const textLeft = Math.min( ...[ ...rects, ...painted ].map( ( rect ) => rect.left ) );
+			const textRight = Math.max( ...[ ...rects, ...painted ].map( ( rect ) => rect.right ) );
+			const [ fromLeft, fromRight ] = [
+				painted.some( ( rect ) => rect.left < Math.min( ...rects.map( ( r ) => r.left ) ) ),
+				painted.some( ( rect ) => rect.right > Math.max( ...rects.map( ( r ) => r.right ) ) ),
+			].map( ( box ) => ( box ? 'its painted box' : 'its text' ) );
 			// What a visitor sees of the text: its box within each box that clips
 			// it, its own and its ancestors', as an overflow: hidden band clips a
 			// marquee's track, at the inside of its border. The page's root and
@@ -699,16 +721,16 @@ export async function pageTextFit( page: Page ): Promise< TextFit > {
 			if ( visible && left < 1 && ! clippedLeft ) {
 				add(
 					edges,
-					`${ quoted( element ) }: its text starts at the viewport's left edge (x ${ Math.round(
-						left
-					) }).`
+					`${ quoted(
+						element
+					) }: ${ fromLeft } starts at the viewport's left edge (x ${ Math.round( left ) }).`
 				);
 			} else if ( visible && right > viewport - 1 && right <= viewport + 1 && ! clippedRight ) {
 				add(
 					edges,
-					`${ quoted( element ) }: its text ends at the viewport's right edge (x ${ Math.round(
-						right
-					) }).`
+					`${ quoted(
+						element
+					) }: ${ fromRight } ends at the viewport's right edge (x ${ Math.round( right ) }).`
 				);
 			} else if (
 				visible &&
@@ -826,6 +848,24 @@ export async function bodyFontSize( page: Page ): Promise< number | undefined > 
 		} )
 		.then( ( size ) => size ?? undefined )
 		.catch( () => undefined );
+}
+
+/** The text-transform each heading level a visitor sees renders with, as `h2 lowercase`. */
+export async function pageHeadingCase( page: Page ): Promise< string[] > {
+	return page
+		.evaluate( () => [
+			...new Set(
+				[ ...document.querySelectorAll( 'h1, h2, h3, h4, h5, h6' ) ]
+					.filter( ( el ) => {
+						const box = el.getBoundingClientRect();
+						return box.width > 0 && box.height > 1 && ( el.textContent ?? '' ).trim();
+					} )
+					.map(
+						( el ) => `${ el.tagName.toLowerCase() } ${ getComputedStyle( el ).textTransform }`
+					)
+			),
+		] )
+		.catch( () => [] );
 }
 
 /**
@@ -1816,5 +1856,127 @@ export function pageEscapedText( page: Page ): Promise< string[] > {
 			);
 		}
 		return lines;
+	} );
+}
+
+/**
+ * The rendered elements a Global Styles rule matches whose property another
+ * stylesheet's rule sets otherwise, as a theme's style.css can for the
+ * headings theme.json styles. WordPress prints theme.json's styles as
+ * `:root :where(…)` rules (WP_Theme_JSON::get_styles_for_block() in
+ * wp-includes/class-wp-theme-json.php), whose specificity is that of :root
+ * alone, so any rule naming a class and the element wins. Only properties
+ * whose computed value reads as written, from rules of wp-content's
+ * stylesheets or a style element WordPress core did not print.
+ */
+export function pageGlobalStyleOverrides( page: Page ): Promise< string[] > {
+	return page.evaluate( () => {
+		const PROPERTIES = [ 'text-transform', 'font-style', 'font-weight', 'text-align' ];
+		const WEIGHTS: Record< string, string > = { normal: '400', bold: '700' };
+		const read = ( property: string, value: string ) => {
+			const text = value.trim().toLowerCase();
+			return property === 'font-weight' ? WEIGHTS[ text ] ?? text : text;
+		};
+		const rulesOf = ( rules: CSSRuleList | undefined ): CSSStyleRule[] =>
+			[ ...( rules ?? [] ) ].flatMap( ( rule ) => {
+				if ( rule instanceof CSSStyleRule ) {
+					return [ rule ];
+				}
+				if ( rule instanceof CSSMediaRule ) {
+					return matchMedia( rule.conditionText ).matches ? rulesOf( rule.cssRules ) : [];
+				}
+				return rule instanceof CSSGroupingRule ? rulesOf( rule.cssRules ) : [];
+			} );
+		const sheetRules = ( sheet: CSSStyleSheet ) => {
+			try {
+				return rulesOf( sheet.cssRules );
+			} catch {
+				// A stylesheet from another origin keeps its rules to itself.
+				return [];
+			}
+		};
+		const matches = ( element: Element, selector: string ) => {
+			try {
+				return element.matches( selector );
+			} catch {
+				return false;
+			}
+		};
+		const sheets = [ ...document.styleSheets ];
+		const globalSheet = sheets.find(
+			( sheet ) => ( sheet.ownerNode as Element | null )?.id === 'global-styles-inline-css'
+		);
+		if ( ! globalSheet ) {
+			return [];
+		}
+		const globalRules = sheetRules( globalSheet );
+		const others = sheets.flatMap( ( sheet ) => {
+			const owner = sheet.ownerNode as Element | null;
+			const href = sheet.href ? new URL( sheet.href ).pathname : undefined;
+			const from = href
+				? href.includes( '/wp-content/' ) && href.slice( href.indexOf( '/wp-content/' ) + 1 )
+				: owner?.id &&
+				  ! /^(global-styles|wp-|core-|classic-theme-styles)/.test( owner.id ) &&
+				  `the style element #${ owner.id }`;
+			return sheet !== globalSheet && from
+				? sheetRules( sheet ).map( ( rule ) => ( { rule, from } ) )
+				: [];
+		} );
+		const unwrap = ( selector: string ) =>
+			selector.replace( /^:root\s*:where\((.*)\)$/, '$1' ).replace( /\s+/g, ' ' );
+		const describe = ( element: Element ) =>
+			`${ element.tagName.toLowerCase() } "${ ( element.textContent ?? '' )
+				.trim()
+				.replace( /\s+/g, ' ' )
+				.slice( 0, 40 ) }"`;
+		const found = new Map< string, { line: string; elements: string[] } >();
+		for ( const rule of globalRules ) {
+			for ( const property of PROPERTIES ) {
+				const wanted = rule.style.getPropertyValue( property );
+				if ( ! wanted || rule.style.getPropertyPriority( property ) ) {
+					continue;
+				}
+				let elements: Element[];
+				try {
+					elements = [ ...document.querySelectorAll( rule.selectorText ) ];
+				} catch {
+					continue;
+				}
+				for ( const element of elements ) {
+					const shown = getComputedStyle( element ).getPropertyValue( property );
+					if ( read( property, shown ) === read( property, wanted ) ) {
+						continue;
+					}
+					// Another Global Styles rule, as a block's own, sets what shows.
+					const sets = ( candidate: CSSStyleRule ) =>
+						read( property, candidate.style.getPropertyValue( property ) ) ===
+							read( property, shown ) && matches( element, candidate.selectorText );
+					if ( globalRules.some( sets ) ) {
+						continue;
+					}
+					const winner = others.filter( ( { rule: candidate } ) => sets( candidate ) ).pop();
+					if ( ! winner ) {
+						continue;
+					}
+					const key = [ rule.selectorText, property, winner.rule.selectorText ].join( '\n' );
+					const entry = found.get( key ) ?? {
+						line: `\`${ winner.rule.selectorText }\` in ${
+							winner.from
+						} sets ${ property }: ${ shown } where Global Styles set ${ wanted } for \`${ unwrap(
+							rule.selectorText
+						) }\``,
+						elements: [],
+					};
+					entry.elements.push( describe( element ) );
+					found.set( key, entry );
+				}
+			}
+		}
+		return [ ...found.values() ].map( ( { line, elements } ) => {
+			const unique = [ ...new Set( elements ) ];
+			return `${ line }, on ${ unique.slice( 0, 4 ).join( ', ' ) }${
+				unique.length > 4 ? ` and ${ unique.length - 4 } more` : ''
+			}.`;
+		} );
 	} );
 }

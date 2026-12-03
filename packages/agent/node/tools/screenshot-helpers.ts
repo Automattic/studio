@@ -7,6 +7,8 @@ import {
 	pageBandGaps,
 	pageBlankButtons,
 	pageEscapedText,
+	pageGlobalStyleOverrides,
+	pageHeadingCase,
 	pageBreakage,
 	pageContrast,
 	pageHeaderWraps,
@@ -459,6 +461,10 @@ export interface PageInspection {
 	// The usual size of its body text in px: the median computed font size of
 	// the paragraphs outside the header and footer, if it has any.
 	bodyFontSize?: number;
+	// The rendered elements another stylesheet keeps from a Global Styles rule's value.
+	styleOverrides?: string[];
+	// The text-transform each heading level renders with, as `h2 lowercase`.
+	headingCase?: string[];
 }
 
 interface Render {
@@ -580,7 +586,13 @@ export async function inspectPage(
 				problems.push( wide.join( '\n' ) );
 			}
 		}
-		return { url: page.url(), problems, bodyFontSize: body };
+		return {
+			url: page.url(),
+			problems,
+			bodyFontSize: body,
+			styleOverrides: await pageGlobalStyleOverrides( page ),
+			headingCase: await pageHeadingCase( page ),
+		};
 	} finally {
 		const finalUrl = page?.url() ?? url;
 		await page?.close();

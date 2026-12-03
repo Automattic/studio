@@ -37,6 +37,37 @@ interface PageResult {
 	viewport: Viewport;
 	problems: string[];
 	bodyFontSize?: number;
+	styleOverrides?: string[];
+	headingCase?: string[];
+}
+
+// The text-transforms headings render with, by level, when the levels differ.
+function headingCase( pages: PageResult[] ): string | undefined {
+	const levels = new Map< string, Set< string > >();
+	pages
+		.flatMap( ( page ) => page.headingCase ?? [] )
+		.sort()
+		.forEach( ( entry ) => {
+			const [ level, transform ] = entry.split( ' ' );
+			levels.set( transform, ( levels.get( transform ) ?? new Set() ).add( level ) );
+		} );
+	return levels.size > 1
+		? `Headings render with text-transform ${ [ ...levels ]
+				.map( ( [ transform, at ] ) => `${ transform } on ${ [ ...at ].join( ', ' ) }` )
+				.join( '; ' ) }.`
+		: undefined;
+}
+
+// Each override of Global Styles the pages render, once, with where WordPress
+// prints those styles: a fact of the theme, which may mean it.
+function styleOverrides( pages: PageResult[] ): string | undefined {
+	const lines = [ ...new Set( pages.flatMap( ( page ) => page.styleOverrides ?? [] ) ) ];
+	return lines.length
+		? [
+				"Stylesheet rules override the site's Global Styles (theme.json and the Site Editor's styles) on the rendered pages. WordPress prints those styles as `:root :where(…)` rules, at the specificity of :root alone (WP_Theme_JSON::get_styles_for_block() in wp-includes/class-wp-theme-json.php), so a rule naming a class and the element wins:",
+				...lines.slice( 0, 8 ).map( ( line ) => `- ${ line }` ),
+		  ].join( '\n' )
+		: undefined;
 }
 
 // The size body text renders at, at each viewport: the median of its pages'.
@@ -257,6 +288,8 @@ export class RenderCheck {
 					firstSeen.size ? ', past what the site had before' : ''
 				}.`,
 			bodyText( pages ),
+			headingCase( pages ),
+			styleOverrides( pages ),
 		]
 			.filter( Boolean )
 			.join( '\n' );

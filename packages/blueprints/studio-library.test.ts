@@ -2,8 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { fetchStudioBlueprints } from './studio-library';
 
 const studio = { ID: 10, name: 'Studio', slug: 'studio', parent: 0 };
-const blog = { ID: 11, name: 'Blog', slug: 'blog-studio', parent: 10 };
-const otherBlog = { ID: 12, name: 'Blog', slug: 'blog', parent: 0 };
+const blog = { ID: 11, name: 'Blog &amp; Journal', slug: 'blog-studio', parent: 10 };
+const otherBlog = { ID: 12, name: 'Blog &amp; Journal', slug: 'blog', parent: 0 };
 
 function entry( slug: string ) {
 	return {
@@ -38,9 +38,9 @@ it( 'uses the assigned term IDs to distinguish same-named categories under diffe
 	} );
 	const result = await fetchStudioBlueprints( { locale: 'fr' } );
 	expect( result.map( ( { slug, categories } ) => [ slug, categories ] ) ).toEqual( [
-		[ 'both-blogs', [ { slug: 'blog-studio', name: 'Blog' } ] ],
+		[ 'both-blogs', [ { slug: 'blog-studio', name: 'Blog & Journal' } ] ],
 		[ 'other-blog', [] ],
-		[ 'child-only', [ { slug: 'blog-studio', name: 'Blog' } ] ],
+		[ 'child-only', [ { slug: 'blog-studio', name: 'Blog & Journal' } ] ],
 	] );
 	expect( fetch ).toHaveBeenCalledWith( expect.stringContaining( 'locale=fr' ) );
 } );

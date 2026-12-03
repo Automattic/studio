@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { fetchLibraryBlueprints } from './library';
+import { displayTextSchema, fetchLibraryBlueprints } from './library';
 import type { LibraryBlueprint } from './library';
 
 const LIBRARY_SITE = 'blueprintlibrary.wordpress.com';
 const PAGE_SIZE = 100;
 const termSchema = z.object( {
 	ID: z.number(),
-	name: z.string(),
+	name: displayTextSchema,
 	slug: z.string(),
 	parent: z.number(),
 } );

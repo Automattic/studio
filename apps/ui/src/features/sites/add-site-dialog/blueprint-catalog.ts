@@ -1,5 +1,19 @@
 import type { LibraryBlueprint } from '@studio/blueprints';
 
+const FEATURED_BLUEPRINTS = [ 'open-channel', 'substrata', 'brute', 'wedding-rsvp' ];
+
+export function compareBlueprintOrder(
+	a: Pick< LibraryBlueprint, 'slug' >,
+	b: Pick< LibraryBlueprint, 'slug' >
+) {
+	const aIndex = FEATURED_BLUEPRINTS.indexOf( a.slug );
+	const bIndex = FEATURED_BLUEPRINTS.indexOf( b.slug );
+	return (
+		( aIndex < 0 ? FEATURED_BLUEPRINTS.length : aIndex ) -
+		( bIndex < 0 ? FEATURED_BLUEPRINTS.length : bIndex )
+	);
+}
+
 // Only some Blueprints have a hosted demo. Keyed by registry slug.
 const DEMO_URLS: Record< string, string > = {
 	'university-website-2': 'https://kentwooddemo.wordpress.com/',

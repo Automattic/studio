@@ -15,6 +15,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef } from 'react';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
+import { compareBlueprintOrder } from './blueprint-catalog';
 import styles from './blueprint-gallery.module.css';
 import dialogStyles from './style.module.css';
 import type { LibraryBlueprint } from '@studio/blueprints';
@@ -42,7 +43,7 @@ export function BlueprintGallery( {
 			( blueprint ) =>
 				! useCase || blueprint.categories?.some( ( category ) => category.slug === useCase )
 		)
-		.sort( ( a, b ) => Number( b.slug === 'substrata' ) - Number( a.slug === 'substrata' ) );
+		.sort( compareBlueprintOrder );
 
 	useEffect( () => {
 		root.current

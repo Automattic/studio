@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getUseCases } from './blueprint-catalog';
+import { compareBlueprintOrder, getUseCases } from './blueprint-catalog';
 
 describe( 'Blueprint categories', () => {
 	it( 'sorts categories alphabetically by label while preserving their slugs', () => {
@@ -12,4 +12,18 @@ describe( 'Blueprint categories', () => {
 			] )
 		).toEqual( [ blog, portfolio, { slug: 'a-recipes', name: 'recipes' } ] );
 	} );
+} );
+
+it( 'features the curated Blueprints first and keeps the rest in library order', () => {
+	const blueprints = [
+		'store',
+		'brute',
+		'wedding-rsvp',
+		'portfolio',
+		'open-channel',
+		'substrata',
+	].map( ( slug ) => ( { slug } ) );
+	expect( blueprints.sort( compareBlueprintOrder ).map( ( blueprint ) => blueprint.slug ) ).toEqual(
+		[ 'open-channel', 'substrata', 'brute', 'wedding-rsvp', 'store', 'portfolio' ]
+	);
 } );

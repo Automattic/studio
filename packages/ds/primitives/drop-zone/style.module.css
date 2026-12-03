@@ -10,8 +10,9 @@
 		gap: var( --space-6 );
 		margin: 0;
 		padding: var( --space-10 );
-		border: 1px dashed var( --border );
-		border-radius: var( --radius-sm );
+		border-radius: var( --radius-lg );
+		outline: var( --focus-width ) dashed var( --border );
+		outline-offset: calc( -1 * ( var( --focus-width ) + var( --space-1 ) ) );
 		text-align: center;
 	}
 

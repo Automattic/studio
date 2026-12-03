@@ -113,7 +113,7 @@ You can also turn on Annotate from the chat box’s **+** menu, or press ⇧⌘.
 - **Send one note right away:** press ⌘Enter (Ctrl+Enter on Windows and Linux) in the note.
 - **Send every note as soon as you finish it:** turn off **Batch notes** in **Settings → General**. Click the send arrow or press Enter to send the note.
 - **Discard an unfinished note:** press Esc, then choose **Discard**. Choose **Cancel** to keep editing. Your other notes stay in the chat box.
-- **Leave annotation mode:** after adding your note, press Esc or click **Annotate** again.
+- **Leave annotation mode:** press Esc after adding a note. To leave with a note still in progress, click **Annotate** again. You can continue the note when you turn Annotate back on.
 - **Delete every note and leave annotation mode:** click **Discard annotations**.
 
 If the agent is still replying, a note you send waits in the queue until the reply ends. Notes staged in the chat box also wait, because they point at the page as it is now.

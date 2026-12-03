@@ -1,4 +1,3 @@
-import { isAutomatedRun } from '@studio/common/lib/analytics-environment';
 import { SENTRY_DSN } from '@studio/common/constants';
 import {
 	HOST_REPORTS_CLI_ERRORS_ENV,
@@ -6,17 +5,12 @@ import {
 	setErrorReporter,
 } from '@studio/common/lib/error-reporting';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
-import yargsParser from 'yargs-parser';
 
 const hostReportsFailures = process.env[ HOST_REPORTS_CLI_ERRORS_ENV ] === '1';
 
 async function initSentry() {
 	const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo( __STUDIO_CLI_VERSION__ );
-	if (
-		isDevEnvironment ||
-		isAutomatedRun() ||
-		yargsParser( process.argv.slice( 2 ), { boolean: [ 'avoid-telemetry' ] } ).avoidTelemetry
-	) {
+	if ( isDevEnvironment ) {
 		return;
 	}
 

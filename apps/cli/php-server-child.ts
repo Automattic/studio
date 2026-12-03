@@ -18,7 +18,7 @@ import {
 } from '@studio/common/lib/site-file-access';
 import { getSitePhpWorkers } from '@studio/common/lib/site-php-workers';
 import { getMuPluginsPath } from '@studio/common/lib/well-known-paths';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { z } from 'zod';
 import {
 	managerMessageSchema,

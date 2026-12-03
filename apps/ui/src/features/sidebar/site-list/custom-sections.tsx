@@ -77,6 +77,7 @@ export function SiteSectionSubmenu( {
 				{ context.sections.map( ( section ) => (
 					<Menu.CheckboxItem
 						key={ section.id }
+						className={ styles.sectionChoice }
 						checked={ current === section.id }
 						onCheckedChange={ ( checked ) => move( checked ? section.id : undefined ) }
 						closeOnClick

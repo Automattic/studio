@@ -1,10 +1,12 @@
-import { isReprintPullEnabled, usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import { __ } from '@wordpress/i18n';
-import { parseSyncOptions } from 'cli/lib/sync-options';
 import { StudioArgv } from 'cli/types';
 
 // Both engines' options are accepted so the app can send both; help shows the active engine's.
-export const builder = ( builderYargs: StudioArgv ) => {
+export const builder = async ( builderYargs: StudioArgv ) => {
+	const [ { isReprintPullEnabled }, { parseSyncOptions } ] = await Promise.all( [
+		import( '@studio/common/lib/sync/reprint-pull' ),
+		import( 'cli/lib/sync-options' ),
+	] );
 	const reprint = isReprintPullEnabled();
 	return builderYargs
 		.option( 'remote-site', {
@@ -64,6 +66,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		describe: __( 'Pull a WordPress.com or Pressable site to your local site' ),
 		builder,
 		handler: async ( argv ) => {
+			const { usesReprintPull } = await import( '@studio/common/lib/sync/reprint-pull' );
 			if ( ! usesReprintPull( argv.remoteSite ) ) {
 				const { commandHandler } = await import( 'cli/commands/pull-archive' );
 				return commandHandler( argv );

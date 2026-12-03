@@ -38,7 +38,7 @@ vi.mock( 'cli/lib/native-php/worker-ports', () => ( {
 } ) );
 vi.mock( 'cli/lib/native-php/blueprints', () => ( { runBlueprint: vi.fn() } ) );
 vi.mock( 'cli/lib/admin-credentials', () => ( { requestSetAdminCredentials: vi.fn() } ) );
-vi.mock( '@studio/common/sites/site-email', () => ( {
+vi.mock( '@studio/common/sites/site-email-path', () => ( {
 	getSiteEmailDirectory: () => os.tmpdir(),
 } ) );
 

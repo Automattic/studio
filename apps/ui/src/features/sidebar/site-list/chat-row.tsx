@@ -80,6 +80,7 @@ export function ChatRow( {
 	const pressed = useRowPressed( chatPinKey( session.id ) );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const titleId = useId();
+	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	const title = getSessionTitle( session );
 	const needsInput = activity === 'pending-question';
 
@@ -116,7 +117,7 @@ export function ChatRow( {
 					render={
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
-								active={ active }
+								active={ active && ! isPreview }
 								inset={ nested }
 								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
@@ -162,7 +163,7 @@ export function ChatRow( {
 									</Badge>
 								) : null }
 							</SidebarMenuButton>
-							{ needsInput ? null : (
+							{ needsInput || isPreview ? null : (
 								<SidebarMenuActions
 									showOnHover={ ! actions.archiveBlocked && ( ! active || nested ) }
 									data-reorder-exclude

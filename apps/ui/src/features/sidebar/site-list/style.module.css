@@ -14,10 +14,6 @@
 	-webkit-app-region: no-drag;
 }
 
-.root:has( [data-drag-source] ) {
-	pointer-events: none;
-}
-
 .dragWrapper {
 	border-radius: var( --radius-control );
 }
@@ -29,9 +25,8 @@
 }
 
 .dragPreview {
-	opacity: 0.95;
+	opacity: 1;
 	border-radius: var( --radius-control );
-	background-color: var( --hover );
 }
 
 .groupPanel,
@@ -135,7 +130,7 @@
 .groupHeader {
 	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
-	margin-block-start: var( --space-3 );
+	margin-block-start: var( --group-header-inset, var( --space-3 ) );
 	margin-block-end: 1px;
 	position: sticky;
 	top: 0;
@@ -143,14 +138,43 @@
 	isolation: isolate;
 }
 
+.groupHeader > :first-child {
+	touch-action: none;
+}
+
 .sectionList {
 	gap: 0;
 }
 
+.sectionList > [data-reorder-target] {
+	isolation: isolate;
+}
+
+.sectionList > [data-reorder-target]::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: var( --group-header-inset, var( --space-3 ) ) 0 0;
+	pointer-events: none;
+	border-radius: var( --radius-control );
+}
+
+.dragPreview,
+.sectionChoice[data-highlighted],
+.sectionList > [data-reorder-target]::before {
+	background-color: color-mix(
+		in srgb,
+		var( --accent-subtle ) var( --surface-alpha, 45% ),
+		transparent
+	);
+}
+
+.sectionList > li:first-child {
+	--group-header-inset: calc( var( --band-inset ) + 1px );
+}
+
 .sectionList > li:first-child > .group > .groupHeader {
-	--first-group-inset: calc( var( --band-inset ) + 1px );
-	margin-block-start: var( --first-group-inset );
-	top: var( --first-group-inset );
+	top: var( --group-header-inset );
 }
 
 .groupPanel {

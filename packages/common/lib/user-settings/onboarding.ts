@@ -20,12 +20,14 @@ export async function writeOnboardingCompleted( completed: boolean ): Promise< b
 	} );
 }
 
-// People onboarded before usage statistics were linked to the account see the notice once, unless
-// they turned usage statistics off: nothing is linked for them.
+// People who were using Studio before usage statistics were linked to the account see the notice
+// once, unless they turned usage statistics off: nothing is linked for them. Having a site counts
+// as much as finished onboarding: the Welcome dialog only opens with no sites, so people who had
+// sites before `onboardingCompleted` existed never got it set.
 export async function readUsageNoticePending(): Promise< boolean > {
-	const { preferences } = await readConfig();
+	const { preferences, sites } = await readConfig();
 	return (
-		preferences.onboardingCompleted === true &&
+		( preferences.onboardingCompleted === true || sites.length > 0 ) &&
 		preferences.usageNoticeSeen !== true &&
 		preferences.analyticsOptOut !== true
 	);

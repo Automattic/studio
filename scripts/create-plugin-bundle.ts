@@ -10,8 +10,12 @@
  * plugin without the CLI and without the other apps' files: it downloads the same tarball from the
  * matching Studio release instead.
  *
+ * Cursor's marketplace lists a plugin from its source repository, which Cursor reviews, so it gets
+ * the same plugin without the CLI, with Cursor's manifest alone.
+ *
  * Output: standalone-bundles/wp-studio-<version>.zip, the plugin for Anthropic's directory in
- * standalone-bundles/wp-studio-directory, and its CLI download, wp-studio-cli-<version>.tar.br,
+ * standalone-bundles/wp-studio-directory, the plugin for Cursor's marketplace in
+ * standalone-bundles/wp-studio-cursor, and their CLI download, wp-studio-cli-<version>.tar.br,
  * to attach to the Studio release.
  *
  * Prerequisites: npm dependencies installed, language packs downloaded (`npm run download-language-packs`)
@@ -37,6 +41,7 @@ const outputDir = path.join( repoRoot, 'standalone-bundles' );
 const stagingDir = path.join( outputDir, 'wp-studio' );
 const zipPath = path.join( outputDir, `wp-studio-${ version }.zip` );
 const directoryDir = path.join( outputDir, 'wp-studio-directory' );
+const cursorDir = path.join( outputDir, 'wp-studio-cursor' );
 const cliAsset = `wp-studio-cli-${ version }.tar.br`;
 
 // OpenAI's checks on uploaded plugins, and Anthropic's on a directory plugin's repository.
@@ -56,6 +61,9 @@ const NOT_FOR_CLAUDE = [
 	'scripts/launch-mcp',
 	'scripts/launch-mcp.cmd',
 ];
+
+// What Claude Code and Antigravity read, which the plugin for Cursor's marketplace goes without.
+const NOT_FOR_CURSOR = [ '.claude-plugin', '.antigravity-plugin', 'mcp_config.json' ];
 
 // Codex gives a plugin's server about ten seconds to start, less than unpacking the CLI can take,
 // so the plugin answers the handshake and the tool list from what `studio mcp` answers the app it
@@ -208,11 +216,27 @@ async function main(): Promise< void > {
 			2
 		) + '\n'
 	);
+
+	// Cursor lists the same tools as Claude Code, plus those of the MCP Apps it renders, which the
+	// plugin tells it about once the CLI runs: Claude Code's snapshot serves it too.
+	console.log( "==> Assembling the plugin for Cursor's marketplace..." );
+	fs.rmSync( cursorDir, { recursive: true, force: true } );
+	fs.cpSync( directoryDir, cursorDir, {
+		recursive: true,
+		filter: ( source ) =>
+			! NOT_FOR_CURSOR.some( ( entry ) => source === path.join( directoryDir, entry ) ),
+	} );
+	fs.cpSync( path.join( stagingDir, '.cursor-plugin' ), path.join( cursorDir, '.cursor-plugin' ), {
+		recursive: true,
+	} );
+
 	fs.renameSync( cliBundle, path.join( outputDir, cliAsset ) );
 	fs.rmSync( stagingDir, { recursive: true, force: true } );
 
 	report( zipPath, plugin, LIMITS, "OpenAI's plugin limits" );
 	report( directoryDir, measure( directoryDir ), DIRECTORY_LIMITS, "Anthropic's directory limits" );
+	// Cursor states no limits: these keep its plugin as small as the one it is made from.
+	report( cursorDir, measure( cursorDir ), DIRECTORY_LIMITS, "the limits of Cursor's plugin" );
 }
 
 function measure( dir: string ) {

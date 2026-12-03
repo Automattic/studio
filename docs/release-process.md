@@ -46,7 +46,7 @@ Then the release author has an agent translate the strings GlotPress is missing 
 
 **Fastlane lane**: `publish_release`
 
-- Publishes the draft GitHub release (which creates the corresponding GitHub tag too). That triggers `publish-plugins.yml`, which builds the plugins with the Studio CLI inside (`npm run cli:bundle:plugin`) and publishes them to [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins), the marketplace agent apps install the Studio plugins from, as that repository's single commit. It also attaches `wp-studio-openai-<version>.zip`, the package for OpenAI's plugin directory, to the release.
+- Publishes the draft GitHub release (which creates the corresponding GitHub tag too). That triggers `publish-plugins.yml`, which builds the plugins with the Studio CLI inside (`npm run cli:bundle:plugin`) and publishes them to [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins), the marketplace agent apps install the Studio plugins from, as that repository's single commit. It also attaches `wp-studio-openai-<version>.zip`, the package for OpenAI's plugin directory, to the release, and adds a commit to that repository's `cursor` branch, the plugin for Cursor's marketplace.
 - Creates a backmerge PR from `release/<version>` into `trunk`
 - Deletes `release/<version>`
 
@@ -54,6 +54,7 @@ Then the release author has an agent translate the strings GlotPress is missing 
 
 - Publish Windows build to the Microsoft Store
 - Submit the plugin to OpenAI's plugin directory, which has no API for it. Someone with the Apps Management Write permission in Automattic's OpenAI organization opens WordPress Studio in the [plugins dashboard](https://platform.openai.com/plugins), selects **Upload plugin to make changes**, uploads `wp-studio-openai-<version>.zip` from the GitHub release, completes the attestations and submits it for review. Once OpenAI approves it, select **Publish plugin**. A plugin has one review at a time: if the previous version is still in review, cancel it and submit the new one
+- Once the plugin is listed in Cursor's marketplace (STU-2708): ask Cursor to index the new version. A listing doesn't follow its repository: Cursor reviews every update, and its [publisher terms](https://cursor.com/marketplace-publisher-terms) have the publisher request a re-index after each change. Until Cursor has done so, the listing installs the previous version, which keeps working, as it downloads the Studio CLI of its own release. Check that the `cursor` branch of [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins/tree/cursor) has a commit for the release first
 - Update Slack channel bookmark
 - Notify team for changelog update
 - Notify next Release Wrangler

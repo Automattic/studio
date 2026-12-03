@@ -2,6 +2,7 @@ import { isSameDay } from 'date-fns/isSameDay';
 import { isSameMonth } from 'date-fns/isSameMonth';
 import { isSameWeek } from 'date-fns/isSameWeek';
 import { isAutomatedRun } from './analytics-environment';
+import { sendBumpStat } from './bump-stat-request';
 import { readConfig, updateConfig } from './config/store';
 
 // Database columns are varchar(32). Group limit is 27 to account for the '-a11n' suffix
@@ -12,7 +13,12 @@ const MAX_STAT_LENGTH = 32;
 export type AggregateInterval = 'daily' | 'weekly' | 'monthly' | 'forever';
 
 // Returns true if we attempted to bump the stat
-export function __bumpStat( group: string, stat: string, bumpInDev = false ) {
+export function __bumpStat(
+	group: string,
+	stat: string,
+	bumpInDev = false,
+	send: typeof sendBumpStat = sendBumpStat
+) {
 	if ( group.length > MAX_GROUP_LENGTH ) {
 		console.error(
 			`Stat group "${ group }" exceeds maximum length of ${ MAX_GROUP_LENGTH } characters (actual: ${ group.length }). Stat will not be bumped.`
@@ -33,17 +39,7 @@ export function __bumpStat( group: string, stat: string, bumpInDev = false ) {
 		return false;
 	}
 
-	// Fire and forget POST request
-	fetch( 'https://public-api.wordpress.com/wpcom/v2/studio-app/bump-stat', {
-		method: 'POST',
-		signal: AbortSignal.timeout( 5_000 ),
-		headers: {
-			'Content-Type': 'application/json',
-		},
-		body: JSON.stringify( { group, stat } ),
-	} ).catch( () => {
-		// A failed request typically indicates a network issue, which we don't need to report
-	} );
+	send( group, stat );
 
 	return true;
 }
@@ -58,12 +54,13 @@ export async function __bumpAggregatedUniqueStat(
 	group: string,
 	stat: string,
 	aggregateBy: AggregateInterval,
-	bumpInDev = false
+	bumpInDev = false,
+	send: typeof sendBumpStat = sendBumpStat
 ) {
 	const lastBump = ( await readConfig() ).stats.lastBump[ group ]?.[ stat ] ?? null;
 
 	if ( lastBump === null ) {
-		__bumpStat( group, stat, bumpInDev );
+		__bumpStat( group, stat, bumpInDev, send );
 		await updateLastBump( group, stat );
 		return;
 	}
@@ -85,7 +82,7 @@ export async function __bumpAggregatedUniqueStat(
 		return;
 	}
 
-	const didBump = __bumpStat( group, stat, bumpInDev );
+	const didBump = __bumpStat( group, stat, bumpInDev, send );
 	if ( didBump ) {
 		await updateLastBump( group, stat );
 	}

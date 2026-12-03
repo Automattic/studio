@@ -52,6 +52,19 @@ describe( 'entriesToRenderItems', () => {
 		).toEqual( [ [ 'own.png', 'brief.md' ], [ 'note.png' ] ] );
 	} );
 
+	it( 'leaves no transcript row for an inline design system preview', () => {
+		const entry = {
+			type: 'custom',
+			customType: 'studio.chat_artifact',
+			data: {
+				version: 1,
+				id: 'design-system',
+				widgets: [ { type: 'site-preview', widgetProps: { path: 'studio:design-system' } } ],
+			},
+		} as SessionEntry;
+		expect( entriesToRenderItems( [ entry ] ) ).toEqual( [] );
+	} );
+
 	it( 'skips malformed chat artifact entries without crashing', () => {
 		const malformed = [
 			{ version: 1, id: 'artifact-1' }, // missing widgets

@@ -13,7 +13,7 @@ import {
 import { forgetSiteInSidebar } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import trash from 'trash';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';

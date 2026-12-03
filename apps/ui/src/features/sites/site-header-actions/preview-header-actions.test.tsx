@@ -249,6 +249,10 @@ it( 'keeps the device toolbar available in browser options as the row compacts',
 		'true'
 	);
 	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Annotate' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{ArrowDown}{ArrowDown}{ArrowDown}' );
+	await waitFor( () =>
 		expect(
 			screen.getByRole( 'menuitemcheckbox', { name: 'Pin Admin bar to toolbar' } )
 		).toHaveFocus()
@@ -260,7 +264,7 @@ it( 'keeps the device toolbar available in browser options as the row compacts',
 		screen.getByRole( 'menuitemcheckbox', { name: 'Pin Device toolbar to toolbar' } )
 	).toHaveFocus();
 	await user.keyboard( '{ArrowDown}' );
-	expect( screen.getByRole( 'menuitem', { name: 'Annotate' } ) ).toHaveFocus();
+	expect( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) ).toHaveFocus();
 	await user.keyboard( '{Escape}' );
 	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
 	expect(

@@ -263,6 +263,18 @@ describe( 'ai settings', () => {
 		expect( ( await readSignInContext( 'openai' ) ).hostId ).toBe( context.hostId );
 	} );
 
+	it( 'reads no config without waiting for the renewal lock when the provider is not connected', async () => {
+		writeProviders( { configs: {} } );
+		// Held by another process, or out of reach in an agent app's sandbox.
+		fs.mkdirSync( path.join( configDir, 'openai-refresh.lock' ) );
+		const refresh = vi.fn();
+		const services = getProviderServices( 'openai' );
+		const openai = { ...services, account: { ...services.account!, refresh } };
+
+		await expect( readFreshProviderConfig( openai ) ).resolves.toBeUndefined();
+		expect( refresh ).not.toHaveBeenCalled();
+	} );
+
 	it( 'offers the models picked from a provider’s catalog', async () => {
 		const openrouter = getProviderServices( 'openrouter' );
 		const model = {

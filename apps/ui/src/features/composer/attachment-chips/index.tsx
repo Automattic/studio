@@ -112,7 +112,11 @@ function AttachmentChip( {
 					</div>
 				</Popover.Popup>
 			</Popover.Root>
-			<AttachmentRemoveButton label={ __( 'Remove attachment' ) } onClick={ onRemove } />
+			<AttachmentRemoveButton
+				variant={ isAnnotations ? 'inset' : undefined }
+				label={ __( 'Remove attachment' ) }
+				onClick={ onRemove }
+			/>
 		</>
 	);
 	return imageSrc ? (
@@ -120,7 +124,11 @@ function AttachmentChip( {
 			{ content }
 		</li>
 	) : (
-		<AttachmentChipSurface render={ <li /> } aria-label={ label }>
+		<AttachmentChipSurface
+			variant={ isAnnotations ? 'outline' : undefined }
+			render={ <li /> }
+			aria-label={ label }
+		>
 			{ content }
 		</AttachmentChipSurface>
 	);

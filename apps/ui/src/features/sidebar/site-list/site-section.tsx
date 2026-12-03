@@ -59,7 +59,7 @@ export function SiteSection( {
 	reorderable: boolean;
 	// Folds or unfolds the chats, then schedules opening another site's workspace.
 	onOpen?: ( openSite?: () => void ) => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
@@ -82,11 +82,12 @@ export function SiteSection( {
 		isContextActive;
 	// Keep the active site visible — e.g. when launch restores a site that
 	// sits below the sidebar's fold. `nearest` no-ops when already visible.
+	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	useEffect( () => {
-		if ( isActive ) {
+		if ( isActive && ! isPreview ) {
 			sectionRef.current?.scrollIntoView?.( { block: 'nearest' } );
 		}
-	}, [ isActive ] );
+	}, [ isActive, isPreview ] );
 	const isStarting = useIsSiteStarting( site.id );
 	const isStopping = useIsSiteStopping( site.id );
 	const operation = useSiteOperation( site );
@@ -121,7 +122,7 @@ export function SiteSection( {
 					<SidebarMenuButton
 						render={ <div /> }
 						{ ...selectable }
-						active={ highlighted }
+						active={ highlighted && ! isPreview }
 						className={ styles.siteRow }
 						data-needs-input={ needsInput || undefined }
 						onClick={ handleOpenSite }
@@ -154,50 +155,56 @@ export function SiteSection( {
 					</SidebarMenuButton>
 				}
 			/>
-			<SidebarMenuActions
-				showOnHover={ ! highlighted && ! needsInput }
-				className={ styles.siteActions }
-				data-reorder-exclude
-			>
-				{ needsInput ? (
-					<Badge
-						className={ styles.needsInputBadge }
-						variant="accent"
-						size="icon"
-						role="status"
-						aria-label={ __( 'WordPress Studio needs an answer.' ) }
-					>
-						<TriangleAlertIcon />
-					</Badge>
-				) : null }
-				<IconButton
-					variant="muted-ghost"
-					size="compact"
-					icon={ <SquarePenIcon /> }
-					label={ sprintf( __( 'New chat for %s' ), site.name ) }
-					onClick={ () => {
-						onSiteOpen?.();
-						const draft = getComposerDraft( `site:${ site.id }` );
-						const hideChat =
-							isChatActive &&
-							! activeSessionId &&
-							!! site.running &&
-							preview?.siteId === site.id &&
-							preview.open &&
-							! preview.chatHidden &&
-							! draft.text &&
-							draft.attachments.length === 0 &&
-							getStagedAnnotations( site.id ).length === 0;
-						runLayoutTransition( () => {
-							preview?.setChatHidden( hideChat, site.id );
-							if ( ! hideChat ) {
-								return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-							}
-						} );
-					} }
-				/>
-				<SiteStatusButton actions={ actions } isStarting={ isStarting } isStopping={ isStopping } />
-			</SidebarMenuActions>
+			{ ! isPreview && (
+				<SidebarMenuActions
+					showOnHover={ ! highlighted && ! needsInput }
+					className={ styles.siteActions }
+					data-reorder-exclude
+				>
+					{ needsInput ? (
+						<Badge
+							className={ styles.needsInputBadge }
+							variant="accent"
+							size="icon"
+							role="status"
+							aria-label={ __( 'WordPress Studio needs an answer.' ) }
+						>
+							<TriangleAlertIcon />
+						</Badge>
+					) : null }
+					<IconButton
+						variant="muted-ghost"
+						size="compact"
+						icon={ <SquarePenIcon /> }
+						label={ sprintf( __( 'New chat for %s' ), site.name ) }
+						onClick={ () => {
+							onSiteOpen?.();
+							const draft = getComposerDraft( `site:${ site.id }` );
+							const hideChat =
+								isChatActive &&
+								! activeSessionId &&
+								!! site.running &&
+								preview?.siteId === site.id &&
+								preview.open &&
+								! preview.chatHidden &&
+								! draft.text &&
+								draft.attachments.length === 0 &&
+								getStagedAnnotations( site.id ).length === 0;
+							runLayoutTransition( () => {
+								preview?.setChatHidden( hideChat, site.id );
+								if ( ! hideChat ) {
+									return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+								}
+							} );
+						} }
+					/>
+					<SiteStatusButton
+						actions={ actions }
+						isStarting={ isStarting }
+						isStopping={ isStopping }
+					/>
+				</SidebarMenuActions>
+			) }
 			{ actions.dialogs }
 			<SiteChats
 				site={ site }

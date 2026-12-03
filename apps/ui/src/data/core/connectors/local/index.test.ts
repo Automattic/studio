@@ -368,6 +368,24 @@ describe( 'createLocalConnector Connect contracts', () => {
 			);
 		}
 	);
+	it.each( [ undefined, false, true ] )(
+		'enables atomic site reordering only when the server advertises it (%s)',
+		async ( sidebarSiteReorder ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce(
+				Response.json( { version: '2.4.0', capabilities: { sidebarSiteReorder } } )
+			);
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			expect( connector.capabilities.sidebarSiteReorder ).toBe( sidebarSiteReorder === true );
+		}
+	);
+
 	it( 'preserves the reply reference on send', async () => {
 		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
 		expect( connector.capabilities.messageReplies ).toBe( true );

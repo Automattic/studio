@@ -91,7 +91,7 @@ export function Button( {
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
 type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
-	size?: 'compact';
+	size?: 'compact' | 'sm';
 	icon: ReactNode;
 	/** The accessible name, also shown in the tooltip. */
 	label: string;

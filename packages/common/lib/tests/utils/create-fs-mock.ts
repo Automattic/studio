@@ -38,6 +38,7 @@ export function createFsMock( normalizePath: NormalizePath = identity ) {
 	const writeFileSync = vi.fn< UntypedFn >();
 
 	const promises = {
+		chmod: vi.fn< UntypedFn >(),
 		cp: vi.fn< UntypedFn >(),
 		copyFile: vi.fn( async ( src: string, dest: string ) =>
 			memfsFs.promises.copyFile( src, dest )
@@ -57,6 +58,7 @@ export function createFsMock( normalizePath: NormalizePath = identity ) {
 					options as Parameters< typeof memfsFs.promises.readFile >[ 1 ]
 				)
 		),
+		lstat: vi.fn( ( path: string ) => memfsFs.promises.lstat( normalizePath( path ) ) ),
 		rename: vi.fn( async ( oldPath: string, newPath: string ) =>
 			memfsFs.promises.rename( oldPath, newPath )
 		),

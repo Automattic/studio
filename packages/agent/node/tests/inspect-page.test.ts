@@ -12,7 +12,6 @@ import {
 } from '@studio/agent/node/tools/screenshot-helpers';
 import type { AddressInfo } from 'net';
 
-
 // A real Chromium to load pages with, when one is installed.
 const CHROMIUM = existsSync( chromium.executablePath() );
 
@@ -45,15 +44,16 @@ const BROKEN = `<!doctype html><meta name="viewport" content="width=device-width
 
 // Text that does and does not fit a phone, as eval29's runs had it: a button
 // in a column of a row of columns that does not stack on a phone (picky port
-// 1), a form's honeypot label placed off the screen and a marquee whose track
-// runs past the band that clips it (redo ports 1, 3 and 4), and a paragraph
+// 1), a form's honeypot label placed off the screen and a marquee whose moving
+// track runs past the band that clips it (redo ports 1, 3 and 4), and a paragraph
 // that does start at the viewport's left edge.
 const FIT = `<!doctype html><meta name="viewport" content="width=device-width">
 <style>
 .wp-block-columns { display: flex; gap: 24px; }
 .wp-block-column { flex: 1 1 0; min-width: 0; word-break: break-word; overflow-wrap: break-word; }
 .wp-block-button__link { display: inline-block; padding: 8px 12px; word-break: break-word; }
-.track { margin: 0; white-space: nowrap; width: max-content; transform: translateX(-200px); }
+@keyframes run { from { transform: translateX(-200px); } to { transform: translateX(-400px); } }
+.track { margin: 0; white-space: nowrap; width: max-content; animation: run 30s linear infinite; }
 </style>
 <body style="margin:0"><main style="padding:0 20px">
 <div class="wp-block-columns is-layout-flex wp-container-core-columns-is-layout-1 wp-block-columns-is-layout-flex is-not-stacked-on-mobile">
@@ -210,9 +210,9 @@ describe.runIf( CHROMIUM )( 'inspecting a page', () => {
 				/^Text squeezed into a narrow box, under 16 characters a line \(two or three words; body text runs 45–90\):\n {2}p "“Bella came home smelling amazing and he…": 96px wide, \d+ characters a line over \d+ lines, in div\.talk-bubble in div\.$/
 			),
 		] );
-		expect(
-			( await inspectPage( `${ siteUrl }/squeezed/`, VIEWPORTS.mobile ) ).problems
-		).toEqual( [] );
+		expect( ( await inspectPage( `${ siteUrl }/squeezed/`, VIEWPORTS.mobile ) ).problems ).toEqual(
+			[]
+		);
 	}, 60000 );
 
 	it( 'answers a screenshot from the render while the page serves the same HTML', async () => {
@@ -222,9 +222,7 @@ describe.runIf( CHROMIUM )( 'inspecting a page', () => {
 		// A fresh nonce on each request is the same page.
 		const capture = await renderedCapture( url, VIEWPORTS.desktop, true );
 		expect( capture?.buffer.length ).toBeGreaterThan( 0 );
-		expect( ( await renderedCapture( url, VIEWPORTS.desktop, false ) )?.clipped ).toBe(
-			false
-		);
+		expect( ( await renderedCapture( url, VIEWPORTS.desktop, false ) )?.clipped ).toBe( false );
 		expect( await renderedCapture( url, VIEWPORTS.mobile, true ) ).toBeUndefined();
 		await inspectPage( `${ siteUrl }/`, VIEWPORTS.desktop );
 		expect( await renderedCapture( siteUrl, VIEWPORTS.desktop, true ) ).toBeDefined();

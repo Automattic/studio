@@ -78,6 +78,24 @@ function isSettingsPath( segments: string[] ): boolean {
 // `.studio` as a path segment: `~/.studio`, `$HOME/.studio/config.json`, `.studio/shared.json`.
 const SETTINGS_IN_COMMAND = /(?:^|[\s'"`=:/\\])\.studio(?![\w.-])([^\s'"`;|&()<>]*)/gi;
 
+// A search command (find, grep -r, rg) of the disk or the home folder: the folder it names, if any.
+const SEARCH_COMMAND = /^\s*(?:sudo\s+)?(?:find|rg|grep\s+(?:-\S+\s+)*-\w*[rR]\w*)\b/;
+const TOP_FOLDER = /^["']?(\/|~\/?|\$HOME\/?|\$\{HOME\}\/?)["']?$/;
+function searchedTop( command: string ): string | undefined {
+	for ( const part of command.split( /&&|\|\||[;|\n]/ ) ) {
+		if ( SEARCH_COMMAND.test( part ) ) {
+			const top = part
+				.trim()
+				.split( /\s+/ )
+				.find( ( word ) => TOP_FOLDER.test( word ) );
+			if ( top ) {
+				return top.replace( /["']/g, '' );
+			}
+		}
+	}
+	return undefined;
+}
+
 /**
  * Keeps the agent's file tools out of Studio's settings folder, where the
  * WordPress.com token and provider API keys are stored. The Bash check only
@@ -95,7 +113,10 @@ export function getSettingsAccessRefusal(
 				return `Not run: ${ SETTINGS_REFUSAL }`;
 			}
 		}
-		return undefined;
+		const searched = searchedTop( command );
+		return searched
+			? `Not run: searching ${ searched } goes through the whole disk, Studio's settings folder with the user's sign-ins included, and can take minutes. Search a site's folder instead: its plugins are in wp-content/plugins, WordPress itself in wp-includes and wp-admin.`
+			: undefined;
 	}
 	if ( ! [ 'Read', 'Write', 'Edit', 'Grep' ].includes( toolName ) ) {
 		return undefined;
@@ -144,8 +165,7 @@ export async function assertToolCallAllowed(
 	const absolutePath = resolvePath( filePath );
 	const root = await findWordPressRoot( absolutePath );
 	const refusal =
-		root &&
-		coreFileRefusal( path.relative( root, absolutePath ).split( path.sep ).join( '/' ) );
+		root && coreFileRefusal( path.relative( root, absolutePath ).split( path.sep ).join( '/' ) );
 	if ( refusal && ( await host.sites.findByFolder( root ) ) ) {
 		throw new Error( refusal );
 	}

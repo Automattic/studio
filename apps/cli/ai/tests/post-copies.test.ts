@@ -60,9 +60,9 @@ beforeEach( () => {
 	vi.mocked( runWpCliCommand )
 		.mockReset()
 		.mockImplementation( async ( _site, args ) => {
-			const [ , id, file ] = args[ 1 ].match(
-				/'ID' => (\d+)[\s\S]*file_get_contents\( "([^"]+)"/
-			)!;
+			const [ , id, file ] = args
+				.at( -1 )!
+				.match( /'ID' => (\d+)[\s\S]*file_get_contents\( "([^"]+)"/ )!;
 			fixture.edit( Number( id ), readFileSync( file, 'utf8' ), '2026-10-24 00:00:00' );
 			return {
 				response: { exitCode: Promise.resolve( 0 ) },
@@ -134,7 +134,7 @@ describe( 'post copies', () => {
 		writeFileSync( copy( 'page', 9 ), PARAGRAPH + '\n\n' + HEADING );
 		const { summaries, problems } = await check.settle();
 		expect( fixture.content( 9 ) ).toBe( PARAGRAPH + '\n\n' + HEADING );
-		expect( vi.mocked( runWpCliCommand ).mock.calls[ 0 ][ 1 ][ 1 ] ).toContain(
+		expect( vi.mocked( runWpCliCommand ).mock.calls[ 0 ][ 1 ].at( -1 ) ).toContain(
 			'kses_remove_filters();'
 		);
 		expect( summaries ).toEqual( [

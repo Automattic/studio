@@ -710,6 +710,25 @@ export async function pageTextFit( page: Page ): Promise< TextFit > {
 						right
 					) }).`
 				);
+			} else if (
+				visible &&
+				right > viewport - 1 &&
+				textRight > viewport + 1 &&
+				! document.getAnimations().some( ( animation ) => {
+					const target = ( animation.effect as KeyframeEffect | null )?.target;
+					return !! target && target.contains( element );
+				} )
+			) {
+				// A line that stands still past the viewport, as a ticker that does not
+				// move: the visitor reads it cut off at the window's edge.
+				add(
+					edges,
+					`${ quoted( element ) }: its text runs on to x ${ Math.round(
+						textRight
+					) }, past the viewport's right edge, and stands still, so a visitor reads it cut off at x ${ Math.round(
+						Math.min( right, viewport )
+					) }.`
+				);
 			}
 			if ( style.hyphens === 'auto' ) {
 				continue;
@@ -786,24 +805,56 @@ export async function pageTextFit( page: Page ): Promise< TextFit > {
  */
 const FLUID_TYPE_MAX_WIDTH = 1600;
 
+// The median computed font size of the visible paragraphs, with some text,
+// outside the page's header and footer.
+export async function bodyFontSize( page: Page ): Promise< number | undefined > {
+	return page
+		.evaluate( () => {
+			const sizes = [ ...document.querySelectorAll( 'p' ) ]
+				.filter( ( el ) => {
+					const box = el.getBoundingClientRect();
+					return (
+						box.width > 0 &&
+						box.height > 0 &&
+						( el.textContent ?? '' ).trim().length > 20 &&
+						! el.closest( 'header, footer' )
+					);
+				} )
+				.map( ( el ) => parseFloat( getComputedStyle( el ).fontSize ) )
+				.sort( ( a, b ) => a - b );
+			return sizes.length ? sizes[ Math.floor( sizes.length / 2 ) ] : null;
+		} )
+		.then( ( size ) => size ?? undefined )
+		.catch( () => undefined );
+}
+
 /**
- * The words the browser breaks across lines at FLUID_TYPE_MAX_WIDTH, where
- * fluid font sizes are at their largest, while a constrained layout's boxes
- * keep the width they have on a narrower desktop: so a word that fits on the
- * page's own viewport breaks on a wider screen. Leaves the page at its viewport.
+ * What changes at FLUID_TYPE_MAX_WIDTH, where fluid font sizes are at their
+ * largest while a constrained layout's boxes keep the width they have on a
+ * narrower desktop: the words the browser then breaks across lines, and the
+ * paragraphs that grow to the size of a heading. Leaves the page at its viewport.
  */
-export async function pageWideTextBreaks( page: Page ): Promise< string[] > {
+export async function pageWideText( page: Page ): Promise< string[] > {
 	const viewport = page.viewportSize();
 	if ( ! viewport || viewport.width >= FLUID_TYPE_MAX_WIDTH ) {
 		return [];
 	}
+	// A paragraph by its tag and text, as the lines name it before its size.
+	const named = ( line: string ) => line.slice( 0, line.lastIndexOf( '" is ' ) );
+	const before = new Set(
+		( await pageLargeText( page, await bodyFontSize( page ) ) ).map( named )
+	);
 	await page.setViewportSize( { ...viewport, width: FLUID_TYPE_MAX_WIDTH } );
 	try {
 		const { breaks } = await pageTextFit( page );
-		return breaks.length
+		const large = ( await pageLargeText( page, await bodyFontSize( page ) ) ).filter(
+			( line ) => ! before.has( named( line ) )
+		);
+		const lines = [ ...breaks, ...large ];
+		return lines.length
 			? [
 					`At ${ FLUID_TYPE_MAX_WIDTH }px wide, where WordPress's fluid font sizes have grown to their largest (it grows them up to the theme's settings.layout.wideSize, or ${ FLUID_TYPE_MAX_WIDTH }px when it sets none: wp_get_typography_font_size_value() in wp-includes/block-supports/typography.php) and a constrained layout's boxes keep their width:`,
-					...breaks.map( ( line ) => `  ${ line }` ),
+					...lines.map( ( line ) => `  ${ line }` ),
 			  ]
 			: [];
 	} finally {

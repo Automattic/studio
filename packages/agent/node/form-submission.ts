@@ -102,6 +102,8 @@ export interface PageForm {
 	button: string;
 	// A Jetpack Forms form (jetpack/contact-form), which carries Jetpack's signed jetpack_contact_form_jwt.
 	jetpack: boolean;
+	// Core's comment form, which posts to wp-comments-post.php.
+	comment: boolean;
 }
 
 /**
@@ -122,11 +124,14 @@ export async function visitorForms( page: Page ): Promise< PageForm[] > {
 			const email = fields.some( ( field ) => isInput( field ) && type( field ) === 'email' );
 			const text = fields.some( ( field ) => isInput( field ) && type( field ) === 'text' );
 			const action = form.getAttribute( 'action' ) || '';
+			const comment =
+				form.matches( '#commentform, .comment-form' ) || /wp-comments-post\.php/.test( action );
 			const core =
+				comment ||
 				!! form.closest( '[role="search"]' ) ||
 				form.matches( '.search-form, .searchform, .wp-block-search, #searchform' ) ||
-				form.matches( '#commentform, .comment-form, #loginform' ) ||
-				/wp-comments-post\.php|wp-login\.php/.test( action );
+				form.matches( '#loginform' ) ||
+				/wp-login\.php/.test( action );
 			const search = fields.some(
 				( field ) => isInput( field ) && ( type( field ) === 'search' || field.name === 's' )
 			);
@@ -160,6 +165,7 @@ export async function visitorForms( page: Page ): Promise< PageForm[] > {
 					.join( ' ' ) }`,
 				button: ( ( submit as HTMLInputElement | null )?.value || submit?.innerText || '' ).trim(),
 				jetpack: !! form.querySelector( 'input[name="jetpack_contact_form_jwt"]' ),
+				comment: comment && form.checkVisibility(),
 			};
 		} )
 	);

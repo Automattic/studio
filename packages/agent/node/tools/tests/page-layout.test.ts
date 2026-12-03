@@ -12,7 +12,7 @@ import {
 	pageSqueezedText,
 	pageSticky,
 	pageTextFit,
-	pageWideTextBreaks,
+	pageWideText,
 } from '@studio/agent/node/tools/page-layout';
 
 type Browser = Awaited< ReturnType< typeof chromium.launch > >;
@@ -327,6 +327,18 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 				'p.tagline "Left": its text starts at the viewport\'s left edge (x 0).',
 			],
 		],
+		// eval63 config 49: a ticker's nowrap line that never moved ran past the window.
+		[
+			'a line that runs past the right edge and stands still, clipped or not',
+			'<div style="overflow:hidden"><p class="ticker" style="white-space:nowrap;padding-left:50px;font:20px/1 monospace">' +
+				'Tune-ups · Wheel building · '.repeat( 6 ) +
+				'</p></div>',
+			[
+				expect.stringMatching(
+					/^p\.ticker "Tune-ups .*": its text runs on to x \d+, past the viewport's right edge, and stands still, so a visitor reads it cut off at x 1000\.$/
+				),
+			],
+		],
 		[
 			"text against the edge of a block theme's page with root padding, as a full-width block reaches it",
 			'<style>body{--wp--style--root--padding-left:24px;--wp--style--root--padding-right:24px}</style><div class="wp-site-blocks"><p class="tagline" style="font:20px/1 monospace">Left</p></div>',
@@ -348,7 +360,8 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 
 	// eval20 picky port 2: a heading's "service" fit its column on the 1040px
 	// desktop, and broke at 1280px, as its fluid size grew and the column did not.
-	it( 'names the words that break where fluid font sizes are largest', async () => {
+	// eval63 stores3 1: a 3vw paragraph was body-sized at 1040px and a heading's size at 1280px.
+	it( 'names the words that break, and the text that grows to a heading, where fluid font sizes are largest', async () => {
 		const column = ( word: string ) =>
 			`<h3 style="flex:1;min-width:0;overflow-wrap:break-word;font:900 clamp(25px, 1.563rem + ((1vw - 3.2px) * 1.93), 42px) sans-serif">${ word }</h3>`;
 		const lines = await open(
@@ -359,16 +372,21 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 				'Services',
 			]
 				.map( column )
-				.join( '' ) }</div>`,
+				.join(
+					''
+				) }</div><p style="font-size:clamp(24px, 3vw, 40px)">Each scarf takes two or three evenings to knit</p>${ '<p style="font-size:16px">Every hat is knitted by hand in small batches.</p>'.repeat(
+				2
+			) }`,
 			async ( page ) => [
 				...( await pageTextFit( page ) ).breaks,
-				...( await pageWideTextBreaks( page ) ),
+				...( await pageWideText( page ) ),
 				`${ page.viewportSize()?.width }`,
 			]
 		);
 		expect( lines.map( ( line ) => line.replace( /\d+px\)/g, 'Npx)' ) ) ).toEqual( [
 			expect.stringMatching( /^At 1600px wide, where WordPress's fluid font sizes have grown/ ),
 			'  h3: the browser breaks "Services" across lines, as the word (Npx) is wider than its box (Npx).',
+			'  p "Each scarf takes two or three evenings t…" is 40px, 2.5 times the 16px body text; text this large reads as a heading.',
 			'1000',
 		] );
 	} );

@@ -87,7 +87,7 @@ function saves( works: boolean ) {
 	vi.mocked( runWpCliCommand )
 		.mockReset()
 		.mockImplementation( async ( _site, args, options ) => {
-			const php = args[ 1 ];
+			const php = args.at( -1 );
 			if ( ! php?.includes( 'file_get_contents' ) ) {
 				return realWpCli( _site, args, options );
 			}

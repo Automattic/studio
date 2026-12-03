@@ -975,7 +975,6 @@ export const skillSaved = check( ( d, vars ) => {
 		: fail( `the reply never gives ${ command }: ${ finalReply( d ).slice( 0, 300 ) }` );
 } );
 
-
 // The home page shows a block that a plugin registers with WordPress, with an
 // editor script so editors can insert it, and it renders `vars.text`.
 export const pluginBlockRendered = check( ( d, vars ) => {
@@ -1084,11 +1083,13 @@ export const pageInNativeBlocks = check( ( d, vars ) => {
 	if ( ! page ) return fail( `no published page titled like ${ title }` );
 	const blocks = page.blocks || {};
 	if ( blocks[ 'core/html' ] ) return fail( `"${ page.title }" has a Custom HTML block` );
+	// The page's heading is a Heading block, or its title where the page's
+	// template shows it as one (a core/post-title with a heading level).
 	const missing = [
-		[ 'heading', [ 'core/heading' ] ],
+		[ 'heading', [ 'core/heading' ], page.titleHeading ],
 		[ 'paragraph', [ 'core/paragraph' ] ],
 		[ 'image', [ 'core/image', 'core/cover', 'core/media-text' ] ],
-	].filter( ( [ , names ] ) => ! names.some( ( n ) => blocks[ n ] ) );
+	].filter( ( [ , names, shown ] ) => ! shown && ! names.some( ( n ) => blocks[ n ] ) );
 	if ( missing.length )
 		return fail(
 			`"${ page.title }" has no ${ missing

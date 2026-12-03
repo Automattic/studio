@@ -16,7 +16,8 @@ import {
 	pageOverflow,
 	pageSqueezedText,
 	pageTextFit,
-	pageWideTextBreaks,
+	pageWideText,
+	bodyFontSize,
 	type TextFit,
 } from './page-layout';
 import type { StudioAgentHost } from '@studio/agent/node/host';
@@ -114,7 +115,11 @@ async function scaleForModel(
 			}
 			return btoa( binary );
 		},
-		{ source: Buffer.from( capture ).toString( 'base64' ), ...size, quality: MODEL_JPEG_QUALITY / 100 }
+		{
+			source: Buffer.from( capture ).toString( 'base64' ),
+			...size,
+			quality: MODEL_JPEG_QUALITY / 100,
+		}
 	);
 	return { buffer: Buffer.from( base64, 'base64' ), ...size };
 }
@@ -413,29 +418,6 @@ export interface PageInspection {
 	bodyFontSize?: number;
 }
 
-// The median computed font size of the visible paragraphs, with some text,
-// outside the page's header and footer.
-async function bodyFontSize( page: Page ): Promise< number | undefined > {
-	return page
-		.evaluate( () => {
-			const sizes = [ ...document.querySelectorAll( 'p' ) ]
-				.filter( ( el ) => {
-					const box = el.getBoundingClientRect();
-					return (
-						box.width > 0 &&
-						box.height > 0 &&
-						( el.textContent ?? '' ).trim().length > 20 &&
-						! el.closest( 'header, footer' )
-					);
-				} )
-				.map( ( el ) => parseFloat( getComputedStyle( el ).fontSize ) )
-				.sort( ( a, b ) => a - b );
-			return sizes.length ? sizes[ Math.floor( sizes.length / 2 ) ] : null;
-		} )
-		.then( ( size ) => size ?? undefined )
-		.catch( () => undefined );
-}
-
 interface Render {
 	// The page's HTML as served, without its per-request form tokens.
 	version: string;
@@ -550,9 +532,9 @@ export async function inspectPage(
 			if ( squeezed.length ) {
 				problems.push( squeezed.join( '\n' ) );
 			}
-			const wideBreaks = await pageWideTextBreaks( page );
-			if ( wideBreaks.length ) {
-				problems.push( wideBreaks.join( '\n' ) );
+			const wide = await pageWideText( page );
+			if ( wide.length ) {
+				problems.push( wide.join( '\n' ) );
 			}
 		}
 		return { url: page.url(), problems, bodyFontSize: body };

@@ -137,12 +137,28 @@ $count = function ( $blocks, &$acc ) use ( &$count ) {
 		$count( $block['innerBlocks'], $acc );
 	}
 };
+// Whether the block template a page renders with shows its title as a heading:
+// a core/post-title whose level is not 0, which renders a paragraph.
+$titleHeading = function ( $post ) {
+	if ( 'page' !== $post->post_type || ! wp_is_block_theme() ) { return false; }
+	$custom    = get_page_template_slug( $post );
+	$hierarchy = array_merge( $custom ? array( $custom ) : array(), array( "page-{$post->post_name}", "page-{$post->ID}", 'page', 'singular', 'index' ) );
+	$template  = resolve_block_template( 'page', $hierarchy, '' );
+	$find      = function ( $blocks ) use ( &$find ) {
+		foreach ( $blocks as $block ) {
+			if ( 'core/post-title' === $block['blockName'] && 0 !== ( $block['attrs']['level'] ?? 2 ) ) { return true; }
+			if ( $find( $block['innerBlocks'] ) ) { return true; }
+		}
+		return false;
+	};
+	return $template ? $find( parse_blocks( $template->content ) ) : false;
+};
 $front = (int) get_option( 'page_on_front' );
 $content = array();
 foreach ( get_posts( array( 'post_type' => array( 'page', 'post', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block' ), 'post_status' => 'publish', 'numberposts' => -1 ) ) as $post ) {
 	$blocks = array();
 	$count( parse_blocks( $post->post_content ), $blocks );
-	$content[] = array( 'id' => $post->ID, 'type' => $post->post_type, 'slug' => $post->post_name, 'title' => $post->post_title, 'renderedTitle' => get_the_title( $post ), 'link' => get_permalink( $post ), 'categories' => 'post' === $post->post_type ? wp_get_post_categories( $post->ID, array( 'fields' => 'names' ) ) : array(), 'isFront' => $post->ID === $front, 'blocks' => $blocks, 'content' => $post->post_content );
+	$content[] = array( 'id' => $post->ID, 'type' => $post->post_type, 'slug' => $post->post_name, 'title' => $post->post_title, 'renderedTitle' => get_the_title( $post ), 'link' => get_permalink( $post ), 'categories' => 'post' === $post->post_type ? wp_get_post_categories( $post->ID, array( 'fields' => 'names' ) ) : array(), 'isFront' => $post->ID === $front, 'blocks' => $blocks, 'titleHeading' => $titleHeading( $post ), 'content' => $post->post_content );
 }
 $block_types = array();
 foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $type ) {

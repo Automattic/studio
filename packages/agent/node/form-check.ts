@@ -37,6 +37,8 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 import type { Page } from 'playwright';
 
 const KEY = 'visitor forms';
+const COMMENT_FORM_ON_PAGE =
+	'what a visitor sends there is saved as a comment on the page (wp_handle_comment_submission() in wp-includes/comment.php), and once approved the Comments block lists it on the page for every visitor to read. A form whose messages reach only the site owner is a Jetpack Forms form (jetpack/contact-form), which saves each one as a Form Responses post.';
 // The pages loaded when a template, part or code changed: a site's own pages.
 const MAX_PAGES = 8;
 // The forms sent in one check.
@@ -499,8 +501,17 @@ export class FormCheck {
 			try {
 				await page.goto( url, { waitUntil: 'load', timeout: 30000 } );
 				const address = pageAddress( page.url() );
-				const forms = ( await visitorForms( page ) ).filter( ( form ) => form.visitor );
+				const all = await visitorForms( page );
+				const forms = all.filter( ( form ) => form.visitor );
 				const found: Finding[] = [];
+				// A page (is_page() adds body_class's "page") with core's comment form: comments
+				// on a page are closed unless opened (get_default_comment_status() in wp-includes/comment.php).
+				if (
+					all.some( ( form ) => form.comment ) &&
+					( await page.evaluate( () => document.body.classList.contains( 'page' ) ) )
+				) {
+					found.push( { form: "core's comment form", text: COMMENT_FORM_ON_PAGE } );
+				}
 				let fresh = true;
 				for ( const form of forms ) {
 					if ( ! sent.has( form.signature ) ) {

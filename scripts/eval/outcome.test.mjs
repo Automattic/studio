@@ -1310,6 +1310,17 @@ describe( 'native feature checks', () => {
 			...fields,
 		} );
 		expect( run( checks.pageInNativeBlocks, outcome( site() ) ).pass ).toBe( true );
+		// The title is the heading where the page's template shows it as one.
+		const untitled = { 'core/paragraph': 2, 'core/image': 1 };
+		expect(
+			[ true, false ].map(
+				( titleHeading ) =>
+					run(
+						checks.pageInNativeBlocks,
+						outcome( site( { content: [ { ...about, blocks: untitled, titleHeading } ] } ) )
+					).pass
+			)
+		).toEqual( [ true, false ] );
 		expect(
 			run(
 				checks.pageInNativeBlocks,

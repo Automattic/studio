@@ -90,6 +90,9 @@ describe( 'getSettingsAccessRefusal', () => {
 			'grep -r token "/Users/me/.studio"',
 			'cd ~ && cat .studio/shared.json',
 			'cat ~/.studio/skills/../config.json',
+			'cd site && find / -name block.json 2>/dev/null | head -3',
+			'grep -rl "field-name" ~ | head',
+			'rg block.json "$HOME"',
 		] ) {
 			expect( getSettingsAccessRefusal( 'Bash', { command }, resolvePath ) ).toContain( 'Not run' );
 		}
@@ -101,6 +104,9 @@ describe( 'getSettingsAccessRefusal', () => {
 			'cat ~/.studio/skills/a/SKILL.md',
 			'curl -s https://example.studio/page',
 			'ls ~/Studio/my-site',
+			'find ~/Studio/my-site/wp-content/plugins -name block.json',
+			'grep -r "field-name" wp-content/plugins/jetpack',
+			'cd / && ls',
 		] ) {
 			expect( getSettingsAccessRefusal( 'Bash', { command }, resolvePath ) ).toBeUndefined();
 		}

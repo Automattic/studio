@@ -90,7 +90,11 @@
 	display: flex;
 	flex-direction: column;
 	padding-block-start: 1px;
-	padding-block-end: var( --space-3 );
+}
+
+.site:has( + li:not( [data-reorder-preview] ) ) .chats {
+	/* The sidebar menu already adds 1px between rows. */
+	padding-block-end: calc( var( --space-3 ) - 1px );
 }
 
 .empty {

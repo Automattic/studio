@@ -10,6 +10,7 @@ import {
 	PROCESS_MANAGER_CONTROL_SOCKET_PATH,
 	PROCESS_MANAGER_EVENTS_SOCKET_PATH,
 } from 'cli/lib/paths';
+import { prunePmLogs } from 'cli/lib/prune-pm-logs';
 import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { SocketServer } from 'cli/lib/socket';
 import {
@@ -25,6 +26,7 @@ import { ManagerMessage } from 'cli/lib/types/wordpress-server-ipc';
 
 const SOCKET_TIMEOUT_MS = 2_500;
 const STOP_TIMEOUT_MS = 2_500;
+const LOG_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 // In-memory tail of stderr kept per child so we can include the current invocation's error
 // output in the `exit` event. Bounded to avoid unbounded memory growth on chatty processes.
@@ -108,6 +110,10 @@ export class ProcessManagerDaemon {
 
 	async start(): Promise< void > {
 		fs.mkdirSync( PROCESS_MANAGER_LOGS_DIR, { recursive: true } );
+		const pruneLogs = () => void prunePmLogs().catch( () => undefined );
+		pruneLogs();
+		setInterval( pruneLogs, LOG_PRUNE_INTERVAL_MS ).unref();
+
 		this.controlServer.on( 'message', ( { message, socket } ) => {
 			void this.handleDecodedRequest( socket, message );
 		} );

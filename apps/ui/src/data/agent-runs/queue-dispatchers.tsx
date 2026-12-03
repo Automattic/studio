@@ -29,7 +29,7 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 		stateStore.subscribe,
 		() => stateStore.getState()[ sessionId ] ?? initialAgentRunState
 	);
-	const { data: session } = useSession( sessionId );
+	const { data: session, isFetching: isTranscriptFetching } = useSession( sessionId );
 	const { data: aiSettings, isPending: isAiSettingsPending } = useAiSettings();
 	const isOutOfCredits = useIsOutOfAiCredits();
 	// Holding rather than clearing: a balance spent mid-run leaves the queued
@@ -37,6 +37,8 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 	// quota, instead of being silently dropped or sent to a certain rejection.
 	const held =
 		! session ||
+		// Starting a follow-up would cancel the previous turn's transcript refresh.
+		isTranscriptFetching ||
 		isAiSettingsPending ||
 		( isOutOfCredits && getEffectiveSessionProvider( session.entries, aiSettings ) === 'wpcom' );
 	const pendingIds = state.queuedPrompts

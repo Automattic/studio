@@ -7,6 +7,7 @@
  */
 
 import {
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -32,7 +33,13 @@ import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
 import { SITES_PROVIDER_IDS } from '@studio/providers';
 import { z } from 'zod';
-import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/eval-outcome';
+import { evalAnswersSchema, type EvalAnswers } from 'cli/ai/eval-answers';
+import {
+	captureTurnOutcome,
+	fingerprintSites,
+	sitesChanged,
+	type TurnOutcome,
+} from 'cli/ai/eval-outcome';
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
@@ -108,11 +115,10 @@ interface EvalRunnerInput extends HarnessInput {
 	// Objects rather than strings: promptfoo expands an array of strings into
 	// one test case per element.
 	followUps?: Array< { prompt: string } >;
-	// Scripted replies for the questions the agent asks the user, in order:
-	// each question takes the next label. With answers set, the turn runs with
-	// Studio chat's ask-the-user handler, so AskUserQuestion and tools that
-	// confirm with the user work; once they run out, the user cancels.
-	answers?: Array< { label: string } >;
+	// The scripted user's replies (eval-answers.ts). With answers set, the turn
+	// runs with Studio chat's ask-the-user handler, so AskUserQuestion and
+	// tools that confirm with the user work.
+	answers?: EvalAnswers;
 	timeoutMs?: number;
 	model?: string;
 	seed?: EvalSeed;
@@ -181,6 +187,11 @@ async function isolateStudioConfig() {
 		path.join( dir, 'config.json' ),
 		JSON.stringify( { version: CONFIG_VERSION, providers, install } )
 	);
+	// As a returning user's Studio has them, the tools its MCP servers listed;
+	// copied, so a turn that lists them again leaves the user's own file alone.
+	if ( existsSync( path.join( userDir, 'mcp-tools.json' ) ) ) {
+		copyFileSync( path.join( userDir, 'mcp-tools.json' ), path.join( dir, 'mcp-tools.json' ) );
+	}
 	process.env.DEV_CONFIG_DIR = dir;
 }
 
@@ -342,7 +353,13 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 		inspect,
 		activeSitePath,
 		activeSite: remoteActiveSite
-			? { ...remoteActiveSite, path: '', running: false, remote: true }
+			? {
+					name: remoteActiveSite.name,
+					url: remoteActiveSite.url,
+					path: '',
+					running: false,
+					remote: { host: 'wpcom', id: remoteActiveSite.wpcomSiteId },
+			  }
 			: seededSite,
 	};
 }
@@ -376,9 +393,7 @@ function readInput(): EvalRunnerInput {
 		? z.array( z.object( { prompt: z.string() } ) ).parse( vars.followUps )
 		: undefined;
 
-	const answers = vars.answers
-		? z.array( z.object( { label: z.string() } ) ).parse( vars.answers )
-		: undefined;
+	const answers = vars.answers ? evalAnswersSchema.parse( vars.answers ) : undefined;
 
 	return {
 		ui: vars.ui === true,
@@ -391,6 +406,31 @@ function readInput(): EvalRunnerInput {
 		harness: typeof vars.harness === 'string' ? vars.harness : process.env.STUDIO_EVAL_HARNESS,
 		seed,
 	};
+}
+
+// The outcome's artifacts (each site's home page screenshot and HTML) go
+// under STUDIO_EVAL_ARTIFACT_DIR, else the system's temp directory.
+function artifactRoot(): string {
+	const dir = process.env.STUDIO_EVAL_ARTIFACT_DIR?.trim() || os.tmpdir();
+	mkdirSync( dir, { recursive: true } );
+	return dir;
+}
+
+// The sites once they are at rest: a site that starts warms its other PHP
+// workers in the background (warmRemainingWorkers() in php-server-child.ts),
+// and each warm-up request loads WordPress, which can write to the site, so a
+// fingerprint taken while that runs would count the warm-up as the turn's change.
+// At rest is unchanged for three seconds, past a warm-up request's last write.
+async function settledSites() {
+	let before = await fingerprintSites();
+	let quiet = 0;
+	for ( let wait = 0; wait < 30 && quiet < 3; wait++ ) {
+		await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+		const now = await fingerprintSites();
+		quiet = sitesChanged( before, now ) ? 0 : quiet + 1;
+		before = now;
+	}
+	return before;
 }
 
 async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
@@ -408,7 +448,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 	try {
 		await createBystanderSites( sitesRoot );
 		if ( input.seed ) seeded = await seedFixtures( input.seed, sitesRoot );
-		const sitesBeforeTurn = await fingerprintSites();
+		const sitesBeforeTurn = await settledSites();
 		try {
 			transcript = await harness.runConversation(
 				{ ...input, prompt: input.prompt.trim() },
@@ -416,6 +456,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 					startedAt,
 					activeSite: seeded?.activeSite,
 					cwd: seeded?.activeSitePath ?? sitesRoot,
+					sitesBeforeTurn,
 					seededRemoteSites: Boolean(
 						input.seed?.connectedWpcomSites?.length ||
 							input.seed?.remoteSites?.length ||
@@ -427,7 +468,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 			outcome = await captureTurnOutcome(
 				sitesBeforeTurn,
 				seeded?.activeSitePath,
-				mkdtempSync( path.join( os.tmpdir(), 'studio-eval-outcome-' ) )
+				mkdtempSync( path.join( artifactRoot(), 'studio-eval-outcome-' ) )
 			).catch( ( caught ) => ( {
 				error: caught instanceof Error ? caught.message : String( caught ),
 			} ) );

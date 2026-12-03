@@ -185,7 +185,6 @@ import {
 	listAccountSites,
 	listRemoteBackupFiles,
 } from '@studio/common/sites/remote-sites';
-import { designFixesSchema, fixSiteDesign, readSiteDesign } from '@studio/common/sites/site-design';
 import {
 	ensureSiteEmailDirectory,
 	listSiteEmails,
@@ -1217,48 +1216,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	const activeThemeSlug = ( sitePath: string ) => () =>
-		new Promise< string | undefined >( ( resolve ) => {
-			const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'option', 'get', 'stylesheet' ], {
-				output: 'capture',
-			} );
-			emitter.on( 'success', ( { result } ) =>
-				resolve( result?.stdout.trim().split( '\n' ).pop()?.trim() )
-			);
-			emitter.on( 'failure', () => resolve( undefined ) );
-			emitter.on( 'error', () => resolve( undefined ) );
-		} );
-
 	api.get(
-		'/sites/:id/design',
+		'/sites/:id/global-styles',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const sitePath = await readSitePath( req.params.id );
 			if ( ! sitePath ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json(
-				await readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-					readGlobalStyles( execute, sitePath )
-				)
-			);
-		} )
-	);
-
-	api.post(
-		'/sites/:id/design/fixes',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
-				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
-				return;
-			}
-			const fixes = designFixesSchema.safeParse( req.body?.fixes );
-			if ( ! fixes.success ) {
-				res.status( 400 ).json( { error: 'Invalid design fixes' } );
-				return;
-			}
-			res.json( await fixSiteDesign( sitePath, activeThemeSlug( sitePath ), fixes.data ) );
+			res.json( await readGlobalStyles( execute, sitePath ) );
 		} )
 	);
 

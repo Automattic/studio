@@ -5,6 +5,7 @@ import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 // `custom` markers — site selections, progress, agent questions — which
 // don't appear in pi's flat `buildSessionContext()` output).
 
+import { remoteSiteFromStored } from '@studio/agent/node';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import { __, sprintf } from '@wordpress/i18n';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
@@ -42,9 +43,8 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 							path: data.sitePath,
 							// Placeholder — turn dispatch resolves the live state before each prompt.
 							running: false,
-							remote: data.remote === true,
+							remote: remoteSiteFromStored( data ),
 							url: data.url,
-							wpcomSiteId: data.wpcomSiteId,
 						},
 						{ announce: true, emitEvent: false }
 					);

@@ -1,7 +1,6 @@
 import { readUserSkillInstructions, type UserSkill } from '@studio/common/lib/user-skills';
 import { Type } from 'typebox';
-import { renderDesignCatalogIndex } from '@studio/agent/node/design-catalog';
-import { findSkill, loadSkills } from '@studio/agent/node/skills';
+import { findSkill, loadSkills, type Skill } from '@studio/agent/node/skills';
 import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool';
 import type { ToolResultSkill } from '@studio/agent/protocol/tools';
 
@@ -10,7 +9,7 @@ export function renderSkill( name: string ): string {
 	if ( ! skill ) {
 		throw new Error( `Unknown skill: ${ name }` );
 	}
-	return renderDesignCatalogIndex( skill.body );
+	return skill.body;
 }
 
 // A skill as the agent's app serves it itself, where it arrives without the rules
@@ -31,41 +30,60 @@ export async function renderUserSkill( skill: UserSkill ): Promise< string > {
 export const selectUserSkills = ( userSkills: UserSkill[] ): UserSkill[] =>
 	userSkills.filter( ( skill ) => skill.description && ! findSkill( skill.name ) );
 
-const renderIndex = ( skills: { name: string; description: string }[] ) =>
-	skills.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` ).join( '\n' );
+interface SkillToolOptions {
+	// Skills that need tools the host lacks.
+	excluded?: string[];
+	// The user's own skills, for the active site and for all sites.
+	userSkills?: UserSkill[];
+	// Receives each loaded Studio skill, so the runtime can make its tools available.
+	onLoad?: ( skill: Skill ) => void;
+}
 
 // Returns `null` when no skills are discovered so the caller skips
-// registering the tool entirely. `excluded` skills need tools the host lacks.
-// `userSkills` are the user's own, for the active site and for all sites.
-export function createSkillTool(
-	excluded: string[] = [],
-	userSkills: UserSkill[] = []
-): StudioToolDefinition | null {
+// registering the tool entirely.
+export function createSkillTool( {
+	excluded = [],
+	userSkills = [],
+	onLoad,
+}: SkillToolOptions = {} ): StudioToolDefinition | null {
 	const skills = loadSkills().filter( ( skill ) => ! excluded.includes( skill.name ) );
 	if ( skills.length === 0 ) return null;
 
 	const ownSkills = selectUserSkills( userSkills );
+	const skillIndex = skills
+		.map(
+			( s ) =>
+				`- ${ s.name }: ${ s.description }${
+					s.tools.length > 0 ? ` (brings ${ s.tools.join( ', ' ) })` : ''
+				}`
+		)
+		.join( '\n' );
 	const ownIndex = ownSkills.length
-		? `The user's own skills:\n${ renderIndex(
-				ownSkills
-		  ) }\n\nLoad one of the user's own skills when the request matches its description, or when the user's message starts with \`/\` and its name.\n\n`
+		? `\n\nThe user's own skills, to load when the request matches one's description or the user's message starts with \`/\` and its name:\n${ ownSkills
+				.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` )
+				.join( '\n' ) }`
 		: '';
 	const names = [ ...skills, ...ownSkills ].map( ( skill ) => skill.name );
 
 	return defineTool(
 		'Skill',
-		`Load the full runbook for a workflow skill. Each skill bundles step-by-step instructions you must follow at a specific point during a build; this tool returns that runbook as a tool result so you can read and apply it.\n\nAvailable skills:\n${ renderIndex(
-			skills
-		) }\n\n${ ownIndex }Call this BEFORE you start the workflow the skill covers — not after. Once loaded, treat the returned instructions as part of your system prompt for the duration of that workflow.`,
+		`Loads a skill: the runbook for one of Studio's workflows, and the tools it brings, which are available from then on.\n\nSkills:\n${ skillIndex }${ ownIndex }`,
 		{
 			name: Type.Enum( names, { description: 'The name of the skill to load.' } ),
 		},
 		async ( args ) => {
 			const ownSkill = ownSkills.find( ( skill ) => skill.name === args.name );
-			const text = ownSkill ? await renderUserSkill( ownSkill ) : renderSkill( args.name );
+			const studioSkill = ownSkill ? undefined : findSkill( args.name );
+			let text = ownSkill ? await renderUserSkill( ownSkill ) : renderSkill( args.name );
+			if ( studioSkill ) {
+				onLoad?.( studioSkill );
+				if ( studioSkill.tools.length > 0 ) {
+					text += `\n\nNow available: ${ studioSkill.tools.join( ', ' ) }.`;
+				}
+			}
 			const skill: ToolResultSkill = {
 				name: args.name,
-				description: ( ownSkill ?? findSkill( args.name ) )?.description ?? '',
+				description: ( ownSkill ?? studioSkill )?.description ?? '',
 			};
 			return { content: [ { type: 'text' as const, text } ], details: { skill } };
 		},

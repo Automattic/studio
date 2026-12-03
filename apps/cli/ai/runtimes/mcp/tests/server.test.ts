@@ -12,13 +12,19 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
-import { DESIGN_PICKER_URI } from 'cli/ai/runtimes/mcp/design-picker';
+import { libraryPage } from 'cli/ai/runtimes/mcp/library';
 import * as tracks from 'cli/lib/tracks';
 
 vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
+
+// The MCP App pages a client that renders them gets: the WordPress library, once built.
+const appUris = () => {
+	const library = libraryPage();
+	return library ? [ library.uri ] : [];
+};
 
 interface Listing {
 	tools: { name: string; description: string; _meta?: unknown }[];
@@ -110,30 +116,20 @@ describe.each( [ 'old', 'new' ] as const )(
 			const plain = await connect( revision, 'some-agent' );
 			const plainTools = await plain.tools();
 			expect( plainTools[ 0 ].name ).toBe( 'studio_instructions' );
-			expect( plainTools.map( ( tool ) => tool.name ) ).toContain( 'wpcom_request' );
-			expect(
-				plainTools.find( ( tool ) => tool.name === 'present_design_options' )?._meta
-			).toBeUndefined();
 			expect( await plain.resources() ).toEqual( [] );
 			expect( process.env.STUDIO_MCP_CLIENT ).toBe( 'some-agent' );
 			expect( sessionStart ).toHaveBeenCalledTimes( 1 );
 			await plain.close();
 
-			// Codex renders MCP Apps without declaring them, and gets no wpcom_request.
+			// Codex renders MCP Apps without declaring them.
 			const codex = await connect( revision, 'codex-mcp-client' );
-			const codexTools = await codex.tools();
-			expect( codexTools.map( ( tool ) => tool.name ) ).not.toContain( 'wpcom_request' );
-			expect(
-				codexTools.find( ( tool ) => tool.name === 'present_design_options' )?._meta
-			).toEqual( {
-				ui: { resourceUri: DESIGN_PICKER_URI },
-			} );
-			expect( await codex.resources() ).toContain( DESIGN_PICKER_URI );
+			await codex.tools();
+			expect( await codex.resources() ).toEqual( appUris() );
 			await codex.close();
 
 			const apps = await connect( revision, 'some-agent', APPS );
 			await apps.tools();
-			expect( await apps.resources() ).toContain( DESIGN_PICKER_URI );
+			expect( await apps.resources() ).toEqual( appUris() );
 			await apps.close();
 		} );
 
@@ -162,10 +158,8 @@ describe.each( [ 'old', 'new' ] as const )(
 
 it( 'serves what fits a client on 2026-07-28 that does not name itself', async () => {
 	const client = await connect( 'new', undefined, APPS );
-	expect(
-		( await client.tools() ).find( ( tool ) => tool.name === 'present_design_options' )?._meta
-	).toEqual( { ui: { resourceUri: DESIGN_PICKER_URI } } );
-	expect( await client.resources() ).toContain( DESIGN_PICKER_URI );
+	await client.tools();
+	expect( await client.resources() ).toEqual( appUris() );
 	expect( sessionStart ).toHaveBeenCalledTimes( 1 );
 	await client.close();
 } );

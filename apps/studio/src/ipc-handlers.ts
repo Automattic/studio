@@ -130,19 +130,13 @@ import {
 	updateSiteMetadata,
 } from '@studio/common/sites/metadata';
 import {
-	designFixesSchema,
-	fixSiteDesign,
-	readSiteDesign,
-	type SiteDesign,
-} from '@studio/common/sites/site-design';
-import {
 	ensureSiteEmailDirectory,
 	listSiteEmails,
 	readSiteEmail,
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
-import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
+import { readGlobalStyles, type GlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
 import {
@@ -1146,30 +1140,12 @@ export async function getWpVersion( _event: IpcMainInvokeEvent, id: string ) {
 	return sitePath ? getWordPressVersion( sitePath ) : '-';
 }
 
-const activeThemeSlug = ( sitePath: string ) => async () =>
-	( await readThemeDetails( executeCliCommand, sitePath ).catch( () => undefined ) )?.slug;
-
-export async function getSiteDesign(
+export async function getGlobalStyles(
 	_event: IpcMainInvokeEvent,
 	id: string
-): Promise< SiteDesign | null > {
+): Promise< GlobalStyles > {
 	const sitePath = await readSitePath( id );
-	return sitePath
-		? readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-				readGlobalStyles( executeCliCommand, sitePath )
-		  )
-		: null;
-}
-
-export async function fixSiteDesignDrift(
-	_event: IpcMainInvokeEvent,
-	id: string,
-	fixes: unknown
-): Promise< SiteDesign | null > {
-	const sitePath = await readSitePath( id );
-	return sitePath
-		? fixSiteDesign( sitePath, activeThemeSlug( sitePath ), designFixesSchema.parse( fixes ) )
-		: null;
+	return sitePath ? readGlobalStyles( executeCliCommand, sitePath ) : null;
 }
 
 export async function getSiteEmails(

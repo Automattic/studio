@@ -179,7 +179,9 @@ describe( 'a connection whose context window is exact', () => {
 				: overflow()
 		);
 		const session = SessionManager.inMemory( sitesRoot );
-		session.appendMessage( { role: 'user', content: 'Hi.', timestamp: 0 } );
+		// Earlier turns larger than the compaction keeps, so it has one to summarize.
+		session.appendMessage( { role: 'user', content: 'x'.repeat( 28_000 ), timestamp: 0 } );
+		session.appendMessage( { role: 'user', content: 'x'.repeat( 28_000 ), timestamp: 1 } );
 
 		const end = await runTurn( session );
 
@@ -204,7 +206,9 @@ describe( 'a connection whose context window is exact', () => {
 				: overflow()
 		);
 		const session = SessionManager.inMemory( sitesRoot );
-		session.appendMessage( { role: 'user', content: 'Hi.', timestamp: 0 } );
+		// Earlier turns larger than the compaction keeps, so it has one to summarize.
+		session.appendMessage( { role: 'user', content: 'x'.repeat( 28_000 ), timestamp: 0 } );
+		session.appendMessage( { role: 'user', content: 'x'.repeat( 28_000 ), timestamp: 1 } );
 
 		const end = await runTurn( session, { interruptWhen: summarizing } );
 

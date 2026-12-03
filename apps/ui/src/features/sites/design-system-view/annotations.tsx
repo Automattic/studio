@@ -56,7 +56,7 @@ export function DesignAnnotationFrame( {
 	const sync = useEffectEvent( () => {
 		if ( ! frame || ! win || ! doc ) return;
 		const notes = annotations.notes
-			.filter( ( note ) => note.path === 'DESIGN.md' || note.path === DESIGN_SYSTEM_PREVIEW_PATH )
+			.filter( ( note ) => note.path === DESIGN_SYSTEM_PREVIEW_PATH )
 			.map( ( note ) => ( {
 				...note,
 				url: doc.URL,

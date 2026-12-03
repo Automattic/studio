@@ -146,6 +146,7 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 			interrupt: vi.fn(),
 			hasTool: () => true,
 			steer,
+			systemPrompt: () => undefined,
 		} );
 		const prompt = 'Check this image';
 		const command = runCommand( { adapter, initialMessage: prompt } );
@@ -388,7 +389,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( findSiteByFolder ).not.toHaveBeenCalled();
 		expect( isSiteRunning ).not.toHaveBeenCalled();
 		expect( dispatched().prompt ).toBe( 'hello' );
-		expect( dispatched().activeSite ).toMatchObject( { remote: true, wpcomSiteId: 123 } );
+		expect( dispatched().activeSite ).toMatchObject( { remote: { host: 'wpcom', id: 123 } } );
 	} );
 } );
 

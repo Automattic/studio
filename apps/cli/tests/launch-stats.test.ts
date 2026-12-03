@@ -18,6 +18,7 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 	const fixture = await mkdtemp( path.join( dist, 'launch-stats-test-' ) );
 	const requests: unknown[] = [];
 	const responses: ServerResponse[] = [];
+	let closedResponses = 0;
 	const groups = [
 		'studio-cli-lch-tot-app',
 		'studio-cli-lch-1st-app',
@@ -34,6 +35,7 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 		}
 		requests.push( JSON.parse( Buffer.concat( chunks ).toString() ) );
 		responses.push( response );
+		response.once( 'close', () => closedResponses++ );
 		if ( requests.length === groups.length ) {
 			receivedAll();
 		}
@@ -62,7 +64,8 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 				if ( url !== 'https://public-api.wordpress.com/wpcom/v2/studio-app/bump-stat' ) {
 					throw new Error( 'Unexpected fetch: ' + url );
 				}
-				return fetch( 'http://127.0.0.1:${ address.port }', options );
+				// Drop the 5s abort so a CLI that waits for a response can never exit.
+				return fetch( 'http://127.0.0.1:${ address.port }', { ...options, signal: undefined } );
 			};`
 		);
 		const home = path.join( fixture, 'home' );
@@ -71,7 +74,7 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 			process.execPath,
 			[ path.join( fixture, 'cli/main.mjs' ), 'list', '--format=json' ],
 			{
-				timeout: 10_000,
+				timeout: 60_000,
 				env: {
 					...process.env,
 					NODE_OPTIONS: `--import=${ pathToFileURL( hook ).href }`,
@@ -89,32 +92,10 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 				},
 			}
 		);
-		// Bound the wait from the first request, not from CLI startup. If the CLI waits
-		// for fetch, it cannot exit before this deadline (the request timeout is 5s).
-		const firstRequest = once( server, 'request' );
-		const finished = Promise.all( [ cli, allReceived ] );
-		let exitDeadline: ReturnType< typeof setTimeout > | undefined;
-		let requestDeadline: ReturnType< typeof setTimeout > | undefined;
 		try {
-			const [ result ] = await Promise.race( [
-				finished,
-				firstRequest.then(
-					() =>
-						new Promise< never >( ( _, reject ) => {
-							exitDeadline = setTimeout(
-								() => reject( new Error( 'CLI did not exit with responses pending' ) ),
-								2_500
-							);
-						} )
-				),
-				new Promise< never >( ( _, reject ) => {
-					// An exited CLI with no requests should fail, not leave a pending server.
-					requestDeadline = setTimeout(
-						() => reject( new Error( 'Missing launch stats' ) ),
-						12_000
-					);
-				} ),
-			] );
+			// Responses are held open until the end of the test, so the CLI can only
+			// exit here if it does not wait for them.
+			const [ result ] = await Promise.all( [ cli, allReceived ] );
 			expect( result.stdout.trim().split( '\n' ).at( -1 ) ).toBe( '[]' );
 			expect( requests ).toEqual(
 				expect.arrayContaining(
@@ -125,10 +106,8 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 				)
 			);
 			expect( requests ).toHaveLength( groups.length );
-			expect( responses.every( ( response ) => ! response.destroyed ) ).toBe( true );
+			expect( closedResponses ).toBe( 0 );
 		} finally {
-			clearTimeout( exitDeadline );
-			clearTimeout( requestDeadline );
 			for ( const response of responses ) {
 				response.writeHead( 204 ).end();
 			}

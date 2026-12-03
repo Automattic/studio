@@ -245,8 +245,9 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 		const child = fork( cliBinary, [ ...args, '--avoid-telemetry' ], {
 			stdio,
 			execPath: nodeBinary,
-			// Don't inherit the host's own Node/V8 flags.
-			execArgv: [],
+			// Don't inherit the host's own Node/V8 flags. Deprecation warnings from dependencies would
+			// show in the captured stderr of every failed command and read as its cause.
+			execArgv: [ '--no-deprecation' ],
 			env: { ...process.env, ...config.env, ...options.env },
 		} );
 		liveChildren.add( child );

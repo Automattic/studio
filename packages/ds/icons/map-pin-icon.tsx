@@ -1,7 +1,7 @@
-import { StrokeIcon } from '@studio/ds/icons';
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
-export function DestinationIcon( props: ComponentProps< 'svg' > ) {
+export function MapPinIcon( props: ComponentProps< 'svg' > ) {
 	return (
 		<StrokeIcon { ...props }>
 			<path

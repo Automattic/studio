@@ -226,6 +226,7 @@ export function useSettleSync() {
 					toast.error( sprintf( __( 'Couldn’t publish preview: %s' ), siteName() ), {
 						id: noticeId,
 						description: settled.message,
+						action: openStudioLogsAction( connector ),
 					} );
 				} else if ( settled.kind === 'cancelled' ) {
 					toast.info( __( 'Preview creation cancelled' ), {

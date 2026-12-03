@@ -26,6 +26,8 @@
 }
 
 .shell {
+	--action-inset: var( --space-composer-toolbar-inset );
+
 	display: grid;
 	grid-template-columns: minmax( 0, 1fr ) auto;
 	align-items: center;
@@ -38,7 +40,7 @@
 }
 
 .shell[data-chat] {
-	--composer-toolbar-inset: var( --space-2 );
+	--action-inset: var( --space-2 );
 	border-width: 0;
 }
 
@@ -114,21 +116,21 @@
 	display: flex;
 	align-self: end;
 	align-items: center;
-	padding-block: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
+	padding-block: var( --action-inset );
 }
 
 .leftActions {
 	justify-self: start;
 	min-width: 0;
 	max-width: 100%;
-	padding-inline-start: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
+	padding-inline-start: var( --action-inset );
 	overflow-x: auto;
 	scrollbar-width: none;
 }
 
 .rightActions {
 	gap: var( --space-1 );
-	padding-inline-end: var( --composer-toolbar-inset );
+	padding-inline-end: var( --action-inset );
 }
 
 .dialogDescription {

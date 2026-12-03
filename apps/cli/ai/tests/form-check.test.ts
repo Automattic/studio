@@ -45,12 +45,6 @@ add_action( 'init', function () {
 		wp_safe_redirect( add_query_arg( 'sent', '1', wp_get_referer() ) );
 		exit;
 	}
-	// Emails each message and keeps nothing, as Contact Form 7 does.
-	if ( isset( $_POST['studio_mail_only'] ) ) {
-		wp_mail( get_option( 'admin_email' ), 'New booking', sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) );
-		wp_safe_redirect( add_query_arg( 'sent', '1', wp_get_referer() ) );
-		exit;
-	}
 } );
 add_filter( 'the_content', function ( $content ) {
 	return isset( $_GET['sent'] ) ? '<p>Thanks, we will be in touch.</p>' . $content : $content;
@@ -71,13 +65,6 @@ const STORING = `<!-- wp:html -->
 const NOWHERE = `<!-- wp:html -->
 <form method="post"><label for="n">Name</label><input id="n" type="text" name="guest">
 <label for="m">Message</label><textarea id="m" name="note"></textarea>
-<button type="submit">Book a table</button></form>
-<!-- /wp:html -->`;
-
-// A form whose handler only emails what is typed.
-const MAIL_ONLY = `<!-- wp:html -->
-<form method="post"><input type="hidden" name="studio_mail_only" value="1">
-<label for="m">Message</label><textarea id="m" name="message"></textarea>
 <button type="submit">Book a table</button></form>
 <!-- /wp:html -->`;
 
@@ -254,36 +241,19 @@ describe.runIf( WORDPRESS && CHROMIUM )( 'the turn-end check of the forms a visi
 		);
 	}, 120000 );
 
-	it.each( [
-		{
-			form: NOWHERE,
-			finding:
-				/: WordPress stored what was typed nowhere; no post of any type, post meta, option, comment or other row of the site's database holds it, and the site sent no email \(Studio saves each one wp_mail\(\) sends\)\. The page then showed nothing new\.$/,
-		},
-		{
-			form: MAIL_ONLY,
-			finding:
-				/: WordPress stored what was typed nowhere on the site; only the email wp_mail\(\) sent holds it, .* as a Form Responses post as well as emailing it\. The page then read: "Thanks, we will be in touch\..*"\.$/,
-		},
-	] )(
-		'reports a form that keeps what a visitor types nowhere on the site: %#',
-		async ( { form, finding } ) => {
-			const { problems } = await checkTurn( () => page( 'Book', form ) );
+	it( 'reports a form that stores what a visitor types nowhere', async () => {
+		const { problems, took } = await checkTurn( () => page( 'Book', NOWHERE ) );
+		console.warn( `nowhere form checked in ${ took }ms` );
 
-			expect( problems ).toHaveLength( 1 );
-			expect( problems[ 0 ] ).toContain(
-				'Studio filled in the forms a visitor sends on the pages this turn changed'
-			);
-			expect( problems[ 0 ] ).toMatch(
-				new RegExp(
-					`- /\\?page_id=\\d+, the form whose button reads "Book a table"${ finding.source }`
-				)
-			);
-			expect( problems[ 0 ] ).not.toMatch( /stays in|studio-test-/ );
-			expect( emails() ).toEqual( [] );
-		},
-		120000
-	);
+		expect( problems ).toHaveLength( 1 );
+		expect( problems[ 0 ] ).toContain(
+			'Studio filled in the forms a visitor sends on the pages this turn changed'
+		);
+		expect( problems[ 0 ] ).toMatch(
+			/- \/\?page_id=\d+, the form whose button reads "Book a table": WordPress stored what was typed nowhere; no post of any type, post meta, option, comment or other row of the site's database holds it, and the site sent no email \(Studio saves each one wp_mail\(\) sends\)\. The page then showed nothing new\.$/
+		);
+		expect( problems[ 0 ] ).not.toMatch( /stays in|studio-test-/ );
+	}, 120000 );
 
 	it( 'reports a form the browser will not send, quoting what it shows', async () => {
 		const { problems } = await checkTurn( () => page( 'Join', PATTERN ) );

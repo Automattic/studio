@@ -20,6 +20,7 @@ import {
 	bodyFontSize,
 	type TextFit,
 } from './page-layout';
+import { queryElements } from './page-query';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { Page } from 'playwright';
 
@@ -214,9 +215,51 @@ export async function captureScreenshotBuffer(
 	}
 }
 
+/**
+ * Loads a page at one viewport, as a visitor or, with `signIn`, as the site's
+ * administrator, scrolled down `scrollTo` pixels, and describes the elements
+ * the selectors match (queryElements).
+ */
+export async function queryPage(
+	url: string,
+	viewport: { width: number; height: number },
+	selectors: string[],
+	options: {
+		signIn?: boolean;
+		scrollTo?: number;
+		html?: boolean;
+		allowUrl?: ( url: string ) => boolean;
+		siteCertificate?: boolean;
+	}
+): Promise< { url: string; status: number; lines: string[] } > {
+	const page = await loadPage( { url, signIn: options.signIn }, viewport, {
+		fullPage: false,
+		allowUrl: options.allowUrl,
+		siteCertificate: options.siteCertificate,
+	} );
+	try {
+		if ( options.scrollTo ) {
+			await page.evaluate( async ( top ) => {
+				// At once, as a theme's `scroll-behavior: smooth` would only start it.
+				window.scrollTo( { top, behavior: 'instant' } );
+				await new Promise( ( resolve ) =>
+					requestAnimationFrame( () => requestAnimationFrame( resolve ) )
+				);
+			}, options.scrollTo );
+		}
+		return {
+			url: page.url(),
+			status: pageStatus( page ),
+			lines: await queryElements( page, selectors, { html: options.html } ),
+		};
+	} finally {
+		await page.close();
+	}
+}
+
 // Loads a page as a visitor's browser does, without the admin bar and scrollbars.
 async function loadPage(
-	target: { url: string } | { html: string },
+	target: { url: string; signIn?: boolean } | { html: string },
 	viewport: { width: number; height: number },
 	options: {
 		fullPage: boolean;

@@ -39,7 +39,7 @@ import type {
 type AgentToolAny = AgentTool< any >;
 
 // A shell command can put content on the site through WP-CLI.
-const BLOCK_VALIDATION_GATED_TOOLS = new Set( [ 'Bash', 'take_screenshot' ] );
+const BLOCK_VALIDATION_GATED_TOOLS = new Set( [ 'Bash', 'take_screenshot', 'query_page' ] );
 // pi's tools that change nothing on a site, so there is nothing to check after
 // them. Studio's tools declare it (readOnlyHint, as MCP tool annotations do).
 const READ_ONLY_TOOLS = new Set( [ 'Read', 'Grep', 'Glob', 'Ls' ] );

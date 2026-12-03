@@ -93,6 +93,8 @@ describe( 'getSettingsAccessRefusal', () => {
 			'cd site && find / -name block.json 2>/dev/null | head -3',
 			'grep -rl "field-name" ~ | head',
 			'rg block.json "$HOME"',
+			'node -e "require(\'/Applications/Studio.app/Contents/Resources/cli/node_modules/playwright\')"',
+			'mkdir -p /tmp/pw && cd /tmp/pw && npm i playwright-core',
 		] ) {
 			expect( getSettingsAccessRefusal( 'Bash', { command }, resolvePath ) ).toContain( 'Not run' );
 		}

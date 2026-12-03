@@ -415,9 +415,11 @@ it.each( [
 		} as HostSite );
 		try {
 			const index = path.join( process.env.DEV_CONFIG_DIR!, 'workspace/site-id/pages.tsv' );
-			expect( await site.facts() ).toContain(
-				`Pages: 5; each one's ID, status, slug, address on the site and title are in ${ index }, one per line.`
+			const facts = await site.facts();
+			expect( facts ).toContain(
+				`Pages: 5, by ID, status, slug, address on the site and title (also in ${ index }):`
 			);
+			expect( facts ).toContain( `  10 publish about ${ addresses[ 1 ] } About us` );
 			expect( readFileSync( index, 'utf8' ) ).toBe(
 				[
 					'ID\tstatus\tslug\taddress\ttitle',

@@ -96,6 +96,10 @@ function searchedTop( command: string ): string | undefined {
 	return undefined;
 }
 
+// A browser the command drives itself, by installing Playwright or Puppeteer or
+// loading the copy inside the Studio app.
+const BROWSER_SCRIPT = /\b(?:playwright|puppeteer)\b/i;
+
 /**
  * Keeps the agent's file tools out of Studio's settings folder, where the
  * WordPress.com token and provider API keys are stored. The Bash check only
@@ -114,8 +118,11 @@ export function getSettingsAccessRefusal(
 			}
 		}
 		const searched = searchedTop( command );
-		return searched
-			? `Not run: searching ${ searched } goes through the whole disk, Studio's settings folder with the user's sign-ins included, and can take minutes. Search a site's folder instead: its plugins are in wp-content/plugins, WordPress itself in wp-includes and wp-admin.`
+		if ( searched ) {
+			return `Not run: searching ${ searched } goes through the whole disk, Studio's settings folder with the user's sign-ins included, and can take minutes. Search a site's folder instead: its plugins are in wp-content/plugins, WordPress itself in wp-includes and wp-admin.`;
+		}
+		return BROWSER_SCRIPT.test( command )
+			? "Not run: Studio's browser renders pages for query_page, which reports the elements CSS selectors match (text, box, computed styles, contrast), signed in or as a visitor, scrolled or not, and take_screenshot."
 			: undefined;
 	}
 	if ( ! [ 'Read', 'Write', 'Edit', 'Grep' ].includes( toolName ) ) {

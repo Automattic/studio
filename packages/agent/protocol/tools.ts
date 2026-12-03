@@ -336,6 +336,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		take_screenshot: __( 'Take screenshot' ),
+		query_page: __( 'Query page' ),
 		generate_images: __( 'Generate images' ),
 		open_annotation_browser: __( 'Open annotation browser' ),
 		need_for_speed: __( 'Audit performance' ),
@@ -432,6 +433,7 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			return getAskUserDetail( input );
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
+		case 'query_page':
 		case 'take_screenshot': {
 			if ( Array.isArray( input.url ) ) {
 				return input.url.join( ', ' );

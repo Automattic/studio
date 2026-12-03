@@ -307,9 +307,14 @@ function takenPageSlugs( site: WordPressSite ): string[] {
 	return boundedLines( lines, MAX_TAKEN_SLUGS );
 }
 
+// The most pages the fact lists itself; a site with more has them in the index.
+const MAX_LISTED_PAGES = 12;
+
 /**
- * Site fact: how many pages the site has, with the index Studio keeps of them
- * in its workspace, one line each, so the fact reads the same at any number.
+ * Site fact: the site's pages, each one's ID, status, slug, address and title,
+ * with the index Studio keeps of them in its workspace, which alone lists them
+ * past {@link MAX_LISTED_PAGES}. Listed, they are what an agent otherwise
+ * looks up with `wp post list` after each page it publishes.
  */
 export async function pagesFact(
 	site: WordPressSite,
@@ -327,10 +332,16 @@ export async function pagesFact(
 	if ( ( await readCopy( index ) ) !== `${ content }\n` ) {
 		await writeFile( index, `${ content }\n`, 'utf8' );
 	}
-	return [
-		`Pages: ${ pages.length }; each one's ID, status, slug, address on the site and title are in ${ index }, one per line.`,
-		...takenPageSlugs( site ),
-	];
+	const listed =
+		pages.length <= MAX_LISTED_PAGES
+			? [
+					`Pages: ${ pages.length }, by ID, status, slug, address on the site and title (also in ${ index }):`,
+					...pages.map( ( row ) => `  ${ row.join( ' ' ) }` ),
+			  ]
+			: [
+					`Pages: ${ pages.length }; each one's ID, status, slug, address on the site and title are in ${ index }, one per line.`,
+			  ];
+	return [ ...listed, ...takenPageSlugs( site ) ];
 }
 
 export const postCopies: SiteChangeSource = {

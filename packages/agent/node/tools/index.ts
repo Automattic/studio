@@ -17,6 +17,7 @@ import { auditPerformanceTool } from './need-for-speed';
 import { openAnnotationBrowserTool } from './open-annotation-browser';
 import { pullSiteTool } from './pull-site';
 import { pushSiteTool } from './push-site';
+import { queryPageTool } from './query-page';
 import { auditSeoTool } from './rank-me-up';
 import { saveSkillTool } from './save-skill';
 import { scaffoldThemeTool } from './scaffold-theme';
@@ -56,6 +57,7 @@ export const studioToolDefinitions: StudioToolDefinition[] = [
 	scaffoldThemeTool,
 	convertToBlocksTool,
 	takeScreenshotTool,
+	queryPageTool,
 	generateImagesTool,
 	installTaxonomyScriptsTool,
 	auditPerformanceTool,

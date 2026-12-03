@@ -33,7 +33,8 @@ function createSession( overrides: Partial< AiSessionSummary > = {} ): AiSession
 async function runBeforeLoad(
 	sites: SiteDetails[] | Error,
 	sessions: AiSessionSummary[],
-	search: Record< string, string > = {}
+	search: Record< string, string > = {},
+	sidebarMode: 'local' | 'live' = 'local'
 ) {
 	const context = {
 		queryClient: {
@@ -45,6 +46,7 @@ async function runBeforeLoad(
 				return sites;
 			},
 			getSessions: async () => sessions,
+			getUserPreferences: async () => ( { sidebarMode } ),
 			listAccountSites: async () => [
 				{ id: 42, name: 'Live', url: 'https://live.example', syncSupport: 'syncable' },
 			],
@@ -164,11 +166,13 @@ describe( 'indexRoute.beforeLoad', () => {
 		expect( redirect.params ).toEqual( { siteId: 'site-2' } );
 	} );
 
-	it( 'returns to the remote site last visited', async () => {
+	it( 'returns to the live site last visited in live mode', async () => {
 		rememberVisit( 'wpcom:42', 'live-chat' );
 		const redirect = await runBeforeLoad(
 			[ createSite() ],
-			[ createSession( { id: 'live-chat', ownerSiteId: 'wpcom:42', ownerSitePath: undefined } ) ]
+			[ createSession( { id: 'live-chat', ownerSiteId: 'wpcom:42', ownerSitePath: undefined } ) ],
+			{},
+			'live'
 		);
 		expect( redirect ).toMatchObject( {
 			to: '/sessions/$sessionId',
@@ -176,8 +180,8 @@ describe( 'indexRoute.beforeLoad', () => {
 		} );
 	} );
 
-	it( 'opens the local sites when the remote site last visited is gone', async () => {
-		rememberVisit( 'wpcom:7', 'live-chat' );
+	it( 'opens the local sites when the last live site was visited before switching back', async () => {
+		rememberVisit( 'wpcom:42', 'live-chat' );
 		const redirect = await runBeforeLoad( [ createSite() ], [ createSession() ] );
 		expect( redirect ).toMatchObject( {
 			to: '/sessions/$sessionId',

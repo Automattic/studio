@@ -10,7 +10,7 @@ import {
 } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
@@ -38,23 +38,20 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		openSite: () => void connector.openExternalUrl( url ),
 		openDashboard: () =>
 			void connector.openExternalUrl( `${ url.replace( /\/+$/, '' ) }/wp-admin/` ),
-		copyAddress: () => void connector.copyText( url ),
+		copyLink: () => void connector.copyText( url ),
 		togglePin: () => togglePin( sitePinKey( site.id ) ),
 	};
 }
 
 export function LiveSiteMenuItems( {
 	actions,
+	sectionMenu,
 }: {
+	sectionMenu?: ReactNode;
 	actions: ReturnType< typeof useLiveSiteActions >;
 } ) {
 	return (
 		<>
-			<Menu.Item onClick={ actions.newChat }>
-				<SquarePenIcon />
-				{ __( 'New chat' ) }
-			</Menu.Item>
-			<Menu.Separator />
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open site' ) }
@@ -63,14 +60,16 @@ export function LiveSiteMenuItems( {
 				<ExternalLinkIcon />
 				{ __( 'Open dashboard' ) }
 			</Menu.Item>
-			<Menu.Item onClick={ actions.copyAddress }>
-				<LinkIcon />
-				{ __( 'Copy address' ) }
-			</Menu.Item>
 			<Menu.Separator />
 			<Menu.Item onClick={ actions.togglePin }>
 				{ actions.pinned ? <UnpinIcon /> : <PinIcon /> }
 				{ actions.pinned ? __( 'Unpin' ) : __( 'Pin' ) }
+			</Menu.Item>
+			{ sectionMenu }
+			<Menu.Separator />
+			<Menu.Item onClick={ actions.copyLink }>
+				<LinkIcon />
+				{ __( 'Copy link' ) }
 			</Menu.Item>
 		</>
 	);
@@ -100,6 +99,11 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 				<TooltipContent side="bottom">{ label }</TooltipContent>
 			</Tooltip>
 			<Menu.Popup side="bottom" align="start">
+				<Menu.Item onClick={ actions.newChat }>
+					<SquarePenIcon />
+					{ __( 'New chat' ) }
+				</Menu.Item>
+				<Menu.Separator />
 				<LiveSiteMenuItems actions={ actions } />
 			</Menu.Popup>
 		</Menu.Root>

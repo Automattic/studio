@@ -123,6 +123,9 @@ export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayN
 
 const defaultPreferences = (): UserPreferences => ( {
 	sidebarSections: [],
+	sidebarLiveSections: [],
+	sidebarLiveGroupOrder: [],
+	sidebarLiveSiteOrder: [],
 	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
@@ -397,8 +400,25 @@ export function createInMemoryConnector(
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( { sidebarSectionChange, ...partial } ) => {
+		setUserPreferences: async ( {
+			sidebarSectionChange,
+			sidebarLiveSectionChange,
+			...partial
+		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( sidebarLiveSectionChange ) {
+				const result = applySidebarSectionChange(
+					preferences.sidebarLiveSections ?? [],
+					preferences.sidebarPins ?? [],
+					sidebarLiveSectionChange
+				);
+				state.preferences = {
+					...preferences,
+					sidebarLiveSections: result.sidebarSections,
+					sidebarPins: result.sidebarPins,
+				};
+				return;
+			}
 			state.preferences = sidebarSectionChange
 				? {
 						...preferences,

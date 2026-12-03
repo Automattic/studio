@@ -45,7 +45,12 @@ import {
 	useWhatsNewAutostart,
 	useWhatsNewReplay,
 } from '@/features/onboarding';
-import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
+import {
+	SidebarLayout,
+	HeaderSidebarToggle,
+	rememberVisit,
+	useSidebarModeFollowsSite,
+} from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -135,6 +140,7 @@ function DashboardLayout() {
 		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
+	useSidebarModeFollowsSite( routeSite?.id );
 	// A live site has no folder or server to manage, so the site's menu and actions leave it out.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay

@@ -386,7 +386,7 @@ export function BulkMenu( {
 		} else if ( isShortcut( native, 'a', 'shift' ) && chatIds.length && ! archiveBlocked ) {
 			event.preventDefault();
 			void updateChats( { archived: true } );
-		} else if ( isShortcut( native, 'Backspace' ) && siteIds.length && ! deleteBlocked ) {
+		} else if ( isShortcut( native, 'Backspace' ) && selectedSites.length && ! deleteBlocked ) {
 			event.preventDefault();
 			confirmDelete();
 		}
@@ -455,7 +455,7 @@ export function BulkMenu( {
 					</Menu.Item>
 				</Menu.Group>
 			) : null }
-			{ siteIds.length > 0 ? (
+			{ selectedSites.length > 0 ? (
 				<Menu.Group>
 					<Menu.Item destructive disabled={ !! deleteBlocked } onClick={ confirmDelete }>
 						<TrashIcon />

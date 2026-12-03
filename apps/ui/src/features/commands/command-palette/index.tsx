@@ -1,3 +1,6 @@
+import { GlobeIcon } from '@studio/ds/icons';
+import { getLiveSiteDomain, useLiveSites } from '@/data/queries/use-live-sites';
+import { useOpenSite } from '@/data/use-open-site';
 import { replaceOpenDialogs } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
@@ -57,6 +60,7 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
+	if ( open === 'remote-sites' ) return <RemoteSitePalette />;
 	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
@@ -68,6 +72,32 @@ export function CommandPalette( {
 		/>
 	) : (
 		<PaletteDialog { ...palette } />
+	);
+}
+
+function RemoteSitePalette() {
+	const { data: sites } = useLiveSites();
+	const openSite = useOpenSite();
+	const commands = ( sites ?? [] ).map( ( site ) => {
+		const domain = getLiveSiteDomain( site );
+		return {
+			id: 'site-' + site.id,
+			group: 'sites' as const,
+			label: site.name || domain,
+			description: site.name ? domain : undefined,
+			icon: GlobeIcon,
+			keywords: [ domain, site.url ?? '' ],
+			run: () => openSite( site ),
+		};
+	} );
+	return (
+		<PaletteDialog
+			open
+			onOpenChange={ setCommandPaletteOpen }
+			commands={ commands }
+			chats={ [] }
+			remoteSites
+		/>
 	);
 }
 

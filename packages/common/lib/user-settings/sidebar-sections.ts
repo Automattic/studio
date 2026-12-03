@@ -14,8 +14,7 @@ const reorderSite = z.object( {
 	order: z.array( id ).min( 2 ),
 } );
 
-export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
-	reorderSite,
+export const sidebarSectionEditSchema = z.discriminatedUnion( 'type', [
 	z.object( {
 		type: z.literal( 'create' ),
 		sectionId: id,
@@ -29,6 +28,11 @@ export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
 		siteIds: z.array( id ).min( 1 ),
 		sectionId: id.optional(),
 	} ),
+] );
+
+export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
+	reorderSite,
+	...sidebarSectionEditSchema.options,
 ] );
 
 export type SidebarSection = z.infer< typeof sidebarSectionsSchema >[ number ];

@@ -87,6 +87,40 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	} );
 } );
 
+it( 'keeps Live sections and their order separate from Local', async () => {
+	const context = { sitesRoot: configDir };
+	const local = { id: 'clients', name: 'Clients', siteIds: [ 'local' ] };
+	writePreferences( {
+		sidebarSections: [ local ],
+		sidebarGroupOrder: [ 'sites' ],
+		sidebarPins: [ 'site:wpcom:42' ],
+	} );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( {
+			sidebarLiveSectionChange: { type: 'create', sectionId: 'remote-clients', name: 'Clients' },
+			sidebarLiveGroupOrder: [ 'remote', 'custom-remote-clients' ],
+		} ),
+		context
+	);
+	await writeUserPreferences(
+		{
+			sidebarLiveSectionChange: {
+				type: 'moveSites',
+				siteIds: [ 'wpcom:42' ],
+				sectionId: 'remote-clients',
+			},
+		},
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarLiveSections: [ { id: 'remote-clients', name: 'Clients', siteIds: [ 'wpcom:42' ] } ],
+		sidebarLiveGroupOrder: [ 'remote', 'custom-remote-clients' ],
+		sidebarSections: [ local ],
+		sidebarGroupOrder: [ 'sites' ],
+		sidebarPins: [],
+	} );
+} );
+
 it( 'places a newly created site without overwriting section edits made during creation', async () => {
 	const context = { sitesRoot: configDir };
 	writePreferences( {

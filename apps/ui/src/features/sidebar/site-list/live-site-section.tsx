@@ -7,7 +7,12 @@ import {
 	SidebarMenuItem,
 	SidebarMenuLabel,
 } from '@studio/ds';
-import { GlobeIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
+import {
+	EllipsisVerticalIcon,
+	GlobeIcon,
+	SquarePenIcon,
+	TriangleAlertIcon,
+} from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
@@ -16,7 +21,8 @@ import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, useLiveSiteActions } from '@/features/sites';
-import { useRowPressed, useSelectableRow } from './selection';
+import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
+import { SiteSectionSubmenu } from './custom-sections';
 import { SiteChats } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
@@ -28,6 +34,7 @@ const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLE
 
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
 export function LiveSiteSection( {
+	rowLabel,
 	row,
 	chats,
 	isChatActive,
@@ -40,6 +47,7 @@ export function LiveSiteSection( {
 	onSiteOpen,
 	itemProps,
 }: {
+	rowLabel: string;
 	row: SiteRow;
 	chats: AiSessionSummary[];
 	isChatActive: boolean;
@@ -54,6 +62,7 @@ export function LiveSiteSection( {
 } ) {
 	const { site } = row;
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
+	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const sectionRef = useRef< HTMLLIElement >( null );
@@ -77,6 +86,7 @@ export function LiveSiteSection( {
 		openSite( site );
 	};
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
+	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
 	return (
 		<SidebarMenuItem
@@ -105,15 +115,24 @@ export function LiveSiteSection( {
 										onOpen && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 									}
 								>
-									{ site.name }
+									{ rowLabel }
 								</SidebarMenuLabel>
 							</div>
 						</SidebarMenuButton>
 					}
 				/>
-				<Menu.ContextPopup onClick={ stopPropagation } onPointerDown={ stopPropagation }>
-					<LiveSiteMenuItems actions={ actions } />
-				</Menu.ContextPopup>
+				{ bulk ? (
+					<BulkMenu
+						sourceSiteId={ site.id }
+						onClose={ () => setMenuOpen( false ) }
+						onClick={ stopPropagation }
+						onPointerDown={ stopPropagation }
+					/>
+				) : (
+					<Menu.ContextPopup onClick={ stopPropagation } onPointerDown={ stopPropagation }>
+						<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
+					</Menu.ContextPopup>
+				) }
 			</Menu.ContextMenuRoot>
 			<SidebarMenuActions
 				showOnHover={ ! highlighted && ! needsInput }
@@ -135,9 +154,25 @@ export function LiveSiteSection( {
 					variant="muted-ghost"
 					size="compact"
 					icon={ <SquarePenIcon /> }
-					label={ sprintf( __( 'New chat for %s' ), site.name ) }
+					label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
 					onClick={ actions.newChat }
 				/>
+				<Menu.Root modal={ false }>
+					<Menu.Trigger
+						render={
+							<IconButton
+								variant="muted-ghost"
+								size="compact"
+								icon={ <EllipsisVerticalIcon /> }
+								label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
+								tooltipLabel={ __( 'Site menu' ) }
+							/>
+						}
+					/>
+					<Menu.Popup side="bottom" align="start">
+						<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
+					</Menu.Popup>
+				</Menu.Root>
 			</SidebarMenuActions>
 			<SiteChats
 				site={ site }

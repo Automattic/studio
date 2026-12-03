@@ -40,8 +40,10 @@ import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
+	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
+	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
@@ -157,6 +159,8 @@ export interface Billing {
 }
 
 export interface SiteDetails {
+	liveCreatedAt?: string;
+	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	id: string;
 	name: string;
 	path: string;
@@ -922,11 +926,16 @@ export interface UserPreferences {
 	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
+	sidebarLiveSections?: SidebarSection[];
+	sidebarLiveGroupOrder?: string[];
+	sidebarLiveSiteSort?: LiveSiteSort;
+	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
+	sidebarMode?: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -961,10 +970,11 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
+	'locale' | 'studioCliExternallyManaged' | 'sidebarSections' | 'sidebarLiveSections'
 > & {
 	locale: SupportedLocale;
 	sidebarSectionChange: SidebarSectionChange;
+	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

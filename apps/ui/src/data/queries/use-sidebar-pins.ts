@@ -9,11 +9,14 @@ type SidebarPreferences = Partial<
 		WritableUserPreferences,
 		| 'sidebarSectionChange'
 		| 'sidebarGroupOrder'
+		| 'sidebarLiveSiteSort'
+		| 'sidebarLiveSiteOrder'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'
 		| 'sidebarChatSort'
+		| 'sidebarMode'
 		| 'showRecentChats'
 		| 'autoCollapseSites'
 	>
@@ -37,30 +40,46 @@ export const sitePinKey = ( siteId: string ) => `site:${ siteId }`;
 export const chatPinKey = ( sessionId: string ) => `chat:${ sessionId }`;
 
 // The sidebar's preferences, kept in the config file so both Studio apps share them.
-export function useSidebarPreferences() {
+export function useSidebarPreferences( live = false ) {
 	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
 	const saveAsync = (
 		patch: SidebarPreferences,
 		failure: string = __( 'Couldn’t save the sidebar' )
-	) =>
-		mutateAsync( patch ).then(
+	) => {
+		const { sidebarGroupOrder, sidebarSectionChange, ...rest } = patch;
+		return mutateAsync(
+			live
+				? {
+						...rest,
+						...( sidebarGroupOrder && { sidebarLiveGroupOrder: sidebarGroupOrder } ),
+						...( sidebarSectionChange &&
+							sidebarSectionChange.type !== 'reorderSite' && {
+								sidebarLiveSectionChange: sidebarSectionChange,
+							} ),
+				  }
+				: patch
+		).then(
 			() => true,
 			( error ) => {
 				toast.error( failure, { description: errorMessage( error ) } );
 				return false;
 			}
 		);
-
+	};
 	const save = ( patch: SidebarPreferences, failure?: string ) => {
 		void saveAsync( patch, failure );
 	};
 
 	return {
 		saveAsync,
-		customSections: preferences?.sidebarSections,
-		groupOrder: preferences?.sidebarGroupOrder,
+		customSections: live ? preferences?.sidebarLiveSections : preferences?.sidebarSections,
+		liveSiteSort:
+			preferences?.sidebarLiveSiteSort ??
+			( preferences?.sidebarLiveSiteOrder?.length ? 'manual' : 'name' ),
+		liveSiteOrder: preferences?.sidebarLiveSiteOrder,
+		groupOrder: live ? preferences?.sidebarLiveGroupOrder : preferences?.sidebarGroupOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
 		pinnedSort: preferences?.sidebarPinnedSort ?? 'type',

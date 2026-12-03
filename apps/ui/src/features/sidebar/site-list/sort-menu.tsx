@@ -56,8 +56,28 @@ export function SitesSortMenu( {
 	siteSort,
 	chatSort,
 	save,
-}: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > ) {
+	liveSiteSort,
+}: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > & {
+	liveSiteSort?: Preferences[ 'liveSiteSort' ];
+} ) {
 	const context = useContext( SiteSectionContext );
+	const chatSortGroup = (
+		<Menu.RadioGroup
+			aria-label={ __( 'Sort chats by' ) }
+			value={ chatSort }
+			onValueChange={ ( sidebarChatSort ) => save( { sidebarChatSort } ) }
+		>
+			<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
+			<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
+		</Menu.RadioGroup>
+	);
+	const newSection = context && (
+		<Menu.Item onClick={ () => context.create() }>
+			<PlusIcon />
+			{ __( 'New section' ) }
+		</Menu.Item>
+	);
+
 	return (
 		<SortMenu
 			label={ context ? __( 'Options for Sites' ) : __( 'Sort by' ) }
@@ -69,39 +89,43 @@ export function SitesSortMenu( {
 					{ __( 'Sort sites by' ) }
 				</Menu.SubmenuTrigger>
 				<Menu.SubmenuPopup>
-					<Menu.RadioGroup
-						aria-label={ __( 'Sort sites by' ) }
-						value={ siteSort }
-						onValueChange={ ( sidebarSiteSort ) => save( { sidebarSiteSort } ) }
-					>
-						<Menu.RadioItem value="status">{ __( 'Status' ) }</Menu.RadioItem>
-						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
-					</Menu.RadioGroup>
+					{ liveSiteSort ? (
+						<Menu.RadioGroup
+							aria-label={ __( 'Sort sites by' ) }
+							value={ liveSiteSort }
+							onValueChange={ ( sidebarLiveSiteSort ) => save( { sidebarLiveSiteSort } ) }
+						>
+							<Menu.RadioItem value="name">{ __( 'Name' ) }</Menu.RadioItem>
+							<Menu.RadioItem value="domain">{ __( 'Domain' ) }</Menu.RadioItem>
+							<Menu.RadioItem value="created">{ __( 'Newest created' ) }</Menu.RadioItem>
+							<Menu.RadioItem value="status">{ __( 'Status' ) }</Menu.RadioItem>
+							<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
+						</Menu.RadioGroup>
+					) : (
+						<Menu.RadioGroup
+							aria-label={ __( 'Sort sites by' ) }
+							value={ siteSort }
+							onValueChange={ ( sidebarSiteSort ) => save( { sidebarSiteSort } ) }
+						>
+							<Menu.RadioItem value="status">{ __( 'Status' ) }</Menu.RadioItem>
+							<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
+						</Menu.RadioGroup>
+					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			<Menu.SubmenuRoot>
-				<Menu.SubmenuTrigger>
-					<ChatIcon />
-					{ __( 'Sort chats by' ) }
-				</Menu.SubmenuTrigger>
-				<Menu.SubmenuPopup>
-					<Menu.RadioGroup
-						aria-label={ __( 'Sort chats by' ) }
-						value={ chatSort }
-						onValueChange={ ( sidebarChatSort ) => save( { sidebarChatSort } ) }
-					>
-						<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
-						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
-					</Menu.RadioGroup>
-				</Menu.SubmenuPopup>
-			</Menu.SubmenuRoot>
+			{ ! liveSiteSort && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<ChatIcon />
+						{ __( 'Sort chats by' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup>{ chatSortGroup }</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
 			{ context && (
 				<>
 					<Menu.Separator />
-					<Menu.Item onClick={ () => context.create() }>
-						<PlusIcon />
-						{ __( 'New section' ) }
-					</Menu.Item>
+					{ newSection }
 				</>
 			) }
 		</SortMenu>

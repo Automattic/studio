@@ -84,6 +84,27 @@ export function storeResizablePanelWidth( storageKey: string, width: number ): v
 	}
 }
 
+export const LIVE_SITE_PAGE_SIZE = 10;
+const LIVE_SITE_COUNT_KEY = 'studio-ui-live-site-count';
+
+export function readLiveSiteCount() {
+	try {
+		const count = Number( window.localStorage.getItem( LIVE_SITE_COUNT_KEY ) );
+		if ( Number.isSafeInteger( count ) && count >= LIVE_SITE_PAGE_SIZE ) return count;
+	} catch {
+		// Storage can be unavailable in the browser.
+	}
+	return LIVE_SITE_PAGE_SIZE;
+}
+
+export function storeLiveSiteCount( count: number ) {
+	try {
+		window.localStorage.setItem( LIVE_SITE_COUNT_KEY, String( count ) );
+	} catch {
+		// The sidebar keeps the count in memory for this session.
+	}
+}
+
 const PANEL_WIDTH_STORAGE_KEYS = [ SIDEBAR_PANEL_STORAGE_KEY, PANEL_CONTENT_WIDTH_STORAGE_KEY ];
 const LEGACY_PANEL_LAYOUT_STORAGE_KEYS = [
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
@@ -105,6 +126,7 @@ function getPanelWidthStorageKeys(): string[] {
 export function hasCustomPanelLayout(): boolean {
 	try {
 		return (
+			readLiveSiteCount() > LIVE_SITE_PAGE_SIZE ||
 			getPanelWidthStorageKeys().some( ( key ) => window.localStorage.getItem( key ) !== null ) ||
 			window.localStorage.getItem( SIDEBAR_COLLAPSED_STORAGE_KEY ) === 'true'
 		);
@@ -119,6 +141,7 @@ export function resetPanelLayout(): void {
 		[
 			...getPanelWidthStorageKeys(),
 			...LEGACY_PANEL_LAYOUT_STORAGE_KEYS,
+			LIVE_SITE_COUNT_KEY,
 			SIDEBAR_COLLAPSED_STORAGE_KEY,
 		].forEach( ( key ) => window.localStorage.removeItem( key ) );
 	} catch {

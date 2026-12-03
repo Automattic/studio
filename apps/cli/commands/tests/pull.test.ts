@@ -848,6 +848,69 @@ describe( 'CLI: studio pull single pull phase', () => {
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
+
+	it( 'resumes an interrupted pull-db without running pull-files again', async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-resume-' )
+		);
+		const stateDirectory = path.join( technicalSiteDirectory, 'state' );
+		const rawDirectory = path.join( technicalSiteDirectory, 'raw' );
+		const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
+		fs.mkdirSync( stateDirectory, { recursive: true } );
+		fs.mkdirSync( rawDirectory, { recursive: true } );
+
+		// The first pull-db stops partway. Reprint then refuses `pull-files` until pull-db resumes.
+		let pullDbFails = true;
+		const reprint = vi
+			.spyOn( reprintClient, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'pull-db' && pullDbFails ) {
+					pullDbFails = false;
+					throw new Error( 'SQL execution error at statement 2' );
+				}
+				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+			} );
+
+		const metadata = {
+			sitePath: path.join( technicalSiteDirectory, 'site' ),
+			technicalSiteDirectory,
+			rawDirectory,
+			stateDirectory,
+			runtimeDirectory,
+			runtimeBlueprintPath: path.join( runtimeDirectory, 'blueprint.json' ),
+			localUrl: 'http://localhost:8881',
+		} as never;
+		const reprintMetadata = {
+			...emptyReprintMetadata,
+			sourceSite: {
+				...emptyReprintMetadata.sourceSite,
+				contentDirectory: '/srv/htdocs/wp-content',
+			},
+		};
+		const pull = () =>
+			runFullPull(
+				metadata,
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				true,
+				{},
+				reprintMetadata
+			);
+
+		await expect( pull() ).rejects.toThrow( 'SQL execution error' );
+		reprint.mockClear();
+		await pull();
+
+		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
+		expect( commands ).toEqual( [
+			'pull-db',
+			'merge-wp-content',
+			'flat-docroot',
+			'apply-runtime',
+		] );
+
+		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
 } );
 
 describe( 'CLI: studio pull requires an existing site', () => {

@@ -20,24 +20,20 @@ import { registerCommand as registerSiteStatusCommand } from 'cli/commands/site/
 import { registerCommand as registerSiteStopCommand } from 'cli/commands/site/stop.command';
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
-import {
-	bumpAggregatedUniqueStat,
-	bumpStat,
-	getInstallTypeLaunchStatGroups,
-	getPlatformMetric,
-} from 'cli/lib/bump-stat';
+import { recordLaunchStats } from 'cli/lib/bump-stat';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { setupServerFiles } from 'cli/lib/dependency-management/setup';
 import { setupErrorReporting } from 'cli/lib/error-reporting';
 import { loadTranslations } from 'cli/lib/i18n';
+import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
-import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
 import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
 
 const version = __STUDIO_CLI_VERSION__;
 
+keepStdoutForMcp( process.argv.slice( 2 ) );
 suppressPunycodeWarning();
 // The WP-CLI the SSH sites provider runs on the servers it reaches.
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
@@ -110,32 +106,7 @@ async function main() {
 		} )
 		.middleware( async ( argv ) => {
 			if ( __ENABLE_CLI_TELEMETRY__ && ! argv.avoidTelemetry ) {
-				const platformMetric = getPlatformMetric();
-				const launchGroups = getInstallTypeLaunchStatGroups();
-
-				bumpStat( launchGroups.totalLaunches, platformMetric );
-
-				bumpAggregatedUniqueStat( launchGroups.firstLaunch, platformMetric, 'forever' ).catch( () =>
-					console.error( 'Failed to bump stat:', launchGroups.firstLaunch )
-				);
-
-				// STUDIO_CLI_USAGE_UNIQUE and launchGroups.weeklyUnique are equivalent, apart from tracking
-				// different metrics. For now, we keep both for backward compatibility.
-				bumpAggregatedUniqueStat(
-					StatsGroup.STUDIO_CLI_USAGE_UNIQUE,
-					StatsMetric.SUCCESS,
-					'weekly'
-				).catch( () =>
-					console.error( 'Failed to bump stat:', StatsGroup.STUDIO_CLI_USAGE_UNIQUE )
-				);
-
-				bumpAggregatedUniqueStat( launchGroups.weeklyUnique, platformMetric, 'weekly' ).catch( () =>
-					console.error( 'Failed to bump stat:', launchGroups.weeklyUnique )
-				);
-
-				bumpAggregatedUniqueStat( launchGroups.monthlyUnique, platformMetric, 'monthly' ).catch(
-					() => console.error( 'Failed to bump stat:', launchGroups.monthlyUnique )
-				);
+				await recordLaunchStats();
 			}
 		} )
 		.middleware( async ( argv ) => {
@@ -336,13 +307,16 @@ async function main() {
 		const [
 			{ registerCommand: registerBlueprintListCommand },
 			{ registerCommand: registerBlueprintUseCommand },
+			{ registerCommand: registerBlueprintPrefetchCommand },
 		] = await Promise.all( [
 			import( 'cli/commands/blueprint/list' ),
 			import( 'cli/commands/blueprint/use' ),
+			import( 'cli/commands/blueprint/prefetch' ),
 		] );
 
 		registerBlueprintListCommand( blueprintYargs );
 		registerBlueprintUseCommand( blueprintYargs );
+		registerBlueprintPrefetchCommand( blueprintYargs );
 		blueprintYargs
 			.version( false )
 			.demandCommand( 1, __( 'You must provide a valid blueprint command' ) );

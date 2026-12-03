@@ -5,11 +5,11 @@ import { __ } from '@wordpress/i18n';
 import { useState, type ComponentProps, type Ref } from 'react';
 import { useCopyText } from '@/data/host/use-copy-text';
 
-/** An icon button that copies `text`; its tooltip stays open on "Copied" after a copy. */
 export function CopyButton( {
 	text,
 	label,
 	className,
+	keepTooltipOpenOnCopy = true,
 	size,
 	disabled,
 	ref,
@@ -17,6 +17,7 @@ export function CopyButton( {
 	text: string;
 	label: string;
 	className?: string;
+	keepTooltipOpenOnCopy?: boolean;
 	size?: ComponentProps< typeof IconButton >[ 'size' ];
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
@@ -26,7 +27,7 @@ export function CopyButton( {
 	const Icon = copied ? CheckIcon : DuplicateIcon;
 	return (
 		<>
-			<Tooltip open={ copied || hovered } onOpenChange={ setHovered }>
+			<Tooltip open={ hovered || ( keepTooltipOpenOnCopy && copied ) } onOpenChange={ setHovered }>
 				<TooltipTrigger
 					render={
 						<IconButton

@@ -847,6 +847,10 @@ export function createIpcConnector(): Connector {
 			ipcApi.openLocalPath( logPath );
 		},
 
+		prefetchBlueprintPackages( blueprint ) {
+			ipcApi.prefetchBlueprintPackages( blueprint );
+		},
+
 		async openStudioLogs(): Promise< void > {
 			ipcApi.openStudioLogs();
 		},

@@ -111,9 +111,17 @@ function NoteEditor( {
 	const editorRef = useRef< HTMLDivElement | null >( null );
 	const [ editorNode, setEditorNode ] = useState< HTMLDivElement | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
+	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
 	const feedback = useAnnotationFeedback( blockedNavigation, true );
+	useLayoutEffect( () => {
+		const textarea = textareaRef.current;
+		if ( ! textarea ) return;
+		textarea.focus();
+		const end = textarea.value.length;
+		textarea.setSelectionRange( end, end );
+	}, [] );
 	useEffect( () => {
-		if ( feedback === 'shake' ) editorRef.current?.querySelector( 'textarea' )?.focus();
+		if ( feedback === 'shake' ) textareaRef.current?.focus();
 	}, [ feedback, blockedNavigation ] );
 	const [ position, setPosition ] = useState< { left: number; top: number; maxHeight?: number } >( {
 		left: EDGE,
@@ -235,7 +243,7 @@ function NoteEditor( {
 			) : null }
 			<Textarea
 				className={ styles.input }
-				autoFocus
+				ref={ textareaRef }
 				rows={ 1 }
 				maxLength={ 10000 }
 				variant="group"

@@ -1,11 +1,16 @@
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, Button, IconButton } from '@studio/ds';
+import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
 import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo } from 'react';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
-import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import {
+	joinedAttributes,
+	isThumbnail,
+	hasElementReference,
+	type Joined,
+} from '@/features/chats/session-view/conversation/joined';
 import { SCROLL_ANCHOR_ATTRIBUTE } from '@/features/chats/session-view/use-anchored-scroll';
 import {
 	MESSAGE_TEXT_ATTRIBUTE,
@@ -27,20 +32,27 @@ function MessageActions( {
 	if ( ! text && ! onReply && ! onBranch ) return null;
 	return (
 		<div className={ styles.messageActions }>
+			{ text ? (
+				<CopyButton
+					size="sm"
+					keepTooltipOpenOnCopy={ false }
+					text={ text }
+					label={ __( 'Copy message' ) }
+				/>
+			) : null }
 			{ onReply ? (
 				<IconButton
+					size="sm"
 					variant="muted-ghost"
-					size="compact"
-					icon={ <ReplyIcon size={ 14 } className={ styles.replyIcon } /> }
+					icon={ <ReplyIcon className={ styles.replyIcon } /> }
 					label={ __( 'Reply' ) }
 					onClick={ onReply }
 				/>
 			) : null }
-			{ text ? <CopyButton size="compact" text={ text } label={ __( 'Copy message' ) } /> : null }
 			{ onBranch ? (
 				<IconButton
+					size="sm"
 					variant="muted-ghost"
-					size="compact"
 					icon={ <BranchIcon /> }
 					label={ __( 'Branch in new chat' ) }
 					onClick={ onBranch }
@@ -52,6 +64,7 @@ function MessageActions( {
 
 export const UserTurn = memo( function UserTurn( {
 	entryId,
+	showActions,
 	reply,
 	onReply,
 	onOpenReply,
@@ -61,6 +74,7 @@ export const UserTurn = memo( function UserTurn( {
 	...joined
 }: {
 	entryId?: string;
+	showActions: boolean;
 	reply?: ReplyReference;
 	onReply?: () => void;
 	onOpenReply?: ( reply: ReplyReference ) => void;
@@ -68,13 +82,6 @@ export const UserTurn = memo( function UserTurn( {
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
 } & Joined ) {
-	const hasElementReference = Boolean(
-		annotation?.tag || ( annotation?.elementLabel && ! annotation.imageIds?.length )
-	);
-	const hasPhoto = attachments?.some(
-		( attachment ) => attachment.kind === 'image' && attachment.previewDataUrl
-	);
-	const actions = <MessageActions text={ text || undefined } onReply={ onReply } />;
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
 			{ attachments.map( ( attachment, index ) =>
@@ -104,10 +111,22 @@ export const UserTurn = memo( function UserTurn( {
 			) }
 		</ul>
 	) : null;
+	const thumbnailAboveText = isThumbnail( attachments?.at( -1 ) );
+	const referenceJoinedAbove = text && attachmentList ? ! thumbnailAboveText : joined.joinedAbove;
+	const referenceJoinedBelow =
+		text || ! attachmentList
+			? Boolean( text ) || joined.joinedBelow
+			: ! isThumbnail( attachments?.[ 0 ] );
 	const annotationChip =
-		hasElementReference && annotation ? (
+		annotation && hasElementReference( annotation ) ? (
 			<AttachmentChip
-				className={ styles.annotationAttachment }
+				variant="outline"
+				className={ styles.referenceChip }
+				data-side="user"
+				{ ...joinedAttributes( {
+					joinedAbove: referenceJoinedAbove || Boolean( reply ),
+					joinedBelow: referenceJoinedBelow,
+				} ) }
 				font="mono"
 				title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
 					.filter( Boolean )
@@ -129,49 +148,64 @@ export const UserTurn = memo( function UserTurn( {
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
-			{ reply ? (
-				<Button
-					shape="round"
-					className={ styles.replyExcerpt }
-					nativeButton={ false }
-					role="link"
-					render={
-						<a
-							href={ `/sessions/${ encodeURIComponent(
-								reply.sessionId
-							) }?message=${ encodeURIComponent( reply.entryId ) }` }
-						/>
-					}
-					onClick={ ( event ) => {
-						if (
-							onOpenReply &&
-							! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
-						) {
-							event.preventDefault();
-							onOpenReply( reply );
-						}
-					} }
-					title={ getMessagePreview( reply.excerpt ) }
-				>
-					<span className={ styles.replyExcerptText }>{ getMessagePreview( reply.excerpt ) }</span>
-				</Button>
-			) : null }
 			{ text && attachmentList }
+			{ reply ? (
+				<AttachmentChip
+					variant="outline"
+					className={ styles.referenceChip }
+					data-side="user"
+					{ ...joinedAttributes( {
+						joinedAbove: referenceJoinedAbove,
+						joinedBelow: referenceJoinedBelow || Boolean( annotationChip ),
+					} ) }
+				>
+					<AttachmentChipTrigger
+						nativeButton={ false }
+						role="link"
+						render={
+							<a
+								href={ `/sessions/${ encodeURIComponent(
+									reply.sessionId
+								) }?message=${ encodeURIComponent( reply.entryId ) }` }
+							/>
+						}
+						onClick={ ( event ) => {
+							if (
+								onOpenReply &&
+								! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+							) {
+								event.preventDefault();
+								onOpenReply( reply );
+							}
+						} }
+						title={ getMessagePreview( reply.excerpt ) }
+					>
+						<span className={ styles.replyExcerptText }>
+							{ getMessagePreview( reply.excerpt ) }
+						</span>
+					</AttachmentChipTrigger>
+				</AttachmentChip>
+			) : null }
+			{ ( text || attachmentList ) && annotationChip }
 			<div className={ styles.userMessageRow }>
-				{ actions }
 				{ text ? (
 					<div
 						className={ styles.userText }
 						data-side="user"
-						{ ...joinedAttributes( { ...joined, joinedAbove: joined.joinedAbove || hasPhoto } ) }
+						{ ...joinedAttributes( {
+							...joined,
+							joinedAbove:
+								Boolean( reply || annotationChip ) ||
+								( joined.joinedAbove && ! thumbnailAboveText ),
+						} ) }
 					>
 						<div className={ styles.userTextBody }>{ text }</div>
 					</div>
 				) : (
 					attachmentList ?? annotationChip
 				) }
+				{ showActions && <MessageActions text={ text } onReply={ onReply } /> }
 			</div>
-			{ ( text || attachmentList ) && annotationChip }
 		</div>
 	);
 } );

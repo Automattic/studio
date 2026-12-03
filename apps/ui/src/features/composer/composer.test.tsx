@@ -294,6 +294,36 @@ describe( 'Chat composer', () => {
 		}
 	);
 
+	it( 'restores the notice and queue after switching between composer trays', async () => {
+		const { user } = await setup( {
+			notice: { message: 'Connect a provider to continue.' },
+			queue: <section aria-label="Queued messages">Update the heading</section>,
+		} );
+		const notice = screen.getByRole( 'alert' );
+		const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
+		const model = await modelButton();
+
+		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await waitFor( () =>
+			expect( screen.getByRole( 'listbox', { name: 'Commands' } ) ).toHaveFocus()
+		);
+		expect( notice ).not.toBeVisible();
+		expect( queue ).not.toBeVisible();
+
+		await user.click( model );
+		await waitFor( () =>
+			expect( screen.getByRole( 'listbox', { name: 'Choose a model' } ) ).toHaveFocus()
+		);
+		expect( screen.queryByRole( 'listbox', { name: 'Commands' } ) ).not.toBeInTheDocument();
+		expect( notice ).not.toBeVisible();
+		expect( queue ).not.toBeVisible();
+
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( model ).toHaveFocus() );
+		expect( notice ).toBeVisible();
+		expect( queue ).toBeVisible();
+	} );
+
 	it( 'opens provider settings from the add menu without changing or sending the draft', async () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );
@@ -982,13 +1012,15 @@ describe( 'Annotation attachments in the composer', () => {
 		const unsubscribe = subscribeAnnotationReview( SITE, review );
 		try {
 			const { user } = await setup( { annotationSiteId: SITE } );
-			await user.click( screen.getByRole( 'button', { name: '2 annotations' } ) );
+			const chip = screen.getByRole( 'button', { name: '2 annotations' } );
+			expect( within( chip ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			await user.click( chip );
 			const firstEdit = await screen.findByRole( 'button', {
 				name: 'Edit annotation: Make the heading shorter',
 			} );
 			expect( firstEdit ).not.toHaveFocus();
 			expect( firstEdit ).toHaveTextContent( /^Make the heading shorter$/ );
-			expect( screen.getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			expect( within( firstEdit ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			await user.keyboard( '{Enter}' );
 			await waitFor( () =>

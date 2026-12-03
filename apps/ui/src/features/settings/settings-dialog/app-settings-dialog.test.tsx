@@ -151,6 +151,7 @@ describe( 'WordPress Studio settings', () => {
 		{ showRecentChats: false },
 		{ autoStartSiteOnChat: true },
 		{ hideFrontendAdminBar: true },
+		{ previewToolbar: [] },
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
@@ -199,7 +200,10 @@ describe( 'WordPress Studio settings', () => {
 		const reset = vi.fn();
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 		const { connector, settingsParam } = await setup( {
-			preferences: { hideFrontendAdminBar: true },
+			preferences: {
+				hideFrontendAdminBar: true,
+				previewToolbar: [ 'device-toolbar', 'admin-bar' ],
+			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
 		await waitFor( () => expect( reset ).toHaveBeenCalledOnce() );
@@ -210,6 +214,7 @@ describe( 'WordPress Studio settings', () => {
 			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
 			undefined
 		);
+		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'annotate' ] );
 		expect( screen.getByRole( 'switch', { name: 'Hide admin bar' } ) ).not.toBeChecked();
 		expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBeNull();
 		expect( localStorage.getItem( PANEL_CONTENT_WIDTH_STORAGE_KEY ) ).toBeNull();

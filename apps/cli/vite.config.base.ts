@@ -247,7 +247,8 @@ export const baseConfig = defineConfig( {
 		emptyOutDir: true,
 		lib: {
 			entry: {
-				main: resolve( __dirname, 'entries/main.ts' ),
+				main: resolve( __dirname, 'bootstrap.ts' ),
+				'bump-stat-sender': resolve( __dirname, 'bump-stat-sender.ts' ),
 				'process-manager-daemon': resolve( __dirname, 'entries/process-manager-daemon.ts' ),
 				'proxy-daemon': resolve( __dirname, 'entries/proxy-daemon.ts' ),
 				'php-server-child': resolve( __dirname, 'entries/php-server-child.ts' ),

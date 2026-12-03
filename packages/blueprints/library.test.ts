@@ -43,6 +43,48 @@ describe( 'fetchLibraryBlueprints', () => {
 		] );
 	} );
 
+	it( 'decodes HTML entities in display text without interpreting markup or changing Blueprint contents', async () => {
+		const blueprint = { siteOptions: { blogname: 'Emma &amp; James' }, steps: [] };
+		respond( {
+			blueprints: [
+				{
+					...entry,
+					title: 'Emma &amp; James',
+					excerpt: 'A wedding &#8212; &#x201C;our day&#x201D; &lt;b&gt;RSVP&lt;/b&gt;',
+					images: [ { url: entry.image, alt: 'Emma &amp; James&#39;s wedding' } ],
+					blueprint,
+				},
+			],
+		} );
+		expect( await fetchLibraryBlueprints() ).toEqual( [
+			expect.objectContaining( {
+				title: 'Emma & James',
+				excerpt: 'A wedding — “our day” <b>RSVP</b>',
+				images: [ { url: entry.image, alt: "Emma & James's wedding" } ],
+				blueprint,
+			} ),
+		] );
+	} );
+
+	it( 'leaves the Gutenberg plugin out of the Blueprints that do not need it', async () => {
+		const plugins = [ 'gravatar-enhanced', 'gutenberg' ];
+		respond( {
+			blueprints: [ 'quick-start', 'woo-shop', 'development' ].map( ( slug ) => ( {
+				...entry,
+				slug,
+				blueprint: { plugins },
+			} ) ),
+		} );
+
+		const library = await fetchLibraryBlueprints();
+
+		expect( library.map( ( { slug, blueprint } ) => [ slug, blueprint.plugins ] ) ).toEqual( [
+			[ 'quick-start', [ 'gravatar-enhanced' ] ],
+			[ 'woo-shop', [ 'gravatar-enhanced' ] ],
+			[ 'development', plugins ],
+		] );
+	} );
+
 	it( 'asks for the given locale', async () => {
 		const fetch = respond( { blueprints: [] } );
 		await fetchLibraryBlueprints( { locale: 'pt_BR' } );

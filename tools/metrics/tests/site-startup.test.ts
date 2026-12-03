@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { E2ESession } from '../../../apps/studio/e2e/e2e-helpers';
-import Onboarding from '../../../apps/studio/e2e/page-objects/onboarding';
-import SiteContent from '../../../apps/studio/e2e/page-objects/site-content';
-import WhatsNewModal from '../../../apps/studio/e2e/page-objects/whats-new-modal';
-import { median } from '../utils';
+import AddSite from '../../../apps/studio/e2e/page-objects/add-site';
+import Sidebar from '../../../apps/studio/e2e/page-objects/sidebar';
+import { getRunningSince, median, recordRunningTimes } from '../utils';
 
 test.describe( 'Startup Metrics', () => {
 	const results: Record< string, number[] > = {};
@@ -12,8 +11,7 @@ test.describe( 'Startup Metrics', () => {
 
 	test.beforeAll( async () => {
 		await session.launch();
-
-		// Complete onboarding before tests
+		await recordRunningTimes( session.mainWindow );
 	} );
 
 	// eslint-disable-next-line no-empty-pattern
@@ -34,41 +32,45 @@ test.describe( 'Startup Metrics', () => {
 	} );
 
 	test( 'measure site creation and startup performance', async () => {
-		let siteContent;
+		const sidebar = new Sidebar( session.mainWindow );
+		const statusButton = sidebar.getStatusButton( siteName );
 
 		// Measure site creation time (includes initial startup time)
 		await test.step( 'Measure site creation time', async () => {
-			const onboarding = new Onboarding( session.mainWindow );
-			await expect( onboarding.heading ).toBeVisible();
+			const addSite = new AddSite( session.mainWindow );
+			await addSite.open();
 			const startTime = Date.now();
-			await onboarding.completeOnboarding();
-			await onboarding.closeWhatsNew();
-
-			siteContent = new SiteContent( session.mainWindow, siteName );
-			await expect( siteContent.runningButton ).toBeAttached();
-			const endTime = Date.now();
-			const duration = endTime - startTime;
-			results.siteCreation = [ duration ];
+			await addSite.createSite( { siteName } );
+			await sidebar.expectRunning( siteName );
+			results.siteCreation = [ ( await getRunningSince( statusButton ) ) - startTime ];
 		} );
+
+		await sidebar.ensureOpen();
+		const runButton = sidebar
+			.getSiteRow( siteName )
+			.and( session.mainWindow.locator( ':not([inert] *)' ) )
+			.locator( 'button[data-state]' );
+		await expect( runButton ).toBeInViewport();
 
 		results.siteStartup = [];
 		// Measure server stop/start 5 times
 		for ( let i = 0; i < 5; i++ ) {
 			await test.step( `Run ${ i + 1 }/5: Stopping and starting site`, async () => {
-				// Stop the site by clicking the Running button
-				await siteContent.runningButton.click();
-				const startButton = siteContent.locator.getByRole( 'button', { name: 'Start' } );
-				await expect( startButton ).toBeAttached();
+				await sidebar.toggleSite( siteName );
+				await expect( statusButton ).toHaveAttribute( 'data-state', 'stopped', {
+					timeout: 120_000,
+				} );
+				// The button can read `stopped` while the stop is still finishing and
+				// the button is disabled; don't count that wait as startup time.
+				await expect( runButton ).toBeEnabled( { timeout: 120_000 } );
 
-				// Start timer
 				const startTime = Date.now();
-				await startButton.click();
-				// Wait for site to be running
-				await expect( siteContent.runningButton ).toBeAttached();
-				const endTime = Date.now();
-				const duration = endTime - startTime;
+				await runButton.click();
+				await expect( statusButton ).toHaveAttribute( 'data-state', 'running', {
+					timeout: 120_000,
+				} );
+				const duration = ( await getRunningSince( statusButton ) ) - startTime;
 
-				// Log performance data for this run
 				console.log( `Run ${ i + 1 }/5: Restart took ${ duration }ms` );
 				results.siteStartup.push( duration );
 
@@ -76,17 +78,5 @@ test.describe( 'Startup Metrics', () => {
 				await session.mainWindow.waitForTimeout( 100 );
 			} );
 		}
-
-		// Delete the site after test
-		await test.step( 'Delete the site', async () => {
-			const settingsTab = await siteContent.navigateToTab( 'Settings' );
-			await session.electronApp.evaluate( ( { dialog } ) => {
-				dialog.showMessageBox = async () => {
-					return { response: 0, checkboxChecked: true };
-				};
-			} );
-			await settingsTab.openDeleteSiteModal();
-			await session.mainWindow.waitForTimeout( 200 ); // Wait for deletion
-		} );
 	} );
 } );

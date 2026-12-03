@@ -2,12 +2,12 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { downloadFile } from '@studio/common/lib/download-file';
 import { extractZip } from '@studio/common/lib/extract-zip';
 import { recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { getWordPressVersionUrl } from '@studio/common/lib/wordpress-version-utils';
 import semver from 'semver';
-import { getWordPressVersionPath } from '../server-files';
-import { downloadFile } from './utils';
+import { getWordPressVersionPath } from './paths';
 
 const MINIMUM_SUPPORTED_WP_VERSION = 6;
 const DEFAULT_WORDPRESS_VERSION = 'latest';
@@ -52,7 +52,9 @@ export async function downloadWordPress(
 
 async function fetchWordPressVersions() {
 	try {
-		const response = await fetch( 'https://api.wordpress.org/core/stable-check/1.0/' );
+		const response = await fetch( 'https://api.wordpress.org/core/stable-check/1.0/', {
+			signal: AbortSignal.timeout( 5_000 ),
+		} );
 		const versionsStatus: Record< string, string > = await response.json();
 		const versions = Object.keys( versionsStatus )
 			.filter( ( item ) => {

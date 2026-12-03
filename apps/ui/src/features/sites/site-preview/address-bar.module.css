@@ -1,0 +1,177 @@
+.addressBar {
+	-webkit-app-region: no-drag;
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
+	width: 100%;
+	flex: 1 1 auto;
+	min-width: 0;
+	height: var( --control-size );
+	align-items: center;
+	border-radius: var( --radius-control );
+	transition: background-color var( --motion-duration-feedback ) ease;
+}
+
+.addressBar:is( :hover, :focus-within ) {
+	--hover: inherit;
+	--surface: var( --hover );
+
+	background-color: var( --hover );
+}
+
+.addressBar::before {
+	content: '';
+	position: absolute;
+	inset: calc( -1 * var( --space-1 ) ) calc( -1 * var( --space-1 ) ) 0;
+	z-index: -1;
+	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
+	background: var( --popover );
+	box-shadow: 0 0 0 var( --hairline-width ) var( --popover-border );
+	clip-path: inset( -4px -4px 0 );
+	opacity: 0;
+	transform: scale( 0.985, 0.9 );
+	transform-origin: bottom;
+	pointer-events: none;
+	transition:
+		opacity var( --motion-duration-surface ) var( --motion-ease-enter ),
+		transform var( --motion-duration-quick ) var( --motion-ease-enter );
+}
+
+.addressBar[data-recent-open] {
+	--surface: var( --popover );
+
+	background-color: var( --popover );
+	transition: none;
+}
+
+.addressBar[data-recent-open]::before {
+	opacity: 1;
+	transform: scale( 1 );
+}
+
+.actions {
+	grid-area: 1 / 2;
+	z-index: 1;
+	margin-inline-end: var( --space-control-inset );
+	display: flex;
+	gap: var( --space-0_5 );
+	align-items: center;
+	border-radius: inherit;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var( --motion-duration-feedback ) ease;
+}
+
+.addressBar:is( :hover, :focus-within ) .actions {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+/* Out of the way while typing an address. */
+.addressBar:has( .input:focus ) .actions,
+.addressBar[data-recent-open] .actions {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.input {
+	grid-area: 1 / 1 / 2 / -1;
+	background-color: transparent;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	padding-inline: var( --space-3 );
+	color: var( --foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+	text-align: start;
+}
+
+.recentPopup {
+	--surface: var( --popover );
+
+	isolation: isolate;
+	transform-origin: top;
+	transition: opacity var( --motion-duration-surface ) var( --motion-ease-enter );
+	clip-path: inset( 0 -24px -24px );
+	opacity: 1;
+	scale: 1;
+	width: calc( var( --anchor-width ) + var( --space-2 ) );
+	max-width: calc( 100vw - 16px );
+	padding: var( --popup-inset );
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.displayUrl {
+	grid-area: 1 / 1;
+	margin-inline: var( --space-3 );
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var( --text-xs );
+	pointer-events: none;
+}
+
+.addressBar[data-compact] .input {
+	text-overflow: ellipsis;
+}
+
+.input:not( :focus ) {
+	color: transparent;
+}
+
+.addressBar:has( .input:focus ) .displayUrl,
+.addressBar[data-compact] .actions {
+	display: none;
+}
+
+.recentPopup::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: 0 0 var( --radius-popup ) var( --radius-popup );
+	background: var( --popover );
+	box-shadow:
+		0 0 0 var( --hairline-width ) var( --popover-border ),
+		var( --shadow-sm );
+	transform: scale( 1 );
+	transform-origin: top;
+	pointer-events: none;
+	transition: transform var( --motion-duration-quick ) var( --motion-ease-enter );
+}
+
+.recentPopup:is( [data-starting-style], [data-ending-style] ) {
+	opacity: 0;
+}
+
+.recentPopup:is( [data-starting-style], [data-ending-style] )::before {
+	transform: scale( 0.985, 0.96 );
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.addressBar::before,
+	.recentPopup::before,
+	.recentPopup:is( [data-starting-style], [data-ending-style] )::before {
+		transform: none;
+		transition: opacity var( --motion-duration-feedback ) ease;
+	}
+
+	.recentPopup {
+		transition: opacity var( --motion-duration-feedback ) ease;
+	}
+}
+
+.recentUrl {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 60%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var( --muted-foreground );
+}

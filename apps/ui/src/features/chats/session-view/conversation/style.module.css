@@ -1,0 +1,78 @@
+.root {
+	--chat-turn-gap: var( --space-8 );
+	--chat-section-gap: var( --space-2 );
+	--chat-item-gap: var( --space-1 );
+
+	display: flex;
+	flex-direction: column;
+	gap: var( --chat-turn-gap );
+}
+
+.speakerGroup,
+.activityItems {
+	display: flex;
+	flex-direction: column;
+	gap: var( --chat-item-gap );
+}
+
+.speakerGroup[data-speaker='assistant'] {
+	gap: 0;
+}
+
+.speakerGroup[data-speaker='assistant'] > * + * {
+	margin-block-start: var( --chat-section-gap );
+}
+
+.speakerGroup[data-speaker='assistant'] > * + [data-joined-above] {
+	margin-block-start: var( --chat-item-gap );
+}
+
+.activityItems {
+	--chat-item-gap: var( --space-1 );
+}
+
+/* Only speaker groups skip layout and paint: collapsible contents need their real
+   height for animation measurements. The clip margin preserves focus rings. */
+@supports ( overflow-clip-margin: 4px ) {
+	.root > * {
+		content-visibility: auto;
+		contain-intrinsic-size: auto 80px;
+		overflow-clip-margin: var( --space-10 );
+	}
+}
+
+.mediaArtifacts {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-1 );
+}
+
+.mediaArtifactImage {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	max-width: 100%;
+	border-radius: var( --radius-md );
+}
+
+.mediaArtifactImage img {
+	display: block;
+	width: 100%;
+	border-radius: inherit;
+}
+
+.marker {
+	min-height: 16px;
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	overflow-wrap: anywhere;
+}
+
+.marker a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.marker a:hover {
+	color: var( --foreground );
+}

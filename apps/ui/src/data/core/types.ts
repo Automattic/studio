@@ -1,0 +1,1017 @@
+import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
+import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
+import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
+import type { MessageSearchResult } from '@studio/agent/protocol/sessions/message-search';
+import type {
+	AiSessionMetadata,
+	AiSessionSummary,
+	LoadedAiSession,
+} from '@studio/agent/protocol/sessions/types';
+import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
+import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { Blueprint } from '@studio/blueprints';
+import type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
+import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-skills';
+import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
+import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { StudioFeedback } from '@studio/common/lib/feedback';
+import type { GlobalSkill, GlobalSkillSource } from '@studio/common/lib/global-skills';
+import type { SupportedLocale } from '@studio/common/lib/locale';
+import type {
+	TracksAuthSource,
+	TracksEventName,
+	TracksProps,
+	TracksSiteCreateFlowType,
+} from '@studio/common/lib/record-tracks-event';
+import type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
+import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
+import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { SiteOperation } from '@studio/common/lib/site-operation';
+import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
+import type { SnapshotUsage } from '@studio/common/lib/snapshots';
+import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
+import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import type { SyncEvent } from '@studio/common/lib/sync/activity';
+import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
+import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
+import type {
+	PreviewToolbarAction,
+	SidebarPinnedSort,
+	SidebarSiteSort,
+	SidebarChatSort,
+	ColorScheme,
+	QuitSitesBehavior,
+} from '@studio/common/lib/user-settings/preferences';
+import type {
+	SidebarSection,
+	SidebarSectionChange,
+} from '@studio/common/lib/user-settings/sidebar-sections';
+import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
+import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
+import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
+import type { SiteDesign } from '@studio/common/sites/site-design';
+import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
+import type { PreviewStatus } from '@studio/common/sites/snapshots';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
+import type { Snapshot } from '@studio/common/types/snapshot';
+import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
+import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
+import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
+import type { DesignFix } from '@studio/design-md';
+import type {
+	NewSite,
+	SiteCreationVisibility,
+	SiteVisibilityDetails,
+	SiteVisibility,
+	AiModelId,
+	AiProviderId,
+	CatalogModel,
+	PendingConnect,
+	ProviderId,
+	ProviderSites,
+	SitesProviderId,
+} from '@studio/providers';
+
+export type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
+export type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
+export type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+export type {
+	AiSessionMetadata,
+	AiSessionSummary,
+	LoadedAiSession,
+} from '@studio/agent/protocol/sessions/types';
+export type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+export type { SessionEntry } from '@earendil-works/pi-coding-agent';
+export type { StudioCustomEntry } from '@studio/agent/protocol/sessions/entry-types';
+export type { AiModelId } from '@studio/providers';
+export type { Snapshot } from '@studio/common/types/snapshot';
+export type { SnapshotUsage } from '@studio/common/lib/snapshots';
+export type { PreviewStatus } from '@studio/common/sites/snapshots';
+export type { PullSyncOptions, PushSyncOptions, SyncSite } from '@studio/common/types/sync';
+export type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
+export type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
+export type { ColorScheme, QuitSitesBehavior } from '@studio/common/lib/user-settings/preferences';
+export type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
+export type { SupportedLocale } from '@studio/common/lib/locale';
+export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
+export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+export type { SiteDesign } from '@studio/common/sites/site-design';
+export type {
+	SiteEmail,
+	SiteEmailAddress,
+	SiteEmailSummary,
+} from '@studio/common/sites/site-email';
+export type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
+
+export type InstalledApps = Record<
+	SupportedEditor | SupportedTerminal | SupportedBrowser,
+	boolean
+> & { defaultBrowser?: SystemBrowser | null };
+
+interface AiSessionSitePlacement {
+	kind: 'site';
+	siteId: string;
+	sitePath: string;
+	siteName: string;
+}
+
+export interface AiSessionPlacementUpdatedEvent {
+	sessionId: string;
+	placement: AiSessionSitePlacement;
+}
+
+export interface SiteLimit {
+	used: number;
+	limit: number;
+}
+
+export interface SiteLimits {
+	sites?: SiteLimit;
+	runningSites?: SiteLimit;
+	// In bytes.
+	storage?: SiteLimit;
+}
+
+export interface PlanPurchase {
+	name: string;
+	period: 'monthly' | 'yearly';
+	// When it renews, or ends without auto-renew. Null for a plan given without a purchase.
+	expiresAt: string | null;
+	autoRenew: boolean;
+	manageUrl: string;
+	// Set while the plan can still be renewed by hand.
+	renewUrl: string | null;
+}
+
+interface BillingReceipt {
+	id: number;
+	date: string;
+	amount: string;
+	items: string[];
+	url: string;
+}
+
+export interface Billing {
+	plan: PlanPurchase | null;
+	receipts: BillingReceipt[];
+}
+
+export interface SiteDetails {
+	id: string;
+	name: string;
+	path: string;
+	port: number;
+	running: boolean;
+	url?: string;
+	customDomain?: string;
+	enableHttps?: boolean;
+	phpVersion: string;
+	fileAccess?: SiteFileAccess;
+	isWpAutoUpdating?: boolean;
+	adminUsername?: string;
+	// Base64-encoded. Use encodePassword/decodePassword from
+	// @studio/common/lib/passwords when reading or writing.
+	adminPassword?: string;
+	adminEmail?: string;
+	enableXdebug?: boolean;
+	enableDebugLog?: boolean;
+	enableDebugDisplay?: boolean;
+	enableScriptDebug?: boolean;
+	environmentType?: WpEnvironmentType;
+	sortOrder?: number;
+	// True for sites that were running when the app quit with the
+	// "Stop, restart on next launch" behavior; the renderer starts them on boot.
+	autoStart?: boolean;
+	hideFrontendAdminBar?: boolean;
+	// The Studio operation currently holding the site, from the CLI. Present
+	// regardless of who started it — the user, the desktop app, or the agent.
+	operation?: SiteOperation;
+	// The folder the email the site sends is saved in, from the CLI.
+	emailPath?: string;
+	phpMyAdminSupported?: boolean;
+}
+
+export interface LocalMediaFile {
+	name: string;
+	mimeType: string;
+	data: ArrayBuffer;
+}
+
+export interface AuthUser {
+	id: number;
+	email: string;
+	displayName: string;
+}
+
+// What native affordances the host environment offers, so the UI can choose
+// between a native flow and a browser-friendly fallback (instead of branching on
+// "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
+// have fewer.
+interface ConnectorCapabilities {
+	messageReplies?: boolean;
+	/** A site reorder saves its position and the Manual sort setting together. */
+	sidebarSiteReorder?: boolean;
+	// A native OS folder picker is available (`selectSiteFolder`). When false,
+	// the UI offers an editable path field instead.
+	nativeFolderPicker: boolean;
+	// The preview can host the annotation inspector (script injection + a bridge
+	// into the previewed page). Only the desktop's <webview> supports this; in a
+	// browser the preview is a cross-origin <iframe> that can't be injected, so
+	// the Annotate control is hidden (except on the design system page, which
+	// Studio renders itself).
+	annotatePreview: boolean;
+	// The host keeps a Studio log file the user can open (`openStudioLogs`).
+	// Only the desktop app does — the CLI writes site server output to
+	// `~/.studio/daemon/logs` and everything else to the terminal that started
+	// it, so there is no single log to point a browser user at.
+	studioLogs: boolean;
+	// A sign-in on a provider's site runs in the host: a `loopback` one comes back to a local port,
+	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
+	loopbackSignIn: boolean;
+	providerConnectCancellation?: boolean;
+	// The sites' files are on the computer the app runs on, so they can open in its apps (folder,
+	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
+	// natively on a machine somewhere else.
+	localMachine: boolean;
+	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
+	// machine on an older Studio doesn't.
+	globalSkills: boolean;
+	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
+	// A Studio Cloud machine on an older Studio only lists them.
+	skillEditing: boolean;
+}
+
+export interface Connector {
+	/**
+	 * Optional hook for connector-specific setup that must run after the
+	 * connector is constructed but before the UI renders.
+	 */
+	init?(): Promise< void >;
+
+	// What native affordances this host offers (see ConnectorCapabilities).
+	capabilities: ConnectorCapabilities;
+
+	// Auth
+	agenticRequiresAuth: boolean;
+	getAuthUser(): Promise< AuthUser | null >;
+	// Authentication context is shared by the Desktop and browser outcome emitters.
+	authenticate(
+		signup?: boolean,
+		source?: TracksAuthSource,
+		analytics?: AuthAnalytics
+	): Promise< void >;
+	logout(): Promise< void >;
+	onAuthStateChanged?( listener: () => void ): () => void;
+
+	// Onboarding — whether the user has been through (or skipped) the
+	// first-run welcome screen.
+	getOnboardingCompleted(): Promise< boolean >;
+	setOnboardingCompleted( completed: boolean, analytics?: OnboardingAnalytics ): Promise< void >;
+
+	// Sites
+	getSites(): Promise< SiteDetails[] >;
+	createSite( params: CreateSiteParams ): Promise< SiteDetails >;
+	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
+	// also removed from disk; otherwise the files stay and only the Studio entry
+	// is dropped. `warnings` names what the delete left behind, such as files it
+	// could not move to trash.
+	deleteSite( id: string, deleteFiles?: boolean ): Promise< { warnings: string[] } >;
+	// Duplicates an existing site (copies its files and admin credentials, then
+	// registers it as a new site). The connector picks a numbered name and a new
+	// site id internally so callers stay simple.
+	copySite( sourceSiteId: string ): Promise< SiteDetails >;
+	// Resolve with the site as it is once the command finishes, or nothing when
+	// the caller has to read the list for it.
+	startSite( id: string ): Promise< SiteListItem | void >;
+	stopSite( id: string ): Promise< SiteListItem | void >;
+	// Persists edits from the site-settings screen via the CLI-backed main
+	// process handler. `wpVersion` is only forwarded when the user explicitly
+	// picked a pinned version — undefined means "keep auto-updating".
+	updateSite( site: SiteDetails, wpVersion?: string ): Promise< void >;
+	// Persists the sidebar's manual site order (each site's `sortOrder`).
+	updateSitesSortOrder( updates: { siteId: string; sortOrder: number }[] ): Promise< void >;
+	setSiteFrontendAdminBar( siteId: string, hidden: boolean | null ): Promise< void >;
+	// The last page of the site captured in a preview, shown while it's stopped.
+	// Null when the site has not been captured yet.
+	getSiteThumbnail( siteId: string ): Promise< string | null >;
+	// Captures the selected area of the visible preview: the Desktop's webview, named by `guestId`.
+	captureAnnotationRegion( request: {
+		selection: InspectorSelection;
+		guestId: number;
+	} ): Promise< StudioChatImage >;
+	// Captures the preview's page as the site's thumbnail and returns it, or null
+	// when that page isn't kept (sign-in and admin screens). The Desktop app
+	// captures the preview webview, named by `guestId`.
+	captureSitePreview(
+		siteId: string,
+		capture: { path: string; width: number; height: number; guestId?: number }
+	): Promise< string | null >;
+	// The site's DESIGN.md and its active theme's theme.json, or null when it
+	// lacks either.
+	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
+	// Settles drifts between DESIGN.md and theme.json and resolves the result.
+	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
+
+	// Exports a site as a full backup archive (files + database). Prompts the
+	// user for a destination via a save-as dialog; resolves with the chosen
+	// path on success, or `null` if the user cancelled the dialog. `onStarted`
+	// runs after destination selection, before the export begins.
+	exportFullSite( siteId: string, options?: { onStarted?: () => void } ): Promise< string | null >;
+	// Exports only the site database as a .sql dump. Same dialog/cancel
+	// semantics as `exportFullSite`.
+	exportDatabase( siteId: string, options?: { onStarted?: () => void } ): Promise< string | null >;
+
+	// Site-creation helpers: folder pickers and path validation.
+	generateProposedSitePath( siteName: string ): Promise< ProposedSitePath >;
+	generateProposedSiteName( usedSites: SiteDetails[] ): Promise< string >;
+	generateNumberedSiteName( baseName: string, usedSites: SiteDetails[] ): Promise< string >;
+	selectSiteFolder(
+		defaultPath: string,
+		options?: { allowBlueprints?: boolean; allowSiteFiles?: boolean; usePath?: boolean }
+	): Promise< SelectedSiteFolder | null >;
+	comparePaths( path1: string, path2: string ): Promise< boolean >;
+
+	getWordPressVersions(): Promise< WordPressVersion[] >;
+	// Reads the WordPress version installed at the site's path. Resolves to
+	// '-' when it can't be determined (missing files, site not found).
+	getWpVersion( siteId: string ): Promise< string >;
+
+	// Resolves the absolute filesystem path of a File handle picked or dropped
+	// in the renderer. Returns an empty string when the underlying file lacks
+	// a real path (synthetic blobs, non-Electron environments).
+	getFilePath( file: File ): Promise< string >;
+	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
+
+	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
+	// without keeping anything: `createSite` opens the same source again.
+	readBlueprint( source: File | string ): Promise< Blueprint >;
+
+	// Imports a backup into an already-created site and starts the usable site.
+	// `backupPath` comes from `getFilePath` for the currently selected file.
+	// Its progress and result arrive as sync activity (`onSyncActivity`).
+	importSiteFromBackup(
+		siteId: string,
+		backupPath: string,
+		options?: { suppressTracksEvent?: boolean }
+	): Promise< void >;
+
+	// Preview snapshots (WordPress.com hosted previews of local sites)
+	getSnapshots(): Promise< Snapshot[] >;
+	// WordPress.com preview-site quota for the signed-in account. Resolves
+	// `null` when usage can't be determined (signed out, or the host has no
+	// usage source) so callers can fall back to counting snapshots.
+	getSnapshotUsage(): Promise< SnapshotUsage | null >;
+	// Studio Code AI usage quota for the signed-in account. Resolves `null`
+	// when the quota can't be determined (signed out, or the host has no
+	// quota source) so callers can fall back to static copy.
+	getStudioAssistantQuota(): Promise< StudioAssistantQuota | null >;
+	// AI credit top-up options priced for the signed-in account. Resolves
+	// `null` when pricing can't be fetched (signed out, or the host has no
+	// pricing source) so callers can fall back to the single fixed top-up.
+	// Prices are formatted for `locale`.
+	getStudioAssistantTopUpPricing( locale?: string ): Promise< StudioAssistantTopUpPricing | null >;
+	deleteAllSnapshots(): Promise< void >;
+	// Asks the user to confirm deleting every preview site on their account.
+	// Resolves `true` only when they explicitly confirm.
+	confirmDeleteAllPreviewSites(): Promise< boolean >;
+	// Creates a new preview snapshot for the given site (named `name` when
+	// given), or refreshes the existing one when `existingHostname` is
+	// supplied. Resolves with the final preview URL when the CLI command
+	// completes.
+	publishPreviewSite(
+		siteId: string,
+		existingHostname?: string,
+		name?: string,
+		liveSite?: string
+	): Promise< { url: string } >;
+	// Deletes one preview site, both on WordPress.com and from the local list.
+	deleteSnapshot( hostname: string ): Promise< void >;
+	renameSnapshot( hostname: string, name: string ): Promise< void >;
+	// What changed on each side since the site was last pushed to the preview or pulled from it.
+	getSitePublishStatus(
+		siteId: string,
+		remoteSiteId: string | number,
+		provider?: SitesProviderId
+	): Promise< { localChanged: boolean | null } >;
+	getPreviewStatus( hostname: string ): Promise< PreviewStatus >;
+
+	getSiteVisibility(
+		provider: SitesProviderId,
+		id: string | number
+	): Promise< SiteVisibilityDetails | null >;
+	setSiteVisibility(
+		provider: SitesProviderId,
+		id: string | number,
+		value: SiteVisibility
+	): Promise< SiteVisibilityDetails >;
+	// Remote sites: a local site's connections to sites on a provider, and pushing to and
+	// pulling from them. Every method names the provider (`SITES_PROVIDER_IDS`); what each
+	// one offers is in its descriptor's `sites`.
+	// The local site's connections, or every local site's when `localSiteId` is omitted.
+	getRemoteSites(
+		provider: SitesProviderId,
+		localSiteId?: string
+	): Promise< RemoteSiteConnection< SitesProviderId >[] >;
+	// Every site the provider's account can connect a local site to.
+	listAccountSites( provider: SitesProviderId ): Promise< ProviderSites[ SitesProviderId ][] >;
+	// Connects the local site to a remote one, or updates the connection. The remote site is
+	// unchanged; disconnecting only forgets the connection.
+	connectRemoteSite(
+		provider: SitesProviderId,
+		localSiteId: string,
+		site: ProviderSites[ SitesProviderId ]
+	): Promise< void >;
+	// The site the values of the provider's `sites.connect` form describe, once the provider reached it.
+	resolveRemoteSite(
+		provider: SitesProviderId,
+		input: Record< string, string >
+	): Promise< ProviderSites[ SitesProviderId ] >;
+	// Runs one of the provider's actions on the computer, for its connect form.
+	runSitesAction(
+		provider: SitesProviderId,
+		action: string,
+		input?: Record< string, string >
+	): Promise< unknown >;
+	disconnectRemoteSite(
+		provider: SitesProviderId,
+		localSiteId: string,
+		remoteSiteId: string | number
+	): Promise< void >;
+	getSiteCreationVisibility(
+		provider: SitesProviderId,
+		input?: NewSite[ 'input' ]
+	): Promise< SiteCreationVisibility | null >;
+	// Creates a site on a provider whose `sites.newSite` is `create`, and connects the local
+	// site to it.
+	createRemoteSite(
+		provider: SitesProviderId,
+		localSiteId: string,
+		site: NewSite,
+		connect?: boolean
+	): Promise< ProviderSites[ SitesProviderId ] >;
+	// Pushes the local site to a connected remote site: everything, or what `options` selects.
+	// Its progress and result arrive as sync activity (`onSyncActivity`).
+	pushSite(
+		provider: SitesProviderId,
+		siteId: string,
+		remoteSiteId: string | number,
+		options?: PushSyncOptions
+	): Promise< void >;
+	// Pulls a connected remote site into the local one, for a provider with `sites.pull`.
+	pullSite(
+		provider: SitesProviderId,
+		siteId: string,
+		remoteSiteId: string | number,
+		options?: PullSyncOptions
+	): Promise< void >;
+	// Every push, pull and preview, whoever started it, as published by the CLI.
+	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
+	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// error. A no-op once the operation is past the point where stopping is safe
+	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
+	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
+	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.
+	getRemoteBackupId(
+		provider: SitesProviderId,
+		remoteSiteId: string | number
+	): Promise< string | null >;
+	listRemoteBackupFiles(
+		provider: SitesProviderId,
+		remoteSiteId: string | number,
+		backupId: string,
+		path: string
+	): Promise< Record< string, unknown > >;
+	// Local-site lookups for the selective-sync dialog. The desktop answers
+	// from the main process; browser connectors degrade gracefully (empty
+	// tree / zero sizes / unknown versions) so category-level selection still
+	// works without per-file data.
+	listLocalFileTree( siteId: string, path: string, depth: number ): Promise< RawDirectoryEntry[] >;
+	getDirectorySize( siteId: string, path: string[] ): Promise< number >;
+	getFileSize( siteId: string, path: string[] ): Promise< number >;
+	getIsMultisite( siteId: string ): Promise< boolean | undefined >;
+	// URL to open in the browser when the user wants to publish a site that
+	// isn't connected to WordPress.com yet (checkout + deep-link back to the
+	// desktop app). Returns `undefined` when the connector can't provide one.
+	getPublishCheckoutUrl( site: SiteDetails ): string | undefined;
+	// Fires when a WordPress.com "Connect to Studio" flow deep-links back
+	// into the app after the user picks a site on wordpress.com.
+	onSyncConnectSite(
+		listener: ( event: {
+			remoteSiteId: number;
+			studioSiteId: string;
+			autoOpenPush?: boolean;
+		} ) => void
+	): () => void;
+	// Optional: ask the backend to watch for a freshly-created WordPress.com site
+	// (the "Create new" checkout) and report it via `onSyncConnectSite`. Used by
+	// surfaces that can't receive the desktop's wp-studio:// deep link — the local
+	// web server polls the account's sites instead.
+	watchForPublishedSite?( siteId: string ): Promise< void >;
+
+	// AI sessions (shared with the CLI — stored as JSONL on disk)
+	getSessions(): Promise< AiSessionSummary[] >;
+	getSession( sessionId: string ): Promise< LoadedAiSession >;
+	searchMessages(
+		query: string,
+		sessionIds: string[],
+		signal?: AbortSignal
+	): Promise< MessageSearchResult[] >;
+	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
+
+	// Create an empty session file so it appears immediately. When `siteId`
+	// is omitted, the session is a user chat with no owner site.
+	createSession( siteId?: string ): Promise< AiSessionSummary >;
+	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
+
+	// Continue an existing session by sending a new prompt. Returns a `runId`
+	// that identifies the in-flight agent run; live events for that run stream
+	// through `onAgentEvent`.
+	continueSession(
+		sessionId: string,
+		prompt: string,
+		options?: {
+			turnId?: string;
+			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+			displayMessage?: string;
+			images?: StudioChatImage[];
+			files?: StudioChatFileAttachment[];
+			visualAnnotations?: StudioVisualAnnotationSummary[];
+		}
+	): Promise< { runId: string } >;
+	getActiveAgentRuns(): Promise< ActiveAgentRun[] >;
+	// Persist a UI-driven model override for the session. The CLI picks this up
+	// on the next turn; the change survives reloads because it's written to the
+	// session JSONL.
+	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Pin the session to an AI provider, with the model it should use there.
+	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
+	// honors on resume.
+	setSessionProvider( sessionId: string, provider: ProviderId, model: AiModelId ): Promise< void >;
+	// Set how much `model` thinks in the session, until it switches models.
+	setSessionThinking(
+		sessionId: string,
+		model: AiModelId,
+		thinking: ThinkingSetting
+	): Promise< void >;
+	// Point the session's next turn at its local site or its connected live site.
+	setSessionEnvironment( sessionId: string, environment: 'local' | 'live' ): Promise< void >;
+	steerAgentRun?(
+		runId: string,
+		id: string,
+		payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+	): Promise< boolean >;
+	interruptAgentRun( runId: string ): Promise< void >;
+	answerAgentQuestion( runId: string, answers: Record< string, string > ): Promise< void >;
+	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
+	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
+	onConnectionRestored?( listener: () => void ): () => void;
+	onSessionPlacementUpdated(
+		listener: ( event: AiSessionPlacementUpdatedEvent ) => void
+	): () => void;
+
+	// User preferences — editor, terminal, color scheme, locale. Fanned out to
+	// the granular main-process handlers inside the connector so the UI has a
+	// single query + mutation to work with.
+	getUserPreferences(): Promise< UserPreferences >;
+	// A key absent from the patch is left alone; a key present with `null` or
+	// `undefined` clears the preference back to its default. Connectors differ
+	// in how they encode that (IPC tests key presence, HTTP sends null), so
+	// callers must not rely on one connector's leniency.
+	setUserPreferences(
+		partial: Partial< WritableUserPreferences >,
+		source?: PreferenceChangeSource
+	): Promise< void >;
+
+	// Opens a native folder picker for the default-site-directory preference.
+	// Resolves with the chosen path, or `null` when the user cancels (or the
+	// host has no native picker — see capabilities.nativeFolderPicker).
+	selectDefaultSiteDirectory( defaultPath: string ): Promise< string | null >;
+
+	// False when Studio has a root certificate (which signs every HTTPS site's
+	// certificate) that the OS doesn't trust, so browsers warn about those sites.
+	// True before the first HTTPS site: there's no certificate to trust yet.
+	isCertificateTrusted(): Promise< boolean >;
+	// Trusts it (Windows and Linux ask for administrator access). macOS needs a
+	// manual Keychain step, so there it reveals the certificate file instead.
+	trustCertificate(): Promise< void >;
+
+	// The user's global Studio Code instructions, a markdown file injected into
+	// every agent session.
+	getAgentInstructions(): Promise< string >;
+	// Whether those instructions reach the agent.
+	getAgentInstructionsEnabled(): Promise< boolean >;
+	setAgentInstructionsEnabled( enabled: boolean ): Promise< void >;
+	// `editSession` marks the save that ends an edit session and carries the value
+	// it started from, so it counts as one change. Autosaves omit it.
+	saveAgentInstructions(
+		content: string,
+		options?: { editSession?: { previousContent: string } }
+	): Promise< void >;
+
+	// The chat provider and each provider's account. Disconnecting the selected
+	// provider falls back to WordPress.com.
+	getAiSettings(): Promise< AiSettings >;
+	// Connects the provider with `method` and what the user gave: a form's values, or the handoff
+	// of the connection `startProviderConnect` started, which resolves once the user signed in on
+	// the provider's site. Throws when it fails.
+	connectProvider(
+		provider: ProviderId,
+		method: string,
+		input: Record< string, string >
+	): Promise< AiSettings >;
+	// Starts connecting with a method that signs in on the provider's site (`loopback` or `device`).
+	cancelProviderConnect?( provider: ProviderId, attemptId: string ): Promise< void >;
+	startProviderConnect( provider: ProviderId, method: string ): Promise< PendingConnect >;
+	disconnectProvider( provider: ProviderId ): Promise< AiSettings >;
+	// The catalog of a provider whose account picks its models (`Provider.ai.catalog`), and
+	// offering these models of it, as `listProviderModels` returned them.
+	listProviderModels( provider: ProviderId ): Promise< CatalogModel[] >;
+	selectProviderModels( provider: ProviderId, models: CatalogModel[] ): Promise< AiSettings >;
+	// The provider new conversations use.
+	setAiProvider( provider: AiProviderId ): Promise< AiSettings >;
+	// The provider that generates images, or null to pick it automatically.
+	setImageProvider( provider: AiProviderId | null ): Promise< AiSettings >;
+
+	// Apps detected on disk (editors + terminals). Options in the preferences
+	// form are filtered against this so users can't pick something that isn't
+	// installed.
+	getInstalledApps(): Promise< InstalledApps >;
+
+	// Agent apps Settings connects to Studio, with whether each is installed.
+	getAgentApps(): Promise< AgentApp[] >;
+	// Installs the Studio plugin with the app's own CLI, or for Cursor opens
+	// its prompt to add Studio's MCP server. Rejects with the app's error.
+	connectAgentApp( id: AgentAppId ): Promise< void >;
+
+	// Host environment facts used to gate native-only UI (e.g. the Studio CLI
+	// toggle is hidden in Windows Store builds). Browser connectors report
+	// platform 'browser'.
+	getAppGlobals(): Promise< AppGlobals >;
+
+	// Open the given site's folder in the system file manager, preferred
+	// editor, or preferred terminal. When no editor/terminal preference is
+	// set these reject — callers are expected to route the user to Settings.
+	openSiteFolder( siteId: string ): Promise< void >;
+	openSiteInEditor( siteId: string ): Promise< void >;
+	openSiteInTerminal( siteId: string ): Promise< void >;
+	// Open the folder the site's email is saved in, in the system file manager.
+	openSiteEmailFolder( siteId: string ): Promise< void >;
+	// The email the site sent, newest first, and one of them in full, or null
+	// when it's gone.
+	getSiteEmails( siteId: string ): Promise< SiteEmailSummary[] >;
+	getSiteEmail( siteId: string, emailId: string ): Promise< SiteEmail | null >;
+
+	// The site's WordPress debug log, resolved host-side from the site id. Its
+	// existence is a query, not a `SiteDetails` field: the file comes and goes
+	// while the UI is open.
+	siteDebugLogExists( siteId: string ): Promise< boolean >;
+	openSiteDebugLog( siteId: string ): Promise< void >;
+
+	// Open Studio's own log file. Gated by `capabilities.studioLogs`.
+	openStudioLogs(): Promise< void >;
+
+	// Starts downloading the WordPress.org plugins and themes a Blueprint installs, so they are
+	// on disk by the time the user creates the site. Fire and forget; a host without it
+	// downloads them during the site creation, as before.
+	prefetchBlueprintPackages?( blueprint: Blueprint ): void;
+
+	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
+	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
+	trackEvent( eventName: TracksEventName, props?: TracksProps, siteId?: string ): Promise< void >;
+
+	// External links
+	openExternalUrl( url: string ): Promise< void >;
+
+	// Sends feedback about WordPress Studio to the WordPress Studio team and returns the ID the
+	// service assigned it. Needs the WordPress.com login.
+	sendFeedback( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
+
+	// The plan's limits on sites with the current counts, on a host that sets them (Studio Cloud).
+	// Absent elsewhere; null when the host sets none.
+	getSiteLimits?(): Promise< SiteLimits | null >;
+
+	// The plan and its receipts, on a host sold as a plan (Studio Cloud). Absent elsewhere.
+	getBilling?(): Promise< Billing >;
+
+	// The plan's limits on sites with the current counts, on a host that sets them (Studio Cloud).
+	// Absent elsewhere; null when the host sets none.
+	getSiteLimits?(): Promise< SiteLimits | null >;
+
+	// The plan and its receipts, on a host sold as a plan (Studio Cloud). Absent elsewhere.
+	getBilling?(): Promise< Billing >;
+
+	// Wapuu World easter-egg high score. Returns undefined when no score has
+	// been recorded yet; saving keeps only the highest score seen.
+	getWapuuScore(): Promise< number | undefined >;
+	saveWapuuScore( score: number ): Promise< void >;
+
+	popupAppMenu( position: { x: number; y: number } ): Promise< void >;
+
+	// The user's skills for all sites: Studio's own, and the ones other agents on this
+	// computer keep in `~/.agents/skills`. Switching one off keeps its files; only
+	// Studio's own can be deleted.
+	getGlobalSkills(): Promise< GlobalSkill[] >;
+	setGlobalSkillEnabled( source: GlobalSkillSource, id: string, enabled: boolean ): Promise< void >;
+	removeGlobalSkill( id: string ): Promise< void >;
+	// Shows the skill's folder in the file manager.
+	openGlobalSkill( source: GlobalSkillSource, id: string ): Promise< void >;
+
+	// A skill of the user's, made and changed in the app: one site's when `siteId` is set,
+	// otherwise one of Studio's for all sites. Both writes return the skill's id, which a new
+	// name changes.
+	createSkill( siteId: string | null, draft: SkillDraft ): Promise< string >;
+	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
+	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
+
+	// One site's skills and instruction files. Switching one off keeps its
+	// edits, out of the folders agents read.
+	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
+	setSiteAgentFileEnabled(
+		siteId: string,
+		kind: SiteAgentFileKind,
+		id: string,
+		enabled: boolean
+	): Promise< void >;
+	removeSiteAgentFile( siteId: string, kind: SiteAgentFileKind, id: string ): Promise< void >;
+	openSiteAgentFile(
+		siteId: string,
+		kind: SiteAgentFileKind,
+		id: string,
+		target: SiteAgentFileOpenTarget
+	): Promise< void >;
+
+	// Whether the UI should render a button that opens the app menu via
+	// `popupAppMenu`. True only in the Windows/Linux desktop app, which has no
+	// native menu bar; macOS has the native application menu and the browser
+	// (`studio ui`) has no app menu at all.
+	showsAppMenuButton: boolean;
+
+	// Clipboard — routed to the host so it works where the renderer's
+	// `navigator.clipboard` is unavailable (e.g. Electron permission denial).
+	copyText( text: string ): Promise< void >;
+
+	// Pops the host's native text context menu. Absent in the browser builds,
+	// which already have a real one — there the right-click is left alone.
+	showTextContextMenu?( context: {
+		selectionText: string;
+		isEditable: boolean;
+		messageText?: string;
+		codeText?: string;
+		canQuoteSelection?: boolean;
+	} ): Promise< { action: 'quote-selection'; selectionText: string } | undefined >;
+
+	openSiteUrl(
+		siteId: string,
+		relativeUrl?: string,
+		options?: { autoLogin?: boolean }
+	): Promise< void >;
+
+	// Whether this host overlays macOS window controls ("traffic lights") on the
+	// top-left of the content, so the UI must reserve space for them. True only
+	// in the macOS desktop app; false on other platforms and in the browser
+	// (`studio ui`), where there are no traffic lights. Combined with
+	// `isFullscreen` — macOS hides the traffic lights in fullscreen — to decide
+	// when to actually leave the gap (see `useTrafficLightSpace`).
+	reservesTrafficLightSpace: boolean;
+	setTrafficLightState?(
+		visible: boolean,
+		flyoutOrigin?: { x: number; y: number }
+	): Promise< void >;
+
+	// Tells the host which surface the Windows/Linux window-controls overlay is
+	// sitting on, so it can repaint them to match (see
+	// `useWindowControlsSurface`). Only the Electron host has an overlay.
+	setWindowControlsSurface?( surface: 'chrome' | 'content' | 'toolbar' ): Promise< void >;
+
+	// Window state (macOS fullscreen hides traffic lights, so the UI needs
+	// to reclaim the space we normally leave for them).
+	isFullscreen(): Promise< boolean >;
+	onFullscreenChange( listener: ( fullscreen: boolean ) => void ): () => void;
+
+	// Fires whenever a site is created, updated, started, stopped, or deleted.
+	// Consumers typically invalidate cached site data in response.
+	onSiteEvent( listener: ( event: SiteEvent ) => void ): () => void;
+	// Fires whenever a preview site is created, updated or deleted, by anyone.
+	onSnapshotEvent( listener: ( event: SnapshotEvent ) => void ): () => void;
+
+	// Fires when the user activates "View > Toggle Panel" (⌘⇧B) in the
+	// application menu.
+	onTogglePanel( listener: () => void ): () => void;
+
+	// Desktop-only layout accelerators; browser hosts reserve these keys for tabs.
+	onSetWorkspaceLayout?( listener: ( layout: WorkspaceLayout ) => void ): () => void;
+
+	// Fires when the user activates the sidebar toggle shortcut or menu command.
+	onToggleSidebar( listener: () => void ): () => void;
+
+	// Fires when the user activates "File > Add Site…" (or its keyboard
+	// shortcut) in the application menu.
+	onAddSite(
+		listener: ( payload?: { backup?: { path: string; name: string } } | void ) => void
+	): () => void;
+	onNewChat( listener: () => void ): () => void;
+	onOpenFolder( listener: () => void ): () => void;
+	// Desktop links and Spotlight select a site in the Studio workspace.
+	onOpenSite( listener: ( payload: { siteId: string } ) => void ): () => void;
+	// `pull-site` links from WordPress.com pull a remote site into Studio.
+	onPullSite( listener: ( payload: { remoteSiteId: number } ) => void ): () => void;
+	// `source` is what the site is created from, when it isn't the Blueprint itself.
+	onAddSiteWithBlueprint(
+		listener: ( payload: { blueprint: Blueprint; source?: string } ) => void
+	): () => void;
+	// Tells the host the app now listens for the events links send (Settings, Add
+	// site, sync and checkout returns), so a link that arrived earlier opens.
+	readyForDeeplinks?(): void;
+
+	// Fires when the user activates "Settings…" (or its keyboard shortcut) in
+	// the application menu, or opens a link to one setting.
+	onOpenSettings( listener: ( target: { settingId?: string } ) => void ): () => void;
+
+	// Fires when WordPress.com checkout sends the user back after an AI credits
+	// top-up (wp-studio://ai-credits-purchased). Desktop only — a browser tab
+	// can't receive a custom scheme.
+	onAiCreditsPurchased( listener: () => void ): () => void;
+
+	// Agentic UI onboarding state. Distinct from getOnboardingCompleted (the
+	// first-run welcome flag). setOnboardingHints shallow-merges
+	// its partial. Persisted to the config file.
+	getOnboardingHints(): Promise< OnboardingHintsState >;
+	setOnboardingHints( partial: Partial< OnboardingHintsState > ): Promise< void >;
+
+	// Fires when the user picks Help ▸ Getting Started in the application menu
+	// (desktop only). No-ops where there's no OS menu.
+	onShowGettingStarted( listener: () => void ): () => void;
+
+	// Fires when the user picks Help ▸ What's New in the application menu
+	// (desktop only). No-ops where there's no OS menu.
+	onShowWhatsNew( listener: () => void ): () => void;
+
+	// Auto-updater status.
+	getAppUpdateStatus(): Promise< AppUpdateStatus >;
+	checkForAppUpdates(): Promise< void >;
+	installAppUpdate(): Promise< void >;
+	onAppUpdateStatusChanged( listener: ( status: AppUpdateStatus ) => void ): () => void;
+
+	// Separate from the status above: "already up to date" is a transient answer to a user
+	// action, not a lasting state.
+	onAppUpdateNotAvailable( listener: ( info: { currentVersion: string } ) => void ): () => void;
+}
+
+// Mirrors `AppUpdateStatus` in apps/studio/src/ipc-utils.ts.
+export type AppUpdateStatus = (
+	| { state: 'idle' | 'checking'; currentVersion: string | null }
+	| { state: 'downloading'; currentVersion: string | null; newVersion: string | null }
+	| { state: 'ready'; currentVersion: string | null; newVersion: string | null }
+	| {
+			state: 'error';
+			currentVersion: string | null;
+			reason: 'read-only-volume' | 'generic';
+			detail?: string;
+	  }
+) & {
+	// Set when the user asked for this check, so a dismissed card is shown again.
+	requested?: boolean;
+};
+
+// Persisted first-run onboarding state for the workbench. Separate from the
+// welcome flag (getOnboardingCompleted).
+export interface OnboardingHintsState {
+	// Version of the orientation guide the user finished or explicitly skipped.
+	tourCompletedVersion?: number;
+	// Version of the orientation guide the user closed early (Esc / Skip).
+	tourDismissedVersion?: number;
+	// True when the user reached the agentic workbench by opting in from classic
+	// Studio (vs a fresh install that starts here). Drives the guide's first-page
+	// "Welcome to WordPress Studio 2.0" migrating copy.
+	migratedFromClassic?: boolean;
+	// WHATS_NEW_VERSION of the What's New guide the user last saw.
+	whatsNewSeenVersion?: number;
+	annotateHintDismissed?: boolean;
+}
+
+export type {
+	GlobalSkill,
+	GlobalSkillSource,
+	SiteAgentFile,
+	SiteAgentFileKind,
+	SkillDetails,
+	SkillDraft,
+};
+
+export interface UserPreferences {
+	editor: SupportedEditor | null;
+	browser: SupportedBrowser | null;
+	terminal: SupportedTerminal | null;
+	colorScheme: ColorScheme;
+	// `null` clears it back to "ask every time".
+	quitSitesBehavior?: QuitSitesBehavior | null;
+	locale: string | undefined;
+	// Whether the user shares anonymous usage statistics (Tracks). Default true.
+	// See `docs/design-docs/analytics-tracks.md`.
+	analyticsEnabled: boolean;
+	defaultSiteDirectory: string;
+	defaultHostingProvider?: SitesProviderId | null;
+	studioCliInstalled: boolean;
+	// True when the `studio` command on PATH is a standalone (curl) install the
+	// app never installs over or uninstalls — the settings toggle disables
+	// itself in that case.
+	studioCliExternallyManaged: boolean;
+	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	sidebarPins?: string[];
+	sidebarSections?: SidebarSection[];
+	sidebarGroupOrder?: string[];
+	sidebarPinnedSort?: SidebarPinnedSort;
+	sidebarSiteSort?: SidebarSiteSort;
+	sidebarChatSort?: SidebarChatSort;
+	// Each site's chats in the order the user dragged them into, by site id.
+	sidebarChatOrder?: Record< string, string[] >;
+	// The pinned browser shortcuts, in toolbar order.
+	previewToolbar?: PreviewToolbarAction[];
+	showRecentChats?: boolean;
+	// Opening a site's chats in the sidebar folds the others.
+	autoCollapseSites?: boolean;
+	// Start a stopped local site when a chat message is sent to it.
+	autoStartSiteOnChat?: boolean;
+	openChatOnSiteStart?: boolean;
+	hideFrontendAdminBar?: boolean;
+	// Save annotation notes for a combined send.
+	batchAnnotations?: boolean;
+	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
+	reprintPull?: boolean;
+	// The appearance tint: a `#rrggbb` accent color, and percentages.
+	accentColor?: string;
+	tintIntensity?: number;
+	contrast?: number;
+}
+
+export interface AppGlobals {
+	platform: string;
+	isWindowsStore: boolean;
+	// Supplied by the desktop host; browser targets do not have an installed
+	// Studio app version to report.
+	appVersion?: string;
+}
+
+// Subset of UserPreferences that callers can actually mutate. `locale` is
+// typed as `SupportedLocale` on the write side because only locales we ship
+// translations for can be persisted.
+export type WritableUserPreferences = Omit<
+	UserPreferences,
+	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
+> & {
+	locale: SupportedLocale;
+	sidebarSectionChange: SidebarSectionChange;
+};
+
+// Attributes a preference write to an in-app surface for settings-change Tracks
+// events. `channel`/`ui_version` are attached by the desktop wrapper — not here.
+export interface PreferenceChangeSource {
+	surface: 'onboarding' | 'settings';
+}
+
+export interface CreateSiteParams {
+	name: string;
+	path: string;
+	phpVersion?: SupportedPHPVersion;
+	fileAccess?: SiteFileAccess;
+	wpVersion?: string;
+	customDomain?: string;
+	enableHttps?: boolean;
+	adminUsername?: string;
+	adminPassword?: string;
+	adminEmail?: string;
+	// Creates the local shell without starting its server. Connect onboarding
+	// uses this so remote content lands before the first local start.
+	skipStart?: boolean;
+	// The selected Library Blueprint, a path or URL, a picked file, or the Blueprint
+	// itself. The site's name, domain and versions win over it.
+	blueprint?: BlueprintSource;
+	// Telemetry hint for the `studio_site_created` Tracks event. `import`/`sync` are set by the
+	// onboarding flows that create a blank site before populating it.
+	flowType?: TracksSiteCreateFlowType;
+}
+
+export type BlueprintSource =
+	| string
+	| File
+	| Blueprint
+	| { librarySlug: string; blueprint: Blueprint; bundleUrl?: string };
+
+export interface ProposedSitePath {
+	path: string;
+	isEmpty: boolean;
+	isWordPress: boolean;
+	isNameTooLong?: boolean;
+}
+
+export interface SelectedSiteFolder {
+	file?: { path: string; name: string };
+	blueprint?: Blueprint;
+	path: string;
+	name: string;
+	isEmpty: boolean;
+	isWordPress: boolean;
+}

@@ -1,0 +1,150 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-6 );
+}
+
+.notice {
+	color: var( --muted-foreground );
+}
+
+.grid,
+.screenshots {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var( --space-7 ) var( --space-6 );
+}
+
+@container (min-width: 384px) {
+	.grid {
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+}
+
+.card {
+	--focus-width: 2px;
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-2 );
+	min-width: 0;
+	border: 1px solid transparent;
+	color: var( --foreground );
+	font-size: var( --text-xs );
+	font-weight: var( --font-weight-medium );
+	text-align: start;
+	cursor: pointer;
+}
+
+.card:focus-visible {
+	outline: none;
+}
+
+.cardTitle {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.thumbnail {
+	position: relative;
+	display: block;
+	border-radius: var( --radius-sm );
+}
+
+.thumbnailFrame {
+	background-color: transparent;
+}
+
+.card:focus-visible .thumbnail {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: 2px;
+}
+
+.blank {
+	--preview-frame-shadow: none;
+	background-color: transparent;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.blank::after {
+	box-shadow: none;
+	border: 1px dashed color-mix( in oklab, var( --foreground ) 25%, transparent );
+}
+
+.card:is( :hover, :focus-visible ) .blank::after {
+	border-style: solid;
+	border-color: var( --ring );
+}
+
+.blankIcon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var( --radius-md );
+	background: transparent;
+	color: var( --foreground );
+}
+
+.card:is( :hover, :focus-visible ) .blankIcon {
+	background: var( --accent );
+	color: var( --accent-foreground );
+}
+
+.card:hover .image,
+.card:focus-visible .image {
+	opacity: 0.5;
+}
+
+.action {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+}
+
+@media ( hover: hover ) {
+	.action {
+		opacity: 0;
+	}
+
+	.card:hover .action,
+	.card:focus-visible .action {
+		opacity: 1;
+	}
+}
+
+.actionLabel {
+	display: flex;
+	align-items: center;
+	height: 32px;
+	padding: 0 var( --space-2_5 );
+	border-radius: var( --radius-md );
+	background: var( --accent );
+	color: var( --accent-foreground );
+	font-size: var( --text-xs );
+	font-weight: var( --font-weight-medium );
+	line-height: var( --text-xs--line-height );
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-6 );
+}
+
+.screenshots {
+	align-items: start;
+	gap: var( --space-3 );
+}
+
+@container (min-width: 384px) {
+	.screenshots:has( > :nth-child( 2 ) ) {
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+}

@@ -1,0 +1,19 @@
+.resizeHandle {
+	width: 8px;
+	z-index: var( --z-overlay );
+	display: flex;
+	align-items: stretch;
+	justify-content: center;
+	cursor: col-resize;
+	outline: none;
+	-webkit-app-region: no-drag;
+}
+
+.resizeOverlay {
+	position: fixed;
+	inset: 0;
+	z-index: var( --z-drag );
+	cursor: col-resize;
+	user-select: none;
+	-webkit-app-region: no-drag;
+}

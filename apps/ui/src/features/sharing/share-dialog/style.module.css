@@ -1,0 +1,24 @@
+.statusIcon {
+	display: inline-flex;
+}
+
+.error {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --destructive );
+	text-align: center;
+}
+
+.confirmActions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var( --space-2 );
+}
+
+.inlineForm {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-2 );
+}

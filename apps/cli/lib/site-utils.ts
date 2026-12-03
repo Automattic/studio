@@ -1,23 +1,86 @@
+import { PROXY_PROCESS_NAME } from '@studio/common/constants';
+import { readConfig } from '@studio/common/lib/config/store';
+import { getProxyPortConflictMessage } from '@studio/common/lib/domains';
 import { decodePassword } from '@studio/common/lib/passwords';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { openBrowser } from 'cli/lib/browser';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
-import { readCliConfig, SiteData } from 'cli/lib/cli-config/core';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
-import { isProxyProcessRunning, startProxyProcess, stopProxyProcess } from 'cli/lib/daemon-client';
+import {
+	isProxyProcessRunning,
+	listProcesses,
+	startProxyProcess,
+	stopProxyProcess,
+} from 'cli/lib/daemon-client';
 import { addDomainToHosts } from 'cli/lib/hosts-file';
-import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { sudoExec } from 'cli/lib/sudo-exec';
+import { getCliInstallKind } from 'cli/lib/update-notifier';
+import {
+	isServerRunning,
+	SITE_PROCESS_PREFIX,
+	subscribeForReadyOrExit,
+} from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
+
+async function launchProxy(): Promise< void > {
+	const readyOrExit = await subscribeForReadyOrExit( PROXY_PROCESS_NAME );
+	try {
+		const { pmId } = await startProxyProcess();
+		await readyOrExit.waitFor( pmId );
+	} finally {
+		readyOrExit.dispose();
+	}
+}
+
+// Linux needs CAP_NET_BIND_SERVICE for ports below 1024. The DEB package grants it to its Node at
+// install; the standalone CLI grants it here. Other installs run on a Node that Studio doesn't own.
+function shouldGrantPrivilegedPorts( error: unknown ): boolean {
+	return (
+		process.platform === 'linux' &&
+		getCliInstallKind() === 'standalone' &&
+		/EACCES\b.*?:(80|443)\b/.test( String( error ) )
+	);
+}
+
+async function launchProxyGrantingPorts( logger: Logger< LoggerAction > ): Promise< void > {
+	try {
+		return await launchProxy();
+	} catch ( error ) {
+		if ( ! shouldGrantPrivilegedPorts( error ) ) {
+			throw error;
+		}
+		logger.reportStart(
+			LoggerAction.START_PROXY,
+			__( 'Asking for permission to use ports 80 and 443 for custom domains…' )
+		);
+		// When the grant fails, the proxy's error tells the user the command to run instead.
+		await sudoExec( `setcap 'cap_net_bind_service=+ep' '${ process.execPath }'`, {
+			name: 'WordPress Studio',
+		} ).catch( ( grantError ) => {
+			console.error( 'Error granting the proxy ports 80 and 443:', grantError );
+			throw error;
+		} );
+	}
+	await launchProxy();
+}
 
 /**
  * Starts the HTTP proxy server if it's not already running
  */
-export async function startProxyIfNeeded( logger: Logger< LoggerAction > ): Promise< void > {
+async function startProxyIfNeeded( logger: Logger< LoggerAction > ): Promise< void > {
 	const proxyProcess = await isProxyProcessRunning();
 	if ( ! proxyProcess ) {
 		logger.reportStart( LoggerAction.START_PROXY, __( 'Starting HTTP proxy server…' ) );
-		await startProxyProcess();
+		try {
+			await launchProxyGrantingPorts( logger );
+		} catch ( error ) {
+			throw new LoggerError(
+				getProxyPortConflictMessage( String( error ) ) ?? __( 'Failed to start HTTP proxy server' ),
+				error
+			);
+		}
 		logger.reportSuccess( __( 'HTTP proxy server started' ) );
 	} else {
 		logger.reportSuccess( __( 'HTTP proxy already running' ) );
@@ -25,15 +88,30 @@ export async function startProxyIfNeeded( logger: Logger< LoggerAction > ): Prom
 }
 
 /**
- * Opens the site in the browser with auto-login to WordPress admin
+ * Builds a `/studio-auto-login` URL for `siteUrl` that lands on
+ * `redirectTo` (absolute site URL, or omitted for a bare auto-login).
+ * Centralised here so every caller agrees on the query-param shape
+ * the studio-auto-login mu-plugin expects.
  */
-export async function openSiteInBrowser( site: SiteData ): Promise< void > {
+export function buildAutoLoginUrl( siteUrl: string, redirectTo?: string ): string {
+	const base = `${ siteUrl }/studio-auto-login`;
+	if ( ! redirectTo ) {
+		return base;
+	}
+	return `${ base }?redirect_to=${ encodeURIComponent( redirectTo ) }`;
+}
+
+/**
+ * Opens the site in the browser: the Blueprint `landingPage` when the site has one, logged in so
+ * admin landing pages don't bounce to the login screen, and the front page otherwise.
+ */
+export async function openSiteInBrowser( site: ConfigSite ): Promise< void > {
 	const siteUrl = getSiteUrl( site );
 	try {
-		const autoLoginUrl = `${ siteUrl }/studio-auto-login?redirect_to=${ encodeURIComponent(
-			`${ siteUrl }/wp-admin/`
-		) }`;
-		await openBrowser( autoLoginUrl );
+		const url = site.landingPage
+			? buildAutoLoginUrl( siteUrl, new URL( site.landingPage, siteUrl ).toString() )
+			: `${ siteUrl }/`;
+		await openBrowser( url );
 	} catch ( error ) {
 		// Silently fail if browser can't be opened
 	}
@@ -42,7 +120,7 @@ export async function openSiteInBrowser( site: SiteData ): Promise< void > {
 /**
  * Logs site details (URL, username, password) to the console
  */
-export function logSiteDetails( site: SiteData ): void {
+export function logSiteDetails( site: ConfigSite ): void {
 	const siteUrl = getSiteUrl( site );
 	console.log( __( 'Site URL: ' ), siteUrl );
 	console.log( __( 'Username: ' ), site.adminUsername || 'admin' );
@@ -58,7 +136,7 @@ export function logSiteDetails( site: SiteData ): void {
  * @param options.skipHostsUpdate - Skip adding domain to hosts file (useful when caller already handled it)
  */
 export async function setupCustomDomain(
-	site: SiteData,
+	site: ConfigSite,
 	logger: Logger< LoggerAction >,
 	options?: { skipHostsUpdate?: boolean }
 ): Promise< void > {
@@ -102,7 +180,7 @@ export async function stopProxyIfNoSitesNeedIt(
 		return;
 	}
 
-	const cliConfig = await readCliConfig();
+	const cliConfig = await readConfig();
 
 	const remainingSitesWithCustomDomains = cliConfig.sites.filter(
 		( site ) => ! stoppedSiteIdsArray.includes( site.id ) && site.customDomain
@@ -121,12 +199,32 @@ export async function stopProxyIfNoSitesNeedIt(
 	logger.reportSuccess( __( 'HTTP proxy server stopped' ) );
 }
 
-export const isSiteRunning = async ( site: SiteData ): Promise< boolean > => {
-	const processInfo = await isServerRunning( site.id );
-	return !! (
-		processInfo &&
-		processInfo.status === 'online' &&
-		site.latestCliPid !== undefined &&
-		processInfo.pid === site.latestCliPid
+export async function isSiteRunning( siteId: string ): Promise< boolean > {
+	return ( await getSitesRunningStatus() ).get( siteId ) ?? false;
+}
+
+/**
+ * Whether each saved site is running, by site id, from a single daemon call.
+ */
+export async function getSitesRunningStatus(): Promise< Map< string, boolean > > {
+	let processes: Awaited< ReturnType< typeof listProcesses > >;
+	try {
+		processes = await listProcesses();
+	} catch {
+		// Daemon not running — all sites are stopped.
+		return new Map();
+	}
+
+	// Read after connecting, which can replace an outdated daemon and restart its sites with new pids.
+	const { sites } = await readConfig();
+	return new Map(
+		sites.map( ( site ) => {
+			const processInfo = processes.find(
+				( p ) => p.name === SITE_PROCESS_PREFIX + site.id && p.status === 'online'
+			);
+			const running =
+				!! processInfo && 'pid' in processInfo && processInfo.pid === site.latestCliPid;
+			return [ site.id, running ];
+		} )
 	);
-};
+}

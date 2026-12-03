@@ -1,0 +1,307 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getConfigPath, updateConfig, readConfig } from '@studio/common/lib/config/store';
+import { isAnalyticsOptedOut } from '@studio/common/lib/install';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
+import {
+	readUserPreferences,
+	userPreferencesPatchSchema,
+	writeUserPreferences,
+} from '@studio/common/lib/user-settings/user-preferences';
+
+let configDir: string;
+
+const writePreferences = ( preferences: object ) =>
+	writeFileSync( getConfigPath(), JSON.stringify( { version: 1, preferences } ) );
+
+beforeEach( () => {
+	configDir = mkdtempSync( path.join( os.tmpdir(), 'studio-prefs-' ) );
+	process.env.DEV_CONFIG_DIR = configDir;
+	writePreferences( { preferredEditor: 'vscode', colorScheme: 'dark', newSiteBehavior: 'blank' } );
+} );
+
+afterEach( () => {
+	delete process.env.DEV_CONFIG_DIR;
+	rmSync( configDir, { recursive: true, force: true } );
+} );
+
+it( 'records each preference the patch changes, and only those', async () => {
+	const recordTracksEvent = vi.fn().mockResolvedValue( undefined );
+
+	await writeUserPreferences(
+		{ editor: 'vscode', colorScheme: 'light', defaultSiteDirectory: configDir },
+		{ sitesRoot: configDir, recordTracksEvent }
+	);
+
+	expect( recordTracksEvent.mock.calls ).toEqual( [
+		[ TRACKS_EVENTS.SETTING_APPEARANCE_CHANGE, { mode: 'light', surface: 'settings' } ],
+	] );
+} );
+
+it( 'records the analytics toggle while analytics is on', async () => {
+	const optedOutWhenRecorded: boolean[] = [];
+	const recordTracksEvent = vi.fn( async () => {
+		optedOutWhenRecorded.push( await isAnalyticsOptedOut() );
+	} );
+
+	await writeUserPreferences(
+		{ analyticsEnabled: false, surface: 'onboarding' },
+		{ sitesRoot: configDir, recordTracksEvent }
+	);
+	await writeUserPreferences(
+		{ analyticsEnabled: true },
+		{ sitesRoot: configDir, recordTracksEvent }
+	);
+
+	expect( recordTracksEvent ).toHaveBeenNthCalledWith( 1, TRACKS_EVENTS.SETTING_TELEMETRY_CHANGE, {
+		status: 'off',
+		surface: 'onboarding',
+	} );
+	expect( optedOutWhenRecorded ).toEqual( [ false, false ] );
+} );
+
+it( 'keeps the sidebar preferences, which default to recent chats shown and sites folding', async () => {
+	const context = { sitesRoot: configDir, installedApps: {} as never };
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarChatOrder: {},
+		showRecentChats: true,
+		autoCollapseSites: true,
+	} );
+
+	await writeUserPreferences(
+		{
+			sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
+			showRecentChats: false,
+			autoCollapseSites: false,
+		},
+		{ sitesRoot: configDir }
+	);
+
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
+		showRecentChats: false,
+		autoCollapseSites: false,
+	} );
+} );
+
+it( 'places a newly created site without overwriting section edits made during creation', async () => {
+	const context = { sitesRoot: configDir };
+	writePreferences( {
+		sidebarSections: [ { id: 'client', name: 'Original name', siteIds: [ 'existing' ] } ],
+	} );
+	const placement = userPreferencesPatchSchema.parse( {
+		sidebarSectionChange: { type: 'moveSites', sectionId: 'client', siteIds: [ 'new' ] },
+	} );
+
+	await writeUserPreferences(
+		{ sidebarSectionChange: { type: 'rename', sectionId: 'client', name: 'New name' } },
+		context
+	);
+	await writeUserPreferences( placement, context );
+	expect( ( await readUserPreferences( context ) ).sidebarSections ).toEqual( [
+		{ id: 'client', name: 'New name', siteIds: [ 'existing', 'new' ] },
+	] );
+
+	await writeUserPreferences(
+		{ sidebarSectionChange: { type: 'delete', sectionId: 'client' } },
+		context
+	);
+	await writeUserPreferences( placement, context );
+	expect( ( await readUserPreferences( context ) ).sidebarSections ).toEqual( [] );
+} );
+
+it( 'ignores the retired Add site opening preference in saved settings and patches', async () => {
+	const preferences = await readUserPreferences( { sitesRoot: configDir } );
+	expect( preferences ).not.toHaveProperty( 'newSiteBehavior' );
+	expect( userPreferencesPatchSchema.parse( { newSiteBehavior: 'blank' } ) ).toEqual( {} );
+} );
+
+it( 'keeps the appearance tint, falling back to the defaults for unset or invalid values', async () => {
+	const context = { sitesRoot: configDir, installedApps: {} as never };
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		accentColor: '#3858e9',
+		tintIntensity: 0,
+		contrast: 0,
+	} );
+
+	await writeUserPreferences(
+		{ accentColor: '#069E08', tintIntensity: 20, contrast: 45 },
+		{ sitesRoot: configDir }
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		accentColor: '#069e08',
+		tintIntensity: 20,
+		contrast: 45,
+	} );
+
+	writePreferences( { accentColor: 'green', tintIntensity: 140, contrast: -1 } );
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		accentColor: '#3858e9',
+		tintIntensity: 0,
+		contrast: 0,
+	} );
+} );
+
+it( 'rejects an accent color that is not a hex color', () => {
+	expect( userPreferencesPatchSchema.safeParse( { accentColor: 'red' } ).success ).toBe( false );
+	expect( userPreferencesPatchSchema.safeParse( { tintIntensity: 101 } ).success ).toBe( false );
+} );
+
+it( 'persists sidebar sort choices independently of manual arrangements', async () => {
+	const context = { sitesRoot: configDir };
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarPinnedSort: 'type',
+		sidebarSiteSort: 'manual',
+		sidebarChatSort: 'updated',
+	} );
+	await writeUserPreferences( { sidebarChatOrder: { site: [ 'old', 'new' ] } }, context );
+	expect( ( await readUserPreferences( context ) ).sidebarChatSort ).toBe( 'manual' );
+	await writeUserPreferences(
+		{ sidebarPinnedSort: 'manual', sidebarSiteSort: 'status', sidebarChatSort: 'updated' },
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarPinnedSort: 'manual',
+		sidebarSiteSort: 'status',
+		sidebarChatSort: 'updated',
+		sidebarChatOrder: { site: [ 'old', 'new' ] },
+	} );
+	await writeUserPreferences(
+		{ sidebarPinnedSort: null, sidebarSiteSort: null, sidebarChatSort: null },
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarPinnedSort: 'type',
+		sidebarSiteSort: 'manual',
+		sidebarChatSort: 'manual',
+	} );
+} );
+
+it( 'rejects invalid sort choices and recovers invalid stored values', async () => {
+	for ( const key of [ 'sidebarPinnedSort', 'sidebarSiteSort', 'sidebarChatSort' ] ) {
+		expect( userPreferencesPatchSchema.safeParse( { [ key ]: 'invalid' } ).success ).toBe( false );
+	}
+	writePreferences( {
+		sidebarPinnedSort: 'invalid',
+		sidebarSiteSort: 'invalid',
+		sidebarChatSort: 'invalid',
+	} );
+	expect( await readUserPreferences( { sitesRoot: configDir } ) ).toMatchObject( {
+		sidebarPinnedSort: 'type',
+		sidebarSiteSort: 'manual',
+		sidebarChatSort: 'updated',
+	} );
+} );
+
+it( 'opens chat on site start by default and persists the opt-out', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { openChatOnSiteStart: false } ),
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( false );
+	await writeUserPreferences( { openChatOnSiteStart: null }, context );
+	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
+} );
+
+it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
+	expect( usesReprintPull( '123' ) ).toBe( true );
+	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
+
+	await writeUserPreferences( userPreferencesPatchSchema.parse( { reprintPull: false } ), context );
+
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
+	expect( usesReprintPull( '123' ) ).toBe( false );
+} );
+
+it( 'saves and clears the browser preference without changing the editor', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).browser ).toBeNull();
+	await writeUserPreferences( { browser: 'chrome' }, context );
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		browser: 'chrome',
+		editor: 'vscode',
+	} );
+	await writeUserPreferences( { browser: null }, context );
+	expect( ( await readUserPreferences( context ) ).browser ).toBeNull();
+	expect( userPreferencesPatchSchema.safeParse( { browser: 'unknown' } ).success ).toBe( false );
+} );
+
+it( 'keeps annotation batching on by default and persists it across preference reads', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { batchAnnotations: false } ),
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( false );
+	await writeUserPreferences( { batchAnnotations: null }, context );
+	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
+} );
+
+it( 'stores and clears the default hosting provider', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
+	await writeUserPreferences( { defaultHostingProvider: 'spacefast' }, context );
+	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBe( 'spacefast' );
+	await writeUserPreferences( { defaultHostingProvider: null }, context );
+	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
+} );
+
+it( 'saves a section’s manual site order and rejects sites outside it', async () => {
+	await updateConfig( ( config ) => {
+		config.sites = [ 'moved', 'pin', 'first', 'second' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		Object.assign( config.preferences, {
+			sidebarSiteSort: 'status',
+			sidebarPins: [ 'site:pin' ],
+			sidebarSections: [
+				{ id: 'clients', name: 'Clients', siteIds: [ 'first', 'second', 'moved' ] },
+			],
+		} );
+	} );
+	const change = {
+		type: 'reorderSite' as const,
+		siteId: 'moved',
+		sectionId: 'clients',
+		order: [ 'second', 'moved', 'first' ],
+	};
+	await writeUserPreferences( { sidebarSectionChange: change }, { sitesRoot: configDir } );
+	const after = await readConfig();
+	expect( after.preferences ).toMatchObject( {
+		sidebarSiteSort: 'manual',
+		sidebarPins: [ 'site:pin' ],
+		sidebarSections: [ { id: 'clients', siteIds: [ 'first', 'second', 'moved' ] } ],
+	} );
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 3000, 2000, 4000, 1000 ] );
+	await expect(
+		writeUserPreferences(
+			{ sidebarSectionChange: { ...change, siteId: 'pin' } },
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	await expect(
+		writeUserPreferences(
+			{
+				sidebarSectionChange: {
+					...change,
+					sectionId: undefined,
+				},
+			},
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	expect( await readConfig() ).toEqual( after );
+} );

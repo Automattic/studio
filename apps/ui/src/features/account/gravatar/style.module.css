@@ -1,0 +1,24 @@
+.root {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	border-radius: var( --radius-full );
+	flex-shrink: 0;
+}
+
+.fallback {
+	width: 100%;
+	height: 100%;
+}
+
+.image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+	object-fit: cover;
+}

@@ -16,6 +16,7 @@ vi.mock( '@sentry/electron/main', () => ( {
 	captureException: vi.fn(),
 	captureMessage: vi.fn(),
 	setUser: vi.fn(),
+	setTag: vi.fn(),
 } ) );
 vi.mock( import( 'src/lib/bump-stats' ), async ( importOriginal ) => {
 	const actual = await importOriginal();
@@ -25,10 +26,6 @@ vi.mock( import( 'src/lib/bump-stats' ), async ( importOriginal ) => {
 		bumpAggregatedUniqueStat: vi.fn().mockResolvedValue( undefined ),
 	};
 } );
-vi.mock( 'src/setup-wp-server-files', () => ( {
-	setupWPServerFiles: vi.fn().mockResolvedValue( undefined ),
-	updateWPServerFiles: vi.fn().mockResolvedValue( undefined ),
-} ) );
 vi.mock( 'atomically', () => ( {
 	readFile: vi.fn().mockResolvedValue( Buffer.from( JSON.stringify( { sites: [] } ) ) ),
 	writeFile: vi.fn(),
@@ -54,15 +51,23 @@ vi.mock( 'src/modules/cli/lib/execute-command', () => {
 	};
 	return {
 		executeCliCommand: vi.fn().mockReturnValue( [ mockEventEmitter, mockChildProcess ] ),
+		getTracksOriginEnv: vi.fn( () => 'studio-ui:v1' ),
+		stopCliCommands: vi.fn(),
 	};
 } );
 vi.mock( 'src/modules/cli/lib/windows-installation-manager', () => ( {
-	updateWindowsCliVersionedPathIfNeeded: vi.fn().mockResolvedValue( undefined ),
+	autoInstallWindowsCliIfNeeded: vi.fn().mockResolvedValue( undefined ),
 } ) );
+vi.mock( 'src/modules/cli/lib/macos-installation-manager', () => ( {
+	autoInstallMacOSCliIfNeeded: vi.fn().mockResolvedValue( undefined ),
+} ) );
+vi.mock( 'src/modules/cli/lib/linux-installation-manager', () => ( {
+	autoInstallLinuxCliIfNeeded: vi.fn().mockResolvedValue( undefined ),
+} ) );
+vi.mock( 'electron-squirrel-startup', () => ( { default: false } ) );
 vi.mock( 'electron-devtools-installer', () => ( {
 	installExtension: vi.fn().mockResolvedValue( { id: 'test-extension' } ),
 	REACT_DEVELOPER_TOOLS: { id: 'fmkadmapgofadopljbjfkapdkoienihi' },
-	REDUX_DEVTOOLS: { id: 'lmhkpmbekcpmknklioeibfkpmmfibljd' },
 } ) );
 
 vol.mkdirSync( normalize( '/path/to/app/temp/com.wordpress.studio' ), { recursive: true } );
@@ -71,6 +76,11 @@ const mockWatcher = {
 	close: vi.fn(),
 };
 vi.mocked( fs.watch, { partial: true } ).mockReturnValue( mockWatcher );
+
+type OnBeforeSendHeadersListener = (
+	details: { requestHeaders: Record< string, string > },
+	callback: ( response: { requestHeaders: Record< string, string > } ) => void
+) => void;
 
 function mockElectron() {
 	const mockedEvents: Record< string, ( ...args: any[] ) => Promise< void > > = {};
@@ -100,9 +110,11 @@ function mockElectron() {
 				requestSingleInstanceLock: vi.fn().mockReturnValue( true ),
 				quit: vi.fn(),
 				exit: vi.fn(),
+				relaunch: vi.fn(),
 				setName: vi.fn(),
 				setAsDefaultProtocolClient: vi.fn(),
 				enableSandbox: vi.fn(),
+				commandLine: { hasSwitch: vi.fn().mockReturnValue( false ) },
 				setAppLogsPath: vi.fn(),
 				getLocale: vi.fn().mockReturnValue( 'en-US' ),
 				getSystemLocale: vi.fn().mockReturnValue( 'en-US' ),
@@ -119,12 +131,14 @@ function mockElectron() {
 					},
 					setPermissionRequestHandler: vi.fn(),
 					webRequest: {
+						onBeforeSendHeaders: vi.fn(),
 						onHeadersReceived: vi.fn(),
 					},
 				},
 			},
 			BrowserWindow: Object.assign( vi.fn(), {
 				getAllWindows: vi.fn().mockReturnValue( [] ),
+				getFocusedWindow: vi.fn().mockReturnValue( null ),
 			} ),
 			ipcMain: {
 				on: vi.fn(),
@@ -132,6 +146,7 @@ function mockElectron() {
 			},
 			Menu: {
 				setApplicationMenu: vi.fn(),
+				buildFromTemplate: vi.fn().mockReturnValue( { popup: vi.fn() } ),
 			},
 			globalShortcut: {
 				register: vi.fn(),
@@ -141,6 +156,9 @@ function mockElectron() {
 			dialog: {
 				showMessageBox: vi.fn(),
 				showMessageBoxSync: vi.fn(),
+			},
+			shell: {
+				openExternal: vi.fn().mockResolvedValue( undefined ),
 			},
 		};
 	} );
@@ -161,11 +179,414 @@ afterAll( () => {
 	vi.spyOn( console, 'error' ).mockRestore();
 } );
 
+// `process.getuid` does not exist on Windows, so it is set rather than spied on.
+function stubUid( uid: number ) {
+	const original = process.getuid;
+	process.getuid = () => uid;
+	return () => {
+		process.getuid = original;
+	};
+}
+
 describe( 'App initialization', () => {
-	it( 'should boot successfully', async () => {
+	it( 'keeps starting when a startup task fails', async () => {
+		const { mockedEvents } = mockElectron();
+		vi.resetModules();
+		const { app } = await import( 'electron' );
+		const startupTasks = await import( '@studio/common/lib/startup-tasks' );
+		vi.spyOn( startupTasks, 'runStartupTasks' ).mockRejectedValueOnce( new Error( 'EACCES' ) );
+
+		await import( '../index' );
+		await mockedEvents.ready();
+
+		expect( createMainWindow ).toHaveBeenCalledOnce();
+		expect( app.exit ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'saved by a newer Studio CLI', 'too-new', 'Update WordPress Studio' ],
+		[ 'unreadable', 'unreadable', 'Could not read your settings' ],
+	] )( 'quits when the config file is %s', async ( _label, failure, message ) => {
+		const { mockedEvents } = mockElectron();
+		vi.resetModules();
+		const { app, dialog } = await import( 'electron' );
+		const store = await import( '@studio/common/lib/config/store' );
+		const error =
+			failure === 'too-new'
+				? new store.ConfigTooNewError( 2 )
+				: new Error( 'EACCES: permission denied' );
+		const readSpy = vi.spyOn( store, 'readConfig' ).mockRejectedValue( error );
+		try {
+			await import( '../index' );
+			await mockedEvents.ready();
+
+			expect( createMainWindow ).not.toHaveBeenCalled();
+			expect( app.exit ).toHaveBeenCalledWith( 1 );
+			expect( dialog.showMessageBox ).toHaveBeenCalledWith(
+				expect.objectContaining( { type: 'error', message } )
+			);
+		} finally {
+			readSpy.mockRestore();
+		}
+	} );
+	it( 'sandboxes every renderer', async () => {
 		mockElectron();
 		vi.resetModules();
-		await expect( import( '../index' ) ).resolves.toBeDefined();
+		const { app } = await import( 'electron' );
+		await import( '../index' );
+
+		expect( app.enableSandbox ).toHaveBeenCalled();
+	} );
+
+	it( 'still sandboxes when started with --no-sandbox as a regular user', async () => {
+		mockElectron();
+		vi.resetModules();
+		const { app } = await import( 'electron' );
+		vi.mocked( app.commandLine.hasSwitch ).mockImplementation(
+			( name: string ) => name === 'no-sandbox'
+		);
+		const restoreUid = stubUid( 1000 );
+		await import( '../index' );
+		restoreUid();
+
+		expect( app.enableSandbox ).toHaveBeenCalled();
+	} );
+
+	it( 'leaves the sandbox off when started with --no-sandbox as root on Linux, as in a container', async () => {
+		mockElectron();
+		vi.resetModules();
+		const { app } = await import( 'electron' );
+		vi.mocked( app.commandLine.hasSwitch ).mockImplementation(
+			( name: string ) => name === 'no-sandbox'
+		);
+		const originalProcessPlatform = process.platform;
+		Object.defineProperty( process, 'platform', { value: 'linux' } );
+		const restoreUid = stubUid( 0 );
+		await import( '../index' );
+		restoreUid();
+		Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
+
+		expect( app.enableSandbox ).not.toHaveBeenCalled();
+	} );
+
+	it( 'should identify YouTube embed requests with the Studio referrer', async () => {
+		const { mockedEvents } = mockElectron();
+		vi.resetModules();
+		const { session } = await import( 'electron' );
+		await import( '../index' );
+
+		await mockedEvents.ready();
+		const onBeforeSendHeaders = session.defaultSession.webRequest
+			.onBeforeSendHeaders as unknown as ReturnType< typeof vi.fn >;
+
+		expect( onBeforeSendHeaders ).toHaveBeenCalledWith(
+			{
+				urls: [
+					'https://*.youtube.com/embed/*',
+					'https://youtube.com/embed/*',
+					'https://*.youtube-nocookie.com/embed/*',
+					'https://youtube-nocookie.com/embed/*',
+				],
+			},
+			expect.any( Function )
+		);
+
+		const listener = onBeforeSendHeaders.mock.calls[ 0 ][ 1 ] as OnBeforeSendHeadersListener;
+		const callback = vi.fn();
+		listener(
+			{
+				requestHeaders: {
+					Accept: 'text/html',
+					referer: 'http://localhost:5173/',
+				},
+			},
+			callback
+		);
+
+		expect( callback ).toHaveBeenCalledWith( {
+			requestHeaders: {
+				Accept: 'text/html',
+				Referer: 'https://wordpress.studio/',
+			},
+		} );
+	} );
+
+	describe( 'app zoom in the site preview', () => {
+		async function captureWebContents( contentsType: string ) {
+			const { mockedEvents } = mockElectron();
+			vi.resetModules();
+			await import( '../index' );
+			await mockedEvents.ready();
+
+			const contents = {
+				getType: () => contentsType,
+				on: vi.fn(),
+				setWindowOpenHandler: vi.fn(),
+				isDestroyed: vi.fn().mockReturnValue( false ),
+				getZoomLevel: vi.fn().mockReturnValue( 0.5 ),
+				setZoomLevel: vi.fn(),
+			};
+			await mockedEvents[ 'web-contents-created' ]( {}, contents );
+
+			const onNavigate = contents.on.mock.calls.find(
+				( [ event ] ) => event === 'did-navigate'
+			)?.[ 1 ] as ( () => void ) | undefined;
+
+			return { contents, onNavigate };
+		}
+
+		it( 'pins a site preview back to 1:1 after Electron re-applies the app zoom on navigation', async () => {
+			const { contents, onNavigate } = await captureWebContents( 'webview' );
+
+			onNavigate?.();
+			// Electron's own zoom observer runs after `did-navigate`, so the reset is deferred a tick.
+			expect( contents.setZoomLevel ).not.toHaveBeenCalled();
+			await new Promise( ( resolve ) => setImmediate( resolve ) );
+
+			expect( contents.setZoomLevel ).toHaveBeenCalledWith( 0 );
+		} );
+
+		it( 'leaves web contents outside the site preview alone', async () => {
+			const { onNavigate } = await captureWebContents( 'window' );
+
+			expect( onNavigate ).toBeUndefined();
+		} );
+	} );
+
+	describe( 'unsaved changes in the site preview', () => {
+		// Electron inverts the usual contract here: `preventDefault()` on
+		// `will-prevent-unload` *allows* the page to be unloaded, and doing
+		// nothing keeps the user on the page.
+		async function captureUnloadListener( contentsType: string ) {
+			const { mockedEvents } = mockElectron();
+			vi.resetModules();
+			const electron = await import( 'electron' );
+			await import( '../index' );
+			await mockedEvents.ready();
+
+			const contents = {
+				getType: () => contentsType,
+				on: vi.fn(),
+				setWindowOpenHandler: vi.fn(),
+			};
+			await mockedEvents[ 'web-contents-created' ]( {}, contents );
+
+			const listener = contents.on.mock.calls.find(
+				( [ event ] ) => event === 'will-prevent-unload'
+			)?.[ 1 ] as ( ( event: { preventDefault: () => void } ) => void ) | undefined;
+
+			return { listener, dialog: electron.dialog };
+		}
+
+		it( 'should unload the page when the user chooses to leave', async () => {
+			const { listener, dialog } = await captureUnloadListener( 'webview' );
+			vi.mocked( dialog.showMessageBoxSync ).mockReturnValue( 0 );
+			const event = { preventDefault: vi.fn() };
+
+			listener?.( event );
+
+			expect( dialog.showMessageBoxSync ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					message: 'Leave page with unsaved changes?',
+					buttons: [ 'Leave', 'Stay' ],
+				} )
+			);
+			expect( event.preventDefault ).toHaveBeenCalled();
+		} );
+
+		it( 'should keep the page when the user chooses to stay', async () => {
+			const { listener, dialog } = await captureUnloadListener( 'webview' );
+			vi.mocked( dialog.showMessageBoxSync ).mockReturnValue( 1 );
+			const event = { preventDefault: vi.fn() };
+
+			listener?.( event );
+
+			expect( dialog.showMessageBoxSync ).toHaveBeenCalled();
+			expect( event.preventDefault ).not.toHaveBeenCalled();
+		} );
+
+		it( 'should not prompt for web contents outside the site preview', async () => {
+			const { listener, dialog } = await captureUnloadListener( 'window' );
+			const event = { preventDefault: vi.fn() };
+
+			expect( listener ).toBeDefined();
+			listener?.( event );
+
+			expect( dialog.showMessageBoxSync ).not.toHaveBeenCalled();
+			expect( event.preventDefault ).not.toHaveBeenCalled();
+		} );
+	} );
+
+	describe( 'popups from the site preview', () => {
+		type Listener = ( ...args: any[] ) => void;
+		type WindowOpenHandler = ( details: { url: string; disposition?: string } ) => unknown;
+
+		function findListener( on: ReturnType< typeof vi.fn >, eventName: string ) {
+			return on.mock.calls.find( ( [ event ] ) => event === eventName )?.[ 1 ] as
+				| Listener
+				| undefined;
+		}
+
+		async function capturePopupHandling( contentsType: string ) {
+			const { mockedEvents } = mockElectron();
+			vi.resetModules();
+			await import( '../index' );
+			await mockedEvents.ready();
+			const { shell } = await import( 'electron' );
+
+			const contents = {
+				id: 7,
+				hostWebContents: { isDestroyed: () => false, send: vi.fn() },
+				getType: () => contentsType,
+				getURL: () => 'http://localhost:8881/wp-admin/post.php?post=1&action=edit',
+				on: vi.fn(),
+				once: vi.fn(),
+				setWindowOpenHandler: vi.fn(),
+				isDestroyed: vi.fn().mockReturnValue( false ),
+				loadURL: vi.fn().mockResolvedValue( undefined ),
+			};
+			await mockedEvents[ 'web-contents-created' ]( {}, contents );
+
+			const windowOpenHandler = contents.setWindowOpenHandler.mock
+				.calls[ 0 ]?.[ 0 ] as WindowOpenHandler;
+
+			function createPopup() {
+				const popup = {
+					isDestroyed: vi.fn().mockReturnValue( false ),
+					destroy: vi.fn(),
+					webContents: { on: vi.fn() },
+				};
+				findListener( contents.on, 'did-create-window' )?.( popup );
+				return popup;
+			}
+
+			return { contents, shell, windowOpenHandler, createPopup };
+		}
+
+		it( 'loads popup links in the site preview', async () => {
+			const { contents, windowOpenHandler } = await capturePopupHandling( 'webview' );
+
+			const result = windowOpenHandler( { url: 'http://localhost:8881/hello-world/' } );
+
+			expect( result ).toEqual( { action: 'deny' } );
+			expect( contents.loadURL ).toHaveBeenCalledWith( 'http://localhost:8881/hello-world/' );
+		} );
+
+		it( 'opens popup links to other sites in the system browser', async () => {
+			const { contents, shell, windowOpenHandler } = await capturePopupHandling( 'webview' );
+
+			const result = windowOpenHandler( { url: 'https://wordpress.org/' } );
+
+			expect( result ).toEqual( { action: 'deny' } );
+			expect( shell.openExternal ).toHaveBeenCalledWith( 'https://wordpress.org/' );
+			expect( contents.loadURL ).not.toHaveBeenCalled();
+		} );
+
+		it( 'requests a Studio tab when a same-site link is opened in the background', async () => {
+			const { contents, shell, windowOpenHandler } = await capturePopupHandling( 'webview' );
+			const url = 'http://localhost:8881/hello-world/';
+
+			expect( windowOpenHandler( { url, disposition: 'background-tab' } ) ).toEqual( {
+				action: 'deny',
+			} );
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
+				guestId: 7,
+				url,
+			} );
+			expect( contents.loadURL ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
+
+		it( 'offers a Studio tab for a same-site link in the guest context menu', async () => {
+			const { contents } = await capturePopupHandling( 'webview' );
+			const { Menu } = await import( 'electron' );
+			const url = 'http://localhost:8881/hello-world/';
+			findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
+			const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+			expect( item.label ).toBe( 'Open link in new tab' );
+			item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
+				guestId: 7,
+				url,
+			} );
+		} );
+
+		it( 'opens plain links to other sites in the system browser', async () => {
+			const { contents, shell } = await capturePopupHandling( 'webview' );
+			const event = { preventDefault: vi.fn() };
+
+			findListener( contents.on, 'will-navigate' )?.( event, 'https://wordpress.org/' );
+
+			expect( event.preventDefault ).toHaveBeenCalled();
+			expect( shell.openExternal ).toHaveBeenCalledWith( 'https://wordpress.org/' );
+		} );
+
+		it( 'follows plain links within the site in the site preview', async () => {
+			const { contents, shell } = await capturePopupHandling( 'webview' );
+			const event = { preventDefault: vi.fn() };
+
+			findListener( contents.on, 'will-navigate' )?.( event, 'http://localhost:8881/hello-world/' );
+
+			expect( event.preventDefault ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
+
+		it( 'ignores popups that are not web pages', async () => {
+			const { contents, windowOpenHandler } = await capturePopupHandling( 'webview' );
+
+			const result = windowOpenHandler( { url: 'file:///etc/passwd' } );
+
+			expect( result ).toEqual( { action: 'deny' } );
+			expect( contents.loadURL ).not.toHaveBeenCalled();
+		} );
+
+		it( 'follows a blank popup to its first web page in the site preview', async () => {
+			const { contents, windowOpenHandler, createPopup } = await capturePopupHandling( 'webview' );
+
+			expect( windowOpenHandler( { url: 'about:blank' } ) ).toEqual( {
+				action: 'allow',
+				overrideBrowserWindowOptions: { show: false },
+			} );
+
+			const popup = createPopup();
+			const onStartNavigation = findListener( popup.webContents.on, 'did-start-navigation' );
+			onStartNavigation?.( { url: 'about:blank', isMainFrame: true } );
+			expect( popup.destroy ).not.toHaveBeenCalled();
+
+			onStartNavigation?.( { url: 'http://localhost:8881/?p=1&preview=true', isMainFrame: true } );
+
+			expect( popup.destroy ).toHaveBeenCalled();
+			expect( contents.loadURL ).toHaveBeenCalledWith( 'http://localhost:8881/?p=1&preview=true' );
+		} );
+
+		it( 'follows a blank popup to another site in the system browser', async () => {
+			const { contents, shell, windowOpenHandler, createPopup } =
+				await capturePopupHandling( 'webview' );
+
+			windowOpenHandler( { url: '' } );
+			const popup = createPopup();
+			findListener(
+				popup.webContents.on,
+				'did-start-navigation'
+			)?.( {
+				url: 'https://wordpress.org/',
+				isMainFrame: true,
+			} );
+
+			expect( popup.destroy ).toHaveBeenCalled();
+			expect( shell.openExternal ).toHaveBeenCalledWith( 'https://wordpress.org/' );
+			expect( contents.loadURL ).not.toHaveBeenCalled();
+		} );
+
+		it( 'blocks popups outside the site preview', async () => {
+			const { contents, windowOpenHandler } = await capturePopupHandling( 'window' );
+
+			expect( windowOpenHandler( { url: 'https://wordpress.org/' } ) ).toEqual( {
+				action: 'deny',
+			} );
+			expect( windowOpenHandler( { url: 'about:blank' } ) ).toEqual( { action: 'deny' } );
+			expect( contents.loadURL ).not.toHaveBeenCalled();
+		} );
 	} );
 
 	it( 'should handle authentication deep links', async () => {
@@ -173,8 +594,11 @@ describe( 'App initialization', () => {
 		Object.defineProperty( process, 'platform', { value: 'darwin' } );
 
 		const { mockedEvents } = mockElectron();
-		const mockHandleDeeplink = vi.fn();
-		vi.doMock( '../lib/deeplink', () => ( { handleDeeplink: mockHandleDeeplink } ) );
+		const mockOpenDeeplink = vi.fn();
+		vi.doMock( '../lib/deeplink', () => ( {
+			openDeeplink: mockOpenDeeplink,
+			markStudioStarted: vi.fn(),
+		} ) );
 
 		vi.resetModules();
 		await import( '../index' );
@@ -182,7 +606,7 @@ describe( 'App initialization', () => {
 
 		const testUrl = 'wp-studio://auth#test-hash';
 		await openUrl( {}, testUrl );
-		expect( mockHandleDeeplink ).toHaveBeenCalledWith( testUrl );
+		expect( mockOpenDeeplink ).toHaveBeenCalledWith( testUrl );
 
 		Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
 	} );
@@ -202,6 +626,142 @@ describe( 'App initialization', () => {
 		expect( createMainWindow ).toHaveBeenCalled();
 
 		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+	} );
+
+	// Windows ends a sync with Studio's process, while elsewhere it outlives Studio.
+	it.each( [
+		[ 'win32', 'Sync is finishing', false ],
+		[ 'darwin', 'Sync will continue', true ],
+	] )(
+		'on %s, a sync past the safe point shows "%s" and quits: %s',
+		async ( platform, message, quits ) => {
+			const originalProcessPlatform = process.platform;
+			Object.defineProperty( process, 'platform', { value: platform } );
+			const { mockedEvents } = mockElectron();
+			vi.resetModules();
+			await import( '../index' );
+			const { app, dialog } = await import( 'electron' );
+			const { trackSyncActivity } = await import( 'src/lib/active-sync-operations' );
+			trackSyncActivity( {
+				siteId: 'site-1',
+				activity: { kind: 'pending', direction: 'pull', action: 'importDatabase' },
+			} );
+			vi.mocked( dialog.showMessageBoxSync ).mockReturnValue( 0 );
+			const event = { preventDefault: vi.fn() };
+
+			void mockedEvents[ 'before-quit' ]( event );
+			Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
+
+			expect( dialog.showMessageBoxSync ).toHaveBeenCalledWith(
+				expect.objectContaining( { message } )
+			);
+			if ( quits ) {
+				await vi.waitFor( () => expect( app.quit ).toHaveBeenCalled() );
+			} else {
+				await new Promise( ( resolve ) => setTimeout( resolve ) );
+				expect( app.quit ).not.toHaveBeenCalled();
+			}
+		}
+	);
+
+	async function quitWithRunningSite( dialogResponse: number ) {
+		vi.doMock( 'src/lib/sites', () => ( {
+			getSites: vi.fn().mockResolvedValue( [
+				{ id: 'running-site', running: true },
+				{ id: 'stopped-site', running: false },
+			] ),
+			stopAllServers: vi.fn().mockResolvedValue( undefined ),
+		} ) );
+		vi.doMock( '@studio/common/sites/metadata', () => ( {
+			updateSiteMetadata: vi.fn().mockResolvedValue( undefined ),
+		} ) );
+		const { mockedEvents } = mockElectron();
+
+		vi.resetModules();
+		await import( '../index' );
+		const { app, dialog } = await import( 'electron' );
+		vi.mocked( dialog.showMessageBox ).mockResolvedValue( {
+			response: dialogResponse,
+			checkboxChecked: false,
+		} );
+		const event = { preventDefault: vi.fn() };
+
+		void mockedEvents[ 'before-quit' ]( event );
+		await vi.waitFor( () => expect( app.quit ).toHaveBeenCalled() );
+		expect( event.preventDefault ).toHaveBeenCalled();
+		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+		await vi.waitFor( () => expect( app.quit ).toHaveBeenCalledTimes( 2 ) );
+
+		return {
+			dialog,
+			updateSiteMetadata: vi.mocked(
+				( await import( '@studio/common/sites/metadata' ) ).updateSiteMetadata
+			),
+			stopAllServers: vi.mocked( ( await import( 'src/lib/sites' ) ).stopAllServers ),
+		};
+	}
+
+	it( 'asks whether to keep running sites, and "Stop site" keeps them stopped next launch', async () => {
+		const { dialog, updateSiteMetadata, stopAllServers } = await quitWithRunningSite( 0 );
+
+		expect( dialog.showMessageBox ).toHaveBeenCalledWith( {
+			type: 'question',
+			message: 'Keep the site running?',
+			detail: 'Your site can stay available in the background after WordPress Studio quits.',
+			buttons: [ 'Stop site', 'Keep site running', 'Cancel' ],
+			checkboxLabel: 'Remember my choice',
+			cancelId: 2,
+			defaultId: 0,
+		} );
+		expect( updateSiteMetadata ).toHaveBeenCalledWith( {
+			'running-site': { autoStart: false },
+			'stopped-site': { autoStart: false },
+		} );
+		expect( stopAllServers ).toHaveBeenCalled();
+	} );
+
+	it( 'leaves sites running on "Keep site running", flagging them to start next launch', async () => {
+		const { updateSiteMetadata, stopAllServers } = await quitWithRunningSite( 1 );
+
+		expect( updateSiteMetadata ).toHaveBeenCalledWith( {
+			'running-site': { autoStart: true },
+			'stopped-site': { autoStart: false },
+		} );
+		expect( stopAllServers ).not.toHaveBeenCalled();
+	} );
+
+	it( 'runs the quit cleanup once, then lets the quit through', async () => {
+		let finishStop = () => {};
+		vi.doMock( 'src/lib/sites', () => ( {
+			getSites: vi.fn().mockResolvedValue( [ { id: 'running-site', running: true } ] ),
+			stopAllServers: vi.fn( () => new Promise< void >( ( resolve ) => ( finishStop = resolve ) ) ),
+		} ) );
+		vi.doMock( '@studio/common/sites/metadata', () => ( {
+			updateSiteMetadata: vi.fn().mockResolvedValue( undefined ),
+		} ) );
+		const { mockedEvents } = mockElectron();
+		vi.resetModules();
+		await import( '../index' );
+		const { app } = await import( 'electron' );
+		const { stopAllServers } = await import( 'src/lib/sites' );
+		const { stopCliCommands } = await import( 'src/modules/cli/lib/execute-command' );
+
+		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+		await vi.waitFor( () => expect( stopAllServers ).toHaveBeenCalled() );
+		const secondEvent = { preventDefault: vi.fn() };
+		await mockedEvents[ 'will-quit' ]( secondEvent );
+
+		expect( secondEvent.preventDefault ).toHaveBeenCalled();
+		expect( stopCliCommands ).toHaveBeenCalledTimes( 1 );
+		expect( stopAllServers ).toHaveBeenCalledTimes( 1 );
+		expect( app.quit ).not.toHaveBeenCalled();
+
+		finishStop();
+		await vi.waitFor( () => expect( app.quit ).toHaveBeenCalledTimes( 1 ) );
+		// So Sentry's own `will-quit` handler ends the session.
+		const finalEvent = { preventDefault: vi.fn() };
+		await mockedEvents[ 'will-quit' ]( finalEvent );
+		expect( finalEvent.preventDefault ).not.toHaveBeenCalled();
 	} );
 
 	it( 'should wait app initialization before creating main window via second-instance event', async () => {
@@ -234,5 +794,29 @@ describe( 'App initialization', () => {
 		Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
 
 		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+	} );
+
+	it( 'opens Studio again after the quit when it is launched while quitting', async () => {
+		const { mockedEvents } = mockElectron();
+		const originalProcessPlatform = process.platform;
+		Object.defineProperty( process, 'platform', { value: 'win32' } );
+		vi.resetModules();
+		await import( '../index' );
+		Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
+		const { app } = await import( 'electron' );
+		await mockedEvents.ready();
+		vi.mocked( createMainWindow ).mockClear();
+
+		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+		await mockedEvents[ 'second-instance' ]( {}, [ 'Studio.exe', 'wp-studio://auth#token' ] );
+		await mockedEvents.activate();
+
+		expect( app.relaunch ).toHaveBeenNthCalledWith( 1, {
+			execPath: process.execPath,
+			args: [ 'wp-studio://auth#token' ],
+		} );
+		expect( app.relaunch ).toHaveBeenNthCalledWith( 2, { execPath: process.execPath, args: [] } );
+		expect( getMainWindow ).not.toHaveBeenCalled();
+		expect( createMainWindow ).not.toHaveBeenCalled();
 	} );
 } );

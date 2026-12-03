@@ -1,0 +1,1437 @@
+{
+	"%1$d of %2$d site": [
+		"%1$d van %2$d site",
+		"%1$d van %2$d sites"
+	],
+	"%1$s / %2$s per million tokens": [
+		"%1$s / %2$s per miljoen tokens"
+	],
+	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
+		"%1$s kon de WordPress Studio-plugin niet installeren: %2$s"
+	],
+	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
+		"%1$s kon de WordPress Studio-plugin niet bijwerken: %2$s"
+	],
+	"%1$s · %2$s context": [
+		"%1$s · %2$s context"
+	],
+	"%1$s, %2$s, and %3$s": [
+		"%1$s, %2$s en %3$s"
+	],
+	"%d B": [
+		"%d B"
+	],
+	"%d image": [
+		"%d afbeelding",
+		"%d afbeeldingen"
+	],
+	"%d model": [
+		"%d model",
+		"%d modellen"
+	],
+	"%s (optional):": [
+		"%s (optioneel):"
+	],
+	"%s KB": [
+		"%s KB"
+	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s heeft je SSH-sleutel niet geaccepteerd. Studio maakt verbinding zonder vragen: `ssh %s` moet in een terminal werken zonder om een wachtwoord te vragen, met een door een wachtwoordzin beveiligde sleutel geladen in ssh-agent."
+	],
+	"%s is no longer installed. Choose another browser in Settings.": [
+		"%s is niet meer geïnstalleerd. Kies een andere browser in Instellingen."
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"Het bijwerken van %s duurt langer dan verwacht, maar de update wordt mogelijk nog uitgevoerd. Controleer de live site voordat je opnieuw pusht."
+	],
+	"%s isn’t installed on this computer.": [
+		"%s is niet geïnstalleerd op deze computer."
+	],
+	"%s sites can’t be pulled.": [
+		"%s-sites kunnen niet worden opgehaald."
+	],
+	"%s · Live site": [
+		"%s · Live site"
+	],
+	"%s · Local changes": [
+		"%s · Lokale wijzigingen"
+	],
+	"/month": [
+		"/maand"
+	],
+	"6 GB of storage": [
+		"6 GB opslagruimte"
+	],
+	"A WordPress site on your own server.": [
+		"Een WordPress-site op je eigen server."
+	],
+	"A code editor with a built-in AI agent.": [
+		"Een code-editor met een ingebouwde AI-agent."
+	],
+	"A host from your SSH config.": [
+		"Een host uit je SSH-configuratie."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"Een privésleutel. Laat leeg om je SSH-agent of -configuratie te gebruiken."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"Een vaardigheid is een map met een bestand SKILL.md in .agents/skills, in de map van de site. Agents laden deze wanneer een verzoek overeenkomt met de beschrijving."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"Een vaardigheid is een map met een bestand SKILL.md in ~/.studio/skills. Agents laden deze wanneer een verzoek overeenkomt met de beschrijving."
+	],
+	"A skill named “%s” already exists.": [
+		"Er bestaat al een vaardigheid met de naam \"%s\"."
+	],
+	"A static copy of your pages.": [
+		"Een statische kopie van je pagina's."
+	],
+	"AI apps": [
+		"AI-apps"
+	],
+	"API key": [
+		"API-sleutel"
+	],
+	"API key is required": [
+		"API-sleutel is vereist"
+	],
+	"Access unknown": [
+		"Toegang onbekend"
+	],
+	"Activate all plugins": [
+		"Alle plugins activeren"
+	],
+	"Activate plugin": [
+		"Plugin activeren"
+	],
+	"Activate theme": [
+		"Thema activeren"
+	],
+	"Add SSH host": [
+		"SSH-host toevoegen"
+	],
+	"Add SSH host…": [
+		"SSH-host toevoegen…"
+	],
+	"Add a description so agents know when to use it.": [
+		"Voeg een beschrijving toe zodat agents weten wanneer ze deze moeten gebruiken."
+	],
+	"Add a domain": [
+		"Een domein toevoegen"
+	],
+	"Add skill": [
+		"Vaardigheid toevoegen"
+	],
+	"Agent apps": [
+		"Agent-apps"
+	],
+	"Agents": [
+		"Agents"
+	],
+	"Agents read this only when the instructions point to it.": [
+		"Agents lezen dit alleen wanneer de instructies ernaar verwijzen."
+	],
+	"All but %s": [
+		"Alles behalve %s"
+	],
+	"All models": [
+		"Alle modellen"
+	],
+	"All sites": [
+		"Alle sites"
+	],
+	"Anonymous usage statistics enabled.": [
+		"Anonieme gebruiksstatistieken ingeschakeld."
+	],
+	"Anthropic API key": [
+		"Anthropic API-sleutel"
+	],
+	"Anthropic’s AI coding agent.": [
+		"De AI-codeeragent van Anthropic."
+	],
+	"Anyone with the link": [
+		"Iedereen met de link"
+	],
+	"Appearance reset.": [
+		"Weergave gereset."
+	],
+	"Archived": [
+		"Gearchiveerd"
+	],
+	"Attachment": [
+		"Bijlage"
+	],
+	"Back to email list": [
+		"Terug naar e-maillijst"
+	],
+	"Back to skills": [
+		"Terug naar vaardigheden"
+	],
+	"Beta": [
+		"Bèta"
+	],
+	"Billed monthly": [
+		"Maandelijks gefactureerd"
+	],
+	"Billed monthly, renews on %s": [
+		"Maandelijks gefactureerd, wordt verlengd op %s"
+	],
+	"Billed yearly, renews on %s": [
+		"Jaarlijks gefactureerd, wordt verlengd op %s"
+	],
+	"Birdland": [
+		"Birdland"
+	],
+	"Blue Note": [
+		"Blue Note"
+	],
+	"Blue Train": [
+		"Blue Train"
+	],
+	"Blue in Green": [
+		"Blue in Green"
+	],
+	"Blueprint file…": [
+		"Blueprint-bestand …"
+	],
+	"Branch from a completed turn": [
+		"Aftakken vanaf een voltooide beurt"
+	],
+	"Branch in new chat": [
+		"In nieuwe chat aftakken"
+	],
+	"Branched conversation · using the same site": [
+		"Afgetakt gesprek · gebruikt dezelfde site"
+	],
+	"Branched from": [
+		"Afgetakt van"
+	],
+	"Branched from chat %s": [
+		"Afgetakt van chat %s"
+	],
+	"Browser options": [
+		"Browseropties"
+	],
+	"Browsing data cleared": [
+		"Browsegegevens gewist"
+	],
+	"Cc": [
+		"Cc"
+	],
+	"Change defaults…": [
+		"Standaardinstellingen wijzigen…"
+	],
+	"Changes published": [
+		"Wijzigingen gepubliceerd"
+	],
+	"Changes to %s": [
+		"Wijzigingen aan %s"
+	],
+	"ChatGPT plan": [
+		"ChatGPT-abonnement"
+	],
+	"ChatGPT sent back an incomplete sign-in.": [
+		"ChatGPT heeft een onvolledige aanmelding teruggestuurd."
+	],
+	"Checking for updates…": [
+		"Controleren op updates …"
+	],
+	"Checking the host": [
+		"Host controleren"
+	],
+	"Choose a folder containing an existing WordPress site.": [
+		"Kies een map met een bestaande WordPress-site."
+	],
+	"Choose a host": [
+		"Kies een host"
+	],
+	"Choose a provider": [
+		"Kies een provider"
+	],
+	"Choose a site": [
+		"Kies een site"
+	],
+	"Choose a site source": [
+		"Kies een sitebron"
+	],
+	"Choose a site with `--remote-site %s:<site>` (its ID or URL).": [
+		"Kies een site met `--remote-site %s:<site>` (de ID of URL)."
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"Kies een site met `--remote-site %s:<site>`."
+	],
+	"Choose a topic": [
+		"Kies een onderwerp"
+	],
+	"Choose an empty folder to use a source. The selected folder already contains a WordPress site.": [
+		"Kies een lege map om een bron te gebruiken. De geselecteerde map bevat al een WordPress-site."
+	],
+	"Choose color": [
+		"Kleur kiezen"
+	],
+	"Choose your plan.": [
+		"Kies je abonnement."
+	],
+	"Claude subscription": [
+		"Claude-abonnement"
+	],
+	"Clear browsing data": [
+		"Browsegegevens wissen"
+	],
+	"Clear reply": [
+		"Antwoord wissen"
+	],
+	"Close %s": [
+		"%s sluiten"
+	],
+	"Close all tabs": [
+		"Alle tabbladen sluiten"
+	],
+	"Close other tab": [
+		"Ander tabblad sluiten",
+		"Andere tabbladen sluiten"
+	],
+	"Close tab": [
+		"Tabblad sluiten"
+	],
+	"Command:": [
+		"Commando:"
+	],
+	"Connect %s first.": [
+		"Koppel eerst %s."
+	],
+	"Connect %s now?": [
+		"%s nu koppelen?"
+	],
+	"Connect AI providers": [
+		"AI-providers koppelen"
+	],
+	"Connect Spacefast to publish sites.": [
+		"Koppel Spacefast om sites te publiceren."
+	],
+	"Connect a provider": [
+		"Een provider koppelen"
+	],
+	"Connected %s.": [
+		"%s gekoppeld."
+	],
+	"Connecting to the %s site…": [
+		"Verbinding maken met de %s-site…"
+	],
+	"Continue on %s": [
+		"Doorgaan op %s"
+	],
+	"Continue with GitHub": [
+		"Doorgaan met GitHub"
+	],
+	"Copy links": [
+		"Links kopiëren"
+	],
+	"Cotton Tail": [
+		"Cotton Tail"
+	],
+	"Could not clear browsing data": [
+		"Kon browsegegevens niet wissen"
+	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Kon geen verbinding maken met %1$s via SSH: %2$s"
+	],
+	"Could not connect to the %s site": [
+		"Kon geen verbinding maken met de %s-site"
+	],
+	"Could not open %s": [
+		"Kon %s niet openen"
+	],
+	"Could not open DevTools": [
+		"Kon DevTools niet openen"
+	],
+	"Could not reach Anthropic to verify the credential.": [
+		"Kon Anthropic niet bereiken om de inloggegevens te verifiëren."
+	],
+	"Could not read the WordPress site in %s.": [
+		"Kon de WordPress-site in %s niet lezen."
+	],
+	"Could not read your settings": [
+		"Kon je instellingen niet lezen"
+	],
+	"Could not search chats.": [
+		"Kon chats niet doorzoeken."
+	],
+	"Could not verify the credential with Anthropic.": [
+		"Kon de inloggegevens niet verifiëren bij Anthropic."
+	],
+	"Couldn't load providers.": [
+		"Kon providers niet laden."
+	],
+	"Couldn’t load apps.": [
+		"Kon apps niet laden."
+	],
+	"Couldn’t load your previews.": [
+		"Kon je voorbeelden niet laden."
+	],
+	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
+		"Maak een sleutel aan in [Google AI Studio](https://aistudio.google.com/apikey) en plak deze hieronder."
+	],
+	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
+		"Maak een sleutel aan in de [Claude Console](https://platform.claude.com/settings/keys) en plak deze hieronder."
+	],
+	"Create a key in the [xAI Console](https://console.x.ai), then paste it below.": [
+		"Maak een sleutel aan in de [xAI Console](https://console.x.ai) en plak deze hieronder."
+	],
+	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
+		"Maak een sleutel aan in je [OpenRouter-instellingen](https://openrouter.ai/settings/keys) en plak deze hieronder."
+	],
+	"Create in chat instead": [
+		"In plaats daarvan in chat aanmaken"
+	],
+	"Create skill": [
+		"Vaardigheid aanmaken"
+	],
+	"Create user": [
+		"Gebruiker aanmaken"
+	],
+	"Database only": [
+		"Alleen database"
+	],
+	"Deactivate all plugins": [
+		"Alle plugins deactiveren"
+	],
+	"Deactivate plugin": [
+		"Plugin deactiveren"
+	],
+	"Default": [
+		"Standaard"
+	],
+	"Default AI provider": [
+		"Standaard AI-provider"
+	],
+	"Default browser": [
+		"Standaardbrowser"
+	],
+	"Default code editor": [
+		"Standaard code-editor"
+	],
+	"Default hosting provider": [
+		"Standaard hostingprovider"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"Automatisch"
+	],
+	"Delete a site to create a new one.": [
+		"Verwijder een site om een nieuwe te maken."
+	],
+	"Delete skill": [
+		"Vaardigheid verwijderen"
+	],
+	"Delete theme": [
+		"Thema verwijderen"
+	],
+	"Delete user": [
+		"Gebruiker verwijderen"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"\"%1$s\" verwijderen uit %2$s?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"\"%s\" verwijderen van alle sites en uit ~/.agents/skills, waar je andere agents deze gebruiken?"
+	],
+	"Delete “%s” from all sites?": [
+		"\"%s\" verwijderen van alle sites?"
+	],
+	"Describe the change": [
+		"Beschrijf de wijziging"
+	],
+	"Design systems are available for block themes.": [
+		"Ontwerpsystemen zijn beschikbaar voor blokthema's."
+	],
+	"Destination": [
+		"Bestemming"
+	],
+	"Disconnect a provider": [
+		"Een provider loskoppelen"
+	],
+	"Do more with WordPress": [
+		"Doe meer met WordPress"
+	],
+	"Download update": [
+		"Update downloaden"
+	],
+	"Downloading site…": [
+		"Site downloaden…"
+	],
+	"Enable anonymous usage statistics": [
+		"Anonieme gebruiksstatistieken inschakelen"
+	],
+	"Ends on %s": [
+		"Eindigt op %s"
+	],
+	"Enter a host from your SSH config, or user@server.": [
+		"Voer een host uit je SSH-configuratie of gebruiker@server in."
+	],
+	"Enter a port number.": [
+		"Voer een poortnummer in."
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Voer het commando in dat PHP uitvoert, zoals php of /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Voer de map in waarin WordPress staat, zoals /var/www/html."
+	],
+	"Enter the folder’s full path.": [
+		"Voer het volledige pad van de map in."
+	],
+	"Enter the path to a private key file.": [
+		"Voer het pad naar een privésleutelbestand in."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Voer de gebruiker en server in, zoals deploy@example.com."
+	],
+	"Esc": [
+		"Esc"
+	],
+	"Everyone": [
+		"Iedereen"
+	],
+	"Everything": [
+		"Alles"
+	],
+	"Everything you need to build WordPress sites with Studio Code.": [
+		"Alles wat je nodig hebt om WordPress-sites te bouwen met Studio Code."
+	],
+	"Existing WordPress site": [
+		"Bestaande WordPress-site"
+	],
+	"Export site as static HTML files": [
+		"Site exporteren als statische HTML-bestanden"
+	],
+	"External AI apps": [
+		"Externe AI-apps"
+	],
+	"Failed after %s": [
+		"Mislukt na %s"
+	],
+	"Failed to download the site": [
+		"Downloaden van de site mislukt"
+	],
+	"Failed to find existing preview site in config": [
+		"Bestaande voorbeeldsite niet gevonden in configuratie"
+	],
+	"Failed to load your Spacefast teams": [
+		"Laden van je Spacefast-teams mislukt"
+	],
+	"Failed to publish to Spacefast": [
+		"Publiceren naar Spacefast mislukt"
+	],
+	"Feedback sent": [
+		"Feedback verzonden"
+	],
+	"Files": [
+		"Bestanden"
+	],
+	"Finish queued messages before branching.": [
+		"Voltooi berichten in de wachtrij voordat je aftakt."
+	],
+	"First use": [
+		"Eerste gebruik"
+	],
+	"For publishing sites.": [
+		"Om sites te publiceren."
+	],
+	"For working on sites.": [
+		"Om aan sites te werken."
+	],
+	"Free": [
+		"Gratis"
+	],
+	"Gemini API key": [
+		"Gemini API-sleutel"
+	],
+	"Generate images": [
+		"Afbeeldingen genereren"
+	],
+	"Giant Steps": [
+		"Giant Steps"
+	],
+	"Give the skill a name with letters or numbers.": [
+		"Geef de vaardigheid een naam met letters of cijfers."
+	],
+	"Google rejected this API key. Check the key and try again.": [
+		"Google heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
+	],
+	"Green Dolphin Street": [
+		"Green Dolphin Street"
+	],
+	"Grok sent back an incomplete sign-in.": [
+		"Grok heeft een onvolledige aanmelding teruggestuurd."
+	],
+	"Hide admin bar": [
+		"Beheerbalk verbergen"
+	],
+	"Hide admin bar by default": [
+		"Beheerbalk standaard verbergen"
+	],
+	"Hide recent chats": [
+		"Recente chats verbergen"
+	],
+	"High": [
+		"Hoog"
+	],
+	"Hints": [
+		"Hints"
+	],
+	"Host": [
+		"Host"
+	],
+	"Hosting providers": [
+		"Hostingproviders"
+	],
+	"Hostname of the preview site": [
+		"Hostnaam van de voorbeeldsite"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"Hoe PHP op de server wordt uitgevoerd, als het geen php is."
+	],
+	"Import media": [
+		"Media importeren"
+	],
+	"Import site": [
+		"Site importeren"
+	],
+	"Inspect design": [
+		"Ontwerp inspecteren"
+	],
+	"Install plugin": [
+		"Plugin installeren"
+	],
+	"Install taxonomy scripts": [
+		"Taxonomiescripts installeren"
+	],
+	"Install the WordPress Studio CLI and configure MCP for another app.": [
+		"Installeer de WordPress Studio CLI en configureer MCP voor een andere app."
+	],
+	"Install the WordPress Studio CLI.": [
+		"Installeer de WordPress Studio CLI."
+	],
+	"Interface reset.": [
+		"Interface gereset."
+	],
+	"Interface theme": [
+		"Interfacethema"
+	],
+	"Kind of Blue": [
+		"Kind of Blue"
+	],
+	"Last updated %s": [
+		"Laatst bijgewerkt %s"
+	],
+	"Last updated on %s": [
+		"Laatst bijgewerkt op %s"
+	],
+	"Launch a public site with a paid plan.": [
+		"Lanceer een openbare site met een betaald abonnement."
+	],
+	"Launch on %s": [
+		"Lanceren op %s"
+	],
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"Geef een seizoensgebonden lookbook-bericht vorm met het galerijpatroon."
+	],
+	"Learn about %s": [
+		"Meer over %s"
+	],
+	"Leave a note…": [
+		"Laat een notitie achter…"
+	],
+	"Leave empty for 22.": [
+		"Laat leeg voor 22."
+	],
+	"Linked from ~/.agents/skills": [
+		"Gekoppeld vanuit ~/.agents/skills"
+	],
+	"List plugins": [
+		"Plugins weergeven"
+	],
+	"Load skill": [
+		"Vaardigheid laden"
+	],
+	"Loading destinations": [
+		"Bestemmingen laden"
+	],
+	"Loading models…": [
+		"Modellen laden …"
+	],
+	"Local changes": [
+		"Lokale wijzigingen"
+	],
+	"Lookbook post": [
+		"Lookbook-bericht"
+	],
+	"Low": [
+		"Laag"
+	],
+	"Maiden Voyage": [
+		"Maiden Voyage"
+	],
+	"Make it your live site: %s": [
+		"Maak er je live site van: %s"
+	],
+	"Manage AI credits": [
+		"AI-credits beheren"
+	],
+	"Manage cache": [
+		"Cache beheren"
+	],
+	"Manage credits": [
+		"Credits beheren"
+	],
+	"Manage domains": [
+		"Domeinen beheren"
+	],
+	"Manage media": [
+		"Media beheren"
+	],
+	"Manage on WordPress.com": [
+		"Beheren op WordPress.com"
+	],
+	"Manage permalinks": [
+		"Permalinks beheren"
+	],
+	"Manage plugins": [
+		"Plugins beheren"
+	],
+	"Manage site options": [
+		"Site-opties beheren"
+	],
+	"Manage these access rules on Spacefast.": [
+		"Beheer deze toegangsregels op Spacefast."
+	],
+	"Manual MCP setup": [
+		"Handmatige MCP-configuratie"
+	],
+	"Medium": [
+		"Gemiddeld"
+	],
+	"Meta API key": [
+		"Meta API-sleutel"
+	],
+	"Meta rejected this API key. Check the key and try again.": [
+		"Meta heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
+	],
+	"Monthly": [
+		"Maandelijks"
+	],
+	"Mood Indigo": [
+		"Mood Indigo"
+	],
+	"More chat actions": [
+		"Meer chatacties"
+	],
+	"More matches found. Refine your search to see them.": [
+		"Meer resultaten gevonden. Verfijn je zoekopdracht om ze te bekijken."
+	],
+	"New WordPress Studio Site": [
+		"Nieuwe WordPress Studio-site"
+	],
+	"New site \"%s\"": [
+		"Nieuwe site \"%s\""
+	],
+	"New skill": [
+		"Nieuwe vaardigheid"
+	],
+	"New tab": [
+		"Nieuw tabblad"
+	],
+	"No completed turns to branch from yet.": [
+		"Nog geen voltooide beurten om van af te takken."
+	],
+	"No design system is available for this theme.": [
+		"Er is geen ontwerpsysteem beschikbaar voor dit thema."
+	],
+	"No matching sites.": [
+		"Geen overeenkomende sites."
+	],
+	"No models found.": [
+		"Geen modellen gevonden."
+	],
+	"No provider is connected.": [
+		"Er is geen provider gekoppeld."
+	],
+	"No providers": [
+		"Geen providers"
+	],
+	"No recipient": [
+		"Geen ontvanger"
+	],
+	"No skills for all sites yet": [
+		"Nog geen vaardigheden voor alle sites"
+	],
+	"No skills found": [
+		"Geen vaardigheden gevonden"
+	],
+	"No skills found on this computer": [
+		"Geen vaardigheden gevonden op deze computer"
+	],
+	"No skills on this site yet": [
+		"Nog geen vaardigheden op deze site"
+	],
+	"One more step": [
+		"Nog één stap"
+	],
+	"Only you": [
+		"Alleen jij"
+	],
+	"Open Folder…": [
+		"Map openen …"
+	],
+	"Open a project page to annotate.": [
+		"Open een projectpagina om aantekeningen te maken."
+	],
+	"Open documentation": [
+		"Documentatie openen"
+	],
+	"Open link in browser": [
+		"Link openen in browser"
+	],
+	"Open link in new tab": [
+		"Link openen in nieuw tabblad"
+	],
+	"Open the WordPress Studio app to add an existing WordPress folder.": [
+		"Open de WordPress Studio-app om een bestaande WordPress-map toe te voegen."
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"Open de aanmeldpagina in je browser. Controleer of de codes overeenkomen en keur de verbinding daarna goed."
+	],
+	"OpenAI API key": [
+		"OpenAI API-sleutel"
+	],
+	"OpenAI rejected this API key. Check the key and try again.": [
+		"OpenAI heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
+	],
+	"OpenAI’s coding agent in the ChatGPT app.": [
+		"De codeeragent van OpenAI in de ChatGPT-app."
+	],
+	"OpenRouter API key": [
+		"OpenRouter API-sleutel"
+	],
+	"OpenRouter rejected the API key. Connect OpenRouter again in Settings.": [
+		"OpenRouter heeft de API-sleutel geweigerd. Koppel OpenRouter opnieuw in Instellingen."
+	],
+	"OpenRouter rejected this API key. Check the key and try again.": [
+		"OpenRouter heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
+	],
+	"OpenRouter’s moderation refused this request.": [
+		"De moderatie van OpenRouter heeft dit verzoek geweigerd."
+	],
+	"Opening %s": [
+		"%s openen"
+	],
+	"Original chat": [
+		"Oorspronkelijke chat"
+	],
+	"Other files": [
+		"Andere bestanden"
+	],
+	"PHP command": [
+		"PHP-commando"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"PHP is niet gevonden op %s. Installeer het of stel het commando in dat PHP uitvoert wanneer je de site koppelt."
+	],
+	"Paid plan": [
+		"Betaald abonnement"
+	],
+	"Parent folder": [
+		"Bovenliggende map"
+	],
+	"Performance audit": [
+		"Prestatie-audit"
+	],
+	"Pick at least one model your server offers.": [
+		"Kies ten minste één model dat je server aanbiedt."
+	],
+	"Pick at least one model.": [
+		"Kies minstens één model."
+	],
+	"Pick design": [
+		"Ontwerp kiezen"
+	],
+	"Plan": [
+		"Abonnement"
+	],
+	"Plan ended": [
+		"Abonnement beëindigd"
+	],
+	"Port": [
+		"Poort"
+	],
+	"Posts, pages, and settings": [
+		"Berichten, pagina's en instellingen"
+	],
+	"Powerful": [
+		"Krachtig"
+	],
+	"Preview of %s": [
+		"Voorbeeld van %s"
+	],
+	"Preview tabs": [
+		"Voorbeeldtabbladen"
+	],
+	"Private sites and preview links": [
+		"Privésites en voorbeeldlinks"
+	],
+	"Publish a static copy of your sites to a Spacefast Space.": [
+		"Publiceer een statische kopie van je sites naar een Spacefast Space."
+	],
+	"Publish again?": [
+		"Opnieuw publiceren?"
+	],
+	"Publish over SSH": [
+		"Publiceren via SSH"
+	],
+	"Publish your site when it’s ready, or share a preview through WordPress.com.": [
+		"Publiceer je site wanneer deze klaar is, of deel een voorbeeld via WordPress.com."
+	],
+	"Publishing cancelled": [
+		"Publiceren geannuleerd"
+	],
+	"Publishing changes…": [
+		"Wijzigingen publiceren …"
+	],
+	"Pull preview": [
+		"Voorbeeld ophalen"
+	],
+	"Pull site": [
+		"Site ophalen"
+	],
+	"Push site": [
+		"Site pushen"
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"Push naar en haal op van een WordPress-site op elke server die je via SSH met een sleutel bereikt en waarop PHP draait. Studio gebruikt je SSH-configuratie en slaat nooit een wachtwoord op."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"Push naar en haal op van een WordPress-site op elke server die je via SSH bereikt."
+	],
+	"Read site title": [
+		"Sitetitel lezen"
+	],
+	"Recent chats": [
+		"Recente chats"
+	],
+	"Recent chats hidden.": [
+		"Recente chats verborgen."
+	],
+	"Recent chats shown.": [
+		"Recente chats weergegeven."
+	],
+	"Recent pages": [
+		"Recente pagina's"
+	],
+	"Refresh preview": [
+		"Voorbeeld vernieuwen"
+	],
+	"Remote environment: %s": [
+		"Externe omgeving: %s"
+	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"URL of ID van de externe site, of `<provider>[:<site>]` voor een site bij een andere provider, zoals `spacefast` om een statische kopie naar Spacefast te publiceren, of `ssh:<user@host:/path>` voor een WordPress-site op een server die je via SSH bereikt"
+	],
+	"Remove reply": [
+		"Antwoord verwijderen"
+	],
+	"Renew your plan": [
+		"Verleng je abonnement"
+	],
+	"Reopen sign-in page": [
+		"Aanmeldpagina opnieuw openen"
+	],
+	"Replace preview": [
+		"Voorbeeld vervangen"
+	],
+	"Reply to a message": [
+		"Reageren op een bericht"
+	],
+	"Reply to an earlier message": [
+		"Reageren op een eerder bericht"
+	],
+	"Replying to: %s": [
+		"Antwoord op: %s"
+	],
+	"Request a feature or report a bug.": [
+		"Vraag een functie aan of meld een bug."
+	],
+	"Requires internet connection.": [
+		"Vereist een internetverbinding."
+	],
+	"Reset tips": [
+		"Tips resetten"
+	],
+	"Responsive preview": [
+		"Responsief voorbeeld"
+	],
+	"Restricted": [
+		"Beperkt"
+	],
+	"Round Midnight": [
+		"Round Midnight"
+	],
+	"Run": [
+		"Uitvoeren"
+	],
+	"Run \"studio blueprint list\" to see available slugs.": [
+		"Voer \"studio blueprint list\" uit om beschikbare slugs te zien."
+	],
+	"Run WordPress code": [
+		"WordPress-code uitvoeren"
+	],
+	"Run WordPress command": [
+		"WordPress-opdracht uitvoeren"
+	],
+	"Run task": [
+		"Taak uitvoeren"
+	],
+	"SEO audit": [
+		"SEO-audit"
+	],
+	"SSH key": [
+		"SSH-sleutel"
+	],
+	"Saturation and brightness": [
+		"Verzadiging en helderheid"
+	],
+	"Save changes": [
+		"Wijzigingen opslaan"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"Opgeslagen in de map van %s. Werkt alleen op deze site."
+	],
+	"Saving the %s connection…": [
+		"Verbinding met %s opslaan…"
+	],
+	"Say when agents should use the skill.": [
+		"Geef aan wanneer agents de vaardigheid moeten gebruiken."
+	],
+	"Search models": [
+		"Modellen zoeken"
+	],
+	"Search skills": [
+		"Vaardigheden zoeken"
+	],
+	"Searching chats…": [
+		"Chats doorzoeken…"
+	],
+	"Select an email to read it.": [
+		"Selecteer een e-mail om deze te lezen."
+	],
+	"Select at least one file or folder.": [
+		"Selecteer ten minste één bestand of map."
+	],
+	"Select something to publish.": [
+		"Selecteer iets om te publiceren."
+	],
+	"Selected area": [
+		"Geselecteerd gebied"
+	],
+	"Server": [
+		"Server"
+	],
+	"Server address": [
+		"Serveradres"
+	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"Configuratie is niet voltooid. De lokale site en de verbinding met %s zijn bewaard"
+	],
+	"Show admin bar": [
+		"Beheerbalk tonen"
+	],
+	"Show in site": [
+		"Weergeven in site"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"Log in bij ChatGPT in je browser en keer daarna terug naar Studio."
+	],
+	"Site exported": [
+		"Site geëxporteerd"
+	],
+	"Site sources": [
+		"Sitebronnen"
+	],
+	"Site start cancelled": [
+		"Starten van site geannuleerd"
+	],
+	"Skill": [
+		"Vaardigheid"
+	],
+	"Skills for all sites": [
+		"Vaardigheden voor alle sites"
+	],
+	"Skills for this site": [
+		"Vaardigheden voor deze site"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"Vaardigheden in ~/.agents/skills, de map die je andere agents gebruiken. Schakel er een in om deze aan Studio toe te voegen."
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"Vaardigheden opgeslagen in de map van %s. Ze werken alleen op deze site."
+	],
+	"Skills that work on every site.": [
+		"Vaardigheden die op elke site werken."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"Vaardigheden die op elke site werken. Agents laden er een wanneer een verzoek overeenkomt met de beschrijving, of wanneer je het bijbehorende commando typt."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Vaardigheden die je andere agents opslaan in ~/.agents/skills worden hier weergegeven."
+	],
+	"Some destinations could not be loaded": [
+		"Sommige bestemmingen konden niet worden geladen"
+	],
+	"Split view": [
+		"Gesplitste weergave"
+	],
+	"Start building with free AI credits.": [
+		"Begin met bouwen met gratis AI-credits."
+	],
+	"Start signing in to Spacefast again.": [
+		"Begin opnieuw met inloggen bij Spacefast."
+	],
+	"Start this site.": [
+		"Start deze site."
+	],
+	"Static export failed: %s": [
+		"Statische export mislukt: %s"
+	],
+	"Static site exported to %s": [
+		"Statische site geëxporteerd naar %s"
+	],
+	"Stop a site to start another.": [
+		"Stop een site om een andere te starten."
+	],
+	"Strong": [
+		"Sterk"
+	],
+	"Studio": [
+		"Studio"
+	],
+	"Studio Cloud": [
+		"Studio Cloud"
+	],
+	"Studio already has a skill named “%s”.": [
+		"Studio heeft al een vaardigheid met de naam \"%s\"."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio kan nog niet pushen naar of ophalen van een multisite-netwerk."
+	],
+	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
+		"Studio kan niet zien of iemand %s heeft bewerkt. Als je het voorbeeld bijwerkt, wordt het vervangen door je lokale site."
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio controleert de host en slaat deze vervolgens op in je SSH-configuratie, zodat hij ook vanuit je terminal werkt."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio weet niet hoe deze site te bereiken is. Koppel de site opnieuw."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio heeft al een eigen vaardigheid met de naam \"%s\". Gebruik een andere naam."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio is het zicht op de update van %s kwijtgeraakt, maar de update wordt mogelijk nog uitgevoerd. Controleer de live site voordat je opnieuw pusht."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio heeft de OpenSSH-client nodig. Voeg deze toe via Instellingen → Systeem → Optionele onderdelen en probeer het daarna opnieuw."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio heeft het ssh-commando nodig. Installeer een OpenSSH-client en probeer het daarna opnieuw."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio pusht een site via SSH als archief."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio voert WP-CLI op de server uit met PHP, maar %2$s heeft geen commando %1$s. Installeer daar PHP of stel het commando in dat het uitvoert wanneer je de site koppelt."
+	],
+	"Supported files: %s.": [
+		"Ondersteunde bestanden: %s."
+	],
+	"Swing Time": [
+		"Swing Time"
+	],
+	"Take Five": [
+		"Take Five"
+	],
+	"Taxonomist": [
+		"Taxonoom"
+	],
+	"Teach agents a task to do the same way each time.": [
+		"Leer agents een taak om elke keer op dezelfde manier uit te voeren."
+	],
+	"Team": [
+		"Team"
+	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"De SSH-hostsleutel van %1$s is gewijzigd. Als de server opnieuw is ingesteld, verwijder dan de oude sleutel met `ssh-keygen -R '%1$s'` en koppel de site daarna opnieuw."
+	],
+	"The SSH user and server.": [
+		"De SSH-gebruiker en -server."
+	],
+	"The command on the server failed.": [
+		"Het commando op de server is mislukt."
+	],
+	"The database failed to import on the live site. Review your database and try again.": [
+		"De database kon niet worden geïmporteerd op de live site. Controleer je database en probeer het opnieuw."
+	],
+	"The description is too long.": [
+		"De beschrijving is te lang."
+	],
+	"The folder with wp-config.php on the server.": [
+		"De map met wp-config.php op de server."
+	],
+	"The instructions are too long.": [
+		"De instructies zijn te lang."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"De live site wordt gesynchroniseerd met de staging-site. Wacht tot dit is voltooid en probeer het opnieuw."
+	],
+	"The name is too long.": [
+		"De naam is te lang."
+	],
+	"The name, the description and the instructions.": [
+		"De naam, de beschrijving en de instructies."
+	],
+	"The output directory %s is not empty.": [
+		"De uitvoermap %s is niet leeg."
+	],
+	"The preview site has no preview link.": [
+		"De voorbeeldsite heeft geen voorbeeldlink."
+	],
+	"The requested site is unavailable.": [
+		"De gevraagde site is niet beschikbaar."
+	],
+	"The site files could not be moved to trash. Delete them yourself: %s": [
+		"De sitebestanden konden niet naar de prullenbak worden verplaatst. Verwijder ze zelf: %s"
+	],
+	"Themes": [
+		"Thema's"
+	],
+	"There’s no SSH key at %s.": [
+		"Er staat geen SSH-sleutel op %s."
+	],
+	"Thinks briefly": [
+		"Denkt kort na"
+	],
+	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
+		"Dit GitHub-account heeft geen Copilot-abonnement. Kies een abonnement op github.com/features/copilot."
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Deze computer kent de SSH-hostsleutel van %s nog niet. Koppel de site opnieuw."
+	],
+	"This folder is already associated with another Studio site. Choose a different local folder.": [
+		"Deze map is al gekoppeld aan een andere Studio-site. Kies een andere lokale map."
+	],
+	"This folder is already associated with another Studio site. Choose a different site name or local folder.": [
+		"Deze map is al gekoppeld aan een andere Studio-site. Kies een andere sitenaam of lokale map."
+	],
+	"This provider doesn’t make previews.": [
+		"Deze provider maakt geen voorbeelden."
+	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"Hiermee worden de map van de vaardigheid en alle bestanden erin verwijderd. Dit kan niet ongedaan worden gemaakt."
+	],
+	"This sign-in is no longer active.": [
+		"Deze aanmelding is niet meer actief."
+	],
+	"This site isn't one of your WordPress.com or Pressable sites.": [
+		"Deze site is niet een van je WordPress.com- of Pressable-sites."
+	],
+	"This website has been deleted. Choose another website.": [
+		"Deze website is verwijderd. Kies een andere website."
+	],
+	"To %s": [
+		"Aan %s"
+	],
+	"Try another search.": [
+		"Probeer een andere zoekopdracht."
+	],
+	"Try downloading the update again.": [
+		"Probeer de update opnieuw te downloaden."
+	],
+	"Twice the CPU for faster builds": [
+		"Twee keer zoveel CPU voor snellere builds"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"URL of WordPress.com-ID van de externe site om van op te halen, of `ssh:<address>` voor een site op een server die je via SSH bereikt"
+	],
+	"Unable to open this folder.": [
+		"Kan deze map niet openen."
+	],
+	"Unable to open this source.": [
+		"Kan deze bron niet openen."
+	],
+	"Unknown level %1$s. Choose one of: %2$s.": [
+		"Onbekend niveau %1$s. Kies een van: %2$s."
+	],
+	"Unsupported visibility setting.": [
+		"Niet-ondersteunde zichtbaarheidsinstelling."
+	],
+	"Update all plugins": [
+		"Alle plugins bijwerken"
+	],
+	"Update user": [
+		"Gebruiker bijwerken"
+	],
+	"Uploads": [
+		"Uploads"
+	],
+	"Usage is billed through your Google AI Studio project.": [
+		"Het gebruik wordt gefactureerd via je Google AI Studio-project."
+	],
+	"Usage is billed through your Meta Model API account.": [
+		"Het gebruik wordt gefactureerd via je Meta Model API-account."
+	],
+	"Usage is billed through your OpenAI account.": [
+		"Het gebruik wordt gefactureerd via je OpenAI-account."
+	],
+	"Usage is billed through your xAI account.": [
+		"Het gebruik wordt gefactureerd via je xAI-account."
+	],
+	"Use Gemini with a Gemini API key.": [
+		"Gebruik Gemini met een Gemini API-sleutel."
+	],
+	"Use Muse models with your Meta API key.": [
+		"Gebruik Muse-modellen met je Meta API-sleutel."
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Gebruik letters, cijfers, punten, streepjes en liggende streepjes."
+	],
+	"Validate blocks": [
+		"Blokken valideren"
+	],
+	"Versatile": [
+		"Veelzijdig"
+	],
+	"View versions": [
+		"Versies bekijken"
+	],
+	"Waiting for another update to the live site to finish…": [
+		"Wachten tot een andere update van de live site is voltooid…"
+	],
+	"What would you like to open?": [
+		"Wat wil je openen?"
+	],
+	"When should agents use it?": [
+		"Wanneer moeten agents deze gebruiken?"
+	],
+	"Where skills are kept": [
+		"Waar vaardigheden worden bewaard"
+	],
+	"Where the site is hosted": [
+		"Waar de site wordt gehost"
+	],
+	"WordPress Studio could not open the site.": [
+		"WordPress Studio kon de site niet openen."
+	],
+	"WordPress Studio team": [
+		"WordPress Studio-team"
+	],
+	"WordPress Studio will create a local copy of this site in an empty folder.": [
+		"WordPress Studio maakt een lokale kopie van deze site in een lege map."
+	],
+	"WordPress Studio will create a site in an empty folder and import this WordPress export.": [
+		"WordPress Studio maakt een site in een lege map en importeert deze WordPress-export."
+	],
+	"WordPress Studio will restore this backup into an empty folder.": [
+		"WordPress Studio zet deze back-up terug in een lege map."
+	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"De kopie van WP-CLI van WordPress Studio ontbreekt. Installeer WordPress Studio opnieuw."
+	],
+	"WordPress export": [
+		"WordPress-export"
+	],
+	"WordPress folder": [
+		"WordPress-map"
+	],
+	"WordPress set up": [
+		"WordPress ingesteld"
+	],
+	"Works on every site.": [
+		"Werkt op elke site."
+	],
+	"Write": [
+		"Schrijven"
+	],
+	"Write the instructions the agent must follow.": [
+		"Schrijf de instructies die de agent moet volgen."
+	],
+	"Write the steps the agent must follow.": [
+		"Schrijf de stappen die de agent moet volgen."
+	],
+	"Yearly, save 20%": [
+		"Jaarlijks, bespaar 20%"
+	],
+	"Your ChatGPT plan can’t be used in WordPress Studio.": [
+		"Je ChatGPT-abonnement kan niet worden gebruikt in WordPress Studio."
+	],
+	"Your Grok or X plan can’t be used in WordPress Studio.": [
+		"Je Grok- of X-abonnement kan niet worden gebruikt in WordPress Studio."
+	],
+	"Your Grok sign-in no longer works. Connect xAI again in Settings.": [
+		"Je Grok-aanmelding werkt niet meer. Koppel xAI opnieuw in Instellingen."
+	],
+	"Your SSH config already has a host named %s.": [
+		"Je SSH-configuratie heeft al een host met de naam %s."
+	],
+	"Your WordPress exceeds the %s GB publishing limit.": [
+		"Je WordPress overschrijdt de publicatielimiet van %s GB."
+	],
+	"Your WordPress is public": [
+		"Je WordPress is openbaar"
+	],
+	"Your plan has ended.": [
+		"Je abonnement is beëindigd."
+	],
+	"Your site is ready to publish": [
+		"Je site is klaar om te publiceren"
+	],
+	"Your sites are kept until %s. Renew to pick up where you left off, or choose a plan below.": [
+		"Je sites worden bewaard tot %s. Verleng om verder te gaan waar je gebleven was, of kies hieronder een abonnement."
+	],
+	"Your team only allows restricted sites.": [
+		"Je team staat alleen beperkte sites toe."
+	],
+	"Your unsaved changes will be lost.": [
+		"Je niet-opgeslagen wijzigingen gaan verloren."
+	],
+	"other files": [
+		"andere bestanden"
+	],
+	"page": [
+		"pagina"
+	],
+	"post": [
+		"bericht"
+	],
+	"posts": [
+		"berichten"
+	],
+	"product": [
+		"product"
+	],
+	"products": [
+		"producten"
+	],
+	"uploads": [
+		"uploads"
+	],
+	"xAI API key": [
+		"xAI API-sleutel"
+	],
+	"xAI rejected the API key. Connect xAI again in Settings.": [
+		"xAI heeft de API-sleutel geweigerd. Koppel xAI opnieuw in Instellingen."
+	],
+	"xAI rejected this API key. Check the key and try again.": [
+		"xAI heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
+	],
+	"· %d%%": [
+		"· %d%%"
+	]
+}

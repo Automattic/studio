@@ -1,0 +1,116 @@
+.startButton {
+	width: var( --space-16 );
+	height: var( --space-16 );
+}
+
+.startButton svg {
+	width: 32px;
+	height: 32px;
+}
+
+.root {
+	position: relative;
+	display: block;
+	width: 70%;
+	max-width: 320px;
+	border-radius: var( --radius-lg );
+	cursor: pointer;
+}
+
+.frame {
+	composes: imagePreviewFrame from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	overflow: hidden;
+	border-radius: var( --radius-lg );
+	background: var( --muted );
+}
+
+.frame::after {
+	z-index: 1;
+}
+
+.frame img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+
+.overlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.play {
+	--play-alpha: 72%;
+	--play-tone: 80%;
+	--play-fill: color-mix(
+		in srgb,
+		light-dark( var( --background ), var( --primary ) ) var( --play-tone ),
+		currentColor
+	);
+
+	position: relative;
+	display: flex;
+	width: clamp( var( --space-12 ), 20%, var( --space-16 ) );
+	aspect-ratio: 1;
+	align-items: center;
+	justify-content: center;
+	border-radius: var( --radius-full );
+	color: light-dark( var( --primary ), var( --background ) );
+}
+
+.play::before {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: color-mix(
+		in srgb,
+		var( --play-fill ) var( --surface-alpha, var( --play-alpha ) ),
+		transparent
+	);
+	backdrop-filter: blur( 10px );
+	content: '';
+}
+
+.play svg {
+	position: relative;
+	width: 50%;
+	height: 50%;
+}
+
+@media ( prefers-reduced-motion: no-preference ) {
+	.play::before {
+		transition: background-color var( --motion-duration-feedback ) ease;
+	}
+}
+
+@media ( hover: hover ) and ( pointer: fine ) {
+	.root:hover:not( :disabled ) .play {
+		--play-alpha: 85%;
+		--play-tone: 60%;
+	}
+}
+
+.root:focus-visible {
+	outline: none;
+}
+
+.root:focus-visible .play {
+	--play-alpha: 85%;
+	--play-tone: 60%;
+
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-1 );
+}
+
+.root:disabled {
+	cursor: default;
+}

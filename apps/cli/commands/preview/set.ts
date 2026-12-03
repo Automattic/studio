@@ -1,9 +1,9 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
+import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { setSnapshotInConfig } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { normalizeHostname } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -27,6 +27,7 @@ export async function runCommand( host: string, options: SetCommandOptions ): Pr
 	await setSnapshotInConfig( host, { name } );
 	await emitCliEvent( { event: SNAPSHOT_EVENTS.UPDATED, data: { snapshotUrl: host } } );
 	logger.reportSuccess( __( 'Preview site updated' ) );
+	logger.reportResult( { name, url: host } );
 }
 
 export const registerCommand = ( yargs: StudioArgv ) => {

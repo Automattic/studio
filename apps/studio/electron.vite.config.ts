@@ -1,28 +1,34 @@
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { createRequire } from 'module';
-import { defineConfig } from 'electron-vite';
-import { normalizePath } from 'vite';
-import react from '@vitejs/plugin-react';
-import topLevelAwait from 'vite-plugin-top-level-await';
-import { viteStaticCopy } from 'vite-plugin-static-copy';
-import wasm from 'vite-plugin-wasm';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
-import { getSentryReleaseInfo } from './src/lib/sentry-release';
+import { defineConfig } from 'electron-vite';
+import { getSentryReleaseInfo } from '../../packages/common/lib/sentry-release';
 
-const version = process.env.npm_package_version || '';
-const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo( version );
-console.log( 'Sentry release version:', sentryRelease );
-console.log( 'Sentry environment:', isDevEnvironment ? 'development' : 'production' );
+// Release builds upload the main process's source maps under the app's release, like the
+// renderer's (`apps/ui/vite.config.ts`), and don't ship them.
+const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo(
+	JSON.parse( readFileSync( resolve( __dirname, 'package.json' ), 'utf-8' ) ).version
+);
+const uploadSourceMaps = ! isDevEnvironment && !! process.env.SENTRY_AUTH_TOKEN;
 
-const require = createRequire( import.meta.url );
-
-export default defineConfig({
+export default defineConfig( {
 	main: {
-		plugins: [],
+		plugins: [
+			uploadSourceMaps &&
+				sentryVitePlugin( {
+					authToken: process.env.SENTRY_AUTH_TOKEN,
+					org: 'a8c',
+					project: 'studio',
+					release: { name: sentryRelease },
+					sourcemaps: { filesToDeleteAfterUpload: [ resolve( __dirname, 'dist/main/**/*.map' ) ] },
+				} ),
+		],
 		resolve: {
 			alias: {
 				src: resolve( __dirname, 'src' ),
-				'@studio/common': resolve( __dirname, '../../tools/common' ),
+				'@studio/common': resolve( __dirname, '../../packages/common' ),
+				'@studio/agent': resolve( __dirname, '../../packages/agent' ),
+				'@studio/providers': resolve( __dirname, '../../packages/providers' ),
 				'@wp-playground/blueprints/blueprint-schema-validator': resolve(
 					__dirname,
 					'../../node_modules/@wp-playground/blueprints/blueprint-schema-validator.js'
@@ -36,120 +42,29 @@ export default defineConfig({
 			),
 		},
 		build: {
-			externalizeDeps: {
-				exclude: [ '@studio/common' ],
-			},
-			rollupOptions: {
+			sourcemap: uploadSourceMaps ? 'hidden' : false,
+			rolldownOptions: {
 				input: {
 					index: resolve( __dirname, 'src/index.ts' ),
 				},
 				output: {
 					entryFileNames: '[name].js',
 				},
-				external: [ /^@php-wasm\/.*/ ],
 			},
 		},
 	},
 	preload: {
 		build: {
 			externalizeDeps: { exclude: [ '@sentry/electron' ] },
-			lib: {
-				entry: resolve( __dirname, 'src/preload.ts' ),
-			},
-		},
-	},
-	renderer: {
-		root: __dirname,
-		resolve: {
-			alias: {
-				src: resolve( __dirname, 'src' ),
-				'@studio/common': resolve( __dirname, '../../tools/common' ),
-				cli: resolve( __dirname, '../cli' ),
-				vendor: resolve( __dirname, '../../vendor' ),
-				'@wp-playground/blueprints/blueprint-schema-validator': resolve(
-					__dirname,
-					'../../node_modules/@wp-playground/blueprints/blueprint-schema-validator.js'
-				),
-			},
-		},
-		plugins: [
-			react(),
-			topLevelAwait(),
-			wasm(),
-			viteStaticCopy( {
-				targets: [
-					{
-						src: normalizePath( require.resolve( '@rive-app/canvas/rive.wasm') ),
-						dest: 'assets',
-					},
-					{
-						src: normalizePath( require.resolve( '@rive-app/canvas/rive_fallback.wasm' ) ),
-						dest: 'assets',
-					},
-					{
-						src: normalizePath( resolve( __dirname, 'src/about-menu/about-menu.html' ) ),
-						dest: '.',
-					},
-					{
-						src: normalizePath( resolve( __dirname, 'src/about-menu/studio-app-icon.png' ) ),
-						dest: '.',
-					},
-				],
-			} ),
-			// Sentry must be the last plugin
-			! isDevEnvironment &&
-				!! process.env.SENTRY_AUTH_TOKEN &&
-				sentryVitePlugin( {
-					authToken: process.env.SENTRY_AUTH_TOKEN,
-					org: 'a8c',
-					project: 'studio',
-					release: {
-						name: sentryRelease,
-					},
-				} ),
-		].filter( Boolean ),
-		css: {
-			// Ensure CSS injection order is preserved - WordPress styles first, then custom styles
-			devSourcemap: true,
-			postcss: resolve( __dirname, 'postcss.config.js' ),
-		},
-		assetsInclude: [ '**/*.riv', '**/*.wasm' ],
-		optimizeDeps: {
-			include: [ '@wordpress/i18n', '@rive-app/react-canvas', '@rive-app/canvas' ],
-			esbuildOptions: {
-				sourcemap: false,
-			},
-		},
-		server: {
-			fs: {
-				allow: [ '..', '../..' ],
-			},
-		},
-		build: {
-			sourcemap: true,
-			rollupOptions: {
-				input: resolve( __dirname, 'index.html' ),
+			rolldownOptions: {
+				input: {
+					preload: resolve( __dirname, 'src/preload.ts' ),
+				},
 				output: {
-					// Extract CSS into separate files (like Webpack's MiniCssExtractPlugin)
-					assetFileNames: ( assetInfo ) => {
-						if ( assetInfo.name && assetInfo.name.endsWith( '.css' ) ) {
-							return 'assets/[name]-[hash][extname]';
-						}
-						return 'assets/[name]-[hash][extname]';
-					},
-					// Optimize chunk splitting for better caching
-					manualChunks: {
-						vendor: [ 'react', 'react-dom', '@wordpress/components', '@wordpress/element' ],
-						sentry: [ '@sentry/react', '@sentry/electron' ],
-					},
+					entryFileNames: '[name].js',
+					format: 'cjs',
 				},
 			},
-			// Force CSS extraction instead of inlining
-			cssCodeSplit: true,
-			// Enable minification and compression
-			minify: 'esbuild',
-			// Target modern browsers for smaller output
-			target: 'chrome120',
 		},
 	},
 } );

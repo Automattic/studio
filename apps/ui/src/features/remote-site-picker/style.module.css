@@ -1,0 +1,236 @@
+.siteControls {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-2 );
+}
+
+.search {
+	width: 100%;
+}
+
+.helperLinks {
+	display: flex;
+	align-items: center;
+	gap: var( --space-0_5 );
+	color: var( --muted-foreground );
+}
+
+.helperLinks button {
+	padding-inline: var( --space-0_5 );
+}
+
+.sections {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-8 );
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-3 );
+}
+
+.sectionHeader h2 {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
+.sectionHeader p {
+	margin: var( --space-0_5 ) 0 0;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.siteList {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-2 );
+}
+
+.site {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-1 );
+	min-width: 0;
+}
+
+.siteRow {
+	gap: var( --space-3 );
+}
+
+.siteThumb {
+	flex: none;
+	width: 56px;
+}
+
+.siteText {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.siteName {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+}
+
+.siteUrl {
+	composes: siteName;
+	color: var( --muted-foreground );
+	font-weight: var( --font-weight-normal );
+}
+
+.badges {
+	display: flex;
+	flex: none;
+	gap: var( --space-1 );
+}
+
+.state {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-3 );
+}
+
+.state h2 {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
+.state p {
+	margin: 0;
+	color: var( --muted-foreground );
+}
+
+.sections,
+.section,
+.siteList,
+.siteControls {
+	min-width: 0;
+}
+.siteRow {
+	width: 100%;
+	min-width: 0;
+}
+
+.compactSections {
+	composes: sections;
+	gap: var( --space-3 );
+}
+
+.compactControls {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.compactControls .search {
+	flex: 1;
+	min-width: 0;
+}
+
+.siteRowWithLink {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	width: 100%;
+	padding-inline-end: var( --space-1 );
+	border-radius: var( --radius-lg );
+	box-shadow: inset 0 0 0 var( --border-width ) var( --border );
+}
+
+.siteRowWithLink > .siteRow {
+	flex: 1;
+	min-width: 0;
+	border-color: transparent;
+}
+
+.skeletonSearch {
+	width: 100%;
+	height: var( --control-size );
+	border-radius: var( --radius-control );
+}
+
+.skeletonHeader {
+	--skeleton-line-height: var( --text-sm--line-height );
+
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-0_5 );
+}
+
+/* A bar the height of a line's glyphs, centred in that line. */
+.skeletonText {
+	--skeleton-text-height: 0.625rem;
+
+	height: var( --skeleton-text-height );
+	margin-block: calc(
+		( var( --skeleton-line-height, var( --text-xs--line-height ) ) - var( --skeleton-text-height ) ) /
+			2
+	);
+	border-radius: var( --radius-full );
+}
+
+.skeletonLinks {
+	composes: skeletonText;
+	--skeleton-line-height: var( --control-size );
+
+	width: 35%;
+}
+
+.skeletonRow {
+	display: flex;
+	align-items: center;
+	gap: var( --space-3 );
+	padding: var( --space-2 ) var( --space-control-inline );
+	border: var( --border-width ) solid var( --border );
+	border-radius: var( --radius-control );
+}
+
+.skeletonThumb {
+	flex: none;
+	width: 56px;
+	aspect-ratio: 16 / 10;
+	border-radius: var( --radius-sm );
+}
+
+.skeletonLogo {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border-radius: var( --radius-sm );
+}
+
+/* Where `.siteRowWithLink` puts its open link: an icon centred in a control after the row button. */
+.skeletonLinkIcon {
+	--icon-inset: calc( ( var( --control-size ) - 16px ) / 2 );
+
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-inline-start: calc(
+		var( --space-control-inline ) + var( --border-width ) + var( --space-1 ) + var( --icon-inset ) -
+			var( --space-3 )
+	);
+	margin-inline-end: calc(
+		var( --icon-inset ) + var( --space-1 ) - var( --space-control-inline ) - var( --border-width )
+	);
+	border-radius: var( --radius-sm );
+}
+
+.skeletonIconButton {
+	flex: none;
+	width: var( --control-size );
+	height: var( --control-size );
+	border-radius: var( --radius-control );
+}
+
+.skeletonBadge {
+	width: 56px;
+	height: 20px;
+	border-radius: var( --radius-full );
+}

@@ -1,43 +1,44 @@
 import fs from 'fs';
 import path from 'path';
 import { test, expect } from '@playwright/test';
+import { DOWNLOADED_FIXTURES_DIR } from './constants';
 import { E2ESession } from './e2e-helpers';
-import MainSidebar from './page-objects/main-sidebar';
-import Onboarding from './page-objects/onboarding';
-import SiteContent from './page-objects/site-content';
+import AddSite from './page-objects/add-site';
+import Sidebar from './page-objects/sidebar';
 
 /**
- * Import Tests
+ * Imports a genuine Jetpack Backup of a real WordPress.com site (blog name
+ * "Cool Beans"), complementing the minimal fixture in import-formats.test.ts
+ * with the structure a customer backup actually has — full uploads tree,
+ * bundled plugins, real meta.json. Catching drift in that format is this
+ * test's job.
  *
- * These tests verify the import functionality for WordPress sites.
- * For instructions on obtaining required test files, see e2e/imports/readme.md
+ * The archive is data-heavy, so it is not in the repo: `npm run e2e:fixtures`
+ * downloads it per test-fixtures/manifest.json (Playwright's globalSetup runs
+ * that automatically; in CI a missing fixture fails the run before this
+ * guard is reached). See test-fixtures/readme.md for hosting details.
  */
 test.describe( 'Import', () => {
 	const session = new E2ESession();
 
 	const siteName = 'E2E-Import-Test-Site';
-	const defaultSiteName = 'My WordPress Website';
 
-	const backupPath = path.join( __dirname, 'imports', 'jetpack-backup.tar.gz' );
+	const backupPath = path.join(
+		DOWNLOADED_FIXTURES_DIR,
+		'coolbeans-jetpack-backup-2026-07.tar.gz'
+	);
 	const backupExists = fs.existsSync( backupPath );
 	test.skip(
 		! backupExists,
-		`Skipping Import tests: Jetpack backup file not found at ${ backupPath }.`
+		`Skipping Import tests: backup not found at ${ backupPath } — run \`npm run e2e:fixtures\`.`
 	);
 
 	test.beforeAll( async () => {
 		await session.launch();
-
-		const onboarding = new Onboarding( session.mainWindow );
-		await onboarding.completeOnboarding();
-		await onboarding.closeWhatsNew();
-
-		const siteContent = new SiteContent( session.mainWindow, defaultSiteName );
-		await expect( siteContent.siteNameHeading ).toBeVisible( { timeout: 120_000 } );
 	} );
 
 	test.afterEach( async ( { page: _page }, testInfo ) => {
-		await session.reportMainProcessLogsOnFailure( testInfo );
+		await session.reportFailure( testInfo );
 	} );
 
 	test.afterAll( async () => {
@@ -45,40 +46,27 @@ test.describe( 'Import', () => {
 	} );
 
 	test( 'import site from Jetpack backup', async ( { page } ) => {
-		const backupPath = path.join( __dirname, 'imports', 'jetpack-backup.tar.gz' );
-
-		const sidebar = new MainSidebar( session.mainWindow );
-		const modal = await sidebar.openAddSiteModal();
-
-		await expect( modal.importButton ).toBeVisible();
-		await modal.importButton.click();
-
-		await modal.selectBackupFile( backupPath );
-
-		await expect( modal.continueButton ).toBeEnabled( { timeout: 5000 } );
-		await modal.continueButton.click();
-
-		await modal.siteNameInput.fill( siteName );
-		await modal.addSiteButton.click();
-
-		// Wait for "Importing completed" message to appear
+		// The import alone takes over two minutes on Windows CI, so the test needs more than the
+		// default 180 s for its 600 s import wait to apply.
+		test.setTimeout( 720_000 );
+		await new AddSite( session.mainWindow ).importSite( backupPath, siteName );
 		// Import process can take longer than a regular site creation
-		await expect( session.mainWindow.getByText( 'Importing completed' ) ).toBeVisible( {
+		await expect( session.mainWindow.getByText( 'Import finished' ) ).toBeVisible( {
 			timeout: 600_000,
 		} );
+		await new Sidebar( session.mainWindow ).expectRunning( siteName, 30_000 );
+		const frontendUrl = await session.getSiteUrl( siteName );
 
-		const siteContent = new SiteContent( session.mainWindow, siteName );
-		await expect( siteContent.runningButton ).toBeAttached( { timeout: 30_000 } );
-
-		await expect( siteContent.siteNameHeading ).toHaveText( siteName );
-
-		const settingsTab = await siteContent.navigateToTab( 'Settings' );
-		await expect( siteContent.siteNameHeading ).toHaveText( siteName );
-		const frontendUrl = await settingsTab.copySiteUrlToClipboard( session.electronApp );
-		expect( frontendUrl ).not.toBeNull();
-
-		// Open the site in a browser and verify content
+		// The imported database and theme are being served: the blog name comes
+		// from the backup's DB, and the custom cool-beans theme renders its
+		// landing-page front page (the blog posts live under their permalinks).
 		await page.goto( frontendUrl );
-		await expect( page.getByText( 'Ut quia libero qui' ) ).toBeVisible();
+		expect( await page.title() ).toContain( 'Cool Beans' );
+		await expect( page.getByText( 'Life is too short for' ).first() ).toBeVisible();
+
+		// The hero post imported and is served at its emoji permalink, which WordPress
+		// canonically redirects `?p=27` to.
+		await page.goto( `${ frontendUrl }/?p=27` );
+		await expect( page.getByText( 'What to verify after importing' ).first() ).toBeVisible();
 	} );
 } );

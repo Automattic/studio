@@ -1,0 +1,446 @@
+@layer ui {
+	.button {
+		--button-border-width: var( --border-width );
+		--button-size: var( --control-size );
+		--button-padding-inline: var( --space-control-inline );
+		--radius-button: var( --radius-control );
+
+		display: inline-flex;
+		flex-shrink: 0;
+		gap: var( --space-1_5 );
+		align-items: center;
+		justify-content: center;
+		max-width: 100%;
+		height: var( --button-size );
+		padding: 0 var( --button-padding-inline );
+		border: var( --button-border-width ) solid transparent;
+		border-radius: var( --radius-button );
+		background: var( --button-background, transparent );
+		font-size: var( --text-xs );
+		font-weight: var( --font-weight-medium );
+		line-height: var( --text-xs--line-height );
+		white-space: nowrap;
+		text-decoration: none;
+		outline: none;
+		cursor: pointer;
+		user-select: none;
+		transition-property: color, background-color, border-color;
+		transition-duration: var( --motion-duration-feedback );
+		transition-timing-function: ease;
+	}
+
+	@media ( prefers-reduced-motion: no-preference ) {
+		.button:not( :focus-visible ) {
+			transition-property: color, background-color, border-color, transform;
+		}
+	}
+
+	.button:active {
+		transition-duration: 0s;
+	}
+
+	.button:focus-visible {
+		transition-duration: 0s;
+		outline: var( --focus-width ) solid var( --ring );
+		outline-offset: calc( -1 * ( var( --focus-width ) + var( --button-border-width ) ) );
+	}
+
+	.button:is( :disabled, [data-disabled] ) {
+		opacity: 0.5;
+		cursor: default;
+	}
+
+	.button[data-variant='accent']:is( :disabled, [data-disabled] ):not( [aria-busy='true'] ) {
+		--button-background: var( --primary );
+
+		color: var( --primary-foreground );
+	}
+
+	.button[data-variant='accent']:is( :disabled, [data-disabled] ):not(
+			[aria-busy='true'],
+			:has( [data-slot='spinner'] ),
+			[data-disabled-appearance]
+		) {
+		--muted: inherit;
+		--surface: var( --muted );
+		--button-background: var( --surface );
+
+		opacity: 1;
+		color: var( --muted-foreground );
+	}
+
+	.button:is( :disabled, [data-disabled] ):is(
+			:has( [data-slot='spinner'] ),
+			[data-disabled-appearance]
+		) {
+		opacity: 1;
+	}
+
+	.button[data-disabled-appearance='icon']:is( :disabled, [data-disabled] ) svg {
+		color: var( --muted-foreground );
+	}
+
+	.button[data-disabled-appearance='outline']:is( :disabled, [data-disabled] ) {
+		--button-background: transparent;
+
+		border-color: var( --border );
+	}
+
+	.button svg {
+		flex-shrink: 0;
+		pointer-events: none;
+	}
+
+	.button :is( svg[data-dropdown-indicator], [data-dropdown-indicator] svg ):not( [data-size] ) {
+		width: 16px;
+		height: 16px;
+	}
+
+	.button [data-dropdown-indicator] {
+		color: var( --muted-foreground );
+	}
+
+	.button:has( > [data-icon='inline-start'] ) {
+		padding-inline-start: calc( var( --space-2 ) - 1px );
+	}
+
+	.button:has(
+			> :is(
+					[data-icon='inline-end'],
+					[data-slot='kbd']:last-child,
+					[data-slot='kbd-group']:last-child
+				)
+		) {
+		padding-inline-end: var( --space-1_5 );
+	}
+
+	/* Variants. Hover only applies to enabled buttons. */
+	.button:is(
+			:is( :hover, :active ):not( :disabled, [data-disabled] ),
+			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+					:not( [data-toggle-highlight='false'] )
+				)
+		) {
+		background-color: var( --button-hover-background, var( --button-background, transparent ) );
+	}
+
+	.button:is(
+			[data-variant='ghost'],
+			[data-variant='accent-ghost'],
+			[data-variant='muted-ghost'],
+			[data-variant='inline-text'],
+			[data-variant='inline-accent']
+		):is(
+			:is( :hover, :active ):not( :disabled, [data-disabled] ),
+			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+					:not( [data-toggle-highlight='false'] )
+				)
+		) {
+		color: var( --button-hover-color );
+	}
+
+	.button[data-variant='neutral'] {
+		--button-hover-background: var( --primary-hover );
+
+		--button-background: var( --primary );
+		color: var( --primary-foreground );
+	}
+
+	.button:is(
+			[data-variant='neutral'],
+			[data-variant='accent'],
+			[data-variant='destructive']
+		):focus-visible {
+		outline-color: currentColor;
+	}
+
+	.button[data-variant='accent'] {
+		--button-hover-background: var( --accent-hover );
+
+		--button-background: var( --accent );
+		color: var( --accent-foreground );
+	}
+
+	.button[data-variant='destructive'] {
+		--button-hover-background: var( --destructive-button-hover );
+
+		--button-background: var( --destructive-button-fill );
+		color: var( --destructive-button-foreground );
+	}
+
+	.button[data-variant='outline'] {
+		border-width: var( --border-width );
+		--button-hover-background: var( --hover-subtle );
+
+		border-color: var( --border );
+		color: var( --foreground );
+	}
+
+	.button[data-variant='outline']:focus-visible {
+		border-color: transparent;
+		outline-offset: calc( -1 * var( --focus-width ) );
+	}
+
+	.button:is( [data-variant='outline'], [data-variant='segmented'] ):is(
+			:is( :hover, :active ):not( :disabled, [data-disabled] ),
+			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+					:not( [data-toggle-highlight='false'] )
+				)
+		) {
+		--hover-subtle: inherit;
+		--surface: var( --hover-subtle );
+	}
+
+	.button[data-variant='outline']:is( :hover, :focus-visible ):not( :disabled, [data-disabled] )
+		> [data-slot='kbd'][data-variant='default'] {
+		background-color: var( --background );
+		color: inherit;
+	}
+
+	.button[data-variant='outline']:is( :disabled, [data-disabled] ):not(
+			:has( [data-slot='spinner'] ),
+			[data-disabled-appearance]
+		) {
+		opacity: 1;
+		color: color-mix( in srgb, var( --foreground ) 50%, transparent );
+	}
+
+	.button[data-variant='segmented'] {
+		--button-hover-background: var( --hover-subtle );
+
+		border-color: var( --input );
+		color: var( --foreground );
+	}
+
+	.button[data-variant='muted'] {
+		--muted: inherit;
+		--selected: inherit;
+		--surface: var( --muted );
+		--button-hover-background: var( --surface );
+
+		--button-background: var( --surface );
+		color: var( --foreground );
+	}
+
+	.button[data-variant='muted']:is(
+			:is( :hover, :active ):not( :disabled, [data-disabled] ),
+			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+					:not( [data-toggle-highlight='false'] )
+				)
+		) {
+		--selected: inherit;
+		--surface: var( --selected );
+	}
+
+	.button[data-variant='muted']:is(
+			:is( :hover, :active ):not( :disabled, [data-disabled] ),
+			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+					:not( [data-toggle-highlight='false'] )
+				)
+		)
+		> [data-slot='kbd'][data-variant='default'] {
+		color: var( --foreground );
+	}
+
+	.button:is( [data-variant='ghost'], [data-variant='accent-ghost'] ) {
+		--button-hover-background: var( --hover );
+		--button-hover-color: var( --foreground );
+	}
+
+	.button:is(
+			[data-variant='ghost'],
+			[data-variant='accent-ghost'],
+			[data-variant='muted-ghost']
+		) {
+		--button-border-width: 0px;
+	}
+
+	.button[data-variant='accent-ghost']:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+			:not( [data-toggle-highlight='false'] )
+		) {
+		--surface: var( --accent-subtle );
+		--button-hover-background: var( --surface );
+		--button-hover-color: var( --accent-subtle-foreground );
+	}
+
+	.button[data-variant='accent-ghost']:is(
+			[aria-pressed='true'],
+			[aria-expanded='true']
+		):hover:not( :disabled, [data-disabled], [data-toggle-highlight='false'] ) {
+		--surface: var( --accent-subtle-hover );
+		--button-hover-background: var( --surface );
+		--button-hover-color: var( --accent-subtle-hover-foreground );
+	}
+
+	.button[data-variant='muted-ghost'] {
+		--button-hover-background: var( --hover );
+		--button-hover-color: var( --foreground );
+	}
+
+	.button:is( [data-variant='muted-ghost'], [data-variant='accent-ghost'] ) {
+		color: var( --muted-foreground );
+	}
+
+	.button:is( [data-variant='muted-ghost'], [data-variant='accent-ghost'] ):focus-visible:not(
+			:disabled,
+			[data-disabled]
+		) {
+		color: var( --button-hover-color );
+	}
+
+	.button:is( [data-variant='inline-link'], [data-variant='inline-accent'] ):hover:not(
+			:disabled,
+			[data-disabled]
+		) {
+		text-decoration: underline;
+	}
+
+	.button:is( [data-variant='inline-link'], [data-variant='inline-text'] ) {
+		color: var( --muted-foreground );
+		text-underline-offset: 2px;
+	}
+
+	.button[data-variant='inline-text'] {
+		--button-hover-color: var( --foreground );
+
+		border: 0;
+	}
+
+	.button[data-variant='inline-accent'] {
+		--button-hover-color: var( --accent-text-hover );
+
+		border: 0;
+		color: var( --accent-text );
+		text-underline-offset: 2px;
+	}
+
+	.button:is( [data-variant='inline-link'], [data-variant='inline-text'] ):focus-visible {
+		outline: none;
+		color: var( --accent-text );
+	}
+
+	.button[data-variant='unstyled'] {
+		--button-hover-background: var( --button-background, transparent );
+
+		height: auto;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		font-weight: inherit;
+	}
+
+	.button[data-destructive]:is( :hover, :active, :focus-visible ):not(
+			:disabled,
+			[data-disabled]
+		) {
+		--hover: inherit;
+		--surface: var( --hover );
+		background-color: var( --surface );
+		color: var( --destructive );
+	}
+
+	/* Sizes. */
+	:where( [data-control-size='lg'] ) .button:not( [data-size], [data-icon-button] ) {
+		--button-size: var( --control-size-lg );
+		--button-padding-inline: var( --space-3 );
+	}
+
+	.button[data-size='xl'] {
+		--button-size: var( --control-size-xl );
+		--button-padding-inline: var( --space-6 );
+
+		font-size: var( --text-sm );
+	}
+
+	.button[data-size='inline'] {
+		gap: 0;
+		height: auto;
+		padding: 0;
+		font-size: inherit;
+		font-weight: var( --font-weight-normal );
+		line-height: inherit;
+		vertical-align: baseline;
+	}
+
+	.button[data-icon-button] {
+		width: var( --button-size );
+		padding: 0;
+	}
+
+	:where( [data-control-size='compact'] ) .button:not( [data-size] ),
+	.button[data-icon-button='compact'] {
+		--button-size: var( --control-size-compact );
+		--radius-button: var( --radius-control-compact );
+		--button-padding-inline: var( --space-1_5 );
+
+		& > svg:not( [data-size] ) {
+			max-width: var( --space-3_5 );
+			max-height: var( --space-3_5 );
+		}
+	}
+
+	.button[data-icon-button='sm'] {
+		--button-size: var( --space-7 );
+		--radius-button: var( --radius-md );
+
+		& > svg:not( [data-size] ) {
+			max-width: var( --space-4 );
+			max-height: var( --space-4 );
+		}
+	}
+
+	.button[data-shape='round'] {
+		--radius-button: var( --radius-full );
+	}
+
+	.button[data-shape='round']:not( [data-icon-button], [data-size='inline'] ):not(
+			:has( > [data-icon='inline-start'] )
+		) {
+		padding-inline-start: var( --space-3 );
+	}
+
+	.button[data-shape='round']:not( [data-icon-button], [data-size='inline'] ):not(
+			:has(
+					> :is(
+							[data-icon='inline-end'],
+							[data-slot='kbd']:last-child,
+							[data-slot='kbd-group']:last-child
+						)
+				)
+		) {
+		padding-inline-end: var( --space-3 );
+	}
+
+	.button[data-layout='row'] {
+		justify-content: flex-start;
+		width: 100%;
+		height: auto;
+		padding-block: var( --space-2 );
+		text-align: start;
+		white-space: normal;
+	}
+
+	.button[data-layout='inline'] {
+		justify-content: flex-start;
+		text-align: start;
+		white-space: normal;
+	}
+}
+
+@layer ui {
+	.button[data-loading-mode='replace'] {
+		position: relative;
+
+		&[aria-busy='true'] {
+			.loadingLabel {
+				opacity: 0;
+			}
+
+			[data-slot='spinner'] {
+				position: absolute;
+				inset: 0;
+				margin: auto;
+			}
+		}
+	}
+}

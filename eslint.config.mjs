@@ -1,13 +1,44 @@
-import { defineConfig, globalIgnores } from 'eslint/config';
-import pluginImport from 'eslint-plugin-import-x';
-import pluginStudio from 'eslint-plugin-studio';
-import pluginPrettier from 'eslint-plugin-prettier/recommended';
-import globals from 'globals';
-import tsEslint from 'typescript-eslint';
-import js from '@eslint/js';
-import pluginReactHooks from 'eslint-plugin-react-hooks';
-import pluginJestDom from 'eslint-plugin-jest-dom';
+// ESLint checks only the stylesheets; oxlint (`.oxlintrc.json`) checks the code.
+import fs from 'node:fs';
 import path from 'node:path';
+import css from '@eslint/css';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import pluginPrettier from 'eslint-plugin-prettier/recommended';
+import pluginStudio from 'eslint-plugin-studio';
+
+const DS = path.join( import.meta.dirname, 'packages/ds' );
+
+// Custom properties the primitives use, beyond the theme tokens. Feature CSS may
+// set only the documented hooks (see packages/ds/primitives/README.md).
+const cssCustomProperties = ( dir ) =>
+	fs
+		.readdirSync( path.join( DS, dir ), { recursive: true } )
+		.filter( ( file ) => file.endsWith( '.css' ) )
+		.flatMap(
+			( file ) => fs.readFileSync( path.join( DS, dir, file ), 'utf8' ).match( /--[\w-]+/g ) ?? []
+		);
+const THEME_TOKENS = cssCustomProperties( 'theme' );
+const PRIMITIVE_HOOKS = [
+	'--app-icon-size',
+	'--button-background',
+	'--button-hover-background',
+	'--button-hover-color',
+];
+const CONTROL_METRICS = [
+	'--control-size',
+	'--control-size-compact',
+	'--control-size-lg',
+	'--control-size-xl',
+	'--radius-control',
+	'--radius-control-compact',
+	'--space-control-inset',
+];
+const PRIMITIVE_PROPERTIES = [
+	...CONTROL_METRICS,
+	...[ ...new Set( cssCustomProperties( 'primitives' ) ) ].filter(
+		( property ) => ! THEME_TOKENS.includes( property ) && ! PRIMITIVE_HOOKS.includes( property )
+	),
+];
 
 export default defineConfig(
 	globalIgnores( [
@@ -19,119 +50,43 @@ export default defineConfig(
 		'vendor/',
 		'wp-files/',
 	] ),
-	js.configs.recommended,
-	tsEslint.configs.recommended,
-	pluginImport.flatConfigs.recommended,
-	pluginImport.flatConfigs.electron,
-	pluginImport.flatConfigs.typescript,
-	pluginPrettier,
-	pluginReactHooks.configs.flat.recommended,
-	pluginJestDom.configs[ 'flat/recommended' ],
 	{
-		plugins: {
-			studio: pluginStudio,
-		},
-		languageOptions: {
-			globals: {
-				...globals.browser,
-				...globals.node,
-			},
-			sourceType: 'commonjs',
-			parserOptions: {
-				projectService: {
-					allowDefaultProject: [ 'apps/studio/tailwind.config.js' ],
-				},
-			},
-		},
-		settings: {
-			'import-x/resolver': {
-				typescript: {
-					alwaysTryTypes: true,
-					project: [
-						path.join( import.meta.dirname, 'tsconfig.json' ),
-						path.join( import.meta.dirname, 'apps/cli/tsconfig.json' ),
-						path.join( import.meta.dirname, 'apps/studio/tsconfig.json' ),
-						path.join( import.meta.dirname, 'tools/common/tsconfig.json' ),
-						path.join( import.meta.dirname, 'tools/compare-perf/tsconfig.json' ),
-						path.join( import.meta.dirname, 'tools/metrics/tsconfig.json' ),
-					],
-				},
-			},
-		},
+		files: [ 'apps/ui/src/**/*.css', 'packages/ds/**/*.css', 'packages/providers/**/*.css' ],
+		plugins: { css, prettier: pluginPrettier.plugins.prettier, studio: pluginStudio },
+		language: 'css/css',
+		languageOptions: { tolerant: true },
 		rules: {
-			'@typescript-eslint/no-floating-promises': 'error',
-			'@typescript-eslint/no-explicit-any': [ 'error', { ignoreRestArgs: true } ],
-			'@typescript-eslint/no-unused-vars': [
-				'warn',
-				{
-					args: 'after-used',
-					argsIgnorePattern: '^_',
-					caughtErrors: 'none',
-					ignoreRestSiblings: true,
-					vars: 'all',
-					varsIgnorePattern: '^_',
-				},
-			],
-			'import-x/no-named-as-default-member': 'off',
-			// @wp-playground/blueprints ships blueprint-schema-validator outside its package.json exports map
-			'import-x/no-unresolved': [
-				'error',
-				{ ignore: [ '@wp-playground/blueprints/blueprint-schema-validator' ] },
-			],
-			'import-x/order': [
-				'error',
-				{
-					'newlines-between': 'never',
-					alphabetize: { order: 'asc' },
-					groups: [ 'builtin', 'external', 'internal', 'parent', 'sibling', 'index', 'type' ],
-				},
-			],
-			'react-hooks/set-state-in-effect': 'off',
-			'studio/require-lock-before-save': [
-				'error',
-				{
-					pairs: [
-						{
-							save: [ 'saveUserData', 'saveAppdata' ],
-							lock: 'lockAppdata',
-							unlock: 'unlockAppdata',
-						},
-						{
-							save: 'saveCliConfig',
-							lock: 'lockCliConfig',
-							unlock: 'unlockCliConfig',
-						},
-						{
-							save: 'saveSharedConfig',
-							lock: 'lockSharedConfig',
-							unlock: 'unlockSharedConfig',
-						},
-					],
-				},
-			],
+			'prettier/prettier': 'error',
+			'studio/use-theme-tokens': 'error',
+			'css/no-important': 'error',
 		},
 	},
 	{
-		files: [ '**/*.ts', 'src/tests/**/*.{ts,tsx}' ],
+		files: [ 'apps/ui/src/**/*.css', 'packages/providers/**/*.css' ],
 		rules: {
-			'@typescript-eslint/no-require-imports': 'off',
+			'studio/no-primitive-overrides': [ 'error', { properties: PRIMITIVE_PROPERTIES } ],
 		},
 	},
 	{
-		files: [ 'apps/cli/**/*.{ts,tsx}' ],
-		ignores: [ 'apps/cli/vite.config*.ts', 'apps/cli/vitest.config.ts' ],
+		// The reduced-transparency reset has to beat class-scoped rules, and Shiki
+		// colors code tokens with inline styles.
+		files: [ 'packages/ds/theme/base.css', 'packages/ds/primitives/code-block/style.module.css' ],
 		rules: {
-			'no-restricted-globals': [
-				'error',
-				{
-					name: '__dirname',
-					message: 'Use import.meta.dirname in ESM modules.',
-				},
-				{
-					name: '__filename',
-					message: 'Use import.meta.filename in ESM modules.',
-				},
-			],
+			'css/no-important': 'off',
+		},
+	},
+	{
+		// Tokens are defined in the theme. The onboarding illustrations and Wapuu World
+		// are artwork drawn with their own values, and the design system view renders
+		// a site's own type, colors and radii.
+		files: [
+			'packages/ds/theme/**',
+			'apps/ui/src/features/onboarding/onboarding-guide/illustrations/**',
+			'apps/ui/src/features/settings/wapuu-world/**',
+			'apps/ui/src/features/sites/design-system-view/**',
+		],
+		rules: {
+			'studio/use-theme-tokens': 'off',
 		},
 	}
 );

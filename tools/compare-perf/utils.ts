@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 import childProcess from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -6,18 +5,25 @@ import chalk from 'chalk';
 import inquirer from 'inquirer';
 
 /**
- * Utility to run a child script
+ * Utility to run a child script.
  *
- * @param script Script to run.
+ * The script string is passed as an argument to the shell rather than being
+ * interpolated into the command itself, which prevents shell metacharacters
+ * in environment-derived values (e.g. paths with spaces) from altering the
+ * meaning of the command.
+ *
+ * @param script Shell command to run.
  * @param cwd    Working directory.
  * @param env    Additional environment variables to pass to the script.
  */
 export function runShellScript( script: string, cwd?: string, env: NodeJS.ProcessEnv = {} ) {
 	return new Promise( ( resolve, reject ) => {
-		childProcess.exec(
-			script,
+		const child = childProcess.spawn(
+			process.platform === 'win32' ? 'cmd.exe' : '/bin/sh',
+			process.platform === 'win32' ? [ '/c', script ] : [ '-c', script ],
 			{
 				cwd,
+				stdio: 'inherit',
 				env: {
 					NO_CHECKS: 'true',
 					PATH: process.env.PATH,
@@ -25,17 +31,16 @@ export function runShellScript( script: string, cwd?: string, env: NodeJS.Proces
 					USER: process.env.USER,
 					...env,
 				},
-			},
-			function ( error, stdout, stderr ) {
-				if ( error ) {
-					console.log( stdout ); // Sometimes the error message is thrown via stdout.
-					console.log( stderr );
-					reject( error );
-				} else {
-					resolve( true );
-				}
 			}
 		);
+		child.on( 'error', reject );
+		child.on( 'close', ( code, signal ) => {
+			if ( code === 0 ) {
+				resolve( true );
+			} else {
+				reject( new Error( `\`${ script }\` exited with ${ signal ?? `code ${ code }` }` ) );
+			}
+		} );
 	} );
 }
 

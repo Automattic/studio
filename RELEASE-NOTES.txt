@@ -1,6 +1,1273 @@
 Unreleased
 ==========
 
+2.5.0
+=====
+* SSH Hosting (Beta): Push and pull WordPress sites on any server over SSH — including WordPress.com and Pressable — with automatic retries on network errors and clearer server error reporting #6119, #6285, #6210, #6208, #6355
+* Skills: Add reusable skills for a site, for all sites, or imported from other coding agents, and run them directly from clickable skills in the composer #6182, #6295, #6301
+* MCP & Plugins: Serve skills over the MCP Skills extension (on MCP SDK 2), and use the WordPress Studio plugin in Google Antigravity #6201, #6175
+* Chat: Reply to earlier messages and branch completed conversations into new chats #6252, #6283, #6255, #6290
+* Chat: Search chats by title or content in the command palette, and start a new chat with a slash command #6272, #6233
+* Providers: Pick any model your AI provider account runs, use GPT-6.2 Sol and Fable 5.2, and sign in through focused provider dialogs #6204, #6209, #6274
+* Spacefast: Choose which team a new Space goes in, publish sites that already have Simply Static installed, and restore focus cleanly after connecting #6192, #6200, #6146
+* Studio Code: Generate WebP images instead of PNGs, link menu items to their pages, prefer block settings over custom CSS, fix Gemini 4 Argon build failures, and keep the agent out of Studio's settings folder #6211, #6212, #6216, #6186, #6222
+* Annotations: Select, draw, and annotate on Design System boards backed by Global Styles, and exit annotation mode automatically when stopping a site #6250, #6281, #6253
+* Preview: Hover over sidebar sites or inactive tabs to preview them, open same-site links in background tabs, match preview browser colors to declared site colors, and open Site settings from the address bar #6221, #6220, #6242, #6244, #6236
+* Workspace: Reveal the collapsed sidebar from the window edge, use quick action menus on sidebar site and chat rows, start/stop sites and toggle chat from the site header, and access WP Admin from the site menu #6223, #6229, #6228, #6234, #6237, #6258
+* Workspace: Refined sidebar, preview tab, chat, and settings layouts, icons, surfaces, and contrast, and preserved preferred sidebar widths on window resize
+* Security: Accept sign-in links only for sign-ins Studio started, and restrict custom-domain sites and auto-login to this computer (including on macOS) #6300, #6299, #6357
+* Local sites: Allow stopping a site during startup, enable theme development mode so new theme patterns show up without clearing caches, and generate missing image sizes on request for pulled WordPress.com sites #6227, #6213, #6189
+* Push & Pull: Wait for running or long live-site imports during push instead of timing out, and harden Reprint pulls (per-machine signing keys, HTTPS-only exporter, keeping local files on re-pull, and replacing interrupted selections) #6172, #6198, #6169, #6164, #6165, #6166, #6167
+* Import from URL: Run Data Liberation's media stage after an import capture #6273
+* Checkout: Send AI credits and Studio Cloud plans to the Studio-branded checkout #6107
+* Fixed file-lock `EEXIST` errors, sites stuck behind recycled process IDs, reopening Studio when launched while quitting, saved screenshot framing, toast hover flicker, and sidebar/menu/welcome-dialog quirks #6191, #6193, #6195, #6199, #6202, #6203, #6217, #6219, #6243
+* Updated PHP runtime metadata to 8.2.36, 8.3.37, 8.4.28, and 8.5.13 #6126, #6128, #6127, #6129
+* @rtio made their first contribution in https://github.com/Automattic/studio/pull/6107
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.4.0...v2.5.0
+
+2.4.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Providers: Connect a local LLM server, such as Ollama or LM Studio, to chat on its models #6027
+* Providers: Add OpenRouter with a sign-in or an API key #6029
+* Providers: Add xAI with a SuperGrok or X Premium sign-in and an API key #5949
+* Studio Code: Let a chat turn model thinking down or off #6094
+* Studio Code: Let take_screenshot accept a local site name or path #6038
+* Settings: Add a setting to pick the default image generation provider #6061
+* Settings: Rename the image provider's Automatic option to Auto #6136
+* Publish: Bring previews and hosted sites into one Publish flow #6091
+* Previews: Put a preview back with its local site, and name it, from what WordPress.com reports #6084
+* Previews: Point the expiration help at the current docs, without promising a one-week lifetime #6124
+* CLI: Offer to make a preview site live #6022
+* Sites start faster: start sites once the first PHP worker is ready #6088
+* Sites start faster: skip two site start steps that render WordPress with every plugin #6092
+* Sites create faster: stop checking wordpress.org on every site create #6102
+* Serve static files PHP has already served from the site proxy, so a site can't hang waiting on its own files #6023
+* Use less memory: stream session files when listing chats, so large chats can't run Studio out of memory #6097
+* Use less memory: run headless browser tools on Chromium's headless shell #6130
+* Use less memory: close the idle block editor page #6133
+* Merge shared.json, cli.json and app.json into one versioned config.json, so a site's settings go with it when it is deleted #6062
+* Improve sidebar and pane dragging and docking #6078
+* Refine workspace motion and preserve UI state #6109
+* Make Studio controls and surfaces consistent #6110
+* Add Show chat to the site menu #6112
+* Remove the hover background from sidebar row actions #6115
+* Restore the Design System diamonds and subtle Settings button #6046
+* Use keyboard-only focus rings for toast notifications #6079
+* Show temporary composer feedback when a send fails #6108
+* Keep the WordPress.com sign-in confirmation visible #6111
+* Warn when deleting a site leaves its files on disk #6041
+* Tell users once when antivirus removed Studio's bundled Node binary #6069
+* Keep an imported site when its server fails to start, and stop the server after a failed start #6056
+* Import from URL: Defer the Data Liberation compare reference, so a capture takes about half as long #6114
+* Import from URL: Accept materialized static site imports, and report their quality instead of rejecting them #6090
+* Push: Stop dropping plugin folders named Database and files named db.php #6123
+* Push: Show the live site's reason when a push fails #6095
+* Push: Ship wp-cli-sqlite-command v1.1.12 so pushes restore on Jetpack's first try #6185
+* Export: Ship wp-cli-sqlite-command v1.1.11 so exported dumps load into MySQL #6103
+* Pull: Update reprint.phar to v0.11.9, so pulls work on native Windows #6053
+* Pull: Update reprint.phar to v0.11.10 #6075
+* Updates: Retry Windows update checks when Update.exe prints nothing #6070
+* CLI: Install WordPress during site create --no-start #6052
+* CLI: Assign site ports while holding the config lock, so parallel creates don't pick the same port #6044
+* CLI: Check site capacity before capturing import sources #6018
+* PHP: Keep php.ini's CA bundle path valid when php-bin is reached through a link #6039
+* CLI: Add studio serve and the limits a host can set #6099
+* CLI: Keep a remote studio serve awake while its page has focus or an agent runs #6118
+* Remove Studio on the web #6100
+* Providers: Make previews part of the sites capability, and update a preview with a push #6031
+* Providers: Derive every provider list from the registry #6106
+* Sentry: Stop reporting offline failures, closed prompts, interrupted window loads and local browser builds #6071
+* Sentry: Stop e2e runs from reporting, so test launches stay out of release health #6082
+* Tracks: Record what PHP was doing when a site start times out #6021
+* CodeVitals: Add metrics for Studio's memory use #6131
+* Fail the CLI build when bundled code loads a file the build left out #6066
+* Add a skill to fill missing translations with AI at code freeze #6048
+* Require screenshots in PRs that change Studio's UI #6101
+* Docs: Update the user docs and screenshots for WordPress Studio 2.3.0 #6020
+* Docs: Rewrite the Sync, CLI, Studio Code, FAQ and Import/Export pages for Studio 2.3.1 #6122
+* Docs: Restructure Preview sites and add a .deployignore page #6121
+* Docs: Refresh Studio help and release notes #5983
+* Docs: Fix code block, label formatting and CLI setup line #6120
+* Docs: Give pages short ledes so the subtext doesn't repeat the opening paragraph #6125
+* Docs: Fix the macOS certificate trust step in the SSL guide #6037
+* Docs: Use the WordPress Studio product name in the providers design doc #6036
+* Tests: Run the previous release offline in the upgrade e2e tests #6057
+* Tests: Expect the previous release's daemon version in the upgrade e2e test #6077
+* Tests: Find sites in cli.json too, so the trunk perf baseline passes #6074
+* Tests: Fix a flaky unit test crash from the copy-link timer firing after unmount #6081
+* Tests: Fix the preview copy notice dismissal test #6116
+* Tests: Make the preview copy notice dismissal test independent of real time #6135
+* Tests: Make the PHP error recovery port test stable #6132
+* CI: Use the CI toolkit's pr_changed_files in the skip checks #6002
+* CI: Wait for npm before publishing Studio to the MCP Registry #6104
+* CI: Auto-approve PRs from trusted authors so auto-merge can land them #6134
+* Release: Find the hotfix base tag without relying on trunk's history #6064
+* Release: Stop copying trunk's branch protection in the release lanes #6148
+* @luisherranz made their first contribution in https://github.com/Automattic/studio/pull/6027
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.3.1...v2.4.0
+
+2.3.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Providers: Sign in with a ChatGPT plan to chat on GPT models #5926
+* Providers: Connect Anthropic with a Claude subscription token #5929
+* Providers: Use a GitHub Copilot plan in Studio Code #5952
+* Providers: Connect OpenAI with an API key next to the ChatGPT plan #5951
+* Providers: Connect Google Gemini with an API key #5899
+* Providers: Connect Meta with an API key to chat on Muse models #5953
+* Providers: Update the Anthropic API key models to Sonnet 5.5 and Opus 5.5 #5898
+* Providers: Show each provider's colored logo in Settings and the model picker #5950
+* Providers: Show provider errors as readable text instead of raw JSON #5954
+* Providers: Read AI settings each launch so a release that adds a provider doesn't crash the app #5928
+* Providers: Publish a static copy of a site to Spacefast, from the CLI and the Publish panel #5902
+* Providers: Improve the Spacefast connection flow #5977
+* Studio Code: Publish to any provider's connected sites #5919
+* Organize Studio settings into Providers and Agents #5963
+* Settings: Move the default provider to its own group and rename it Default AI provider #5955
+* Settings: Line up provider connect forms, and load providers when signed out on the web #5956
+* Settings: Clarify provider connection requirements #5996
+* Studio on the web: Run Studio Code in the page over Playground #5520
+* Sites load faster: default new sites to All files access, which keeps PHP's realpath cache on #6006
+* Sites start faster: skip the separate WordPress install check when the site database already exists #5944
+* Serve static files from the site proxy with cache validators, so the editor reuses its scripts and styles #5991
+* Give each Windows PHP worker its own opcache segment instead of a file cache #5939
+* Ship the Imagick extension in the native PHP binaries #6008
+* Raise max_input_vars so large menus and option forms save completely #6043
+* CLI: Make the PHP worker count a per-site setting #5239
+* Add workspace back and forward navigation #5961
+* Refine Studio colors and control states #5967
+* Standardize Studio icons #5966
+* Animate shared Studio menus #5973
+* Improve startup logo visibility #5968
+* Keep the opening screen visible until the workspace is ready #5827
+* Polish workspace resize dividers #5945
+* Keep workspace headers and preview controls usable at narrow widths #5838
+* Keep the panel controls from covering the top bar in right-to-left languages #6007
+* Refine sidebar flyout and scrolling #5962
+* Keep sidebar controls fixed while scrolling and resizing #5847
+* Keep sidebar clicks responsive while opening sites #5850
+* Polish Studio sidebar and settings focus #5975
+* Unify site row loading indicators #5957
+* Simplify and group the site menu #5849
+* Simplify the Stop action for a single running site #5828
+* Restore the WordPress admin shortcut in Open in #5999
+* Add LibreWolf and alphabetize Studio browser choices #6000
+* Show editors, terminals and agent apps installed while Studio runs, without a restart #5947
+* Simplify everyday interface controls and labels #5835
+* Polish shared controls and keep preview dots steady #5839
+* Polish modal links and button activation #5808
+* Polish settings dialogs and preview details #5846
+* Center the preview dot grid #5946
+* Close the last preview tab instantly #5825
+* Keep preview header controls steady during layout transitions #5848
+* Add drawing tools to preview annotations #5799
+* Attach preview screenshots to chat drafts #5840
+* Polish annotation entry points and attachment controls #5836
+* Keep Annotate available while the site page navigates #5851
+* Give the annotation provider prompt its own illustration #5841
+* Update the Taxonomist and Rank Me Up composer icons #5972
+* Start stopped sites when opening chat tool links #5837
+* Stop the app running out of memory, and showing a white screen, while Studio Code publishes a site #6042
+* Keep processing notices visible until their operation finishes #5834
+* Cancel pulls from progress notifications #5807
+* Simplify feedback sign-in and keep the form open #5842
+* Add site: Create sites directly from Blueprint details #5940
+* Add site: Use the selected Blueprint when adding a site #5978
+* Add site: Keep a backup or Blueprint picked right after an existing folder #5895
+* Add site: Show the connected site's screenshot on the setup screen #5925
+* Add site: Derive Blueprint gallery categories from registry categories #5871
+* Deep links: Bring a WordPress.com or Pressable site into Studio with a pull-site link #5724
+* Deep links: Let a website hand Studio a backup to import with an import-site link #5794
+* Previews: Open the preview itself, and WP Admin as its own action #5870
+* Previews: Link a preview of a paid connected site to that site #5769
+* Previews: Store the live site a preview shows changes to #5867
+* Previews: Choose and show the live site a preview shows changes to #5933
+* Previews: Connect a bought preview to the local site it was made from #5932
+* Previews: Tell WordPress.com which local site a preview was made from #5910
+* Previews: Warn when a preview won't show edits to a default theme's files #5986
+* Previews: Wait for a running site's database write when taking the site's version #5778
+* Sync: Warn when publishing changes the linked preview did not show #5934
+* Sync: Launch the WordPress.com site when Studio publishes to a new site #5907
+* Pull: Keep the site's WordPress core when it matches the remote's, and copy the remote's otherwise #5810
+* Pull: Copy WordPress core when a pull can't keep the site's own #5832
+* Pull: Let sites without a backup pull files only or content only #5874
+* Pull: Point the site's wp-config.php at the remote's table prefix #5865
+* Pull: Install the Reprint key on every pull #5852
+* Pull: Exit non-zero when a pull fails to reach the remote site #5904
+* Push: Skip the users tables under the site's table prefix #5884
+* Sync: Preserve remote environment metadata in push and pull results #5818
+* Store already-compressed files as they are in full-site zip exports #5992
+* Reject backup SQL filename collisions before extraction #5813
+* Disable SQLite-only phpMyAdmin actions for external MySQL sites #5820
+* Studio Code: Check styles saved in the Site Editor before changing theme.json #6010
+* Studio Code: Help with other hosts when asked #5979
+* Studio Code: Send wpcom_request DELETE calls as HTTP DELETE so remote deletes take effect #5869
+* Agents: Skip the agent plugins lock when there is nothing to refresh #5855
+* Updates: Stop the macOS updater from breaking its own install #5958
+* Updates: Retry macOS update checks after network errors instead of reporting them #5916
+* Updates: Keep Windows update checks running through Squirrel lock and network errors #5901
+* Updates: Leave Microsoft Store builds' updates to the Store #5915
+* Updates: Refine Studio update controls #5974
+* Updates: Wait for a site start in progress so a restart after an update keeps its port #6003
+* Replace an older process-manager daemon on connect and restart its sites #5987
+* Treat a start refused by another site operation as a refusal, not a PHP error #6005
+* Don't quit on Windows while a sync that has to finish is running #5923
+* Migrate legacy sites when an empty CLI registry already exists #5812
+* Point app, CLI and plugin links at wordpress.studio/docs #5829
+* Replace the dead Studio Code beta application link with the docs #5830
+* Say WordPress Studio, not Studio, in new email and Add site strings #5890
+* CLI: Accept Blueprint Library slugs in studio create --blueprint #5912
+* CLI: Keep a Blueprint's replacement SQLite plugin folder on Linux #5936
+* CLI: Fix noisy Windows output when chcp is not on PATH #5911
+* Desktop: Ship the CLI's bundled WordPress, phpMyAdmin and language files as zips #5988
+* Desktop: Bundle the CLI's pure-JS dependencies instead of installing them as files #6004
+* Desktop: Bundle pi and its dependencies into the CLI #6009
+* Sentry: Stop reporting CLI commands Studio stopped itself as failures #5917
+* Sentry: Share one event handler, and route shared reports to the host's client #5918
+* Sentry: Upload main-process source maps, and end sessions on quit #5920
+* Sentry: Report errors from the CLI, studio ui and the web build #5922
+* Tracks: Track which AI provider and connection method Studio Code runs on, and why connecting fails #6030
+* Tracks: Record the real failure_reason for app-started syncs #5770
+* Tracks: Record what a pull or publish includes #5873
+* Tracks: Record explicit responsive preview interactions #5809
+* Tracks: Report failed site creates as studio_site_create_failed #5964
+* Tracks: Report when the first PHP worker is ready in site-start telemetry #5965
+* Tracks: Add the site's file-access mode to site-start telemetry #5993
+* Providers: Add @studio/providers for AI providers and account connections #5892
+* Providers: Move WordPress.com push and pull behind a sites capability #5897
+* Providers: Reshape the API around getProvider and getProviderServices, with one connect flow and /connect in studio code #5948
+* Add @studio/blueprints and open every Blueprint source through it #5914
+* Add a design doc for providers #5891
+* Studio capture harness: screenshots and recordings of Studio that any agent can make, locally or in the cloud #5641
+* Evals: Run eval cases against pluggable agent harnesses #5875
+* Evals: Give each case its own process manager and every provider's account #5900
+* Attach OpenAI's plugin package to each release, and add its submission to the release checklist #5893
+* Docs: Update the user docs for the refreshed UI #5517
+* Docs: Update the user docs and screenshots for WordPress Studio 2.2.0 #5894
+* Docs: Add the 2.0.0, 2.1.0 and 2.2.0 entries to the user docs changelog #5889
+* Docs: Make wordpress.studio the home of the docs and retire the mirror tooling #5831
+* Docs: Use relative image paths in the docs Markdown #5833
+* Docs: Restore wordpress.studio links in the READMEs #5826
+* Test upgrading Studio over a running daemon on every platform #5995
+* Fix the browser options test for Annotate's place below the device toolbar #5853
+* CI: Stop signing Windows Dev Builds #5879
+* CI: Use the Xcode 27.2 image #5868
+* CI: Use forward slashes in Windows artifact_paths #6001
+* CI: Skip the sideload AppX on unsigned Windows builds #5906
+* CI: Restore the npm cache in the Docker Lint step #5555
+* PHP: Update PHP 8.2.35-studio-2 metadata #6013
+* PHP: Update PHP 8.3.36-studio-2 metadata #6012
+* PHP: Update PHP 8.4.27-studio-2 metadata #6011
+* PHP: Update PHP 8.5.12-studio-2 metadata #6014
+* build(deps): bump @hono/node-server from 2.1.5 to 2.1.8 #5941
+* build(deps): bump hono from 4.13.13 to 4.13.18 #5943
+* build(deps): bump node-forge from 1.4.1 to 1.4.3 #5878
+* build(deps): bump glob from 13.0.6 to 14.0.2 #5649
+* build(deps): bump sharp from 0.34.3 to 0.35.5 in /docs/user #5824
+* build(deps): bump nokogiri from 1.19.4 to 1.19.5 #5877
+* build(deps): bump addressable from 2.9.0 to 2.9.1 #5942
+* @vjymisal0 made their first contribution in https://github.com/Automattic/studio/pull/5911
+* @fellyph made their first contribution in https://github.com/Automattic/studio/pull/5899
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.2.0...v2.3.0
+
+2.2.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Give each site browser tabs, with Chat, Split and full Browser layouts #5589
+* Give inactive chat tabs a background #5721
+* Use consistent panel terminology across workspace controls #5718
+* Keep the chat pane at least 360px wide beside previews #5591
+* Simplify workspace navigation and preserve restart state #5784
+* Refine the empty workspace welcome screen #5781
+* Refine the empty workspace and inactive group headers #5729
+* Collapse the sidebar by default in empty workspaces #5737
+* Add File menu shortcuts for a new chat and for opening a site folder or Blueprint #5714
+* Add macOS Spotlight actions to create a site or open one #5614
+* Polish application menus and footer controls #5705
+* Simplify the About window #5764
+* Improve sidebar expansion and flyout browsing #5634
+* Clip sidebar sections while they expand, so rows don't spill under the next group #5592
+* Remove three-dot icons from Show more controls #5600
+* Remove the notification dot from the sidebar toggle #5679
+* Polish shared controls and the sidebar footer #5783
+* Show the AI credits sidebar notice between 90% usage and exhaustion #5654
+* Add New chat and clarify the site Tools menu #5625
+* Prioritize Open in and browser in site menus #5716
+* Add more default browser options and their menu icons #5659
+* Show the system default browser in Open in menus #5690
+* Add an Email log to the site preview, listing the email each site sends #5526
+* Rename Email to Email log #5710
+* Refine preview controls and the email log #5785
+* Add browser options to the site preview: DevTools, appearance and clearing browsing data #5702
+* Hide the WordPress admin bar on local sites' front end, as a Studio default or per site #5760
+* Refine responsive preview fitting and device presets #5700
+* Add a close button to the device toolbar #5801
+* Reset responsive preview mode when stopping a site #5715
+* Use the home page for site thumbnails and restarts #5674
+* Hide the auto-start chip while the site is running #5703
+* Let WordPress's own ⌘K command palette open in wp-admin and the editors inside the preview #5740
+* Simplify panel load errors and add retry actions #5779
+* Fix Design System previews and panel links #5753
+* Update the Design System icon and labels #5803
+* Add rectangle selection to preview annotations #5793
+* Refine annotation drafting and review from the composer #5695
+* Refine annotation review with image thumbnails #5788
+* Refine annotation dot size and entrance #5696
+* Add a contextual Annotate tip and reusable feature popover #5621
+* Standardize image preview outlines #5757
+* Add files and start or stop the site from the composer's add menu and slash commands #5739
+* Start stopped sites from the composer and clarify action tooltips #5626
+* Clarify chat controls and simplify composer suggestions #5800
+* Show Design System links inline in chat #5682
+* Simplify inline tool link styling #5805
+* Show chat activity durations in minutes and seconds, and hide durations under 10s #5568
+* Remove the decorative chat environment badge #5670
+* Animate the chat scroll button and align its arrow #5680
+* Fix focus styling on chat activity disclosures #5687
+* Refine chat read icons and destructive menu styling #5684
+* Unify attachment and notification controls #5741
+* Refine command palette navigation and feedback #5610
+* Keep the command palette input fixed while filtering #5601
+* Align command palette icons with Studio controls #5712
+* Add a WordPress haiku to empty command search #5709
+* Add a Send feedback dialog to the command palette #5750
+* Studio Code: Let the agent send feedback to the Studio team #5599
+* Bring site setup and Blueprint, backup and XML imports together under Start, Connect and Import #5728
+* Refine Add site setup and source selection #5762
+* Offer jazz-inspired site-name suggestions #5782
+* Match the Blank site border to the gallery focus color #5806
+* Keep site creation failures visible until dismissed #5761
+* Simplify notifications and keep failures visible #5787
+* Unify progress notices for long-running site operations #5727
+* Show persistent progress while duplicating a site #5683
+* Show app update download progress, and offer a retry when an update fails #5691
+* Restore update notifications when checking again #5795
+* Add an accent color picker to Appearance settings #5797
+* Clarify settings scopes as App and Site #5603
+* Refine App and Site scope tabs #5606
+* Polish Settings controls and appearance #5609
+* Refine settings layout and skill source actions #5789
+* Shorten system default labels in app settings #5802
+* Move dev-build prompts inside their groups #5597
+* Refine shared appearance and scroll-edge fades #5694
+* Polish button states, dialog entrances, and thumbnail controls #5622
+* Polish accent buttons, popover borders, and account illustrations #5624
+* Align tooltip styling with popovers #5678
+* Clean up avatar fallback states #5605
+* Unify welcome and account prompt dialog spacing #5593
+* Keep browser sign-in buttons available for retries #5711
+* Previews: Create every new preview on WordPress.com #5756
+* Previews: Move a Jurassic Ninja preview to WordPress.com when it's updated #5754
+* Previews: Open your own WordPress.com preview signed in #5630
+* Previews: List the account's previews made on other computers or by other tools #5608
+* Previews: Share from the site menu, with links to copy or visit each preview #5662
+* Previews: Leave inactive themes out of the archive #5607
+* Previews: Leave plugins WordPress.com provides out of the archive #5631
+* Previews: Leave a pulled site's host-provided files out of the archive #5617
+* Previews: Check the size limit against what the archive holds #5635
+* Previews: Record a site version on every preview push and pull #5730
+* Upload preview and push archives in 10 MB chunks, for faster uploads #5632
+* Pull: Merge pull-reprint into pull, with Reprint behind STUDIO_ENABLE_PULL_REPRINT #5627
+* Pull: Let the app pull unpaid sites, such as preview sites, when pulls use Reprint #5686
+* Pull: Pull preview sites with Reprint and push changes back to them #5623
+* Pull: Keep the site's own WordPress core instead of pulling it #5752
+* Pull: Link a kept-core site's wp-content by its absolute path #5765
+* Pull: Warn when a pulled site is too big to push, and tag preview pulls #5735
+* Pull: Recognize the missing-key error relayed by WordPress.com #5612
+* Pull: Update reprint.phar to v0.11.7 #5749
+* Connect Claude Code, Codex, Cursor or Grok Build from Settings, and add the Cursor and Grok Build plugins #5708
+* Cursor: Connect with its own plugin copy, instead of guessing whether it loads Claude Code's #5859
+* Cursor: Show the design picker's options, which Cursor dropped from MCP App tool results #5858
+* Studio MCP: List the Studio MCP server in the MCP Registry #5645
+* Studio MCP: Describe Studio as a WordPress expert in the MCP Registry #5646
+* Studio Code: Suggest performance and SEO audits after a site build #5655
+* Studio Code: Stop validate_blocks from hanging behind the Chromium download #5661
+* Studio Code: Update pi packages to 1.5.0 #5733
+* Evals: Fix harness bugs that fail correct results or write to the user's Studio config #5604
+* CLI: Start a site whose theme or plugin has a fatal error #5576
+* CLI: Load PHP extensions on Windows when the profile path has non-ASCII characters #5860
+* CLI: Run studio wp from any directory inside a site #5577
+* CLI: Sign in and carry on when a command needs WordPress.com #5636
+* CLI: Bump the SQLite integration to v3.1.3 #5689
+* CLI: Preserve external MySQL database names #4690
+* CLI: Import partial captures whatever share of routes was dropped #5763
+* CLI: Keep the importer's title and tagline derivation unless --name is given #5672
+* CLI: Validate the site path before capturing a --from source #5748
+* CLI: Keep preview and connection fields an older build doesn't know in the shared config #5743
+* Desktop: Improve the macOS drag-to-Applications installer #5804
+* Tracks: Classify preview failures by code and failed step #5596
+* Tracks: Record how many previews the site has #5611
+* Tracks: Record the preview archive size #5633
+* Tracks: Add an opaque site_id and preview_id to preview events #5704
+* Tracks: Add an opaque site_id to export and Sync events #5707
+* Tracks: Add an opaque site_id to site creation events #5706
+* Tracks: Measure account prompts and authentication journeys #5595
+* Tracks: Extend account-funnel events to MCP auth #5719
+* Tracks: Record visual annotation submits #5720
+* Tracks: Record add-site Blueprint dialog actions #5722
+* Tracks: Record workspace layout changes #5726
+* Tracks: Complete preview and workspace interaction tracking #5786
+* Tracks: Report static site imports in studio_site_created #5616
+* Tracks: Time the whole site start and report its command in studio_site_start #5618
+* Metrics: Wait for the stop to finish before timing site startup #5732
+* Agentic UI: Align workspace layout code with Panel terminology #5723
+* Refresh the WordPress Studio README #5731
+* Fix the SQLite folder path in the mirrored Studio FAQ #5652
+* Prepare the repository for Amp orbs #5746
+* Stop unit tests from sending real Tracks events #5653
+* Fix the archive test for wp-config.php #5637
+* CI: Run the Lint step on the Linux default queue #5547
+* CI: Make Performance Metrics opt-in on PRs #5590
+* CI: Speed up the Performance Metrics step #5553
+* build(deps): bump @hono/node-server from 2.0.12 to 2.1.5 #5542
+* build(deps): bump node-forge from 1.4.0 to 1.4.1 #5648
+* build(deps): bump follow-redirects from 1.16.1 to 1.16.2 #5650
+* @atirna made their first contribution in https://github.com/Automattic/studio/pull/4690
+* @serabi made their first contribution in https://github.com/Automattic/studio/pull/5748
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.1.1...v2.2.0
+
+2.1.1
+=====
+* CLI: Fix site start crash from the unread readiness check response #5647
+* Keep the SQLite database at its fixed path on sites with a db-path.php, so imports and exports use the right database #5651
+
+2.1.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Redesigned workspace: one header band, a new sidebar and menus, a chat you can hide, and no site overview #5215
+* Give the app its own design system, ported from the redesign #5289
+* Match the redesign's global foundations and gather the theme in one place #5364
+* Draw every icon with the redesign's icon set #5340
+* Match the redesign's motion across the app #5344
+* Appearance settings: accent color, tint intensity and contrast #5339
+* Show the Desktop app as WordPress Studio and adopt the new app icons #5362
+* Show colored app logos in the Open in menus #5360
+* Final fidelity pass for starting and opening chats #5373
+* Restyle dialogs and toasts app-wide #5221
+* Dialogs fade in on the shell's timing, including Rename chat #5246
+* Dialog backdrops, blocked sends and the composer beside the preview move like the redesign #5418
+* Simplify dialog backdrops and align command palette styling #5536
+* Improve spacing and sizing in small dialogs #5507
+* Improve primary button contrast and hover states #5498
+* Improve rounded button spacing and mute composer chevrons #5551
+* Keep active controls opaque and unify button feedback #5535
+* Unify send and plus icons across Studio #5488
+* Unify clipboard copy controls across Studio #5509
+* Distinguish sidebar and Settings selection from hover #5534
+* Soften chat and command palette surfaces #5545
+* Refine chat, dialog, and sidebar surfaces #5578
+* Polish interface controls and appearance #5562
+* Use accent colors for user messages and Publish #5572
+* Welcome new users with one dialog over the empty workspace #5374
+* What's New: Announce the redesign and show it once per content version #5375
+* Match the redesign's header band and chat pane menu #5353
+* Keep chat controls in a shared workspace header #5541
+* Remember chat and preview layouts per site #5538
+* Restore each site's last chat when switching sites #5580
+* Open sites without creating empty chats #5473
+* Replace the site dropdown with the site actions menu #5282
+* Use the site menu for workspace lifecycle actions #5510
+* Remove the Stop button from the workspace header #5477
+* Remove busy-state explanations from action menus #5453
+* Improve the Open in menu order and start stopped sites automatically #5550
+* Refine site controls, chat navigation, and preview behavior #5563
+* Show a button to reopen the hidden chat beside the site menu #5485
+* Keep the sidebar toggle and site menu in place as the chat hides and shows #5487
+* Keep the hidden chat closed when opening site settings #5448
+* Start from a site's context menu opens it, Export waits for a busy site, and the empty workspace follows sites #5421
+* Match the redesign's sidebar groups, rows, menus and footer #5354
+* Pinned sites and chats in the sidebar, shared by both Studio apps #5223
+* Add a site straight into Pinned from the Pinned group's + #5247
+* Needs input group: chats waiting on your answer move to the top of the sidebar #5229
+* Sidebar chat actions: rename, read/unread, archive with undo #5216
+* Select several sites and chats in the sidebar and act on them at once #5250
+* Small windows: the sidebar opens over the workspace, and Studio stops resizing the window #5249
+* Make the sidebar reliable: every chat reachable, overlay closes on picks, bulk shortcuts, run-once toast actions, persisted state #5294
+* Restyle the sidebar message cards as toasts #5371
+* Make the sidebar card actions run again, so Restart installs a downloaded update #5528
+* Replace the update-ready notice with an accent update button #5554
+* Start a sidebar multi-selection from the open chat, never from its site row #5387
+* Keep the sidebar multi-selection through bulk actions, and reach row menus from the keyboard #5414
+* Allow excluding sites from bulk removal #5533
+* Show the site list's error state instead of refetching it in a loop #5404
+* Show the chat list's error instead of refetching it in a loop #5431
+* Sidebar reachable on the empty workspace, restored by Reset interface, and sliders that don't jump back #5426
+* Sidebar row actions and Share's ready dot show on hover, and Escape keeps focus on the sidebar toggle #5428
+* Sidebar groups reopen on their first item and fold their sites #5413
+* Dragged sites fold, drops land on their new slot, and drops outside a list move nothing #5423
+* Fix sidebar drag previews and drop feedback #5478
+* Add sidebar sorting menus and interface reset defaults #5480
+* Mark as unread sticks on the open chat, and Add AI credits returns focus to the Model button #5416
+* Select the next Recent chat after archiving #5444
+* Keep archived chat navigation within its site or Recent #5491
+* Keep parent sites collapsed when opening Recent chats #5445
+* Keep parent sites collapsed when opening pinned chats #5469
+* Keep sidebar chat selection with navigation history #5532
+* Keep the sidebar divider visible above the footer gradient #5446
+* Unify sidebar hover previews and narrow-window flyovers #5456
+* Reset the sidebar scroll position when reopening #5462
+* Prevent automatic sidebar docking when widening the window #5464
+* Dismiss the floating sidebar when opening a dialog #5463
+* Polish sidebar layout and interface details #5556
+* Make sidebar hover feedback immediate #5560
+* Polish sidebar scrolling and small interface details #5584
+* Restyle the composer and transcript to match the redesign #5264
+* Match the redesign's transcript #5369
+* Composer: match the redesign's command list, model picker, column, chips, notices and queue #5350
+* Make chat runs recover and port the redesign's chat behaviors #5292
+* Keep agent runs, their questions and transcripts in sync after a reload or dropped connection #5209
+* Split agent runs and keep a slow active-runs snapshot from overwriting newer run state #5381
+* Keep a chat idle when its run finishes before the send is acknowledged #5405
+* Stream replies as they arrive and re-render only what changed in the transcript #5398
+* Let signed-out Anthropic chats run, show chat requirements as notices, anchor the transcript on prompts, and highlight code #5299
+* Switch a chat between its local and live site from the composer #5271
+* Fall back to Local in studio ui when a chat's live site was disconnected #5212
+* Hide the Work on live site command from the composer for now #5569
+* Empty the composer on send so a reopened chat doesn't bring the sent message back #5402
+* A failed send keeps attachments added meanwhile, Enter on a disabled /live doesn't send it, and the welcome dialog drops its unreachable Cancel #5433
+* Unify command surfaces and refine composer feedback #5573
+* Render agent questions on native radios and checkboxes with a questionnaire primitive #5395
+* Unify chat message grouping and questionnaire navigation #5474
+* Remove questionnaire option subtext #5502
+* Improve chat activity states #5460
+* Keep the chat dot grid continuous through site loading #5468
+* Fix the doubled chat preview divider border #5466
+* Fix the session UI provider crash at / and the chat blanking when the model picker opens #5368
+* Stop the chat from looping on its loading skeleton when the AI credits request fails #5288
+* Keep the AI usage notice up while a failed quota check is retried #5388
+* Keep Balanced and Strong unlocked once an account has bought AI credits #5482
+* Offer the design system view from the chat instead of switching to it #5519
+* Match the redesign's site preview, Publish, Share and annotations #5356
+* Preview header: Start/Stop, address field actions, and a More menu when narrow #5272
+* Preview lifecycle: a stopped site's screenshot in the chat, captured in both apps #5273
+* Preview a Live chat's remote site, and let the agent reload the preview with refresh_browser #5336
+* Add responsive site preview controls #5543
+* Simplify preview actions and add design system navigation #5461
+* Fix preview address editing and polish dropdown behavior #5465
+* Keep the preview header, reload and address bar working at the edges #5417
+* Keep the preview frame mounted when Back or Forward follows a reload #5389
+* Improve the stopped-site thumbnail start button #5537
+* Keep preview controls available for stopped sites #5579
+* Stage preview annotations with images in the chat draft, sendable from the composer or a Send bar #5283
+* Align the CLI's /annotate with the app's annotation flow #5285
+* Annotation Cancel exits, iframes keep Annotate ready, and limits count every note #5409
+* Prompt users to connect an AI provider before annotating #5496
+* Fix annotation Send behavior and queue direct feedback #5501
+* Refine annotation markers and stage notes before sending #5549
+* Unify annotation and element attachment chips #5546
+* Keep annotation highlights flush with the viewport edge #5564
+* Move publishing and pulling into a Publish panel in the preview header #5278
+* Share previews from the preview header and a Sharing settings tab #5280
+* Preview, Publish and Share edges, plus Delete site #5293
+* Unify preview sharing and publishing #5511
+* Simplify Share and Publish load errors #5529
+* Publish once per checkout, and keep Share and the payment gate in step with the browser trip #5420
+* Keep publish and pull reviews in the delivery dialog #5552
+* Open the publish dialog directly from site menus #5559
+* Add a switcher for connected publishing sites #5571
+* Make preview creation and actions easier to discover #5570
+* Connect requires an empty folder instead of pulling over an existing local site #5403
+* Connect asks for an empty folder instead of suggesting an existing WordPress site #5411
+* Keep the name and URL of connected sites gone from WordPress.com #5160
+* Show symlinked folders as folders in the push tree and count their size #5174
+* Keep Studio's local wp-config.php constants out of push archives #5251
+* Add sites from a dialog over the workspace, with Blueprint details #5284
+* Add site dialog: match the redesign tab by tab, on shared primitives #5352
+* Add site: a Connect setup step, the When adding a site preference, and follow-ups #5290
+* Add site keeps the typed setup and the focus when going Back #5424
+* Clean up the site creation step from a Blueprint #5467
+* Refine site creation and Blueprint setup #5565
+* Download only Blueprint bundles listed in Studio's catalog #5454
+* Improve Personal Blog Blueprint previews and gallery order #5544
+* Update the Substrata Blueprint slug after the library rename #5548
+* Move Studio and site settings into one searchable dialog #5255
+* Settings: match the redesign's settings dialog tab by tab #5355
+* Settings and account: exit guard, setting links, search, history, AI providers #5291
+* Settings search finds shortcuts, credit balance, snapshots, color and Connect provider #5422
+* Settings report failed copies and toggles, keep a failed directory, and a reopened login prompt waits for the running login #5415
+* Settings tabs, rows and messages make sense to screen readers #5419
+* Translate settings labels on first load and tidy dependencies, reduced motion and stale docs #5376
+* Blur the settings dialog while another dialog opens over it #5270
+* Keep a site settings change when another save follows it #5406
+* Keep a saved preference when a stale fetch resolves after the save #5233
+* Instructions and skills settings: switch them on or off for all sites and per site #5256
+* Manage WordPress skills from studio ui too #5213
+* Add a preferred browser for opening Studio sites #5574
+* Show the site's local path in site settings #5484
+* Remove the Studio Code on/off preference #5443
+* Remove the logout spinner from General settings #5500
+* Delete site no longer remembers a cancelled "move to Trash" choice #5400
+* Explain the running-sites limit in both Studio apps #5143
+* Search sites, chats and commands from a ⌘K command palette #5252
+* Shortcuts and palette: the redesign's keyboard model, and settings in ⌘K #5303
+* Run simple settings actions directly from the command menu #5582
+* Don't open the command palette over a dialog that stays open #5401
+* Fix the command palette sidebar icon and export label #5479
+* Let notifications be revisited: a marked bell, dismissable and replayable history items, focus-paused toasts, and login toasts #5306
+* Open notifications from the palette with the sidebar hidden, and close the history and toasts cleanly #5425
+* Improve notification layout, actions, and copy #5475
+* Reduce notification close icons to match composer attachments #5503
+* Keep toast edges and the close button visible in Safari #5275
+* Stack toasts above dialogs and popovers above both, on named layer tokens #5363
+* Failure toasts show the CLI's message alone, and an auth change looks the account up once #5412
+* Report account refresh failures through notifications #5530
+* Replace the online pre-check with the real request's network error #5452
+* Clarify the login action in account prompts #5489
+* Simplify welcome and account dialogs #5494
+* Polish account dialog spacing and loading feedback #5508
+* Point Studio's links to wordpress.studio #5566
+* Studio Code: Move the site-building workflow into a build-site skill shared by every runtime #5132
+* Studio Code: Expose top-level skills to plugins and add edit-manage-site #5137
+* Studio Code: Give the agent its WordPress.com site's plan features instead of describing plan tiers #5170
+* Studio Code: List the user's WordPress.com sites in site_list #5234
+* Studio Code: Bring the remote-site runbook with a WordPress.com active site instead of a rule to load it #5231
+* Studio Code: State the active site in the system prompt instead of prepending it to every message #5192
+* Studio Code: Reload the preview in the app when the agent finishes, instead of asking the agent to #5171
+* Studio Code: Say in the screenshot result when the user cannot see it #5165
+* Studio Code: Continue a turn that ends with an empty reply #5205
+* Studio Code: Continue a turn whose tool call leaked into the reply as DSML markup #5346
+* Studio Code: Stop agent tools from guessing between sites that share a name #5208
+* Studio Code: Refuse writes to a Studio site's WordPress core instead of forbidding them in the prompt #5164
+* Studio Code: Fill in placeholders in block validation messages #5161
+* Studio Code: Flag block attributes the block type does not declare #5300
+* Studio Code: Show a core block's declared settings in tool results that show the block #5307
+* Studio Code: Read the file a wp_cli --post_content path names #5305
+* Studio Code: Refuse wp_cli --post_content JSON that does not parse #5310
+* Studio Code: Read wp_cli --post_content quoting the way a shell does #5312
+* Studio Code: Refuse a file path given as wp_cli --post_content instead of rewriting the command #5327
+* Studio Code: State the active site's WordPress version, block types, and Site Editor copies as facts #5301
+* Studio Code: State saved Site Editor copies in tool results, when a call touches the theme file they replace #5343
+* Studio Code: Revert active site facts and saved Site Editor copy notes #5361
+* Studio Code: Drop the payload-limit prose the Write, Edit and Bash refusals already carry #5162
+* Studio Code: Drop the prompt rules that repeat the file tools' own guidance #5189
+* Studio Code: Drop the plan guardrail that repeats the hosting-plans-helper skill #5190
+* Studio Code: Record tool calls, errors, checks and token usage on studio_code_turn_completed #5297
+* Studio Code: Report the skills a turn loads in studio_code_turn_completed #5407
+* Studio Code: Move the agent into a @studio/agent package #5514
+* STUDIO.md: Drop the skills list that agents already discover from the installed skills #5195
+* STUDIO.md: State the core-files rule once, with its reason #5210
+* Evals: Report token usage and support follow-up messages #5193
+* Evals: Report where a run's time and context go #5197
+* Evals: Let the agent ask the user, and run on a WordPress.com site #5230
+* Evals: Judge each case on the outcome a user would see #5167
+* Evals: Stop a run at a matching tool call, and add skill routing cases #5287
+* Evals: Fail a case that goes over its tool call or token budget #5304
+* Evals: Keep each routing case's skills in one test #5341
+* Evals: Run the screenshot-all-timing eval on an image-capable tier #5136
+* WordPress Studio plugin for Claude Code #5180
+* Prepare the WordPress Studio plugin for Anthropic's directory #5185
+* Clear the avoidable review findings on the plugin for Anthropic's directory #5199
+* Codex plugin: OpenAI review metadata, and Studio's tools on first start #5155
+* Codex plugin: Add the demo recording for OpenAI's review #5173
+* WordPress Studio plugin: Address OpenAI's review (annotations, no generic WordPress.com tool in ChatGPT, informational plans) #5326
+* Studio MCP: Declare all three MCP annotations on every Studio tool #5152
+* Studio MCP: Add the declared settings of core blocks to tool results #5333
+* CLI: Load the MCP server only when studio mcp runs #5235
+* CLI: Name --from imports from the captured source (skip the name prompt, match DLA's receipt schema) #5157
+* CLI: Keep import reports out of the theme `studio create --from` generates #5176
+* CLI: Clear the local token on logout even when WordPress.com rejects the revoke #5286
+* CLI: Authenticate pull-reprint with Reprint public keys #5486
+* CLI: Install the bundled PHP atomically to fix Windows first-launch site start failures #5179
+* CLI: Install the bundled WordPress into server-files atomically so concurrent commands never copy a partial install #5314
+* CLI: Set Studio's install options inside wp core install #5492
+* CLI: Skip setting admin credentials right after the installer set them #5512
+* CLI: Bump the SQLite integration to v3.1.2 and keep the database at its fixed path #5515
+* CLI: Fail site starts clearly when the custom domain proxy can't start #5206
+* CLI: Skip ports another app holds on any local address when picking a site port #5207
+* CLI: Give each PHP worker a distinct port #5259
+* CLI: Keep Studio mu-plugins in a stable folder so WP-CLI runs with another TMPDIR don't break running sites #5253
+* CLI: Save the email each site sends, one folder per site #5359
+* CLI: Clear the graceful-stop timer so site stop returns as soon as the site is down #5476
+* CLI: Drop open proxy connections when stopping a site #5531
+* CLI: Load each command's implementation when the command runs #5495
+* CLI: Load @inquirer/prompts when a prompt is shown #5316
+* CLI: Import each date-fns function from its own path #5313
+* CLI: Write the opcache file cache only on Windows #5504
+* CLI: Remove import runtime versions no import uses any more #5518
+* CLI: Time each site-start step in the studio_site_start Tracks event #5338
+* Native PHP: Don't serve dotfiles or the SQLite database directory #5198
+* Native PHP: Balance POST requests across the worker pool #5240
+* Native PHP: Update the bundled PHP binaries to 8.2.35, 8.3.36, 8.4.27 and 8.5.12 #5266 #5269 #5268 #5267
+* Desktop: Open the window without waiting for the site list #5140
+* Desktop: Start a site from its path in cli.json instead of listing every site first #5351
+* Desktop: Apply site events to the site list instead of refetching it #5506
+* Desktop: Finish site creation when the CLI reports done, not when telemetry lets the process exit #5522
+* Desktop: Show the site a start or stop reports, instead of waiting for its process to exit #5524
+* Desktop: Stop stray WP-CLI output from crashing the app on launch #5248
+* Desktop: Keep the app booting when dev-only setup fails on Intel Macs #5201
+* Desktop: Let the macOS app handle wp-studio:// links #5214
+* Desktop: Open deep links that arrive before the app is ready, and reveal a linked setting each time #5410
+* Desktop: Fix the duplicate fullscreen menu item on macOS #5497
+* Desktop: Open the system's terminal on Linux instead of requiring GNOME Terminal #5242
+* Desktop: Run Studio's quit cleanup once when will-quit fires again #5281
+* Desktop: Fix sync cancel, folder names in open-in-terminal/editor, and smaller edge cases #5177
+* Desktop: Skip non-PE binaries in the Windows signing hook #5202
+* Desktop: Run CLI commands through the shared CLI runner #5142
+* Desktop: Remove dead main-process code left over from the Classic UI #5139
+* Remove the experimental hosted backend #5211
+* Share local media containment and reject rebound hosts in studio ui #5141
+* Read and write user preferences through one shared module #5144
+* Share push, pull, cancel and sync lookups between Desktop and studio ui #5145
+* Remove the fs-ext binary cleanup left over from the Playground runtime #5203
+* CLI: Move the create --from static import pipeline into its own module #5194
+* Agentic UI: Reorganize apps/ui into lib packages and features #5372
+* Agentic UI: Keep the data layer below components and colocate single-use hooks #5367
+* Agentic UI: Break the import cycle through the feature entries and lint against new ones #5377
+* Agentic UI: Split the command palette into command definitions, search and bindings #5382
+* Agentic UI: Split the sidebar site list into row, chat and group modules with pure collections #5383
+* Agentic UI: Split the composer into its picker, attachments, notice, commands and draft hooks #5384
+* Agentic UI: Split the chat conversation into messages, trace rows, agent questions and a tested transcript derivation #5385
+* Agentic UI: Split the site preview into header, surface, navigation hooks and tested helpers, and the create-site form #5386
+* Agentic UI: Build the sidebar rows on a sidebar kit with real list semantics #5399
+* Agentic UI: Use Button variants instead of local button overrides in Publish and the account prompt #5394
+* Agentic UI: Adopt a base reset like the redesign's preflight and drop the declarations it covers #5370
+* Agentic UI: Close the CSS design-system gaps with tokens, shared recipes, surface stepping, scoped dark mode and a token lint #5390
+* Agentic UI: Remove dead code left by the port #5366
+* Agentic UI: Remove the primitives' unused parts #5365
+* Agentic UI: Remove the unused useLiveWpcomSites hook #5357
+* Agentic UI: Lint feature code that reaches into the UI primitives #5396
+* Agentic UI: Check apps/ui for unused code in CI #5391
+* Agentic UI: Proxy the studio ui API from the browser dev server #5392
+* Agentic UI: Add playground pages for the chat transcript and the preview animation #5397
+* Agentic UI: Say which primitive to use and how to restyle one in the lib/ui README #5393
+* Agentic UI tests: Test behavior over a fake connector and port the redesign's unit tests #5408
+* Agentic UI tests: Remove the mock-heavy unit tests the behavior tests cover, and rewrite the rest over the fake connector #5432
+* Agentic UI tests: Fix the flaky preference save-order test #5429
+* Remove dead code, low-value tests and stale comments across the repo, apps/ui first, and run knip repo-wide #5441
+* Upgrade TanStack Router so a superseded route redirect can't close a dialog opened after it #5329
+* Bump Playwright to 1.64.1 to fix a capture crash from CDP responses for crashed sessions #5218
+* Update knip to v6 so it no longer blocks the TypeScript 7 upgrade #5204
+* Type-check the Forge config and fix its Forge 8 type errors #5244
+* Update type packages, keeping TypeScript on 6.0 #5245
+* Describe the shared-operation architecture and drop stale docs #5178
+* Add Markdown versions of the developer docs to the repository #5182
+* E2E: Cover each backup format and Blueprint step once, in the CLI suite #5232
+* E2E: Run desktop test files in two parallel workers #5236
+* E2E: Upload each desktop session's daemon logs when a run fails #5261
+* E2E: Drop desktop site tests that repeat CLI E2E checks and merge the two adopt-directory tests #5311
+* E2E: Record the app window in each failed desktop test's trace #5315
+* E2E: Fold the agentic UI's critical flows into the Desktop e2e and keep it to flows that need the real app #5430
+* E2E: Keep daemon logs and site process exit codes from failed CLI e2e runs #5127
+* E2E: Shrink the concurrent server-files install test so it fits Windows CI's time limit #5499
+* CI: Skip desktop E2E and performance metrics on Studio Code agent-only changes #5308
+* CI: Move the trunk performance baseline to the Add site dialog #5342
+* CI: Download the Windows RELEASES artifacts whichever path separator they were uploaded with #5523
+* CI: Bump Node to 24.22.1 to stop Windows CI processes crashing with 0xC0000409 #5332
+* CI: Allow triggering the PHP CLI version check workflow manually #5243
+* CI: Remove the unused Claude GitHub Actions workflows #5521
+* CI: Fix the trunk build: restore openNoticeHistory for the command palette #5334
+* CI: Fix the trunk unit tests: mock useNoticeHistory for the user menu's notification bell #5335
+* Metrics: Time site starts from the moment the site shows as running #5505
+* Limit Dependabot to security updates #5328
+* Fix Dependabot security alerts with a lockfile refresh #5330
+* build(deps): bump the wordpress group across 1 directory with 30 updates #5028
+* build(deps): bump the electron-forge group across 1 directory with 13 updates #5026
+* build(deps): bump the sentry group across 1 directory with 13 updates #5228
+* build(deps): bump the testing group across 1 directory with 8 updates #5226
+* build(deps): bump the eslint group across 1 directory with 4 updates #5150
+* build(deps): bump follow-redirects from 1.16.0 to 1.16.1 #5219
+* build(deps): bump body-parser #5378
+* build(deps): bump undici from 7.29.0 to 7.30.1 in /docs/user #5442
+* build(deps): bump anthropics/claude-code-action from 1.0.244 to 1.0.248 #5148
+* build(deps): bump anthropics/claude-code-action from 1.0.248 to 1.0.252 #5222
+* build(deps): bump anthropics/claude-code-action from 1.0.252 to 1.0.255 #5319
+* build(deps): bump actions/upload-artifact from 7.0.1 to 7.0.2 #5147
+* build(deps): bump ruby/setup-ruby from 1.328.0 to 1.329.0 #5149
+* build(deps): bump the ruby-minor-and-patch group with 2 updates #5181
+* build(deps-dev): bump the electron group with 2 updates #5151
+* build(deps-dev): bump the electron group with 2 updates #5224
+* build(deps-dev): bump electron from 44.9.0 to 44.9.1 #5380
+* build(deps-dev): bump vite from 8.2.2 to 8.3.4 #5220
+* build(deps-dev): bump the vite group across 1 directory with 2 updates #5227
+* build(deps-dev): bump vite from 8.3.4 to 8.3.5 in the vite group across 1 directory #5325
+* build(deps-dev): bump typescript-eslint from 8.71.2 to 8.72.0 in the eslint group #5324
+* @crweiner made their first contribution in https://github.com/Automattic/studio/pull/5021
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.0.4...v2.1.0
+
+2.0.4
+=====
+* Native PHP: Update the bundled PHP binaries to 8.2.35, 8.3.36, 8.4.27 and 8.5.12 #5266 #5269 #5268 #5267
+
+2.0.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Desktop: Revoke the WordPress.com token on logout #5042
+* Browser UI: Show the file tree, size estimate and multisite warning when pushing #5081
+* CI: Only load CLI e2e test files in the CLI e2e job #5097
+* Agentic UI: Say why a site failed to start, with a link to the logs #5044
+* Agentic UI: Write renderer errors and console output to the Desktop log file #5077
+* Remove the dev-only Test Render Failure menu item #5040
+* Translate the app menu, dialogs and notifications with the Agentic UI #5041
+* Desktop: Show an error when WordPress.com login fails #5037
+* Desktop: Recheck which sites are running on focus and every 2 minutes #5053
+* Agentic UI: Explain why a push failed, with a link to Studio Logs #5055
+* Agentic UI: Say when a new site's folder already holds a WordPress site #5051
+* Agentic UI: Say why a preview site failed to publish #5052
+* CLI: Check the preview size limit when updating a preview #5056
+* Agentic UI: Keep a Blueprint's WordPress version when it names a branch like 6.5 #5057
+* Browser UI: Show preview-site usage and enforce the preview limit #5060
+* Agentic UI: Use slim scrollbars in inner scroll areas on Windows and Linux #5064
+* Agentic UI: Stop flashing a light page when launching in dark mode #5065
+* Warn again when Studio runs under Rosetta or Windows ARM emulation #5063
+* WordPress tab: keep the space at the end of the New site draft #5102
+* Agentic UI: Mirror WordPress components correctly in right-to-left languages #5067
+* Agentic UI: Explain why creating a site failed, without the raw CLI output #5069
+* Agentic UI: Show preview dates in the app's language, with the exact expiry on hover #5070
+* Browser UI: Report how a site was created (import, sync, AI, duplicate) #5071
+* Agentic UI: Report Desktop crashes to Sentry with source maps #5072
+* Agentic UI: Confirm when a duplicated site is ready and say why duplicating failed #5073
+* Browser UI: Remember the orientation guide's progress in the same place as Desktop #5075
+* Agentic UI: Report failed site and database exports #5079
+* Agentic UI: Say a newly published site is connected and needs a push #5068
+* Browser UI: Put new sites in the default site directory and show it read-only #5080
+* Agentic UI: Title the window WordPress Studio, as the classic UI did #5104
+* Share one root certificate trust implementation between the CLI and Desktop #5105
+* Agentic UI: Keep the uploaded Blueprint ZIP selected after a failed site creation #5076
+* Agentic UI: Warn when Studio's HTTPS certificate isn't trusted, with a way to trust it #5106
+* Track Studio usage through studio mcp, and tell plugin users apart #5107
+* WordPress Studio plugin for Codex in the ChatGPT app #5103
+* Stop crediting WordPress Playground for local sites in the About window #5113
+* Codex plugin: fit the manifest to OpenAI's directory rules #5111
+* Desktop: Cut ~180 MB from the packaged app #5098
+* Remove the classic UI, part 1: Always load the Agentic UI renderer #5110
+* Declare @studio/common as a source-only package #5101
+* Remove the classic UI, part 2: Delete the classic renderer #5112
+* build(deps): bump actions/download-artifact from 8.0.1 to 8.0.2 #5119
+* build(deps-dev): bump the electron group with 2 updates #5122
+* Remove the classic UI, part 3: Remove classic-only IPCs and main-process code #5114
+* Publish the Studio plugins from their own marketplace repository #5125
+* Remove the classic UI, part 4: Update docs and tooling #5115
+* build(deps): bump the ruby-minor-and-patch group with 2 updates #5121
+* build(deps): bump ruby/setup-ruby from 1.327.0 to 1.328.0 #5120
+* Ship the Codex plugin with the Studio CLI inside #5128
+* Remove the classic UI, part 5: Resolve sites from the CLI instead of an in-memory registry #5126
+* build(deps): bump actions/setup-node from 7.0.0 to 7.1.0 #5118
+* build(deps): bump shivammathur/setup-php from 2.37.2 to 2.40.0 #5116
+* build(deps): bump actions/upload-artifact from 7.0.1 to 7.0.2 #5117
+* Start the WordPress Studio plugin for Codex on Windows #5129
+* Translate the macOS-provided menu items into Studio's language #5131
+* Agentic UI: add copy buttons for the site URL and local path #5021
+**Full Changelog**: https://github.com/Automattic/studio/compare/v1.24.0...v2.0.0
+
+1.24.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* build(deps): bump the ruby-minor-and-patch group with 2 updates #4999
+* build(deps): bump ruby/setup-ruby from 1.325.0 to 1.327.0 #4991
+* CLI: make the WordPress.com login steps reusable outside the terminal #5005
+* Let wpcom_request work on any WordPress.com site #5003
+* CLI: deliver site events to studio mcp processes #5006
+* Studio Code: generate the tool list for live WordPress.com site sessions too #5004
+* Studio MCP: serve Studio's instructions and skills to external agents on demand #5007
+* Studio MCP: let the user pick the site's look and layout from rendered options #5009
+* Log the server's error text when a sync API call fails #5002
+* Studio MCP: show design options and site screenshots in the desktop apps #5012
+* Move Sandbox sites to native PHP and remove the PHP runtime switch from the UI #5010
+* Studio Code: one agent for local and WordPress.com sites, also in studio mcp #5013
+* Studio Code runbooks: make site images with the agent's own image tool when generate_images isn't available #5014
+* Studio MCP: clickable design picker for hosts that render MCP Apps #5016
+* Studio MCP: Let Codex make site images with image_gen when logged in, and stop builds copying files into the site #5017
+* Studio MCP: a WordPress tab for agent apps' sidebars, listing the local Studio sites #5018
+* Remove the Playground runtime #5015
+* build(deps): bump anthropics/claude-code-action from 1.0.237 to 1.0.241 #5025
+* build(deps-dev): bump the electron group with 2 updates #5027
+* Studio MCP: WordPress.com sites in the WordPress tab #5031
+* build(deps): bump simple-git from 3.36.0 to 4.0.2 #5030
+* build(deps): bump the cli-utilities group with 2 updates #5029
+* Rename the Studio admin when only its username changes #5033
+* Open the site front end in the external browser without logging into WP Admin #5035
+* Run Blueprint wp-cli steps through the bundled PHP so they work on Windows #5032
+* Import .wpress backups from current All-in-One WP Migration versions #5034
+* Open site preview popups in the pane, and other sites in the system browser #5084
+* Stop site settings saves from overwriting the WordPress admin email #5039
+* Agentic UI: Stop agent instructions autosave from overwriting edits made elsewhere #5061
+* Let a push or pull that can't be stopped finish after Studio quits, and show it again on relaunch #5050
+* Give each native PHP worker its own opcache file cache so workers stop segfaulting under CPU load #5083
+* Agentic UI: Show an error instead of loading forever when preferences fail, and revert failed saves #5062
+* Show connected WordPress.com sites with their current name, URL and sync status #5086
+* build(deps): bump anthropics/claude-code-action from 1.0.241 to 1.0.244 #5091
+* Fix changing the WordPress version on a site that has never been started #5085
+* Studio MCP: tell hosts which tools only read or change this machine, so Codex stops asking before each call #5088
+* Keep Studio's own files in open_basedir when the site is on another drive on Windows #5082
+* Agentic UI: Label connected sites that no longer exist and hide their Pull/Push #5059
+* Agentic UI: Count backup imports into existing sites in Tracks #5074
+* Agentic UI: Require a custom domain when creating a site from a multisite Blueprint #5046
+* Browser UI: Make Delete all preview sites actually delete them #5048
+* Studio Code: Apply theme template edits to Site Editor customizations instead of silently missing them #5092
+* Agentic UI: Don't send a chat message on the Enter that confirms an IME candidate #5038
+* Only open web links from the app's UI in the system browser #5043
+* Agentic UI Updates #5093
+* Warn before quitting Studio while a push or pull is running #5045
+**Full Changelog**: https://github.com/Automattic/studio/compare/v1.23.0...v1.24.0
+
+1.23.0
+=====
+* Made the Agentic UI the only Studio UI, retiring Studio Classic #4988
+* Added a Design system tab to the site preview #4929
+* Kept every Studio window in sync with your sites: syncs, imports and preview updates now show up wherever they were started — in the Desktop app, the browser UI, the CLI or Studio Code — and sites no longer look busy after a quick operation #4955, #4956, #4975, #4978, #4985, #4977
+* Blocked starting, stopping and other site actions while a sync, import or export is working on the site #4954
+* Improved publishing: the site picker tells Pressable and WordPress.com sites apart, sites without a live site offer "Connect" instead of "Publish", and the sync buttons show when a site was last pulled and pushed #4968, #4969, #4972, #4909, #4982
+* Added full lists of your preview sites — with create, update, rename and delete — and of your connected live sites #4983, #4986
+* Added a WP Admin entry to the Open in… menu, and let the browser UI show WP Admin and phpMyAdmin in the site preview #4946, #4920
+* Brought chat attachments and generated images to the `studio ui` browser app #4867, #4892
+* Improved preview annotations: each annotation is now its own chat message with the element's context, and the annotation actions are clearer #4828, #4851
+* Added a persistent offline indicator to the sidebar, logged sidebar cards in the notification history, and showed composer attachment and send errors as toasts #4971, #4953, #4973
+* Studio Code: Images are now generated in the background while the build carries on, through the WordPress.com AI proxy, and imported into the media library #4893, #4916, #4877
+* Studio Code: Moved the Balanced and Strong tiers to newer models #4957
+* Studio Code: Made the agent ask its design questions unless your brief already names a design, and self-hosted the fonts picked in `DESIGN.md` #4949, #4928
+* Studio Code: Improved the sites the agent builds — header and footer parts render as proper header and footer elements, sidebar and other side-by-side layouts no longer start with a gap, block spacing matches how WordPress renders it, and the visual polish pass sticks to real defects #4885, #4894, #4895, #4883
+* Studio Code: Fixed parallel block validations logging each other out #4874
+* Removed the Desks widget catalog and the `studio_present` tool #4930
+* Fixed pushes failing after 10 minutes while the live site was still importing, and pushes to WordPress.com failing on MySQL 8-only collations #4913, #4918
+* Fixed pulls of large sites hanging when started without a terminal #4980
+* Showed a plain-language message when a backup import fails #4966
+* Fixed exports and sync skipping every folder named `cache` instead of only `wp-content/cache` #4936
+* `studio create --from` now accepts URLs, recreating the site through Data Liberation, and names imported sites after their captured title #3952, #4948
+* Native PHP runtime: Added the SOAP extension, allowed slow Blueprint downloads, converted SQLite out of WAL mode on start, and kept PHP warnings out of WP-CLI output #4888, #4937, #4912, #4731
+* Fixed sites running out of file descriptors while recovering from a PHP error #4911
+* Redacted admin passwords from the default `studio list` JSON output #4730
+* Fixed the titlebar menu and modal close button not responding on the Linux and Windows add-site screens, and kept headers clear of the window controls when the sidebar is collapsed #4944, #4921
+* Kept the window draggable around the content frame and with the sidebar hidden, and aligned the macOS traffic lights with the preview toolbar in full preview #4979, #4935
+* Restored PHP runtime controls in the create-site flow #4926
+* Made new chats and sessions open faster by no longer scanning the whole session library #4987
+* Formatted AI credit prices for your language #4915
+* Polished menus, popovers, the Overview About card and the New Site flow #4942, #4964, #4965
+* Updated the bundled PHP binaries #4891, #4938, #4939, #4940, #4941
+* Updated multiple dependencies #4879, #4881, #4880, #4899, #4924, #4934, #4925, #4990
+* Misc and maintenance improvements #4878, #4889, #4890, #4901, #4914, #4927, #4974, #4984, #4992
+
+1.22.0
+=====
+* Studio Code now lets you pick your site's design before it builds: four looks, then four layouts previewed in the look you chose, each shown as a rendered sneak peek with real imagery. Your pick is saved as `DESIGN.md` at the site root, which later sessions and other coding agents follow #4813, #4833, #4780, #4804, #4839, #4841, #4855, #4832, #4849
+* Replaced the WordPress.com model picker's vendor names with three capability tiers — Fast, Balanced and Strong — so you choose by what you need rather than by model name #4727
+* Added a "What should we create?" brief to site creation in the Agentic UI, which opens the new site's chat with your brief already sent #4836
+* Studio Code: You can now answer the agent's questions by typing in the prompt box, and questions can accept multiple selections #4831, #4689, #4830
+* AI credits: Added usage warnings at 80% and 90%, and a confirmation toast when you return from checkout #4722, #4714, #4745
+* Reworked the signed-out Studio Code screen into a feature carousel with animated demos #4767
+* Agentic UI: Restored the PHP runtime and file access settings, so switching a site between Native and Sandbox no longer needs Studio Classic or the CLI #4845
+* Agentic UI: Rebuilt the site preview with a browser-style toolbar — an editable address field with recent addresses, and back, forward and refresh with right-click history menus #4746
+* Agentic UI: Added a preview zoom option, and made Cmd/Ctrl +, − and 0 scale the interface even when the preview has focus #4775, #4573
+* Agentic UI: Made sidebar notices legible at a glance and added a recent notifications dialog #4777
+* Improved preview annotations: the page dims around the element you're describing, the note can be dragged aside, and you can step through the elements stacked under your click #4825, #4827, #4826
+* Agentic UI: Moved the sidebar toggle to a fixed spot in the chat panel instead of it jumping between the two #4861
+* Added SCRIPT_DEBUG and WP_ENVIRONMENT_TYPE toggles to a site's Debugging settings #4344
+* Fixed WordPress auto-updates being silently off on sites created before the setting existed, while Settings showed them as on #4715
+* Fixed a site failing to start after renaming its admin user without setting a password #4821
+* Fixed sites failing to boot when their SQLite database was left in WAL mode #4819
+* Fixed site startup failing on Windows with an unexplained "PHP error during startup" #4848
+* Fixed importing `.wpress` backups with entries of 2 GiB or more, and added clear errors for truncated archives #4797
+* Added support for importing plain `.tar` backups, including archives whose extension no longer matches their contents #4838
+* Fixed the "new way to build in Studio" nudge being unclickable on Windows #4818
+* Fixed the Agentic UI opening the most recent chat scrolled to the top after a cold start #4823
+* Fixed the sync dialog following the OS color scheme instead of the app's Appearance setting #4871
+* Fixed the Copy button on notices doing nothing in the Desktop app #4866
+* Pointed the Antigravity editor option at Antigravity IDE, which had been non-functional since Google split the product #4820
+* Fixed phpMyAdmin and wp-admin not auto-logging in from the sidebar's site menu #4869
+* Agentic UI: Fixed sidebar button alignment, footer spacing, and colors that ignored the Light/Dark setting #4765, #4822, #4870
+* Studio Code: Made the agent build sites more reliably — theme templates are validated as they're written, `validate_blocks` accepts site-relative paths and stops flagging valid SVG and script blocks, and blank themes scaffold without a stray parent #4801, #4854, #4853, #4789, #4763
+* Studio Code: Made builds faster and cheaper by batching file edits per turn and sending smaller screenshots without breaking the prompt cache #4858, #4868
+* Studio Code: Stopped asking whether to create a new site unless your prompt names a different one, and kept `take_screenshot` available to models that can't see images #4812, #4803
+* Studio Code: Cleared tool progress once a call ends and rotated the thinking label per step #4814
+* Removed Dolly, the beta Telegram bridge for driving a `studio code` session from a chat app #4798
+* Updated the bundled SQLite database integration to v3.0.2, and WordPress Playground and PHP-WASM to 3.1.53 #4815, #4800, #4742, #4741
+* Added Tracks analytics for the design options Studio Code proposes and which ones you pick #4842
+* Updated multiple dependencies and resolved fixable Dependabot alerts #4806, #4810, #4793, #4835, #4844, #4816, #4817, #4847
+* Misc and maintenance improvements #4795, #4799, #4850, #4859, #4860, #4862
+
+1.21.0
+=====
+* Made your AI credit balance visible wherever you work: a meter in both the Agentic and Classic composers, the remaining balance in the CLI's end-of-turn stats line, and a new `/credits` command to check it and top up without leaving the terminal #4681, #4758, #4712, #4695
+* Reworked the WordPress version setting: "latest" is now an "Automatic updates" toggle with a separate version picker, and it shows the version your site is actually running, so Settings and wp-admin no longer disagree. The CLI accepts `--wp auto-update` to match #4702, #4752, #4750
+* Studio Code: Improved the sites the agent builds — a wider default content width with wide layouts for grids, proper padding on cards and full-width sections, and WooCommerce shop pages that clear the header and footer #4779, #4778, #4781
+* Added a blueprints library to the Agentic UI #4701
+* Agentic UI: The window can now shrink to 420px so Studio works as a compact companion beside your browser or editor, with the sidebar collapsing automatically at narrow widths #4444
+* Agentic UI: Added a link to debug.log in site settings once the file exists, and preserved unsent chat drafts when switching between sites #4761, #4596
+* Agentic UI: Fixed the publish flow suggesting an invalid WordPress.com domain based on your local `.wp.local` address #4743
+* Added `studio create --from` to build a site from static sources — compiled artifacts, directories, zip archives, and Data Liberation captures #4725, #4757
+* CLI: `studio delete` now accepts multiple sites in one command, running the whole batch through a single daemon session #4733
+* Fixed a site delete leaving the site behind when moving its files to the trash failed #4764
+* Fixed Studio reopening its window right after you closed it on nightly builds #3901
+* Allowed selecting individual files in `pull-reprint` selections #4582
+* Fixed 171 CLI strings never reaching translators because string extraction silently skipped files using `await using` #4467
+* Added Tracks analytics for sync with WordPress.com and Pressable, and fixed Agentic UI pushes inflating the export event #4551
+* Updated multiple dependencies, including Electron 44, the WordPress, Sentry and testing groups, and the release toolkit #4709, #4320, #4770, #4773, #4772, #4740
+* Misc and maintenance improvements #4762, #4774, #4754, #4744, #4769
+
+1.20.0
+=====
+* Added AI image generation to Studio Code: the agent now creates real images while it builds a site, instead of leaving placeholders behind, guided by a new imagery skill #4668
+* Improved the AI credits experience: the top-up dialog now offers four credit amounts, explains what credits are and how they differ from tokens, and links to the AI credits guidelines. A new usage meter in Settings → Usage shows how much you have left #4678, #4679, #4692
+* Improved the Studio Code terminal UI: tools that run at the same time now report their own progress and results live, instead of piling up under the last tool call #4653
+* Studio Code: Improved the sites the agent builds — anchor links in one-page site headers now point at the home page, pill labels stay inside the content column, and styling prefers the theme's block styles over custom CSS #4655, #4677, #4680
+* Fixed new sites being created in English instead of the language configured in Studio #4667
+* Fixed being signed out of wp-admin every time a site restarted, such as after saving settings, changing the PHP version, or toggling Xdebug #4703
+* Fixed the Publish button showing the previous user's cached remote sites after signing out and back in #4589
+* Agentic UI: Fixed settings alignment in some languages, a blurred scrollbar beneath conversations, the empty-state frost clipping at the panel edge, and the About card's disk measurement thrashing when switching sites #4687, #4556, #4555, #4627
+* Agentic UI: Simplified phpMyAdmin's embedded interface, improved the working timer's units and transition, and made the agent's preview refresh drop the cache like the toolbar's does #4684, #4579, #4625
+* Data Liberation: Added timeouts to browser calls so extraction cannot hang, removed stub commands that shadowed their skills, and updated its dependencies #4584, #4682, #4664
+* Updated multiple dependencies, including the ESLint and testing groups, RuboCop and claude-code-action #4707, #4708, #4710, #4711
+* Misc and maintenance improvements #4670, #4693, #4694
+
+1.19.0
+=====
+* Introduced AI credits in Studio Code: you can now purchase AI credits for your sessions. Your remaining balance now shows in the composer, in Usage settings, and in Studio Classic settings. You get a clear message and a working top-up link when you run out, and the balance refreshes as soon as you return from topping up #4604, #4602, #4636, #4609, #4619, #4628, #4639, #4624
+* Added hosted AI models — Kimi, GLM and DeepSeek — available through the WordPress.com proxy #4529
+* Studio Code: Improved generated themes with a content width and horizontal gutter, a registered no-title page template so designed pages no longer repeat their title, and slideshow and gallery builds steered to Jetpack blocks #4571, #4576, #4610
+* Misc Agentic UI improvements #4468, #4526, #4537, #4538, #4558, #4560, #4561, #4568, #4569, #4570, #4572, #4575, #4578, #4586, #4591, #4598, #4607, #4608, #4621, #4623, #4626
+* Improved Studio analytics #4535
+* Updated multiple dependencies, including Electron and the ESLint, Vite, testing and Ruby groups #4547, #4631, #4548, #4633, #4549, #4632, #4566, #4661, #4546, #4629, #4630
+* Misc and maintenance improvements #4531, #4654, #4581, #4600, #4665
+
+1.18.0
+=====
+* Made the Agentic UI the default experience for new users, removed its feature flag, and added a Beta menu to the sidebar #4389, #4485
+* Agentic UI: Reworked the new-user onboarding with a first-run orientation guide and a "What's New" view #4413, #4331, #4414, #4501
+* Agentic UI: Rebuilt the site preview with a new address bar and omnibox, live page and post search, responsive preview modes, and a full preview panel with Desktop + Mobile comparison #4366, #4367, #4373, #4368, #4423, #4364, #4527
+* Agentic UI: Brought over the remaining site workflows from the classic UI — the site overview, backup import, Open in actions, connecting a WordPress.com site, selective sync, and cancelling an in-flight push or pull #4470, #4473, #4500, #4469, #4365, #4307, #4305, #4377, #4510, #4522, #4461, #4350
+* Agentic UI: Added multi-note annotation sessions and support for your own Anthropic API key, selectable per conversation from the model menu #4521, #4460, #4455, #4503, #4550
+* Agentic UI: Polished chat, settings and the create-site flow, improved RTL and reduced-transparency support, and fixed a range of preview, layout and interaction issues #4328, #4509, #4459, #4530, #4408, #4291, #4339, #4497, #4354, #4433, #4391, #4528, #4341, #4499, #4388, #4442, #4370, #4505, #4519, #4329, #4337, #4335, #4359, #4520, #4334, #4338, #4380, #4498, #4362, #4443, #4421, #4453, #4332, #4361
+* Studio Code: Replaced Opus 4.8 with Opus 5, surfaced the payment-method requirement before the first prompt, and showed a clear notice when AI is disabled or the account is blocked #4342, #4422, #4386, #4463, #4493
+* Studio Code: Fixed a 400 error when using a direct Anthropic API key, validated the key in the api-key and provider CLI commands, and sent a custom user agent on AI requests #4480, #4504, #4437
+* Improved analytics across the app #4162, #4532, #4464, #4490, #4482, #4434, #4506, #4457, #4420, #4395, #4418, #4358
+* Made site startup and creation more resilient: a site with a fatal PHP error now starts and shows the error, a failed Blueprint reports the real reason instead of the PHP exit code, and a failed creation no longer leaves a ghost site behind #4246, #4487, #4489
+* Fixed sites getting into a broken state when two operations ran at once, such as starting a site while it was still stopping #4406
+* Fixed a stuck Start/Stop indicator and the inverted play/pause glyphs on the site status toggle #4253, #4374
+* Fixed site URLs not updating on native PHP imports and an ENAMETOOLONG error from open_basedir, raised max_execution_time, and dropped Blueprint features the native runner cannot accept #4454, #4432, #4274, #4488
+* Added Spotlight keywords for improved discoverability, and dropped the restart popup when an update is ready #3255, #4405
+* Updated the bundled PHP binaries and the SQLite database integration to v3.0.0-rc.8 #4438, #4440, #4439, #4436, #4417
+* Updated multiple dependencies, including WP Playground, Electron and the pi (agent) packages, resolving several security alerts #4230, #4327, #4357, #4383, #4384, #4428, #4416
+* Misc and maintenance improvements #4456, #4375, #4431, #4491, #4313, #4379, #4378, #4340, #4394, #4393, #4372, #4399, #4419, #4290, #4472, #4336, #4492, #4481, #4507, #4512, #4396, #4330, #4324, #4371
+
+1.17.0
+=====
+* Added support for importing WordPress export (WXR/.xml) files #4046
+* Agentic UI: Redesigned application settings as an auto-saving fullscreen overlay with new tabs — Account, AI, MCP, Skills, Usage, Keyboard shortcuts, Studio CLI — plus a default site directory preference #4297, #4219, #4270, #4295, #4264, #4271, #4286, #4277, #4302, #4275, #4278
+* Agentic UI: Added a site overview view, site creation from imports, suggested starter prompts, persistent update notifications, and an Xdebug indicator for Xdebug-enabled sites #4258, #4249, #4225, #4204, #4285
+* Agentic UI: Improved continuity between sessions — returning to the last visited site, remembering the preview path per site — and defined the signed-out and offline experiences #4130, #4281, #4183, #4232
+* Agentic UI: Separated the agentic features toggle from the classic UI switcher, and removed the theme toggle from the sidebar user menu #4312, #4263
+* Agentic UI: Fixed expired previews, chat input resizing, preview button sizing, the collapsed sidebar overlapping the chat history icon, and made the WordPress version field a dropdown in site settings #4298, #4301, #4303, #4280, #4284
+* Agentic UI: Brought over the Wapuu World easter egg #4299
+* Studio Code: Added a global instructions config for the agent #4255
+* Studio Code: Surfaced monthly AI usage limit errors across all surfaces #4310
+* Studio Code: Made the agent aware of theme asset bundling #4262
+* Deleted AI chat sessions when their site is deleted, continuing cleanup even if one session fails #4132, #4292
+* CLI: Added aliases for the help, version and path commands, and made `studio ui` work in release builds #4276, #4257
+* Hardened security: fixed path injection in path comparison, ReDoS in the mu-plugins loader, and HTML sanitization in AI tool result previews; restricted local imports to registered uploads and scoped CLI preview listings to the authenticated user #4267, #4254, #4260, #4308, #4252
+* Updated multiple dependencies, including Electron, Sentry, tar and shell-quote, resolving security alerts for esbuild and brace-expansion #4319, #4241, #4242, #4266, #4268, #4294
+* Misc and maintenance improvements #4272, #4293, #4279, #4289, #4300, #4234, #4282, #4229
+
+1.16.0
+=====
+* Introduced Agentic UI, a new beta interface for the app, available behind a feature flag #4163, #4200, #4191, #4134, #4092, #4133, #4203, #4166, #4148, #4156, #4155, #4157, #4145, #4174, #4159, #4172, #4207
+* Studio Code: Added a button to copy the full assistant message #4113
+* Studio Code: Added opportunity to paste an image anywhere in the view #4208
+* Studio Code: Added a recovery action to the Session not found state #4243
+* Studio Code: Refreshed the composer placeholder copy #4149
+* Studio Code: Added support for creating new blank or child themes #4209
+* Studio Code: Fixed showing an error when the max token limit is reached #4077
+* Studio Code: Fixed AskUserQuestion to support multiline input #4119
+* Studio Code: Replaced GPT 5.5 with GPT 5.6 Sol and routed OpenAI models through the Responses API #4190
+* Studio Code: Fixed headless runs not exiting after the turn completed #4175
+* Studio Code: Made data-liberation flows more reliable with consistent AI wording, bundled driver scripts so skills work as installed plugins, and fixed the data-liberation scripts #4122, #4126, #4201
+* Fixed sites showing offline after import #4106
+* Fixed plugin reinstall failure after deletion in the Sandbox runtime #4044
+* Fixed the macOS Trust Certificate button being hidden for untrusted CAs #4223
+* Fixed native PHP sites not picking up updated Studio mu-plugins #4196
+* Disabled Jetpack Stats for local sites #4035
+* Simplified the "What to do with running sites" dialog shown when quitting Studio #4140
+* Improved CLI sync error messages for sites that can't be synced #4202
+* Added Linux to the bug report Platform field and split out Architecture #4224
+* Misc and maintenance improvements #4235, #4128, #4131, #4187, #4129, #4168, #4199, #4227, #4233
+
+1.15.0
+=====
+* Fixed Xdebug not starting on a normal page load on the native PHP runtime #4086
+* Added skipping dangling symlinks when archiving site content #4038
+* Studio Code: Screenshots taken by the assistant now appear inline in the conversation, and the agent can capture pages in light or dark mode #3982, #4097
+* Studio Code: Allowed editing your last message after interrupting the assistant #4094, #4123
+* Studio Code: Improved the /liberate command for recreating sites from other platforms, including surfacing it when searching for "migrate" #4095, #4110, #4111
+* Studio Code: Fixed the agent seeing running local sites as stopped when resuming a session, avoiding redundant site starts #4096
+* Update native PHP binaries to latest versions to fix SQLite issue #4118, #4141, #4142, #4143, #4144
+* Allowed more time for AI-powered plugins to receive a response before timing out #3120
+* Improved an error message when a site is in maintenance mode #3948
+* Improved CLI slash-command autocomplete with alphabetical sorting and match highlighting #4116, #4120
+* Stopped showing the What's New modal automatically on app updates #4117
+* Misc CLI and maintenance improvements #4089, #4108, #4109, #4011, #4000, #4032
+
+1.14.0
+=====
+* Fixed a fatal Windows issue where native PHP sites failed to run when the username was longer than 8 characters #4082
+* Studio Code: Added a /liberate command to recreate sites from other platforms (e.g. Wix) as WordPress #3940
+* Studio Code: Added a /publish command to push local sites to WordPress.com #4043
+* Studio Code: Updated the assistant's available model to Sonnet 5 #4024
+* Studio Code: Agent file edits now show as proper line-by-line diffs in the CLI and desktop assistant #4076
+* Studio Code: Improved plugin recommendations for Automattic products, and tuned agent behavior for native PHP vs Playground sites #4023, #3995
+* Studio Code: Fixed an unwanted gap in block themes scaffolded by the assistant #4053
+* Fixed an issue where Pressable sites were marked unsupported on the Sync tab #4078
+* Fixed recreating missing db.php drop-ins and preserving custom SQLite drop-ins #3993
+* Fixed occasional failures when duplicating a site #4074
+* Fixed broken Central Kurdish (Sorani) text on macOS by bundling the Vazirmatn font #4062
+* Updated multiple dependencies, including WP Playground and PHP-WASM, the SQLite database integration, and the pi (agent) packages #4015, #4033, #4073
+
+1.13.0
+=====
+* Fixed PHP error (code: 3221225781) by updating native PHP packages to include necessary Windows DLLs #4042, #4045, #4050, #4055, #4049
+* Added sidebar toggle keyboard shortcut (Cmd+B on macOS and Ctrl+B on Windows/Linux) #3960
+* Differentiated preview sites from connected WordPress.com remote sites #3677
+* Improved attachment handling in the Studio Code composer #3925
+* Added copy button and selectable text to agent code blocks #3963
+* Tweaked system prompt to mention database #3957
+* Documented SQLite-to-MySQL migration path in STUDIO.md and publishing to supported hostings #3984
+* Handle 413 push failures gracefully in Studio sync #3973
+* Fixed transparent active state on attachment delete button in composer #3962
+* Skip persisted tool_progress entries during session replay #3909
+* Added hosting-plans-helper skill for plan and pricing answers #4010
+* Fixed Studio Code annotate closing message that always referenced the CLI #4020
+* Removed noop menu items from topbar context menu #4031
+
+1.12.0
+=====
+* Introduced PHP runtime and File Access options, and improved the native PHP runtime: fixed WP-CLI tool calls, asset loading for sites with a remote site URL, and blueprint creation from read-only directories, and made pull-reprint work with native PHP #3786, #3926, #3915, #3847, #3988, #3889, #3881
+* Improved Studio Code: content is checked before it is applied to your site, ecommerce sites are set up more reliably, and push/pull prompts are clearer. Tool calls are easier to follow with descriptions and a detail panel, remote sign-in shows a copyable login link, multiple-choice questions appear as clickable buttons, visual annotations install their browser automatically on first use, and available models were updated #3753, #3874, #3875, #3903, #3904, #3900, #3868, #3833, #3841, #3827, #3828
+* Added assistant usage limits in Settings with clearer limit messaging, and made it clearer which settings apply to a site vs the whole app #3843, #3831, #3886
+* Made the standalone Studio CLI easier to install and use: one-command install and updates from the web, a clean uninstall option, shorter commands for everyday site tasks, and new terminal commands to view and change site settings #3064, #3835, #3974, #3884
+* Improved pull-reprint: choose a site from a searchable list when you have several connected sites, and re-running the command now syncs remote changes to your local copy #3729, #3768
+* Added a Kurdish (Sorani) locale and improved locale handling #3873, #3214, #3776
+* Renamed "Copy site" to "Duplicate site" #3759
+* Improved performance and packaging: faster packaging builds, smaller installers, a higher PHP memory limit, and a cap on simultaneously running sites #3785, #3943, #3936, #3887
+* Fixed dark mode across Studio Code dialogs, the site preview panel, and theming, and allowed conversation text to be selected and copied #3844, #3779, #3871, #3836
+* Fixed a startup crash on Node.js 22, surfaced PHP errors when a site fails to start, resolved slow .local DNS on macOS, preserved in-progress messages in Studio Code, and restored the recorded model when resuming a session by id #3885, #3813, #3912, #3824, #3819
+* Fixed tooltip delay so tooltips do not pop up instantly when moving the cursor #3942
+* Clarified Sync and quit-sites messaging, and fixed What's New modal copy #3929, #3837, #3924, #3946
+* Misc maintenance #3849
+* Updated multiple dependencies, including WP Playground, PHP-WASM, bundled PHP binaries, the SQLite database integration, and Reprint
+
+1.11.0
+=====
+* Made Studio Code the default in the Studio app, replacing the previous Studio Assistant tab #3696, #3709, #3725, #3733, #3741
+* Improved site status check for json format #3485
+* Improved context for errors that bubble up from wordpress-server-child #3477
+* Fixed multiple issues with the Dark theme for Studio Code #3744, #3745
+* Fixed CLI symlink updates after Studio app update #3713
+* Adjusted error display when backup status response is unexpected #3702
+* Improved onboarding ToS/Privacy notices above the login CTA #3764
+* Added one-time ToS/Privacy disclaimer in Studio CLI and Studio Code #3763
+* Updated multiple dependencies, including WordPress packages and React
+
+1.10.0
+=====
+* Released remote-session as beta-feature #3406, #3513, #3450
+* Added native PHP runtime support as a beta-feature to improve performance #3403, #3405, #3439, #3471, #3491, #3530, #3529, #3533, #3426, #3551, #3456, #3554, #3652, #3602
+* Added CLI support for the Blueprints Gallery and improved the Add Site flow #3442, #3407, #3448, #3503
+* Added Linux beta builds, in-app update support, and improved certificate trust handling #3464, #3501, #3465, #3472, #3506
+* Preserved custom db.php drop-ins when updating Studio's SQLite integration #3095
+* Updated multiple dependencies, including WP Playground, PHP-Wasm, WordPress packages and React
+
+1.9.0
+=====
+* Introduced the Blueprints Gallery #3384, #3400, #3402
+* Shared connected WordPress.com sites between the Studio app and CLI #3227
+* Improved Studio Code remote sessions #3315, #3300, #3347, #3366, #3365
+* Added GPT 5.5 support and a scaffold_theme tool for the CLI agent #3328, #3348
+* Improved Studio Code agent reliability #3330, #3337, #3352, #3351
+* Fixed several Studio UI, Blueprint upload, and site creation issues #3356, #3317, #3316, #3372, #3422
+* Always ask before stopping running sites when quitting Studio #3350
+* Improved Linux packaging and installer size #3335, #3364, #3371
+* Updated multiple dependencies, including WordPress packages, WP Playground, and PHP-WASM
+
+1.8.2 (CLI only)
+=====
+* Fixed an issue where multiple CLI progress line showed up in Studio Code #3286
+* Added Wapuu platformer easter egg #3270
+* Silenced noisy ENOENT CLI log messages when daemon socket is absent #3322
+* Updated multiple dependencies, including WP Playground, PHP-WASM, and Electron
+
+1.8.1 (CLI only)
+=====
+* Added Telegram remote-session bridge for studio code (PoC) #3196
+* Added /annotate skill with Studio inspector #3243
+* Added toolbar annotations to the site preview #3247
+* Removed Studio Code turn cap handling #3276
+* Switched Agent SDK to auto permission mode #3242
+* Flag HTML block misuse during validation #3267
+* Fixed AI CLI interrupt handling and immediate turn recovery #3263
+* Linux: support installing the Studio CLI #3269
+* Improved --format=json output when no sites are found #3220
+* Fixed WP-CLI post content parsing before porcelain flags #3264
+
+1.8.0
+=====
+* Added resizable sidebar #2853
+* Added .deployignore support for Sync to exclude files from pushes #2955
+* Added zip file support for bundled Blueprints #3089
+* Added /rank-me-up on-page SEO audit skill to Studio Code #3181
+* Added auto-install of Playwright Chromium for MCP tools #2942
+* Added --all flag to preview list command #3098
+* Misc Studio Code improvements #3102, #3195, #3199, #3159
+* Updated SQLite Database Integration to v3.0.0-rc.1 #3172
+* Fixed stale phpMyAdmin assets after Studio updates #3170
+* Fixed stale protocol handler registration on app boot #3114
+* Fixed path traversal vulnerability in .wpress extractor #3142 (reported independently by [flouciel](https://hackerone.com/flouciel) and [k4sperski](https://hackerone.com/k4sperski))
+* Fixed excessive word spacing on Linux caused by emoji-font fallback #3187
+* Fixed empty window on first `npm start` in a fresh workspace #3191
+* Updated multiple dependencies, including WP Playground and PHP-Wasm
+
+1.7.11 (CLI only)
+=====
+* Added PromptFoo evaluation framework for code agent #3031
+* Added log rotation for process manager children logs #3132
+* Renamed process manager home from .studio/pm2 to .studio/daemon #3143
+* Fixed Jetpack backup import using stale .ht.sqlite instead of SQL dumps #3144
+
+1.7.10 (CLI only)
+=====
+* Added Opus 4.7 support to code agent #3124
+* Queued follow-up prompts during an active agent turn #3146
+* Prompted user to retry on transient API errors in code agent #3130
+* Scaffolded new Studio Code UI behind ENABLE_STUDIO_CODE_UI feature flag #2870
+* Supported inline wpcom auth via STUDIO_WPCOM_TOKEN in code agent #3158
+* Truncated cwd in welcome header on narrow terminals #3134
+* Replaced chalk with util.styleText wrapper #3106
+* Updated default PHP version to 8.4 #3127
+* Updated @wp-playground/* and @php-wasm/* packages to 3.1.20 #3148
+
+1.7.9 (CLI only)
+=====
+* Showed compaction status in code agent UI #3101
+* Added /clear command to code agent #3062
+* Added --json flag for headless NDJSON output #3012
+* Showed real-time progress feedback during push/pull from code agent #3071
+* Added push/pull/import/export MCP tools for AI agents #3022
+* Sorted code agent commands and subcommands alphabetically #3027
+* Added hosting guidance to agent instructions #3111
+* Added update notifier #3096
+* Throttled dependency update checks to once per 24h #3100
+* Stopped runtime update checks for WP-CLI and sqlite-command #3086
+* Showed clear error for non-existent WordPress versions #3065
+* Enforced minimum node version #3049
+* Ensured Studio root exists before starting code agent #3039
+* Fixed 'Spinner is already running' error when creating sites via CLI #3093
+* Replaced ora with picospinner #3035
+* Added Blueprint landingPage property support #3107
+* Updated @wp-playground/* and @php-wasm/* packages to 3.1.19 #3083
+
+1.7.8
+=====
+* Released studio code command #3002
+* Added push/pull and import/export commands to the CLI #3010
+* Added .deployignore support for Preview Sites to exclude files from deploys #2924
+* Redesigned titlebar: window title, button sizing, offline indicator #2675
+* Improved rendering correct error and buttons when pull failed #2964
+* Fixed SSL certificate trust nudge on non-English Windows #2932
+* Fixed blueprint local resource resolution when creating sites from the app #2935
+* Fixed account settings button opening general tab instead of account #2930
+* Fixed site sort order not preserved across app restarts #2902
+* Misc minor improvements to CLI #3023, #3020, #2962, #2937, #2997, #2850. #2855, #2809
+* Misc smaller UI improvements #2965, #2991, #2987, #3001, #2959, #2988, #2980, #2894, #2943
+* Misc dark mode improvements #3003, #2966, #2885
+* Updated multiple dependencies, including WP Playground and PHP-Wasm
+
 1.7.7
 =====
 * Added dark mode support #2652 #2865 #2857 #2866

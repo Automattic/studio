@@ -1,0 +1,146 @@
+.overlay {
+	position: absolute;
+	inset: 0;
+	z-index: var( --z-overlay );
+	pointer-events: none;
+}
+
+.editor {
+	composes: errorShake from '@studio/ds/theme/recipes.module.css';
+	composes: floating from '@studio/ds/surface.module.css';
+	--error-shake-distance: var( --space-0_5 );
+
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	width: 320px;
+	max-width: calc( 100% - 16px );
+	max-height: calc( 100% - 16px );
+	overflow-y: auto;
+	border-radius: var( --radius-3xl );
+	pointer-events: auto;
+}
+
+.images {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var( --space-2 );
+	padding: var( --space-2 ) var( --space-2 ) var( --space-0_5 );
+}
+
+.input {
+	min-height: 0;
+	max-height: calc( 6lh + 24px );
+	padding: var( --space-3_5 );
+	padding-block-end: var( --space-2_5 );
+	overflow-y: auto;
+}
+
+.image {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	width: 48px;
+	height: 48px;
+	border-radius: var( --radius-xl );
+	background-color: var( --muted );
+}
+
+.image img {
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+	object-fit: cover;
+}
+
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	padding: var( --space-1_5 );
+}
+
+.save {
+	margin-inline-start: auto;
+}
+/* Matches the markers drawn on preview pages: the accent inside a white ring. */
+.marker {
+	display: inline-flex;
+	box-sizing: content-box;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	/* eslint-disable-next-line studio/use-theme-tokens -- the white ring of the preview's markers. */
+	border: 2px solid #fff;
+	border-radius: var( --radius-full );
+	background: var( --accent );
+	/* eslint-disable-next-line studio/use-theme-tokens -- the preview's marker shadow. */
+	box-shadow:
+		0 0 0 1px var( --accent ),
+		0 1px 3px rgb( 0 0 0 / 10% );
+	color: var( --accent-foreground );
+	font:
+		600 12px/1 system-ui,
+		sans-serif;
+	letter-spacing: normal;
+	text-transform: none;
+	white-space: nowrap;
+}
+
+.marker[data-active='true'] {
+	animation:
+		markerIn var( --motion-duration-reveal ) var( --motion-ease-spring ) both,
+		markerFadeIn 100ms ease-out both;
+}
+.marker[data-active='false'] {
+	animation: markerOut 120ms ease-in both;
+	pointer-events: none;
+}
+@keyframes markerIn {
+	from {
+		scale: 0;
+	}
+	to {
+		scale: 1;
+	}
+}
+@keyframes markerOut {
+	from {
+		scale: 1;
+		opacity: 1;
+	}
+	to {
+		scale: 0;
+		opacity: 0;
+	}
+}
+@keyframes markerFadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes markerFadeOut {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+@media ( prefers-reduced-motion: reduce ) {
+	.marker[data-active='true'] {
+		animation: markerFadeIn 100ms ease-out both;
+	}
+	.marker[data-active='false'] {
+		animation: markerFadeOut 100ms ease-out both;
+	}
+}
+
+.marker[data-feedback] {
+	--accent: var( --destructive );
+	--accent-foreground: var( --destructive-foreground );
+}

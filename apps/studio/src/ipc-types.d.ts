@@ -1,9 +1,17 @@
 // Defined in electron.vite.config.ts
 declare const COMMIT_HASH: string | undefined;
 
-interface ShowNotificationOptions extends Electron.NotificationConstructorOptions {
-	showIcon: boolean;
-}
+type SiteFileAccess = 'site-directory' | 'all-files';
+// Mirrors WpEnvironmentType in @studio/common/lib/wp-environment-type. Declared
+// inline because this file is a global declaration file — adding an import
+// would turn it into a module and drop these globals.
+type WpEnvironmentType = 'local' | 'development' | 'staging' | 'production';
+
+// Inline import type, not a top-level `import`: this file is an ambient
+// declaration, and a real import would turn it into a module and take every
+// global declaration in here with it. Hand-mirroring the shape instead drifts
+// the moment an operation is added.
+type SiteOperation = import('@studio/common/lib/site-operation').SiteOperation;
 
 interface StoppedSiteDetails {
 	running: false;
@@ -21,21 +29,18 @@ interface StoppedSiteDetails {
 	adminEmail?: string;
 	tlsKey?: string;
 	tlsCert?: string;
-	themeDetails?: {
-		name: string;
-		path: string;
-		slug: string;
-		isBlockTheme: boolean;
-		supportsWidgets: boolean;
-		supportsMenus: boolean;
-	};
 	isAddingSite?: boolean;
 	autoStart?: boolean;
 	latestCliPid?: number;
 	enableXdebug?: boolean;
 	enableDebugLog?: boolean;
 	enableDebugDisplay?: boolean;
+	enableScriptDebug?: boolean;
+	environmentType?: WpEnvironmentType;
 	sortOrder?: number;
+	landingPage?: string;
+	fileAccess?: SiteFileAccess;
+	operation?: SiteOperation;
 }
 
 interface StartedSiteDetails extends StoppedSiteDetails {
@@ -47,6 +52,7 @@ interface StartedSiteDetails extends StoppedSiteDetails {
 type SiteDetails = StartedSiteDetails | StoppedSiteDetails;
 
 type InstalledApps = {
+	defaultBrowser?: import('@studio/common/lib/user-settings/browser').SystemBrowser | null;
 	antigravity: boolean;
 	vscode: boolean;
 	phpstorm: boolean;
@@ -59,6 +65,8 @@ type InstalledApps = {
 	iterm: boolean;
 	warp: boolean;
 	ghostty: boolean;
+	cmux: boolean;
+	herdr: boolean;
 };
 
 type WithoutIpcEvent< T extends unknown[] > = T extends [ unknown, ...infer Rest ] ? Rest : [];
@@ -86,29 +94,14 @@ type IpcApi = {
 	getPathForFile: ( file: File ) => string;
 };
 
-interface FeatureFlags {
-	enableBlueprints: boolean;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-interface BetaFeatures {}
-
-interface AppGlobals extends FeatureFlags {
+interface AppGlobals {
 	platform: NodeJS.Platform;
 	appName: string;
 	appVersion: string;
-	arm64Translation: boolean;
 	isWindowsStore: boolean;
 }
 
 // Our IPC objects will be attached to the `window` global
 interface Window {
 	ipcApi: IpcApi;
-	appGlobals: AppGlobals;
-}
-
-// Network
-interface WpcomNetworkError extends Error {
-	code: string;
-	status: number;
 }

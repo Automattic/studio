@@ -1,0 +1,10 @@
+{
+	"name": "studio-user-docs",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "WordPress Studio user docs in Markdown, and the script that captures their screenshots.",
+	"scripts": {
+		"screenshots": "node scripts/screenshots.mjs"
+	}
+}

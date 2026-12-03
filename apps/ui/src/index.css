@@ -1,0 +1,88 @@
+/* A column edge's short separator inside the top band. Set
+   `--studio-column-edge` to its inline offset. */
+.studio-column-edge::before {
+	content: '';
+	position: absolute;
+	inset-inline-start: var( --studio-column-edge, 0 );
+	top: calc( ( var( --band-height ) - var( --band-separator-height ) ) / 2 );
+	width: 1px;
+	height: var( --band-separator-height );
+	background-color: var( --border );
+	pointer-events: none;
+}
+
+@media ( width < 640px ) {
+	.studio-column-edge::before {
+		content: none;
+	}
+}
+
+/* Interactive elements inside drag-region ancestors (title bars, section
+   headers) need to opt out so clicks and focus still land. Harmless where no
+   drag region is active. `[data-base-ui-portal] *` covers the @base-ui Menu
+   portal subtree — items render as divs, so we can't rely on the
+   button/link selectors. */
+button,
+a,
+input,
+textarea,
+[role='button'],
+[data-base-ui-portal],
+[data-base-ui-portal] *,
+/* With a menu or popover open, a click on a drag region closes it instead of
+   moving the window. */
+body:has([data-base-ui-portal] :is([role='menu'], [role='dialog'])[data-open]) * {
+	-webkit-app-region: no-drag;
+}
+
+/* Text that is working: a highlight band sweeps across it, dimming it in light
+   mode and lifting it in dark mode. `--shimmer-highlight` sets the band's color. */
+.studio-shimmer {
+	--shimmer-spread: calc( 3ch + 40px );
+	--shimmer-band: var(
+		--shimmer-highlight,
+		oklch( from currentColor l c h / calc( alpha * 0.2 ) )
+	);
+	--shimmer-edge: color-mix( in oklch, var( --shimmer-band ), currentColor 50% );
+
+	background: linear-gradient(
+			110deg,
+			currentColor calc( 50% - var( --shimmer-spread ) ),
+			var( --shimmer-edge ) calc( 50% - var( --shimmer-spread ) * 0.5 ),
+			var( --shimmer-band ) 50%,
+			var( --shimmer-edge ) calc( 50% + var( --shimmer-spread ) * 0.5 ),
+			currentColor calc( 50% + var( --shimmer-spread ) )
+		)
+		0 0 / calc( 200% + var( --shimmer-spread ) * 2 ) 100% no-repeat;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	animation: studio-shimmer 2s linear infinite;
+}
+
+[data-color-scheme='dark'] .studio-shimmer {
+	--shimmer-band: var(
+		--shimmer-highlight,
+		oklch( from currentColor max( 0.8, calc( l + 0.4 ) ) c h / calc( alpha + 0.4 ) )
+	);
+}
+
+.studio-shimmer:dir( rtl ) {
+	animation-direction: reverse;
+}
+
+@keyframes studio-shimmer {
+	from {
+		background-position: 100% 0;
+	}
+
+	to {
+		background-position: 0 0;
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.studio-shimmer {
+		background: none;
+		-webkit-text-fill-color: currentColor;
+	}
+}

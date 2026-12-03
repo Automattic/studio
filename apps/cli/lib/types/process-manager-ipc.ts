@@ -4,7 +4,8 @@ import {
 	managerMessageSchema,
 } from 'cli/lib/types/wordpress-server-ipc';
 
-// Zod schema for process descriptions
+export const SITE_PROCESS_PREFIX = 'studio-site-';
+
 const processDescriptionSchemaBase = z.object( {
 	name: z.string(),
 	pmId: z.number(),
@@ -31,8 +32,11 @@ const daemonRequestStartProcessSchema = z.object( {
 	type: z.literal( 'start-process' ),
 	processName: z.string(),
 	scriptPath: z.string(),
-	env: z.record( z.string(), z.string() ).optional(),
+	env: z.record( z.string(), z.union( [ z.string(), z.undefined() ] ) ).optional(),
 	args: z.array( z.string() ).optional(),
+	// Ignored by this daemon. Daemons from Studio versions that still ran Playground sites count a
+	// site started without it as a Playground site, so they keep running across upgrades.
+	runtime: z.literal( 'native-php' ).optional(),
 } );
 
 const daemonRequestStopProcessSchema = z.object( {
@@ -71,6 +75,11 @@ const daemonResponseResultSchema = z.object( {
 } );
 export type DaemonResponseResult = z.infer< typeof daemonResponseResultSchema >;
 
+export const daemonPingResponseSchema = z.object( {
+	// The version of the CLI that started the daemon; daemons that predate it report none.
+	version: z.string().optional(),
+} );
+
 const daemonResponseErrorSchema = z.object( {
 	type: z.literal( 'error' ),
 	error: z.object( {
@@ -98,6 +107,9 @@ export const processEventSchema = z.object( {
 		z.literal( 'restart' ),
 		z.literal( 'stop' ),
 	] ),
+	// Tail of the child's stderr captured during this invocation. Only populated on `exit`
+	// events; undefined for any other event.
+	stderrTail: z.string().optional(),
 } );
 
 const daemonProcessEventSchema = z.object( {

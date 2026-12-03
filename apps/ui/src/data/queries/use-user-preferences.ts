@@ -1,0 +1,107 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SITES_QUERY_KEY } from './use-sites';
+import { useConnector } from '@/data/core';
+import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import type { PreferenceChangeSource, UserPreferences, WritableUserPreferences } from '@/data/core';
+
+export const USER_PREFERENCES_QUERY_KEY = [ 'user-preferences' ] as const;
+
+// No staleTime override: preferences can change outside this renderer (the
+// Desktop app and `studio ui` share the same config), so the persisted cache paints instantly
+// and a mount/focus refetch reconciles it. Settings save on change, so a
+// background refetch can't wipe in-progress edits.
+export function useUserPreferences() {
+	const connector = useConnector();
+	return useQuery( {
+		queryKey: USER_PREFERENCES_QUERY_KEY,
+		queryFn: () => connector.getUserPreferences(),
+	} );
+}
+
+type PreferencesPatch = Partial< WritableUserPreferences > & { source?: PreferenceChangeSource };
+
+export function useSaveUserPreferences() {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	return useMutation( {
+		// `source` is Tracks-only metadata, split out so it never lands in the patch.
+		mutationFn: ( { source, ...partial }: PreferencesPatch ) =>
+			connector.setUserPreferences( partial, source ).then( () => partial ),
+		// Applied before the write, so an older save landing can't undo a newer
+		// one (a slider stepped from the keyboard). The CLI toggle waits for its
+		// real state instead (see below).
+		onMutate: async ( { source: _source, ...partial }: PreferencesPatch ) => {
+			// Cancelled first: a fetch still in flight would revert or overwrite
+			// the patch when it settles.
+			await queryClient.cancelQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
+			const previous = queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY );
+			if (
+				! previous ||
+				'studioCliInstalled' in partial ||
+				'hideFrontendAdminBar' in partial ||
+				'sidebarSectionChange' in partial
+			) {
+				return undefined;
+			}
+			queryClient.setQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY, {
+				...previous,
+				...partial,
+			} );
+			return { previous };
+		},
+		onError: ( _error, { source: _source, ...partial }, context ) => {
+			if ( ! context ) {
+				return;
+			}
+			const restored = Object.fromEntries(
+				Object.keys( partial ).map( ( key ) => [
+					key,
+					context.previous[ key as keyof UserPreferences ],
+				] )
+			);
+			queryClient.setQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY, ( current ) =>
+				current ? { ...current, ...restored } : current
+			);
+		},
+		onSuccess: async ( partial, _variables, context ) => {
+			// A fetch that started during the save may have read the preferences
+			// before it landed; cancel it so its result can't overwrite the save.
+			await queryClient.cancelQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
+			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
+			if ( 'reprintPull' in partial ) {
+				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+			}
+			// Reload settings whose committed values are computed by the host.
+			if ( partial.sidebarSectionChange?.type === 'reorderSite' ) {
+				await Promise.all( [
+					queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } ),
+					queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } ),
+				] );
+				return;
+			}
+			if ( 'hideFrontendAdminBar' in partial || 'sidebarSectionChange' in partial ) {
+				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
+			}
+			if ( context ) {
+				return;
+			}
+			// Main-process save handlers don't transform the input, so we merge
+			// the submitted partial directly into the cache instead of refetching
+			// every field.
+			const prev = queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY );
+			if ( prev ) {
+				queryClient.setQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY, {
+					...prev,
+					...partial,
+				} );
+			}
+			// Refetch when there was nothing to merge into, and for the CLI toggle:
+			// install/uninstall can be declined or fail behind a native
+			// main-process dialog while the IPC call still resolves. Returning the
+			// promise keeps the mutation pending until the real state lands.
+			if ( ! prev || 'studioCliInstalled' in partial ) {
+				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
+			}
+		},
+	} );
+}

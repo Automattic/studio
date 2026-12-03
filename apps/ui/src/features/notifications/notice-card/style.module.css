@@ -1,0 +1,238 @@
+/* Toasts and contextual sidebar cards. */
+.card {
+	--notice-icon-size: 16px;
+	--notice-row-height: var( --text-sm--line-height );
+	--notice-title-inset: calc( ( var( --notice-row-height ) - var( --text-sm--line-height ) ) / 2 );
+	position: relative;
+	pointer-events: auto;
+	padding: var( --space-notice-inset );
+	border-radius: var( --radius-notice );
+	background-color: var( --secondary );
+	color: var( --secondary-foreground );
+	box-shadow:
+		0 0 0 1px var( --popover-border ),
+		var( --shadow-sm );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	/* Toasts rewrite themselves in place — import progress ticks through a
+	   percentage — and this font's digits are not equal width, so a counter
+	   would shift the text by a few pixels on nearly every update. */
+	font-variant-numeric: tabular-nums;
+}
+
+.card:has( [data-notice-toggle] ) {
+	cursor: pointer;
+}
+
+.card:has( .trailing ) {
+	--notice-row-height: var( --space-6 );
+}
+
+.card:has( .action ) {
+	--notice-row-height: var( --space-7 );
+}
+
+.row {
+	display: flex;
+	align-items: flex-start;
+	gap: var( --space-2 );
+}
+
+.status {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var( --notice-icon-size );
+	height: var( --notice-icon-size );
+	border-radius: var( --radius-full );
+	color: var( --secondary );
+	margin-block-start: calc( ( var( --notice-row-height ) - var( --notice-icon-size ) ) / 2 );
+}
+
+.status svg {
+	width: var( --notice-icon-size );
+	height: var( --notice-icon-size );
+	flex: none;
+}
+
+.status[data-intent='success'] {
+	color: var( --success );
+}
+
+.status[data-intent='error'] {
+	color: var( --destructive );
+}
+.status:is( [data-intent='info'], [data-intent='warning'] ) {
+	color: var( --muted-foreground );
+}
+
+.status[data-intent='warning'] {
+	color: var( --warning );
+}
+
+.title {
+	font-size: var( --text-xs );
+	flex: 1;
+	min-width: 0;
+	font-weight: var( --font-weight-medium );
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-2 );
+	margin-top: calc( var( --space-1 ) - var( --notice-title-inset ) );
+	padding-inline-start: calc( var( --notice-icon-size ) + var( --space-2 ) );
+}
+
+.summary {
+	position: relative;
+	width: 100%;
+	max-width: 100%;
+	line-height: var( --text-xs--line-height );
+}
+
+/* Keep the button over the chevron so expanded text remains selectable. */
+.toggle {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: 0;
+	width: 40px;
+	height: 1lh;
+	border-radius: var( --radius-sm );
+	cursor: pointer;
+}
+
+.toggle:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: 2px;
+}
+
+.description {
+	max-width: 100%;
+	height: 1lh;
+	max-height: 192px;
+	overflow: hidden;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	interpolate-size: allow-keywords;
+	transition: height var( --motion-duration-disclosure ) var( --motion-ease-layout );
+}
+
+.description[data-clamped] {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 1;
+}
+
+.description[data-expanded] {
+	height: auto;
+	overflow-y: auto;
+}
+
+/* Fades in over the line's end on hover, and turns as the text opens. */
+.chevron {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	width: 40px;
+	background: linear-gradient( to right, transparent, var( --secondary ) 50% );
+	color: var( --muted-foreground );
+}
+
+.chevron svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
+}
+
+.toggle[aria-expanded='true'] .chevron svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	rotate: 90deg;
+}
+
+.close {
+	opacity: 1;
+	transform: none;
+	pointer-events: auto;
+	inset-block-start: calc( var( --space-1_5 ) * -1 );
+	inset-inline-start: auto;
+	inset-inline-end: calc( var( --space-1_5 ) * -1 );
+}
+
+.trailing {
+	display: grid;
+	flex: none;
+	align-items: center;
+	justify-items: end;
+	min-height: var( --space-6 );
+	max-width: 50%;
+}
+.trailing > span {
+	grid-area: 1 / 1;
+	min-width: 0;
+	max-width: 100%;
+}
+.action > button {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media ( hover: hover ) and ( pointer: fine ) and ( not ( any-pointer: coarse ) ) {
+	.chevron {
+		opacity: 0;
+		transition: opacity var( --motion-duration-feedback ) ease-out;
+	}
+
+	.card:hover .chevron,
+	.card:focus-within .chevron {
+		opacity: 1;
+	}
+
+	.card:focus-within .chevron {
+		transition: none;
+	}
+}
+
+.titleSummary {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	padding-block: var( --notice-title-inset );
+}
+
+.title[data-expanded] {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.titleSummary .toggle {
+	height: var( --notice-row-height );
+}
+
+.processing {
+	display: flex;
+	flex: none;
+	color: var( --muted-foreground );
+	margin-block-start: calc( ( var( --notice-row-height ) - var( --notice-icon-size ) ) / 2 );
+}
+
+.processing svg {
+	width: var( --notice-icon-size );
+	height: var( --notice-icon-size );
+}

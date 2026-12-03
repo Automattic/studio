@@ -8,107 +8,235 @@ import {
 	Menu,
 	dialog,
 	MessageBoxSyncOptions,
+	shell,
+	type WebContents,
 } from 'electron';
+import fs from 'fs';
 import path from 'path';
-import { pathToFileURL } from 'url';
 import * as Sentry from '@sentry/electron/main';
-import { PROTOCOL_PREFIX } from '@studio/common/constants';
-import { runMigrations } from '@studio/common/lib/migration';
+import { moveAiSessionsToStudioDir } from '@studio/agent/node/sessions/root-migration';
+import { PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
+import { getCurrentUserId } from '@studio/common/lib/auth-token';
+import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
+import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
+import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
+import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
+import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
+import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
-import { __, _n, sprintf } from '@wordpress/i18n';
 import {
-	installExtension,
-	REACT_DEVELOPER_TOOLS,
-	REDUX_DEVTOOLS,
-} from 'electron-devtools-installer';
+	readQuitSitesBehavior,
+	writeQuitSitesBehavior,
+} from '@studio/common/lib/user-settings/user-preferences';
+import { updateSiteMetadata } from '@studio/common/sites/metadata';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
 import * as ipcHandlers from 'src/ipc-handlers';
+import { markAppQuitting } from 'src/ipc-utils';
 import {
 	hasActiveSyncOperations,
-	hasUploadingPushOperations,
+	hasCancellableSyncOperations,
+	hasUncancellableSyncOperations,
 } from 'src/lib/active-sync-operations';
+import { applyAppZoomCommand, getAppZoomCommand, resetPreviewZoom } from 'src/lib/app-zoom';
 import {
 	bumpStat,
 	bumpAggregatedUniqueStat,
 	getPlatformMetric,
 	StatsGroup,
 } from 'src/lib/bump-stats';
-import { handleDeeplink } from 'src/lib/deeplink';
-import { getUserLocaleWithFallback } from 'src/lib/locale-node';
-import { getSentryReleaseInfo } from 'src/lib/sentry-release';
+import { markStudioStarted, openDeeplink } from 'src/lib/deeplink';
+import {
+	getSavedLocale,
+	getSupportedLocale,
+	loadLocaleData,
+	setMacAppLanguage,
+} from 'src/lib/locale-node';
+import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
+import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
+import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
+import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
+import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
+import { getSites, stopAllServers } from 'src/lib/sites';
+import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
+import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 import { setupLogging } from 'src/logging';
-import { createMainWindow, getMainWindow } from 'src/main-window';
-import { migrations } from 'src/migrations';
+import {
+	createMainWindow,
+	getCurrentRendererUrl,
+	getExistingMainWindow,
+	getMainWindow,
+} from 'src/main-window';
 import {
 	startCliEventsSubscriber,
 	stopCliEventsSubscriber,
 } from 'src/modules/cli/lib/cli-events-subscriber';
-import { isStudioCliInstalled } from 'src/modules/cli/lib/ipc-handlers';
-import { updateWindowsCliVersionedPathIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
-import { getRunningSiteCount, SiteServer, stopAllServers } from 'src/site-server';
-import {
-	loadUserData,
-	lockAppdata,
-	saveUserData,
-	unlockAppdata,
-	updateAppdata,
-} from 'src/storage/user-data';
+import { stopCliCommands } from 'src/modules/cli/lib/execute-command';
+import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installation-manager';
+import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
+import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
+import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
+import type { QuitSitesBehavior } from '@studio/common/lib/user-settings/preferences';
 // eslint-disable-next-line import-x/order
 import packageJson from '../package.json';
 
-// Helper function to get the actual URL for validation
-function getRendererUrl(): string {
-	if ( ! app.isPackaged && process.env[ 'ELECTRON_RENDERER_URL' ] ) {
-		return process.env[ 'ELECTRON_RENDERER_URL' ];
-	} else {
-		// For production file paths, convert to file:// URL
-		return pathToFileURL( path.join( __dirname, '../renderer/index.html' ) ).href;
+const STOP_ALL_SERVERS_ON_QUIT_TIMEOUT_MS = process.env.E2E ? 20_000 : 6_000;
+
+function isOtherSiteThanPreview( contents: WebContents, url: string ) {
+	const currentUrl = parseWebUrl( contents.getURL() );
+	return ! currentUrl || new URL( url ).origin !== new URL( currentUrl ).origin;
+}
+
+// Links to the site shown in the pane open in the pane; others open in the
+// user's browser.
+function openSitePreviewPopupUrl( contents: WebContents, url: string ) {
+	if ( contents.isDestroyed() ) {
+		return;
 	}
+	if ( isOtherSiteThanPreview( contents, url ) ) {
+		void shell.openExternal( url ).catch( () => undefined );
+	} else {
+		void contents.loadURL( url ).catch( () => undefined );
+	}
+}
+
+// Scripts like the block editor's Preview open a blank window and point it at
+// the real URL later, so those get a hidden window that is followed instead.
+function handleSitePreviewPopups( contents: WebContents ) {
+	const openLinkInTab = ( url: string ) => {
+		if ( contents.isDestroyed() ) return false;
+		const host = contents.hostWebContents;
+		if ( host && ! host.isDestroyed() ) {
+			host.send( 'preview-open-link', { guestId: contents.id, url } );
+			return true;
+		}
+		return false;
+	};
+	contents.on( 'context-menu', ( _event, { linkURL } ) => {
+		const url = parseWebUrl( linkURL );
+		if ( ! url ) return;
+		Menu.buildFromTemplate(
+			isOtherSiteThanPreview( contents, url )
+				? [
+						{
+							label: __( 'Open link in browser' ),
+							click: () => void shell.openExternal( url ).catch( () => undefined ),
+						},
+				  ]
+				: [ { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) } ]
+		).popup();
+	} );
+	contents.setWindowOpenHandler( ( details ) => {
+		const url = parseWebUrl( details.url );
+		if ( url ) {
+			if (
+				details.disposition === 'background-tab' &&
+				! details.postBody &&
+				! isOtherSiteThanPreview( contents, url ) &&
+				openLinkInTab( url )
+			)
+				return { action: 'deny' };
+			openSitePreviewPopupUrl( contents, url );
+			return { action: 'deny' };
+		}
+		if ( details.url === '' || details.url === 'about:blank' ) {
+			return { action: 'allow', overrideBrowserWindowOptions: { show: false } };
+		}
+		return { action: 'deny' };
+	} );
+
+	contents.on( 'did-create-window', ( popup ) => {
+		const closePopup = () => {
+			if ( ! popup.isDestroyed() ) {
+				popup.destroy();
+			}
+		};
+		const followPopup = ( targetUrl: string ) => {
+			const url = parseWebUrl( targetUrl );
+			if ( ! url ) {
+				return false;
+			}
+			closePopup();
+			openSitePreviewPopupUrl( contents, url );
+			return true;
+		};
+		popup.webContents.on( 'will-navigate', ( event ) => {
+			if ( followPopup( event.url ) ) {
+				event.preventDefault();
+			}
+		} );
+		popup.webContents.on( 'did-start-navigation', ( event ) => {
+			if ( event.isMainFrame ) {
+				followPopup( event.url );
+			}
+		} );
+		contents.once( 'did-navigate', closePopup );
+		contents.once( 'destroyed', closePopup );
+	} );
 }
 
 if ( ! process.env.IS_DEV_BUILD ) {
 	const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo( app.getVersion() );
 
+	const sentryUserId = readSentryUserId();
 	Sentry.init( {
-		dsn: 'https://97693275b2716fb95048c6d12f4318cf@o248881.ingest.sentry.io/4506612776501248',
-		debug: true,
-		enabled: ! isDevEnvironment,
+		dsn: SENTRY_DSN,
+		// A run from source reports as the release it's built from, so only packaged builds report.
+		// e2e runs launch packaged builds too, and their sessions would count in release health.
+		enabled: app.isPackaged && ! isDevEnvironment && ! process.env.E2E,
 		release: sentryRelease,
 		environment: isDevEnvironment ? 'development' : 'production',
+		initialScope: {
+			tags: { surface: 'desktop' },
+			user: sentryUserId ? { id: sentryUserId } : undefined,
+		},
+		beforeSend: prepareErrorEvent,
 	} );
+	setErrorReporter( Sentry.captureException );
 }
 
 suppressPunycodeWarning();
 
 const isInInstaller = require( 'electron-squirrel-startup' );
 
-// Ensure we're the only instance of the app running
 const gotTheLock = app.requestSingleInstanceLock();
 
 let finishedInitialization = false;
 
-if ( gotTheLock && ! isInInstaller ) {
+const YOUTUBE_EMBED_REFERRER = 'https://wordpress.studio/';
+const YOUTUBE_EMBED_URL_PATTERNS = [
+	'https://*.youtube.com/embed/*',
+	'https://youtube.com/embed/*',
+	'https://*.youtube-nocookie.com/embed/*',
+	'https://youtube-nocookie.com/embed/*',
+];
+
+function getYouTubeEmbedRequestHeaders( requestHeaders: Record< string, string > ) {
+	const headers = { ...requestHeaders };
+	for ( const key of Object.keys( headers ) ) {
+		if ( key.toLowerCase() === 'referer' ) {
+			delete headers[ key ];
+		}
+	}
+	headers.Referer = YOUTUBE_EMBED_REFERRER;
+	return headers;
+}
+
+if ( gotTheLock && ! isInInstaller && ! handOffToRunningUpdateInstall() ) {
 	void appBoot();
 } else if ( ! gotTheLock ) {
 	app.quit();
 }
 
 async function setupSentryUserId() {
-	try {
-		await lockAppdata();
-		const userData = await loadUserData();
-		if ( ! userData.sentryUserId ) {
-			userData.sentryUserId = crypto.randomUUID();
-		}
+	const sentryUserId = await getOrCreateSentryUserId();
+	console.log( 'Setting Sentry user ID:', sentryUserId );
+	Sentry.setUser( { id: sentryUserId } );
 
-		console.log( 'Setting Sentry user ID:', userData.sentryUserId );
-		Sentry.setUser( { id: userData.sentryUserId } );
-
-		await saveUserData( userData );
-	} finally {
-		await unlockAppdata();
-	}
+	const wpcomUserId = await getCurrentUserId();
+	setSentryWpcomUserIdMain( wpcomUserId ?? undefined );
 }
 
 // This is a workaround to ensure that the extension background workers are started
@@ -137,6 +265,9 @@ async function appBoot() {
 
 	setupUpdates();
 
+	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
+	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+
 	if ( process.defaultApp ) {
 		if ( process.argv.length >= 2 ) {
 			app.setAsDefaultProtocolClient( PROTOCOL_PREFIX, process.execPath, [
@@ -148,21 +279,96 @@ async function appBoot() {
 	}
 
 	// Forces all renderers to be sandboxed. IPC is the only way render processes will
-	// be able to perform privileged operations.
-	app.enableSandbox();
+	// be able to perform privileged operations. Not as root on Linux with an explicit
+	// --no-sandbox (containers, CI): Chromium cannot sandbox there, and enableSandbox would
+	// override the switch.
+	const cannotSandbox =
+		process.platform === 'linux' &&
+		process.getuid?.() === 0 &&
+		app.commandLine.hasSwitch( 'no-sandbox' );
+	if ( ! cannotSandbox ) {
+		app.enableSandbox();
+	}
 
-	// Prevent navigation to anywhere other than known locations
+	// Prevent navigation to anywhere other than known locations.
+	// The site-preview `<webview>` is a separate webContents that intentionally
+	// loads local WordPress pages — it's identified by `getType() === 'webview'`
+	// and exempted from the renderer-origin restriction below.
 	app.on( 'web-contents-created', ( _event, contents ) => {
+		const isSitePreviewWebview = contents.getType() === 'webview';
+		if ( isSitePreviewWebview ) {
+			contents.on( 'before-input-event', ( event, input ) => {
+				if ( forwardPreviewShortcut( contents, input ) ) {
+					event.preventDefault();
+					return;
+				}
+				const zoomCommand = getAppZoomCommand( input );
+				if ( ! zoomCommand ) {
+					return;
+				}
+				event.preventDefault();
+				void getMainWindow().then( ( window ) => {
+					if ( ! window.isDestroyed() && ! window.webContents.isDestroyed() ) {
+						applyAppZoomCommand( window.webContents, zoomCommand );
+					}
+				} );
+			} );
+			// Electron re-applies the embedder's zoom to a guest after each of its
+			// navigations, from an observer that runs after this event — so the
+			// reset waits a tick.
+			contents.on( 'did-navigate', () => {
+				setImmediate( () => resetPreviewZoom( contents ) );
+			} );
+		}
+
 		contents.on( 'will-navigate', ( event, navigationUrl ) => {
+			if ( isSitePreviewWebview ) {
+				const url = parseWebUrl( navigationUrl );
+				if ( url && parseWebUrl( contents.getURL() ) && isOtherSiteThanPreview( contents, url ) ) {
+					event.preventDefault();
+					void shell.openExternal( url ).catch( () => undefined );
+				}
+				return;
+			}
 			const { origin } = new URL( navigationUrl );
-			const allowedOrigins = [ new URL( getRendererUrl() ).origin ];
+			const allowedOrigins = [ new URL( getCurrentRendererUrl() ).origin ];
 			if ( ! allowedOrigins.includes( origin ) ) {
 				event.preventDefault();
 			}
 		} );
-		contents.setWindowOpenHandler( () => {
-			return { action: 'deny' };
+		// Electron never renders Chromium's `beforeunload` dialog — it emits this
+		// event instead, and cancels the unload unless we call `preventDefault()`.
+		// Without it, unsaved-changes guards (the block editor's, most visibly)
+		// block navigation in the preview with no way for the user to respond.
+		contents.on( 'will-prevent-unload', ( event ) => {
+			if ( ! isSitePreviewWebview ) {
+				return;
+			}
+
+			const LEAVE_BUTTON_INDEX = 0;
+			const STAY_BUTTON_INDEX = 1;
+			const options: MessageBoxSyncOptions = {
+				type: 'question',
+				message: __( 'Leave page with unsaved changes?' ),
+				detail: __( 'Changes you made may not be saved.' ),
+				buttons: [ __( 'Leave' ), __( 'Stay' ) ],
+				cancelId: STAY_BUTTON_INDEX,
+				defaultId: STAY_BUTTON_INDEX,
+			};
+			const parentWindow = BrowserWindow.getFocusedWindow();
+			const clickedButtonIndex = parentWindow
+				? dialog.showMessageBoxSync( parentWindow, options )
+				: dialog.showMessageBoxSync( options );
+
+			if ( clickedButtonIndex === LEAVE_BUTTON_INDEX ) {
+				event.preventDefault();
+			}
 		} );
+		if ( isSitePreviewWebview ) {
+			handleSitePreviewPopups( contents );
+		} else {
+			contents.setWindowOpenHandler( () => ( { action: 'deny' } ) );
+		}
 	} );
 
 	function validateIpcSender( event: IpcMainInvokeEvent ) {
@@ -172,7 +378,7 @@ async function appBoot() {
 			);
 		}
 
-		if ( new URL( event.senderFrame.url ).origin === new URL( getRendererUrl() ).origin ) {
+		if ( new URL( event.senderFrame.url ).origin === new URL( getCurrentRendererUrl() ).origin ) {
 			return true;
 		}
 
@@ -212,13 +418,28 @@ async function appBoot() {
 
 	function setupCustomProtocolHandler() {
 		if ( process.platform === 'darwin' ) {
+			setupSpotlight();
 			app.on( 'open-url', ( _event, url ) => {
-				void handleDeeplink( url );
+				openDeeplink( url );
 			} );
 		} else {
 			// Handle custom protocol links on Windows and Linux
+			// A link that launches Studio arrives in its own arguments.
+			const launchLink = process.argv.find( ( arg ) => arg.startsWith( PROTOCOL_PREFIX ) );
+			if ( launchLink ) {
+				openDeeplink( launchLink );
+			}
 			app.on( 'second-instance', async ( _event, argv ) => {
+				const customProtocolParameter = argv?.find( ( arg ) => arg.startsWith( PROTOCOL_PREFIX ) );
 				if ( ! finishedInitialization ) {
+					if ( customProtocolParameter ) {
+						openDeeplink( customProtocolParameter );
+					}
+					return;
+				}
+
+				if ( isQuittingConfirmed ) {
+					relaunchAfterQuit( customProtocolParameter ? [ customProtocolParameter ] : [] );
 					return;
 				}
 
@@ -230,20 +451,28 @@ async function appBoot() {
 					mainWindow.focus();
 				}
 
-				const customProtocolParameter = argv?.find( ( arg ) => arg.startsWith( PROTOCOL_PREFIX ) );
 				if ( customProtocolParameter ) {
-					void handleDeeplink( customProtocolParameter );
+					openDeeplink( customProtocolParameter );
 				}
 			} );
 		}
 	}
 
 	app.on( 'ready', async () => {
-		const locale = await getUserLocaleWithFallback();
+		const savedLocale = await getSavedLocale();
+		const locale = savedLocale ?? getSupportedLocale();
+		loadLocaleData( locale );
+		// The locale may have been changed outside the app (e.g. from `studio ui`).
+		if ( savedLocale ) {
+			setMacAppLanguage( savedLocale );
+		}
 		if ( process.env.NODE_ENV === 'development' ) {
-			await installExtension( REACT_DEVELOPER_TOOLS );
-			await installExtension( REDUX_DEVTOOLS );
-			await launchExtensionBackgroundWorkers();
+			try {
+				await installExtension( REACT_DEVELOPER_TOOLS );
+				await launchExtensionBackgroundWorkers();
+			} catch ( error ) {
+				console.warn( 'Failed to set up React Developer Tools', error );
+			}
 		}
 
 		console.log( `App version: ${ app.getVersion() }` );
@@ -254,34 +483,55 @@ async function appBoot() {
 		console.log( `System locale: ${ app.getSystemLocale() }` );
 		console.log( `Used language: ${ locale }` );
 
+		void refreshAgentPlugins( {
+			nodeBinary: getBundledNodeBinaryPath(),
+			cliBinary: getCliPath(),
+		} ).catch( ( error ) => console.error( 'Failed to refresh the agent app plugins', error ) );
+
 		// By default Electron automatically approves all permissions requests (e.g. notifications, webcam)
 		// We'll opt-in to permissions we specifically need instead.
 		session.defaultSession.setPermissionRequestHandler( ( webContents, permission, callback ) => {
-			// Reject all permission requests
 			callback( false );
 		} );
+
+		session.defaultSession.webRequest.onBeforeSendHeaders(
+			{ urls: YOUTUBE_EMBED_URL_PATTERNS },
+			( details, callback ) => {
+				callback( {
+					requestHeaders: getYouTubeEmbedRequestHeaders( details.requestHeaders ),
+				} );
+			}
+		);
 
 		session.defaultSession.webRequest.onHeadersReceived( ( details, callback ) => {
 			// Only set a custom CSP header the main window UI. For other pages (like login) we should
 			// use the CSP provided by the server, which is more likely to be up-to-date and complete.
-			if ( details.url !== getRendererUrl() ) {
+			if ( details.url !== getCurrentRendererUrl() ) {
 				callback( details );
 				return;
 			}
 
 			const basePolicies = [
-				"default-src 'self'", // Allow resources from these domains
+				"default-src 'self'",
 				"script-src-attr 'none'",
-				"img-src 'self' https://*.gravatar.com https://*.wp.com https://blueprintlibrary.wordpress.com data:",
-				"style-src 'self' 'unsafe-inline'", // unsafe-inline used by tailwindcss in development, and also in production after the app rename
-				"script-src 'self' 'wasm-unsafe-eval'", // allow WebAssembly to compile and instantiate
+				// The email view's frame inherits this policy, and the email a site
+				// sends loads images from the site: a localhost port or a custom domain.
+				"img-src 'self' https://*.gravatar.com https://*.wp.com https://blueprintlibrary.wordpress.com https://blueprintslibraryv2.wpcomstaging.com http://localhost:* http://*.local https://*.local data:",
+				"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // unsafe-inline: components inject their styles at runtime
+				// The agentic UI's design system view loads DESIGN.md fonts.
+				"font-src 'self' https://fonts.gstatic.com",
+				process.env.NODE_ENV === 'development'
+					? "script-src 'self' 'unsafe-eval' 'unsafe-inline' data: http://localhost:*"
+					: "script-src 'self'",
+				// Site preview uses `<webview>` to host local WordPress sites
+				// served from arbitrary localhost ports and (optionally) HTTPS
+				// custom domains.
+				'frame-src http: https:',
 			];
 			const prodPolicies = [
 				"connect-src 'self' https://public-api.wordpress.com https://api.wordpress.org",
 			];
 			const devPolicies = [
-				// Webpack uses eval in development, react-devtools uses localhost
-				"script-src 'self' 'unsafe-eval' 'unsafe-inline' data: http://localhost:*",
 				// react-devtools uses localhost
 				"connect-src 'self' https://public-api.wordpress.com https://api.wordpress.org ws://localhost:*",
 			];
@@ -301,21 +551,56 @@ async function appBoot() {
 
 		setupIpc();
 
-		await runMigrations( migrations ).catch( Sentry.captureException );
+		try {
+			await runStartupTasks( [ moveAiSessionsToStudioDir ] );
+		} catch ( error ) {
+			Sentry.captureException( error );
+		}
 
-		await setupSentryUserId();
+		// Brings the config file up to date before anything reads it. A file from a newer Studio CLI,
+		// or one that can't be imported, would show the user no sites, so Studio stops instead.
+		try {
+			await readConfig();
+		} catch ( error ) {
+			Sentry.captureException( error );
+			const tooNew = error instanceof ConfigTooNewError;
+			const heading = tooNew
+				? __( 'Update WordPress Studio' )
+				: __( 'Could not read your settings' );
+			await dialog.showMessageBox( {
+				type: 'error',
+				title: heading,
+				message: heading,
+				detail: tooNew
+					? __(
+							'Your settings were saved by a newer version of the Studio CLI. Update WordPress Studio to keep using them.'
+					  )
+					: `${ sprintf(
+							// translators: %s is the path of the configuration file.
+							__(
+								'WordPress Studio could not read its settings in %s. Restart WordPress Studio to try again. If this keeps happening, contact support with the details below.'
+							),
+							getConfigPath()
+					  ) }\n\n${ error instanceof Error ? error.message : String( error ) }`,
+				buttons: [ __( 'Quit' ) ],
+			} );
+			app.exit( 1 );
+			return;
+		}
 
-		// Fetch data from CLI and subscribe to CLI events before starting the user data
-		// watcher. The watcher can trigger getMainWindow() which creates the window early,
-		// so sites must be loaded first.
-		await SiteServer.fetchAll();
 		await startCliEventsSubscriber();
+		void refreshSpotlightIndex();
 
 		await createMainWindow();
 
-		const userData = await loadUserData();
-		// Bump stats for the first time the app runs - this is when no lastBumpStats are available
-		if ( ! userData.lastBumpStats ) {
+		void setupSentryUserId().catch( Sentry.captureException );
+
+		void maybePromptNightlySwitch().catch( Sentry.captureException );
+		startNightlyPromptPoller();
+
+		// The app's first run is when no stat was ever bumped.
+		const isFirstLaunch = ! Object.keys( ( await readConfig() ).stats.lastBump ).length;
+		if ( isFirstLaunch ) {
 			bumpStat( StatsGroup.STUDIO_APP_LAUNCH, getPlatformMetric() );
 		}
 
@@ -334,9 +619,21 @@ async function appBoot() {
 			'monthly'
 		).catch( ( err ) => Sentry.captureException( err ) );
 
-		await updateWindowsCliVersionedPathIfNeeded();
+		// Tracks: structured launch event, runs in parallel with the MC Stats bumps above.
+		// `is_first_launch` intentionally reuses the bump stats — they're a durable pre-existing marker,
+		// so existing users read false and fresh installs read true. If the MC Stats launch bumps are
+		// ever removed, migrate this to another durable per-install marker (e.g. `sentryUserId`) or a
+		// dedicated flag, or it will silently report true on every launch. See the analytics design doc.
+		void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, {
+			is_first_launch: isFirstLaunch,
+		} ).catch( ( err ) => Sentry.captureException( err ) );
+
+		await autoInstallWindowsCliIfNeeded();
+		await autoInstallMacOSCliIfNeeded();
+		await autoInstallLinuxCliIfNeeded();
 
 		finishedInitialization = true;
+		markStudioStarted();
 	} );
 
 	// Quit when all windows are closed, except on macOS. There, it's common
@@ -356,9 +653,52 @@ async function appBoot() {
 	 */
 	let shouldStopSitesOnQuit = true;
 	let isQuittingConfirmed = false;
+	let restartSitesOnLaunch = true;
+
+	// Opening Studio while it quits would show a window the quit then closes, so the new launch waits
+	// for this instance to exit. On Windows, Squirrel's launcher next to the version folders starts the
+	// newest one, which is the update when one was installed meanwhile.
+	function relaunchAfterQuit( links: string[] ) {
+		console.log( 'Studio was opened while quitting, it opens again once it has quit' );
+		const squirrelLauncher = path.resolve(
+			process.execPath,
+			'..',
+			'..',
+			path.basename( process.execPath )
+		);
+		const isSquirrelInstall =
+			process.platform === 'win32' &&
+			fs.existsSync( path.resolve( squirrelLauncher, '..', 'Update.exe' ) );
+		// A run from source passes Electron the app's path first.
+		const appPath = process.argv.slice( 1, process.defaultApp ? 2 : 1 );
+		app.relaunch( {
+			execPath: isSquirrelInstall ? squirrelLauncher : process.execPath,
+			args: [ ...appPath, ...links ],
+		} );
+	}
+
+	const applyQuitSitesBehavior = ( behavior: QuitSitesBehavior ) => {
+		shouldStopSitesOnQuit = behavior !== 'leave-running';
+		restartSitesOnLaunch = behavior !== 'stop';
+	};
 
 	app.on( 'before-quit', ( event ) => {
 		if ( isQuittingConfirmed ) {
+			return;
+		}
+
+		// Windows ends a sync with Studio's process, so quitting would cut off one that has to finish,
+		// like a pull halfway through rewriting the local site.
+		if ( process.platform === 'win32' && hasUncancellableSyncOperations() ) {
+			event.preventDefault();
+			dialog.showMessageBoxSync( {
+				message: __( 'Sync is finishing' ),
+				detail: __(
+					'WordPress Studio can quit once the sync is done. Quitting now would interrupt it and could leave your site incomplete.'
+				),
+				type: 'info',
+				buttons: [ __( 'OK' ) ],
+			} );
 			return;
 		}
 
@@ -367,7 +707,7 @@ async function appBoot() {
 			const CANCEL_BUTTON_INDEX = 1;
 
 			const messageInformation: Pick< MessageBoxSyncOptions, 'message' | 'detail' | 'type' > =
-				hasUploadingPushOperations()
+				hasCancellableSyncOperations()
 					? {
 							message: __( 'Sync is in progress' ),
 							detail: __(
@@ -377,9 +717,7 @@ async function appBoot() {
 					  }
 					: {
 							message: __( 'Sync will continue' ),
-							detail: __(
-								'The sync process will continue running remotely after you quit Studio. We will send you an email once it is complete.'
-							),
+							detail: __( 'The sync will keep running after you quit WordPress Studio.' ),
 							type: 'info',
 					  };
 
@@ -398,43 +736,39 @@ async function appBoot() {
 			}
 		}
 
-		const runningSiteCount = getRunningSiteCount();
-		if ( getAutoUpdaterState() !== 'waiting-for-restart' && runningSiteCount > 0 ) {
-			event.preventDefault();
+		if ( getAutoUpdaterState() === 'waiting-for-restart' ) {
+			return;
+		}
 
-			void ( async () => {
-				const userData = await loadUserData();
-				const isCliInstalled = await isStudioCliInstalled();
+		event.preventDefault();
 
-				if ( userData.stopSitesOnQuit !== undefined ) {
-					shouldStopSitesOnQuit = userData.stopSitesOnQuit;
-					isQuittingConfirmed = true;
-					app.quit();
-					return;
-				}
+		void ( async () => {
+			const runningSiteCount = ( await getSites().catch( () => [] ) ).filter(
+				( site ) => site.running
+			).length;
+			const quitSitesBehavior = runningSiteCount > 0 ? await readQuitSitesBehavior() : undefined;
 
-				if ( ! isCliInstalled || process.env.E2E ) {
-					isQuittingConfirmed = true;
-					app.quit();
-					return;
-				}
-
+			if ( quitSitesBehavior !== undefined ) {
+				applyQuitSitesBehavior( quitSitesBehavior );
+			} else if ( runningSiteCount > 0 && ! process.env.E2E ) {
 				const STOP_SITES_BUTTON_INDEX = 0;
+				const KEEP_RUNNING_BUTTON_INDEX = 1;
 				const CANCEL_BUTTON_INDEX = 2;
 
 				const { response, checkboxChecked } = await dialog.showMessageBox( {
 					type: 'question',
-					message: _n( 'You have a running site', 'You have running sites', runningSiteCount ),
-					detail: sprintf(
-						_n(
-							'%d site is currently running. Do you want to stop it before quitting?',
-							'%d sites are currently running. Do you want to stop them before quitting?',
-							runningSiteCount
-						),
+					message: _n( 'Keep the site running?', 'Keep the sites running?', runningSiteCount ),
+					detail: _n(
+						'Your site can stay available in the background after WordPress Studio quits.',
+						'Your sites can stay available in the background after WordPress Studio quits.',
 						runningSiteCount
 					),
-					buttons: [ __( 'Stop sites' ), __( 'Leave running' ), __( 'Cancel' ) ],
-					checkboxLabel: __( "Don't ask again" ),
+					buttons: [
+						_n( 'Stop site', 'Stop sites', runningSiteCount ),
+						_n( 'Keep site running', 'Keep sites running', runningSiteCount ),
+						__( 'Cancel' ),
+					],
+					checkboxLabel: __( 'Remember my choice' ),
 					cancelId: CANCEL_BUTTON_INDEX,
 					defaultId: STOP_SITES_BUTTON_INDEX,
 				} );
@@ -443,35 +777,63 @@ async function appBoot() {
 					return;
 				}
 
-				const stopSites = response === STOP_SITES_BUTTON_INDEX;
+				const behavior: QuitSitesBehavior =
+					response === KEEP_RUNNING_BUTTON_INDEX ? 'leave-running' : 'stop';
 
 				if ( checkboxChecked ) {
-					await updateAppdata( { stopSitesOnQuit: stopSites } );
+					await writeQuitSitesBehavior( behavior );
 				}
 
-				shouldStopSitesOnQuit = stopSites;
-				isQuittingConfirmed = true;
-				app.quit();
-			} )();
+				applyQuitSitesBehavior( behavior );
+			}
 
-			return;
-		}
+			isQuittingConfirmed = true;
+			app.quit();
+		} )();
 	} );
 
+	let quitCleanup: 'pending' | 'running' | 'done' = 'pending';
 	app.on( 'will-quit', ( event ) => {
+		// Once the cleanup is done, the quit goes through. Sentry's own `will-quit` handler then ends
+		// the session; otherwise every session counts as abnormal on the next launch.
+		if ( quitCleanup === 'done' ) {
+			return;
+		}
+		event.preventDefault();
+		// `will-quit` fires again if anything calls `app.quit()` while the cleanup runs, for example
+		// `window-all-closed` on Windows and Linux. A repeat only waits: running the cleanup again
+		// would kill the `site stop --all` this one started.
+		if ( quitCleanup === 'running' ) {
+			return;
+		}
+		quitCleanup = 'running';
+		isQuittingConfirmed = true;
+
+		markAppQuitting();
 		globalShortcut.unregisterAll();
 		stopCliEventsSubscriber();
+		stopCliCommands();
 
-		if ( shouldStopSitesOnQuit ) {
-			event.preventDefault();
-			stopAllServers( true, 6_000 )
-				.then( () => {
-					app.exit();
-				} )
-				.catch( () => {
-					app.exit();
-				} );
-		}
+		void ( async () => {
+			try {
+				// The sites running now start again on the next launch, unless the user chose to stop them.
+				const sites = await getSites().catch( () => [] );
+				await updateSiteMetadata(
+					Object.fromEntries(
+						sites.map( ( site ) => [
+							site.id,
+							{ autoStart: restartSitesOnLaunch && site.running },
+						] )
+					)
+				).catch( ( error ) => console.error( 'Failed to save auto-start on quit:', error ) );
+				if ( shouldStopSitesOnQuit ) {
+					await stopAllServers( STOP_ALL_SERVERS_ON_QUIT_TIMEOUT_MS );
+				}
+			} finally {
+				quitCleanup = 'done';
+				app.quit();
+			}
+		} )();
 	} );
 
 	app.on( 'activate', () => {
@@ -479,7 +841,12 @@ async function appBoot() {
 			return;
 		}
 
-		if ( BrowserWindow.getAllWindows().length === 0 ) {
+		if ( isQuittingConfirmed ) {
+			relaunchAfterQuit( [] );
+			return;
+		}
+
+		if ( ! getExistingMainWindow() ) {
 			// On OS X it's common to re-create a window in the app when the
 			// dock icon is clicked and there are no other windows open.
 			void createMainWindow();

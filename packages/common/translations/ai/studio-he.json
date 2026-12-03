@@ -1,0 +1,1266 @@
+{
+	"%1$s +%2$d": [
+		"%1$s +%2$d"
+	],
+	"%s (optional):": [
+		"%s (אופציונלי):"
+	],
+	"%s connection": [
+		"חיבור %s"
+	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s לא קיבל את מפתח ה-SSH שלך. Studio מתחבר ללא בקשות קלט: הפקודה `ssh %s` צריכה לעבוד במסוף בלי לבקש סיסמה, כאשר מפתח המוגן בביטוי סיסמה טעון ב-ssh-agent."
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"העדכון של %s אורך זמן רב מהצפוי, אך ייתכן שהעדכון עדיין פועל. יש לבדוק את האתר הפעיל לפני דחיפה חוזרת."
+	],
+	"%s sites can’t be pulled.": [
+		"לא ניתן למשוך אתרים של %s."
+	],
+	"%s · Live site": [
+		"%s · אתר פעיל"
+	],
+	"%s · Local changes": [
+		"%s · שינויים מקומיים"
+	],
+	"(No subject)": [
+		"(ללא נושא)"
+	],
+	"A WordPress site on your own server.": [
+		"אתר WordPress בשרת שלך."
+	],
+	"A code editor with a built-in AI agent.": [
+		"עורך קוד עם סוכן בינה מלאכותית מובנה."
+	],
+	"A host from your SSH config.": [
+		"מארח מתוך הגדרות ה-SSH שלך."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"מפתח פרטי. יש להשאיר ריק כדי להשתמש בסוכן ה-SSH או בהגדרות ה-SSH שלך."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"מיומנות היא תיקייה עם קובץ SKILL.md בנתיב ‎.agents/skills בתוך תיקיית האתר. סוכנים טוענים אותה כשבקשה תואמת לתיאור שלה."
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"מיומנות היא תיקייה עם קובץ SKILL.md בנתיב ‎~/.studio/skills. סוכנים טוענים אותה כשבקשה תואמת לתיאור שלה."
+	],
+	"A skill named “%s” already exists.": [
+		"כבר קיימת מיומנות בשם \"%s\"."
+	],
+	"A static copy of your pages.": [
+		"עותק סטטי של העמודים שלך."
+	],
+	"AI apps": [
+		"אפליקציות בינה מלאכותית"
+	],
+	"API key": [
+		"מפתח API"
+	],
+	"API key is required": [
+		"נדרש מפתח API"
+	],
+	"Activate all plugins": [
+		"הפעלת כל התוספים"
+	],
+	"Add SSH host": [
+		"הוספת מארח SSH"
+	],
+	"Add SSH host…": [
+		"הוספת מארח SSH…"
+	],
+	"Add a description so agents know when to use it.": [
+		"יש להוסיף תיאור כדי שסוכנים יידעו מתי להשתמש במיומנות."
+	],
+	"Add skill": [
+		"הוספת מיומנות"
+	],
+	"Admin bar hidden by default.": [
+		"סרגל הניהול מוסתר כברירת מחדל."
+	],
+	"Admin bar shown by default.": [
+		"סרגל הניהול מוצג כברירת מחדל."
+	],
+	"Agents": [
+		"סוכנים"
+	],
+	"Agents read this only when the instructions point to it.": [
+		"סוכנים קוראים קובץ זה רק כאשר ההוראות מפנות אליו."
+	],
+	"All models": [
+		"כל המודלים"
+	],
+	"All sites": [
+		"כל האתרים"
+	],
+	"Annotation tools": [
+		"כלי ביאור"
+	],
+	"Another operation is in progress.": [
+		"פעולה אחרת מתבצעת כעת."
+	],
+	"Anthropic API key": [
+		"מפתח API של Anthropic"
+	],
+	"Anyone with the link": [
+		"כל מי שיש לו את הקישור"
+	],
+	"Attachment": [
+		"קובץ מצורף"
+	],
+	"Back to email list": [
+		"חזרה לרשימת האימיילים"
+	],
+	"Back to skills": [
+		"חזרה למיומנויות"
+	],
+	"Balanced": [
+		"מאוזן"
+	],
+	"Beta": [
+		"בטא"
+	],
+	"Billing period": [
+		"תקופת חיוב"
+	],
+	"Blueprint loaded": [
+		"המודל נטען"
+	],
+	"Branch from a completed turn": [
+		"פיצול מתור שהושלם"
+	],
+	"Branch in new chat": [
+		"פיצול בצ'אט חדש"
+	],
+	"Branched conversation · using the same site": [
+		"שיחה מפוצלת · שימוש באותו אתר"
+	],
+	"Branched from": [
+		"פוצל מתוך"
+	],
+	"Branched from chat %s": [
+		"פוצל מצ'אט %s"
+	],
+	"Browse Blueprints": [
+		"עיון במודלים"
+	],
+	"Browser could not load.": [
+		"לא ניתן היה לטעון את הדפדפן."
+	],
+	"Cc": [
+		"עותק"
+	],
+	"Change defaults…": [
+		"שינוי ברירות מחדל…"
+	],
+	"Changes on %s will be replaced with your local files and database.": [
+		"השינויים ב-%s יוחלפו בקבצים ובמסד הנתונים המקומיים שלך."
+	],
+	"Changes published": [
+		"השינויים פורסמו"
+	],
+	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
+		"השינויים נדחפו, אך לא ניתן היה להשיק את האתר. יש לפרסם שוב כדי לנסות להשיק מחדש."
+	],
+	"Changes to %s": [
+		"שינויים ב-%s"
+	],
+	"ChatGPT plan": [
+		"תוכנית ChatGPT"
+	],
+	"Check your internet connection and try again.": [
+		"יש לבדוק את החיבור לאינטרנט ולנסות שוב."
+	],
+	"Checking the host": [
+		"בודק את המארח"
+	],
+	"Choose a Blueprint or backup": [
+		"בחירת מודל או גיבוי"
+	],
+	"Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.": [
+		"יש לבחור תיקיית אתר WordPress, קובץ JSON של מודל או חבילת ZIP."
+	],
+	"Choose a host": [
+		"בחירת מארח"
+	],
+	"Choose a provider": [
+		"בחירת ספק"
+	],
+	"Choose a site source": [
+		"בחירת מקור לאתר"
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"יש לבחור אתר באמצעות `--remote-site %s:<site>`."
+	],
+	"Choose a topic": [
+		"בחירת נושא"
+	],
+	"Choose color": [
+		"בחירת צבע"
+	],
+	"Choose specific files": [
+		"בחירת קבצים מסוימים"
+	],
+	"Choose your plan.": [
+		"יש לבחור תוכנית."
+	],
+	"Claude subscription": [
+		"מינוי Claude"
+	],
+	"Claude subscription token": [
+		"אסימון מינוי של Claude"
+	],
+	"Clear reply": [
+		"ניקוי תגובה"
+	],
+	"Close %s": [
+		"סגירת %s"
+	],
+	"Close other tab": [
+		"סגירת הלשונית האחרת",
+		"סגירת לשוניות אחרות"
+	],
+	"Color picker": [
+		"בורר צבעים"
+	],
+	"Command:": [
+		"פקודה:"
+	],
+	"Connect AI providers": [
+		"חיבור ספקי בינה מלאכותית"
+	],
+	"Connect Spacefast to publish sites.": [
+		"יש לחבר את Spacefast כדי לפרסם אתרים."
+	],
+	"Connect a provider": [
+		"חיבור ספק"
+	],
+	"Connect a provider to see your existing sites.": [
+		"יש לחבר ספק כדי לראות את האתרים הקיימים שלך."
+	],
+	"Connect a site": [
+		"חיבור אתר"
+	],
+	"Connected %s.": [
+		"%s חובר."
+	],
+	"Connecting": [
+		"מתחבר"
+	],
+	"Connecting to WordPress.com": [
+		"מתחבר ל-WordPress.com"
+	],
+	"Connecting to the %s site…": [
+		"מתחבר לאתר של %s…"
+	],
+	"Continue on %s": [
+		"המשך ב-%s"
+	],
+	"Continue with GitHub": [
+		"המשך עם GitHub"
+	],
+	"Copy links": [
+		"העתקת קישורים"
+	],
+	"Could not clear browsing data": [
+		"לא ניתן היה לנקות את נתוני הגלישה"
+	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"לא ניתן היה להתחבר אל %1$s דרך SSH: %2$s"
+	],
+	"Could not connect to WordPress.com": [
+		"לא ניתן היה להתחבר ל-WordPress.com"
+	],
+	"Could not connect to the %s site": [
+		"לא ניתן היה להתחבר לאתר של %s"
+	],
+	"Could not open %s": [
+		"לא ניתן היה לפתוח את %s"
+	],
+	"Could not open the new preview. Please try again.": [
+		"לא ניתן היה לפתוח את התצוגה המקדימה החדשה. יש לנסות שוב."
+	],
+	"Could not publish. Please try again.": [
+		"לא ניתן היה לפרסם. יש לנסות שוב."
+	],
+	"Could not read the WordPress site in %s.": [
+		"לא ניתן היה לקרוא את אתר WordPress ב-%s."
+	],
+	"Could not read your settings": [
+		"לא ניתן היה לקרוא את ההגדרות שלך"
+	],
+	"Could not reset interface. Please try again.": [
+		"לא ניתן היה לאפס את הממשק. יש לנסות שוב."
+	],
+	"Could not reset tips. Please try again.": [
+		"לא ניתן היה לאפס את הטיפים. יש לנסות שוב."
+	],
+	"Could not search chats.": [
+		"לא ניתן היה לחפש בצ'אטים."
+	],
+	"Could not update settings. Please try again.": [
+		"לא ניתן היה לעדכן את ההגדרות. יש לנסות שוב."
+	],
+	"Couldn't load providers.": [
+		"לא ניתן היה לטעון את הספקים."
+	],
+	"Couldn’t load apps.": [
+		"לא ניתן היה לטעון את האפליקציות."
+	],
+	"Couldn’t load publishing accounts": [
+		"לא ניתן היה לטעון את חשבונות הפרסום"
+	],
+	"Create %s": [
+		"יצירת %s"
+	],
+	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
+		"יש ליצור מפתח ב-[Google AI Studio](https://aistudio.google.com/apikey) ולהדביק אותו למטה."
+	],
+	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
+		"יש ליצור מפתח ב-[Claude Console](https://platform.claude.com/settings/keys) ולהדביק אותו למטה."
+	],
+	"Create a new WordPress": [
+		"יצירת אתר WordPress חדש"
+	],
+	"Create in chat instead": [
+		"ליצור בצ'אט במקום זאת"
+	],
+	"Create skill": [
+		"יצירת מיומנות"
+	],
+	"Create user": [
+		"יצירת משתמש"
+	],
+	"Database only": [
+		"מסד נתונים בלבד"
+	],
+	"Default": [
+		"ברירת מחדל"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"אוטומטי"
+	],
+	"Delete %s": [
+		"מחיקת %s"
+	],
+	"Delete a site to create a new one.": [
+		"יש למחוק אתר כדי ליצור אתר חדש."
+	],
+	"Delete annotation: %s": [
+		"מחיקת ביאור: %s"
+	],
+	"Delete plugin": [
+		"מחיקת תוסף"
+	],
+	"Delete skill": [
+		"מחיקת מיומנות"
+	],
+	"Delete theme": [
+		"מחיקת ערכת עיצוב"
+	],
+	"Delete user": [
+		"מחיקת משתמש"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"למחוק את \"%1$s\" מתוך %2$s?"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"למחוק את \"%s\" מכל האתרים, וגם מ-‎~/.agents/skills, ששם הסוכנים האחרים שלך משתמשים בו?"
+	],
+	"Delete “%s” from all sites?": [
+		"למחוק את \"%s\" מכל האתרים?"
+	],
+	"Describe the change": [
+		"תיאור השינוי"
+	],
+	"Design system could not load.": [
+		"לא ניתן היה לטעון את מערכת העיצוב."
+	],
+	"Design systems are available for block themes.": [
+		"מערכות עיצוב זמינות עבור ערכות עיצוב מבוססות בלוקים."
+	],
+	"Destination": [
+		"יעד"
+	],
+	"Disconnect a provider": [
+		"ניתוק ספק"
+	],
+	"Disconnect site…": [
+		"ניתוק האתר…"
+	],
+	"Disconnected %s.": [
+		"%s נותק."
+	],
+	"Do more with WordPress": [
+		"לעשות יותר עם WordPress"
+	],
+	"Download WordPress Studio": [
+		"הורדת WordPress Studio"
+	],
+	"Downloading site…": [
+		"מוריד את האתר…"
+	],
+	"Drop to add site": [
+		"יש לשחרר כדי להוסיף אתר"
+	],
+	"Edit annotation: %s": [
+		"עריכת ביאור: %s"
+	],
+	"Email log could not load.": [
+		"לא ניתן היה לטעון את יומן האימייל."
+	],
+	"Enable anonymous usage statistics": [
+		"הפעלת סטטיסטיקות שימוש אנונימיות"
+	],
+	"Enter a host from your SSH config, or user@server.": [
+		"יש להזין מארח מתוך הגדרות ה-SSH שלך, או user@server."
+	],
+	"Enter a port number.": [
+		"יש להזין מספר יציאה."
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"יש להזין את הפקודה שמריצה את PHP, כגון php או ‎/opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"יש להזין את התיקייה שבה נמצא WordPress, כגון ‎/var/www/html."
+	],
+	"Enter the folder’s full path.": [
+		"יש להזין את הנתיב המלא של התיקייה."
+	],
+	"Enter the path to a private key file.": [
+		"יש להזין את הנתיב לקובץ מפתח פרטי."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"יש להזין את המשתמש והשרת, כגון deploy@example.com."
+	],
+	"Esc": [
+		"Esc"
+	],
+	"Everyone": [
+		"כולם"
+	],
+	"Everything": [
+		"הכול"
+	],
+	"Everything you need to build WordPress sites with Studio Code.": [
+		"כל מה שצריך כדי לבנות אתרי WordPress עם Studio Code."
+	],
+	"Existing WordPress site": [
+		"אתר WordPress קיים"
+	],
+	"Export site as static HTML files": [
+		"ייצוא האתר כקובצי HTML סטטיים"
+	],
+	"External AI apps": [
+		"אפליקציות בינה מלאכותית חיצוניות"
+	],
+	"Failed to download the site": [
+		"הורדת האתר נכשלה"
+	],
+	"Failed to find existing preview site in config": [
+		"לא נמצא אתר תצוגה מקדימה קיים בהגדרות"
+	],
+	"Failed to load your Spacefast teams": [
+		"טעינת הצוותים שלך ב-Spacefast נכשלה"
+	],
+	"Failed to publish to Spacefast": [
+		"הפרסום ב-Spacefast נכשל"
+	],
+	"Failed to save connected site": [
+		"שמירת האתר המחובר נכשלה"
+	],
+	"Feedback sent": [
+		"המשוב נשלח"
+	],
+	"Files": [
+		"קבצים"
+	],
+	"Files could not be loaded.": [
+		"לא ניתן היה לטעון את הקבצים."
+	],
+	"File…": [
+		"קובץ…"
+	],
+	"Finish queued messages before branching.": [
+		"יש להשלים את ההודעות שבתור לפני הפיצול."
+	],
+	"First use": [
+		"שימוש ראשון"
+	],
+	"For publishing sites.": [
+		"לפרסום אתרים."
+	],
+	"For working on sites.": [
+		"לעבודה על אתרים."
+	],
+	"Gemini API key": [
+		"מפתח API של Gemini"
+	],
+	"Generate images": [
+		"יצירת תמונות"
+	],
+	"Generating static site…": [
+		"יוצר אתר סטטי…"
+	],
+	"Give the skill a name with letters or numbers.": [
+		"יש לתת למיומנות שם עם אותיות או ספרות."
+	],
+	"Hide admin bar": [
+		"הסתרת סרגל הניהול"
+	],
+	"Hide admin bar by default": [
+		"הסתרת סרגל הניהול כברירת מחדל"
+	],
+	"Hide chat": [
+		"הסתרת הצ'אט"
+	],
+	"Hide chat when starting sites": [
+		"הסתרת הצ'אט בעת הפעלת אתרים"
+	],
+	"Hide device toolbar": [
+		"הסתרת סרגל הכלים של המכשיר"
+	],
+	"Hide recent chats": [
+		"הסתרת הצ'אטים האחרונים"
+	],
+	"Hints": [
+		"רמזים"
+	],
+	"Host": [
+		"מארח"
+	],
+	"Hostname of the preview site": [
+		"שם המארח של אתר התצוגה המקדימה"
+	],
+	"How much should the model think?": [
+		"כמה המודל צריך לחשוב?"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"כיצד להריץ PHP בשרת, כאשר הפקודה אינה php."
+	],
+	"Hue": [
+		"גוון"
+	],
+	"Image annotation": [
+		"ביאור תמונה"
+	],
+	"Import cancelled": [
+		"הייבוא בוטל"
+	],
+	"Import media": [
+		"ייבוא מדיה"
+	],
+	"Inspect design": [
+		"בדיקת העיצוב"
+	],
+	"Install plugin": [
+		"התקנת תוסף"
+	],
+	"Interface reset.": [
+		"הממשק אופס."
+	],
+	"Interface theme": [
+		"ערכת העיצוב של הממשק"
+	],
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"עיצוב פוסט לוקבוק עונתי עם דפוס הגלריה."
+	],
+	"Learn about %s": [
+		"מידע נוסף על %s"
+	],
+	"Leave empty for 22.": [
+		"יש להשאיר ריק עבור 22."
+	],
+	"Liberate": [
+		"שחרור"
+	],
+	"Linked from ~/.agents/skills": [
+		"מקושר מ-‎~/.agents/skills"
+	],
+	"List": [
+		"רשימה"
+	],
+	"Load skill": [
+		"טעינת מיומנות"
+	],
+	"Loading WordPress Studio…": [
+		"טוען את WordPress Studio…"
+	],
+	"Loading apps…": [
+		"טוען אפליקציות…"
+	],
+	"Loading file…": [
+		"טוען קובץ…"
+	],
+	"Local changes": [
+		"שינויים מקומיים"
+	],
+	"Lookbook post": [
+		"פוסט לוקבוק"
+	],
+	"Make a preview site your live site": [
+		"הפיכת אתר תצוגה מקדימה לאתר הפעיל שלך"
+	],
+	"Manage AI credits": [
+		"ניהול קרדיטים לבינה מלאכותית"
+	],
+	"Manage content": [
+		"ניהול תוכן"
+	],
+	"Manage credits": [
+		"ניהול קרדיטים"
+	],
+	"Manage media": [
+		"ניהול מדיה"
+	],
+	"Manage menus": [
+		"ניהול תפריטים"
+	],
+	"Manage on Spacefast": [
+		"ניהול ב-Spacefast"
+	],
+	"Manage on WordPress.com": [
+		"ניהול ב-WordPress.com"
+	],
+	"Manage permalinks": [
+		"ניהול קישורים קבועים"
+	],
+	"Manage plugins": [
+		"ניהול תוספים"
+	],
+	"Manage terms": [
+		"ניהול מונחים"
+	],
+	"Manage themes": [
+		"ניהול ערכות עיצוב"
+	],
+	"Manage usage": [
+		"ניהול השימוש"
+	],
+	"Manage users": [
+		"ניהול משתמשים"
+	],
+	"Manual MCP setup": [
+		"הגדרת MCP ידנית"
+	],
+	"Meta API key": [
+		"מפתח API של Meta"
+	],
+	"More chat actions": [
+		"פעולות צ'אט נוספות"
+	],
+	"More matches found. Refine your search to see them.": [
+		"נמצאו התאמות נוספות. יש למקד את החיפוש כדי להציג אותן."
+	],
+	"New WordPress Studio Site": [
+		"אתר WordPress Studio חדש"
+	],
+	"New skill": [
+		"מיומנות חדשה"
+	],
+	"No completed turns to branch from yet.": [
+		"עדיין אין תורות שהושלמו שאפשר לפצל מהם."
+	],
+	"No files are available to choose.": [
+		"אין קבצים זמינים לבחירה."
+	],
+	"No models found.": [
+		"לא נמצאו מודלים."
+	],
+	"No provider is connected.": [
+		"אין ספק מחובר."
+	],
+	"No providers": [
+		"אין ספקים"
+	],
+	"No skills for all sites yet": [
+		"עדיין אין מיומנויות לכל האתרים"
+	],
+	"No skills found": [
+		"לא נמצאו מיומנויות"
+	],
+	"No skills found on this computer": [
+		"לא נמצאו מיומנויות במחשב זה"
+	],
+	"No skills on this site yet": [
+		"עדיין אין מיומנויות באתר זה"
+	],
+	"Only you": [
+		"רק לך"
+	],
+	"Open Folder…": [
+		"פתיחת תיקייה…"
+	],
+	"Open a site or Blueprint": [
+		"פתיחת אתר או מודל"
+	],
+	"Open email log": [
+		"פתיחת יומן האימייל"
+	],
+	"Open link in browser": [
+		"פתיחת קישור בדפדפן"
+	],
+	"Open link in new tab": [
+		"פתיחת קישור בלשונית חדשה"
+	],
+	"Open on GitHub": [
+		"פתיחה ב-GitHub"
+	],
+	"Open preview: %s": [
+		"פתיחת תצוגה מקדימה: %s"
+	],
+	"Open the WordPress Studio app to add an existing WordPress folder.": [
+		"יש לפתוח את האפליקציה WordPress Studio כדי להוסיף תיקיית WordPress קיימת."
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"יש לפתוח את דף הכניסה בדפדפן. יש לוודא שהקודים תואמים, ולאחר מכן לאשר את החיבור."
+	],
+	"OpenAI API key": [
+		"מפתח API של OpenAI"
+	],
+	"OpenRouter API key": [
+		"מפתח API של OpenRouter"
+	],
+	"Original chat": [
+		"הצ'אט המקורי"
+	],
+	"Other files": [
+		"קבצים אחרים"
+	],
+	"PHP command": [
+		"פקודת PHP"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"PHP לא נמצא ב-%s. יש להתקין אותו, או להגדיר את הפקודה שמריצה אותו בעת חיבור האתר."
+	],
+	"Pick at least one model your server offers.": [
+		"יש לבחור לפחות מודל אחד שהשרת שלך מציע."
+	],
+	"Pick at least one model.": [
+		"יש לבחור מודל אחד לפחות."
+	],
+	"Pick design": [
+		"בחירת עיצוב"
+	],
+	"Plan": [
+		"תוכנית"
+	],
+	"Plan ended": [
+		"התוכנית הסתיימה"
+	],
+	"Posts, pages, and settings": [
+		"פוסטים, עמודים והגדרות"
+	],
+	"Powerful": [
+		"עוצמתי"
+	],
+	"Present design options": [
+		"הצגת אפשרויות עיצוב"
+	],
+	"Preview creation cancelled": [
+		"יצירת התצוגה המקדימה בוטלה"
+	],
+	"Preview expiration": [
+		"תפוגת התצוגה המקדימה"
+	],
+	"Preview has changes": [
+		"יש שינויים בתצוגה המקדימה"
+	],
+	"Preview limit reached": [
+		"הגעת למגבלת התצוגות המקדימות"
+	],
+	"Preview link ready": [
+		"הקישור לתצוגה מקדימה מוכן"
+	],
+	"Preview of %s": [
+		"תצוגה מקדימה של %s"
+	],
+	"Private sites and preview links": [
+		"אתרים פרטיים וקישורים לתצוגה מקדימה"
+	],
+	"Publish options could not be loaded.": [
+		"לא ניתן היה לטעון את אפשרויות הפרסום."
+	],
+	"Publish over SSH": [
+		"פרסום דרך SSH"
+	],
+	"Publish somewhere else": [
+		"פרסום במקום אחר"
+	],
+	"Publish to Spacefast": [
+		"פרסום ב-Spacefast"
+	],
+	"Publishing cancelled": [
+		"הפרסום בוטל"
+	],
+	"Publishing changes…": [
+		"מפרסם שינויים…"
+	],
+	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
+		"פרסום מסד הנתונים מחליף שינויים שבוצעו באתר הפעיל, כולל תגובות או הזמנות חדשות."
+	],
+	"Pull from live site…": [
+		"משיכה מהאתר הפעיל…"
+	],
+	"Pulling the preview replaces the changes made here.": [
+		"משיכת התצוגה המקדימה תחליף את השינויים שבוצעו כאן."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"דחיפה אל אתר WordPress ומשיכה ממנו בכל שרת שאליו מתחברים דרך SSH עם מפתח ושמריץ PHP. Studio משתמש בהגדרות ה-SSH שלך ולעולם אינו שומר סיסמה."
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"דחיפה אל אתר WordPress ומשיכה ממנו בכל שרת שאליו ניתן להגיע דרך SSH."
+	],
+	"Read site option": [
+		"קריאת אפשרות אתר"
+	],
+	"Read site title": [
+		"קריאת כותרת האתר"
+	],
+	"Receipts": [
+		"קבלות"
+	],
+	"Recent chats shown.": [
+		"הצ'אטים האחרונים מוצגים."
+	],
+	"Recent pages": [
+		"עמודים אחרונים"
+	],
+	"Recommended": [
+		"מומלץ"
+	],
+	"Remote backup failed": [
+		"הגיבוי המרוחק נכשל"
+	],
+	"Remote environment: %s": [
+		"סביבה מרוחקת: %s"
+	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"כתובת URL או מזהה של האתר המרוחק, או `<provider>[:<site>]` עבור אתר אצל ספק אחר, כגון `spacefast` לפרסום עותק סטטי אל Spacefast, או `ssh:<user@host:/path>` עבור אתר WordPress בשרת שאליו מתחברים דרך SSH"
+	],
+	"Remove reply": [
+		"הסרת תגובה"
+	],
+	"Renew": [
+		"חידוש"
+	],
+	"Reopen sign-in page": [
+		"פתיחה מחדש של דף הכניסה"
+	],
+	"Replace local site": [
+		"החלפת האתר המקומי"
+	],
+	"Replace selected content": [
+		"החלפת התוכן שנבחר"
+	],
+	"Reply in your own words instead of picking an option.": [
+		"אפשר להשיב במילים שלך במקום לבחור אפשרות."
+	],
+	"Reply to a message": [
+		"השבה להודעה"
+	],
+	"Reply to an earlier message": [
+		"השבה להודעה קודמת"
+	],
+	"Replying to: %s": [
+		"תגובה אל: %s"
+	],
+	"Report an issue on GitHub": [
+		"דיווח על בעיה ב-GitHub"
+	],
+	"Requires internet connection.": [
+		"נדרש חיבור לאינטרנט."
+	],
+	"Resize viewport: %s": [
+		"שינוי גודל אזור התצוגה: %s"
+	],
+	"Restart WordPress Studio to finish updating.": [
+		"יש להפעיל מחדש את WordPress Studio כדי לסיים את העדכון."
+	],
+	"Run WordPress code": [
+		"הרצת קוד WordPress"
+	],
+	"Run WordPress command": [
+		"הרצת פקודת WordPress"
+	],
+	"SSH key": [
+		"מפתח SSH"
+	],
+	"Saturation and brightness": [
+		"רוויה ובהירות"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"נשמרה בתיקייה של %s. היא פועלת באתר זה בלבד."
+	],
+	"Saving the %s connection…": [
+		"שומר את החיבור אל %s…"
+	],
+	"Say when agents should use the skill.": [
+		"יש לציין מתי על סוכנים להשתמש במיומנות."
+	],
+	"Search models": [
+		"חיפוש מודלים"
+	],
+	"Search skills": [
+		"חיפוש מיומנויות"
+	],
+	"Searching chats…": [
+		"מחפש בצ'אטים…"
+	],
+	"Select an email to read it.": [
+		"יש לבחור אימייל כדי לקרוא אותו."
+	],
+	"Select something to publish.": [
+		"יש לבחור משהו לפרסום."
+	],
+	"Select the files and folders to publish.": [
+		"יש לבחור את הקבצים והתיקיות לפרסום."
+	],
+	"Server": [
+		"שרת"
+	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"ההגדרה לא הסתיימה. האתר המקומי והחיבור אל %s נשמרו"
+	],
+	"Show admin bar": [
+		"הצגת סרגל הניהול"
+	],
+	"Show admin bar by default": [
+		"הצגת סרגל הניהול כברירת מחדל"
+	],
+	"Show chat when starting sites": [
+		"הצגת הצ'אט בעת הפעלת אתרים"
+	],
+	"Show device toolbar": [
+		"הצגת סרגל הכלים של המכשיר"
+	],
+	"Show in site": [
+		"הצגה באתר"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"יש להתחבר ל-ChatGPT בדפדפן, ולאחר מכן לחזור אל Studio."
+	],
+	"Sign in with a GitHub account that has Copilot access.": [
+		"יש להתחבר עם חשבון GitHub שיש לו גישה ל-Copilot."
+	],
+	"Site exported": [
+		"ייצוא האתר הושלם"
+	],
+	"Site folder": [
+		"תיקיית האתר"
+	],
+	"Site imported, but the WordPress server failed to start: %s": [
+		"האתר יובא, אבל הפעלת שרת WordPress נכשלה: %s"
+	],
+	"Site start cancelled": [
+		"הפעלת האתר בוטלה"
+	],
+	"Sites could not be loaded. Check your internet connection and try again.": [
+		"לא ניתן היה לטעון את האתרים. יש לבדוק את החיבור לאינטרנט ולנסות שוב."
+	],
+	"Skill": [
+		"מיומנות"
+	],
+	"Skills for all sites": [
+		"מיומנויות לכל האתרים"
+	],
+	"Skills for this site": [
+		"מיומנויות לאתר זה"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"מיומנויות ב-‎~/.agents/skills, התיקייה שבה הסוכנים האחרים שלך משתמשים. יש להפעיל מיומנות כדי להוסיף אותה אל Studio."
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"מיומנויות שנשמרו בתיקייה של %s. הן פועלות באתר זה בלבד."
+	],
+	"Skills that work on every site.": [
+		"מיומנויות שפועלות בכל אתר."
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"מיומנויות שפועלות בכל אתר. סוכנים טוענים מיומנות כשבקשה תואמת לתיאור שלה, או כשמקלידים את הפקודה שלה."
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"מיומנויות שהסוכנים האחרים שלך שומרים ב-‎~/.agents/skills מופיעות כאן."
+	],
+	"Some destinations could not be loaded": [
+		"לא ניתן היה לטעון חלק מהיעדים"
+	],
+	"Something went wrong while updating the live site.": [
+		"משהו השתבש במהלך עדכון האתר הפעיל."
+	],
+	"Source is a temporary preview site.": [
+		"המקור הוא אתר תצוגה מקדימה זמני."
+	],
+	"Split view": [
+		"תצוגה מפוצלת"
+	],
+	"Starting chat…": [
+		"מתחיל צ'אט…"
+	],
+	"Static export failed: %s": [
+		"הייצוא הסטטי נכשל: %s"
+	],
+	"Static site exported to %s": [
+		"האתר הסטטי יוצא אל %s"
+	],
+	"Studio Cloud": [
+		"Studio Cloud"
+	],
+	"Studio already has a skill named “%s”.": [
+		"ב-Studio כבר קיימת מיומנות בשם \"%s\"."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio עדיין אינו יכול לדחוף אל רשת אתרים או למשוך ממנה."
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio בודק את המארח ולאחר מכן שומר אותו בהגדרות ה-SSH שלך, כך שיעבוד גם מהמסוף שלך."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio אינו יודע כיצד להגיע לאתר זה. יש לחבר אותו שוב."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"ל-Studio יש מיומנות משלו בשם \"%s\". יש להשתמש בשם אחר."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio איבד את המעקב אחר העדכון אל %s, אך ייתכן שהעדכון עדיין פועל. יש לבדוק את האתר הפעיל לפני דחיפה חוזרת."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio דורש את לקוח OpenSSH. יש להוסיף אותו תחת הגדרות ← מערכת ← תכונות אופציונליות, ולאחר מכן לנסות שוב."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio דורש את הפקודה ssh. יש להתקין לקוח OpenSSH, ולאחר מכן לנסות שוב."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio דוחף אתר דרך SSH כארכיון."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio מריץ את WP-CLI בשרת באמצעות PHP, אך ב-%2$s אין פקודת %1$s. יש להתקין שם PHP, או להגדיר את הפקודה שמריצה אותו בעת חיבור האתר."
+	],
+	"Supported files: %s.": [
+		"קבצים נתמכים: %s."
+	],
+	"Teach agents a task to do the same way each time.": [
+		"ללמד סוכנים משימה שתתבצע באותה דרך בכל פעם."
+	],
+	"Team": [
+		"צוות"
+	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"מפתח המארח של SSH עבור %1$s השתנה. אם השרת הוגדר מחדש, יש להסיר את המפתח הישן באמצעות `ssh-keygen -R '%1$s'`, ולאחר מכן לחבר את האתר שוב."
+	],
+	"The SSH user and server.": [
+		"משתמש ה-SSH והשרת."
+	],
+	"The command on the server failed.": [
+		"הפקודה בשרת נכשלה."
+	],
+	"The default browser for your sites.": [
+		"דפדפן ברירת המחדל עבור האתרים שלך."
+	],
+	"The description is too long.": [
+		"התיאור ארוך מדי."
+	],
+	"The folder with wp-config.php on the server.": [
+		"התיקייה עם wp-config.php בשרת."
+	],
+	"The instructions are too long.": [
+		"ההוראות ארוכות מדי."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"האתר הפעיל מסתנכרן עם אתר הבדיקות שלו. יש להמתין לסיום הפעולה ולנסות שוב."
+	],
+	"The local server refused the API key. Check the key, and connect again.": [
+		"השרת המקומי דחה את מפתח ה-API. יש לבדוק את המפתח ולהתחבר שוב."
+	],
+	"The name is too long.": [
+		"השם ארוך מדי."
+	],
+	"The name, the description and the instructions.": [
+		"השם, התיאור וההוראות."
+	],
+	"The preview site has no preview link.": [
+		"לאתר התצוגה המקדימה אין קישור לתצוגה מקדימה."
+	],
+	"The requested site is unavailable.": [
+		"האתר המבוקש אינו זמין."
+	],
+	"The transfer could not be completed. Please try again.": [
+		"לא ניתן היה להשלים את ההעברה. יש לנסות שוב."
+	],
+	"There’s no SSH key at %s.": [
+		"אין מפתח SSH ב-%s."
+	],
+	"Thinks briefly": [
+		"חושב לזמן קצר"
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"מחשב זה עדיין אינו מכיר את מפתח המארח של SSH עבור %s. יש לחבר את האתר שוב."
+	],
+	"This is an Anthropic key. Add it to Anthropic instead.": [
+		"זהו מפתח של Anthropic. יש להוסיף אותו ל-Anthropic במקום זאת."
+	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"פעולה זו תסיר את תיקיית המיומנות ואת כל הקבצים שבה. לא ניתן לבטל פעולה זו."
+	],
+	"This sign-in is no longer active.": [
+		"כניסה זו אינה פעילה עוד."
+	],
+	"Tips reset.": [
+		"הטיפים אופסו."
+	],
+	"To %s": [
+		"אל %s"
+	],
+	"Token is required": [
+		"נדרש אסימון"
+	],
+	"Try another search.": [
+		"יש לנסות חיפוש אחר."
+	],
+	"Try downloading the update again.": [
+		"יש לנסות להוריד את העדכון שוב."
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"כתובת URL או מזהה WordPress.com של האתר המרוחק שממנו יש למשוך, או `ssh:<address>` עבור אתר בשרת שאליו מתחברים דרך SSH"
+	],
+	"Update all plugins": [
+		"עדכון כל התוספים"
+	],
+	"Update site option": [
+		"עדכון אפשרות אתר"
+	],
+	"Update site title": [
+		"עדכון כותרת האתר"
+	],
+	"Update the Studio CLI with `%s`.": [
+		"יש לעדכן את Studio CLI באמצעות `%s`."
+	],
+	"Update user": [
+		"עדכון משתמש"
+	],
+	"Uploading files…": [
+		"מעלה קבצים…"
+	],
+	"Use Blueprint": [
+		"שימוש במודל"
+	],
+	"Use WordPress Studio with your agents": [
+		"שימוש ב-WordPress Studio עם הסוכנים שלך"
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"יש להשתמש באותיות, ספרות, נקודות, מקפים וקווים תחתונים."
+	],
+	"Validate blocks": [
+		"אימות בלוקים"
+	],
+	"View versions": [
+		"הצגת גרסאות"
+	],
+	"Visual Annotations": [
+		"ביאורים חזותיים"
+	],
+	"Waiting for another update to the live site to finish…": [
+		"ממתין לסיום עדכון אחר באתר הפעיל…"
+	],
+	"Waiting for approval…": [
+		"ממתין לאישור…"
+	],
+	"What to replace": [
+		"מה להחליף"
+	],
+	"When should agents use it?": [
+		"מתי על סוכנים להשתמש בה?"
+	],
+	"Where skills are kept": [
+		"מיקום שמירת המיומנויות"
+	],
+	"Where the site is hosted": [
+		"היכן האתר מתארח"
+	],
+	"WordPress Studio could not download this backup.": [
+		"ל-WordPress Studio לא הייתה אפשרות להוריד את הגיבוי הזה."
+	],
+	"WordPress Studio could not open the email folder.": [
+		"ל-WordPress Studio לא הייתה אפשרות לפתוח את תיקיית האימייל."
+	],
+	"WordPress Studio could not open the folder. Please try again.": [
+		"ל-WordPress Studio לא הייתה אפשרות לפתוח את התיקייה. יש לנסות שוב."
+	],
+	"WordPress Studio could not open the site.": [
+		"ל-WordPress Studio לא הייתה אפשרות לפתוח את האתר."
+	],
+	"WordPress Studio is missing some of its files": [
+		"חלק מהקבצים של WordPress Studio חסרים"
+	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"העותק של WP-CLI ב-WordPress Studio חסר. יש להתקין את WordPress Studio מחדש."
+	],
+	"WordPress folder": [
+		"תיקיית WordPress"
+	],
+	"Worked for %s": [
+		"עבד במשך %s"
+	],
+	"Works on every site.": [
+		"פועלת בכל אתר."
+	],
+	"Write": [
+		"כתיבה"
+	],
+	"Write the instructions the agent must follow.": [
+		"יש לכתוב את ההוראות שעל הסוכן לבצע."
+	],
+	"Write the steps the agent must follow.": [
+		"יש לכתוב את השלבים שעל הסוכן לבצע."
+	],
+	"Yearly, save 20%": [
+		"שנתי, חיסכון של 20%"
+	],
+	"You": [
+		"אתה"
+	],
+	"You need administrator access to publish or pull changes.": [
+		"נדרשת גישת מנהל מערכת כדי לפרסם שינויים או למשוך אותם."
+	],
+	"Your SSH config already has a host named %s.": [
+		"הגדרות ה-SSH שלך כבר כוללות מארח בשם %s."
+	],
+	"Your local server refused the request: %s.": [
+		"השרת המקומי שלך דחה את הבקשה: %s."
+	],
+	"Your plan has ended.": [
+		"התוכנית שלך הסתיימה."
+	],
+	"Your site is ready to publish": [
+		"האתר שלך מוכן לפרסום"
+	],
+	"database": [
+		"מסד נתונים"
+	],
+	"other files": [
+		"קבצים אחרים"
+	],
+	"page": [
+		"עמוד"
+	],
+	"pages": [
+		"עמודים"
+	],
+	"post": [
+		"פוסט"
+	],
+	"posts": [
+		"פוסטים"
+	],
+	"product": [
+		"מוצר"
+	],
+	"products": [
+		"מוצרים"
+	],
+	"xAI API key": [
+		"מפתח API של xAI"
+	],
+	"· %d%%": [
+		"· %d%%"
+	]
+}

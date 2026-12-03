@@ -1,25 +1,76 @@
 import os from 'node:os';
 import { parse as parsePath } from 'node:path';
-import { SupportedPHPVersion, SupportedPHPVersions } from '@php-wasm/universal';
+import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { __, sprintf } from '@wordpress/i18n';
-import { z } from 'zod';
 import { LoggerError } from 'cli/logger';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
-export function normalizeHostname( hostname: string ): string {
-	return hostname
-		.trim()
-		.toLowerCase()
-		.replace( /^https?:\/\//, '' )
-		.replace( /\/$/, '' );
+// The known import/export/preview failure points throw `LoggerError`s tagged with a machine-readable
+// `code`, which these classifiers return as the `failure_reason` Tracks prop. Classifying on the
+// code rather than the message keeps this locale-independent — messages are `__()`-translated
+// display text. Walks the `previousError` chain so a code survives generic wrapping.
+export function findFailureCode( error: unknown ): string | undefined {
+	let current: unknown = error;
+	while ( current instanceof LoggerError ) {
+		if ( current.code ) {
+			return current.code;
+		}
+		current = current.previousError;
+	}
+	return undefined;
+}
+
+// System/library errors carry no code and are never translated, so they are matched by substring
+// on the full message chain — checked before the code walk so a disk-full error during any phase
+// wins over the phase's own bucket. Never send the raw message: it carries filesystem paths.
+function classifyFailure(
+	error: unknown,
+	untranslatedBuckets: Array< [ string[], string ] >,
+	fallback = 'unknown'
+): string {
+	const message = error instanceof Error ? error.message : String( error );
+	const normalized = message.toLowerCase();
+	for ( const [ substrings, bucket ] of untranslatedBuckets ) {
+		if ( substrings.some( ( substring ) => normalized.includes( substring ) ) ) {
+			return bucket;
+		}
+	}
+	return findFailureCode( error ) ?? fallback;
+}
+
+// Coarse classification of a site import failure for the `failure_reason` Tracks prop.
+export function classifyImportFailure( error: unknown ): string {
+	return classifyFailure( error, [
+		[ [ 'enospc', 'no space left' ], 'disk_full' ],
+		[ [ 'absolute path' ], 'invalid_zip' ],
+	] );
+}
+
+// Coarse classification of a site export failure for the `failure_reason` Tracks prop.
+export function classifyExportFailure( error: unknown ): string {
+	return classifyFailure( error, [ [ [ 'enospc', 'no space left' ], 'disk_full' ] ] );
+}
+
+// Coarse classification of a preview-site create/update failure for the `failure_reason` Tracks
+// prop. An error without a code reports the step it failed in (e.g. `archive`), so no failure
+// is left unattributed.
+export function classifyPreviewFailure( error: unknown, step?: string ): string {
+	return classifyFailure( error, [ [ [ 'enospc', 'no space left' ], 'disk_full' ] ], step );
+}
+
+// Coarse classification of a failed `site create` for the `failure_reason` Tracks prop. A `--from`
+// import tags its capture and Static Site Importer failures; any other error reports the step it
+// failed in (`prepare` before the site exists, `create` after), so no failure is left unattributed.
+export function classifySiteCreateFailure( error: unknown, step: 'prepare' | 'create' ): string {
+	return classifyFailure( error, [ [ [ 'enospc', 'no space left' ], 'disk_full' ] ], step );
 }
 
 export function validatePhpVersion( rawPhpVersion: string ): SupportedPHPVersion {
-	const phpVersionSchema = z.enum( SupportedPHPVersions );
-	const result = phpVersionSchema.safeParse( rawPhpVersion );
-	if ( ! result.success ) {
+	try {
+		return resolveSupportedPhpVersion( rawPhpVersion );
+	} catch {
 		throw new LoggerError( sprintf( __( 'Unsupported PHP version: %s' ), rawPhpVersion ) );
 	}
-	return result.data;
 }
 
 export function getColumnWidths( widthFactors: number[] ) {

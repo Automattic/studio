@@ -1,21 +1,29 @@
 import os from 'node:os';
 import path from 'node:path';
-import { DEMO_SITE_EXPIRATION_DAYS } from '@studio/common/constants';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
+import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
+import { getSnapshotLink, isSnapshotExpired, isWpcomPreview } from '@studio/common/lib/snapshots';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { Snapshot } from '@studio/common/types/snapshot';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { addDays } from 'date-fns';
-import { uploadArchive, waitForSiteReady } from 'cli/lib/api';
-import { cleanup, archiveSiteContent } from 'cli/lib/archive';
+import { cleanup } from 'cli/lib/archive';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { countSitePreviews } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { getSnapshotsFromConfig, updateSnapshotInConfig } from 'cli/lib/snapshots';
-import { normalizeHostname } from 'cli/lib/utils';
+import {
+	deleteSnapshotFromConfig,
+	getSnapshotsFromConfig,
+	saveSnapshotToConfig,
+	updateSnapshotInConfig,
+} from 'cli/lib/snapshots';
+import { reportSyncActivity } from 'cli/lib/sync-activity';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { classifyPreviewFailure } from 'cli/lib/utils';
+import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import { buildWpcomPreview, reportLaunchUrl } from './create';
 
 async function getSnapshotToUpdate(
 	snapshots: Snapshot[],
@@ -28,14 +36,16 @@ async function getSnapshotToUpdate(
 
 	const snapshotToUpdate = snapshots.find( ( s ) => s.url === host );
 	if ( ! snapshotToUpdate ) {
-		throw new LoggerError( 'Preview site not found' );
+		throw new LoggerError( 'Preview site not found', undefined, 'not_found' );
 	}
 
 	if ( snapshotToUpdate.localSiteId !== currentSiteId && ! overwrite ) {
 		throw new LoggerError(
 			__(
 				'The specified directory does not match the original site for this preview. If you want to overwrite, run the command with --overwrite.'
-			)
+			),
+			undefined,
+			'site_mismatch'
 		);
 	}
 
@@ -45,69 +55,139 @@ async function getSnapshotToUpdate(
 export async function runCommand(
 	siteFolder: string,
 	host: string,
-	overwrite: boolean
-): Promise< void > {
+	overwrite: boolean,
+	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
+	liveSiteSelection?: string
+): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
 		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
 	);
-	const logger = new Logger< LoggerAction >();
+	const startedAt = Date.now();
+	let siteId: string | undefined;
+	let preview: Snapshot | undefined;
+	let step: LoggerAction | undefined;
+	let archiveBytes: number | undefined;
 
 	try {
-		logger.reportStart( LoggerAction.VALIDATE, __( 'Validating…' ) );
-		const token = await readAuthToken();
-		if ( ! token ) {
-			throw new LoggerError(
-				__( 'Authentication required. Please log in with `studio auth login`.' )
-			);
-		}
+		const token = await requireAuthToken();
 		const snapshots = await getSnapshotsFromConfig( token.id );
 		const snapshotToUpdate = await getSnapshotToUpdate( snapshots, host, siteFolder, overwrite );
+		preview = snapshotToUpdate;
+		const site = await getSiteByFolder( siteFolder );
+		siteId = site.id;
 
-		const now = new Date();
-		const endDate = addDays( snapshotToUpdate.date, DEMO_SITE_EXPIRATION_DAYS );
-		if ( endDate < now ) {
-			throw new LoggerError( __( 'Cannot update an expired preview site.' ) );
+		const reportStep = ( action: LoggerAction, message: string, progress: number ) => {
+			step = action;
+			logger.reportStart( action, message );
+			void reportSyncActivity( site.id, {
+				kind: 'pending',
+				direction: 'preview',
+				message,
+				progress,
+				hostname: snapshotToUpdate.url,
+			} );
+		};
+		reportStep( LoggerAction.VALIDATE, __( 'Validating…' ), 0 );
+
+		if ( isSnapshotExpired( snapshotToUpdate ) ) {
+			throw new LoggerError( __( 'Cannot update an expired preview site.' ), undefined, 'expired' );
 		}
-
-		logger.reportSuccess( __( 'Validation successful' ), true );
-
-		logger.reportStart( LoggerAction.ARCHIVE, __( 'Creating archive…' ) );
-		await archiveSiteContent( siteFolder, archivePath );
-		logger.reportSuccess( __( 'Archive created' ) );
-
-		logger.reportStart( LoggerAction.UPLOAD, __( 'Uploading archive…' ) );
-		const wordpressVersion = getWordPressVersion( siteFolder );
-		const uploadResponse = await uploadArchive(
+		// A preview made on Jurassic Ninja moves to WordPress.com when it's updated, and the old one
+		// is left to expire.
+		const moving = ! isWpcomPreview( snapshotToUpdate );
+		const name = snapshotToUpdate.name ?? site.name;
+		const {
+			preview: built,
+			versionId,
+			warning,
+		} = await buildWpcomPreview( {
+			siteId: site.id,
+			existingPreview: isWpcomPreview( snapshotToUpdate ) ? snapshotToUpdate : undefined,
+			liveSiteSelection,
+			siteFolder,
 			archivePath,
-			token.accessToken,
-			wordpressVersion,
-			snapshotToUpdate.atomicSiteId
-		);
-		logger.reportSuccess( __( 'Archive uploaded' ) );
-
-		logger.reportStart( LoggerAction.READY, __( 'Updating preview site…' ) );
-		await waitForSiteReady( uploadResponse.site_id, token.accessToken );
-		logger.reportSuccess(
-			sprintf( __( 'Preview site available at: %s' ), `https://${ uploadResponse.site_url }` )
-		);
-
-		logger.reportStart( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ) );
-		const snapshot = await updateSnapshotInConfig( uploadResponse.site_id, siteFolder );
+			target: moving ? { name } : { siteId: snapshotToUpdate.atomicSiteId },
+			accessToken: token.accessToken,
+			logger,
+			reportStep,
+			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
+		} );
+		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
+		let snapshot: Snapshot;
+		if ( moving ) {
+			snapshot = await saveSnapshotToConfig( siteFolder, built, token.id, name, versionId );
+			await deleteSnapshotFromConfig( snapshotToUpdate.url );
+			await emitCliEvent( {
+				event: SNAPSHOT_EVENTS.DELETED,
+				data: { snapshotUrl: snapshotToUpdate.url },
+			} );
+			logger.reportSuccess(
+				sprintf(
+					/* translators: %s: new preview link */
+					__( 'Your preview moved to WordPress.com, so its link changed. New link: %s' ),
+					getSnapshotLink( snapshot )
+				)
+			);
+		} else {
+			snapshot = await updateSnapshotInConfig( siteFolder, built, versionId );
+			logger.reportSuccess(
+				sprintf( __( 'Preview site available at: %s' ), getSnapshotLink( snapshot ) )
+			);
+		}
+		reportLaunchUrl( built.launchUrl, logger );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.UPDATED, data: { snapshotUrl: snapshot.url } } );
+		await recordPreviewUpdateEvent( siteFolder, preview, {
+			success: true,
+			time_ms: Date.now() - startedAt,
+			archive_bytes: archiveBytes,
+			site_preview_count: countSitePreviews( site.id, snapshots, token.id ),
+		} );
+		await reportSyncActivity( siteId, { kind: 'success', direction: 'preview', warning } );
 		logger.reportSuccess( __( 'Preview site saved to Studio' ) );
 
-		logger.reportKeyValuePair( 'name', snapshot.name ?? '' );
-		logger.reportKeyValuePair( 'url', snapshot.url );
+		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
+		return snapshot;
 	} catch ( error ) {
-		if ( error instanceof LoggerError ) {
-			logger.reportError( error );
-		} else {
-			const loggerError = new LoggerError( __( 'Failed to update preview site' ), error );
-			logger.reportError( loggerError );
+		if ( siteId ) {
+			await reportSyncActivity( siteId, {
+				kind: 'error',
+				direction: 'preview',
+				message: error instanceof Error ? error.message : String( error ),
+			} );
 		}
+		await recordPreviewUpdateEvent( siteFolder, preview, {
+			success: false,
+			failure_reason: classifyPreviewFailure( error, step ),
+			time_ms: Date.now() - startedAt,
+			archive_bytes: archiveBytes,
+		} );
+		throw error instanceof LoggerError
+			? error
+			: new LoggerError( __( 'Failed to update preview site' ), error );
 	} finally {
 		void cleanup( archivePath );
+	}
+}
+
+async function recordPreviewUpdateEvent(
+	siteFolder: string,
+	snapshot: Snapshot | undefined,
+	props: {
+		success: boolean;
+		failure_reason?: string;
+		time_ms: number;
+		archive_bytes?: number;
+		site_preview_count?: number;
+	}
+): Promise< void > {
+	try {
+		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_UPDATE, {
+			...props,
+			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
+		} );
+	} catch {
+		// Best-effort telemetry — never block or fail preview updates.
 	}
 }
 
@@ -117,6 +197,10 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		describe: __( 'Update preview site' ),
 		builder: ( yargs ) => {
 			return yargs
+				.option( 'live-site', {
+					type: 'string',
+					description: __( 'Connected live site ID, or none' ),
+				} )
 				.positional( 'host', {
 					type: 'string',
 					description: __( 'Hostname of the preview site to update' ),
@@ -131,7 +215,12 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		},
 		handler: async ( argv ) => {
 			const normalizedHost = normalizeHostname( argv.host );
-			await runCommand( argv.path, normalizedHost, argv.overwrite );
+			const logger = new Logger< LoggerAction >();
+			try {
+				await runCommand( argv.path, normalizedHost, argv.overwrite, logger, argv.liveSite );
+			} catch ( error ) {
+				logger.reportError( error as LoggerError );
+			}
 		},
 	} );
 };

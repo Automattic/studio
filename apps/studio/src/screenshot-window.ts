@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { BrowserWindow, session } from 'electron';
-import { SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } from 'src/constants';
+import { SITE_THUMBNAIL_VIEWPORT } from '@studio/common/constants';
 
 export function createScreenshotWindow( captureUrl: string ) {
 	const newSession = session.fromPartition( crypto.randomUUID() );
@@ -11,14 +11,25 @@ export function createScreenshotWindow( captureUrl: string ) {
 	} );
 
 	const window = new BrowserWindow( {
-		height: SCREENSHOT_HEIGHT,
-		width: SCREENSHOT_WIDTH,
+		...SITE_THUMBNAIL_VIEWPORT,
+		useContentSize: true,
+		frame: false,
 		show: false,
 		webPreferences: { session: newSession },
 	} );
 
 	const waitForCapture = async () => {
+		let mainFrameStatusCode: number = 0;
+
+		window.webContents.on( 'did-navigate', ( event, url, httpResponseCode ) => {
+			mainFrameStatusCode = httpResponseCode;
+		} );
+
 		await window.loadURL( captureUrl );
+
+		if ( mainFrameStatusCode >= 500 ) {
+			throw new Error( `Failed to load screenshot URL with status ${ mainFrameStatusCode }` );
+		}
 
 		await window.webContents.insertCSS( `
 			body, html {
@@ -31,7 +42,7 @@ export function createScreenshotWindow( captureUrl: string ) {
 			#wpadminbar {
 				display: none !important;
 			}
-			html.admin-bar {
+			html {
 				margin-top: 0 !important;
 			}
 			html.admin-bar body {
@@ -44,11 +55,7 @@ export function createScreenshotWindow( captureUrl: string ) {
 		const LOAD_TIMEOUT = process.platform === 'win32' ? 2000 : 500;
 		await new Promise( ( resolve ) => setTimeout( resolve, LOAD_TIMEOUT ) );
 
-		// Force the window to the exact dimensions we want - in some cases, the window may not
-		// respect the size set in the constructor, especially on macOS, where it might adjust
-		// the size based on the content.
-		window.setSize( SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT );
-
+		window.setContentSize( SITE_THUMBNAIL_VIEWPORT.width, SITE_THUMBNAIL_VIEWPORT.height );
 		return await window.webContents.capturePage();
 	};
 

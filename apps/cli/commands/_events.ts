@@ -11,47 +11,49 @@ import {
 	AUTH_EVENTS,
 	SITE_EVENTS,
 	SNAPSHOT_EVENTS,
+	SYNC_EVENTS,
 	siteDetailsSchema,
 	socketEventSchema,
 	SiteEvent,
 	SnapshotEvent,
 	AuthEvent,
 } from '@studio/common/lib/cli-events';
+import { readConfig } from '@studio/common/lib/config/store';
 import { isEmptyDir } from '@studio/common/lib/fs-utils';
 import { sequential } from '@studio/common/lib/sequential';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
-import { readCliConfig, SiteData } from 'cli/lib/cli-config/core';
-import { getSiteUrl, removeSiteFromConfig } from 'cli/lib/cli-config/sites';
+import { removeSiteFromConfig } from 'cli/lib/cli-config/sites';
 import {
 	connectToDaemon,
 	disconnectFromDaemon,
-	SITE_EVENTS_SOCKET_PATH,
+	EVENTS_SOCKET_PATHS,
+	type EventsListener,
 	getDaemonBus,
+	mcpEventsSocketPath,
 } from 'cli/lib/daemon-client';
+import { getSiteDetails } from 'cli/lib/site-details';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { SocketServer } from 'cli/lib/socket';
-import { subscribeSiteEvents } from 'cli/lib/wordpress-server-manager';
+import { SITE_PROCESS_PREFIX } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const logger = new Logger< LoggerAction >();
 
-function toSiteDetails( site: SiteData ) {
-	return siteDetailsSchema.parse( {
-		...site,
-		url: getSiteUrl( site ),
-	} );
+function toSiteDetails( site: ConfigSite ) {
+	return siteDetailsSchema.parse( getSiteDetails( site ) );
 }
 
 const emitSiteEvent = sequential(
 	async ( event: SITE_EVENTS, siteId: string, running?: boolean ): Promise< void > => {
-		const cliConfig = await readCliConfig();
+		const cliConfig = await readConfig();
 		const site = cliConfig.sites.find( ( s ) => s.id === siteId );
 		const payload: SiteEvent = {
 			event,
 			siteId,
 			// Use provided running status, or query process manager if not provided
-			running: running ?? ( site ? await isSiteRunning( site ) : false ),
+			running: running ?? ( await isSiteRunning( siteId ) ),
 			site: site ? toSiteDetails( site ) : undefined,
 		};
 
@@ -60,7 +62,7 @@ const emitSiteEvent = sequential(
 );
 
 async function emitAllSitesStatus(): Promise< void > {
-	const cliConfig = await readCliConfig();
+	const cliConfig = await readConfig();
 	for ( const site of cliConfig.sites ) {
 		if ( site.path && ( await isEmptyDir( site.path ).catch( () => true ) ) ) {
 			await removeSiteFromConfig( site.id );
@@ -72,7 +74,7 @@ async function emitAllSitesStatus(): Promise< void > {
 }
 
 async function emitAllSitesStopped(): Promise< void > {
-	const cliConfig = await readCliConfig();
+	const cliConfig = await readConfig();
 	for ( const site of cliConfig.sites ) {
 		const payload: SiteEvent = {
 			event: SITE_EVENTS.UPDATED,
@@ -101,7 +103,7 @@ const emitSingleSnapshotEvent = sequential(
 		event: SNAPSHOT_EVENTS.CREATED | SNAPSHOT_EVENTS.UPDATED | SNAPSHOT_EVENTS.DELETED,
 		snapshotUrl: string
 	): Promise< void > => {
-		const cliConfig = await readCliConfig();
+		const cliConfig = await readConfig();
 
 		const snapshot = cliConfig.snapshots.find( ( s ) => s.url === snapshotUrl );
 		const payload: SnapshotEvent = {
@@ -113,8 +115,9 @@ const emitSingleSnapshotEvent = sequential(
 	}
 );
 
-export async function runCommand(): Promise< void > {
-	const eventsSocketServer = new SocketServer( SITE_EVENTS_SOCKET_PATH, 2500 );
+export async function runCommand( listener: EventsListener = 'desktop' ): Promise< void > {
+	const socketPath = listener === 'mcp' ? mcpEventsSocketPath() : EVENTS_SOCKET_PATHS[ listener ];
+	const eventsSocketServer = new SocketServer( socketPath, 2500 );
 	eventsSocketServer.on( 'message', ( { message: packet } ) => {
 		try {
 			const parsed = socketEventSchema.parse( packet );
@@ -138,7 +141,12 @@ export async function runCommand(): Promise< void > {
 				case SITE_EVENTS.CREATED:
 				case SITE_EVENTS.UPDATED:
 				case SITE_EVENTS.DELETED:
+				case SITE_EVENTS.OPERATIONS_CHANGED:
 					void emitSiteEvent( parsed.event, parsed.data.siteId );
+					break;
+
+				case SYNC_EVENTS.ACTIVITY:
+					logger.reportKeyValuePair( 'sync-event', JSON.stringify( parsed.data ) );
 					break;
 			}
 		} catch ( error ) {
@@ -160,12 +168,16 @@ export async function runCommand(): Promise< void > {
 
 	process.on( 'SIGINT', () => void cleanup() );
 	process.on( 'SIGTERM', () => void cleanup() );
+	if ( listener === 'mcp' ) {
+		// Forked by `studio mcp`: stop with it.
+		process.on( 'disconnect', () => void cleanup() );
+	}
 
-	// Remove any stale socket from a previous Studio session. Studio is single-instance,
-	// so any existing events.sock belongs to a dead session and must be replaced.
+	// Remove any stale socket from a previous session. Each Studio app is single-instance,
+	// so an existing socket for this listener belongs to a dead session and must be replaced.
 	if ( process.platform !== 'win32' ) {
 		try {
-			fs.unlinkSync( SITE_EVENTS_SOCKET_PATH );
+			fs.unlinkSync( socketPath );
 		} catch ( err ) {
 			// ENOENT is fine — socket didn't exist. Any other error is unexpected but non-fatal.
 		}
@@ -184,22 +196,48 @@ export async function runCommand(): Promise< void > {
 	await connectToDaemon();
 	logger.reportSuccess( __( 'Connected to process daemon' ) );
 
-	await emitAllSitesStatus();
+	// Subscribed before the status sweep, so a site that starts or stops after
+	// the sweep reads it still gets an event. Events are sequential, so the
+	// later one lands last.
+	const bus = await getDaemonBus();
 
-	await subscribeSiteEvents( ( { siteId, event, running } ) => {
-		void emitSiteEvent( event, siteId, running );
+	// Subscribe to IPC events from site processes. We treat a `result` message with no return value
+	// (undefined) as a signal that a void-returning IPC command completed (e.g. `start-server`).
+	// Commands that return a value (e.g. `stop-server`, `wp-cli-command`) must not be treated as
+	// "server is running" based on their `result` messages.
+	bus.on( 'process-message', ( message ) => {
+		if ( ! message.process.name.startsWith( SITE_PROCESS_PREFIX ) ) {
+			return;
+		}
+
+		if ( message.raw.topic === 'result' && message.raw.result === undefined ) {
+			const siteId = message.process.name.replace( SITE_PROCESS_PREFIX, '' );
+			void emitSiteEvent( SITE_EVENTS.UPDATED, siteId, true );
+		}
 	} );
 
-	const bus = await getDaemonBus();
+	// Subscribe to process manager daemon events for site processes. All events are mapped to 'site-updated'.
+	bus.on( 'process-event', ( event ) => {
+		if ( ! event.process.name.startsWith( SITE_PROCESS_PREFIX ) ) {
+			return;
+		}
+
+		if ( event.event !== 'online' ) {
+			const siteId = event.process.name.replace( SITE_PROCESS_PREFIX, '' );
+			void emitSiteEvent( SITE_EVENTS.UPDATED, siteId, false );
+		}
+	} );
 
 	bus.on( 'daemon-kill', () => {
 		void emitAllSitesStopped();
 	} );
+
+	await emitAllSitesStatus();
 }
 
-export async function commandHandler() {
+export async function commandHandler( listener?: EventsListener ) {
 	try {
-		await runCommand();
+		await runCommand( listener );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			logger.reportError( error );

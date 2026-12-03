@@ -1,6 +1,6 @@
-import { readAuthToken, updateSharedConfig } from '@studio/common/lib/shared-config';
+import { disconnectProvider } from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { vi } from 'vitest';
-import { revokeAuthToken } from 'cli/lib/api';
 import { LoggerError } from 'cli/logger';
 import {
 	mockReportStart,
@@ -12,12 +12,8 @@ import {
 } from 'cli/tests/test-utils';
 import { runCommand } from '../logout';
 
-vi.mock( '@studio/common/lib/shared-config', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/common/lib/shared-config') >() ),
-	readAuthToken: vi.fn(),
-	updateSharedConfig: vi.fn(),
-} ) );
-vi.mock( 'cli/lib/api' );
+vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
+vi.mock( '@studio/common/lib/ai-settings', () => ( { disconnectProvider: vi.fn() } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
 	emitCliEvent: vi.fn(),
 } ) );
@@ -49,8 +45,7 @@ describe( 'Auth Logout Command', () => {
 		vi.clearAllMocks();
 
 		vi.mocked( readAuthToken ).mockResolvedValue( mockAuthToken );
-		vi.mocked( revokeAuthToken ).mockResolvedValue( undefined );
-		vi.mocked( updateSharedConfig ).mockResolvedValue( undefined );
+		vi.mocked( disconnectProvider ).mockResolvedValue( undefined as never );
 	} );
 
 	afterEach( () => {
@@ -61,18 +56,15 @@ describe( 'Auth Logout Command', () => {
 		await runCommand();
 
 		expect( readAuthToken ).toHaveBeenCalled();
-		expect( revokeAuthToken ).toHaveBeenCalled();
-		expect( updateSharedConfig ).toHaveBeenCalledWith( { authToken: undefined } );
+		expect( disconnectProvider ).toHaveBeenCalledWith( expect.objectContaining( { id: 'wpcom' } ) );
 		expect( mockReportSuccess ).toHaveBeenCalledWith( 'Successfully logged out' );
 	} );
 
-	it( 'should report an error if revoking the token fails', async () => {
-		vi.mocked( revokeAuthToken ).mockRejectedValue( new Error( 'Failed to revoke token' ) );
+	it( 'should report an error if clearing the token fails', async () => {
+		vi.mocked( disconnectProvider ).mockRejectedValue( new Error( 'Failed to write config' ) );
 
 		await runCommand();
 
-		expect( readAuthToken ).toHaveBeenCalled();
-		expect( mockReportError ).toHaveBeenCalled();
 		expect( mockReportError ).toHaveBeenCalledWith( expect.any( LoggerError ) );
 	} );
 
@@ -82,7 +74,7 @@ describe( 'Auth Logout Command', () => {
 		await runCommand();
 
 		expect( readAuthToken ).toHaveBeenCalled();
-		expect( revokeAuthToken ).not.toHaveBeenCalled();
+		expect( disconnectProvider ).not.toHaveBeenCalled();
 		expect( mockReportSuccess ).toHaveBeenCalledWith( 'Already logged out' );
 	} );
 } );

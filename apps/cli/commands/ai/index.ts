@@ -1,45 +1,127 @@
-import { readAuthToken } from '@studio/common/lib/shared-config';
-import { __, _n, sprintf } from '@wordpress/i18n';
 import {
-	AI_MODELS,
-	DEFAULT_MODEL,
-	startAiAgent,
+	formatReplyPrompt,
+	validateReplyReference,
+	getReplyMessages,
+	getMessagePreview,
+	type ReplyReference,
+} from '@studio/agent/protocol/reply-reference';
+import {
+	closeSharedBrowser,
+	createAgent,
+	createTurnStatsTracker,
+	resolveResumeSessionContext,
+	type StudioAgentHost,
+	AskUserQuestion,
+} from '@studio/agent/node';
+import { loadHydratedAiSession, branchSession } from '@studio/agent/node/sessions/manage';
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
+import {
+	buildAttachedFilesPromptBlock,
+	validateStudioChatFiles,
+	type StudioChatFileAttachment,
+} from '@studio/agent/protocol/chat-files';
+import {
+	validateStudioChatImages,
+	type StudioChatImage,
+	type StudioAiSessionInputPayload,
+} from '@studio/agent/protocol/chat-images';
+import { getAgentEndFailure } from '@studio/agent/protocol/errors';
+import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
+import {
+	readRecordedSessionModel,
+	resolveSessionThinking,
+} from '@studio/agent/protocol/sessions/model';
+import {
+	buildSkillInvocationPrompt,
+	resolveSkillFromPrompt,
+} from '@studio/agent/protocol/slash-commands';
+import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
+import { changeAiSettings, getAiTurnTracksProps } from '@studio/common/lib/ai-provider-tracks';
+import {
+	describeAccount,
+	persistSelectedAiProvider,
+	readSelectedAiProvider,
+} from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import { readProviderConfig } from '@studio/common/lib/provider-config';
+import {
+	canUsePaidAiModels,
+	fetchStudioAssistantQuota,
+} from '@studio/common/lib/studio-assistant-quota';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import {
+	AI_PROVIDER_IDS,
+	DEFAULT_PROVIDER_ID,
+	getConnectMethod,
+	getDefaultAiModel,
+	getProvider,
+	servesAiModel,
+	toStoredProviderId,
 	type AiModelId,
-	type AskUserQuestion,
-} from 'cli/ai/agent';
+	type AiProviderId,
+	type ProviderId,
+} from '@studio/providers';
+import { __, sprintf } from '@wordpress/i18n';
+import { z } from 'zod';
 import {
-	getAvailableAiProviders,
-	isAiProviderReady,
-	prepareAiProvider,
-	resolveAiEnvironment,
+	resolveAiConnection,
+	resolveImageGenerator,
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
-	saveSelectedAiProvider,
 } from 'cli/ai/auth';
-import { AI_PROVIDERS, type AiProviderId } from 'cli/ai/providers';
-import { resolveResumeSessionContext } from 'cli/ai/sessions/context';
-import { AiSessionRecorder } from 'cli/ai/sessions/recorder';
+import { cliAgentHost } from 'cli/ai/host';
+import { emitEvent } from 'cli/ai/json-events';
+import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
-import { type LoadedAiSession, type TurnStatus } from 'cli/ai/sessions/types';
-import {
-	AI_CHAT_API_KEY_COMMAND,
-	AI_CHAT_BROWSER_COMMAND,
-	AI_CHAT_CLASSIC_TO_BLOCKS_COMMAND,
-	AI_CHAT_EXIT_COMMAND,
-	AI_CHAT_LOGIN_COMMAND,
-	AI_CHAT_LOGOUT_COMMAND,
-	AI_CHAT_MODEL_COMMAND,
-	AI_CHAT_PROVIDER_COMMAND,
-	CLASSIC_TO_BLOCKS_PROMPT,
-} from 'cli/ai/slash-commands';
+import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
-import { runCommand as runLoginCommand } from 'cli/commands/auth/login';
-import { runCommand as runLogoutCommand } from 'cli/commands/auth/logout';
-import { readCliConfig } from 'cli/lib/cli-config/core';
-import { Logger, LoggerError, setProgressCallback } from 'cli/logger';
+import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
+import { disconnectFromDaemon } from 'cli/lib/daemon-client';
+import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
+import { isSiteRunning } from 'cli/lib/site-utils';
+import { maybeShowTosNotice } from 'cli/lib/tos-notice';
+import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
+import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import type { SessionManager } from '@earendil-works/pi-coding-agent';
+import type {
+	StudioCustomEntryDataMap,
+	StudioCustomEntryType,
+} from '@studio/agent/protocol/sessions/entry-types';
+import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
+
+// Type-safe wrapper around `sm.appendCustomEntry` — the underlying call
+// accepts `data: unknown`, so this constrains `data` to the shape declared
+// for each `studio.*` customType in `StudioCustomEntryDataMap`.
+function appendStudioEntry< T extends StudioCustomEntryType >(
+	sm: SessionManager,
+	customType: T,
+	data: StudioCustomEntryDataMap[ T ]
+): string {
+	return sm.appendCustomEntry( customType, data );
+}
+
+// Awaited rather than fire-and-forget so JSON mode, which exits right after a turn, doesn't drop the
+// event — the wrapper does async work before the request is even issued. Building the props and
+// sending them both sit inside the `try`, and errors are swallowed: one
+// call sits on the turn's critical path and the other in a `finally`, where a rejection would mask
+// the turn's own error.
+async function recordChatTracksEvent(
+	event: TracksEventName,
+	getProps: () => TracksProps
+): Promise< void > {
+	try {
+		await recordTracksEvent( event, getProps() );
+	} catch {
+		// A lost analytics event must never break the chat.
+	}
+}
 
 function isPromptAbortError( error: unknown ): boolean {
 	return (
@@ -56,109 +138,246 @@ function getErrorMessage( error: unknown ): string {
 	return String( error );
 }
 
-export async function runCommand(
-	options: { resumeSession?: LoadedAiSession; noSessionPersistence?: boolean } = {}
-): Promise< void > {
-	const ui = new AiChatUI();
+// Caps the quota lookup behind the wpcom default model, so a hung endpoint
+// can't block the first turn — the free-tier default is the safe floor.
+const QUOTA_FETCH_TIMEOUT_MS = 3_000;
+
+// The provider's default, among the models its account offers.
+async function readDefaultModel( provider: AiProviderId ): Promise< AiModelId > {
+	return getDefaultAiModel( provider, {
+		account: describeAccount( provider, await readProviderConfig( provider ) ),
+	} );
+}
+
+async function resolveWpcomDefaultModel(): Promise< AiModelId > {
+	const token = await readAuthToken();
+	const quota = token
+		? await Promise.race( [
+				fetchStudioAssistantQuota( token.accessToken ),
+				new Promise< null >( ( resolve ) => {
+					setTimeout( () => resolve( null ), QUOTA_FETCH_TIMEOUT_MS ).unref();
+				} ),
+		  ] )
+		: null;
+	return getDefaultAiModel( DEFAULT_PROVIDER_ID, {
+		canUsePaidModels: canUsePaidAiModels( quota, token?.email ),
+	} );
+}
+
+export async function runCommand( options: {
+	adapter: AiOutputAdapter;
+	initialMessage?: string;
+	initialTurnId?: string;
+	initialReply?: ReplyReference;
+	initialDisplayMessage?: string;
+	initialImages?: StudioChatImage[];
+	initialFiles?: StudioChatFileAttachment[];
+	initialVisualAnnotations?: StudioVisualAnnotationSummary[];
+	resumeSession?: LoadedAiSession;
+	resumeSessionId?: string;
+	showLegacyCommandNotice?: boolean;
+	activeSite?: {
+		id?: string;
+		name: string;
+		path: string;
+		remote?: boolean;
+		url?: string;
+		wpcomSiteId?: number;
+	};
+} ): Promise< void > {
+	const ui = options.adapter;
+	const isJsonMode = ui instanceof JsonAdapter;
+	const host: StudioAgentHost = {
+		...cliAgentHost,
+		// Persist images next to the session file (`<session>.screenshots/`)
+		// so artifacts in the transcript keep rendering after OS temp cleanup;
+		// `deleteAiSession` removes the sidecar together with the session.
+		imageGenerator: () => resolveImageGenerator( currentProvider ),
+		imagesDirectory: async () => {
+			const sm = await ensureSession();
+			const sessionFile = sm.getSessionFile();
+			if ( ! sessionFile?.endsWith( '.jsonl' ) ) {
+				return null;
+			}
+			return `${ sessionFile.slice( 0, -'.jsonl'.length ) }.screenshots`;
+		},
+		selectSite:
+			ui instanceof JsonAdapter
+				? async ( site ) => {
+						ui.activeSite = site;
+						await append( ( sm ) =>
+							appendStudioEntry( sm, 'studio.site_selected', {
+								siteName: site.name,
+								sitePath: site.path,
+								siteId: site.id,
+							} )
+						);
+				  }
+				: undefined,
+		// Forked by a Studio app, which shows the conversation.
+		ui:
+			typeof process.send === 'function'
+				? {
+						showArtifact: async ( artifact ) => {
+							await append( ( sm ) => appendStudioEntry( sm, 'studio.chat_artifact', artifact ) );
+							emitEvent( { type: 'chat.artifact', timestamp: new Date().toISOString(), artifact } );
+						},
+						reloadPreview: () =>
+							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
+				  }
+				: undefined,
+	};
+	const agent = createAgent( { host } );
 	const resumeContext = resolveResumeSessionContext( options.resumeSession );
 	let currentProvider: AiProviderId =
 		resumeContext.provider ?? ( await resolveInitialAiProvider() );
-	let currentModel: AiModelId = resumeContext.model ?? DEFAULT_MODEL;
+	// A pin whose provider can't run (e.g. its key was removed) falls back to
+	// WordPress.com for this run only; the pin stays so a restored key revives it.
+	if (
+		resumeContext.provider &&
+		resumeContext.provider !== DEFAULT_PROVIDER_ID &&
+		! ( await isProviderConnected( resumeContext.provider ) )
+	) {
+		currentProvider = DEFAULT_PROVIDER_ID;
+	}
+	// The recorded model only sticks when the provider still serves it — old
+	// wpcom sessions snap to the provider default instead.
+	const recordedModel =
+		resumeContext.model && servesAiModel( currentProvider, resumeContext.model )
+			? resumeContext.model
+			: undefined;
+	let currentModel: AiModelId = recordedModel ?? ( await readDefaultModel( currentProvider ) );
 	ui.currentProvider = currentProvider;
 	ui.currentModel = currentModel;
+
+	// The wpcom default is quota-dependent; resolved in the background so
+	// startup never waits on the network. Turns await the resolution, and it
+	// only applies while nothing else picked a model.
+	let wpcomDefaultModel: AiModelId = getDefaultAiModel( DEFAULT_PROVIDER_ID );
+	let quotaDefaultApplicable = ! recordedModel && currentProvider === DEFAULT_PROVIDER_ID;
+	const wpcomDefaultModelResolution = resolveWpcomDefaultModel()
+		.then( ( model ) => {
+			wpcomDefaultModel = model;
+			if ( quotaDefaultApplicable && currentProvider === DEFAULT_PROVIDER_ID ) {
+				currentModel = model;
+				ui.currentModel = model;
+			}
+		} )
+		// Awaited by every turn — a failed lookup must not poison them.
+		.catch( () => {} );
+	if ( options.activeSite ) {
+		ui.activeSite = {
+			id: options.activeSite.id,
+			name: options.activeSite.name,
+			path: options.activeSite.path,
+			// Placeholder — turn dispatch resolves the live state before each prompt.
+			running: false,
+			remote: options.activeSite.remote,
+			url: options.activeSite.url,
+			wpcomSiteId: options.activeSite.wpcomSiteId,
+		};
+	}
 	ui.start();
 	ui.showWelcome();
 
-	let sessionRecorder: AiSessionRecorder | undefined;
-	let didDisableSessionPersistence = options.noSessionPersistence === true;
-	let sessionId: string | undefined = resumeContext.sessionId;
-	let persistQueue: Promise< void > = Promise.resolve();
+	await maybeShowTosNotice( () => ui.showTosNotice() );
 
-	if ( options.noSessionPersistence ) {
-		ui.showInfo( __( 'Session persistence disabled (--no-session-persistence).' ) );
+	if ( options.showLegacyCommandNotice && ! isJsonMode ) {
+		ui.showInfo( __( 'ⓘ The "studio ai" command is now "studio code".' ) );
 	}
 
-	const ensureSessionRecorder = async (): Promise< AiSessionRecorder | undefined > => {
-		if ( didDisableSessionPersistence ) {
-			return undefined;
-		}
-		if ( sessionRecorder ) {
-			return sessionRecorder;
-		}
+	let session: SessionManager | undefined;
 
-		try {
-			if ( options.resumeSession ) {
-				sessionRecorder = await AiSessionRecorder.open( {
-					sessionId: options.resumeSession.summary.id,
-					filePath: options.resumeSession.summary.filePath,
-					linkedAgentSessionIds: options.resumeSession.summary.linkedAgentSessionIds,
-				} );
-			} else {
-				sessionRecorder = await AiSessionRecorder.create();
-			}
-		} catch ( error ) {
-			didDisableSessionPersistence = true;
-			ui.showError(
-				sprintf(
-					/* translators: %s: error message */
-					__( 'Session persistence disabled: %s' ),
-					getErrorMessage( error )
-				)
-			);
-		}
+	const ensureSession = async (): Promise< SessionManager > => {
+		if ( session ) return session;
 
-		return sessionRecorder;
-	};
-
-	const persist = ( callback: ( recorder: AiSessionRecorder ) => Promise< void > ) => {
-		persistQueue = persistQueue.then( async () => {
-			const recorder = await ensureSessionRecorder();
-			if ( ! recorder ) {
-				return;
-			}
-
-			try {
-				await callback( recorder );
-			} catch ( error ) {
-				sessionRecorder = undefined;
-				if ( ! didDisableSessionPersistence ) {
-					didDisableSessionPersistence = true;
-					ui.showError(
-						sprintf(
-							/* translators: %s: error message */
-							__( 'Session persistence disabled: %s' ),
-							getErrorMessage( error )
-						)
-					);
+		if ( options.resumeSession ) {
+			session = await agent.sessions.open( options.resumeSession.summary.filePath );
+		} else if ( options.resumeSessionId ) {
+			const files = await agent.sessions.list( getSessionsDirectory() );
+			let match: string | undefined;
+			for ( const file of files ) {
+				try {
+					const sm = await agent.sessions.open( file );
+					if ( sm.getSessionId() === options.resumeSessionId ) {
+						session = sm;
+						match = file;
+						// Adopt the recorded model only when the provider still
+						// serves it; otherwise keep the (quota-based) default.
+						const sessionModel = readRecordedSessionModel( sm.getEntries() );
+						if ( sessionModel && servesAiModel( currentProvider, sessionModel ) ) {
+							quotaDefaultApplicable = false;
+							currentModel = sessionModel;
+							ui.currentModel = currentModel;
+						}
+						break;
+					}
+				} catch {
+					// Skip unreadable files.
 				}
 			}
-		} );
+			if ( ! match ) {
+				throw new Error(
+					sprintf(
+						/* translators: %s: agent session ID */
+						__( 'No AI session found for resume ID: %s' ),
+						options.resumeSessionId
+					)
+				);
+			}
+		} else {
+			session = await agent.sessions.create();
+		}
 
-		return persistQueue;
+		return session!;
 	};
 
+	const append = async ( fn: ( sm: SessionManager ) => void ): Promise< void > => {
+		const sm = await ensureSession();
+		fn( sm );
+	};
+
+	if ( ui instanceof JsonAdapter ) {
+		ui.onBeforeExit = async () => {
+			ui.stop();
+		};
+	}
+
+	// Omits `provider` on purpose: an entry carrying one is a user pin
+	// (persistProviderPin), and a per-turn write would overwrite it with the
+	// effective provider.
 	async function persistSessionContext(): Promise< void > {
-		await persist( ( recorder ) =>
-			recorder.recordSessionContext( {
-				provider: currentProvider,
+		await append( ( sm ) =>
+			appendStudioEntry( sm, 'studio.session_context', {
 				model: currentModel,
 			} )
 		);
 	}
 
-	setProgressCallback( ( message ) => {
-		const timestamp = new Date().toISOString();
-		ui.setLoaderMessage( message );
-		void persist( ( recorder ) => recorder.recordToolProgress( message, timestamp ) );
-	} );
+	async function persistThinking( thinking: ThinkingSetting ): Promise< void > {
+		await append( ( sm ) =>
+			appendStudioEntry( sm, 'studio.session_context', { model: currentModel, thinking } )
+		);
+	}
+
+	async function persistProviderPin(): Promise< void > {
+		await append( ( sm ) =>
+			appendStudioEntry( sm, 'studio.session_context', {
+				provider: toStoredProviderId( currentProvider ),
+				model: currentModel,
+			} )
+		);
+	}
 
 	ui.onSiteSelected = ( site ) => {
-		void persist( ( recorder ) =>
-			recorder.recordSiteSelected( {
-				name: site.name,
-				path: site.path,
+		void append( ( sm ) =>
+			appendStudioEntry( sm, 'studio.site_selected', {
+				siteName: site.name,
+				sitePath: site.path,
+				siteId: site.id,
 				remote: site.remote,
 				url: site.url,
+				wpcomSiteId: site.wpcomSiteId,
 			} )
 		);
 	};
@@ -171,36 +390,53 @@ export async function runCommand(
 				options.resumeSession.summary.id
 			)
 		);
-		replaySessionHistory( ui, options.resumeSession.events );
-		if ( ! sessionId ) {
-			ui.showInfo( __( 'No linked Claude session was found. Continuing from transcript only.' ) );
+		const sm = await ensureSession();
+		if ( ui instanceof AiChatUI && sm ) {
+			replaySessionHistory( ui, sm.getEntries() );
 		}
 	}
 
-	async function prepareProviderSelection(
-		provider: AiProviderId,
-		options?: { force?: boolean }
-	): Promise< void > {
+	async function connect( provider: ProviderId, options?: { force?: boolean } ): Promise< void > {
 		ui.stop();
 		try {
-			await prepareAiProvider( provider, options );
+			await connectInTerminal( provider, options );
 		} finally {
 			ui.start();
 		}
 	}
 
 	async function switchProvider( provider: AiProviderId, announce = true ): Promise< void > {
+		// The pin written below carries the model, so the quota-based default
+		// must be final first — otherwise an early switch durably records the
+		// static fallback for a paid account.
+		await wpcomDefaultModelResolution;
 		currentProvider = provider;
 		ui.currentProvider = currentProvider;
-		sessionId = undefined;
-		await saveSelectedAiProvider( currentProvider );
-		await persistSessionContext();
+
+		// Auto-correct model when the provider change leaves it unsupported
+		// (e.g. switching from wpcom → anthropic while a tier is selected).
+		// Fall back to the provider's default — the quota-based one for
+		// WordPress.com.
+		if ( ! servesAiModel( currentProvider, currentModel ) ) {
+			currentModel =
+				currentProvider === DEFAULT_PROVIDER_ID
+					? wpcomDefaultModel
+					: await readDefaultModel( currentProvider );
+			ui.currentModel = currentModel;
+		}
+
+		await changeAiSettings(
+			{ action: 'select', provider, surface: isJsonMode ? 'chat' : 'terminal' },
+			() => persistSelectedAiProvider( provider ),
+			recordTracksEvent
+		);
+		await persistProviderPin();
 		if ( announce ) {
 			ui.showInfo(
 				sprintf(
 					/* translators: %s: provider name */
 					__( 'Switched to %s' ),
-					AI_PROVIDERS[ currentProvider ]
+					getProvider( currentProvider ).label
 				)
 			);
 		}
@@ -218,14 +454,19 @@ export async function runCommand(
 			sprintf(
 				/* translators: 1: previous provider name, 2: new provider name */
 				__( '%1$s is no longer available. Switched to %2$s.' ),
-				AI_PROVIDERS[ previousProvider ],
-				AI_PROVIDERS[ currentProvider ]
+				getProvider( previousProvider ).label,
+				getProvider( currentProvider ).label
 			)
 		);
 	}
 
 	function handleAgentTurnError( error: unknown ): void {
-		sessionId = undefined;
+		// If the UI already surfaced a descriptive error (e.g. the AI usage
+		// cap was reached), suppress the generic SDK exit error (e.g.
+		// "Claude Code process exited with code 1") that follows.
+		if ( ui instanceof AiChatUI && ui.hasErrorBeenSurfaced() ) {
+			return;
+		}
 
 		if ( error instanceof LoggerError ) {
 			ui.showError( error.message );
@@ -235,22 +476,57 @@ export async function runCommand(
 			ui.showError( __( 'AI agent failed' ) );
 		}
 
-		if ( currentProvider === 'anthropic-api-key' ) {
-			ui.showInfo( __( 'Use /api-key to update the Anthropic API key.' ) );
+		// A provider the user connected may have stopped accepting its credential.
+		if ( getConnectMethod( currentProvider ).kind !== 'redirect' ) {
+			ui.showInfo(
+				sprintf(
+					/* translators: 1: a provider id such as anthropic, 2: provider name */
+					__( 'Use /connect %1$s to connect %2$s again.' ),
+					currentProvider,
+					getProvider( currentProvider ).label
+				)
+			);
 		}
 	}
 
-	const config = await readCliConfig();
-	let showCapabilitiesOnConnect = ! config.aiProvider;
+	async function showSignedInUser(): Promise< void > {
+		const token = await readAuthToken();
+		if ( token ) {
+			ui.setStatusMessage(
+				sprintf(
+					/* translators: %s: user display name */
+					__( 'Logged in as %s' ),
+					token.displayName
+				)
+			);
+		}
+	}
+
+	let showCapabilitiesOnConnect = ( await readSelectedAiProvider() ) === undefined;
+
+	// Studio Code Desktop defaults to WordPress.com provider — unless the
+	// session is pinned, which must survive the run untouched.
+	if ( isJsonMode && showCapabilitiesOnConnect ) {
+		if ( ! resumeContext.provider ) {
+			await switchProvider( 'wpcom', false );
+		}
+		showCapabilitiesOnConnect = false;
+	}
 
 	if ( showCapabilitiesOnConnect ) {
 		ui.showOnboarding();
 
 		// Auto-trigger provider selection on first run
-		const availableProviders = await getAvailableAiProviders();
 		const labelToProvider = new Map< string, AiProviderId >();
-		const providerOptions = availableProviders.map( ( id ) => {
-			const label = id === 'wpcom' ? __( 'WordPress.com (recommended)' ) : AI_PROVIDERS[ id ];
+		const providerOptions = AI_PROVIDER_IDS.map( ( id ) => {
+			const label =
+				id === DEFAULT_PROVIDER_ID
+					? sprintf(
+							/* translators: %s: provider name */
+							__( '%s (recommended)' ),
+							getProvider( id ).label
+					  )
+					: getProvider( id ).label;
 			labelToProvider.set( label, id );
 			return { label, description: id };
 		} );
@@ -264,39 +540,10 @@ export async function runCommand(
 		const selectedProvider = labelToProvider.get( selectedLabel );
 		if ( selectedProvider ) {
 			try {
-				if ( selectedProvider === 'wpcom' ) {
-					// Run login flow directly instead of prepare(), which would
-					// just throw "login required" since there's no token yet.
-					ui.stop();
-					await runLoginCommand();
-					ui.start();
-
-					if ( await isAiProviderReady( 'wpcom' ) ) {
-						await switchProvider( 'wpcom', false );
-						const token = await readAuthToken();
-						if ( token ) {
-							ui.showSuccess(
-								sprintf(
-									/* translators: 1: display name, 2: email */
-									__( 'Logged in as %1$s (%2$s)' ),
-									token.displayName,
-									token.email
-								)
-							);
-							ui.setStatusMessage(
-								sprintf(
-									/* translators: %s: display name */
-									__( 'Logged in as %s' ),
-									token.displayName
-								)
-							);
-							showCapabilitiesOnConnect = false;
-							ui.showCapabilities();
-						}
-					}
-				} else {
-					await prepareProviderSelection( selectedProvider );
+				await connect( selectedProvider );
+				if ( await isProviderConnected( selectedProvider ) ) {
 					await switchProvider( selectedProvider, false );
+					await showSignedInUser();
 					showCapabilitiesOnConnect = false;
 					ui.showCapabilities();
 				}
@@ -310,34 +557,33 @@ export async function runCommand(
 				}
 			}
 		}
-	} else if ( currentProvider === 'wpcom' ) {
-		const token = await readAuthToken();
-		if ( token ) {
-			ui.setStatusMessage(
+	} else {
+		await showSignedInUser();
+		if ( ! ( await isProviderConnected( currentProvider ) ) ) {
+			ui.showInfo(
 				sprintf(
-					/* translators: %s: user display name */
-					__( 'Logged in as %s' ),
-					token.displayName
+					/* translators: 1: provider name, 2: a provider id such as anthropic */
+					__( '%1$s isn’t connected. Use /connect %2$s to connect it.' ),
+					getProvider( currentProvider ).label,
+					currentProvider
 				)
 			);
-		} else {
-			ui.setStatusMessage( __( 'Use /login to authenticate to WordPress.com' ) );
 		}
-	} else if ( currentProvider === 'anthropic-api-key' && ! config.anthropicApiKey ) {
-		ui.showInfo( __( 'No Anthropic API key saved. Use /api-key to enter one.' ) );
 	}
 
 	async function askUserAndPersistAnswers(
 		questions: AskUserQuestion[]
 	): Promise< Record< string, string > > {
 		for ( const question of questions ) {
-			await persist( ( recorder ) =>
-				recorder.recordAgentQuestion( {
+			await append( ( sm ) =>
+				appendStudioEntry( sm, 'studio.agent_question', {
 					question: question.question,
 					options: question.options.map( ( option ) => ( {
 						label: option.label,
 						description: option.description,
+						...( option.image ? { image: option.image } : {} ),
 					} ) ),
+					multiSelect: question.multiSelect,
 				} )
 			);
 		}
@@ -348,9 +594,8 @@ export async function runCommand(
 			if ( typeof answer !== 'string' || ! answer.trim() ) {
 				continue;
 			}
-
-			await persist( ( recorder ) =>
-				recorder.recordUserMessage( {
+			await append( ( sm ) =>
+				appendStudioEntry( sm, 'studio.user_prompt', {
 					text: answer,
 					source: 'ask_user',
 					sitePath: ui.activeSite?.path,
@@ -361,290 +606,490 @@ export async function runCommand(
 		return answers;
 	}
 
-	async function runAgentTurn( prompt: string ): Promise< void > {
-		const env = await resolveAiEnvironment( currentProvider );
-		ui.beginAgentTurn();
+	async function runAgentTurn(
+		prompt: string,
+		displayMessage = prompt,
+		images: StudioChatImage[] = [],
+		files: StudioChatFileAttachment[] = [],
+		visualAnnotations?: StudioVisualAnnotationSummary[],
+		requestedTurnId?: string,
+		reply?: ReplyReference
+	): Promise< { status: TurnStatus; sessionId: string; turnId: string; edits?: number } > {
+		// The quota-based default must land before the turn captures its model.
+		await wpcomDefaultModelResolution;
+		await maybeAutoSwitchProvider();
+		const sm = await ensureSession();
+		const sessionId = sm.getSessionId();
+		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
+		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
-		// Prepend active site context to the prompt.
-		// Remote (WordPress.com) sites only have a URL; local sites have a filesystem path and running state.
-		let enrichedPrompt = prompt;
+		ui.beginAgentTurn( sessionId );
+
+		// The active site rides to the runtime, which states it in the system
+		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
+		// sites have a filesystem path and running state.
+		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
-		if ( site?.remote && site?.url ) {
-			enrichedPrompt = `[Active site: "${ site.name }" at ${ site.url } (WordPress.com)]\n\n${ prompt }`;
-		} else if ( site ) {
-			enrichedPrompt = `[Active site: "${ site.name }" at ${ site.path }${
-				site.running ? ' (running)' : ' (stopped)'
-			}]\n\n${ prompt }`;
+		// The stored running flag can be absent or stale — the session event log
+		// carries no running state, replay hardcodes false, and the site can be
+		// started/stopped mid-session — so ask the daemon before every turn.
+		// Resolve by id when the session recorded one, so a folder reused by a
+		// newer site can't redirect the turn; the registry record also refreshes
+		// a moved site's current name/path. Old events only carry the path.
+		if ( site && ! site.remote ) {
+			const siteData = site.id
+				? await findSiteById( site.id )
+				: await findSiteByFolder( site.path );
+			if ( siteData ) {
+				site.id = siteData.id;
+				site.name = siteData.name;
+				site.path = siteData.path;
+				site.running = await isSiteRunning( siteData.id );
+			} else {
+				site.running = false;
+			}
+			// isSiteRunning leaves a DaemonBus socket open, which keeps headless
+			// (--json) runs alive after turn.completed; close it so the process
+			// can exit naturally.
+			await disconnectFromDaemon();
+		}
+
+		// Non-image files ride as absolute-path references the agent reads with
+		// its file tools (images travel separately as multimodal content blocks).
+		if ( files.length > 0 ) {
+			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
 		}
 
 		await persistSessionContext();
 
-		await persist( ( recorder ) =>
-			recorder.recordUserMessage( {
-				text: prompt,
+		// Sole emitter of the chat events: every surface forks this process, and only this layer holds
+		// the provider, model and outcome together. `channel` separates them.
+		const tracksProps = {
+			turn_id: z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID(),
+			...getAiTracksIdentity( sessionId ),
+			...( await getAiTurnTracksProps( currentProvider, currentModel ) ),
+			thinking: thinking ?? 'default',
+		};
+		const turnStartedAt = Date.now();
+		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
+			...tracksProps,
+			// Raw prompt, before site context is prepended. Only ever a catalog name.
+			ability_name: resolveSkillFromPrompt( prompt ),
+			has_images: images.length > 0,
+			has_files: files.length > 0,
+		} ) );
+
+		// Studio marker for the typed prompt; pi appends the real UserMessage.
+		await append( ( s ) =>
+			appendStudioEntry( s, 'studio.user_prompt', {
+				text: displayMessage,
 				source: 'prompt',
+				inputId: tracksProps.turn_id,
+				reply,
 				sitePath: site?.path,
+				attachments: buildChatAttachmentSummaries( images, files ),
+				visualAnnotations,
 			} )
 		);
 
-		const agentQuery = startAiAgent( {
+		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
+			status: 'interrupted',
+		};
+		const turnStats = createTurnStatsTracker();
+		let edits: number | undefined;
+		let statsComplete = true;
+
+		let initialPromptStarted = false;
+		const steering = new Map<
+			string,
+			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
+		>();
+		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
-			env,
-			model: currentModel,
-			resume: sessionId,
+			images,
+			ai,
+			thinking,
+			session: sm,
+			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			onEvent: ( event ) => {
+				if ( event.type === 'message_start' && event.message.role === 'user' ) {
+					// Pi delivers the initial user message, then steers in submission order.
+					// It can rewrite their text when it resizes an attached image.
+					const queued = initialPromptStarted ? steering.values().next().value : undefined;
+					initialPromptStarted = true;
+					if ( queued ) {
+						const { payload, id } = queued;
+						steering.delete( id );
+						const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
+							text: payload.displayMessage ?? payload.prompt,
+							source: 'steer',
+							inputId: id,
+							reply: payload.reply,
+							sitePath: site?.path,
+							attachments: buildChatAttachmentSummaries(
+								payload.images ?? [],
+								payload.files ?? []
+							),
+							visualAnnotations: payload.visualAnnotations,
+						};
+						appendStudioEntry( sm, 'studio.user_prompt', data );
+						if ( ui instanceof JsonAdapter )
+							emitEvent( {
+								type: 'steer.result',
+								timestamp: new Date().toISOString(),
+								id,
+								delivered: true,
+								prompt: data,
+							} );
+						else ui.addUserMessage( data.text );
+						queued.resolve( true );
+					}
+				}
+				ui.handleEvent( event );
+				try {
+					turnStats.handleEvent( event );
+				} catch {
+					statsComplete = false;
+					// Stats only feed analytics, which must never break the chat.
+				}
+				// An `agent_end` with `willRetry` is not final — the session
+				// restarts the turn after a backoff.
+				if ( event.type !== 'agent_end' || event.willRetry ) {
+					return;
+				}
+				const result = getAgentEndTurnResult( event );
+				if ( result.interrupted ) {
+					turnState.status = 'interrupted';
+				} else {
+					turnState.status = result.success ? 'success' : 'error';
+				}
+				turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
+				turnState.failure = turnState.errorMessage;
+			},
 		} );
 
+		ui.onSteer = async ( id, payload ) => {
+			const images = validateStudioChatImages( payload.images );
+			const files = validateStudioChatFiles( payload.files );
+			const text =
+				formatReplyPrompt( payload.prompt, validateReplyReference( payload.reply ) ) +
+				( files.length ? buildAttachedFilesPromptBlock( files ) : '' );
+			return new Promise< boolean >( ( resolve, reject ) => {
+				steering.set( id, { id, payload, resolve } );
+				void agentQuery.steer( text, images ).then(
+					( accepted ) => {
+						if ( ! accepted ) {
+							steering.delete( id );
+							resolve( false );
+						}
+					},
+					( error ) => {
+						steering.delete( id );
+						reject( error );
+					}
+				);
+			} );
+		};
 		ui.onInterrupt = () => {
 			void agentQuery.interrupt();
 		};
 
-		let maxTurnsResult: { numTurns: number } | undefined;
-		let turnStatus: TurnStatus = 'interrupted';
+		const consumeAgentTurnResult = agentQuery.result.catch( ( error ) => {
+			turnState.status = 'error';
+			turnState.failure = error;
+			// If the UI already surfaced a descriptive terminal error (e.g.
+			// the AI usage cap was reached), suppress the generic SDK exit
+			// error (e.g. "Claude Code process exited with code 1").
+			if ( ! ( ui instanceof AiChatUI && ui.hasErrorBeenSurfaced() ) ) {
+				ui.showError( getErrorMessage( error ) );
+			}
+			// In JSON mode there's no interactive retry, so re-throw and let
+			// the caller record the error.
+			if ( isJsonMode ) {
+				throw error;
+			}
+		} );
 
 		try {
-			for await ( const message of agentQuery ) {
-				const timestamp = new Date().toISOString();
-				const result = ui.handleMessage( message );
-				await persist( ( recorder ) => recorder.recordSdkMessage( message, timestamp ) );
-				if ( result ) {
-					sessionId = result.sessionId;
-					await persist( ( recorder ) => recorder.recordAgentSessionId( result.sessionId ) );
-
-					if ( 'maxTurnsReached' in result && result.maxTurnsReached ) {
-						maxTurnsResult = {
-							numTurns: result.numTurns,
-						};
-						turnStatus = 'max_turns';
-					} else {
-						turnStatus = result.success ? 'success' : 'error';
-					}
-				}
-			}
-		} catch ( error ) {
-			turnStatus = 'error';
-			throw error;
+			await consumeAgentTurnResult;
 		} finally {
-			await persist( ( recorder ) => recorder.recordTurnClosed( turnStatus ) );
+			ui.onSteer = null;
+			for ( const item of steering.values() ) item.resolve( false );
+			steering.clear();
+			await append( ( s ) =>
+				appendStudioEntry( s, 'studio.turn_closed', {
+					status: turnState.status,
+					...( turnState.status === 'error' && turnState.errorMessage
+						? { errorMessage: turnState.errorMessage }
+						: {} ),
+				} )
+			);
+			// No `errorMessage`: raw error text can embed paths and site names.
+			await recordChatTracksEvent( TRACKS_EVENTS.CODE_TURN_COMPLETED, () => {
+				const stats = turnStats.getProps( {
+					outcome: turnState.status,
+					failure: turnState.failure,
+					site,
+					hasTool: ( name ) => agentQuery.hasTool( name ),
+				} );
+				edits = statsComplete ? stats.edits : undefined;
+				return {
+					...tracksProps,
+					outcome: turnState.status,
+					duration_ms: Date.now() - turnStartedAt,
+					...stats,
+					edits,
+				};
+			} );
+			if ( ui instanceof AiChatUI && ui.hasQueuedPrompts && turnState.status !== 'success' )
+				ui.pauseQueue();
 			ui.endAgentTurn();
 		}
 
-		if ( maxTurnsResult ) {
-			ui.showInfo(
-				sprintf(
-					/* translators: %d: number of turns used */
-					_n( 'Used %d turn', 'Used %d turns', maxTurnsResult.numTurns ),
-					maxTurnsResult.numTurns
-				)
+		return {
+			status: turnState.status,
+			sessionId,
+			turnId: tracksProps.turn_id,
+			edits,
+		};
+	}
+
+	// JSON mode: single turn, then exit
+	if ( isJsonMode && options.initialMessage ) {
+		try {
+			const displayMessage = options.initialDisplayMessage ?? options.initialMessage;
+			ui.addUserMessage( displayMessage );
+			const result = await runAgentTurn(
+				options.initialMessage,
+				displayMessage,
+				options.initialImages,
+				options.initialFiles,
+				options.initialVisualAnnotations,
+				options.initialTurnId,
+				options.initialReply
 			);
-			const answer = await ui.askUser( [
-				{
-					question: __( 'Reached the turn limit. Continue?' ),
-					options: [
-						{ label: 'Yes', description: __( 'Resume where the agent left off' ) },
-						{ label: 'No', description: __( 'Stop here' ) },
-					],
-				},
-			] );
-			const choice = Object.values( answer )[ 0 ]?.toLowerCase();
-			if ( choice === 'yes' ) {
-				ui.addUserMessage( 'Continue' );
-				await runAgentTurn( 'Continue from where you left off.' );
-			}
+			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
+			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, undefined, {
+				turnId: result.turnId,
+				edits: result.edits,
+			} );
+		} catch ( error ) {
+			process.exitCode = 1;
+			handleAgentTurnError( error );
+			( ui as JsonAdapter ).emitTurnCompleted( 'error', session?.getSessionId() ?? '' );
+		} finally {
+			ui.stop();
+			await closeSharedBrowser();
+		}
+		return;
+	}
+
+	// Run initial message before entering the input loop
+	if ( options.initialMessage ) {
+		const displayMessage = options.initialDisplayMessage ?? options.initialMessage;
+		ui.addUserMessage( displayMessage );
+		try {
+			await runAgentTurn(
+				options.initialMessage,
+				displayMessage,
+				options.initialImages,
+				options.initialFiles,
+				options.initialVisualAnnotations
+			);
+		} catch ( error ) {
+			handleAgentTurnError( error );
 		}
 	}
 
+	if ( ! ( ui instanceof AiChatUI ) ) {
+		throw new Error( 'Interactive mode requires AiChatUI adapter' );
+	}
+
+	const slashCommandContext: SlashCommandContext = {
+		ui,
+		get currentModel() {
+			return currentModel;
+		},
+		set currentModel( value ) {
+			currentModel = value;
+			// An explicit pick wins over the pending quota-based default.
+			quotaDefaultApplicable = false;
+		},
+		get currentProvider() {
+			return currentProvider;
+		},
+		get showCapabilitiesOnConnect() {
+			return showCapabilitiesOnConnect;
+		},
+		set showCapabilitiesOnConnect( value ) {
+			showCapabilitiesOnConnect = value;
+		},
+		switchProvider,
+		connect,
+		maybeAutoSwitchProvider,
+		persistSessionContext,
+		persistThinking,
+		async readThinking() {
+			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
+		},
+
+		async branchChat() {
+			if ( ui.hasQueuedPrompts ) {
+				ui.showInfo( __( 'Finish queued messages before branching.' ) );
+				return;
+			}
+			const sm = await ensureSession();
+			const entries = sm.getEntries();
+			const seen = new Set< string >();
+			const targets = entries
+				.flatMap( ( entry ) => {
+					if ( entry.type !== 'message' || entry.message.role !== 'assistant' ) return [];
+					const boundary = getCompletedTurnBoundary( entries, entry.id );
+					const text = entry.message.content
+						.filter( ( block ) => block.type === 'text' )
+						.map( ( block ) => ( 'text' in block ? block.text : '' ) )
+						.join( ' ' )
+						.trim();
+					return boundary && text ? [ { entryId: entry.id, boundary, text } ] : [];
+				} )
+				.reverse()
+				.filter( ( target ) => {
+					if ( seen.has( target.boundary ) ) return false;
+					seen.add( target.boundary );
+					return true;
+				} );
+			if ( ! targets.length ) {
+				ui.showInfo( __( 'No completed turns to branch from yet.' ) );
+				return;
+			}
+			const options = targets.map( ( target, index ) => ( {
+				label: `${ target.text.replace( /\s+/g, ' ' ).slice( 0, 100 ) } (${ index + 1 })`,
+				description: '',
+			} ) );
+			const answer = await ui.chooseBranch( options );
+			const target = targets[ options.findIndex( ( option ) => option.label === answer ) ];
+			if ( ! target ) return;
+			const summary = await branchSession(
+				getSessionsDirectory(),
+				sm.getSessionId(),
+				target.entryId
+			);
+			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
+			session = await agent.sessions.open( summary.filePath );
+			const context = resolveResumeSessionContext( loaded );
+			if ( context.provider ) {
+				currentProvider = context.provider;
+				ui.currentProvider = currentProvider;
+			}
+			if ( context.model ) {
+				currentModel = context.model;
+				ui.currentModel = currentModel;
+			}
+			ui.clearTranscript();
+			replaySessionHistory( ui, loaded.entries );
+			ui.showInfo( __( 'Branched conversation · using the same site' ) );
+		},
+		async replyToMessage( query ) {
+			const sm = await ensureSession();
+			const messages = getReplyMessages( sm.getEntries() )
+				.reverse()
+				.filter(
+					( message ) =>
+						! query || message.text.toLocaleLowerCase().includes( query.toLocaleLowerCase() )
+				)
+				.slice( 0, 20 );
+			const choices = [
+				{ label: __( 'Clear reply' ), description: '' },
+				...messages.map( ( message, index ) => ( {
+					label: `${ getMessagePreview( message.text ).slice( 0, 90 ) } (${ index + 1 })`,
+					description: message.role === 'user' ? __( 'You' ) : __( 'WordPress Studio' ),
+				} ) ),
+			];
+			const selected = await ui.chooseReply( __( 'Reply to a message' ), choices );
+			if ( selected === choices[ 0 ].label ) ui.setReply( undefined );
+			else {
+				const index = choices.findIndex( ( choice ) => choice.label === selected ) - 1;
+				if ( messages[ index ] )
+					ui.setReply( {
+						sessionId: sm.getSessionId(),
+						entryId: messages[ index ].entryId,
+						excerpt: messages[ index ].text.slice( 0, 4000 ),
+					} );
+			}
+		},
+		async clearSession() {
+			ui.setReply( undefined );
+			session = await agent.sessions.create();
+			ui.clearTranscript();
+			ui.showWelcome();
+			ui.showInfo( __( 'Conversation cleared' ) );
+			await persistSessionContext();
+			const site = ui.activeSite;
+			if ( site ) {
+				await append( ( sm ) =>
+					appendStudioEntry( sm, 'studio.site_selected', {
+						siteName: site.name,
+						sitePath: site.path,
+						siteId: site.id,
+						remote: site.remote,
+						url: site.url,
+						wpcomSiteId: site.wpcomSiteId,
+					} )
+				);
+			}
+		},
+	};
+
+	// --- Main loop ---
 	try {
 		while ( true ) {
 			const prompt = await ui.waitForInput();
 			const trimmedPrompt = prompt.trim();
 
-			if ( trimmedPrompt === AI_CHAT_EXIT_COMMAND ) {
-				break;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_BROWSER_COMMAND ) {
-				const opened = await ui.openActiveSiteInBrowser();
-				if ( ! opened ) {
-					ui.showInfo( __( 'No site selected. Use ↓ to select a site first.' ) );
-				}
-				continue;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_CLASSIC_TO_BLOCKS_COMMAND ) {
-				if ( ! ui.activeSite ) {
-					ui.showInfo(
-						__( 'No site selected. Use ↓ to select a site with a classic theme first.' )
-					);
-					continue;
-				}
-				ui.addUserMessage( '/classic-to-blocks' );
-				try {
-					await runAgentTurn( CLASSIC_TO_BLOCKS_PROMPT );
-				} catch ( error ) {
-					handleAgentTurnError( error );
-				}
-				continue;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_API_KEY_COMMAND ) {
-				try {
-					await prepareProviderSelection( 'anthropic-api-key', { force: true } );
-					ui.showInfo( __( 'Anthropic API key updated.' ) );
-					if ( showCapabilitiesOnConnect ) {
-						showCapabilitiesOnConnect = false;
-						await switchProvider( 'anthropic-api-key' );
-						ui.showCapabilities();
-					}
-				} catch ( error ) {
-					if ( isPromptAbortError( error ) ) {
-						ui.showInfo( __( 'API key update canceled.' ) );
-						continue;
-					}
-					if ( error instanceof LoggerError ) {
-						ui.showError( error.message );
-						continue;
-					}
-					throw error;
-				}
-				continue;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_LOGIN_COMMAND ) {
-				ui.stop();
-				await runLoginCommand();
-				ui.start();
-				if ( await isAiProviderReady( 'wpcom' ) ) {
-					const token = await readAuthToken();
-					if ( token ) {
-						ui.showSuccess(
-							sprintf(
-								/* translators: 1: display name, 2: email */
-								__( 'Logged in as %1$s (%2$s)' ),
-								token.displayName,
-								token.email
-							)
-						);
-						ui.setStatusMessage(
-							sprintf(
-								/* translators: %s: display name */
-								__( 'Logged in as %s' ),
-								token.displayName
-							)
-						);
-						if ( showCapabilitiesOnConnect ) {
-							showCapabilitiesOnConnect = false;
-							await switchProvider( 'wpcom' );
-							ui.showCapabilities();
-						}
+			// Match the exact prompt: `/clear foo` falls through to the AI agent
+			// rather than running `/clear`.
+			const cmd = trimmedPrompt.startsWith( '/' )
+				? getActiveSlashCommands().find(
+						( c ) =>
+							`/${ c.name }` === trimmedPrompt ||
+							( c.argument && trimmedPrompt.startsWith( `/${ c.name } ` ) )
+				  )
+				: undefined;
+			if ( cmd ) {
+				if ( cmd.handler ) {
+					const result = await cmd.handler( prompt, slashCommandContext );
+					if ( result === 'break' ) {
+						break;
 					}
 				} else {
-					ui.setStatusMessage( __( 'Login failed or canceled' ) );
-				}
-				continue;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_LOGOUT_COMMAND ) {
-				ui.stop();
-				await runLogoutCommand();
-				ui.start();
-				ui.setStatusMessage( __( 'Logged out of WordPress.com' ) );
-				await maybeAutoSwitchProvider();
-				continue;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_MODEL_COMMAND ) {
-				const modelOptions = ( Object.entries( AI_MODELS ) as [ AiModelId, string ][] ).map(
-					( [ id, label ] ) => ( {
-						label:
-							id === currentModel
-								? sprintf(
-										/* translators: %s: model name */
-										__( '%s (current)' ),
-										label
-								  )
-								: label,
-						description: id,
-					} )
-				);
-				const answer = await ui.askUser( [
-					{ question: __( 'Select a model' ), options: modelOptions },
-				] );
-				const selectedId = Object.values( answer )[ 0 ] as string;
-				const newModel = ( Object.entries( AI_MODELS ) as [ AiModelId, string ][] ).find(
-					( [ , label ] ) => selectedId.startsWith( label )
-				);
-				if ( newModel && newModel[ 0 ] !== currentModel ) {
-					currentModel = newModel[ 0 ];
-					ui.currentModel = currentModel;
-					ui.showInfo(
-						sprintf(
-							/* translators: %s: model name */
-							__( 'Switched to %s' ),
-							AI_MODELS[ currentModel ]
-						)
-					);
-					await persistSessionContext();
-				}
-				continue;
-			}
-
-			if ( trimmedPrompt === AI_CHAT_PROVIDER_COMMAND ) {
-				const availableProviders = await getAvailableAiProviders();
-				const providerOptions = availableProviders.map( ( id ) => ( {
-					label:
-						id === currentProvider
-							? sprintf(
-									/* translators: %s: provider name */
-									__( '%s (current)' ),
-									AI_PROVIDERS[ id ]
-							  )
-							: AI_PROVIDERS[ id ],
-					description: id,
-				} ) );
-				const answer = await ui.askUser( [
-					{ question: __( 'Select an AI provider' ), options: providerOptions },
-				] );
-				const selectedLabel = Object.values( answer )[ 0 ] as string;
-				const newProvider = availableProviders.find( ( id ) =>
-					selectedLabel.startsWith( AI_PROVIDERS[ id ] )
-				);
-				if ( newProvider && newProvider !== currentProvider ) {
+					// Skill command — no handler, route to agent
+					ui.addUserMessage( prompt );
 					try {
-						await prepareProviderSelection( newProvider );
-						await switchProvider( newProvider );
+						await runAgentTurn(
+							buildSkillInvocationPrompt( cmd.name ),
+							prompt,
+							[],
+							[],
+							undefined,
+							undefined,
+							ui.consumeReply()
+						);
 					} catch ( error ) {
-						if ( isPromptAbortError( error ) ) {
-							ui.showInfo(
-								sprintf(
-									/* translators: %s: provider name */
-									__( 'Provider setup canceled. Kept %s.' ),
-									AI_PROVIDERS[ currentProvider ]
-								)
-							);
-							continue;
-						}
-						if ( error instanceof LoggerError ) {
-							ui.showError( error.message );
-							continue;
-						}
-						throw error;
+						handleAgentTurnError( error );
 					}
 				}
 				continue;
 			}
-
-			await maybeAutoSwitchProvider();
 
 			ui.addUserMessage( prompt );
 			try {
-				await runAgentTurn( prompt );
+				await runAgentTurn( prompt, prompt, [], [], undefined, undefined, ui.consumeReply() );
 			} catch ( error ) {
 				handleAgentTurnError( error );
 			}
 		}
 	} finally {
-		await persistQueue;
 		ui.stop();
 		process.exit( 0 );
 	}
@@ -652,25 +1097,82 @@ export async function runCommand(
 
 export const registerCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
-		command: '$0',
-		describe: __( 'AI-powered WordPress assistant' ),
+		command: '$0 [message]',
+		describe: __( 'Start an interactive AI chat to build WordPress sites' ),
 		builder: ( yargs ) => {
-			return yargs
+			const chain = yargs
+				.positional( 'message', {
+					type: 'string',
+					description: __( 'Initial message to send to the AI agent' ),
+				} )
 				.option( 'path', {
 					hidden: true,
 				} )
-				.option( 'session-persistence', {
+				.option( 'site-name', {
+					type: 'string',
+					hidden: true,
+					description: __( 'Name of the active WordPress site' ),
+				} )
+				.option( 'json', {
 					type: 'boolean',
-					default: true,
-					description: __( 'Record this AI chat session to disk' ),
+					default: false,
+					description: __( 'Output events as NDJSON to stdout (headless mode)' ),
+				} )
+				.option( 'resume-session', {
+					type: 'string',
+					hidden: true,
+					description: __( 'SDK session ID to resume (for JSON mode multi-turn)' ),
+				} )
+				.option( 'permission-response', {
+					type: 'string',
+					hidden: true,
+					description: __( 'JSON-encoded permission response for a paused session' ),
 				} );
+
+			return chain.check( ( argv ) => {
+				if ( argv.json && ! argv.message ) {
+					throw new Error( __( '--json requires an initial message argument' ) );
+				}
+				return true;
+			} );
 		},
 		handler: async ( argv ) => {
 			try {
-				const noSessionPersistence =
-					( argv as { sessionPersistence?: boolean } ).sessionPersistence === false;
+				const typedArgv = argv as {
+					message?: string;
+					json?: boolean;
+					resumeSession?: string;
+					permissionResponse?: string;
+					siteName?: string;
+				};
+
+				const adapter: AiOutputAdapter = typedArgv.json ? new JsonAdapter() : new AiChatUI();
+
+				const initialMessage = typedArgv.message;
+
+				if ( adapter instanceof JsonAdapter && typedArgv.permissionResponse ) {
+					adapter.permissionResponse = JSON.parse( typedArgv.permissionResponse ) as Record<
+						string,
+						string
+					>;
+				}
+
+				const sitePath = typeof argv.path === 'string' ? argv.path : undefined;
+				let activeSite: { id?: string; name: string; path: string } | undefined;
+				if ( sitePath && typedArgv.siteName ) {
+					activeSite = { name: typedArgv.siteName, path: sitePath };
+				} else if ( sitePath ) {
+					const matchedSite = await findSiteByFolder( sitePath );
+					if ( matchedSite ) {
+						activeSite = { id: matchedSite.id, name: matchedSite.name, path: matchedSite.path };
+					}
+				}
 				await runCommand( {
-					noSessionPersistence,
+					adapter,
+					initialMessage,
+					resumeSessionId: typedArgv.resumeSession,
+					showLegacyCommandNotice: argv._[ 0 ] === 'ai',
+					activeSite,
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {

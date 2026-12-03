@@ -1,0 +1,175 @@
+.root {
+	--composer-input-inset: var( --space-3_5 );
+	--composer-tray-surface: var( --muted );
+
+	display: flex;
+	flex-direction: column;
+}
+
+/* Continue the tray behind the composer's rounded top corners. */
+.root[data-tray-open] {
+	background: linear-gradient(
+		var( --composer-tray-surface ) var( --radius-composer ),
+		transparent var( --radius-composer )
+	);
+}
+
+.traySurface {
+	--surface: var( --composer-tray-surface );
+	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
+	background-color: var( --surface );
+}
+
+.commandTray {
+	composes: traySurface;
+	box-shadow: none;
+}
+
+.shell {
+	flex-direction: column;
+	align-items: stretch;
+	height: auto;
+}
+
+.fileInput {
+	display: none;
+}
+
+.inputArea {
+	position: relative;
+	min-width: 0;
+}
+
+/* Grows with its text up to six lines, then scrolls. */
+.input {
+	min-height: 0;
+	max-height: calc( 6lh + 24px );
+	padding: var( --composer-input-inset );
+	padding-block-end: var( --space-2_5 );
+	overflow-y: auto;
+}
+
+.placeholder {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	position: absolute;
+	inset-block-start: var( --composer-input-inset );
+	inset-inline: var( --composer-input-inset );
+	color: var( --placeholder-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	pointer-events: none;
+}
+
+.toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var( --space-2 );
+	min-width: 0;
+	padding: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
+}
+
+.leftActions,
+.rightActions {
+	display: flex;
+	align-items: center;
+}
+
+.leftActions {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.rightActions {
+	flex: 0 0 auto;
+	gap: var( --space-1 );
+}
+
+.dialogDescription {
+	text-wrap: pretty;
+}
+
+.flyoutChevron {
+	color: var( --muted-foreground );
+	rotate: -90deg;
+}
+
+.flyoutChevron:dir( rtl ) {
+	rotate: 90deg;
+}
+
+.replyContext {
+	max-width: none;
+	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
+}
+
+.replyText {
+	color: var( --muted-foreground );
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	flex: 1;
+	min-width: 0;
+}
+.skillEditor {
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+.skillEditor :global( .cm-editor.cm-focused ) {
+	outline: none;
+}
+.skillEditor :global( .cm-scroller ) {
+	font: inherit;
+	max-height: calc( 6lh + 24px );
+	overflow-y: auto;
+}
+.skillEditor :global( .cm-content ) {
+	min-width: 0;
+	padding: var( --composer-input-inset );
+	padding-block-end: var( --space-2_5 );
+	caret-color: var( --foreground );
+}
+.skillEditor :global( .cm-line ) {
+	padding: 0;
+}
+.shell:has( .skillEditor :focus-visible ):not( :has( [aria-invalid='true'] ) ) {
+	border-color: var( --ring );
+	outline: var( --focus-border-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --input-group-border-width ) );
+}
+.skillLabel {
+	display: inline-flex;
+	max-width: 100%;
+	align-items: baseline;
+	gap: var( --space-1 );
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var( --accent-text );
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.skillLabel svg {
+	width: 1em;
+	height: 1em;
+	align-self: center;
+	flex-shrink: 0;
+}
+.skillLabel:hover {
+	color: var( --accent-text-hover );
+	text-decoration: underline;
+}
+.skillLabel:focus-visible {
+	outline: var( --focus-border-width ) solid var( --ring );
+	border-radius: var( --radius-xs );
+}
+.skillDetails {
+	padding: var( --space-3 );
+	width: max-content;
+	max-width: min( 22rem, var( --available-width ) );
+	max-height: var( --available-height );
+	overflow: auto;
+	overflow-wrap: anywhere;
+}

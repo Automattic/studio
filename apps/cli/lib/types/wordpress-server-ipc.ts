@@ -1,7 +1,10 @@
+import { siteFileAccessSchema } from '@studio/common/lib/site-file-access';
+import { wpEnvironmentTypeSchema } from '@studio/common/lib/wp-environment-type';
 import { z } from 'zod';
 
 // Zod schemas for validating IPC messages from wordpress-server-manager
-const serverConfig = z.object( {
+
+export const serverConfigSchema = z.object( {
 	siteId: z.string(),
 	sitePath: z.string(),
 	port: z.number(),
@@ -14,18 +17,25 @@ const serverConfig = z.object( {
 	siteTitle: z.string().optional(),
 	siteLanguage: z.string().optional(),
 	isWpAutoUpdating: z.boolean().optional(),
+	fileAccess: siteFileAccessSchema.optional(),
 	enableXdebug: z.boolean().optional(),
+	phpWorkers: z.number().int().positive().optional(),
 	enableDebugLog: z.boolean().optional(),
 	enableDebugDisplay: z.boolean().optional(),
+	enableScriptDebug: z.boolean().optional(),
+	environmentType: wpEnvironmentTypeSchema.optional(),
 	blueprint: z
 		.object( {
 			contents: z.any(), // Blueprint type is complex, allow any for now
 			uri: z.string(),
 		} )
 		.optional(),
+	autoPrependFile: z.string().optional(),
+	openBasedirAllowList: z.array( z.string() ).optional(),
+	phpMyAdminSupported: z.boolean().optional(),
 } );
 
-export type ServerConfig = z.infer< typeof serverConfig >;
+export type ServerConfig = z.infer< typeof serverConfigSchema >;
 
 const managerMessageAbort = z.object( {
 	topic: z.literal( 'abort' ),
@@ -35,14 +45,14 @@ const managerMessageAbort = z.object( {
 const managerMessageStartServer = z.object( {
 	topic: z.literal( 'start-server' ),
 	data: z.object( {
-		config: serverConfig,
+		config: serverConfigSchema,
 	} ),
 } );
 
-const managerMessageRunBlueprint = z.object( {
-	topic: z.literal( 'run-blueprint' ),
+const managerMessageSetUpSite = z.object( {
+	topic: z.literal( 'set-up-site' ),
 	data: z.object( {
-		config: serverConfig,
+		config: serverConfigSchema,
 	} ),
 } );
 
@@ -51,19 +61,11 @@ const managerMessageStopServer = z.object( {
 	data: z.object( {} ),
 } );
 
-const managerMessageWpCliCommand = z.object( {
-	topic: z.literal( 'wp-cli-command' ),
-	data: z.object( {
-		args: z.array( z.string() ),
-	} ),
-} );
-
 const _managerMessagePayloadSchema = z.discriminatedUnion( 'topic', [
 	managerMessageAbort,
 	managerMessageStartServer,
-	managerMessageRunBlueprint,
+	managerMessageSetUpSite,
 	managerMessageStopServer,
-	managerMessageWpCliCommand,
 ] );
 export type ManagerMessagePayload = z.infer< typeof _managerMessagePayloadSchema >;
 
@@ -71,13 +73,12 @@ const managerMessageBase = z.object( { messageId: z.string() } );
 export const managerMessageSchema = z.discriminatedUnion( 'topic', [
 	managerMessageBase.extend( managerMessageAbort.shape ),
 	managerMessageBase.extend( managerMessageStartServer.shape ),
-	managerMessageBase.extend( managerMessageRunBlueprint.shape ),
+	managerMessageBase.extend( managerMessageSetUpSite.shape ),
 	managerMessageBase.extend( managerMessageStopServer.shape ),
-	managerMessageBase.extend( managerMessageWpCliCommand.shape ),
 ] );
 export type ManagerMessage = z.infer< typeof managerMessageSchema >;
 
-// Zod schemas for validating IPC messages from wordpress-server-child
+// Zod schemas for validating IPC messages from a server child process
 const childMessageReady = z.object( {
 	topic: z.literal( 'ready' ),
 } );
@@ -86,10 +87,40 @@ const childMessageActivity = z.object( {
 	topic: z.literal( 'activity' ),
 } );
 
+// The steps of a site start, timed for the `studio_site_start` Tracks event.
+const SITE_START_PHASES = [
+	'wp_config',
+	'wordpress_install',
+	'blueprint',
+	'symlink_scan',
+	'php_workers',
+	'admin_credentials',
+] as const;
+export type SiteStartPhase = ( typeof SITE_START_PHASES )[ number ];
+
+const childMessageStartPhase = z.object( {
+	originalMessageId: z.string(),
+	topic: z.literal( 'start-phase' ),
+	data: z.object( {
+		phase: z.enum( SITE_START_PHASES ),
+		ms: z.number(),
+	} ),
+} );
+
+const childMessageServerProcessStarted = z.object( {
+	topic: z.literal( 'server-process-started' ),
+	data: z.object( {
+		pid: z.number(),
+	} ),
+} );
+
 const childMessageResult = z.object( {
 	originalMessageId: z.string(),
 	topic: z.literal( 'result' ),
-	result: z.unknown(),
+	// `result` is `optional` so handlers that return `void` (e.g. `start-server`) survive
+	// IPC serialization — Node's default JSON IPC drops `undefined` values, leaving the key
+	// absent on the receiving side. Zod 4's `z.unknown()` rejects an absent key.
+	result: z.unknown().optional(),
 } );
 
 const childMessageError = z.object( {
@@ -97,7 +128,6 @@ const childMessageError = z.object( {
 	topic: z.literal( 'error' ),
 	errorMessage: z.string(),
 	errorStack: z.string().optional(),
-	cliArgs: z.record( z.string(), z.unknown() ).optional(),
 } );
 
 const childMessageConsole = z.object( {
@@ -144,6 +174,8 @@ const childMessageSiteStopped = z.object( {
 const childMessageRaw = z.discriminatedUnion( 'topic', [
 	childMessageReady,
 	childMessageActivity,
+	childMessageStartPhase,
+	childMessageServerProcessStarted,
 	childMessageResult,
 	childMessageError,
 	childMessageConsole,

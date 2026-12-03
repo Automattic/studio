@@ -12,7 +12,10 @@ const shouldMute = ( error: Error ) => {
 // This wrapper handles shell.openExternal errors, showing appropriate dialog messages
 // while only reporting specific errors to Sentry. Some common "application not found"
 // errors are muted to avoid unnecessary error reporting.
-export const shellOpenExternalWrapper = async ( url: string ) => {
+export const shellOpenExternalWrapper = async (
+	url: string,
+	options: { throwOnError?: boolean } = {}
+) => {
 	try {
 		await shell.openExternal( url );
 	} catch ( error ) {
@@ -20,6 +23,7 @@ export const shellOpenExternalWrapper = async ( url: string ) => {
 			Sentry.captureException( error );
 		}
 
+		if ( options.throwOnError ) throw error;
 		let title = '';
 		let message = '';
 		if ( url.startsWith( 'vscode://file/' ) ) {
@@ -30,12 +34,12 @@ export const shellOpenExternalWrapper = async ( url: string ) => {
 		} else if ( url.startsWith( 'phpstorm://open?file=' ) ) {
 			title = __( 'Failed to open PHP Storm' );
 			message = __(
-				'Studio is unable to open PHPStorm. Please ensure it is functioning correctly.'
+				'WordPress Studio is unable to open PHPStorm. Please ensure it is functioning correctly.'
 			);
 		} else {
 			title = __( 'Failed to open browser' );
 			message = __(
-				'Studio is unable to open your default browser. Please ensure it is functioning correctly.'
+				'WordPress Studio is unable to open your default browser. Please ensure it is functioning correctly.'
 			);
 		}
 
@@ -48,3 +52,13 @@ export const shellOpenExternalWrapper = async ( url: string ) => {
 		} );
 	}
 };
+
+export function parseWebUrl( url: string ): string | null {
+	try {
+		const parsedUrl = new URL( url );
+		return [ 'http:', 'https:' ].includes( parsedUrl.protocol ) ? parsedUrl.toString() : null;
+	} catch {
+		// Ignore malformed URLs from untrusted pages.
+		return null;
+	}
+}

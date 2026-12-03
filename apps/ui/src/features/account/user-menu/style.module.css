@@ -1,0 +1,60 @@
+.root {
+	padding-block-end: var( --space-2_5 );
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+
+.avatar {
+	width: 26px;
+	height: 26px;
+}
+
+.updateSlot {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	justify-content: flex-end;
+}
+
+.popup {
+	width: 220px;
+	max-width: calc( 100vw - 24px );
+}
+
+.account {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1_5 );
+	padding: var( --space-2 ) var( --space-1_5 );
+}
+
+.accountText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	font-size: var( --text-xs );
+	line-height: var( --leading-tight );
+}
+
+.accountName {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	font-weight: var( --font-weight-medium );
+}
+
+.accountEmail {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	color: var( --muted-foreground );
+}
+
+.itemLabel {
+	flex: 1;
+}
+
+.shortcut {
+	color: var( --muted-foreground );
+	font: inherit;
+}

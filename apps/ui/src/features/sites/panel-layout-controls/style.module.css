@@ -1,0 +1,22 @@
+.controls {
+	display: flex;
+	align-items: center;
+}
+
+.fullView {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	width: calc( var( --layout-controls-space ) - var( --control-size ) - var( --band-gap ) );
+	overflow: clip;
+	visibility: hidden;
+	color: var( --foreground );
+}
+
+.fullView[data-visible] {
+	visibility: visible;
+}
+
+.fullView > button {
+	flex-shrink: 0;
+}

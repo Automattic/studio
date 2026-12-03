@@ -10,7 +10,7 @@ function getAboutPath(): string {
 	if ( process.env.NODE_ENV === 'development' ) {
 		return path.join( __dirname, '../../src/about-menu/about-menu.html' );
 	}
-	return path.join( __dirname, '../renderer/about-menu.html' );
+	return path.join( __dirname, '../renderer-ui/about-menu.html' );
 }
 
 export function escapeSingleQuotes( str: string ) {
@@ -57,7 +57,6 @@ export function openAboutWindow() {
 		return { action: 'deny' };
 	} );
 
-	// Read package.json and pass version to about window
 	const packageJson = app.getVersion();
 
 	aboutWindow.webContents.on( 'dom-ready', () => {
@@ -66,19 +65,13 @@ export function openAboutWindow() {
 			const versionText = escapeSingleQuotes( `${ packageJson } (${ getPlatformLabel() })` );
 			const studioByWpcomText = escapeSingleQuotes( __( 'WordPress Studio' ) );
 			const aboutStudioText = escapeSingleQuotes( __( 'About WordPress Studio' ) );
-			const shareFeedbackText = escapeSingleQuotes( __( 'Share Feedback' ) );
 			const releasesText = escapeSingleQuotes( __( 'Release Notes' ) );
-			const demoSitesText = escapeSingleQuotes( __( 'Preview sites powered by' ) );
-			const localSitesText = escapeSingleQuotes( __( 'Local sites powered by' ) );
 
 			const script = `
 				document.title = '${ aboutStudioText }';
 				document.getElementById('studio-by-wpcom').innerText = '${ studioByWpcomText }';
 				document.getElementById('version-text').innerText = '${ versionText }';
-				document.getElementById('share-feedback').innerText = '${ shareFeedbackText }';
 				document.getElementById('release-notes').innerText = '${ releasesText }';
-				document.getElementById('demo-sites').innerText = '${ demoSitesText }';
-				document.getElementById('local-sites').innerText = '${ localSitesText }';
 			`;
 			aboutWindow.webContents.executeJavaScript( script ).catch( ( err ) => {
 				console.error( 'Error executing JavaScript:', err );

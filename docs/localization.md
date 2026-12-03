@@ -6,11 +6,22 @@ into the app is fully automated as part of the release process.
 
 ## Supported Languages
 
-We currently support the magnificent 16 languages defined in `common/lib/locale.ts`,
-as well as Polish, Vietnamese, Ukrainian and Hungarian.
-If you want to add support for another language you will need to add it to the
-`supportedLocales` array and add a corresponding `studio-<locale>.jed.json` file
-in `tools/common/translations/`.
+The set of supported languages is defined by `supportedLocaleNames` in
+`packages/common/lib/locale.ts`. To add a new language:
+
+1. Add a `studio-<locale>.jed.json` file in `packages/common/translations/`.
+2. Import it and register it in `localeDataDictionary` in
+   `packages/common/translations/index.ts`.
+3. Add a `supportedLocaleNames` entry (its display name) in
+   `packages/common/lib/locale.ts`.
+
+The `supportedLocales` array is derived automatically from `supportedLocaleNames`,
+so it does not need to be edited by hand.
+
+The `<locale>` slug must match the language's slug in the
+[Studio GlotPress project](https://translate.wordpress.com/projects/studio/) — the
+automated export (see below) downloads from `…/<locale>/default/export-translations/`
+and fails if that locale does not exist there.
 
 ## Translation Process
 
@@ -30,8 +41,27 @@ from GlotPress in Jed 1.x JSON format (which `@wordpress/i18n` understands) and 
 them directly to the release branch before bumping the version. It's ok if some translations
 are missing — they will be left as English in the app.
 
-The lane discovers locales from the existing `studio-*.jed.json` files in
-`tools/common/translations/` and downloads each one from GlotPress.
+The lane discovers locales by globbing the existing `studio-*.jed.json` files in
+`packages/common/translations/` (e.g. `studio-ckb.jed.json` → `ckb`) and downloads each
+one from GlotPress. There is no separate allowlist — adding a translation file is what
+opts a locale into the automated download.
 
 No manual steps are needed for translation export. The standalone `fetch_glotpress_translations`
 lane can be used to manually download translations if needed.
+
+### AI translations for missing strings (release author)
+
+Strings GlotPress has no translation for yet would ship in English, so at **code freeze** the
+release author has an agent translate them, following
+[`scripts/ai-translations/SKILL.md`](../scripts/ai-translations/SKILL.md): ask it to translate
+the missing strings on the new `release/<version>` branch, and merge the PR it opens into that
+branch before the first beta.
+
+- The agent works from the frozen `i18n/bundle-strings.pot`, so the translations match the code
+  that ships. It reuses each locale's existing translations and the Studio GlotPress glossary for
+  terminology, and `scripts/ai-translations/index.mjs add` rejects any translation that changes the
+  English string's placeholders or markup or has the wrong number of plural forms.
+- The AI translations are committed to `packages/common/translations/ai/studio-<locale>.json` and
+  merged into the shipped `studio-<locale>.jed.json` files. GlotPress translations always win.
+- Every later download (each beta and the final release) merges them again on top of the fresh
+  GlotPress files, and drops the ones GlotPress now translates or whose string left the code.

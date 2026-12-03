@@ -8,10 +8,8 @@ NODE_VERSION=$(node --version)
 PACKAGE_HASH=$(hash_file package-lock.json)
 
 PATCHES_HASH=nopatch
-if [ -d apps/cli/patches ] || [ -d apps/studio/patches ]; then
-  CLI_PATCHES_HASH=$( [ -d apps/cli/patches ] && hash_directory apps/cli/patches || echo none )
-  STUDIO_PATCHES_HASH=$( [ -d apps/studio/patches ] && hash_directory apps/studio/patches || echo none )
-  PATCHES_HASH="${CLI_PATCHES_HASH}-${STUDIO_PATCHES_HASH}"
+if [ -d apps/studio/patches ]; then
+  PATCHES_HASH=$( hash_directory apps/studio/patches )
 fi
 
 CACHEKEY="$BUILDKITE_PIPELINE_SLUG-npm-$PLATFORM-$ARCHITECTURE-node-$NODE_VERSION-$PACKAGE_HASH-$PATCHES_HASH"
@@ -19,7 +17,8 @@ CACHEKEY="$BUILDKITE_PIPELINE_SLUG-npm-$PLATFORM-$ARCHITECTURE-node-$NODE_VERSIO
 LOCAL_NPM_CACHE=./vendor/npm
 mkdir -p $LOCAL_NPM_CACHE
 echo "--- :npm: Set npm to use $LOCAL_NPM_CACHE for cache"
-npm set cache $LOCAL_NPM_CACHE
+# Absolute, because npm resolves a relative cache path against the directory it runs in, while for `tools/compare-perf`—which builds 2 checkouts in different dirs—we want to share the npm cache
+npm set cache "$PWD/$LOCAL_NPM_CACHE"
 echo "npm cache set to $(npm get cache)"
 
 echo "--- :npm: Restore npm cache if present"

@@ -1,8 +1,9 @@
+import { disconnectProvider } from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { AUTH_EVENTS } from '@studio/common/lib/cli-events';
-import { readAuthToken, updateSharedConfig } from '@studio/common/lib/shared-config';
 import { AuthCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
+import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
-import { revokeAuthToken } from 'cli/lib/api';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -20,8 +21,7 @@ export async function runCommand(): Promise< void > {
 			return;
 		}
 
-		await revokeAuthToken( token.accessToken );
-		await updateSharedConfig( { authToken: undefined } );
+		await disconnectProvider( getProviderServices( 'wpcom' ) );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			logger.reportError( error );

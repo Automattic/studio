@@ -1,0 +1,1376 @@
+{
+	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
+		"%1$s 無法安裝 WordPress Studio 外掛程式：%2$s"
+	],
+	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
+		"%1$s 無法更新 WordPress Studio 外掛程式：%2$s"
+	],
+	"%1$s · %2$s context": [
+		"%1$s · %2$s 上下文"
+	],
+	"%d B": [
+		"%d B"
+	],
+	"%d image": [
+		"%d 張圖片"
+	],
+	"%d model": [
+		"%d 個模型"
+	],
+	"%s (optional):": [
+		"%s (選填)："
+	],
+	"%s KB": [
+		"%s KB"
+	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s 未接受你的 SSH 金鑰。Studio 採用無提示連線：`ssh %s` 必須能在終端機中無需輸入密碼即可運作，且受密語保護的金鑰需已載入至 ssh-agent。"
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"%s 的更新耗時超出預期，但更新可能仍在執行中。請先檢查已上線的網站，再重新推送。"
+	],
+	"%s sites can’t be pulled.": [
+		"無法提取 %s 網站。"
+	],
+	"%s · Local changes": [
+		"%s · 本機變更"
+	],
+	"(No subject)": [
+		"(無主旨)"
+	],
+	"/month": [
+		"/月"
+	],
+	"30 GB of storage": [
+		"30 GB 儲存空間"
+	],
+	"6 GB of storage": [
+		"6 GB 儲存空間"
+	],
+	"A WordPress site on your own server.": [
+		"位於你自己的伺服器上的 WordPress 網站。"
+	],
+	"A host from your SSH config.": [
+		"來自你 SSH 設定的主機。"
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"私密金鑰路徑。留空則使用你的 SSH 代理程式或設定。"
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"技能是網站資料夾中 .agents/skills 目錄內包含 SKILL.md 檔案的資料夾。當要求符合其說明時，代理程式就會載入該技能。"
+	],
+	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
+		"技能是 ~/.studio/skills 中包含 SKILL.md 檔案的資料夾。當要求符合其說明時，代理程式就會載入該技能。"
+	],
+	"A skill named “%s” already exists.": [
+		"名為「%s」的技能已存在。"
+	],
+	"AI apps": [
+		"AI 應用程式"
+	],
+	"API key": [
+		"API 金鑰"
+	],
+	"Access unknown": [
+		"存取權不明"
+	],
+	"Activate all plugins": [
+		"啟用所有外掛程式"
+	],
+	"Activate plugin": [
+		"啟用外掛程式"
+	],
+	"Activate theme": [
+		"啟用佈景主題"
+	],
+	"Add SSH host": [
+		"新增 SSH 主機"
+	],
+	"Add SSH host…": [
+		"新增 SSH 主機…"
+	],
+	"Add a description so agents know when to use it.": [
+		"新增說明，讓代理程式知道何時使用此技能。"
+	],
+	"Add a domain": [
+		"新增網域"
+	],
+	"Add skill": [
+		"新增技能"
+	],
+	"Address to listen on": [
+		"要監聽的位址"
+	],
+	"Agents": [
+		"代理程式"
+	],
+	"Agents read this only when the instructions point to it.": [
+		"代理程式只會在指示指向此檔案時才讀取它。"
+	],
+	"All models": [
+		"所有模型"
+	],
+	"All sites": [
+		"所有網站"
+	],
+	"Annotation tools": [
+		"註解工具"
+	],
+	"Answers right away, fastest": [
+		"立即回答，速度最快"
+	],
+	"Anthropic API key": [
+		"Anthropic API 金鑰"
+	],
+	"Anthropic’s AI coding agent.": [
+		"Anthropic 的 AI 程式設計代理程式。"
+	],
+	"Anyone can view your site": [
+		"任何人都可以檢視你的網站"
+	],
+	"Anyone with the link": [
+		"擁有連結的任何人"
+	],
+	"Appearance reset.": [
+		"外觀已重設。"
+	],
+	"Ask user": [
+		"詢問使用者"
+	],
+	"Attachment": [
+		"附件"
+	],
+	"Audit SEO": [
+		"稽核 SEO"
+	],
+	"Audit performance": [
+		"稽核效能"
+	],
+	"Back to email list": [
+		"返回電子郵件清單"
+	],
+	"Back to skills": [
+		"返回技能列表"
+	],
+	"Beta": [
+		"測試版"
+	],
+	"Birdland": [
+		"Birdland"
+	],
+	"Blue Note": [
+		"Blue Note"
+	],
+	"Blue Train": [
+		"Blue Train"
+	],
+	"Blue in Green": [
+		"Blue in Green"
+	],
+	"Blueprint loaded": [
+		"藍圖已載入"
+	],
+	"Blueprint preview": [
+		"藍圖預覽"
+	],
+	"Branch from a completed turn": [
+		"從已完成的對話輪次建立分支"
+	],
+	"Branch in new chat": [
+		"在新聊天中建立分支"
+	],
+	"Branched conversation · using the same site": [
+		"分支對話 · 使用相同網站"
+	],
+	"Branched from": [
+		"分支自"
+	],
+	"Branched from chat %s": [
+		"已從聊天 %s 建立分支"
+	],
+	"Browse Blueprints": [
+		"瀏覽藍圖"
+	],
+	"Browser could not load.": [
+		"無法載入瀏覽器。"
+	],
+	"Browser options": [
+		"瀏覽器選項"
+	],
+	"Cc": [
+		"副本"
+	],
+	"Change defaults…": [
+		"變更預設設定…"
+	],
+	"Changes published": [
+		"變更已發佈"
+	],
+	"ChatGPT plan": [
+		"ChatGPT 方案"
+	],
+	"Check again": [
+		"再次檢查"
+	],
+	"Checking the host": [
+		"正在檢查主機"
+	],
+	"Choose a Blueprint or backup": [
+		"選擇藍圖或備份"
+	],
+	"Choose a folder containing an existing WordPress site.": [
+		"選擇包含現有 WordPress 網站的資料夾。"
+	],
+	"Choose a host": [
+		"選擇主機"
+	],
+	"Choose a site": [
+		"選擇網站"
+	],
+	"Choose a site source": [
+		"選擇網站來源"
+	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"使用 `--remote-site %s:<site>` 選擇網站。"
+	],
+	"Choose a topic": [
+		"選擇主題"
+	],
+	"Choose color": [
+		"選擇顏色"
+	],
+	"Choose specific files": [
+		"選擇特定檔案"
+	],
+	"Claude subscription": [
+		"Claude 訂閱"
+	],
+	"Claude subscription token": [
+		"Claude 訂閱權杖"
+	],
+	"Clear browsing data": [
+		"清除瀏覽資料"
+	],
+	"Clear reply": [
+		"清除回覆"
+	],
+	"Close all tabs": [
+		"關閉所有分頁"
+	],
+	"Close other tab": [
+		"關閉其他分頁"
+	],
+	"Close tab": [
+		"關閉分頁"
+	],
+	"Command:": [
+		"指令："
+	],
+	"Connect %s first.": [
+		"請先連結 %s。"
+	],
+	"Connect %s now?": [
+		"要立即連結 %s 嗎？"
+	],
+	"Connect Spacefast to publish sites.": [
+		"連結 Spacefast 以發佈網站。"
+	],
+	"Connect a site": [
+		"連結網站"
+	],
+	"Connect to %s": [
+		"連結至 %s"
+	],
+	"Connected %s.": [
+		"已連結 %s。"
+	],
+	"Connecting to the %s site…": [
+		"正在連結至 %s 網站…"
+	],
+	"Continue to %s": [
+		"繼續前往 %s"
+	],
+	"Copy links": [
+		"複製連結"
+	],
+	"Cotton Tail": [
+		"Cotton Tail"
+	],
+	"Could not check Spacefast team access": [
+		"無法檢查 Spacefast 團隊存取權"
+	],
+	"Could not clear browsing data": [
+		"無法清除瀏覽資料"
+	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"無法透過 SSH 連線至 %1$s：%2$s"
+	],
+	"Could not connect to WordPress.com": [
+		"無法連結至 WordPress.com"
+	],
+	"Could not connect to the %s site": [
+		"無法連結至 %s 網站"
+	],
+	"Could not open %s": [
+		"無法開啟 %s"
+	],
+	"Could not open DevTools": [
+		"無法開啟 DevTools"
+	],
+	"Could not reach Anthropic to verify the credential.": [
+		"無法連線至 Anthropic 以驗證憑證。"
+	],
+	"Could not read the WordPress site in %s.": [
+		"無法讀取 %s 中的 WordPress 網站。"
+	],
+	"Could not read your settings": [
+		"無法讀取你的設定"
+	],
+	"Could not search chats.": [
+		"無法搜尋聊天。"
+	],
+	"Could not take screenshot": [
+		"無法擷取螢幕截圖"
+	],
+	"Could not verify the credential with Anthropic.": [
+		"無法透過 Anthropic 驗證憑證。"
+	],
+	"Couldn’t change how much the model thinks": [
+		"無法變更模型的思考程度"
+	],
+	"Couldn’t check previews.": [
+		"無法檢查預覽。"
+	],
+	"Couldn’t load apps.": [
+		"無法載入應用程式。"
+	],
+	"Couldn’t load publishing accounts": [
+		"無法載入發佈帳號"
+	],
+	"Couldn’t load your previews.": [
+		"無法載入你的預覽。"
+	],
+	"Create %s": [
+		"建立%s"
+	],
+	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
+		"在 [Google AI Studio](https://aistudio.google.com/apikey) 中建立金鑰，然後貼到下方。"
+	],
+	"Create a new WordPress": [
+		"建立新的 WordPress"
+	],
+	"Create in chat instead": [
+		"改為在聊天中建立"
+	],
+	"Create skill": [
+		"建立技能"
+	],
+	"Create user": [
+		"建立使用者"
+	],
+	"Data Liberation could not capture the source website": [
+		"資料解放無法擷取來源網站"
+	],
+	"Deactivate all plugins": [
+		"停用所有外掛程式"
+	],
+	"Deactivate plugin": [
+		"停用外掛程式"
+	],
+	"Default": [
+		"預設"
+	],
+	"Default browser": [
+		"預設瀏覽器"
+	],
+	"Default code editor": [
+		"預設程式碼編輯器"
+	],
+	"Default hosting provider": [
+		"預設主機服務提供者"
+	],
+	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+		"自動"
+	],
+	"Default terminal app": [
+		"預設終端機應用程式"
+	],
+	"Delete annotation: %s": [
+		"刪除註解：%s"
+	],
+	"Delete plugin": [
+		"刪除外掛程式"
+	],
+	"Delete skill": [
+		"刪除技能"
+	],
+	"Delete theme": [
+		"刪除佈景主題"
+	],
+	"Delete user": [
+		"刪除使用者"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"要從「%2$s」刪除「%1$s」嗎？"
+	],
+	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
+		"要從所有網站以及你的其他代理程式使用的 ~/.agents/skills 中刪除「%s」嗎？"
+	],
+	"Delete “%s” from all sites?": [
+		"要從所有網站刪除「%s」嗎？"
+	],
+	"Describe the change": [
+		"描述變更內容"
+	],
+	"Design system could not load.": [
+		"無法載入設計系統。"
+	],
+	"Discard changes?": [
+		"要捨棄變更嗎？"
+	],
+	"Download WordPress Studio": [
+		"下載 WordPress Studio"
+	],
+	"Download update": [
+		"下載更新"
+	],
+	"Downloading site…": [
+		"正在下載網站…"
+	],
+	"Edit annotation: %s": [
+		"編輯註解：%s"
+	],
+	"Email log": [
+		"電子郵件記錄"
+	],
+	"Email log could not load.": [
+		"無法載入電子郵件記錄。"
+	],
+	"Enter a host from your SSH config, or user@server.": [
+		"輸入來自你 SSH 設定的主機，或 user@server。"
+	],
+	"Enter a port number.": [
+		"輸入連接埠號。"
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"輸入執行 PHP 的指令，例如 php 或 /opt/plesk/php/8.3/bin/php。"
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"輸入 WordPress 所在的資料夾，例如 /var/www/html。"
+	],
+	"Enter the path to a private key file.": [
+		"輸入私密金鑰檔案的路徑。"
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"輸入使用者與伺服器，例如 deploy@example.com。"
+	],
+	"Everyone": [
+		"所有人"
+	],
+	"Everything you need to build WordPress sites with Studio Code.": [
+		"使用 Studio Code 建置 WordPress 網站所需的一切。"
+	],
+	"Expand panel": [
+		"展開面板"
+	],
+	"Export site as static HTML files": [
+		"將網站匯出為靜態 HTML 檔案"
+	],
+	"External AI apps": [
+		"外部 AI 應用程式"
+	],
+	"Failed to back up the remote site": [
+		"無法備份遠端網站"
+	],
+	"Failed to check backup size": [
+		"無法檢查備份大小"
+	],
+	"Failed to check backup status": [
+		"無法檢查備份狀態"
+	],
+	"Failed to create the %s site": [
+		"無法建立 %s 網站"
+	],
+	"Failed to create the Space": [
+		"無法建立空間"
+	],
+	"Failed to download the site": [
+		"無法下載網站"
+	],
+	"Failed to export static site": [
+		"無法匯出靜態網站"
+	],
+	"Failed to fetch Blueprint: HTTP %d": [
+		"無法擷取藍圖：HTTP %d"
+	],
+	"Failed to find existing preview site in config": [
+		"在設定中找不到現有的預覽網站"
+	],
+	"Failed to load your Spacefast teams": [
+		"無法載入你的 Spacefast 團隊"
+	],
+	"Failed to publish to Spacefast": [
+		"無法發佈至 Spacefast"
+	],
+	"Failed to save connected site": [
+		"無法儲存已連結的網站"
+	],
+	"Failed to set up WordPress": [
+		"無法設定 WordPress"
+	],
+	"Feedback type": [
+		"意見回饋類型"
+	],
+	"Files": [
+		"檔案"
+	],
+	"Files could not be loaded.": [
+		"無法載入檔案。"
+	],
+	"Finish queued messages before branching.": [
+		"建立分支前，請先完成佇列中的訊息。"
+	],
+	"Flush cache": [
+		"清除快取"
+	],
+	"Flush permalinks": [
+		"重新整理永久連結"
+	],
+	"For publishing sites.": [
+		"用於發佈網站。"
+	],
+	"Free": [
+		"免費"
+	],
+	"Gemini API key": [
+		"Gemini API 金鑰"
+	],
+	"Get site info": [
+		"取得網站資訊"
+	],
+	"Giant Steps": [
+		"Giant Steps"
+	],
+	"Give the skill a name with letters or numbers.": [
+		"請為技能提供包含字母或數字的名稱。"
+	],
+	"Green Dolphin Street": [
+		"Green Dolphin Street"
+	],
+	"Grok sent back an incomplete sign-in.": [
+		"Grok 傳回的登入資訊不完整。"
+	],
+	"Hide chat": [
+		"隱藏聊天"
+	],
+	"Hide device toolbar": [
+		"隱藏裝置工具列"
+	],
+	"Hide panel": [
+		"隱藏面板"
+	],
+	"Hide recent chats": [
+		"隱藏最近的聊天"
+	],
+	"Hints": [
+		"提示"
+	],
+	"Host": [
+		"主機"
+	],
+	"Hosting providers": [
+		"主機服務提供者"
+	],
+	"Hostname of the preview site": [
+		"預覽網站的主機名稱"
+	],
+	"How do you want to connect %s?": [
+		"你要如何連結 %s？"
+	],
+	"How to connect": [
+		"連結方式"
+	],
+	"How to run PHP on the server, when it isn’t php.": [
+		"當伺服器上執行 PHP 的指令不是 php 時的執行方式。"
+	],
+	"Image annotation": [
+		"圖片註解"
+	],
+	"Import a blueprint or backup": [
+		"匯入藍圖或備份"
+	],
+	"Import site": [
+		"匯入網站"
+	],
+	"Inspect design": [
+		"檢查設計"
+	],
+	"Install plugin": [
+		"安裝外掛程式"
+	],
+	"Install the WordPress Studio CLI.": [
+		"安裝 WordPress Studio CLI。"
+	],
+	"Install theme": [
+		"安裝佈景主題"
+	],
+	"Interface reset.": [
+		"介面已重設。"
+	],
+	"I’ve paid, continue": [
+		"我已付款，繼續"
+	],
+	"Kind of Blue": [
+		"Kind of Blue"
+	],
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"使用圖庫版面配置編排季節性造型集文章。"
+	],
+	"Learn about %s": [
+		"深入了解 %s"
+	],
+	"Leave empty for 22.": [
+		"留空則預設為 22。"
+	],
+	"Linked from ~/.agents/skills": [
+		"連結自 ~/.agents/skills"
+	],
+	"List %s": [
+		"列出%s"
+	],
+	"List connected remote sites": [
+		"列出已連結的遠端網站"
+	],
+	"List menus": [
+		"列出選單"
+	],
+	"List plugins": [
+		"列出外掛程式"
+	],
+	"List previews": [
+		"列出預覽"
+	],
+	"List themes": [
+		"列出佈景主題"
+	],
+	"List users": [
+		"列出使用者"
+	],
+	"Load skill": [
+		"載入技能"
+	],
+	"Local and preview changes": [
+		"本機與預覽變更"
+	],
+	"Local changes": [
+		"本機變更"
+	],
+	"Log in to WordPress.com to sync sites.": [
+		"登入 WordPress.com 以同步網站。"
+	],
+	"Lookbook post": [
+		"造型集文章"
+	],
+	"Maiden Voyage": [
+		"Maiden Voyage"
+	],
+	"Manage AI credits": [
+		"管理 AI 點數"
+	],
+	"Manage cache": [
+		"管理快取"
+	],
+	"Manage content": [
+		"管理內容"
+	],
+	"Manage credits": [
+		"管理點數"
+	],
+	"Manage domains": [
+		"管理網域"
+	],
+	"Manage media": [
+		"管理媒體"
+	],
+	"Manage menus": [
+		"管理選單"
+	],
+	"Manage permalinks": [
+		"管理永久連結"
+	],
+	"Manage plugins": [
+		"管理外掛程式"
+	],
+	"Manage site options": [
+		"管理網站選項"
+	],
+	"Manage themes": [
+		"管理佈景主題"
+	],
+	"Manage users": [
+		"管理使用者"
+	],
+	"Meta API key": [
+		"Meta API 金鑰"
+	],
+	"Mood Indigo": [
+		"Mood Indigo"
+	],
+	"More chat actions": [
+		"更多聊天動作"
+	],
+	"More matches found. Refine your search to see them.": [
+		"找到更多相符項目。請縮小搜尋範圍以檢視。"
+	],
+	"New site \"%s\"": [
+		"新網站「%s」"
+	],
+	"New skill": [
+		"新增技能"
+	],
+	"New tab": [
+		"新分頁"
+	],
+	"No completed turns to branch from yet.": [
+		"目前尚無可建立分支的已完成對話輪次。"
+	],
+	"No models found.": [
+		"找不到模型。"
+	],
+	"No skills for all sites yet": [
+		"尚無適用於所有網站的技能"
+	],
+	"No skills found": [
+		"找不到技能"
+	],
+	"No skills found on this computer": [
+		"在這台電腦上找不到技能"
+	],
+	"No skills on this site yet": [
+		"此網站尚無技能"
+	],
+	"Off": [
+		"關閉"
+	],
+	"Only you": [
+		"只有你"
+	],
+	"Open %s settings": [
+		"開啟「%s」設定"
+	],
+	"Open Spacefast": [
+		"開啟 Spacefast"
+	],
+	"Open a site or Blueprint": [
+		"開啟網站或藍圖"
+	],
+	"Open annotation browser": [
+		"開啟註解瀏覽器"
+	],
+	"Open documentation": [
+		"開啟說明文件"
+	],
+	"Open email log": [
+		"開啟電子郵件記錄"
+	],
+	"Open link in browser": [
+		"在瀏覽器中開啟連結"
+	],
+	"Open link in new tab": [
+		"在新分頁中開啟連結"
+	],
+	"Open preview: %s": [
+		"開啟預覽：%s"
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"在瀏覽器中開啟登入頁面。確認代碼相符後，核准該連結。"
+	],
+	"OpenAI API key": [
+		"OpenAI API 金鑰"
+	],
+	"OpenAI’s coding agent in the ChatGPT app.": [
+		"ChatGPT 應用程式中的 OpenAI 程式設計代理程式。"
+	],
+	"OpenRouter API key": [
+		"OpenRouter API 金鑰"
+	],
+	"Original chat": [
+		"原始聊天"
+	],
+	"Other files": [
+		"其他檔案"
+	],
+	"PHP command": [
+		"PHP 指令"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"在 %s 上找不到 PHP。請安裝 PHP，或在連結網站時設定執行 PHP 的指令。"
+	],
+	"Paid plan": [
+		"付費方案"
+	],
+	"Parent folder": [
+		"上層資料夾"
+	],
+	"Performance audit": [
+		"效能稽核"
+	],
+	"Pick at least one model.": [
+		"請至少選取一個模型。"
+	],
+	"Pick design": [
+		"選擇設計"
+	],
+	"Plan": [
+		"方案"
+	],
+	"Plan ended": [
+		"方案已結束"
+	],
+	"Posts, pages, and settings": [
+		"文章、頁面和設定"
+	],
+	"Powerful": [
+		"強大"
+	],
+	"Preview browser controls": [
+		"預覽瀏覽器控制項"
+	],
+	"Preview creation is temporarily unavailable for your account.": [
+		"你的帳號暫時無法建立預覽。"
+	],
+	"Preview details": [
+		"預覽詳細資料"
+	],
+	"Preview expiration": [
+		"預覽到期日"
+	],
+	"Preview has changes": [
+		"預覽有變更"
+	],
+	"Preview link ready": [
+		"預覽連結已就緒"
+	],
+	"Preview site not found": [
+		"找不到預覽網站"
+	],
+	"Preview tabs": [
+		"預覽分頁"
+	],
+	"Private sites and preview links": [
+		"私人網站和預覽連結"
+	],
+	"Project tools": [
+		"專案工具"
+	],
+	"Publish again?": [
+		"要再次發佈嗎？"
+	],
+	"Publish new sites or update existing ones on WordPress.com or Pressable.": [
+		"在 WordPress.com 或 Pressable 上發佈新網站或更新現有網站。"
+	],
+	"Publish options could not be loaded.": [
+		"無法載入發佈選項。"
+	],
+	"Publish over SSH": [
+		"透過 SSH 發佈"
+	],
+	"Publish to %s.": [
+		"發佈至 %s。"
+	],
+	"Publish to Spacefast": [
+		"發佈至 Spacefast"
+	],
+	"Pull preview": [
+		"提取預覽"
+	],
+	"Pull site": [
+		"提取網站"
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
+		"透過 SSH 金鑰連線至任何執行 PHP 的伺服器，並向其 WordPress 網站推送或從中提取。Studio 會使用你現有的 SSH 設定，絕不儲存密碼。"
+	],
+	"Push to and pull from a WordPress site on any server you reach over SSH.": [
+		"推送至透過 SSH 連線的任何伺服器上的 WordPress 網站，或從中提取。"
+	],
+	"Read": [
+		"讀取"
+	],
+	"Read site option": [
+		"讀取網站選項"
+	],
+	"Read site title": [
+		"讀取網站標題"
+	],
+	"Receipts": [
+		"收據"
+	],
+	"Recent chats": [
+		"最近的聊天"
+	],
+	"Recent chats hidden.": [
+		"已隱藏最近的聊天。"
+	],
+	"Recent chats shown.": [
+		"已顯示最近的聊天。"
+	],
+	"Refresh preview": [
+		"重新整理預覽"
+	],
+	"Remote environment: %s": [
+		"遠端環境：%s"
+	],
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"遠端網站 URL 或 ID，或使用 `<provider>[:<site>]` 指定其他提供者上的網站，例如使用 `spacefast` 將靜態複本發佈至 Spacefast，或使用 `ssh:<user@host:/path>` 指定透過 SSH 連線的伺服器上的 WordPress 網站"
+	],
+	"Remove Blueprint": [
+		"移除藍圖"
+	],
+	"Remove reply": [
+		"移除回覆"
+	],
+	"Reopen sign-in page": [
+		"重新開啟登入頁面"
+	],
+	"Replace local site": [
+		"取代本機網站"
+	],
+	"Replace preview": [
+		"取代預覽"
+	],
+	"Replace preview contents?": [
+		"要取代預覽內容嗎？"
+	],
+	"Reply to a message": [
+		"回覆訊息"
+	],
+	"Reply to an earlier message": [
+		"回覆較早的訊息"
+	],
+	"Replying to: %s": [
+		"回覆：%s"
+	],
+	"Report an issue on GitHub": [
+		"在 GitHub 上回報問題"
+	],
+	"Requires internet connection.": [
+		"需要網際網路連線。"
+	],
+	"Resize panel": [
+		"調整面板大小"
+	],
+	"Resize viewport: %s": [
+		"調整檢視區大小：%s"
+	],
+	"Rotate viewport": [
+		"旋轉檢視區"
+	],
+	"Round Midnight": [
+		"Round Midnight"
+	],
+	"Run": [
+		"執行"
+	],
+	"Run \"studio blueprint list\" to see available slugs.": [
+		"執行「studio blueprint list」以檢視可用的代稱。"
+	],
+	"Run WordPress code": [
+		"執行 WordPress 程式碼"
+	],
+	"SEO audit": [
+		"SEO 稽核"
+	],
+	"SSH key": [
+		"SSH 金鑰"
+	],
+	"Saturation and brightness": [
+		"飽和度和亮度"
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"儲存在「%s」的資料夾中，僅適用於此網站。"
+	],
+	"Saving the %s connection…": [
+		"正在儲存 %s 連結…"
+	],
+	"Say when agents should use the skill.": [
+		"說明代理程式應於何時使用此技能。"
+	],
+	"Search models": [
+		"搜尋模型"
+	],
+	"Search skills": [
+		"搜尋技能"
+	],
+	"Searching chats…": [
+		"正在搜尋聊天…"
+	],
+	"Select the files and folders to publish.": [
+		"選取要發佈的檔案和資料夾。"
+	],
+	"Server": [
+		"伺服器"
+	],
+	"Set how much the model thinks in this chat": [
+		"設定模型在此聊天中的思考程度"
+	],
+	"Setup did not finish. The local site and %s connection were kept": [
+		"設定尚未完成。已保留本機網站與 %s 連結"
+	],
+	"Show chat beside the panel when starting a site.": [
+		"啟動網站時，在面板旁顯示聊天。"
+	],
+	"Show device toolbar": [
+		"顯示裝置工具列"
+	],
+	"Show in site": [
+		"在網站中顯示"
+	],
+	"Show panel": [
+		"顯示面板"
+	],
+	"Sign in to ChatGPT in your browser, then return to Studio.": [
+		"在瀏覽器中登入 ChatGPT，然後返回 Studio。"
+	],
+	"Sign in to create a preview link.": [
+		"登入以建立預覽連結。"
+	],
+	"Sign in with Grok": [
+		"使用 Grok 登入"
+	],
+	"Sign in with OpenRouter": [
+		"使用 OpenRouter 登入"
+	],
+	"Sign in with an eligible Grok account or use an xAI API key.": [
+		"使用符合資格的 Grok 帳號登入，或使用 xAI API 金鑰。"
+	],
+	"Sign out": [
+		"登出"
+	],
+	"Site exported": [
+		"網站已匯出"
+	],
+	"Site folder": [
+		"網站資料夾"
+	],
+	"Site imported, but the WordPress server failed to start: %s": [
+		"網站已匯入，但 WordPress 伺服器無法啟動：%s"
+	],
+	"Site sources": [
+		"網站來源"
+	],
+	"Site start cancelled": [
+		"已取消啟動網站"
+	],
+	"Skill": [
+		"技能"
+	],
+	"Skills for all sites": [
+		"適用於所有網站的技能"
+	],
+	"Skills for this site": [
+		"此網站的技能"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
+		"位於 ~/.agents/skills (你的其他代理程式使用的資料夾) 中的技能。開啟其中一項即可將其新增至 Studio。"
+	],
+	"Skills saved in the folder of %s. They work on this site only.": [
+		"儲存在「%s」資料夾中的技能。這些技能僅適用於此網站。"
+	],
+	"Skills that work on every site.": [
+		"適用於每個網站的技能。"
+	],
+	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
+		"適用於每個網站的技能。當要求符合技能說明，或你輸入其指令時，代理程式就會載入該技能。"
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"你的其他代理程式儲存在 ~/.agents/skills 中的技能會顯示於此。"
+	],
+	"Something went wrong while updating the live site.": [
+		"更新已上線的網站時發生錯誤。"
+	],
+	"Source is a temporary preview site.": [
+		"來源是暫時的預覽網站。"
+	],
+	"Start building with free AI credits.": [
+		"使用免費 AI 點數開始建置。"
+	],
+	"Start this site.": [
+		"啟動此網站。"
+	],
+	"Static export failed: %s": [
+		"靜態匯出失敗：%s"
+	],
+	"Static site exported to %s": [
+		"靜態網站已匯出至 %s"
+	],
+	"Studio already has a skill named “%s”.": [
+		"Studio 已經有名為「%s」的技能。"
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio 尚不支援推送至多站台網路或從中提取。"
+	],
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio 會檢查主機，然後將其儲存至你的 SSH 設定，因此也能在你的終端機中使用。"
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio 不知道如何存取此網站。請重新連結。"
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio 已有內建名為「%s」的技能。請使用其他名稱。"
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio 失去了對 %s 更新的追蹤，但更新可能仍在執行中。請先檢查已上線的網站，再重新推送。"
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio 需要 OpenSSH 用戶端。請前往「設定」→「系統」→「選用功能」新增，然後再試一次。"
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio 需要 ssh 指令。請安裝 OpenSSH 用戶端，然後再試一次。"
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio 會透過 SSH 以封存檔形式推送網站。"
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio 會透過 PHP 在伺服器上執行 WP-CLI，但 %2$s 沒有 %1$s 指令。請在該伺服器上安裝 PHP，或在連結網站時設定執行 PHP 的指令。"
+	],
+	"Supported files: %s.": [
+		"支援的檔案：%s。"
+	],
+	"Swing Time": [
+		"Swing Time"
+	],
+	"Take Five": [
+		"Take Five"
+	],
+	"Teach agents a task to do the same way each time.": [
+		"教導代理程式每次以相同方式執行特定任務。"
+	],
+	"Team": [
+		"團隊"
+	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"%1$s 的 SSH 主機金鑰已變更。若伺服器曾重新設定，請先使用 `ssh-keygen -R '%1$s'` 移除舊金鑰，然後重新連結網站。"
+	],
+	"The SSH user and server.": [
+		"SSH 使用者與伺服器。"
+	],
+	"The command on the server failed.": [
+		"伺服器上的指令執行失敗。"
+	],
+	"The description is too long.": [
+		"說明過長。"
+	],
+	"The folder with wp-config.php on the server.": [
+		"伺服器上包含 wp-config.php 的資料夾。"
+	],
+	"The instructions are too long.": [
+		"指示過長。"
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"已上線的網站正在與其預備網站同步。請等待同步完成後再試一次。"
+	],
+	"The name is too long.": [
+		"名稱過長。"
+	],
+	"The name, the description and the instructions.": [
+		"名稱、說明與指示。"
+	],
+	"The preview site did not become ready within the timeout.": [
+		"預覽網站未在逾時前準備就緒。"
+	],
+	"The requested site is unavailable.": [
+		"要求的網站無法使用。"
+	],
+	"Themes": [
+		"佈景主題"
+	],
+	"There’s no SSH key at %s.": [
+		"%s 處沒有 SSH 金鑰。"
+	],
+	"Thinking: %s": [
+		"思考：%s"
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"這台電腦尚未認識 %s 的 SSH 主機金鑰。請重新連結該網站。"
+	],
+	"This destination cannot create a site from this panel yet.": [
+		"此目的地尚無法從此面板建立網站。"
+	],
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"這會移除技能資料夾及其所有檔案。此動作無法復原。"
+	],
+	"This sign-in is no longer active.": [
+		"此登入已失效。"
+	],
+	"Try downloading the update again.": [
+		"請嘗試重新下載更新。"
+	],
+	"Try starting the chat again, or open your site.": [
+		"請嘗試重新開始聊天，或開啟你的網站。"
+	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"要提取的遠端網站 URL 或 WordPress.com ID，或使用 `ssh:<address>` 指定透過 SSH 連線的伺服器上的網站"
+	],
+	"Unable to open this folder.": [
+		"無法開啟此資料夾。"
+	],
+	"Unable to open this source.": [
+		"無法開啟此來源。"
+	],
+	"Unexpected response from server while checking backup status": [
+		"檢查備份狀態時，伺服器傳回非預期的回應"
+	],
+	"Unsupported backup file": [
+		"不支援的備份檔案"
+	],
+	"Unsupported visibility setting.": [
+		"不支援的可見度設定。"
+	],
+	"Update WordPress Studio": [
+		"更新 WordPress Studio"
+	],
+	"Update all plugins": [
+		"更新所有外掛程式"
+	],
+	"Update local site from %s?": [
+		"要從 %s 更新本機網站嗎？"
+	],
+	"Update plugin": [
+		"更新外掛程式"
+	],
+	"Update site option": [
+		"更新網站選項"
+	],
+	"Update site title": [
+		"更新網站標題"
+	],
+	"Update user": [
+		"更新使用者"
+	],
+	"Use an Anthropic API key or a Claude subscription token.": [
+		"使用 Anthropic API 金鑰或 Claude 訂閱權杖。"
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"請使用字母、數字、點號、連字號和底線。"
+	],
+	"Validate blocks": [
+		"驗證區塊"
+	],
+	"Visibility settings are only available for WordPress.com sites.": [
+		"可見度設定僅適用於 WordPress.com 網站。"
+	],
+	"Waiting for another update to the live site to finish…": [
+		"正在等待已上線網站的另一項更新完成…"
+	],
+	"What would you like to open?": [
+		"你想開啟什麼？"
+	],
+	"When should agents use it?": [
+		"代理程式應在何時使用它？"
+	],
+	"Where skills are kept": [
+		"技能儲存位置"
+	],
+	"Where the site is hosted": [
+		"網站的託管位置"
+	],
+	"WordPress Studio CLI for terminal": [
+		"適用於終端機的 WordPress Studio CLI"
+	],
+	"WordPress Studio could not download this backup.": [
+		"WordPress Studio 無法下載此備份。"
+	],
+	"WordPress Studio could not open the email folder.": [
+		"WordPress Studio 無法開啟電子郵件資料夾。"
+	],
+	"WordPress Studio could not open the site.": [
+		"WordPress Studio 無法開啟網站。"
+	],
+	"WordPress Studio is finishing an update": [
+		"WordPress Studio 正在完成更新"
+	],
+	"WordPress Studio is missing some of its files": [
+		"WordPress Studio 缺少部分檔案"
+	],
+	"WordPress Studio team": [
+		"WordPress Studio 團隊"
+	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"缺少 WordPress Studio 內附的 WP-CLI 複本。請重新安裝 WordPress Studio。"
+	],
+	"WordPress folder": [
+		"WordPress 資料夾"
+	],
+	"WordPress.com API": [
+		"WordPress.com API"
+	],
+	"WordPress.com hosting": [
+		"WordPress.com 主機服務"
+	],
+	"Works on every site.": [
+		"適用於每個網站。"
+	],
+	"Workspace navigation": [
+		"工作區導覽"
+	],
+	"Write the instructions the agent must follow.": [
+		"撰寫代理程式必須遵循的指示。"
+	],
+	"Write the steps the agent must follow.": [
+		"撰寫代理程式必須遵循的步驟。"
+	],
+	"You": [
+		"你"
+	],
+	"You can close this tab and return to WordPress Studio.": [
+		"你可以關閉此分頁並返回 WordPress Studio。"
+	],
+	"Your SSH config already has a host named %s.": [
+		"你的 SSH 設定中已有名為 %s 的主機。"
+	],
+	"Your plan has ended.": [
+		"你的方案已結束。"
+	],
+	"Your server’s setting": [
+		"你的伺服器設定"
+	],
+	"Your site is ready to publish": [
+		"你的網站已可發佈"
+	],
+	"database": [
+		"資料庫"
+	],
+	"inline content": [
+		"內嵌內容"
+	],
+	"media item": [
+		"媒體項目"
+	],
+	"media items": [
+		"媒體項目"
+	],
+	"other files": [
+		"其他檔案"
+	],
+	"page": [
+		"頁面"
+	],
+	"pages": [
+		"頁面"
+	],
+	"post": [
+		"文章"
+	],
+	"posts": [
+		"文章"
+	],
+	"themes": [
+		"佈景主題"
+	],
+	"xAI API key": [
+		"xAI API 金鑰"
+	],
+	"· %d%%": [
+		"· %d%%"
+	]
+}

@@ -1,0 +1,97 @@
+.attachments {
+	container-type: inline-size;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var( --space-2 );
+	padding: var( --composer-attachment-inset ) var( --composer-attachment-inset ) var( --space-0_5 );
+}
+
+.attachment {
+	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
+
+	font-size: var( --text-sm );
+	user-select: none;
+}
+
+@container ( max-width: 400px ) {
+	.attachment {
+		width: 48px;
+		height: 48px;
+	}
+}
+
+.imageTrigger {
+	--button-hover-background: transparent;
+
+	width: 100%;
+	height: 100%;
+	padding: 0;
+}
+
+.attachmentThumb {
+	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
+}
+
+.attachmentName {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.attachmentPreview {
+	--attachment-preview-artwork-height: 198px;
+
+	width: 285px;
+	max-width: calc( 100vw - 32px );
+	padding: 0;
+	overflow: hidden;
+}
+
+.attachmentPreviewArtwork {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	display: block;
+	width: 100%;
+	height: var( --attachment-preview-artwork-height );
+	overflow: hidden;
+	border-bottom: 1px solid var( --border );
+	background-color: var( --chat );
+}
+
+.attachmentPreviewArtwork:has( > img ) {
+	border-bottom: 0;
+	border-start-start-radius: inherit;
+	border-start-end-radius: inherit;
+}
+
+.attachmentPreviewArtwork:not( :has( > img ) )::after {
+	content: none;
+}
+
+.attachmentPreviewImage {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.attachmentPreviewTextViewport {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+
+.attachmentPreviewText {
+	min-height: var( --attachment-preview-artwork-height );
+	padding: var( --space-3 );
+	color: var( --foreground );
+	font-family: var( --font-mono );
+	font-size: var( --text-2xs );
+	line-height: 1.35;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.attachmentPreviewDetails {
+	padding: var( --space-3 );
+	overflow-wrap: anywhere;
+}

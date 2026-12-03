@@ -1,51 +1,41 @@
 import {
 	Menu,
 	type MenuItemConstructorOptions,
-	app,
 	BrowserWindow,
 	autoUpdater,
-	MenuItem,
 	shell,
+	type WebContents,
 } from 'electron';
-import {
-	getAppConfigPath,
-	getCliConfigPath,
-	getSharedConfigPath,
-} from '@studio/common/lib/well-known-paths';
+import { getConfigPath } from '@studio/common/lib/config/store';
+import { getLocalizedLink } from '@studio/common/lib/docs-links';
 import { __ } from '@wordpress/i18n';
 import { openAboutWindow } from 'src/about-menu/open-about-menu';
 import { BUG_REPORT_URL, FEATURE_REQUEST_URL } from 'src/constants';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
-import {
-	BetaFeatureDefinition,
-	getBetaFeatures,
-	getBetaFeaturesDefinition,
-	updateBetaFeature,
-} from 'src/lib/beta-features';
-import {
-	FEATURE_FLAGS,
-	FeatureFlagDefinition,
-	getFeatureFlagFromEnv,
-	setFeatureFlagInEnv,
-} from 'src/lib/feature-flags';
-import { getLocalizedLink } from 'src/lib/get-localized-link';
+import { applyAppZoomCommand } from 'src/lib/app-zoom';
 import { getUserLocaleWithFallback } from 'src/lib/locale-node';
 import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { promptWindowsSpeedUpSites } from 'src/lib/windows-helpers';
 import { getLogsFilePath } from 'src/logging';
 import { getMainWindow } from 'src/main-window';
 import { isUpdateReadyToInstall, manualCheckForUpdates } from 'src/updates';
+import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 
-export async function setupMenu( config: {
-	needsOnboarding: boolean;
-	isAddSiteVisible?: boolean;
-} ) {
+// Runs against the app window's own contents rather than whatever has focus.
+async function withAppWebContents( run: ( contents: WebContents ) => void ) {
+	const window = await getMainWindow();
+	if ( window && ! window.isDestroyed() && ! window.webContents.isDestroyed() ) {
+		run( window.webContents );
+	}
+}
+
+export async function setupMenu() {
 	const mainWindow = await getMainWindow();
 	if ( ! mainWindow && process.platform !== 'darwin' ) {
 		Menu.setApplicationMenu( null );
 		return;
 	}
-	const menu = await getAppMenu( mainWindow, config );
+	const menu = await getAppMenu( mainWindow );
 	if ( process.platform === 'darwin' ) {
 		Menu.setApplicationMenu( menu );
 		return;
@@ -68,38 +58,99 @@ export async function popupMenu( position?: { x: number; y: number } ) {
 	menu.popup( { window: window ?? undefined, ...position } );
 }
 
-async function buildBetaFeaturesMenu(): Promise< MenuItemConstructorOptions[] > {
-	const currentBetaFeatures = await getBetaFeatures();
-	return Object.entries< BetaFeatureDefinition >( getBetaFeaturesDefinition() ).map(
-		( [ key, definition ] ) => {
-			// On Windows, use the description as the label for a more compact display
-			const label =
-				process.platform === 'win32' && definition.description
-					? definition.description
-					: definition.label;
-
-			return {
-				label,
-				type: 'checkbox' as const,
-				checked: currentBetaFeatures[ key as keyof BetaFeatures ],
-				// Only use sublabel on macOS where it displays nicely
-				sublabel: process.platform === 'darwin' ? definition.description : undefined,
-				click: async ( menuItem: MenuItem ) => {
-					await updateBetaFeature( key as keyof BetaFeatures, menuItem.checked );
-					void sendIpcEventToRenderer( 'beta-features-updated' );
-				},
-			};
-		}
-	);
+export function buildViewMenuItems( {
+	isDevelopment,
+	isAlwaysOnTop,
+	devTools,
+	onToggleSidebar,
+	onTogglePanel,
+	onSetWorkspaceLayout,
+	onResetZoom,
+	onZoomIn,
+	onZoomOut,
+}: {
+	isDevelopment: boolean;
+	isAlwaysOnTop?: boolean;
+	devTools: MenuItemConstructorOptions[];
+	onToggleSidebar: () => void;
+	onTogglePanel: () => void;
+	onSetWorkspaceLayout: ( layout: WorkspaceLayout ) => void;
+	onResetZoom: () => void;
+	onZoomIn: () => void;
+	onZoomOut: () => void;
+} ): MenuItemConstructorOptions[] {
+	return [
+		{
+			label: __( 'Toggle Sidebar' ),
+			accelerator: 'CommandOrControl+B',
+			click: onToggleSidebar,
+		},
+		{
+			label: __( 'Toggle Panel' ),
+			accelerator: 'CommandOrControl+Shift+B',
+			click: onTogglePanel,
+		},
+		{ type: 'separator' },
+		{
+			label: __( 'Chat' ),
+			accelerator: 'CommandOrControl+1',
+			click: () => onSetWorkspaceLayout( 'chat' ),
+		},
+		{
+			label: __( 'Split view' ),
+			accelerator: 'CommandOrControl+2',
+			click: () => onSetWorkspaceLayout( 'split' ),
+		},
+		{
+			label: __( 'Panel' ),
+			accelerator: 'CommandOrControl+3',
+			click: () => onSetWorkspaceLayout( 'panel' ),
+		},
+		{ type: 'separator' },
+		...( isDevelopment ? devTools : [] ),
+		{
+			label: __( 'Actual Size' ),
+			accelerator: 'CommandOrControl+0',
+			click: onResetZoom,
+		},
+		{
+			label: __( 'Zoom In' ),
+			accelerator: 'CommandOrControl+Plus',
+			click: onZoomIn,
+		},
+		{
+			label: __( 'Zoom Out' ),
+			accelerator: 'CommandOrControl+-',
+			click: onZoomOut,
+		},
+		{ type: 'separator' },
+		{
+			label: __( 'Toggle Fullscreen' ),
+			...( process.platform === 'darwin'
+				? ( {
+						// The native role can cause macOS to insert a second fullscreen item.
+						accelerator: 'Control+Command+F',
+						click: ( _menuItem, browserWindow ) => {
+							browserWindow?.setFullScreen( ! browserWindow.isFullScreen() );
+						},
+				  } satisfies MenuItemConstructorOptions )
+				: { role: 'togglefullscreen' as const } ),
+		},
+		{ type: 'separator' },
+		{
+			label: __( 'Float on Top of All Other Windows' ),
+			type: 'checkbox',
+			checked: isAlwaysOnTop,
+			click: ( _menuItem, browserWindow ) => {
+				if ( browserWindow ) {
+					browserWindow.setAlwaysOnTop( ! browserWindow.isAlwaysOnTop(), 'floating' );
+				}
+			},
+		},
+	];
 }
 
-async function getAppMenu(
-	mainWindow: BrowserWindow | null,
-	{
-		needsOnboarding = false,
-		isAddSiteVisible = false,
-	}: { needsOnboarding?: boolean; isAddSiteVisible?: boolean } = {}
-) {
+async function getAppMenu( mainWindow: BrowserWindow | null ) {
 	const crashTestMenuItems: MenuItemConstructorOptions[] = [
 		{
 			label: __( 'Test Hard Crash (dev only)' ),
@@ -107,38 +158,35 @@ async function getAppMenu(
 				process.crash();
 			},
 		},
-		{
-			label: __( 'Test Render Failure (dev only)' ),
-			click: async () => {
-				void sendIpcEventToRenderer( 'test-render-failure' );
-			},
-		},
 	];
 
+	// Cmd/Ctrl+R belongs to the site preview: the renderer binds it in the DOM
+	// to reload the guest page, so the menu must leave the key alone — a menu
+	// accelerator would consume it first. That leaves the app itself with no way
+	// to reload, so these target the app window explicitly rather than using
+	// `role: 'reload'`, which acts on whatever webContents has focus (the
+	// preview, once clicked into).
 	const devTools: MenuItemConstructorOptions[] = [
-		{ label: __( 'Reload' ), role: 'reload' },
-		{ label: __( 'Force Reload' ), role: 'forceReload' },
-		{ label: __( 'Toggle DevTools' ), role: 'toggleDevTools' },
+		{
+			label: __( 'Reload App' ),
+			click: () => void withAppWebContents( ( contents ) => contents.reload() ),
+		},
+		{
+			label: __( 'Force Reload App' ),
+			accelerator: 'CommandOrControl+Shift+R',
+			click: () => void withAppWebContents( ( contents ) => contents.reloadIgnoringCache() ),
+		},
+		{
+			label: __( 'Toggle DevTools' ),
+			accelerator: process.platform === 'darwin' ? 'Alt+Command+I' : 'Control+Shift+I',
+			click: () => void withAppWebContents( ( contents ) => contents.toggleDevTools() ),
+		},
 		{ type: 'separator' },
 	];
 
-	const featureFlagsMenu: MenuItemConstructorOptions[] = Object.entries< FeatureFlagDefinition >(
-		FEATURE_FLAGS
-	).map( ( [ flag, definition ] ) => ( {
-		label: definition.label,
-		type: 'checkbox' as const,
-		checked: getFeatureFlagFromEnv( flag as keyof FeatureFlags ),
-		click: ( menuItem: MenuItem ) => {
-			setFeatureFlagInEnv( flag as keyof FeatureFlags, menuItem.checked );
-			void sendIpcEventToRenderer( 'refresh-app-globals' );
-		},
-	} ) );
-
-	const betaFeaturesMenu = await buildBetaFeaturesMenu();
-
 	return Menu.buildFromTemplate( [
 		{
-			label: app.name, // macOS ignores this name and uses the name from the .plist
+			label: 'WordPress Studio', // macOS ignores this name and uses the name from the .plist
 			role: 'appMenu',
 			submenu: [
 				{
@@ -152,6 +200,8 @@ async function getAppMenu(
 								click: () => autoUpdater.quitAndInstall(),
 							},
 					  ]
+					: process.windowsStore
+					? []
 					: [ { label: __( 'Check for Updates' ), click: manualCheckForUpdates } ] ),
 				{ type: 'separator' },
 				{
@@ -160,11 +210,6 @@ async function getAppMenu(
 					click: async () => {
 						void sendIpcEventToRenderer( 'user-settings', { tabName: 'general' } );
 					},
-				},
-				{
-					label: __( 'Beta Features' ),
-					submenu: betaFeaturesMenu,
-					enabled: false,
 				},
 				{ type: 'separator' },
 				...( process.platform === 'win32'
@@ -179,43 +224,14 @@ async function getAppMenu(
 				...( process.env.NODE_ENV === 'development'
 					? [
 							{
-								label: __( 'Open Config Files (dev only)' ),
-								submenu: [
-									{
-										label: __( 'App Config (app.json)' ),
-										click: async () => {
-											const configPath = getAppConfigPath();
-											const err = await shell.openPath( configPath );
-											if ( err ) {
-												console.error( `Error opening config file: ${ configPath } ${ err }` );
-											}
-										},
-									},
-									{
-										label: __( 'Shared Config (shared.json)' ),
-										click: async () => {
-											const configPath = getSharedConfigPath();
-											const err = await shell.openPath( configPath );
-											if ( err ) {
-												console.error( `Error opening config file: ${ configPath } ${ err }` );
-											}
-										},
-									},
-									{
-										label: __( 'CLI Config (cli.json)' ),
-										click: async () => {
-											const configPath = getCliConfigPath();
-											const err = await shell.openPath( configPath );
-											if ( err ) {
-												console.error( `Error opening config file: ${ configPath } ${ err }` );
-											}
-										},
-									},
-								],
-							},
-							{
-								label: __( 'Feature Flags' ),
-								submenu: featureFlagsMenu,
+								label: __( 'Open Config File (dev only)' ),
+								click: async () => {
+									const configPath = getConfigPath();
+									const err = await shell.openPath( configPath );
+									if ( err ) {
+										console.error( `Error opening config file: ${ configPath } ${ err }` );
+									}
+								},
 							},
 					  ]
 					: [] ),
@@ -228,16 +244,30 @@ async function getAppMenu(
 			role: 'fileMenu',
 			submenu: [
 				{
+					label: __( 'New chat' ),
+					accelerator: 'CommandOrControl+Shift+N',
+					click: () => {
+						void sendIpcEventToRenderer( 'new-chat' );
+					},
+				},
+				{
 					label: __( 'Add Site…' ),
 					accelerator: 'CommandOrControl+N',
 					click: async () => {
 						void sendIpcEventToRenderer( 'add-site' );
 					},
-					enabled: ! needsOnboarding && ! isAddSiteVisible,
+				},
+				{
+					label: __( 'Open Folder…' ),
+					accelerator: 'CommandOrControl+O',
+					click: () => {
+						void sendIpcEventToRenderer( 'open-folder' );
+					},
 				},
 				...( process.platform === 'win32'
 					? []
 					: [
+							{ type: 'separator' } as MenuItemConstructorOptions,
 							{
 								label: __( 'Close Window' ),
 								accelerator: 'CommandOrControl+W',
@@ -284,39 +314,29 @@ async function getAppMenu(
 		{
 			label: __( 'View' ),
 			role: 'viewMenu',
-			submenu: [
-				{ label: __( 'Show Tab Bar' ), role: 'toggleTabBar' },
-				{ label: __( 'Show All Tabs' ), role: 'showAllTabs' },
-				...( process.env.NODE_ENV === 'development' ? devTools : [] ),
-				{
-					label: __( 'Actual Size' ),
-					role: 'resetZoom',
+			submenu: buildViewMenuItems( {
+				isDevelopment: process.env.NODE_ENV === 'development',
+				isAlwaysOnTop: mainWindow?.isAlwaysOnTop(),
+				devTools,
+				onToggleSidebar: () => {
+					void sendIpcEventToRenderer( 'toggle-sidebar' );
 				},
-				{
-					label: __( 'Zoom In' ),
-					role: 'zoomIn',
+				onTogglePanel: () => {
+					void sendIpcEventToRenderer( 'toggle-panel' );
 				},
-				{
-					label: __( 'Zoom Out' ),
-					role: 'zoomOut',
+				onSetWorkspaceLayout: ( layout ) => {
+					void sendIpcEventToRenderer( 'set-workspace-layout', layout );
 				},
-				{ type: 'separator' },
-				{
-					label: __( 'Toggle Fullscreen' ),
-					role: 'togglefullscreen',
+				onResetZoom: () => {
+					void withAppWebContents( ( contents ) => applyAppZoomCommand( contents, 'reset' ) );
 				},
-				{ type: 'separator' },
-				{
-					label: __( 'Float on Top of All Other Windows' ),
-					type: 'checkbox',
-					checked: mainWindow?.isAlwaysOnTop(),
-					click: ( _menuItem, browserWindow ) => {
-						if ( browserWindow ) {
-							browserWindow.setAlwaysOnTop( ! browserWindow.isAlwaysOnTop(), 'floating' );
-						}
-					},
+				onZoomIn: () => {
+					void withAppWebContents( ( contents ) => applyAppZoomCommand( contents, 'in' ) );
 				},
-			],
+				onZoomOut: () => {
+					void withAppWebContents( ( contents ) => applyAppZoomCommand( contents, 'out' ) );
+				},
+			} ),
 		},
 		...( process.platform === 'win32'
 			? []
@@ -330,11 +350,6 @@ async function getAppMenu(
 						submenu: [
 							{ label: __( 'Minimize' ), role: 'minimize' },
 							{ label: __( 'Zoom' ), role: 'zoom' },
-							{ type: 'separator' },
-							{ label: __( 'Show Previous Tab' ), role: 'selectPreviousTab' },
-							{ label: __( 'Show Next Tab' ), role: 'selectNextTab' },
-							{ label: __( 'Move Tab to New Window' ), role: 'moveTabToNewWindow' },
-							{ label: __( 'Merge All Windows' ), role: 'mergeAllWindows' },
 						],
 					} as MenuItemConstructorOptions,
 			  ] ),
@@ -354,7 +369,12 @@ async function getAppMenu(
 					click: async () => {
 						void sendIpcEventToRenderer( 'show-whats-new' );
 					},
-					enabled: ! needsOnboarding,
+				},
+				{
+					label: __( 'Getting Started' ),
+					click: async () => {
+						void sendIpcEventToRenderer( 'show-getting-started' );
+					},
 				},
 				{ type: 'separator' },
 				...( process.platform === 'win32'

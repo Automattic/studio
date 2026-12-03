@@ -1,0 +1,414 @@
+/**
+ * Option lists, validation and field layouts shared by the create-site form and
+ * the site-settings form.
+ */
+
+import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
+import {
+	SITE_FILE_ACCESS_ALL_FILES,
+	SITE_FILE_ACCESS_SITE_DIRECTORY,
+} from '@studio/common/lib/site-file-access';
+import {
+	getAllFilesFileAccessLabel,
+	getFileAccessDescription,
+	getSiteDirectoryFileAccessLabel,
+} from '@studio/common/lib/site-file-access-labels';
+import { getAutoUpdateVersionLabel } from '@studio/common/lib/wordpress-version-labels';
+import {
+	isWordPressBetaVersion,
+	isWordPressDevVersion,
+} from '@studio/common/lib/wordpress-version-utils';
+import {
+	WP_ENVIRONMENT_TYPE_DEVELOPMENT,
+	WP_ENVIRONMENT_TYPE_LOCAL,
+	WP_ENVIRONMENT_TYPE_PRODUCTION,
+	WP_ENVIRONMENT_TYPE_STAGING,
+} from '@studio/common/lib/wp-environment-type';
+import { SupportedPHPVersions } from '@studio/common/types/php-versions';
+import {
+	Button,
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldLabel,
+	Input,
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectLabel,
+	SelectTrigger,
+	SelectValue,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
+import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
+import { useId } from 'react';
+import { useCertificateTrust, useTrustCertificate } from '@/data/queries/use-certificate-trust';
+import { LearnHowLink } from '@/features/onboarding';
+import styles from './style.module.css';
+import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
+import type { ComponentProps, ReactNode } from 'react';
+
+type SiteOption = {
+	icon?: ReactNode;
+	value: string;
+	label: string;
+	description?: string;
+	group?: string;
+	/** Renderable as the current value, but not offered. */
+	hidden?: boolean;
+};
+
+export function getPhpVersionOptions(): SiteOption[] {
+	return SupportedPHPVersions.map( ( version ) => ( { value: version, label: version } ) );
+}
+
+export function getEnvironmentTypeOptions(): SiteOption[] {
+	return [
+		{ value: WP_ENVIRONMENT_TYPE_LOCAL, label: __( 'Local' ) },
+		{ value: WP_ENVIRONMENT_TYPE_DEVELOPMENT, label: __( 'Development' ) },
+		{ value: WP_ENVIRONMENT_TYPE_STAGING, label: __( 'Staging' ) },
+		{ value: WP_ENVIRONMENT_TYPE_PRODUCTION, label: __( 'Production' ) },
+	];
+}
+
+export function getFileAccessOptions(): SiteOption[] {
+	return [ SITE_FILE_ACCESS_SITE_DIRECTORY, SITE_FILE_ACCESS_ALL_FILES ].map( ( value ) => ( {
+		value,
+		label:
+			value === SITE_FILE_ACCESS_ALL_FILES
+				? getAllFilesFileAccessLabel()
+				: getSiteDirectoryFileAccessLabel(),
+		description: getFileAccessDescription( value ),
+	} ) );
+}
+
+export function validateSiteName( name: string ): string {
+	return name.trim() ? '' : __( 'Site name is required.' );
+}
+
+export function validateAdminPassword( password: string ): string {
+	return password ? '' : __( 'Admin password is required.' );
+}
+
+// Numeric compare on the leading `x.y.z` part (`6.9-beta1` sorts with `6.9`;
+// unparseable values sort last).
+function compareWpVersions( a: string, b: string ): number {
+	const parse = ( version: string ) =>
+		( version.match( /^\d+(\.\d+)*/ )?.[ 0 ] ?? '' ).split( '.' ).map( Number );
+	const [ aParts, bParts ] = [ parse( a ), parse( b ) ];
+	for ( let i = 0; i < Math.max( aParts.length, bParts.length ); i++ ) {
+		const diff = ( aParts[ i ] ?? 0 ) - ( bParts[ i ] ?? 0 );
+		if ( diff !== 0 ) {
+			return diff;
+		}
+	}
+	return 0;
+}
+
+// Insert `option` into the descending-ordered `options` list.
+function addVersionOption( option: SiteOption, options: SiteOption[] ): SiteOption[] {
+	const index = options.findIndex(
+		( existing ) => compareWpVersions( option.value, existing.value ) > 0
+	);
+	return index === -1
+		? [ ...options, option ]
+		: [ ...options.slice( 0, index ), option, ...options.slice( index ) ];
+}
+
+/**
+ * The WordPress version choices: auto-update first, then prereleases and
+ * stable releases. Undefined when there is nothing to choose from, where the
+ * create form falls back to a free-text field.
+ */
+export function getWpVersionOptions(
+	versions: WordPressVersion[] | undefined,
+	{
+		latestValue = DEFAULT_WORDPRESS_VERSION,
+		currentVersion,
+		autoUpdateVersion,
+		offline = false,
+	}: {
+		latestValue?: string;
+		/** The installed version, on an existing site. */
+		currentVersion?: string;
+		/** Version named in the auto-update option. Omit it on a pinned site. */
+		autoUpdateVersion?: string;
+		offline?: boolean;
+	} = {}
+): SiteOption[] | undefined {
+	const offers = versions ?? [];
+	// The settings form (custom `latestValue`) and the offline state always
+	// offer a choice, even without a version list — only versions we can
+	// actually install.
+	if ( ! offers.length && latestValue === DEFAULT_WORDPRESS_VERSION && ! offline ) {
+		return undefined;
+	}
+	const prereleaseGroup = __( 'Beta & Nightly' );
+	const stableGroup = __( 'Stable Versions' );
+	let prerelease: SiteOption[] = offers
+		.filter( ( version ) => version.isBeta || version.isDevelopment )
+		.map( ( { value, label } ) => ( { value, label, group: prereleaseGroup } ) );
+	let stable: SiteOption[] = offers
+		.filter(
+			( version ) =>
+				version.value !== DEFAULT_WORDPRESS_VERSION && ! version.isBeta && ! version.isDevelopment
+		)
+		.map( ( { value, label } ) => ( { value, label, group: stableGroup } ) );
+	// The site's installed version may predate the fetched offers — keep it
+	// selectable, sorted into the right group.
+	if ( currentVersion && ! offers.some( ( version ) => version.value === currentVersion ) ) {
+		const offer = { value: currentVersion, label: currentVersion };
+		if ( isWordPressBetaVersion( currentVersion ) || isWordPressDevVersion( currentVersion ) ) {
+			prerelease = addVersionOption( { ...offer, group: prereleaseGroup }, prerelease );
+		} else {
+			stable = addVersionOption( { ...offer, group: stableGroup }, stable );
+		}
+	}
+	const options: SiteOption[] = [
+		{
+			value: latestValue,
+			label: getAutoUpdateVersionLabel( autoUpdateVersion ),
+		},
+		...prerelease,
+		...stable,
+	];
+	if ( latestValue !== DEFAULT_WORDPRESS_VERSION ) {
+		// The settings form maps "latest" to '' (auto-update) but falls back
+		// to seeding pinned sites with DEFAULT_WORDPRESS_VERSION when their
+		// installed version can't be read. Keep that seed renderable without
+		// offering it.
+		options.push( {
+			value: DEFAULT_WORDPRESS_VERSION,
+			/* translators: WordPress version option for a pinned site whose installed version Studio cannot read. */
+			label: __( 'Unknown version' ),
+			hidden: true,
+		} );
+	}
+	return options;
+}
+
+// macOS can't trust the certificate for the user, so the action reveals it.
+const isMacOS = /mac/i.test( navigator.platform );
+
+// Until the browser trusts Studio's certificate, how to trust it.
+export function CertificateTrustNotice() {
+	const { data: isTrusted } = useCertificateTrust();
+	const trustCertificate = useTrustCertificate();
+	if ( isTrusted !== false ) {
+		return null;
+	}
+	return (
+		<>
+			{ isMacOS
+				? __(
+						"Browsers will warn about HTTPS sites until you add WordPress Studio's certificate to Keychain Access and trust it."
+				  )
+				: __(
+						"Browsers will warn about HTTPS sites until you trust WordPress Studio's certificate."
+				  ) }{ ' ' }
+			<LearnHowLink docsLinksKey="docsSslInStudio" />
+			{ /* A span, not a div: it renders inside a paragraph. */ }
+			<span className={ styles.helpAction }>
+				<Button
+					type="button"
+					disabled={ trustCertificate.isPending }
+					onClick={ () => trustCertificate.mutate() }
+				>
+					{ isMacOS ? __( 'Show certificate' ) : __( 'Trust certificate' ) }
+				</Button>
+			</span>
+		</>
+	);
+}
+
+type FieldLayout = {
+	label: string;
+	description?: ReactNode;
+	error?: string;
+	orientation?: 'vertical' | 'horizontal';
+};
+
+function useDescription( { description, error }: Pick< FieldLayout, 'description' | 'error' > ) {
+	const id = useId();
+	const descriptionId = `${ id }-description`;
+	return {
+		id,
+		describedBy: description || error ? descriptionId : undefined,
+		element: ( description || error ) && (
+			<FieldDescription id={ descriptionId } error={ error }>
+				{ description }
+			</FieldDescription>
+		),
+	};
+}
+
+function FieldLayoutRow( {
+	id,
+	label,
+	description,
+	orientation = 'vertical',
+	disabled,
+	children,
+}: Omit< FieldLayout, 'description' | 'error' > & {
+	id: string;
+	description: ReactNode;
+	disabled?: boolean;
+	children: ReactNode;
+} ) {
+	if ( orientation === 'vertical' ) {
+		return (
+			<Field data-disabled={ disabled || undefined }>
+				<FieldLabel htmlFor={ id }>{ label }</FieldLabel>
+				{ children }
+				{ description }
+			</Field>
+		);
+	}
+	return (
+		<Field orientation="horizontal" data-disabled={ disabled || undefined }>
+			<FieldContent>
+				<FieldLabel htmlFor={ id }>{ label }</FieldLabel>
+				{ description }
+			</FieldContent>
+			{ children }
+		</Field>
+	);
+}
+
+export function TextField( {
+	label,
+	description,
+	error,
+	orientation,
+	action,
+	controlClassName,
+	...props
+}: FieldLayout &
+	Omit< ComponentProps< typeof Input >, 'id' | 'aria-describedby' | 'aria-invalid' > & {
+		/** Buttons beside the input. */
+		action?: ReactNode;
+		controlClassName?: string;
+	} ) {
+	const { id, describedBy, element } = useDescription( { description, error } );
+	const input = (
+		<Input
+			id={ id }
+			aria-describedby={ describedBy }
+			aria-invalid={ error ? true : undefined }
+			{ ...props }
+		/>
+	);
+	return (
+		<FieldLayoutRow
+			id={ id }
+			label={ label }
+			description={ element }
+			orientation={ orientation }
+			disabled={ props.disabled }
+		>
+			{ action || orientation === 'horizontal' ? (
+				<div className={ clsx( styles.textControl, controlClassName ) }>
+					{ input }
+					{ action }
+				</div>
+			) : (
+				input
+			) }
+		</FieldLayoutRow>
+	);
+}
+
+/** A select over `options`, grouped by their `group`. */
+export function SiteSelect( {
+	value,
+	options,
+	disabled,
+	disabledReason,
+	onChange,
+	...props
+}: Omit< ComponentProps< typeof SelectTrigger >, 'value' | 'onChange' | 'children' > & {
+	value: string;
+	options: SiteOption[];
+	disabled?: boolean;
+	/** Shown in a tooltip over the disabled control. */
+	disabledReason?: string;
+	onChange: ( value: string ) => void;
+} ) {
+	const selectedIcon = options.find( ( option ) => option.value === value )?.icon;
+	const offered = options.filter( ( option ) => ! option.hidden );
+	const groups = Array.from( new Set( offered.map( ( option ) => option.group ) ) );
+	const select = (
+		<Select
+			items={ options }
+			value={ value }
+			disabled={ disabled }
+			onValueChange={ ( next ) => {
+				if ( next !== null ) onChange( next );
+			} }
+		>
+			<SelectTrigger { ...props }>
+				{ selectedIcon && (
+					<span data-icon="inline-start" aria-hidden="true" className={ styles.selectIcon }>
+						{ selectedIcon }
+					</span>
+				) }
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent className={ styles.selectContent }>
+				{ groups.map( ( group ) => (
+					<SelectGroup key={ group ?? '' } className={ styles.selectGroup }>
+						{ group && <SelectLabel>{ group }</SelectLabel> }
+						{ offered
+							.filter( ( option ) => option.group === group )
+							.map( ( option ) => (
+								<SelectItem
+									key={ option.value }
+									value={ option.value }
+									description={ option.description }
+									icon={ option.icon }
+								>
+									{ option.label }
+								</SelectItem>
+							) ) }
+					</SelectGroup>
+				) ) }
+			</SelectContent>
+		</Select>
+	);
+	return disabled && disabledReason ? (
+		<Tooltip>
+			<TooltipTrigger render={ <div className={ styles.disabledSelectTrigger } tabIndex={ 0 } /> }>
+				{ select }
+			</TooltipTrigger>
+			<TooltipContent>{ disabledReason }</TooltipContent>
+		</Tooltip>
+	) : (
+		select
+	);
+}
+
+export function SelectField( {
+	label,
+	description,
+	error,
+	orientation = 'horizontal',
+	disabled,
+	...props
+}: FieldLayout & Omit< ComponentProps< typeof SiteSelect >, 'id' | 'aria-describedby' > ) {
+	const { id, describedBy, element } = useDescription( { description, error } );
+	return (
+		<FieldLayoutRow
+			id={ id }
+			label={ label }
+			description={ element }
+			orientation={ orientation }
+			disabled={ disabled }
+		>
+			<SiteSelect id={ id } aria-describedby={ describedBy } disabled={ disabled } { ...props } />
+		</FieldLayoutRow>
+	);
+}

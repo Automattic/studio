@@ -1,48 +1,15 @@
+import { dialog } from 'electron';
 import * as Sentry from '@sentry/electron/main';
-import { updateSharedConfig, authTokenSchema } from '@studio/common/lib/shared-config';
-import wpcomFactory from '@studio/common/lib/wpcom-factory';
-import wpcomXhrRequest from '@studio/common/lib/wpcom-xhr-request-factory';
-import { z } from 'zod';
+import { connectProvider } from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import { getAuthFailureReason, getAuthTracksProps } from '@studio/common/lib/auth-tracks';
+import { getProviderServices } from '@studio/providers/services';
+import { __ } from '@wordpress/i18n';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
-
-const meResponseSchema = z.object( {
-	ID: z.number(),
-	email: z.string(),
-	display_name: z.string(),
-} );
-
-type StoredAuthToken = z.infer< typeof authTokenSchema >;
-
-async function handleAuthCallback( hash: string ): Promise< StoredAuthToken > {
-	const params = new URLSearchParams( hash.substring( 1 ) );
-	const error = params.get( 'error' );
-
-	if ( error ) {
-		// Close the browser if code found or error
-		throw new Error( error );
-	}
-
-	const accessToken = params.get( 'access_token' ) ?? '';
-	const expiresIn = parseInt( params.get( 'expires_in' ) ?? '0' );
-
-	if ( isNaN( expiresIn ) || expiresIn === 0 || ! accessToken ) {
-		throw new Error( 'Error while getting token' );
-	}
-	const rawResponse = await wpcomFactory( accessToken, wpcomXhrRequest ).req.get(
-		'/me?fields=ID,email,display_name'
-	);
-
-	const response = meResponseSchema.parse( rawResponse );
-
-	return authTokenSchema.parse( {
-		expiresIn,
-		expirationTime: new Date().getTime() + expiresIn * 1000,
-		accessToken,
-		id: response.ID,
-		email: response.email,
-		displayName: response.display_name,
-	} );
-}
+import { takePendingAuthContext } from 'src/lib/auth-tracks-context';
+import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
+import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { getMainWindow } from 'src/main-window';
 
 /**
  * Handles the OAuth authentication deeplink callback.
@@ -51,12 +18,53 @@ async function handleAuthCallback( hash: string ): Promise< StoredAuthToken > {
  */
 export async function handleAuthDeeplink( urlObject: URL ): Promise< void > {
 	const { hash } = urlObject;
+	// Taken once, up front, so both branches see it and it is consumed exactly once.
+	const context = takePendingAuthContext(
+		new URLSearchParams( hash.substring( 1 ) ).get( 'state' ) ??
+			urlObject.searchParams.get( 'state' ) ??
+			undefined
+	);
+	// Any page can open a wp-studio:// link, so accept only the answer to a sign-in this app started.
+	if ( ! context ) {
+		console.warn( 'Ignoring a sign-in link that does not match a sign-in started in Studio' );
+		return;
+	}
+	const authProps = getAuthTracksProps( context );
+
 	try {
-		const authResult = await handleAuthCallback( hash );
-		await updateSharedConfig( { authToken: authResult } );
+		await connectProvider(
+			getProviderServices( 'wpcom' ),
+			'sign-in',
+			Object.fromEntries( new URLSearchParams( hash.substring( 1 ) ) )
+		);
+		const authResult = await readAuthToken();
+		if ( ! authResult ) {
+			throw new Error( 'The WordPress.com sign-in was not stored.' );
+		}
+		setSentryWpcomUserIdMain( authResult.id );
+		// After the token is stored: the wrapper derives `is_a11n` from it, so recording earlier would
+		// tag every Automattician's login as `false`.
+		void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH, { ...authProps, success: true } );
 		void sendIpcEventToRenderer( 'auth-updated', { token: authResult } );
 	} catch ( error ) {
-		Sentry.captureException( error );
-		void sendIpcEventToRenderer( 'auth-updated', { error } );
+		const failureReason = getAuthFailureReason( error );
+		const denied = failureReason === 'access_denied';
+		if ( ! denied ) {
+			Sentry.captureException( error );
+		}
+		void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH, {
+			...authProps,
+			success: false,
+			failure_reason: failureReason,
+		} );
+		await dialog.showMessageBox( await getMainWindow(), {
+			type: 'error',
+			message: denied ? __( 'Authorization denied' ) : __( 'Authentication error' ),
+			detail: denied
+				? __(
+						'It looks like you denied the authorization request. To proceed, please click "Approve"'
+				  )
+				: __( 'Please try again.' ),
+		} );
 	}
 }

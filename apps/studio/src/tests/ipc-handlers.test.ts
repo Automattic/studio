@@ -1,408 +1,271 @@
 /**
  * @vitest-environment node
  */
-import { IpcMainInvokeEvent } from 'electron';
-import { normalize } from 'path';
-import * as Sentry from '@sentry/electron/main';
-import { readFile } from 'atomically';
+import { BrowserWindow, IpcMainInvokeEvent, dialog, shell } from 'electron';
+import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
+import { readSitePath } from '@studio/common/sites/site-path';
+import { getProviderServices } from '@studio/providers/services';
 import { vol } from 'memfs';
 import { vi } from 'vitest';
 import {
-	createSite,
-	isFullscreen,
-	importSite,
-	getXdebugEnabledSite,
-	loadThemeDetails,
+	listAccountSites,
+	getFileSize,
+	openURL,
+	setTrafficLightState,
+	showOpenFolderDialog,
 } from 'src/ipc-handlers';
-import { bumpStat, StatsGroup, StatsMetric } from 'src/lib/bump-stats';
-import { captureSiteThumbnail } from 'src/lib/capture-site-thumbnail';
-import { importBackup, defaultImporterOptions } from 'src/lib/import-export/import/import-manager';
-import { BackupArchiveInfo } from 'src/lib/import-export/import/types';
-import { getMainWindow } from 'src/main-window';
-import { SiteServer } from 'src/site-server';
 
 vi.mock( 'fs' );
-vi.mock( 'fs-extra' );
-vi.mock( '@studio/common/lib/fs-utils' );
-vi.mock( '@sentry/electron/main', () => ( {
-	captureException: vi.fn(),
-	captureMessage: vi.fn(),
-} ) );
-vi.mock( 'src/site-server' );
-vi.mock( 'src/lib/wordpress-setup', () => ( {
-	setupWordPressFilesOnly: vi.fn().mockResolvedValue( undefined ),
-} ) );
-vi.mock( 'src/main-window' );
-vi.mock( 'src/lib/import-export/import/import-manager' );
-vi.mock( import( 'src/lib/bump-stats' ), async ( importOriginal ) => {
-	const actual = await importOriginal();
-	return {
-		...actual,
-		bumpStat: vi.fn(),
-		bumpAggregatedUniqueStat: vi.fn().mockResolvedValue( undefined ),
-	};
+vi.mock( 'fs/promises', async () => {
+	const { fs } = await import( 'memfs' );
+	return { default: fs.promises };
 } );
-vi.mock( 'atomically' );
-vi.mock( 'src/lib/get-image-data', () => ( {
-	getImageData: vi.fn().mockResolvedValue( 'data:image/png;base64,mock' ),
+vi.mock( '@studio/common/sites/site-path' );
+vi.mock( '@studio/common/lib/sync/reprint-pull', () => ( { isReprintPullEnabled: vi.fn() } ) );
+vi.mock( '@studio/common/lib/provider-config', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/lib/provider-config') >() ),
+	readProviderConfig: vi.fn(),
 } ) );
-vi.mock( 'src/lib/capture-site-thumbnail', () => ( {
-	captureSiteThumbnail: vi.fn(),
-} ) );
-
-vi.mock( '@studio/common/lib/port-finder', () => ( {
-	portFinder: {
-		getOpenPort: vi.fn().mockResolvedValue( 9999 ),
-	},
-} ) );
-
-const mockSiteDetails: StoppedSiteDetails = {
-	id: 'mock-cli-site-id',
-	name: 'Test',
-	path: '/test',
-	port: 9999,
-	phpVersion: '8.3',
-	running: false,
-	adminPassword: 'mock-password',
-	isWpAutoUpdating: false,
-	customDomain: undefined,
-	enableHttps: undefined,
-};
-
-vi.mocked( SiteServer.create ).mockResolvedValue( {
-	server: {
-		start: vi.fn(),
-		details: mockSiteDetails,
-		updateSiteDetails: vi.fn(),
-		updateCachedThumbnail: vi.fn().mockResolvedValue( undefined ),
-	} as unknown as SiteServer,
-	details: mockSiteDetails,
+vi.mock( '@studio/providers/services', async ( importOriginal ) => {
+	const actual = await importOriginal< typeof import('@studio/providers/services') >();
+	const sites = { list: vi.fn() };
+	return { ...actual, getProviderServices: () => ( { descriptor: { id: 'wpcom' }, sites } ) };
 } );
-
-vi.mocked( SiteServer.register, { partial: true } ).mockImplementation( ( details ) => ( {
-	start: vi.fn(),
-	details,
-	updateSiteDetails: vi.fn(),
-	updateCachedThumbnail: vi.fn().mockResolvedValue( undefined ),
-} ) );
-
-const mockUserData = {
-	sites: [],
-};
+vi.mock( 'src/lib/oauth' );
 
 beforeEach( () => {
 	vol.reset();
-	vol.fromJSON( {
-		[ normalize( '/path/to/app/appData/App Name/appdata-v1.json' ) ]:
-			JSON.stringify( mockUserData ),
-	} );
 } );
-
-vi.mocked( readFile ).mockResolvedValue( Buffer.from( JSON.stringify( mockUserData ) ) );
 
 const mockIpcMainInvokeEvent = {
 	sender: { isDestroyed: vi.fn().mockReturnValue( false ) },
 	// Double assert the type with `unknown` to simplify mocking this value
 } as unknown as IpcMainInvokeEvent;
 
-describe( 'createSite', () => {
-	it( 'should delegate to CLI and return site details', async () => {
-		const userData = await createSite( mockIpcMainInvokeEvent, '/test', {
-			siteName: 'Test',
-			wpVersion: '6.4',
-		} );
+describe( 'listAccountSites', () => {
+	it.each( [
+		{ reprint: false, planRequired: true },
+		{ reprint: true, planRequired: false },
+	] )(
+		'requires a plan: $planRequired when Reprint pulls: $reprint',
+		async ( { reprint, planRequired } ) => {
+			vi.mocked( isReprintPullEnabled ).mockReturnValue( reprint );
+			vi.mocked( readProviderConfig ).mockResolvedValue( { token: 'test-token' } );
+			const { list } = getProviderServices( 'wpcom' ).sites!;
+			vi.mocked( list ).mockResolvedValue( [] );
 
-		expect( userData ).toEqual( {
-			adminPassword: 'mock-password',
-			id: 'mock-cli-site-id',
-			name: 'Test',
-			path: '/test',
-			phpVersion: '8.3',
-			port: 9999,
-			running: false,
-			customDomain: undefined,
-			enableHttps: undefined,
-			isWpAutoUpdating: false,
-		} );
+			await listAccountSites( mockIpcMainInvokeEvent, 'wpcom' );
 
-		expect( SiteServer.create ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: '/test',
-				name: 'Test',
-				wpVersion: '6.4',
-			} ),
-			expect.any( Object )
-		);
-	} );
+			expect( list ).toHaveBeenCalledWith( { token: 'test-token' }, { planRequired } );
+		}
+	);
 } );
 
-describe( 'isFullscreen', () => {
-	it( 'should return false when window is not in fullscreen', async () => {
-		vi.mocked( getMainWindow, { partial: true } ).mockResolvedValue( {
+describe.runIf( process.platform === 'darwin' )( 'setTrafficLightState', () => {
+	it( 'follows the flyout at the current zoom and restores the docked position', () => {
+		const win = {
 			isFullScreen: () => false,
-		} );
+			setWindowButtonPosition: vi.fn(),
+			setWindowButtonVisibility: vi.fn(),
+		};
+		const event = { sender: { getZoomFactor: () => 1.5 } } as IpcMainInvokeEvent;
+		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
+			win as unknown as BrowserWindow
+		);
+		setTrafficLightState( event, true, { x: -24, y: 6 } );
+		expect( win.setWindowButtonPosition ).toHaveBeenLastCalledWith( { x: -16, y: 29 } );
+		expect( win.setWindowButtonVisibility ).toHaveBeenLastCalledWith( true );
+		expect( win.setWindowButtonVisibility ).toHaveBeenCalledBefore( win.setWindowButtonPosition );
 
-		const result = await isFullscreen( mockIpcMainInvokeEvent );
-
-		expect( result ).toBe( false );
+		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
+			win as unknown as BrowserWindow
+		);
+		setTrafficLightState( event, true );
+		expect( win.setWindowButtonPosition ).toHaveBeenLastCalledWith( { x: 20, y: 29 } );
 	} );
 
-	it( 'should return true when window is in fullscreen', async () => {
-		vi.mocked( getMainWindow, { partial: true } ).mockResolvedValue( {
+	it( 'leaves the buttons to the macOS title bar in fullscreen', () => {
+		const win = {
 			isFullScreen: () => true,
-		} );
-
-		const result = await isFullscreen( mockIpcMainInvokeEvent );
-
-		expect( result ).toBe( true );
+			setWindowButtonPosition: vi.fn(),
+			setWindowButtonVisibility: vi.fn(),
+		};
+		vi.mocked( BrowserWindow.fromWebContents ).mockReturnValueOnce(
+			win as unknown as BrowserWindow
+		);
+		setTrafficLightState( mockIpcMainInvokeEvent, false );
+		expect( win.setWindowButtonVisibility ).toHaveBeenCalledExactlyOnceWith( true );
+		expect( win.setWindowButtonPosition ).not.toHaveBeenCalled();
 	} );
 } );
 
-describe( 'importSite', () => {
-	const mockBackupFile: BackupArchiveInfo = {
-		path: '/path/to/backup.zip',
-		type: 'doo',
-	};
-
+describe( 'getFileSize', () => {
 	beforeEach( () => {
-		vi.mocked( importBackup ).mockReset();
-		vi.mocked( bumpStat ).mockReset();
+		vi.mocked( readSitePath ).mockResolvedValue( '/test' );
 	} );
 
-	it( 'should throw error if site is not found', async () => {
-		vi.mocked( SiteServer.get ).mockReturnValue( undefined );
+	it( 'returns the file size', async () => {
+		vol.fromJSON( { '/test/wp-content/index.php': '<?php' } );
 
 		await expect(
-			importSite( mockIpcMainInvokeEvent, {
-				id: 'non-existent-id',
-				backupFile: mockBackupFile,
-			} )
-		).rejects.toThrow( 'Site not found.' );
+			getFileSize( mockIpcMainInvokeEvent, 'test-site-id', [ 'wp-content', 'index.php' ] )
+		).resolves.toBe( 5 );
 	} );
 
-	it( 'should import backup successfully and bump success stats', async () => {
-		const mockSite = {
-			details: {
-				id: 'test-site',
-				name: 'Test',
-				path: '/test',
-				port: 9999,
-				phpVersion: '8.3',
-				running: false,
-			},
-			meta: {},
-			start: vi.fn(),
-			stop: vi.fn(),
-			updateSiteDetails: vi.fn(),
-			executeWpCliCommand: vi
-				.fn()
-				.mockResolvedValue( { stdout: 'New Site Title', stderr: '', exitCode: 0 } ),
-		};
-		vi.mocked( SiteServer.get, { partial: true } ).mockReturnValue(
-			mockSite as unknown as Partial< SiteServer >
+	it( 'returns 0 for a dangling symlink instead of throwing', async () => {
+		// A broken symlink whose target was never created — mirrors the WP Cloud
+		// `advanced-cache.php` drop-in that a reprint pull leaves dangling.
+		vol.mkdirSync( '/test/wp-content', { recursive: true } );
+		vol.symlinkSync(
+			'/test/wordpress/drop-ins/advanced-cache.php',
+			'/test/wp-content/advanced-cache.php'
 		);
-		vi.mocked( importBackup, { partial: true } ).mockResolvedValue( {
-			meta: {
-				phpVersion: '8.3',
-			},
-		} );
-
-		const result = await importSite( mockIpcMainInvokeEvent, {
-			id: 'test-site',
-			backupFile: mockBackupFile,
-		} );
-
-		expect( importBackup ).toHaveBeenCalledWith(
-			mockBackupFile,
-			mockSite.details,
-			expect.any( Function ),
-			defaultImporterOptions
-		);
-		expect( mockSite.details.phpVersion ).toBe( '8.3' );
-		expect( result ).toBe( mockSite.details );
-
-		expect( bumpStat ).toHaveBeenNthCalledWith(
-			1,
-			StatsGroup.STUDIO_IMPORT,
-			StatsMetric.UNKNOWN_IMPORTER
-		);
-	} );
-
-	it( 'should capture exception in Sentry and bump failure stats when import fails', async () => {
-		const mockError = new Error( 'Import failed' );
-		const mockSite = {
-			details: {
-				id: 'test-site',
-				name: 'Test',
-				path: '/test',
-				port: 9999,
-				phpVersion: '8.3',
-				running: false,
-			},
-			meta: {},
-			start: vi.fn(),
-			stop: vi.fn(),
-			updateSiteDetails: vi.fn(),
-			executeWpCliCommand: vi
-				.fn()
-				.mockResolvedValue( { stdout: 'New Site Title', stderr: '', exitCode: 0 } ),
-		};
-		vi.mocked( SiteServer.get, { partial: true } ).mockReturnValue(
-			mockSite as unknown as Partial< SiteServer >
-		);
-		vi.mocked( importBackup ).mockRejectedValue( mockError );
+		const warnSpy = vi.spyOn( console, 'warn' ).mockImplementation( () => {} );
 
 		await expect(
-			importSite( mockIpcMainInvokeEvent, {
-				id: 'test-site',
-				backupFile: mockBackupFile,
-			} )
-		).rejects.toThrow( 'Import failed' );
+			getFileSize( mockIpcMainInvokeEvent, 'test-site-id', [ 'wp-content', 'advanced-cache.php' ] )
+		).resolves.toBe( 0 );
+		expect( warnSpy ).toHaveBeenCalledWith( expect.stringContaining( 'advanced-cache.php' ) );
 
-		expect( Sentry.captureException ).toHaveBeenCalledWith( mockError );
-
-		// Verify failure stats were bumped
-		expect( bumpStat ).toHaveBeenCalledWith( StatsGroup.STUDIO_IMPORT, StatsMetric.FAILURE );
+		warnSpy.mockRestore();
 	} );
 } );
 
-describe( 'getXdebugEnabledSite', () => {
-	it( 'should return null when no site has Xdebug enabled', async () => {
-		vi.mocked( SiteServer.getAllDetails ).mockReturnValue( [
-			{
-				id: 'site-1',
-				name: 'Site 1',
-				path: '/path/to/site-1',
-				enableXdebug: false,
-				running: false,
-				phpVersion: '8.3',
-				port: 9999,
-			},
-			{
-				id: 'site-2',
-				name: 'Site 2',
-				path: '/path/to/site-2',
-				running: false,
-				phpVersion: '8.3',
-				port: 9998,
-			},
-		] as SiteDetails[] );
+describe( 'openURL', () => {
+	it( 'only hands web URLs to the OS', () => {
+		const openExternal = vi.fn().mockResolvedValue( undefined );
+		( shell as unknown as { openExternal: typeof openExternal } ).openExternal = openExternal;
 
-		const result = await getXdebugEnabledSite( mockIpcMainInvokeEvent );
+		for ( const url of [
+			'https://wordpress.com/',
+			'http://localhost:8881/',
+			'file:///etc/passwd',
+			'vscode://file/tmp',
+			'smb://host/share',
+			'relative/path',
+		] ) {
+			openURL( mockIpcMainInvokeEvent, url );
+		}
 
-		expect( result ).toBeNull();
-	} );
-
-	it( 'should return the site that has Xdebug enabled', async () => {
-		vi.mocked( SiteServer.getAllDetails ).mockReturnValue( [
-			{
-				id: 'site-1',
-				name: 'Site 1',
-				path: '/path/to/site-1',
-				enableXdebug: false,
-				running: false,
-				phpVersion: '8.3',
-				port: 9999,
-			},
-			{
-				id: 'site-2',
-				name: 'Site 2',
-				path: '/path/to/site-2',
-				enableXdebug: true,
-				running: true,
-				phpVersion: '8.3',
-				port: 9999,
-				url: 'https://site-2.test',
-			},
-		] as SiteDetails[] );
-
-		const result = await getXdebugEnabledSite( mockIpcMainInvokeEvent );
-
-		expect( result ).toEqual( {
-			id: 'site-2',
-			name: 'Site 2',
-			path: '/path/to/site-2',
-			running: true,
-			enableXdebug: true,
-			phpVersion: '8.3',
-			port: 9999,
-			url: 'https://site-2.test',
-		} );
-	} );
-
-	it( 'should return the first site when multiple have Xdebug enabled', async () => {
-		vi.mocked( SiteServer.getAllDetails ).mockReturnValue( [
-			{
-				id: 'site-1',
-				name: 'Site 1',
-				path: '/path/to/site-1',
-				enableXdebug: true,
-				running: false,
-				phpVersion: '8.3',
-				port: 9999,
-			},
-			{
-				id: 'site-2',
-				name: 'Site 2',
-				path: '/path/to/site-2',
-				enableXdebug: true,
-				running: true,
-				phpVersion: '8.3',
-				port: 9998,
-			},
-		] as SiteDetails[] );
-
-		const result = await getXdebugEnabledSite( mockIpcMainInvokeEvent );
-
-		expect( result ).toEqual( {
-			id: 'site-1',
-			name: 'Site 1',
-			path: '/path/to/site-1',
-			running: false,
-			enableXdebug: true,
-			phpVersion: '8.3',
-			port: 9999,
-		} );
+		expect( openExternal.mock.calls ).toEqual( [
+			[ 'https://wordpress.com/' ],
+			[ 'http://localhost:8881/' ],
+		] );
 	} );
 } );
 
-describe( 'loadThemeDetails', () => {
-	it( 'should capture thumbnail but not persist theme details when theme has not changed', async () => {
-		const themeDetails = { name: 'Twenty Twenty-Four', path: '/themes/twentytwentyfour' };
-		const mockServer = {
-			details: {
-				id: 'test-site-id',
-				running: true,
-				themeDetails,
-			},
-			getThemeDetails: vi.fn().mockResolvedValue( themeDetails ),
-			persistThemeDetails: vi.fn().mockResolvedValue( undefined ),
-		};
-		vi.mocked( SiteServer.get ).mockReturnValue( mockServer as unknown as SiteServer );
+describe( 'site source picker', () => {
+	const originalPlatform = process.platform;
+	beforeEach( () => {
+		Object.assign( dialog, {
+			showOpenDialog: vi.fn().mockResolvedValue( { canceled: true, filePaths: [] } ),
+		} );
+	} );
+	afterEach( () => Object.defineProperty( process, 'platform', { value: originalPlatform } ) );
 
-		await loadThemeDetails( mockIpcMainInvokeEvent, 'test-site-id' );
+	it.each( [ 'win32', 'linux' ] )(
+		'offers separate native folder and Blueprint pickers on %s',
+		async ( platform ) => {
+			Object.defineProperty( process, 'platform', { value: platform } );
+			for ( const [ response, properties ] of [
+				[ 0, [ 'openDirectory' ] ],
+				[ 1, [ 'openFile' ] ],
+			] as const ) {
+				vi.mocked( dialog.showMessageBox ).mockResolvedValueOnce( {
+					response,
+					checkboxChecked: false,
+				} );
+				await expect(
+					showOpenFolderDialog( mockIpcMainInvokeEvent, 'Open', '/sites', {
+						allowBlueprints: true,
+					} )
+				).resolves.toBeNull();
+				expect( dialog.showOpenDialog ).toHaveBeenLastCalledWith(
+					expect.anything(),
+					expect.objectContaining( {
+						properties: [ ...properties ],
+						filters: [ { name: 'Blueprints', extensions: [ 'json', 'zip' ] } ],
+					} )
+				);
+			}
+			vi.mocked( dialog.showMessageBox ).mockResolvedValueOnce( {
+				response: 2,
+				checkboxChecked: false,
+			} );
+			await expect(
+				showOpenFolderDialog( mockIpcMainInvokeEvent, 'Open', '/sites', { allowBlueprints: true } )
+			).resolves.toBeNull();
+			expect( dialog.showOpenDialog ).toHaveBeenCalledTimes( 2 );
+		}
+	);
 
-		expect( mockServer.persistThemeDetails ).not.toHaveBeenCalled();
-		expect( captureSiteThumbnail ).toHaveBeenCalledWith( 'test-site-id' );
+	it( 'accepts a destination that does not exist yet without presenting a picker', async () => {
+		await expect(
+			showOpenFolderDialog( mockIpcMainInvokeEvent, 'Choose folder', '/sites/new-destination', {
+				usePath: true,
+			} )
+		).resolves.toEqual( {
+			path: '/sites/new-destination',
+			name: 'new-destination',
+			isEmpty: true,
+			isWordPress: false,
+		} );
+		expect( dialog.showOpenDialog ).not.toHaveBeenCalled();
 	} );
 
-	it( 'should persist theme details and capture thumbnail when theme has changed', async () => {
-		const oldThemeDetails = { name: 'Twenty Twenty-Four', path: '/themes/twentytwentyfour' };
-		const newThemeDetails = { name: 'Twenty Twenty-Five', path: '/themes/twentytwentyfive' };
-		const mockServer = {
-			details: {
-				id: 'test-site-id',
-				running: true,
-				themeDetails: oldThemeDetails,
-			},
-			getThemeDetails: vi.fn().mockResolvedValue( newThemeDetails ),
-			persistThemeDetails: vi.fn().mockResolvedValue( undefined ),
-		};
-		vi.mocked( SiteServer.get ).mockReturnValue( mockServer as unknown as SiteServer );
+	it( 'reads a dropped Blueprint folder without presenting a picker', async () => {
+		vol.fromJSON( { '/sites/starter/blueprint.json': JSON.stringify( { steps: [] } ) } );
+		const result = await showOpenFolderDialog( mockIpcMainInvokeEvent, 'Open', '/sites/starter', {
+			allowBlueprints: true,
+			usePath: true,
+		} );
+		expect( result?.blueprint ).toEqual( { steps: [] } );
+		expect( result?.path ).toBe( '/sites/starter' );
+		expect( dialog.showOpenDialog ).not.toHaveBeenCalled();
+	} );
 
-		await loadThemeDetails( mockIpcMainInvokeEvent, 'test-site-id' );
+	it.each( [ 'backup.wpress', 'export.xml', 'blueprint.json' ] )(
+		'opens the combined source picker for %s',
+		async ( name ) => {
+			Object.defineProperty( process, 'platform', { value: 'darwin' } );
+			vol.fromJSON( { [ '/sites/' + name ]: name.endsWith( '.json' ) ? '{}' : 'file' } );
+			vi.mocked( dialog.showOpenDialog ).mockResolvedValueOnce( {
+				canceled: false,
+				filePaths: [ '/sites/' + name ],
+			} );
+			const result = await showOpenFolderDialog( mockIpcMainInvokeEvent, 'Choose', '/sites', {
+				allowSiteFiles: true,
+			} );
+			expect( result?.path ).toBe( '/sites/' + name );
+			if ( name.endsWith( '.json' ) ) expect( result?.blueprint ).toEqual( {} );
+			else expect( result?.file ).toEqual( { path: '/sites/' + name, name } );
+			expect( dialog.showOpenDialog ).toHaveBeenLastCalledWith(
+				expect.anything(),
+				expect.objectContaining( {
+					properties: [ 'openDirectory', 'createDirectory', 'openFile' ],
+					filters: [
+						{
+							name: 'Site sources',
+							extensions: expect.arrayContaining( [ 'json', 'zip', 'xml', 'wpress' ] ),
+						},
+					],
+				} )
+			);
+		}
+	);
 
-		expect( mockServer.persistThemeDetails ).toHaveBeenCalled();
-		expect( captureSiteThumbnail ).toHaveBeenCalledWith( 'test-site-id' );
+	it( 'keeps the combined native picker on macOS', async () => {
+		Object.defineProperty( process, 'platform', { value: 'darwin' } );
+		await showOpenFolderDialog( mockIpcMainInvokeEvent, 'Open', '/sites', {
+			allowBlueprints: true,
+		} );
+		expect( dialog.showMessageBox ).not.toHaveBeenCalled();
+		expect( dialog.showOpenDialog ).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining( {
+				properties: [ 'openDirectory', 'createDirectory', 'openFile' ],
+			} )
+		);
 	} );
 } );

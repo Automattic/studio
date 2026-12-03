@@ -1,240 +1,252 @@
-import childProcess from 'child_process';
-import { password } from '@inquirer/prompts';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { password, select } from '@inquirer/prompts';
+import {
+	connectProvider,
+	readSelectedAiProvider,
+	readSelectedImageProvider,
+} from '@studio/common/lib/ai-settings';
+import { readFreshProviderConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { ConnectError, type ProviderId } from '@studio/providers';
 import { vi } from 'vitest';
 import {
-	getAvailableAiProviders,
-	isAiProviderReady,
-	prepareAiProvider,
-	resolveAiEnvironment,
+	resolveAiConnection,
+	resolveImageGenerator,
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
-import { readCliConfig, updateCliConfigWithPartial } from 'cli/lib/cli-config/core';
+import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { LoggerError } from 'cli/logger';
-
-vi.mock( 'child_process', () => ( {
-	default: {
-		execFileSync: vi.fn(),
-	},
-	execFileSync: vi.fn(),
-} ) );
 
 vi.mock( '@inquirer/prompts', () => ( {
 	password: vi.fn(),
+	select: vi.fn(),
 } ) );
 
-vi.mock( '@studio/common/lib/shared-config', () => ( {
-	readAuthToken: vi.fn(),
+vi.mock( 'cli/commands/auth/login', () => ( { runCommand: vi.fn() } ) );
+
+vi.mock( '@studio/common/lib/ai-settings', () => ( {
+	connectProvider: vi.fn(),
+	readSelectedAiProvider: vi.fn(),
+	readSelectedImageProvider: vi.fn(),
 } ) );
 
-vi.mock( 'cli/lib/cli-config/core', () => ( {
-	readCliConfig: vi.fn().mockResolvedValue( { version: 1, sites: [] } ),
-	updateCliConfigWithPartial: vi.fn(),
+vi.mock( '@studio/common/lib/provider-config', () => ( {
+	readFreshProviderConfig: vi.fn(),
+	readProviderConfig: vi.fn(),
 } ) );
+
+const anthropicProvider = expect.objectContaining( { id: 'anthropic' } );
+
+type Configs = Partial< Record< ProviderId, object > >;
+
+function storeConfigs( configs: Configs ) {
+	vi.mocked( readProviderConfig ).mockImplementation(
+		async ( provider ) => configs[ provider as keyof Configs ] as never
+	);
+	vi.mocked( readFreshProviderConfig ).mockImplementation(
+		async ( provider ) => configs[ provider.id ] as never
+	);
+}
+
+// The prompt runs its validation like inquirer, and reports what it returned.
+const validations: unknown[] = [];
+function answerPrompt( key: string ) {
+	vi.mocked( password ).mockImplementation( async ( { validate } ) => {
+		validations.push( await validate?.( key ) );
+		return key;
+	} );
+}
 
 describe( 'AI auth helpers', () => {
 	beforeEach( () => {
 		vi.resetAllMocks();
-		vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
-		delete process.env.WPCOM_AI_PROXY_BASE_URL;
+		vi.stubGlobal( 'fetch', vi.fn().mockResolvedValue( { ok: true, status: 200 } ) );
+		vi.stubEnv( 'WPCOM_AI_PROXY_BASE_URL', '' );
+		vi.stubEnv( 'STUDIO_WPCOM_TOKEN', '' );
+		storeConfigs( {} );
+		vi.mocked( select ).mockResolvedValue( 'api-key' );
 	} );
 
-	it( 'uses the saved Anthropic API key when provider is Anthropic API key', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( {
-			version: 1,
-			sites: [],
-			snapshots: [],
-			anthropicApiKey: 'saved-key',
-		} );
-
-		const env = await resolveAiEnvironment( 'anthropic-api-key' );
-
-		expect( env.ANTHROPIC_API_KEY ).toBe( 'saved-key' );
-		expect( env.ANTHROPIC_BASE_URL ).toBeUndefined();
-		expect( env.ANTHROPIC_AUTH_TOKEN ).toBeUndefined();
-		expect( updateCliConfigWithPartial ).not.toHaveBeenCalled();
+	afterEach( () => {
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
 	} );
 
-	it( 'requires a saved Anthropic API key in API key mode', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
+	it( 'connects Anthropic models with the saved key', async () => {
+		storeConfigs( { anthropic: { method: 'api-key', apiKey: 'saved-key' } } );
 
-		await expect( resolveAiEnvironment( 'anthropic-api-key' ) ).rejects.toBeInstanceOf(
+		await expect( resolveAiConnection( 'anthropic', 'claude-sonnet-5-5' ) ).resolves.toMatchObject(
+			{
+				piProvider: 'anthropic',
+				apiKey: 'saved-key',
+			}
+		);
+	} );
+
+	it( 'requires a saved Anthropic API key', async () => {
+		await expect( resolveAiConnection( 'anthropic', 'claude-sonnet-5-5' ) ).rejects.toBeInstanceOf(
 			LoggerError
 		);
 		expect( password ).not.toHaveBeenCalled();
 	} );
 
-	it( 'uses Claude auth when the Claude auth provider is selected', async () => {
-		vi.mocked( childProcess.execFileSync ).mockReturnValue( 'Authenticated' as never );
+	it( 'prompts for the API key when preparing Anthropic without one', async () => {
+		answerPrompt( 'prompted-key' );
 
-		const env = await resolveAiEnvironment( 'anthropic-claude' );
-
-		expect( env.ANTHROPIC_API_KEY ).toBeUndefined();
-		expect( password ).not.toHaveBeenCalled();
-	} );
-
-	it( 'prompts for the API key immediately when preparing the API key provider', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
-		vi.mocked( password ).mockResolvedValue( 'prompted-key' );
-
-		await prepareAiProvider( 'anthropic-api-key' );
+		await connectInTerminal( 'anthropic' );
 
 		expect( password ).toHaveBeenCalledOnce();
-		expect( updateCliConfigWithPartial ).toHaveBeenCalledWith( {
-			anthropicApiKey: 'prompted-key',
+		expect( connectProvider ).toHaveBeenCalledWith( anthropicProvider, 'api-key', {
+			apiKey: 'prompted-key',
 		} );
 	} );
 
-	it( 'can force re-entering the API key even when one is already saved', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( {
-			version: 1,
-			sites: [],
-			snapshots: [],
-			anthropicApiKey: 'saved-key',
-		} );
-		vi.mocked( password ).mockResolvedValue( 'updated-key' );
+	it( 'asks how to connect, then for the chosen method’s fields', async () => {
+		vi.mocked( select ).mockResolvedValue( 'setup-token' );
+		answerPrompt( 'sk-ant-oat01-token' );
 
-		await prepareAiProvider( 'anthropic-api-key', { force: true } );
+		await connectInTerminal( 'anthropic' );
 
-		expect( password ).toHaveBeenCalledOnce();
-		expect( updateCliConfigWithPartial ).toHaveBeenCalledWith( { anthropicApiKey: 'updated-key' } );
-	} );
-
-	it( 'lists Claude auth only when it is available', async () => {
-		vi.mocked( childProcess.execFileSync ).mockReturnValue( 'Authenticated' as never );
-		await expect( getAvailableAiProviders() ).resolves.toEqual( [
-			'wpcom',
-			'anthropic-claude',
-			'anthropic-api-key',
-		] );
-
-		vi.mocked( childProcess.execFileSync ).mockImplementation( () => {
-			throw new Error( 'not authenticated' );
-		} );
-		await expect( getAvailableAiProviders() ).resolves.toEqual( [ 'wpcom', 'anthropic-api-key' ] );
-	} );
-
-	it( 'configures the WP.com gateway environment', async () => {
-		vi.mocked( readAuthToken ).mockResolvedValue( {
-			accessToken: 'wpcom-token',
-			displayName: 'User',
-			email: 'user@example.com',
-			expiresIn: 3600,
-			expirationTime: Date.now() + 3600_000,
-			id: 1,
+		expect( connectProvider ).toHaveBeenCalledWith( anthropicProvider, 'setup-token', {
+			token: 'sk-ant-oat01-token',
 		} );
 
-		const env = await resolveAiEnvironment( 'wpcom' );
+		vi.mocked( select ).mockResolvedValue( 'api-key' );
+		answerPrompt( 'sk-proj-key' );
 
-		expect( env.ANTHROPIC_BASE_URL ).toBe(
-			'https://public-api.wordpress.com/wpcom/v2/ai-api-proxy'
+		await connectInTerminal( 'openai' );
+
+		expect( connectProvider ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { id: 'openai' } ),
+			'api-key',
+			{ apiKey: 'sk-proj-key' }
 		);
-		expect( env.ANTHROPIC_AUTH_TOKEN ).toBe( 'wpcom-token' );
-		expect( env.ANTHROPIC_CUSTOM_HEADERS ).toBe( 'X-WPCOM-AI-Feature: studio-assistant-anthropic' );
-		expect( env.CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS ).toBe( '1' );
-		expect( env.ANTHROPIC_API_KEY ).toBeUndefined();
+	} );
+
+	it( 'shows the provider’s rejection as the prompt’s error', async () => {
+		vi.mocked( connectProvider ).mockRejectedValue( new ConnectError( 'Rejected key' ) );
+		answerPrompt( 'bad-key' );
+
+		await connectInTerminal( 'anthropic' );
+
+		expect( validations.at( -1 ) ).toBe( 'Rejected key' );
+	} );
+
+	it( 'keeps a saved key, and can force re-entering it', async () => {
+		storeConfigs( { anthropic: { method: 'api-key', apiKey: 'saved-key' } } );
+		answerPrompt( 'updated-key' );
+
+		await connectInTerminal( 'anthropic' );
+		expect( password ).not.toHaveBeenCalled();
+
+		await connectInTerminal( 'anthropic', { force: true } );
+		expect( connectProvider ).toHaveBeenCalledWith( anthropicProvider, 'api-key', {
+			apiKey: 'updated-key',
+		} );
+	} );
+
+	it( 'connects WordPress.com by signing in to Studio', async () => {
+		const { runCommand: login } = await import( 'cli/commands/auth/login' );
+
+		await connectInTerminal( 'wpcom' );
+
+		expect( login ).toHaveBeenCalledOnce();
+		expect( connectProvider ).not.toHaveBeenCalled();
+	} );
+
+	it( 'connects to the WordPress.com gateway with the Studio session headers', async () => {
+		storeConfigs( { wpcom: { token: 'wpcom-token' } } );
+
+		const ai = await resolveAiConnection( 'wpcom', 'fast', { sessionId: 'session-abc' } );
+
+		expect( ai.apiKey ).toBe( 'wpcom-token' );
+		expect( ai.model.baseUrl ).toBe( 'https://public-api.wordpress.com/wpcom/v2/ai-api-proxy/v1' );
+		expect( ai.headers ).toEqual( {
+			'X-WPCOM-AI-Feature': 'studio-agent',
+			'X-WPCOM-Session-ID': 'session-abc',
+		} );
+	} );
+
+	it( 'uses STUDIO_WPCOM_TOKEN in place of the Studio sign-in', async () => {
+		vi.stubEnv( 'STUDIO_WPCOM_TOKEN', 'inline-token' );
+		vi.mocked( readSelectedAiProvider ).mockResolvedValue( 'anthropic' );
+
+		await expect( resolveInitialAiProvider() ).resolves.toBe( 'wpcom' );
+		await expect( resolveAiConnection( 'wpcom', 'fast' ) ).resolves.toMatchObject( {
+			apiKey: 'inline-token',
+		} );
 	} );
 
 	it( 'prefers the saved provider', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( {
-			version: 1,
-			sites: [],
-			snapshots: [],
-			aiProvider: 'anthropic-api-key',
-			anthropicApiKey: 'key',
-		} );
+		vi.mocked( readSelectedAiProvider ).mockResolvedValue( 'anthropic' );
+		storeConfigs( { anthropic: { method: 'api-key', apiKey: 'key' } } );
 
-		await expect( resolveInitialAiProvider() ).resolves.toBe( 'anthropic-api-key' );
-		expect( readAuthToken ).not.toHaveBeenCalled();
+		await expect( resolveInitialAiProvider() ).resolves.toBe( 'anthropic' );
 	} );
 
-	it( 'falls back to default provider when saved Claude auth is no longer available', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( {
-			version: 1,
-			sites: [],
-			snapshots: [],
-			aiProvider: 'anthropic-claude',
-		} );
-		vi.mocked( readAuthToken ).mockResolvedValue( null );
-		vi.mocked( childProcess.execFileSync ).mockImplementation( () => {
-			throw new Error( 'not authenticated' );
-		} );
+	it( 'defaults to WordPress.com when no provider is saved', async () => {
+		await expect( resolveInitialAiProvider() ).resolves.toBe( 'wpcom' );
 
+		storeConfigs( { wpcom: { token: 'wpcom-token' } } );
 		await expect( resolveInitialAiProvider() ).resolves.toBe( 'wpcom' );
 	} );
 
-	it( 'falls back from saved WP.com provider when WordPress.com auth is unavailable and Claude auth is ready', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( {
-			version: 1,
-			sites: [],
-			snapshots: [],
-			aiProvider: 'wpcom',
-		} );
-		vi.mocked( readAuthToken ).mockResolvedValue( null );
-		vi.mocked( childProcess.execFileSync ).mockReturnValue( 'Authenticated' as never );
+	it( 'reports readiness from the provider config', async () => {
+		storeConfigs( { wpcom: { token: 'wpcom-token' } } );
+		await expect( isProviderConnected( 'wpcom' ) ).resolves.toBe( true );
 
-		await expect( resolveInitialAiProvider() ).resolves.toBe( 'anthropic-claude' );
+		storeConfigs( {} );
+		await expect( isProviderConnected( 'wpcom' ) ).resolves.toBe( false );
 	} );
 
-	it( 'defaults to WP.com when no provider is saved and a valid WP.com token exists', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
-		vi.mocked( readAuthToken ).mockResolvedValue( {
-			accessToken: 'wpcom-token',
-			displayName: 'User',
-			email: 'user@example.com',
-			expiresIn: 3600,
-			expirationTime: Date.now() + 3600_000,
-			id: 1,
-		} );
+	it( 'resolves a fallback provider only for providers that fall back', async () => {
+		storeConfigs( { anthropic: { method: 'api-key', apiKey: 'saved-key' } } );
 
-		await expect( resolveInitialAiProvider() ).resolves.toBe( 'wpcom' );
+		await expect( resolveUnavailableAiProvider( 'wpcom' ) ).resolves.toBe( 'anthropic' );
+		await expect( resolveUnavailableAiProvider( 'anthropic' ) ).resolves.toBeUndefined();
 	} );
 
-	it( 'falls back to default provider when no other auth is available', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
-		vi.mocked( readAuthToken ).mockResolvedValue( null );
-		vi.mocked( childProcess.execFileSync ).mockImplementation( () => {
-			throw new Error( 'not authenticated' );
-		} );
+	it( 'generates images through WordPress.com whichever provider serves the chat', async () => {
+		storeConfigs( { anthropic: { method: 'api-key', apiKey: 'saved-key' } } );
+		await expect( resolveImageGenerator() ).resolves.toBeUndefined();
 
-		await expect( resolveInitialAiProvider() ).resolves.toBe( 'wpcom' );
+		storeConfigs( { wpcom: { token: 'wpcom-token' } } );
+		await expect( resolveImageGenerator() ).resolves.toEqual( expect.any( Function ) );
 	} );
 
-	it( 'defaults to Claude auth when no provider is saved and Claude auth is available', async () => {
-		vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
-		vi.mocked( readAuthToken ).mockResolvedValue( null );
-		vi.mocked( childProcess.execFileSync ).mockReturnValue( 'Authenticated' as never );
+	it( 'generates images through OpenAI for its chats with an API key, not a ChatGPT plan', async () => {
+		vi.mocked( fetch ).mockImplementation( async () => new Response( '{}', { status: 400 } ) );
+		const generated = async () => {
+			const generate = await resolveImageGenerator( 'openai' );
+			await generate!( [ { prompt: 'A lake' } ] );
+			return String( vi.mocked( fetch ).mock.lastCall![ 0 ] );
+		};
 
-		await expect( resolveInitialAiProvider() ).resolves.toBe( 'anthropic-claude' );
+		storeConfigs( {
+			wpcom: { token: 'wpcom-token' },
+			openai: { method: 'api-key', apiKey: 'sk-key' },
+		} );
+		await expect( generated() ).resolves.toBe( 'https://api.openai.com/v1/images/generations' );
+
+		storeConfigs( {
+			wpcom: { token: 'wpcom-token' },
+			openai: { method: 'chatgpt', accessToken: 'access' },
+		} );
+		await expect( generated() ).resolves.toContain( 'public-api.wordpress.com' );
 	} );
 
-	it( 'reports WordPress.com readiness based on WP.com auth state', async () => {
-		vi.mocked( readAuthToken ).mockResolvedValue( {
-			accessToken: 'wpcom-token',
-			displayName: 'User',
-			email: 'user@example.com',
-			expiresIn: 3600,
-			expirationTime: Date.now() + 3600_000,
-			id: 1,
+	it( 'generates images through the provider picked for them, whatever serves the chat', async () => {
+		vi.mocked( fetch ).mockImplementation( async () => new Response( '{}', { status: 400 } ) );
+		storeConfigs( {
+			wpcom: { token: 'wpcom-token' },
+			openai: { method: 'api-key', apiKey: 'sk-key' },
 		} );
+		vi.mocked( readSelectedImageProvider ).mockResolvedValue( 'openai' );
 
-		await expect( isAiProviderReady( 'wpcom' ) ).resolves.toBe( true );
+		const generate = await resolveImageGenerator( 'wpcom' );
+		await generate!( [ { prompt: 'A lake' } ] );
 
-		vi.mocked( readAuthToken ).mockResolvedValue( null );
-		await expect( isAiProviderReady( 'wpcom' ) ).resolves.toBe( false );
-	} );
-
-	it( 'resolves a fallback provider only for providers that auto-fallback', async () => {
-		vi.mocked( readAuthToken ).mockResolvedValue( null );
-		vi.mocked( readCliConfig ).mockResolvedValue( {
-			version: 1,
-			sites: [],
-			snapshots: [],
-			anthropicApiKey: 'saved-key',
-		} );
-
-		await expect( resolveUnavailableAiProvider( 'wpcom' ) ).resolves.toBe( 'anthropic-api-key' );
-		await expect( resolveUnavailableAiProvider( 'anthropic-api-key' ) ).resolves.toBeUndefined();
+		expect( String( vi.mocked( fetch ).mock.lastCall![ 0 ] ) ).toBe(
+			'https://api.openai.com/v1/images/generations'
+		);
 	} );
 } );

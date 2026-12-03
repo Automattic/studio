@@ -1,0 +1,45 @@
+import { IconButton } from '@studio/ds';
+import { FullscreenIcon, PanelRightIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import styles from './style.module.css';
+
+export function PanelLayoutControls( {
+	open,
+	showFullView,
+	onOpenChange,
+	fullscreen,
+	onFullscreenChange,
+}: {
+	open: boolean;
+	showFullView: boolean;
+	onOpenChange: ( open: boolean ) => void;
+	fullscreen: boolean;
+	onFullscreenChange: ( fullscreen: boolean ) => void;
+} ) {
+	return (
+		<div className={ styles.controls }>
+			<div
+				className={ styles.fullView }
+				data-visible={ showFullView || undefined }
+				aria-hidden={ ! showFullView || undefined }
+				inert={ ! showFullView }
+			>
+				<IconButton
+					icon={ <FullscreenIcon inward={ fullscreen } /> }
+					label={ fullscreen ? __( 'Show chat' ) : __( 'Expand panel' ) }
+					onClick={ () => onFullscreenChange( ! fullscreen ) }
+					tooltipSide="bottom"
+				/>
+			</div>
+			<IconButton
+				highlightOnToggle={ false }
+				icon={ <PanelRightIcon /> }
+				label={ open ? __( 'Hide panel' ) : __( 'Show panel' ) }
+				aria-pressed={ open }
+				data-workspace-layout={ ! open ? 'chat' : fullscreen ? 'panel' : 'split' }
+				onClick={ () => onOpenChange( ! open ) }
+				tooltipSide="bottom"
+			/>
+		</div>
+	);
+}

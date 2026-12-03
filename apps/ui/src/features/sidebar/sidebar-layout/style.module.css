@@ -1,0 +1,294 @@
+.root,
+.sidebarFlyout {
+	--studio-sidebar-bg: var( --surface );
+	--surface-fade-size: 14px;
+}
+
+.root {
+	--motion-ease-layout: var( --motion-ease-drawer );
+	--sidebar-flyout-inset: var( --space-1_5 );
+	--sidebar-flyout-top: var( --sidebar-flyout-inset );
+
+	/* The sidebar and its header/footer share one surface. */
+	--studio-sidebar-bg: var( --sidebar-background, var( --sidebar-surface ) );
+
+	position: relative;
+	display: flex;
+	height: 100vh;
+	overflow: hidden;
+	background-color: var( --window-background, var( --chat ) );
+}
+
+.root[data-sidebar-below-header] {
+	--sidebar-flyout-top: var( --band-height );
+}
+
+.windowDragStrip {
+	position: absolute;
+	top: 0;
+	inset-inline: 0;
+	height: var( --band-inset );
+	z-index: var( --z-overlay );
+	pointer-events: none;
+	-webkit-app-region: drag;
+}
+
+.windowDragStripBottom {
+	top: calc( var( --band-height ) - var( --band-inset ) );
+}
+
+.sidebar {
+	--surface: var( --sidebar-surface );
+	width: var( --sidebar-width, 320px );
+	/* Both bounds are owned by useResizablePanel, which clamps --sidebar-width
+	   on every path. CSS min/max widths would compete with that single source
+	   of truth and can crush the sidebar below its minimum width on narrow windows. */
+	min-width: 0;
+	flex-shrink: 0;
+	background-color: var( --studio-sidebar-bg );
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	-webkit-app-region: drag;
+	/* Match width resets to the frame and settle the native surface after docking. */
+	transition:
+		width var( --motion-duration-layout ) var( --motion-ease-layout ),
+		background-color var( --motion-duration-surface ) var( --motion-ease-enter );
+}
+
+.sidebarScroll {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+/* Collapsing animates this frame's width while the sidebar inside keeps its
+   own, anchored to the main-side edge, so it slides out rather than squeezing
+   its rows. */
+.sidebarFrame {
+	position: relative;
+	display: flex;
+	justify-content: flex-end;
+	flex-shrink: 0;
+	width: var( --sidebar-width, 320px );
+	overflow: hidden;
+	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
+}
+
+/* While dragging or arrow-keying the handle the width updates every step; the
+   collapse transition above would animate toward each step and lag behind.
+   Drop it for the duration of the drag (mirrors `.rootPanelResizing` in
+   panel-split-frame). */
+.sidebarResizing,
+.sidebarResizing .sidebar,
+.root:has( > .main > .resizeHandle:focus-visible ) :is( .sidebarFrame, .sidebar ) {
+	transition: none;
+}
+
+.sidebarScroll[data-scroll-bottom] {
+	mask-image: linear-gradient(
+		to bottom,
+		#000 calc( 100% - var( --scroll-fade-bottom ) ),
+		transparent
+	);
+}
+
+.sidebarFooter {
+	flex-shrink: 0;
+	padding-inline: var( --space-3 );
+	padding-block-start: var( --space-1 );
+	-webkit-app-region: no-drag;
+}
+
+/* The sidebar's full-height edge, in its own last column. It slides out
+   with the frame, which clips it once collapsed. */
+.sidebarFrame::after {
+	content: '';
+	position: absolute;
+	z-index: 2;
+	top: 1px;
+	bottom: 0;
+	inset-inline-end: 0;
+	width: 1px;
+	background-color: var( --border );
+	pointer-events: none;
+}
+
+.sidebarCollapsed {
+	width: 0;
+}
+
+/* Clicking anywhere else closes the overlay. */
+.sidebarFlyoutBackdrop {
+	position: absolute;
+	inset: var( --band-height ) 0 0;
+	z-index: calc( var( --z-sidebar ) - 1 );
+	-webkit-app-region: no-drag;
+}
+
+.main {
+	--surface: var( --chat );
+	flex: 1;
+	min-width: 0;
+	/* Route panels own their scrolling. */
+	overflow: hidden;
+	position: relative;
+	isolation: isolate;
+}
+
+/* Overlay the main edge so the hit area never consumes workspace width,
+   including while the sidebar is opening, closing or resizing. */
+.resizeHandle {
+	position: absolute;
+	inset-block: var( --band-height ) 0;
+	inset-inline-start: 0;
+	z-index: var( --z-overlay );
+	justify-content: flex-start;
+}
+
+.root:where( :has( > .main > .resizeHandle ) )::after {
+	content: '';
+	position: absolute;
+	inset-block: 1px 0;
+	inset-inline-start: var( --sidebar-width );
+	width: var( --focus-width );
+	/* A whole CSS-pixel offset keeps the 1.5px Retina line on physical pixels. */
+	translate: -1px;
+	z-index: var( --z-overlay );
+	pointer-events: none;
+	background-color: var( --ring );
+	opacity: 0;
+}
+
+.root:dir( rtl )::after {
+	translate: 1px;
+}
+
+.root:has( > .sidebarResizing )::after,
+.root:has( > .main > .resizeHandle:is( :hover, :focus-visible ) )::after {
+	opacity: 1;
+}
+
+@media ( prefers-reduced-motion: no-preference ) {
+	.root::after {
+		transition: opacity var( --motion-duration-surface ) ease-out;
+	}
+
+	.root:not( :has( > .sidebarResizing ) ):has(
+			> .main > .resizeHandle:is( :hover, :focus-visible )
+		)::after {
+		transition-delay: var( --motion-duration-feedback );
+	}
+}
+
+.sidebarCards {
+	padding-block-end: var( --space-2 );
+}
+
+.sidebarFlyoutAnchor {
+	position: absolute;
+	inset-block-start: var( --sidebar-flyout-top );
+	inset-inline: var( --sidebar-flyout-inset );
+	height: 0;
+	pointer-events: none;
+}
+
+.main :has( > .sidebarFlyout ) {
+	z-index: var( --z-sidebar );
+}
+
+.main[data-sidebar-flyout-over-header] [data-sidebar-flyout-header] {
+	z-index: auto;
+}
+
+/* Keep the header controls above the workspace but below the flyout. */
+.main[data-sidebar-flyout-over-header]
+	[data-sidebar-flyout-header]
+	> :not( [data-sidebar-header-slot], :has( [data-sidebar-header-slot] ) ),
+.main[data-sidebar-flyout-over-header]
+	[data-site-header-reserved]
+	> :not( [data-sidebar-header-slot] ) {
+	z-index: 4;
+}
+
+.sidebarFlyout {
+	--surface: var( --chrome );
+
+	width: 240px;
+	max-width: calc( 100vw - 2 * var( --sidebar-flyout-inset ) );
+	border-radius: var( --radius-2xl );
+	overflow: hidden;
+}
+
+.root[data-mac-title-bar] .sidebarFlyout {
+	border-radius: calc( var( --radius-2xl ) - var( --sidebar-flyout-inset ) );
+}
+
+.sidebarFlyoutContents {
+	display: flex;
+	flex-direction: column;
+	height: calc( 100dvh - var( --sidebar-flyout-top ) - var( --sidebar-flyout-inset ) );
+	min-height: 0;
+	padding-block-start: calc( var( --band-height ) - var( --sidebar-flyout-top ) );
+	-webkit-app-region: no-drag;
+}
+
+.sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {
+	scale: 1;
+}
+
+@media ( prefers-reduced-motion: no-preference ) {
+	.sidebarFlyout {
+		transition:
+			translate var( --motion-duration-layout ) var( --motion-ease-drawer ),
+			opacity var( --motion-duration-layout ) var( --motion-ease-drawer );
+	}
+
+	.sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {
+		translate: calc( -100% - var( --sidebar-flyout-inset ) ) 0;
+	}
+
+	.sidebarFlyout:dir( rtl ):is( [data-starting-style], [data-ending-style] ) {
+		translate: calc( 100% + var( --sidebar-flyout-inset ) ) 0;
+	}
+}
+
+.sidebarDocking {
+	overflow: visible;
+	z-index: var( --z-sidebar );
+}
+
+.sidebarDocking .sidebar {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	/* The native sidebar is translucent; cover the workspace while it moves aside. */
+	background-color: var( --chrome );
+}
+
+.sidebarDocking:not( .sidebarResizing ) .sidebar {
+	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
+}
+
+.sidebarDocking::after {
+	inset-inline-start: calc( var( --sidebar-width ) - 1px );
+	inset-inline-end: auto;
+}
+
+.sidebarEdge {
+	position: absolute;
+	inset-block: var( --band-height ) 0;
+	inset-inline-start: 0;
+	width: var( --sidebar-flyout-inset );
+	z-index: var( --z-sidebar );
+	-webkit-app-region: no-drag;
+}
+
+@media ( any-pointer: coarse ) {
+	.sidebarEdge {
+		pointer-events: none;
+	}
+}

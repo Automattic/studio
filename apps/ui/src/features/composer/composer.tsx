@@ -1,0 +1,893 @@
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
+import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
+import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
+import {
+	AttachmentChip,
+	AttachmentChipTrigger,
+	AttachmentRemoveButton,
+	DropOverlay,
+	Button,
+	handleCommandKey,
+	InputGroup,
+	Popover,
+	IconButton,
+} from '@studio/ds';
+import { useSubmitFeedback } from '@studio/ds/hooks';
+import { GlobeIcon, PlusIcon, PlayIcon } from '@studio/ds/icons';
+import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
+import { __, sprintf } from '@wordpress/i18n';
+import { isAppleOS } from '@wordpress/keycodes';
+import {
+	forwardRef,
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type FocusEvent,
+	type MouseEvent,
+	type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
+import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useOpenSettings } from '@/data/use-open-settings';
+import { usePanelCommand } from '@/data/use-panel-command';
+import {
+	getStagedAnnotations,
+	removeAnnotations,
+	type PreviewAnnotation,
+} from '@/features/annotations';
+import { AttachmentChips } from '@/features/composer/attachment-chips';
+import { applyCommandToDraft, getComposerCommands } from '@/features/composer/composer-commands';
+import { composerSubmission } from '@/features/composer/composer-submission';
+import { ComposerTray } from '@/features/composer/composer-tray';
+import {
+	getComposerDraft,
+	saveComposerDraft,
+	type ComposerDraft,
+} from '@/features/composer/draft-store';
+import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
+import { ModeChip } from '@/features/composer/mode-chip';
+import { ModelPicker } from '@/features/composer/model-picker';
+import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
+import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
+import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
+import { useAddCredits } from '@/features/composer/use-add-credits';
+import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
+import { useCommandSheet } from '@/features/composer/use-command-sheet';
+import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
+import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
+import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
+import { useModelAccess } from '@/features/composer/use-model-access';
+import { useModelSwitch } from '@/features/composer/use-model-switch';
+import { AiCreditsPurchaseDialog } from '@/features/credits';
+import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import styles from './style.module.css';
+import type { AiModelId, SessionEntry, StudioVisualAnnotationSummary } from '@/data/core';
+import type { ComposerAttachment, ComposerSendAttachments } from '@/data/use-composer-attachments';
+
+/**
+ * Invisible structural placeholder that mirrors Composer's outer DOM, so the
+ * loading state reserves the same vertical space without a visible composer.
+ */
+export function ComposerSkeleton() {
+	return (
+		<div className={ styles.root } style={ { visibility: 'hidden' } } inert>
+			<div className={ styles.shell }>
+				<textarea className={ styles.input } rows={ 1 } />
+				<div className={ styles.toolbar }>
+					<Button />
+				</div>
+			</div>
+		</div>
+	);
+}
+
+interface ComposerProps {
+	busy: boolean;
+	steeringAvailable?: boolean;
+	isInterrupting?: boolean;
+	model: AiModelId;
+	onSend: (
+		prompt: string,
+		options?: ComposerSendAttachments & {
+			delivery?: 'steer';
+			displayMessage?: string;
+			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+			visualAnnotations?: StudioVisualAnnotationSummary[];
+		}
+	) => Promise< void >;
+	onAnswer?: ( answer: string ) => void;
+	onOpenReply?: ( reply: ReplyReference ) => void;
+	onInterrupt: () => Promise< void >;
+	sessionId?: string;
+	draftKey?: string;
+	provider?: ProviderId;
+	entries?: SessionEntry[];
+	// The local site the session belongs to; a confirmed family switch opens
+	// the fresh session under it.
+	ownerSiteId?: string;
+	onSwitchSession?: ( sessionId: string ) => void;
+	onNewChat?: () => void;
+	autoFocus?: boolean;
+	// 'field': embedded in a form that submits the draft itself via
+	// `getSubmission()` — no Send/Stop control, Enter inserts a newline.
+	variant?: 'chat' | 'field';
+	placeholder?: string;
+	ariaLabel?: string;
+	// The placeholder describes work in progress (e.g. the site starting).
+	placeholderBusy?: boolean;
+	// Offers the auto-start preference, for a chat on a local site.
+	canAutoStart?: boolean;
+	onStartSite?: () => void;
+	onStopSite?: () => void;
+	onAnnotate?: () => void;
+	annotationDisabled?: boolean;
+	siteActionDisabled?: boolean;
+	isSiteStarting?: boolean;
+	// The site the chat works on; a chat on the live site can switch back to local.
+	environment?: 'local' | 'live';
+	onEnvironmentChange?: ( environment: 'local' | 'live' ) => void;
+	// Where files can be dropped; the composer itself when absent.
+	dropTarget?: HTMLElement | null;
+	// The site whose preview annotations go out with the next message.
+	annotationSiteId?: string;
+	onModelChange?: ( model: AiModelId, provider: ProviderId ) => void;
+	thinking?: ThinkingSetting;
+	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
+	// Why the chat can't send right now; a send attempt shakes it.
+	notice?: ComposerNotice;
+	queue?: ReactNode;
+}
+
+function shouldShellFocusTextarea( target: EventTarget ) {
+	if ( ! ( target instanceof Element ) ) {
+		return true;
+	}
+	return ! target.closest(
+		'button, input, textarea, [contenteditable], select, a, [role="button"], [role="menuitem"]'
+	);
+}
+
+const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
+	{
+		busy,
+		steeringAvailable = false,
+		isInterrupting = false,
+		model,
+		onSend,
+		onAnswer,
+		onOpenReply,
+		onInterrupt,
+		sessionId,
+		draftKey = sessionId,
+		provider,
+		entries,
+		ownerSiteId,
+		onSwitchSession,
+		onNewChat,
+		autoFocus = false,
+		variant = 'chat',
+		placeholder: placeholderOverride,
+		ariaLabel,
+		placeholderBusy = false,
+		canAutoStart = false,
+		onStartSite,
+		onStopSite,
+		onAnnotate,
+		annotationDisabled = false,
+		siteActionDisabled = false,
+		isSiteStarting = false,
+		environment = 'local',
+		onEnvironmentChange,
+		dropTarget,
+		annotationSiteId,
+		onModelChange,
+		thinking,
+		onThinkingChange,
+		notice: blockingNotice,
+		queue,
+	},
+	ref
+) {
+	const isField = variant === 'field';
+	const panelCommand = usePanelCommand( isField ? undefined : ownerSiteId );
+	const siteCommand =
+		isField || environment === 'live'
+			? undefined
+			: onStopSite
+			? 'stop'
+			: onStartSite
+			? 'start'
+			: undefined;
+	const [ initialDraft ] = useState( () => getComposerDraft( draftKey ) );
+	const draftEdit = useComposerDraftEdit( draftKey );
+	const [ value, setValue ] = useState( initialDraft.text );
+	const [ reply, setReply ] = useState( initialDraft.reply );
+	const [ sending, setSending ] = useState( false );
+	const [ validationError, setValidationError ] = useState< {
+		message: string;
+		value: string;
+		model: AiModelId;
+		attachments: ComposerAttachment[];
+		notes: PreviewAnnotation[];
+	} | null >( null );
+	const [ modelOpen, setModelOpen ] = useState( false );
+	const { feedback: submitFeedback, shake } = useSubmitFeedback();
+	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
+	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
+	const textareaRef = useRef< ComposerEditorHandle | null >( null );
+	const fileInputRef = useRef< HTMLInputElement | null >( null );
+	const insertedCursorRef = useRef< number | null >( null );
+	const commandListRef = useRef< HTMLDivElement | null >( null );
+	const pendingCommandRef = useRef< ( () => void ) | undefined >( undefined );
+	const slashListId = useId();
+	const draftEffectInitializedRef = useRef( false );
+	const openSettings = useOpenSettings();
+
+	const { sessionProvider, providers, isModelLocked } = useModelAccess( {
+		sessionId,
+		entries,
+		provider,
+	} );
+	const showModelPicker = ! draftEdit.editing && providers.length > 0;
+	const isWpcom = sessionProvider === 'wpcom';
+	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
+	const { openAddCredits, purchase, closePurchase } = useAddCredits();
+	const blockingComposerNotice =
+		blockingNotice ??
+		( isOutOfCredits
+			? {
+					message: __( 'Add AI credits to send another message.' ),
+					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
+			  }
+			: undefined );
+
+	const { data: preferences } = useUserPreferences();
+	const savePreferences = useSaveUserPreferences();
+	const autoStartOn = canAutoStart && preferences?.autoStartSiteOnChat === true;
+	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>
+		savePreferences.mutate( { autoStartSiteOnChat } );
+
+	// A chat on the live site doesn't work in the local site's folder.
+	const userSkills = useUserSkillCommands(
+		isField || environment === 'live' ? undefined : ownerSiteId
+	);
+	const sheet = useCommandSheet( {
+		value,
+		userSkills,
+		commands: getComposerCommands( {
+			canAutoStart,
+			panelCommand,
+			siteCommand,
+			canAnnotate: ! isField && !! onAnnotate,
+			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
+			autoStartOn,
+			canChooseModel: showModelPicker && ! busy,
+			environment,
+			canChangeEnvironment: !! onEnvironmentChange,
+		} ),
+		isDisabled: ( name ) =>
+			( name === siteCommand && siteActionDisabled ) ||
+			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
+			( name === 'auto-start' && ( ! preferences || savePreferences.isPending ) ) ||
+			( ( name === 'live' || name === 'local' ) && busy ),
+	} );
+
+	// Replaces the `/fragment` before the cursor: a skill lands as `/name`, an
+	// action runs and leaves the draft without its fragment.
+	const runCommand = ( name: string ) => {
+		sheet.close();
+		const start = textareaRef.current?.selectionStart ?? value.length;
+		const end = textareaRef.current?.selectionEnd ?? start;
+		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
+		const draft = applyCommandToDraft( value, start, end, name, isSkill );
+		if ( ! isSkill ) {
+			if ( name === 'add-files' ) {
+				fileInputRef.current?.click();
+			} else if ( name === 'start' ) {
+				onStartSite?.();
+			} else if ( name === 'stop' ) {
+				onStopSite?.();
+			} else if ( name === 'annotate' ) {
+				onAnnotate?.();
+			} else if ( name === 'model' ) {
+				pendingCommandRef.current = () => setModelOpen( true );
+			} else if ( name === 'connect-provider' ) {
+				openSettings( 'providers', undefined, 'ai-providers' );
+			} else if ( name === 'local' ) {
+				onEnvironmentChange?.( name );
+			} else if ( name === 'panel' ) {
+				panelCommand?.run();
+			} else if ( name === 'auto-start' ) {
+				setAutoStart( true );
+			} else if ( name === 'new' ) {
+				pendingCommandRef.current = onNewChat;
+			}
+		}
+		if ( draft ) {
+			insertedCursorRef.current = draft.cursor;
+			setValue( draft.text );
+			textareaRef.current?.focus();
+		}
+	};
+
+	// A draft another screen handed over, such as "Create in chat instead" in Settings.
+	const pendingDraft = useSyncExternalStore(
+		pendingComposerDraftSlot.subscribe,
+		pendingComposerDraftSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
+			return;
+		}
+		pendingComposerDraftSlot.clear( pendingDraft );
+		insertedCursorRef.current = pendingDraft.text.length;
+		setValue( pendingDraft.text );
+		textareaRef.current?.focus();
+	}, [ draftKey, pendingDraft ] );
+
+	useLayoutEffect( () => {
+		const cursor = insertedCursorRef.current;
+		if ( cursor !== null ) {
+			textareaRef.current?.setSelectionRange( cursor, cursor );
+			insertedCursorRef.current = null;
+		}
+	}, [ value ] );
+
+	const closeSheetOnFocusOut = ( event: FocusEvent< HTMLDivElement > ) => {
+		const next = event.relatedTarget;
+		if ( sheet.open && next && ! event.currentTarget.contains( next ) ) {
+			sheet.close();
+		}
+	};
+
+	const fileDropTarget = dropTarget ?? shellNode;
+	const {
+		attachmentError,
+		attachments,
+		restoreAttachments,
+		pasteHandlers,
+		stagedNotes,
+		annotationsAttachment,
+		shownAttachments,
+		removeShownAttachment,
+		isDraggingFiles,
+		onFileInputChange,
+	} = useDraftAttachments( {
+		initialAttachments: initialDraft.attachments,
+		siteId: isField ? undefined : ownerSiteId,
+		annotationSiteId: draftEdit.editing ? undefined : annotationSiteId,
+		dropTarget: fileDropTarget,
+		textareaRef,
+	} );
+	const hasAttachments = attachments.length > 0;
+	// The account's models say whether one picked from a catalog reads images.
+	const { data: aiSettings } = useAiSettings();
+	const account = aiSettings?.accounts[ sessionProvider ];
+	const supportsImages = (
+		getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
+			( { id } ) => id === model
+		) ?? findAiModel( model )?.model
+	)?.supportsImages;
+	const currentValidationError =
+		validationError?.value === value &&
+		validationError.model === model &&
+		validationError.attachments === attachments &&
+		validationError.notes === stagedNotes
+			? validationError.message
+			: null;
+	const notice =
+		blockingComposerNotice ??
+		( attachmentError || currentValidationError
+			? { message: attachmentError || currentValidationError! }
+			: undefined );
+
+	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
+	// New chat reads it, and a click can land before React runs plain effects.
+	useLayoutEffect( () => {
+		if ( draftEffectInitializedRef.current ) {
+			saveComposerDraft( draftKey, draftEdit.originalDraft ?? { text: value, attachments, reply } );
+		} else {
+			draftEffectInitializedRef.current = true;
+		}
+	}, [ attachments, draftKey, value, reply, draftEdit.originalDraft ] );
+
+	const applyDraft = useCallback(
+		( draft: ComposerDraft ) => {
+			setValue( draft.text );
+			restoreAttachments( draft.attachments );
+			setReply( draft.reply );
+		},
+		[ restoreAttachments ]
+	);
+	const finishDraftEdit = useCallback(
+		( save: boolean ) => {
+			const original = draftEdit.finish(
+				save ? { text: value.trim(), attachments, reply } : undefined
+			);
+			if ( original ) applyDraft( original );
+			textareaRef.current?.focus();
+		},
+		[ draftEdit, value, attachments, reply, applyDraft ]
+	);
+
+	const {
+		changeModel,
+		pendingModel,
+		familySwitchInFlight,
+		cancelFamilyChange,
+		confirmFamilyChange,
+	} = useModelSwitch( {
+		model,
+		sessionId,
+		entries,
+		sessionProvider,
+		ownerSiteId,
+		onSwitchSession,
+		onModelChange,
+		isModelLocked,
+		text: value,
+		attachments,
+		reply,
+	} );
+
+	useEffect( () => {
+		if ( autoFocus ) {
+			textareaRef.current?.focus();
+		}
+	}, [ autoFocus, sessionId ] );
+
+	const answerQuestion =
+		! draftEdit.editing &&
+		onAnswer &&
+		! reply &&
+		! hasAttachments &&
+		! resolveSkillFromPrompt( value )
+			? onAnswer
+			: undefined;
+	const hasContent =
+		value.trim().length > 0 ||
+		hasAttachments ||
+		!! draftEdit.hasAnnotationComments ||
+		( ! draftEdit.editing && stagedNotes.length > 0 );
+	const canSteerDraft =
+		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
+
+	const send = useCallback(
+		async ( delivery?: 'steer' ) => {
+			const trimmed = value.trim();
+			// Read at send time: the preview may have staged notes a moment ago.
+			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
+			if (
+				sending ||
+				( ! trimmed &&
+					attachments.length === 0 &&
+					sentNotes.length === 0 &&
+					! draftEdit.hasAnnotationComments )
+			) {
+				return;
+			}
+			if ( ! draftEdit.editing && ( blockingNotice || isOutOfCredits ) ) {
+				shake();
+				return;
+			}
+			if ( answerQuestion && trimmed ) {
+				setValue( '' );
+				answerQuestion( trimmed );
+				return;
+			}
+			let submission;
+			try {
+				submission = composerSubmission( trimmed, attachments, sentNotes );
+				if ( submission.options.images?.length && supportsImages === false ) {
+					setValidationError( {
+						message: __( 'Choose a model that supports images before sending these attachments' ),
+						value,
+						model,
+						attachments,
+						notes: stagedNotes,
+					} );
+					return;
+				}
+				if ( draftEdit.editing ) {
+					setValidationError( null );
+					finishDraftEdit( true );
+					return;
+				}
+			} catch ( error ) {
+				setValidationError( {
+					message: ( error as Error ).message.replace( /\.$/, '' ),
+					value,
+					model,
+					attachments,
+					notes: stagedNotes,
+				} );
+				return;
+			}
+			// Cleared up front so a composer remounted before the send is accepted
+			// doesn't bring the sent draft back; a failed send restores it.
+			setValidationError( null );
+			setValue( '' );
+			restoreAttachments( [] );
+			setReply( undefined );
+			setSending( true );
+			try {
+				await onSend( submission.prompt, {
+					...submission.options,
+					...( reply ? { reply } : {} ),
+					...( delivery === 'steer' && canSteerDraft ? { delivery } : {} ),
+				} );
+			} catch {
+				// The parent reports the failure in a toast. Keep the draft even if
+				// its site was closed while the request was pending.
+				const currentDraft = getComposerDraft( draftKey );
+				saveComposerDraft( draftKey, {
+					text: currentDraft.text || value,
+					attachments: [ ...attachments, ...currentDraft.attachments ],
+					reply: currentDraft.reply ?? reply,
+				} );
+				setValue( ( current ) => current || value );
+				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
+				setReply( ( current ) => current ?? reply );
+				shake();
+				return;
+			} finally {
+				setSending( false );
+			}
+			if ( annotationSiteId && sentNotes.length ) {
+				removeAnnotations(
+					annotationSiteId,
+					sentNotes.map( ( note ) => note.id )
+				);
+			}
+		},
+		[
+			value,
+			draftKey,
+			sending,
+			attachments,
+			blockingNotice,
+			isOutOfCredits,
+			shake,
+			answerQuestion,
+			onSend,
+			canSteerDraft,
+			reply,
+			restoreAttachments,
+			annotationSiteId,
+			model,
+			supportsImages,
+			stagedNotes,
+			draftEdit,
+			finishDraftEdit,
+		]
+	);
+
+	useComposerHandle( ref, {
+		editDraft( edit ) {
+			draftEdit.begin( { text: value, attachments, reply }, edit );
+			applyDraft( edit.draft );
+		},
+		setReply,
+		value,
+		setValue,
+		attachments,
+		restoreAttachments,
+		textareaRef,
+		send,
+	} );
+
+	const focusTextareaFromShell = useCallback( ( event: MouseEvent< HTMLDivElement > ) => {
+		if ( ! shouldShellFocusTextarea( event.target ) ) {
+			return;
+		}
+		event.preventDefault();
+		textareaRef.current?.focus();
+	}, [] );
+
+	const showStop = ! isField && busy && ! draftEdit.editing;
+	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
+	const canSend = hasContent && ! sending;
+	const queueMessage = busy && ! ( answerQuestion && value.trim() );
+	const placeholder = answerQuestion
+		? __( 'Your answer' )
+		: placeholderOverride ??
+		  /* translators: %s: the product name. */
+		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
+	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
+	const addButton = (
+		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
+	);
+	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
+
+	return (
+		<Popover.Root
+			open={ sheet.open }
+			onOpenChange={ ( open, details ) => {
+				if ( open ) {
+					setModelOpen( false );
+				}
+				sheet.onOpenChange( open, details );
+			} }
+			onOpenChangeComplete={ ( open ) => {
+				const pending = pendingCommandRef.current;
+				pendingCommandRef.current = undefined;
+				if ( ! open ) {
+					pending?.();
+				}
+			} }
+		>
+			<div
+				className={ styles.root }
+				ref={ setRootNode }
+				onBlur={ closeSheetOnFocusOut }
+				data-tray-open={ trayOpen || undefined }
+			>
+				{ notice || queue ? (
+					<NoticeTab notice={ notice } feedback={ submitFeedback } hidden={ trayOpen }>
+						{ queue }
+					</NoticeTab>
+				) : null }
+				<InputGroup
+					ref={ setShellNode }
+					variant="composer"
+					className={ styles.shell }
+					onMouseDown={ focusTextareaFromShell }
+				>
+					{ isDraggingFiles && fileDropTarget
+						? createPortal( <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay>, fileDropTarget )
+						: null }
+					{ reply ? (
+						<AttachmentChip variant="outline" className={ styles.replyContext }>
+							<AttachmentChipTrigger
+								nativeButton={ false }
+								role="link"
+								render={
+									<a
+										href={ `/sessions/${ encodeURIComponent(
+											reply.sessionId
+										) }?message=${ encodeURIComponent( reply.entryId ) }` }
+									/>
+								}
+								onClick={ ( event ) => {
+									if (
+										onOpenReply &&
+										! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+									) {
+										event.preventDefault();
+										onOpenReply( reply );
+									}
+								} }
+								title={ getMessagePreview( reply.excerpt ) }
+							>
+								<span className={ styles.replyText }>{ getMessagePreview( reply.excerpt ) }</span>
+							</AttachmentChipTrigger>
+							<AttachmentRemoveButton
+								variant="inset"
+								label={ __( 'Remove reply' ) }
+								onClick={ () => setReply( undefined ) }
+							/>
+						</AttachmentChip>
+					) : null }
+					{ shownAttachments.length ? (
+						<AttachmentChips
+							attachments={ shownAttachments }
+							annotationsAttachment={ annotationsAttachment }
+							annotationSiteId={ annotationSiteId }
+							onRemove={ removeShownAttachment }
+						/>
+					) : null }
+					<div className={ styles.inputArea }>
+						{ value.length === 0 ? (
+							<span className={ styles.placeholder } aria-hidden="true">
+								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
+									{ placeholder }
+								</span>
+							</span>
+						) : null }
+						<SkillEditor
+							ref={ textareaRef }
+							skills={ sheet.skills }
+							placeholder={ placeholder }
+							aria={ {
+								'aria-keyshortcuts': canSteerDraft
+									? isAppleOS()
+										? 'Meta+Enter'
+										: 'Control+Enter'
+									: undefined,
+								'aria-label':
+									ariaLabel ??
+									( answerQuestion
+										? __( 'Answer WordPress Studio' )
+										: __( 'Message WordPress Studio' ) ),
+								'aria-autocomplete': 'list',
+								'aria-haspopup': 'listbox',
+								'aria-expanded': sheet.open && ! sheet.addOpen,
+								'aria-controls': sheet.open && ! sheet.addOpen ? slashListId : undefined,
+								'aria-activedescendant':
+									! sheet.addOpen && sheet.activeCommand
+										? `${ slashListId }-${ sheet.activeCommand.value }`
+										: undefined,
+							} }
+							value={ value }
+							onChange={ ( text, endsInSkill ) => {
+								setValue( text );
+								sheet.onDraftChange( endsInSkill ? text : null );
+							} }
+							onPaste={ pasteHandlers.onPaste }
+							onKeyDown={ ( event ) => {
+								if ( isImeComposing( event ) ) {
+									return;
+								}
+								if (
+									sheet.open &&
+									! sheet.addOpen &&
+									handleCommandKey(
+										event,
+										sheet.groups,
+										sheet.highlight,
+										sheet.setHighlight,
+										runCommand
+									)
+								) {
+									return;
+								}
+								if ( event.key === 'Escape' && sheet.open ) {
+									return;
+								}
+								if ( event.key === 'Enter' && sheet.open ) {
+									event.preventDefault();
+									return;
+								}
+								if ( event.key === 'Escape' && draftEdit.editing ) {
+									event.preventDefault();
+									finishDraftEdit( false );
+									return;
+								}
+								if ( event.key === 'Escape' && busy ) {
+									event.preventDefault();
+									void onInterrupt();
+									return;
+								}
+								if ( ! isField && event.key === 'Enter' && ! event.shiftKey ) {
+									event.preventDefault();
+									void send(
+										canSteerDraft && isShortcut( event.nativeEvent, 'Enter' ) ? 'steer' : undefined
+									);
+								}
+							} }
+						/>
+					</div>
+					<div className={ styles.toolbar }>
+						<div className={ styles.leftActions }>
+							<Popover.Trigger render={ addButton } />
+							{ autoStartOn ? (
+								<ModeChip
+									icon={ PlayIcon }
+									label={ __( 'Auto-start' ) }
+									onRemove={ () => setAutoStart( false ) }
+								/>
+							) : null }
+							{ environment === 'live' ? (
+								<ModeChip
+									icon={ GlobeIcon }
+									label={ __( 'Live' ) }
+									disabled={ busy || draftEdit.editing }
+									onRemove={ () => onEnvironmentChange?.( 'local' ) }
+								/>
+							) : null }
+							<input
+								ref={ fileInputRef }
+								type="file"
+								multiple
+								className={ styles.fileInput }
+								aria-label={ __( 'Upload attachments' ) }
+								onChange={ onFileInputChange }
+							/>
+						</div>
+						<div className={ styles.rightActions }>
+							{ showModelPicker ? (
+								<ModelPicker
+									open={ modelOpen }
+									onOpenChange={ ( open ) => {
+										if ( open && sheet.open ) {
+											sheet.close();
+										}
+										setModelOpen( open );
+									} }
+									model={ model }
+									providers={ providers }
+									sessionProvider={ sessionProvider }
+									isModelLocked={ isModelLocked }
+									disabled={ busy }
+									anchor={ rootNode }
+									onChange={ changeModel }
+									thinking={ thinking }
+									onThinkingChange={ onThinkingChange }
+									onAddCredits={ openAddCredits }
+								/>
+							) : null }
+							{ showStop ? (
+								<StopButton
+									isInterrupting={ isInterrupting }
+									variant={ hasContent ? 'ghost' : 'accent' }
+									onStop={ () => void onInterrupt() }
+								/>
+							) : null }
+							{ draftEdit.editing ? (
+								<>
+									<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
+										{ __( 'Cancel' ) }
+									</Button>
+									<Button
+										variant="accent"
+										shape="round"
+										disabled={ ! canSend }
+										onClick={ () => void send() }
+									>
+										{ __( 'Save' ) }
+									</Button>
+								</>
+							) : isField || ( showStop && ! hasContent ) ? null : showStart ? (
+								<StartButton
+									disabled={ siteActionDisabled }
+									isStarting={ isSiteStarting }
+									onStart={ onStartSite }
+								/>
+							) : (
+								<SendButton
+									label={ queueMessage ? __( 'Queue message' ) : sendLabel }
+									tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
+									canSend={ canSend }
+									steeringAvailable={ canSteerDraft }
+									feedback={ submitFeedback }
+									onSend={ () => void send() }
+								/>
+							) }
+						</div>
+					</div>
+				</InputGroup>
+				<ComposerTray
+					label={ __( 'Commands' ) }
+					groups={ sheet.groups }
+					highlighted={ sheet.highlight }
+					onHighlight={ sheet.setHighlight }
+					onSelect={ runCommand }
+					listRef={ commandListRef }
+					id={ slashListId }
+					anchor={ rootNode }
+					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
+					finalFocus={ () =>
+						modelOpen || pendingCommandRef.current ? false : textareaRef.current?.element ?? null
+					}
+				/>
+			</div>
+			<FamilySwitchConfirmDialog
+				currentModel={ model }
+				pendingModel={ pendingModel }
+				inFlight={ familySwitchInFlight }
+				onCancel={ cancelFamilyChange }
+				onConfirm={ () => void confirmFamilyChange() }
+			/>
+			{ purchase ? (
+				<AiCreditsPurchaseDialog
+					open
+					onOpenChange={ closePurchase }
+					finalFocus={ purchase.returnFocus }
+				/>
+			) : null }
+		</Popover.Root>
+	);
+} );
+
+export const Composer = forwardRef< ComposerHandle, ComposerProps >(
+	function Composer( props, ref ) {
+		return <ComposerContent key={ props.draftKey ?? props.sessionId } { ...props } ref={ ref } />;
+	}
+);

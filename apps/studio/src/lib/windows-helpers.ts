@@ -3,14 +3,14 @@ import path from 'path';
 import sudo from '@vscode/sudo-prompt';
 import { __ } from '@wordpress/i18n';
 import { getMainWindow } from 'src/main-window';
-import { loadUserData, updateAppdata } from 'src/storage/user-data';
+import { readDesktopState, updateDesktopState } from 'src/storage/desktop-state';
 
 export async function promptWindowsSpeedUpSites( {
 	skipIfAlreadyPrompted,
 }: {
 	skipIfAlreadyPrompted: boolean;
 } ) {
-	const userData = await loadUserData();
+	const userData = await readDesktopState();
 	const currentAppVersion = app.getVersion();
 	const previousResponse = userData.promptWindowsSpeedUpResult?.response;
 	const previousAppVersion = userData.promptWindowsSpeedUpResult?.appVersion;
@@ -18,13 +18,6 @@ export async function promptWindowsSpeedUpSites( {
 
 	if ( process.platform !== 'win32' ) {
 		return;
-	}
-
-	// Handle legacy promptWindowsSpeedUpResult format
-	if ( skipIfAlreadyPrompted && typeof userData.promptWindowsSpeedUpResult === 'string' ) {
-		if ( userData.promptWindowsSpeedUpResult === 'yes' ) {
-			return;
-		}
 	}
 
 	if (
@@ -48,7 +41,7 @@ export async function promptWindowsSpeedUpSites( {
 		buttons,
 		title: __( 'Want to speed up site creation?' ),
 		message: __(
-			"Microsoft Defender's Real-time protection may slow site creation.\n\nTo create sites quickly, we recommend disabling Real-time protection for the Studio app."
+			"Microsoft Defender's Real-time protection may slow site creation.\n\nTo create sites quickly, we recommend disabling Real-time protection for WordPress Studio."
 		),
 		...( skipIfAlreadyPrompted && { checkboxLabel: __( "Don't ask again" ) } ),
 		cancelId: buttons.indexOf( NOT_INTERESTED ),
@@ -56,8 +49,7 @@ export async function promptWindowsSpeedUpSites( {
 
 	switch ( response ) {
 		case buttons.indexOf( AUTOMATIC_UPDATE ):
-			// Update Windows Defender configuration
-			await updateAppdata( {
+			await updateDesktopState( {
 				promptWindowsSpeedUpResult: {
 					response: 'yes',
 					appVersion: currentAppVersion,
@@ -72,14 +64,13 @@ export async function promptWindowsSpeedUpSites( {
 					type: 'error',
 					title: __( 'Something went wrong' ),
 					message: __(
-						'The configuration couldn\'t be changed to speed up site creation.\n\nTo initiate this process again, please go to "Help > How can I make Studio faster?" in the application menu.'
+						'The configuration couldn\'t be changed to speed up site creation.\n\nTo initiate this process again, please go to "Help > How can I make WordPress Studio faster?" in the application menu.'
 					),
 				} );
 			}
 			break;
 		case buttons.indexOf( NOT_INTERESTED ):
-			// Skip it, user is not interested
-			await updateAppdata( {
+			await updateDesktopState( {
 				promptWindowsSpeedUpResult: {
 					response: 'no',
 					appVersion: currentAppVersion,
@@ -101,7 +92,7 @@ async function excludeProcessInWindowsDefender() {
 	}
 	const command = `PowerShell -NoProfile -ExecutionPolicy Bypass -Command "Add-MpPreference -ExclusionProcess ${ exePath }"`;
 	const options = {
-		name: 'Studio app',
+		name: 'WordPress Studio',
 	};
 	await new Promise< void >( ( resolve, reject ) =>
 		sudo.exec( command, options, function ( error ) {

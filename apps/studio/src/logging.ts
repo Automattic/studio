@@ -57,7 +57,6 @@ export function setupLogging( {
 		logStream?.end( `[${ new Date().toISOString() }][info][${ processId }] App is terminating` );
 	} );
 
-	// Handle Ctrl+C (SIGINT) to gracefully close the log stream
 	process.on( 'SIGINT', () => {
 		logStream?.end(
 			`[${ new Date().toISOString() }][info][${ processId }] App was terminated by SIGINT`
@@ -78,7 +77,7 @@ export function writeLogToFile(
 ) {
 	const [ message ] = args;
 
-	if ( typeof message === 'string' && message.includes( '%' ) ) {
+	if ( args.length > 1 && typeof message === 'string' && message.includes( '%' ) ) {
 		const unsupportedPlaceholdersMessage =
 			"Attempted to log a string using placeholders, which isn't supported";
 		logStream?.write(

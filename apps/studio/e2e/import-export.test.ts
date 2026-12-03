@@ -1,106 +1,105 @@
 import path from 'path';
 import { test, expect } from '@playwright/test';
-import { E2ESession } from './e2e-helpers';
-import Onboarding from './page-objects/onboarding';
-import SiteContent from './page-objects/site-content';
-import type { MessageBoxOptions } from 'electron';
-
-const global = globalThis as unknown as {
-	testDialogCalls?: MessageBoxOptions[];
-};
+import fs from 'fs-extra';
+import { E2ESession, launchWithSite } from './e2e-helpers';
+import AddSite from './page-objects/add-site';
+import Sidebar from './page-objects/sidebar';
+import { getUrlWithAutoLogin } from './utils';
 
 test.describe( 'Import / Export', () => {
 	const session = new E2ESession();
-	const defaultSiteName = 'My WordPress Website';
+	let siteName: string;
 
 	test.beforeAll( async () => {
-		await session.launch();
-
-		const onboarding = new Onboarding( session.mainWindow );
-		await onboarding.completeOnboarding();
-		await onboarding.closeWhatsNew();
-
-		const siteContent = new SiteContent( session.mainWindow, defaultSiteName );
-		await expect( siteContent.siteNameHeading ).toBeVisible( { timeout: 120_000 } );
+		( { siteName } = await launchWithSite( session ) );
 	} );
 
 	test.afterEach( async ( { page: _page }, testInfo ) => {
-		await session.reportMainProcessLogsOnFailure( testInfo );
+		await session.reportFailure( testInfo );
 	} );
 
 	test.afterAll( async () => {
 		await session.cleanup();
 	} );
 
-	test( 'should show error dialog when importing invalid SQL file', async () => {
-		// Use the default site created during onboarding
-		const siteContent = new SiteContent( session.mainWindow, defaultSiteName );
+	test( 'reports a failed import of an invalid SQL file', async () => {
+		await new Sidebar( session.mainWindow ).importBackup(
+			siteName,
+			path.join( __dirname, 'fixtures', 'sql', 'invalid-database.sql' )
+		);
 
-		// Navigate to the Import / Export tab
-		const tab = await siteContent.navigateToTab( 'Import / Export' );
-
-		// TypeScript doesn't narrow the union type, so we need to assert it
-		// We know it's ImportExportTab because we passed 'Import / Export'
-		if ( ! ( 'importDropZone' in tab ) ) {
-			throw new Error( 'Expected ImportExportTab but got a different tab type' );
-		}
-		const importExportTab = tab;
-
-		// Wait for the import/export interface to be ready
-		await expect( importExportTab.locator ).toBeVisible();
-		await expect( importExportTab.importDropZone ).toBeVisible();
-
-		// Playwright lacks support for interacting with native dialogs, so we mock
-		// the dialog module to track calls and auto-confirm dialogs.
-		// Similar to the "delete site" test pattern, but also tracks what was shown.
-		// See: https://github.com/microsoft/playwright/issues/21432
-		await session.electronApp.evaluate( ( { dialog } ) => {
-			// Create storage for dialog calls
-			global.testDialogCalls = [];
-
-			// Mock the function to track calls
-			dialog.showMessageBox = async ( ...args: unknown[] ) => {
-				// Store the call details
-				const options = ( args.length === 2 ? args[ 1 ] : args[ 0 ] ) as MessageBoxOptions;
-				global.testDialogCalls?.push( options );
-
-				// Auto-confirm by clicking the first button
-				return { response: 0, checkboxChecked: false };
-			};
+		await expect( session.mainWindow.getByText( "Import didn't complete" ) ).toBeVisible( {
+			timeout: 120_000,
 		} );
+	} );
+} );
 
-		// Get the path to the invalid SQL file
-		const invalidSqlPath = path.join( __dirname, 'fixtures', 'sql', 'invalid-database.sql' );
+// Separate session so the failed import above cannot leak into the round trip.
+test.describe( 'Export / Import round trip', () => {
+	const session = new E2ESession();
+	let siteName: string;
 
-		// Upload the invalid SQL file
-		await importExportTab.uploadFile( invalidSqlPath );
+	test.beforeAll( async () => {
+		( { siteName } = await launchWithSite( session ) );
+	} );
 
-		// Wait for the error dialog to be shown (after the confirmation dialog)
-		let errorDialog: MessageBoxOptions | undefined;
+	test.afterEach( async ( { page: _page }, testInfo ) => {
+		await session.reportFailure( testInfo );
+	} );
+
+	test.afterAll( async () => {
+		await session.cleanup();
+	} );
+
+	test( 'exports a site and imports the export as a new site', async ( { page } ) => {
+		const exportedSiteTitle = 'E2E Export Round Trip';
+		const importedSiteName = 'Imported-Export-Site';
+		const exportPath = path.join( session.homePath, 'studio-e2e-export.zip' );
+
+		// A distinctive title proves the imported site carries the exported content.
+		const siteUrl = await session.getSiteUrl( siteName );
+		await page.goto( getUrlWithAutoLogin( `${ siteUrl }/wp-admin/options-general.php` ) );
+		const siteTitleInput = page.getByLabel( 'Site Title' );
+		await siteTitleInput.fill( exportedSiteTitle );
+		await siteTitleInput.press( 'Enter' );
+		await expect( page.locator( '#setting-error-settings_updated' ) ).toBeVisible();
+
+		// Playwright can't drive the native save dialog. Once written, the export is revealed in
+		// the file manager, which doubles as the signal that it finished.
+		await session.electronApp.evaluate(
+			( { dialog, shell }, { exportPath } ) => {
+				const state = globalThis as typeof globalThis & { __e2eRevealed?: string };
+				dialog.showSaveDialog = async () => ( { canceled: false, filePath: exportPath } );
+				shell.showItemInFolder = ( fullPath: string ) => {
+					state.__e2eRevealed = fullPath;
+				};
+			},
+			{ exportPath }
+		);
+
+		await new Sidebar( session.mainWindow ).openContextMenuItem(
+			siteName,
+			'Export',
+			'Export site'
+		);
 		await expect
 			.poll(
-				async () => {
-					const dialogCalls: MessageBoxOptions[] = await session.electronApp.evaluate(
-						() => global.testDialogCalls || []
-					);
-					// Look for the error dialog specifically
-					errorDialog = dialogCalls.find(
-						( call ) =>
-							call.type === 'error' &&
-							( call.title?.includes( 'Failed importing site' ) ||
-								call.message?.includes( 'Failed importing site' ) )
-					);
-					return errorDialog;
-				},
-				{
-					timeout: 15000,
-					message: 'Expected error dialog to be shown',
-				}
+				() =>
+					session.electronApp.evaluate(
+						() => ( globalThis as typeof globalThis & { __e2eRevealed?: string } ).__e2eRevealed
+					),
+				{ timeout: 120_000 }
 			)
-			.toBeDefined();
+			.toBe( exportPath );
+		expect( ( await fs.stat( exportPath ) ).size ).toBeGreaterThan( 0 );
 
-		expect( errorDialog ).toBeDefined();
-		expect( errorDialog?.type ).toBe( 'error' );
-		expect( errorDialog?.title || errorDialog?.message ).toContain( 'Failed importing site' );
+		await new AddSite( session.mainWindow ).importSite( exportPath, importedSiteName );
+		await expect( session.mainWindow.getByText( 'Import finished' ) ).toBeVisible( {
+			timeout: 120_000,
+		} );
+		await new Sidebar( session.mainWindow ).expectRunning( importedSiteName );
+
+		await page.goto( await session.getSiteUrl( importedSiteName ) );
+		expect( await page.title() ).toBe( exportedSiteTitle );
 	} );
 } );

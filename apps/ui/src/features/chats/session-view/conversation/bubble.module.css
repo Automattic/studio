@@ -1,0 +1,20 @@
+.shape {
+	border-radius: var( --radius-composer );
+	transition: border-radius var( --motion-duration-disclosure ) var( --motion-ease-layout );
+}
+
+.shape:not( [data-side='user'] )[data-joined-above] {
+	border-start-start-radius: var( --radius-md );
+}
+
+.shape:not( [data-side='user'] )[data-joined-below] {
+	border-end-start-radius: var( --radius-md );
+}
+
+.shape[data-side='user'][data-joined-above] {
+	border-start-end-radius: var( --radius-md );
+}
+
+.shape[data-side='user'][data-joined-below] {
+	border-end-end-radius: var( --radius-md );
+}

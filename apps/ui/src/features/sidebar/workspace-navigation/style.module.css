@@ -1,0 +1,10 @@
+.root {
+	display: flex;
+	gap: var( --sidebar-action-gap );
+	flex-shrink: 0;
+	-webkit-app-region: no-drag;
+}
+
+.root:dir( rtl ) svg {
+	transform: scaleX( -1 );
+}

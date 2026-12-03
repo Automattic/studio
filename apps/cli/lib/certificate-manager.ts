@@ -1,15 +1,11 @@
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { domainToASCII } from 'node:url';
-import { promisify } from 'node:util';
+import { ROOT_CA_CERT_PATH as CA_CERT_PATH, trustRootCA } from '@studio/common/lib/root-ca-trust';
 import { getCertificatesPath } from '@studio/common/lib/well-known-paths';
-import sudo from '@vscode/sudo-prompt';
 import { __ } from '@wordpress/i18n';
 import forge from 'node-forge';
-
-const execFilePromise = promisify( execFile );
 
 /**
  * Generate name constraints in conformance with
@@ -68,12 +64,8 @@ const CA_NAME = 'WordPress Studio CA';
 const CA_CERT_VALIDITY_DAYS = 3650; // 10 years
 const SITE_CERT_VALIDITY_DAYS = 825; // a little over 2 years
 const CERT_DIRECTORY = getCertificatesPath();
-const CA_CERT_PATH = path.join( CERT_DIRECTORY, 'studio-ca.crt' );
 const CA_KEY_PATH = path.join( CERT_DIRECTORY, 'studio-ca.key' );
 
-/**
- * Initialize the certificates directory
- */
 function initializeCertificatesDirectory() {
 	if ( ! fs.existsSync( path.join( CERT_DIRECTORY, 'domains' ) ) ) {
 		fs.mkdirSync( path.join( CERT_DIRECTORY, 'domains' ), { recursive: true } );
@@ -83,7 +75,7 @@ function initializeCertificatesDirectory() {
 /**
  * Generate a root CA certificate if it doesn't exist
  */
-export async function ensureRootCA(): Promise< { cert: string; key: string } > {
+async function ensureRootCA(): Promise< { cert: string; key: string } > {
 	// If the certificate already exists, no need to generate a new one
 	if ( fs.existsSync( CA_CERT_PATH ) && fs.existsSync( CA_KEY_PATH ) ) {
 		return {
@@ -146,81 +138,6 @@ export async function ensureRootCA(): Promise< { cert: string; key: string } > {
 	await trustRootCA();
 
 	return { cert: certPem, key: keyPem };
-}
-
-/**
- * Checks if the root CA certificate is already trusted by the system
- * @returns A promise that resolves to true if the certificate is trusted, false otherwise
- */
-export async function isRootCATrusted(): Promise< boolean > {
-	if ( ! fs.existsSync( CA_CERT_PATH ) ) {
-		return false;
-	}
-
-	if ( process.platform === 'win32' ) {
-		try {
-			// Execute certutil with more specific validation
-			const { stdout } = await execFilePromise( 'certutil', [ '-verify', CA_CERT_PATH ] );
-
-			const hasValidPolicies =
-				stdout.includes( 'Verified Application Policies:' ) &&
-				stdout.includes( 'Server Authentication' );
-
-			// Only consider the certificate trusted if it has the Server Authentication policy.
-			return hasValidPolicies;
-		} catch ( error ) {
-			return false;
-		}
-	} else if ( process.platform === 'darwin' ) {
-		try {
-			await execFilePromise( 'security', [ 'verify-cert', '-r', CA_CERT_PATH, '-p', 'ssl' ] );
-
-			return true;
-		} catch ( error ) {
-			return false;
-		}
-	}
-
-	return false;
-}
-
-/**
- * Trust the root CA certificate in the system trust store
- * @throws { Error } If the certificate trust operation fails
- */
-export async function trustRootCA(): Promise< void > {
-	try {
-		// If certificate is already trusted, no need to re-trust it
-		if ( await isRootCATrusted() ) {
-			console.log( 'Root CA is already trusted in the system store' );
-			return;
-		}
-
-		const platform = process.platform;
-		if ( platform === 'win32' ) {
-			// Windows - Use certutil
-			await new Promise< void >( ( resolve, reject ) => {
-				sudo.exec(
-					`certutil -addstore -f "ROOT" "${ CA_CERT_PATH }"`,
-					{ name: 'WordPress Studio' },
-					( error ) => {
-						if ( error ) {
-							console.error( 'Error adding certificate to system trust store:', error );
-							reject( error );
-						} else {
-							console.log( 'Root CA trusted in Windows certificate store' );
-							resolve();
-						}
-					}
-				);
-			} );
-		} else {
-			console.error( 'Unsupported platform for automatic certificate trust:', platform );
-		}
-	} catch ( error ) {
-		console.error( 'Failed to trust root CA:', error );
-		throw error;
-	}
 }
 
 /**
@@ -290,7 +207,6 @@ export async function generateSiteCertificate(
 			},
 		] );
 
-		// Sign with the CA's private key
 		cert.sign( caPrivateKey, forge.md.sha256.create() );
 
 		const certPem = forge.pki.certificateToPem( cert );
@@ -306,9 +222,6 @@ export async function generateSiteCertificate(
 	}
 }
 
-/**
- * Delete the certificate files for a specific domain
- */
 export function deleteSiteCertificate( domain: string ): boolean {
 	try {
 		const siteCertPath = path.join( CERT_DIRECTORY, 'domains', `${ domain }.crt` );

@@ -3,34 +3,34 @@ import {
 	cliAuthEventSchema,
 	cliSiteEventSchema,
 	cliSnapshotEventSchema,
+	cliSyncEventSchema,
 	SiteEvent,
 	SITE_EVENTS,
-	SiteDetails,
 } from '@studio/common/lib/cli-events';
 import { sequential } from '@studio/common/lib/sequential';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
+import { trackSyncActivity } from 'src/lib/active-sync-operations';
 import { captureSiteThumbnail } from 'src/lib/capture-site-thumbnail';
+import { isInErrorRecovery } from 'src/lib/php-error-recovery';
+import { forgetSite, getSites } from 'src/lib/sites';
+import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
-import { SiteServer } from 'src/site-server';
 
-function siteDetailsToServerDetails(
-	site: SiteDetails,
-	running: boolean,
-	existingDetails?: SiteServer[ 'details' ]
-): SiteServer[ 'details' ] {
-	return {
-		...existingDetails,
-		...site,
-		running,
-	};
-}
+// The last running state of each site, so a site's thumbnail is captured when it starts only.
+// Seeded from the site list when the subscriber starts; a site missing from it is new, so stopped.
+const lastRunning = new Map< string, boolean >();
+let seeded: Promise< void > = Promise.resolve();
 
 const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > => {
-	const { event: eventType, siteId, site, running } = event;
+	const { event: eventType, siteId, site } = event;
+	if ( eventType !== SITE_EVENTS.OPERATIONS_CHANGED ) {
+		void refreshSpotlightIndex();
+	}
 
 	if ( eventType === SITE_EVENTS.DELETED ) {
-		await SiteServer.unregister( siteId );
+		lastRunning.delete( siteId );
 		void sendIpcEventToRenderer( 'site-event', event );
+		await forgetSite( siteId );
 		return;
 	}
 
@@ -38,42 +38,44 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 		return;
 	}
 
-	if ( eventType === SITE_EVENTS.CREATED ) {
-		const existingServer = SiteServer.get( siteId ) ?? SiteServer.getByPath( site.path );
-		if ( ! existingServer ) {
-			SiteServer.register( siteDetailsToServerDetails( site, running ) );
-		} else {
-			existingServer.details = siteDetailsToServerDetails( site, running, existingServer.details );
-		}
+	// This event says nothing about whether the site is running, so it must not
+	// count as a start below.
+	if ( eventType === SITE_EVENTS.OPERATIONS_CHANGED ) {
 		void sendIpcEventToRenderer( 'site-event', event );
-		if ( running ) {
-			void captureSiteThumbnail( siteId );
-		}
 		return;
 	}
 
-	// For UPDATED events, update existing server details
-	const server = SiteServer.get( siteId ) ?? SiteServer.getByPath( site.path );
-	if ( ! server ) {
-		console.warn( `Received UPDATED event for unknown site: ${ siteId }` );
-		return;
-	}
+	// A site serving a PHP-error page stays "running" even though the CLI reports it stopped. Its
+	// details go without, so the renderer refetches the list, where `getSites` gives the page's URL.
+	const inErrorRecovery = isInErrorRecovery( siteId );
+	const running = event.running || inErrorRecovery;
+	void sendIpcEventToRenderer(
+		'site-event',
+		inErrorRecovery ? { event: eventType, siteId, running } : { ...event, running }
+	);
+	await seeded;
+	const wasRunning = lastRunning.get( siteId ) ?? false;
+	lastRunning.set( siteId, running );
 
-	server.details = siteDetailsToServerDetails( site, running, server.details );
-
-	if ( server.server && site.url ) {
-		server.server.url = site.url;
-	}
-
-	void sendIpcEventToRenderer( 'site-event', event );
-	if ( running ) {
-		void captureSiteThumbnail( siteId );
+	if ( running && ! wasRunning ) {
+		void captureSiteThumbnail( site );
 	}
 } );
 
 let subscriber: ReturnType< typeof executeCliCommand > | null = null;
 
 export async function startCliEventsSubscriber(): Promise< void > {
+	if ( subscriber ) {
+		return;
+	}
+	seeded = getSites()
+		.then( ( sites ) => {
+			for ( const site of sites ) {
+				lastRunning.set( site.id, site.running );
+			}
+		} )
+		.catch( () => undefined );
+
 	return new Promise( ( resolve, reject ) => {
 		if ( subscriber ) {
 			return resolve();
@@ -98,6 +100,13 @@ export async function startCliEventsSubscriber(): Promise< void > {
 				} else {
 					void sendIpcEventToRenderer( 'auth-updated', { token: null } );
 				}
+				return;
+			}
+
+			const syncParsed = cliSyncEventSchema.safeParse( data );
+			if ( syncParsed.success ) {
+				trackSyncActivity( syncParsed.data.value );
+				void sendIpcEventToRenderer( 'sync-activity', syncParsed.data.value );
 				return;
 			}
 

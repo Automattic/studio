@@ -1,56 +1,11 @@
-/**
- * Path utilities for server files (WordPress versions, WP-CLI, SQLite)
- *
- */
-
-import os from 'os';
 import path from 'path';
-import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
-
-// SQLite integration folder name
-const SQLITE_FILENAME = 'sqlite-database-integration';
+import { getCliPath } from 'src/storage/paths';
 
 /**
- * Get a temporary path for tests
- */
-function getTmpPath( subfolder: string ): string {
-	return path.join( os.tmpdir(), `studio-tests-${ subfolder }` );
-}
-
-/**
- * Get the base path for server files (WordPress versions, SQLite, etc.)
- */
-function getBasePath(): string {
-	if ( process.env.NODE_ENV === 'test' ) {
-		return getTmpPath( 'server-files' );
-	}
-	return getServerFilesPath();
-}
-
-/**
- * The path where WordPress zip files will be unzipped and stored.
- */
-function getWordPressVersionsPath(): string {
-	return path.join( getBasePath(), 'wordpress-versions' );
-}
-
-/**
- * Get the path to a specific WordPress version folder.
- */
-export function getWordPressVersionPath( version: string ): string {
-	return path.join( getWordPressVersionsPath(), version );
-}
-
-/**
- * The full path to the "SQLite database integration" folder.
- */
-export function getSqlitePath(): string {
-	return path.join( getBasePath(), SQLITE_FILENAME );
-}
-
-/**
- * The path where bundled AI instructions and skills are stored.
+ * The path where bundled AI instructions and skills live inside the CLI bundle.
+ * These are installed into each site's `.agents/skills/` directory, so the source
+ * is read-only and does not need a writable cache.
  */
 export function getAiInstructionsPath(): string {
-	return path.join( getBasePath(), 'skills' );
+	return path.join( path.dirname( getCliPath() ), 'wp-files', 'skills' );
 }

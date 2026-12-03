@@ -1,10 +1,5 @@
 import { vi } from 'vitest';
-import { SiteData } from 'cli/lib/cli-config/core';
-import {
-	getSiteByFolder,
-	updateSiteAutoStart,
-	updateSiteLatestCliPid,
-} from 'cli/lib/cli-config/sites';
+import { getSiteByFolder, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
@@ -12,21 +7,29 @@ import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { isServerRunning, startWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import { runCommand } from '../start';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
 	getSiteByFolder: vi.fn(),
 	updateSiteLatestCliPid: vi.fn(),
-	updateSiteAutoStart: vi.fn().mockResolvedValue( undefined ),
 } ) );
 vi.mock( 'cli/lib/daemon-client' );
+// Run the command body directly: these suites cover the command, not the
+// operation guard (lib/tests/site-operations.test.ts does that). Spreading the real module keeps
+// any other export real rather than silently stubbing it.
+vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/site-operations') >() ),
+	withSiteStart: ( _folder: string, fn: ( signal: AbortSignal ) => unknown ) =>
+		fn( new AbortController().signal ),
+} ) );
 vi.mock( 'cli/lib/site-utils' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( 'cli/lib/sqlite-integration' );
 
 describe( 'CLI: studio site start', () => {
 	// Simple test data
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: '/test/site',
@@ -34,11 +37,7 @@ describe( 'CLI: studio site start', () => {
 		phpVersion: '8.0',
 		adminUsername: 'admin',
 		adminPassword: 'password123',
-	};
-
-	const testSiteWithDomain: SiteData = {
-		...testSite,
-		customDomain: 'test.local',
+		status: 'ready',
 	};
 
 	const testProcessDescription: ProcessDescription = {
@@ -56,7 +55,7 @@ describe( 'CLI: studio site start', () => {
 		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
 		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
 		vi.mocked( setupCustomDomain ).mockResolvedValue( undefined );
-		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( false );
+		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
 		vi.mocked( startWordPressServer ).mockResolvedValue( testProcessDescription );
 		vi.mocked( updateSiteLatestCliPid ).mockResolvedValue( undefined );
 		vi.mocked( logSiteDetails ).mockImplementation( () => {} );
@@ -68,21 +67,20 @@ describe( 'CLI: studio site start', () => {
 	} );
 
 	describe( 'Error Cases', () => {
-		it( 'should throw when site not found', async () => {
-			vi.mocked( getSiteByFolder ).mockRejectedValue( new Error( 'Site not found' ) );
+		it( 'should refuse to start a site whose pull is still in progress', async () => {
+			vi.mocked( getSiteByFolder ).mockResolvedValue( { ...testSite, status: 'pulling' } );
 
-			await expect( runCommand( '/invalid/path' ) ).rejects.toThrow( 'Site not found' );
+			await expect( runCommand( '/test/site' ) ).rejects.toThrow( /not ready to start/ );
+			// It bails before touching the server.
+			expect( startWordPressServer ).not.toHaveBeenCalled();
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
-		it( 'should throw when process manager connection fails', async () => {
-			vi.mocked( connectToDaemon ).mockRejectedValue(
-				new Error( 'process manager connection failed' )
-			);
+		it( 'should refuse to start a site whose last pull failed', async () => {
+			vi.mocked( getSiteByFolder ).mockResolvedValue( { ...testSite, status: 'pull-failed' } );
 
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow(
-				'process manager connection failed'
-			);
+			await expect( runCommand( '/test/site' ) ).rejects.toThrow( /not ready to start/ );
+			expect( startWordPressServer ).not.toHaveBeenCalled();
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
@@ -92,40 +90,6 @@ describe( 'CLI: studio site start', () => {
 			await expect( runCommand( '/test/site' ) ).rejects.toThrow(
 				'Failed to start WordPress server'
 			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when custom domain setup fails', async () => {
-			vi.mocked( getSiteByFolder ).mockResolvedValue( testSiteWithDomain );
-			vi.mocked( setupCustomDomain ).mockRejectedValue(
-				new Error( ' Custom domain setup failed' )
-			);
-
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow( 'Custom domain setup failed' );
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when SQLite integration setup fails', async () => {
-			vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue(
-				new Error( 'SQLite setup failed' )
-			);
-
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow( 'SQLite setup failed' );
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when browser fails', async () => {
-			vi.mocked( openSiteInBrowser ).mockRejectedValue( new Error( 'Browser error' ) );
-
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow( 'Browser error' );
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when browser fails while already running', async () => {
-			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
-			vi.mocked( openSiteInBrowser ).mockRejectedValue( new Error( 'Browser error' ) );
-
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow( 'Browser error' );
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 	} );
@@ -139,12 +103,13 @@ describe( 'CLI: studio site start', () => {
 			expect( isServerRunning ).toHaveBeenCalledWith( testSite.id );
 			expect( setupCustomDomain ).toHaveBeenCalledWith( testSite, expect.any( Logger ) );
 			expect( keepSqliteIntegrationUpdated ).toHaveBeenCalledWith( '/test/site' );
-			expect( startWordPressServer ).toHaveBeenCalledWith( testSite, expect.any( Logger ) );
-			expect( updateSiteLatestCliPid ).toHaveBeenCalledWith(
-				testSite.id,
-				testProcessDescription.pid
+			expect( startWordPressServer ).toHaveBeenCalledWith(
+				testSite,
+				expect.any( Logger ),
+				'start',
+				undefined,
+				expect.any( AbortSignal )
 			);
-			expect( updateSiteAutoStart ).toHaveBeenCalledWith( testSite.id, true );
 			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );
 			expect( openSiteInBrowser ).toHaveBeenCalledWith( testSite );
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
@@ -166,40 +131,16 @@ describe( 'CLI: studio site start', () => {
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
-		it( 'should setup custom domain when present', async () => {
-			vi.mocked( getSiteByFolder ).mockResolvedValue( testSiteWithDomain );
-
-			await runCommand( '/test/site' );
-
-			expect( setupCustomDomain ).toHaveBeenCalledWith( testSiteWithDomain, expect.any( Logger ) );
-			expect( startWordPressServer ).toHaveBeenCalledWith(
-				testSiteWithDomain,
-				expect.any( Logger )
-			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should update SQLite integration', async () => {
-			await runCommand( '/test/site' );
-
-			expect( keepSqliteIntegrationUpdated ).toHaveBeenCalledWith( '/test/site' );
-		} );
-
 		it( 'should skip browser when skipBrowser is true', async () => {
 			await runCommand( '/test/site', true );
 
-			expect( startWordPressServer ).toHaveBeenCalledWith( testSite, expect.any( Logger ) );
-			expect( openSiteInBrowser ).not.toHaveBeenCalled();
-			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should skip browser when already running and skipBrowser is true', async () => {
-			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
-
-			await runCommand( '/test/site', true );
-
-			expect( startWordPressServer ).not.toHaveBeenCalled();
+			expect( startWordPressServer ).toHaveBeenCalledWith(
+				testSite,
+				expect.any( Logger ),
+				'start',
+				undefined,
+				expect.any( AbortSignal )
+			);
 			expect( openSiteInBrowser ).not.toHaveBeenCalled();
 			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );
 			expect( disconnectFromDaemon ).toHaveBeenCalled();

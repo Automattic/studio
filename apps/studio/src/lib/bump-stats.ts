@@ -1,17 +1,9 @@
 import {
 	__bumpAggregatedUniqueStat,
 	__bumpStat,
-	LastBumpStatsProvider,
 	AggregateInterval,
 } from '@studio/common/lib/bump-stat';
-import {
-	JetpackImporter,
-	LocalImporter,
-	PlaygroundImporter,
-	SQLImporter,
-	WpressImporter,
-} from 'src/lib/import-export/import/importers';
-import { loadUserData, lockAppdata, saveUserData, unlockAppdata } from 'src/storage/user-data';
+import type { ImporterType } from '@studio/common/lib/import-export-events';
 
 export enum StatsGroup {
 	STUDIO_APP_LAUNCH = 'studio-app-launch-first',
@@ -42,28 +34,11 @@ export enum StatsMetric {
 	WPRESS_IMPORTER = 'WpressImporter',
 	UNKNOWN_IMPORTER = 'UnknownImporter',
 	// Site creation
-	REMOTE_BLUEPRINT = 'remote-blueprint',
 	FILE_BLUEPRINT = 'file-blueprint',
 	NO_BLUEPRINT = 'no-blueprint',
 }
 
-const lastBumpStatsProvider: LastBumpStatsProvider = {
-	load: async () => {
-		const { lastBumpStats } = await loadUserData();
-		return lastBumpStats ?? {};
-	},
-	lock: lockAppdata,
-	unlock: unlockAppdata,
-	save: async ( lastBumpStats ) => {
-		const userData = await loadUserData();
-		userData.lastBumpStats = lastBumpStats;
-		// Locking is handled in `@studio/common/lib/bump-stat`
-		// eslint-disable-next-line studio/require-lock-before-save
-		await saveUserData( userData );
-	},
-};
-
-export function bumpStat( group: StatsGroup, stat: StatsMetric, bumpInDev = false ) {
+export function bumpStat( group: StatsGroup, stat: StatsMetric | string, bumpInDev = false ) {
 	return __bumpStat( group, stat, bumpInDev );
 }
 
@@ -73,7 +48,7 @@ export async function bumpAggregatedUniqueStat(
 	aggregateBy: AggregateInterval,
 	bumpInDev = false
 ) {
-	return __bumpAggregatedUniqueStat( group, stat, aggregateBy, lastBumpStatsProvider, bumpInDev );
+	return __bumpAggregatedUniqueStat( group, stat, aggregateBy, bumpInDev );
 }
 
 export function getPlatformMetric(): StatsMetric {
@@ -89,29 +64,31 @@ export function getPlatformMetric(): StatsMetric {
 	}
 }
 
-export function getImporterMetric( importer?: string ): StatsMetric {
+export function getImporterMetric( importer?: ImporterType ): StatsMetric {
 	switch ( importer ) {
-		case JetpackImporter.name:
+		case 'jetpack':
 			return StatsMetric.JETPACK_IMPORTER;
-		case LocalImporter.name:
+		case 'local':
 			return StatsMetric.LOCAL_IMPORTER;
-		case SQLImporter.name:
+		case 'sql':
 			return StatsMetric.SQL_IMPORTER;
-		case PlaygroundImporter.name:
+		case 'playground':
 			return StatsMetric.PLAYGROUND_IMPORTER;
-		case WpressImporter.name:
+		case 'wpress':
 			return StatsMetric.WPRESS_IMPORTER;
 		default:
 			return StatsMetric.UNKNOWN_IMPORTER;
 	}
 }
 
-export function getBlueprintMetric( blueprintSlug: string | undefined ) {
+export function getBlueprintMetric( blueprintSlug: string | undefined ): string {
 	if ( ! blueprintSlug ) {
 		return StatsMetric.NO_BLUEPRINT;
 	}
-	if ( blueprintSlug?.startsWith( 'file:' ) ) {
+	if ( blueprintSlug.startsWith( 'file:' ) ) {
 		return StatsMetric.FILE_BLUEPRINT;
 	}
-	return StatsMetric.REMOTE_BLUEPRINT;
+	// Include the slug to differentiate individual blueprints.
+	// Truncate to stay within the 32-char stat limit.
+	return `bp-${ blueprintSlug }`.slice( 0, 32 );
 }

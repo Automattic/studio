@@ -1,0 +1,30 @@
+/* A tab above the composer, which overlaps its bottom edge. */
+.notice {
+	composes: traySurface from '../style.module.css';
+
+	margin-block-end: calc( -1 * var( --radius-composer ) );
+	padding: var( --space-1_5 ) var( --space-2_5 )
+		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --space-4 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
+.notice[data-feedback] {
+	background-color: var( --destructive-surface );
+	color: var( --destructive );
+}
+
+.noticeContent {
+	composes: errorShake from '@studio/ds/theme/recipes.module.css';
+	display: flex;
+	min-height: 36px;
+	align-items: center;
+	gap: var( --space-3 );
+}
+
+.notice > .noticeContent:not( :first-child ) {
+	margin-block-start: var( --space-2 );
+	padding-block-start: var( --space-2 );
+	border-block-start: var( --border-width ) solid var( --border );
+}

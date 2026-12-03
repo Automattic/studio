@@ -1,395 +1,654 @@
-import { exec, ExecOptions } from 'child_process';
+import {
+	branchSession,
+	createHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	reconcileSessionEnvironment,
+	searchSessionMessages,
+	setSessionEnvironment,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
+import { exec, execFile, ExecOptions } from 'child_process';
 import {
 	BrowserWindow,
-	Menu,
-	MenuItem,
 	app,
 	clipboard,
 	dialog,
 	shell,
+	webContents,
 	type IpcMainInvokeEvent,
-	Notification,
+	type OpenDialogOptions,
 	SaveDialogOptions,
 } from 'electron';
 import fs from 'fs';
 import fsPromises from 'fs/promises';
-import https from 'node:https';
 import os from 'os';
 import nodePath from 'path';
 import * as Sentry from '@sentry/electron/main';
+import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
 import {
-	installSkillToSite,
-	removeSkillFromSite,
-	updateManagedInstructionFiles,
+	getGlobalInstructionsEnabled as readGlobalInstructionsEnabled,
+	setGlobalInstructionsEnabled as writeGlobalInstructionsEnabled,
+} from '@studio/agent/node/global-instructions';
+import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
+import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
+import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
+import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
+import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
+import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
+import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
+import { type Blueprint } from '@studio/blueprints';
+import { openBlueprint } from '@studio/blueprints/node';
+import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
+import {
+	createSiteSkill,
+	getSiteSkillDetails,
+	updateSiteSkill,
+	getSiteAgentFiles as readSiteAgentFiles,
+	removeSiteAgentFile as deleteSiteAgentFile,
+	setSiteAgentFileEnabled as writeSiteAgentFileEnabled,
+	type SiteAgentFile,
+	type SiteAgentFileKind,
 } from '@studio/common/lib/agent-skills';
-import { validateBlueprintData } from '@studio/common/lib/blueprint-validation';
-import { parseCliError, errorMessageContains } from '@studio/common/lib/cli-error';
+import { disconnectProvider } from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import {
+	getAuthTracksProps,
+	onboardingAnalyticsSchema,
+	type OnboardingAnalytics,
+	type AuthAnalytics,
+} from '@studio/common/lib/auth-tracks';
+import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
+import { CliCommandError } from '@studio/common/lib/cli-process';
+import { stripIpcErrorPrefix } from '@studio/common/lib/error-formatting';
+import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
 import {
 	calculateDirectorySizeForArchive,
 	isWordPressDirectory,
 	arePathsEqual,
 	isEmptyDir,
 	pathExists,
+	readLastLines,
 	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
+import {
+	createGlobalSkill,
+	getGlobalSkillDetails,
+	updateGlobalSkill,
+	getGlobalSkillDirectory,
+	getGlobalSkills as readGlobalSkills,
+	removeGlobalSkill as deleteGlobalSkill,
+	setGlobalSkillEnabled as writeGlobalSkillEnabled,
+	type GlobalSkill,
+	type GlobalSkillSource,
+} from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
-import { getAuthenticationUrl } from '@studio/common/lib/oauth';
-import { decodePassword, encodePassword } from '@studio/common/lib/passwords';
-import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
-import { readSharedConfig, updateSharedConfig } from '@studio/common/lib/shared-config';
-import { isWordPressDevVersion } from '@studio/common/lib/wordpress-version-utils';
-import { __, sprintf, LocaleData, defaultI18n } from '@wordpress/i18n';
-import { MACOS_TRAFFIC_LIGHT_POSITION, MAIN_MIN_WIDTH, SIDEBAR_WIDTH } from 'src/constants';
-import { sendIpcEventToRendererWithWindow } from 'src/ipc-utils';
-import { getBetaFeatures as getBetaFeaturesFromLib } from 'src/lib/beta-features';
+import { isMultisite } from '@studio/common/lib/is-multisite';
+import { decodePassword } from '@studio/common/lib/passwords';
+import { isTracksEventName } from '@studio/common/lib/record-tracks-event';
 import {
-	bumpStat,
-	getImporterMetric,
-	getBlueprintMetric,
-	StatsGroup,
-	StatsMetric,
-} from 'src/lib/bump-stats';
-import { captureSiteThumbnail } from 'src/lib/capture-site-thumbnail';
-import {
-	openCertificate as openCertificateDialog,
-	isRootCATrusted,
+	ROOT_CA_CERT_PATH,
+	hasUntrustedRootCA,
 	trustRootCA,
-} from 'src/lib/certificate-manager';
-import { simplifyErrorForDisplay } from 'src/lib/error-formatting';
-import { buildFeatureFlags } from 'src/lib/feature-flags';
-import { getImageData } from 'src/lib/get-image-data';
-import { exportBackup } from 'src/lib/import-export/export/export-manager';
-import { ExportOptions } from 'src/lib/import-export/export/types';
-import { ImportExportEventData } from 'src/lib/import-export/handle-events';
-import { defaultImporterOptions, importBackup } from 'src/lib/import-export/import/import-manager';
-import { BackupArchiveInfo } from 'src/lib/import-export/import/types';
+} from '@studio/common/lib/root-ca-trust';
+import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
+import { isSitePreviewPath, readSitePreview } from '@studio/common/lib/site-preview-cache';
+import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
+import { type SkillDetails, type SkillDraft } from '@studio/common/lib/skill-draft';
+import {
+	getLocalFileSize,
+	listLocalFileTree as listSiteFileTree,
+} from '@studio/common/lib/sync/local-file-tree';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { getStudioUserAgent } from '@studio/common/lib/user-agent';
+import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
+import {
+	readOnboardingCompleted,
+	writeOnboardingCompleted,
+} from '@studio/common/lib/user-settings/onboarding';
+import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
+import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
+import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
+import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
+import { getSiteEditOptions } from '@studio/common/sites/edit';
+import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
+import {
+	deleteSite as deleteSiteViaCli,
+	SiteStartRefusedError,
+	startSite,
+	stopSite,
+} from '@studio/common/sites/lifecycle';
+import {
+	setSiteFrontendAdminBar as writeSiteFrontendAdminBar,
+	updateSiteMetadata,
+} from '@studio/common/sites/metadata';
+import {
+	designFixesSchema,
+	fixSiteDesign,
+	readSiteDesign,
+	type SiteDesign,
+} from '@studio/common/sites/site-design';
+import {
+	ensureSiteEmailDirectory,
+	listSiteEmails,
+	readSiteEmail,
+	type SiteEmail,
+	type SiteEmailSummary,
+} from '@studio/common/sites/site-email';
+import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
+import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
+import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
+import {
+	findAiModel,
+	servesAiModel,
+	normalizeProviderId,
+	toStoredProviderId,
+} from '@studio/providers';
+import { getProviderServices } from '@studio/providers/services';
+import { getSignInUrl } from '@studio/providers/wpcom';
+import { __ } from '@wordpress/i18n';
+import { TITLEBAR_HEIGHT, MACOS_TRAFFIC_LIGHT_POSITION } from 'src/constants';
+import { sendIpcEventToRenderer } from 'src/ipc-utils';
+import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
+import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
+import { markDeeplinkListener } from 'src/lib/deeplink';
+import {
+	extractErrorFromProcessManagerLogs,
+	simplifyErrorForDisplay,
+} from 'src/lib/error-formatting';
 import { getUserLocaleWithFallback } from 'src/lib/locale-node';
+import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import * as oauthClient from 'src/lib/oauth';
+import {
+	isPhpUserError,
+	parsePhpError,
+	startErrorRecovery,
+	stopErrorRecovery,
+} from 'src/lib/php-error-recovery';
+import { getOwnedWebviewContents } from 'src/lib/preview-browser';
 import { getAiInstructionsPath } from 'src/lib/server-files-paths';
-import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
-import { keepSqliteIntegrationUpdated } from 'src/lib/sqlite-versions';
-import * as windowsHelpers from 'src/lib/windows-helpers';
-import { setupWordPressFilesOnly } from 'src/lib/wordpress-setup';
-import { getLogsFilePath, writeLogToFile, type LogLevel } from 'src/logging';
-import { getMainWindow } from 'src/main-window';
+import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
+import { getSite, getSites } from 'src/lib/sites';
+import {
+	recordTracksEvent,
+	TRACKS_EVENTS,
+	type TracksAuthSource,
+	type TracksChannel,
+	type TracksSiteCreateFlowType,
+	type TracksUiVersion,
+} from 'src/lib/tracks';
+import { updateSiteUrl } from 'src/lib/update-site-url';
+import { getLogsFilePath } from 'src/logging';
+import {
+	getMainWindow,
+	getTitleBarOverlayOptions,
+	setAgenticControlsSurface,
+	type WindowControlsSurface,
+} from 'src/main-window';
 import { popupMenu, setupMenu } from 'src/menu';
-import { type InstructionFileType } from 'src/modules/agent-instructions/constants';
 import {
-	getAllInstructionFilesStatus,
-	installInstructionFile,
-	removeInstructionFile,
-	type InstructionFileStatus,
-} from 'src/modules/agent-instructions/lib/instructions';
-import {
-	BUNDLED_SKILLS,
-	getSkillsStatus,
-	installAllSkills,
-	installSkillById,
-	removeSkillById,
-	type SkillStatus,
-} from 'src/modules/agent-instructions/lib/skills';
-import { editSiteViaCli, EditSiteOptions } from 'src/modules/cli/lib/cli-site-editor';
+	answerAgentRun,
+	steerAgentRun,
+	interruptAgentRun,
+	listActiveAgentRuns,
+	startAgentRun,
+} from 'src/modules/ai-agent/run-manager';
+import { createSiteViaCli } from 'src/modules/cli/lib/cli-site-creator';
+import { editSiteViaCli } from 'src/modules/cli/lib/cli-site-editor';
+import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { isStudioCliInstalled } from 'src/modules/cli/lib/ipc-handlers';
 import { STABLE_BIN_DIR_PATH } from 'src/modules/cli/lib/windows-installation-manager';
-import { shouldExcludeFromSync, shouldLimitDepth } from 'src/modules/sync/lib/tree-utils';
-import { supportedEditorConfig, SupportedEditor } from 'src/modules/user-settings/lib/editor';
-import { getUserEditor, getUserTerminal } from 'src/modules/user-settings/lib/ipc-handlers';
+import { getDefaultSiteDirectory } from 'src/modules/user-settings/lib/ipc-handlers';
+import { linuxFindEditorPath } from 'src/modules/user-settings/lib/linux-editor-path';
 import { winFindEditorPath } from 'src/modules/user-settings/lib/win-editor-path';
-import { SiteServer, stopAllServers as triggerStopAllServers } from 'src/site-server';
-import { DEFAULT_SITE_PATH, getSiteThumbnailPath } from 'src/storage/paths';
-import {
-	loadUserData,
-	lockAppdata,
-	saveUserData,
-	unlockAppdata,
-	updateAppdata,
-} from 'src/storage/user-data';
-import { Blueprint } from 'src/stores/wpcom-api';
-import type { RawDirectoryEntry } from 'src/modules/sync/types';
-import type { WpCliResult } from 'src/site-server';
+import { getSiteThumbnailPath } from 'src/storage/paths';
+import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
+import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
+import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
+import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type {
+	AiSessionMetadata,
+	AiSessionSummary,
+	LoadedAiSession,
+} from '@studio/agent/protocol/sessions/types';
+import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
 export {
 	isStudioCliInstalled,
+	isStudioCliExternallyManaged,
 	installStudioCli,
 	uninstallStudioCli,
 } from 'src/modules/cli/lib/ipc-handlers';
 
 export {
-	addSyncOperation,
+	getSitePublishStatus,
 	cancelSyncOperation,
-	clearSyncOperation,
-	connectWpcomSites,
-	disconnectWpcomSites,
-	downloadSyncBackup,
-	exportSiteForPush,
-	getConnectedWpcomSites,
-	pauseSyncUpload,
-	pushArchive,
-	removeSyncBackup,
-	resumeSyncUpload,
-	updateConnectedWpcomSites,
+	getSiteCreationVisibility,
+	getSiteVisibility,
+	setSiteVisibility,
+	connectRemoteSite,
+	resolveRemoteSite,
+	runSitesAction,
+	createRemoteSite,
+	disconnectRemoteSite,
+	getRemoteBackupId,
+	getRemoteSites,
+	listAccountSites,
+	listRemoteBackupFiles,
+	pullSite,
+	pushSite,
 } from 'src/modules/sync/lib/ipc-handlers';
 
 export {
-	createSnapshot,
-	deleteSnapshot,
 	deleteAllSnapshots,
+	deletePreviewSite,
 	fetchSnapshots,
-	setSnapshot,
-	updateSnapshot,
+	getPreviewStatus,
+	publishPreviewSite,
+	renamePreviewSite,
 } from 'src/modules/preview-site/lib/ipc-handlers';
 
 export {
-	getColorScheme,
+	connectAgentApp,
+	getAgentApps,
+	getAiSettings,
+	getGlobalAgentInstructions,
 	getInstalledAppsAndTerminals,
-	getUserEditor,
-	getUserLocale,
-	getUserTerminal,
-	previewColorScheme,
-	saveColorScheme,
-	saveUserEditor,
-	saveUserLocale,
-	saveUserTerminal,
-	showUserSettings,
+	getOnboardingHints,
+	getUserPreferences,
+	getWapuuScore,
+	connectAiProvider,
+	disconnectAiProvider,
+	listAiProviderModels,
+	selectAiProviderModels,
+	startProviderConnect,
+	cancelProviderConnect,
+	saveGlobalAgentInstructions,
+	saveOnboardingHints,
+	saveWapuuScore,
+	setAiProvider,
+	setImageProvider,
+	setUserPreferences,
 } from 'src/modules/user-settings/lib/ipc-handlers';
 
-export async function getAgentInstructionsStatus(
-	_event: IpcMainInvokeEvent,
-	siteId: string
-): Promise< InstructionFileStatus[] > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
-	}
-	return getAllInstructionFilesStatus( server.details.path );
-}
+export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
 
-export async function installAgentInstructions(
+export async function recordAnalyticsEvent(
 	_event: IpcMainInvokeEvent,
-	siteId: string,
-	options?: { overwrite?: boolean; fileType?: InstructionFileType }
-): Promise< { path: string; overwritten: boolean } > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
-	}
-	const overwrite = options?.overwrite ?? false;
-	const fileType = options?.fileType ?? 'agents';
-	return installInstructionFile( server.details.path, fileType, overwrite );
-}
-
-export async function removeAgentInstruction(
-	_event: IpcMainInvokeEvent,
-	siteId: string,
-	fileType: InstructionFileType
+	// Typed `string` because this crosses the IPC boundary from the (untrusted) renderer; validated
+	// against the known event names below before recording.
+	eventName: string,
+	props: Record< string, string | number | boolean | undefined > & {
+		channel?: TracksChannel;
+		ui_version?: TracksUiVersion;
+	} = {},
+	siteId?: string
 ): Promise< void > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
+	if ( ! isTracksEventName( eventName ) ) {
+		console.warn( `Ignoring unknown analytics event name: ${ eventName }` );
+		return;
 	}
-	await removeInstructionFile( server.details.path, fileType );
-}
-
-export async function getWordPressSkillsStatus(
-	_event: IpcMainInvokeEvent,
-	siteId: string
-): Promise< SkillStatus[] > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
-	}
-	return getSkillsStatus( server.details.path );
-}
-
-export async function installWordPressSkills(
-	_event: IpcMainInvokeEvent,
-	siteId: string,
-	options?: { overwrite?: boolean }
-): Promise< void > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
-	}
-	const overwrite = options?.overwrite ?? false;
-	await installAllSkills( server.details.path, overwrite );
-}
-
-export async function installWordPressSkillById(
-	_event: IpcMainInvokeEvent,
-	siteId: string,
-	skillId: string,
-	options?: { overwrite?: boolean }
-): Promise< void > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
-	}
-	const overwrite = options?.overwrite ?? false;
-	await installSkillById( server.details.path, skillId, overwrite );
-}
-
-export async function removeWordPressSkillById(
-	_event: IpcMainInvokeEvent,
-	siteId: string,
-	skillId: string
-): Promise< void > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( `Site not found: ${ siteId }` );
-	}
-	await removeSkillById( server.details.path, skillId );
-}
-
-export async function getWordPressSkillsStatusAllSites(
-	_event: IpcMainInvokeEvent
-): Promise< SkillStatus[] > {
-	const sharedConfig = await readSharedConfig();
-	const selectedSkills = sharedConfig.selectedSkills ?? [];
-	return BUNDLED_SKILLS.map( ( skill ) => ( {
-		...skill,
-		installed: selectedSkills.includes( skill.id ),
-	} ) );
-}
-
-export async function installWordPressSkillsToAllSites(
-	_event: IpcMainInvokeEvent,
-	options: { skillId: string; overwrite?: boolean }
-): Promise< void > {
-	const sites = SiteServer.getAll();
-	const overwrite = options.overwrite ?? false;
-	const bundledPath = getAiInstructionsPath();
-	const tasks = sites.map( ( site ) =>
-		installSkillToSite( site.details.path, bundledPath, options.skillId, overwrite )
+	await recordTracksEvent(
+		eventName,
+		await resolveSiteTracksEventProps( eventName, props, siteId )
 	);
-	const results = await Promise.allSettled( tasks );
-	results.forEach( ( result ) => {
-		if ( result.status === 'rejected' ) {
-			console.error( '[skills] Failed to install skill:', result.reason );
-		}
-	} );
-
-	const sharedConfig = await readSharedConfig();
-	const existing = sharedConfig.selectedSkills ?? [];
-	const merged = Array.from( new Set( [ ...existing, options.skillId ] ) );
-	await updateSharedConfig( { selectedSkills: merged } );
 }
 
-export async function removeWordPressSkillFromAllSites(
+export async function listAiSessions( _event: IpcMainInvokeEvent ): Promise< AiSessionSummary[] > {
+	return listHydratedAiSessions( getSessionsDirectory() );
+}
+
+const messageSearches = new Map< string, AbortController >();
+
+export async function searchAiSessionMessages(
+	event: IpcMainInvokeEvent,
+	query: string,
+	sessionIds: string[],
+	requestId: string
+) {
+	const key = `${ event.sender.id }:${ requestId }`;
+	messageSearches.get( key )?.abort();
+	const controller = new AbortController();
+	messageSearches.set( key, controller );
+	try {
+		return await searchSessionMessages(
+			getSessionsDirectory(),
+			query,
+			sessionIds,
+			controller.signal
+		);
+	} finally {
+		if ( messageSearches.get( key ) === controller ) messageSearches.delete( key );
+	}
+}
+
+export function cancelAiSessionMessageSearch( event: IpcMainInvokeEvent, requestId: string ) {
+	messageSearches.get( `${ event.sender.id }:${ requestId }` )?.abort();
+}
+
+export async function loadAiSession(
 	_event: IpcMainInvokeEvent,
-	skillId: string
-): Promise< void > {
-	const sites = SiteServer.getAll();
-	const tasks = sites.map( ( site ) => removeSkillFromSite( site.details.path, skillId ) );
-	const results = await Promise.allSettled( tasks );
-	results.forEach( ( result ) => {
-		if ( result.status === 'rejected' ) {
-			console.error( '[skills] Failed to remove skill:', result.reason );
-		}
+	sessionIdOrPrefix: string
+): Promise< LoadedAiSession > {
+	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
+}
+
+export async function branchAiSession(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	entryId: string
+): Promise< AiSessionSummary > {
+	return branchSession( getSessionsDirectory(), sessionId, entryId );
+}
+
+export async function createAiSession(
+	_event: IpcMainInvokeEvent,
+	siteId?: string
+): Promise< AiSessionSummary > {
+	const sessionsRoot = getSessionsDirectory();
+	const site = siteId ? await readSite( siteId ) : undefined;
+	if ( siteId && ! site ) {
+		throw new Error( `Site not found: ${ siteId }` );
+	}
+
+	const summary = await createHydratedAiSession( sessionsRoot, {
+		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
 	} );
 
-	const sharedConfig = await readSharedConfig();
-	const updated = ( sharedConfig.selectedSkills ?? [] ).filter( ( id ) => id !== skillId );
-	await updateSharedConfig( { selectedSkills: updated } );
+	// Fires from Main, not the CLI: sessions are created in-process.
+	// `studio ui` emits the same event from its own session route.
+	await recordTracksEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
+		...getAiTracksIdentity( summary.id ),
+		has_site: Boolean( site ),
+	} );
+
+	return summary;
+}
+
+export async function updateAiSessionMetadata(
+	_event: IpcMainInvokeEvent,
+	sessionIdOrPrefix: string,
+	patch: AiSessionMetadata
+): Promise< AiSessionSummary > {
+	return updateHydratedAiSessionMetadata( getSessionsDirectory(), sessionIdOrPrefix, patch );
+}
+
+export async function continueAiSession(
+	event: IpcMainInvokeEvent,
+	sessionId: string,
+	prompt: string,
+	options: {
+		turnId?: string;
+		reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+		displayMessage?: string;
+		images?: StudioChatImage[];
+		files?: StudioChatFileAttachment[];
+		visualAnnotations?: unknown;
+	} = {}
+): Promise< { runId: string } > {
+	await reconcileSessionEnvironment( getSessionsDirectory(), sessionId );
+	const images = validateStudioChatImages( options.images );
+	const files = validateStudioChatFiles( options.files );
+	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
+	const result = startAgentRun( {
+		sessionId,
+		prompt: expandSkillCommandPrompt( prompt ),
+		turnId: options.turnId,
+		reply: validateReplyReference( options.reply ),
+		displayMessage: options.displayMessage,
+		images,
+		files,
+		visualAnnotations,
+		webContents: event.sender,
+	} );
+	void recordAnnotationSubmitted( {
+		annotationCount: visualAnnotations?.length ?? 0,
+		sessionsRoot: getSessionsDirectory(),
+		sessionId,
+		record: recordTracksEvent,
+	} );
+	return result;
+}
+
+export async function listActiveAiAgentRuns(
+	_event: IpcMainInvokeEvent
+): Promise< ActiveAgentRun[] > {
+	return listActiveAgentRuns();
+}
+
+export async function setAiSessionModel(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	if ( ! findAiModel( model ) ) {
+		throw new Error( `Unknown AI model: ${ model }` );
+	}
+	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
+}
+
+export async function setAiSessionProvider(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	requested: string,
+	model: string
+): Promise< void > {
+	const provider = normalizeProviderId( requested );
+	if ( ! provider ) {
+		throw new Error( `Unknown AI provider: ${ requested }` );
+	}
+	if ( ! servesAiModel( provider, model ) ) {
+		throw new Error( `Model ${ model } is not served by provider ${ provider }` );
+	}
+	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
+		provider: toStoredProviderId( provider ),
+		model,
+	} );
+}
+
+export async function setAiSessionThinking(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	model: string,
+	thinking: ThinkingSetting
+): Promise< void > {
+	if ( ! findAiModel( model ) ) {
+		throw new Error( `Unknown AI model: ${ model }` );
+	}
+	if ( ! THINKING_SETTINGS.includes( thinking ) ) {
+		throw new Error( `Unknown thinking level: ${ thinking }` );
+	}
+	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
+		model,
+		thinking,
+	} );
+}
+
+export async function setAiSessionEnvironment(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	environment: 'local' | 'live'
+): Promise< void > {
+	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
+}
+
+export async function steerAiAgentRun(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return steerAgentRun( runId, id, payload );
+}
+
+export async function interruptAiAgentRun(
+	_event: IpcMainInvokeEvent,
+	runId: string
+): Promise< void > {
+	interruptAgentRun( runId );
+}
+
+export async function answerAiAgentQuestion(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	answers: Record< string, string >
+): Promise< void > {
+	answerAgentRun( runId, answers );
+}
+
+export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
+	return readGlobalSkills();
+}
+
+export async function setGlobalSkillEnabled(
+	_event: IpcMainInvokeEvent,
+	source: GlobalSkillSource,
+	id: string,
+	enabled: boolean
+): Promise< void > {
+	await writeGlobalSkillEnabled( source, id, enabled );
+}
+
+export async function removeGlobalSkill( _event: IpcMainInvokeEvent, id: string ): Promise< void > {
+	await deleteGlobalSkill( id );
+}
+
+export async function openGlobalSkill(
+	_event: IpcMainInvokeEvent,
+	source: GlobalSkillSource,
+	id: string
+): Promise< void > {
+	await shell.openPath( await getGlobalSkillDirectory( source, id ) );
+}
+
+// A skill of the user's, made and changed in the app: one site's when `siteId` is set,
+// otherwise one of Studio's for all sites.
+export async function createSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	draft: SkillDraft
+): Promise< string > {
+	return siteId
+		? createSiteSkill( await requireSitePath( siteId ), draft, RESERVED_SKILL_NAMES )
+		: createGlobalSkill( draft, RESERVED_SKILL_NAMES );
+}
+
+export async function getSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	id: string
+): Promise< SkillDetails > {
+	return siteId
+		? getSiteSkillDetails( await requireSitePath( siteId ), id )
+		: getGlobalSkillDetails( id );
+}
+
+export async function updateSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	id: string,
+	draft: SkillDraft
+): Promise< string > {
+	return siteId
+		? updateSiteSkill( await requireSitePath( siteId ), id, draft, RESERVED_SKILL_NAMES )
+		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
+}
+
+export async function getSiteAgentFiles(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	kind: SiteAgentFileKind
+): Promise< SiteAgentFile[] > {
+	return readSiteAgentFiles( await requireSitePath( siteId ), kind );
+}
+
+export async function setSiteAgentFileEnabled(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	kind: SiteAgentFileKind,
+	id: string,
+	enabled: boolean
+): Promise< void > {
+	await writeSiteAgentFileEnabled(
+		await requireSitePath( siteId ),
+		getAiInstructionsPath(),
+		kind,
+		id,
+		enabled
+	);
+}
+
+export async function removeSiteAgentFile(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	kind: SiteAgentFileKind,
+	id: string
+): Promise< void > {
+	await deleteSiteAgentFile( await requireSitePath( siteId ), kind, id );
+}
+
+export async function getGlobalInstructionsEnabled(): Promise< boolean > {
+	return readGlobalInstructionsEnabled();
+}
+
+export async function setGlobalInstructionsEnabled(
+	_event: IpcMainInvokeEvent,
+	enabled: boolean
+): Promise< void > {
+	await writeGlobalInstructionsEnabled( enabled );
 }
 
 const DEBUG_LOG_MAX_LINES = 50;
-const PM2_HOME = nodePath.join( os.homedir(), '.studio', 'pm2' );
-const DEFAULT_ENCODED_PASSWORD = encodePassword( 'password' );
+const PROCESS_MANAGER_HOME =
+	process.env.STUDIO_PROCESS_MANAGER_HOME ?? nodePath.join( os.homedir(), '.studio', 'daemon' );
 
-function readLastLines( filePath: string, maxLines: number ): string[] | undefined {
+function readWordPressDebugLog( sitePath: string ): string[] | undefined {
+	const debugLogPath = nodePath.join( sitePath, DEBUG_LOG_RELATIVE_PATH );
+	return readLastLines( debugLogPath, DEBUG_LOG_MAX_LINES );
+}
+
+function findMostRecentLog( logsDir: string, prefix: string, suffix: string ): string | undefined {
 	try {
-		if ( ! fs.existsSync( filePath ) ) {
-			return undefined;
-		}
-		const content = fs.readFileSync( filePath, 'utf-8' );
-		const lines = content.split( '\n' ).filter( ( line ) => line.trim() );
-		return lines.slice( -maxLines );
+		const files = fs.readdirSync( logsDir );
+		const matching = files
+			.filter( ( f ) => f.startsWith( prefix ) && f.endsWith( suffix ) )
+			.sort()
+			.reverse();
+		return matching.length > 0 ? nodePath.join( logsDir, matching[ 0 ] ) : undefined;
 	} catch {
 		return undefined;
 	}
 }
 
-function readWordPressDebugLog( sitePath: string ): string[] | undefined {
-	const debugLogPath = nodePath.join( sitePath, 'wp-content', 'debug.log' );
-	return readLastLines( debugLogPath, DEBUG_LOG_MAX_LINES );
-}
-
-function readPm2Logs( siteId: string ): { stdout?: string[]; stderr?: string[] } {
-	const logsDir = nodePath.join( PM2_HOME, 'logs' );
-	const stdoutPath = nodePath.join( logsDir, `studio-site-${ siteId }-out.log` );
-	const stderrPath = nodePath.join( logsDir, `studio-site-${ siteId }-error.log` );
+function readProcessManagerLogs( siteId: string ): { stdout?: string[]; stderr?: string[] } {
+	const logsDir = nodePath.join( PROCESS_MANAGER_HOME, 'logs' );
+	const prefix = `studio-site-${ siteId }`;
+	const stdoutPath = findMostRecentLog( logsDir, `${ prefix }-out-`, '.log' );
+	const stderrPath = findMostRecentLog( logsDir, `${ prefix }-error-`, '.log' );
 
 	return {
-		stdout: readLastLines( stdoutPath, DEBUG_LOG_MAX_LINES ),
-		stderr: readLastLines( stderrPath, DEBUG_LOG_MAX_LINES ),
+		stdout: stdoutPath ? readLastLines( stdoutPath, DEBUG_LOG_MAX_LINES ) : undefined,
+		stderr: stderrPath ? readLastLines( stderrPath, DEBUG_LOG_MAX_LINES ) : undefined,
 	};
 }
 
 export async function getSiteDetails( _event: IpcMainInvokeEvent ): Promise< SiteDetails[] > {
-	const sites = SiteServer.getAllDetails();
-	const userData = await loadUserData();
-	for ( const site of sites ) {
-		const appdataSite = userData.siteMetadata[ site.id ];
-		if ( appdataSite ) {
-			site.sortOrder = appdataSite.sortOrder;
-			site.themeDetails = appdataSite.themeDetails;
-		}
-	}
-
-	return sites;
+	return getSites();
 }
 
-export async function getXdebugEnabledSite(
-	_event: IpcMainInvokeEvent
-): Promise< SiteDetails | null > {
-	const sites = SiteServer.getAllDetails();
-	const xdebugSite = sites.find( ( site ) => site.enableXdebug );
-	return xdebugSite || null;
-}
-
-export async function importSite(
-	event: IpcMainInvokeEvent,
-	{ id, backupFile }: { id: string; backupFile: BackupArchiveInfo }
-): Promise< SiteDetails > {
-	const site = SiteServer.get( id );
-	if ( ! site ) {
-		throw new Error( 'Site not found.' );
-	}
-	try {
-		if ( ! isWordPressDirectory( site.details.path ) ) {
-			await setupWordPressFilesOnly( site.details.path );
-		}
-
-		const onEvent = ( data: ImportExportEventData ) => {
-			const parentWindow = BrowserWindow.fromWebContents( event.sender );
-			sendIpcEventToRendererWithWindow( parentWindow, 'on-import', data, id );
-		};
-		const result = await importBackup( backupFile, site.details, onEvent, defaultImporterOptions );
-
-		bumpStat( StatsGroup.STUDIO_IMPORT, getImporterMetric( result.importerType ) );
-
-		if ( result?.meta?.phpVersion ) {
-			site.details.phpVersion = result.meta.phpVersion;
-		}
-
-		// Clear blueprint so it doesn't overwrite imported data on first start
-		site.meta.blueprint = undefined;
-
-		return site.details;
-	} catch ( e ) {
-		bumpStat( StatsGroup.STUDIO_IMPORT, StatsMetric.FAILURE );
-		// Don't report validation errors to Sentry - these are expected user errors
-		if (
-			! ( e instanceof Error ) ||
-			( ! e.message.includes( 'No suitable importer found for the provided backup contents' ) &&
-				! e.message.includes( 'No suitable backup handler found for the provided backup file' ) )
-		) {
-			Sentry.captureException( e );
-		}
-		throw e;
-	}
+export async function setSiteFrontendAdminBar(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	hidden: boolean | null
+): Promise< void > {
+	await writeSiteFrontendAdminBar( siteId, hidden );
 }
 
 export async function createSite(
@@ -402,11 +661,15 @@ export async function createSite(
 		enableHttps?: boolean;
 		siteId?: string;
 		phpVersion?: string;
-		blueprint?: Blueprint;
+		fileAccess?: SiteFileAccess;
+		// What `studio create --blueprint` accepts, or a Blueprint itself.
+		blueprint?: string | Blueprint;
+		blueprintSlug?: string;
 		adminUsername?: string;
 		adminPassword?: string;
 		adminEmail?: string;
 		noStart?: boolean;
+		flowType?: TracksSiteCreateFlowType;
 	} = {}
 ): Promise< SiteDetails > {
 	const {
@@ -417,49 +680,46 @@ export async function createSite(
 		siteId: providedSiteId,
 		blueprint,
 		phpVersion,
+		fileAccess,
 		adminUsername,
 		adminPassword,
 		adminEmail,
 		noStart = false,
+		flowType,
 	} = config;
 
 	const siteId = providedSiteId || crypto.randomUUID();
 
-	const metric = getBlueprintMetric( blueprint?.slug );
+	const librarySlug = config.blueprintSlug ?? blueprint;
+	const metric = getBlueprintMetric(
+		typeof librarySlug === 'string' && /^[\w-]+$/.test( librarySlug )
+			? librarySlug
+			: blueprint
+			? 'file:'
+			: undefined
+	);
 	bumpStat( StatsGroup.STUDIO_SITE_CREATE, metric );
 
 	try {
-		const { server } = await SiteServer.create(
-			{
-				path,
-				name: siteName,
-				wpVersion,
-				phpVersion,
-				customDomain,
-				enableHttps,
-				siteId,
-				blueprint: blueprint?.blueprint,
-				originalBlueprintPath: blueprint?.filePath,
-				adminUsername,
-				adminPassword,
-				adminEmail,
-				noStart,
-			},
-			{ wpVersion, blueprint: blueprint?.blueprint }
-		);
+		const site = await createSiteViaCli( {
+			path,
+			name: siteName,
+			wpVersion,
+			phpVersion,
+			fileAccess,
+			customDomain,
+			enableHttps,
+			siteId,
+			blueprint,
+			adminUsername,
+			adminPassword,
+			adminEmail,
+			noStart,
+			flowType,
+		} );
 
-		// If the site is running after creation, fetch theme details and update thumbnail
-		if ( server.details.running ) {
-			void loadThemeDetails( event, server.details.id );
-		}
-
-		return server.details;
+		return site;
 	} catch ( error ) {
-		// Skip WASM memory errors - they're user system issues, not bugs
-		if ( errorMessageContains( error, 'Cannot allocate Wasm memory for new instance' ) ) {
-			throw new Error( 'WASM_ERROR_NOT_ENOUGH_MEMORY' );
-		}
-
 		const contexts: Record< string, Record< string, unknown > > = {
 			site: {
 				hasBlueprint: !! blueprint,
@@ -470,22 +730,17 @@ export async function createSite(
 			},
 		};
 
-		const cliError = parseCliError( error );
-		if ( cliError?.cliArgs ) {
-			contexts.startup = cliError.cliArgs;
-		}
-
 		const debugLog = readWordPressDebugLog( path );
 		if ( debugLog && debugLog.length > 0 ) {
 			contexts.debugLog = { entries: debugLog };
 		}
 
-		const pm2Logs = readPm2Logs( siteId );
-		if ( pm2Logs.stdout && pm2Logs.stdout.length > 0 ) {
-			contexts.playgroundLogs = { entries: pm2Logs.stdout };
+		const processManagerLogs = readProcessManagerLogs( siteId );
+		if ( processManagerLogs.stdout && processManagerLogs.stdout.length > 0 ) {
+			contexts.processLogs = { entries: processManagerLogs.stdout };
 		}
-		if ( pm2Logs.stderr && pm2Logs.stderr.length > 0 ) {
-			contexts.playgroundErrors = { entries: pm2Logs.stderr };
+		if ( processManagerLogs.stderr && processManagerLogs.stderr.length > 0 ) {
+			contexts.processErrors = { entries: processManagerLogs.stderr };
 		}
 
 		Sentry.captureException( error, {
@@ -495,124 +750,119 @@ export async function createSite(
 			contexts,
 		} );
 
-		throw error;
+		// If the error message is generic, try to surface a more useful message from
+		// the process manager logs. The detailed error is often captured in stdout
+		// (e.g. Blueprint execution errors).
+		const logErrorMessage = extractErrorFromProcessManagerLogs( processManagerLogs );
+		if ( logErrorMessage ) {
+			throw new Error( logErrorMessage );
+		}
+
+		throw error instanceof CliCommandError && error.lastErrorMessage
+			? new Error( error.lastErrorMessage )
+			: error;
 	}
 }
 
-// Update a site's details (name, custom domain, PHP version, etc). This function calls the
-// `site set` CLI command and updates the `SiteServer` instance after the CLI completes.
+// Update a site's details (name, custom domain, PHP version, etc) with the `site set` CLI command.
 export async function updateSite(
 	event: IpcMainInvokeEvent,
 	updatedSite: SiteDetails,
 	wpVersion?: string
 ): Promise< void > {
-	const server = SiteServer.get( updatedSite.id );
-	if ( ! server ) {
+	const site = await getSite( updatedSite.id );
+	if ( ! site ) {
 		throw new Error( `Site not found: ${ updatedSite.id }` );
 	}
 
-	const currentSite = server.details;
-
-	const options: EditSiteOptions = {
-		path: currentSite.path,
-		siteId: updatedSite.id,
-	};
-
-	if ( updatedSite.name !== currentSite.name ) {
-		options.name = updatedSite.name;
-	}
-
-	if ( updatedSite.customDomain !== currentSite.customDomain ) {
-		options.domain = updatedSite.customDomain ?? '';
-	}
-
-	if ( updatedSite.enableHttps !== currentSite.enableHttps ) {
-		options.https = updatedSite.enableHttps ?? false;
-	}
-
-	if ( updatedSite.phpVersion !== currentSite.phpVersion ) {
-		options.php = updatedSite.phpVersion;
-	}
-
-	if ( wpVersion ) {
-		options.wp = isWordPressDevVersion( wpVersion ) ? 'nightly' : wpVersion;
-	}
-
-	if ( updatedSite.enableXdebug !== currentSite.enableXdebug ) {
-		options.xdebug = updatedSite.enableXdebug ?? false;
-	}
-
-	if ( ( updatedSite.adminUsername ?? 'admin' ) !== ( currentSite.adminUsername ?? 'admin' ) ) {
-		options.adminUsername = updatedSite.adminUsername;
-	}
-
-	if (
-		( updatedSite.adminPassword ?? DEFAULT_ENCODED_PASSWORD ) !==
-		( currentSite.adminPassword ?? DEFAULT_ENCODED_PASSWORD )
-	) {
-		// CLI set expects plain text password (it encodes before saving)
-		options.adminPassword = decodePassword( updatedSite.adminPassword ?? DEFAULT_ENCODED_PASSWORD );
-	}
-
-	if ( ( updatedSite.adminEmail ?? '' ) !== ( currentSite.adminEmail ?? '' ) ) {
-		options.adminEmail = updatedSite.adminEmail;
-	}
-
-	if ( updatedSite.enableDebugLog !== currentSite.enableDebugLog ) {
-		options.debugLog = updatedSite.enableDebugLog ?? false;
-	}
-
-	if ( updatedSite.enableDebugDisplay !== currentSite.enableDebugDisplay ) {
-		options.debugDisplay = updatedSite.enableDebugDisplay ?? false;
-	}
-
-	const hasCliChanges = Object.keys( options ).length > 2;
-
-	if ( hasCliChanges ) {
+	const options = getSiteEditOptions( site, updatedSite, wpVersion );
+	if ( Object.keys( options ).length > 2 ) {
 		await editSiteViaCli( options );
 	}
 }
 
-export async function startServer( event: IpcMainInvokeEvent, id: string ): Promise< void > {
-	const server = SiteServer.get( id );
-	if ( ! server ) {
-		return;
+// Resolves with the started site, or nothing when an error page is served instead.
+export async function startServer(
+	event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteListItem | undefined > {
+	// Starting only needs the path, which the config file has; the CLI's full details wait for a failure.
+	const site = await readSite( id );
+	if ( ! site ) {
+		throw new Error( `Site not found: ${ id }` );
 	}
 
+	// Release the port held by any active PHP-error recovery before (re)starting the real server,
+	// otherwise the recovery error server still bound to the site's port causes EADDRINUSE.
+	await stopErrorRecovery( id );
+
+	const start = () => startSite( executeCliCommand, site.path );
 	try {
-		await server.start();
+		console.log( `Starting server for '${ site.name }'` );
+		const started = await start();
+		console.log( `Server started for '${ site.name }'` );
+		return started;
 	} catch ( error ) {
-		// Skip WASM memory errors - they're user system issues, not bugs
-		if ( errorMessageContains( error, 'Cannot allocate Wasm memory for new instance' ) ) {
-			throw new Error( 'WASM_ERROR_NOT_ENOUGH_MEMORY' );
+		// Too many running sites, a WordPress update or another operation on the site: expected, not a
+		// bug, and not the user's PHP either — skip Sentry and the error page
+		if ( error instanceof SiteStartRefusedError ) {
+			throw error;
+		}
+
+		const details = await getSite( id ).catch( () => undefined );
+
+		// A fatal error in the user's own PHP (theme/plugin) code stops WordPress from booting.
+		// Rather than failing the start, serve the parsed PHP error on the site's port and watch for
+		// the fix so the site self-recovers. This is user code, not a Studio bug, so skip Sentry.
+		if ( details && isPhpUserError( error ) ) {
+			const processManagerLogs = readProcessManagerLogs( id );
+			const logContent = [
+				...( processManagerLogs.stdout ?? [] ),
+				...( processManagerLogs.stderr ?? [] ),
+			].join( '\n' );
+			const errorMessage = parsePhpError( logContent );
+
+			try {
+				await startErrorRecovery( details, errorMessage, readProcessManagerLogs, start );
+				console.log( `[PHP Recovery - ${ id }] Serving PHP error page on port ${ details.port }` );
+				const url = `http://localhost:${ details.port }`;
+				// Without the site's details, so the renderer refetches the list, where
+				// `getSites` gives the error page's URL.
+				void sendIpcEventToRenderer( 'site-event', {
+					event: SITE_EVENTS.UPDATED,
+					siteId: id,
+					running: true,
+				} );
+				// Refresh the thumbnail so it shows the error page instead of a stale capture.
+				void captureSiteThumbnail( { id, url } );
+				return;
+			} catch ( recoveryError ) {
+				console.error( `[PHP Recovery - ${ id }] Failed to start recovery:`, recoveryError );
+				// Fall through to report the original error.
+			}
 		}
 
 		const contexts: Record< string, Record< string, unknown > > = {
 			server: {
-				running: server.details.running,
-				phpVersion: server.details.phpVersion,
-				port: server.details.port,
-				hasCustomDomain: !! server.details.customDomain,
-				httpsEnabled: !! server.details.enableHttps,
+				running: details?.running,
+				phpVersion: details?.phpVersion,
+				port: details?.port,
+				hasCustomDomain: !! details?.customDomain,
+				httpsEnabled: !! details?.enableHttps,
 			},
 		};
 
-		const cliError = parseCliError( error );
-		if ( cliError?.cliArgs ) {
-			contexts.startup = cliError.cliArgs;
-		}
-
-		const debugLog = readWordPressDebugLog( server.details.path );
+		const debugLog = readWordPressDebugLog( site.path );
 		if ( debugLog && debugLog.length > 0 ) {
 			contexts.debugLog = { entries: debugLog };
 		}
 
-		const pm2Logs = readPm2Logs( id );
-		if ( pm2Logs.stdout && pm2Logs.stdout.length > 0 ) {
-			contexts.playgroundLogs = { entries: pm2Logs.stdout };
+		const processManagerLogs = readProcessManagerLogs( id );
+		if ( processManagerLogs.stdout && processManagerLogs.stdout.length > 0 ) {
+			contexts.processLogs = { entries: processManagerLogs.stdout };
 		}
-		if ( pm2Logs.stderr && pm2Logs.stderr.length > 0 ) {
-			contexts.playgroundErrors = { entries: pm2Logs.stderr };
+		if ( processManagerLogs.stderr && processManagerLogs.stderr.length > 0 ) {
+			contexts.processErrors = { entries: processManagerLogs.stderr };
 		}
 
 		Sentry.captureException( error, {
@@ -622,40 +872,31 @@ export async function startServer( event: IpcMainInvokeEvent, id: string ): Prom
 			contexts,
 		} );
 
-		if ( errorMessageContains( error, '"unreachable" WASM instruction executed' ) ) {
-			throw new Error( 'Please try disabling plugins and themes that might be causing the issue.' );
-		}
 		throw error;
 	}
-
-	if ( server.details.running ) {
-		void loadThemeDetails( event, id );
-	}
-
-	// Keep managed instruction files (STUDIO.md, CLAUDE.md) up-to-date
-	void updateManagedInstructionFiles( server.details.path, getAiInstructionsPath() ).catch(
-		( error ) => {
-			console.error( '[ai-instructions] Failed to update managed instruction files:', error );
-		}
-	);
-
-	console.log( `Server started for '${ server.details.name }'` );
 }
 
-export async function stopServer( event: IpcMainInvokeEvent, id: string ): Promise< void > {
-	const server = SiteServer.get( id );
-	if ( ! server ) {
+export async function stopServer(
+	event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteListItem | undefined > {
+	const sitePath = await readSitePath( id );
+	if ( ! sitePath ) {
 		return;
 	}
 
-	await server.stop();
-}
-
-export async function stopAllServers(): Promise< void > {
-	await triggerStopAllServers( false );
+	await stopErrorRecovery( id );
+	console.log( 'Stopping server with ID', id );
+	try {
+		return await stopSite( executeCliCommand, sitePath );
+	} catch ( error ) {
+		console.error( error );
+	}
 }
 
 export interface FolderDialogResponse {
+	file?: SiteSourceFile;
+	blueprint?: Blueprint;
 	path: string;
 	name: string;
 	isEmpty: boolean;
@@ -669,10 +910,14 @@ export async function showSaveAsDialog( event: IpcMainInvokeEvent, options: Save
 		throw new Error( `No window found for sender of showSaveAsDialog message: ${ event.frameId }` );
 	}
 
-	const defaultPath =
-		options.defaultPath === nodePath.basename( options.defaultPath ?? '' )
-			? nodePath.join( DEFAULT_SITE_PATH, options.defaultPath )
-			: options.defaultPath;
+	let defaultPath = options.defaultPath;
+	if (
+		typeof options.defaultPath === 'string' &&
+		options.defaultPath === nodePath.basename( options.defaultPath )
+	) {
+		const defaultSiteDirectory = await getDefaultSiteDirectory();
+		defaultPath = nodePath.join( defaultSiteDirectory, options.defaultPath );
+	}
 	const { canceled, filePath } = await dialog.showSaveDialog( parentWindow, {
 		defaultPath,
 		...options,
@@ -686,7 +931,8 @@ export async function showSaveAsDialog( event: IpcMainInvokeEvent, options: Save
 export async function showOpenFolderDialog(
 	event: IpcMainInvokeEvent,
 	title: string,
-	defaultDialogPath: string
+	defaultDialogPath: string,
+	options?: { allowBlueprints?: boolean; allowSiteFiles?: boolean; usePath?: boolean }
 ): Promise< FolderDialogResponse | null > {
 	const parentWindow = BrowserWindow.fromWebContents( event.sender );
 	if ( ! parentWindow ) {
@@ -694,50 +940,81 @@ export async function showOpenFolderDialog(
 			`No window found for sender of showOpenFolderDialog message: ${ event.frameId }`
 		);
 	}
-
-	if ( process.env.E2E && process.env.E2E_OPEN_FOLDER_DIALOG ) {
-		// Playwright's filechooser event isn't working in our e2e tests.
-		// Use an environment variable to manually set which folder gets selected.
-		return {
-			path: process.env.E2E_OPEN_FOLDER_DIALOG,
-			name: nodePath.basename( process.env.E2E_OPEN_FOLDER_DIALOG ),
-			isEmpty: await isEmptyDir( process.env.E2E_OPEN_FOLDER_DIALOG ),
-			isWordPress: isWordPressDirectory( process.env.E2E_OPEN_FOLDER_DIALOG ),
-		};
+	if ( options?.usePath && ! nodePath.isAbsolute( defaultDialogPath ) ) {
+		throw new Error( __( 'Enter the folder’s full path.' ) );
 	}
-
-	const { canceled, filePaths } = await dialog.showOpenDialog( parentWindow, {
-		title,
-		defaultPath: defaultDialogPath !== '' ? defaultDialogPath : DEFAULT_SITE_PATH,
-		properties: [
-			'openDirectory',
-			'createDirectory', // allow user to create new directories; macOS only
-		],
-	} );
-	if ( canceled ) {
-		return null;
+	let selectedPath = options?.usePath
+		? defaultDialogPath
+		: process.env.E2E
+		? process.env.E2E_OPEN_FOLDER_DIALOG
+		: undefined;
+	if ( ! selectedPath ) {
+		const defaultPath =
+			defaultDialogPath !== '' ? defaultDialogPath : await getDefaultSiteDirectory();
+		let properties: OpenDialogOptions[ 'properties' ] = [ 'openDirectory', 'createDirectory' ];
+		if ( options?.allowBlueprints || options?.allowSiteFiles ) {
+			if ( process.platform === 'darwin' ) {
+				properties.push( 'openFile' );
+			} else {
+				const { response } = await dialog.showMessageBox( parentWindow, {
+					type: 'question',
+					message: __( 'What would you like to open?' ),
+					buttons: [
+						__( 'Folder…' ),
+						options?.allowSiteFiles ? __( 'File…' ) : __( 'Blueprint file…' ),
+						__( 'Cancel' ),
+					],
+					defaultId: 0,
+					cancelId: 2,
+				} );
+				if ( response === 2 ) return null;
+				properties = response === 1 ? [ 'openFile' ] : [ 'openDirectory' ];
+			}
+		}
+		const { canceled, filePaths } = await dialog.showOpenDialog( parentWindow, {
+			title,
+			defaultPath,
+			properties,
+			filters: options?.allowSiteFiles
+				? [
+						{
+							name: __( 'Site sources' ),
+							extensions: [ 'json', 'zip', 'gz', 'gzip', 'tar', 'tgz', 'wpress', 'xml' ],
+						},
+				  ]
+				: options?.allowBlueprints
+				? [ { name: __( 'Blueprints' ), extensions: [ 'json', 'zip' ] } ]
+				: undefined,
+		} );
+		if ( canceled || ! filePaths[ 0 ] ) return null;
+		selectedPath = filePaths[ 0 ];
 	}
-
+	if ( options?.allowSiteFiles ) return readSiteSource( selectedPath );
+	const blueprint = options?.allowBlueprints ? await readBlueprintSource( selectedPath ) : null;
+	const isEmpty = blueprint
+		? false
+		: await isEmptyDir( selectedPath ).catch( ( error: unknown ) => {
+				if ( options?.usePath && isErrnoException( error ) && error.code === 'ENOENT' ) {
+					return true;
+				}
+				throw error;
+		  } );
 	return {
-		path: filePaths[ 0 ],
-		name: nodePath.basename( filePaths[ 0 ] ),
-		isEmpty: await isEmptyDir( filePaths[ 0 ] ),
-		isWordPress: isWordPressDirectory( filePaths[ 0 ] ),
+		path: selectedPath,
+		name: nodePath.basename( selectedPath ),
+		isEmpty,
+		isWordPress: blueprint ? false : isWordPressDirectory( selectedPath ),
+		...( blueprint ? { blueprint } : {} ),
 	};
 }
 
-export async function getSentryUserId( _event: IpcMainInvokeEvent ) {
-	const userData = await loadUserData();
-	return userData.sentryUserId;
-}
-
 export async function deleteSite( event: IpcMainInvokeEvent, id: string, deleteFiles = false ) {
-	const server = SiteServer.get( id );
+	const sitePath = await readSitePath( id );
 	console.log( 'Deleting site', id );
-	if ( ! server ) {
+	if ( ! sitePath ) {
 		throw new Error( 'Site not found.' );
 	}
-	await server.delete( deleteFiles );
+	return deleteSiteViaCli( executeCliCommand, sitePath, deleteFiles );
 }
 
 export async function copySite(
@@ -746,13 +1023,13 @@ export async function copySite(
 	newSiteId: string,
 	siteName: string
 ): Promise< SiteDetails > {
-	const sourceServer = SiteServer.get( sourceSiteId );
-	if ( ! sourceServer ) {
+	const sourceSite = await getSite( sourceSiteId );
+	if ( ! sourceSite ) {
 		throw new Error( 'Source site not found.' );
 	}
-	const sourceSite = sourceServer.details;
 
-	const finalSitePath = nodePath.join( DEFAULT_SITE_PATH, sanitizeFolderName( siteName ) );
+	const defaultSiteDirectory = await getDefaultSiteDirectory();
+	const finalSitePath = nodePath.join( defaultSiteDirectory, sanitizeFolderName( siteName ) );
 
 	console.log( `Copying site '${ sourceSite.name }' to '${ siteName }'` );
 
@@ -762,109 +1039,63 @@ export async function copySite(
 	const newThumbnailPath = getSiteThumbnailPath( newSiteId );
 	if ( fs.existsSync( sourceThumbnailPath ) ) {
 		await fs.promises.copyFile( sourceThumbnailPath, newThumbnailPath );
-		const thumbnailData = await getImageData( newThumbnailPath );
-		sendIpcEventToRendererWithWindow(
-			BrowserWindow.fromWebContents( event.sender ),
-			'thumbnail-loaded',
-			{ id: newSiteId, imageData: thumbnailData }
-		);
 	}
 
-	const { server, details } = await SiteServer.create( {
+	const site = await createSiteViaCli( {
 		path: finalSitePath,
 		name: siteName,
 		siteId: newSiteId,
 		phpVersion: sourceSite.phpVersion,
+		fileAccess: sourceSite.fileAccess,
 		adminUsername: sourceSite.adminUsername,
 		adminPassword: sourceSite.adminPassword
 			? decodePassword( sourceSite.adminPassword )
 			: undefined,
 		adminEmail: sourceSite.adminEmail,
 		noStart: true,
+		flowType: 'duplicate',
 	} );
 
-	// Persist themeDetails to appdata (Studio-only data)
-	if ( sourceSite.themeDetails ) {
-		server.details.themeDetails = sourceSite.themeDetails;
-		await server.persistThemeDetails();
-	}
+	// The copy keeps the source site's siteurl, so point it at the new port
+	await updateSiteUrl( site, `http://localhost:${ site.port }` );
 
-	return details;
+	return site;
 }
 
-export function logRendererMessage(
+export async function authenticate(
 	event: IpcMainInvokeEvent,
-	level: LogLevel,
-	...args: unknown[]
-): void {
-	// 4 characters long so it aligns with the main process logs
-	const processId = `ren${ event.sender.id }`;
-	writeLogToFile( level, processId, ...args );
-}
-
-export async function authenticate( event: IpcMainInvokeEvent, isSignup = false ) {
-	const locale = await getUserLocaleWithFallback();
-	const authUrl = isSignup ? oauthClient.getSignUpUrl( locale ) : getAuthenticationUrl( locale );
-	void shellOpenExternalWrapper( authUrl );
+	isSignup = false,
+	source: TracksAuthSource = 'unknown',
+	analytics?: AuthAnalytics
+) {
+	const attempt = setPendingAuthContext( source, isSignup ? 'new' : 'existing', analytics );
+	const props = getAuthTracksProps( attempt );
+	void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_STARTED, props ).catch( () => undefined );
+	try {
+		const locale = await getUserLocaleWithFallback();
+		const authUrl = getSignInUrl( {
+			redirectUri: `${ PROTOCOL_PREFIX }://auth`,
+			locale,
+			state: attempt.auth_attempt_id,
+			signup: isSignup,
+		} );
+		await shellOpenExternalWrapper( authUrl, { throwOnError: true } );
+	} catch ( error ) {
+		takePendingAuthContext( attempt.auth_attempt_id );
+		void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_LAUNCH_FAILED, props ).catch(
+			() => undefined
+		);
+		throw error;
+	}
 }
 
 export async function getAuthenticationToken() {
 	return oauthClient.getAuthenticationToken();
 }
 
-export async function isAuthenticated() {
-	return oauthClient.isAuthenticated();
-}
-
 export async function clearAuthenticationToken() {
-	return await updateSharedConfig( { authToken: undefined } );
-}
-
-export async function exportSite(
-	event: IpcMainInvokeEvent,
-	options: ExportOptions
-): Promise< boolean > {
-	try {
-		await keepSqliteIntegrationUpdated( options.site.path );
-
-		const onEvent = ( data: ImportExportEventData ) => {
-			const parentWindow = BrowserWindow.fromWebContents( event.sender );
-			sendIpcEventToRendererWithWindow( parentWindow, 'on-export', data, options.site.id );
-		};
-
-		const result = await exportBackup( options, onEvent );
-
-		if ( result ) {
-			const isDatabaseOnly = options.includes.database && ! options.includes.wpContent;
-			bumpStat(
-				StatsGroup.STUDIO_EXPORT,
-				isDatabaseOnly ? StatsMetric.DATABASE_ONLY : StatsMetric.FULL_SITE
-			);
-		} else {
-			bumpStat( StatsGroup.STUDIO_EXPORT, StatsMetric.FAILURE );
-		}
-
-		return result;
-	} catch ( e ) {
-		bumpStat( StatsGroup.STUDIO_EXPORT, StatsMetric.FAILURE );
-		Sentry.captureException( e );
-		throw e;
-	}
-}
-
-export async function saveLastSeenVersion( event: IpcMainInvokeEvent, version: string ) {
-	await updateAppdata( { lastSeenVersion: version } );
-}
-
-export async function getLastSeenVersion(
-	_event: IpcMainInvokeEvent
-): Promise< string | undefined > {
-	// If we're running in E2E mode, return the app version
-	if ( process.env.E2E ) {
-		return app.getVersion();
-	}
-	const userData = await loadUserData();
-	return userData.lastSeenVersion;
+	await disconnectProvider( getProviderServices( 'wpcom' ) );
+	setSentryWpcomUserIdMain( undefined );
 }
 
 export async function openSiteURL(
@@ -873,8 +1104,8 @@ export async function openSiteURL(
 	relativeURL = '',
 	{ autoLogin = true }: { autoLogin?: boolean } = {}
 ) {
-	const site = SiteServer.get( id );
-	if ( ! site?.server?.url ) {
+	const site = await getSite( id );
+	if ( ! site ) {
 		await showMessageBox( event, {
 			type: 'error',
 			message: __( 'Failed to open link' ),
@@ -883,18 +1114,18 @@ export async function openSiteURL(
 		return;
 	}
 
-	let url = new URL( relativeURL, site.server.url );
-	if ( autoLogin ) {
-		const autoLoginUrl = new URL( '/studio-auto-login', site.server.url );
-		autoLoginUrl.searchParams.append( 'redirect_to', url.toString() );
-		url = autoLoginUrl;
-	}
-
-	void shellOpenExternalWrapper( url.toString() );
+	await openSiteInBrowser(
+		getSiteBrowserUrl( site, relativeURL, autoLogin ),
+		shellOpenExternalWrapper
+	);
 }
 
+// Only web URLs: other schemes would launch whatever app handles them.
 export function openURL( event: IpcMainInvokeEvent, url: string ) {
-	void shellOpenExternalWrapper( url );
+	const webUrl = parseWebUrl( url );
+	if ( webUrl ) {
+		void shellOpenExternalWrapper( webUrl );
+	}
 }
 
 export function copyText( event: IpcMainInvokeEvent, text: string ) {
@@ -906,26 +1137,77 @@ export function getAppGlobals(): AppGlobals {
 		platform: process.platform,
 		appName: app.name,
 		appVersion: app.getVersion(),
-		arm64Translation: app.runningUnderARM64Translation,
 		isWindowsStore: process.windowsStore ?? false,
-		...buildFeatureFlags(),
 	};
 }
 
-export function getWpVersion( _event: IpcMainInvokeEvent, id: string ) {
-	const server = SiteServer.get( id );
-	if ( ! server ) {
-		return '-';
+export async function getWpVersion( _event: IpcMainInvokeEvent, id: string ) {
+	const sitePath = await readSitePath( id );
+	return sitePath ? getWordPressVersion( sitePath ) : '-';
+}
+
+const activeThemeSlug = ( sitePath: string ) => async () =>
+	( await readThemeDetails( executeCliCommand, sitePath ).catch( () => undefined ) )?.slug;
+
+export async function getSiteDesign(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteDesign | null > {
+	const sitePath = await readSitePath( id );
+	return sitePath
+		? readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
+				readGlobalStyles( executeCliCommand, sitePath )
+		  )
+		: null;
+}
+
+export async function fixSiteDesignDrift(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	fixes: unknown
+): Promise< SiteDesign | null > {
+	const sitePath = await readSitePath( id );
+	return sitePath
+		? fixSiteDesign( sitePath, activeThemeSlug( sitePath ), designFixesSchema.parse( fixes ) )
+		: null;
+}
+
+export async function getSiteEmails(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteEmailSummary[] > {
+	return ( await readSite( id ) ) ? listSiteEmails( id ) : [];
+}
+
+export async function getSiteEmail(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	emailId: string
+): Promise< SiteEmail | null > {
+	return ( await readSite( id ) ) ? readSiteEmail( id, emailId ) : null;
+}
+
+export async function openSiteEmailFolder( _event: IpcMainInvokeEvent, id: string ) {
+	if ( ! ( await readSite( id ) ) ) {
+		throw new Error( `Site ${ id } not found` );
 	}
-	const wordPressPath = server.details.path;
-	return getWordPressVersion( wordPressPath );
+	const error = await shell.openPath( await ensureSiteEmailDirectory( id ) );
+	if ( error ) {
+		throw new Error( error );
+	}
+}
+
+export async function getIsMultisite( _event: IpcMainInvokeEvent, id: string ) {
+	const sitePath = await readSitePath( id );
+	return sitePath ? isMultisite( sitePath ) : false;
 }
 
 export async function generateProposedSitePath(
 	_event: IpcMainInvokeEvent,
 	siteName: string
 ): Promise< FolderDialogResponse > {
-	const path = nodePath.join( DEFAULT_SITE_PATH, sanitizeFolderName( siteName ) );
+	const defaultSiteDirectory = await getDefaultSiteDirectory();
+	const path = nodePath.join( defaultSiteDirectory, sanitizeFolderName( siteName ) );
 
 	try {
 		return {
@@ -960,9 +1242,10 @@ export async function generateSiteNameFromList(
 	_event: IpcMainInvokeEvent,
 	usedSites: SiteDetails[]
 ): Promise< string > {
+	const defaultSiteDirectory = await getDefaultSiteDirectory();
 	return generateSiteName(
 		usedSites.map( ( s ) => s.name ),
-		DEFAULT_SITE_PATH
+		defaultSiteDirectory
 	);
 }
 
@@ -971,10 +1254,11 @@ export async function generateNumberedNameFromList(
 	baseName: string,
 	usedSites: SiteDetails[]
 ): Promise< string > {
+	const defaultSiteDirectory = await getDefaultSiteDirectory();
 	return generateNumberedName(
 		baseName,
 		usedSites.map( ( s ) => s.name ),
-		DEFAULT_SITE_PATH
+		defaultSiteDirectory
 	);
 }
 
@@ -982,121 +1266,111 @@ export async function openLocalPath( _event: IpcMainInvokeEvent, path: string ) 
 	await shell.openPath( path );
 }
 
-export function showItemInFolder( _event: IpcMainInvokeEvent, path: string ) {
-	shell.showItemInFolder( path );
+export function prefetchBlueprintPackages( _event: IpcMainInvokeEvent, blueprint: Blueprint ) {
+	prefetchBlueprintPackagesViaCli( executeCliCommand, blueprint );
 }
 
-// Update a site's theme details and thumbnail. Emit the appropriate IPC events to the renderer
-// process.
-export async function loadThemeDetails(
-	event: IpcMainInvokeEvent,
-	id: string,
-	emitThemeDetailsLoadingEvent = true
-): Promise< StartedSiteDetails[ 'themeDetails' ] > {
-	const server = SiteServer.get( id );
-	if ( ! server ) {
-		throw new Error( 'Site not found.' );
+export async function openStudioLogs( _event: IpcMainInvokeEvent ) {
+	await shell.openPath( getLogsFilePath() );
+}
+
+export async function readLocalMediaFile(
+	_event: IpcMainInvokeEvent,
+	path: string
+): Promise< { name: string; mimeType: string; data: ArrayBuffer } > {
+	const media = await resolveLocalMediaFile( path, [
+		getSessionsDirectory(),
+		...( await readSitePaths() ),
+	] );
+	if ( ! media ) {
+		throw new Error( 'Local media file not found.' );
 	}
-
-	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	if ( emitThemeDetailsLoadingEvent ) {
-		sendIpcEventToRendererWithWindow( parentWindow, 'theme-details-loading', { id } );
-	}
-
-	const oldThemePath = server.details.themeDetails?.path;
-	const themeDetails = await server.getThemeDetails();
-	const hasThemeChanged = themeDetails?.path !== oldThemePath;
-
-	sendIpcEventToRendererWithWindow( parentWindow, 'theme-details-loaded', {
-		id,
-		details: themeDetails,
-	} );
-
-	if ( hasThemeChanged ) {
-		await server.persistThemeDetails();
-	}
-
-	void captureSiteThumbnail( id );
-
-	return themeDetails;
+	const buffer = await fsPromises.readFile( media.path );
+	return {
+		name: nodePath.basename( path ),
+		mimeType: media.mimeType,
+		data: buffer.buffer.slice(
+			buffer.byteOffset,
+			buffer.byteOffset + buffer.byteLength
+		) as ArrayBuffer,
+	};
 }
 
 export async function getOnboardingData( _event: IpcMainInvokeEvent ): Promise< boolean > {
-	const userData = await loadUserData();
-	const { onboardingCompleted = false } = userData;
-	return onboardingCompleted;
+	return readOnboardingCompleted();
 }
 
-export async function saveOnboarding( event: IpcMainInvokeEvent, onboardingCompleted: boolean ) {
-	await updateAppdata( { onboardingCompleted } );
-}
-
-export async function getBetaFeatures( _event: IpcMainInvokeEvent ): Promise< BetaFeatures > {
-	return await getBetaFeaturesFromLib();
-}
-
-export async function executeWPCLiInline(
+export async function saveOnboarding(
 	_event: IpcMainInvokeEvent,
-	{
-		siteId,
-		args,
-		skipPluginsAndThemes = false,
-	}: {
-		siteId: string;
-		args: string;
-		skipPluginsAndThemes?: boolean;
+	onboardingCompleted: boolean,
+	analytics?: OnboardingAnalytics
+) {
+	if ( await writeOnboardingCompleted( onboardingCompleted ) ) {
+		await recordTracksEvent( TRACKS_EVENTS.ONBOARDING_COMPLETE, {
+			authenticated: await oauthClient.isAuthenticated(),
+			...onboardingAnalyticsSchema.safeParse( analytics ).data,
+		} );
 	}
-): Promise< WpCliResult > {
-	if ( SiteServer.isDeleted( siteId ) ) {
-		return {
-			stdout: '',
-			stderr: `Cannot execute command on deleted site ${ siteId }`,
-			exitCode: 1,
-		};
-	}
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( 'Site not found.' );
-	}
-	return server.executeWpCliCommand( args, {
-		skipPluginsAndThemes,
-	} );
 }
+
+export { getAppUpdateStatus, checkForAppUpdates, installAppUpdate } from 'src/updates';
 
 export function getThumbnailData( _event: IpcMainInvokeEvent, id: string ) {
-	const path = getSiteThumbnailPath( id );
-	return getImageData( path );
+	return readSitePreview( id, getSiteThumbnailPath( id ) );
+}
+
+export { captureAnnotationRegion } from './lib/capture-annotation-region';
+
+// Refreshes the home-page thumbnail without navigating the preview webview.
+// Only the window hosting the webview may capture it.
+export async function captureSitePreview(
+	event: IpcMainInvokeEvent,
+	siteId: string,
+	guestId: number,
+	pagePath: string
+): Promise< string | null > {
+	const guest = webContents.fromId( guestId );
+	if ( ! guest || guest.hostWebContents !== event.sender || ! isSitePreviewPath( pagePath ) ) {
+		return null;
+	}
+	const site = await getSite( siteId );
+	if ( ! site?.running ) {
+		return null;
+	}
+	await captureSiteThumbnail( { id: siteId, url: site.url } );
+	return readSitePreview( siteId, getSiteThumbnailPath( siteId ) );
 }
 
 function promiseExec( command: string, options: ExecOptions = {} ): Promise< void > {
 	return new Promise( ( resolve, reject ) => {
-		exec( command, options, ( error ) => {
-			if ( error ) {
-				reject( error );
-				return;
-			}
-			resolve();
-		} );
+		exec( command, options, ( error ) => ( error ? reject( error ) : resolve() ) );
+	} );
+}
+
+// Paths travel as arguments rather than through a shell, so a folder name can't run anything.
+function promiseExecFile(
+	file: string,
+	args: string[],
+	options: ExecOptions = {}
+): Promise< void > {
+	return new Promise( ( resolve, reject ) => {
+		execFile( file, args, options, ( error ) => ( error ? reject( error ) : resolve() ) );
 	} );
 }
 
 export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath: string ) {
 	const platform = process.platform;
 
-	const preferredTerminal = await getUserTerminal();
+	const preferredTerminal = await readPreferredTerminal();
+
+	// The single funnel for "open in terminal" across both the apps/studio buttons/context-menu and the
+	// apps/ui ipc connector — emitting here counts every path once. Fire-and-forget; the wrapper gates
+	// opt-out and never throws.
+	void recordTracksEvent( TRACKS_EVENTS.SITE_OPEN_IN_TERMINAL, { terminal: preferredTerminal } );
 
 	if ( platform === 'darwin' ) {
-		const escapedPath = targetPath.replace( /\\/g, '\\\\' ).replace( /"/g, '\\"' );
-		const bundleIds = {
-			warp: 'dev.warp.Warp-Stable',
-			ghostty: 'com.mitchellh.ghostty',
-			iterm: 'com.googlecode.iterm2',
-			terminal: 'com.apple.Terminal',
-		};
-		return promiseExec( `open -b ${ bundleIds[ preferredTerminal ] } "${ escapedPath }"` );
+		return openMacosTerminal( preferredTerminal, targetPath );
 	} else if ( platform === 'win32' ) {
-		const userData = await loadUserData();
-		const preferredTerminal = userData.preferredTerminal;
 		const defaultShell = process.env.ComSpec || 'cmd.exe';
 
 		if ( preferredTerminal === 'warp' ) {
@@ -1125,7 +1399,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 			env,
 		} );
 	} else if ( platform === 'linux' ) {
-		return promiseExec( `gnome-terminal --working-directory=${ targetPath }` );
+		return openLinuxTerminal( preferredTerminal, targetPath );
 	} else {
 		console.error( 'Unsupported platform:', platform );
 		return;
@@ -1141,11 +1415,9 @@ export async function openAppAtPath(
 	const platform = process.platform;
 	const editor = supportedEditorConfig[ editorKey ];
 	const allPaths = [ filePath, ...otherFiles ];
-	const quotedPaths = allPaths.map( ( p ) => `"${ p }"` ).join( ' ' );
 
 	if ( platform === 'darwin' ) {
-		const cmd = `open -b ${ editor.macOSBundleId } ${ quotedPaths }`;
-		return promiseExec( cmd );
+		return promiseExecFile( 'open', [ '-b', editor.macOSBundleId, ...allPaths ] );
 	}
 
 	if ( platform === 'win32' ) {
@@ -1153,12 +1425,25 @@ export async function openAppAtPath(
 		if ( ! editorPath ) {
 			// Fall back to URL scheme for each path
 			for ( const p of allPaths ) {
-				openURL( event, editor.url( p ) );
+				void shellOpenExternalWrapper( editor.url( p ) );
 			}
 			return;
 		}
 
-		return promiseExec( `"${ editorPath }" ${ quotedPaths }` );
+		return promiseExecFile( editorPath, allPaths );
+	}
+
+	if ( platform === 'linux' ) {
+		const editorPath = await linuxFindEditorPath( editorKey );
+		if ( ! editorPath ) {
+			// Fall back to URL scheme for each path
+			for ( const p of allPaths ) {
+				void shellOpenExternalWrapper( editor.url( p ) );
+			}
+			return;
+		}
+
+		return promiseExecFile( editorPath, allPaths );
 	}
 
 	throw new Error( `Platform ${ platform } is not supported` );
@@ -1181,17 +1466,19 @@ export async function showErrorMessageBox(
 		showOpenLogs = false,
 	}: { title: string; message: string; error?: unknown; showOpenLogs?: boolean }
 ) {
-	const simplifiedError = simplifyErrorForDisplay( error );
-	// Remove prepended error message added by IPC handler
-	const filteredError = ( simplifiedError as Error )?.message?.replace(
-		/Error invoking remote method '\w+': Error:/g,
-		''
-	);
+	let detail = message;
+
+	if ( error ) {
+		const simplifiedError = simplifyErrorForDisplay( error );
+		const filteredError = stripIpcErrorPrefix( simplifiedError?.message ?? '' );
+		detail = `${ message }\n\n${ filteredError }`;
+	}
+
 	const response = await showMessageBox( event, {
 		type: 'error',
 		message: title,
-		detail: error ? `${ message }\n\n${ filteredError }` : message,
-		buttons: [ ...( showOpenLogs ? [ __( 'Open Studio Logs' ) ] : [] ), __( 'OK' ) ],
+		detail,
+		buttons: [ ...( showOpenLogs ? [ __( 'Open WordPress Studio Logs' ) ] : [] ), __( 'OK' ) ],
 	} );
 
 	if ( showOpenLogs && response.response === 0 ) {
@@ -1203,18 +1490,12 @@ export async function showErrorMessageBox(
 	}
 }
 
-export function showNotification(
-	_event: IpcMainInvokeEvent,
-	options: Electron.NotificationConstructorOptions
-) {
-	new Notification( options ).show();
+export async function setupAppMenu() {
+	await setupMenu();
 }
 
-export async function setupAppMenu(
-	_event: IpcMainInvokeEvent,
-	config: { needsOnboarding: boolean; isAddSiteVisible?: boolean }
-) {
-	await setupMenu( config );
+export function readyForDeeplinks( event: IpcMainInvokeEvent ) {
+	markDeeplinkListener( event.sender );
 }
 
 export async function popupAppMenu(
@@ -1224,32 +1505,12 @@ export async function popupAppMenu(
 	await popupMenu( position );
 }
 
-export async function promptWindowsSpeedUpSites(
-	_event: IpcMainInvokeEvent,
-	{ skipIfAlreadyPrompted }: { skipIfAlreadyPrompted: boolean }
-) {
-	await windowsHelpers.promptWindowsSpeedUpSites( { skipIfAlreadyPrompted } );
-}
-
-export function setDefaultLocaleData( _event: IpcMainInvokeEvent, locale?: LocaleData ) {
-	defaultI18n.setLocaleData( locale );
-}
-
-export function resetDefaultLocaleData( _event: IpcMainInvokeEvent ) {
-	defaultI18n.resetLocaleData();
-}
-
-export function toggleMinWindowWidth( event: IpcMainInvokeEvent, isSidebarVisible: boolean ) {
-	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	if ( ! parentWindow || parentWindow.isDestroyed() || event.sender.isDestroyed() ) {
-		return;
+async function requireSitePath( siteId: string ): Promise< string > {
+	const sitePath = await readSitePath( siteId );
+	if ( ! sitePath ) {
+		throw new Error( 'Site not found.' );
 	}
-	const [ currentWidth, currentHeight ] = parentWindow.getSize();
-	const newWidth = Math.max(
-		MAIN_MIN_WIDTH,
-		isSidebarVisible ? currentWidth - SIDEBAR_WIDTH : currentWidth + SIDEBAR_WIDTH
-	);
-	parentWindow.setSize( newWidth, currentHeight, true );
+	return sitePath;
 }
 
 /**
@@ -1261,358 +1522,49 @@ export async function getAbsolutePathFromSite(
 	siteId: string,
 	relativePath: string
 ): Promise< string | null > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( 'Site not found.' );
-	}
-
-	const path = nodePath.join( server.details.path, relativePath );
+	const path = nodePath.join( await requireSitePath( siteId ), relativePath );
 	return ( await pathExists( path ) ) ? path : null;
 }
 
-/**
- * Opens a file in the IDE with the site context.
- * Uses the user's preferred editor, falling back to the first installed editor.
- */
-export async function openFileInIDE(
-	event: IpcMainInvokeEvent,
-	relativePath: string,
-	siteId: string
+export async function getDirectorySize(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	subdir: string[]
 ) {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) {
-		throw new Error( 'Site not found.' );
-	}
-
-	const filepath = await getAbsolutePathFromSite( event, siteId, relativePath );
-	if ( ! filepath ) {
-		return;
-	}
-
-	const editorKey = await getUserEditor();
-	if ( ! editorKey ) {
-		return;
-	}
-
-	const openSingleFileExceptions = [ { platform: 'darwin', editorKey: 'phpstorm' } ];
-
-	if (
-		openSingleFileExceptions.some(
-			( f ) => f.platform === process.platform && f.editorKey === editorKey
-		)
-	) {
-		await openAppAtPath( event, editorKey, filepath );
-		return;
-	}
-	// Open site folder and file in a single call
-	await openAppAtPath( event, editorKey, server.details.path, [ filepath ] );
+	return calculateDirectorySizeForArchive(
+		nodePath.join( await requireSitePath( siteId ), ...subdir )
+	);
 }
 
-export async function isImportExportSupported( _event: IpcMainInvokeEvent, siteId: string ) {
-	const site = SiteServer.get( siteId );
-	if ( ! site ) {
-		throw new Error( 'Site not found.' );
-	}
-	return site.hasSQLitePlugin();
-}
-
-export function getDirectorySize( _event: IpcMainInvokeEvent, siteId: string, subdir: string[] ) {
-	const site = SiteServer.get( siteId );
-	if ( ! site ) {
-		throw new Error( 'Site not found.' );
-	}
-	return calculateDirectorySizeForArchive( nodePath.join( site.details.path, ...subdir ) );
-}
-
-export function getFileSize( _event: IpcMainInvokeEvent, siteId: string, filePath: string[] ) {
-	const site = SiteServer.get( siteId );
-	if ( ! site ) {
-		throw new Error( 'Site not found.' );
-	}
-	return fs.statSync( nodePath.join( site.details.path, ...filePath ) ).size;
-}
-
-export function openCertificate( _event: IpcMainInvokeEvent ) {
-	return openCertificateDialog();
+export async function getFileSize(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	filePath: string[]
+) {
+	return getLocalFileSize( nodePath.join( await requireSitePath( siteId ), ...filePath ) );
 }
 
 export async function isCATrusted(): Promise< boolean > {
-	return isRootCATrusted();
+	return ! ( await hasUntrustedRootCA() );
 }
 
 export async function trustCertificate( event: IpcMainInvokeEvent ): Promise< void > {
 	const platform = process.platform;
-	if ( platform === 'win32' ) {
+	if ( platform === 'win32' || platform === 'linux' ) {
 		try {
 			await trustRootCA();
 		} catch ( error ) {
 			await showErrorMessageBox( event, {
 				title: __( 'Certificate Trust Failed' ),
 				message: __(
-					'Studio was unable to trust the certificate automatically. You may need to trust it manually using certificate manager.'
+					'WordPress Studio was unable to trust the certificate automatically. You may need to trust it manually using certificate manager.'
 				),
 				showOpenLogs: true,
 			} );
 		}
 	} else {
-		await openCertificateDialog();
+		shell.showItemInFolder( ROOT_CA_CERT_PATH );
 	}
-}
-
-export function showSiteContextMenu(
-	event: IpcMainInvokeEvent,
-	context: {
-		siteId: string;
-		isRunning: boolean;
-		isLoading: boolean;
-		isAddingSite: boolean;
-		isAnySiteAdding: boolean;
-		isSyncing: boolean;
-		finderLabel: string;
-		editorLabel: string | null;
-		terminalLabel: string;
-	}
-) {
-	const {
-		siteId,
-		isRunning,
-		isLoading,
-		isAddingSite,
-		isAnySiteAdding,
-		isSyncing,
-		finderLabel,
-		editorLabel,
-		terminalLabel,
-	} = context;
-	const menu = new Menu();
-
-	if ( isRunning ) {
-		menu.append(
-			new MenuItem( {
-				label: __( 'Stop' ),
-				enabled: ! isAddingSite,
-				click: () => {
-					sendIpcEventToRendererWithWindow(
-						BrowserWindow.fromWebContents( event.sender ),
-						'site-context-menu-action',
-						{
-							action: 'stop',
-							siteId,
-						}
-					);
-				},
-			} )
-		);
-	} else {
-		menu.append(
-			new MenuItem( {
-				label: __( 'Start' ),
-				enabled: ! isLoading && ! isAddingSite,
-				click: () => {
-					sendIpcEventToRendererWithWindow(
-						BrowserWindow.fromWebContents( event.sender ),
-						'site-context-menu-action',
-						{
-							action: 'start',
-							siteId,
-						}
-					);
-				},
-			} )
-		);
-	}
-
-	menu.append( new MenuItem( { type: 'separator' } ) );
-
-	menu.append(
-		new MenuItem( {
-			label: __( 'Open site' ),
-			enabled: ! isLoading && ! isAddingSite,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'open-site',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	menu.append(
-		new MenuItem( {
-			label: __( 'WP admin' ),
-			enabled: ! isLoading && ! isAddingSite,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'open-admin',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	menu.append( new MenuItem( { type: 'separator' } ) );
-
-	menu.append(
-		new MenuItem( {
-			label: sprintf(
-				/* translators: %s is the name of the file explorer. E.g. "Open in Finder" */
-				__( 'Open in %s' ),
-				finderLabel
-			),
-			enabled: ! isAddingSite,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'open-finder',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	if ( editorLabel ) {
-		menu.append(
-			new MenuItem( {
-				label: sprintf(
-					/* translators: %s is the name of the editor. E.g. "Open in Cursor" */
-					__( 'Open in %s' ),
-					editorLabel
-				),
-				enabled: ! isAddingSite,
-				click: () => {
-					sendIpcEventToRendererWithWindow(
-						BrowserWindow.fromWebContents( event.sender ),
-						'site-context-menu-action',
-						{
-							action: 'open-editor',
-							siteId,
-						}
-					);
-				},
-			} )
-		);
-	}
-
-	menu.append(
-		new MenuItem( {
-			label: sprintf(
-				/* translators: %s is the name of the terminal. E.g. "Open in Terminal" */
-				__( 'Open in %s' ),
-				terminalLabel
-			),
-			enabled: ! isAddingSite,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'open-terminal',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	menu.append( new MenuItem( { type: 'separator' } ) );
-
-	menu.append(
-		new MenuItem( {
-			label: __( 'Edit site…' ),
-			enabled: ! isAddingSite,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'edit-site',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	menu.append(
-		new MenuItem( {
-			label: __( 'Copy site…' ),
-			enabled: ! isLoading && ! isAnySiteAdding,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'copy-site',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	menu.append(
-		new MenuItem( {
-			label: __( 'Delete site…' ),
-			enabled: ! isLoading && ! isAnySiteAdding && ! isSyncing,
-			click: () => {
-				sendIpcEventToRendererWithWindow(
-					BrowserWindow.fromWebContents( event.sender ),
-					'site-context-menu-action',
-					{
-						action: 'delete',
-						siteId,
-					}
-				);
-			},
-		} )
-	);
-
-	const window = BrowserWindow.fromWebContents( event.sender );
-	if ( window ) {
-		menu.popup( { window } );
-	}
-}
-
-/**
- * Checks the size of a sync backup file before downloading.
- * Returns the size in bytes.
- */
-export async function checkSyncBackupSize(
-	event: IpcMainInvokeEvent,
-	downloadUrl: string
-): Promise< number > {
-	return new Promise( ( resolve, reject ) => {
-		https
-			.get( downloadUrl, { method: 'HEAD' }, ( res ) => {
-				if ( res.statusCode !== 200 ) {
-					reject( new Error( `Failed to fetch file size: ${ res.statusMessage }` ) );
-					return;
-				}
-
-				const contentLength = res.headers[ 'content-length' ];
-				if ( ! contentLength ) {
-					reject( new Error( 'Content-Length header not found' ) );
-					return;
-				}
-
-				resolve( parseInt( contentLength, 10 ) );
-			} )
-			.on( 'error', ( error: Error ) => {
-				Sentry.captureException( error );
-				reject( new Error( `Failed to check backup file size: ${ error.message }` ) );
-			} );
-	} );
 }
 
 export async function isFullscreen( _event: IpcMainInvokeEvent ): Promise< boolean > {
@@ -1620,119 +1572,126 @@ export async function isFullscreen( _event: IpcMainInvokeEvent ): Promise< boole
 	return window.isFullScreen();
 }
 
-export async function getAllCustomDomains(): Promise< string[] > {
-	return SiteServer.getAllDetails()
-		.map( ( site ) => site.customDomain )
-		.filter( ( domain ): domain is string => domain !== undefined );
-}
-
 export function comparePaths( event: IpcMainInvokeEvent, path1: string, path2: string ) {
 	return arePathsEqual( path1, path2 );
 }
 
 export async function listLocalFileTree(
-	_event: Electron.IpcMainInvokeEvent,
+	_event: IpcMainInvokeEvent,
 	siteId: string,
 	path: string,
-	maxDepth: number = 3,
-	currentDepth: number = 0
+	maxDepth: number = 3
 ): Promise< RawDirectoryEntry[] > {
-	const server = SiteServer.get( siteId );
-	if ( ! server ) throw new Error( 'Site not found' );
-
-	const fullPath = nodePath.join( server.details.path, path );
-
-	try {
-		const entries = await fs.promises.readdir( fullPath, { withFileTypes: true } );
-		const result = [];
-
-		for ( const entry of entries ) {
-			if ( shouldExcludeFromSync( entry.name ) ) {
-				continue;
-			}
-
-			const isDirectory = entry.isDirectory();
-			const itemPath = nodePath.join( path, entry.name ).replace( /\\/g, '/' );
-
-			const directoryEntry: RawDirectoryEntry = {
-				name: entry.name,
-				isDirectory,
-				path: itemPath,
-			};
-
-			const shouldLimit = shouldLimitDepth( itemPath );
-			if ( isDirectory && currentDepth < maxDepth && ! shouldLimit ) {
-				try {
-					directoryEntry.children = await listLocalFileTree(
-						_event,
-						siteId,
-						itemPath,
-						maxDepth,
-						currentDepth + 1
-					);
-				} catch ( childErr ) {
-					console.warn( `Failed to load children for ${ itemPath }:`, childErr );
-					directoryEntry.children = [];
-				}
-			}
-
-			result.push( directoryEntry );
-		}
-
-		return result;
-	} catch ( err ) {
-		console.error( `Failed to list raw file tree for path ${ path }:`, err );
-		return [];
-	}
+	return listSiteFileTree( await requireSitePath( siteId ), path, maxDepth );
 }
 
-export async function validateBlueprint(
-	_event: IpcMainInvokeEvent,
-	blueprintJson: Blueprint[ 'blueprint' ]
+/** Reads the Blueprint at a path or URL for the add-site preview, without keeping anything. */
+export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
+	await using opened = await openBlueprint( source );
+	return opened.blueprint;
+}
+
+export function setTrafficLightState(
+	event: IpcMainInvokeEvent,
+	visible: boolean,
+	flyoutOrigin?: { x: number; y: number }
 ) {
-	return validateBlueprintData( blueprintJson );
-}
-
-export async function readBlueprintFile(
-	_event: IpcMainInvokeEvent,
-	filePath: string
-): Promise< Blueprint[ 'blueprint' ] > {
-	const allowedDir = nodePath.join( app.getPath( 'temp' ), 'wp-studio-blueprints' );
-	const resolvedPath = nodePath.resolve( filePath );
-
-	const normalizedAllowedDir = nodePath.resolve( allowedDir );
-	if ( ! resolvedPath.startsWith( normalizedAllowedDir + nodePath.sep ) ) {
-		throw new Error( 'Blueprint file path must be within the allowed directory' );
+	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
+	const win = BrowserWindow.fromWebContents( event.sender );
+	if ( ! win ) return;
+	// In fullscreen, macOS shows the buttons in the title bar it reveals at the top of the screen.
+	if ( win.isFullScreen() ) {
+		win.setWindowButtonVisibility( true );
+		return;
+	}
+	if ( ! visible ) {
+		win.setWindowButtonVisibility( false );
+		return;
 	}
 
-	const fileContents = await fsPromises.readFile( resolvedPath, 'utf-8' );
-	return JSON.parse( fileContents );
+	const zoom = event.sender.getZoomFactor();
+	// AppKit keeps the buttons 14 points tall even when the renderer is zoomed.
+	const y = Math.round( ( TITLEBAR_HEIGHT * zoom - 14 ) / 2 );
+	const x =
+		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
+			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
+			: MACOS_TRAFFIC_LIGHT_POSITION.x;
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
+	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
-export async function setWindowControlVisibility( event: IpcMainInvokeEvent, visible: boolean ) {
+// Repaints the window-controls overlay for whichever surface it is sitting on;
+// only the renderer knows when a full-window page is covering the chrome.
+export async function setWindowControlsSurface(
+	event: IpcMainInvokeEvent,
+	surface: WindowControlsSurface
+) {
 	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	if ( parentWindow && process.platform === 'darwin' ) {
-		parentWindow.setWindowButtonVisibility( visible );
-		if ( visible ) {
-			parentWindow.setWindowButtonPosition( MACOS_TRAFFIC_LIGHT_POSITION );
-		}
+	if ( ! parentWindow || ( process.platform !== 'win32' && process.platform !== 'linux' ) ) {
+		return;
 	}
+	setAgenticControlsSurface( surface );
+	parentWindow.setTitleBarOverlay( getTitleBarOverlayOptions() );
 }
 
 export async function updateSitesSortOrder(
 	event: IpcMainInvokeEvent,
 	updates: { siteId: string; sortOrder: number }[]
 ): Promise< void > {
-	try {
-		await lockAppdata();
-		const userData = await loadUserData();
+	await updateSiteMetadata(
+		Object.fromEntries( updates.map( ( { siteId, sortOrder } ) => [ siteId, { sortOrder } ] ) )
+	);
+}
 
-		for ( const { siteId, sortOrder } of updates ) {
-			userData.siteMetadata[ siteId ] = { ...userData.siteMetadata[ siteId ], sortOrder };
-		}
+export async function clearWebviewCache(
+	event: IpcMainInvokeEvent,
+	webContentsId: number
+): Promise< void > {
+	await getOwnedWebviewContents( event, webContentsId ).session.clearCache();
+}
 
-		await saveUserData( userData );
-	} finally {
-		await unlockAppdata();
+export async function getWebviewNavigationHistory(
+	event: IpcMainInvokeEvent,
+	webContentsId: number
+): Promise< {
+	activeIndex: number;
+	entries: { index: number; title: string; url: string }[];
+} > {
+	const history = getOwnedWebviewContents( event, webContentsId ).navigationHistory;
+	return {
+		activeIndex: history.getActiveIndex(),
+		entries: history.getAllEntries().map( ( entry, index ) => ( {
+			index,
+			title: entry.title,
+			url: entry.url,
+		} ) ),
+	};
+}
+
+export async function goToWebviewNavigationHistoryEntry(
+	event: IpcMainInvokeEvent,
+	webContentsId: number,
+	index: number
+): Promise< void > {
+	getOwnedWebviewContents( event, webContentsId ).navigationHistory.goToIndex( index );
+}
+
+export { showTextContextMenu } from 'src/text-context-menu';
+
+export {
+	openWebviewDevTools,
+	setWebviewColorScheme,
+	clearWebviewBrowsingData,
+} from 'src/lib/preview-browser';
+
+export async function sendFeedback( _event: IpcMainInvokeEvent, feedback: StudioFeedback ) {
+	const token = await readAuthToken();
+	if ( ! token?.accessToken ) {
+		throw new Error( 'Log in to WordPress.com to send feedback.' );
 	}
+	return sendStudioFeedback( feedback, {
+		accessToken: token.accessToken,
+		userAgent: getStudioUserAgent( app.getVersion() ),
+	} );
 }

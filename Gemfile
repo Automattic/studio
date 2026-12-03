@@ -2,11 +2,9 @@
 
 source 'https://rubygems.org'
 
-gem 'fastlane', '~> 2.232'
-gem 'fastlane-plugin-wpmreleasetoolkit', '~> 14.2'
+gem 'fastlane', '~> 2.241'
+gem 'fastlane-plugin-wpmreleasetoolkit', '~> 15.1'
 
-gem 'aws-sdk-cloudfront', '~> 1.87'
+gem 'aws-sdk-cloudfront', '~> 1.157'
 
-gem 'rubocop', '~> 1.42', require: false
-
-gem 'openssl'
+gem 'rubocop', '~> 1.92', require: false

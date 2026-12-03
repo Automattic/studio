@@ -1,0 +1,35 @@
+/* The band the other workspace views have, here holding only the sidebar
+   toggle. */
+.header {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	height: var( --band-height );
+	padding-inline: var( --band-inset );
+	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
+	-webkit-app-region: drag;
+}
+
+.headerSidebarCollapsed {
+	padding-inline-start: var( --traffic-light-space );
+}
+
+.workspace {
+	position: relative;
+	isolation: isolate;
+	padding-block-end: calc( var( --band-height ) + var( --space-6 ) );
+}
+
+.title {
+	font-size: var( --text-xl );
+	font-weight: 550;
+	line-height: 1.4;
+	letter-spacing: -0.02em;
+}
+
+.dots {
+	position: absolute;
+	inset: calc( -1 * var( --band-height ) ) 0 0;
+	z-index: -1;
+	pointer-events: none;
+}

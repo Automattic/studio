@@ -1,23 +1,34 @@
 {
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
-		"baseUrl": ".",
+		"module": "es2022",
+		"moduleResolution": "bundler",
 		"outDir": "dist",
 		"paths": {
-			"*": [ "node_modules/*" ],
-			"cli/*": [ "apps/cli/*" ],
-			"src/*": [ "apps/studio/src/*" ],
-			"vendor/*": [ "vendor/*" ],
-			"@studio/common/*": [ "tools/common/*" ]
+			"cli/*": [ "./apps/cli/*" ],
+			"src/*": [ "./apps/studio/src/*" ],
+			"vendor/*": [ "./vendor/*" ],
+			"@studio/common/*": [ "./packages/common/*" ],
+			"@studio/agent/*": [ "./packages/agent/*" ],
+			"@studio/design-md": [ "./packages/design-md/index.ts" ],
+			"@studio/providers": [ "./packages/providers/index.ts" ],
+			"@studio/providers/*": [ "./packages/providers/*" ],
+			"@studio/blueprints": [ "./packages/blueprints/index.ts" ],
+			"@studio/blueprints/node": [ "./packages/blueprints/node.ts" ]
 		}
 	},
 	"include": [
-		"apps/studio/src/**/*",
-		"apps/studio/e2e/**/*",
-		"apps/cli/**/*",
-		"tools/common/**/*",
+		"./apps/studio/src/**/*",
+		"./apps/studio/e2e/**/*",
+		"./apps/cli/**/*",
+		"./packages/common/**/*",
+		"./packages/agent/**/*",
+		"./packages/design-md/**/*",
+		"./packages/providers/**/*",
+		"./packages/blueprints/**/*",
 		"./vitest.global-setup.ts",
-		"scripts/**/*"
+		"./vitest.setup-config-dir.ts",
+		"./scripts/**/*"
 	],
 	"exclude": [ "**/__mocks__/**/*", "**/node_modules/**/*", "**/dist/**/*", "**/out/**/*" ]
 }

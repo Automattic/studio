@@ -1,0 +1,57 @@
+import { updateConfig } from '@studio/common/lib/config/store';
+import {
+	getSiteFileAccess,
+	SITE_FILE_ACCESS_ALL_FILES,
+	type SiteFileAccess,
+} from '@studio/common/lib/site-file-access';
+import { isSameDay } from 'date-fns/isSameDay';
+import { bumpStat } from 'cli/lib/bump-stat';
+import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
+
+// File-access metric for the daily active-sites stat.
+export function getSiteRuntimeStat( site: { fileAccess?: SiteFileAccess } ): StatsMetric {
+	return getSiteFileAccess( site ) === SITE_FILE_ACCESS_ALL_FILES
+		? StatsMetric.RUNTIME_NATIVE_ALL_FILES
+		: StatsMetric.RUNTIME_NATIVE_SITE_DIR;
+}
+
+/**
+ * Counts a site toward the daily active-sites-by-runtime stat, deduped per site
+ * per day so restarts don't inflate the numbers (re-counted when the day rolls
+ * over or the file-access choice changes). Tracked here — the one funnel
+ * every site start passes through — so it covers all actions (start,
+ * edit-restart, create, import, pull).
+ *
+ * Intentionally bumped even when the CLI is spawned by the app (i.e. ignoring
+ * `--avoid-telemetry`): that flag only distinguishes app-backed runs from direct
+ * terminal use, not a user telemetry opt-out. `bumpStat` still no-ops in dev/E2E.
+ */
+export async function recordSiteRuntimeUsage( site: ConfigSite ): Promise< void > {
+	if ( ! __ENABLE_CLI_TELEMETRY__ ) {
+		return;
+	}
+
+	const now = Date.now();
+	const stat = getSiteRuntimeStat( site );
+
+	try {
+		let shouldBump = false;
+		await updateConfig( ( { sites } ) => {
+			const stored = sites.find( ( candidate ) => candidate.id === site.id );
+			const marker = stored?.runtimeStat;
+			const countedTodayForSameRuntime =
+				marker !== undefined && isSameDay( marker.bumpedAt, now ) && marker.stat === stat;
+			if ( stored && ! countedTodayForSameRuntime ) {
+				stored.runtimeStat = { bumpedAt: now, stat };
+				shouldBump = true;
+			}
+		} );
+
+		if ( shouldBump ) {
+			bumpStat( StatsGroup.STUDIO_CLI_RUNTIME_DAILY, stat );
+		}
+	} catch {
+		// Best-effort telemetry — never block or fail a site start.
+	}
+}

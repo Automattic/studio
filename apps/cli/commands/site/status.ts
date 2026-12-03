@@ -1,6 +1,8 @@
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
 import { decodePassword } from '@studio/common/lib/passwords';
+import { getSiteFileAccess, SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
 import { __, _n } from '@wordpress/i18n';
 import CliTable3 from 'cli-table3';
 import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
@@ -8,9 +10,34 @@ import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { getPrettyPath } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
-import { StudioArgv } from 'cli/types';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
+import type { SiteStatus } from '@studio/common/types/site-status';
+import type { builder } from 'cli/commands/site/status.command';
+import type { CommandArgs } from 'cli/types';
 
 const logger = new Logger< LoggerAction >();
+
+// The site's details. Callers connect to the daemon first.
+export async function getSiteStatus( site: ConfigSite ): Promise< SiteStatus > {
+	const running = Boolean( await isServerRunning( site.id ) );
+	const url = new URL( getSiteUrl( site ) ).toString();
+	const autoLoginUrl = new URL( url );
+	autoLoginUrl.pathname = `/studio-auto-login`;
+	autoLoginUrl.searchParams.set( 'redirect_to', `/wp-admin/` );
+	return {
+		url,
+		...( running ? { autoLoginUrl: autoLoginUrl.toString() } : {} ),
+		path: site.path,
+		emailPath: getSiteEmailDirectory( site.id ),
+		running,
+		phpVersion: site.phpVersion,
+		wpVersion: getWordPressVersion( site.path ),
+		fileAccess: getSiteFileAccess( site ),
+		xdebug: Boolean( site.enableXdebug ),
+		adminUsername: site.adminUsername ?? 'admin',
+		adminEmail: site.adminEmail,
+	};
+}
 
 export async function runCommand( siteFolder: string, format: 'table' | 'json' ): Promise< void > {
 	try {
@@ -22,54 +49,64 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 		const site = await getSiteByFolder( siteFolder );
 		logger.reportSuccess( __( 'Site loaded' ) );
 
-		const isOnline = Boolean( await isServerRunning( site.id ) );
+		const siteStatus = await getSiteStatus( site );
+		const isOnline = siteStatus.running;
 		const status = isOnline ? `🟢 ${ __( 'Online' ) }` : `🔴 ${ __( 'Offline' ) }`;
-		const siteUrl = getSiteUrl( site );
-		const sitePath = getPrettyPath( site.path );
-		const wpVersion = getWordPressVersion( site.path );
-		const autoLoginUrl = new URL( siteUrl );
-		autoLoginUrl.pathname = `/studio-auto-login`;
-		autoLoginUrl.searchParams.set( 'redirect_to', `/wp-admin/` );
+		const sitePath = getPrettyPath( siteStatus.path );
+		const wpVersion = siteStatus.wpVersion;
 
-		const xdebugStatus = site.enableXdebug ? __( 'Enabled' ) : __( 'Disabled' );
+		/* translators: status value for the Xdebug setting in the site status output */
+		const xdebugStatus = siteStatus.xdebug ? __( 'Enabled' ) : __( 'Disabled' );
+
+		const fileAccessLabel =
+			/* translators: value for the File access setting in the site status output */
+			siteStatus.fileAccess === SITE_FILE_ACCESS_ALL_FILES
+				? __( 'All files' )
+				: __( 'Site directory' );
 
 		const siteData: {
 			key: string;
 			jsonKey: string;
 			value: string | undefined;
 			type?: string;
-			hidden?: boolean;
+			secret?: boolean;
 		}[] = [
 			{
 				key: __( 'Site URL' ),
 				jsonKey: 'siteUrl',
-				value: new URL( siteUrl ).toString(),
+				value: siteStatus.url,
 				type: 'url',
 			},
 			{
 				key: __( 'Auto-login URL' ),
 				jsonKey: 'autoLoginUrl',
-				value: autoLoginUrl.toString(),
+				value: siteStatus.autoLoginUrl,
 				type: 'url',
-				hidden: ! isOnline,
 			},
 			{ key: __( 'Site Path' ), jsonKey: 'sitePath', value: sitePath },
+			{
+				key: __( 'Email' ),
+				jsonKey: 'emailPath',
+				value: getPrettyPath( siteStatus.emailPath ),
+			},
 			{ key: __( 'Status' ), jsonKey: 'status', value: status },
-			{ key: __( 'PHP version' ), jsonKey: 'phpVersion', value: site.phpVersion },
+			{ key: __( 'PHP version' ), jsonKey: 'phpVersion', value: siteStatus.phpVersion },
+			{ key: __( 'File access' ), jsonKey: 'fileAccess', value: fileAccessLabel },
 			{ key: __( 'WP version' ), jsonKey: 'wpVersion', value: wpVersion },
 			{ key: __( 'Xdebug' ), jsonKey: 'xdebug', value: xdebugStatus },
 			{
 				key: __( 'Admin username' ),
 				jsonKey: 'adminUsername',
-				value: site.adminUsername ?? 'admin',
+				value: siteStatus.adminUsername,
 			},
 			{
 				key: __( 'Admin password' ),
 				jsonKey: 'adminPassword',
 				value: site.adminPassword ? decodePassword( site.adminPassword ) : undefined,
+				secret: true,
 			},
-			{ key: __( 'Admin email' ), jsonKey: 'adminEmail', value: site.adminEmail },
-		].filter( ( { value, hidden } ) => value && ! hidden );
+			{ key: __( 'Admin email' ), jsonKey: 'adminEmail', value: siteStatus.adminEmail },
+		].filter( ( { value } ) => value );
 
 		if ( format === 'table' ) {
 			const table = new CliTable3( {
@@ -88,7 +125,16 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 			console.table( table.toString() );
 		} else {
 			const logData = Object.fromEntries(
-				siteData.map( ( { jsonKey, value } ) => [ jsonKey, value ] )
+				siteData
+					.filter( ( { secret } ) => ! secret )
+					.flatMap( ( { jsonKey, value } ) =>
+						jsonKey === 'status'
+							? [
+									[ jsonKey, value ],
+									[ 'isOnline', isOnline ],
+							  ]
+							: [ [ jsonKey, value ] ]
+					)
 			);
 
 			console.log( JSON.stringify( logData, null, 2 ) );
@@ -97,30 +143,15 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 		await disconnectFromDaemon();
 	}
 }
-
-export const registerCommand = ( yargs: StudioArgv ) => {
-	return yargs.command( {
-		command: 'status',
-		describe: __( 'Get status of site' ),
-		builder: ( yargs ) => {
-			return yargs.option( 'format', {
-				type: 'string',
-				choices: [ 'table', 'json' ] as const,
-				default: 'table' as const,
-				description: __( 'Output format' ),
-			} );
-		},
-		handler: async ( argv ) => {
-			try {
-				await runCommand( argv.path, argv.format );
-			} catch ( error ) {
-				if ( error instanceof LoggerError ) {
-					logger.reportError( error );
-				} else {
-					const loggerError = new LoggerError( __( 'Failed to load site status' ), error );
-					logger.reportError( loggerError );
-				}
-			}
-		},
-	} );
-};
+export async function commandHandler( argv: CommandArgs< typeof builder > ) {
+	try {
+		await runCommand( argv.path, argv.format );
+	} catch ( error ) {
+		if ( error instanceof LoggerError ) {
+			logger.reportError( error );
+		} else {
+			const loggerError = new LoggerError( __( 'Failed to load site status' ), error );
+			logger.reportError( loggerError );
+		}
+	}
+}

@@ -1,0 +1,41 @@
+.trigger {
+	min-width: 0;
+	max-width: var( --site-menu-max-width, 100% );
+	flex-shrink: 1;
+	color: var( --foreground );
+	-webkit-app-region: no-drag;
+}
+
+.siteName {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.items {
+	min-width: 180px;
+}
+
+.externalIndicator {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+}
+
+.stopLabel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	inset-inline-end: var( --control-size );
+}
+
+.databaseReason {
+	max-width: 260px;
+	margin: var( --space-2 ) var( --space-3 );
+	color: var( --foreground );
+	font-size: var( --text-xs );
+}
+
+@container site-header ( max-width: 240px ) {
+	.siteName {
+		display: none;
+	}
+}

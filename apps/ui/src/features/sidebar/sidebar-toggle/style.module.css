@@ -1,0 +1,18 @@
+.root {
+	position: relative;
+	display: inline-flex;
+	flex-shrink: 0;
+	-webkit-app-region: no-drag;
+}
+
+/* The drawer icon depicts the sidebar edge; mirror it when the sidebar sits
+   on the right. */
+.root:dir( rtl ) svg {
+	transform: scaleX( -1 );
+}
+
+.headerSlot {
+	display: inline-flex;
+	flex-shrink: 0;
+	gap: var( --band-gap );
+}

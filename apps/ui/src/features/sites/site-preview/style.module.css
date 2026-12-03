@@ -1,0 +1,159 @@
+/* Fills the preview slot of the session frame's split layout, which owns the
+   panel's width and draws the separator beside it. */
+.root {
+	display: flex;
+	flex-direction: column;
+	position: relative;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	background-color: var( --chat );
+	overflow: hidden;
+}
+
+.root {
+	padding-block-start: var( --workspace-header-height, 0px );
+}
+.root:not( [data-browser-bar] ) {
+	--empty-header-inset: calc( var( --workspace-header-height, 0px ) / 2 );
+	padding-block-start: var( --empty-header-inset );
+}
+
+.chrome {
+	flex: 0 0 auto;
+}
+
+@media ( forced-colors: none ) {
+	.chrome[data-preview-theme] :where( [data-preview-browser-controls] ) {
+		--surface: var( --preview-theme-background );
+		--interaction-chroma: var( --preview-theme-interaction-chroma );
+		--preview-theme-toggle: var( --hover );
+		--preview-theme-toggle-hover: var( --selected );
+
+		background: var( --preview-theme-background );
+		color: var( --foreground );
+		border-top: 0;
+	}
+
+	.chrome[data-preview-theme]
+		:where( [data-preview-browser-controls], [data-preview-browser-controls] * ) {
+		--foreground: var( --preview-theme-foreground );
+		--muted-foreground: var( --preview-theme-controls-foreground );
+		--ring: var( --preview-theme-foreground );
+		--accent-subtle: var( --preview-theme-toggle );
+		--accent-subtle-hover: var( --preview-theme-toggle-hover );
+		--accent-subtle-foreground: var( --preview-theme-foreground );
+		--accent-subtle-hover-foreground: var( --preview-theme-foreground );
+	}
+
+	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] ) {
+		--surface: var( --preview-theme-popup );
+		--preview-theme-toggle: var( --hover );
+		/* Reverse at the contrast boundary so hover stays visible and legible. */
+		--preview-theme-toggle-hover: light-dark(
+			oklch(
+				from var( --preview-theme-toggle ) calc( l + 0.04 * ( 2 * max( 0, sign( 0.64 - l ) ) - 1 ) )
+					c h
+			),
+			oklch(
+				from var( --preview-theme-toggle ) calc( l + 0.04 * ( 2 * max( 0, sign( 0.5 - l ) ) - 1 ) )
+					c h
+			)
+		);
+	}
+
+	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] [aria-pressed='false'] ) {
+		--surface: var( --preview-theme-background );
+	}
+
+	.chrome[data-preview-theme]
+		:where( [data-disabled-appearance='icon']:is( :disabled, [data-disabled] ) )
+		svg {
+		opacity: 0.5;
+	}
+
+	.chrome[data-preview-theme] :where( [data-preview-browser-controls] input )::selection {
+		background: var( --selected );
+		color: var( --preview-theme-foreground );
+	}
+
+	.root[data-browser-bar]
+		.chrome[data-preview-theme]:not( :has( [data-preview-device-controls] ) )
+		+ .body {
+		border-block-start-color: var( --preview-theme-divider );
+	}
+
+	.chrome[data-preview-theme] [data-recent-open] {
+		--popover: var( --preview-theme-popup );
+	}
+}
+
+.body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	position: relative;
+	background-color: var( --chat );
+	overflow: hidden;
+}
+
+.root[data-browser-bar] .body {
+	border-block-start: 1px solid var( --border );
+}
+
+.previewViewport {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 120px;
+	overflow: hidden;
+}
+
+.empty {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var( --space-5 );
+	padding-block-start: calc( var( --space-5 ) + var( --empty-header-inset, 0px ) );
+	background-color: var( --chat );
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	text-align: center;
+	overflow: hidden;
+}
+
+.emptyContent {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-3 );
+	align-items: center;
+	width: min( 100%, 420px );
+}
+
+.tabWorkspace {
+	position: relative;
+	flex: 1;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+}
+.tabPane {
+	position: absolute;
+	inset: 0;
+}
+.tabPane:not( [data-active-tab] ) {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.tabPane:not( [data-active-tab] )[data-capturing-thumbnail] {
+	visibility: visible;
+	opacity: 0;
+}

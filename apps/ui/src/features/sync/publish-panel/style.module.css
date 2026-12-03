@@ -1,0 +1,56 @@
+.text {
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --leading-relaxed );
+}
+
+.error {
+	color: var( --destructive );
+	font-size: var( --text-sm );
+	line-height: var( --leading-relaxed );
+}
+
+.stack,
+.fileNode,
+.fileChildren {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-2 );
+}
+
+.fileChildren {
+	padding-inline-start: var( --space-6 );
+}
+
+.selectionRow {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.disclosure {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var( --control-size-compact );
+	height: var( --control-size-compact );
+}
+
+.selectionLabel {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.selectionCheckbox[data-checked],
+.selectionCheckbox[data-indeterminate] {
+	border-color: var( --accent );
+	background-color: var( --accent );
+	color: var( --accent-foreground );
+}
+
+.symlink {
+	display: inline-flex;
+	flex: none;
+	color: var( --muted-foreground );
+}

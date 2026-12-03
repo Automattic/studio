@@ -1,14 +1,15 @@
-import { ChildProcess, spawn } from 'child_process';
+import { ChildProcess, spawn, spawnSync } from 'child_process';
 import fs, { createWriteStream, WriteStream } from 'fs';
 import net from 'net';
 import path from 'path';
 import readline from 'readline';
-import semver from 'semver';
+import { withoutOversizedEnvValues } from 'cli/lib/child-env';
 import {
 	PROCESS_MANAGER_LOGS_DIR,
 	PROCESS_MANAGER_CONTROL_SOCKET_PATH,
 	PROCESS_MANAGER_EVENTS_SOCKET_PATH,
 } from 'cli/lib/paths';
+import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { SocketServer } from 'cli/lib/socket';
 import {
 	ProcessDescription,
@@ -17,24 +18,34 @@ import {
 	daemonEventSchema,
 	DaemonRequest,
 	daemonRequestSchema,
+	SITE_PROCESS_PREFIX,
 } from 'cli/lib/types/process-manager-ipc';
 import { ManagerMessage } from 'cli/lib/types/wordpress-server-ipc';
 
 const SOCKET_TIMEOUT_MS = 2_500;
-const STOP_TIMEOUT_MS = 5_000;
+const STOP_TIMEOUT_MS = 2_500;
+
+// In-memory tail of stderr kept per child so we can include the current invocation's error
+// output in the `exit` event. Bounded to avoid unbounded memory growth on chatty processes.
+const STDERR_BUFFER_MAX_LINES = 100;
+const STDERR_BUFFER_MAX_BYTES = 16 * 1024;
 
 type ManagedProcessBase = {
 	pmId: number;
 	name: string;
 	scriptPath: string;
 	args: string[];
-	env: Record< string, string >;
+	env: NodeJS.ProcessEnv;
 	child: ChildProcess;
 	stdoutLogPath: string;
 	stderrLogPath: string;
 	stdoutStream: WriteStream;
 	stderrStream: WriteStream;
+	stderrBuffer: string[];
+	stderrBufferBytes: number;
 	settled: boolean;
+	// Track child pids of the child process so that they aren't orphaned when the parent exits.
+	grandchildrenPids?: number[];
 };
 type ManagedProcessRunning = ManagedProcessBase & {
 	pid: number;
@@ -45,10 +56,18 @@ type ManagedProcessStopped = ManagedProcessBase & {
 };
 type ManagedProcess = ManagedProcessRunning | ManagedProcessStopped;
 
-function getProcessLogPaths( processName: string ) {
+function formatLogDateTag( date: Date ): string {
+	const year = date.getFullYear();
+	const month = String( date.getMonth() + 1 ).padStart( 2, '0' );
+	const day = String( date.getDate() ).padStart( 2, '0' );
+	return `${ year }${ month }${ day }`;
+}
+
+function getProcessLogPaths( processName: string, date: Date = new Date() ) {
+	const dateTag = formatLogDateTag( date );
 	return {
-		stdoutLogPath: path.join( PROCESS_MANAGER_LOGS_DIR, `${ processName }-out.log` ),
-		stderrLogPath: path.join( PROCESS_MANAGER_LOGS_DIR, `${ processName }-error.log` ),
+		stdoutLogPath: path.join( PROCESS_MANAGER_LOGS_DIR, `${ processName }-out-${ dateTag }.log` ),
+		stderrLogPath: path.join( PROCESS_MANAGER_LOGS_DIR, `${ processName }-error-${ dateTag }.log` ),
 	};
 }
 
@@ -57,6 +76,11 @@ function timestampLogLine( line: string ): string {
 }
 
 function writeTimestampedLines( target: WriteStream, content: string ) {
+	// Child output can still arrive after the stream is ended, and a write between end() and
+	// finish emits an unhandled 'error' that kills the daemon.
+	if ( target.writableEnded ) {
+		return;
+	}
 	const normalizedContent = content.split( '\r\n' ).join( '\n' );
 	const lines = normalizedContent.trimEnd().split( '\n' );
 
@@ -76,7 +100,7 @@ export class ProcessManagerDaemon {
 	);
 	private readonly managedProcesses = new Map< number, ManagedProcess >();
 	private nextPmId = 1;
-	private shuttingDown = false;
+	private shutdownPromise: Promise< void > | null = null;
 
 	async start(): Promise< void > {
 		fs.mkdirSync( PROCESS_MANAGER_LOGS_DIR, { recursive: true } );
@@ -89,7 +113,7 @@ export class ProcessManagerDaemon {
 		process.on( 'SIGINT', () => void this.shutdown( 'signal' ) );
 		process.on( 'SIGTERM', () => void this.shutdown( 'signal' ) );
 		process.on( 'exit', () => {
-			this.forceCleanupChildren();
+			void this.forceCleanupChildren();
 		} );
 	}
 
@@ -111,7 +135,7 @@ export class ProcessManagerDaemon {
 
 			if ( request.type === 'kill-daemon' ) {
 				setImmediate( () => {
-					void this.shutdown( 'kill-daemon' );
+					void this.finalizeShutdownByClosingSocketServersAndExiting();
 				} );
 			}
 		} catch ( error ) {
@@ -128,7 +152,7 @@ export class ProcessManagerDaemon {
 			case 'ping':
 				return {
 					type: 'result',
-					payload: {},
+					payload: { version: __STUDIO_CLI_VERSION__ },
 				};
 			case 'start-process': {
 				const processDesc = await this.startProcess(
@@ -160,6 +184,7 @@ export class ProcessManagerDaemon {
 					payload: {},
 				};
 			case 'kill-daemon':
+				await this.beginShutdownByKillingChildren( 'kill-daemon' );
 				return {
 					type: 'result',
 					payload: {},
@@ -183,7 +208,7 @@ export class ProcessManagerDaemon {
 	private async startProcess(
 		processName: string,
 		scriptPath: string,
-		env: Record< string, string >,
+		env: NodeJS.ProcessEnv,
 		args: string[]
 	): Promise< ProcessDescription > {
 		const existing = this.getManagedProcessByName( processName );
@@ -191,17 +216,21 @@ export class ProcessManagerDaemon {
 			return this.toProcessDescription( existing );
 		}
 
+		if ( processName.startsWith( SITE_PROCESS_PREFIX ) ) {
+			assertSiteCapacity( this.managedProcesses.values() );
+		}
+
 		const pmId = this.nextPmId++;
 		const { stdoutLogPath, stderrLogPath } = getProcessLogPaths( processName );
 		const stdoutStream = createWriteStream( stdoutLogPath, { flags: 'a' } );
 		const stderrStream = createWriteStream( stderrLogPath, { flags: 'a' } );
-		// Node.js >=24 supports the JSPI (JavaScript Promises Integration) API
-		const doesCurrentNodeSupportJspi = semver.gte( process.version, '24.0.0' );
-		const execArgv = doesCurrentNodeSupportJspi ? [ '--experimental-wasm-jspi' ] : [];
-		const child = spawn( process.execPath, [ ...execArgv, scriptPath, ...args ], {
-			env: { ...process.env, ...env },
+		const child = spawn( process.execPath, [ scriptPath, ...args ], {
+			// Trimmed at the spawn rather than in the client, so every request is covered whichever
+			// process sent it.
+			env: withoutOversizedEnvValues( env ),
 			stdio: [ 'ignore', 'pipe', 'pipe', 'ipc' ],
 			windowsHide: true,
+			detached: process.platform !== 'win32',
 		} );
 
 		const managedProcess: ManagedProcessRunning = {
@@ -219,13 +248,19 @@ export class ProcessManagerDaemon {
 			stderrLogPath,
 			stdoutStream,
 			stderrStream,
+			stderrBuffer: [],
+			stderrBufferBytes: 0,
 			settled: false,
 		};
 
 		this.managedProcesses.set( pmId, managedProcess );
 
+		// Tells restarts of the same site apart in its shared log files.
+		writeTimestampedLines( stdoutStream, `[Process manager] Started (pid: ${ child.pid })` );
 		this.pipeOutputWithTimestamp( child.stdout, stdoutStream );
-		this.pipeOutputWithTimestamp( child.stderr, stderrStream );
+		this.pipeOutputWithTimestamp( child.stderr, stderrStream, ( line ) => {
+			this.recordStderrLine( managedProcess, line );
+		} );
 
 		child.on( 'message', ( raw ) => {
 			const event = daemonEventSchema.safeParse( {
@@ -236,18 +271,36 @@ export class ProcessManagerDaemon {
 				},
 			} );
 
+			if (
+				event.success &&
+				event.data.type === 'process-message' &&
+				event.data.payload.raw.topic === 'server-process-started'
+			) {
+				managedProcess.grandchildrenPids ??= [];
+				managedProcess.grandchildrenPids.push( event.data.payload.raw.data.pid );
+			}
+
 			if ( event.success ) {
 				void this.broadcastEvent( event.data );
 			}
 		} );
 
 		child.on( 'error', ( error ) => {
-			writeTimestampedLines( stderrStream, error.stack ?? error.message );
+			const errorText = error.stack ?? error.message;
+			writeTimestampedLines( stderrStream, errorText );
+			for ( const line of errorText.split( '\n' ) ) {
+				this.recordStderrLine( managedProcess, line );
+			}
 			void this.handleProcessExit( managedProcess );
 		} );
 
-		child.on( 'exit', () => {
-			void this.handleProcessExit( managedProcess );
+		child.on( 'exit', ( code, signal ) => {
+			// A process killed from outside or crashed natively writes nothing itself; its exit
+			// code (e.g. 3221225477 for an access violation on Windows) is the only trace.
+			void this.handleProcessExit(
+				managedProcess,
+				`[Process manager] Exited (pid: ${ child.pid }, code: ${ code }, signal: ${ signal })`
+			);
 		} );
 
 		await this.broadcastEvent( {
@@ -270,7 +323,7 @@ export class ProcessManagerDaemon {
 
 		await new Promise< void >( ( resolve ) => {
 			const timeoutId = setTimeout( () => {
-				managedProcess.child.kill( 'SIGKILL' );
+				void this.signalProcessGroup( managedProcess, 'SIGKILL' );
 			}, STOP_TIMEOUT_MS );
 
 			managedProcess.child.once( 'exit', () => {
@@ -285,11 +338,11 @@ export class ProcessManagerDaemon {
 				resolve();
 			} );
 
-			managedProcess.child.kill( 'SIGTERM' );
+			void this.signalProcessGroup( managedProcess, 'SIGTERM' );
 		} );
 	}
 
-	private async handleProcessExit( managedProcess: ManagedProcess ) {
+	private async handleProcessExit( managedProcess: ManagedProcess, exitStatus?: string ) {
 		if ( managedProcess.settled ) {
 			return;
 		}
@@ -297,14 +350,21 @@ export class ProcessManagerDaemon {
 		managedProcess.settled = true;
 		managedProcess.status = 'stopped';
 		this.managedProcesses.delete( managedProcess.pmId );
+		if ( exitStatus ) {
+			writeTimestampedLines( managedProcess.stderrStream, exitStatus );
+			this.recordStderrLine( managedProcess, exitStatus );
+		}
 		managedProcess.stdoutStream.end();
 		managedProcess.stderrStream.end();
+
+		const stderrTail = managedProcess.stderrBuffer.join( '\n' );
 
 		await this.broadcastEvent( {
 			type: 'process-event',
 			payload: {
 				process: { name: managedProcess.name, pm_id: managedProcess.pmId },
 				event: 'exit',
+				...( stderrTail ? { stderrTail } : {} ),
 			},
 		} );
 	}
@@ -336,7 +396,8 @@ export class ProcessManagerDaemon {
 
 	private pipeOutputWithTimestamp(
 		input: NodeJS.ReadableStream | null,
-		target: WriteStream
+		target: WriteStream,
+		onLine?: ( line: string ) => void
 	): void {
 		if ( ! input ) {
 			return;
@@ -348,8 +409,27 @@ export class ProcessManagerDaemon {
 		} );
 
 		lineReader.on( 'line', ( line ) => {
-			void target.write( timestampLogLine( line ) );
+			if ( ! target.writableEnded ) {
+				target.write( timestampLogLine( line ) );
+			}
+			onLine?.( line );
 		} );
+	}
+
+	private recordStderrLine( managedProcess: ManagedProcess, line: string ): void {
+		managedProcess.stderrBuffer.push( line );
+		managedProcess.stderrBufferBytes += Buffer.byteLength( line, 'utf8' ) + 1; // +1 for the joining newline
+
+		while (
+			managedProcess.stderrBuffer.length > STDERR_BUFFER_MAX_LINES ||
+			managedProcess.stderrBufferBytes > STDERR_BUFFER_MAX_BYTES
+		) {
+			const dropped = managedProcess.stderrBuffer.shift();
+			if ( dropped === undefined ) {
+				break;
+			}
+			managedProcess.stderrBufferBytes -= Buffer.byteLength( dropped, 'utf8' ) + 1;
+		}
 	}
 
 	private toProcessDescription( managedProcess: ManagedProcess ): ProcessDescription {
@@ -369,40 +449,127 @@ export class ProcessManagerDaemon {
 		};
 	}
 
-	private forceCleanupChildren() {
+	private async forceCleanupChildren() {
 		for ( const managedProcess of this.managedProcesses.values() ) {
 			if ( managedProcess.settled ) {
 				continue;
 			}
+			await this.signalProcessGroup( managedProcess, 'SIGKILL' );
+		}
+	}
+
+	private async signalProcessGroup(
+		managedProcess: ManagedProcess,
+		signal: NodeJS.Signals
+	): Promise< void > {
+		const pid = managedProcess.child.pid;
+		if ( ! pid ) {
+			return;
+		}
+
+		if ( process.platform === 'win32' ) {
+			if ( signal === 'SIGKILL' ) {
+				// Windows has no process group Node can reach; taskkill it instead.
+				this.taskkillTree( pid, true );
+			} else if ( managedProcess.child.connected ) {
+				// Console apps have no SIGTERM equivalent, so close the IPC channel: the wrapper's
+				// 'disconnect' handler kills the PHP child and exits cleanly.
+				try {
+					managedProcess.child.disconnect();
+					// Give the disconnect handler a moment to run in the child.
+					await new Promise( ( resolve ) => setTimeout( resolve, 10 ) );
+				} catch {
+					// Do nothing
+				}
+			} else {
+				try {
+					managedProcess.child.kill( signal );
+				} catch {
+					// Do nothing
+				}
+			}
+
+			// A reported grandchild (native PHP's server) is orphaned once the wrapper exits during
+			// the SIGTERM/disconnect path, leaving it outside the main child's /T tree, so taskkill
+			// it directly. The SIGTERM → SIGKILL escalation in stopProcess gives it a graceful
+			// attempt before forcing termination.
+			if ( managedProcess.grandchildrenPids ) {
+				for ( const grandchildPid of managedProcess.grandchildrenPids ) {
+					this.taskkillTree( grandchildPid, signal === 'SIGKILL' );
+				}
+			}
+		} else {
+			// Non-Windows children are spawned `detached`, so each leads its own process group; native
+			// PHP's server may lead another. Signal both groups when the wrapper reports the pid.
 			try {
-				managedProcess.child.kill( 'SIGKILL' );
+				process.kill( -pid, signal );
 			} catch {
-				// Do nothing
+				// Group send can fail if the leader has already exited but children remain.
+				try {
+					managedProcess.child.kill( signal );
+				} catch {
+					// Do nothing
+				}
+			}
+
+			if ( managedProcess.grandchildrenPids ) {
+				for ( const pid of managedProcess.grandchildrenPids ) {
+					try {
+						process.kill( -pid, signal );
+					} catch {
+						// Do nothing
+					}
+				}
 			}
 		}
 	}
 
-	async shutdown( reason?: string ): Promise< void > {
-		if ( this.shuttingDown ) {
-			return;
+	// Terminates a Windows process tree via taskkill: /T walks descendants by parent-PID; /F
+	// forces termination, otherwise taskkill requests a graceful close console apps may ignore.
+	private taskkillTree( pid: number, force: boolean ): void {
+		const args = [ '/T', '/PID', String( pid ) ];
+		if ( force ) {
+			args.unshift( '/F' );
 		}
-
-		this.shuttingDown = true;
-		await this.broadcastEvent( {
-			type: 'daemon-kill',
-			payload: { reason },
+		spawnSync( 'taskkill', args, {
+			windowsHide: true,
+			stdio: 'ignore',
 		} );
+	}
 
-		await Promise.allSettled(
-			Array.from( this.managedProcesses.values() ).map( ( managedProcess ) =>
-				this.stopProcess( managedProcess.name )
-			)
-		);
+	private async shutdown( reason?: string ): Promise< void > {
+		await this.beginShutdownByKillingChildren( reason );
+		await this.finalizeShutdownByClosingSocketServersAndExiting();
+	}
 
-		await new Promise< void >( ( resolve ) => {
-			void this.controlServer.close().then( () => resolve() );
-		} );
+	private beginShutdownByKillingChildren( reason?: string ): Promise< void > {
+		const stopAllChildren = async (): Promise< void > => {
+			await Promise.allSettled(
+				Array.from( this.managedProcesses.values() ).map( ( managedProcess ) =>
+					this.stopProcess( managedProcess.name )
+				)
+			);
+
+			await this.broadcastEvent( {
+				type: 'daemon-kill',
+				payload: { reason },
+			} );
+		};
+
+		// Track in-flight shutdown so concurrent callers (e.g. kill-daemon + a SIGTERM)
+		// share the same work and all wait for it to finish.
+		if ( ! this.shutdownPromise ) {
+			this.shutdownPromise = stopAllChildren().finally( () => {
+				this.shutdownPromise = null;
+			} );
+		}
+		return this.shutdownPromise;
+	}
+
+	private async finalizeShutdownByClosingSocketServersAndExiting(): Promise< void > {
+		await this.controlServer.close();
 		await this.eventsServer.close();
+		process.exit( 0 );
 	}
 }
 

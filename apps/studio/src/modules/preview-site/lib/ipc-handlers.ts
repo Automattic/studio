@@ -1,91 +1,47 @@
-import { BrowserWindow, IpcMainInvokeEvent } from 'electron';
-import { snapshotSchema } from '@studio/common/types/snapshot';
-import { z } from 'zod';
+import { IpcMainInvokeEvent } from 'electron';
+import {
+	deleteAllPreviewSites,
+	fetchSnapshots as fetchSnapshotsFromCli,
+	getPreviewStatus as getPreviewStatusFromCli,
+	deletePreviewSite as deletePreviewSiteViaCli,
+	publishPreviewSite as publishPreviewSiteViaCli,
+	renamePreviewSite as renamePreviewSiteViaCli,
+} from '@studio/common/sites/snapshots';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
-import { executePreviewCliCommand } from 'src/modules/cli/lib/execute-preview-command';
 import type { Snapshot } from '@studio/common/types/snapshot';
 
-const snapshotListKeyValueSchema = z.object( {
-	action: z.literal( 'keyValuePair' ),
-	key: z.literal( 'snapshots' ),
-	value: z
-		.string()
-		.transform( ( val ) => JSON.parse( val ) )
-		.pipe( z.array( snapshotSchema ) ),
-} );
-
 export async function fetchSnapshots(): Promise< Snapshot[] > {
-	try {
-		return await new Promise< Snapshot[] >( ( resolve, reject ) => {
-			const [ emitter ] = executeCliCommand( [ 'preview', 'list', '--format', 'json' ], {
-				output: 'capture',
-			} );
-
-			emitter.on( 'data', ( { data } ) => {
-				const parsed = snapshotListKeyValueSchema.safeParse( data );
-				if ( parsed.success ) {
-					resolve( parsed.data.value );
-				}
-			} );
-
-			emitter.on( 'success', () => resolve( [] ) );
-			emitter.on( 'failure', ( { error } ) => reject( error ) );
-			emitter.on( 'error', ( { error } ) => reject( error ) );
-		} );
-	} catch ( error ) {
-		console.error( 'Failed to fetch snapshots from CLI:', error );
-		return [];
-	}
+	return fetchSnapshotsFromCli( executeCliCommand );
 }
 
-export async function createSnapshot(
-	event: IpcMainInvokeEvent,
+// Resolves with the preview's URL once it's published. Progress reaches the UI
+// as sync activity.
+export async function publishPreviewSite(
+	_event: IpcMainInvokeEvent,
 	siteFolder: string,
-	name?: string
-) {
-	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	const args = [ 'preview', 'create', '--path', siteFolder ];
-	if ( name ) {
-		args.push( '--name', name );
-	}
-	return executePreviewCliCommand( args, parentWindow );
+	hostname?: string,
+	name?: string,
+	liveSite?: string
+): Promise< { url: string } > {
+	return publishPreviewSiteViaCli( executeCliCommand, siteFolder, hostname, name, liveSite );
 }
 
-export async function updateSnapshot(
-	event: IpcMainInvokeEvent,
-	siteFolder: string,
-	hostname: string
-) {
-	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	return executePreviewCliCommand(
-		[ 'preview', 'update', '--path', siteFolder, hostname ],
-		parentWindow
-	);
+export async function deletePreviewSite( _event: IpcMainInvokeEvent, hostname: string ) {
+	return deletePreviewSiteViaCli( executeCliCommand, hostname );
 }
 
-export async function deleteSnapshot( event: IpcMainInvokeEvent, hostname: string ) {
-	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	return executePreviewCliCommand( [ 'preview', 'delete', hostname ], parentWindow );
+export async function renamePreviewSite(
+	_event: IpcMainInvokeEvent,
+	hostname: string,
+	name: string
+) {
+	return renamePreviewSiteViaCli( executeCliCommand, hostname, name );
+}
+
+export async function getPreviewStatus( _event: IpcMainInvokeEvent, hostname: string ) {
+	return getPreviewStatusFromCli( executeCliCommand, hostname );
 }
 
 export async function deleteAllSnapshots() {
-	return new Promise< void >( ( resolve, reject ) => {
-		const [ cliEventEmitter ] = executeCliCommand( [ 'preview', 'delete', '--all' ] );
-		cliEventEmitter.on( 'error', ( error ) => reject( error ) );
-		cliEventEmitter.on( 'failure', ( error ) => reject( error ) );
-		cliEventEmitter.on( 'success', () => resolve() );
-	} );
-}
-
-export async function setSnapshot(
-	event: IpcMainInvokeEvent,
-	hostname: string,
-	options: { name?: string }
-) {
-	const parentWindow = BrowserWindow.fromWebContents( event.sender );
-	const args = [ 'preview', 'set', hostname ];
-	if ( options.name !== undefined ) {
-		args.push( '--name', options.name );
-	}
-	return executePreviewCliCommand( args, parentWindow );
+	return deleteAllPreviewSites( executeCliCommand );
 }

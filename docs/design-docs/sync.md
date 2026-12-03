@@ -16,7 +16,7 @@ WordPress Studio Sync enables developers to pull a live site down for local deve
 - **Staging site**: A staging site hosted on WordPress.com or a Pressable site with the environment type set to `staging`. WordPress.com staging sites can sync with production sites and vice versa. However, that is a different feature managed entirely in the WordPress.com Hosting Features web interface.
 - **Production site**: A production site hosted on WordPress.com or a Pressable site with the environment type set to `production`.
 - **Jetpack Backup**: A feature of WordPress.com that allows users to back up their sites and serves as the format used to share site data for the sync feature.
-- **Sync connection**: A Sync connection is a relationship between a local machine and a remote site. That information lives in appData `connectedWpcomSites` array.
+- **Sync connection**: A Sync connection is a relationship between a local machine and a remote site. That information lives on the local site's record in `config.json` (`connections`, each with the WordPress.com user it belongs to), and is read/written through `packages/common/lib/remote-sites.ts` so both Studio and the Studio CLI can update it. Deleting the local site removes its connections with it.
 
 ### Backup format
 
@@ -24,7 +24,7 @@ The backup format is a tar.gz file that contains the site data. It follows the f
 
 - `wp-content/` folder
 - `sql/` folder with a `.sql` file for each database table
-- `wp-config.php` file
+- `wp-config.php` file (on push, without the local-only constants Studio writes, like `WP_ENVIRONMENT_TYPE` and `WP_DEBUG`)
 - `meta.json` file
 
 Folders in the archive are optional. If any are missing, they will simply be ignored, allowing for partial syncs. The Jetpack backup process is non-destructive: existing files will not be deleted.

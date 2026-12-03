@@ -1,289 +1,310 @@
 import path from 'path';
 import { test, expect } from '@playwright/test';
-import { pathExists } from '@studio/common/lib/fs-utils';
+import { arePathsEqual, pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import {
 	RecommendedPHPVersion as DEFAULT_PHP_VERSION,
 	SupportedPHPVersions as ALLOWED_PHP_VERSIONS,
 } from '@studio/common/types/php-versions';
 import fs from 'fs-extra';
-import { DEFAULT_SITE_NAME } from './constants';
-import { E2ESession } from './e2e-helpers';
-import MainSidebar from './page-objects/main-sidebar';
-import Onboarding from './page-objects/onboarding';
-import SiteContent from './page-objects/site-content';
+import { E2ESession, launchWithSite } from './e2e-helpers';
+import AddSite from './page-objects/add-site';
+import Sidebar from './page-objects/sidebar';
+import SiteSettings from './page-objects/site-settings';
 import { getUrlWithAutoLogin } from './utils';
 
 const skipTestOnWindows = process.platform === 'win32' ? test.skip : test;
 const session = new E2ESession();
 
-async function completeOnboardingWithParams( customSiteName?: string, customFolderName?: string ) {
-	const env: NodeJS.ProcessEnv = {};
-
-	if ( customFolderName ) {
-		const fullLocalPath = path.join( session.homePath, 'Studio', customFolderName );
-		await fs.mkdir( fullLocalPath, { recursive: true } );
-		env.E2E_OPEN_FOLDER_DIALOG = fullLocalPath;
-	}
-	await session.launch( env );
-
-	const onboarding = new Onboarding( session.mainWindow );
-	const { siteName, localPath } = await onboarding.completeOnboarding( {
-		customSiteName,
-		customFolderName,
+async function deleteSite( siteName: string, { keepFiles }: { keepFiles: boolean } ) {
+	const sidebar = new Sidebar( session.mainWindow );
+	await sidebar.openContextMenuItem( siteName, 'Delete' );
+	const dialog = session.mainWindow.getByRole( 'alertdialog' );
+	const deleteFiles = dialog.getByRole( 'checkbox', {
+		name: 'Also move files and database to Trash',
 	} );
+	await deleteFiles.setChecked( ! keepFiles );
+	await dialog.getByRole( 'button', { name: 'Remove site' } ).click();
+	await expect( sidebar.getSiteRow( siteName, { includeHidden: true } ) ).toHaveCount( 0, {
+		timeout: 30_000,
+	} );
+}
 
-	await onboarding.closeWhatsNew();
+async function expectStopped( siteName: string ) {
+	await expect( new Sidebar( session.mainWindow ).getStatusButton( siteName ) ).toHaveAttribute(
+		'data-state',
+		'stopped',
+		{ timeout: 120_000 }
+	);
+}
 
-	const siteContent = new SiteContent( session.mainWindow, siteName );
-	await expect( siteContent.siteNameHeading ).toBeVisible( { timeout: 120_000 } );
+async function openPreviewInBrowser() {
+	const page = session.mainWindow;
+	const inline = page.getByRole( 'button', { name: 'Open this page in your browser' } );
+	await expect( async () => {
+		try {
+			if ( await inline.isVisible() ) {
+				await page
+					.locator( 'form' )
+					.filter( { has: page.getByRole( 'textbox', { name: 'Address' } ) } )
+					.hover( { timeout: 2000 } );
+				await inline.click( { timeout: 2000 } );
+			} else {
+				await page
+					.getByRole( 'tablist', { name: 'Preview tabs' } )
+					.getByRole( 'tab', { selected: true } )
+					.click( { button: 'right', timeout: 2000 } );
+				await page.getByRole( 'menuitem', { name: /^Open in / } ).click( {
+					timeout: 2000,
+				} );
+			}
+		} catch ( error ) {
+			await page.keyboard.press( 'Escape' );
+			throw error;
+		}
+	} ).toPass();
+}
 
-	return {
-		siteName,
-		localPath,
-	};
+// Copies a running site's install into `~/Studio/<folder>`, a folder no site uses yet. The source
+// is running, so recursiveCopyDirectory (unlike fs.copy) tolerates its SQLite journal/cache files
+// vanishing mid-copy.
+async function copyInstallTo( sourcePath: string, folder: string ) {
+	const target = path.join( session.homePath, 'Studio', folder );
+	await recursiveCopyDirectory( sourcePath, target );
+	return target;
 }
 
 test.describe( 'Sites', () => {
 	test.afterEach( async ( { page: _page }, testInfo ) => {
-		await session.reportMainProcessLogsOnFailure( testInfo );
+		await session.reportFailure( testInfo );
 		await session.cleanup();
 	} );
 
-	[
-		[ undefined, undefined ],
-		[ 'E2E-Test-Site', undefined ],
-		[ 'E2E-Test-Site 2', 'hello' ],
-	].forEach( ( [ customSiteName, customFolderName ] ) => {
-		test( `create site with name ${ customSiteName } and path ${ customFolderName }`, async () => {
-			const { siteName, localPath } = await completeOnboardingWithParams(
-				customSiteName,
-				customFolderName
+	test( 'creates a site, previews it, and keeps it across relaunches', async ( { page } ) => {
+		const siteName = 'Lifecycle site';
+		await session.launch();
+		await new AddSite( session.mainWindow ).createSite( { siteName } );
+		await new Sidebar( session.mainWindow ).expectRunning( siteName );
+		const site = await session.waitForSite( siteName );
+		expect(
+			arePathsEqual( site.path, path.join( session.homePath, 'Studio', 'lifecycle-site' ) )
+		).toBe( true );
+		expect( await pathExists( path.join( site.path, 'wp-config.php' ) ) ).toBe( true );
+		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
+		await expect
+			.poll( () =>
+				session.mainWindow.evaluate( async ( siteId ) => {
+					const thumbnail = await window.ipcApi.getThumbnailData( siteId );
+					if ( ! thumbnail ) return 0;
+					const image = new Image();
+					image.src = thumbnail;
+					await image.decode().catch( () => undefined );
+					return image.naturalHeight ? image.naturalWidth / image.naturalHeight : 0;
+				}, site.id )
+			)
+			.toBeCloseTo( 16 / 10 );
+
+		const siteUrl = await session.getSiteUrl( siteName );
+		await page.goto( getUrlWithAutoLogin( `${ siteUrl }/wp-admin` ) );
+		await expect( page.locator( '#wp-admin-bar-my-account' ) ).toBeVisible();
+
+		await session.electronApp.evaluate( ( { shell } ) => {
+			const captured = globalThis as typeof globalThis & { openedUrls: string[] };
+			captured.openedUrls = [];
+			shell.openExternal = async ( url ) => {
+				captured.openedUrls.push( url );
+			};
+		} );
+		await openPreviewInBrowser();
+		const openedUrls = () =>
+			session.electronApp.evaluate(
+				() => ( globalThis as typeof globalThis & { openedUrls: string[] } ).openedUrls
 			);
+		await expect.poll( openedUrls ).toHaveLength( 1 );
+		expect( new URL( ( await openedUrls() )[ 0 ] ).origin ).toBe( new URL( siteUrl ).origin );
 
-			// Check the site is running
-			const siteContent = new SiteContent( session.mainWindow, siteName );
-			await expect( siteContent.runningButton ).toBeAttached( { timeout: 120_000 } );
-			await expect( siteContent.siteNameHeading ).toHaveText( siteName );
+		const guestId = await session.mainWindow
+			.locator( 'webview' )
+			.evaluate( ( element ) =>
+				( element as HTMLElement & { getWebContentsId: () => number } ).getWebContentsId()
+			);
+		const loadInPreview = ( url: string ) =>
+			session.electronApp.evaluate(
+				async ( { webContents }, target ) => {
+					await webContents
+						.fromId( target.id )!
+						.loadURL( target.url )
+						.catch( () => {} );
+				},
+				{ id: guestId, url }
+			);
+		await loadInPreview( 'http://127.0.0.1:1/' );
+		await expect( session.mainWindow.getByText( 'Browser could not load.' ) ).toBeVisible();
+		await loadInPreview( siteUrl );
+		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
 
-			const sidebar = new MainSidebar( session.mainWindow );
-			const siteTitle = sidebar.getSiteNavButton( siteName );
-			await expect( siteTitle ).toHaveText( siteName );
+		await new Sidebar( session.mainWindow ).toggleSite( siteName );
+		await expectStopped( siteName );
+		await expect( session.mainWindow.locator( 'webview' ) ).toHaveCount( 0 );
 
-			// Check a WordPress site has been created
-			expect( await pathExists( path.join( localPath, 'wp-config.php' ) ) ).toBe( true );
+		await session.restart();
+		await expectStopped( siteName );
+		await new Sidebar( session.mainWindow ).toggleSite( siteName );
+		await new Sidebar( session.mainWindow ).expectRunning( siteName );
+		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
 
-			await siteContent.navigateToTab( 'Settings' );
-
-			await expect( siteContent.frontendButton ).toBeVisible();
-			const frontendUrl = await siteContent.frontendButton.textContent();
-			expect( frontendUrl ).not.toBeNull();
-			const response = await fetch( `http://${ frontendUrl }` );
-			expect( [ 200, 302 ] ).toContain( response.status );
-			expect( response.headers.get( 'content-type' ) ).toMatch( /text\/html/ );
-		} );
-	} );
-
-	test( 'change PHP version', async () => {
-		await completeOnboardingWithParams();
-
-		const newPhpVersion = ALLOWED_PHP_VERSIONS.find( ( v ) => v !== DEFAULT_PHP_VERSION ) || '8.2';
-
-		const siteContent = new SiteContent( session.mainWindow, DEFAULT_SITE_NAME );
-		const settingsTab = await siteContent.navigateToTab( 'Settings' );
-
-		await settingsTab.editSiteButton.click();
-		await expect( settingsTab.editSiteDialog ).toBeVisible();
-
-		const initialPhpVersion = await settingsTab.phpVersionSelect.inputValue();
-		expect( initialPhpVersion ).toBe( DEFAULT_PHP_VERSION );
-
-		await settingsTab.phpVersionSelect.selectOption( newPhpVersion );
-		await settingsTab.saveButton.click();
-		await expect( settingsTab.editSiteDialog ).not.toBeVisible( { timeout: 120_000 } );
-
-		await settingsTab.editSiteButton.click();
-		await expect( settingsTab.editSiteDialog ).toBeVisible();
-
-		const updatedPhpVersion = await settingsTab.phpVersionSelect.inputValue();
-		expect( updatedPhpVersion ).toBe( newPhpVersion );
-
-		await settingsTab.editSiteDialog.getByRole( 'button', { name: 'Cancel' } ).click();
-	} );
-
-	test( 'renames a site', async () => {
-		const { siteName } = await completeOnboardingWithParams();
-
-		const newSiteName = 'E2E-Test-Site-Renamed';
-		const siteContent = new SiteContent( session.mainWindow, siteName );
-		const settingsTab = await siteContent.navigateToTab( 'Settings' );
-
-		await settingsTab.editSiteButton.click();
-		await expect( settingsTab.editSiteDialog ).toBeVisible();
-
-		await settingsTab.siteNameInput.fill( newSiteName );
-		await settingsTab.saveButton.click();
-		await expect( settingsTab.editSiteDialog ).not.toBeVisible( { timeout: 20_000 } );
-
-		// Explicitly wait for the rename to propagate
-		const renamedSiteContent = new SiteContent( session.mainWindow, newSiteName );
-		await expect( renamedSiteContent.siteNameHeading ).toHaveText( newSiteName, {
-			timeout: 10000,
-		} );
-	} );
-
-	test( "edit site's settings in wp-admin", async ( { page } ) => {
-		const { siteName } = await completeOnboardingWithParams();
-
-		const siteContent = new SiteContent( session.mainWindow, siteName );
-		const settingsTab = await siteContent.navigateToTab( 'Settings' );
-
-		const wpAdminUrl = await settingsTab.copyWPAdminUrlToClipboard( session.electronApp );
-		const frontendUrl = await settingsTab.copySiteUrlToClipboard( session.electronApp );
-
-		// page.goto opens a browser
-		const optionsGeneralUrl = wpAdminUrl + '/options-general.php';
-		await page.goto( getUrlWithAutoLogin( optionsGeneralUrl ) );
-		const siteTitleInput = page.getByLabel( 'Site Title' );
-		await siteTitleInput.fill( 'testing site title' );
-		await siteTitleInput.press( 'Enter' );
-
-		await page.goto( frontendUrl );
-		expect( await page.title() ).toBe( 'testing site title' );
+		await session.mainWindow.evaluate( () =>
+			window.ipcApi.setUserPreferences( { quitSitesBehavior: 'stop-and-auto-start' } )
+		);
+		await session.restart();
+		await new Sidebar( session.mainWindow ).expectRunning( siteName );
+		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
 	} );
 
 	skipTestOnWindows( 'delete site but keep directory on disk', async () => {
-		const { siteName, localPath } = await completeOnboardingWithParams();
+		const { siteName, site } = await launchWithSite( session );
 
-		expect( await pathExists( path.join( localPath, 'wp-config.php' ) ) ).toBe( true );
+		await deleteSite( siteName, { keepFiles: true } );
 
-		const siteContent = new SiteContent( session.mainWindow, siteName );
-		const settingsTab = await siteContent.navigateToTab( 'Settings' );
-
-		// Playwright lacks support for interacting with native dialogs, so we mock
-		// the dialog module to simulate the user clicking the "Delete site"
-		// confirmation button without "Delete site files from my computer" checked.
-		// See: https://github.com/microsoft/playwright/issues/21432
-		await session.electronApp.evaluate( ( { dialog } ) => {
-			dialog.showMessageBox = async () => {
-				return { response: 0, checkboxChecked: false };
-			};
-		} );
-		await settingsTab.openDeleteSiteModal();
-		await session.mainWindow.waitForTimeout( 1000 );
-
-		const sidebar = new MainSidebar( session.mainWindow );
-		await expect( sidebar.getSiteNavButton( DEFAULT_SITE_NAME ) ).not.toBeAttached( {
-			timeout: 10000,
-		} );
-
-		expect( await pathExists( localPath ) ).toBe( true );
+		expect( await pathExists( path.join( site.path, 'wp-config.php' ) ) ).toBe( true );
 	} );
 
 	skipTestOnWindows( 'delete site and remove directory from disk', async () => {
-		const { siteName, localPath } = await completeOnboardingWithParams();
+		const { siteName, site } = await launchWithSite( session );
 
-		const siteContent = new SiteContent( session.mainWindow, siteName );
-		const settingsTab = await siteContent.navigateToTab( 'Settings' );
+		await deleteSite( siteName, { keepFiles: false } );
 
-		// Playwright lacks support for interacting with native dialogs, so we mock
-		// the dialog module to simulate the user clicking the "Delete site"
-		// confirmation button with "Delete site files from my computer" checked.
-		// See: https://github.com/microsoft/playwright/issues/21432
-		await session.electronApp.evaluate( ( { dialog } ) => {
-			dialog.showMessageBox = async () => {
-				return { response: 0, checkboxChecked: true };
-			};
+		await expect.poll( () => pathExists( site.path ) ).toBe( false );
+	} );
+
+	// Pointing the create form at a folder that already holds WordPress adopts that install, and
+	// Studio must not wipe the user's own MySQL connection settings while doing so.
+	test( 'adds a site from an existing WordPress directory and keeps its MySQL wp-config.php', async () => {
+		const { site: original } = await launchWithSite( session, { folder: 'original' } );
+		const existingDir = await copyInstallTo( original.path, 'existing-wp-dir' );
+
+		const wpConfigPath = path.join( existingDir, 'wp-config.php' );
+		const mysqlDefines = [
+			"define( 'DB_NAME', 'my_production_db' );",
+			"define( 'DB_USER', 'wp_user' );",
+			"define( 'DB_PASSWORD', 'super-secret-pw' );",
+			"define( 'DB_HOST', 'mysql.example.com' );",
+		].join( '\n' );
+		const originalConfig = await fs.readFile( wpConfigPath, 'utf-8' );
+		await fs.writeFile(
+			wpConfigPath,
+			originalConfig.replace( '<?php', `<?php\n${ mysqlDefines }\n` ),
+			'utf-8'
+		);
+		await session.restart( { E2E_OPEN_FOLDER_DIALOG: existingDir } );
+
+		await new AddSite( session.mainWindow ).createSite( {
+			siteName: 'Adopted Site',
+			pickFolder: true,
 		} );
-		await settingsTab.openDeleteSiteModal();
-		await session.mainWindow.waitForTimeout( 1000 );
+		await new Sidebar( session.mainWindow ).expectRunning( 'Adopted Site' );
 
-		const sidebar = new MainSidebar( session.mainWindow );
-		await expect( sidebar.getSiteNavButton( siteName ) ).not.toBeAttached( {
-			timeout: 10000,
+		const adopted = await session.waitForSite( 'Adopted Site' );
+		expect( arePathsEqual( adopted.path, existingDir ) ).toBe( true );
+		const finalConfig = await fs.readFile( wpConfigPath, 'utf-8' );
+		expect( finalConfig ).toContain( "define( 'DB_USER', 'wp_user' );" );
+		expect( finalConfig ).toContain( "define( 'DB_PASSWORD', 'super-secret-pw' );" );
+		expect( finalConfig ).toContain( "define( 'DB_HOST', 'mysql.example.com' );" );
+	} );
+
+	test( 'duplicating from the sidebar copies all files and the thumbnail', async () => {
+		const { siteName, site } = await launchWithSite( session );
+
+		const thumbnailsDir = path.join( session.appDataPath, 'Studio', 'thumbnails' );
+		await fs.ensureDir( thumbnailsDir );
+		await fs.writeFile( path.join( thumbnailsDir, `${ site.id }.png` ), 'test-thumbnail-data' );
+
+		const sidebar = new Sidebar( session.mainWindow );
+		await sidebar.openContextMenuItem( siteName, 'Duplicate' );
+
+		const copyName = `${ siteName } Copy`;
+		await sidebar.ensureOpen();
+		await expect( sidebar.getSiteButton( copyName ) ).toBeVisible( {
+			timeout: 120_000,
 		} );
-
-		expect( await pathExists( localPath ) ).toBe( false );
+		const copy = await session.waitForSite( copyName );
+		expect( await pathExists( path.join( copy.path, 'wp-config.php' ) ) ).toBe( true );
+		await expect
+			.poll( () => pathExists( path.join( thumbnailsDir, `${ copy.id }.png` ) ) )
+			.toBe( true );
 	} );
 } );
 
-test.describe( 'Sites without cleanup in-between', () => {
+// Settings changes share one site. Changing the PHP version restarts it, so it runs last: the
+// form re-seeds on the restart's site events, which would otherwise race the next test's input.
+test.describe( 'Site settings', () => {
+	let siteName: string;
+
+	test.beforeAll( async () => {
+		( { siteName } = await launchWithSite( session ) );
+	} );
+
 	test.afterEach( async ( { page: _page }, testInfo ) => {
-		await session.reportMainProcessLogsOnFailure( testInfo );
+		await session.reportFailure( testInfo );
 	} );
 
 	test.afterAll( async () => {
 		await session.cleanup();
 	} );
 
-	test( 'copy site creates a duplicate with all files and thumbnail', async () => {
-		const { siteName } = await completeOnboardingWithParams();
+	test( 'saves a rename and the debug log back to back, and manages the agent instructions file', async () => {
+		const newSiteName = 'E2E-Test-Site-Renamed';
+		const page = session.mainWindow;
 
-		const siteContent = new SiteContent( session.mainWindow, siteName );
-		await expect( siteContent.runningButton ).toBeAttached( { timeout: 120_000 } );
-
-		const cliConfigFile = path.join( session.cliConfigPath, 'cli.json' );
-		const cliConfig = await fs.readJson( cliConfigFile );
-		const site = cliConfig.sites.find( ( s: { name: string } ) => s.name === siteName );
-		const siteId = site.id;
-
-		const thumbnailsDir = path.join( session.appDataPath, 'Studio', 'thumbnails' );
-		await fs.ensureDir( thumbnailsDir );
-		const sourceThumbnailPath = path.join( thumbnailsDir, `${ siteId }.png` );
-		await fs.writeFile( sourceThumbnailPath, 'test-thumbnail-data' );
-
-		// Trigger copy via IPC (bypassing native menu since Playwright can't interact with it)
-		// Use getFocusedWindow() instead of getAllWindows()[0] because the thumbnail
-		// capture feature creates hidden BrowserWindows that can appear at index 0.
-		await session.electronApp.evaluate(
-			( { BrowserWindow }, { siteId } ) => {
-				const mainWindow =
-					BrowserWindow.getFocusedWindow() ??
-					BrowserWindow.getAllWindows().find( ( w ) => w.isVisible() ) ??
-					BrowserWindow.getAllWindows()[ 0 ];
-				mainWindow.webContents.send( 'site-context-menu-action', {
-					action: 'copy-site',
-					siteId,
-				} );
-			},
-			{ siteId }
-		);
-
-		const expectedCopyName = `${ siteName } Copy`;
-		const sidebar = new MainSidebar( session.mainWindow );
-		await expect( sidebar.getSiteNavButton( expectedCopyName ) ).toBeVisible( {
+		const settings = new SiteSettings( page );
+		await settings.open( siteName );
+		await settings.siteNameInput.fill( newSiteName );
+		await settings.showSection( 'Debug' );
+		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
+		await page.getByRole( 'switch', { name: 'Debug log', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
+		await expect( page.getByRole( 'button', { name: 'Discard', exact: true } ) ).toHaveCount( 0, {
 			timeout: 120_000,
 		} );
+		await settings.close();
 
-		const copiedSiteContent = new SiteContent( session.mainWindow, expectedCopyName );
-		await expect( copiedSiteContent.runningButton ).toBeAttached( { timeout: 120_000 } );
+		const sidebar = new Sidebar( page );
+		await sidebar.ensureOpen();
+		await expect( sidebar.getSiteButton( newSiteName ) ).toBeVisible();
+		await expect
+			.poll( () => session.waitForSite( newSiteName ), { timeout: 120_000 } )
+			.toMatchObject( { enableDebugLog: true } );
+		siteName = newSiteName;
 
-		const updatedCliConfig = await fs.readJson( cliConfigFile );
-		const copiedSite = updatedCliConfig.sites.find(
-			( s: { name: string } ) => s.name === expectedCopyName
-		);
-		expect( copiedSite ).toBeDefined();
-
-		expect( await pathExists( path.join( copiedSite.path, 'wp-config.php' ) ) ).toBe( true );
-
-		const copiedThumbnailPath = path.join( thumbnailsDir, `${ copiedSite.id }.png` );
-		expect( await pathExists( copiedThumbnailPath ) ).toBe( true );
+		await settings.open( siteName );
+		await settings.showSection( 'Debug' );
+		await expect( page.getByRole( 'switch', { name: 'Debug log', exact: true } ) ).toBeChecked();
+		await settings.showSection( 'Instructions' );
+		const agentsFile = path.join( ( await session.waitForSite( siteName ) ).path, 'AGENTS.md' );
+		await page.getByRole( 'button', { name: 'Actions for AGENTS.md', exact: true } ).click();
+		await page.getByRole( 'menuitem', { name: 'Uninstall', exact: true } ).click();
+		const agents = page.getByRole( 'switch', { name: 'AGENTS.md', exact: true } );
+		await expect( agents ).not.toBeChecked();
+		await expect.poll( () => pathExists( agentsFile ) ).toBe( false );
+		await agents.click();
+		await expect( agents ).toBeChecked();
+		await expect.poll( () => pathExists( agentsFile ) ).toBe( true );
+		await settings.close();
 	} );
 
-	test( 'stop all sites and then start the first site again', async () => {
-		const sidebar = new MainSidebar( session.mainWindow );
-		const stopAllButton = sidebar.getStopAllButton();
-		await stopAllButton.click();
+	test( 'change PHP version', async () => {
+		const newPhpVersion = ALLOWED_PHP_VERSIONS.find( ( v ) => v !== DEFAULT_PHP_VERSION ) || '8.2';
 
-		const noSitesRunningText = sidebar.locator.getByText( 'No sites running' );
-		await expect( noSitesRunningText ).toBeAttached( { timeout: 120_000 } );
+		const settings = new SiteSettings( session.mainWindow );
+		await settings.open( siteName );
+		await settings.showSection( 'PHP' );
+		await expect( settings.phpVersionSelect ).toHaveText( DEFAULT_PHP_VERSION );
 
-		const firstSiteInSidebar = sidebar.locator.getByRole( 'button' ).first();
-		const siteName = await firstSiteInSidebar.textContent();
-		expect( siteName ).not.toBeNull();
-		const siteContent = new SiteContent( session.mainWindow, siteName as string );
+		await settings.selectPhpVersion( newPhpVersion );
+		await settings.saveSettings();
 
-		const startButton = siteContent.locator.getByRole( 'button', { name: 'Start' } );
-		await startButton.click();
-		await expect( siteContent.runningButton ).toBeAttached( { timeout: 120_000 } );
+		await expect
+			.poll( async () => await session.waitForSite( siteName ) )
+			.toMatchObject( { phpVersion: newPhpVersion } );
+		await expect( settings.phpVersionSelect ).toHaveText( newPhpVersion );
 	} );
 } );

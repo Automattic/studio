@@ -1,0 +1,148 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import {
+	Button,
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	PreviewFrame,
+	PreviewImage,
+	Spinner,
+} from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { PlusIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useEffect, useRef } from 'react';
+import { useConnector } from '@/data/core';
+import { useBlueprints } from '@/data/queries/use-blueprints';
+import { compareBlueprintOrder } from './blueprint-catalog';
+import styles from './blueprint-gallery.module.css';
+import dialogStyles from './style.module.css';
+import type { LibraryBlueprint } from '@studio/blueprints';
+
+export function BlueprintGallery( {
+	useCase,
+	focusSlug,
+	onClearFilters,
+	onBlank,
+	onView,
+}: {
+	useCase?: string;
+	// The Blueprint to focus, when coming back from its details.
+	focusSlug?: string;
+	onClearFilters: () => void;
+	onBlank: () => void;
+	onView: ( blueprint: LibraryBlueprint ) => void;
+} ) {
+	const connector = useConnector();
+	const isOffline = useOffline();
+	const root = useRef< HTMLDivElement >( null );
+	const { data: blueprints, isLoading, isError, isSuccess } = useBlueprints();
+	const items = ( blueprints ?? [] )
+		.filter(
+			( blueprint ) =>
+				! useCase || blueprint.categories?.some( ( category ) => category.slug === useCase )
+		)
+		.sort( compareBlueprintOrder );
+
+	useEffect( () => {
+		root.current
+			?.querySelector< HTMLElement >(
+				focusSlug ? `[data-blueprint-slug="${ focusSlug }"]` : '[data-start-blank]'
+			)
+			?.focus( { preventScroll: ! focusSlug } );
+	}, [ focusSlug, isLoading ] );
+
+	if ( isLoading ) {
+		return (
+			<div className={ dialogStyles.loading }>
+				<Spinner aria-label={ __( 'Loading sites…' ) } />
+			</div>
+		);
+	}
+
+	return (
+		<div ref={ root } className={ styles.root }>
+			{ ! blueprints?.length && ( isError || isOffline ) ? (
+				<p className={ styles.notice }>
+					{ __( 'Sites could not be loaded. Check your internet connection and try again.' ) }
+				</p>
+			) : null }
+			<div className={ styles.grid }>
+				{ ! useCase ? (
+					<button
+						type="button"
+						className={ styles.card }
+						data-start-blank
+						aria-label={ __( 'Start with Blank site' ) }
+						onClick={ () => {
+							void connector
+								.trackEvent( TRACKS_EVENTS.BLANK_SITE_SELECTED, {
+									placement: 'add_site_blueprint_gallery',
+								} )
+								.catch( () => undefined );
+							onBlank();
+						} }
+					>
+						<PreviewFrame className={ styles.blank }>
+							<span className={ styles.blankIcon }>
+								<PlusIcon />
+							</span>
+						</PreviewFrame>
+						<span className={ styles.cardTitle }>{ __( 'Blank site' ) }</span>
+					</button>
+				) : null }
+				{ items.map( ( blueprint ) => (
+					<button
+						key={ blueprint.slug }
+						type="button"
+						className={ styles.card }
+						data-blueprint-slug={ blueprint.slug }
+						aria-label={ sprintf(
+							// translators: %s is a Blueprint name.
+							__( 'View %s' ),
+							blueprint.title
+						) }
+						onClick={ () => {
+							void connector
+								.trackEvent( TRACKS_EVENTS.BLUEPRINT_VIEWED, {
+									blueprint_slug: blueprint.slug,
+									...( useCase ? { use_case: useCase } : {} ),
+								} )
+								.catch( () => undefined );
+							onView( blueprint );
+						} }
+					>
+						<span className={ styles.thumbnail }>
+							<PreviewFrame className={ styles.thumbnailFrame }>
+								<PreviewImage
+									src={ blueprint.image }
+									alt={ sprintf(
+										// translators: %s is a Blueprint name.
+										__( '%s preview' ),
+										blueprint.title
+									) }
+									className={ styles.image }
+								/>
+							</PreviewFrame>
+							<span className={ styles.action } aria-hidden="true">
+								<span className={ styles.actionLabel }>{ __( 'View Blueprint' ) }</span>
+							</span>
+						</span>
+						<span className={ styles.cardTitle }>{ blueprint.title }</span>
+					</button>
+				) ) }
+			</div>
+			{ isSuccess && useCase && ! items.length ? (
+				<Empty>
+					<EmptyHeader>
+						<EmptyDescription>{ __( 'No matching sites.' ) }</EmptyDescription>
+					</EmptyHeader>
+					<EmptyContent>
+						<Button onClick={ onClearFilters }>{ __( 'Clear filters' ) }</Button>
+					</EmptyContent>
+				</Empty>
+			) : null }
+		</div>
+	);
+}

@@ -1,17 +1,14 @@
-import fs from 'fs';
 import { AggregateInterval } from '@studio/common/lib/bump-stat';
-import { waitFor } from '@testing-library/react';
-import { readFile, writeFile } from 'atomically';
-import { vol } from 'memfs';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { vi } from 'vitest';
 import { bumpStat, bumpAggregatedUniqueStat, StatsGroup, StatsMetric } from '../bump-stats';
 
-vi.mock( 'atomically', () => ( {
-	readFile: vi.fn(),
-	writeFile: vi.fn(),
-} ) );
+let lastBump: Record< string, Record< string, number > > = {};
 
-vi.mock( 'fs' );
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	readConfig: vi.fn( async () => ( { stats: { lastBump } } ) ),
+	updateConfig: vi.fn( async ( update ) => update( { stats: { lastBump } } ) ),
+} ) );
 
 // Store original fetch to restore later
 const originalFetch = global.fetch;
@@ -19,15 +16,17 @@ const originalFetch = global.fetch;
 const originalEnv = { ...process.env };
 
 beforeEach( () => {
-	vol.reset();
-	vi.mocked( fs.existsSync ).mockReturnValue( true );
+	vi.clearAllMocks();
+	lastBump = {};
+	// The suite itself runs under Vitest, and under CI on CI.
+	for ( const name of [ 'E2E', 'CI', 'VITEST' ] ) {
+		delete process.env[ name ];
+	}
+	process.env.NODE_ENV = 'production';
 } );
 
 afterEach( () => {
-	vi.spyOn( Date, 'now' ).mockRestore();
-	vi.spyOn( console, 'info' ).mockRestore();
-	vi.mocked( readFile ).mockRestore();
-	vi.mocked( writeFile ).mockRestore();
+	vi.restoreAllMocks();
 	global.fetch = originalFetch;
 	process.env = { ...originalEnv };
 } );
@@ -66,7 +65,7 @@ describe( 'bumpStat', () => {
 	let logger: ReturnType< typeof vi.spyOn >;
 
 	beforeEach( () => {
-		logger = vi.spyOn( console, 'info' ).mockImplementation( () => {} );
+		logger = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 	} );
 
 	test( 'record stat with GET request to b.gif', async () => {
@@ -74,7 +73,7 @@ describe( 'bumpStat', () => {
 
 		bumpStat( StatsGroup.STUDIO_APP_LAUNCH, StatsMetric.SUCCESS );
 
-		await waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
+		await vi.waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
 	} );
 
 	test( "don't record stat in e2e tests", () => {
@@ -104,33 +103,29 @@ describe( 'bumpStat', () => {
 		bumpStat( StatsGroup.STUDIO_APP_LAUNCH, StatsMetric.SUCCESS, true );
 
 		expect( logger ).not.toHaveBeenCalled();
-		await waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
+		await vi.waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
 	} );
 
 	test( 'should not bump stat when group exceeds 27 characters', () => {
-		const errorLogger = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 		const longGroup = 'this-is-a-very-long-group-name-over-27-chars' as StatsGroup;
 
 		const result = bumpStat( longGroup, StatsMetric.SUCCESS );
 
 		expect( result ).toBe( false );
-		expect( errorLogger ).toHaveBeenCalledWith(
+		expect( logger ).toHaveBeenCalledWith(
 			expect.stringContaining( 'exceeds maximum length of 27 characters' )
 		);
-		errorLogger.mockRestore();
 	} );
 
 	test( 'should not bump stat when stat exceeds 32 characters', () => {
-		const errorLogger = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 		const longStat = 'this-is-a-very-long-stat-name-over-32-characters' as StatsMetric;
 
 		const result = bumpStat( StatsGroup.STUDIO_APP_LAUNCH, longStat );
 
 		expect( result ).toBe( false );
-		expect( errorLogger ).toHaveBeenCalledWith(
+		expect( logger ).toHaveBeenCalledWith(
 			expect.stringContaining( 'exceeds maximum length of 32 characters' )
 		);
-		errorLogger.mockRestore();
 	} );
 } );
 
@@ -138,18 +133,21 @@ describe( 'bumpAggregatedUniqueStat', () => {
 	test( 'bump stat when it has never been recorded before', async () => {
 		const mockRequest = mockBumpStatRequest( StatsGroup.STUDIO_APP_LAUNCH, StatsMetric.SUCCESS );
 
-		vi.mocked( readFile ).mockResolvedValue(
-			Buffer.from(
-				JSON.stringify( {
-					lastBumpStats: {},
-					sites: [],
-				} )
-			)
-		);
-
 		await bumpAggregatedUniqueStat( StatsGroup.STUDIO_APP_LAUNCH, StatsMetric.SUCCESS, 'weekly' );
 
-		await waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
+		await vi.waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
+	} );
+
+	test( "don't bump forever stat when it has already been recorded", async () => {
+		lastBump = {
+			[ StatsGroup.STUDIO_APP_LAUNCH ]: {
+				[ StatsMetric.SUCCESS ]: Date.UTC( 2024, 0, 1 ),
+			},
+		};
+
+		await bumpAggregatedUniqueStat( StatsGroup.STUDIO_APP_LAUNCH, StatsMetric.SUCCESS, 'forever' );
+
+		expect( updateConfig ).not.toHaveBeenCalled();
 	} );
 
 	test.each< [ AggregateInterval, number, number ] >( [
@@ -162,18 +160,11 @@ describe( 'bumpAggregatedUniqueStat', () => {
 			mockCurrentTime( currentTime );
 
 			const mockRequest = mockBumpStatRequest( StatsGroup.STUDIO_APP_LAUNCH, StatsMetric.SUCCESS );
-			vi.mocked( readFile ).mockResolvedValue(
-				Buffer.from(
-					JSON.stringify( {
-						lastBumpStats: {
-							[ StatsGroup.STUDIO_APP_LAUNCH ]: {
-								[ StatsMetric.SUCCESS ]: lastBumpTime,
-							},
-						},
-						sites: [],
-					} )
-				)
-			);
+			lastBump = {
+				[ StatsGroup.STUDIO_APP_LAUNCH ]: {
+					[ StatsMetric.SUCCESS ]: lastBumpTime,
+				},
+			};
 
 			await bumpAggregatedUniqueStat(
 				StatsGroup.STUDIO_APP_LAUNCH,
@@ -181,15 +172,11 @@ describe( 'bumpAggregatedUniqueStat', () => {
 				aggregateBy
 			);
 
-			await waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
+			await vi.waitFor( () => expect( mockRequest.isDone() ).toBe( true ) );
 
-			expect( writeFile ).toHaveBeenCalled();
-			const savedData = JSON.parse( vi.mocked( writeFile ).mock.calls[ 0 ][ 1 ] as string );
-			expect( savedData ).toMatchObject( {
-				lastBumpStats: {
-					[ StatsGroup.STUDIO_APP_LAUNCH ]: {
-						[ StatsMetric.SUCCESS ]: currentTime,
-					},
+			expect( lastBump ).toEqual( {
+				[ StatsGroup.STUDIO_APP_LAUNCH ]: {
+					[ StatsMetric.SUCCESS ]: currentTime,
 				},
 			} );
 		}
@@ -206,18 +193,11 @@ describe( 'bumpAggregatedUniqueStat', () => {
 
 			// Don't create a nock mock so that we get errors if a network request is made
 
-			vi.mocked( readFile ).mockResolvedValue(
-				Buffer.from(
-					JSON.stringify( {
-						lastBumpStats: {
-							[ StatsGroup.STUDIO_APP_LAUNCH ]: {
-								[ StatsMetric.SUCCESS ]: lastBumpTime,
-							},
-						},
-						sites: [],
-					} )
-				)
-			);
+			lastBump = {
+				[ StatsGroup.STUDIO_APP_LAUNCH ]: {
+					[ StatsMetric.SUCCESS ]: lastBumpTime,
+				},
+			};
 
 			await bumpAggregatedUniqueStat(
 				StatsGroup.STUDIO_APP_LAUNCH,
@@ -225,7 +205,7 @@ describe( 'bumpAggregatedUniqueStat', () => {
 				aggregateBy
 			);
 
-			expect( writeFile ).not.toHaveBeenCalled();
+			expect( updateConfig ).not.toHaveBeenCalled();
 		}
 	);
 } );

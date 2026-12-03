@@ -1,0 +1,369 @@
+.state {
+	padding: var( --space-5 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: 24px;
+}
+
+.preferencesPanel {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-8 );
+}
+
+.settingsGroup {
+	--muted: inherit;
+	--surface: color-mix( in oklab, var( --muted ) 60%, var( --chrome ) );
+	--settings-row-icon-size: 32px;
+	--settings-row-icon-gap: var( --space-2 );
+}
+
+.instructionsHeader {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var( --space-2 );
+}
+
+.groupLegend {
+	margin-block-end: var( --space-0_5 );
+}
+
+.groupDescription {
+	margin-block-end: var( --space-2 );
+	padding-inline: var( --space-5 );
+}
+
+.rowDescription,
+.groupDescription {
+	text-wrap: pretty;
+}
+
+:global( [data-settings-match] ) .rowDescription:not( [data-error] ) {
+	color: var( --accent-text );
+}
+
+.rowLead {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: flex-start;
+	gap: var( --settings-row-icon-gap, var( --space-2 ) );
+	min-width: 0;
+}
+
+.agentAppError {
+	display: block;
+	margin-block-start: var( --space-1 );
+	color: var( --destructive );
+}
+
+.rowIcon {
+	--app-icon-size: var( --settings-row-icon-size, 32px );
+
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: var( --app-icon-size );
+	height: var( --app-icon-size );
+}
+
+.providerSelectIcon {
+	--app-icon-size: var( --space-5 );
+
+	display: inline-grid;
+	flex: none;
+	width: var( --app-icon-size );
+	height: var( --app-icon-size );
+	place-items: center;
+}
+
+.rowTitle {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+
+.rowTitle[data-wrap] {
+	flex-wrap: wrap;
+	row-gap: var( --space-0_5 );
+}
+
+.linkButton {
+	opacity: 0;
+}
+
+.rowTitle:hover .linkButton,
+.linkButton:focus-visible,
+.linkButton[data-copied] {
+	opacity: 1;
+}
+
+@media ( hover: none ) {
+	.linkButton {
+		opacity: 1;
+	}
+}
+
+.settingsControl {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 ) var( --space-1 );
+}
+
+.externalConnect {
+	column-gap: var( --space-0_5 );
+}
+
+.providerFormToggle[aria-expanded='true'] > svg {
+	transform: rotate( 180deg );
+}
+
+.settingsRow[data-orientation='vertical'] > .settingsControl {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+@media ( width < 640px ) {
+	.settingsRow[data-orientation='horizontal'] {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+
+.apiKeyInput {
+	max-inline-size: 420px;
+}
+
+.pathPickerButton {
+	inline-size: 100%;
+}
+
+.pathPickerValue {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.pathPickerPlaceholder {
+	composes: pathPickerValue;
+	color: var( --muted-foreground );
+}
+
+.cliToggleTrigger {
+	display: inline-flex;
+}
+
+.cliTooltip {
+	max-inline-size: 280px;
+	line-height: var( --text-sm--line-height );
+}
+
+.errorMessage {
+	margin-block-end: var( --space-3 );
+	padding: var( --space-2 ) var( --space-3 );
+	border: 1px solid color-mix( in srgb, var( --destructive ) 35%, transparent );
+	border-radius: var( --radius-lg );
+	background: color-mix( in srgb, var( --destructive ) 8%, var( --chrome ) );
+	color: var( --destructive );
+	font-size: var( --text-xxs );
+	line-height: 20px;
+}
+
+.codeBlockCopyButton {
+	position: absolute;
+	inset-block-start: var( --space-1_5 );
+	inset-inline-end: var( --space-1_5 );
+	z-index: 1;
+}
+
+.wapuuScoreHeading {
+	display: inline-flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+
+.wapuuScoreIcon {
+	image-rendering: pixelated;
+}
+
+.wapuuScoreMeter {
+	gap: var( --space-2 );
+}
+
+/* Signed out or offline: grey the figures, since none of them is live. */
+/* eslint-disable-next-line studio/no-primitive-overrides -- Field has no disabled look for a whole group. */
+.usageDisabled :is( [data-slot='field-label'], [data-slot='field-legend'] ) {
+	color: var( --muted-foreground );
+}
+
+/* Hatched stand-in for a meter with no figure behind it — same 135deg stripe
+   idiom as the AI credits placeholder, in neutral disabled colors. */
+.unavailableBar {
+	inline-size: 100%;
+	block-size: 4px;
+	border-radius: var( --radius-full );
+	background: repeating-linear-gradient(
+			135deg,
+			color-mix( in srgb, var( --muted-foreground ) 22%, transparent ) 0 3px,
+			transparent 3px 8px
+		),
+		transparent;
+}
+
+.meterRow {
+	gap: var( --space-2 );
+}
+
+.meterSummary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var( --space-1 ) var( --space-4 );
+}
+
+/* The label row holds an inline help button. */
+.meterLabel {
+	gap: var( --space-1 );
+}
+
+.meterLabel > button {
+	margin-block: calc( var( --space-1 ) * -1 );
+}
+
+.aiCreditsTrack {
+	block-size: 4px;
+	border-radius: var( --radius-full );
+	background: linear-gradient(
+			90deg,
+			color-mix( in srgb, var( --accent-text ) 32%, transparent ),
+			color-mix( in srgb, var( --accent-text ) 14%, transparent )
+		),
+		repeating-linear-gradient(
+			135deg,
+			color-mix( in srgb, var( --accent-text ) 18%, transparent ) 0 8px,
+			transparent 8px 16px
+		),
+		color-mix( in srgb, var( --accent-text ) 14%, var( --border ) );
+}
+
+.expiredToggle {
+	margin-inline: var( --space-4 );
+	margin-block-end: var( --space-4 );
+}
+
+.previewUrl,
+.previewLink,
+.previewExpiry {
+	display: block;
+}
+
+.previewLink {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	max-width: 100%;
+	color: var( --accent-text );
+	text-align: start;
+	cursor: pointer;
+}
+
+.previewLink:hover {
+	text-decoration: underline;
+}
+
+.previewActions {
+	display: flex;
+}
+
+.previewIllustration {
+	width: 176px;
+	overflow: hidden;
+	border: 1px solid var( --border );
+	border-radius: var( --radius-xl );
+	background: var( --chrome );
+	box-shadow: var( --shadow-xs );
+}
+
+.previewIllustrationBar {
+	display: flex;
+	justify-content: flex-end;
+	padding: var( --space-2 ) var( --space-3 );
+	border-bottom: 1px solid var( --border );
+}
+
+.previewIllustrationButton {
+	padding: var( --space-0_5 ) var( --space-2 );
+	border: 1px solid var( --border );
+	border-radius: var( --radius-lg );
+	box-shadow: 0 0 0 3px color-mix( in srgb, var( --accent ) 25%, transparent );
+	font-size: var( --text-xxs );
+	font-weight: var( --font-weight-medium );
+}
+
+.previewIllustration img {
+	width: 100%;
+	aspect-ratio: 2 / 1;
+	object-fit: cover;
+	object-position: top;
+}
+
+.dialogError {
+	color: var( --destructive );
+}
+
+.pathForm {
+	display: flex;
+	gap: var( --space-1 );
+}
+
+/* A provider's connect form or models, under its row and lined up with the row's text rather
+   than its logo. */
+.connectForm,
+.providerModels {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-4 );
+	padding-inline-start: calc( var( --settings-row-icon-size ) + var( --settings-row-icon-gap ) );
+}
+
+.connectForm + [data-settings-row],
+.providerModels + [data-settings-row] {
+	margin-block-start: var( --space-4 );
+	border-top: 1px solid var( --border );
+}
+
+.connectInstructions {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
+.connectInstructions :is( div, p, li, ol, ul ) {
+	color: inherit;
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.keyForm {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+
+.settingsControl:has( > .colorControl, > .sliderControl ) {
+	min-width: 192px;
+	max-width: 100%;
+}
+
+.colorControl {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var( --space-2 ) var( --space-1 );
+	width: 100%;
+}
+
+.sliderControl {
+	display: flex;
+	align-items: center;
+	width: 100%;
+}

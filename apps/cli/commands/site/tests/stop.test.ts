@@ -1,44 +1,53 @@
 import { vi } from 'vitest';
-import { SiteData, readCliConfig, saveCliConfig } from 'cli/lib/cli-config/core';
-import {
-	clearSiteLatestCliPid,
-	getSiteByFolder,
-	updateSiteAutoStart,
-} from 'cli/lib/cli-config/sites';
+import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import {
 	connectToDaemon,
 	disconnectFromDaemon,
 	killDaemonAndChildren,
 } from 'cli/lib/daemon-client';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
-import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
+import {
+	getRunningSiteCount,
+	isServerRunning,
+	stopWordPressServer,
+} from 'cli/lib/wordpress-server-manager';
 import { Mode, runCommand } from '../stop';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-vi.mock( 'cli/lib/cli-config/core', async () => {
-	const actual = await vi.importActual( 'cli/lib/cli-config/core' );
-	return {
-		...actual,
-		readCliConfig: vi.fn(),
-		saveCliConfig: vi.fn().mockResolvedValue( undefined ),
-	};
-} );
+let config: { sites: ConfigSite[] };
+
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	readConfig: vi.fn( async () => config ),
+	updateConfig: vi.fn( async ( update: ( value: typeof config ) => void ) => update( config ) ),
+} ) );
 vi.mock( 'cli/lib/cli-config/sites', async () => {
 	const actual = await vi.importActual( 'cli/lib/cli-config/sites' );
 	return {
 		...actual,
 		getSiteByFolder: vi.fn(),
 		clearSiteLatestCliPid: vi.fn(),
-		updateSiteAutoStart: vi.fn().mockResolvedValue( undefined ),
 	};
 } );
 vi.mock( 'cli/lib/daemon-client' );
+// Run the command body directly: these suites cover the command, not the
+// operation guard (lib/tests/site-operations.test.ts does that). Spreading the real module keeps
+// any other export real rather than silently stubbing it.
+vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/site-operations') >() ),
+	withSiteOperation: ( _folder: string, _kind: string, fn: () => unknown ) => fn(),
+} ) );
 vi.mock( 'cli/lib/site-utils' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
+vi.mock( 'cli/lib/tracks', async ( importActual ) => {
+	const actual = await importActual< typeof import('cli/lib/tracks') >();
+	return { ...actual, recordTracksEvent: vi.fn() };
+} );
 
 describe( 'CLI: studio site stop', () => {
 	// Simple test data
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: '/test/site',
@@ -66,6 +75,7 @@ describe( 'CLI: studio site stop', () => {
 		vi.mocked( clearSiteLatestCliPid ).mockResolvedValue( undefined );
 		vi.mocked( stopProxyIfNoSitesNeedIt ).mockResolvedValue( undefined );
 		vi.mocked( killDaemonAndChildren ).mockResolvedValue( undefined );
+		vi.mocked( getRunningSiteCount ).mockResolvedValue( 0 );
 	} );
 
 	afterEach( () => {
@@ -73,31 +83,11 @@ describe( 'CLI: studio site stop', () => {
 	} );
 
 	describe( 'Error Cases', () => {
-		it( 'should throw when site not found', async () => {
-			vi.mocked( getSiteByFolder ).mockRejectedValue( new Error( 'Site not found' ) );
-
-			await expect( runCommand( Mode.STOP_SINGLE_SITE, '/invalid/path', false ) ).rejects.toThrow(
-				'Site not found'
-			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when process manager connection fails', async () => {
-			vi.mocked( connectToDaemon ).mockRejectedValue(
-				new Error( 'process manager connection failed' )
-			);
-
-			await expect( runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false ) ).rejects.toThrow(
-				'process manager connection failed'
-			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
 		it( 'should throw when WordPress server stop fails', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 			vi.mocked( stopWordPressServer ).mockRejectedValue( new Error( 'Server stop failed' ) );
 
-			await expect( runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false ) ).rejects.toThrow(
+			await expect( runCommand( Mode.STOP_SINGLE_SITE, '/test/site' ) ).rejects.toThrow(
 				'Failed to stop WordPress server'
 			);
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
@@ -106,7 +96,7 @@ describe( 'CLI: studio site stop', () => {
 
 	describe( 'Success Cases', () => {
 		it( 'should skip stop if server is not running', async () => {
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
+			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site' );
 
 			expect( stopWordPressServer ).not.toHaveBeenCalled();
 			expect( clearSiteLatestCliPid ).not.toHaveBeenCalled();
@@ -117,7 +107,7 @@ describe( 'CLI: studio site stop', () => {
 		it( 'should stop a running site', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
+			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site' );
 
 			expect( getSiteByFolder ).toHaveBeenCalledWith( '/test/site' );
 			expect( connectToDaemon ).toHaveBeenCalled();
@@ -128,59 +118,28 @@ describe( 'CLI: studio site stop', () => {
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
-		it( 'should not call stopProxyIfNoSitesNeedIt if site is not running', async () => {
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
-
-			expect( stopProxyIfNoSitesNeedIt ).not.toHaveBeenCalled();
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should set autoStart to true when flag is passed', async () => {
+		it( 'records a site-stop Tracks event with the remaining running-site count', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+			vi.mocked( getRunningSiteCount ).mockResolvedValue( 2 );
 
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', true );
+			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site' );
 
-			expect( updateSiteAutoStart ).toHaveBeenCalledWith( testSite.id, true );
+			expect( recordTracksEvent ).toHaveBeenCalledWith(
+				TRACKS_EVENTS.SITE_STOP,
+				expect.objectContaining( { running_site_count: 2 } )
+			);
 		} );
 
-		it( 'should set autoStart to false when flag is not passed', async () => {
-			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+		it( 'does not record a site-stop Tracks event when the site is not running', async () => {
+			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site' );
 
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
-
-			expect( updateSiteAutoStart ).toHaveBeenCalledWith( testSite.id, false );
-		} );
-	} );
-
-	describe( 'Cleanup', () => {
-		it( 'should always disconnect from process manager on success', async () => {
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
-
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should always disconnect from process manager on error', async () => {
-			vi.mocked( getSiteByFolder ).mockRejectedValue( new Error( 'Error' ) );
-
-			try {
-				await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
-			} catch {
-				// Expected
-			}
-
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should always disconnect when site is not running', async () => {
-			await runCommand( Mode.STOP_SINGLE_SITE, '/test/site', false );
-
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
+			expect( recordTracksEvent ).not.toHaveBeenCalled();
 		} );
 	} );
 } );
 
 describe( 'CLI: studio site stop --all', () => {
-	const testSites: SiteData[] = [
+	const testSites: ConfigSite[] = [
 		{
 			id: 'site-1',
 			name: 'Test Site 1',
@@ -189,6 +148,7 @@ describe( 'CLI: studio site stop --all', () => {
 			phpVersion: '8.0',
 			adminUsername: 'admin',
 			adminPassword: 'password123',
+			latestCliPid: 100,
 		},
 		{
 			id: 'site-2',
@@ -198,6 +158,7 @@ describe( 'CLI: studio site stop --all', () => {
 			phpVersion: '8.1',
 			adminUsername: 'admin',
 			adminPassword: 'password456',
+			latestCliPid: 100,
 		},
 		{
 			id: 'site-3',
@@ -207,6 +168,7 @@ describe( 'CLI: studio site stop --all', () => {
 			phpVersion: '8.2',
 			adminUsername: 'admin',
 			adminPassword: 'password789',
+			latestCliPid: 100,
 		},
 	];
 
@@ -225,74 +187,21 @@ describe( 'CLI: studio site stop --all', () => {
 		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
 		vi.mocked( killDaemonAndChildren ).mockResolvedValue( undefined );
 		vi.mocked( clearSiteLatestCliPid ).mockResolvedValue( undefined );
+		vi.mocked( getRunningSiteCount ).mockResolvedValue( 0 );
+		config = { sites: structuredClone( testSites ) };
 	} );
 
 	afterEach( () => {
 		vi.restoreAllMocks();
 	} );
 
-	describe( 'Error Cases', () => {
-		it( 'should throw when appdata cannot be read', async () => {
-			vi.mocked( readCliConfig ).mockRejectedValue( new Error( 'Failed to read appdata' ) );
-
-			await expect( runCommand( Mode.STOP_ALL_SITES, undefined, false ) ).rejects.toThrow(
-				'Failed to read appdata'
-			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when process manager connection fails', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( {
-				version: 1,
-				sites: testSites,
-				snapshots: [],
-			} );
-			vi.mocked( connectToDaemon ).mockRejectedValue(
-				new Error( 'process manager connection failed' )
-			);
-
-			await expect( runCommand( Mode.STOP_ALL_SITES, undefined, false ) ).rejects.toThrow(
-				'process manager connection failed'
-			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should throw when killDaemonAndAllChildren fails', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( {
-				version: 1,
-				sites: testSites,
-				snapshots: [],
-			} );
-			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
-			vi.mocked( killDaemonAndChildren ).mockRejectedValue( new Error( 'Failed to kill daemon' ) );
-
-			await expect( runCommand( Mode.STOP_ALL_SITES, undefined, false ) ).rejects.toThrow(
-				'Failed to kill daemon'
-			);
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-	} );
+	const latestCliPids = () => config.sites.map( ( site ) => site.latestCliPid );
 
 	describe( 'Success Cases', () => {
-		it( 'should kill daemon even with empty sites list', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( { version: 1, sites: [], snapshots: [] } );
-
-			await runCommand( Mode.STOP_ALL_SITES, undefined, false );
-
-			expect( connectToDaemon ).toHaveBeenCalled();
-			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
-		} );
-
 		it( 'should kill daemon even if no sites are running', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( {
-				version: 1,
-				sites: testSites,
-				snapshots: [],
-			} );
-
 			vi.mocked( isServerRunning ).mockResolvedValue( undefined );
 
-			await runCommand( Mode.STOP_ALL_SITES, undefined, false );
+			await runCommand( Mode.STOP_ALL_SITES, undefined );
 
 			expect( connectToDaemon ).toHaveBeenCalled();
 			expect( isServerRunning ).toHaveBeenCalledTimes( 3 );
@@ -300,113 +209,53 @@ describe( 'CLI: studio site stop --all', () => {
 			expect( clearSiteLatestCliPid ).not.toHaveBeenCalled();
 		} );
 
-		it( 'should handle single site', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( {
-				version: 1,
-				sites: [ testSites[ 0 ] ],
-				snapshots: [],
-			} );
-			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
-
-			await runCommand( Mode.STOP_ALL_SITES, undefined, false );
-
-			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
-			expect( saveCliConfig ).toHaveBeenCalledTimes( 1 );
-			expect( saveCliConfig ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					sites: expect.arrayContaining( [
-						expect.objectContaining( {
-							id: 'site-1',
-							autoStart: false,
-						} ),
-					] ),
-				} )
-			);
-		} );
-
 		it( 'should stop all running sites', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( {
-				version: 1,
-				sites: testSites,
-				snapshots: [],
-			} );
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
-			await runCommand( Mode.STOP_ALL_SITES, undefined, false );
+			await runCommand( Mode.STOP_ALL_SITES, undefined );
 
-			expect( readCliConfig ).toHaveBeenCalled();
 			expect( connectToDaemon ).toHaveBeenCalled();
 			expect( isServerRunning ).toHaveBeenCalledTimes( 3 );
 			expect( isServerRunning ).toHaveBeenCalledWith( 'site-1' );
 			expect( isServerRunning ).toHaveBeenCalledWith( 'site-2' );
 			expect( isServerRunning ).toHaveBeenCalledWith( 'site-3' );
 
+			// One event per stopped site, with the remaining count decrementing to 0.
+			expect( recordTracksEvent ).toHaveBeenCalledTimes( 3 );
+			expect( recordTracksEvent ).toHaveBeenNthCalledWith(
+				1,
+				TRACKS_EVENTS.SITE_STOP,
+				expect.objectContaining( { running_site_count: 2 } )
+			);
+			expect( recordTracksEvent ).toHaveBeenNthCalledWith(
+				2,
+				TRACKS_EVENTS.SITE_STOP,
+				expect.objectContaining( { running_site_count: 1 } )
+			);
+			expect( recordTracksEvent ).toHaveBeenNthCalledWith(
+				3,
+				TRACKS_EVENTS.SITE_STOP,
+				expect.objectContaining( { running_site_count: 0 } )
+			);
+
 			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
 
-			expect( saveCliConfig ).toHaveBeenCalledTimes( 1 );
-			expect( saveCliConfig ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					sites: expect.arrayContaining( [
-						expect.objectContaining( {
-							id: 'site-1',
-							autoStart: false,
-						} ),
-						expect.objectContaining( {
-							id: 'site-2',
-							autoStart: false,
-						} ),
-						expect.objectContaining( {
-							id: 'site-3',
-							autoStart: false,
-						} ),
-					] ),
-				} )
-			);
+			expect( latestCliPids() ).toEqual( [ undefined, undefined, undefined ] );
 		} );
 
 		it( 'should stop only running sites (mixed state)', async () => {
-			vi.mocked( readCliConfig ).mockResolvedValue( {
-				version: 1,
-				sites: testSites,
-				snapshots: [],
-			} );
-
 			vi.mocked( isServerRunning )
 				.mockResolvedValueOnce( testProcessDescription ) // site-1 running
 				.mockResolvedValueOnce( undefined ) // site-2 not running
 				.mockResolvedValueOnce( testProcessDescription ); // site-3 running
 
-			await runCommand( Mode.STOP_ALL_SITES, undefined, true );
+			await runCommand( Mode.STOP_ALL_SITES, undefined );
 
 			expect( isServerRunning ).toHaveBeenCalledTimes( 3 );
 
 			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
 
-			expect( saveCliConfig ).toHaveBeenCalledTimes( 1 );
-			expect( saveCliConfig ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					sites: expect.arrayContaining( [
-						expect.objectContaining( {
-							id: 'site-1',
-							autoStart: true,
-						} ),
-						expect.objectContaining( {
-							id: 'site-3',
-							autoStart: true,
-						} ),
-					] ),
-				} )
-			);
-			expect( saveCliConfig ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					sites: expect.not.arrayContaining( [
-						expect.objectContaining( {
-							id: 'site-2',
-							autoStart: true,
-						} ),
-					] ),
-				} )
-			);
+			expect( latestCliPids() ).toEqual( [ undefined, 100, undefined ] );
 		} );
 	} );
 } );

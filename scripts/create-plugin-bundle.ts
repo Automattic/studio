@@ -227,6 +227,11 @@ async function main(): Promise< void > {
 			recursive: true,
 		} );
 	}
+	// The marketplace shows the README before install, so this branch has Antigravity's alone.
+	fs.renameSync(
+		path.join( antigravityDir, '.antigravity-plugin', 'README.md' ),
+		path.join( antigravityDir, 'README.md' )
+	);
 
 	fs.renameSync( cliBundle, path.join( outputDir, cliAsset ) );
 	fs.rmSync( stagingDir, { recursive: true, force: true } );

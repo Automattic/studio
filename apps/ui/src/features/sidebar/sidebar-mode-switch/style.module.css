@@ -3,10 +3,6 @@
 	-webkit-app-region: no-drag;
 }
 
-.list {
-	height: calc( var( --control-size ) + 2 * var( --scope-edge-inset ) );
-}
-
 .trigger {
 	justify-content: center;
 	width: var( --control-size );

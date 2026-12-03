@@ -132,7 +132,7 @@ it.each( [
 					( args ) => args[ 0 ] === '-r' && String( args[ 1 ] ).includes( 'is_blog_installed' )
 				)
 			).toBe( scenario.check );
-			expect( commands.some( ( args ) => args[ 1 ] === 'core' && args[ 2 ] === 'install' ) ).toBe(
+			expect( commands.some( ( args ) => args[ args.indexOf( 'core' ) + 1 ] === 'install' ) ).toBe(
 				scenario.install
 			);
 			expect( runBlueprint ).toHaveBeenCalledTimes( scenario.blueprint ? 1 : 0 );

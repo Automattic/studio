@@ -7,15 +7,13 @@ How WordPress Studio lets the user work on their remote sites directly: the side
 ## Decisions
 
 - **Providers**: WordPress.com sites, Pressable's among them, since the agent changes those through `wpcom_request`. The plumbing names no provider, so SSH can follow once the agent can run commands on an SSH site.
-- **Entry**: a Local/Live switch in the sidebar's top row swaps the whole list. It is a user preference (`sidebarMode`), so the Desktop app, `studio ui` and Studio Cloud share it and it survives a restart.
-- **Which sites**: every site the account manages that the agent can work on, with a filter field, and the sidebar's pins and chats as for local sites.
-- **Old Live chats**: a chat left on the old switch belongs to its remote site and shows under it in live mode.
+- **Entry**: a Remote sites group in the sidebar, after Sites and the user's sections, next to the local sites rather than behind a switch.
+- **Which sites**: every site the account manages that the agent can work on, and the sidebar's pins and chats as for local sites. No filter for now.
+- **Old Live chats**: a chat left on the old switch belongs to its remote site and shows under it in Remote sites.
 
 ## The experience
 
-- **Switch.** It sits in the sidebar's top row, right of the back and forward arrows, once the user is signed in to an account with live sites, on a host that makes remote chats. A sidebar that opens over the page, collapsed or in a narrow window, has no top row, so there it sits atop the list. Its labels are one short word each, which their translator context asks to keep.
-- **Following navigation.** Going back or forward to a site on the other side switches the sidebar to that side (`useSidebarModeFollowsSite`). Only a change of site does: the switch still changes the list while a chat stays open, and the page the app opens on leaves the sidebar as the user left it.
-- **Sidebar.** Live lists the account's sites in alphabetical order, each with its chats; a filter field above narrows them by name or address. Pins, chat sorting and Recent apply as in Local. Custom sections, adding a site and sorting or reordering sites don't, since the account owns its sites and none of them stops, so the Sites menu only sorts chats.
+- **Sidebar.** The Remote sites group lists the account's sites in alphabetical order, each with its chats, once the user is signed in to an account with live sites, on a host that makes remote chats. A saved group order that predates it gets it after the group it follows by default, before Recent; the user can move it like any group. Pins, chat sorting and Recent apply to remote sites and their chats as to local ones. Custom sections, adding a site and sorting or reordering sites don't, since the account owns its sites and none of them stops.
 - **Site menu.** In the sidebar row's context menu and the header: New chat, Open site, Open dashboard (in the user's browser), Copy address, and Pin. No start or stop, Publish, folder, terminal or editor.
 - **Chat.** A chat on a live site works on that site only, and belongs to one side for good: there is no switching a chat between a local and a live site. The composer hides start, stop, auto-start and the local site's own skills.
 - **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. It offers only the Browser tool: it isn't signed in to the host, so Admin would land on a login page, and the dashboard opens from the site menu instead. There is no start, stop or restart, and Annotate is off, since the inspector runs in a local site's pages.
@@ -43,7 +41,7 @@ Unchanged. For a remote active site the system prompt inlines the `edit-manage-r
 
 ### Surfaces and older servers
 
-Live mode needs nothing of the user's computer, so it works in the Desktop app, `studio ui` and Studio Cloud. A Studio Cloud machine on an older Studio doesn't make remote chats: `/api/version` reports `remoteChats` in its capabilities, which the `local` connector reads in `init()`, and without it the sidebar has no switch.
+Remote sites need nothing of the user's computer, so they work in the Desktop app, `studio ui` and Studio Cloud. A Studio Cloud machine on an older Studio doesn't make remote chats: `/api/version` reports `remoteChats` in its capabilities, which the `local` connector reads in `init()`, and without it the sidebar has no Remote sites group.
 
 ### What the per-chat switch left
 
@@ -54,4 +52,5 @@ Gone: `activeEnvironment` and `lastSelectedWpcomSiteId` on session summaries, `s
 1. **Signing the preview in.** The preview and `take_screenshot` (anonymous) see a private or coming-soon site's gate, and the site's admin asks for a login. A login in the Desktop app's preview lasts; in `studio ui` the preview frames the site, and WordPress.com's login page refuses that. Should the preview and screenshots sign in with the Studio token? A provider that can would say so through `sites.live`, then an object with the site filter and what its preview offers, such as Admin.
 2. **Annotate on live sites**, which needs the inspector in a remote page.
 3. **SSH sites**, once the agent can run WP-CLI on them.
-4. **Tracks**: the mode switch, and the site kind on chat events.
+4. **Finding a site** in a long account: a filter, or a search shared with the command palette.
+5. **Tracks**: the site kind on chat events.

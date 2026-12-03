@@ -52,28 +52,12 @@ export function PinnedSortMenu( { pinnedSort, save }: Pick< Preferences, 'pinned
 	);
 }
 
-// Without `sortSites`, as for the remote sites of live mode, which can't be reordered or stopped,
-// only the chats are sorted.
 export function SitesSortMenu( {
 	siteSort,
 	chatSort,
 	save,
-	sortSites = true,
-}: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > & { sortSites?: boolean } ) {
+}: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > ) {
 	const context = useContext( SiteSectionContext );
-	const chatSortGroup = (
-		<Menu.RadioGroup
-			aria-label={ __( 'Sort chats by' ) }
-			value={ chatSort }
-			onValueChange={ ( sidebarChatSort ) => save( { sidebarChatSort } ) }
-		>
-			<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
-			<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
-		</Menu.RadioGroup>
-	);
-	if ( ! sortSites ) {
-		return <SortMenu label={ __( 'Sort chats by' ) }>{ chatSortGroup }</SortMenu>;
-	}
 	return (
 		<SortMenu
 			label={ context ? __( 'Options for Sites' ) : __( 'Sort by' ) }
@@ -100,7 +84,16 @@ export function SitesSortMenu( {
 					<ChatIcon />
 					{ __( 'Sort chats by' ) }
 				</Menu.SubmenuTrigger>
-				<Menu.SubmenuPopup>{ chatSortGroup }</Menu.SubmenuPopup>
+				<Menu.SubmenuPopup>
+					<Menu.RadioGroup
+						aria-label={ __( 'Sort chats by' ) }
+						value={ chatSort }
+						onValueChange={ ( sidebarChatSort ) => save( { sidebarChatSort } ) }
+					>
+						<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
+						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
+					</Menu.RadioGroup>
+				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
 			{ context && (
 				<>

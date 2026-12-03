@@ -5,21 +5,8 @@ import { StartupScreen } from '@/app/startup-screen';
 import { fetchLiveSite, isLiveSiteId } from '@/data/queries/use-live-sites';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
-import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { readLastVisited, resumeChat } from '@/features/sidebar';
-import { rootRoute, type RouterContext } from '../layout-root';
-
-async function findLastLiveSite( { queryClient, connector }: RouterContext, siteId: string ) {
-	const preferences = await queryClient
-		.fetchQuery( {
-			queryKey: USER_PREFERENCES_QUERY_KEY,
-			queryFn: () => connector.getUserPreferences(),
-		} )
-		.catch( () => null );
-	return preferences?.sidebarMode === 'live'
-		? fetchLiveSite( queryClient, connector, siteId )
-		: undefined;
-}
+import { rootRoute } from '../layout-root';
 
 export const indexRoute = createRoute( {
 	getParentRoute: () => rootRoute,
@@ -32,9 +19,9 @@ export const indexRoute = createRoute( {
 	// the shell isn't closed by them.
 	beforeLoad: async ( { context, search } ) => {
 		const lastVisited = readLastVisited();
-		// Live mode returns to the live site last visited.
+		// A remote site last visited is still there while the account manages it.
 		const liveSite = isLiveSiteId( lastVisited.siteId )
-			? await findLastLiveSite( context, lastVisited.siteId! )
+			? await fetchLiveSite( context.queryClient, context.connector, lastVisited.siteId! )
 			: undefined;
 
 		const sites = liveSite

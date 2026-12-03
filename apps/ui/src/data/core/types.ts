@@ -42,7 +42,6 @@ import type {
 	SidebarPinnedSort,
 	SidebarSiteSort,
 	SidebarChatSort,
-	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
@@ -928,7 +927,6 @@ export interface UserPreferences {
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
-	sidebarMode?: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.

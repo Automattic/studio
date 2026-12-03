@@ -6,7 +6,6 @@ import { clsx } from 'clsx';
 import { useConnector } from '@/data/core';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
-import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { WorkspaceNavigation } from '@/features/sidebar/workspace-navigation';
 import styles from './style.module.css';
 import type { MouseEvent, ReactNode } from 'react';
@@ -31,7 +30,6 @@ export function SidebarHeader( { action }: { action?: ReactNode } ) {
 			) }
 			<div className={ styles.action }>
 				<WorkspaceNavigation hidden={ collapsed } />
-				{ collapsed ? null : <SidebarModeSwitch /> }
 				{ action }
 			</div>
 		</div>

@@ -93,9 +93,6 @@ export type SidebarPinnedSort = ( typeof SIDEBAR_PINNED_SORTS )[ number ];
 export const SIDEBAR_SITE_SORTS = [ 'status', 'manual' ] as const;
 export type SidebarSiteSort = ( typeof SIDEBAR_SITE_SORTS )[ number ];
 export const SIDEBAR_CHAT_SORTS = [ 'updated', 'manual' ] as const;
-// Which sites the sidebar lists: the local ones, or the remote ones a chat works on directly.
-export const SIDEBAR_MODES = [ 'local', 'live' ] as const;
-export type SidebarMode = ( typeof SIDEBAR_MODES )[ number ];
 export type SidebarChatSort = ( typeof SIDEBAR_CHAT_SORTS )[ number ];
 
 export function getDefaultSidebarChatSort(

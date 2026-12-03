@@ -1,8 +1,6 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
 	IconButton,
-	InputGroup,
-	InputGroupInput,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
 	SidebarMenu,
@@ -27,7 +25,7 @@ import {
 } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { isLiveSiteId, useLiveMode, useLiveSites } from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useLiveSites } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
@@ -117,7 +115,7 @@ export function SiteList( {
 	const openNewChat = useOpenNewChat();
 	const canReorderSectionSites = useConnector().capabilities.sidebarSiteReorder;
 	const {
-		customSections: allCustomSections,
+		customSections,
 		groupOrder,
 		pins,
 		chatOrder,
@@ -129,27 +127,10 @@ export function SiteList( {
 		save,
 		saveAsync,
 	} = useSidebarPreferences();
-	// Live mode lists the remote sites a chat works on directly, and their chats.
-	const { live } = useLiveMode();
-	const localSites = useSites();
-	const liveSites = useLiveSites();
-	const { data: listedSites, isLoading: sitesLoading } = live ? liveSites : localSites;
-	const [ filter, setFilter ] = useState( '' );
-	const sites = useMemo( () => {
-		const query = live ? filter.trim().toLowerCase() : '';
-		return query
-			? listedSites?.filter( ( site ) =>
-					`${ site.name } ${ site.url }`.toLowerCase().includes( query )
-			  )
-			: listedSites;
-	}, [ filter, listedSites, live ] );
-	const customSections = live ? undefined : allCustomSections;
-	const sessionsQuery = useSessions();
-	const { isLoading: sessionsLoading, isError: sessionsError } = sessionsQuery;
-	const allSessions = useMemo(
-		() => sessionsQuery.data?.filter( ( session ) => isLiveSiteId( session.ownerSiteId ) === live ),
-		[ live, sessionsQuery.data ]
-	);
+	const { data: sites, isLoading: sitesLoading } = useSites();
+	// The remote sites a chat works on directly, which follow the local ones.
+	const { data: remoteSites } = useLiveSites();
+	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = useSessions();
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
 	const scheduleNavigation = useSidebarNavigation();
@@ -161,7 +142,10 @@ export function SiteList( {
 	} );
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 
-	const orderedSites = useMemo( () => sortSites( [ ...( sites ?? [] ) ] ), [ sites ] );
+	const orderedSites = useMemo(
+		() => [ ...sortSites( [ ...( sites ?? [] ) ] ), ...sortSites( [ ...( remoteSites ?? [] ) ] ) ],
+		[ sites, remoteSites ]
+	);
 	const rows = useMemo(
 		() => createSiteRows( orderedSites, sessions ),
 		[ orderedSites, sessions ]
@@ -182,8 +166,7 @@ export function SiteList( {
 			pins: sections ? pins : [],
 			chatOrder,
 			pinnedSort,
-			// Live sites stay in alphabetical order: none of them stops.
-			siteSort: live ? 'manual' : siteSort,
+			siteSort,
 			chatSort,
 		}
 	);
@@ -220,6 +203,7 @@ export function SiteList( {
 	const openSites = useRef< () => void >( null );
 	const openCustom = useRef( new Map< string, () => void >() );
 	const openPinned = useRef< () => void >( null );
+	const openRemote = useRef< () => void >( null );
 	const { revealed, reveal, collapseAll, fold, toggle } = useRevealedSites(
 		activeSiteKey,
 		autoCollapseSites,
@@ -232,9 +216,12 @@ export function SiteList( {
 			section.siteIds.map( ( id ) => [ id, section.id ] as const )
 		)
 	);
+	// Remote sites keep alphabetical order, apart from the sections the user arranges.
+	const localRows = siteRows.filter( ( row ) => ! isLiveSiteId( row.site.id ) );
+	const remoteRows = siteRows.filter( ( row ) => isLiveSiteId( row.site.id ) );
 	const ungrouped = sections
-		? siteRows.filter( ( row ) => ! sectionBySite.has( row.site.id ) )
-		: siteRows;
+		? localRows.filter( ( row ) => ! sectionBySite.has( row.site.id ) )
+		: localRows;
 	useEffect( () => {
 		if ( ! revealChatId || activeSessionId !== revealChatId || activeChatIsShortcut ) return;
 		const frame = requestAnimationFrame( () => {
@@ -249,7 +236,7 @@ export function SiteList( {
 	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
 
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
-		const Section = live ? LiveSiteSection : SiteSection;
+		const Section = isLiveSiteId( row.site.id ) ? LiveSiteSection : SiteSection;
 		return (
 			<Section
 				key={ row.site.id }
@@ -296,8 +283,7 @@ export function SiteList( {
 	};
 
 	const renderList = ( groupRows: SiteRow[], sectionId?: string ) => {
-		// Remote sites keep their accounts' order.
-		if ( ! reorderable || live ) {
+		if ( ! reorderable ) {
 			return <SidebarMenu>{ groupRows.map( ( row ) => renderSiteRow( row ) ) }</SidebarMenu>;
 		}
 		return (
@@ -374,16 +360,8 @@ export function SiteList( {
 				) ) }
 			</SidebarMenu>
 		);
-	} else if ( rows.length === 0 ) {
-		if ( live ) {
-			listContent = (
-				<p className={ styles.empty }>
-					{ filter.trim() ? __( 'No matching sites' ) : __( 'No sites in your account' ) }
-				</p>
-			);
-		} else {
-			listContent = sections ? null : <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
-		}
+	} else if ( ! sites?.length ) {
+		listContent = sections ? null : <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
 	} else {
 		listContent = renderList( ungrouped );
 	}
@@ -425,6 +403,8 @@ export function SiteList( {
 								? openPinned.current
 								: sectionId
 								? openCustom.current.get( sectionId )
+								: isLiveSiteId( siteId )
+								? openRemote.current
 								: openSites.current;
 							openGroup?.();
 							reveal( siteId );
@@ -449,14 +429,12 @@ export function SiteList( {
 			action={
 				<>
 					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
-					{ live ? null : (
-						<IconButton
-							variant="muted-ghost"
-							icon={ <PlusIcon /> }
-							label={ __( 'Add pinned site' ) }
-							onClick={ () => openAddSite( 'create', { pin: true } ) }
-						/>
-					) }
+					<IconButton
+						variant="muted-ghost"
+						icon={ <PlusIcon /> }
+						label={ __( 'Add pinned site' ) }
+						onClick={ () => openAddSite( 'create', { pin: true } ) }
+					/>
 				</>
 			}
 		>
@@ -483,7 +461,7 @@ export function SiteList( {
 			title={ __( 'Sites' ) }
 			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
 			onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
-			foldable={ sitesLoading || ungrouped.length > 0 || live }
+			foldable={ sitesLoading || ungrouped.length > 0 }
 			action={
 				<>
 					{ canCollapseAll ? (
@@ -495,34 +473,16 @@ export function SiteList( {
 							onClick={ collapseAll }
 						/>
 					) : null }
-					<SitesSortMenu
-						siteSort={ siteSort }
-						chatSort={ chatSort }
-						save={ save }
-						sortSites={ ! live }
+					<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
+					<IconButton
+						variant="muted-ghost"
+						icon={ <PlusIcon /> }
+						label={ __( 'Add site' ) }
+						onClick={ () => openAddSite() }
 					/>
-					{ live ? null : (
-						<IconButton
-							variant="muted-ghost"
-							icon={ <PlusIcon /> }
-							label={ __( 'Add site' ) }
-							onClick={ () => openAddSite() }
-						/>
-					) }
 				</>
 			}
 		>
-			{ live && listedSites?.length ? (
-				<InputGroup className={ styles.filter }>
-					<InputGroupInput
-						type="search"
-						placeholder={ __( 'Filter sites' ) }
-						aria-label={ __( 'Filter sites' ) }
-						value={ filter }
-						onChange={ ( event ) => setFilter( event.target.value ) }
-					/>
-				</InputGroup>
-			) : null }
 			{ listContent }
 		</SiteListGroup>,
 		...( customSections ?? [] ).map( ( section ) => {
@@ -564,6 +524,21 @@ export function SiteList( {
 				</SiteListGroup>
 			);
 		} ),
+		// Only an account with remote sites has the group, so the saved order names it only then.
+		...( remoteSites?.length
+			? [
+					<SiteListGroup
+						id="remote"
+						openRef={ openRemote }
+						title={ __( 'Remote sites' ) }
+						hidden={ remoteRows.length === 0 }
+						itemKeys={ loaded ? remoteRows.map( ( row ) => row.site.id ) : undefined }
+						onFold={ () => fold( remoteRows.map( ( row ) => row.site.id ) ) }
+					>
+						<SidebarMenu>{ remoteRows.map( ( row ) => renderSiteRow( row ) ) }</SidebarMenu>
+					</SiteListGroup>,
+			  ]
+			: [] ),
 		<SiteListGroup
 			id="recent"
 			title={ __( 'Recent' ) }
@@ -593,9 +568,12 @@ export function SiteList( {
 		</SiteListGroup>,
 	];
 	const byId = new Map( groups.map( ( group ) => [ group.props.id, group ] ) );
-	const ids = [ ...new Set( [ ...( groupOrder ?? [] ), ...byId.keys() ] ) ].filter( ( id ) =>
-		byId.has( id )
-	);
+	// A group the saved order doesn't name yet goes after the group it follows by default.
+	const defaultIds = [ ...byId.keys() ];
+	const ids = [ ...new Set( groupOrder ) ].filter( ( id ) => byId.has( id ) );
+	defaultIds.forEach( ( id, index ) => {
+		if ( ! ids.includes( id ) ) ids.splice( ids.indexOf( defaultIds[ index - 1 ] ) + 1, 0, id );
+	} );
 	const ordered = ids.map( ( id ) => byId.get( id )! );
 	const visible = ordered.filter( ( group ) => ! group.props.hidden );
 	const canReorderSections = !! groupOrder && visible.length > 1;

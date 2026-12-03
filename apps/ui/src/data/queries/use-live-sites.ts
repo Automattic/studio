@@ -12,7 +12,6 @@ import { useConnector } from '@/data/core';
 import { accountSitesQuery, useConnectedHostingProviders } from '@/data/queries/use-remote-sites';
 import { useSites } from '@/data/queries/use-sites';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
-import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import type { Connector, SiteDetails } from '@/data/core';
 
 // The providers whose sites the agent works on directly, which live mode lists.
@@ -101,18 +100,4 @@ export function useSiteExists( siteId: string | undefined ): boolean | undefined
 	const { data: live } = useLiveSites();
 	const sites = isLiveSiteId( siteId ) ? live : local;
 	return sites && sites.some( ( site ) => site.id === siteId );
-}
-
-// Whether live mode is there to switch to, which needs a host that makes remote chats and an
-// account with live sites, and whether the sidebar is in it. While the sites load, a sidebar in live
-// mode stays there.
-export function useLiveMode() {
-	const { remoteChats } = useConnector().capabilities;
-	const { data: preferences } = useUserPreferences();
-	const { data: sites, signedIn } = useLiveSites();
-	const available = remoteChats && ( sites ? sites.length > 0 : signedIn !== false );
-	return {
-		available: available && !! sites,
-		live: available && preferences?.sidebarMode === 'live',
-	};
 }

@@ -152,7 +152,7 @@ The Local LLM connector is `local-llm`, with no stored alias: builds that don't 
 - Whether a site can sync is a status with an optional action, replacing the WordPress.com-specific states. For example, a site that needs a plan upgrade is blocked, with a link to upgrade _(planned)_.
 - `studio push` and `studio pull` stay the commands. `studio push --remote-site spacefast[:<space>]` publishes to Spacefast, and bare WordPress.com site ids and URLs keep working. The Share and Publish panel uses the same provider descriptors and remote-site connections.
 - A provider declares whether it supports selective sync.
-- A provider whose sites the agent works on directly says which (`sites.live`), and live mode lists them in the sidebar, where a chat works on one without a local copy. See `live-mode.md`.
+- A provider whose sites the agent works on directly says which (`sites.live`), and the sidebar lists them under Remote sites, where a chat works on one without a local copy. See `live-mode.md`.
 - A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio runs elsewhere, as Studio Cloud does. See `ssh-sites.md`.
 
 ### Share and Publish panel

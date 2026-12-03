@@ -14,7 +14,6 @@ type SidebarPreferences = Partial<
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'
 		| 'sidebarChatSort'
-		| 'sidebarMode'
 		| 'showRecentChats'
 		| 'autoCollapseSites'
 	>

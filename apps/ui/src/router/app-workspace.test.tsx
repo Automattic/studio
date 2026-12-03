@@ -55,12 +55,11 @@ const liveChat = chat( {
 	ownerSiteName: 'Live site',
 } );
 
-// Live mode, on an account with one WordPress.com site.
-function liveMode( sessions: ReturnType< typeof chat >[] = [] ) {
+// Signed in to an account with one WordPress.com site.
+function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
 	return {
 		signedIn: true,
 		sessions,
-		preferences: { sidebarMode: 'live' } as FakeConnectorState[ 'preferences' ],
 		overrides: {
 			listAccountSites: async () =>
 				[
@@ -645,12 +644,15 @@ describe( 'Studio workspace', () => {
 	} );
 
 	it( 'previews a live site’s chat at the site’s own address', async () => {
-		const { connector, history } = setup( liveMode( [ liveChat ] ) );
+		const { connector, history } = setup( withRemoteSite( [ liveChat ] ) );
 		await findComposer();
 		fireEvent.click(
-			await within( screen.getByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
-				name: 'Live site',
-			} )
+			await within( await screen.findByRole( 'group', { name: 'Remote sites' } ) ).findByRole(
+				'button',
+				{
+					name: 'Live site',
+				}
+			)
 		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
 		await waitFor( () =>
@@ -665,12 +667,15 @@ describe( 'Studio workspace', () => {
 	} );
 
 	it( 'starts a live site’s new chat on the remote site', async () => {
-		const { connector, history } = setup( liveMode() );
+		const { connector, history } = setup( withRemoteSite() );
 		await findComposer();
 		fireEvent.click(
-			await within( screen.getByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
-				name: 'New chat for Live site',
-			} )
+			await within( await screen.findByRole( 'group', { name: 'Remote sites' } ) ).findByRole(
+				'button',
+				{
+					name: 'New chat for Live site',
+				}
+			)
 		);
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:123/new' )
@@ -688,43 +693,22 @@ describe( 'Studio workspace', () => {
 		);
 	} );
 
-	it( 'switches the sidebar between local and live sites', async () => {
-		const { connector } = setup( { signedIn: true, overrides: liveMode().overrides } );
-		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
-		expect( await within( sites ).findByRole( 'button', { name: 'My site' } ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Live' } ) );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ sidebarMode: 'live' },
-				undefined
-			)
-		);
-		expect( await within( sites ).findByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
-		expect( within( sites ).queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'follows the site going back opens to its side of the sidebar', async () => {
-		const { connector, history } = setup( {
-			...liveMode( [ liveChat ] ),
-			preferences: {} as FakeConnectorState[ 'preferences' ],
+	it( 'lists the account’s remote sites in their own group, before Recent', async () => {
+		setup( {
+			...withRemoteSite( [ liveChat ] ),
+			preferences: { sidebarGroupOrder: [ 'pinned', 'sites', 'recent' ] } as never,
 		} );
 		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'Live' } ) );
-		fireEvent.click( await within( sites ).findByRole( 'button', { name: 'Live site' } ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
-		connector.setUserPreferences.mockClear();
-		act( () => history.back() );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ sidebarMode: 'local' },
-				undefined
-			)
-		);
 		expect( await within( sites ).findByRole( 'button', { name: 'My site' } ) ).toBeVisible();
-		expect( screen.getByRole( 'tab', { name: 'Local' } ) ).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
+		const remote = await screen.findByRole( 'group', { name: 'Remote sites' } );
+		expect( await within( remote ).findByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
+		expect(
+			within( sites ).queryByRole( 'button', { name: 'Live site' } )
+		).not.toBeInTheDocument();
+		const recent = screen.getByRole( 'group', { name: 'Recent' } );
+		expect( within( recent ).getByText( 'Live conversation' ) ).toBeVisible();
+		expect( sites.compareDocumentPosition( remote ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
+		expect( remote.compareDocumentPosition( recent ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
 	} );
 
 	it( 'keeps chat beside the preview after manual startup', async () => {
@@ -1756,14 +1740,17 @@ describe( 'Studio workspace', () => {
 
 		it( 'does not start the local site for a live conversation', async () => {
 			const { connector, history } = setup( {
-				...liveMode( [ liveChat ] ),
-				preferences: { autoStartSiteOnChat: true, sidebarMode: 'live' } as never,
+				...withRemoteSite( [ liveChat ] ),
+				preferences: { autoStartSiteOnChat: true } as never,
 			} );
 			await findComposer();
 			fireEvent.click(
-				await within( screen.getByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
-					name: 'Live site',
-				} )
+				await within( await screen.findByRole( 'group', { name: 'Remote sites' } ) ).findByRole(
+					'button',
+					{
+						name: 'Live site',
+					}
+				)
 			);
 			await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
 			const input = await findComposer();

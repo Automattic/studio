@@ -227,7 +227,3 @@
 .sectionForm {
 	display: contents;
 }
-
-.filter {
-	margin-block-end: var( --space-1 );
-}

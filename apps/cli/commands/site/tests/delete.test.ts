@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'fs';
@@ -9,7 +9,7 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import trash from 'trash';
 import { vi } from 'vitest';
-import { deleteEvalSite } from 'cli/ai/eval-site-cleanup';
+import { cleanupEvalSites } from 'cli/ai/eval-site-cleanup';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
@@ -114,22 +114,33 @@ describe( 'CLI: studio site delete', () => {
 	let testSite: ConfigSite;
 	const originalExitCode = process.exitCode;
 
-	it( 'permanently removes eval site files without trashing them', async () => {
+	it( 'permanently removes only the eval case’s sites root without using Trash', async () => {
 		const tempDir = await mkdtemp( path.join( os.tmpdir(), 'studio-eval-delete-' ) );
 		try {
-			const sitePath = path.join( tempDir, 'site' );
-			const technicalSiteDirectory = path.join( tempDir, 'technical' );
-			const contentPath = path.join( sitePath, 'wp-content' );
-			await mkdir( contentPath, { recursive: true } );
-			await writeFile( path.join( contentPath, 'fixture.txt' ), 'test' );
-			await mkdir( technicalSiteDirectory );
-			config.sites = [ createTestSite( { path: sitePath, technicalSiteDirectory } ) ];
+			const sitesRoot = await realpath( await mkdtemp( path.join( tempDir, 'case-' ) ) );
+			const fixtureName = 'eval-bystander-portfolio';
+			const sitePath = path.join( sitesRoot, fixtureName );
+			const otherSitePath = path.join( `${ sitesRoot }-other`, fixtureName );
+			const otherSiteFile = path.join( otherSitePath, 'keep.txt' );
+			await mkdir( sitePath );
+			await mkdir( path.join( sitesRoot, 'partially-created-site' ) );
+			await mkdir( otherSitePath, { recursive: true } );
+			await writeFile( otherSiteFile, 'keep' );
+			const linkedSitePath = path.join( sitesRoot, 'linked-site' );
+			await symlink( otherSitePath, linkedSitePath, 'junction' );
+			const otherSite = createTestSite( { id: 'other-site', path: otherSitePath } );
+			const linkedSite = createTestSite( { id: 'linked-site', path: linkedSitePath } );
+			config.sites = [
+				createTestSite( { path: sitePath, technicalSiteDirectory: otherSitePath } ),
+				otherSite,
+				linkedSite,
+			];
 
-			await deleteEvalSite( sitePath, tempDir );
+			await cleanupEvalSites( sitesRoot );
 
-			expect( config.sites ).toEqual( [] );
-			await expect( stat( sitePath ) ).rejects.toMatchObject( { code: 'ENOENT' } );
-			await expect( stat( technicalSiteDirectory ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+			expect( config.sites ).toEqual( [ otherSite, linkedSite ] );
+			await expect( stat( sitesRoot ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+			await expect( readFile( otherSiteFile, 'utf8' ) ).resolves.toBe( 'keep' );
 			expect( trash ).not.toHaveBeenCalled();
 		} finally {
 			await rm( tempDir, { recursive: true, force: true } );

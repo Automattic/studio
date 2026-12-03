@@ -42,7 +42,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { Logger } from 'cli/logger';
 import { selectHarness } from './eval-harnesses';
-import { deleteEvalSite } from './eval-site-cleanup';
+import { cleanupEvalSites } from './eval-site-cleanup';
 import type { HarnessInput, HarnessTranscript } from './eval-harnesses/types';
 
 // Optional fixtures a test can pre-seed before the agent turn, so flows that
@@ -181,7 +181,6 @@ async function isolateStudioConfig() {
 		path.join( dir, 'config.json' ),
 		JSON.stringify( { version: CONFIG_VERSION, providers, install } )
 	);
-	process.env.E2E = '1';
 	process.env.DEV_CONFIG_DIR = dir;
 }
 
@@ -189,10 +188,10 @@ async function isolateStudioConfig() {
 // the outcome can show whether the turn left the user's other sites alone.
 const BYSTANDER_SITES = [ 'Portfolio', 'Client Work' ];
 
-async function createBystanderSites( fixturePaths: Set< string > ): Promise< void > {
+async function createBystanderSites( sitesRoot: string ): Promise< void > {
 	for ( const name of BYSTANDER_SITES ) {
-		const bystanderPath = path.join( STUDIO_SITES_ROOT, `eval-bystander-${ siteSlug( name ) }` );
-		fixturePaths.add( bystanderPath );
+		const bystanderPath = path.join( sitesRoot, `eval-bystander-${ siteSlug( name ) }` );
+		mkdirSync( bystanderPath );
 		await runCreateSiteCommand(
 			bystanderPath,
 			{
@@ -210,10 +209,7 @@ async function createBystanderSites( fixturePaths: Set< string > ): Promise< voi
 	}
 }
 
-async function seedFixtures(
-	seed: EvalSeed,
-	fixturePaths: Set< string >
-): Promise< SeededFixtures > {
+async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< SeededFixtures > {
 	const {
 		localSite,
 		connectedWpcomSites = [],
@@ -267,8 +263,9 @@ async function seedFixtures(
 	if ( activeSite ) {
 		const slug = siteSlug( activeSite.name );
 		if ( ! slug ) throw new Error( 'The seeded active site name must have a non-empty slug' );
-		activeSitePath = path.join( STUDIO_SITES_ROOT, slug );
-		fixturePaths.add( activeSitePath );
+		activeSitePath = path.join( sitesRoot, slug );
+		// Refuse to adopt an existing folder, including one of this case's bystanders.
+		mkdirSync( activeSitePath );
 		// WordPress is installed on first start; the site stays running, as a
 		// site the user has open in Studio is.
 		await runCreateSiteCommand(
@@ -396,18 +393,21 @@ function readInput(): EvalRunnerInput {
 	};
 }
 
-async function runEval( input: EvalRunnerInput ) {
+async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
+	// Fail closed if the CLI or agent resolved its default root before the eval entry set it.
+	if ( STUDIO_SITES_ROOT !== sitesRoot ) {
+		throw new Error( 'Studio did not load the disposable eval sites root' );
+	}
 	const harness = selectHarness( input.harness );
 	const startedAt = Date.now();
 	await isolateStudioConfig();
-	const fixturePaths = new Set< string >();
 	let seeded: SeededFixtures | null = null;
 	let inspections: Inspection[] = [];
 	let outcome: TurnOutcome | { error: string } | null = null;
 	let transcript: HarnessTranscript | undefined;
 	try {
-		await createBystanderSites( fixturePaths );
-		if ( input.seed ) seeded = await seedFixtures( input.seed, fixturePaths );
+		await createBystanderSites( sitesRoot );
+		if ( input.seed ) seeded = await seedFixtures( input.seed, sitesRoot );
 		const sitesBeforeTurn = await fingerprintSites();
 		try {
 			transcript = await harness.runConversation(
@@ -415,7 +415,7 @@ async function runEval( input: EvalRunnerInput ) {
 				{
 					startedAt,
 					activeSite: seeded?.activeSite,
-					cwd: seeded?.activeSitePath ?? STUDIO_SITES_ROOT,
+					cwd: seeded?.activeSitePath ?? sitesRoot,
 					seededRemoteSites: Boolean(
 						input.seed?.connectedWpcomSites?.length ||
 							input.seed?.remoteSites?.length ||
@@ -441,29 +441,9 @@ async function runEval( input: EvalRunnerInput ) {
 			outcome,
 		};
 	} finally {
-		// Include sites created during the turn, but not config-only seeds or sites
-		// added from outside this case's disposable sites root.
-		const { sites } = await readConfig().catch( ( error ) => {
-			console.warn( '[eval-runner] could not list sites for cleanup:', error );
-			return { sites: [] };
+		await cleanupEvalSites( sitesRoot, input.seed?.localSite?.id ).catch( ( error ) => {
+			console.warn( '[eval-runner] could not clean up eval sites:', error );
 		} );
-		for ( const site of sites ) {
-			if ( site.id === input.seed?.localSite?.id ) continue;
-			const relative = path.relative( STUDIO_SITES_ROOT, site.path );
-			if (
-				relative &&
-				relative !== '..' &&
-				! relative.startsWith( `..${ path.sep }` ) &&
-				! path.isAbsolute( relative )
-			) {
-				fixturePaths.add( site.path );
-			}
-		}
-		for ( const sitePath of fixturePaths ) {
-			await deleteEvalSite( sitePath, STUDIO_SITES_ROOT ).catch( ( error ) => {
-				console.warn( `[eval-runner] could not clean up ${ sitePath }:`, error );
-			} );
-		}
 		if ( transcript ) transcript.phaseTimingsMs.total_eval_ms = Date.now() - startedAt;
 	}
 }
@@ -476,7 +456,7 @@ const RESULT_PREFIX = 'EVAL_RUNNER_RESULT_FILE=';
 // Redirect stdout writes to stderr during the run, serialize the result to a
 // tmp file, and emit only `EVAL_RUNNER_RESULT_FILE=<path>` via a raw
 // `fs.writeSync(1, …)` that bypasses the wrapper.
-async function main() {
+export async function main( sitesRoot: string ) {
 	const filePath = path.join( os.tmpdir(), `studio-eval-${ Date.now() }-${ process.pid }.json` );
 
 	( process.stdout as unknown as { write: ( ...args: unknown[] ) => boolean } ).write = (
@@ -498,7 +478,7 @@ async function main() {
 
 	let exitCode = 0;
 	try {
-		emit( await runEval( readInput() ) );
+		emit( await runEval( readInput(), sitesRoot ) );
 	} catch ( error ) {
 		emit( { success: false, error: error instanceof Error ? error.message : String( error ) } );
 		exitCode = 1;
@@ -510,5 +490,3 @@ async function main() {
 	// rather than leaving promptfoo waiting on its exec child.
 	process.exit( exitCode );
 }
-
-void main();

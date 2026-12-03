@@ -19,9 +19,8 @@ evaluateOptions:
 #   STUDIO_EVAL_HARNESS=claude-code npm run eval
 #   npm run eval:view
 # Keep the same pinned model and outcome-only cases in each run.
-# Shell assignments after exec: are not supported; set env on npm instead.
 providers:
-  - id: exec:node ../../apps/cli/dist/cli/eval-runner.mjs
+  - id: file://provider.mjs
     label: studio-agent
 
 # GitHub's API quota as each case starts, for github.mjs:githubAnswered.

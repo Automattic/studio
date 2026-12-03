@@ -591,7 +591,14 @@ function SitePreviewContent( {
 				<div
 					ref={ viewportRef }
 					className={ styles.previewViewport }
-					onScrollCapture={ () => setAnnotationAnchor( null ) }
+					onScrollCapture={ ( event ) => {
+						if (
+							event.target instanceof Element &&
+							event.target.closest( '[data-annotation-overlay]' )
+						)
+							return;
+						setAnnotationAnchor( null );
+					} }
 				>
 					{ ! blank &&
 						canPreview &&

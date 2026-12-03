@@ -188,11 +188,15 @@ test.describe( 'Chat', () => {
 		await inspect( `${ marker }.click()` );
 		await expect( note ).toBeVisible();
 		await expect.poll( () => inspect( `${ marker }?.dataset.pending` ) ).toBe( 'false' );
-		await page.locator( '[data-annotation-overlay] input[type=file]' ).setInputFiles( {
-			name: 'reference.png',
-			mimeType: 'image/png',
-			buffer: png,
-		} );
+		await note.evaluate( ( element, bytes ) => {
+			const clipboardData = new DataTransfer();
+			clipboardData.items.add(
+				new File( [ new Uint8Array( bytes ) ], 'reference.png', { type: 'image/png' } )
+			);
+			element.dispatchEvent(
+				new ClipboardEvent( 'paste', { bubbles: true, cancelable: true, clipboardData } )
+			);
+		}, Array.from( png ) );
 		await expect(
 			page
 				.getByRole( 'group', { name: 'Annotation', exact: true } )

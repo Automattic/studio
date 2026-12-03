@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { claimPortRange } from './eval-port-range';
 
+// Exit even if an eval dependency installs its own signal handlers.
+process.once( 'SIGTERM', () => process.exit( 143 ) );
+process.once( 'SIGINT', () => process.exit( 130 ) );
+
 // Each case creates its sites in a folder of its own, so concurrent cases,
 // including repeats of one case, never share or delete each other's sites.
 // Set before the runner loads: the sites root is read once, when site-paths loads.

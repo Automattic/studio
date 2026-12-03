@@ -10,6 +10,7 @@ import {
 import { getSettingsWpConfigConstants } from '@studio/common/lib/wp-config-constants';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { isSqliteIntegrationInstalled } from 'cli/lib/sqlite-integration';
+import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
 import { ensurePhpBinaryAvailable } from '../dependency-management/php-binary';
 import { runPhpCommand } from './php-process';
 import { getFullyResolvedTmpDirPath } from './tmp-dir';
@@ -212,6 +213,7 @@ export async function installWordPress(
 
 	await runPhpCommand(
 		[
+			...getWpCliPhpIniArgs(),
 			getWpCliPharPath(),
 			'core',
 			'install',
@@ -234,6 +236,7 @@ export async function installWordPress(
 		try {
 			await runPhpCommand(
 				[
+					...getWpCliPhpIniArgs(),
 					getWpCliPharPath(),
 					'language',
 					'core',
@@ -255,7 +258,15 @@ export async function installWordPress(
 	if ( locale ) {
 		try {
 			await runPhpCommand(
-				[ getWpCliPharPath(), 'option', 'update', 'WPLANG', locale, `--path=${ config.sitePath }` ],
+				[
+					...getWpCliPhpIniArgs(),
+					getWpCliPharPath(),
+					'option',
+					'update',
+					'WPLANG',
+					locale,
+					`--path=${ config.sitePath }`,
+				],
 				{ phpVersion, signal }
 			);
 		} catch ( error ) {

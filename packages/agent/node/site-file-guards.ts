@@ -11,6 +11,7 @@ import { rewriteJson } from '@studio/common/lib/json-text';
 import { selfHostThemeJsonFonts } from '@studio/common/lib/theme-fonts';
 import { freeTrappedBlocks, trappedFullWidthNotes } from '@studio/agent/node/block-alignment';
 import { buttonsWithoutLinkNotes } from '@studio/agent/node/button-links';
+import { imagePlaceholderNotes } from '@studio/agent/node/image-placeholders';
 import {
 	FRONT_PAGE_TEMPLATE,
 	frontPageTemplateProblem,
@@ -167,13 +168,17 @@ export async function freeFullWidthBlocks( siteFile: SiteFile ): Promise< string
 	];
 }
 
-/** Blocks in block markup just written that cannot reach the page edges, and buttons that open nothing. */
+/** Blocks in block markup just written that cannot reach the page edges, buttons that open nothing, and text standing in for a photo. */
 export function blockMarkupNotes( siteFile: SiteFile ): string[] {
 	if ( ! isBlockMarkup( siteFile ) ) {
 		return [];
 	}
 	const markup = readSiteFile( siteFile );
-	return [ ...trappedFullWidthNotes( markup ), ...buttonsWithoutLinkNotes( markup ) ];
+	return [
+		...trappedFullWidthNotes( markup ),
+		...buttonsWithoutLinkNotes( markup ),
+		...imagePlaceholderNotes( markup ),
+	];
 }
 
 /** What a theme.json just written makes WordPress render differently from what it says. */

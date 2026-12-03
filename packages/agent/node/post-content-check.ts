@@ -15,6 +15,8 @@ import {
 	sitePresetValues,
 	validateBlockMarkup,
 } from '@studio/agent/node/block-validation-gate';
+import { imagePlaceholderNotes } from '@studio/agent/node/image-placeholders';
+import { navigationEntityLinkReport } from '@studio/agent/node/navigation-entity-links';
 import { repeatedPostStyleNotes } from '@studio/agent/node/repeated-style-values';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { POST_VERSION, RENDERED, RENDERED_TYPES, savePost } from '@studio/agent/node/site-markup';
@@ -412,9 +414,21 @@ export const postContentChanges: SiteChangeSource = {
 				summary: result.summary && validationSummary( result.summary ),
 			} );
 		}
+		for ( const post of posts ) {
+			const [ note ] = imagePlaceholderNotes( post.content );
+			reports.push( {
+				key: `image placeholders of ${ post.id }`,
+				post: post.id,
+				problem: note && `${ labelOf( site, post ) }: ${ note }`,
+			} );
+		}
 		reports.push( ...( await themeReport( host, site, posts ) ) );
 		// Once each names its theme, whose part it replaces.
 		reports.push( ...( await areaReport( host, site, posts ) ) );
+		// What code activated in the call wrote stays as it wrote it.
+		const links = save ? await navigationEntityLinkReport( host, site, posts ) : [];
+		saved = saved || links.length > 0;
+		reports.push( ...links );
 		// A post validated again for the presets: its problem is updated, and not told again.
 		const rechecked = recheck.length ? await readPosts( site.path, recheck ) : [];
 		const revalidated = await validatePosts( host, site, rechecked, false, ( _post, run ) =>

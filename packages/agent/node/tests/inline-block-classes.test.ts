@@ -50,4 +50,51 @@ describe( 'inlineBlockClasses', () => {
 		);
 		expect( await open.raise() ).toEqual( [] );
 	} );
+
+	it.each( [
+		{
+			where: "the theme's theme.json",
+			write: ( wordpress: ReturnType< typeof createSite > ) =>
+				writeFileSync(
+					path.join( wordpress.root, 'wp-content/themes/bakery/theme.json' ),
+					JSON.stringify( { version: 3, styles: { css: '.pill { display: inline-block; }' } } )
+				),
+			from: /theme\.json \(styles\.css\)/,
+		},
+		{
+			where: 'the Global Styles saved in the Site Editor',
+			write: ( wordpress: ReturnType< typeof createSite > ) =>
+				wordpress.save(
+					20,
+					'wp_global_styles',
+					'wp-global-styles-bakery',
+					JSON.stringify( {
+						version: 3,
+						isGlobalStylesUserThemeJSON: true,
+						styles: { css: '.pill { display: inline-block; }' },
+					} )
+				),
+			from: /Global Styles \(styles\.css\)/,
+		},
+	] )(
+		'raises a class made inline-level in the custom CSS of $where',
+		async ( { write, from } ) => {
+			const wordpress = createSite();
+			const site = { path: wordpress.root, name: 'Summit' } as HostSite;
+			const host = createFakeHost();
+			vi.mocked( host.sites.wpCli ).mockResolvedValue( {
+				exitCode: 0,
+				stdout: JSON.stringify( { used: [ 'pill' ] } ),
+				stderr: '',
+			} );
+			const open = new OpenProblems( [] );
+			const changes = new SiteChanges( host, open, async () => [ site ], [ inlineBlockClasses ] );
+			await changes.snapshot();
+			write( wordpress );
+			await changes.settle();
+			const [ raised ] = await open.raise();
+			expect( raised ).toMatch( /`\.pill` is a block className/ );
+			expect( raised ).toMatch( from );
+		}
+	);
 } );

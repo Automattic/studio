@@ -13,7 +13,8 @@
 import fs from 'fs';
 import { jsonSyntaxError } from '@studio/agent/node/json-syntax';
 import { boundedText } from '@studio/agent/node/bounded-list';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { styleVariationContrast } from '@studio/agent/node/style-variation-contrast';
+import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
 import type { SiteFile } from '@studio/agent/node/site-file';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
@@ -257,7 +258,7 @@ export async function themeJsonFileRead(
 	file: string,
 	relativePath: string
 ): Promise< { problem?: string; notes: string[] } > {
-	const output = await wpEval( host, site, READ( file ) );
+	const output = await wpRead( host, site, READ( file ) );
 	const read = printedJson< Read >( output, 'THEME_JSON_READ=' );
 	const problem = ! read.decoded
 		? decodeProblem( relativePath, read.error, syntaxAt( file ) )
@@ -265,13 +266,36 @@ export async function themeJsonFileRead(
 		? `WordPress fails reading ${ relativePath } as new WP_Theme_JSON( $decoded ) (WP_Theme_JSON_Resolver in wp-includes/class-wp-theme-json-resolver.php): ${ read.fails }. Each page the theme renders fails the same way while it is active. A value of the wrong form does this: the schema gives each setting and style its form (https://schemas.wp.org/trunk/theme.json), as Twenty Twenty-Five's theme.json writes them.`
 		: dropNote( read, relativePath );
 	const listed = read.decoded ? listedNote( read ) : undefined;
+	const contrast = read.listed
+		? await variationContrastNote( host, site, file, read.listed.title )
+		: undefined;
 	const unknown = read.decoded
 		? unknownPresetsNote( read, relativePath, readText( file ) ?? '' )
 		: undefined;
 	return {
 		problem,
-		notes: [ problem, listed, unknown ].filter( ( note ): note is string => !! note ),
+		notes: [ problem, listed, contrast, unknown ].filter( ( note ): note is string => !! note ),
 	};
+}
+
+// The front page's text contrast with the variation as the site's Global Styles,
+// so a look the user switches to is known before they do; in eval63's dark
+// variation case the agent swapped it into the saved Global Styles and back
+// to see it, spending half its calls.
+async function variationContrastNote(
+	host: StudioAgentHost,
+	site: HostSite,
+	file: string,
+	title: string
+): Promise< string | undefined > {
+	const lines = await styleVariationContrast( host, site, file ).catch( () => undefined );
+	if ( ! lines ) {
+		return undefined;
+	}
+	const as = `Rendered with "${ title }" as the site's Global Styles, as switching to it saves it, nothing saved`;
+	return lines.length
+		? `${ as }, the front page has:\n${ lines.join( '\n' ) }`
+		: `${ as }, the front page's text all meets 3:1 contrast against what is behind it.`;
 }
 
 function decodeProblem( relativePath: string, error: string, at: string ): string {

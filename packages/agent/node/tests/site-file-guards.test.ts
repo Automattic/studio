@@ -97,6 +97,17 @@ describe( 'block markup notes', () => {
 			`${ trapped }<!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button">Add</a></div><!-- /wp:button -->`,
 			2,
 		],
+		// Text standing in for a photo is one too, and a placeholder Image block's caption is not.
+		[
+			'tmp/about.html',
+			'<!-- wp:group --><div class="wp-block-group"><!-- wp:paragraph --><p>Team photo placeholder</p><!-- /wp:paragraph --></div><!-- /wp:group -->',
+			1,
+		],
+		[
+			'tmp/about-image.html',
+			'<!-- wp:image --><figure class="wp-block-image"><img alt=""/><figcaption class="wp-element-caption">Team photo placeholder</figcaption></figure><!-- /wp:image -->',
+			0,
+		],
 	] )( '%s gets %s note(s)', ( relativePath, content, count ) => {
 		const root = mkdtempSync( path.join( os.tmpdir(), 'studio-markup-' ) );
 		mkdirSync( path.join( root, 'wp-includes' ) );

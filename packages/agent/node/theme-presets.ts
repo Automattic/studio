@@ -20,7 +20,7 @@ import { fileStamp, filesUnder } from '@studio/agent/node/active-code';
 import { readWordPressSite, type WordPressSite } from '@studio/agent/node/site-database';
 import { studioChange } from '@studio/agent/node/studio-file-changes';
 import { activeThemes, parentTheme, themesDir } from '@studio/agent/node/themes';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/tools/utils';
 import type { SiteFile } from '@studio/agent/node/site-file';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
@@ -197,7 +197,7 @@ async function resolve(
 	root: string,
 	theme: string | undefined
 ): Promise< Presets > {
-	return wpEvalJson< Presets >(
+	return wpReadJson< Presets >(
 		host,
 		await host.sites.resolve( root ),
 		( theme ? preview( theme ) : '' ) + RESOLVE

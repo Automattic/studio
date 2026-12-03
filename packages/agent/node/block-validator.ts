@@ -968,6 +968,27 @@ async function validateAsWritten(
 								withComment[ key ] = value;
 							}
 						}
+						// A block style named in the comment's className only, which the
+						// editor's className reads from the markup's classes (the
+						// customClassName support, @wordpress/block-editor's
+						// hooks/custom-class-name.js), WordPress renders from the comment
+						// (wp_render_block_style_variation_support_styles() in
+						// wp-includes/block-supports/block-style-variations.php), and so does the fix.
+						const commentClasses = sameBlock ? raw.attrs?.className : undefined;
+						if (
+							typeof commentClasses === 'string' &&
+							wpBlocks.hasBlockSupport( block.name, 'customClassName', true )
+						) {
+							const kept = String( withComment.className ?? '' )
+								.split( /\s+/ )
+								.filter( Boolean );
+							const styles = commentClasses
+								.split( /\s+/ )
+								.filter( ( name ) => name.startsWith( 'is-style-' ) && ! kept.includes( name ) );
+							if ( styles.length ) {
+								withComment.className = [ ...kept, ...styles ].join( ' ' );
+							}
+						}
 						// WordPress 7.0 moved `textAlign` to the typography.textAlign block
 						// support, and the blocks that declared it migrate it there
 						// (migrate-text-align in @wordpress/block-library). A block with the

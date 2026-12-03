@@ -50,6 +50,43 @@ export async function wpEval(
 }
 
 /**
+ * Runs PHP with `wp eval` to read the site, in a database transaction it rolls
+ * back: rendering saves to the site as it goes, as core/navigation creates a
+ * wp_navigation post when it has none to show (WP_Navigation_Fallback::get_fallback()
+ * in wp-includes/class-wp-navigation-fallback.php), and Studio's look at a
+ * site leaves it as it was.
+ */
+export async function wpRead(
+	host: StudioAgentHost,
+	site: HostSite,
+	php: string,
+	data?: unknown
+): Promise< string > {
+	return wpEval(
+		host,
+		site,
+		`$GLOBALS['wpdb']->query( 'START TRANSACTION' );
+try {
+${ php }
+} finally {
+	$GLOBALS['wpdb']->query( 'ROLLBACK' );
+}`,
+		data
+	);
+}
+
+/** wpRead(), returning the JSON object the PHP echoes last. */
+export async function wpReadJson< T >(
+	host: StudioAgentHost,
+	site: HostSite,
+	php: string,
+	data?: unknown
+): Promise< T > {
+	const output = await wpRead( host, site, php, data );
+	return JSON.parse( output.slice( output.indexOf( '{' ) ) ) as T;
+}
+
+/**
  * Runs PHP with `wp eval` and returns the JSON object it echoes last, past any
  * output WordPress prints before it. `data`, when given, reaches the PHP as
  * the array $data.

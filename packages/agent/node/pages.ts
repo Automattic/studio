@@ -67,10 +67,11 @@ async function waitForPageToSettle( page: Page, openRequests: () => number ): Pr
 /**
  * Opens a page in the shared browser and resolves once it has loaded. `signIn`
  * opens a site page as the site's administrator; `html` renders a document of
- * its own.
+ * its own, served at `at` when given, so the site's stylesheets it links are
+ * of its own origin and their rules readable (CSSStyleSheet.cssRules).
  */
 export async function openPage(
-	target: { url: string; signIn?: boolean } | { html: string },
+	target: { url: string; signIn?: boolean } | { html: string; at?: string },
 	options: PageOptions = {}
 ): Promise< Page > {
 	if ( 'url' in target ) {
@@ -99,7 +100,13 @@ export async function openPage(
 			await page.addInitScript( options.initScript );
 		}
 		let url: string;
-		if ( 'html' in target ) {
+		if ( 'html' in target && target.at ) {
+			const { html } = target;
+			url = target.at;
+			await page.route( url, ( route ) =>
+				route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: html } )
+			);
+		} else if ( 'html' in target ) {
 			// A file rather than page.setContent, so the document's file: references load.
 			const directory = await mkdtemp( path.join( os.tmpdir(), 'studio-page-' ) );
 			page.once( 'close', () => void rm( directory, { recursive: true, force: true } ) );
@@ -148,7 +155,10 @@ export function pageStatus( page: Page ): number {
 
 // The HTML the server sent for a site page, before its scripts ran; undefined for a rendered document.
 export async function pageHtml( page: Page ): Promise< string | undefined > {
-	return responses.get( page )?.text().catch( () => undefined );
+	return responses
+		.get( page )
+		?.text()
+		.catch( () => undefined );
 }
 
 // Fetches a text resource, such as a site's robots.txt, without a page.

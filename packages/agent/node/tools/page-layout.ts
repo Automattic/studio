@@ -964,8 +964,11 @@ export async function pageContrast(
 				if ( ! pseudo ) {
 					return style.backgroundImage !== 'none';
 				}
+				// A texture laid over the page this faint, as a grain overlay at 3.5%
+				// opacity, shifts the colors under it too little to change a ratio.
 				if (
 					style.content === 'none' ||
+					parseFloat( style.opacity ) < 0.1 ||
 					( style.backgroundImage === 'none' && rgba( style.backgroundColor )[ 3 ] === 0 )
 				) {
 					return false;

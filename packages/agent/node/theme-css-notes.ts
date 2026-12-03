@@ -40,10 +40,27 @@ function inlineDisplayNote( selector: string ): string {
  * constrained layout (inline-block-classes.ts), which alone raises the note:
  * a stylesheet's text cannot tell where its class's blocks sit.
  */
-export function inlineDisplayClasses( themeDirs: string[] ): { className: string; note: string }[] {
+export function inlineDisplayClasses(
+	themeDirs: string[],
+	extra: StyleSheet[] = []
+): { className: string; note: string }[] {
 	const found = new Map< string, { className: string; note: string } >();
-	for ( const file of themeDirs.flatMap( ( dir ) => listFiles( dir, [ '.css' ] ) ) ) {
-		for ( const [ selector, declarations ] of selectorRules( readFileSync( file, 'utf8' ) ) ) {
+	const sheets = [
+		...themeDirs.flatMap( ( dir ) =>
+			listFiles( dir, [ '.css' ] ).map( ( file ) => ( {
+				file,
+				css: readFileSync( file, 'utf8' ),
+			} ) )
+		),
+		...themeDirs.flatMap( ( dir ) => {
+			const file = path.join( dir, 'theme.json' );
+			const css = existsSync( file ) ? stylesCss( readFileSync( file, 'utf8' ) ) : '';
+			return css ? [ { file: `${ file } (styles.css)`, css } ] : [];
+		} ),
+		...extra,
+	];
+	for ( const { file, css } of sheets ) {
+		for ( const [ selector, declarations ] of selectorRules( css ) ) {
 			const single = selector.match( /^\.([A-Za-z0-9_-]+)$/ );
 			const note = `${ file }: ${ inlineDisplayNote( selector ) }`;
 			if ( single && INLINE_DISPLAY.test( declarations ) ) {
@@ -52,6 +69,25 @@ export function inlineDisplayClasses( themeDirs: string[] ): { className: string
 		}
 	}
 	return [ ...found.values() ];
+}
+
+/** A stylesheet WordPress prints, and where it comes from. */
+export interface StyleSheet {
+	file: string;
+	css: string;
+}
+
+/**
+ * The custom CSS in theme.json or a Global Styles post's JSON, which WordPress
+ * prints with the site's styles (WP_Theme_JSON::get_custom_css()).
+ */
+export function stylesCss( json: string ): string {
+	try {
+		const css = ( JSON.parse( json ) as { styles?: { css?: unknown } } )?.styles?.css;
+		return typeof css === 'string' ? css : '';
+	} catch {
+		return '';
+	}
 }
 
 /** CSS in a theme stylesheet that fights WordPress's block layout. */

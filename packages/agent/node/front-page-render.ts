@@ -12,7 +12,7 @@ import { readVersions } from '@studio/agent/node/post-content-check';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { themeMarkupFiles } from '@studio/agent/node/site-markup';
 import { activeThemes, themesDir } from '@studio/agent/node/themes';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/tools/utils';
 import type { Versions } from '@studio/agent/node/site-changes';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
@@ -110,6 +110,23 @@ export interface RenderedPage {
 	thrown: Thrown | null;
 }
 
+/**
+ * PHP that picks the request's template as template-loader.php does, by the
+ * first conditional tag that holds and its template getter, which sets
+ * `$_wp_current_template_content` for a block theme (locate_block_template()
+ * in wp-includes/block-template.php).
+ */
+export const RESOLVE_TEMPLATE = `$tags = array( 'is_embed' => 'get_embed_template', 'is_404' => 'get_404_template', 'is_search' => 'get_search_template', 'is_front_page' => 'get_front_page_template', 'is_home' => 'get_home_template', 'is_privacy_policy' => 'get_privacy_policy_template', 'is_post_type_archive' => 'get_post_type_archive_template', 'is_tax' => 'get_taxonomy_template', 'is_attachment' => 'get_attachment_template', 'is_single' => 'get_single_template', 'is_page' => 'get_page_template', 'is_singular' => 'get_singular_template', 'is_category' => 'get_category_template', 'is_tag' => 'get_tag_template', 'is_author' => 'get_author_template', 'is_date' => 'get_date_template', 'is_archive' => 'get_archive_template' );
+$template = false;
+foreach ( $tags as $tag => $getter ) {
+	if ( $tag() && ( $template = $getter() ) ) {
+		break;
+	}
+}
+if ( ! $template ) {
+	get_index_template();
+}`;
+
 const RENDER = ( request: string ) => `
 $links   = array();
 $empty   = array();
@@ -149,16 +166,7 @@ add_filter( 'render_block', function ( $html, $block ) use ( &$links, &$empty, &
 	}
 	return $html;
 }, PHP_INT_MAX, 2 );
-$tags = array( 'is_embed' => 'get_embed_template', 'is_404' => 'get_404_template', 'is_search' => 'get_search_template', 'is_front_page' => 'get_front_page_template', 'is_home' => 'get_home_template', 'is_privacy_policy' => 'get_privacy_policy_template', 'is_post_type_archive' => 'get_post_type_archive_template', 'is_tax' => 'get_taxonomy_template', 'is_attachment' => 'get_attachment_template', 'is_single' => 'get_single_template', 'is_page' => 'get_page_template', 'is_singular' => 'get_singular_template', 'is_category' => 'get_category_template', 'is_tag' => 'get_tag_template', 'is_author' => 'get_author_template', 'is_date' => 'get_date_template', 'is_archive' => 'get_archive_template' );
-$template = false;
-foreach ( $tags as $tag => $getter ) {
-	if ( $tag() && ( $template = $getter() ) ) {
-		break;
-	}
-}
-if ( ! $template ) {
-	get_index_template();
-}
+${ RESOLVE_TEMPLATE }
 $html = '';
 ${ catchThrown(
 	"$html = empty( $GLOBALS['_wp_current_template_content'] ) ? '' : get_the_block_template_html();"
@@ -200,7 +208,7 @@ export function renderPage(
 	site: HostSite,
 	vars: Record< string, string | number >
 ): Promise< RenderedPage > {
-	return wpEvalJson( host, site, RENDER( `wp( ${ phpArray( vars ) } );` ) );
+	return wpReadJson( host, site, RENDER( `wp( ${ phpArray( vars ) } );` ) );
 }
 
 // The last front page render of each site, by what it was rendered from.
@@ -227,7 +235,7 @@ export async function renderFrontPage(
 	if ( last?.from === from ) {
 		return last.page;
 	}
-	const page = wpEvalJson< RenderedPage >(
+	const page = wpReadJson< RenderedPage >(
 		host,
 		site,
 		RENDER( `$_SERVER['REQUEST_URI'] = '/';\nwp();` )

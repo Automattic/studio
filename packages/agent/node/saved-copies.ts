@@ -3,7 +3,7 @@ import path from 'path';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { activeIsBlockTheme, activeThemes, themesDir } from '@studio/agent/node/themes';
 import { boundedText } from '@studio/agent/node/bounded-list';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/tools/utils';
 import type { WordPressSite } from '@studio/agent/node/site-database';
 import type { SiteFile } from '@studio/agent/node/site-file';
 import type { StudioAgentHost } from '@studio/agent/node/host';
@@ -171,7 +171,7 @@ async function themeFilesOf(
 	const key = JSON.stringify( [ site.root, templates, themes, names ] );
 	let files = themeFiles.get( key );
 	if ( ! files ) {
-		files = wpEvalJson< Record< string, string | null > >(
+		files = wpReadJson< Record< string, string | null > >(
 			host,
 			studioSite,
 			THEME_FILES,

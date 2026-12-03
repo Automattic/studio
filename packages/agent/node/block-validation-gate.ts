@@ -40,7 +40,7 @@ import { themePresets } from '@studio/agent/node/theme-presets';
 import { themesDir } from '@studio/agent/node/themes';
 import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
 import { boundedText } from '@studio/agent/node/bounded-list';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
@@ -1095,7 +1095,7 @@ const RENDER = `echo 'RENDERED=' . wp_json_encode( array_map( function ( $markup
  */
 export function rendersAlikeOn( host: StudioAgentHost, site: HostSite ): RendersAlike {
 	const render = async ( markup: string[] ) =>
-		printedJson< string[] >( await wpEval( host, site, RENDER, markup ), 'RENDERED=' );
+		printedJson< string[] >( await wpRead( host, site, RENDER, markup ), 'RENDERED=' );
 	return async ( pairs ) => {
 		const [ written, fixed ] = await Promise.all(
 			[ 0, 1 ].map( ( side ) => render( pairs.map( ( pair ) => pair[ side ] ) ) )

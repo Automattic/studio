@@ -405,6 +405,19 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 		expect( await open( body, ( page ) => pageLargeText( page, 16 ) ) ).toEqual( lines );
 	} );
 
+	// eval63 config 13: a grain overlay at 3.5% opacity on body::after sent every
+	// text to the capped screenshot measure, and the footer's ghost wordmark went unread.
+	it( 'measures text under a faint texture laid over the page', async () => {
+		const lines = await open(
+			`<style>body{margin:0;background:#0a0a0b}body::after{content:"";position:fixed;inset:0;z-index:9000;pointer-events:none;opacity:.035;background-image:linear-gradient(#fff,#000)}</style>
+			<p style="color:#1b2023">Northwind</p>`,
+			pageContrast
+		);
+		expect( lines[ 1 ] ).toMatch(
+			/^ {2}p "Northwind", at y \d+, is #1b2023 text on #0a0a0b, a contrast ratio of 1\.2:1\.$/
+		);
+	} );
+
 	it( 'counts the lines past its limit', async () => {
 		const lines = await textFitOf(
 			Array.from( { length: 12 }, ( _, i ) => `<p class="p${ i }">x</p>` ).join( '' )

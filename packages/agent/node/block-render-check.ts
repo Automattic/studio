@@ -22,7 +22,7 @@ import {
 	renderFrontPage,
 } from '@studio/agent/node/front-page-render';
 import { readPosts } from '@studio/agent/node/post-content-check';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
 import type { Thrown } from '@studio/agent/node/front-page-render';
 import type { ChangeReport, SiteChangeSource } from '@studio/agent/node/site-changes';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
@@ -114,7 +114,7 @@ export async function emptyBlocks(
 	site: HostSite,
 	ids: number[]
 ): Promise< { empty: Record< string, EmptyBlock[] >; thrown: Record< string, Thrown > } > {
-	const output = await wpEval( host, site, RENDER( ids ) );
+	const output = await wpRead( host, site, RENDER( ids ) );
 	return printedJson( output, 'EMPTY_BLOCKS=' );
 }
 

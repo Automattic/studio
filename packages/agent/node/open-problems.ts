@@ -18,7 +18,7 @@ import { readWordPressSite } from '@studio/agent/node/site-database';
 import { missingSourceText } from '@studio/agent/node/source-text';
 import { isUpdatableTheme } from '@studio/agent/node/themes';
 import { studioMessage } from '@studio/agent/node/studio-message';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/tools/utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
 export class OpenProblems {
@@ -438,7 +438,7 @@ export async function unrenderedPages(
 	if ( ! site ) {
 		return [];
 	}
-	const state = await wpEvalJson< {
+	const state = await wpReadJson< {
 		static: boolean;
 		front: number;
 		posts: number;

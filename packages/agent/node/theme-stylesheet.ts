@@ -16,7 +16,7 @@ import path from 'path';
 import { fileStamp } from '@studio/agent/node/active-code';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { activeThemes, isUpdatableTheme, themesDir } from '@studio/agent/node/themes';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/tools/utils';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
 
 const LOADED = `
@@ -135,7 +135,7 @@ export const themeStylesheet: SiteChangeSource = {
 		if ( ! holdsRules( css ) || ( await isUpdatableTheme( site.path, theme ) ) ) {
 			return { reports: [] };
 		}
-		const was = await wpEvalJson< Loaded >( host, site, LOADED );
+		const was = await wpReadJson< Loaded >( host, site, LOADED );
 		if ( was.front && was.editor ) {
 			return { reports: [] };
 		}
@@ -143,7 +143,7 @@ export const themeStylesheet: SiteChangeSource = {
 		const file = path.join( dir, 'functions.php' );
 		const functions = await readFile( file, 'utf8' ).catch( () => undefined );
 		await writeFile( file, withCode( functions, loadingCode( theme, child, was ) ) );
-		const now = await wpEvalJson< Loaded >( host, site, LOADED );
+		const now = await wpReadJson< Loaded >( host, site, LOADED );
 		const where = notLoaded( was, ' and ' );
 		const key = `stylesheet of ${ theme }`;
 		const relative = `wp-content/themes/${ theme }/functions.php`;

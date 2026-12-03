@@ -18,13 +18,21 @@
  */
 import { activeCodeVersion } from '@studio/agent/node/active-code';
 import { readVersions } from '@studio/agent/node/post-content-check';
-import { readWordPressSite } from '@studio/agent/node/site-database';
-import { inlineDisplayClasses } from '@studio/agent/node/theme-css-notes';
+import { readWordPressSite, type WordPressSite } from '@studio/agent/node/site-database';
+import { themeGlobalStyles } from '@studio/agent/node/global-styles';
+import { inlineDisplayClasses, stylesCss } from '@studio/agent/node/theme-css-notes';
 import { activeThemes, themesDir } from '@studio/agent/node/themes';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/tools/utils';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
 
 const KEY = 'inline block classes';
+
+// The custom CSS of the Global Styles WordPress applies for the active theme.
+function savedCss( wp: WordPressSite ): string {
+	const theme = activeThemes( wp )[ 0 ];
+	const saved = theme ? themeGlobalStyles( wp, theme ) : undefined;
+	return saved ? stylesCss( saved.content ) : '';
+}
 
 const BLOCK_CLASSES = `$types    = WP_Block_Type_Registry::get_instance();
 $patterns = WP_Block_Patterns_Registry::get_instance();
@@ -93,6 +101,8 @@ export const inlineBlockClasses: SiteChangeSource = {
 		return {
 			code: await activeCodeVersion( sitePath, ( name ) => /\.(php|json|html|css)$/.test( name ) ),
 			content: JSON.stringify( await readVersions( sitePath ) ),
+			// The Global Styles' custom CSS, which the posts' versions leave out.
+			css: await readWordPressSite( sitePath, savedCss ).catch( () => '' ),
 			// The notes raised, which a read before a call keeps for its check.
 			...( last?.raised ? { raised: last.raised } : {} ),
 		};
@@ -103,18 +113,25 @@ export const inlineBlockClasses: SiteChangeSource = {
 		// note of the one class left, joined with another's, came again.
 		const raised: string[] = JSON.parse( before.raised ?? '[]' );
 		const keep = { ...after, raised: JSON.stringify( raised ) };
-		if ( before.code === after.code && before.content === after.content ) {
+		if (
+			before.code === after.code &&
+			before.content === after.content &&
+			before.css === after.css
+		) {
 			return { reports: [], next: keep };
 		}
 		const themes = await readWordPressSite( site.path, ( wp ) =>
 			activeThemes( wp ).map( ( name ) => themesDir( site.path, name ) )
 		).catch( () => [] as string[] );
-		const inline = inlineDisplayClasses( themes );
+		const inline = inlineDisplayClasses(
+			themes,
+			after.css ? [ { file: "the site's Global Styles (styles.css)", css: after.css } ] : []
+		);
 		let used: Set< string > = new Set();
 		if ( inline.length ) {
 			try {
 				used = new Set(
-					( await wpEvalJson< { used: string[] } >( host, site, BLOCK_CLASSES ) ).used
+					( await wpReadJson< { used: string[] } >( host, site, BLOCK_CLASSES ) ).used
 				);
 			} catch {
 				// Code that does not load is reported by what runs it.

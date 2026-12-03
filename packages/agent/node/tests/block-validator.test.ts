@@ -135,6 +135,14 @@ describe.runIf( siteUrl )( 'validating in the block editor (live)', () => {
 			fixed: [ '<div class="wp-block-group grid"><!-- wp:group {"className":"cell"}' ],
 		},
 		{
+			name: 'a block style named in the comment only stays, as WordPress renders it',
+			markup: paragraph(
+				'{"className":"label is-style-label"}',
+				'<p class="label">01 · The roast</p>'
+			),
+			fixed: [ '<p class="label is-style-label">' ],
+		},
+		{
 			name: 'an image keeps the size its comment names',
 			markup: group(
 				'{}',

@@ -34,7 +34,7 @@ Leave out passwords, API keys, tokens and private site content unless the user a
 
 ## 3. Show it and ask
 
-Show the user the exact message and type you would send, then ask whether to send it. Wait for the answer.
+Show the user the exact message and type you would send, then ask with `AskUserQuestion` whether to send it, with the options **Send it**, **Change it** and **Don't send**. The work waits on this answer.
 
 - **Yes**: call `send_feedback` once with that type and message.
 - **Changes**: apply them, show the new message, and ask again.

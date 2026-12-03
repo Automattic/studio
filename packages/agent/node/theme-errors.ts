@@ -17,7 +17,7 @@
 import { readdir } from 'fs/promises';
 import path from 'path';
 import { exists, parentTheme, themesDir } from '@studio/agent/node/themes';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
 import type { ChangeReport, SiteChangeSource, Versions } from '@studio/agent/node/site-changes';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
@@ -41,7 +41,7 @@ async function errorsOf(
 	site: HostSite,
 	themes: string[]
 ): Promise< Record< string, string > > {
-	const output = await wpEval( host, site, ERRORS( themes ) );
+	const output = await wpRead( host, site, ERRORS( themes ) );
 	return printedJson( output, 'THEME_ERRORS=' );
 }
 

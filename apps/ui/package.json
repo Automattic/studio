@@ -23,7 +23,7 @@
 		"@codemirror/view": "^6.44.2",
 		"@fontsource-variable/inter": "^5.3.0",
 		"@sentry/browser": "^11.7.0",
-		"@sentry/electron": "^8.2.0",
+		"@sentry/electron": "^8.5.0",
 		"@studio/agent": "file:../../packages/agent",
 		"@studio/blueprints": "file:../../packages/blueprints",
 		"@studio/common": "file:../../packages/common",
@@ -49,8 +49,8 @@
 		"shiki": "^4.5.0"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-coding-agent": "1.6.1",
-		"@sentry/vite-plugin": "^11.8.0",
+		"@earendil-works/pi-coding-agent": "1.7.0",
+		"@sentry/vite-plugin": "^11.22.0",
 		"@types/react": "^19.2.15",
 		"@types/react-dom": "^19.2.3",
 		"@vitejs/plugin-react": "^6.1.2",

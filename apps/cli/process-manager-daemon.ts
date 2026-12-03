@@ -1,6 +1,7 @@
 import { ChildProcess, spawn, spawnSync } from 'child_process';
 import fs, { createWriteStream, WriteStream } from 'fs';
 import net from 'net';
+import os from 'os';
 import path from 'path';
 import readline from 'readline';
 import { withoutOversizedEnvValues } from 'cli/lib/child-env';
@@ -45,7 +46,7 @@ type ManagedProcessBase = {
 	stderrBufferBytes: number;
 	settled: boolean;
 	// Track child pids of the child process so that they aren't orphaned when the parent exits.
-	grandchildrenPids?: number[];
+	grandchildrenPids?: Set< number >;
 };
 type ManagedProcessRunning = ManagedProcessBase & {
 	pid: number;
@@ -101,6 +102,9 @@ export class ProcessManagerDaemon {
 	private readonly managedProcesses = new Map< number, ManagedProcess >();
 	private nextPmId = 1;
 	private shutdownPromise: Promise< void > | null = null;
+	private shuttingDown = false;
+
+	constructor( private readonly evalOwned = false ) {}
 
 	async start(): Promise< void > {
 		fs.mkdirSync( PROCESS_MANAGER_LOGS_DIR, { recursive: true } );
@@ -110,6 +114,13 @@ export class ProcessManagerDaemon {
 		await this.eventsServer.listen();
 		await this.controlServer.listen();
 
+		if ( this.evalOwned ) {
+			process.once( 'disconnect', () => void this.shutdown( 'eval owner disconnected' ) );
+			if ( ! process.connected ) {
+				await this.shutdown( 'eval owner disconnected' );
+				return;
+			}
+		}
 		process.on( 'SIGINT', () => void this.shutdown( 'signal' ) );
 		process.on( 'SIGTERM', () => void this.shutdown( 'signal' ) );
 		process.on( 'exit', () => {
@@ -133,7 +144,9 @@ export class ProcessManagerDaemon {
 			const response = await this.handleRequest( request );
 			this.controlServer.sendAndClose( socket, response );
 
-			if ( request.type === 'kill-daemon' ) {
+			// In an eval, `site stop --all` can stop the sites without losing the
+			// case's supervisor for subsequent starts.
+			if ( request.type === 'kill-daemon' && ! this.evalOwned ) {
 				setImmediate( () => {
 					void this.finalizeShutdownByClosingSocketServersAndExiting();
 				} );
@@ -211,6 +224,9 @@ export class ProcessManagerDaemon {
 		env: NodeJS.ProcessEnv,
 		args: string[]
 	): Promise< ProcessDescription > {
+		if ( this.evalOwned && ( this.shuttingDown || this.shutdownPromise ) ) {
+			throw new Error( 'The eval daemon is stopping its processes' );
+		}
 		const existing = this.getManagedProcessByName( processName );
 		if ( existing && existing.status === 'online' ) {
 			return this.toProcessDescription( existing );
@@ -271,13 +287,14 @@ export class ProcessManagerDaemon {
 				},
 			} );
 
-			if (
-				event.success &&
-				event.data.type === 'process-message' &&
-				event.data.payload.raw.topic === 'server-process-started'
-			) {
-				managedProcess.grandchildrenPids ??= [];
-				managedProcess.grandchildrenPids.push( event.data.payload.raw.data.pid );
+			if ( event.success && event.data.type === 'process-message' ) {
+				const message = event.data.payload.raw;
+				if ( message.topic === 'server-process-started' ) {
+					managedProcess.grandchildrenPids ??= new Set();
+					managedProcess.grandchildrenPids.add( message.data.pid );
+				} else if ( message.topic === 'server-process-stopped' ) {
+					managedProcess.grandchildrenPids?.delete( message.data.pid );
+				}
 			}
 
 			if ( event.success ) {
@@ -538,6 +555,7 @@ export class ProcessManagerDaemon {
 	}
 
 	private async shutdown( reason?: string ): Promise< void > {
+		this.shuttingDown = true;
 		await this.beginShutdownByKillingChildren( reason );
 		await this.finalizeShutdownByClosingSocketServersAndExiting();
 	}
@@ -574,11 +592,29 @@ export class ProcessManagerDaemon {
 }
 
 async function main() {
+	const evalOwned = process.argv[ 2 ] === '--eval-owned';
 	try {
-		const daemon = new ProcessManagerDaemon();
+		if ( evalOwned && ( ! process.send || ! process.env.STUDIO_PROCESS_MANAGER_HOME ) ) {
+			throw new Error( 'The eval daemon needs an owner IPC channel and an isolated home' );
+		}
+		// Only delete a directory this daemon allocated itself, never an
+		// inherited DEV_CONFIG_DIR that may point to the user's config.
+		const configDir = evalOwned
+			? fs.mkdtempSync( path.join( os.tmpdir(), 'studio-eval-config-' ) )
+			: undefined;
+		if ( configDir ) {
+			process.once( 'exit', () => fs.rmSync( configDir, { recursive: true, force: true } ) );
+		}
+		const daemon = new ProcessManagerDaemon( evalOwned );
 		await daemon.start();
+		if ( configDir && process.connected ) {
+			process.send!( configDir, () => {} );
+		}
 	} catch ( error ) {
 		console.error( error );
+		if ( evalOwned ) {
+			process.exit( 1 );
+		}
 	}
 }
 

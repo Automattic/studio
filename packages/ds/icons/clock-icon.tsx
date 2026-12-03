@@ -1,7 +1,7 @@
-import { StrokeIcon } from '@studio/ds/icons';
+import { StrokeIcon } from './stroke-icon';
 import type { ComponentProps } from 'react';
 
-export function ChangesIcon( props: ComponentProps< 'svg' > ) {
+export function ClockIcon( props: ComponentProps< 'svg' > ) {
 	return (
 		<StrokeIcon { ...props }>
 			<circle cx="12" cy="12" r="10" vectorEffect="non-scaling-stroke" />

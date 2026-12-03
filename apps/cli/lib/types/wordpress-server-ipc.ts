@@ -125,6 +125,10 @@ const childMessageServerProcessStarted = z.object( {
 	} ),
 } );
 
+const childMessageServerProcessStopped = childMessageServerProcessStarted.extend( {
+	topic: z.literal( 'server-process-stopped' ),
+} );
+
 const childMessageResult = z.object( {
 	originalMessageId: z.string(),
 	topic: z.literal( 'result' ),
@@ -187,6 +191,7 @@ const childMessageRaw = z.discriminatedUnion( 'topic', [
 	childMessageActivity,
 	childMessageStartPhase,
 	childMessageServerProcessStarted,
+	childMessageServerProcessStopped,
 	childMessageResult,
 	childMessageError,
 	childMessageConsole,

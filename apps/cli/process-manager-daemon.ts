@@ -47,7 +47,7 @@ type ManagedProcessBase = {
 	stderrBufferBytes: number;
 	settled: boolean;
 	// Track child pids of the child process so that they aren't orphaned when the parent exits.
-	grandchildrenPids?: number[];
+	grandchildrenPids?: Set< number >;
 };
 type ManagedProcessRunning = ManagedProcessBase & {
 	pid: number;
@@ -273,13 +273,14 @@ export class ProcessManagerDaemon {
 				},
 			} );
 
-			if (
-				event.success &&
-				event.data.type === 'process-message' &&
-				event.data.payload.raw.topic === 'server-process-started'
-			) {
-				managedProcess.grandchildrenPids ??= [];
-				managedProcess.grandchildrenPids.push( event.data.payload.raw.data.pid );
+			if ( event.success && event.data.type === 'process-message' ) {
+				const message = event.data.payload.raw;
+				if ( message.topic === 'server-process-started' ) {
+					managedProcess.grandchildrenPids ??= new Set();
+					managedProcess.grandchildrenPids.add( message.data.pid );
+				} else if ( message.topic === 'server-process-stopped' ) {
+					managedProcess.grandchildrenPids?.delete( message.data.pid );
+				}
 			}
 
 			if ( event.success ) {

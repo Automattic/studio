@@ -7,7 +7,7 @@ import {
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
 } from '@studio/ds';
-import { CollapseAllIcon, PlusIcon } from '@studio/ds/icons';
+import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -26,6 +26,7 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
@@ -54,6 +55,8 @@ import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
 import type { AiSessionSummary } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
+
+const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
 
 function useSidebarNavigation() {
 	const router = useRouter();
@@ -105,6 +108,7 @@ export function SiteList( {
 	sections?: boolean;
 } ) {
 	const openAddSite = useOpenAddSite();
+	const openNewChat = useOpenNewChat();
 	const { data: sites, isLoading: sitesLoading } = useSites();
 	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = useSessions();
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
@@ -182,6 +186,7 @@ export function SiteList( {
 			showRecentChats &&
 			recentChats.some( ( session ) => session.id === activeSessionId ) );
 	const activeSiteKey = activeChatSiteKey ?? activeContextSiteKey;
+	const currentSite = orderedSites.find( ( site ) => site.id === activeSiteKey );
 	const listRef = useRef< HTMLDivElement >( null );
 	const [ revealChatId, setRevealChatId ] = useState< string >();
 	const openSites = useRef< () => void >( null );
@@ -427,7 +432,7 @@ export function SiteList( {
 			const ids = members.map( ( row ) => row.site.id );
 			return (
 				<SiteListGroup
-					id={ `custom-${ section.id }` }
+					id={ customGroupId( section.id ) }
 					openRef={ ( open ) => {
 						if ( open ) openCustom.current.set( section.id, open );
 						else openCustom.current.delete( section.id );
@@ -440,7 +445,7 @@ export function SiteList( {
 						<>
 							<SectionActions
 								section={ section }
-								onCreate={ () => setEditor( {} ) }
+								onCreate={ () => setEditor( { afterGroupId: customGroupId( section.id ) } ) }
 								onRename={ () => setEditor( { section } ) }
 								onRemove={ () =>
 									save( {
@@ -466,6 +471,19 @@ export function SiteList( {
 			title={ __( 'Recent' ) }
 			hidden={ ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
+			action={
+				currentSite && (
+					<IconButton
+						variant="muted-ghost"
+						icon={ <SquarePenIcon /> }
+						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
+						onClick={ () => {
+							onSiteOpen?.();
+							openNewChat( currentSite.id );
+						} }
+					/>
+				)
+			}
 		>
 			<SidebarMenu>
 				{ sessionsError ? (
@@ -491,7 +509,16 @@ export function SiteList( {
 						sections: customSections,
 						move: ( siteIds, sectionId ) =>
 							save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
-						create: ( siteIds ) => setEditor( { siteIds } ),
+						create: ( siteIds, sourceSiteId ) => {
+							const sourceSection = sourceSiteId && sectionBySite.get( sourceSiteId );
+							const afterGroupId =
+								sourceSiteId && pins.includes( sitePinKey( sourceSiteId ) )
+									? 'pinned'
+									: sourceSection
+									? customGroupId( sourceSection )
+									: 'sites';
+							setEditor( { siteIds, afterGroupId } );
+						},
 					}
 				}
 			>
@@ -531,16 +558,27 @@ export function SiteList( {
 						editor={ editor }
 						onClose={ () => setEditor( null ) }
 						onSave={ ( name ) => {
-							save( {
-								sidebarSectionChange: editor.section
-									? { type: 'rename', sectionId: editor.section.id, name }
-									: {
-											type: 'create',
-											sectionId: crypto.randomUUID(),
-											name,
-											siteIds: editor.siteIds,
-									  },
-							} );
+							if ( editor.section ) {
+								save( {
+									sidebarSectionChange: { type: 'rename', sectionId: editor.section.id, name },
+								} );
+							} else {
+								const sectionId = crypto.randomUUID();
+								const afterGroupId = ids.includes( editor.afterGroupId )
+									? editor.afterGroupId
+									: 'sites';
+								save( {
+									sidebarSectionChange: {
+										type: 'create',
+										sectionId,
+										name,
+										siteIds: editor.siteIds,
+									},
+									sidebarGroupOrder: ids.flatMap( ( id ) =>
+										id === afterGroupId ? [ id, customGroupId( sectionId ) ] : [ id ]
+									),
+								} );
+							}
 							setEditor( null );
 						} }
 					/>

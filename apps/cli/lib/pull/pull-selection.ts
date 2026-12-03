@@ -88,6 +88,46 @@ function savePullSelection( session: PullSession, selection: PullSelection ): vo
 
 export function clearPullSelection( session: PullSession ): void {
 	fs.rmSync( getSelectionPath( session ), { force: true } );
+	forgetPulledFiles( session );
+}
+
+/**
+ * Marks that the pull with the stored selection has fetched its files. Reprint refuses to run
+ * `pull-files` while an interrupted `pull-db` has resume state, so a resumed pull must go
+ * straight to the database.
+ */
+const FILES_PULLED_FILE = 'files-pulled';
+
+function getFilesPulledPath( session: PullSession ): string {
+	return path.join( session.stateDirectory, FILES_PULLED_FILE );
+}
+
+export function markFilesPulled( session: PullSession ): void {
+	fs.mkdirSync( session.stateDirectory, { recursive: true } );
+	fs.writeFileSync( getFilesPulledPath( session ), '' );
+}
+
+export function hasPulledFiles( session: PullSession ): boolean {
+	return fs.existsSync( getFilesPulledPath( session ) );
+}
+
+function forgetPulledFiles( session: PullSession ): void {
+	fs.rmSync( getFilesPulledPath( session ), { force: true } );
+}
+
+/**
+ * `db-pull` is a stage only `pull-db` has. As the last stage Reprint completed, it means a
+ * `pull-db` stopped in its import, so the files before it were pulled. This covers pulls that
+ * stopped before Studio marked them.
+ */
+function resumeInterruptedDatabasePull(
+	session: PullSession,
+	selection: PullSelection,
+	reprintMetadata: ReprintMetadata
+): void {
+	if ( ! selection.skipDatabase && reprintMetadata.pullStage === 'db-pull' ) {
+		markFilesPulled( session );
+	}
 }
 
 /**
@@ -111,6 +151,7 @@ export async function applySelection( params: {
 } ): Promise< PullSelection | null > {
 	const persisted = readPullSelection( params.session );
 	if ( persisted && ! params.cli ) {
+		resumeInterruptedDatabasePull( params.session, persisted, params.reprintMetadata );
 		return persisted;
 	}
 
@@ -118,8 +159,13 @@ export async function applySelection( params: {
 	if ( ! selection ) {
 		return null;
 	}
-	if ( persisted && ! isSameSelection( persisted, selection ) ) {
-		await params.abortInterruptedPull?.();
+	if ( persisted && isSameSelection( persisted, selection ) ) {
+		resumeInterruptedDatabasePull( params.session, selection, params.reprintMetadata );
+	} else {
+		forgetPulledFiles( params.session );
+		if ( persisted ) {
+			await params.abortInterruptedPull?.();
+		}
 	}
 	savePullSelection( params.session, selection );
 	return selection;

@@ -19,7 +19,6 @@ import {
 	SquareIcon,
 	UnpinIcon,
 } from '@studio/ds/icons';
-import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useContext, useId, useRef, useState } from 'react';
@@ -30,10 +29,9 @@ import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy, useSites, useStopSite, useRestartSite } from '@/data/queries/use-sites';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { SiteShareMenuItem } from '@/features/sharing';
 import { DeleteSiteDialog } from '@/features/sites/delete-site-dialog';
 import {
@@ -76,9 +74,8 @@ export function useSiteActions(
 	{ onOpen, onStart }: { onOpen?: () => void; onStart?: () => void } = {}
 ) {
 	const connector = useConnector();
-	const navigate = useNavigate();
+	const openNewChat = useOpenNewChat();
 	const openSettings = useOpenSettings();
-	const preview = useSessionPreviewUI();
 	const { data: sites } = useSites();
 	const startSite = useStartSiteWithChat();
 	const stopSite = useStopSite();
@@ -113,7 +110,6 @@ export function useSiteActions(
 	} );
 
 	const toolActions = useSiteToolActions( site );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 
 	return {
 		site,
@@ -123,10 +119,7 @@ export function useSiteActions(
 		shortcuts,
 		newChat: () => {
 			onOpen?.();
-			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} );
+			openNewChat( site.id );
 		},
 		openSiteSettings: () => openSiteSettings(),
 		rename,

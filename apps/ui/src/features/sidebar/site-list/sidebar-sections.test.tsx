@@ -68,6 +68,35 @@ beforeEach( () => {
 } );
 
 describe( 'sidebar site sections', () => {
+	it.each( [ 'section header', 'site menu' ] )(
+		'creates a section below the source section from its %s',
+		async ( source ) => {
+			setup( {
+				sessions: [ chat( 'First', 'one' ) ],
+				preferences: {
+					sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'one' ] } ],
+					sidebarGroupOrder: [ 'pinned', 'custom-clients', 'recent', 'sites' ],
+				},
+			} );
+			const clients = await screen.findByRole( 'group', { name: 'Clients' } );
+			if ( source === 'section header' ) {
+				fireEvent.click( within( clients ).getByRole( 'button', { name: 'Options for Clients' } ) );
+			} else {
+				fireEvent.contextMenu( within( clients ).getByRole( 'button', { name: 'My site' } ) );
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
+			}
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+			fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+				target: { value: 'New work' },
+			} );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+			const created = await screen.findByRole( 'group', { name: 'New work' } );
+			expect( created.closest( '[data-reorder-id]' )?.previousElementSibling ).toBe(
+				clients.closest( '[data-reorder-id]' )
+			);
+		}
+	);
+
 	it( 'creates a section from a site and returns its chats to Sites when removed', async () => {
 		setup( { sessions: [ chat( 'First', 'one' ) ] } );
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
@@ -139,6 +168,21 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () => expect( selected() ).toBe( pinnedChat ) );
 		await act( () => history.replace( '/sessions/first' ) );
 		await waitFor( () => expect( selected() ).toBe( pinnedChat ) );
+	} );
+
+	it( 'starts a chat from Recent in the currently open site', async () => {
+		const { connector, history, user } = setup( {
+			sessions: [ chat( 'first-chat', 'one' ), chat( 'second-chat', 'two' ) ],
+		} );
+		const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+		expect( recent.getByRole( 'button', { name: 'New chat in My site' } ) ).toBeVisible();
+		await user.click( recent.getByRole( 'button', { name: 'Second-chat' } ) );
+		await user.click( await recent.findByRole( 'button', { name: 'New chat in Second site' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
+		expect(
+			await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+		).toHaveFocus();
+		expect( connector.createSession ).not.toHaveBeenCalled();
 	} );
 
 	it( 'opens a Recent chat without expanding its site', async () => {
@@ -606,6 +650,9 @@ describe( 'sidebar site sections', () => {
 		await waitFor( () =>
 			expect( within( chatButton ).getByText( 'Working…' ) ).toBeInTheDocument()
 		);
+		const chatRow = within( chatButton.parentElement! );
+		expect( chatRow.queryByRole( 'button', { name: 'Archive chat' } ) ).not.toBeInTheDocument();
+		expect( chatRow.getByRole( 'button', { name: 'More chat actions' } ) ).toBeEnabled();
 		let finish!: () => void;
 		connector.startSite.mockImplementationOnce(
 			() =>
@@ -628,7 +675,6 @@ describe( 'sidebar site sections', () => {
 		);
 		expect( screen.queryByRole( 'group', { name: 'Needs input' } ) ).not.toBeInTheDocument();
 		expect( chatButton ).toBeVisible();
-		const chatRow = within( chatButton.parentElement! );
 		expect( chatRow.queryByRole( 'button', { name: 'Pin chat' } ) ).not.toBeInTheDocument();
 		expect( chatRow.queryByRole( 'button', { name: 'Archive chat' } ) ).not.toBeInTheDocument();
 		expect( within( siteButton ).queryByText( 'Needs input' ) ).not.toBeInTheDocument();

@@ -78,6 +78,16 @@ function getInitialView( section: AddSiteSection ): View {
 	return { name: section === 'connect' ? 'connect' : 'gallery' };
 }
 
+function isImageFile( file: { type: string } ) {
+	return file.type.startsWith( 'image/' );
+}
+
+function canDropSiteFiles( transfer: DataTransfer ) {
+	const files = Array.from( transfer.items ?? [] ).filter( ( item ) => item.kind === 'file' );
+	const draggedFiles = files.length > 0 ? files : Array.from( transfer.files ?? [] );
+	return draggedFiles.length === 0 || draggedFiles.some( ( file ) => ! isImageFile( file ) );
+}
+
 // The empty workspace's Add site button, when there is one.
 const getFinalFocus = () =>
 	document.querySelector< HTMLElement >( '[data-add-first-site]' ) ?? true;
@@ -299,12 +309,14 @@ export function AddSiteDialog() {
 	);
 	const onFiles = useCallback(
 		( files: FileList, transfer: DataTransfer ) => {
-			if ( ! files[ 0 ] ) return;
+			if ( progress ) return;
+			const file = Array.from( files ).find( ( candidate ) => ! isImageFile( candidate ) );
+			if ( ! file ) return;
 			const directory = Array.from( transfer.items ?? [] ).some(
 				( item ) => item.webkitGetAsEntry?.()?.isDirectory
 			);
 			if ( ! directory ) {
-				handleSiteFile( files[ 0 ] );
+				handleSiteFile( file );
 				return;
 			}
 			if ( ! connector.capabilities.nativeFolderPicker ) {
@@ -312,15 +324,19 @@ export function AddSiteDialog() {
 				return;
 			}
 			void ( async () => {
-				const path = await connector.getFilePath( files[ 0 ] );
+				const path = await connector.getFilePath( file );
 				await handleFolder( path, true );
 			} )().catch( ( error ) =>
 				toast.error( error instanceof Error ? error.message : __( 'Unable to open this folder.' ) )
 			);
 		},
-		[ handleSiteFile, connector, handleFolder ]
+		[ connector, handleFolder, handleSiteFile, progress ]
 	);
-	const isDragging = useFileDrop( addSite && ! settings ? dropTarget : null, onFiles );
+	const isDragging = useFileDrop(
+		addSite && ! settings ? dropTarget : null,
+		onFiles,
+		canDropSiteFiles
+	);
 
 	const { pins, customSections, save } = useSidebarPreferences();
 	const placeNewSite = ( siteId: string ) => {

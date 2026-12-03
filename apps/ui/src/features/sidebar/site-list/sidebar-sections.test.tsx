@@ -68,6 +68,35 @@ beforeEach( () => {
 } );
 
 describe( 'sidebar site sections', () => {
+	it.each( [ 'section header', 'site menu' ] )(
+		'creates a section below the source section from its %s',
+		async ( source ) => {
+			setup( {
+				sessions: [ chat( 'First', 'one' ) ],
+				preferences: {
+					sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'one' ] } ],
+					sidebarGroupOrder: [ 'pinned', 'custom-clients', 'recent', 'sites' ],
+				},
+			} );
+			const clients = await screen.findByRole( 'group', { name: 'Clients' } );
+			if ( source === 'section header' ) {
+				fireEvent.click( within( clients ).getByRole( 'button', { name: 'Options for Clients' } ) );
+			} else {
+				fireEvent.contextMenu( within( clients ).getByRole( 'button', { name: 'My site' } ) );
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
+			}
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+			fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+				target: { value: 'New work' },
+			} );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+			const created = await screen.findByRole( 'group', { name: 'New work' } );
+			expect( created.closest( '[data-reorder-id]' )?.previousElementSibling ).toBe(
+				clients.closest( '[data-reorder-id]' )
+			);
+		}
+	);
+
 	it( 'creates a section from a site and returns its chats to Sites when removed', async () => {
 		setup( { sessions: [ chat( 'First', 'one' ) ] } );
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );

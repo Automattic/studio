@@ -30,7 +30,7 @@ export const getAiSkillCommands = (): SkillSlashCommand[] => [
 	{
 		name: 'classic-to-blocks',
 		displayName: __( 'Classic to blocks' ),
-		description: __( 'Convert a classic theme to a block theme.' ),
+		description: __( 'Convert the active classic theme to a block theme.' ),
 	},
 	{
 		name: 'liberate',

@@ -302,13 +302,14 @@ export function __recordTracksEvent(
 	const url = __buildTracksPixelUrl( eventName, identity, props );
 
 	if ( process.env.STUDIO_DEBUG_TRACKS ) {
-		console.info( `Tracks event URL: ${ url }` );
+		console.error( `Tracks event URL: ${ url }` );
 	}
 
 	if ( isAutomatedRun() || process.env.NODE_ENV === 'development' ) {
 		// Log what would actually be sent: the builder drops `undefined` props, so printing the raw
 		// object would show optional props as `undefined` and imply they were part of the request.
-		console.info( `Would have recorded Tracks event: ${ eventName }`, omitUndefined( props ) );
+		// Diagnostics go to stderr: a CLI command's stdout is its output, which callers parse.
+		console.error( `Would have recorded Tracks event: ${ eventName }`, omitUndefined( props ) );
 		return false;
 	}
 

@@ -34,6 +34,7 @@ export function AnnotationReviewChip( {
 } ) {
 	const annotations = useSiteAnnotations( siteId );
 	const notes = annotations.notes.filter( isStagedAnnotation );
+	const image = notes.find( ( note ) => note.images.length )?.images[ 0 ];
 	const busy = isAnnotationsBusy( annotations );
 	const preview = useOptionalSessionPreviewUI();
 	const [ open, setOpen ] = useState( false );
@@ -63,7 +64,7 @@ export function AnnotationReviewChip( {
 		return () => observer.disconnect();
 	}, [ open ] );
 	return (
-		<AttachmentChip render={ <li /> } aria-label={ description }>
+		<AttachmentChip variant="outline" render={ <li /> } aria-label={ description }>
 			<Popover.Root
 				open={ open }
 				onOpenChange={ ( next ) => {
@@ -76,7 +77,7 @@ export function AnnotationReviewChip( {
 						<AttachmentChipTrigger ref={ trigger } disabled={ busy } aria-label={ label } />
 					}
 				>
-					<StickerIcon />
+					{ image ? <AnnotationInlineThumbnails images={ [ image ] } /> : <StickerIcon /> }
 					<span className={ styles.label }>{ label }</span>
 				</Popover.Trigger>
 				<Popover.Popup
@@ -179,6 +180,7 @@ export function AnnotationReviewChip( {
 				</Popover.Popup>
 			</Popover.Root>
 			<AttachmentRemoveButton
+				variant="inset"
 				label={ __( 'Remove attachment' ) }
 				disabled={ busy }
 				onClick={ onRemove }

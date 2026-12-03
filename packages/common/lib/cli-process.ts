@@ -274,11 +274,9 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 			// large structured payloads on stdout that would otherwise spam the
 			// console every time snapshots are fetched.
 			const logPrefix = options.logPrefix ? `[CLI - ${ options.logPrefix }]` : null;
-			// Without a prefix a dev run would see nothing, so echo the analytics output
-			// only — never a JSON payload. The "Would have recorded" line is followed by a
-			// pretty-printed props object, so echoing continues until it closes.
-			const echoAnalytics = ! logPrefix && isDevRun();
-			let echoingAnalytics = false;
+			// A dev run echoes the child's stderr, where its diagnostics (such as the
+			// "Would have recorded" analytics lines) go, so the terminal shows them.
+			const echoDiagnostics = ( echoStderr || isDevRun() ) && ! options.suppressStderrEcho;
 			child.stdout?.on( 'data', ( data: Buffer ) => {
 				const text = data.toString();
 				stdout += text;
@@ -287,26 +285,13 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 					if ( trimmed ) {
 						console.log( `${ logPrefix } ${ trimmed }` );
 					}
-				} else if ( echoAnalytics ) {
-					for ( const line of text.split( '\n' ) ) {
-						if ( ! echoingAnalytics ) {
-							// A props object opens on the same line and closes on its own `}`.
-							echoingAnalytics = line.includes( 'Tracks event' ) && line.endsWith( '{' );
-							if ( ! line.includes( 'Tracks event' ) ) {
-								continue;
-							}
-						} else if ( line.startsWith( '}' ) ) {
-							echoingAnalytics = false;
-						}
-						console.log( `[CLI] ${ line.trimEnd() }` );
-					}
 				}
 			} );
 			child.stderr?.on( 'data', ( data: Buffer ) => {
 				const text = data.toString();
 				stderr += text;
 				const trimmed = text.trimEnd();
-				if ( echoStderr && ! options.suppressStderrEcho && trimmed ) {
+				if ( echoDiagnostics && trimmed ) {
 					console.error( `${ logPrefix ?? '[CLI]' } ${ trimmed }` );
 				}
 			} );

@@ -183,25 +183,33 @@ export function CommandList( {
  */
 export function CommandSheet( {
 	anchor,
+	container,
+	sideOffset,
+	popupClassName,
 	initialFocus,
 	finalFocus,
 	children,
 	...list
-}: ComponentProps< typeof CommandList > & {
-	anchor: ComponentProps< typeof Popover.Popup >[ 'anchor' ];
-	initialFocus?: ComponentProps< typeof Popover.Popup >[ 'initialFocus' ];
-	finalFocus?: ComponentProps< typeof Popover.Popup >[ 'finalFocus' ];
-	children?: ReactNode;
-} ) {
+}: ComponentProps< typeof CommandList > &
+	Pick<
+		ComponentProps< typeof Popover.Popup >,
+		'container' | 'sideOffset' | 'initialFocus' | 'finalFocus'
+	> & {
+		anchor: ComponentProps< typeof Popover.Popup >[ 'anchor' ];
+		popupClassName?: string;
+		children?: ReactNode;
+	} ) {
 	return (
 		<Popover.Popup
 			variant="commands"
 			side="top"
 			anchor={ anchor }
+			container={ container }
+			sideOffset={ sideOffset }
 			initialFocus={ initialFocus }
 			finalFocus={ finalFocus }
 			aria-label={ list.label }
-			className={ styles.sheet }
+			className={ clsx( styles.sheet, popupClassName ) }
 		>
 			<CommandList { ...list } />
 			{ children }

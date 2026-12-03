@@ -1,5 +1,20 @@
 import { z } from 'zod';
-import { PUSH_PHASES } from '@studio/common/types/sync';
+
+// Phases a push moves through: Studio builds the archive, or renders a static copy from the
+// running site, then the provider takes over (`PushStatus`).
+const PUSH_PHASES = [
+	'creatingBackup',
+	'startingSite',
+	'generatingStaticSite',
+	'stoppingSite',
+	'uploading',
+	'waitingForRemote',
+	'creatingRemoteBackup',
+	'applyingChanges',
+	'finishing',
+	'launching',
+] as const;
+export type PushPhase = ( typeof PUSH_PHASES )[ number ];
 
 const syncDirectionSchema = z.enum( [ 'push', 'pull', 'preview', 'import' ] );
 

@@ -103,7 +103,7 @@ export function QueuedPrompts( {
 					items={ prompts }
 					getItemId={ ( item ) => item.id }
 					getItemLabel={ getQueuedPromptLabel }
-					onReorder={ onReorder }
+					onReorder={ ( ids ) => onReorder( ids ) }
 					className={ styles.list }
 					previewClassName={ styles.dragPreview }
 					handleSelector="[data-queue-reorder-handle]"

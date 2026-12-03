@@ -82,6 +82,23 @@ it( 'shows the usage notice once to people onboarded before it existed', async (
 	expect( await readUsageNoticePending() ).toBe( false );
 } );
 
+it( 'shows the usage notice to people who had sites before onboarding completion was recorded', async () => {
+	await updateConfig( ( config ) => {
+		config.sites.push( {
+			id: 'site-id',
+			name: 'My site',
+			path: path.join( configDir, 'my-site' ),
+			port: 8881,
+			url: 'http://localhost:8881',
+			phpVersion: '8.3',
+		} );
+	} );
+	expect( await readOnboardingCompleted() ).toBe( false );
+	expect( await readUsageNoticePending() ).toBe( true );
+	await writeUsageNoticeSeen();
+	expect( await readUsageNoticePending() ).toBe( false );
+} );
+
 it( 'does not show the usage notice to people who turned usage statistics off', async () => {
 	await updateConfig( ( { preferences } ) => {
 		preferences.onboardingCompleted = true;

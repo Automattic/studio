@@ -21,7 +21,6 @@ import {
 import {
 	EllipsisVerticalIcon,
 	FolderOpenIcon,
-	GlobeIcon,
 	PencilIcon,
 	PlusIcon,
 	TrashIcon,
@@ -30,22 +29,26 @@ import { __, sprintf } from '@wordpress/i18n';
 import { createContext, useContext, useId, useRef, useState } from 'react';
 import styles from './style.module.css';
 
-export type SectionEditor = { siteIds?: string[]; section?: SidebarSection };
+export type SectionEditor =
+	| { section: SidebarSection }
+	| { section?: undefined; siteIds?: string[]; afterGroupId: string };
 export const SiteSectionContext = createContext<
 	| {
 			sections: SidebarSection[];
 			move: ( siteIds: string[], sectionId?: string ) => void;
-			create: ( siteIds?: string[] ) => void;
+			create: ( siteIds?: string[], sourceSiteId?: string ) => void;
 	  }
 	| undefined
 >( undefined );
 
 export function SiteSectionSubmenu( {
 	siteIds,
+	sourceSiteId = siteIds[ 0 ],
 	pinned,
 	onChoose,
 }: {
 	siteIds: string[];
+	sourceSiteId?: string;
 	pinned: boolean;
 	onChoose?: () => void;
 } ) {
@@ -71,25 +74,21 @@ export function SiteSectionSubmenu( {
 				{ __( 'Section' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>
-				{ ( groups.length > 0 || pinned ) && (
-					<Menu.Item onClick={ () => move() }>
-						<GlobeIcon />
-						{ __( 'Move to Sites' ) }
-					</Menu.Item>
-				) }
-				{ context.sections.length > 0 && (
-					<Menu.RadioGroup value={ current } onValueChange={ move }>
-						{ context.sections.map( ( section ) => (
-							<Menu.RadioItem key={ section.id } value={ section.id }>
-								{ section.name }
-							</Menu.RadioItem>
-						) ) }
-					</Menu.RadioGroup>
-				) }
-				{ ( context.sections.length > 0 || pinned ) && <Menu.Separator /> }
+				{ context.sections.map( ( section ) => (
+					<Menu.CheckboxItem
+						key={ section.id }
+						className={ styles.sectionChoice }
+						checked={ current === section.id }
+						onCheckedChange={ ( checked ) => move( checked ? section.id : undefined ) }
+						closeOnClick
+					>
+						{ section.name }
+					</Menu.CheckboxItem>
+				) ) }
+				{ context.sections.length > 0 && <Menu.Separator /> }
 				<Menu.Item
 					onClick={ () => {
-						context.create( siteIds );
+						context.create( siteIds, sourceSiteId );
 						onChoose?.();
 					} }
 				>

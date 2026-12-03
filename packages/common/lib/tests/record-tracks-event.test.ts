@@ -144,7 +144,7 @@ describe( '__recordTracksEvent', () => {
 	// in it as `undefined`.
 	it( 'logs only the props that would be sent', () => {
 		process.env.NODE_ENV = 'development';
-		const info = vi.spyOn( console, 'info' ).mockImplementation( () => {} );
+		const info = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 
 		__recordTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, IDENTITY, {
 			model: 'claude-sonnet-5-5',

@@ -3,18 +3,18 @@
 	--button-hover-background: transparent;
 
 	display: inline;
-	color: inherit;
+	color: var( --accent-text );
 	font: inherit;
 	font-weight: var( --font-weight-medium );
-	text-decoration: underline;
-	text-decoration-color: color-mix( in oklab, currentColor 30%, transparent );
+	text-decoration: none;
 	text-underline-offset: 2px;
 	vertical-align: baseline;
 }
 
 .toolLink:hover,
 .toolLink:focus-visible {
-	text-decoration-color: currentColor;
+	color: var( --accent-text-hover );
+	text-decoration: underline;
 }
 
 .toolLink svg {

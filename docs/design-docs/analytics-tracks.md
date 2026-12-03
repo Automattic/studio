@@ -86,11 +86,14 @@ where the sender actually runs — see Testing below for what fires in which bui
   account detail is attached. Logging out returns the install to its anonymous id.
 - **Usage notice seen.** `preferences.usageNoticeSeen` in `config.json`, shared by every app and the
   CLI. Until it is set, logged-in events stay anonymous. It is set when someone finishes onboarding
-  (`writeOnboardingCompleted`, whose welcome dialog explains it), or, for people onboarded before
-  this, when they dismiss the one-time "Usage statistics are changing" notice
-  (`apps/ui/src/features/onboarding/usage-notice/`), with either button. The notice is due when
-  `onboardingCompleted` is set and `usageNoticeSeen` isn't (`readUsageNoticePending`), is shown in
-  the Desktop app and `studio ui` whether or not the person is logged in, and waits for the Welcome,
+  (`writeOnboardingCompleted`, whose welcome dialog explains it), when someone turns usage
+  statistics back on (`writeUserPreferences`; the setting explains it), or, for people who were
+  using Studio before this, when they dismiss the one-time "Usage statistics are changing" notice
+  (`apps/ui/src/features/onboarding/usage-notice/`), with either button. The notice is due
+  (`readUsageNoticePending`) when `usageNoticeSeen` isn't set, usage statistics are on, and the
+  person is past onboarding: `onboardingCompleted` is set or they have a site, since people who had
+  sites before that flag existed never got it. People who turned usage statistics off are skipped;
+  nothing is linked for them. The notice is shown in the Desktop app and `studio ui` whether or not the person is logged in, and waits for the Welcome,
   Settings and Add site dialogs and the guides; the guides wait for it in turn. "Open Settings" and
   the Settings link open General focused on the usage statistics toggle.
 - **Opt-out.** `preferences.analyticsOptOut` in `config.json` (absent/false = opted **in**; analytics default ON).

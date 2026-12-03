@@ -150,9 +150,15 @@ function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
 		! saved.sidebarGroupOrder?.length &&
-		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
-			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
-		)
+		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every( ( [ key, value ] ) => {
+			const current = saved[ key as keyof UserPreferences ] ?? value;
+			if ( Array.isArray( value ) && Array.isArray( current ) ) {
+				return (
+					current.length === value.length && current.every( ( item, i ) => item === value[ i ] )
+				);
+			}
+			return current === value;
+		} )
 	);
 }
 

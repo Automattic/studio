@@ -184,8 +184,8 @@
 		opacity: 0;
 	}
 
-	/* Reserve the last action's slot when only its spinner is visible. */
-	.item:has( > .actions > [aria-busy='true'] ) > .button {
+	/* A lone action or a visible spinner needs one slot beside the label. */
+	.item:has( > .actions > :only-child, > .actions > [aria-busy='true'] ) > .button {
 		padding-inline-end: calc(
 			var( --sidebar-row-action-inset ) + var( --sidebar-row-action-size ) + var( --space-2 )
 		);
@@ -211,7 +211,7 @@
 		opacity: 0;
 	}
 
-	.item:has( > .actions ):is(
+	.item:has( > .actions > :nth-child( 2 ) ):is(
 			[data-popup-open],
 			:has( > .actions [data-popup-open] ),
 			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),

@@ -640,6 +640,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				<InputGroup
 					ref={ setShellNode }
 					variant="composer"
+					data-chat={ ! isField || undefined }
 					className={ styles.shell }
 					onMouseDown={ focusTextareaFromShell }
 				>

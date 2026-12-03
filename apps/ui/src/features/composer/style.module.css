@@ -37,6 +37,22 @@
 	grid-column: 1 / -1;
 }
 
+.shell[data-chat] {
+	--composer-toolbar-inset: var( --space-2 );
+	border-width: 0;
+}
+
+/* Keep the hairline out of the toolbar's 8px inset at every display scale. */
+.shell[data-chat]::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: var( --input-group-border-width ) solid;
+	border-color: inherit;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
 .shell[data-inline] {
 	grid-template-columns: auto minmax( 0, 1fr ) auto;
 	reading-flow: grid-rows;

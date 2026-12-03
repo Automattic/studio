@@ -3,6 +3,16 @@
 	-webkit-app-region: no-drag;
 }
 
+.list {
+	height: calc( var( --control-size ) + 2 * var( --scope-edge-inset ) );
+}
+
+.trigger {
+	justify-content: center;
+	width: var( --control-size );
+	padding-inline: 0;
+}
+
 /* Atop the flyout's list, where the sidebar has no header. */
 .panel {
 	padding: 0 var( --space-3 ) var( --space-2 );

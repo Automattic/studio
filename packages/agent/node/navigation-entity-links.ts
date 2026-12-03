@@ -9,7 +9,8 @@
  * and breaks when the page is renamed (eval63 page-linked-menu, both arms).
  *
  * Studio links each such link in the content it saves to the page its url
- * names, as the block editor's link picker does when a page is chosen
+ * names, and binds one holding an id but no binding (its href is otherwise
+ * the url it was saved with), as the block editor's link picker does when a page is chosen
  * (buildNavigationLinkEntityBinding() in wp-includes/js/dist/block-library.js):
  * `type`, `id`, `kind: post-type` and the url bound to core/post-data's link.
  * The reverse of bindNavigationLinks() in block-validator.ts, which binds a
@@ -28,8 +29,9 @@ $linked = array();
 $link   = function ( $blocks ) use ( &$link, &$linked ) {
 	foreach ( $blocks as &$block ) {
 		$attrs = $block['attrs'];
-		if ( in_array( $block['blockName'], array( 'core/navigation-link', 'core/navigation-submenu' ), true ) && empty( $attrs['id'] ) && ! empty( $attrs['url'] ) ) {
-			$id   = url_to_postid( $attrs['url'] );
+		$unbound = empty( $attrs['metadata']['bindings']['url'] ) && ( empty( $attrs['kind'] ) || 'post-type' === $attrs['kind'] );
+		if ( in_array( $block['blockName'], array( 'core/navigation-link', 'core/navigation-submenu' ), true ) && $unbound && ( ! empty( $attrs['id'] ) || ! empty( $attrs['url'] ) ) ) {
+			$id   = empty( $attrs['id'] ) ? url_to_postid( $attrs['url'] ) : (int) $attrs['id'];
 			$post = $id ? get_post( $id ) : null;
 			if ( $post && 'publish' === $post->post_status ) {
 				$attrs['type'] = $post->post_type;

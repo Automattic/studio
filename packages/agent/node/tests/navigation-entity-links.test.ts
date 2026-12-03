@@ -24,7 +24,7 @@ describe.runIf( wordpress )( 'menu items written as a url (live)', () => {
 		},
 	} as unknown as StudioAgentHost;
 
-	it( 'follow their page when its slug changes, and other links stay as written', async () => {
+	it( 'written as a url, or by id without a binding, follow their page when its slug changes, and other links stay as written', async () => {
 		const root = mkdtempSync( path.join( os.tmpdir(), 'nav-links-' ) );
 		cpSync( wordpress!, root, { recursive: true } );
 		try {
@@ -39,7 +39,7 @@ describe.runIf( wordpress )( 'menu items written as a url (live)', () => {
 				'--porcelain',
 			] );
 			const url = await wp( root, [ 'post', 'url', page ] );
-			const content = `<!-- wp:navigation-link {"label":"Pots","url":"${ url }"} /--><!-- wp:navigation-link {"label":"Elsewhere","url":"https://example.com/"} /-->`;
+			const content = `<!-- wp:navigation-link {"label":"Pots","url":"${ url }"} /--><!-- wp:navigation-link {"label":"Kiln","type":"page","id":${ page },"kind":"post-type","url":"${ url }"} /--><!-- wp:navigation-link {"label":"Elsewhere","url":"https://example.com/"} /-->`;
 			const menu = await wp( root, [
 				'post',
 				'create',
@@ -53,13 +53,14 @@ describe.runIf( wordpress )( 'menu items written as a url (live)', () => {
 				{ id: Number( menu ), type: 'wp_navigation', content },
 			] );
 			expect( report.summary ).toContain( `"Pots" to page ${ page }` );
+			expect( report.summary ).toContain( `"Kiln" to page ${ page }` );
 
 			await wp( root, [ 'post', 'update', page, '--post_name=studio-test-pots-renamed' ] );
 			const rendered = await wp( root, [
 				'eval',
 				`echo do_blocks( get_post_field( 'post_content', ${ menu } ) );`,
 			] );
-			expect( rendered ).toContain( 'studio-test-pots-renamed' );
+			expect( rendered.match( /studio-test-pots-renamed/g ) ).toHaveLength( 2 );
 			expect( rendered ).toContain( 'https://example.com/' );
 			expect( await wp( root, [ 'post', 'get', menu, '--field=post_content' ] ) ).not.toMatch(
 				/"label":"Elsewhere"[^}]*"id"/

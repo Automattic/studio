@@ -380,7 +380,7 @@ describe( 'Studio AI MCP tools', () => {
 
 		expect( host.sites.wpCli ).toHaveBeenCalledWith(
 			expect.objectContaining( { id: 'site-123' } ),
-			[ 'eval', expect.stringContaining( 'wp_delete_post( $id, true )' ) ]
+			[ expect.any( String ), 'eval', expect.stringContaining( 'wp_delete_post( $id, true )' ) ]
 		);
 		expect( getTextContent( result ) ).toContain( '"id": "site-123"' );
 	} );
@@ -782,7 +782,7 @@ describe( 'Studio AI MCP tools', () => {
 				readFile( path.join( uploads, '2026', '09', 'hero.webp' ), 'utf8' )
 			).resolves.toBe( 'webp' );
 			await expect( readFile( themeImage, 'utf8' ) ).resolves.toBe( 'webp' );
-			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ][ 1 ];
+			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ].at( -1 )!;
 			expect(
 				JSON.parse(
 					Buffer.from( finalize.match( /base64_decode\( '([^']+)' \)/ )![ 1 ], 'base64' ).toString()

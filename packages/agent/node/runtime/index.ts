@@ -582,12 +582,14 @@ async function createStudioAgentSession(
 		localSites,
 	} );
 
-	// The active site as the turn finds it, rendered while the model first
-	// thinks. A subagent's changes are rendered after the parent's call.
+	// Each site is rendered as the turn finds it before the first call that can
+	// change it (renderCheck.seen()), not as the turn starts: rendering a page is
+	// a visit, which writes to the site, as core/navigation creates a
+	// wp_navigation post when it has none to show (WP_Navigation_Fallback::get_fallback()
+	// in wp-includes/class-wp-navigation-fallback.php), and a turn that only
+	// answers or asks leaves the site as it was. A subagent's changes are
+	// rendered after the parent's call.
 	const renders = ! config.subagentOf;
-	if ( renders && localSite && fs.existsSync( localSite ) ) {
-		void renderCheck.seen( path.resolve( localSite ) ).catch( () => undefined );
-	}
 	const toolDefinitions = [ ...tools, ...mcpTools ].map( ( tool ) =>
 		toToolDefinition( config.host, tool, payloadGuardState, pendingWork, blockValidationGate, {
 			confirm,

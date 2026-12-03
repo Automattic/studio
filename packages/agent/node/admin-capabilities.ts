@@ -31,7 +31,13 @@ import {
 	type RemoteStyles,
 } from '@studio/agent/node/remote-font-styles';
 import { boundedText, joinWithAnd as list } from '@studio/agent/node/bounded-list';
-import { AS_ADMINISTRATOR, printedJson, runWpCli } from '@studio/agent/node/tools/utils';
+import {
+	AS_ADMINISTRATOR,
+	printedJson,
+	rolledBack,
+	runWpCli,
+	WITHOUT_CRON,
+} from '@studio/agent/node/tools/utils';
 import type { SiteChangeSource, Versions } from '@studio/agent/node/site-changes';
 import type { WordPressSite } from '@studio/agent/node/site-database';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
@@ -120,8 +126,9 @@ async function askWordPress(
 	activeThemes: string[];
 } > {
 	const output = await runWpCli( host, site, [
+		WITHOUT_CRON,
 		'eval',
-		REGISTERED + DENIED + REMOTE_STYLES,
+		rolledBack( REGISTERED + DENIED + REMOTE_STYLES ),
 		...skip,
 	] );
 	return {

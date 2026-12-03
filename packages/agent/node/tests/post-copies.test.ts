@@ -100,7 +100,7 @@ it( 'publishes a new file named for a slug as a page, and makes it its copy', as
 	// wp_insert_post(), as WordPress runs it: the data Studio gives it, saved.
 	const inserted: unknown[] = [];
 	vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
-		const given = args[ 1 ].match( /base64_decode\( '([^']+)'/ )?.[ 1 ];
+		const given = args.at( -1 )!.match( /base64_decode\( '([^']+)'/ )?.[ 1 ];
 		if ( ! given ) {
 			return { exitCode: 0, stdout: '', stderr: '' };
 		}

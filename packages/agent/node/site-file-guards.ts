@@ -27,6 +27,7 @@ import {
 } from '@studio/agent/node/theme-file-changes';
 import { isUpdatableTheme, parentThemeDir, wordPressOrgNamesake } from '@studio/agent/node/themes';
 import { coreFileRefusal } from '@studio/agent/node/tool-safety';
+import { WITHOUT_CRON } from '@studio/agent/node/tools/utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
 /**
@@ -396,6 +397,7 @@ export async function clearThemePatternCache(
 		return [];
 	}
 	await host.sites.wpCli( await host.sites.resolve( siteRoot ), [
+		WITHOUT_CRON,
 		'eval',
 		`wp_get_theme( ${ JSON.stringify( theme.slug ) } )->delete_pattern_cache();`,
 	] );

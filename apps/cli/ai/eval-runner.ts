@@ -35,7 +35,12 @@ import { syncSiteSchema } from '@studio/common/types/sync';
 import { SITES_PROVIDER_IDS } from '@studio/providers';
 import { z } from 'zod';
 import { evalAnswersSchema, type EvalAnswers } from 'cli/ai/eval-answers';
-import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/eval-outcome';
+import {
+	captureTurnOutcome,
+	fingerprintSites,
+	sitesChanged,
+	type TurnOutcome,
+} from 'cli/ai/eval-outcome';
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
@@ -442,6 +447,23 @@ function artifactRoot(): string {
 	return dir;
 }
 
+// The sites once they are at rest: a site that starts warms its other PHP
+// workers in the background (warmRemainingWorkers() in php-server-child.ts),
+// and each warm-up request loads WordPress, which can write to the site, so a
+// fingerprint taken while that runs would count the warm-up as the turn's change.
+// At rest is unchanged for three seconds, past a warm-up request's last write.
+async function settledSites() {
+	let before = await fingerprintSites();
+	let quiet = 0;
+	for ( let wait = 0; wait < 30 && quiet < 3; wait++ ) {
+		await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+		const now = await fingerprintSites();
+		quiet = sitesChanged( before, now ) ? 0 : quiet + 1;
+		before = now;
+	}
+	return before;
+}
+
 async function runEval( input: EvalRunnerInput ) {
 	const harness = selectHarness( input.harness );
 	const startedAt = Date.now();
@@ -453,7 +475,7 @@ async function runEval( input: EvalRunnerInput ) {
 	let transcript: HarnessTranscript | undefined;
 	try {
 		if ( input.seed ) seeded = await seedFixtures( input.seed );
-		const sitesBeforeTurn = await fingerprintSites();
+		const sitesBeforeTurn = await settledSites();
 		try {
 			transcript = await harness.runConversation(
 				{ ...input, prompt: input.prompt.trim() },

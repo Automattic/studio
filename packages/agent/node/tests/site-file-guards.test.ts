@@ -76,6 +76,7 @@ describe( 'clearThemePatternCache', () => {
 			resolveSiteFile( path.join( site, 'wp-content/themes/acme/patterns/hero.php' ) )!
 		);
 		expect( host.sites.wpCli ).toHaveBeenCalledWith( expect.objectContaining( { path: site } ), [
+			expect.any( String ),
 			'eval',
 			'wp_get_theme( "acme" )->delete_pattern_cache();',
 		] );

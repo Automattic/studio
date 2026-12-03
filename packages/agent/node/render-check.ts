@@ -18,11 +18,7 @@ import path from 'path';
 import { readVersions } from '@studio/agent/node/post-content-check';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { themesDir } from '@studio/agent/node/themes';
-import {
-	forgetRenders,
-	inspectPage,
-	VIEWPORTS,
-} from '@studio/agent/node/tools/screenshot-helpers';
+import { forgetRenders, inspectPage, VIEWPORTS } from '@studio/agent/node/tools/screenshot-helpers';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
 import type { PendingWork } from '@studio/agent/node/runtime/pending-work';
 import type { StudioAgentHost } from '@studio/agent/node/host';
@@ -100,8 +96,7 @@ export class RenderCheck {
 	/**
 	 * Before a call on a site: the first time, renders the site as it is, whose
 	 * problems are the user's, and waits for it, so the call changes nothing it
-	 * renders first. A site the session created had none. A turn starts this
-	 * for its active site, so its first call seldom waits.
+	 * renders first. A site the session created had none.
 	 */
 	async seen( sitePath: string, { created = false }: { created?: boolean } = {} ): Promise< void > {
 		const known = this.sites.get( sitePath );

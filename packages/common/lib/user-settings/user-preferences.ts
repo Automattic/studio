@@ -25,6 +25,7 @@ import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-s
 import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
 	applySidebarSectionChange,
+	applySidebarSiteOrder,
 	sidebarSectionChangeSchema,
 	sidebarSectionsSchema,
 	type SidebarSection,
@@ -363,7 +364,7 @@ export async function writeUserPreferences(
 
 	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
-	await update( ( { preferences } ) => {
+	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
 		for ( const [ patchKey, storedKey ] of entries ) {
 			const value = patch[ patchKey ];
@@ -374,13 +375,21 @@ export async function writeUserPreferences(
 			}
 		}
 		if ( patch.sidebarSectionChange ) {
-			const { sidebarSections, sidebarPins } = applySidebarSectionChange(
-				sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections ),
-				sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins ),
-				patch.sidebarSectionChange
+			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
+			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
+			const change = patch.sidebarSectionChange;
+			Object.assign(
+				stored,
+				change.type === 'reorderSite'
+					? applySidebarSiteOrder(
+							sites,
+							sections,
+							pins,
+							change,
+							stored.sidebarSiteSort !== 'status'
+					  )
+					: applySidebarSectionChange( sections, pins, change )
 			);
-			stored.sidebarSections = sidebarSections;
-			stored.sidebarPins = sidebarPins;
 		}
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;

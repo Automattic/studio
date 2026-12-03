@@ -228,25 +228,24 @@ export function SiteMenuItems( {
 					<Menu.Separator />
 				</>
 			) : null }
-			{ site.running ? null : (
+			{ ! site.running ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
 					<PlayIcon />
 					{ __( 'Start' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
-			) }
-			{ site.running && running.length <= 1 ? (
+			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
 					<SquareIcon />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
-			) : running.length > 1 ? (
+			) : (
 				<Menu.SubmenuRoot>
 					<Menu.SubmenuTrigger
 						disabled={ busy }
 						onClick={ ( event ) => {
-							if ( site.running && event.target === stopLabel.current ) {
+							if ( event.target === stopLabel.current ) {
 								event.preventBaseUIHandler();
 								closeMenu();
 								actions.toggleRunning();
@@ -254,33 +253,27 @@ export function SiteMenuItems( {
 						} }
 					>
 						<SquareIcon />
-						<span ref={ stopLabel } className={ site.running ? styles.stopLabel : undefined }>
+						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
-						{ site.running ? (
-							<Menu.Item onClick={ actions.toggleRunning }>
-								<SquareIcon />
-								{ __( 'Stop site' ) }
-								{ lifecycleShortcut }
-							</Menu.Item>
-						) : null }
-						{ site.running && othersRunning.length ? (
-							<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
-								<CircleStopIcon />
-								{ __( 'Stop other sites' ) }
-							</Menu.Item>
-						) : null }
-						{ running.length > 1 ? (
-							<Menu.Item onClick={ () => actions.stop( running ) }>
-								<CircleStopIcon />
-								{ __( 'Stop all sites' ) }
-							</Menu.Item>
-						) : null }
+						<Menu.Item onClick={ actions.toggleRunning }>
+							<SquareIcon />
+							{ __( 'Stop site' ) }
+							{ lifecycleShortcut }
+						</Menu.Item>
+						<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
+							<CircleStopIcon />
+							{ __( 'Stop other sites' ) }
+						</Menu.Item>
+						<Menu.Item onClick={ () => actions.stop( running ) }>
+							<CircleStopIcon />
+							{ __( 'Stop all sites' ) }
+						</Menu.Item>
 					</Menu.SubmenuPopup>
 				</Menu.SubmenuRoot>
-			) : null }
+			) }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ busy }>
 					<PlusIcon />

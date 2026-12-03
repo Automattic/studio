@@ -122,7 +122,8 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 // while the pointer crosses child elements; a drop or cancel anywhere resets it.
 export function useFileDrop(
 	target: HTMLElement | null,
-	onFiles: ( files: FileList, transfer: DataTransfer ) => void
+	onFiles: ( files: FileList, transfer: DataTransfer ) => void,
+	canDrop?: ( transfer: DataTransfer ) => boolean
 ) {
 	const [ isDragging, setIsDragging ] = useState( false );
 
@@ -131,8 +132,10 @@ export function useFileDrop(
 			return;
 		}
 		let depth = 0;
+		let isAllowed = true;
 		const reset = () => {
 			depth = 0;
+			isAllowed = true;
 			setIsDragging( false );
 		};
 		const onWindowKeyDown = ( event: KeyboardEvent ) => {
@@ -145,21 +148,25 @@ export function useFileDrop(
 		const onDragEnter = ( event: DragEvent ) => {
 			if ( hasFiles( event ) ) {
 				event.stopPropagation();
+				if ( depth === 0 && event.dataTransfer ) {
+					isAllowed = canDrop?.( event.dataTransfer ) ?? true;
+				}
 				depth += 1;
-				setIsDragging( true );
+				setIsDragging( isAllowed );
 			}
 		};
 		const onDragOver = ( event: DragEvent ) => {
 			if ( hasFiles( event ) ) {
 				event.stopPropagation();
 				event.preventDefault();
+				if ( ! isAllowed && event.dataTransfer ) event.dataTransfer.dropEffect = 'none';
 			}
 		};
 		const onDragLeave = ( event: DragEvent ) => {
 			if ( hasFiles( event ) ) {
 				event.stopPropagation();
 				depth = Math.max( 0, depth - 1 );
-				setIsDragging( depth > 0 );
+				setIsDragging( isAllowed && depth > 0 );
 			}
 		};
 		const onDrop = ( event: DragEvent ) => {
@@ -169,8 +176,9 @@ export function useFileDrop(
 			event.preventDefault();
 			event.stopPropagation();
 			reset();
-			if ( event.dataTransfer?.files.length ) {
-				onFiles( event.dataTransfer.files, event.dataTransfer );
+			const transfer = event.dataTransfer;
+			if ( transfer?.files.length && ( canDrop?.( transfer ) ?? true ) ) {
+				onFiles( transfer.files, transfer );
 			}
 		};
 		const listeners = {
@@ -194,7 +202,7 @@ export function useFileDrop(
 				window.removeEventListener( type, listener as EventListener );
 			}
 		};
-	}, [ target, onFiles ] );
+	}, [ target, onFiles, canDrop ] );
 
 	return isDragging;
 }

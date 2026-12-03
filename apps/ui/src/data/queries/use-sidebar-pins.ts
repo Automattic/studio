@@ -39,15 +39,27 @@ export const chatPinKey = ( sessionId: string ) => `chat:${ sessionId }`;
 
 // The sidebar's preferences, kept in the config file so both Studio apps share them.
 export function useSidebarPreferences() {
-	const { mutate } = useSaveUserPreferences();
+	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
-	const save = ( patch: SidebarPreferences, failure: string = __( 'Couldn’t save the sidebar' ) ) =>
-		mutate( patch, {
-			onError: ( error ) => toast.error( failure, { description: errorMessage( error ) } ),
-		} );
+	const saveAsync = (
+		patch: SidebarPreferences,
+		failure: string = __( 'Couldn’t save the sidebar' )
+	) =>
+		mutateAsync( patch ).then(
+			() => true,
+			( error ) => {
+				toast.error( failure, { description: errorMessage( error ) } );
+				return false;
+			}
+		);
+
+	const save = ( patch: SidebarPreferences, failure?: string ) => {
+		void saveAsync( patch, failure );
+	};
 
 	return {
+		saveAsync,
 		customSections: preferences?.sidebarSections,
 		groupOrder: preferences?.sidebarGroupOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,

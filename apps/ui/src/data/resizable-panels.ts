@@ -22,7 +22,7 @@ export function getDefaultPanelLayout( running = true ): PanelLayout {
 	return { open: running, chatHidden: false };
 }
 
-export const PANEL_CONTENT_DEFAULT_WIDTH = 360;
+export const PANEL_CONTENT_DEFAULT_WIDTH = 380;
 export const PANEL_MIN_WIDTH = 360;
 export const PANEL_COLLAPSE_OVERSHOOT = 64;
 const PANEL_MIN_CONTENT_WIDTH = 360;

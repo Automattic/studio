@@ -110,9 +110,6 @@ export async function main() {
 				'@studio/agent/node/sessions/root-migration'
 			);
 			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
-
-			const { prunePmLogs } = await import( 'cli/lib/prune-pm-logs' );
-			await prunePmLogs();
 		} )
 		.middleware( async ( argv ) => {
 			if ( __ENABLE_CLI_TELEMETRY__ && ! argv.avoidTelemetry ) {

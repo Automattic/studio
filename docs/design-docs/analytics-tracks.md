@@ -69,8 +69,9 @@ WordPress.com account (`_ut=wpcom:user_id`, the user id) when all of these hold,
 A linked event never carries the install UUID, so the install's anonymous events, earlier or later,
 can't be joined to the account. The same goes for the random ids that join events to each other
 (`site_id`, `preview_id`, `ai_session_id`, `journey_id`, `auth_attempt_id`, `turn_id`, `draw_id`): on
-a linked event each is replaced by an HMAC of it under `install.accountTracksKey`, a random secret that
-never leaves the computer. Linked events still join each other, but never an anonymous one.
+a linked event each is replaced by an HMAC of it and the user id under `install.accountTracksKey`, a
+random secret that never leaves the computer. One account's linked events still join each other, but
+never an anonymous event or another account's on the same computer.
 `journey_started_at` is dropped from linked events. `identifyTracksEvent()`
 (`packages/common/lib/install.ts`) is the single place this is decided; both wrappers call it.
 

@@ -121,3 +121,22 @@ it( 'gives logged-in events their own join ids, so they never join the anonymous
 	expect( key ).toBeTruthy();
 	expect( JSON.stringify( first ) ).not.toContain( key );
 } );
+
+it( 'gives each account its own join ids, so two accounts on one computer never join', async () => {
+	await setUp();
+	const props = { site_id: 'site-uuid' };
+
+	const first = await identifyTracksEvent( props, linked );
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = {
+			token: 'token',
+			expiresAt: Date.now() + 60_000,
+			user: { id: 456, email: 'other@example.com', displayName: 'Other' },
+		};
+	} );
+	const other = await identifyTracksEvent( props, linked );
+
+	expect( other.identity ).toEqual( { type: 'wpcom:user_id', id: '456' } );
+	expect( other.props.site_id ).not.toBe( first.props.site_id );
+	expect( other.props.site_id ).not.toBe( props.site_id );
+} );

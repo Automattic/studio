@@ -44,14 +44,18 @@ async function getOrCreateAccountTracksKey(): Promise< string > {
 	);
 }
 
-function accountScopedId( key: string, prop: string, value: string ): string {
-	const hex = createHmac( 'sha256', key ).update( `${ prop }:${ value }` ).digest( 'hex' );
+// Scoped to the account as well as the install, so two accounts used on one computer don't share
+// ids either.
+function accountScopedId( key: string, userId: string, prop: string, value: string ): string {
+	const hex = createHmac( 'sha256', key )
+		.update( `${ userId }:${ prop }:${ value }` )
+		.digest( 'hex' );
 	return [ 0, 8, 12, 16, 20 ]
 		.map( ( start, index, starts ) => hex.slice( start, starts[ index + 1 ] ?? 32 ) )
 		.join( '-' );
 }
 
-async function unlinkFromInstall( props: TracksProps ): Promise< TracksProps > {
+async function unlinkFromInstall( props: TracksProps, userId: string ): Promise< TracksProps > {
 	const joinIds = JOIN_ID_PROPS.filter( ( prop ) => props[ prop ] !== undefined );
 	const unlinked = { ...props };
 	for ( const prop of JOIN_TIMING_PROPS ) {
@@ -62,7 +66,7 @@ async function unlinkFromInstall( props: TracksProps ): Promise< TracksProps > {
 	}
 	const key = await getOrCreateAccountTracksKey();
 	for ( const prop of joinIds ) {
-		unlinked[ prop ] = accountScopedId( key, prop, String( props[ prop ] ) );
+		unlinked[ prop ] = accountScopedId( key, userId, prop, String( props[ prop ] ) );
 	}
 	return unlinked;
 }
@@ -83,7 +87,7 @@ export async function identifyTracksEvent(
 		if ( userId ) {
 			return {
 				identity: { type: 'wpcom:user_id', id: String( userId ) },
-				props: await unlinkFromInstall( props ),
+				props: await unlinkFromInstall( props, String( userId ) ),
 			};
 		}
 	}

@@ -1,5 +1,5 @@
 .root {
-	--chat-turn-gap: var( --space-6 );
+	--chat-turn-gap: var( --space-8 );
 	--chat-section-gap: var( --space-2 );
 	--chat-item-gap: var( --space-1 );
 

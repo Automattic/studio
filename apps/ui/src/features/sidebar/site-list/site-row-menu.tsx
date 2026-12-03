@@ -44,6 +44,7 @@ export function SiteRowMenu( {
 			</ThumbnailTooltip>
 			{ bulk ? (
 				<BulkMenu
+					sourceSiteId={ site.id }
 					onClose={ () => setMenuOpen( false ) }
 					onClick={ stopMenuEventPropagation }
 					onPointerDown={ stopMenuEventPropagation }

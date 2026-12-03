@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetPanelLayout, SIDEBAR_PANEL_STORAGE_KEY } from '@/data/resizable-panels';
 import { SessionUIProvider } from '@/data/use-session-ui';
 import { HeaderSidebarToggle } from '@/features/sidebar/sidebar-toggle';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
+import { composerText, setComposerText } from '@/test/composer-input';
+import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp, renderWithProviders } from '@/test/render';
 import styles from './style.module.css';
 import { SidebarLayout } from './index';
@@ -269,6 +270,29 @@ describe( 'overlay sidebar', () => {
 		} );
 		expect( screen.queryByRole( 'button', { name: 'Close sidebar' } ) ).not.toBeInTheDocument();
 		await waitFor( () => expect( toggle() ).toHaveFocus() );
+	} );
+
+	it( 'keeps keyboard focus in the new or existing draft after choosing New chat', async () => {
+		resize( 800 );
+		const site = makeSite();
+		const summary = makeSession( { ownerSiteId: site.id, title: 'First chat' } );
+		const { user } = renderApp( {
+			connector: createFakeConnector( { sites: [ site ], sessions: [ { summary, entries: [] } ] } ),
+			path: `/sessions/${ summary.id }`,
+		} );
+		const openFromRecent = async () => {
+			await user.click( await screen.findByRole( 'button', { name: 'Show sidebar' } ) );
+			const sidebar = within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) );
+			await user.click( await sidebar.findByRole( 'button', { name: 'New chat in My site' } ) );
+			await waitFor( () =>
+				expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument()
+			);
+			const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+			await waitFor( () => expect( input ).toHaveFocus() );
+			return input;
+		};
+		setComposerText( await openFromRecent(), 'Keep this draft' );
+		expect( composerText( await openFromRecent() ) ).toBe( 'Keep this draft' );
 	} );
 
 	it( 'focuses its first item on open and stays open after toggling a site', async () => {

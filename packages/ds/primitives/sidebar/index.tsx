@@ -34,10 +34,12 @@ export function SidebarGroupHeader( { className, ...props }: ComponentProps< 'di
 export function SidebarGroupLabel( {
 	expanded,
 	onExpandedChange,
+	reorderable,
 	children,
 }: {
 	expanded?: boolean;
 	onExpandedChange?: ( expanded: boolean ) => void;
+	reorderable?: boolean;
 	children: string;
 } ) {
 	const title = (
@@ -45,14 +47,24 @@ export function SidebarGroupLabel( {
 			{ children }
 		</span>
 	);
+	const keyShortcuts = reorderable ? 'ArrowUp ArrowDown' : undefined;
 	if ( expanded === undefined ) {
-		return <span className={ styles.groupLabel }>{ title }</span>;
+		return (
+			<span
+				className={ styles.groupLabel }
+				tabIndex={ reorderable ? 0 : undefined }
+				aria-keyshortcuts={ keyShortcuts }
+			>
+				{ title }
+			</span>
+		);
 	}
 	return (
 		<button
 			type="button"
 			className={ styles.groupLabel }
 			aria-expanded={ expanded }
+			aria-keyshortcuts={ keyShortcuts }
 			onClick={ () => onExpandedChange?.( ! expanded ) }
 		>
 			{ title }

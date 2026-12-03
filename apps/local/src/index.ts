@@ -651,7 +651,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get( '/version', ( _req: Request, res: Response ) => {
 		res.json( {
 			version: options.version ?? null,
-			capabilities: { agentSteering: true, branchSession: true },
+			capabilities: { agentSteering: true, branchSession: true, sidebarSiteReorder: true },
 		} );
 	} );
 

@@ -63,7 +63,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 						? error
 						: new LoggerError( __( 'Failed to find the preview site’s launch link' ), error )
 				);
-				process.exit( 1 );
 			}
 		},
 	} );

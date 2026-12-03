@@ -4,7 +4,7 @@ import { readConfigSync } from '@studio/common/lib/config/store';
 /**
  * Whether `studio pull` uses Reprint instead of a Jetpack Backup. Reprint is the default; the
  * `reprintPull` preference (Settings ▸ Pull with Reprint) switches WordPress.com pulls back to a
- * Jetpack Backup. Read synchronously because yargs builds `studio pull`'s options synchronously.
+ * Jetpack Backup. This preference also controls which options `studio pull --help` shows.
  */
 export function isReprintPullEnabled(): boolean {
 	return readConfigSync().preferences.reprintPull !== false;

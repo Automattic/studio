@@ -22,15 +22,17 @@ export function getDefaultPanelLayout( running = true ): PanelLayout {
 	return { open: running, chatHidden: false };
 }
 
-export const PANEL_CONTENT_DEFAULT_WIDTH = 360;
+export const PANEL_CONTENT_DEFAULT_WIDTH = 380;
 export const PANEL_MIN_WIDTH = 360;
 export const PANEL_COLLAPSE_OVERSHOOT = 64;
 const PANEL_MIN_CONTENT_WIDTH = 360;
 export const PANEL_SPLIT_MIN_WIDTH = PANEL_MIN_WIDTH + PANEL_MIN_CONTENT_WIDTH;
+const NARROW_WORKSPACE_MAX_WIDTH = 540;
+export const NARROW_WORKSPACE_QUERY = `(max-width: ${ NARROW_WORKSPACE_MAX_WIDTH }px)`;
 
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
-	defaultWidth: 256,
-	minWidth: 256,
+	defaultWidth: 240,
+	minWidth: 200,
 	maxWidthRatio: 0.25,
 };
 
@@ -57,7 +59,7 @@ export function getViewportWidth(): number {
 export function getStoredResizablePanelWidth(
 	storageKey: string,
 	config: ResizablePanelConfig,
-	viewportWidth: number
+	viewportWidth = Number.POSITIVE_INFINITY
 ): number {
 	try {
 		const storedWidth = window.localStorage.getItem( storageKey );
@@ -145,7 +147,7 @@ export function getPanelSplitLayout(
 	preferredContentWidth: number
 ): PanelSplitLayout {
 	const width = Math.max( 0, Math.round( containerWidth ) );
-	if ( width <= 540 ) {
+	if ( width <= NARROW_WORKSPACE_MAX_WIDTH ) {
 		return {
 			contentWidth: width,
 			panelWidth: 0,

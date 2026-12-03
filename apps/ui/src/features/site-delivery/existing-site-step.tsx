@@ -1,6 +1,7 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncType } from '@studio/common/lib/sync/sync-type';
+import { Button, Badge, Spinner } from '@studio/ds';
 import {
 	getProvider,
 	getProviderSites,
@@ -10,13 +11,13 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
 	usePickableSitesByProvider,
 } from '@/data/queries/use-remote-sites';
-import { RemoteSitePicker, RemoteSiteCard } from '@/features/remote-site-picker';
-import { Button, Badge, Spinner } from '@/lib/ui';
+import { ConnectSiteForm, RemoteSitePicker, RemoteSiteCard } from '@/features/remote-site-picker';
 import styles from './existing-site-step.module.css';
 import { ProviderLogo } from './provider-logo';
 
@@ -31,6 +32,7 @@ export function ExistingSiteStep( {
 	replacing,
 	disabled,
 	onConnectProvider,
+	onShowConnectForm,
 	onConnected,
 }: {
 	providers: SitesProviderId[];
@@ -39,11 +41,17 @@ export function ExistingSiteStep( {
 	replacing: boolean;
 	disabled: boolean;
 	onConnectProvider: ( provider: SitesProviderId ) => void;
+	// Opens a provider's `sites.connect` form; without it, the forms show here.
+	onShowConnectForm?: ( provider: SitesProviderId ) => void;
 	onConnected: ( provider: SitesProviderId, id: string | number ) => void;
 } ) {
 	const connector = useConnector();
 	const client = useQueryClient();
-	const sitesByProvider = usePickableSitesByProvider( providers );
+	// A provider whose sites the user connects with a form has no list to pick from.
+	const listed = providers.filter( ( provider ) => ! getProviderSites( provider ).connect );
+	const described = providers.filter( ( provider ) => getProviderSites( provider ).connect );
+	const sitesByProvider = usePickableSitesByProvider( listed );
+	const connectable = availableProviders.filter( ( provider ) => ! providers.includes( provider ) );
 	const connect = useMutation( {
 		mutationKey: connectExistingSiteKey( siteId ),
 		mutationFn: ( { provider, site }: ExistingSite ) =>
@@ -83,7 +91,7 @@ export function ExistingSiteStep( {
 				key: remotePublishTargetKey( provider, site.id ),
 				label: getProvider( provider ).label,
 				details: descriptor.describe( site ).details,
-				issue: descriptor.issue( site, 'pull' ),
+				issue: descriptor.issue?.( site, 'pull' ) ?? null,
 				refreshing: isFetching,
 			};
 		} )
@@ -112,13 +120,12 @@ export function ExistingSiteStep( {
 					) }
 				</p>
 			) }
-			{ providers.length === 0 && (
+			{ listed.length === 0 && connectable.length > 0 && (
 				<>
 					<p>{ __( 'Connect a provider to see your existing sites.' ) }</p>
-					{ availableProviders.map( ( provider ) => (
+					{ connectable.map( ( provider ) => (
 						<Button
 							key={ provider }
-							variant="outline"
 							disabled={ disabled }
 							onClick={ () => onConnectProvider( provider ) }
 						>
@@ -141,7 +148,9 @@ export function ExistingSiteStep( {
 					) }
 				</p>
 			) ) }
-			{ connect.error && <p role="alert">{ connect.error.message }</p> }
+			{ connect.error && ! getProviderSites( connect.variables.provider ).connect && (
+				<p role="alert">{ connect.error.message }</p>
+			) }
 			{ eligible.length > 0 && (
 				<RemoteSitePicker
 					compactControls
@@ -156,13 +165,13 @@ export function ExistingSiteStep( {
 					onRefresh={ refresh }
 					renderItem={ ( { provider, site, label, details, issue, refreshing } ) => (
 						<RemoteSiteCard
-							name={ site.name || new URL( site.url ).hostname }
+							name={ getRemoteSiteName( site ) }
 							url={ site.url }
 							icon={ <ProviderLogo provider={ provider } compact /> }
 							description={ label }
 							disabled={ connect.isPending || refreshing || !! issue }
 							onSelect={ () => connect.mutate( { provider, site } ) }
-							onOpen={ () => void connector.openExternalUrl( site.url ) }
+							onOpen={ site.url ? () => void connector.openExternalUrl( site.url ) : undefined }
 							badges={ details.map( ( detail ) => (
 								<Badge key={ detail.title } variant="secondary">
 									{ detail.value }
@@ -174,17 +183,39 @@ export function ExistingSiteStep( {
 					) }
 				/>
 			) }
-			{ providers.length > 0 && ! loading && eligible.length === 0 && failed.length === 0 && (
+			{ listed.length > 0 && ! loading && eligible.length === 0 && failed.length === 0 && (
 				<p>{ __( 'No existing sites.' ) }</p>
 			) }
-			{ ( retry || ( providers.length > 0 && ! loading && eligible.length === 0 ) ) && (
+			{ ( retry || ( listed.length > 0 && ! loading && eligible.length === 0 ) ) && (
 				<Button
-					variant="outline"
 					disabled={ connect.isPending || refreshing }
 					onClick={ () => ( retry ? connect.mutate( retry ) : refresh() ) }
 				>
 					{ retry || failed.length ? __( 'Try again' ) : __( 'Refresh' ) }
 				</Button>
+			) }
+			{ described.map( ( provider ) =>
+				onShowConnectForm ? (
+					<Button
+						key={ provider }
+						disabled={ disabled }
+						onClick={ () => onShowConnectForm( provider ) }
+					>
+						{ sprintf(
+							/* translators: %s: hosting provider name. */
+							__( 'Connect to %s' ),
+							getProvider( provider ).label
+						) }
+					</Button>
+				) : (
+					<ConnectSiteForm
+						key={ provider }
+						provider={ provider }
+						siteId={ siteId }
+						disabled={ disabled || connect.isPending }
+						onSite={ ( site ) => connect.mutateAsync( { provider, site } ) }
+					/>
+				)
 			) }
 		</div>
 	);

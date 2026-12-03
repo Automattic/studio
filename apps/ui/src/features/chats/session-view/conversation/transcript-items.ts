@@ -1,5 +1,5 @@
+import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
-	isDesignSystemPreviewWidget,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -10,12 +10,18 @@ import {
 	type StudioChatAttachmentSummary,
 	type StudioCustomEntry,
 } from '@studio/agent/protocol/sessions/entry-types';
-import { getToolResultDiff, type NormalizedToolResult } from '@studio/agent/protocol/tools';
+import { resolveBatchedAnswerForQuestion } from '@studio/agent/protocol/sessions/question-answer';
+import {
+	getToolResultDiff,
+	getToolResultSkill,
+	type NormalizedToolResult,
+} from '@studio/agent/protocol/tools';
 import { isStreamingReply } from '@/data/agent-runs/streaming-reply';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export interface AgentQuestionRenderItem {
+	entryId?: string;
 	key: string;
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
@@ -24,8 +30,11 @@ export interface AgentQuestionRenderItem {
 }
 
 type RenderItem =
+	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			entryId?: string;
+			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			key: string;
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
@@ -33,12 +42,12 @@ type RenderItem =
 	  }
 	| {
 			kind: 'assistant-text';
+			entryId?: string;
 			key: string;
 			text: string;
 			messageText: string;
 			copyText?: string;
 			streaming?: boolean;
-			persistent?: boolean;
 	  }
 	| {
 			kind: 'tool-use';
@@ -97,55 +106,6 @@ interface PiToolResultLike {
 const HIDDEN_TOOL_ROWS = new Set( [ 'AskUserQuestion', 'present_design_options' ] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
-function resolveBatchedAnswerForQuestion(
-	entries: SessionEntry[],
-	entryIndex: number
-): string | undefined {
-	// Older transcripts store batched question answers as following
-	// `ask_user` prompts, in the same order as the question entries.
-	let batchPosition = 0;
-	for ( let index = entryIndex - 1; index >= 0; index -= 1 ) {
-		if ( ! isStudioCustomEntryOfType( entries[ index ], 'studio.agent_question' ) ) {
-			break;
-		}
-		batchPosition += 1;
-	}
-
-	let batchSize = batchPosition + 1;
-	let index = entryIndex + 1;
-	while (
-		index < entries.length &&
-		isStudioCustomEntryOfType( entries[ index ], 'studio.agent_question' )
-	) {
-		batchSize += 1;
-		index += 1;
-	}
-
-	const answers: string[] = [];
-	for ( ; index < entries.length && answers.length < batchSize; index += 1 ) {
-		const entry = entries[ index ];
-		if (
-			isStudioCustomEntryOfType( entry, 'studio.agent_question' ) ||
-			isStudioCustomEntryOfType( entry, 'studio.turn_closed' )
-		) {
-			break;
-		}
-		if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
-			continue;
-		}
-		const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
-		if ( data?.source !== 'ask_user' ) {
-			break;
-		}
-		answers.push( data.text );
-	}
-
-	if ( answers.length !== batchSize ) {
-		return undefined;
-	}
-	return answers[ batchPosition ];
-}
-
 function isPromptEntry( entry: SessionEntry ): boolean {
 	return (
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
@@ -171,15 +131,26 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			text: stripMediaWidgetPayloadLines( text ).replace( ANSI_STYLE_SEQUENCE, '' ),
 			isError: message.isError === true,
 			diff: message.isError === true ? undefined : getToolResultDiff( message.details ),
+			skill: message.isError === true ? undefined : getToolResultSkill( message.details ),
 		} );
 	}
 
 	const items: RenderItem[] = [];
+	const branchOrigin = getBranchOrigin( entries );
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
+		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
+			items.push( {
+				kind: 'branch-origin',
+				key: `${ entryIndex }:branch`,
+				sessionId: branchOrigin.data.sessionId,
+				entryId: branchOrigin.data.entryId,
+			} );
+			continue;
+		}
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
-			if ( ! data || data.source !== 'prompt' ) continue;
+			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(
@@ -188,6 +159,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				data.visualAnnotations.forEach( ( annotation, annotationIndex ) => {
 					items.push( {
 						kind: 'user-text',
+						entryId: annotationIndex
+							? `${ data.inputId ?? entry.id }:annotation:${ annotationIndex }`
+							: data.inputId ?? entry.id,
+						reply: data.reply,
 						key: `${ entryIndex }:annotation:${ annotationIndex }`,
 						text: annotation.comment,
 						attachments: data.attachments?.filter( ( attachment ) =>
@@ -202,6 +177,8 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			}
 			items.push( {
 				kind: 'user-text',
+				entryId: data.inputId ?? entry.id,
+				reply: data.reply,
 				key: `${ entryIndex }:user`,
 				text: data.text,
 				attachments: data.attachments,
@@ -233,6 +210,8 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					if ( text ) {
 						items.push( {
 							kind: 'assistant-text',
+							entryId:
+								isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
 							key: `${ entryIndex }:${ blockIndex }:text`,
 							text,
 							messageText: fullMessageText,
@@ -273,6 +252,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				}
 				questions.push( {
 					key: `${ entryIndex }:question`,
+					entryId: entries[ entryIndex ].id,
 					question: data.question,
 					options: data.options,
 					multiSelect: data.multiSelect,
@@ -298,9 +278,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			if ( ! isStudioChatArtifactData( data ) ) {
 				continue;
 			}
-			const widgets = data.widgets.filter(
-				( widget ) => isRenderableMediaWidget( widget ) || isDesignSystemPreviewWidget( widget )
-			);
+			const widgets = data.widgets.filter( isRenderableMediaWidget );
 			if ( widgets.length > 0 ) {
 				items.push( {
 					kind: 'chat-artifact',
@@ -335,19 +313,14 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	return items;
 }
 
-function isDesignSystemArtifact( item: RenderItem ) {
-	return item.kind === 'chat-artifact' && item.widgets.every( isDesignSystemPreviewWidget );
-}
-
 function getTimestamp( entry: SessionEntry | undefined ): number | null {
 	const timestamp = entry ? Date.parse( entry.timestamp ) : NaN;
 	return Number.isFinite( timestamp ) ? timestamp : null;
 }
 
 /**
- * Groups each turn’s commentary and tools beneath its elapsed-time header.
- * Questions and chat artifacts retain their position; the renderer keeps them outside
- * collapsible panels.
+ * Groups each turn beneath its elapsed-time header. Assistant messages, questions and
+ * chat artifacts stay visible; only tool details collapse.
  */
 export function entriesToTranscriptItems(
 	entries: SessionEntry[],
@@ -387,13 +360,8 @@ export function entriesToTranscriptItems(
 		const worked = turnItems.some(
 			( item ) => item.kind === 'tool-use' || item.kind === 'progress'
 		);
-		// Repeated DESIGN.md writes in one turn offer the design system once, at the last write.
-		const lastDesignSystem = [ ...turnItems ].reverse().find( isDesignSystemArtifact );
 		const visible = turnItems.flatMap( ( item ): Exclude< RenderItem, { kind: 'progress' } >[] => {
 			if ( item.kind === 'progress' ) {
-				return [];
-			}
-			if ( isDesignSystemArtifact( item ) && item !== lastDesignSystem ) {
 				return [];
 			}
 			return [ item.kind === 'tool-use' && running ? { ...item, running } : item ];
@@ -407,35 +375,13 @@ export function entriesToTranscriptItems(
 			return visible;
 		}
 		const status = closed?.data?.status;
-		const lastAssistant = [ ...visible ]
-			.reverse()
-			.find( ( item ) => item.kind === 'assistant-text' );
-		const finalEntry =
-			! running && ( ! status || status === 'success' ) && lastAssistant
-				? entryIndexOf( lastAssistant )
-				: null;
-		const lastActionEntry = Math.max(
-			-1,
-			...visible
-				.filter( ( item ) => item.kind === 'tool-use' || item.kind === 'agent-question-batch' )
-				.map( entryIndexOf )
+		const activityItems = visible.filter(
+			( item ) =>
+				item.kind === 'tool-use' ||
+				item.kind === 'agent-question-batch' ||
+				item.kind === 'assistant-text' ||
+				item.kind === 'chat-artifact'
 		);
-		const activityItems = visible
-			.filter(
-				( item ) =>
-					item.kind === 'tool-use' ||
-					item.kind === 'agent-question-batch' ||
-					item.kind === 'assistant-text' ||
-					item.kind === 'chat-artifact'
-			)
-			.map( ( item ) =>
-				item.kind === 'assistant-text' &&
-				finalEntry !== null &&
-				finalEntry > lastActionEntry &&
-				entryIndexOf( item ) === finalEntry
-					? { ...item, persistent: true }
-					: item
-			);
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {
@@ -466,5 +412,11 @@ export function getProgressMessage( entries: SessionEntry[] ): string | null {
 }
 
 export function getSender( item: TranscriptItem | undefined ) {
-	return item ? ( item.kind === 'user-text' ? 'user' : 'assistant' ) : undefined;
+	return item
+		? item.kind === 'branch-origin'
+			? 'marker'
+			: item.kind === 'user-text'
+			? 'user'
+			: 'assistant'
+		: undefined;
 }

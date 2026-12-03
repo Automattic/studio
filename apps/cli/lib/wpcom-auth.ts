@@ -29,11 +29,9 @@ export async function getCliAuthenticationUrl(): Promise< string > {
 // user-facing LoggerError when it fails.
 export async function storeAuthToken( accessToken: string, attempt?: AuthAttempt ) {
 	// The copy-token flow has no signup route, including in the MCP library.
-	const origin = getTracksOrigin();
 	const authProps = {
 		...( attempt ? getAuthTracksProps( attempt ) : {} ),
-		...origin,
-		source: attempt?.source ?? ( origin.channel === 'studio-mcp' ? 'unknown' : 'cli' ),
+		source: attempt?.source ?? ( getTracksOrigin().channel === 'studio-mcp' ? 'unknown' : 'cli' ),
 		account_type: undefined,
 	};
 
@@ -77,7 +75,7 @@ export async function signInInteractively(
 	analytics: AuthAnalytics = { placement: 'cli', intent: 'account' }
 ): Promise< StoredAuthToken > {
 	const attempt = createAuthAttempt( 'cli', false, analytics );
-	const props = { ...getAuthTracksProps( attempt ), ...getTracksOrigin(), account_type: undefined };
+	const props = { ...getAuthTracksProps( attempt ), account_type: undefined };
 	void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_STARTED, props ).catch( () => undefined );
 	const authUrl = await getCliAuthenticationUrl();
 	try {
@@ -130,7 +128,6 @@ export async function requireAuthToken(
 			recordTracksEvent( TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED, {
 				source: 'cli',
 				...analytics,
-				...getTracksOrigin(),
 			} ).catch( () => undefined ),
 		] );
 		if ( accepted ) {

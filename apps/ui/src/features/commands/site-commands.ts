@@ -1,5 +1,3 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { getSettingsCommandAliases } from '@/data/settings-sections';
 import {
 	XIcon,
 	AnnotateIcon,
@@ -19,11 +17,13 @@ import {
 	PlayIcon,
 	CircleStopIcon,
 	SquareIcon,
-	CloudUploadIcon,
+	PublishIcon,
 	TerminalIcon,
 	UnpinIcon,
 	WordPressIcon,
-} from '@/lib/icons';
+} from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { getSettingsCommandAliases } from '@/data/settings-sections';
 import type { SiteDetails } from '@/data/core';
 import type { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import type { useOpenSettings } from '@/data/use-open-settings';
@@ -244,7 +244,7 @@ export function getSiteCommands( {
 			id: 'publish',
 			group: 'commands',
 			label: __( 'Publish' ),
-			icon: CloudUploadIcon,
+			icon: PublishIcon,
 			description,
 			keywords: [
 				__( 'publish site sync push pull upload download' ),

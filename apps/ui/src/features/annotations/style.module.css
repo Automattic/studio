@@ -6,8 +6,8 @@
 }
 
 .editor {
-	composes: errorShake from '@/lib/theme/recipes.module.css';
-	composes: floating from '@/lib/ui/surface/style.module.css';
+	composes: errorShake from '@studio/ds/theme/recipes.module.css';
+	composes: floating from '@studio/ds/surface.module.css';
 	--error-shake-distance: var( --space-0_5 );
 
 	position: absolute;
@@ -38,7 +38,7 @@
 }
 
 .image {
-	composes: imageOutline from '@/lib/theme/recipes.module.css';
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	width: 48px;
 	height: 48px;
@@ -86,23 +86,6 @@
 	letter-spacing: normal;
 	text-transform: none;
 	white-space: nowrap;
-}
-
-.submitTooltip {
-	flex-direction: column;
-	align-items: stretch;
-}
-
-.submitSeparator {
-	composes: separator from '@/lib/ui/surface/style.module.css';
-	margin: 0;
-}
-
-.shortcutRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var( --space-4 );
 }
 
 .marker[data-active='true'] {

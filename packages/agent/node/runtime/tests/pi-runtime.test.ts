@@ -126,6 +126,7 @@ const assistantMessage = (
 	} ) as MessageEndEvent;
 
 class FakeSession {
+	steer = vi.fn().mockResolvedValue( undefined );
 	private listener?: ( event: AgentSessionEvent ) => void;
 	public state: { model: { id: string; provider: string }; messages: unknown[] };
 	public aborted = false;
@@ -230,6 +231,28 @@ async function runRuntime( {
 }
 
 describe( 'pi runtime', () => {
+	it( 'accepts a correction once the session is ready and rejects one after completion', async () => {
+		let finish!: () => void;
+		const pending = new Promise< void >( ( resolve ) => {
+			finish = resolve;
+		} );
+		const prompt = vi
+			.spyOn( FakeSession.prototype, 'prompt' )
+			.mockImplementationOnce( () => pending );
+		const turn = agent.runTurn( {
+			prompt: 'Start',
+			ai: await connect( 'balanced' ),
+			session: newSession(),
+			onEvent: () => {},
+		} );
+		const correction = turn.steer( 'Make it shorter' );
+		await expect( correction ).resolves.toBe( true );
+		expect( mocks.createdSessions.at( -1 )?.steer ).toHaveBeenCalledWith( 'Make it shorter', [] );
+		finish();
+		await turn.result;
+		await expect( turn.steer( 'Too late' ) ).resolves.toBe( false );
+		prompt.mockRestore();
+	} );
 	beforeEach( () => {
 		vi.unstubAllEnvs();
 		vi.stubEnv( 'WPCOM_AI_PROXY_BASE_URL', 'https://proxy.example.com' );

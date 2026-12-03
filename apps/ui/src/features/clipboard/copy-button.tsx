@@ -1,25 +1,24 @@
+import { IconButton, Tooltip, TooltipContent, TooltipTrigger, VisuallyHidden } from '@studio/ds';
+import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
-import { useState, type Ref } from 'react';
-import { useCopyText } from '@/data/host/use-copy-text';
-import { DuplicateIcon } from '@/lib/icons';
-import { Button, Tooltip, TooltipContent, TooltipTrigger, VisuallyHidden } from '@/lib/ui';
 
-/** An icon button that copies `text`; its tooltip stays open on "Copied" after a copy. */
+import { useState, type ComponentProps, type Ref } from 'react';
+import { useCopyText } from '@/data/host/use-copy-text';
+
 export function CopyButton( {
 	text,
 	label,
 	className,
-	size = 'icon-xs',
-	showLabel = false,
+	keepTooltipOpenOnCopy = true,
+	size,
 	disabled,
 	ref,
 }: {
 	text: string;
 	label: string;
 	className?: string;
-	size?: 'icon-2xs' | 'icon-xs' | 'icon-sm' | 'icon' | 'sm';
-	showLabel?: boolean;
+	keepTooltipOpenOnCopy?: boolean;
+	size?: ComponentProps< typeof IconButton >[ 'size' ];
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
 } ) {
@@ -28,23 +27,23 @@ export function CopyButton( {
 	const Icon = copied ? CheckIcon : DuplicateIcon;
 	return (
 		<>
-			<Tooltip open={ copied || hovered } onOpenChange={ setHovered }>
+			<Tooltip open={ hovered || ( keepTooltipOpenOnCopy && copied ) } onOpenChange={ setHovered }>
 				<TooltipTrigger
 					render={
-						<Button
+						<IconButton
 							ref={ ref }
-							variant={ showLabel ? 'outline' : 'muted-ghost' }
+							variant="muted-ghost"
+							icon={ <Icon /> }
+							tooltip={ false }
+							focusableWhenDisabled={ false }
 							size={ size }
 							className={ className }
-							aria-label={ label }
+							label={ label }
 							disabled={ disabled }
 							onClick={ copy }
 						/>
 					}
-				>
-					<Icon data-icon={ showLabel ? 'inline-start' : undefined } />
-					{ showLabel ? __( 'Copy' ) : null }
-				</TooltipTrigger>
+				/>
 				<TooltipContent>{ copied ? __( 'Copied' ) : label }</TooltipContent>
 			</Tooltip>
 			<VisuallyHidden role="status" aria-live="polite">

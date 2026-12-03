@@ -46,7 +46,7 @@
 	transition: none;
 }
 
-.publishPopover :is( .accessTrigger, .destinationRowControl, .shareFooter button ) {
+.publishPopover :is( .accessTrigger, .destinationRowControl ) {
 	font-size: inherit;
 	font-weight: var( --font-weight-normal );
 	line-height: inherit;
@@ -183,11 +183,11 @@
 	inline-size: 100%;
 }
 
-.footerActions > button:not( [data-size='icon'] ) {
+.footerActions > button:not( [data-icon-button] ) {
 	flex: 1;
 }
 
-.footerActions > button[data-size='icon'] {
+.footerActions > button[data-icon-button] {
 	flex-shrink: 0;
 	margin-inline-start: auto;
 }
@@ -276,7 +276,7 @@
 }
 
 .destinationRowDescription {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );
 	line-height: var( --text-xxs--line-height );
@@ -290,7 +290,7 @@
 	position: absolute;
 	top: -2px;
 	right: -2px;
-	color: var( --foreground );
+	color: var( --accent );
 	border-radius: var( --radius-full );
 	box-shadow: 0 0 0 3px var( --background );
 }
@@ -392,7 +392,7 @@
 }
 
 .publishOptionsPopover {
-	composes: padded from '@/lib/ui/surface/style.module.css';
+	composes: padded from '@studio/ds/surface.module.css';
 	max-width: var( --available-width );
 	max-height: var( --available-height );
 	overflow: auto;
@@ -449,4 +449,8 @@
 	text-decoration-line: underline;
 	text-decoration-style: dotted;
 	text-underline-offset: 3px;
+}
+
+.linkIcon {
+	display: contents;
 }

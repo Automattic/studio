@@ -1,3 +1,5 @@
+import { designInspectorPlugin } from './design-inspector-plugin';
+import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import { createRequire } from 'module';
 import { resolve } from 'path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -105,6 +107,8 @@ const devEntry =
 
 export default defineConfig( {
 	plugins: [
+		designInspectorPlugin(),
+		skillDescriptionsPlugin(),
 		react(),
 		...( devEntry ? [ browserDevEntryPlugin ] : [] ),
 		// Sentry must be the last plugin

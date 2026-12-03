@@ -24,12 +24,12 @@ export function QueueDispatchers() {
 }
 
 function QueueDispatcher( { sessionId }: { sessionId: string } ) {
-	const { stateStore, dispatchSession, startRun } = useAgentRunStore();
+	const { stateStore, dispatchSession, startQueuedPrompt, reconcileQueue } = useAgentRunStore();
 	const state = useSyncExternalStore(
 		stateStore.subscribe,
 		() => stateStore.getState()[ sessionId ] ?? initialAgentRunState
 	);
-	const { data: session } = useSession( sessionId );
+	const { data: session, isFetching: isTranscriptFetching } = useSession( sessionId );
 	const { data: aiSettings, isPending: isAiSettingsPending } = useAiSettings();
 	const isOutOfCredits = useIsOutOfAiCredits();
 	// Holding rather than clearing: a balance spent mid-run leaves the queued
@@ -37,22 +37,40 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 	// quota, instead of being silently dropped or sent to a certain rejection.
 	const held =
 		! session ||
+		// Starting a follow-up would cancel the previous turn's transcript refresh.
+		isTranscriptFetching ||
 		isAiSettingsPending ||
 		( isOutOfCredits && getEffectiveSessionProvider( session.entries, aiSettings ) === 'wpcom' );
-	const next = state.phase === 'idle' && ! held ? state.queuedPrompts[ 0 ] : undefined;
+	const pendingIds = state.queuedPrompts
+		.filter( ( item ) => item.pendingDelivery )
+		.map( ( item ) => item.id )
+		.join( ' ' );
+	useEffect( () => {
+		if ( state.phase !== 'idle' || ! pendingIds ) return;
+		let cancelled = false;
+		void reconcileQueue( sessionId ).catch( () => {
+			if ( cancelled || stateStore.getState()[ sessionId ]?.phase !== 'idle' ) return;
+			dispatchSession( sessionId, { type: 'queue_pause', reason: 'error' } );
+		} );
+		return () => {
+			cancelled = true;
+		};
+	}, [ dispatchSession, pendingIds, reconcileQueue, sessionId, state.phase, stateStore ] );
+	const next =
+		state.phase === 'idle' &&
+		! state.queueSubmissionId &&
+		! pendingIds &&
+		! state.queuePauseReason &&
+		state.queuedPrompts[ 0 ]?.id !== state.editingQueuedPromptId &&
+		! held
+			? state.queuedPrompts[ 0 ]
+			: undefined;
 
 	useEffect( () => {
-		const live = stateStore.getState()[ sessionId ];
-		if ( ! next || live?.phase !== 'idle' || live.queuedPrompts[ 0 ] !== next ) {
-			return;
+		if ( next && stateStore.getState()[ sessionId ] === state ) {
+			void startQueuedPrompt( sessionId, next );
 		}
-		dispatchSession( sessionId, { type: 'queue_shift' } );
-		const { id: _id, prompt, ...options } = next;
-		// On failure, drop the whole queue so a broken backend doesn't cascade errors.
-		startRun( sessionId, prompt, options ).catch( () =>
-			dispatchSession( sessionId, { type: 'queue_clear' } )
-		);
-	}, [ dispatchSession, next, sessionId, startRun, stateStore ] );
+	}, [ next, startQueuedPrompt, sessionId, state, stateStore ] );
 
 	return null;
 }

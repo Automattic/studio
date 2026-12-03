@@ -1,6 +1,7 @@
-import { Button, MarqueeLabel } from '@/lib/ui';
+import { Button, MarqueeLabel } from '@studio/ds';
 import styles from './style.module.css';
-import type { SubmitFeedback } from '@/lib/hooks';
+import type { SubmitFeedback } from '@studio/ds/hooks';
+import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
@@ -15,52 +16,81 @@ export interface ComposerNotice {
 		| 'credits';
 	walkthroughTitle?: string;
 	walkthroughDescription?: string;
-	action?: { label: string; onClick: () => void };
+
+	action?: { label: string; onClick: () => void; ariaLabel?: string };
 }
 
-// Why the chat can't send right now, as a tab above the composer.
-export function NoticeTab( {
-	notice,
+export function NoticeTabRow( {
+	message,
+	action,
 	feedback,
+	role,
 	walkthrough = false,
-}: {
-	notice: ComposerNotice;
-	feedback: SubmitFeedback;
-	walkthrough?: boolean;
-} ) {
+	walkthroughReason,
+	walkthroughTitle,
+	walkthroughDescription,
+}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert'; walkthrough?: boolean } ) {
 	const walkthroughProps = {
 		'data-walkthrough-blocked': walkthrough || undefined,
-		'data-walkthrough-reason': notice.walkthroughReason,
-		'data-walkthrough-title': notice.walkthroughTitle,
-		'data-walkthrough-description': notice.walkthroughDescription ?? notice.message,
+		'data-walkthrough-reason': walkthroughReason,
+		'data-walkthrough-title': walkthroughTitle,
+		'data-walkthrough-description': walkthroughDescription ?? message,
 	};
 	return (
 		<div
-			className={ styles.notice }
-			role="alert"
-			data-feedback={ feedback ?? undefined }
-			data-walkthrough={ walkthrough && ! notice.action ? 'composer' : undefined }
+			className={ styles.noticeContent }
+			data-walkthrough={ walkthrough && ! action ? 'composer' : undefined }
 			{ ...walkthroughProps }
+			role={ role }
+			data-marquee-row
+			data-feedback={ feedback ?? undefined }
 		>
-			<div
-				className={ styles.noticeContent }
-				data-marquee-row
-				data-feedback={ feedback ?? undefined }
-			>
-				<MarqueeLabel>{ notice.message }</MarqueeLabel>
-				{ notice.action ? (
-					<Button
-						data-walkthrough={ walkthrough ? 'composer' : undefined }
-						{ ...walkthroughProps }
-						size="composer-notice"
-						shape="round"
-						variant={ feedback ? 'destructive' : 'outline' }
-						onClick={ notice.action.onClick }
-					>
-						{ notice.action.label }
-					</Button>
-				) : null }
-			</div>
+			<MarqueeLabel>{ message }</MarqueeLabel>
+			{ action ? (
+				<Button
+					data-walkthrough={ walkthrough ? 'composer' : undefined }
+					{ ...walkthroughProps }
+					shape="round"
+					variant={ feedback ? 'destructive' : 'outline' }
+					aria-label={ action.ariaLabel }
+					onClick={ action.onClick }
+				>
+					{ action.label }
+				</Button>
+			) : null }
+		</div>
+	);
+}
+
+// Queued messages and sending notices share the tab above the composer.
+export function NoticeTab( {
+	notice,
+	feedback,
+	hidden,
+	walkthrough = false,
+	children,
+}: {
+	notice?: ComposerNotice;
+	feedback: SubmitFeedback;
+	hidden?: boolean;
+	walkthrough?: boolean;
+	children?: ReactNode;
+} ) {
+	return (
+		<div
+			className={ styles.notice }
+			hidden={ hidden }
+			data-feedback={ notice ? feedback ?? undefined : undefined }
+		>
+			{ children }
+			{ notice ? (
+				<NoticeTabRow
+					{ ...notice }
+					role="alert"
+					feedback={ feedback }
+					walkthrough={ walkthrough }
+				/>
+			) : null }
 		</div>
 	);
 }

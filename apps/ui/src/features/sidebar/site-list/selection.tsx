@@ -1,4 +1,6 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
+import { VisuallyHidden, Menu } from '@studio/ds';
+import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
@@ -10,9 +12,8 @@ import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
 import { useLeaveArchivedChat } from '@/features/chats';
 import { useDeleteBlockedReason, DeleteSiteDialog } from '@/features/sites';
-import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@/lib/icons';
 import { isShortcut } from '@/lib/keyboard';
-import { VisuallyHidden, Menu } from '@/lib/ui';
+import { SiteSectionSubmenu } from './custom-sections';
 import styles from './style.module.css';
 import type {
 	KeyboardEvent,
@@ -273,10 +274,12 @@ export function BulkMenu( {
 	onClose,
 	onClick,
 	onPointerDown,
+	sourceSiteId,
 }: {
 	onClose: () => void;
 	onClick?: MouseEventHandler< HTMLElement >;
 	onPointerDown?: PointerEventHandler< HTMLElement >;
+	sourceSiteId?: string;
 } ) {
 	const { selection, clear, deselect, reselect, deleteSites } = useContext( SelectionContext );
 	const params = useParams( { strict: false } ) as { sessionId?: string };
@@ -423,6 +426,17 @@ export function BulkMenu( {
 				{ __( 'Unpin' ) }
 				{ allPinned ? <Menu.Shortcut>{ displayShortcut.primaryAlt( 'p' ) }</Menu.Shortcut> : null }
 			</Menu.Item>
+			{ siteIds.length > 0 && ! chatIds.length && (
+				<SiteSectionSubmenu
+					siteIds={ siteIds }
+					sourceSiteId={ sourceSiteId }
+					pinned={ ! nonePinned }
+					onChoose={ () => {
+						onClose();
+						clear();
+					} }
+				/>
+			) }
 			<Menu.Separator />
 			{ chatIds.length > 0 ? (
 				<Menu.Group>

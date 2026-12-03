@@ -1,11 +1,8 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
-import { __, sprintf } from '@wordpress/i18n';
-import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
-import { getSessionTitle } from '@/features/chats';
 import {
 	SettingsIcon,
 	PlusIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
 	CollapseAllIcon,
@@ -16,7 +13,10 @@ import {
 	SidebarIcon,
 	UnpinIcon,
 	SparkleIcon,
-} from '@/lib/icons';
+} from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
+import { getSessionTitle } from '@/features/chats';
 import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
@@ -37,6 +37,7 @@ export type PaletteCommand = {
 	id: string;
 	group: GroupId;
 	label: string;
+	excerpt?: string;
 	icon: ComponentType< { className?: string } >;
 	description?: string;
 	// Other names, ranked like the label.
@@ -50,7 +51,7 @@ export type PaletteCommand = {
 	run: () => void;
 };
 
-export type PaletteChat = { session: AiSessionSummary; site: SiteDetails };
+export type PaletteChat = { session: AiSessionSummary; site?: SiteDetails };
 
 export type SettingToggles = Record<
 	string,
@@ -77,15 +78,13 @@ export function getGroupLabel( group: GroupId ) {
 	}[ group ];
 }
 
-// Unarchived chats of a known site, most recently updated first.
+// Most recently updated first.
 export function getPaletteChats(
 	sessions: AiSessionSummary[],
 	sites: SiteDetails[]
 ): PaletteChat[] {
 	return sessions
-		.filter( ( session ) => ! session.archived )
 		.map( ( session ) => ( { session, site: findAiSessionOwnerSite( sites, session ) } ) )
-		.filter( ( chat ): chat is PaletteChat => !! chat.site )
 		.sort(
 			( a, b ) =>
 				( Date.parse( b.session.updatedAt ) || 0 ) - ( Date.parse( a.session.updatedAt ) || 0 )
@@ -127,7 +126,9 @@ export function getAppCommands( {
 	const chatCommand = ( { session, site }: PaletteChat ) => ( {
 		label: getSessionTitle( session ),
 		icon: ChatIcon,
-		description: site.name,
+		description: [ site?.name, session.archived && __( 'Archived' ) ]
+			.filter( Boolean )
+			.join( ' · ' ),
 		run: () => openChat( session ),
 	} );
 
@@ -154,19 +155,22 @@ export function getAppCommands( {
 			],
 			run: openSettings,
 		},
-		...chats.slice( 0, RECENT_CHATS_LIMIT ).map(
-			( chat ): PaletteCommand => ( {
-				id: `recent-${ chat.session.id }`,
-				group: 'recent',
-				browseOnly: true,
-				...chatCommand( chat ),
-			} )
-		),
+		...chats
+			.filter( ( chat ) => chat.site && ! chat.session.archived )
+			.slice( 0, RECENT_CHATS_LIMIT )
+			.map(
+				( chat ): PaletteCommand => ( {
+					id: `recent-${ chat.session.id }`,
+					group: 'recent',
+					browseOnly: true,
+					...chatCommand( chat ),
+				} )
+			),
 		{
 			id: 'color-scheme',
 			group: 'commands',
 			label: colorScheme === 'dark' ? __( 'Use light mode' ) : __( 'Use dark mode' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			aliases: [ __( 'Toggle theme' ) ],
 			keywords: [ __( 'Appearance' ), __( 'Theme' ), __( 'Dark mode' ), __( 'Light mode' ) ],
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),
@@ -236,6 +240,7 @@ export function getSettingCommands( {
 	signedIn,
 	localMachine,
 	loopbackSignIn,
+	globalSkills,
 	toggles,
 	actions = {},
 	openSettings,
@@ -245,6 +250,7 @@ export function getSettingCommands( {
 	signedIn: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
+	globalSkills?: boolean;
 	// The boolean preferences setting commands turn on or off in place, by the
 	// id of their row in Settings.
 	toggles: SettingToggles;
@@ -253,7 +259,12 @@ export function getSettingCommands( {
 } ): PaletteCommand[] {
 	const group = scope === 'site' ? 'site-settings' : 'settings';
 	if ( scope === 'site' && ! site ) return [];
-	return getSections( scope, { signedIn, localMachine, loopbackSignIn } ).flatMap( ( section ) => {
+	return getSections( scope, {
+		signedIn,
+		localMachine,
+		loopbackSignIn,
+		globalSkills,
+	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command
 			? [

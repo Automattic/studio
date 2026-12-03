@@ -4,6 +4,23 @@ import {
 } from '@studio/agent/protocol/sessions/model';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	AttachmentChip,
+	AttachmentRemoveButton,
+	Button,
+	DropOverlay,
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+	IconButton,
+	InputGroup,
+	InputGroupTextarea,
+} from '@studio/ds';
+import { PaperclipIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
@@ -25,23 +42,6 @@ import {
 	saveComposerDraft,
 	useComposerNotice,
 } from '@/features/composer';
-import { PaperclipIcon } from '@/lib/icons';
-import {
-	Alert,
-	AlertDescription,
-	AlertTitle,
-	AttachmentChip,
-	AttachmentRemoveButton,
-	Button,
-	DropOverlay,
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-	IconButton,
-	InputGroup,
-	InputGroupTextarea,
-} from '@/lib/ui';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 import type { SetupBrief } from './context';
@@ -120,7 +120,6 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const actions = (
 		<>
 			<Button
-				variant="outline"
 				disabled={ retrying }
 				onClick={ () => createdSite && void openSite( createdSite.siteId ) }
 			>
@@ -167,7 +166,6 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 				<InputGroupTextarea
 					id={ inputId }
 					className={ styles.briefTextarea }
-					size="sm"
 					rows={ 3 }
 					value={ text }
 					disabled={ busy }
@@ -179,7 +177,6 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					<IconButton
 						icon={ <PaperclipIcon /> }
 						label={ __( 'Attach files' ) }
-						size="icon-sm"
 						disabled={ busy }
 						onClick={ () => fileInput.current?.click() }
 					/>

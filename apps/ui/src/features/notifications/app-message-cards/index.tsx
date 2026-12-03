@@ -1,8 +1,8 @@
+import { Button } from '@studio/ds';
 import { clsx } from 'clsx';
 import { useActivePersistentMessages } from '@/data/queries/use-app-messages';
 import { AddAiCreditsButton } from '@/features/credits';
 import { NoticeCard } from '@/features/notifications/notice-card';
-import { Button } from '@/lib/ui';
 import styles from './style.module.css';
 
 export function AppMessageCards( { className }: { className?: string } ) {
@@ -20,11 +20,9 @@ export function AppMessageCards( { className }: { className?: string } ) {
 						notice={ { ...message, source: 'studio' } }
 						action={
 							message.purchaseCta ? (
-								<AddAiCreditsButton variant="outline" size="2xs" />
+								<AddAiCreditsButton variant="outline" />
 							) : message.action ? (
-								<Button variant="outline" size="2xs" onClick={ message.action.onClick }>
-									{ message.action.label }
-								</Button>
+								<Button onClick={ message.action.onClick }>{ message.action.label }</Button>
 							) : undefined
 						}
 						onDismiss={ () => dismiss( message ) }

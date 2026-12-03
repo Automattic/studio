@@ -1,3 +1,4 @@
+import { blueprintLibraryResponse } from '@/test/blueprint-library';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
@@ -19,19 +20,17 @@ function setup(
 ) {
 	vi.stubGlobal(
 		'fetch',
-		vi.fn( async () =>
-			Response.json( {
-				blueprints: [
-					{
-						slug: 'substrata',
-						title: 'Substrata',
-						excerpt: 'A starting design',
-						image: 'https://example.test/substrata.jpg',
-						playground_url: 'https://playground.test/substrata',
-						blueprint: { steps: [] },
-					},
-				],
-			} )
+		vi.fn( async ( url ) =>
+			blueprintLibraryResponse( url, [
+				{
+					slug: 'substrata',
+					title: 'Substrata',
+					excerpt: 'A starting design',
+					image: 'https://example.test/substrata.jpg',
+					playground_url: 'https://playground.test/substrata',
+					blueprint: { steps: [] },
+				},
+			] )
 		)
 	);
 	let hints = { ...initial };

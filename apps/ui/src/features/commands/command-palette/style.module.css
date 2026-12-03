@@ -1,5 +1,5 @@
 .popup {
-	composes: commandGeometry from '@/lib/ui/surface/style.module.css';
+	composes: commandGeometry from '@studio/ds/surface.module.css';
 	--surface: var( --popover );
 	top: 25dvh;
 	display: flex;
@@ -25,6 +25,12 @@
 		7 * var( --control-size ) + 2 * ( var( --text-sm--line-height ) + var( --space-4 ) )
 	);
 	min-height: 0;
+}
+
+.moreResults {
+	margin: var( --space-2 ) var( --space-2 ) var( --space-1 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
 }
 
 .empty {

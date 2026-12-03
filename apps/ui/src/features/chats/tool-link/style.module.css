@@ -6,6 +6,7 @@
 	color: var( --accent-text );
 	font: inherit;
 	font-weight: var( --font-weight-medium );
+	text-decoration: none;
 	text-underline-offset: 2px;
 	vertical-align: baseline;
 }

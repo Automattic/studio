@@ -1,8 +1,9 @@
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { BranchMarker } from './branch-marker';
 import {
 	getLocalMediaPath,
 	getMediaAltText,
 	getSafeMediaUrl,
-	isDesignSystemPreviewWidget,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -37,13 +38,9 @@ const ChatArtifact = memo( function ChatArtifact( {
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
 } ) {
-	const mediaWidgets = widgets.filter( ( widget ) => ! isDesignSystemPreviewWidget( widget ) );
-	if ( ! mediaWidgets.length ) {
-		return null;
-	}
 	return (
 		<div className={ styles.mediaArtifacts }>
-			{ mediaWidgets.map( ( widget, index ) => (
+			{ widgets.map( ( widget, index ) => (
 				<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
 			) ) }
 		</div>
@@ -116,6 +113,20 @@ function useStableItems< T >( value: T ): T {
 	return next;
 }
 
+function getFinalReplyKey( item: TranscriptItem | undefined ) {
+	const reply = item?.kind === 'activity' && item.status !== 'running' ? item.items.at( -1 ) : item;
+	return reply?.kind === 'assistant-text' && ! reply.streaming ? reply.key : undefined;
+}
+
+function getLastMessageKey( items: TranscriptItem[] ) {
+	for ( let index = items.length - 1; index >= 0; index-- ) {
+		const item = items[ index ];
+		if ( item.kind === 'user-text' ) return item.key;
+		if ( item.kind === 'assistant-text' || item.kind === 'activity' )
+			return getFinalReplyKey( item );
+	}
+}
+
 export const Conversation = memo( function Conversation( {
 	data,
 	isRunning,
@@ -125,6 +136,12 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
+	onBranch,
+	onOpenBranch,
+	branchTitle,
+	revealMessage,
+	onReply,
+	onOpenReply,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -136,6 +153,12 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion: string | null;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	onBranch?: ( entryId: string ) => void;
+	onOpenBranch?: ( sessionId: string ) => void;
+	branchTitle?: string;
+	revealMessage?: { entryId: string; request: number };
+	onReply?: ( entryId: string, text: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
 	const entries = data.entries;
 	const items = useStableItems(
@@ -146,17 +169,51 @@ export const Conversation = memo( function Conversation( {
 	);
 	const progressMessage = useMemo( () => getProgressMessage( entries ), [ entries ] );
 
-	const renderItems = ( rows: TranscriptItem[], visibleRows = rows ): ReactNode =>
+	const lastAgentItem = [ ...items ]
+		.reverse()
+		.find( ( item ) => getSender( item ) === 'assistant' );
+	const visibleActionsKey = getFinalReplyKey( lastAgentItem );
+
+	const renderItems = (
+		rows: TranscriptItem[],
+		lastMessageKey: string | undefined,
+		visibleRows = rows
+	): ReactNode =>
 		rows.map( ( item ) => {
 			const index = visibleRows.indexOf( item );
 			const joined = {
-				joinedAbove: canJoinBubbles( item, visibleRows[ index - 1 ] ),
+				joinedAbove: canJoinBubbles( visibleRows[ index - 1 ], item ),
 				joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
 			};
 			switch ( item.kind ) {
+				case 'branch-origin':
+					return (
+						<BranchMarker
+							key={ item.key }
+							title={ branchTitle }
+							href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
+							onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
+						/>
+					);
 				case 'user-text':
 					return (
 						<UserTurn
+							entryId={ item.entryId }
+							showActions={ item.key === lastMessageKey }
+							reply={ item.reply }
+							onOpenReply={ onOpenReply }
+							onReply={
+								item.entryId && onReply
+									? () =>
+											onReply(
+												item.entryId!,
+												item.text ||
+													item.attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+													item.annotation?.elementLabel ||
+													__( 'Attachment' )
+											)
+									: undefined
+							}
 							key={ item.key }
 							text={ item.text }
 							attachments={ item.attachments }
@@ -167,6 +224,23 @@ export const Conversation = memo( function Conversation( {
 				case 'assistant-text':
 					return (
 						<AssistantText
+							actionsVisible={ item.key === visibleActionsKey }
+							showActions={ item.key === lastMessageKey }
+							entryId={ item.entryId }
+							onBranch={
+								item.entryId &&
+								onBranch &&
+								item.copyText &&
+								! item.streaming &&
+								getCompletedTurnBoundary( entries, item.entryId )
+									? () => onBranch( item.entryId! )
+									: undefined
+							}
+							onReply={
+								item.entryId && onReply && item.copyText && ! item.streaming
+									? () => onReply( item.entryId!, item.messageText )
+									: undefined
+							}
 							key={ item.key }
 							text={ item.text }
 							messageText={ item.messageText }
@@ -205,11 +279,12 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
+							revealMessage={ revealMessage }
 							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (
 								<div className={ styles.activityItems }>
-									{ renderItems( activityItems, visibleItems ) }
+									{ renderItems( activityItems, lastMessageKey, visibleItems ) }
 								</div>
 							) }
 						/>
@@ -229,14 +304,14 @@ export const Conversation = memo( function Conversation( {
 		}
 	}
 	return (
-		<div className={ styles.root }>
+		<div className={ styles.root } data-session-id={ data.summary.id }>
 			{ groups.map( ( group ) => (
 				<div
 					key={ group.items[ 0 ].key }
 					className={ styles.speakerGroup }
 					data-speaker={ group.sender }
 				>
-					{ renderItems( group.items ) }
+					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
 				</div>
 			) ) }
 		</div>

@@ -1,8 +1,14 @@
 # Choosing an AI model tier in WordPress Studio Code
 
-## [The short version](#0-the-short-version)
+When WordPress.com is your AI provider, pick Fast, Balanced, or Strong for each message in WordPress Studio Code. Stronger tiers cost more AI credits.
 
-When you use WordPress.com as your AI provider, pick the tier that fits the job.
+All three tiers use [AI credits](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/). Fast works with your free allowance from the start. Balanced and Strong unlock after your first AI credit purchase.
+
+**Applies to:** WordPress Studio Code in the WordPress Studio app and in the terminal, with WordPress.com as the AI provider. Other AI providers list their own models by name, and they don’t use AI credits. See [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers).
+
+## Choose a tier
+
+<span id="the-short-version"></span>Pick the tier that fits the job:
 
 | Tier | What it’s for | Can use free allowance? |
 | --- | --- | --- |
@@ -10,48 +16,69 @@ When you use WordPress.com as your AI provider, pick the tier that fits the job.
 | Balanced | Work that benefits from more careful reasoning, without the cost of the top tier | Yes, after your first purchase |
 | Strong | Complex, high-stakes, or architecture-level work | Yes, after your first purchase |
 
-You can switch tiers at any point in a conversation, including mid-task. WordPress Studio uses whichever tier is selected for each new message.
+Fast reads text only. It can’t look at images you attach or at screenshots of your site. Use Balanced or Strong when the agent needs to see the page.
 
-Fast reads text only: it can’t look at images you attach or at screenshots of your site. Use Balanced or Strong when the task needs the agent to see the page.
+The models behind each tier change as newer models come out. For example, WordPress Studio 1.23 moved Balanced and Strong to newer models. You don’t need to change anything when this happens, because you choose by tier.
+
+## Switch tiers
+
+To change the tier in the desktop app:
+
+1.  Click the model menu in the chat box.
+2.  Choose **Fast**, **Balanced**, or **Strong**.
+
+In the terminal, run `/model` and choose a tier.
+
+You can switch tiers at any point, even in the middle of a task. WordPress Studio Code uses the selected tier for each new message.
 
 ![The WordPress Studio Code model menu open above the chat box, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../../screenshots/images/model-menu.webp)
 
-The models behind each tier are updated as newer models become available. For example, WordPress Studio 1.23 moved Balanced and Strong to newer models. You don’t need to change anything when this happens: you keep choosing by tier.
+## Unlock Balanced and Strong
 
-Tiers apply only to WordPress.com. When you connect another AI provider, the model menu also lists that provider’s models by name, and they don’t use AI credits. See [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers).
+<span id="balanced-and-strong-require-purchased-credits"></span>Your first AI credit purchase unlocks Balanced and Strong. Until then, the desktop model menu marks them **Purchased credits required**, and the terminal’s `/model` command hides them with this note:
 
-## [All tiers use AI credits](#1-all-tiers-use-ai-credits)
+```text
+Models that need purchased AI credits are hidden — add credits to unlock them.
+```
 
-Every message in WordPress Studio Code spends AI credits, whichever tier you choose. Balanced and Strong use credits at a higher rate than Fast.
+To buy credits in the desktop app, choose **Get more credits** from the model menu.
 
-Every WordPress.com account starts with a one-time free allowance of [AI credits](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/). Fast is available from the start.
+Once unlocked, Balanced and Strong stay available even after you spend your purchased balance. All three tiers use any remaining free allowance first, then purchased credits.
 
-## [Balanced and Strong require purchased credits](#2-balanced-and-strong-require-purchased-credits)
+## How tiers use AI credits
 
-Your first AI credit purchase unlocks Balanced and Strong. Until then, the desktop model menu shows them as **Purchased credits required**, and the terminal’s `/model` command lists Fast with a note to add credits. To buy credits in the desktop app, choose **Get more credits** from the model menu.
+<span id="all-tiers-use-ai-credits"></span><span id="how-credit-consumption-actually-works"></span>Every message in WordPress Studio Code spends AI credits, whichever tier you choose. Every WordPress.com account starts with a one-time free allowance of AI credits.
 
-Once unlocked, Balanced and Strong stay available even after you spend your purchased balance. All three tiers draw from any remaining free allowance first, then from purchased credits.
+- **Every reply costs credits, including when you continue a conversation.** There’s no free “continue.” WordPress Studio Code treats a new question and the fifth follow-up in the same thread the same way.
+- **Cost depends on reading and writing, not a flat fee per message.** It grows with how much the model reads, which is your prompt plus the conversation and project context, and how much it writes back. A short, targeted request costs less than one that makes the model work through a lot of code or write a long answer.
+- **Stronger tiers cost more per reply.** Balanced and Strong use models that cost more to run, so the same question costs more on Strong than on Fast, even a simple one.
+- **Switching tiers doesn’t change what you already spent.** Each message costs what its tier charged when you sent it. Moving from Fast to Strong partway through a conversation only changes the messages you send after that.
+- **Long or exploratory work adds up.** When a task takes several rounds of back-and-forth, retries, or investigation before the model acts, each round costs credits on top of the original request.
 
-## [How credit consumption actually works](#3-how-credit-consumption-actually-works)
+WordPress Studio Code doesn’t show a reply’s cost in advance, because it depends on what you asked and how the model answers. What you can rely on is the balance, which updates as you go, and the order of cost: Fast costs least, Strong costs most, and Balanced sits in between.
 
--   **Every reply costs credits — including when you continue an existing conversation.** There’s no free “continue” action once a conversation has started; WordPress Studio Code doesn’t distinguish between a brand-new question and the fifth follow-up in the same thread.
--   **Cost isn’t a flat per-message fee.** It scales with how much the model has to read (your prompt, plus the conversation and project context it’s carrying) and how much it has to write in response. A short, targeted request costs less than one that requires the model to work through a lot of surrounding code or produce a long answer.
--   **Stronger tiers cost more per turn.** Balanced and Strong use more capable models that cost more to run, so the same question costs more on Strong than on Fast, even a trivial one.
--   **Switching tiers doesn’t change what you already spent.** Cost is locked in per message, at the tier that was active when you sent it. Moving from Fast to Strong partway through a conversation only affects what you send from that point on.
--   **Longer-running or more exploratory work adds up faster than a single question would suggest.** If a task involves several rounds of back-and-forth, retries, or the model investigating before it acts, each round is its own cost, on top of the original request.
+## Check your balance
 
-WordPress Studio Code doesn’t show you exactly how many credits any given reply costs in advance—what it costs depends on what you asked and how the model chose to answer, and that can vary. What you can rely on is the balance itself, which updates as you go (see below), and the relative ordering: Fast is the cheapest way to get something done, Strong is the most expensive, Balanced sits in between.
+<span id="keeping-an-eye-on-your-balance"></span>WordPress Studio Code shows an AI credits meter as you work. It combines what’s left of your free allowance with any credits you bought. When you’re close to running out, WordPress Studio Code tells you.
 
-## [Keeping an eye on your balance](#4-keeping-an-eye-on-your-balance)
+When both balances are empty, prompts through WordPress.com pause until you add AI credits. You can buy credits inside WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) for purchase and account details.
 
-WordPress Studio Code shows a running AI credits meter as you work, combining whatever’s left of your free allowance with anything you’ve purchased. When you’re getting close to empty, WordPress Studio Code will tell you before you run out entirely.
+## FAQ
 
-When both balances are empty, prompts through WordPress.com pause until you add more AI credits. You can buy credits from inside WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) for purchase and account details.
+### Does a new conversation cost more than continuing an old one?
 
-## [FAQ](#5-faq)
+No. Cost depends on what the model reads and writes in that reply, not on whether the conversation is new. A long conversation can cost more per reply than a new one, because the model carries more context. That comes from its size, not its age.
 
-**Does starting a new conversation cost more than continuing an old one?** No — cost depends on what’s being read and written in that specific turn, not on whether the conversation is new. A long-running conversation can cost more per reply than a fresh one simply because the model has more context to carry, but that’s a side effect of size, not age.
+### Can I use different tiers in the same project or conversation?
 
-**Can I use different tiers in the same project, or even the same conversation?** Yes. Tier is a per-message choice. A common pattern is starting a task on Fast and switching to Balanced or Strong only for the parts that need it.
+Yes. You choose the tier for each message. For example, start a task on Fast and switch to Balanced or Strong only for the parts that need it.
 
-**Why can’t I switch to Balanced or Strong even though I still have free allowance left?** Your first purchase unlocks those tiers. After that, you can use any remaining free allowance with either tier.
+### Why can’t I switch to Balanced or Strong when I still have free allowance?
+
+Your first purchase unlocks those tiers. After that, you can use any remaining free allowance with them.
+
+## Related
+
+- [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/)
+- [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
+- [Providers in WordPress Studio](https://wordpress.studio/docs/providers/)

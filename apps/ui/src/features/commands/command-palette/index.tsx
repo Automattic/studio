@@ -1,6 +1,6 @@
-import { useNavigate } from '@tanstack/react-router';
+import { replaceOpenDialogs } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
@@ -8,7 +8,6 @@ import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
 import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
 import { getSiteCommands } from '@/features/commands/site-commands';
@@ -22,7 +21,6 @@ import {
 	getSiteUrl,
 } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
-import { replaceOpenDialogs } from '@/lib/ui';
 import { PaletteDialog, type PaletteProps } from './palette-dialog';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
@@ -40,7 +38,7 @@ export function CommandPalette( {
 	panelShown?: boolean;
 } ) {
 	const open = useCommandPaletteOpen();
-	const commands = useAppCommands();
+	const appCommands = useAppCommands();
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -59,7 +57,7 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	const palette = { open, onOpenChange: setCommandPaletteOpen, commands };
+	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
 			key={ site.id }
@@ -84,7 +82,6 @@ function SiteCommands( {
 	session?: AiSessionSummary;
 	panelShown?: boolean;
 } ) {
-	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
 	const actions = useSiteActions( site );
@@ -99,20 +96,8 @@ function SiteCommands( {
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
 	const panelCommand = usePanelCommand( site.id );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
-
-	useEffect(
-		() =>
-			connector.onNewChat( () => {
-				replaceOpenDialogs( () => {
-					runLayoutTransition( () => {
-						preview.setChatHidden( false, site.id );
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-					} );
-				} );
-			} ),
-		[ connector, navigate, preview, site.id, runLayoutTransition ]
-	);
+	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );
+	useEffect( () => connector.onNewChat( () => onNewChat() ), [ connector ] );
 
 	const siteCommands = getSiteCommands( {
 		site,
@@ -125,11 +110,7 @@ function SiteCommands( {
 		settingCommands,
 		openSettings,
 		openHeaderPanel,
-		newChat: () =>
-			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} ),
+		newChat: actions.newChat,
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),
 		annotate: ( active ) => setAnnotating( site.id, active ),
 		copyUrl: () =>

@@ -1,6 +1,3 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useState, Fragment, type ReactNode } from 'react';
-import { ExternalLinkIcon, RotateCwIcon, SearchIcon } from '@/lib/icons';
 import {
 	Button,
 	IconButton,
@@ -9,7 +6,10 @@ import {
 	InputGroupInput,
 	PreviewFrame,
 	PreviewImage,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { ExternalLinkIcon, RotateCwIcon, SearchIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useState, Fragment, type ReactNode } from 'react';
 import styles from './style.module.css';
 
 export function getRemoteSiteScreenshot( url: string ): string {
@@ -39,7 +39,6 @@ export function RemoteSiteCard( {
 } ) {
 	const selectButton = (
 		<Button
-			variant="outline"
 			layout="row"
 			className={ styles.siteRow }
 			aria-description={ description }
@@ -64,8 +63,6 @@ export function RemoteSiteCard( {
 				<div className={ styles.siteRowWithLink }>
 					{ selectButton }
 					<IconButton
-						variant="ghost"
-						size="icon-sm"
 						icon={ <ExternalLinkIcon /> }
 						label={ sprintf(
 							/* translators: %s: the site name. */
@@ -156,7 +153,6 @@ export function RemoteSitePicker< Item >( {
 						<Button
 							type="button"
 							variant="ghost"
-							size="2xs"
 							disabled={ disabled || refreshing }
 							onClick={ onRefresh }
 						>

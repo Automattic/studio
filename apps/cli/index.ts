@@ -26,9 +26,11 @@ import {
 	getInstallTypeLaunchStatGroups,
 	getPlatformMetric,
 } from 'cli/lib/bump-stat';
+import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { setupServerFiles } from 'cli/lib/dependency-management/setup';
 import { setupErrorReporting } from 'cli/lib/error-reporting';
 import { loadTranslations } from 'cli/lib/i18n';
+import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
 import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
 import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
@@ -37,7 +39,10 @@ import { StudioArgv } from 'cli/types';
 
 const version = __STUDIO_CLI_VERSION__;
 
+keepStdoutForMcp( process.argv.slice( 2 ) );
 suppressPunycodeWarning();
+// The WP-CLI the SSH sites provider runs on the servers it reaches.
+process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
 async function main() {
 	setupErrorReporting();
@@ -335,13 +340,16 @@ async function main() {
 		const [
 			{ registerCommand: registerBlueprintListCommand },
 			{ registerCommand: registerBlueprintUseCommand },
+			{ registerCommand: registerBlueprintPrefetchCommand },
 		] = await Promise.all( [
 			import( 'cli/commands/blueprint/list' ),
 			import( 'cli/commands/blueprint/use' ),
+			import( 'cli/commands/blueprint/prefetch' ),
 		] );
 
 		registerBlueprintListCommand( blueprintYargs );
 		registerBlueprintUseCommand( blueprintYargs );
+		registerBlueprintPrefetchCommand( blueprintYargs );
 		blueprintYargs
 			.version( false )
 			.demandCommand( 1, __( 'You must provide a valid blueprint command' ) );

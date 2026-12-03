@@ -88,15 +88,99 @@ function savePullSelection( session: PullSession, selection: PullSelection ): vo
 
 export function clearPullSelection( session: PullSession ): void {
 	fs.rmSync( getSelectionPath( session ), { force: true } );
+	forgetPulledFiles( session );
 }
 
 /**
- * Decides what this pull includes: the selection of an interrupted pull,
- * the CLI flags, or the user's choice in the interactive picker, in that
- * order. Without a terminal or flags, everything is pulled. Returns null
- * when the user cancels.
+ * Marks that the pull with the stored selection has fetched its files. Reprint refuses to run
+ * `pull-files` while an interrupted `pull-db` has resume state, so a resumed pull must go
+ * straight to the database.
+ */
+const FILES_PULLED_FILE = 'files-pulled';
+
+function getFilesPulledPath( session: PullSession ): string {
+	return path.join( session.stateDirectory, FILES_PULLED_FILE );
+}
+
+export function markFilesPulled( session: PullSession ): void {
+	fs.mkdirSync( session.stateDirectory, { recursive: true } );
+	fs.writeFileSync( getFilesPulledPath( session ), '' );
+}
+
+export function hasPulledFiles( session: PullSession ): boolean {
+	return fs.existsSync( getFilesPulledPath( session ) );
+}
+
+function forgetPulledFiles( session: PullSession ): void {
+	fs.rmSync( getFilesPulledPath( session ), { force: true } );
+}
+
+/**
+ * `db-pull` is a stage only `pull-db` has. As the last stage Reprint completed, it means a
+ * `pull-db` stopped in its import, so the files before it were pulled. This covers pulls that
+ * stopped before Studio marked them.
+ */
+function resumeInterruptedDatabasePull(
+	session: PullSession,
+	selection: PullSelection,
+	reprintMetadata: ReprintMetadata
+): void {
+	if ( ! selection.skipDatabase && reprintMetadata.pullStage === 'db-pull' ) {
+		markFilesPulled( session );
+	}
+}
+
+/**
+ * Decides what this pull includes: the selection of an interrupted pull when
+ * no selection is given, else the given one (`cli`) or the user's choice in the
+ * interactive picker. Without a terminal or flags, everything is pulled. A
+ * given selection that differs from an interrupted pull's replaces it, after
+ * `abortInterruptedPull` clears the progress Reprint would otherwise refuse to
+ * resume with other paths. Returns null when the user cancels.
  */
 export async function applySelection( params: {
+	session: PullSession;
+	isFirstPull: boolean;
+	reprintMetadata: ReprintMetadata;
+	/** The selection given on the command line, or undefined when none is. */
+	cli: CliSelectionOptions | undefined;
+	wpComAccessToken: string;
+	wpComSiteId: number;
+	filesUnavailable?: boolean;
+	abortInterruptedPull?: () => Promise< void >;
+} ): Promise< PullSelection | null > {
+	const persisted = readPullSelection( params.session );
+	if ( persisted && ! params.cli ) {
+		resumeInterruptedDatabasePull( params.session, persisted, params.reprintMetadata );
+		return persisted;
+	}
+
+	const selection = await chooseSelection( { ...params, cli: params.cli ?? {} } );
+	if ( ! selection ) {
+		return null;
+	}
+	if ( persisted && isSameSelection( persisted, selection ) ) {
+		resumeInterruptedDatabasePull( params.session, selection, params.reprintMetadata );
+	} else {
+		forgetPulledFiles( params.session );
+		if ( persisted ) {
+			await params.abortInterruptedPull?.();
+		}
+	}
+	savePullSelection( params.session, selection );
+	return selection;
+}
+
+function isSameSelection( a: PullSelection, b: PullSelection ): boolean {
+	return (
+		!! a.skipDatabase === !! b.skipDatabase &&
+		!! a.skipFiles === !! b.skipFiles &&
+		!! a.databaseOnly === !! b.databaseOnly &&
+		JSON.stringify( a.fileOnlyPaths ?? [] ) === JSON.stringify( b.fileOnlyPaths ?? [] )
+	);
+}
+
+async function chooseSelection( params: {
 	session: PullSession;
 	isFirstPull: boolean;
 	reprintMetadata: ReprintMetadata;
@@ -106,11 +190,6 @@ export async function applySelection( params: {
 	filesUnavailable?: boolean;
 } ): Promise< PullSelection | null > {
 	const { session, isFirstPull, reprintMetadata, cli, wpComAccessToken, wpComSiteId } = params;
-
-	const persisted = readPullSelection( session );
-	if ( persisted ) {
-		return persisted;
-	}
 
 	// A site that has never started has no database to keep.
 	const assertLocalDatabaseAvailable = ( selection: PullSelection ): void => {
@@ -143,9 +222,7 @@ export async function applySelection( params: {
 				)
 			);
 		}
-		const selection: PullSelection = { skipFiles: true };
-		savePullSelection( session, selection );
-		return selection;
+		return { skipFiles: true };
 	}
 
 	const cliOnly = cli.only?.filter( ( value ) => value.trim().length > 0 ) ?? [];
@@ -170,22 +247,12 @@ export async function applySelection( params: {
 			}
 		}
 		assertLocalDatabaseAvailable( selection );
-		savePullSelection( session, selection );
-		return selection;
-	}
-
-	if ( ! process.stdin.isTTY ) {
-		// Saved too, so a resume in a terminal doesn't prompt.
-		const selection: PullSelection = {};
-		savePullSelection( session, selection );
 		return selection;
 	}
 
 	const contentDir = reprintMetadata.sourceSite.contentDirectory;
-	if ( ! contentDir ) {
-		const selection: PullSelection = {};
-		savePullSelection( session, selection );
-		return selection;
+	if ( ! process.stdin.isTTY || ! contentDir ) {
+		return {};
 	}
 	let filesUnavailable = params.filesUnavailable ?? false;
 	let tree;
@@ -201,9 +268,7 @@ export async function applySelection( params: {
 		tree = buildCategoryPullTree();
 	}
 	if ( tree.length === 0 ) {
-		const selection: PullSelection = {};
-		savePullSelection( session, selection );
-		return selection;
+		return {};
 	}
 	const picked = await selectPullItems( tree, {
 		allowDatabaseOnly: isFirstPull,
@@ -223,6 +288,5 @@ export async function applySelection( params: {
 		selection.fileOnlyPaths = picked.fileOnlyPaths;
 	}
 	assertLocalDatabaseAvailable( selection );
-	savePullSelection( session, selection );
 	return selection;
 }

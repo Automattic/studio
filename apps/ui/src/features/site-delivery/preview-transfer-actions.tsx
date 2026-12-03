@@ -1,5 +1,5 @@
+import { Button } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { Button } from '@/lib/ui';
 import type { Ref } from 'react';
 
 export function PreviewTransferActions( {
@@ -22,7 +22,7 @@ export function PreviewTransferActions( {
 	return (
 		<>
 			{ onPull && ! updating && (
-				<Button ref={ pullButton } variant="outline" disabled={ disabled } onClick={ onPull }>
+				<Button ref={ pullButton } disabled={ disabled } onClick={ onPull }>
 					{ __( 'Pull from preview…' ) }
 				</Button>
 			) }

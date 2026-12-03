@@ -110,6 +110,7 @@ function mockElectron() {
 				requestSingleInstanceLock: vi.fn().mockReturnValue( true ),
 				quit: vi.fn(),
 				exit: vi.fn(),
+				relaunch: vi.fn(),
 				setName: vi.fn(),
 				setAsDefaultProtocolClient: vi.fn(),
 				enableSandbox: vi.fn(),
@@ -145,6 +146,7 @@ function mockElectron() {
 			},
 			Menu: {
 				setApplicationMenu: vi.fn(),
+				buildFromTemplate: vi.fn().mockReturnValue( { popup: vi.fn() } ),
 			},
 			globalShortcut: {
 				register: vi.fn(),
@@ -417,7 +419,7 @@ describe( 'App initialization', () => {
 
 	describe( 'popups from the site preview', () => {
 		type Listener = ( ...args: any[] ) => void;
-		type WindowOpenHandler = ( details: { url: string } ) => unknown;
+		type WindowOpenHandler = ( details: { url: string; disposition?: string } ) => unknown;
 
 		function findListener( on: ReturnType< typeof vi.fn >, eventName: string ) {
 			return on.mock.calls.find( ( [ event ] ) => event === eventName )?.[ 1 ] as
@@ -433,6 +435,8 @@ describe( 'App initialization', () => {
 			const { shell } = await import( 'electron' );
 
 			const contents = {
+				id: 7,
+				hostWebContents: { isDestroyed: () => false, send: vi.fn() },
 				getType: () => contentsType,
 				getURL: () => 'http://localhost:8881/wp-admin/post.php?post=1&action=edit',
 				on: vi.fn(),
@@ -476,6 +480,35 @@ describe( 'App initialization', () => {
 			expect( result ).toEqual( { action: 'deny' } );
 			expect( shell.openExternal ).toHaveBeenCalledWith( 'https://wordpress.org/' );
 			expect( contents.loadURL ).not.toHaveBeenCalled();
+		} );
+
+		it( 'requests a Studio tab when a same-site link is opened in the background', async () => {
+			const { contents, shell, windowOpenHandler } = await capturePopupHandling( 'webview' );
+			const url = 'http://localhost:8881/hello-world/';
+
+			expect( windowOpenHandler( { url, disposition: 'background-tab' } ) ).toEqual( {
+				action: 'deny',
+			} );
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
+				guestId: 7,
+				url,
+			} );
+			expect( contents.loadURL ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
+
+		it( 'offers a Studio tab for a same-site link in the guest context menu', async () => {
+			const { contents } = await capturePopupHandling( 'webview' );
+			const { Menu } = await import( 'electron' );
+			const url = 'http://localhost:8881/hello-world/';
+			findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
+			const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+			expect( item.label ).toBe( 'Open link in new tab' );
+			item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
+				guestId: 7,
+				url,
+			} );
 		} );
 
 		it( 'opens plain links to other sites in the system browser', async () => {
@@ -761,5 +794,29 @@ describe( 'App initialization', () => {
 		Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
 
 		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+	} );
+
+	it( 'opens Studio again after the quit when it is launched while quitting', async () => {
+		const { mockedEvents } = mockElectron();
+		const originalProcessPlatform = process.platform;
+		Object.defineProperty( process, 'platform', { value: 'win32' } );
+		vi.resetModules();
+		await import( '../index' );
+		Object.defineProperty( process, 'platform', { value: originalProcessPlatform } );
+		const { app } = await import( 'electron' );
+		await mockedEvents.ready();
+		vi.mocked( createMainWindow ).mockClear();
+
+		await mockedEvents[ 'will-quit' ]( { preventDefault: vi.fn() } );
+		await mockedEvents[ 'second-instance' ]( {}, [ 'Studio.exe', 'wp-studio://auth#token' ] );
+		await mockedEvents.activate();
+
+		expect( app.relaunch ).toHaveBeenNthCalledWith( 1, {
+			execPath: process.execPath,
+			args: [ 'wp-studio://auth#token' ],
+		} );
+		expect( app.relaunch ).toHaveBeenNthCalledWith( 2, { execPath: process.execPath, args: [] } );
+		expect( getMainWindow ).not.toHaveBeenCalled();
+		expect( createMainWindow ).not.toHaveBeenCalled();
 	} );
 } );

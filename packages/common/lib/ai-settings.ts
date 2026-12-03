@@ -17,12 +17,17 @@ import {
 } from '@studio/providers';
 import { readConfig, updateConfig } from './config/store';
 import {
+	readFreshProviderConfig,
 	readProviderConfig,
 	readSelectedProvider,
 	writeProviderConfig,
 	writeSelectedProvider,
 } from './provider-config';
-import { receiveRedirect } from './provider-connect';
+import {
+	assertProviderConnectAttempt,
+	cancelProviderConnect,
+	receiveRedirect,
+} from './provider-connect';
 
 // A provider's account as surfaces show it; never the credential itself.
 export type ProviderAccount = { connected: false } | ( { connected: true } & AccountDetails );
@@ -44,10 +49,12 @@ export async function readSelectedAiProvider(): Promise< AiProviderId | undefine
 
 // What surfaces show of the provider's account, from its config.
 export function describeAccount( id: ProviderId, config: unknown ): ProviderAccount {
-	const { describe } = getProvider( id ).account as {
-		describe: ( config: unknown ) => AccountDetails;
-	};
-	return config === undefined ? { connected: false } : { connected: true, ...describe( config ) };
+	const account = getProvider( id ).account as
+		| { describe: ( config: unknown ) => AccountDetails }
+		| undefined;
+	return config === undefined || ! account
+		? { connected: false }
+		: { connected: true, ...account.describe( config ) };
 }
 
 /** The provider picked for image generation, or undefined to pick it automatically. */
@@ -96,14 +103,30 @@ export async function connectProvider< Config >(
 	input: Record< string, string >,
 	options: { pasteUrl?: () => Promise< string > } = {}
 ): Promise< AiSettings > {
-	const { id } = services;
-	const config = await services.account.connect(
-		method,
-		getConnectMethod( id, method ).kind === 'loopback'
-			? await receiveRedirect( id, input, options.pasteUrl )
-			: input
-	);
-	await writeProviderConfig( id, config as ProviderConfigs[ ProviderId ] );
+	const { id, account } = services;
+	if ( ! account ) {
+		throw new Error( `${ id } has no account to connect` );
+	}
+	const { attemptId } = input;
+	if ( getConnectMethod( id, method ).kind === 'form' ) {
+		cancelProviderConnect( id );
+	}
+	if ( attemptId ) assertProviderConnectAttempt( id, attemptId );
+	try {
+		const config = await account.connect(
+			method,
+			getConnectMethod( id, method ).kind === 'loopback'
+				? await receiveRedirect( id, input, options.pasteUrl )
+				: input
+		);
+		await writeProviderConfig(
+			id,
+			config as ProviderConfigs[ ProviderId ],
+			attemptId ? () => assertProviderConnectAttempt( id, attemptId ) : undefined
+		);
+	} finally {
+		if ( attemptId ) cancelProviderConnect( id, attemptId );
+	}
 	// A chat provider becomes the default only when the current default can't be used, so
 	// connecting another provider never takes over from a connected WordPress.com.
 	const aiProvider = normalizeProviderId( id, AI_PROVIDER_IDS );
@@ -122,10 +145,11 @@ export async function disconnectProvider< Config >(
 	services: ProviderServices< Config >
 ): Promise< AiSettings > {
 	const { id } = services;
+	cancelProviderConnect( id );
 	const config = await readProviderConfig( id );
 	if ( config ) {
 		// Best-effort: disconnecting offline still forgets the account here.
-		await services.account.disconnect?.( config as Config ).catch( () => undefined );
+		await services.account?.disconnect?.( config as never ).catch( () => undefined );
 	}
 	await writeProviderConfig( id, undefined );
 	if ( ( await readSelectedAiProvider() ) === id ) {
@@ -142,7 +166,7 @@ export async function listProviderModels< Config >(
 	if ( ! listModels ) {
 		throw new Error( `${ getProvider( services.id ).label } has no models to pick from.` );
 	}
-	return listModels( ( await readProviderConfig( services.id ) ) as Config | undefined );
+	return listModels( await readFreshProviderConfig( services ) );
 }
 
 // Offers these models of the provider's catalog, as `listProviderModels` returned them.
@@ -151,12 +175,15 @@ export async function selectProviderModels< Config >(
 	models: CatalogModel[]
 ): Promise< AiSettings > {
 	const { id } = services;
-	const config = ( await readProviderConfig( id ) ) as Config | undefined;
+	const config = await readFreshProviderConfig( services );
 	const selectModels = services.ai?.selectModels;
 	if ( ! config || ! selectModels ) {
 		throw new ConnectError( `Connect ${ getProvider( id ).label } first.` );
 	}
-	await writeProviderConfig( id, selectModels( config, models ) as ProviderConfigs[ ProviderId ] );
+	await writeProviderConfig(
+		id,
+		( await selectModels( config, models ) ) as ProviderConfigs[ ProviderId ]
+	);
 	return readAiSettings();
 }
 

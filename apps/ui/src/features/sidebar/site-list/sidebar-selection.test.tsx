@@ -73,6 +73,39 @@ async function bulkMenu( name = 'a' ) {
 }
 
 describe( 'sidebar selection', () => {
+	it( 'creates a section below the group that opened the bulk menu and toggles it off', async () => {
+		const { connector } = await setup( { pins: [ 'site:two' ], recent: true } );
+		select( 'two', 'three' );
+		fireEvent.click(
+			within( await bulkMenu( 'three' ) ).getByRole( 'menuitem', { name: 'Section' } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+			target: { value: 'Clients' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
+		await clients.findByRole( 'button', { name: 'Site two' } );
+		expect( clients.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+		expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+			'pinned',
+			'sites',
+			`custom-${ connector.state.preferences.sidebarSections?.[ 0 ].id }`,
+			'recent',
+		] );
+		select( 'two', 'three' );
+		fireEvent.click(
+			within( await bulkMenu( 'two' ) ).getByRole( 'menuitem', { name: 'Section' } )
+		);
+		expect( screen.queryByRole( 'menuitem', { name: 'Move to Sites' } ) ).not.toBeInTheDocument();
+		fireEvent.click(
+			await screen.findByRole( 'menuitemcheckbox', { name: 'Clients', checked: true } )
+		);
+		const sitesGroup = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		await sitesGroup.findByRole( 'button', { name: 'Site two' } );
+		expect( sitesGroup.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+	} );
+
 	it( 'adds the open chat, toggles items, highlights duplicates, and clears on navigation', async () => {
 		const { history } = await setup( { path: '/sessions/a', recent: true } );
 		fireEvent.click( row( 'c' ), { metaKey: true } );
@@ -277,7 +310,7 @@ describe( 'sidebar selection', () => {
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 		expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 2 );
 		menu = await bulkMenu( 'one' );
-		expect( within( menu ).getAllByRole( 'menuitem' ) ).toHaveLength( 3 );
+		expect( within( menu ).getByRole( 'menuitem', { name: 'Section' } ) ).toBeVisible();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Delete 2 sites/ } ) );
 		const dialog = await screen.findByRole( 'alertdialog' );
 		expect( dialog ).toHaveAccessibleName( 'Remove 2 sites from WordPress Studio?' );

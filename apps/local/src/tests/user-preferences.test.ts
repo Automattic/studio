@@ -89,6 +89,16 @@ it( 'reports the host default browser alongside installed applications', async (
 } );
 
 describe( 'GET/PATCH /api/user-preferences', () => {
+	it( 'shares an ordered browser toolbar preference and preserves an empty toolbar', async () => {
+		expect( ( await getPreferences() ).previewToolbar ).toEqual( [ 'annotate' ] );
+		const actions = [ 'device-toolbar', 'annotate' ];
+		expect( ( await patchPreferences( { previewToolbar: actions } ) ).status ).toBe( 204 );
+		expect( ( await getPreferences() ).previewToolbar ).toEqual( actions );
+		expect( ( await readPreferences() ).previewToolbar ).toEqual( actions );
+		expect( ( await patchPreferences( { previewToolbar: [] } ) ).status ).toBe( 204 );
+		expect( ( await getPreferences() ).previewToolbar ).toEqual( [] );
+	} );
+
 	it( 'persists and clears the admin bar default shared with the desktop and PHP', async () => {
 		expect( ( await getPreferences() ).hideFrontendAdminBar ).toBe( false );
 		expect( ( await patchPreferences( { hideFrontendAdminBar: true } ) ).status ).toBe( 204 );

@@ -48,16 +48,23 @@ it( 'shows image notes without a redundant label and keeps actual element refere
 	expect( screen.getByRole( 'img', { name: 'Area.png' } ) ).toBeInTheDocument();
 	expect( screen.queryByText( 'Drawing', { exact: true } ) ).not.toBeInTheDocument();
 	expect( screen.queryByText( 'Selected area', { exact: true } ) ).not.toBeInTheDocument();
-	expect( screen.getByText( 'h1.hero', { exact: true } ) ).toBeVisible();
+	expect( screen.getByText( 'h1.hero', { exact: true } ) ).toAppearBefore(
+		screen.getByText( 'Shorten the heading' )
+	);
 	expect( screen.getByText( 'brief.md', { exact: true } ) ).toBeVisible();
-	expect( screen.getByText( 'Raise this curve' ) ).toBeVisible();
+	const drawing = screen.getByText( 'Raise this curve' ).closest( '[data-side="user"]' );
+	const area = screen.getByText( 'Add space here' ).closest( '[data-side="user"]' );
+	expect( drawing ).not.toHaveAttribute( 'data-joined-below' );
+	expect( area ).not.toHaveAttribute( 'data-joined-above' );
+	expect( area ).toHaveAttribute( 'data-joined-below' );
 } );
 
 describe( 'Conversation copy buttons', () => {
-	it( 'copies any whole reply and the prompts the user sent', async () => {
+	it( 'copies the last message from each speaker, including every part of an assistant reply', async () => {
 		const { connector } = renderConversation(
 			loadedSession( [
 				promptEntry( 'Hello there' ),
+				promptEntry( 'One more thing' ),
 				assistantTextEntry( 'Earlier reply.' ),
 				assistantTextEntry( 'First part.', 'Second part.' ),
 			] )
@@ -65,13 +72,14 @@ describe( 'Conversation copy buttons', () => {
 
 		expect( screen.queryByRole( 'button', { name: /^Worked/ } ) ).not.toBeInTheDocument();
 		const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
-		expect( buttons ).toHaveLength( 3 );
-
+		expect( buttons ).toHaveLength( 2 );
 		fireEvent.click( buttons[ 0 ] );
-		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'Hello there' ) );
+		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'One more thing' ) );
+		expect(
+			await screen.findByText( 'Copied', { selector: '[role="status"]' } )
+		).toBeInTheDocument();
+		expect( screen.queryByRole( 'tooltip' ) ).not.toBeInTheDocument();
 		fireEvent.click( buttons[ 1 ] );
-		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'Earlier reply.' ) );
-		fireEvent.click( buttons[ 2 ] );
 		await waitFor( () =>
 			expect( connector.copyText ).toHaveBeenCalledWith( 'First part.\n\nSecond part.' )
 		);
@@ -112,6 +120,49 @@ it( 'groups all agent content between consecutive user messages', () => {
 	expect( groups[ 3 ] ).toHaveTextContent( 'All set.' );
 	expect( view.container.querySelectorAll( '[data-speaker]' ) ).toHaveLength( 4 );
 } );
+
+it.each( [ 'running', 'success', 'interrupted', 'error' ] )(
+	'keeps every agent message visible when %s tool details are collapsed',
+	( status ) => {
+		const entries = [
+			promptEntry( 'Update the header.' ),
+			assistantToolCallEntry(
+				'Read',
+				{ file_path: '/tmp/header.html' },
+				'I’ll inspect the header.'
+			),
+			toolResultEntry( 'Header contents' ),
+			assistantTextEntry( 'I found the title.' ),
+			assistantToolCallEntry(
+				'Edit',
+				{ file_path: '/tmp/header.html' },
+				'I’ll update both layouts.'
+			),
+			toolResultEntry( 'Updated' ),
+			assistantTextEntry( 'The header is updated.' ),
+			...( status === 'running' ? [] : [ turnClosedEntry( status ) ] ),
+		];
+		const session = loadedSession( entries );
+		renderConversation( session, { isRunning: status === 'running', startedAt: Date.now() } );
+		const messages = [
+			'I’ll inspect the header.',
+			'I found the title.',
+			'I’ll update both layouts.',
+			'The header is updated.',
+		];
+		const header = screen.getByRole( 'button', { name: /^(Working|Worked|You stopped|Failed)/ } );
+		expect( header ).toHaveAttribute( 'aria-expanded', 'false' );
+		for ( const message of messages ) {
+			expect( screen.getByText( message ) ).toBeVisible();
+		}
+		fireEvent.click( header );
+		fireEvent.click( header );
+		for ( const message of messages ) {
+			expect( screen.getAllByText( message ) ).toHaveLength( 1 );
+			expect( screen.getByText( message ) ).toBeVisible();
+		}
+	}
+);
 
 describe( 'Conversation tool rows', () => {
 	it( 'shows long tool results in the opened details without an extra toggle', () => {
@@ -318,7 +369,7 @@ describe( 'Conversation activity groups', () => {
 		const header = screen.getByRole( 'button', { name: /^Worked/ } );
 		expect( header ).toHaveAttribute( 'aria-expanded', 'false' );
 		expect( screen.getByText( 'Everything looks good.' ) ).toBeVisible();
-		expect( screen.queryByText( 'Checking the theme.' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Checking the theme.' ) ).toBeVisible();
 		fireEvent.click( header );
 		expect( screen.getByText( 'Checking the theme.' ) ).toBeVisible();
 		expect( screen.getByText( 'Everything looks good.' ) ).toBeVisible();
@@ -409,10 +460,10 @@ it( 'shows the answered question before the work it prompted', () => {
 		question.compareDocumentPosition( followup ) & Node.DOCUMENT_POSITION_FOLLOWING
 	).toBeTruthy();
 	const header = screen.getByRole( 'button', { name: /^Working/ } );
+	fireEvent.click( header );
 	for ( const id of header.getAttribute( 'aria-controls' )!.split( ' ' ) ) {
 		expect( document.getElementById( id ) ).not.toContainElement( question );
 	}
-	fireEvent.click( header );
 	expect( question ).toBeVisible();
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 } );
@@ -435,8 +486,8 @@ it( 'keeps the chosen answer visible between work sections after completion', as
 	expect( question ).toBeVisible();
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 	expect( screen.getByText( 'Updated the background.' ) ).toBeVisible();
-	expect( screen.queryByText( 'Checking the palette.' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'I’ll use blue.' ) ).not.toBeInTheDocument();
+	expect( screen.getByText( 'Checking the palette.' ) ).toBeVisible();
+	expect( screen.getByText( 'I’ll use blue.' ) ).toBeVisible();
 	fireEvent.click( header );
 	const before = screen.getByText( 'Checking the palette.' );
 	const after = screen.getByText( 'I’ll use blue.' );
@@ -455,8 +506,8 @@ it( 'keeps the chosen answer visible between work sections after completion', as
 		expect( document.getElementById( id ) ).not.toContainElement( question );
 	}
 	fireEvent.click( header );
-	await waitFor( () => expect( screen.queryByText( 'I’ll use blue.' ) ).not.toBeInTheDocument() );
-	expect( card ).not.toHaveAttribute( 'data-joined-above' );
+	await waitFor( () => expect( screen.getByText( 'I’ll use blue.' ) ).toBeVisible() );
+	expect( card ).toHaveAttribute( 'data-joined-above' );
 	expect( card ).toHaveAttribute( 'data-joined-below' );
 	expect( question ).toBeVisible();
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
@@ -499,3 +550,41 @@ it( 'does not offer a disclosure for a question with no work details', () => {
 	expect( screen.getByText( 'Which color?' ) ).toBeVisible();
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 } );
+
+it.each( [
+	{ following: 'none', expected: 'Earlier reply.' },
+	{ following: 'reply', expected: 'Latest reply.' },
+	{ following: 'working', expected: null },
+] )(
+	'keeps only the latest final agent action row visible with $following after it',
+	( { following, expected } ) => {
+		const entries = [
+			promptEntry( 'Hello' ),
+			assistantTextEntry( 'Earlier reply.' ),
+			turnClosedEntry( 'success' ),
+		];
+		if ( following === 'reply' )
+			entries.push(
+				promptEntry( 'Continue' ),
+				assistantTextEntry( 'Latest reply.' ),
+				turnClosedEntry( 'success' )
+			);
+		if ( following === 'working' )
+			entries.push(
+				promptEntry( 'Continue' ),
+				assistantToolCallEntry( 'Read', { path: 'theme.json' }, 'Checking the theme.' )
+			);
+		const view = renderConversation( loadedSession( entries ), {
+			isRunning: following === 'working',
+			startedAt: Date.now(),
+		} );
+		if ( following === 'working' ) {
+			const update = screen.getByText( 'Checking the theme.' ).closest( '[data-message-id]' );
+			expect( update ).toBeVisible();
+			expect( update?.querySelector( 'button' ) ).toBeNull();
+		}
+		const visible = view.container.querySelectorAll( '[data-actions-visible]' );
+		expect( visible ).toHaveLength( expected ? 1 : 0 );
+		if ( expected ) expect( visible[ 0 ] ).toHaveTextContent( expected );
+	}
+);

@@ -1,4 +1,4 @@
-/* The rows themselves come from the sidebar kit in @/lib/ui. */
+/* The rows themselves come from the sidebar kit in @studio/ds. */
 .root {
 	--site-list-chat-status-size: 14px;
 	--site-list-chat-status-start-offset: 0px;
@@ -19,7 +19,7 @@
 }
 
 .dragWrapper {
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 }
 
 /* A dragged site folds its chats at once, so the rows below settle before
@@ -30,7 +30,7 @@
 
 .dragPreview {
 	opacity: 0.95;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 	background-color: var( --hover );
 }
 
@@ -62,18 +62,39 @@
 }
 
 .siteRow[data-needs-input] {
-	padding-inline-end: calc( 3 * var( --space-8 ) + var( --space-2 ) );
+	padding-inline-end: calc(
+		var( --sidebar-row-action-inset ) + 3 * var( --sidebar-row-action-size ) + 2 *
+			var( --sidebar-row-action-gap ) + var( --space-2 )
+	);
 }
 
 .siteActions {
 	align-items: center;
 }
 
+.needsInputBadge {
+	background-color: transparent;
+	color: var( --accent );
+}
+
+.needsInputBadge > svg {
+	/* Center the triangle's artwork within the icon slot. */
+	translate: 0 0.625px;
+}
+
+.chatNeedsInput {
+	padding-inline-end: var( --sidebar-row-action-inset );
+}
+
 .chats {
 	display: flex;
 	flex-direction: column;
 	padding-block-start: 1px;
-	padding-block-end: var( --space-3 );
+}
+
+.site:has( + li:not( [data-reorder-preview] ) ) .chats {
+	/* The sidebar menu already adds 1px between rows. */
+	padding-block-end: calc( var( --space-4 ) - 1px );
 }
 
 .empty {
@@ -107,18 +128,29 @@
 	padding-block: 0;
 }
 
+.group[data-open] {
+	padding-block-end: var( --space-1 );
+}
+
 .groupHeader {
+	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
 	margin-block-start: var( --space-3 );
+	margin-block-end: 1px;
 	position: sticky;
 	top: 0;
 	z-index: 1;
 	isolation: isolate;
 }
 
-.group:first-child > .groupHeader {
-	margin-block-start: var( --space-1_5 );
-	top: var( --space-1_5 );
+.sectionList {
+	gap: 0;
+}
+
+.sectionList > li:first-child > .group > .groupHeader {
+	--first-group-inset: calc( var( --band-inset ) + 1px );
+	margin-block-start: var( --first-group-inset );
+	top: var( --first-group-inset );
 }
 
 .groupPanel {
@@ -158,4 +190,16 @@
 .loadingMenu {
 	gap: var( --space-1 );
 	padding-block-start: var( --space-3 );
+}
+
+.cancelStartIcon,
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
+	display: none;
+}
+.statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
+	display: block;
+}
+
+.sectionForm {
+	display: contents;
 }

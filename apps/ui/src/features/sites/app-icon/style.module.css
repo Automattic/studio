@@ -11,3 +11,11 @@
 	height: calc( var( --app-icon-size, 16px ) * 0.75 );
 	border-radius: var( --radius-sm );
 }
+
+.icon[data-app='phpmyadmin'] {
+	box-sizing: border-box;
+	padding: calc( var( --app-icon-size, 16px ) * 0.08 );
+	border: calc( var( --app-icon-size, 16px ) * 0.1 ) solid transparent;
+	border-radius: 29%;
+	background: light-dark( var( --surface-2 ), var( --foreground ) ) padding-box;
+}

@@ -8,7 +8,7 @@ import { useOnboardingHints, useSetOnboardingHints } from '@/data/queries/use-on
 import { useSites } from '@/data/queries/use-sites';
 import { useWalkthroughTracking } from '@/data/walkthrough-analytics';
 import { walkthroughPromptSenders } from '@/data/walkthrough-prompt';
-import { FeaturePopover } from '@/lib/ui';
+import { FeaturePopover } from '@studio/ds';
 import { useOnboardingGuide } from './onboarding-guide/use-onboarding-guide';
 import { WHATS_NEW_VERSION } from './onboarding-guide/whats-new';
 import { GETTING_STARTED_REPLAY_EVENT, useOpenGettingStarted } from './use-open-getting-started';

@@ -22,3 +22,9 @@ Each page shows light and dark side by side, or one scheme from the header. To a
   Use `&site=running` to check that guidance pauses while annotating. Composer branches are available with `&credits=empty` or `&gate=payment|access|access-returning|blocked|offline|provider-error|quota-error` (WordPress.com gates require `&account=connected`).
 
 Replay the walkthrough with **Take a tour** in Help (Desktop) or command search. Searching **Getting started** or **Walkthrough** also finds it. **Reset tips** restores contextual hints without starting the tour or navigating away. Both preserve Welcome, account setup, What’s New, and interface preferences.
+
+`chat-branching.html` opens completed turns with a Branch in new chat action and a parent marker. Add `?scheme=dark` or `?legacy=1` to review the older-host fallback. Branch creation is simulated in the in-memory connector.
+
+- `/chat-replies.html`: real chat reply controls, composer reference and sent source navigation. Use `?scheme=dark`, `?image=1` for an image-only message, or `?legacy=1` for an older server without reply support. Sends stay within the in-memory fixture.
+
+- `/chat-queue.html`: real queued messages, grouped annotations and an inline image, with simulated active work. Try drag or keyboard reordering, Steer, Stop/Resume, and editing with a separate draft. Enter queues; Cmd+Enter (Ctrl+Enter elsewhere) steers the composer draft. The send arrow's tooltip shows both shortcuts. Use `?scheme=dark`, `?paused=1`, `?error=1` or `?legacy=1`. No provider or real site is used.

@@ -52,6 +52,19 @@ describe( 'entriesToRenderItems', () => {
 		).toEqual( [ [ 'own.png', 'brief.md' ], [ 'note.png' ] ] );
 	} );
 
+	it( 'leaves no transcript row for an inline design system preview', () => {
+		const entry = {
+			type: 'custom',
+			customType: 'studio.chat_artifact',
+			data: {
+				version: 1,
+				id: 'design-system',
+				widgets: [ { type: 'site-preview', widgetProps: { path: 'studio:design-system' } } ],
+			},
+		} as SessionEntry;
+		expect( entriesToRenderItems( [ entry ] ) ).toEqual( [] );
+	} );
+
 	it( 'skips malformed chat artifact entries without crashing', () => {
 		const malformed = [
 			{ version: 1, id: 'artifact-1' }, // missing widgets
@@ -123,6 +136,18 @@ describe( 'entriesToRenderItems', () => {
 			{ kind: 'tool-use', name: 'Edit', result: { text: 'Edited', isError: false, diff } },
 		] );
 		expect( edit( true ) ).toMatchObject( [ { result: { isError: true, diff: undefined } } ] );
+	} );
+
+	it( 'reads the skill a Skill call loaded', () => {
+		const skill = { name: 'lookbook-post', description: 'Lay out a lookbook post.' };
+		const result = toolResultEntry( 'Ask for the season.' ) as { message: object };
+
+		expect(
+			entriesToRenderItems( [
+				assistantToolCallEntry( 'Skill', { name: skill.name } ),
+				{ ...result, message: { ...result.message, details: { skill } } } as SessionEntry,
+			] )
+		).toMatchObject( [ { kind: 'tool-use', name: 'Skill', result: { skill } } ] );
 	} );
 
 	it( 'hangs one copy of the whole message off its last text block', () => {
@@ -218,7 +243,7 @@ describe( 'Turn-closed markers', () => {
 } );
 
 describe( 'entriesToTranscriptItems', () => {
-	it( 'preserves question positions and keeps the final reply persistent within the turn', () => {
+	it( 'preserves question positions and keeps replies in order within the turn', () => {
 		const items = entriesToTranscriptItems( [
 			promptEntry( 'Go' ),
 			assistantToolCallEntry( 'Read', { file_path: '/tmp/a.txt' }, 'Let me look.' ),
@@ -237,7 +262,7 @@ describe( 'entriesToTranscriptItems', () => {
 					{ kind: 'assistant-text', text: 'Let me look.' },
 					{ kind: 'tool-use' },
 					{ kind: 'agent-question-batch' },
-					{ kind: 'assistant-text', text: 'Done.', persistent: true },
+					{ kind: 'assistant-text', text: 'Done.' },
 				],
 				startedAt: Date.parse( '2026-06-05T12:00:00.000Z' ),
 				endedAt: Date.parse( '2026-06-05T12:00:03.000Z' ),

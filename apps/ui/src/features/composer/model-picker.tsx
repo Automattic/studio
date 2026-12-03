@@ -4,6 +4,14 @@ import {
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
 import { getStudioCodeAiAccessState } from '@studio/common/lib/studio-assistant-quota';
+import { Badge, Button, Menu, Popover, type Command, type CommandGroup } from '@studio/ds';
+import {
+	BrainIcon,
+	ChevronDownIcon,
+	ExternalLinkIcon,
+	PlusIcon,
+	ProvidersIcon,
+} from '@studio/ds/icons';
 import {
 	findAiModel,
 	getAiModels,
@@ -13,7 +21,7 @@ import {
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { BrainIcon } from 'lucide-react';
+
 import { useId, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
@@ -21,17 +29,8 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { ProviderLogo } from '@/features/account';
+import { ComposerTray } from '@/features/composer/composer-tray';
 import { getCreditsLabel, getModelDescription } from '@/features/composer/model-options';
-import { PlugIcon, PlusIcon, ChevronDownIcon, ExternalLinkIcon } from '@/lib/icons';
-import {
-	Badge,
-	Button,
-	CommandSheet,
-	Menu,
-	Popover,
-	type Command,
-	type CommandGroup,
-} from '@/lib/ui';
 import styles from './style.module.css';
 import type { AiModelId } from '@/data/core';
 
@@ -221,7 +220,7 @@ export function ModelPicker( {
 					value: 'connect-provider',
 					label: __( 'Connect AI providers' ),
 					description: __( 'Choose what powers chat in WordPress Studio.' ),
-					icon: PlugIcon,
+					icon: ProvidersIcon,
 				},
 			],
 		},
@@ -257,7 +256,7 @@ export function ModelPicker( {
 				<span>{ modelLabel }</span>
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Popover.Trigger>
-			<CommandSheet
+			<ComposerTray
 				label={ __( 'Choose a model' ) }
 				groups={ groups }
 				highlighted={ highlight }
@@ -272,10 +271,10 @@ export function ModelPicker( {
 				id={ listId }
 				anchor={ anchor }
 				initialFocus={ listRef }
-				finalFocus={ triggerRef }
 			>
 				<Menu.Root open={ thinkingOpen } onOpenChange={ setThinkingOpen } modal={ false }>
 					<Menu.SubmenuPopup
+						container={ anchor?.ownerDocument.body }
 						anchor={ () => document.getElementById( `${ listId }-thinking` ) }
 						// Beside the row, or above it when the window leaves no room on either side.
 						collisionAvoidance={ { side: 'flip', align: 'shift', fallbackAxisSide: 'start' } }
@@ -302,7 +301,7 @@ export function ModelPicker( {
 						</Menu.RadioGroup>
 					</Menu.SubmenuPopup>
 				</Menu.Root>
-			</CommandSheet>
+			</ComposerTray>
 		</Popover.Root>
 	);
 }

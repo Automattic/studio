@@ -1,100 +1,125 @@
-.userTurn {
+.userTurn,
+.assistantTurn {
+	--message-body-width: min( 85cqw, 32rem );
+
 	container-type: inline-size;
-	display: flex;
-	flex-direction: column;
 }
 
-.annotationAttachment {
-	align-self: flex-end;
-	max-width: min( 80%, 240px );
-	margin-top: var( --space-1 );
+.userTurn {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	row-gap: var( --chat-item-gap, var( --space-1 ) );
+}
+
+.userMessageRow {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	gap: var( --space-2 );
+	width: 100%;
 }
 
 .annotationElementTag {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	min-width: 0;
 }
 
 .annotationElementText {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	color: var( --muted-foreground );
 }
 
-.userTextRow,
-.assistantTurn {
-	display: flex;
-	align-items: center;
-	gap: var( --space-2 );
-}
-
-.userTextRow {
-	justify-content: flex-end;
-}
-
 .messageActions {
+	display: flex;
+	width: fit-content;
+	align-items: center;
 	flex: none;
 	opacity: 0;
+	pointer-events: none;
 }
 
-.userTextRow .messageActions {
-	order: -1;
+.assistantTurn > .messageActions {
+	margin-inline-start: calc( -1 * var( --space-1 ) );
 }
 
-:is( .userTextRow, .assistantTurn ):is( :hover, :focus-within ) .messageActions {
+.assistantTurn[data-actions-visible] > .messageActions,
+.userTurn:is( :hover, :focus-within ) .messageActions,
+.assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
+	pointer-events: auto;
 }
 
 @media ( hover: none ) {
 	.messageActions {
 		opacity: 1;
+		pointer-events: auto;
 	}
 }
 
 .userText,
-.assistantBubble {
+.assistantText {
 	--text-sm--line-height: calc( var( --text-sm ) * var( --leading-relaxed ) );
 
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-2 );
 	min-width: 0;
-	max-width: min( 85%, 32rem );
-	padding: var( --space-2_5 ) var( --space-3_5 );
-	border: none;
+	max-width: 100%;
+	padding-block: var( --space-2 );
 	line-height: var( --text-sm--line-height );
-	overflow: hidden;
 	overflow-wrap: break-word;
 }
 
 .userText {
-	composes: surface from '../bubble.module.css';
-	background-color: var( --primary );
-	color: var( --primary-foreground );
-}
+	composes: shape from '../bubble.module.css';
 
-.userText:has( .userImageAttachment ) {
-	padding-inline: var( --space-2_5 );
+	max-width: var( --message-body-width );
+	padding-inline: var( --space-4 );
+	padding-block: var( --space-2_5 );
+	border: none;
+	--muted: inherit;
+	--surface: var( --muted );
+	background-color: var( --surface );
+	color: var( --foreground );
 }
 
 .userTextBody {
 	white-space: pre-wrap;
 }
 
-.assistantBubble {
-	composes: surface from '../bubble.module.css';
-	width: fit-content;
-	background-color: var( --surface-2 );
+.assistantText {
+	display: block;
+	padding-block: var( --space-1 );
+	color: var( --foreground );
+}
+
+[data-speaker='assistant'] > .assistantTurn:first-child > .assistantText,
+[data-turn-activity]:first-child > [data-first] .assistantTurn:first-child > .assistantText {
+	padding-block-start: 0;
+	text-box: trim-start cap text;
+}
+
+.assistantText:has( + .messageActions ) {
+	padding-block-end: 0;
+}
+
+.assistantText:has( + .messageActions ) > :only-child {
+	text-box: trim-end text;
 }
 
 .userAttachments {
+	min-width: 0;
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
 	align-items: flex-end;
-	gap: var( --space-2 );
+	gap: var( --chat-item-gap, var( --space-1 ) );
+	max-width: var( --message-body-width );
 }
 
 .userImageAttachment {
-	composes: attachmentThumbnail from '@/lib/theme/recipes.module.css';
+	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
 }
 
 @container ( max-width: 400px ) {
@@ -105,41 +130,86 @@
 }
 
 .userImageAttachmentContent {
-	composes: attachmentThumbnailImage from '@/lib/theme/recipes.module.css';
+	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
 }
 
 .userAttachment {
-	display: inline-flex;
-	align-items: center;
-	gap: var( --space-1_5 );
-	min-width: 0;
-	max-width: 256px;
-	padding: 0 var( --space-1_5 );
-	border: 1px solid var( --border );
-	border-radius: var( --radius-md );
-	font-weight: var( --font-weight-medium );
-}
-
-.userAttachmentPreview {
-	position: relative;
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 20px;
-	height: 20px;
-	overflow: hidden;
-	/* eslint-disable-next-line studio/use-theme-tokens -- the preview's fixed 4px corner, which doesn't scale with --radius. */
-	border-radius: 4px;
-	background-color: var( --background );
-	color: var( --muted-foreground );
-}
-
-.userAttachmentPreview svg {
-	width: 12px;
-	height: 12px;
+	max-width: min( 100%, 80cqw, 240px );
 }
 
 .userAttachmentName {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+}
+
+.assistantTurn {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var( --chat-section-gap, var( --space-2 ) );
+}
+
+.referenceChip {
+	composes: shape from '../bubble.module.css';
+
+	max-width: var( --message-body-width );
+}
+
+.referenceChip + .userMessageRow > .userAttachments > .userAttachment:first-child {
+	border-start-end-radius: var( --radius-md );
+}
+
+.replyExcerptText {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	color: var( --muted-foreground );
+	min-width: 0;
+}
+
+.userTurn:focus,
+.assistantTurn:focus {
+	outline: none;
+}
+
+.userTurn:is( [data-highlighted], :focus-visible ) .userText,
+.userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ),
+.assistantTurn:is( [data-highlighted], :focus-visible ):not( :has( > .assistantText ) ) {
+	outline: var( --focus-width ) solid var( --ring );
+}
+
+.assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
+	--message-highlight: color-mix( in srgb, var( --accent ) 8%, transparent );
+
+	position: relative;
+	border-radius: var( --radius-sm );
+	background-color: var( --message-highlight );
+	box-shadow: 0 0 0 var( --space-2 ) var( --message-highlight );
+}
+
+.assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText::before {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: calc( -1 * var( --space-2 ) );
+	width: var( --space-0_5 );
+	border-radius: var( --radius-full );
+	background-color: var( --accent );
+	content: '';
+}
+
+@media ( forced-colors: active ) {
+	.assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
+		outline: var( --focus-width ) solid Highlight;
+	}
+}
+
+.userTurn:is( [data-highlighted], :focus-visible ):has( .userText ),
+.assistantTurn:is( [data-highlighted], :focus-visible ):has( > .assistantText ) {
+	outline: none;
+}
+
+:is( .userTurn, .assistantTurn )[data-highlighted] {
+	border-radius: var( --radius-md );
+}
+
+.userTurn:dir( ltr ) .messageActions .replyIcon,
+.assistantTurn:dir( rtl ) .messageActions .replyIcon {
+	scale: -1 1;
 }

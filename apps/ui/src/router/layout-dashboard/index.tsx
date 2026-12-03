@@ -1,4 +1,5 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
+import { useMediaQuery } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
@@ -19,6 +20,7 @@ import {
 	useSites,
 } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { PanelCommandContext } from '@/data/use-panel-command';
@@ -31,6 +33,7 @@ import { AccountPromptDialog } from '@/features/account';
 import {
 	getSiteAnnotations,
 	requestAnnotationSend,
+	setAnnotating,
 	useSiteAnnotations,
 } from '@/features/annotations';
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
@@ -42,15 +45,15 @@ import {
 	useWhatsNewReplay,
 } from '@/features/onboarding';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
-import { PanelSplitFrame, type PanelSplitFramePanelProps } from '@/features/sites';
 import {
+	PanelSplitFrame,
+	type PanelSplitFramePanelProps,
 	SiteHeaderActions,
 	SiteHeaderActionsProvider,
 	SitePreview,
 	PanelLayoutControls,
 	PreviewTabs,
 } from '@/features/sites';
-import { useMediaQuery } from '@/lib/hooks';
 import { isDialogOpen } from '@/lib/keyboard';
 import { rootRoute } from '../layout-root';
 import styles from './style.module.css';
@@ -91,7 +94,7 @@ function DashboardLayout() {
 	const navigate = useNavigate();
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
-	const narrow = useMediaQuery( '(max-width: 540px)' );
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const inlineEndControlsInset = useInlineEndControlsInset();
 	const { data: aiSettings } = useAiSettings();
 	const [ providerPromptOpen, setProviderPromptOpen ] = useState( false );
@@ -240,7 +243,7 @@ function DashboardLayout() {
 				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			tabHeader.style.setProperty(
 				'--tabs-lead-width',
-				`${ ( isRTL() ? box.right - title.left : title.right - box.left ) + gap }px`
+				`${ isRTL() ? box.right - title.left : title.right - box.left }px`
 			);
 			const inset = Number.parseFloat( getComputedStyle( actionsContainer ).paddingInlineEnd ) || 0;
 			tabHeader.style.setProperty( '--tabs-actions-width', `${ buttons.width + inset + gap }px` );
@@ -296,6 +299,13 @@ function DashboardLayout() {
 			)
 				continue;
 			if (
+				site.operation?.kind === 'stop' ||
+				( site.id === previewSiteId && stopPending ) ||
+				( previous?.running && ! site.running )
+			) {
+				setAnnotating( site.id, false );
+			}
+			if (
 				( starting && ! previous?.starting ) ||
 				( previous?.running === false && site.running && ! previous.starting )
 			) {
@@ -321,6 +331,7 @@ function DashboardLayout() {
 		previewSiteId,
 		liveUrl,
 		startPending,
+		stopPending,
 		restartStates,
 		queryClient,
 		preferences?.openChatOnSiteStart,
@@ -394,6 +405,13 @@ function DashboardLayout() {
 	);
 	const changePanelFullscreen = ( fullscreen: boolean ) =>
 		setPanelFullscreen( fullscreen, { instant: true, userInitiated: true } );
+	const toggleChat = () => {
+		if ( narrow ) {
+			setPanelOpen( ! panelVisible, { instant: true, userInitiated: true } );
+		} else {
+			changePanelFullscreen( ! chatHidden );
+		}
+	};
 	useEffect(
 		() =>
 			connector.onTogglePanel( () => {
@@ -573,7 +591,8 @@ function DashboardLayout() {
 		<PanelCommandContext.Provider
 			value={ {
 				siteId: routeSite?.id,
-				showChat: chatHidden ? () => changePanelFullscreen( false ) : undefined,
+				chatHidden,
+				toggleChat: supportsPreview ? toggleChat : undefined,
 				toggle: () => {
 					if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
 					else setPanelFullscreen( false, { instant: true, userInitiated: true } );

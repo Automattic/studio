@@ -1,3 +1,4 @@
+import { usePointerDrag } from '@studio/ds/hooks';
 import { isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -10,7 +11,6 @@ import {
 	storeResizablePanelWidth,
 	type ResizablePanelConfig,
 } from '@/data/resizable-panels';
-import { usePointerDrag } from '@/lib/hooks';
 import type { KeyboardEvent } from 'react';
 
 interface UseResizablePanelOptions {
@@ -24,9 +24,10 @@ export function useResizablePanel( { config, storageKey, onCollapse }: UseResiza
 	// shrinks it.
 	const growsWithDeltaX = ! isRTL();
 	const [ viewportWidth, setViewportWidth ] = useState( getViewportWidth );
-	const [ width, setWidth ] = useState( () =>
-		getStoredResizablePanelWidth( storageKey, config, getViewportWidth() )
+	const [ preferredWidth, setWidth ] = useState( () =>
+		getStoredResizablePanelWidth( storageKey, config )
 	);
+	const width = clampResizablePanelWidth( preferredWidth, config, viewportWidth );
 
 	const maxWidth = useMemo(
 		() => getResizablePanelMaxWidth( viewportWidth, config ),
@@ -89,12 +90,8 @@ export function useResizablePanel( { config, storageKey, onCollapse }: UseResiza
 		const handleResize = () => {
 			const nextViewportWidth = getViewportWidth();
 			setViewportWidth( nextViewportWidth );
-			setWidth( ( currentWidth ) =>
-				clampResizablePanelWidth( currentWidth, config, nextViewportWidth )
-			);
 		};
-		const handleReset = () =>
-			setWidth( clampResizablePanelWidth( config.defaultWidth, config, getViewportWidth() ) );
+		const handleReset = () => setWidth( config.defaultWidth );
 		window.addEventListener( 'resize', handleResize );
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, handleReset );
 		return () => {

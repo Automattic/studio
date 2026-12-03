@@ -253,29 +253,11 @@ export async function runPhpCommand(
 	} );
 }
 
-export async function waitForChildSpawn(
-	child: ChildProcess,
-	signal?: AbortSignal
-): Promise< void > {
-	await new Promise< void >( ( resolve, reject ) => {
-		child.once( 'spawn', () => {
-			resolve();
-		} );
-		child.once( 'error', ( error: Error ) => {
-			reject( error );
-		} );
-		signal?.addEventListener( 'abort', () => {
-			reject( new DOMException( 'Aborted', 'AbortError' ) );
-		} );
-	} );
-}
-
 export async function stopPhpChild(
 	child: ChildProcess,
 	timeoutMs: number,
 	errorToConsole: ErrorLogger
 ): Promise< void > {
-	child.removeAllListeners( 'exit' );
 	if ( child.exitCode !== null || child.signalCode !== null ) {
 		return;
 	}
@@ -287,6 +269,7 @@ export async function stopPhpChild(
 				return;
 			}
 			settled = true;
+			clearTimeout( timeout );
 			child.off( 'exit', finish );
 			resolve();
 		};
@@ -299,7 +282,7 @@ export async function stopPhpChild(
 		// otherwise they keep DLLs locked and hold the stdio pipes open.
 		killPhpProcessTree( child, 'SIGTERM' );
 
-		setTimeout( () => {
+		const timeout = setTimeout( () => {
 			if ( settled ) {
 				return;
 			}

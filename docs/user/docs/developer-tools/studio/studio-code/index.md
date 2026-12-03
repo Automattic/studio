@@ -91,29 +91,29 @@ The Fast tier reads text only. To send an image, choose Balanced or Strong, or a
 
 <span id="annotate"></span>Instead of describing which part of the page you mean, point at it. Annotate works on a local site’s preview and on the **Design System** board (including Global Styles) in the desktop app, and on the **Design System** board in `studio ui`. If the site is stopped, turning on Annotate starts it.
 
-1.  Click **Annotate** at the end of the site preview’s address bar. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
+1.  Choose **Annotate** from **Browser options**, or click it in the address bar if it’s pinned. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
 2.  With **Select**, click an element in the preview (or a token on the Design System board), or drag to select an area. With **Draw**, sketch on the page or Design System board. A numbered marker appears, with a note box.
 3.  Type your note in **Describe the change**.
-4.  Press Enter. The note is staged in the chat box, shown as one attachment such as “2 annotations”.
+4.  Click the checkmark or press Enter to add the note to the batch. The chat box shows the collected notes as one attachment, such as “2 annotations”.
 5.  Add more notes the same way.
 6.  Send the message from the chat box.
 
 The agent gets your message and every note, each with the element or area it points at. A selected area or a drawing also comes with a screenshot of that part of the page, including the drawing.
 
-You can also turn on Annotate from the chat box’s **+** menu, or press ⇧⌘. (Ctrl+Shift+. on Windows and Linux). To add a reference image to a note, click **Attach image** (the paperclip), or paste or drop a PNG, JPEG, GIF, or WebP image into the note. Instead of pressing Enter, you can click **Add annotation to batch** (the arrow).
+You can also turn on Annotate from the chat box’s **+** menu, or press ⇧⌘. (Ctrl+Shift+. on Windows and Linux). To add a reference image, paste or drop a PNG, JPEG, GIF, or WebP image into the note. Use Shift+Enter to start a new line.
 
-![Annotating a site preview with Annotate turned on in the address bar: numbered markers 1 and 2 on the wordmark and the tagline, and an open note on the photo reading “Swap in the wool close-up”, with the attach, delete, and add buttons. The chat box shows 2 annotations.](../../../../screenshots/images/annotate-note.webp)
+![Two numbered markers on the wordmark and tagline. An open note on the photo reads “Swap in the wool close-up” with a checkmark on the right. The chat box shows 2 annotations.](../../../../screenshots/images/annotate-note.webp)
 
 ![The WordPress Studio window with Annotate turned on above the site preview: two notes marked 1 and 2 on the page wait in the chat box as 2 annotations, ready to send with a message.](../../../../screenshots/images/annotate-staged.webp)
 
 ### Edit, send, or discard notes
 
 - **Edit a note:** click its marker, or the note in the chat box’s list of annotations.
-- **Delete a note:** click its marker, then **Delete annotation** (the trash can), or delete it from the list in the chat box.
+- **Delete a batched note:** open the list of annotations in the chat box and click the trash can beside the note.
 - **Send one note right away:** press ⌘Enter (Ctrl+Enter on Windows and Linux) in the note.
-- **Send every note as soon as you finish it:** turn off **Batch notes** in **Settings → General** (“Collect annotations and send them together instead of one at a time.”). Enter then sends the note.
-- **Close a note:** press Esc.
-- **Leave annotation mode:** press Esc again, or click **Annotate** again (**Stop annotating**). Your notes are kept.
+- **Send every note as soon as you finish it:** turn off **Batch notes** in **Settings → General**. Click the send arrow or press Enter to send the note.
+- **Discard an unfinished note:** press Esc, then choose **Discard**. Choose **Cancel** to keep editing. Your other notes stay in the chat box.
+- **Leave annotation mode:** after adding your note, press Esc or click **Annotate** again.
 - **Delete every note and leave annotation mode:** click **Discard annotations**.
 
 If the agent is still replying, a note you send waits in the queue until the reply ends. Notes staged in the chat box also wait, because they point at the page as it is now.

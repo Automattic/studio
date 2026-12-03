@@ -56,7 +56,6 @@ function inspectorScript( emit: string ) {
 		'button{position:fixed;transform:translate(-50%,-50%);border:0;border-radius:50%;width:36px;height:36px;padding:0;font:500 12px var(--marker-font-family,system-ui);font-variant-numeric:tabular-nums;background:var(--marker) center/contain no-repeat;color:var(--on-accent);cursor:pointer;pointer-events:auto}' +
 		'button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}' +
 		'.enter{animation:marker-in 600ms linear(0 0%,.0325 2.5%,.1163 5%,.2331 7.5%,.6385 15%,.7594 17.5%,.8639 20%,.9497 22.5%,1.0164 25%,1.0648 27.5%,1.0966 30%,1.1142 32.5%,1.1172 37.5%,1.0941 42.5%,1.0178 55%,.9887 65%,.9858 72.5%,1 100%) both,marker-fade-in var(--motion-duration-feedback,100ms) ease-out both}' +
-		'button[data-feedback]{background-image:var(--marker-error);color:var(--on-error)}' +
 		'.confirm{animation:marker-confirm 220ms ease-out both}' +
 		'.leave{animation:marker-out 120ms ease-in both;pointer-events:none}' +
 		'.plus,.number{position:absolute;inset:0;display:grid;place-items:center;transition:opacity 100ms var(--motion-ease-enter),transform var(--motion-duration-surface) var(--motion-ease-enter)}' +
@@ -89,9 +88,6 @@ function inspectorScript( emit: string ) {
 	let state = { active: false, notes: [], editingId: null };
 	let exiting = false;
 	let exitTimer = 0;
-	let errorTimer = 0;
-	let feedbackAnimation = null;
-	let errorId = null;
 	let replayEntry = false;
 	function finishExit() {
 		if (state.active) return;
@@ -389,10 +385,6 @@ function inspectorScript( emit: string ) {
 				marker.classList.add('confirm');
 			}
 			marker.hidden = false;
-			if (marker.dataset.feedback !== (errorId === note.id ? 'error' : '')) {
-				if (errorId === note.id) marker.dataset.feedback = 'error';
-				else delete marker.dataset.feedback;
-			}
 			marker.dataset.pending = String(Boolean(note.pending));
 			const number = marker.querySelector('.number');
 			if (number.textContent !== String(note.number)) number.textContent = String(note.number);
@@ -461,27 +453,11 @@ function inspectorScript( emit: string ) {
 				return;
 			}
 			const wasActive = state.active;
-			const previousAttempt = state.blockedNavigation;
 			const previousEditingId = state.editingId;
 			state = e.detail;
 			if (previousEditingId !== state.editingId || gesture && gesture.kind !== (state.tool === 'draw' ? 'drawing' : 'region')) clearSelection();
 			if (state.busy) { clearTimeout(holdTimer); holdTimer = 0; }
 			if (!state.active && (strokes.length || pendingSelection || gesture)) clearSelection();
-			if (!state.active || errorId !== state.editingId) { errorId = null; clearTimeout(errorTimer); feedbackAnimation?.cancel(); }
-			if (state.active && typeof state.blockedNavigation === 'number' && previousAttempt !== undefined && state.blockedNavigation !== previousAttempt) {
-				errorId = state.editingId;
-				feedbackAnimation?.cancel();
-				if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
-					feedbackAnimation = markerNodes.get(errorId)?.animate?.([
-						{ transform: 'translate(-50%,-50%) scale(1)', offset: 0 },
-						{ transform: 'translate(-50%,-50%) scale(.94)', offset: .25 },
-						{ transform: 'translate(-50%,-50%) scale(1.06)', offset: .65 },
-						{ transform: 'translate(-50%,-50%) scale(1)', offset: 1 }
-					], { duration: 220, easing: 'ease-out' });
-				}
-				clearTimeout(errorTimer);
-				errorTimer = setTimeout(() => { errorId = null; render(); }, 900);
-			}
 			if (state.active !== wasActive) {
 				clearTimeout(exitTimer);
 				exiting = !state.active && Array.from(markerNodes.values()).some((marker) => !marker.hidden);
@@ -493,8 +469,6 @@ function inspectorScript( emit: string ) {
 			host.style.setProperty('--on-accent', state.onAccent);
 			host.style.setProperty('--marker-font-family', state.fontFamily || 'system-ui');
 			host.style.setProperty('--marker', art(state.accent, state.onAccent));
-			host.style.setProperty('--marker-error', art(state.destructive || state.accent, state.onDestructive || state.onAccent));
-			host.style.setProperty('--on-error', state.onDestructive || state.onAccent);
 			host.style.setProperty('--motion-duration-surface', state.motionDuration || '180ms');
 			host.style.setProperty('--motion-ease-enter', state.motionEasing || 'cubic-bezier(.165,.84,.44,1)');
 			const cursor = state.tool === 'draw' ? drawingCursor() : 'crosshair';
@@ -692,9 +666,7 @@ function inspectorScript( emit: string ) {
 	mutation.observe(document.body || document.documentElement, { subtree: true, childList: true, attributes: true });
 	window[KEY] = () => {
 		abort.abort();
-		feedbackAnimation?.cancel();
 		clearTimeout(exitTimer);
-		clearTimeout(errorTimer);
 		resize.disconnect();
 		mutation.disconnect();
 		cancelAnimationFrame(frame);

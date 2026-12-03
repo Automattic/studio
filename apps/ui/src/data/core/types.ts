@@ -211,6 +211,8 @@ export interface AuthUser {
 // have fewer.
 interface ConnectorCapabilities {
 	messageReplies?: boolean;
+	/** A site reorder saves its position and the Manual sort setting together. */
+	sidebarSiteReorder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -670,6 +672,11 @@ export interface Connector {
 
 	// Open Studio's own log file. Gated by `capabilities.studioLogs`.
 	openStudioLogs(): Promise< void >;
+
+	// Starts downloading the WordPress.org plugins and themes a Blueprint installs, so they are
+	// on disk by the time the user creates the site. Fire and forget; a host without it
+	// downloads them during the site creation, as before.
+	prefetchBlueprintPackages?( blueprint: Blueprint ): void;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.

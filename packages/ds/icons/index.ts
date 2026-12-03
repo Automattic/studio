@@ -34,6 +34,7 @@ export * from './external-link-icon';
 export * from './eye-icon';
 export * from './eye-off-icon';
 export * from './file-archive-icon';
+export * from './file-icon';
 export * from './file-text-icon';
 export * from './folder-icon';
 export * from './folder-open-icon';

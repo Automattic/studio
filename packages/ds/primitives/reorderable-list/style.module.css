@@ -1,6 +1,9 @@
 @layer ui {
 	.itemWrapper {
 		position: relative;
+	}
+
+	[data-row-drag] > .itemWrapper {
 		touch-action: none;
 	}
 

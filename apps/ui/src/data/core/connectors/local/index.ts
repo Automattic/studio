@@ -9,6 +9,7 @@ import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
+	supportsBlueprintPrefetch,
 	supportsMessageReplies,
 	supportsProviderConnectCancellation,
 	supportsUserSkills,
@@ -234,7 +235,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
 	let agentSteering = ! remote;
-	let serverCapabilities: { branchSession?: boolean; agentSteering?: boolean } = {};
+	let serverCapabilities: {
+		branchSession?: boolean;
+		agentSteering?: boolean;
+		sidebarSiteReorder?: boolean;
+	} = {};
+	// A Studio Cloud machine on an older Studio has no route for it.
+	let canPrefetchBlueprintPackages = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
@@ -243,6 +250,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 
 	const capabilities = {
 		messageReplies: ! remote,
+		sidebarSiteReorder: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
@@ -261,6 +269,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities?: typeof serverCapabilities;
 			} >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
+			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -270,6 +279,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities.globalSkills = supportsUserSkills( version );
 				capabilities.skillEditing = supportsUserSkills( version );
 				capabilities.messageReplies = supportsMessageReplies( version );
+				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
 				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
@@ -1106,6 +1116,16 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		async openSiteDebugLog( siteId ) {
 			await api( `/sites/${ encodeURIComponent( siteId ) }/debug-log/open`, { method: 'POST' } );
+		},
+
+		prefetchBlueprintPackages( blueprint ) {
+			if ( ! canPrefetchBlueprintPackages ) {
+				return;
+			}
+			void api< void >( '/blueprints/prefetch', {
+				method: 'POST',
+				body: JSON.stringify( { blueprint } ),
+			} ).catch( () => undefined );
 		},
 
 		// The CLI has no equivalent of the desktop's log file — site server output

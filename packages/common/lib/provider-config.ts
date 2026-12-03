@@ -140,8 +140,11 @@ export async function readFreshProviderConfig< Config >(
 ): Promise< Config | undefined > {
 	const { id } = services;
 	const refresh = services.account?.refresh;
-	if ( ! refresh ) {
-		return ( await readProviderConfig( id ) ) as Config | undefined;
+	// With nothing stored there is nothing to renew, so no lock to take: an agent app's sandbox
+	// may not let the CLI create one.
+	const stored = ( await readProviderConfig( id ) ) as Config | undefined;
+	if ( ! refresh || ! stored ) {
+		return stored;
 	}
 	const lockfilePath = path.join( getConfigDirectory(), `${ id }-refresh.lock` );
 	await lockFileAsync( lockfilePath, { wait: REFRESH_LOCK_TIME } );

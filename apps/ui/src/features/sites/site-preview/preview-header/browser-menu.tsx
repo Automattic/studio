@@ -106,6 +106,17 @@ function BrowserMenuItems( {
 }: BrowserMenuItemsProps & BrowserMenuOptions ) {
 	return (
 		<>
+			{ annotation ? (
+				<ShortcutMenuItem
+					shortcut={ shortcuts.annotate }
+					pinDisabled={ pinDisabled }
+					disabled={ disabled || annotation.disabled }
+					onClick={ annotation.onClick }
+					aria-description={ annotation.disabledReason }
+				>
+					{ annotation.active ? __( 'Stop annotating' ) : __( 'Annotate' ) }
+				</ShortcutMenuItem>
+			) : null }
 			{ adminBar ? (
 				<ShortcutMenuItem
 					shortcut={ shortcuts[ 'admin-bar' ] }
@@ -138,17 +149,6 @@ function BrowserMenuItems( {
 					{ screenshot.capturing ? __( 'Taking screenshot…' ) : __( 'Take screenshot' ) }
 				</ShortcutMenuItem>
 			) : null }
-			{ annotation ? (
-				<ShortcutMenuItem
-					shortcut={ shortcuts.annotate }
-					pinDisabled={ pinDisabled }
-					disabled={ disabled || annotation.disabled }
-					onClick={ annotation.onClick }
-					aria-description={ annotation.disabledReason }
-				>
-					{ annotation.active ? __( 'Stop annotating' ) : __( 'Annotate' ) }
-				</ShortcutMenuItem>
-			) : null }
 			{ actions ? (
 				<>
 					<ShortcutMenuItem
@@ -159,6 +159,7 @@ function BrowserMenuItems( {
 					>
 						{ __( 'Developer tools' ) }
 					</ShortcutMenuItem>
+					<Menu.Separator />
 					<Menu.SubmenuRoot>
 						<Menu.SubmenuTrigger disabled={ disabled }>{ __( 'Appearance' ) }</Menu.SubmenuTrigger>
 						<Menu.SubmenuPopup
@@ -178,12 +179,6 @@ function BrowserMenuItems( {
 							</Menu.RadioGroup>
 						</Menu.SubmenuPopup>
 					</Menu.SubmenuRoot>
-				</>
-			) : null }
-
-			{ actions ? (
-				<>
-					<Menu.Separator />
 					<Menu.Item
 						disabled={ disabled || actions.clearing }
 						onClick={ actions.onClearBrowsingData }

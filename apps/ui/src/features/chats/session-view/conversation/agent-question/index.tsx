@@ -107,7 +107,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		if ( ! isLastQuestion ) goToPage( activeIndex + 1 );
 	};
 
-	return (
+	const activeQuestion = (
 		<AgentQuestion
 			key={ question.key }
 			ref={ activeQuestionRef }
@@ -156,5 +156,10 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			joinedAbove={ joinedAbove }
 			joinedBelow={ joinedBelow }
 		/>
+	);
+	return (
+		<div className={ styles.questionBatch } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
+			{ activeQuestion }
+		</div>
 	);
 } );

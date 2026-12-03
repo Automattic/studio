@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { expect, it, vi } from 'vitest';
 import { createFakeHost, fakeSite } from '@studio/agent/node/tests/fake-host';
 import { readActiveSiteFacts } from '../site-facts';

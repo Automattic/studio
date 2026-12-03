@@ -15,7 +15,7 @@ import path from 'path';
 import { closeSharedBrowser, getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { FormCheck } from '@studio/agent/node/form-check';
 import { OpenProblems } from '@studio/agent/node/open-problems';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { chromium } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { liveHost } from 'cli/ai/tests/live-host';

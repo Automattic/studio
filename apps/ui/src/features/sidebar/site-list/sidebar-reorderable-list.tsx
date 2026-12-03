@@ -6,16 +6,26 @@ import styles from './style.module.css';
 export function SidebarReorderableList< T >(
 	props: Pick<
 		ReorderableListProps< T >,
-		'items' | 'getItemId' | 'getItemLabel' | 'renderItem' | 'onReorder' | 'onDragStart' | 'children'
+		| 'items'
+		| 'getItemId'
+		| 'getItemLabel'
+		| 'renderItem'
+		| 'onReorder'
+		| 'onDragStart'
+		| 'externalDrop'
+		| 'children'
 	>
 ) {
 	return (
 		<ReorderableList
 			{ ...props }
+			reorderOnDrag
+			bounded={ false }
+			portalPreview
 			itemClassName={ styles.dragWrapper }
 			previewClassName={ styles.dragPreview }
 			excludeSelector="[data-reorder-exclude]"
-			disabled={ useIsSelecting() }
+			disabled={ useIsSelecting() || ( props.items.length < 2 && ! props.externalDrop ) }
 		/>
 	);
 }

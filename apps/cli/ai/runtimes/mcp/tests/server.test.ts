@@ -10,6 +10,7 @@ import {
 	type JSONRPCMessage,
 } from '@modelcontextprotocol/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
 import { libraryPage } from 'cli/ai/runtimes/mcp/library';
 import * as tracks from 'cli/lib/tracks';
@@ -179,4 +180,16 @@ it( 'tells a client on the 2025 revisions that its tools changed once it asks fo
 	await plugin.tools();
 	expect( plugin.notices ).toEqual( [] );
 	await plugin.close();
+} );
+
+it( 'starts without generate_images when the image provider can not be read', async () => {
+	// As when an agent app's sandbox keeps the CLI from taking the token renewal's lock.
+	vi.spyOn( cliAgentHost, 'imageGenerator' ).mockRejectedValue(
+		Object.assign( new Error( 'EPERM: operation not permitted, mkdir' ), { code: 'EPERM' } )
+	);
+	const client = await connect( 'new', 'some-agent' );
+	const tools = ( await client.tools() ).map( ( tool ) => tool.name );
+	expect( tools ).toContain( 'studio_instructions' );
+	expect( tools ).not.toContain( 'generate_images' );
+	await client.close();
 } );

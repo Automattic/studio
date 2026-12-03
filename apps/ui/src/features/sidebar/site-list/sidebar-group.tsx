@@ -32,6 +32,7 @@ export function SiteListGroup( {
 	action,
 	itemKeys,
 	foldable = true,
+	reorderable,
 	hidden = false,
 	onFold,
 	openRef,
@@ -42,6 +43,7 @@ export function SiteListGroup( {
 	action?: ReactNode;
 	itemKeys?: string[];
 	foldable?: boolean;
+	reorderable?: boolean;
 	// An empty group stays mounted, hidden, so its first item still opens it.
 	hidden?: boolean;
 	openRef?: Ref< () => void >;
@@ -118,6 +120,7 @@ export function SiteListGroup( {
 		>
 			<SidebarGroupHeader ref={ headerRef } className={ styles.groupHeader }>
 				<SidebarGroupLabel
+					reorderable={ reorderable }
 					expanded={ foldable ? expanded : undefined }
 					onExpandedChange={ ( next ) => {
 						setExpanded( next );

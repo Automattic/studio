@@ -1,12 +1,12 @@
 import { getInputString, getToolDetail, getToolDisplayName } from '@studio/agent/protocol/tools';
 import {
 	AnnotateIcon,
-	AttachmentIcon,
 	ChatIcon,
 	ChecklistIcon,
 	CloudDownloadIcon,
 	CloudUploadIcon,
 	CodeIcon,
+	FileIcon,
 	FileImageIcon,
 	FolderOpenIcon,
 	GaugeIcon,
@@ -16,18 +16,17 @@ import {
 	RotateCwIcon,
 	SearchIcon,
 	SkillsIcon,
-	SquarePenIcon,
 	TerminalIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { createElement, type ComponentProps, type ComponentType } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
 
 const TOOL_DETAIL_MAX_LENGTH = 96;
 
 const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
-	Read: () => createElement( AttachmentIcon, { kind: 'file' } ),
-	Write: SquarePenIcon,
+	Read: FileIcon,
+	Write: PencilIcon,
 	Edit: PencilIcon,
 	Bash: TerminalIcon,
 	Glob: SearchIcon,

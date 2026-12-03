@@ -396,15 +396,14 @@ describe( 'Stop other sites', () => {
 	} );
 
 	it.each( [ false, true ] )(
-		'hides the option for a stopped site in either menu (%s)',
+		'hides Stop for a stopped site even when multiple other sites are running (%s)',
 		async ( contextMenu ) => {
 			const { open, connector } = setup( { selectedRunning: false, contextMenu } );
+			connector.state.sites.push( makeSite( { id: 'another', running: true } ) );
 			await open();
 			await screen.findByRole( 'menuitem', { name: /^Start(?:\s|$)/ } );
 			await waitFor( () => expect( connector.getSites ).toHaveBeenCalled() );
-			expect(
-				screen.queryByRole( 'menuitem', { name: 'Stop other sites' } )
-			).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'menuitem', { name: /^Stop/ } ) ).not.toBeInTheDocument();
 		}
 	);
 

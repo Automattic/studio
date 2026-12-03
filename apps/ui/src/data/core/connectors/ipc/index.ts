@@ -136,6 +136,7 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			messageReplies: true,
+			sidebarSiteReorder: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
@@ -842,6 +843,10 @@ export function createIpcConnector(): Connector {
 				throw new Error( 'Debug log not found.' );
 			}
 			ipcApi.openLocalPath( logPath );
+		},
+
+		prefetchBlueprintPackages( blueprint ) {
+			ipcApi.prefetchBlueprintPackages( blueprint );
 		},
 
 		async openStudioLogs(): Promise< void > {

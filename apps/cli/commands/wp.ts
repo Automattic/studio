@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { ArgumentsCamelCase } from 'yargs';
 import yargsParser from 'yargs-parser';
 import { getSiteContainingFolder } from 'cli/lib/cli-config/sites';
+import { LoggerError } from 'cli/lib/logger-error';
 import { getPhpChildEnv } from 'cli/lib/native-php/php-process';
 import {
 	prepareWpCliCommand,
@@ -11,11 +12,8 @@ import {
 } from 'cli/lib/run-wp-cli-command';
 import { untildify, validatePhpVersion } from 'cli/lib/utils';
 import { getUnsupportedWpCliOptionMessage } from 'cli/lib/wp-cli-options';
-import { Logger, LoggerError } from 'cli/logger';
 import { GlobalOptions } from 'cli/types';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
-
-const logger = new Logger< '' >();
 
 export async function runCommand(
 	siteFolder: string,
@@ -109,6 +107,8 @@ export async function commandHandler( argv: ArgumentsCamelCase< GlobalOptions > 
 		const { args, phpVersion } = parseWpCliArgv( process.argv.slice( 3 ) );
 		await runCommand( argv.path, args, { phpVersion } );
 	} catch ( error ) {
+		const { Logger } = await import( 'cli/logger' );
+		const logger = new Logger< '' >();
 		if ( error instanceof LoggerError ) {
 			logger.reportError( error );
 		} else {

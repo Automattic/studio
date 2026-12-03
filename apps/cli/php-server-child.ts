@@ -18,7 +18,7 @@ import {
 } from '@studio/common/lib/site-file-access';
 import { getSitePhpWorkers } from '@studio/common/lib/site-php-workers';
 import { getMuPluginsPath } from '@studio/common/lib/well-known-paths';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { z } from 'zod';
 import {
 	managerMessageSchema,
@@ -31,6 +31,7 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
+import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
 import {
@@ -225,6 +226,26 @@ async function timePhase< T >( phase: SiteStartPhase, run: () => Promise< T > ):
 	const result = await run();
 	reportPhase( phase, startedAt );
 	return result;
+}
+
+// Installs the Blueprint's WordPress.org plugins and themes while `setUp` installs WordPress.
+function preinstallingBlueprintPackages< T >(
+	config: ServerConfig,
+	blueprint: ServerConfig[ 'blueprint' ],
+	signal: AbortSignal,
+	setUp: () => Promise< T >
+): Promise< T > {
+	return whilePreinstallingWpOrgPackages(
+		config.sitePath,
+		blueprint?.contents,
+		{
+			signal,
+			onActivity: () => process.send?.( { topic: 'activity' } ),
+			onError: ( { kind, slug }, error ) =>
+				errorToConsole( `Leaving the ${ kind } "${ slug }" to the Blueprint runner:`, error ),
+		},
+		setUp
+	);
 }
 
 async function setAdminCredentials( config: ServerConfig, signal: AbortSignal ): Promise< void > {
@@ -517,23 +538,33 @@ export async function startServer( config: ServerConfig, signal: AbortSignal ): 
 	try {
 		stopSignal.throwIfAborted();
 
-		if ( ! isImportedSite ) {
-			await timePhase( 'wp_config', () =>
-				ensureWpConfig( config.sitePath, phpVersion, stopSignal, config )
-			);
-			stopSignal.throwIfAborted();
-		}
+		const blueprint = ! isImportedSite && ! deferInstallCheck ? config.blueprint : undefined;
+		const installed = await preinstallingBlueprintPackages(
+			config,
+			blueprint,
+			stopSignal,
+			async () => {
+				if ( ! isImportedSite ) {
+					await timePhase( 'wp_config', () =>
+						ensureWpConfig( config.sitePath, phpVersion, stopSignal, config )
+					);
+					stopSignal.throwIfAborted();
+				}
 
-		await writeStudioMuPlugins( config.sitePath, config.isWpAutoUpdating, config.siteId );
+				await writeStudioMuPlugins( config.sitePath, config.isWpAutoUpdating, config.siteId );
+				stopSignal.throwIfAborted();
+
+				if ( isImportedSite || deferInstallCheck ) {
+					return false;
+				}
+				return timePhase( 'wordpress_install', () =>
+					installWordPress( config, phpVersion, stopSignal, FINISH_INSTALL_PATH, logToConsole )
+				);
+			}
+		);
 		stopSignal.throwIfAborted();
 
 		if ( ! isImportedSite && ! deferInstallCheck ) {
-			const installed = await timePhase( 'wordpress_install', () =>
-				installWordPress( config, phpVersion, stopSignal, FINISH_INSTALL_PATH, logToConsole )
-			);
-			stopSignal.throwIfAborted();
-
-			const blueprint = config.blueprint;
 			credentialsJustInstalled = installed && ! blueprint;
 			if ( blueprint ) {
 				await timePhase( 'blueprint', () =>
@@ -883,25 +914,28 @@ async function ipcMessageHandler( packet: unknown ) {
 			case 'set-up-site': {
 				const blueprintConfig = validMessage.data.config;
 				const blueprintPhpVersion = resolveSupportedPhpVersion( blueprintConfig.phpVersion ?? '' );
-				await ensureWpConfig(
-					blueprintConfig.sitePath,
-					blueprintPhpVersion,
-					abortController.signal,
-					blueprintConfig
-				);
-				await writeStudioMuPlugins(
-					blueprintConfig.sitePath,
-					blueprintConfig.isWpAutoUpdating,
-					blueprintConfig.siteId
-				);
-				await installWordPress(
-					blueprintConfig,
-					blueprintPhpVersion,
-					abortController.signal,
-					FINISH_INSTALL_PATH,
-					logToConsole
-				);
 				const blueprint = blueprintConfig.blueprint;
+				const setUpSignal = abortController.signal;
+				await preinstallingBlueprintPackages( blueprintConfig, blueprint, setUpSignal, async () => {
+					await ensureWpConfig(
+						blueprintConfig.sitePath,
+						blueprintPhpVersion,
+						setUpSignal,
+						blueprintConfig
+					);
+					await writeStudioMuPlugins(
+						blueprintConfig.sitePath,
+						blueprintConfig.isWpAutoUpdating,
+						blueprintConfig.siteId
+					);
+					await installWordPress(
+						blueprintConfig,
+						blueprintPhpVersion,
+						setUpSignal,
+						FINISH_INSTALL_PATH,
+						logToConsole
+					);
+				} );
 				if ( ! blueprint ) {
 					break;
 				}

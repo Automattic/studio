@@ -17,7 +17,7 @@
  */
 import { readdir, stat, unlink } from 'fs/promises';
 import path from 'path';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { openSharedPage } from '@studio/agent/node/browser-utils';
 import {
 	markedEmails,

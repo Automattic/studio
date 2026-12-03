@@ -1,7 +1,7 @@
 import path from 'path';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { siteCodeFact } from '@studio/agent/node/admin-capabilities';
 import { homepageFact } from '@studio/agent/node/front-page-template';
 import {

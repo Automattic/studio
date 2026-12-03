@@ -1,32 +1,26 @@
-import * as Sentry from '@sentry/node';
 import { SENTRY_DSN } from '@studio/common/constants';
 import {
-	captureException,
 	HOST_REPORTS_CLI_ERRORS_ENV,
 	prepareErrorEvent,
 	setErrorReporter,
 } from '@studio/common/lib/error-reporting';
-import { readSentryUserId } from '@studio/common/lib/install';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
-import type { ErrorEvent } from '@sentry/node';
 
 const hostReportsFailures = process.env[ HOST_REPORTS_CLI_ERRORS_ENV ] === '1';
 
-function isCrash( event: ErrorEvent ): boolean {
-	return !! event.exception?.values?.some( ( value ) => value.mechanism?.handled === false );
-}
-
-/**
- * Reports to Sentry, in the terminal, under `studio ui` and `studio mcp`, and in the commands
- * the Desktop app starts. There, the app reports how a command fails, so only what it can't see
- * is reported here: errors shared code reports, like the agent's.
- */
-export function setupErrorReporting(): void {
+async function initSentry() {
 	const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo( __STUDIO_CLI_VERSION__ );
+	if ( isDevEnvironment ) {
+		return;
+	}
+
+	const [ Sentry, { readSentryUserId } ] = await Promise.all( [
+		import( '@sentry/node' ),
+		import( '@studio/common/lib/install' ),
+	] );
 	const sentryUserId = readSentryUserId();
 	Sentry.init( {
 		dsn: SENTRY_DSN,
-		enabled: __ENABLE_CLI_TELEMETRY__ && ! isDevEnvironment,
 		release: sentryRelease,
 		environment: 'production',
 		initialScope: {
@@ -35,18 +29,44 @@ export function setupErrorReporting(): void {
 		},
 		// Its module-load hooks only serve tracing, which the CLI doesn't use.
 		enableRuntimeChannelInjection: false,
-		// A session per process would count every command the apps run as a session of the release.
+		// Bootstrap handles crashes. A session per process would count every command as a session.
 		integrations: ( defaults ) =>
-			defaults.filter( ( integration ) => integration.name !== 'ProcessSession' ),
-		beforeSend: ( event, hint ) =>
-			hostReportsFailures && isCrash( event ) ? null : prepareErrorEvent( event, hint ),
+			defaults.filter(
+				( { name } ) =>
+					! [ 'ProcessSession', 'OnUncaughtException', 'OnUnhandledRejection' ].includes( name )
+			),
+		beforeSend: prepareErrorEvent,
 	} );
-	setErrorReporter( Sentry.captureException );
+	return Sentry;
+}
+
+let sentry: ReturnType< typeof initSentry > | undefined;
+
+async function reportError( error: unknown, isCrash = false ): Promise< void > {
+	try {
+		const sdk = await ( sentry ??= initSentry() );
+		if ( sdk ) {
+			sdk.captureException(
+				error,
+				isCrash ? { mechanism: { type: 'auto.node', handled: false } } : undefined
+			);
+			await sdk.flush( 2000 );
+		}
+	} catch {
+		// A telemetry failure must not mask the original error.
+	}
+}
+
+export function setupErrorReporting(): void {
+	if ( __ENABLE_CLI_TELEMETRY__ ) {
+		// Shared code can still report errors when the desktop host reports command failures.
+		setErrorReporter( ( error ) => void reportError( error ) );
+	}
 }
 
 /** Reports why a command failed, unless the app that started it does. */
-export function reportCommandFailure( error: Error ): void {
-	if ( ! hostReportsFailures ) {
-		captureException( error );
+export function reportCommandFailure( error: unknown, isCrash = false ): Promise< void > | void {
+	if ( __ENABLE_CLI_TELEMETRY__ && ! hostReportsFailures ) {
+		return reportError( error, isCrash );
 	}
 }

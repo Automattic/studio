@@ -158,8 +158,7 @@ function createServer( session: Session ): McpServer {
 						( await listServedUserSkills() ).map( ( skill ) => skill.frontmatter.name ),
 			  }
 			: undefined;
-	const createClientTools = () =>
-		createTools( agent, host, client, imageGeneration, hostSkills() );
+	const createClientTools = () => createTools( agent, host, client, imageGeneration, hostSkills() );
 	let tools = createClientTools();
 
 	// The MCP App pages, hidden until a client that renders MCP Apps is known.
@@ -253,7 +252,9 @@ export async function serveMcp( transport?: Transport ) {
 	const session: Session = {
 		agent: createAgent( { host } ),
 		host,
-		imageGeneration: Boolean( await host.imageGenerator?.() ),
+		// Renewing the image provider's credential can fail, as when an agent app's sandbox keeps
+		// the CLI from writing to ~/.studio: serve without image generation rather than not at all.
+		imageGeneration: Boolean( await host.imageGenerator?.().catch( () => undefined ) ),
 		siteNotes: createSiteNotes( host, { gate, open } ),
 		siteChanges: new SiteChanges( host ),
 		gate,

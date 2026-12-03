@@ -176,6 +176,11 @@
 		color: var( --foreground );
 	}
 
+	.button[data-variant='outline']:focus-visible {
+		border-color: transparent;
+		outline-offset: calc( -1 * var( --focus-width ) );
+	}
+
 	.button:is( [data-variant='outline'], [data-variant='segmented'] ):is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
 			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
@@ -371,6 +376,16 @@
 		& > svg:not( [data-size] ) {
 			max-width: var( --space-3_5 );
 			max-height: var( --space-3_5 );
+		}
+	}
+
+	.button[data-icon-button='sm'] {
+		--button-size: var( --space-7 );
+		--radius-button: var( --radius-md );
+
+		& > svg:not( [data-size] ) {
+			max-width: var( --space-4 );
+			max-height: var( --space-4 );
 		}
 	}
 

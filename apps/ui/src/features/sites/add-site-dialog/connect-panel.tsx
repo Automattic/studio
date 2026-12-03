@@ -26,6 +26,7 @@ import { __, _x } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -34,10 +35,11 @@ import {
 	ConnectSiteForm,
 	RemoteSiteCard as SiteCard,
 	RemoteSitePicker,
+	RemoteSitePickerSkeleton,
 } from '@/features/remote-site-picker';
 import { pendingRemoteSiteSlot } from '@/features/sites/pending-remote-site';
 import styles from './connect-panel.module.css';
-import { getRemoteSiteName, presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
+import { presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
 import dialogStyles from './style.module.css';
 import type { SyncSite } from '@/data/core';
 
@@ -211,14 +213,10 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 		void remoteSites.refetch();
 	}, [ remoteSites ] );
 
-	if ( isAuthLoading || ( user && ! isOffline && isLoadingSites ) ) {
+	if ( isAuthLoading ) {
 		return (
 			<div className={ dialogStyles.loading }>
-				<Spinner
-					aria-label={
-						isAuthLoading ? __( 'Checking your account…' ) : __( 'Loading your sites…' )
-					}
-				/>
+				<Spinner aria-label={ __( 'Checking your account…' ) } />
 			</div>
 		);
 	}
@@ -244,6 +242,10 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 			<p className={ styles.intro }>
 				{ __( 'Select a WordPress.com or Pressable site to bring into your WordPress Studio.' ) }
 			</p>
+
+			{ user && ! isOffline && isLoadingSites && (
+				<RemoteSitePickerSkeleton label={ __( 'Loading your sites…' ) } />
+			) }
 
 			{ user && isOffline && (
 				<div className={ styles.state } role="status">

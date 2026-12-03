@@ -43,7 +43,7 @@ export function SiteChats( {
 	activeSessionId?: string;
 	pendingChat?: { label: string; active: boolean };
 	onOpenDraft: () => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 } ) {
 	const [ chatCount, setChatCount ] = useState( CHATS_INITIAL_COUNT );

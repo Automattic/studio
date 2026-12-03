@@ -15,8 +15,9 @@ import {
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { getMotionDuration } from '../../theme';
+import { useReorderAnimation } from './use-reorder-animation';
 import { SidebarMenu } from '../sidebar';
 import { VisuallyHidden } from '../visually-hidden';
 import styles from './style.module.css';
@@ -32,8 +33,10 @@ type DragSource = {
 };
 
 type ActiveDrag = DragSource & {
+	currentX: number;
 	currentY: number;
 	dropIndex: number;
+	externalTarget?: HTMLElement;
 	// Dropped: the preview flies into the row's new slot, which stays hidden
 	// until it lands.
 	landing?: boolean;
@@ -45,7 +48,6 @@ type DragCandidate = DragSource & {
 	startY: number;
 };
 
-const DRAG_START_THRESHOLD = 4;
 const AUTO_SCROLL_EDGE_PX = 40;
 const AUTO_SCROLL_MAX_STEP_PX = 12;
 
@@ -69,6 +71,7 @@ function insertIdAtIndex( ids: string[], movedId: string, targetIndex: number ) 
 // scrollTop), so captured rects stay valid while auto-scroll moves the list.
 type RowRect = { top: number; height: number };
 
+const DRAG_START_THRESHOLD = 4;
 const VISIBLE_ROWS = ':scope > [data-reorder-id]:not([hidden])';
 
 function clampPreviewTop( top: number, bounds?: DragPreviewBounds ) {
@@ -105,6 +108,14 @@ function previewAnchor( row: Element, headerSelector?: string ) {
 	return ( headerSelector && row.querySelector( headerSelector ) ) || row;
 }
 
+function focusRow( row: Element | undefined ) {
+	if ( row && ! row.contains( document.activeElement ) ) {
+		row
+			.querySelector< HTMLElement >( 'button:not(:disabled), a[href], [tabindex]' )
+			?.focus( { preventScroll: true } );
+	}
+}
+
 function prefersReducedMotion() {
 	return window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
 }
@@ -125,7 +136,7 @@ export type ReorderableListProps< T > = {
 	getItemId: ( item: T ) => string;
 	/** Renders a list item spread with `props`; also used for the floating drag preview. */
 	renderItem: ( item: T, props: ReorderableItemProps ) => ReactNode;
-	onReorder: ( nextIds: string[] ) => void;
+	onReorder: ( nextIds: string[], movedId: string ) => void | Promise< unknown >;
 	className?: string;
 	itemClassName?: string;
 	previewClassName?: string;
@@ -137,14 +148,21 @@ export type ReorderableListProps< T > = {
 	headerSelector?: string;
 	/** Places the preview outside a floating surface's positioning container. */
 	portalPreview?: boolean;
-	/** Keeps the lifted row inside the list and moves the other rows into place during the drag. */
+	/** Moves neighboring rows into place during the drag. */
 	reorderOnDrag?: boolean;
+	/** Clamp the preview and drop to the list, including past either end. */
+	bounded?: boolean;
 	/** No drag starts, e.g. while rows are being multi-selected. */
 	disabled?: boolean;
 	/** Names a dropped row when its new position is announced. */
 	getItemLabel?: ( item: T ) => string;
 	/** A drag starts on this item, before the rows are measured for it. */
 	onDragStart?: ( item: T ) => void;
+	/** Resolve a drop outside this list and commit it to the target as a whole. */
+	externalDrop?: {
+		target: ( hit: Element ) => HTMLElement | undefined;
+		commit: ( id: string, target: HTMLElement ) => void;
+	};
 	/** Rows after the reorderable ones, like Show more. */
 	children?: ReactNode;
 };
@@ -163,9 +181,11 @@ export function ReorderableList< T >( {
 	headerSelector,
 	portalPreview = false,
 	reorderOnDrag = false,
+	bounded = reorderOnDrag,
 	disabled = false,
 	getItemLabel,
 	onDragStart,
+	externalDrop,
 	children,
 }: ReorderableListProps< T > ) {
 	const [ activeDrag, setActiveDrag ] = useState< ActiveDrag | null >( null );
@@ -174,14 +194,11 @@ export function ReorderableList< T >( {
 	const dragCandidateRef = useRef< DragCandidate | null >( null );
 	const dragStartOrderRef = useRef< string[] >( [] );
 	const dragStartRowRectsRef = useRef< Map< string, RowRect > >( new Map() );
-	const displacementRef = useRef< { sourceId: string; rects: Map< string, RowRect > } | null >(
-		null
-	);
-	const rowAnimationsRef = useRef( new Map< HTMLElement, Animation >() );
 	const previewElementRef = useRef< HTMLElement | null >( null );
 	const suppressNextClickRef = useRef( false );
 	const removeDragListenersRef = useRef< ( () => void ) | null >( null );
 	const containerRef = useRef< HTMLUListElement | null >( null );
+	const capturePositions = useReorderAnimation( containerRef, VISIBLE_ROWS );
 	const scrollParentRef = useRef< HTMLElement | null >( null );
 	const autoScrollRef = useRef< { step: number; rafId: number } | null >( null );
 	const previewId = useId();
@@ -210,17 +227,15 @@ export function ReorderableList< T >( {
 		? items.find( ( item ) => getItemId( item ) === activeDrag.id )
 		: undefined;
 	const landingId = activeDrag?.landing ? activeDrag.id : undefined;
-	const draggingId = activeDrag && ! activeDrag.landing ? activeDrag.id : undefined;
-
-	// Rows can move as the drag starts (a dragged site folds its chats).
+	const outsideList = reorderOnDrag && ! bounded && activeDrag?.dropIndex === -1 && ! externalDrop;
+	const externalTarget = activeDrag?.externalTarget;
 	useLayoutEffect( () => {
-		if ( draggingId && ! reorderOnDrag ) {
-			dragStartRowRectsRef.current = measureRowRects(
-				containerRef.current,
-				scrollParentRef.current?.scrollTop ?? 0
-			);
-		}
-	}, [ draggingId, reorderOnDrag ] );
+		if ( ! externalTarget ) return;
+		externalTarget.setAttribute( 'data-reorder-target', '' );
+		return () => externalTarget.removeAttribute( 'data-reorder-target' );
+	}, [ externalTarget ] );
+	const draggingId =
+		activeDrag && ! activeDrag.landing && ! outsideList ? activeDrag.id : undefined;
 
 	useLayoutEffect( () => {
 		if ( ! reorderOnDrag ) return;
@@ -230,40 +245,6 @@ export function ReorderableList< T >( {
 		previewElementRef.current = preview;
 		if ( preview && activeDragRef.current ) {
 			preview.style.translate = getPreviewTranslation( activeDragRef.current );
-		}
-
-		const before = displacementRef.current;
-		displacementRef.current = null;
-		if ( ! before ) return;
-
-		const animations = rowAnimationsRef.current;
-		animations.forEach( ( animation ) => animation.cancel() );
-		animations.clear();
-		const duration = prefersReducedMotion() ? 0 : getMotionDuration( 'surface' );
-		if ( ! duration ) return;
-
-		const scrollOffset = scrollParentRef.current?.scrollTop ?? 0;
-		const rows = containerRef.current?.querySelectorAll< HTMLElement >( VISIBLE_ROWS );
-		const moves = Array.from( rows ?? [], ( row ) => {
-			const id = row.getAttribute( 'data-reorder-id' )!;
-			const previous = before.rects.get( id );
-			const offset =
-				previous && id !== before.sourceId
-					? previous.top - row.getBoundingClientRect().top - scrollOffset
-					: 0;
-			return { row, offset };
-		} );
-		const easing = getComputedStyle( document.documentElement )
-			.getPropertyValue( '--motion-ease-layout' )
-			.trim();
-		for ( const { row, offset } of moves ) {
-			if ( Math.abs( offset ) < 0.5 || typeof row.animate !== 'function' ) continue;
-			const animation = row.animate(
-				[ { transform: `translateY(${ offset }px)` }, { transform: 'none' } ],
-				{ duration, easing }
-			);
-			animations.set( row, animation );
-			animation.onfinish = () => animations.delete( row );
 		}
 	}, [ activeDrag, draggingId, previewId, reorderOnDrag ] );
 
@@ -276,11 +257,7 @@ export function ReorderableList< T >( {
 		const row = [ ...( list?.querySelectorAll( VISIBLE_ROWS ) ?? [] ) ].find(
 			( element ) => element.getAttribute( 'data-reorder-id' ) === landingId
 		);
-		if ( row && ! row.contains( document.activeElement ) ) {
-			row
-				.querySelector< HTMLElement >( 'button, a[href], [tabindex]' )
-				?.focus( { preventScroll: true } );
-		}
+		focusRow( row );
 		const land = () => {
 			activeDragRef.current = null;
 			setActiveDrag( null );
@@ -314,11 +291,8 @@ export function ReorderableList< T >( {
 	// Tear down the window drag listeners and auto-scroll if the list unmounts
 	// mid-drag.
 	useEffect( () => {
-		const animations = rowAnimationsRef.current;
 		return () => {
 			removeDragListenersRef.current?.();
-			animations.forEach( ( animation ) => animation.cancel() );
-			animations.clear();
 			if ( autoScrollRef.current ) {
 				cancelAnimationFrame( autoScrollRef.current.rafId );
 			}
@@ -334,6 +308,7 @@ export function ReorderableList< T >( {
 				previous &&
 				nextDrag &&
 				! nextDrag.landing &&
+				previous.externalTarget === nextDrag.externalTarget &&
 				previous.dropIndex === nextDrag.dropIndex
 			) {
 				const preview = previewElementRef.current;
@@ -341,12 +316,7 @@ export function ReorderableList< T >( {
 				return;
 			}
 
-			if ( ! displacementRef.current && ! prefersReducedMotion() ) {
-				displacementRef.current = {
-					sourceId: source.id,
-					rects: measureRowRects( containerRef.current, scrollParentRef.current?.scrollTop ?? 0 ),
-				};
-			}
+			capturePositions( source.id );
 		}
 		setActiveDrag( nextDrag );
 	};
@@ -362,7 +332,25 @@ export function ReorderableList< T >( {
 	// Hit-test against the rows' positions captured at drag start: reading
 	// `getBoundingClientRect` per row on every pointermove forces a layout
 	// reflow each frame. A bounded drag uses the nearest end slot outside the rows.
-	const getDropIndex = ( clientY: number, draggedId: string ) => {
+	const getDropIndex = (
+		clientX: number,
+		clientY: number,
+		draggedId: string,
+		hit: Element | null
+	) => {
+		const candidate = dragCandidateRef.current;
+		if (
+			! bounded &&
+			candidate &&
+			candidate.previewWidth > 0 &&
+			( clientX < candidate.previewLeft ||
+				clientX > candidate.previewLeft + candidate.previewWidth )
+		)
+			return -1;
+
+		if ( hit && ! containerRef.current?.contains( hit ) ) return -1;
+		const viewport = ! bounded && scrollParentRef.current?.getBoundingClientRect();
+		if ( viewport && ( clientY < viewport.top || clientY > viewport.bottom ) ) return -1;
 		const sourceOrder = dragStartOrderRef.current.length > 0 ? dragStartOrderRef.current : itemIds;
 		const rowRects = dragStartRowRectsRef.current;
 		const bounds = dragCandidateRef.current?.previewBounds;
@@ -395,6 +383,15 @@ export function ReorderableList< T >( {
 		return index;
 	};
 
+	const getDrop = ( x: number, y: number, id: string ) => {
+		const hit = bounded ? null : document.elementFromPoint?.( x, y ) ?? null;
+		const dropIndex = getDropIndex( x, y, id, hit );
+		return {
+			dropIndex,
+			externalTarget: dropIndex === -1 && hit ? externalDrop?.target( hit ) : undefined,
+		};
+	};
+
 	const stopAutoScroll = () => {
 		if ( autoScrollRef.current ) {
 			cancelAnimationFrame( autoScrollRef.current.rafId );
@@ -417,10 +414,7 @@ export function ReorderableList< T >( {
 			stopAutoScroll();
 			return;
 		}
-		const nextDropIndex = getDropIndex( active.currentY, active.id );
-		if ( nextDropIndex !== active.dropIndex ) {
-			updateActiveDrag( { ...active, dropIndex: nextDropIndex } );
-		}
+		updateActiveDrag( { ...active, ...getDrop( active.currentX, active.currentY, active.id ) } );
 		state.rafId = requestAnimationFrame( runAutoScroll );
 	};
 
@@ -476,72 +470,86 @@ export function ReorderableList< T >( {
 		}
 
 		event.preventDefault();
-		if ( ! active ) {
+		const position = { ...candidate, currentX: event.clientX, currentY: event.clientY };
+		if ( ! active && onDragStart ) {
 			const item = items.find( ( value ) => getItemId( value ) === candidate.id );
-			if ( item !== undefined ) {
-				onDragStart?.( item );
-			}
+			// A site folds on pickup. Measure the collapsed source before projecting the order.
+			flushSync( () => {
+				if ( item !== undefined ) onDragStart( item );
+				updateActiveDrag( { ...position, dropIndex: itemIds.indexOf( candidate.id ) } );
+			} );
+			dragStartRowRectsRef.current = measureRowRects(
+				containerRef.current,
+				scrollParentRef.current?.scrollTop ?? 0
+			);
 		}
 		updateActiveDrag( {
-			id: candidate.id,
-			currentY: event.clientY,
-			dropIndex: getDropIndex( event.clientY, candidate.id ),
-			pointerOffsetY: candidate.pointerOffsetY,
-			previewLeft: candidate.previewLeft,
-			previewWidth: candidate.previewWidth,
-			previewBounds: candidate.previewBounds,
+			...position,
+			...getDrop( event.clientX, event.clientY, candidate.id ),
 		} );
 		updateAutoScroll( event.clientY );
 	};
 
-	const handleWindowPointerUp = ( event: PointerEvent ) => {
-		if ( ! getDragCandidate( event ) ) {
-			return;
-		}
-		const active = activeDragRef.current;
-		if ( active && active.dropIndex !== -1 ) {
-			const sourceOrder =
-				dragStartOrderRef.current.length > 0 ? dragStartOrderRef.current : itemIds;
-			const nextIds = insertIdAtIndex( sourceOrder, active.id, active.dropIndex );
-			onReorder( nextIds );
-			setDropped( {
-				ids: insertIdAtIndex( itemIds, active.id, active.dropIndex ),
-				over: parentIds,
-			} );
-			const item = items.find( ( value ) => getItemId( value ) === active.id );
+	const commitMove = ( id: string, target: number, focus = false ) => {
+		if ( target < 0 || target >= itemIds.length || itemIds.indexOf( id ) === target ) return;
+		const nextIds = insertIdAtIndex( itemIds, id, target );
+		const pending = onReorder( nextIds, id );
+		const projection = { ids: nextIds, over: parentIds };
+		setDropped( projection );
+		const item = items.find( ( value ) => getItemId( value ) === id );
+		const announce = () => {
 			if ( item !== undefined && getItemLabel ) {
 				setAnnouncement(
 					sprintf(
 						/* translators: 1: name of the moved item, 2: its new position, 3: number of items. */
 						__( '%1$s moved to position %2$d of %3$d' ),
 						getItemLabel( item ),
-						nextIds.indexOf( active.id ) + 1,
+						target + 1,
 						nextIds.length
 					)
 				);
 			}
+		};
+		if ( pending ) {
+			const release = () =>
+				setDropped( ( current ) => ( current === projection ? null : current ) );
+			void pending.then( ( saved ) => {
+				release();
+				if ( saved !== false ) announce();
+			}, release );
+		} else {
+			announce();
 		}
-		if ( active ) {
+		if ( focus ) {
+			requestAnimationFrame( () => {
+				const row = Array.from( containerRef.current?.querySelectorAll( VISIBLE_ROWS ) ?? [] ).find(
+					( el ) => el.getAttribute( 'data-reorder-id' ) === id
+				);
+				focusRow( row );
+			} );
+		}
+	};
+	const handleWindowPointerUp = ( event: PointerEvent ) => {
+		if ( ! getDragCandidate( event ) ) return;
+		const active = activeDragRef.current;
+		const drop = active && getDrop( event.clientX, event.clientY, active.id );
+		if ( active && drop ) {
+			if ( drop.externalTarget ) externalDrop?.commit( active.id, drop.externalTarget );
+			else commitMove( active.id, drop.dropIndex );
 			suppressNextClickRef.current = true;
-			// The rows' click-capture consumes the flag, but a drop outside any
-			// row never reaches it — clear on the next click wherever it lands
-			// so it can't swallow a later, legitimate one.
-			window.addEventListener(
-				'click',
-				() => {
-					suppressNextClickRef.current = false;
-				},
-				{ once: true }
-			);
+			// A release outside the list may never dispatch its trailing click.
+			setTimeout( () => {
+				suppressNextClickRef.current = false;
+			}, 0 );
 		}
-		endDrag( active );
+		endDrag( drop && drop.dropIndex >= 0 ? active : null );
 	};
 
 	// An interrupted pointer (touch cancel, system gesture) never delivers
 	// pointerup — abort the drag without reordering.
 	const handleWindowPointerCancel = ( event: PointerEvent ) => {
 		if ( getDragCandidate( event ) ) {
-			endDrag( activeDragRef.current );
+			endDrag( null );
 		}
 	};
 	const cancelDrag = () => endDrag( null );
@@ -554,18 +562,16 @@ export function ReorderableList< T >( {
 	const cancelInvalidDrag = useEffectEvent( () => {
 		if (
 			disabled ||
-			( reorderOnDrag &&
-				dragCandidateRef.current &&
-				! isSameOrder( dragStartOrderRef.current, itemIds ) )
+			( dragCandidateRef.current && ! isSameOrder( dragStartOrderRef.current, itemIds ) )
 		) {
 			cancelDrag();
 		}
 	} );
 	useLayoutEffect( () => cancelInvalidDrag(), [ disabled, itemIds ] );
 
+	const dragHandle = headerSelector ?? handleSelector;
 	const handlePointerDown = ( event: ReactPointerEvent< HTMLElement > ) => {
 		const row = ( event.target as Element ).closest( '[data-reorder-id]' );
-		const dragHandle = headerSelector ?? handleSelector;
 		if (
 			! row ||
 			row.parentElement !== event.currentTarget ||
@@ -595,7 +601,7 @@ export function ReorderableList< T >( {
 			scrollParent?.scrollTop ?? 0
 		);
 		let previewBounds: DragPreviewBounds | undefined;
-		if ( reorderOnDrag ) {
+		if ( bounded ) {
 			const listRect = event.currentTarget.getBoundingClientRect();
 			const scrollRect = scrollParent?.getBoundingClientRect() ?? listRect;
 			const top = Math.max( listRect.top, scrollRect.top );
@@ -613,6 +619,15 @@ export function ReorderableList< T >( {
 			previewWidth: rowRect.width,
 			previewBounds,
 		};
+		const onScroll = () => {
+			const drag = activeDragRef.current;
+			if ( drag && ! drag.landing )
+				updateActiveDrag( {
+					...drag,
+					...getDrop( drag.currentX, drag.currentY, drag.id ),
+				} );
+		};
+		scrollParent?.addEventListener( 'scroll', onScroll, { passive: true } );
 		window.addEventListener( 'pointermove', handleWindowPointerMove, { passive: false } );
 		window.addEventListener( 'pointerup', handleWindowPointerUp );
 		window.addEventListener( 'pointercancel', handleWindowPointerCancel );
@@ -620,6 +635,7 @@ export function ReorderableList< T >( {
 		window.addEventListener( 'blur', cancelDrag );
 		window.addEventListener( 'resize', cancelDrag );
 		removeDragListenersRef.current = () => {
+			scrollParent?.removeEventListener( 'scroll', onScroll );
 			window.removeEventListener( 'pointermove', handleWindowPointerMove );
 			window.removeEventListener( 'pointerup', handleWindowPointerUp );
 			window.removeEventListener( 'pointercancel', handleWindowPointerCancel );
@@ -633,8 +649,8 @@ export function ReorderableList< T >( {
 		if (
 			disabled ||
 			activeDragRef.current ||
-			! handleSelector ||
-			! ( event.target as Element ).closest( handleSelector ) ||
+			! dragHandle ||
+			! ( event.target as Element ).closest( dragHandle ) ||
 			! [ 'ArrowUp', 'ArrowDown' ].includes( event.key )
 		)
 			return;
@@ -649,25 +665,15 @@ export function ReorderableList< T >( {
 			Math.min( itemIds.length - 1, index + ( event.key === 'ArrowUp' ? -1 : 1 ) )
 		);
 		if ( target === index ) return;
-		const nextIds = insertIdAtIndex( itemIds, id, target );
-		onReorder( nextIds );
-		setDropped( { ids: nextIds, over: parentIds } );
-		const item = items.find( ( value ) => getItemId( value ) === id );
-		if ( item !== undefined && getItemLabel ) {
-			setAnnouncement(
-				sprintf(
-					__( '%1$s moved to position %2$d of %3$d' ),
-					getItemLabel( item ),
-					target + 1,
-					nextIds.length
-				)
-			);
-		}
+		commitMove( id, target, true );
 		queueMicrotask( () => row.scrollIntoView( { block: 'nearest' } ) );
 	};
 
 	const handleClickCapture = ( event: MouseEvent< HTMLElement > ) => {
-		if ( ! suppressNextClickRef.current ) {
+		if (
+			! suppressNextClickRef.current ||
+			! event.currentTarget.contains( event.target as Node )
+		) {
 			return;
 		}
 		event.preventDefault();
@@ -689,7 +695,7 @@ export function ReorderableList< T >( {
 	};
 
 	const preview =
-		activeDrag && draggedItem !== undefined
+		activeDrag && ! outsideList && draggedItem !== undefined
 			? renderItem( draggedItem, {
 					'data-reorder-preview': previewId,
 					className: clsx( styles.dragPreview, previewClassName ),
@@ -711,6 +717,7 @@ export function ReorderableList< T >( {
 				ref={ containerRef }
 				className={ className }
 				data-reordering={ reordering || undefined }
+				data-row-drag={ ( ! disabled && ! dragHandle ) || undefined }
 				onPointerDown={ handlePointerDown }
 				onKeyDown={ handleKeyDown }
 				onClickCapture={ handleClickCapture }

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getConfigPath } from '@studio/common/lib/config/store';
+import { getConfigPath, updateConfig, readConfig } from '@studio/common/lib/config/store';
 import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
@@ -252,4 +252,56 @@ it( 'stores and clears the default hosting provider', async () => {
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBe( 'spacefast' );
 	await writeUserPreferences( { defaultHostingProvider: null }, context );
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
+} );
+
+it( 'saves a section’s manual site order and rejects sites outside it', async () => {
+	await updateConfig( ( config ) => {
+		config.sites = [ 'moved', 'pin', 'first', 'second' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		Object.assign( config.preferences, {
+			sidebarSiteSort: 'status',
+			sidebarPins: [ 'site:pin' ],
+			sidebarSections: [
+				{ id: 'clients', name: 'Clients', siteIds: [ 'first', 'second', 'moved' ] },
+			],
+		} );
+	} );
+	const change = {
+		type: 'reorderSite' as const,
+		siteId: 'moved',
+		sectionId: 'clients',
+		order: [ 'second', 'moved', 'first' ],
+	};
+	await writeUserPreferences( { sidebarSectionChange: change }, { sitesRoot: configDir } );
+	const after = await readConfig();
+	expect( after.preferences ).toMatchObject( {
+		sidebarSiteSort: 'manual',
+		sidebarPins: [ 'site:pin' ],
+		sidebarSections: [ { id: 'clients', siteIds: [ 'first', 'second', 'moved' ] } ],
+	} );
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 3000, 2000, 4000, 1000 ] );
+	await expect(
+		writeUserPreferences(
+			{ sidebarSectionChange: { ...change, siteId: 'pin' } },
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	await expect(
+		writeUserPreferences(
+			{
+				sidebarSectionChange: {
+					...change,
+					sectionId: undefined,
+				},
+			},
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	expect( await readConfig() ).toEqual( after );
 } );

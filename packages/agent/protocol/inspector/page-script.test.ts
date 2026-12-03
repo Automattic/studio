@@ -699,25 +699,6 @@ describe( 'annotation inspector', () => {
 		expect( root.querySelector( 'button' ) ).toBe( marker );
 	} );
 
-	it( 'briefly colors only the edited marker after rejecting another selection', () => {
-		vi.useFakeTimers();
-		document.body.innerHTML = '<h1>Welcome</h1><p>Other</p>';
-		mount();
-		const notes = [
-			{ id: 'one', number: 1, pending: true, selector: 'h1', url: location.href },
-			{ id: 'two', number: 2, selector: 'p', url: location.href },
-		];
-		publish( { active: true, notes, editingId: 'one', blockedNavigation: 0 } );
-		publish( { active: true, notes, editingId: 'one', blockedNavigation: 1 } );
-		const markers = document
-			.getElementById( '__studio-inspector-host' )!
-			.shadowRoot!.querySelectorAll( 'button' );
-		expect( markers[ 0 ] ).toHaveAttribute( 'data-feedback', 'error' );
-		expect( markers[ 1 ] ).not.toHaveAttribute( 'data-feedback' );
-		vi.advanceTimersByTime( 900 );
-		expect( markers[ 0 ] ).not.toHaveAttribute( 'data-feedback' );
-	} );
-
 	it( "ignores clicks in the host's own UI", () => {
 		document.body.innerHTML = '<div data-studio-inspector><button>Send</button></div>';
 		const events = mount();

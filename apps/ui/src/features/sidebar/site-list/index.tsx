@@ -56,6 +56,8 @@ import { useRevealedSites } from './use-revealed-sites';
 import type { AiSessionSummary } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
+const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
+
 function useSidebarNavigation() {
 	const router = useRouter();
 	const pending = useRef< { frame: number; timer: number } | null >( null );
@@ -430,7 +432,7 @@ export function SiteList( {
 			const ids = members.map( ( row ) => row.site.id );
 			return (
 				<SiteListGroup
-					id={ `custom-${ section.id }` }
+					id={ customGroupId( section.id ) }
 					openRef={ ( open ) => {
 						if ( open ) openCustom.current.set( section.id, open );
 						else openCustom.current.delete( section.id );
@@ -443,7 +445,7 @@ export function SiteList( {
 						<>
 							<SectionActions
 								section={ section }
-								onCreate={ () => setEditor( {} ) }
+								onCreate={ () => setEditor( { afterGroupId: customGroupId( section.id ) } ) }
 								onRename={ () => setEditor( { section } ) }
 								onRemove={ () =>
 									save( {
@@ -507,7 +509,16 @@ export function SiteList( {
 						sections: customSections,
 						move: ( siteIds, sectionId ) =>
 							save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
-						create: ( siteIds ) => setEditor( { siteIds } ),
+						create: ( siteIds, sourceSiteId ) => {
+							const sourceSection = sourceSiteId && sectionBySite.get( sourceSiteId );
+							const afterGroupId =
+								sourceSiteId && pins.includes( sitePinKey( sourceSiteId ) )
+									? 'pinned'
+									: sourceSection
+									? customGroupId( sourceSection )
+									: 'sites';
+							setEditor( { siteIds, afterGroupId } );
+						},
 					}
 				}
 			>
@@ -547,16 +558,27 @@ export function SiteList( {
 						editor={ editor }
 						onClose={ () => setEditor( null ) }
 						onSave={ ( name ) => {
-							save( {
-								sidebarSectionChange: editor.section
-									? { type: 'rename', sectionId: editor.section.id, name }
-									: {
-											type: 'create',
-											sectionId: crypto.randomUUID(),
-											name,
-											siteIds: editor.siteIds,
-									  },
-							} );
+							if ( editor.section ) {
+								save( {
+									sidebarSectionChange: { type: 'rename', sectionId: editor.section.id, name },
+								} );
+							} else {
+								const sectionId = crypto.randomUUID();
+								const afterGroupId = ids.includes( editor.afterGroupId )
+									? editor.afterGroupId
+									: 'sites';
+								save( {
+									sidebarSectionChange: {
+										type: 'create',
+										sectionId,
+										name,
+										siteIds: editor.siteIds,
+									},
+									sidebarGroupOrder: ids.flatMap( ( id ) =>
+										id === afterGroupId ? [ id, customGroupId( sectionId ) ] : [ id ]
+									),
+								} );
+							}
 							setEditor( null );
 						} }
 					/>

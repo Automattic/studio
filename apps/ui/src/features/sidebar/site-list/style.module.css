@@ -94,7 +94,7 @@
 
 .site:has( + li:not( [data-reorder-preview] ) ) .chats {
 	/* The sidebar menu already adds 1px between rows. */
-	padding-block-end: calc( var( --space-3 ) - 1px );
+	padding-block-end: calc( var( --space-4 ) - 1px );
 }
 
 .empty {
@@ -126,6 +126,10 @@
 	flex-direction: column;
 	flex-shrink: 0;
 	padding-block: 0;
+}
+
+.group[data-open] {
+	padding-block-end: var( --space-1 );
 }
 
 .groupHeader {

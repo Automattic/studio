@@ -5,12 +5,12 @@ import {
 	DuplicateIcon,
 	ExternalLinkIcon,
 	TrashIcon,
+	UnlinkIcon,
 } from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
-import { DisconnectSiteIcon } from './connection-icons';
 import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
 import type { ComponentProps, ReactNode, Ref } from 'react';
@@ -105,7 +105,7 @@ export function DestinationActionsMenu( {
 						) ) }
 						<Menu.Separator />
 						<PublishMenuItem
-							icon={ <DisconnectSiteIcon /> }
+							icon={ <UnlinkIcon /> }
 							label={ __( 'Disconnect site…' ) }
 							destructive
 							disabled={ disabled }

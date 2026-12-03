@@ -43,7 +43,7 @@ export function comingSoonFact( site: WordPressSite ): string | undefined {
 	}
 	const pages =
 		site.option( 'woocommerce_store_pages_only' ) === 'yes' ? 'its store pages' : 'the site';
-	return `WooCommerce's Coming soon mode is on (woocommerce_coming_soon): visitors who are not logged in, including screenshots, get a Coming soon page instead of ${ pages }.`;
+	return `WooCommerce's Coming soon mode is on (woocommerce_coming_soon): visitors who are not logged in, including screenshots, get a Coming soon page instead of ${ pages }, and a signed-in user who can manage_woocommerce, as the admin, gets the site (ComingSoonRequestHandler::should_show_coming_soon() in woocommerce/src/Internal/ComingSoon).`;
 }
 
 /**

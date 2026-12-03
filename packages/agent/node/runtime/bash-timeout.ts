@@ -1,14 +1,14 @@
 /**
  * A default timeout for shell commands. Pi's bash tool runs a command for as
  * long as it takes unless the call sets a timeout, so a command that never
- * ends, such as a search of the whole disk, holds the turn. Studio gives each
- * command the default Claude Code's Bash tool has, two minutes; a call that
- * needs longer sets its own.
+ * ends, such as a regular expression that backtracks over a page's HTML,
+ * holds the turn while the user waits. Studio gives each command 45 seconds;
+ * a call that needs longer, such as a large install, sets its own.
  */
 import { Type, type TSchema } from 'typebox';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 
-const DEFAULT_TIMEOUT_SECONDS = 120;
+const DEFAULT_TIMEOUT_SECONDS = 45;
 
 export function withDefaultTimeout< S extends TSchema >(
 	tool: AgentTool< S >,

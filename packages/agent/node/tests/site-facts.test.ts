@@ -31,7 +31,7 @@ const BASE = [
 const STORE_WITHOUT_PAGES =
 	'WooCommerce store: no Shop page (woocommerce_shop_page_id), no Cart page (woocommerce_cart_page_id), no Checkout page (woocommerce_checkout_page_id), no My account page (woocommerce_myaccount_page_id); 0 published products.';
 const COMING_SOON = ( pages: string ) =>
-	`WooCommerce's Coming soon mode is on (woocommerce_coming_soon): visitors who are not logged in, including screenshots, get a Coming soon page instead of ${ pages }.`;
+	`WooCommerce's Coming soon mode is on (woocommerce_coming_soon): visitors who are not logged in, including screenshots, get a Coming soon page instead of ${ pages }, and a signed-in user who can manage_woocommerce, as the admin, gets the site (ComingSoonRequestHandler::should_show_coming_soon() in woocommerce/src/Internal/ComingSoon).`;
 
 it( 'states the WordPress version, the active theme and whether WordPress updates it, and the active plugins', async () => {
 	const site = createSite( 'wp_' );

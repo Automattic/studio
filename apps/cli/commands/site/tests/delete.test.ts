@@ -1,3 +1,6 @@
+import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import fs from 'fs';
 import { deleteAiSessionsForSite } from '@studio/agent/node/sessions/manage';
 import { readAuthToken } from '@studio/common/lib/auth-token';
@@ -6,6 +9,7 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import trash from 'trash';
 import { vi } from 'vitest';
+import { deleteEvalSite } from 'cli/ai/eval-site-cleanup';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
@@ -109,6 +113,28 @@ describe( 'CLI: studio site delete', () => {
 
 	let testSite: ConfigSite;
 	const originalExitCode = process.exitCode;
+
+	it( 'permanently removes eval site files without trashing them', async () => {
+		const tempDir = await mkdtemp( path.join( os.tmpdir(), 'studio-eval-delete-' ) );
+		try {
+			const sitePath = path.join( tempDir, 'site' );
+			const technicalSiteDirectory = path.join( tempDir, 'technical' );
+			const contentPath = path.join( sitePath, 'wp-content' );
+			await mkdir( contentPath, { recursive: true } );
+			await writeFile( path.join( contentPath, 'fixture.txt' ), 'test' );
+			await mkdir( technicalSiteDirectory );
+			config.sites = [ createTestSite( { path: sitePath, technicalSiteDirectory } ) ];
+
+			await deleteEvalSite( sitePath, tempDir );
+
+			expect( config.sites ).toEqual( [] );
+			await expect( stat( sitePath ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+			await expect( stat( technicalSiteDirectory ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+			expect( trash ).not.toHaveBeenCalled();
+		} finally {
+			await rm( tempDir, { recursive: true, force: true } );
+		}
+	} );
 
 	beforeEach( () => {
 		vi.clearAllMocks();

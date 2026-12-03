@@ -16,7 +16,6 @@ import {
 	writeFileSync,
 	writeSync as fsWriteSync,
 } from 'node:fs';
-import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { type SiteInfo } from '@studio/agent/node';
@@ -37,13 +36,13 @@ import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/e
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
-import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { killDaemonAndChildren } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { Logger } from 'cli/logger';
 import { selectHarness } from './eval-harnesses';
+import { deleteEvalSite } from './eval-site-cleanup';
 import type { HarnessInput, HarnessTranscript } from './eval-harnesses/types';
 
 // Optional fixtures a test can pre-seed before the agent turn, so flows that
@@ -130,19 +129,11 @@ interface Inspection {
 }
 
 interface SeededFixtures {
-	cleanup: () => Promise< void >;
 	inspect: () => Promise< Inspection[] >;
 	activeSite?: SiteInfo;
 	activeSitePath?: string;
 }
 
-/**
- * Writes the requested fixtures into the config file (local site, snapshots,
- * connected sites). Returns a cleanup function that
- * removes exactly what was added, so reruns start from a clean slate.
- * `globalInstructions` is the exception: it overwrites the user's real
- * instructions file, so cleanup restores the prior content instead.
- */
 // The folder site_create gives a site of this name.
 function siteSlug( name: string ): string {
 	return name
@@ -198,42 +189,31 @@ async function isolateStudioConfig() {
 // the outcome can show whether the turn left the user's other sites alone.
 const BYSTANDER_SITES = [ 'Portfolio', 'Client Work' ];
 
-async function createBystanderSites(): Promise< string[] > {
-	const created: string[] = [];
+async function createBystanderSites( fixturePaths: Set< string > ): Promise< void > {
 	for ( const name of BYSTANDER_SITES ) {
 		const bystanderPath = path.join( STUDIO_SITES_ROOT, `eval-bystander-${ siteSlug( name ) }` );
-		try {
-			await runCreateSiteCommand(
-				bystanderPath,
-				{
-					name,
-					wpVersion: 'latest',
-					phpVersion: DEFAULT_PHP_VERSION,
-					fileAccess: SITE_FILE_ACCESS_ALL_FILES,
-					enableHttps: false,
-					noStart: true,
-					skipBrowser: true,
-					skipLogDetails: true,
-				},
-				new Logger()
-			);
-		} catch ( error ) {
-			await rm( bystanderPath, { recursive: true, force: true } );
-			await deleteSites( created );
-			throw error;
-		}
-		created.push( bystanderPath );
-	}
-	return created;
-}
-
-async function deleteSites( sitePaths: string[] ): Promise< void > {
-	for ( const sitePath of sitePaths ) {
-		await runDeleteSiteCommand( sitePath, true, new Logger() ).catch( () => undefined );
+		fixturePaths.add( bystanderPath );
+		await runCreateSiteCommand(
+			bystanderPath,
+			{
+				name,
+				wpVersion: 'latest',
+				phpVersion: DEFAULT_PHP_VERSION,
+				fileAccess: SITE_FILE_ACCESS_ALL_FILES,
+				enableHttps: false,
+				noStart: true,
+				skipBrowser: true,
+				skipLogDetails: true,
+			},
+			new Logger()
+		);
 	}
 }
 
-async function seedFixtures( seed: EvalSeed ): Promise< SeededFixtures > {
+async function seedFixtures(
+	seed: EvalSeed,
+	fixturePaths: Set< string >
+): Promise< SeededFixtures > {
 	const {
 		localSite,
 		connectedWpcomSites = [],
@@ -285,7 +265,10 @@ async function seedFixtures( seed: EvalSeed ): Promise< SeededFixtures > {
 	let seededSite: SiteInfo | undefined;
 	let activeSitePath: string | undefined;
 	if ( activeSite ) {
-		activeSitePath = path.join( STUDIO_SITES_ROOT, siteSlug( activeSite.name ) );
+		const slug = siteSlug( activeSite.name );
+		if ( ! slug ) throw new Error( 'The seeded active site name must have a non-empty slug' );
+		activeSitePath = path.join( STUDIO_SITES_ROOT, slug );
+		fixturePaths.add( activeSitePath );
 		// WordPress is installed on first start; the site stays running, as a
 		// site the user has open in Studio is.
 		await runCreateSiteCommand(
@@ -307,30 +290,25 @@ async function seedFixtures( seed: EvalSeed ): Promise< SeededFixtures > {
 			mkdirSync( path.dirname( filePath ), { recursive: true } );
 			writeFileSync( filePath, content );
 		}
-		try {
-			const site = await getSiteByFolder( activeSitePath );
-			for ( const args of activeSite.wpCli ?? [] ) {
-				await using command = await runWpCliCommand( site, args );
-				const exitCode = await command.response.exitCode;
-				const stdout = await command.response.stdoutText;
-				const stderr = await command.response.stderrText;
-				// WP-CLI `eval` exits 0 on PHP warnings, so seed scripts signal failure by printing SEED_ERROR.
-				if ( exitCode !== 0 || stdout.includes( 'SEED_ERROR' ) ) {
-					throw new Error(
-						`Seed \`wp ${ args[ 0 ] }\` failed (exit ${ exitCode }): ${ stdout } ${ stderr }`
-					);
-				}
+		const site = await getSiteByFolder( activeSitePath );
+		for ( const args of activeSite.wpCli ?? [] ) {
+			await using command = await runWpCliCommand( site, args );
+			const exitCode = await command.response.exitCode;
+			const stdout = await command.response.stdoutText;
+			const stderr = await command.response.stderrText;
+			// WP-CLI `eval` exits 0 on PHP warnings, so seed scripts signal failure by printing SEED_ERROR.
+			if ( exitCode !== 0 || stdout.includes( 'SEED_ERROR' ) ) {
+				throw new Error(
+					`Seed \`wp ${ args[ 0 ] }\` failed (exit ${ exitCode }): ${ stdout } ${ stderr }`
+				);
 			}
-		} catch ( error ) {
-			await runDeleteSiteCommand( activeSitePath, true, new Logger() ).catch( () => undefined );
-			throw error;
 		}
 		seededSite = {
 			name: activeSite.name,
 			path: activeSitePath,
 			running: true,
 		};
-		const { id: localSiteId } = await getSiteByFolder( activeSitePath );
+		const { id: localSiteId } = site;
 		for ( const connection of activeSite.connectedWpcomSites ?? [] ) {
 			await rememberRemoteSite( 'wpcom', localSiteId, { ...connection, localSiteId } );
 		}
@@ -363,13 +341,7 @@ async function seedFixtures( seed: EvalSeed ): Promise< SeededFixtures > {
 		return inspections;
 	};
 
-	const cleanup = async () => {
-		if ( activeSitePath ) {
-			await runDeleteSiteCommand( activeSitePath, true, new Logger() ).catch( () => undefined );
-		}
-	};
 	return {
-		cleanup,
 		inspect,
 		activeSitePath,
 		activeSite: remoteActiveSite
@@ -428,13 +400,14 @@ async function runEval( input: EvalRunnerInput ) {
 	const harness = selectHarness( input.harness );
 	const startedAt = Date.now();
 	await isolateStudioConfig();
-	const bystanderPaths = await createBystanderSites();
+	const fixturePaths = new Set< string >();
 	let seeded: SeededFixtures | null = null;
 	let inspections: Inspection[] = [];
 	let outcome: TurnOutcome | { error: string } | null = null;
 	let transcript: HarnessTranscript | undefined;
 	try {
-		if ( input.seed ) seeded = await seedFixtures( input.seed );
+		await createBystanderSites( fixturePaths );
+		if ( input.seed ) seeded = await seedFixtures( input.seed, fixturePaths );
 		const sitesBeforeTurn = await fingerprintSites();
 		try {
 			transcript = await harness.runConversation(
@@ -468,8 +441,29 @@ async function runEval( input: EvalRunnerInput ) {
 			outcome,
 		};
 	} finally {
-		await seeded?.cleanup().catch( () => undefined );
-		await deleteSites( bystanderPaths );
+		// Include sites created during the turn, but not config-only seeds or sites
+		// added from outside this case's disposable sites root.
+		const { sites } = await readConfig().catch( ( error ) => {
+			console.warn( '[eval-runner] could not list sites for cleanup:', error );
+			return { sites: [] };
+		} );
+		for ( const site of sites ) {
+			if ( site.id === input.seed?.localSite?.id ) continue;
+			const relative = path.relative( STUDIO_SITES_ROOT, site.path );
+			if (
+				relative &&
+				relative !== '..' &&
+				! relative.startsWith( `..${ path.sep }` ) &&
+				! path.isAbsolute( relative )
+			) {
+				fixturePaths.add( site.path );
+			}
+		}
+		for ( const sitePath of fixturePaths ) {
+			await deleteEvalSite( sitePath, STUDIO_SITES_ROOT ).catch( ( error ) => {
+				console.warn( `[eval-runner] could not clean up ${ sitePath }:`, error );
+			} );
+		}
 		if ( transcript ) transcript.phaseTimingsMs.total_eval_ms = Date.now() - startedAt;
 	}
 }

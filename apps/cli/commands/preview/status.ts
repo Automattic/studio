@@ -27,7 +27,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 						? error
 						: new LoggerError( __( 'Failed to check the preview site' ), error )
 				);
-				process.exit( 1 );
 			}
 		},
 	} );

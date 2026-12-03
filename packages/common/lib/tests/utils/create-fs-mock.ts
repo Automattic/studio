@@ -45,8 +45,11 @@ export function createFsMock( normalizePath: NormalizePath = identity ) {
 		),
 		mkdir: vi.fn< UntypedFn >(),
 		mkdtemp: vi.fn< UntypedFn >(),
-		readdir: vi.fn( ( ...args: Parameters< typeof memfsFs.promises.readdir > ) =>
-			memfsFs.promises.readdir( ...args )
+		readdir: vi.fn(
+			(
+				path: string | Uint8Array | URL,
+				options?: Parameters< typeof memfsFs.promises.readdir >[ 1 ]
+			) => memfsFs.promises.readdir( normalizePath( path ), options )
 		),
 		readFile: vi.fn(
 			(

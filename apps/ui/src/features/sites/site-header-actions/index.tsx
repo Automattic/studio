@@ -74,8 +74,10 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 	const stop = useStopSite();
 	const isStarting = useIsSiteStarting( site.id );
 	const isStopping = useIsSiteStopping( site.id );
-	const { starting, stoppingStart, canStopStart, visualRunning, visualBusy, disabled } =
+	const { activity, starting, stoppingStart, canStopStart, visualRunning, visualBusy, disabled } =
 		useSiteLifecycleState( site, isStarting, isStopping );
+	// Publish already shows the spinner while a sync runs.
+	const showBusy = visualBusy && activity?.kind !== 'pending';
 	const publishButton = (
 		<span data-site-header-publish className={ styles.publish }>
 			<PublishButton key={ site.id } site={ site } />
@@ -94,7 +96,7 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 					<IconButton
 						className={ styles.lifecycle }
 						icon={
-							visualBusy ? (
+							showBusy ? (
 								<>
 									<Spinner
 										aria-hidden="true"
@@ -119,7 +121,7 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 								? __( 'Stop site' )
 								: __( 'Start site' )
 						}
-						aria-busy={ visualBusy || undefined }
+						aria-busy={ showBusy || undefined }
 						tooltipSide="bottom"
 						disabled={ disabled }
 						data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }

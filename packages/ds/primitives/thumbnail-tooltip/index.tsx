@@ -1,6 +1,8 @@
+import { PreviewCard } from '@base-ui/react/preview-card';
 import { clsx } from 'clsx';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewFrame, PreviewImage } from '../preview-frame';
+import { FloatingSurface } from '../surface';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 
@@ -61,4 +63,46 @@ export function ThumbnailTooltip( {
 	);
 	if ( independentHoverDelay === undefined ) return tooltip;
 	return <TooltipProvider timeout={ 0 }>{ tooltip }</TooltipProvider>;
+}
+
+/** A thumbnail that can stay open alongside tooltips on controls inside its trigger. */
+export function ThumbnailPreviewCard( {
+	trigger,
+	children,
+	className,
+	open,
+	onOpenChange,
+}: {
+	trigger: ReactElement;
+	children: ReactNode;
+	className?: string;
+	open: boolean;
+	onOpenChange: ( open: boolean ) => void;
+} ) {
+	const actions = useRef< PreviewCard.Root.Actions >( null );
+	return (
+		<PreviewCard.Root open={ open } onOpenChange={ onOpenChange } actionsRef={ actions }>
+			<PreviewCard.Trigger
+				delay={ 150 }
+				closeDelay={ 0 }
+				onClickCapture={ () => actions.current?.close() }
+				render={ trigger }
+			/>
+			<PreviewCard.Portal>
+				<PreviewCard.Positioner
+					side="inline-end"
+					align="start"
+					sideOffset={ 12 }
+					className={ styles.positioner }
+				>
+					<PreviewCard.Popup
+						render={ <FloatingSurface /> }
+						className={ clsx( styles.siteThumbnail, className ) }
+					>
+						{ children }
+					</PreviewCard.Popup>
+				</PreviewCard.Positioner>
+			</PreviewCard.Portal>
+		</PreviewCard.Root>
+	);
 }

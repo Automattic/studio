@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { useQueryClient } from '@tanstack/react-query';
 import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
@@ -285,7 +286,7 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion ]
 	);
-	const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
@@ -430,7 +431,9 @@ function SessionViewContent( {
 					.then( () => removeAnnotations( annotationSiteId, noteIds ) )
 					.catch( () => undefined );
 			} catch ( error ) {
-				toast.error( ( error as Error ).message );
+				toast.error( __( 'Couldn’t send the annotations' ), {
+					description: getErrorMessage( error ),
+				} );
 			}
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
@@ -560,7 +563,9 @@ function SessionViewContent( {
 									onReorder={ reorderQueuedPrompts }
 									onSend={ ( item ) =>
 										void sendQueuedPrompt( item ).catch( ( error ) =>
-											toast.error( String( error ) )
+											toast.error( __( 'Couldn’t send the queued message' ), {
+												description: getErrorMessage( error ),
+											} )
 										)
 									}
 								/>
@@ -684,7 +689,9 @@ function SessionViewContent( {
 												switchSession( summary.id );
 											} )
 											.catch( ( error ) =>
-												toast.error( error instanceof Error ? error.message : String( error ) )
+												toast.error( __( 'Couldn’t branch the chat' ), {
+													description: getErrorMessage( error ),
+												} )
 											)
 											.finally( () => setBranching( false ) );
 								  }
@@ -716,7 +723,6 @@ function SessionViewContent( {
 					/>
 				) : null }
 			</div>
-			{ isRunning && <div ref={ spacerRef } aria-hidden="true" /> }
 		</SessionFrame>
 	);
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SITES_QUERY_KEY } from './use-sites';
+import { USAGE_NOTICE_QUERY_KEY } from './use-usage-notice';
 import { useConnector } from '@/data/core';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type { PreferenceChangeSource, UserPreferences, WritableUserPreferences } from '@/data/core';
@@ -24,7 +25,7 @@ export function useSaveUserPreferences() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
-		// `source` is Tracks-only metadata, split out so it never lands in the patch.
+		// The connector passes the surface separately from the preference values.
 		mutationFn: ( { source, ...partial }: PreferencesPatch ) =>
 			connector.setUserPreferences( partial, source ).then( () => partial ),
 		// Applied before the write, so an older save landing can't undo a newer
@@ -70,6 +71,9 @@ export function useSaveUserPreferences() {
 			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
 			if ( 'reprintPull' in partial ) {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+			}
+			if ( 'analyticsEnabled' in partial ) {
+				void queryClient.invalidateQueries( { queryKey: USAGE_NOTICE_QUERY_KEY } );
 			}
 			// Reload settings whose committed values are computed by the host.
 			if ( partial.sidebarSectionChange?.type === 'reorderSite' ) {

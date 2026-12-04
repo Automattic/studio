@@ -330,7 +330,7 @@ describe( 'site title actions', () => {
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( { id: progress.id, intent: 'success' } );
 		expect( history.location.pathname ).toBe( '/sites/one' );
-		fireEvent.click( screen.getByRole( 'button', { name: /^Open$/ } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open site' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/copy/new' ) );
 	} );
 } );

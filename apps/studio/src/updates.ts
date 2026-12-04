@@ -193,7 +193,7 @@ export function setupUpdates() {
 			queueUpdateCheck( retrySoon ? NO_OUTPUT_UPDATE_RETRY_MS : AUTO_UPDATE_INTERVAL_MS );
 			lastError =
 				transientError === 'network'
-					? { reason: 'generic', detail: __( 'Check your internet connection and try again.' ) }
+					? { reason: 'generic', detail: __( 'Check your internet connection.' ) }
 					: null;
 			emitAppUpdateStatus();
 			return;
@@ -474,7 +474,7 @@ async function showReadOnlyVolumeError( err: Error ) {
 	let detailPath = '';
 	if ( isAppRunningFromDMG() ) {
 		detailMessage = __(
-			'WordPress Studio can only update automatically from the Applications folder. Please move WordPress Studio to Applications and try again.'
+			'Move WordPress Studio to the Applications folder to enable automatic updates.'
 		);
 		detailPath = sprintf(
 			__( 'WordPress Studio is running from a disk image at: %s' ),
@@ -482,12 +482,12 @@ async function showReadOnlyVolumeError( err: Error ) {
 		);
 	} else if ( ! app.isInApplicationsFolder() ) {
 		detailMessage = __(
-			'WordPress Studio can only update automatically from the Applications folder. Please move WordPress Studio to Applications and try again.'
+			'Move WordPress Studio to the Applications folder to enable automatic updates.'
 		);
 		detailPath = sprintf( __( 'WordPress Studio is running from: %s' ), app.getPath( 'exe' ) );
 	} else {
 		detailMessage = __(
-			'WordPress Studio can only update from the writable Applications folder. Please check write permissions and try again.'
+			'Check that you have write permission for WordPress Studio in the Applications folder.'
 		);
 		detailPath = sprintf( __( 'WordPress Studio is running from: %s' ), app.getPath( 'exe' ) );
 

@@ -191,16 +191,6 @@ export function LiveSiteAction( {
 								) }
 							</p>
 							{ previewWarning && <p>{ previewWarning }</p> }
-						</DialogDescription>
-					</DialogHeader>
-					{ descriptor.selective && (
-						<div className={ styles.publishConfirmationOptions }>
-							<PublishOptionsControl
-								selection={ selection }
-								disabled={ disabled || working }
-								onChooseFiles={ () => setConfirmationView( 'files' ) }
-								triggerRef={ publishOptionsTrigger }
-							/>
 							{ showDatabaseWarning && (
 								<p id={ databaseWarningId }>
 									{ __(
@@ -208,9 +198,17 @@ export function LiveSiteAction( {
 									) }
 								</p>
 							) }
-						</div>
-					) }
+						</DialogDescription>
+					</DialogHeader>
 					{ publishMessage }
+					{ descriptor.selective && (
+						<PublishOptionsControl
+							selection={ selection }
+							disabled={ disabled || working }
+							onChooseFiles={ () => setConfirmationView( 'files' ) }
+							triggerRef={ publishOptionsTrigger }
+						/>
+					) }
 					<DialogFooter>
 						<Button ref={ cancel } onClick={ onBack }>
 							{ __( 'Cancel' ) }

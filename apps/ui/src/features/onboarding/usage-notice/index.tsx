@@ -50,10 +50,10 @@ export function UsageNotice() {
 		>
 			<DialogContent layout="confirmation" showCloseButton={ false } initialFocus={ gotIt }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'Usage statistics are changing' ) }</DialogTitle>
+					<DialogTitle>{ __( 'Usage data and your account' ) }</DialogTitle>
 					<DialogDescription>
 						{ __(
-							"When you're logged in to WordPress.com, stats are now linked to your account. This helps us improve WordPress Studio. You can turn this off at any time in Settings."
+							"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General."
 						) }{ ' ' }
 						<LearnMoreLink docsLinksKey="docsTelemetry" />
 					</DialogDescription>

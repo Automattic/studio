@@ -21,7 +21,7 @@ export function AppUpdateButton( {
 	const install = useMutation( {
 		mutationFn: () => connector.installAppUpdate(),
 		onError: ( error ) =>
-			toast.error( __( 'Couldn’t update Studio' ), { description: error.message } ),
+			toast.error( __( 'Couldn’t update WordPress Studio' ), { description: error.message } ),
 	} );
 
 	if ( ! status || status.state === 'idle' ) return null;

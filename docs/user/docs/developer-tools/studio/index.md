@@ -183,7 +183,7 @@ The app may not have picked up the login. Quit WordPress Studio and open it agai
 
 ### What do I do when WordPress Studio can’t update?
 
-If the download fails, the update button changes to **Download update**. Click it to try again. If the update can’t be installed, WordPress Studio shows `Couldn’t update Studio` with the reason. If you installed WordPress Studio from the Microsoft Store, update it from the Store.
+If the download fails, the update button changes to **Download update**. Click it to try again. If the update can’t be installed, WordPress Studio shows `Couldn’t update WordPress Studio` with the reason. If you installed WordPress Studio from the Microsoft Store, update it from the Store.
 
 ## Next steps and feedback
 

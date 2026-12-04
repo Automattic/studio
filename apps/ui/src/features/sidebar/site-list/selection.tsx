@@ -338,13 +338,18 @@ export function BulkMenu( {
 		if ( errors.length ) {
 			toast.error(
 				sprintf(
-					/* translators: 1: chats updated, 2: chats selected, 3: chats that failed. */
-					__( '%1$d of %2$d items updated. %3$d failed' ),
-					updated.length,
-					chatIds.length,
-					errors.length
+					/* translators: 1: number of chats that failed to update, 2: total selected. */
+					_n( 'Couldn’t update the chat', 'Couldn’t update %1$d of %2$d chats', chatIds.length ),
+					errors.length,
+					chatIds.length
 				),
-				{ description: [ ...new Set( errors ) ].join( '\n' ), action: undo }
+				{
+					description:
+						new Set( errors ).size === 1
+							? errors[ 0 ]
+							: __( 'The affected chats are still selected. Try updating them again.' ),
+					action: undo,
+				}
 			);
 		} else if ( undo ) {
 			toast.success( _n( 'Archived chat', 'Archived chats', updated.length ), {

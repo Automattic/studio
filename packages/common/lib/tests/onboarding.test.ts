@@ -4,12 +4,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import {
-	initializeWalkthrough,
 	readOnboardingCompleted,
 	readUsageNoticePending,
 	writeOnboardingCompleted,
 	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import {
 	readOnboardingHints,
 	writeOnboardingHints,
@@ -76,7 +76,7 @@ it( 'preserves an unknown saved step and unrelated preferences across older host
 	await updateConfig( ( { preferences } ) => {
 		preferences.onboardingHints = hints;
 	} );
-	await initializeWalkthrough();
+	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( {
 		...hints,
 		walkthroughStep: 'ineligible',
@@ -89,16 +89,16 @@ it( 'preserves an unknown saved step and unrelated preferences across older host
 } );
 
 it( 'enrolls a fresh profile and preserves progress across hosts', async () => {
-	await Promise.all( [ initializeWalkthrough(), initializeWalkthrough() ] );
+	await Promise.all( [ initializeTour(), initializeTour() ] );
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'create' } );
 	await writeOnboardingHints( { walkthroughStep: 'share' } );
-	await initializeWalkthrough();
+	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'share' } );
 } );
 
 it( 'persists the existing-site introduction across hosts', async () => {
 	await writeOnboardingHints( { walkthroughStep: 'intro', annotateHintDismissed: false } );
-	await initializeWalkthrough();
+	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( {
 		walkthroughStep: 'intro',
 		annotateHintDismissed: false,
@@ -113,7 +113,7 @@ it.each( [
 	{ onboardingHints: { whatsNewSeenVersion: 1 } },
 ] )( 'excludes prior users with no sites: %j', async ( prior ) => {
 	await updateConfig( ( config ) => Object.assign( config.preferences, prior ) );
-	await initializeWalkthrough();
+	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'ineligible' } );
 } );
 
@@ -121,7 +121,7 @@ it( 'recognizes a previously used installation even without onboarding or sites'
 	await updateConfig( ( config ) => {
 		config.stats.lastBump = { launch: { daily: 1 } };
 	} );
-	await initializeWalkthrough();
+	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'ineligible' } );
 } );
 
@@ -135,15 +135,15 @@ it( 'excludes users with existing CLI sites', async () => {
 			phpVersion: '8.3',
 		} );
 	} );
-	await initializeWalkthrough();
+	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'ineligible' } );
 } );
 
 it.each( [ 'completed', 'skipped', 'ineligible' ] as const )(
-	'does not re-enroll a %s walkthrough',
+	'does not re-enroll a %s tour',
 	async ( walkthroughStep ) => {
 		await writeOnboardingHints( { walkthroughStep } );
-		await initializeWalkthrough();
+		await initializeTour();
 		expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep } );
 	}
 );

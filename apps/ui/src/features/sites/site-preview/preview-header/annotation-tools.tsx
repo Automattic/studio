@@ -24,7 +24,7 @@ export function AnnotationTools( {
 		<div className={ styles.overlay }>
 			<div
 				className={ styles.tools }
-				data-walkthrough={ visible && pageTools ? 'annotate-tools' : undefined }
+				data-tour={ visible && pageTools ? 'annotate-tools' : undefined }
 				role="group"
 				aria-label={ __( 'Annotation tools' ) }
 				aria-hidden={ ! visible }

@@ -74,7 +74,7 @@ export function BlueprintGallery( {
 						type="button"
 						className={ styles.card }
 						data-start-blank
-						data-walkthrough="create"
+						data-tour="create"
 						aria-label={ __( 'Start with Blank site' ) }
 						onClick={ () => {
 							void connector
@@ -99,7 +99,7 @@ export function BlueprintGallery( {
 						type="button"
 						className={ styles.card }
 						data-blueprint-slug={ blueprint.slug }
-						data-walkthrough={ index === 0 ? 'create-design' : undefined }
+						data-tour={ index === 0 ? 'create-design' : undefined }
 						aria-label={ sprintf(
 							// translators: %s is a Blueprint name.
 							__( 'View %s' ),

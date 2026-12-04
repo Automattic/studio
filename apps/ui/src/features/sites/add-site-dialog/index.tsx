@@ -1,5 +1,5 @@
-import { pendingTourGallery, Tour } from '@/features/onboarding';
-import { useTourHints } from '@/data/queries/use-onboarding-hints';
+import { pendingTourGallery, Tour } from '@/features/tour';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { inspectBlueprint } from '@studio/blueprints';
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
@@ -113,7 +113,7 @@ export function AddSiteDialog() {
 		sidebarSection?: string;
 		settings?: string;
 	};
-	const { data: onboardingHints } = useTourHints();
+	const { data: tourProgress } = useTourProgress();
 	const [ openedWith, setOpenedWith ] = useState( addSite );
 	const [ chosenView, replaceView ] = useState< View | null >( null );
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
@@ -645,9 +645,7 @@ export function AddSiteDialog() {
 		<Dialog
 			replaceable
 			open={ !! addSite && ! settings }
-			disablePointerDismissal={
-				onboardingHints?.walkthroughStep === 'create' && ! onboardingHints.walkthroughPause
-			}
+			disablePointerDismissal={ tourProgress?.step === 'create' && ! tourProgress.pause }
 			onOpenChange={ ( open ) => ! open && close() }
 		>
 			<DialogContent

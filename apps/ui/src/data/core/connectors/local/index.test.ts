@@ -14,30 +14,54 @@ describe( 'createLocalConnector Connect contracts', () => {
 		vi.unstubAllGlobals();
 	} );
 
-	it.each( [ false, true ] )(
-		'detects remote walkthrough enrollment support: %s',
-		async ( supported ) => {
-			fetchMock.mockResolvedValue(
+	it.each( [ false, true ] )( 'detects remote tour support: %s', async ( supported ) => {
+		fetchMock.mockResolvedValue(
+			Response.json( {
+				version: '2.3.1',
+				...( supported ? { features: { walkthroughEnrollment: true } } : {} ),
+			} )
+		);
+		vi.stubGlobal(
+			'EventSource',
+			class {
+				close() {}
+			}
+		);
+		vi.spyOn( window, 'setInterval' ).mockReturnValue( 0 as never );
+		const connector = createLocalConnector( {
+			apiBaseUrl: 'http://localhost:8081',
+			remote: { signIn: vi.fn(), signOut: vi.fn(), getBilling: vi.fn() },
+		} );
+		await connector.init?.();
+		expect( connector.capabilities.interactiveTour ).toBe( supported );
+	} );
+
+	it( 'reads saved tour progress and clears only the requested field', async () => {
+		fetchMock
+			.mockResolvedValueOnce(
 				Response.json( {
-					version: '2.3.1',
-					...( supported ? { features: { walkthroughEnrollment: true } } : {} ),
+					walkthroughStep: 'create',
+					walkthroughPause: { blueprint: 'substrata' },
+					walkthroughGallery: 'design',
+					annotateHintDismissed: true,
 				} )
-			);
-			vi.stubGlobal(
-				'EventSource',
-				class {
-					close() {}
-				}
-			);
-			vi.spyOn( window, 'setInterval' ).mockReturnValue( 0 as never );
-			const connector = createLocalConnector( {
-				apiBaseUrl: 'http://localhost:8081',
-				remote: { signIn: vi.fn(), signOut: vi.fn(), getBilling: vi.fn() },
-			} );
-			await connector.init?.();
-			expect( connector.capabilities.walkthroughEnrollment ).toBe( supported );
-		}
-	);
+			)
+			.mockResolvedValueOnce( new Response( null, { status: 204 } ) );
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		await expect( connector.getTourProgress() ).resolves.toEqual( {
+			step: 'create',
+			pause: { blueprint: 'substrata' },
+			gallery: 'design',
+		} );
+		await connector.updateTourProgress( { pause: null } );
+		expect( fetchMock ).toHaveBeenLastCalledWith(
+			'http://localhost:8081/api/onboarding-hints',
+			expect.objectContaining( {
+				method: 'PATCH',
+				body: JSON.stringify( { walkthroughPause: null } ),
+			} )
+		);
+	} );
 
 	it( 'uploads a picked Blueprint and reads it back for the preview', async () => {
 		const file = new File( [ 'zip fixture' ], 'blueprint.zip', { type: 'application/zip' } );

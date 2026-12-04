@@ -5,7 +5,7 @@ import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { useTourHints } from '@/data/queries/use-onboarding-hints';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
 import { useSites } from '@/data/queries/use-sites';
 import {
@@ -80,10 +80,10 @@ export function SidebarLayout( {
 	const fullscreen = useFullscreen();
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
-	const { data: hints } = useTourHints();
+	const { data: progress } = useTourProgress();
 	const touringSites =
-		( hints?.walkthroughStep === 'intro' || hints?.walkthroughStep === 'more-sites' ) &&
-		! hints.walkthroughPause &&
+		( progress?.step === 'intro' || progress?.step === 'more-sites' ) &&
+		! progress.pause &&
 		! hasOpenDialog;
 	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
 	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );

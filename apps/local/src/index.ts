@@ -152,12 +152,12 @@ import {
 	detectInstalledAppsWithDefaultBrowser,
 } from '@studio/common/lib/user-settings/installed-apps';
 import {
-	initializeWalkthrough,
 	readOnboardingCompleted,
 	readUsageNoticePending,
 	writeOnboardingCompleted,
 	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import {
@@ -416,7 +416,7 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 }
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
-	await initializeWalkthrough();
+	await initializeTour();
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
 	const host = options.host ?? '127.0.0.1';

@@ -3,28 +3,28 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { dismissToast, toast } from '@/data/app-messages';
-import { useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useUpdateTourProgress } from '@/data/queries/use-tour-progress';
 import { useTourTracking } from '@/data/tour-analytics';
 import { createPendingSlot } from '@/lib/pending-slot';
-import type { OnboardingHintsState, SiteDetails } from '@/data/core';
+import type { TourProgress, SiteDetails } from '@/data/core';
 
 export const pendingTourGallery = createPendingSlot< { blueprint?: string } >();
-const NOTICE_ID = 'walkthrough-paused';
+const NOTICE_ID = 'tour-paused';
 
 export function usePausedTourNotice(
-	hints: OnboardingHintsState | undefined,
+	progress: TourProgress | undefined,
 	sites: SiteDetails[] | undefined
 ) {
-	const paused = hints?.walkthroughPause;
-	const step = hints?.walkthroughStep;
+	const paused = progress?.pause;
+	const step = progress?.step;
 	const navigate = useNavigate();
 	const params = useParams( { strict: false } );
 	const search = useSearch( { strict: false } );
-	const { mutateAsync: setHints } = useSetOnboardingHints();
+	const { mutateAsync: updateProgress } = useUpdateTourProgress();
 	const track = useTourTracking(
 		step === 'create' && paused?.blueprint
 			? 'create-blueprint'
-			: step === 'create' && hints?.walkthroughGallery
+			: step === 'create' && progress?.gallery
 			? 'create-design'
 			: step ?? 'unknown',
 		false
@@ -58,9 +58,9 @@ export function usePausedTourNotice(
 				}
 			}
 			if ( create ) pendingTourGallery.set( { blueprint: paused.blueprint } );
-			await setHints( {
-				walkthroughPause: null,
-				...( ! siteId ? { walkthroughStep: 'create' as const } : {} ),
+			await updateProgress( {
+				pause: null,
+				...( ! siteId ? { step: 'create' as const } : {} ),
 			} );
 			track( 'resume', 'resumed' );
 		};

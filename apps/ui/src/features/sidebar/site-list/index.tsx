@@ -462,7 +462,7 @@ export function SiteList( {
 						variant="muted-ghost"
 						icon={ <PlusIcon /> }
 						label={ __( 'Add site' ) }
-						data-walkthrough="intro"
+						data-tour="intro"
 						onClick={ () => openAddSite() }
 					/>
 				</>

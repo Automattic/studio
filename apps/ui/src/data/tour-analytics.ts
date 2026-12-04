@@ -30,7 +30,7 @@ export function useTourTracking( step: string, visible: boolean, variant = 'defa
 		( action: string, outcome?: string ) => {
 			const viewedAt = attempt.views.get( `${ step }:${ variant }` );
 			void connector
-				.trackEvent( TRACKS_EVENTS.WALKTHROUGH_ACTION, {
+				.trackEvent( TRACKS_EVENTS.TOUR_ACTION, {
 					tour_version: 1,
 					attempt_id: attempt.id,
 					source: attempt.source,
@@ -50,7 +50,7 @@ export function useTourTracking( step: string, visible: boolean, variant = 'defa
 		if ( attempt.views.has( key ) ) return;
 		attempt.views.set( key, Date.now() );
 		void connector
-			.trackEvent( TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED, {
+			.trackEvent( TRACKS_EVENTS.TOUR_STEP_VIEWED, {
 				tour_version: 1,
 				attempt_id: attempt.id,
 				source: attempt.source,

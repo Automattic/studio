@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aiSettings, createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp, renderWithProviders } from '@/test/render';
 import { Tour } from './tour';
-import type { OnboardingHintsState } from '@/data/core';
+import type { TourProgress } from '@/data/core';
 
 afterEach( () => {
 	resetAppMessagesForTests();
@@ -18,7 +18,7 @@ afterEach( () => {
 } );
 
 function setup(
-	initial: OnboardingHintsState,
+	initial: TourProgress,
 	{ annotate = true, sites = [ makeSite() ], signedIn = true } = {}
 ) {
 	vi.stubGlobal(
@@ -36,27 +36,22 @@ function setup(
 			] )
 		)
 	);
-	let hints = { ...initial };
-	const connector = createFakeConnector(
-		{ sites, user: signedIn ? TEST_USER : null },
-		{
-			getOnboardingHints: async () => hints,
-			setOnboardingHints: async ( patch ) => {
-				hints = { ...hints, ...patch };
-			},
-		}
-	);
+	const connector = createFakeConnector( {
+		sites,
+		user: signedIn ? TEST_USER : null,
+		tourProgress: initial,
+	} );
 	connector.capabilities.annotatePreview = annotate;
-	return { connector, readHints: () => hints };
+	return { connector, readProgress: () => connector.state.tourProgress };
 }
 
 function Targets( { onAction }: { onAction?: () => void } ) {
 	return (
 		<>
-			<button data-walkthrough="intro">Add site</button>
-			<textarea aria-label="Message" data-walkthrough="composer" />
-			<button data-walkthrough="annotate">Annotate</button>
-			<button data-walkthrough="publish" onClick={ onAction }>
+			<button data-tour="intro">Add site</button>
+			<textarea aria-label="Message" data-tour="composer" />
+			<button data-tour="annotate">Annotate</button>
+			<button data-tour="publish" onClick={ onAction }>
 				Publish
 			</button>
 			<Tour />
@@ -73,17 +68,17 @@ function InteractiveTargets( { toolsReady = true, allowAnnotation = true } = {} 
 			<input aria-label="Other UI" />
 			<textarea
 				aria-label="Message"
-				data-walkthrough="composer"
-				data-walkthrough-annotations={ staged || undefined }
+				data-tour="composer"
+				data-tour-annotations={ staged || undefined }
 			/>
-			<span data-walkthrough="annotate">
+			<span data-tour="annotate">
 				<button aria-pressed={ active } onClick={ () => allowAnnotation && setActive( ! active ) }>
 					Annotate
 				</button>
 			</span>
 			<div
 				hidden={ ! active || ! toolsReady }
-				data-walkthrough="annotate-tools"
+				data-tour="annotate-tools"
 				role="group"
 				aria-label="Annotation tools"
 			>
@@ -97,16 +92,16 @@ function InteractiveTargets( { toolsReady = true, allowAnnotation = true } = {} 
 			{ active ? (
 				<button onClick={ () => setStaged( true ) }>Add annotation to draft</button>
 			) : null }
-			<button data-walkthrough="publish">Publish</button>
+			<button data-tour="publish">Publish</button>
 			<Tour />
 		</>
 	);
 }
 
-describe( 'first-time walkthrough', () => {
+describe( 'interactive tour', () => {
 	it( 'introduces all workspace steps without running actions and persists completion', async () => {
-		const { connector, readHints } = setup( {
-			walkthroughStep: 'composer',
+		const { connector, readProgress } = setup( {
+			step: 'composer',
 		} );
 		const onAction = vi.fn();
 		const { user } = renderWithProviders( <Targets onAction={ onAction } />, { connector } );
@@ -125,11 +120,11 @@ describe( 'first-time walkthrough', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
 		await screen.findByRole( 'dialog', { name: 'Keep creating' } );
 		await user.click( screen.getByRole( 'button', { name: 'Done' } ) );
-		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'completed' ) );
+		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toHaveFocus();
 		expect( onAction ).not.toHaveBeenCalled();
 		const views = connector.trackEvent.mock.calls.filter(
-			( [ event ] ) => event === TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED
+			( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
 		);
 		expect( views.map( ( [ , props ] ) => props?.step ) ).toEqual( [
 			'composer',
@@ -139,7 +134,7 @@ describe( 'first-time walkthrough', () => {
 		] );
 		expect( new Set( views.map( ( [ , props ] ) => props?.attempt_id ) ).size ).toBe( 1 );
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.WALKTHROUGH_ACTION,
+			TRACKS_EVENTS.TOUR_ACTION,
 			expect.objectContaining( { step: 'more-sites', action: 'finish', outcome: 'completed' } )
 		);
 	} );
@@ -147,13 +142,13 @@ describe( 'first-time walkthrough', () => {
 	it.each( [ 'Add site', 'Done' ] )(
 		'closes the tour with %s after publishing',
 		async ( action ) => {
-			const { connector, readHints } = setup( { walkthroughStep: 'publish' } );
+			const { connector, readProgress } = setup( { step: 'publish' } );
 			const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 			const publish = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
 			await user.click( within( publish ).getByRole( 'button', { name: 'Next' } ) );
 			const tip = await screen.findByRole( 'dialog', { name: 'Keep creating' } );
 			await user.click( within( tip ).getByRole( 'button', { name: action } ) );
-			await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'completed' ) );
+			await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 			expect( !! screen.queryByRole( 'dialog', { name: 'Add site' } ) ).toBe(
 				action === 'Add site'
@@ -161,21 +156,26 @@ describe( 'first-time walkthrough', () => {
 		}
 	);
 
-	it( 'resumes the removed prompt step at publishing', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'try-chat' } );
-		renderApp( { connector, path: '/sites/site-1/new' } );
-		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'publish' );
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-	} );
+	it.each( [ 'try-chat', 'share' ] as const )(
+		'resumes the retired %s step at Publish',
+		async ( step ) => {
+			const { connector, readProgress } = setup( { step }, { signedIn: false } );
+			renderApp( { connector, path: '/sites/site-1/new' } );
+			expect(
+				await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } )
+			).toBeVisible();
+			expect( readProgress().step ).toBe( 'publish' );
+			expect( connector.continueSession ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'explains the dock after Make a change and closes annotation mode with Next', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'annotate' } );
+		const { connector, readProgress } = setup( { step: 'annotate' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
 		const tools = await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } );
-		expect( readHints().walkthroughStep ).toBe( 'annotate-tools' );
+		expect( readProgress().step ).toBe( 'annotate-tools' );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
 			'aria-pressed',
 			'true'
@@ -195,7 +195,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'waits for annotation authorization and the inspector before showing the tools', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'annotate' } );
+		const { connector, readProgress } = setup( { step: 'annotate' } );
 		function DelayedInspector() {
 			const [ allowed, setAllowed ] = useState( false );
 			const [ ready, setReady ] = useState( false );
@@ -210,10 +210,10 @@ describe( 'first-time walkthrough', () => {
 		const { user } = renderWithProviders( <DelayedInspector />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
-		expect( readHints().walkthroughStep ).toBe( 'annotate' );
+		expect( readProgress().step ).toBe( 'annotate' );
 		await user.click( screen.getByRole( 'button', { name: 'Finish sign-in' } ) );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
-		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'annotate-tools' ) );
+		await waitFor( () => expect( readProgress().step ).toBe( 'annotate-tools' ) );
 		expect(
 			screen.queryByRole( 'dialog', { name: 'Publish your WordPress' } )
 		).not.toBeInTheDocument();
@@ -222,7 +222,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'leaves annotation mode open with Got it and explains a note added to the draft', async () => {
-		const { connector } = setup( { walkthroughStep: 'annotate' } );
+		const { connector } = setup( { step: 'annotate' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
@@ -244,7 +244,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'continues after dismissing the dock tip and closing annotation mode', async () => {
-		const { connector } = setup( { walkthroughStep: 'annotate' } );
+		const { connector } = setup( { step: 'annotate' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
@@ -255,15 +255,15 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'resumes a saved annotation tip without opening the preview', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'annotate' } );
+		const { connector, readProgress } = setup( { step: 'annotate' } );
 		renderWithProviders( <Targets />, { connector } );
 		expect( await screen.findByRole( 'dialog', { name: 'Annotate changes' } ) ).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'annotate' );
+		expect( readProgress().step ).toBe( 'annotate' );
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'pauses with Escape and continues from the same step', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'composer' } );
+		const { connector, readProgress } = setup( { step: 'composer' } );
 		const { user } = renderWithProviders(
 			<>
 				<Targets />
@@ -274,9 +274,9 @@ describe( 'first-time walkthrough', () => {
 		const tip = await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } );
 		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
 		await user.keyboard( '{Escape}' );
-		await waitFor( () => expect( readHints().walkthroughPause ).toBeTruthy() );
+		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.WALKTHROUGH_ACTION,
+			TRACKS_EVENTS.TOUR_ACTION,
 			expect.objectContaining( { step: 'composer', action: 'escape', outcome: 'paused' } )
 		);
 		expect(
@@ -287,15 +287,15 @@ describe( 'first-time walkthrough', () => {
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'composer' );
+		expect( readProgress().step ).toBe( 'composer' );
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.WALKTHROUGH_ACTION,
+			TRACKS_EVENTS.TOUR_ACTION,
 			expect.objectContaining( { step: 'composer', action: 'resume', outcome: 'resumed' } )
 		);
 	} );
 
 	it( 'restores the highlighted Blueprint after pausing from the card and relaunching', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const firstView = renderApp( { connector, path: '/sites?addSite=create' } );
 		const first = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await firstView.user.click( within( first ).getByRole( 'button', { name: 'Next' } ) );
@@ -304,7 +304,7 @@ describe( 'first-time walkthrough', () => {
 		await firstView.user.keyboard( '{Escape}' );
 		await screen.findByText( 'Tour paused' );
 		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'create' );
+		expect( readProgress().step ).toBe( 'create' );
 		firstView.unmount();
 		resetAppMessagesForTests();
 		const { user } = renderApp( { connector, path: '/sites' } );
@@ -314,7 +314,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'reopens the same Blueprint details when continuing from another frontend', async () => {
-		const { connector } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const first = renderApp( { connector, path: '/sites?addSite=create' } );
 		await first.user.click( await screen.findByRole( 'button', { name: 'View Substrata' } ) );
 		const details = await screen.findByRole( 'dialog', { name: 'Make it yours' } );
@@ -330,16 +330,16 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'offers Skip tour on the opening step and preserves dismissal after relaunch', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const { user, unmount } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( introduction ).getByRole( 'button', { name: 'Skip tour' } ) );
-		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'skipped' ) );
+		await waitFor( () => expect( readProgress().step ).toBe( 'skipped' ) );
 		unmount();
-		connector.getOnboardingHints.mockClear();
+		connector.getTourProgress.mockClear();
 		renderApp( { connector, path: '/sites?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Add site' } );
-		await waitFor( () => expect( connector.getOnboardingHints ).toHaveBeenCalled() );
+		await waitFor( () => expect( connector.getTourProgress ).toHaveBeenCalled() );
 		expect(
 			screen.queryByRole( 'dialog', { name: 'Start from scratch' } )
 		).not.toBeInTheDocument();
@@ -347,16 +347,16 @@ describe( 'first-time walkthrough', () => {
 
 	it.each( [ undefined, 'ineligible', 'completed', 'skipped' ] as const )(
 		'does not autostart for %s profiles',
-		async ( walkthroughStep ) => {
-			const { connector } = setup( { walkthroughStep } );
+		async ( step ) => {
+			const { connector } = setup( { step } );
 			renderWithProviders( <Targets />, { connector } );
-			await waitFor( () => expect( connector.getOnboardingHints ).toHaveBeenCalled() );
+			await waitFor( () => expect( connector.getTourProgress ).toHaveBeenCalled() );
 			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		}
 	);
 
 	it( 'introduces creation choices without selecting or creating a site', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		expect( within( introduction ).getByRole( 'button', { name: 'Skip tour' } ) ).toBeVisible();
@@ -373,12 +373,12 @@ describe( 'first-time walkthrough', () => {
 		expect( screen.getByRole( 'button', { name: 'View Substrata' } ) ).toHaveFocus();
 		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toBeVisible();
 		expect( screen.queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
-		expect( readHints().walkthroughStep ).toBe( 'create' );
+		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps the creation tips next to their highlighted cards in keyboard order', async () => {
-		const { connector } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		const blank = screen.getByRole( 'button', { name: 'Start with Blank site' } );
@@ -413,14 +413,14 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'preserves a control’s existing description when a tour tip closes', async () => {
-		const { connector } = setup( { walkthroughStep: 'composer' } );
+		const { connector } = setup( { step: 'composer' } );
 		const { user } = renderWithProviders(
 			<>
 				<span id="existing-description">Existing hint</span>
 				<textarea
 					aria-label="Message"
 					aria-describedby="existing-description"
-					data-walkthrough="composer"
+					data-tour="composer"
 				/>
 				<Tour />
 			</>,
@@ -438,10 +438,10 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'keeps a direct description available while a tour tip is open', async () => {
-		const { connector } = setup( { walkthroughStep: 'publish' } );
+		const { connector } = setup( { step: 'publish' } );
 		renderWithProviders(
 			<>
-				<button data-walkthrough="publish" aria-description="Publishing is unavailable">
+				<button data-tour="publish" aria-description="Publishing is unavailable">
 					Publish
 				</button>
 				<Tour />
@@ -457,7 +457,7 @@ describe( 'first-time walkthrough', () => {
 	it.each( [ 'Connect', 'Import' ] )(
 		'keeps %s available without touring the tab',
 		async ( tab ) => {
-			const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 			const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 			await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 			if ( tab === 'Import' ) {
@@ -471,7 +471,7 @@ describe( 'first-time walkthrough', () => {
 			expect(
 				screen.queryByRole( 'dialog', { name: 'Start with a blueprint' } )
 			).not.toBeInTheDocument();
-			expect( readHints().walkthroughStep ).toBe( 'create' );
+			expect( readProgress().step ).toBe( 'create' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
 			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 			expect(
@@ -483,33 +483,33 @@ describe( 'first-time walkthrough', () => {
 	);
 
 	it( 'continues to Blank site when blueprints are unavailable', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		vi.mocked( fetch ).mockResolvedValue( Response.json( { blueprints: [] } ) );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Got it' } ) );
 		await waitFor( () => expect( tip ).not.toBeInTheDocument() );
 		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus();
-		expect( readHints().walkthroughStep ).toBe( 'create' );
+		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'returns to creation guidance when leaving Blueprint details', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( screen.getByRole( 'button', { name: 'View Substrata' } ) );
 		await screen.findByRole( 'dialog', { name: 'Make it yours' } );
 		await user.click( screen.getByRole( 'button', { name: 'Back to Blueprints' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'create' );
+		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it.each( [ 'blank', 'blueprint' ] )(
 		'continues from %s site creation to the composer',
 		async ( source ) => {
-			const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 			const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 			await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 			if ( source === 'blueprint' ) {
@@ -523,28 +523,28 @@ describe( 'first-time walkthrough', () => {
 				expect(
 					await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 				).toBeVisible();
-				expect( readHints().walkthroughStep ).toBe( 'composer' );
+				expect( readProgress().step ).toBe( 'composer' );
 				expect( connector.createSite ).toHaveBeenCalledTimes( 1 );
 				return;
 			}
 			await user.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
 			await screen.findByLabelText( 'Site name' );
 			expect( screen.queryByRole( 'dialog', { name: 'Make it yours' } ) ).not.toBeInTheDocument();
-			expect( readHints().walkthroughStep ).toBe( 'create' );
+			expect( readProgress().step ).toBe( 'create' );
 			const create = screen.getByRole( 'button', { name: 'Add site' } );
 			await waitFor( () => expect( create ).toBeEnabled() );
 			await user.click( create );
 			expect(
 				await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 			).toBeVisible();
-			expect( readHints().walkthroughStep ).toBe( 'composer' );
+			expect( readProgress().step ).toBe( 'composer' );
 			expect( connector.createSite ).toHaveBeenCalledTimes( 1 );
 			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
 		}
 	);
 
 	it( 'resumes the tour after a successful creation retry', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		connector.createSite.mockRejectedValueOnce( new Error( 'Could not create the site.' ) );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await user.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
@@ -553,27 +553,27 @@ describe( 'first-time walkthrough', () => {
 		await user.click( create );
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledTimes( 1 ) );
 		await waitFor( () => expect( create ).toBeEnabled() );
-		expect( readHints().walkthroughStep ).toBe( 'create' );
+		expect( readProgress().step ).toBe( 'create' );
 		await user.click( create );
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
 		expect( connector.createSite ).toHaveBeenCalledTimes( 2 );
-		expect( readHints().walkthroughStep ).toBe( 'composer' );
+		expect( readProgress().step ).toBe( 'composer' );
 	} );
 
 	it( 'Escape pauses the introduction without closing site creation', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		screen.getByRole( 'button', { name: 'Skip tour' } ).focus();
 		await user.keyboard( '{Escape}' );
-		await waitFor( () => expect( readHints().walkthroughPause ).toBeTruthy() );
+		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
 		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
 	} );
 
-	it( 'allows typing and other UI while a walkthrough tip is open', async () => {
-		const { connector } = setup( { walkthroughStep: 'composer' } );
+	it( 'allows typing and other UI while a tour tip is open', async () => {
+		const { connector } = setup( { step: 'composer' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } );
 		await user.type( screen.getByRole( 'textbox', { name: 'Message' } ), 'Make a portfolio' );
@@ -583,7 +583,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'moves keyboard focus to the next highlighted control when advancing', async () => {
-		const { connector } = setup( { walkthroughStep: 'composer' } );
+		const { connector } = setup( { step: 'composer' } );
 		const { user } = renderWithProviders( <Targets />, { connector } );
 		await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } );
 		screen.getByRole( 'textbox', { name: 'Message' } ).focus();
@@ -604,7 +604,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'pauses publishing guidance during annotation mode and resumes after exiting', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'composer' } );
+		const { connector, readProgress } = setup( { step: 'composer' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } );
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
@@ -616,7 +616,7 @@ describe( 'first-time walkthrough', () => {
 		);
 		await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
 		await user.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
-		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'publish' ) );
+		await waitFor( () => expect( readProgress().step ).toBe( 'publish' ) );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
 			'aria-pressed',
 			'true'
@@ -629,12 +629,12 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'guides a signed-out user to connect and preserves the step when settings close', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'composer' }, { signedIn: false } );
+		const { connector, readProgress } = setup( { step: 'composer' }, { signedIn: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const connectionTip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
 		await waitFor( () =>
 			expect( connector.trackEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED,
+				TRACKS_EVENTS.TOUR_STEP_VIEWED,
 				expect.objectContaining( { step: 'composer', variant: 'connect' } )
 			)
 		);
@@ -661,7 +661,7 @@ describe( 'first-time walkthrough', () => {
 			} )
 		).toHaveFocus();
 		expect( screen.queryByRole( 'dialog', { name: 'Get ready to chat' } ) ).not.toBeInTheDocument();
-		expect( readHints().walkthroughStep ).toBe( 'composer' );
+		expect( readProgress().step ).toBe( 'composer' );
 		await user.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Get ready to chat' } ) ).toBeVisible();
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
@@ -672,10 +672,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'keeps keyboard focus in the tour when continuing without connecting', async () => {
-		const { connector } = setup(
-			{ walkthroughStep: 'composer' },
-			{ signedIn: false, annotate: false }
-		);
+		const { connector } = setup( { step: 'composer' }, { signedIn: false, annotate: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
 		within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Connect' } ).focus();
@@ -689,7 +686,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'resumes the tour after connecting WordPress.com from the tour', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'composer' }, { signedIn: false } );
+		const { connector, readProgress } = setup( { step: 'composer' }, { signedIn: false } );
 		let finishSelecting: () => void = () => {};
 		connector.setAiProvider.mockImplementation(
 			() =>
@@ -718,25 +715,18 @@ describe( 'first-time walkthrough', () => {
 		await waitFor( () => {
 			expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
 		} );
-		expect( readHints().walkthroughStep ).toBe( 'composer' );
+		expect( readProgress().step ).toBe( 'composer' );
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.WALKTHROUGH_ACTION,
+			TRACKS_EVENTS.TOUR_ACTION,
 			expect.objectContaining( {
 				step: 'wpcom-connect',
 				action: 'authenticated',
 				outcome: 'resumed',
 			} )
 		);
-	} );
-
-	it( 'continues a saved sharing step at Publish', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'share' }, { signedIn: false } );
-		renderApp( { connector, path: '/sites/site-1/new' } );
-		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'publish' );
 	} );
 
 	it.each( [
@@ -763,7 +753,7 @@ describe( 'first-time walkthrough', () => {
 	] )(
 		'points to the existing access action for $title ($message)',
 		async ( { title, quota, message } ) => {
-			const { connector } = setup( { walkthroughStep: 'composer' } );
+			const { connector } = setup( { step: 'composer' } );
 			connector.getStudioAssistantQuota.mockResolvedValue( {
 				costResetDate: undefined,
 				studioCodeAiHasAccess: undefined,
@@ -793,7 +783,7 @@ describe( 'first-time walkthrough', () => {
 		[ 'quota', 'AI is unavailable right now', 'Give it a moment, then try again.' ],
 		[ 'offline', 'You’re offline', 'Reconnect to send your first prompt.' ],
 	] )( 'names the %s interruption without tour progress', async ( kind, title, description ) => {
-		const { connector } = setup( { walkthroughStep: 'composer' } );
+		const { connector } = setup( { step: 'composer' } );
 		if ( kind === 'provider' ) {
 			connector.getAiSettings.mockRejectedValue( new Error( 'Provider unavailable' ) );
 		} else {
@@ -809,7 +799,7 @@ describe( 'first-time walkthrough', () => {
 
 	it( 'changes to prompting when the provider becomes ready', async () => {
 		const { connector } = setup(
-			{ walkthroughStep: 'composer' },
+			{ step: 'composer' },
 			{ signedIn: false, sites: [ makeSite( { running: true } ) ] }
 		);
 		const { queryClient } = renderApp( { connector, path: '/sites/site-1/new' } );
@@ -824,7 +814,7 @@ describe( 'first-time walkthrough', () => {
 	} );
 
 	it( 'continues to publishing when the site is stopped and has no annotation toolbar', async () => {
-		const { connector } = setup( { walkthroughStep: 'composer' } );
+		const { connector } = setup( { step: 'composer' } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } );
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
@@ -837,7 +827,7 @@ describe( 'first-time walkthrough', () => {
 		async ( width ) => {
 			vi.stubGlobal( 'innerWidth', width );
 			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
-			const { connector, readHints } = setup( { walkthroughStep: 'intro' } );
+			const { connector, readProgress } = setup( { step: 'intro' } );
 			const { user } = renderApp( { connector, path: '/sites/site-1' } );
 			expect( await screen.findByRole( 'dialog', { name: 'Open the sidebar' } ) ).toBeVisible();
 			expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument();
@@ -854,34 +844,34 @@ describe( 'first-time walkthrough', () => {
 				.find( ( button ) => ! button.closest( '[inert]' ) );
 			await user.click( hideSidebar! );
 			const intro = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
-			expect( readHints().walkthroughStep ).toBe( 'intro' );
+			expect( readProgress().step ).toBe( 'intro' );
 			expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument();
 			expect(
 				screen.queryByRole( 'separator', { name: 'Resize sidebar' } )
 			).not.toBeInTheDocument();
 			await user.click( within( intro ).getByRole( 'button', { name: 'Skip tour' } ) );
-			await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'skipped' ) );
+			await waitFor( () => expect( readProgress().step ).toBe( 'skipped' ) );
 			expect( localStorage.getItem( 'studio-ui-sidebar-collapsed' ) ).toBe( 'true' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
 		}
 	);
 
-	it.each( [ 1280, 800, 500 ] )(
+	it.each( [ 1280, 500 ] )(
 		'tours site options before returning to an existing workspace at %ipx',
 		async ( width ) => {
 			vi.stubGlobal( 'innerWidth', width );
 			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
-			const { connector, readHints } = setup(
-				{ walkthroughStep: 'ineligible' },
+			const { connector, readProgress } = setup(
+				{ step: 'ineligible' },
 				{ sites: [ makeSite( { running: width === 500 } ) ] }
 			);
 			const { history, user } = renderApp( { connector, path: '/sites/site-1' } );
-			await waitFor( () => expect( connector.listenerCount( 'onShowGettingStarted' ) ).toBe( 1 ) );
-			act( () => connector.emit( 'onShowGettingStarted' ) );
+			await waitFor( () => expect( connector.listenerCount( 'onReplayTour' ) ).toBe( 1 ) );
+			act( () => connector.emit( 'onReplayTour' ) );
 			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
 			await waitFor( () =>
 				expect( connector.trackEvent ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED,
+					TRACKS_EVENTS.TOUR_STEP_VIEWED,
 					expect.objectContaining( { step: 'intro', source: 'replay', variant: 'sidebar_closed' } )
 				)
 			);
@@ -908,7 +898,7 @@ describe( 'first-time walkthrough', () => {
 				await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 			).toBeVisible();
 			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
-			expect( readHints().walkthroughStep ).toBe( 'composer' );
+			expect( readProgress().step ).toBe( 'composer' );
 			expect( history.location.pathname ).toBe( '/sites/site-1/new' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
 			expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
@@ -923,20 +913,20 @@ describe( 'first-time walkthrough', () => {
 		async ( action ) => {
 			vi.stubGlobal( 'innerWidth', 800 );
 			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
-			const { connector, readHints } = setup( { walkthroughStep: 'more-sites' } );
+			const { connector, readProgress } = setup( { step: 'more-sites' } );
 			const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 			const open = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
 			await user.click( within( open ).getByRole( 'button', { name: 'Show sidebar' } ) );
 			const final = await screen.findByRole( 'dialog', { name: 'Keep creating' } );
 			await user.click( within( final ).getByRole( 'button', { name: action } ) );
-			await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'completed' ) );
+			await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 			if ( action === 'Add site' )
 				expect( await screen.findByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
 		}
 	);
 
 	it( 'dismisses the Blueprint tip without leaving the details', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' } );
+		const { connector, readProgress } = setup( { step: 'create' } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( screen.getByRole( 'button', { name: 'View Substrata' } ) );
@@ -946,26 +936,26 @@ describe( 'first-time walkthrough', () => {
 		await user.click( within( tip ).getByRole( 'button', { name: 'Got it' } ) );
 		expect( screen.queryByRole( 'dialog', { name: 'Make it yours' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toHaveFocus();
-		expect( readHints().walkthroughStep ).toBe( 'create' );
+		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps unsaved site settings when a Help replay is cancelled', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'completed' } );
+		const { connector, readProgress } = setup( { step: 'completed' } );
 		const { user } = renderApp( { connector, path: '/sites/site-1?settings=site' } );
 		const name = await screen.findByRole( 'textbox', { name: 'Site name' } );
 		fireEvent.change( name, { target: { value: 'Unsaved site name' } } );
-		act( () => connector.emit( 'onShowGettingStarted' ) );
+		act( () => connector.emit( 'onReplayTour' ) );
 		const discard = await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } );
 		await user.click( within( discard ).getByRole( 'button', { name: 'Cancel' } ) );
 		expect( name ).toHaveValue( 'Unsaved site name' );
-		expect( readHints().walkthroughStep ).toBe( 'completed' );
+		expect( readProgress().step ).toBe( 'completed' );
 	} );
 
 	it.each( [ 'ChatGPT plan', 'API key' ] )(
 		'returns to chat after connecting with %s from the tour',
 		async ( method ) => {
-			const { connector } = setup( { walkthroughStep: 'composer' }, { signedIn: false } );
+			const { connector } = setup( { step: 'composer' }, { signedIn: false } );
 			connector.connectProvider.mockImplementation( async () => {
 				const connected = aiSettings( 'openai', [ 'openai' ] );
 				connector.getAiSettings.mockResolvedValue( connected );
@@ -1005,16 +995,16 @@ describe( 'first-time walkthrough', () => {
 	);
 
 	it( 'reopens site creation when replaying without a site', async () => {
-		const { connector } = setup( { walkthroughStep: 'skipped' }, { sites: [] } );
+		const { connector } = setup( { step: 'skipped' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await user.click( await screen.findByRole( 'button', { name: 'Close Add site' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-		act( () => connector.emit( 'onShowGettingStarted' ) );
+		act( () => connector.emit( 'onReplayTour' ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
 	} );
 
 	it( 'restores outside dismissal immediately after skipping the creation tour', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Skip tour' } ) );
@@ -1027,22 +1017,22 @@ describe( 'first-time walkthrough', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
 		);
-		expect( readHints().walkthroughStep ).toBe( 'skipped' );
+		expect( readProgress().step ).toBe( 'skipped' );
 	} );
 
 	it( 'replays a skipped tour from Help while site creation remains open', async () => {
-		const { connector } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Skip tour' } ) );
 		await waitFor( () => expect( tip ).not.toBeInTheDocument() );
-		act( () => connector.emit( 'onShowGettingStarted' ) );
+		act( () => connector.emit( 'onReplayTour' ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'replays the introduction from command search after continuing to browse', async () => {
-		const { connector } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );

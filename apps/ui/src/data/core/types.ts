@@ -36,6 +36,7 @@ import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assi
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
+import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
@@ -236,7 +237,7 @@ interface ConnectorCapabilities {
 	// natively on a machine somewhere else.
 	localMachine: boolean;
 	// The host initializes and saves progress for the interactive tour.
-	walkthroughEnrollment?: boolean;
+	interactiveTour?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
 	// machine on an older Studio doesn't.
 	globalSkills: boolean;
@@ -842,15 +843,12 @@ export interface Connector {
 	// can't receive a custom scheme.
 	onAiCreditsPurchased( listener: () => void ): () => void;
 
-	// Agentic UI onboarding state. Distinct from getOnboardingCompleted (the
-	// first-run welcome flag). setOnboardingHints shallow-merges
-	// its partial. Persisted to the config file.
-	getOnboardingHints(): Promise< OnboardingHintsState >;
-	setOnboardingHints( partial: Partial< OnboardingHintsState > ): Promise< void >;
+	getTourProgress(): Promise< TourProgress >;
+	updateTourProgress( patch: TourProgress ): Promise< void >;
 
 	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
-	onShowGettingStarted( listener: () => void ): () => void;
+	onReplayTour( listener: () => void ): () => void;
 
 	// Auto-updater status.
 	getAppUpdateStatus(): Promise< AppUpdateStatus >;
@@ -879,26 +877,10 @@ export type AppUpdateStatus = (
 	requested?: boolean;
 };
 
-// Persisted first-run onboarding state for the workbench. Separate from the
-// welcome flag (getOnboardingCompleted).
-export interface OnboardingHintsState {
-	walkthroughStep?:
-		| 'intro'
-		| 'create'
-		| 'composer'
-		| 'annotate'
-		| 'share'
-		| 'publish'
-		| 'annotate-tools'
-		| 'annotation-context'
-		| 'more-sites'
-		| 'try-chat'
-		| 'completed'
-		| 'skipped'
-		| 'ineligible';
-	walkthroughPause?: { siteId?: string; sessionId?: string; blueprint?: string } | null;
-	walkthroughGallery?: 'design' | null;
-	annotateHintDismissed?: boolean;
+export interface TourProgress {
+	step?: OnboardingHints[ 'walkthroughStep' ];
+	pause?: OnboardingHints[ 'walkthroughPause' ];
+	gallery?: OnboardingHints[ 'walkthroughGallery' ];
 }
 
 export type {

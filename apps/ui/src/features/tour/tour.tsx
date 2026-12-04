@@ -4,22 +4,22 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useTourHints, useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useTourProgress, useUpdateTourProgress } from '@/data/queries/use-tour-progress';
 import { useSites } from '@/data/queries/use-sites';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useTourTracking } from '@/data/tour-analytics';
 import { FeaturePopover, replaceOpenDialogs } from '@studio/ds';
-import { GETTING_STARTED_REPLAY_EVENT, useOpenGettingStarted } from './use-open-getting-started';
+import { TOUR_REPLAY_EVENT, useReplayTour } from './use-replay-tour';
 import { usePausedTourNotice } from './use-paused-tour';
-import type { OnboardingHintsState } from '@/data/core';
+import type { TourProgress } from '@/data/core';
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 
-type Step = NonNullable< OnboardingHintsState[ 'walkthroughStep' ] >;
+type Step = NonNullable< TourProgress[ 'step' ] >;
 const ACTIVE_ANNOTATE_TARGET =
-	'[data-walkthrough~="annotate"][aria-pressed="true"], [data-walkthrough~="annotate"] [aria-pressed="true"]';
-const ANNOTATION_CONTEXT_TARGET = '[data-walkthrough~="composer"][data-walkthrough-annotations]';
-const ANNOTATE_TARGET = '[data-walkthrough~="annotate"]:not(:disabled, [aria-disabled="true"])';
+	'[data-tour~="annotate"][aria-pressed="true"], [data-tour~="annotate"] [aria-pressed="true"]';
+const ANNOTATION_CONTEXT_TARGET = '[data-tour~="composer"][data-tour-annotations]';
+const ANNOTATE_TARGET = '[data-tour~="annotate"]:not(:disabled, [aria-disabled="true"])';
 
 type CreateStage = 'gallery' | 'details' | 'setup';
 type GalleryStep = 'fresh' | 'design';
@@ -178,9 +178,9 @@ export function Tour( {
 	const { siteId, sessionId } = useParams( { strict: false } );
 	const preview = useOptionalSessionPreviewUI();
 	const revealChat = useRevealSiteChat();
-	const { open: openGettingStarted } = useOpenGettingStarted();
-	const { data: hints } = useTourHints();
-	const { mutate: setHints } = useSetOnboardingHints();
+	const replayTour = useReplayTour();
+	const { data: progress } = useTourProgress();
+	const { mutate: updateProgress } = useUpdateTourProgress();
 	const { data: sites } = useSites();
 	const descriptionId = useId();
 	const [ target, setTarget ] = useState< {
@@ -195,7 +195,7 @@ export function Tour( {
 		anchor: HTMLElement;
 		element: HTMLElement;
 	} | null >( null );
-	const galleryStep = hints?.walkthroughGallery ?? 'fresh';
+	const galleryStep = progress?.gallery ?? 'fresh';
 	const sawAnnotationMode = useRef( false );
 	const [ revealedAnchor, setRevealedAnchor ] = useState< HTMLElement | null >( null );
 	const showNextImmediately = useRef( false );
@@ -209,8 +209,8 @@ export function Tour( {
 		settings?: string;
 		addSite?: string;
 	};
-	usePausedTourNotice( inSiteDialog ? undefined : hints, sites );
-	const step = hints?.walkthroughPause ? undefined : hints?.walkthroughStep;
+	usePausedTourNotice( inSiteDialog ? undefined : progress, sites );
+	const step = progress?.pause ? undefined : progress?.step;
 	const activeSiteId = siteId ?? preview?.siteId ?? sites?.[ 0 ]?.id;
 	const sidebarStep = step === 'intro' || step === 'more-sites';
 	const sidebarClosed = sidebarStep && !! anchor?.hasAttribute( 'data-sidebar-toggle' );
@@ -236,31 +236,31 @@ export function Tour( {
 			showNextImmediately.current = false;
 			focusNextAnchor.current = false;
 		};
-		window.addEventListener( GETTING_STARTED_REPLAY_EVENT, reset );
-		const unsubscribe = connector.onShowGettingStarted( () => {
+		window.addEventListener( TOUR_REPLAY_EVENT, reset );
+		const unsubscribe = connector.onReplayTour( () => {
 			if ( inSiteDialog ) return;
 			replaceOpenDialogs( () => {
-				void openGettingStarted().catch( () =>
+				void replayTour().catch( () =>
 					toast.error( __( 'Could not start the tour. Please try again.' ) )
 				);
 			} );
 		} );
 		return () => {
-			window.removeEventListener( GETTING_STARTED_REPLAY_EVENT, reset );
+			window.removeEventListener( TOUR_REPLAY_EVENT, reset );
 			unsubscribe();
 		};
-	}, [ connector, openGettingStarted, inSiteDialog ] );
+	}, [ connector, replayTour, inSiteDialog ] );
 
 	useEffect( () => {
 		if ( inSiteDialog ) return;
 		if ( step === 'intro' && addSite ) {
-			setHints( { walkthroughStep: 'create' } );
+			updateProgress( { step: 'create' } );
 		}
 		if ( step === 'create' && sites?.length && ! welcome && ! addSite ) {
-			setHints( { walkthroughStep: 'composer' } );
+			updateProgress( { step: 'composer' } );
 		}
-		if ( step === 'share' || step === 'try-chat' ) setHints( { walkthroughStep: 'publish' } );
-	}, [ step, sites?.length, welcome, addSite, setHints, inSiteDialog ] );
+		if ( step === 'share' || step === 'try-chat' ) updateProgress( { step: 'publish' } );
+	}, [ step, sites?.length, welcome, addSite, updateProgress, inSiteDialog ] );
 
 	useEffect( () => {
 		if ( ! inSiteDialog && step === 'composer' && ! blocked && activeSiteId )
@@ -280,7 +280,7 @@ export function Tour( {
 							? ANNOTATE_TARGET
 							: targetStep === 'annotation-context'
 							? ANNOTATION_CONTEXT_TARGET
-							: `[data-walkthrough~="${ targetStep === 'more-sites' ? 'intro' : targetStep }"]`
+							: `[data-tour~="${ targetStep === 'more-sites' ? 'intro' : targetStep }"]`
 					)
 				).find( isAvailable ) ??
 				( step === 'intro' || step === 'more-sites'
@@ -291,17 +291,17 @@ export function Tour( {
 			const annotating = !! document.querySelector( ACTIVE_ANNOTATE_TARGET );
 			if ( step === 'annotate' && annotating ) {
 				sawAnnotationMode.current = true;
-				setHints( { walkthroughStep: 'annotate-tools' } );
+				updateProgress( { step: 'annotate-tools' } );
 				return;
 			}
 			if (
 				step === 'annotate' &&
 				! target &&
-				Array.from(
-					document.querySelectorAll< HTMLElement >( '[data-walkthrough~="publish"]' )
-				).some( isAvailable )
+				Array.from( document.querySelectorAll< HTMLElement >( '[data-tour~="publish"]' ) ).some(
+					isAvailable
+				)
 			) {
-				setHints( { walkthroughStep: 'publish' } );
+				updateProgress( { step: 'publish' } );
 				return;
 			}
 			if ( step === 'annotate-tools' ) {
@@ -310,8 +310,8 @@ export function Tour( {
 					document.querySelector( ANNOTATION_CONTEXT_TARGET ) &&
 					! document.querySelector( '[data-annotation-editor]' );
 				if ( noteReady || ! annotating ) {
-					setHints( {
-						walkthroughStep: noteReady
+					updateProgress( {
+						step: noteReady
 							? 'annotation-context'
 							: sawAnnotationMode.current
 							? 'publish'
@@ -321,18 +321,18 @@ export function Tour( {
 				}
 			}
 			if ( step === 'annotation-context' && ! target ) {
-				setHints( { walkthroughStep: 'publish' } );
+				updateProgress( { step: 'publish' } );
 				return;
 			}
-			const nextSelector = targetStep === 'create' ? '[data-walkthrough~="create-design"]' : null;
+			const nextSelector = targetStep === 'create' ? '[data-tour~="create-design"]' : null;
 			const nextElement = nextSelector
 				? Array.from( document.querySelectorAll< HTMLElement >( nextSelector ) ).find(
 						isAvailable
 				  ) ?? null
 				: null;
-			const title = target?.dataset.walkthroughTitle;
-			const reason = target?.dataset.walkthroughReason;
-			const description = target?.dataset.walkthroughDescription;
+			const title = target?.dataset.tourTitle;
+			const reason = target?.dataset.tourReason;
+			const description = target?.dataset.tourDescription;
 			setTarget( ( current ) =>
 				current.element === ( target ?? null ) &&
 				current.nextElement === nextElement &&
@@ -342,7 +342,7 @@ export function Tour( {
 					? current
 					: { element: target ?? null, nextElement, title, reason, description }
 			);
-			setComposerBlocked( !! document.querySelector( '[data-walkthrough-blocked="true"]' ) );
+			setComposerBlocked( !! document.querySelector( '[data-tour-blocked="true"]' ) );
 			const otherSurface = Array.from(
 				document.querySelectorAll< HTMLElement >(
 					'[data-slot="dialog-content"][data-open], [data-slot="popover-content"][data-open], [role="menu"][data-open]'
@@ -372,12 +372,12 @@ export function Tour( {
 				'inert',
 				'class',
 				'style',
-				'data-walkthrough',
-				'data-walkthrough-title',
-				'data-walkthrough-reason',
-				'data-walkthrough-description',
-				'data-walkthrough-blocked',
-				'data-walkthrough-annotations',
+				'data-tour',
+				'data-tour-title',
+				'data-tour-reason',
+				'data-tour-description',
+				'data-tour-blocked',
+				'data-tour-annotations',
 				'data-open',
 				'disabled',
 				'aria-disabled',
@@ -398,16 +398,16 @@ export function Tour( {
 		inSiteDialog,
 		sidebarStep,
 		step,
-		setHints,
+		updateProgress,
 	] );
 
 	const eligible =
 		!! anchor &&
 		anchor.isConnected &&
 		!! (
-			anchor.dataset.walkthrough?.split( ' ' ).includes( targetStep ?? '' ) ||
+			anchor.dataset.tour?.split( ' ' ).includes( targetStep ?? '' ) ||
 			( step === 'annotation-context' && anchor.matches( ANNOTATION_CONTEXT_TARGET ) ) ||
-			( step === 'more-sites' && anchor.dataset.walkthrough?.split( ' ' ).includes( 'intro' ) ) ||
+			( step === 'more-sites' && anchor.dataset.tour?.split( ' ' ).includes( 'intro' ) ) ||
 			( ( step === 'intro' || step === 'more-sites' ) &&
 				anchor.hasAttribute( 'data-sidebar-toggle' ) )
 		) &&
@@ -481,20 +481,20 @@ export function Tour( {
 				nextStep &&
 				( step === 'publish' || ( step === 'more-sites' && ! sidebarClosed ) )
 			) {
-				setHints( { walkthroughStep: nextStep } );
+				updateProgress( { step: nextStep } );
 			}
 		};
 		anchor.addEventListener( 'click', act, true );
 		return () => anchor.removeEventListener( 'click', act, true );
-	}, [ open, anchor, step, nextStep, setHints, createStage, track, sidebarClosed ] );
+	}, [ open, anchor, step, nextStep, updateProgress, createStage, track, sidebarClosed ] );
 
 	const pause = useCallback( () => {
 		getFocusTarget( anchor )?.focus();
 		track( 'escape', 'paused' );
-		setHints( {
-			walkthroughPause: { siteId: siteId ?? preview?.siteId ?? undefined, sessionId, blueprint },
+		updateProgress( {
+			pause: { siteId: siteId ?? preview?.siteId ?? undefined, sessionId, blueprint },
 		} );
-	}, [ anchor, track, setHints, siteId, preview?.siteId, sessionId, blueprint ] );
+	}, [ anchor, track, updateProgress, siteId, preview?.siteId, sessionId, blueprint ] );
 	useEffect( () => {
 		if ( ! open || ! anchor ) return;
 		const escape = ( event: globalThis.KeyboardEvent ) => {
@@ -534,7 +534,7 @@ export function Tour( {
 		) {
 			focusAnchor();
 		}
-		setHints( { walkthroughStep: next } );
+		updateProgress( { step: next } );
 	};
 	const continueTour = () => {
 		showNextImmediately.current = true;
@@ -561,7 +561,7 @@ export function Tour( {
 			if ( firstStep && target.nextElement ) {
 				track( 'next' );
 				showNextImmediately.current = true;
-				setHints( { walkthroughGallery: 'design' } );
+				updateProgress( { gallery: 'design' } );
 				target.nextElement.focus();
 			} else if ( blueprintDetails ) {
 				track( 'next' );

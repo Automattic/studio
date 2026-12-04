@@ -69,7 +69,7 @@ export function AnnotateButton( {
 				render={
 					<IconButton
 						ref={ modeButton }
-						data-walkthrough="annotate"
+						data-tour="annotate"
 						className={ styles.button }
 						tooltip={ false }
 						variant="accent-ghost"

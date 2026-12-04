@@ -111,10 +111,8 @@ export async function main() {
 			);
 			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
 			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
-				const { initializeWalkthrough } = await import(
-					'@studio/common/lib/user-settings/onboarding'
-				);
-				await initializeWalkthrough();
+				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
+				await initializeTour();
 			}
 		} )
 		.middleware( async ( argv ) => {

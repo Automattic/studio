@@ -1,4 +1,4 @@
-import { useTourHints } from '@/data/queries/use-onboarding-hints';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
@@ -144,7 +144,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		contentView.kind === 'details' ? contentView.previewSiteId : undefined
 	);
 	const user = useAuthUser();
-	const { data: hints } = useTourHints();
+	const { data: progress } = useTourProgress();
 	const accounts = useAiSettings();
 	const { data: preferences } = useUserPreferences();
 	const openSettings = useOpenSettings();
@@ -1438,16 +1438,14 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					resetClosedOptions();
 				} }
 			>
-				<Tooltip
-					disabled={ hints?.walkthroughStep === 'share' || hints?.walkthroughStep === 'publish' }
-				>
+				<Tooltip disabled={ progress?.step === 'share' || progress?.step === 'publish' }>
 					<TooltipTrigger
 						render={
 							<Popover.Trigger
 								render={
 									<Button
 										ref={ trigger }
-										data-walkthrough="publish"
+										data-tour="publish"
 										className={ styles.publishTrigger }
 										variant="neutral"
 										aria-label={ __( 'Publish…' ) }

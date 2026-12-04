@@ -17,7 +17,7 @@ import { App } from '@/app';
 import { rememberAccountJourney } from '@/data/account-analytics';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
-import type { OnboardingHintsState, SiteDetails, SyncSite } from '@/data/core';
+import type { TourProgress, SiteDetails, SyncSite } from '@/data/core';
 
 const portfolio = {
 	slug: 'photography-portfolio',
@@ -48,14 +48,14 @@ function setup( {
 	colorScheme = 'light',
 	strict = false,
 	sites = [],
-	walkthroughStep,
+	tourStep = 'ineligible',
 }: {
 	blueprint?: GalleryEntry | null;
 	path?: string;
 	colorScheme?: 'light' | 'dark';
 	strict?: boolean;
 	sites?: SiteDetails[];
-	walkthroughStep?: OnboardingHintsState[ 'walkthroughStep' ];
+	tourStep?: TourProgress[ 'step' ];
 } = {} ) {
 	vi.stubGlobal(
 		'fetch',
@@ -67,9 +67,8 @@ function setup( {
 	);
 	const site = makeSite( { id: 'created', name: 'New site', path: '/sites/new' } );
 	const connector = createFakeConnector(
-		{ sites, preferences: { colorScheme } },
+		{ sites, preferences: { colorScheme }, tourProgress: { step: tourStep } },
 		{
-			...( walkthroughStep ? { getOnboardingHints: async () => ( { walkthroughStep } ) } : {} ),
 			createSite: async () => {
 				connector.state.sites = [ ...connector.state.sites, site ];
 				return site;
@@ -121,7 +120,7 @@ describe( 'Add site flow', () => {
 		async ( section ) => {
 			const { user, history } = setup( {
 				path: `/?addSite=${ section }`,
-				walkthroughStep: 'create',
+				tourStep: 'create',
 			} );
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
 			fireEvent.click(
@@ -138,7 +137,7 @@ describe( 'Add site flow', () => {
 	);
 
 	it( 'allows outside presses after the creation tour is completed', async () => {
-		const { history } = setup( { walkthroughStep: 'completed' } );
+		const { history } = setup( { tourStep: 'completed' } );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
 		fireEvent.click(
 			screen

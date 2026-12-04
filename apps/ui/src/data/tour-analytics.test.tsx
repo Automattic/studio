@@ -35,12 +35,12 @@ it( 'attributes a delayed prompt result to its original attempt after replay', a
 	const { user } = renderWithProviders( <Prompt />, { connector } );
 	await user.click( await screen.findByRole( 'button', { name: 'Send' } ) );
 	const originalAttempt = connector.trackEvent.mock.calls.find(
-		( [ event ] ) => event === TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED
+		( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
 	)?.[ 1 ]?.attempt_id;
 	await user.click( screen.getByRole( 'button', { name: 'Replay' } ) );
 	await waitFor( () =>
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED,
+			TRACKS_EVENTS.TOUR_STEP_VIEWED,
 			expect.objectContaining( {
 				source: 'replay',
 				attempt_id: expect.any( String ),
@@ -50,7 +50,7 @@ it( 'attributes a delayed prompt result to its original attempt after replay', a
 	expect( connector.trackEvent.mock.calls[ 1 ]?.[ 1 ]?.attempt_id ).not.toBe( originalAttempt );
 	completePrompt();
 	expect( connector.trackEvent ).toHaveBeenCalledWith(
-		TRACKS_EVENTS.WALKTHROUGH_ACTION,
+		TRACKS_EVENTS.TOUR_ACTION,
 		expect.objectContaining( {
 			action: 'prompt_result',
 			outcome: 'sent',

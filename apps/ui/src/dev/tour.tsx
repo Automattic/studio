@@ -12,7 +12,6 @@ import {
 	makeSite,
 	TEST_USER,
 } from '@/test/in-memory-connector';
-import type { OnboardingHintsState } from '@/data/core';
 
 const params = new URLSearchParams( window.location.search );
 const siteOptions = params.get( 'stage' ) === 'options';
@@ -22,14 +21,12 @@ const anthropic = params.get( 'provider' ) === 'anthropic';
 const emptyCredits = params.get( 'credits' ) === 'empty';
 const gate = params.get( 'gate' );
 const scheme = params.get( 'scheme' ) === 'dark' ? 'dark' : 'light';
-let hints: OnboardingHintsState = {
-	walkthroughStep: siteOptions ? 'intro' : workspace ? 'composer' : 'create',
-};
 const connector = createInMemoryConnector(
 	{
 		sites: workspace ? [ makeSite( { running: params.get( 'site' ) === 'running' } ) ] : [],
 		user: signedIn ? TEST_USER : null,
 		preferences: { colorScheme: scheme },
+		tourProgress: { step: siteOptions ? 'intro' : workspace ? 'composer' : 'create' },
 	},
 	{
 		getOnboardingCompleted: async () => true,
@@ -59,10 +56,6 @@ const connector = createInMemoryConnector(
 				allowanceRemaining: emptyCredits ? 0 : 100,
 				purchasedRemaining: 0,
 			};
-		},
-		getOnboardingHints: async () => hints,
-		setOnboardingHints: async ( patch ) => {
-			hints = { ...hints, ...patch };
 		},
 	}
 );

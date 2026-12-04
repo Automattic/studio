@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
-	walkthroughReason?:
+	tourReason?:
 		| 'offline'
 		| 'provider_error'
 		| 'connect'
@@ -14,8 +14,8 @@ export interface ComposerNotice {
 		| 'beta_access'
 		| 'payment_method'
 		| 'credits';
-	walkthroughTitle?: string;
-	walkthroughDescription?: string;
+	tourTitle?: string;
+	tourDescription?: string;
 
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
 }
@@ -25,22 +25,22 @@ export function NoticeTabRow( {
 	action,
 	feedback,
 	role,
-	walkthrough = false,
-	walkthroughReason,
-	walkthroughTitle,
-	walkthroughDescription,
-}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert'; walkthrough?: boolean } ) {
-	const walkthroughProps = {
-		'data-walkthrough-blocked': walkthrough || undefined,
-		'data-walkthrough-reason': walkthroughReason,
-		'data-walkthrough-title': walkthroughTitle,
-		'data-walkthrough-description': walkthroughDescription ?? message,
+	tour = false,
+	tourReason,
+	tourTitle,
+	tourDescription,
+}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert'; tour?: boolean } ) {
+	const tourProps = {
+		'data-tour-blocked': tour || undefined,
+		'data-tour-reason': tourReason,
+		'data-tour-title': tourTitle,
+		'data-tour-description': tourDescription ?? message,
 	};
 	return (
 		<div
 			className={ styles.noticeContent }
-			data-walkthrough={ walkthrough && ! action ? 'composer' : undefined }
-			{ ...walkthroughProps }
+			data-tour={ tour && ! action ? 'composer' : undefined }
+			{ ...tourProps }
 			role={ role }
 			data-marquee-row
 			data-feedback={ feedback ?? undefined }
@@ -48,8 +48,8 @@ export function NoticeTabRow( {
 			<MarqueeLabel>{ message }</MarqueeLabel>
 			{ action ? (
 				<Button
-					data-walkthrough={ walkthrough ? 'composer' : undefined }
-					{ ...walkthroughProps }
+					data-tour={ tour ? 'composer' : undefined }
+					{ ...tourProps }
 					shape="round"
 					variant={ feedback ? 'destructive' : 'outline' }
 					aria-label={ action.ariaLabel }
@@ -67,13 +67,13 @@ export function NoticeTab( {
 	notice,
 	feedback,
 	hidden,
-	walkthrough = false,
+	tour = false,
 	children,
 }: {
 	notice?: ComposerNotice;
 	feedback: SubmitFeedback;
 	hidden?: boolean;
-	walkthrough?: boolean;
+	tour?: boolean;
 	children?: ReactNode;
 } ) {
 	return (
@@ -84,12 +84,7 @@ export function NoticeTab( {
 		>
 			{ children }
 			{ notice ? (
-				<NoticeTabRow
-					{ ...notice }
-					role="alert"
-					feedback={ feedback }
-					walkthrough={ walkthrough }
-				/>
+				<NoticeTabRow { ...notice } role="alert" feedback={ feedback } tour={ tour } />
 			) : null }
 		</div>
 	);

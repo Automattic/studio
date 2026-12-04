@@ -244,9 +244,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		blockingNotice ??
 		( isOutOfCredits
 			? {
-					walkthroughReason: 'credits',
-					walkthroughTitle: __( 'Out of credits' ),
-					walkthroughDescription: __( 'Add AI credits to keep the conversation going.' ),
+					tourReason: 'credits',
+					tourTitle: __( 'Out of credits' ),
+					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
 					message: __( 'Add AI credits to send another message.' ),
 					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
 			  }
@@ -629,8 +629,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			<div
 				className={ styles.root }
 				ref={ setRootNode }
-				data-walkthrough={ isField || notice ? undefined : 'composer' }
-				data-walkthrough-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
+				data-tour={ isField || notice ? undefined : 'composer' }
+				data-tour-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ trayOpen || undefined }
 			>
@@ -639,7 +639,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						notice={ notice }
 						feedback={ submitFeedback }
 						hidden={ trayOpen }
-						walkthrough={ ! isField }
+						tour={ ! isField }
 					>
 						{ queue }
 					</NoticeTab>

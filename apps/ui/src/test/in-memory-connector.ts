@@ -27,6 +27,7 @@ import type {
 	LoadedAiSession,
 	SiteDetails,
 	SiteEmail,
+	TourProgress,
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
@@ -54,6 +55,7 @@ export interface FakeConnectorState {
 	sessions: LoadedAiSession[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
+	tourProgress: TourProgress;
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
@@ -160,6 +162,7 @@ export function createInMemoryConnector(
 		sessions: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
+		tourProgress: { step: 'ineligible' },
 		emails: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
@@ -532,9 +535,11 @@ export function createInMemoryConnector(
 		readyForDeeplinks: () => {},
 		onOpenSettings: subscribe( 'onOpenSettings' ),
 		onAiCreditsPurchased: subscribe( 'onAiCreditsPurchased' ),
-		getOnboardingHints: async () => ( { walkthroughStep: 'ineligible' } ),
-		setOnboardingHints: async () => {},
-		onShowGettingStarted: subscribe( 'onShowGettingStarted' ),
+		getTourProgress: async () => state.tourProgress,
+		updateTourProgress: async ( patch ) => {
+			state.tourProgress = { ...state.tourProgress, ...patch };
+		},
+		onReplayTour: subscribe( 'onReplayTour' ),
 		getAppUpdateStatus: async () => ( { state: 'idle', currentVersion: null } ),
 		installAppUpdate: async () => {},
 		checkForAppUpdates: async () => {},
@@ -554,7 +559,7 @@ export function createInMemoryConnector(
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
-			walkthroughEnrollment: true,
+			interactiveTour: true,
 			sidebarSiteReorder: true,
 			globalSkills: true,
 			skillEditing: true,

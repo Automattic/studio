@@ -18,10 +18,10 @@ Each page shows light and dark side by side, or one scheme from the header. To a
 - `/email-preview.html`: the email log loading skeleton, empty state, multiple selectable sample emails, and loading error. Use `?state=skeleton`, `?state=empty`, `?state=multiple`, or `?state=error` to start in a particular state.
 - `/sidebar-preview.html`: the real app shell with its sidebar held in loading. Use the links to switch to loaded rows or between light and dark mode.
   Add `&rows=30` for a scrolling sidebar or `&chat=long` for a sample conversation.
-- `/walkthrough.html`: the Getting started flow in the actual app with sample data. Use `?stage=options` for the existing-site introduction, `?stage=workspace` for the composer, `&scheme=dark` for dark mode, `&host=browser` to omit annotation controls, `&account=connected` for WordPress.com, or `&provider=anthropic` for an API key. Reload to restart.
+- `/tour.html`: the interactive tour in the actual app with sample data. Use `?stage=options` for the existing-site introduction, `?stage=workspace` for the composer, `&scheme=dark` for dark mode, `&host=browser` to omit annotation controls, `&account=connected` for WordPress.com, or `&provider=anthropic` for an API key. Reload to restart.
   Use `&site=running` to check that guidance pauses while annotating. Composer branches are available with `&credits=empty` or `&gate=payment|access|access-returning|blocked|offline|provider-error|quota-error` (WordPress.com gates require `&account=connected`).
 
-Replay the walkthrough with **Take a tour** in Help (Desktop) or command search. Searching **Getting started** or **Walkthrough** also finds it. **Reset tips** restores contextual hints without starting the tour or navigating away. Both preserve Welcome, account setup, and interface preferences.
+Replay the tour with **Take a tour** in Help (Desktop) or command search. Searching **Tour guide** or **Getting started** also finds it. Replaying preserves Welcome, account setup, and interface preferences.
 
 `chat-branching.html` opens completed turns with a Branch in new chat action and a parent marker. Add `?scheme=dark` or `?legacy=1` to review the older-host fallback. Branch creation is simulated in the in-memory connector.
 

@@ -1,5 +1,5 @@
 import { IconButton, Menu } from '@studio/ds';
-import { ChatIcon, EllipsisVerticalIcon, GlobeIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
+import { ChatIcon, FilterIcon, GlobeIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
 import { SiteSectionContext } from './custom-sections';
@@ -61,7 +61,7 @@ export function SitesSortMenu( {
 	return (
 		<SortMenu
 			label={ context ? __( 'Options for Sites' ) : __( 'Sort by' ) }
-			icon={ context ? <EllipsisVerticalIcon /> : undefined }
+			icon={ <FilterIcon /> }
 		>
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger>

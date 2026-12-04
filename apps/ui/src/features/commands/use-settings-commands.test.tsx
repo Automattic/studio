@@ -187,24 +187,23 @@ it( 'resets tips without resetting guide progress or interface preferences', asy
 	expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
 } );
 
-it( 'offers enabling usage statistics until it is enabled', async () => {
+it( 'offers sharing usage data until it is enabled', async () => {
 	const { connector, result } = setup( false, true, false, false );
 	const command = () =>
 		result.current.find( ( entry ) => entry.id === 'settings-general-usage-statistics' );
-	await waitFor( () => expect( command()?.label ).toBe( 'Enable usage statistics' ) );
+	await waitFor( () => expect( command()?.label ).toBe( 'Share usage data' ) );
 	act( () => command()!.run() );
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 			{ analyticsEnabled: true },
-			{ surface: 'settings' }
+			undefined
 		)
 	);
 	await waitFor( () => expect( command() ).toBeUndefined() );
 	await waitFor( () =>
 		expect( getVisibleToasts().at( 0 ) ).toMatchObject( {
-			title: 'Usage statistics enabled',
-			description:
-				"When you're logged in to WordPress.com, new usage data is linked to your account.",
+			title: 'You’re now sharing usage data',
+			description: undefined,
 		} )
 	);
 } );

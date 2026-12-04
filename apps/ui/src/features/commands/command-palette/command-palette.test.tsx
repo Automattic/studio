@@ -94,7 +94,7 @@ describe( 'command palette', () => {
 		);
 		const { user, history } = await renderPalette( { connector } );
 		await openPalette();
-		for ( const query of [ 'Take a tour', 'Getting started', 'Walkthrough' ] ) {
+		for ( const query of [ 'Take a tour', 'Getting started', 'Tour' ] ) {
 			search( query );
 			expect( option( 'Take a tour' ) ).toBeVisible();
 		}

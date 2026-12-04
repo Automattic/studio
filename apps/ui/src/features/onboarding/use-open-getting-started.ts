@@ -4,7 +4,7 @@ import { useConnector } from '@/data/core';
 import { useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useSites } from '@/data/queries/use-sites';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { restartWalkthroughTracking } from '@/data/walkthrough-analytics';
+import { restartTourTracking } from '@/data/tour-analytics';
 
 export const GETTING_STARTED_REPLAY_EVENT = 'studio:getting-started-replay';
 
@@ -22,7 +22,7 @@ export function useOpenGettingStarted() {
 		await setHints( {
 			walkthroughStep: siteId ? 'intro' : 'create',
 		} );
-		restartWalkthroughTracking( connector );
+		restartTourTracking( connector );
 		window.dispatchEvent( new Event( GETTING_STARTED_REPLAY_EVENT ) );
 		if ( siteId ) {
 			setChatHidden?.( false, siteId );

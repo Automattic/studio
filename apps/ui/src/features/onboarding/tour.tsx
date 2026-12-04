@@ -6,8 +6,7 @@ import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useOnboardingHints, useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useSites } from '@/data/queries/use-sites';
-import { useWalkthroughTracking } from '@/data/walkthrough-analytics';
-import { walkthroughPromptSenders } from '@/data/walkthrough-prompt';
+import { useTourTracking } from '@/data/tour-analytics';
 import { FeaturePopover } from '@studio/ds';
 import { useOnboardingGuide } from './onboarding-guide/use-onboarding-guide';
 import { WHATS_NEW_VERSION } from './onboarding-guide/whats-new';
@@ -112,14 +111,18 @@ function getStep(
 				description: __(
 					'Share a preview to get feedback, or publish your site so anyone can discover it.'
 				),
-				action: __( 'Done' ),
-				next: 'completed' as const,
+				action: __( 'Next' ),
+				next: 'more-sites' as const,
 			};
-		case 'try-chat':
+		case 'more-sites':
 			return {
-				title: __( 'Ask what’s possible' ),
-				description: __( 'Send a message to get ideas for making this site yours.' ),
-				action: __( 'Send message' ),
+				title: sidebarClosed ? __( 'Open the sidebar' ) : __( 'Keep creating' ),
+				description: sidebarClosed
+					? __( 'Open the sidebar to find your sites and start your next idea.' )
+					: __(
+							'Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.'
+					  ),
+				action: sidebarClosed ? __( 'Show sidebar' ) : __( 'Add site' ),
 				next: 'completed' as const,
 			};
 
@@ -162,7 +165,7 @@ function getFocusTarget( anchor: HTMLElement | null ): HTMLElement | null | unde
 	);
 }
 
-export function Walkthrough( {
+export function Tour( {
 	inSiteDialog = false,
 	createStage = 'gallery',
 	onContinue,
@@ -207,7 +210,9 @@ export function Walkthrough( {
 	const { isOpen: guideOpen } = useOnboardingGuide();
 	const step = hints?.walkthroughStep;
 	const whatsNewSeenVersion = Math.max( hints?.whatsNewSeenVersion ?? 0, WHATS_NEW_VERSION );
-	const sidebarClosed = step === 'intro' && !! anchor?.hasAttribute( 'data-sidebar-toggle' );
+	const sidebarClosed =
+		( step === 'intro' || step === 'more-sites' ) &&
+		!! anchor?.hasAttribute( 'data-sidebar-toggle' );
 	const matchesPlacement = inSiteDialog ? step === 'create' : step !== 'create';
 	const content =
 		step && matchesPlacement ? getStep( step, createStage, galleryStep, sidebarClosed ) : null;
@@ -255,7 +260,7 @@ export function Walkthrough( {
 		if ( step === 'create' && sites?.length && ! welcome && ! addSite ) {
 			setHints( { walkthroughStep: 'composer', whatsNewSeenVersion } );
 		}
-		if ( step === 'share' ) setHints( { walkthroughStep: 'publish' } );
+		if ( step === 'share' || step === 'try-chat' ) setHints( { walkthroughStep: 'publish' } );
 	}, [ step, sites?.length, welcome, addSite, setHints, inSiteDialog, whatsNewSeenVersion ] );
 
 	useEffect( () => {
@@ -271,10 +276,10 @@ export function Walkthrough( {
 							? ANNOTATE_TARGET
 							: targetStep === 'annotation-context'
 							? ANNOTATION_CONTEXT_TARGET
-							: `[data-walkthrough~="${ targetStep }"]`
+							: `[data-walkthrough~="${ targetStep === 'more-sites' ? 'intro' : targetStep }"]`
 					)
 				).find( isAvailable ) ??
-				( step === 'intro'
+				( step === 'intro' || step === 'more-sites'
 					? Array.from( document.querySelectorAll< HTMLElement >( '[data-sidebar-toggle]' ) ).find(
 							isAvailable
 					  )
@@ -303,12 +308,7 @@ export function Walkthrough( {
 				setHints( { walkthroughStep: 'publish' } );
 				return;
 			}
-			const nextSelector =
-				targetStep === 'create'
-					? '[data-walkthrough~="create-design"]'
-					: step === 'publish'
-					? '[data-walkthrough~="try-chat"]'
-					: null;
+			const nextSelector = targetStep === 'create' ? '[data-walkthrough~="create-design"]' : null;
 			const nextElement = nextSelector
 				? Array.from( document.querySelectorAll< HTMLElement >( nextSelector ) ).find(
 						isAvailable
@@ -382,7 +382,9 @@ export function Walkthrough( {
 		!! (
 			anchor.dataset.walkthrough?.split( ' ' ).includes( targetStep ?? '' ) ||
 			( step === 'annotation-context' && anchor.matches( ANNOTATION_CONTEXT_TARGET ) ) ||
-			( step === 'intro' && anchor.hasAttribute( 'data-sidebar-toggle' ) )
+			( step === 'more-sites' && anchor.dataset.walkthrough?.split( ' ' ).includes( 'intro' ) ) ||
+			( ( step === 'intro' || step === 'more-sites' ) &&
+				anchor.hasAttribute( 'data-sidebar-toggle' ) )
 		) &&
 		! blocked &&
 		! suspended &&
@@ -426,19 +428,18 @@ export function Walkthrough( {
 			else target.removeAttribute( 'aria-describedby' );
 		};
 	}, [ anchor, descriptionId, open ] );
-	const track = useWalkthroughTracking(
+	const track = useTourTracking(
 		targetStep ?? 'unknown',
 		open,
 		step === 'composer'
 			? composerBlocked
 				? target.reason ?? 'blocked'
 				: 'ready'
-			: step === 'intro' && sidebarClosed
+			: ( step === 'intro' || step === 'more-sites' ) && sidebarClosed
 			? 'sidebar_closed'
 			: 'default'
 	);
-	const canTryChat = step === 'publish' && !! target.nextElement;
-	const nextStep = canTryChat ? 'try-chat' : content?.next;
+	const nextStep = content?.next;
 
 	useEffect( () => {
 		if ( ! anchor || ( ! open && step !== 'create' ) ) return;
@@ -451,7 +452,12 @@ export function Walkthrough( {
 				setDismissedCreateStages( ( stages ) =>
 					stages.includes( createStage ) ? stages : [ ...stages, createStage ]
 				);
-			} else if ( nextStep && ( step === 'annotate' || step === 'publish' ) ) {
+			} else if (
+				nextStep &&
+				( step === 'annotate' ||
+					step === 'publish' ||
+					( step === 'more-sites' && ! sidebarClosed ) )
+			) {
 				setHints( {
 					walkthroughStep: step === 'annotate' ? 'annotate-tools' : nextStep,
 					whatsNewSeenVersion,
@@ -460,7 +466,17 @@ export function Walkthrough( {
 		};
 		anchor.addEventListener( 'click', act, true );
 		return () => anchor.removeEventListener( 'click', act, true );
-	}, [ open, anchor, step, nextStep, setHints, createStage, track, whatsNewSeenVersion ] );
+	}, [
+		open,
+		anchor,
+		step,
+		nextStep,
+		setHints,
+		createStage,
+		track,
+		whatsNewSeenVersion,
+		sidebarClosed,
+	] );
 
 	if ( ! content || ! popoverHost || popoverHost.anchor !== anchor ) return null;
 	const sendButton = anchor?.querySelector< HTMLElement >( '[data-composer-send]' );
@@ -518,9 +534,6 @@ export function Walkthrough( {
 			} else if ( blueprintDetails ) {
 				track( 'next' );
 				anchor?.click();
-			} else if ( onContinue ) {
-				track( 'next' );
-				onContinue();
 			} else {
 				dismissCreateTip();
 			}
@@ -537,20 +550,15 @@ export function Walkthrough( {
 			getFocusTarget( anchor )?.click();
 			return;
 		}
-		if ( step === 'try-chat' ) {
-			const send = anchor && walkthroughPromptSenders.get( anchor );
-			if ( ! send ) {
-				track( 'prompt_result', 'unavailable' );
-				return;
+		if ( step === 'more-sites' ) {
+			if ( sidebarClosed ) {
+				track( 'next' );
+				showNextImmediately.current = true;
+				anchor?.click();
+			} else {
+				finish( 'completed', 'add_site' );
+				anchor?.click();
 			}
-			finish( 'completed', 'send_prompt' );
-			void send( __( 'What can you do?' ) ).then(
-				() => track( 'prompt_result', 'sent' ),
-				() => {
-					track( 'prompt_result', 'failed' );
-					toast.error( __( 'Could not send the prompt. Please try again.' ) );
-				}
-			);
 			return;
 		}
 		if ( event.detail === 0 && nextStep !== 'completed' ) focusNextAnchor.current = true;
@@ -570,8 +578,13 @@ export function Walkthrough( {
 			  }
 			: blueprintDetails
 			? dismissCreateTip
-			: step === 'try-chat'
+			: step === 'more-sites'
 			? () => finish( 'completed', 'finish' )
+			: step === 'create' && ! blueprintDetails && ! firstStep && onContinue
+			? () => {
+					track( 'next' );
+					onContinue();
+			  }
 			: step === 'intro' || ( firstStep && sites?.length === 0 )
 			? () => finish( 'skipped', 'skip' )
 			: undefined;
@@ -632,17 +645,17 @@ export function Walkthrough( {
 						: anchor
 				}
 				side={
-					step === 'intro'
+					step === 'intro' || step === 'more-sites'
 						? 'right'
-						: step === 'composer' ||
-						  step === 'annotation-context' ||
-						  step === 'create' ||
-						  step === 'try-chat'
+						: step === 'composer' || step === 'annotation-context' || step === 'create'
 						? 'top'
 						: 'bottom'
 				}
 				align={
-					step === 'intro' || ( step === 'composer' && target.description ) || firstStep
+					step === 'intro' ||
+					step === 'more-sites' ||
+					( step === 'composer' && target.description ) ||
+					firstStep
 						? 'start'
 						: 'end'
 				}
@@ -666,21 +679,19 @@ export function Walkthrough( {
 				footer={
 					<FeaturePopover.Navigation
 						skipLabel={
-							connectStep || step === 'annotate'
+							connectStep ||
+							step === 'annotate' ||
+							( step === 'create' && ! blueprintDetails && onContinue )
 								? __( 'Next' )
 								: blueprintDetails || step === 'annotate-tools'
 								? __( 'Got it' )
-								: step === 'try-chat'
+								: step === 'more-sites'
 								? __( 'Done' )
 								: __( 'Skip tour' )
 						}
 						nextLabel={
 							connectStep
 								? __( 'Connect' )
-								: canTryChat
-								? __( 'Next' )
-								: step === 'create' && ! blueprintDetails && onContinue
-								? __( 'Next' )
 								: firstStep && ! target.nextElement
 								? __( 'Got it' )
 								: content.action

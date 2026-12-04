@@ -10,7 +10,7 @@ type Attempt = {
 };
 const attempts = new WeakMap< Connector, Attempt >();
 
-export function restartWalkthroughTracking( connector: Connector ) {
+export function restartTourTracking( connector: Connector ) {
 	attempts.set( connector, { id: crypto.randomUUID(), source: 'replay', views: new Map() } );
 }
 
@@ -23,7 +23,7 @@ function getAttempt( connector: Connector ): Attempt {
 	return attempt;
 }
 
-export function useWalkthroughTracking( step: string, visible: boolean, variant = 'default' ) {
+export function useTourTracking( step: string, visible: boolean, variant = 'default' ) {
 	const connector = useConnector();
 	const attempt = getAttempt( connector );
 	const track = useCallback(

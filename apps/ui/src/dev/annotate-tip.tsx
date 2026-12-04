@@ -40,7 +40,7 @@ function Tip() {
 	);
 }
 
-function Walkthrough() {
+function Tour() {
 	const [ step, setStep ] = useState( 0 );
 	const annotateId = useId();
 	const publishId = useId();
@@ -91,21 +91,21 @@ function Walkthrough() {
 					/>
 				</FeaturePopover.Root>
 			</div>
-			{ ! open ? <Button onClick={ () => setStep( 0 ) }>Restart walkthrough</Button> : null }
+			{ ! open ? <Button onClick={ () => setStep( 0 ) }>Restart tour</Button> : null }
 		</div>
 	);
 }
 
 function Preview() {
-	const [ walkthrough, setWalkthrough ] = useState( true );
+	const [ tour, setTour ] = useState( true );
 	return (
 		<>
 			<div style={ { padding: 16 } }>
-				<Button onClick={ () => setWalkthrough( ! walkthrough ) }>
-					{ walkthrough ? 'Show announcement' : 'Show walkthrough' }
+				<Button onClick={ () => setTour( ! tour ) }>
+					{ tour ? 'Show announcement' : 'Show tour' }
 				</Button>
 			</div>
-			{ walkthrough ? <Walkthrough /> : <Tip /> }
+			{ tour ? <Tour /> : <Tip /> }
 		</>
 	);
 }

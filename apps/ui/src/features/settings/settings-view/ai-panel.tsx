@@ -21,7 +21,7 @@ import {
 } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
-import { useWalkthroughTracking } from '@/data/walkthrough-analytics';
+import { useTourTracking } from '@/data/tour-analytics';
 import { Markdown } from '@/features/chats';
 import { LearnMoreLink } from '@/features/onboarding';
 import { ProviderLogo } from './provider-logo';
@@ -313,7 +313,7 @@ export function AiProviders( {
 		! isOffline &&
 		isTourConnection &&
 		dismissedJourney !== origin?.journey_id;
-	const trackTour = useWalkthroughTracking( 'wpcom-connect', tourOpen );
+	const trackTour = useTourTracking( 'wpcom-connect', tourOpen );
 	const dismissTour = () => setDismissedJourney( origin?.journey_id );
 
 	// Connecting WordPress.com finishes once the sign-in lands.

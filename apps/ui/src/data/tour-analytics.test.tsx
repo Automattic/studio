@@ -4,14 +4,14 @@ import { useState } from 'react';
 import { expect, it } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { restartWalkthroughTracking, useWalkthroughTracking } from './walkthrough-analytics';
+import { restartTourTracking, useTourTracking } from './tour-analytics';
 
 it( 'attributes a delayed prompt result to its original attempt after replay', async () => {
 	const connector = createFakeConnector();
 	let completePrompt: () => void = () => {};
 	function Prompt() {
 		const [ replay, setReplay ] = useState( false );
-		const track = useWalkthroughTracking( 'try-chat', true );
+		const track = useTourTracking( 'try-chat', true );
 		return (
 			<>
 				<button
@@ -23,7 +23,7 @@ it( 'attributes a delayed prompt result to its original attempt after replay', a
 				</button>
 				<button
 					onClick={ () => {
-						restartWalkthroughTracking( connector );
+						restartTourTracking( connector );
 						setReplay( ! replay );
 					} }
 				>

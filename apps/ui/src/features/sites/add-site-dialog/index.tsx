@@ -1,4 +1,4 @@
-import { Walkthrough } from '@/features/onboarding';
+import { Tour } from '@/features/onboarding';
 import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { inspectBlueprint } from '@studio/blueprints';
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
@@ -648,7 +648,7 @@ export function AddSiteDialog() {
 				{ upload.isLoading ? (
 					<VisuallyHidden role="status">{ __( 'Loading file…' ) }</VisuallyHidden>
 				) : null }
-				<Walkthrough
+				<Tour
 					inSiteDialog
 					onContinue={ sites?.length ? close : undefined }
 					createStage={

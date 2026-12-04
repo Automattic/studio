@@ -164,7 +164,7 @@ export function useSettingCommands(
 			group: 'commands',
 			label: __( 'Take a tour' ),
 			icon: MapIcon,
-			aliases: [ __( 'Getting started' ), __( 'Walkthrough' ) ],
+			aliases: [ __( 'Getting started' ) ],
 			keywords: [ __( 'Tour' ), __( 'Onboarding' ) ],
 			run: () => {
 				void gettingStarted

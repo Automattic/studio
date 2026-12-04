@@ -414,6 +414,7 @@ export const onboardingHintsSchema = z
 				'annotation-context',
 				'share',
 				'publish',
+				'more-sites',
 				'try-chat',
 				'completed',
 				'skipped',

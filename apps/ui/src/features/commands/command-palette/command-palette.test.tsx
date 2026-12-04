@@ -130,7 +130,7 @@ describe( 'command palette', () => {
 		);
 		expect( history.location.pathname ).toBe( '/sites/one' );
 		expect(
-			screen.queryByRole( 'dialog', { name: 'Chat with your site' } )
+			screen.queryByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).not.toBeInTheDocument();
 		expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();

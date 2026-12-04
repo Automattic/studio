@@ -69,9 +69,9 @@ function getStep(
 			};
 		case 'composer':
 			return {
-				title: __( 'Chat with your site' ),
+				title: __( 'Work with your WordPress' ),
 				description: __(
-					'Say what you want in plain words. Add a page, swap the colors, fix the thing that’s bugging you.'
+					'Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.'
 				),
 				action: __( 'Next' ),
 				next: 'publish' as const,
@@ -82,7 +82,7 @@ function getStep(
 				description: __(
 					'Click an element, select an area, or draw right on the page. Add a note about what you’d like to change.'
 				),
-				action: __( 'Next' ),
+				action: __( 'Make a change' ),
 				next: 'publish' as const,
 			};
 		case 'publish':
@@ -481,6 +481,11 @@ export function Walkthrough( {
 			}
 			return;
 		}
+		if ( step === 'annotate' ) {
+			track( 'try_annotate' );
+			getFocusTarget( anchor )?.click();
+			return;
+		}
 		if ( step === 'try-chat' ) {
 			const send = anchor && walkthroughPromptSenders.get( anchor );
 			if ( ! send ) {
@@ -500,18 +505,19 @@ export function Walkthrough( {
 		if ( event.detail === 0 && nextStep !== 'completed' ) focusNextAnchor.current = true;
 		continueTour();
 	};
-	const onSecondary = connectStep
-		? ( event: ReactMouseEvent< HTMLButtonElement > ) => {
-				if ( event.detail === 0 ) focusNextAnchor.current = true;
-				continueTour();
-		  }
-		: blueprintDetails
-		? dismissCreateTip
-		: step === 'try-chat'
-		? () => finish( 'completed', 'finish' )
-		: step === 'intro' || ( firstStep && sites?.length === 0 )
-		? () => finish( 'skipped', 'skip' )
-		: undefined;
+	const onSecondary =
+		connectStep || step === 'annotate'
+			? ( event: ReactMouseEvent< HTMLButtonElement > ) => {
+					if ( event.detail === 0 ) focusNextAnchor.current = true;
+					continueTour();
+			  }
+			: blueprintDetails
+			? dismissCreateTip
+			: step === 'try-chat'
+			? () => finish( 'completed', 'finish' )
+			: step === 'intro' || ( firstStep && sites?.length === 0 )
+			? () => finish( 'skipped', 'skip' )
+			: undefined;
 	const onNavigationKeyDown = ( event: KeyboardEvent< HTMLButtonElement > ) => {
 		if ( event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey )
 			return;
@@ -596,7 +602,7 @@ export function Walkthrough( {
 				footer={
 					<FeaturePopover.Navigation
 						skipLabel={
-							connectStep
+							connectStep || step === 'annotate'
 								? __( 'Next' )
 								: blueprintDetails
 								? __( 'Got it' )

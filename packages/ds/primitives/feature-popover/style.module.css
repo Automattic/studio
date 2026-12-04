@@ -12,9 +12,6 @@
 		width: 320px;
 		max-width: calc( 100vw - 24px );
 		padding: var( --space-4 );
-		box-shadow:
-			inset 0 0 0 0.5px color-mix( in oklab, var( --accent-foreground ) 18%, transparent ),
-			var( --shadow-sm );
 	}
 
 	.card:not( [data-instant] ) {
@@ -116,7 +113,7 @@
 		height: 14px;
 		border-radius: calc( var( --radius-sm ) / 4 );
 		background: var( --accent );
-		border: 0.5px solid color-mix( in oklab, var( --accent-foreground ) 18%, transparent );
+		border: var( --hairline-width ) solid var( --popover-border );
 		transform: rotate( 45deg );
 	}
 

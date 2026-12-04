@@ -20,7 +20,7 @@ import styles from './style.module.css';
 const pauseAll = () => getVisibleToasts().forEach( ( item ) => pauseToastExpiry( item.id ) );
 const resumeAll = () => getVisibleToasts().forEach( ( item ) => resumeToastExpiry( item.id ) );
 
-function ToastDeck() {
+function ToastDeck( { topCenter }: { topCenter: boolean } ) {
 	const { toasts } = Toast.useToastManager();
 	const overflow = toasts.length > 3;
 	const pointerGesture = useRef< { x: number; y: number; dragged: boolean } | null >( null );
@@ -45,7 +45,9 @@ function ToastDeck() {
 					<Toast.Root
 						key={ item.id }
 						toast={ item }
-						swipeDirection={ notice.dismissible === false || overflow ? [] : undefined }
+						swipeDirection={
+							notice.dismissible === false || overflow ? [] : [ topCenter ? 'up' : 'down', 'right' ]
+						}
 						onKeyDown={ ( event ) => {
 							if ( notice.dismissible === false && event.key === 'Escape' )
 								event.preventBaseUIHandler();
@@ -92,7 +94,7 @@ function ToastDeck() {
 	);
 }
 
-export function AppToasts() {
+export function AppToasts( { topCenter = false }: { topCenter?: boolean } ) {
 	const toasts = useVisibleToasts();
 	const [ manager ] = useState( Toast.createToastManager );
 	const synced = useRef< readonly ToastMessage[] >( [] );
@@ -136,8 +138,8 @@ export function AppToasts() {
 
 	return (
 		<Toast.Provider toastManager={ manager } timeout={ 0 } limit={ Infinity }>
-			<div className={ styles.notices }>
-				<ToastDeck />
+			<div className={ styles.notices } data-placement={ topCenter ? 'top-center' : 'bottom-end' }>
+				<ToastDeck topCenter={ topCenter } />
 				<AppMessageCards className={ styles.persistent } />
 			</div>
 		</Toast.Provider>

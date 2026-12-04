@@ -1,4 +1,6 @@
 .notices {
+	--stack-direction: -1;
+	--entry-offset: 150%;
 	position: fixed;
 	inset-block-end: var( --space-3 );
 	inset-inline-end: var( --space-3 );
@@ -6,6 +8,31 @@
 	width: min( 560px, calc( 100vw - 24px ) );
 	pointer-events: none;
 	-webkit-app-region: no-drag;
+}
+
+.notices[data-placement='top-center'] {
+	--stack-direction: 1;
+	--entry-offset: -150%;
+	container: notice-workspace / inline-size;
+	inset-block: var( --band-inset ) auto;
+	inset-inline: var( --docked-sidebar-width, 0px ) 0;
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	width: auto;
+}
+
+.notices[data-placement='top-center'] > * {
+	width: min( 560px, calc( 100% - var( --space-6 ) ) );
+}
+
+@container notice-workspace (max-width: 840px) {
+	/* Keep the centered notice clear of the header controls in compact workspaces. */
+	.viewport,
+	.persistent {
+		top: var( --band-height );
+		position: relative;
+	}
 }
 
 .viewport {
@@ -27,7 +54,7 @@
 	--scale: max( 0, 1 - var( --toast-index ) * 0.1 );
 	--shrink: calc( 1 - var( --scale ) );
 	--offset-y: calc(
-		var( --toast-offset-y ) * -1 - var( --toast-index ) * var( --gap ) +
+		( var( --toast-offset-y ) + var( --toast-index ) * var( --gap ) ) * var( --stack-direction ) +
 			var( --toast-swipe-movement-y )
 	);
 
@@ -48,8 +75,8 @@
 	transform: translateX( var( --toast-swipe-movement-x ) )
 		translateY(
 			calc(
-				var( --toast-swipe-movement-y ) - var( --toast-index ) * var( --peek ) - var( --shrink ) *
-					var( --height )
+				var( --toast-swipe-movement-y ) + var( --stack-direction ) *
+					( var( --toast-index ) * var( --peek ) + var( --shrink ) * var( --height ) )
 			)
 		)
 		scale( var( --scale ) );
@@ -93,11 +120,11 @@
 @media ( prefers-reduced-motion: no-preference ) {
 	.toast[data-starting-style],
 	.toast[data-ending-style]:not( [data-swipe-direction] ) {
-		transform: translateY( 150% );
+		transform: translateY( var( --entry-offset ) );
 	}
 
-	.toast[data-ending-style][data-swipe-direction='down'] {
-		transform: translateY( calc( var( --toast-swipe-movement-y ) + 150% ) );
+	.toast[data-ending-style]:is( [data-swipe-direction='down'], [data-swipe-direction='up'] ) {
+		transform: translateY( calc( var( --toast-swipe-movement-y ) + var( --entry-offset ) ) );
 	}
 
 	.toast[data-ending-style][data-swipe-direction='right'] {
@@ -158,4 +185,26 @@
 
 .viewport[data-overflow] .toast::after {
 	display: none;
+}
+
+.notices[data-placement='top-center'] .toast {
+	inset-block: 0 auto;
+	inset-inline: 0;
+	margin-inline: auto;
+	transform-origin: top;
+}
+
+.notices[data-placement='top-center'] .toast::after {
+	inset-block: auto 100%;
+}
+
+.notices[data-placement='top-center'] .viewport:has( .toast ) + .persistent {
+	padding-block: 0 var( --space-1_5 );
+}
+
+.notices[data-placement='top-center'] .viewport[data-overflow] {
+	flex-direction: column;
+	align-items: center;
+	max-height: calc( 100svh - var( --band-height ) - var( --space-6 ) );
+	margin: 0;
 }

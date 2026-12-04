@@ -69,9 +69,11 @@ function SidebarContents( {
 export function SidebarLayout( {
 	children,
 	headerAction,
+	chatOnly = false,
 }: {
 	children: ReactNode;
 	headerAction?: ReactNode;
+	chatOnly?: boolean;
 } ) {
 	const connector = useConnector();
 	const fullscreen = useFullscreen();
@@ -276,7 +278,10 @@ export function SidebarLayout( {
 		setCollapsed,
 		clearHoverTimer,
 	] );
-	const sidebarStyle = { '--sidebar-width': `${ sidebarResize.width }px` } as CSSProperties;
+	const sidebarStyle = {
+		'--sidebar-width': `${ sidebarResize.width }px`,
+		'--docked-sidebar-width': docked ? 'var(--sidebar-width)' : '0px',
+	} as CSSProperties;
 
 	useEffect( () => connector.onToggleSidebar( toggleSidebar ), [ connector, toggleSidebar ] );
 
@@ -443,7 +448,7 @@ export function SidebarLayout( {
 									{ children }
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
-								<AppToasts />
+								<AppToasts topCenter={ chatOnly } />
 							</div>
 						</SidebarHoverContext.Provider>
 					</SidebarToggleContext.Provider>

@@ -40,7 +40,8 @@ export function useSaveUserPreferences() {
 				! previous ||
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
-				'sidebarSectionChange' in partial
+				'sidebarSectionChange' in partial ||
+				'sidebarPinToAdd' in partial
 			) {
 				return undefined;
 			}
@@ -83,7 +84,11 @@ export function useSaveUserPreferences() {
 				] );
 				return;
 			}
-			if ( 'hideFrontendAdminBar' in partial || 'sidebarSectionChange' in partial ) {
+			if (
+				'hideFrontendAdminBar' in partial ||
+				'sidebarSectionChange' in partial ||
+				'sidebarPinToAdd' in partial
+			) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
 			}
 			if ( context ) {

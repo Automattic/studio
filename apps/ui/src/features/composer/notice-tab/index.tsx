@@ -1,19 +1,27 @@
-import { Button, MarqueeLabel } from '@studio/ds';
+import { Button, IconButton, MarqueeLabel } from '@studio/ds';
+import { CreditBalanceIcon, XIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
 import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
+	remainingCreditFraction?: number;
+	onDismiss?: () => void;
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
 }
 
 export function NoticeTabRow( {
 	message,
+	remainingCreditFraction,
 	action,
+	onDismiss,
 	feedback,
 	role,
-}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert' } ) {
+}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert' | 'status' } ) {
+	const openSettings = useOpenSettings();
 	return (
 		<div
 			className={ styles.noticeContent }
@@ -21,16 +29,45 @@ export function NoticeTabRow( {
 			data-marquee-row
 			data-feedback={ feedback ?? undefined }
 		>
+			{ remainingCreditFraction !== undefined ? (
+				<IconButton
+					className={ styles.usageButton }
+					shape="round"
+					variant="muted-ghost"
+					label={ __( 'View usage' ) }
+					onClick={ () => openSettings( 'usage' ) }
+					icon={
+						<CreditBalanceIcon
+							remainingFraction={ remainingCreditFraction }
+							className={ styles.creditIcon }
+						/>
+					}
+				/>
+			) : null }
 			<MarqueeLabel>{ message }</MarqueeLabel>
-			{ action ? (
-				<Button
-					variant={ feedback ? 'destructive' : role === 'alert' ? 'outline' : 'muted-ghost' }
-					shape={ role === 'alert' ? 'round' : undefined }
-					aria-label={ action.ariaLabel }
-					onClick={ action.onClick }
-				>
-					{ action.label }
-				</Button>
+			{ action || onDismiss ? (
+				<div className={ styles.actions }>
+					{ action ? (
+						<Button
+							shape={ role ? 'round' : undefined }
+							variant={ feedback ? 'destructive' : role ? 'outline' : 'muted-ghost' }
+							aria-label={ action.ariaLabel }
+							onClick={ action.onClick }
+						>
+							{ action.label }
+						</Button>
+					) : null }
+					{ onDismiss ? (
+						<IconButton
+							className={ styles.dismissButton }
+							shape="round"
+							variant="muted-ghost"
+							label={ __( 'Dismiss credit notice' ) }
+							icon={ <XIcon /> }
+							onClick={ onDismiss }
+						/>
+					) : null }
+				</div>
 			) : null }
 		</div>
 	);
@@ -55,7 +92,13 @@ export function NoticeTab( {
 			data-feedback={ notice ? feedback ?? undefined : undefined }
 		>
 			{ children }
-			{ notice ? <NoticeTabRow { ...notice } role="alert" feedback={ feedback } /> : null }
+			{ notice ? (
+				<NoticeTabRow
+					{ ...notice }
+					role={ notice.onDismiss ? 'status' : 'alert' }
+					feedback={ feedback }
+				/>
+			) : null }
 		</div>
 	);
 }

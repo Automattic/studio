@@ -1,6 +1,6 @@
 # Notifications
 
-Use the [toast helpers](../../data/app-messages.ts) to report an operation and its outcome. Use the same ID when progress becomes a result so the notification updates in place. Persistent notifications come from [the app message sources](../../data/queries/use-app-messages.ts).
+Use the [toast helpers](../../data/app-messages.ts) to report an operation and its outcome. Use the same ID when progress becomes a result so the notification updates in place.
 
 - Start with one short title. For a routine success, **Import finished** is enough. For a failure with a known cause, put the specific problem in the title. Include the constraint the person needs to act, such as **File exceeds the {limit} upload limit**. Use the limit for that operation, including its unit. If the limit is unknown, **File too large to upload** still stands alone.
 - Stop there if the title makes the next step clear. Add a description only if omitting it would hide a consequence or a recovery step the person needs. For example, **Changes pulled** can need **The site couldn’t restart.** Telling someone to choose a smaller file after showing the upload limit repeats what the title already conveys.

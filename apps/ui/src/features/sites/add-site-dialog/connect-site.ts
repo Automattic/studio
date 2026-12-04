@@ -89,7 +89,7 @@ export function useConnectSite() {
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
-	const { setProgress, placeNewSite } = useAddSite();
+	const { isDialogOpen, setProgress, placeNewSite } = useAddSite();
 
 	return async (
 		provider: SitesProviderId,
@@ -149,7 +149,8 @@ export function useConnectSite() {
 				startLocalSite: async ( localSiteId ) => {
 					await startSite.mutateAsync( localSiteId );
 				},
-				openLocalSite: ( localSiteId ) => {
+				openLocalSite: async ( localSiteId ) => {
+					if ( ! isDialogOpen() ) return;
 					requestHeaderPanel( {
 						panel: 'publish',
 						siteId: localSiteId,
@@ -187,7 +188,7 @@ export function useConnectSite() {
 					label
 				),
 			} );
-			if ( error.localSiteId ) {
+			if ( error.localSiteId && isDialogOpen() ) {
 				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
 			}
 		}

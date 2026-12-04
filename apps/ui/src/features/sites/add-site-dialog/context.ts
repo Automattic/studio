@@ -28,8 +28,9 @@ export type SetupSource =
 	| { type: 'connect'; provider: SitesProviderId; remote: ProviderSites[ SitesProviderId ] };
 
 interface AddSiteContextValue {
-	// Announces long work and locks the dialog until it's cleared.
-	setProgress: Dispatch< SetStateAction< string | null > >;
+	isDialogOpen: () => boolean;
+	// Announces long work while this dialog is open.
+	setProgress: ( message: string | null ) => void;
 	// Shows the progress the CLI publishes for this site in place of the panel's.
 	followSite: ( siteId: string | undefined ) => void;
 	// The header's action slot, for a panel's primary buttons.

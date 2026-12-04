@@ -35,7 +35,7 @@ Some websites that turn a site into a WordPress backup, such as [liberate.sh](ht
 2.  Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette.
 3.  Search for **Import backup…** and choose it.
 4.  Select your backup file.
-5.  When WordPress Studio asks **Overwrite** followed by the site’s name, click **Import**.
+5.  Confirm the site name. Click **Overwrite** for a full backup, **Import database** for a SQL file, or **Import** for a WordPress XML export.
 
 What happens depends on the file:
 

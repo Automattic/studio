@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
@@ -8,7 +8,7 @@ import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-q
 
 const ALPHA =
 	'AI credits are currently free while Studio Code is in Alpha. Build, iterate, and experiment, but know that credits will eventually have a cost.';
-const MONTHLY = '25% of monthly limit used (resets on August 1, 2026)';
+const MONTHLY = '75% of monthly limit left (resets on August 1, 2026)';
 const RESET_DATE = '2026-08-01T12:00:00';
 const BALANCES = {
 	hasPaymentMethod: true,
@@ -29,17 +29,10 @@ function setup( {
 } = {} ) {
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		getStudioAssistantQuota: async () => quota as StudioAssistantQuota | null,
-		getSnapshotUsage: async () => ( { siteCount: 2, siteLimit: 10, siteCreationBlocked: false } ),
 		...overrides,
 	} );
 	return renderWithProviders( <UsagePanel />, { connector } );
 }
-
-const openPreviewActions = async () => {
-	await screen.findByText( '2 of 10 active preview sites' );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Preview site actions' } ) );
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete all preview sites' } ) );
-};
 
 describe( 'Usage settings', () => {
 	it.each< [ string, Partial< StudioAssistantQuota > | null, ( string | RegExp )[], RegExp[] ] >( [
@@ -53,12 +46,12 @@ describe( 'Usage settings', () => {
 		[
 			'the monthly limit without a reset date',
 			{ costUsage: 25, costCap: 100 },
-			[ '25% of monthly limit used' ],
+			[ '75% of monthly limit left' ],
 			[ /resets on/ ],
 		],
 		[ 'the Alpha copy without a cost cap', { costUsage: 0, costCap: 0 }, [ ALPHA ], [] ],
 		[
-			'one meter across both credit pools',
+			'separate balances for both credit pools',
 			{
 				...BALANCES,
 				costUsage: 25,
@@ -66,17 +59,17 @@ describe( 'Usage settings', () => {
 				purchasedRemaining: 150000,
 				purchasedAtTopUp: 500000,
 			},
-			[ '1,110,000 credits remaining', '44.5% used' ],
+			[ '64% left', '960,000 credits remaining', '30% left', '150,000 credits remaining' ],
 			[ /monthly limit/, /in Alpha/ ],
 		],
 		[
 			'the allowance welcome for a never-bought account',
 			{ ...BALANCES, costCap: 1500000, allowanceRemaining: 1400000, purchasedAtTopUp: 0 },
-			[ '1,400,000 credits remaining', 'Your first 1,500,000 AI credits are on us.' ],
+			[ '1,400,000 credits remaining', '93% left' ],
 			[],
 		],
 		[
-			'a full meter for exhausted pools',
+			'empty meters for exhausted pools',
 			{
 				...BALANCES,
 				costUsage: 25,
@@ -84,17 +77,13 @@ describe( 'Usage settings', () => {
 				allowanceRemaining: 0,
 				purchasedAtTopUp: 500000,
 			},
-			[
-				'0 credits remaining',
-				'100% used',
-				'Your next idea is ready when you are. Top up to bring it to life.',
-			],
+			[ 'Free allowance', 'Purchased credits' ],
 			[],
 		],
 		[
 			'plain known figures when no bar can be drawn',
 			{ ...BALANCES, purchasedRemaining: undefined, purchasedAtTopUp: 500000 },
-			[ 'Free credits remaining: 960,000' ],
+			[ '960,000 credits remaining' ],
 			[ /Purchased credits remaining/ ],
 		],
 		[
@@ -134,10 +123,10 @@ describe( 'Usage settings', () => {
 			{ costUsage: 25, costCap: 100, costResetDate: RESET_DATE },
 			false,
 		],
-	] )( 'shows Buy credits only for an account %s', async ( _name, quota, offered ) => {
+	] )( 'shows Add credits only for an account %s', async ( _name, quota, offered ) => {
 		setup( { quota } );
 		await screen.findAllByText( /credits remaining|monthly limit/ );
-		expect( !! screen.queryByRole( 'button', { name: 'Buy credits' } ) ).toBe( offered );
+		expect( !! screen.queryByRole( 'button', { name: 'Add credits' } ) ).toBe( offered );
 	} );
 
 	it( 'explains AI credits in a dialog from the help icon', async () => {
@@ -158,7 +147,7 @@ describe( 'Usage settings', () => {
 			'https://wordpress.com/support/contact/'
 		);
 		expect( screen.queryByText( /Free credits remaining/ ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'Buy credits' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Add credits' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'asks an ungranted default account to request beta access', async () => {
@@ -192,47 +181,7 @@ describe( 'Usage settings', () => {
 
 	it( 'shows a loading row while the quota loads', async () => {
 		setup( { overrides: { getStudioAssistantQuota: () => new Promise( () => {} ) } } );
-		await screen.findByText( '2 of 10 active preview sites' );
-		expect( screen.getByText( 'Loading…' ) ).toBeVisible();
-	} );
-
-	it( 'confirms before deleting all preview sites and shows the cleared count', async () => {
-		let finish!: () => void;
-		const { connector } = setup( {
-			overrides: {
-				deleteAllSnapshots: () =>
-					new Promise< void >( ( resolve ) => {
-						finish = resolve;
-					} ),
-			},
-		} );
-		await openPreviewActions();
-		await waitFor( () => expect( connector.deleteAllSnapshots ).toHaveBeenCalledOnce() );
-		expect( connector.confirmDeleteAllPreviewSites ).toHaveBeenCalledOnce();
 		expect( await screen.findByText( 'Loading…' ) ).toBeVisible();
-		await act( async () => finish() );
-		expect( await screen.findByText( '0 of 10 active preview sites' ) ).toBeVisible();
-	} );
-
-	it( 'does not delete when the confirmation is declined', async () => {
-		const { connector } = setup( {
-			overrides: { confirmDeleteAllPreviewSites: async () => false },
-		} );
-		await openPreviewActions();
-		await waitFor( () => expect( connector.confirmDeleteAllPreviewSites ).toHaveBeenCalledOnce() );
-		expect( connector.deleteAllSnapshots ).not.toHaveBeenCalled();
-	} );
-
-	it( 'reports a failed deletion inline', async () => {
-		setup( {
-			overrides: { deleteAllSnapshots: async () => Promise.reject( new Error( 'Failed' ) ) },
-		} );
-		await openPreviewActions();
-		expect(
-			await screen.findByText(
-				'An error occurred while deleting all preview sites. Please try again.'
-			)
-		).toBeVisible();
 	} );
 
 	it( 'replaces figures and actions with the offline notice while offline', async () => {
@@ -240,7 +189,7 @@ describe( 'Usage settings', () => {
 		try {
 			setup( { quota: { costUsage: 25, costCap: 100, costResetDate: RESET_DATE } } );
 			expect( await screen.findByRole( 'status' ) ).toHaveTextContent( "You're offline" );
-			expect( screen.getAllByRole( 'img', { name: 'Unavailable' } ) ).toHaveLength( 2 );
+			expect( screen.getByRole( 'img', { name: 'Unavailable' } ) ).toBeVisible();
 			expect( screen.queryByText( /monthly limit/ ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( /active preview site/ ) ).not.toBeInTheDocument();
 			expect(
@@ -255,7 +204,7 @@ describe( 'Usage settings', () => {
 	it( 'asks a signed-out user to log in instead of showing figures', async () => {
 		const { connector } = setup( { signedIn: false } );
 		expect( await screen.findByLabelText( 'Sign in to WordPress Studio' ) ).toBeVisible();
-		expect( screen.getAllByRole( 'img', { name: 'Unavailable' } ) ).toHaveLength( 2 );
+		expect( screen.getByRole( 'img', { name: 'Unavailable' } ) ).toBeVisible();
 		expect( screen.queryByText( ALPHA ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( /active preview site/ ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in with WordPress.com' } ) );
@@ -280,7 +229,8 @@ describe( 'Usage settings', () => {
 
 	it( 'shows no site limits where there are none', async () => {
 		setup();
-		await screen.findByText( '2 of 10 active preview sites' );
+		await screen.findByText( ALPHA );
+		expect( screen.queryByText( /active preview sites/ ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( /running at once/ ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Plan' ) ).not.toBeInTheDocument();
 	} );

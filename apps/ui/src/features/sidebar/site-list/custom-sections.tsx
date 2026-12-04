@@ -184,11 +184,12 @@ export function SectionDialog( {
 	const [ name, setName ] = useState( editor.section?.name ?? '' );
 	const sections = useContext( SiteSectionContext )?.sections ?? [];
 	const errorId = useId();
+	const input = useRef< HTMLInputElement >( null );
 	const trimmedName = name.trim();
 	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" initialFocus={ input }>
 				<form
 					className={ styles.sectionForm }
 					onSubmit={ ( event ) => {
@@ -198,17 +199,20 @@ export function SectionDialog( {
 				>
 					<DialogHeader>
 						<DialogTitle>
-							{ editor.section ? __( 'Rename section' ) : __( 'New section' ) }
+							{ editor.section ? __( 'Rename section' ) : __( 'Create section' ) }
 						</DialogTitle>
-						{ ! editor.section && (
-							<DialogDescription>
-								{ __( 'Group related sites in your sidebar.' ) }
-							</DialogDescription>
-						) }
+						<DialogDescription>
+							{ editor.section
+								? __( 'Group sites by client or project.' )
+								: __( 'Group related sites in your sidebar.' ) }
+						</DialogDescription>
 					</DialogHeader>
 					<Field>
 						<Input
-							autoFocus
+							ref={ input }
+							onFocus={ ( event ) => {
+								if ( editor.section ) event.target.select();
+							} }
 							aria-label={ __( 'Section name' ) }
 							aria-describedby={ duplicate ? errorId : undefined }
 							aria-invalid={ duplicate || undefined }

@@ -37,6 +37,7 @@ const LEGACY_EXTRACTED_PATHS = [ 'phpmyadmin', 'wordpress-importer', 'simply-sta
 );
 
 // Pinned so builds are reproducible. Bump deliberately.
+const WP_CLI_VERSION = '3.0.1';
 const WORDPRESS_IMPORTER_VERSION = '0.9.5';
 const SIMPLY_STATIC_VERSION = '3.8.14';
 // Used only when the latest release cannot be looked up (no GitHub API access).
@@ -111,8 +112,9 @@ const FILES_TO_DOWNLOAD: FileToDownload[] = [
 	},
 	{
 		name: 'wp-cli',
-		description: 'WP-CLI phar file',
-		getUrl: () => 'https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar',
+		description: `WP-CLI ${ WP_CLI_VERSION }`,
+		getUrl: () =>
+			`https://github.com/wp-cli/wp-cli/releases/download/v${ WP_CLI_VERSION }/wp-cli-${ WP_CLI_VERSION }.phar`,
 		destinationPath: path.join( WP_SERVER_FILES_PATH, 'wp-cli' ),
 	},
 	{

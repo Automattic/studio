@@ -327,6 +327,26 @@ describe( 'usePullSite', () => {
 			expect( connector.openStudioLogs ).toHaveBeenCalledTimes( studioLogs ? 1 : 0 );
 		}
 	);
+
+	it( 'links a failed preview to the logs', async () => {
+		const { connector, publish } = setup( <Harness />, { studioLogs: true } );
+		const reason = 'The preview site could not be built from the archive: Import reference #123';
+
+		act( () =>
+			publish( { siteId: 'site-1', activity: { kind: 'pending', direction: 'preview' } } )
+		);
+		act( () =>
+			publish( {
+				siteId: 'site-1',
+				activity: { kind: 'error', direction: 'preview', message: reason },
+			} )
+		);
+
+		expect( latestNotice() ).toMatchObject( { intent: 'error', description: reason } );
+		expect( latestNotice().action?.label ).toBe( 'Open logs' );
+		await latestNotice().action?.onClick();
+		expect( connector.openStudioLogs ).toHaveBeenCalledTimes( 1 );
+	} );
 } );
 
 describe( 'cancelling a live sync', () => {

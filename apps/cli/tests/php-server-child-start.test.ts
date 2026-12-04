@@ -1,20 +1,35 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import nock from 'nock';
 import { afterEach, expect, it, vi } from 'vitest';
 import { requestSetAdminCredentials } from 'cli/lib/admin-credentials';
 import { runBlueprint } from 'cli/lib/native-php/blueprints';
-import { runPhpCommand, spawnPhpProcess } from 'cli/lib/native-php/php-process';
+import { runPhpCommand, spawnPhpProcess, stopPhpChild } from 'cli/lib/native-php/php-process';
 import { getSiteDatabasePath } from 'cli/lib/sqlite-collations';
 import { childMessageFromProcessManagerSchema } from 'cli/lib/types/wordpress-server-ipc';
+import type { AddressInfo } from 'node:net';
+
+const backends = new Map< EventEmitter, http.Server >();
+let answerRequest: http.RequestListener = ( _req, res ) => res.end( 'WordPress' );
 
 vi.mock( 'cli/lib/native-php/php-process', () => ( {
 	runPhpCommand: vi.fn( async () => ( { stdout: '0' } ) ),
-	spawnPhpProcess: vi.fn( () => new EventEmitter() ),
-	waitForChildSpawn: vi.fn(),
+	spawnPhpProcess: vi.fn( ( [ , address ]: string[] ) => {
+		const child = new EventEmitter();
+		const server = http.createServer( ( req, res ) => answerRequest( req, res ) );
+		backends.set( child, server );
+		server.listen( Number( address.split( ':' )[ 1 ] ), '127.0.0.1', () => child.emit( 'spawn' ) );
+		return child;
+	} ),
 	killAllLivePhpProcesses: vi.fn(),
-	stopPhpChild: vi.fn(),
+	stopPhpChild: vi.fn( async ( child: EventEmitter ) => {
+		const server = backends.get( child )!;
+		await new Promise< void >( ( resolve ) => server.close( () => resolve() ) );
+		backends.delete( child );
+	} ),
 } ) );
 vi.mock( 'cli/lib/native-php/site-setup', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/native-php/site-setup') >() ),
@@ -33,19 +48,56 @@ vi.mock( 'cli/lib/dependency-management/phpmyadmin', () => ( {
 	getPhpMyAdminPath: vi.fn( () => '/tmp/phpmyadmin' ),
 	installBundledPhpMyAdmin: vi.fn( async () => {} ),
 } ) );
-vi.mock( 'cli/lib/native-php/worker-ports', () => ( {
-	getAvailablePorts: vi.fn( async () => [ 9001, 9002, 9003, 9004 ] ),
-} ) );
 vi.mock( 'cli/lib/native-php/blueprints', () => ( { runBlueprint: vi.fn() } ) );
 vi.mock( 'cli/lib/admin-credentials', () => ( { requestSetAdminCredentials: vi.fn() } ) );
 vi.mock( '@studio/common/sites/site-email-path', () => ( {
 	getSiteEmailDirectory: () => os.tmpdir(),
 } ) );
 
-afterEach( () => {
+afterEach( async () => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	vi.clearAllMocks();
+	await Promise.all(
+		Array.from(
+			backends.values(),
+			( server ) =>
+				new Promise< void >( ( resolve ) => {
+					server.close( () => resolve() );
+					server.closeAllConnections();
+				} )
+		)
+	);
+	backends.clear();
+	answerRequest = ( _req, res ) => res.end( 'WordPress' );
 } );
+
+async function withServerChild(
+	run: ( child: typeof import('cli/php-server-child') ) => Promise< void >
+) {
+	vi.resetModules();
+	const events = [ 'message', 'disconnect', 'SIGTERM', 'SIGINT', 'exit' ] as const;
+	const emitter: EventEmitter = process;
+	const listeners = new Map( events.map( ( event ) => [ event, emitter.listeners( event ) ] ) );
+	const originalSend = process.send;
+	process.send = vi.fn();
+	try {
+		await run( await import( 'cli/php-server-child' ) );
+	} finally {
+		process.send = originalSend;
+		for ( const event of events ) {
+			for ( const listener of emitter.listeners( event ) ) {
+				if ( ! listeners.get( event )?.includes( listener ) ) {
+					if ( event === 'exit' && listener.name === 'killPhpProcess' ) {
+						listener();
+					}
+					emitter.removeListener( event, listener as ( ...args: unknown[] ) => void );
+				}
+			}
+		}
+	}
+}
 
 it.each( [
 	{ database: true, redirect: undefined, check: false, install: false },
@@ -69,21 +121,10 @@ it.each( [
 ] )(
 	'starts with $database database, $redirect redirect, blueprint=$blueprint, imported=$imported',
 	async ( scenario ) => {
-		vi.resetModules();
 		const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-start-test-' ) );
-		let handleMessage: ( message: object ) => Promise< void >;
-		const events = [ 'message', 'disconnect', 'SIGTERM', 'SIGINT', 'exit' ] as const;
-		const emitter: EventEmitter = process;
-		const listeners = new Map( events.map( ( event ) => [ event, emitter.listeners( event ) ] ) );
-		const originalSend = process.send;
-		process.send = vi.fn();
 		vi.stubGlobal(
 			'fetch',
-			vi.fn( async ( url: string ) => {
-				// The start must not wait on the workers that warm up after it.
-				if ( /:900[2-4]\//.test( url ) ) {
-					return new Promise< never >( () => {} );
-				}
+			vi.fn( async () => {
 				const redirect = scenario.redirect;
 				return new Response( null, {
 					status: redirect ? 302 : 200,
@@ -97,66 +138,128 @@ it.each( [
 				fs.mkdirSync( path.dirname( databasePath ), { recursive: true } );
 				fs.writeFileSync( databasePath, '' );
 			}
-			await import( 'cli/php-server-child' );
-			handleMessage = emitter.listeners( 'message' ).at( -1 ) as typeof handleMessage;
-			await handleMessage( {
-				messageId: 'test-start',
-				topic: 'start-server',
-				data: {
-					config: {
-						siteId: 'test',
-						sitePath,
-						port: 0,
-						fileAccess: 'all-files',
-						...( scenario.blueprint ? { blueprint: { contents: {}, uri: 'test' } } : {} ),
-						...( scenario.imported ? { autoPrependFile: '/tmp/imported.php' } : {} ),
+			await withServerChild( async () => {
+				const handleMessage = process.listeners( 'message' ).at( -1 ) as (
+					message: object
+				) => Promise< void >;
+				await handleMessage( {
+					messageId: 'test-start',
+					topic: 'start-server',
+					data: {
+						config: {
+							siteId: 'test',
+							sitePath,
+							port: 0,
+							fileAccess: 'all-files',
+							...( scenario.blueprint ? { blueprint: { contents: {}, uri: 'test' } } : {} ),
+							...( scenario.imported ? { autoPrependFile: '/tmp/imported.php' } : {} ),
+						},
 					},
-				},
-			} );
-			const phases = vi
-				.mocked( process.send! )
-				.mock.calls.map( ( [ message ] ) => message )
-				.map( ( message ) =>
-					childMessageFromProcessManagerSchema.safeParse( {
-						process: { name: 'test', pm_id: 1 },
-						raw: message,
-					} )
-				)
-				.flatMap( ( result ) =>
-					result.success && result.data.raw.topic === 'start-phase' ? [ result.data.raw.data ] : []
+				} );
+				const phases = vi
+					.mocked( process.send! )
+					.mock.calls.map( ( [ message ] ) => message )
+					.map( ( message ) =>
+						childMessageFromProcessManagerSchema.safeParse( {
+							process: { name: 'test', pm_id: 1 },
+							raw: message,
+						} )
+					)
+					.flatMap( ( result ) =>
+						result.success && result.data.raw.topic === 'start-phase'
+							? [ result.data.raw.data ]
+							: []
+					);
+				expect( phases.filter( ( { phase } ) => phase === 'php_workers' ) ).toHaveLength( 1 );
+				const commands = vi.mocked( runPhpCommand ).mock.calls.map( ( [ args ] ) => args );
+				expect(
+					commands.some(
+						( args ) => args[ 0 ] === '-r' && String( args[ 1 ] ).includes( 'is_blog_installed' )
+					)
+				).toBe( scenario.check );
+				expect(
+					commands.some( ( args ) => args[ args.indexOf( 'core' ) + 1 ] === 'install' )
+				).toBe( scenario.install );
+				expect( runBlueprint ).toHaveBeenCalledTimes( scenario.blueprint ? 1 : 0 );
+				expect(
+					vi
+						.mocked( spawnPhpProcess )
+						.mock.calls.map( ( [ , options ] ) => options?.env?.STUDIO_SITE_HOST )
+				).toEqual( [ 'localhost' ] );
+				expect( requestSetAdminCredentials ).toHaveBeenCalledTimes(
+					scenario.install && ! scenario.blueprint ? 0 : 1
 				);
-			expect( phases.filter( ( { phase } ) => phase === 'php_workers' ) ).toHaveLength( 1 );
-			const commands = vi.mocked( runPhpCommand ).mock.calls.map( ( [ args ] ) => args );
-			expect(
-				commands.some(
-					( args ) => args[ 0 ] === '-r' && String( args[ 1 ] ).includes( 'is_blog_installed' )
-				)
-			).toBe( scenario.check );
-			expect( commands.some( ( args ) => args[ args.indexOf( 'core' ) + 1 ] === 'install' ) ).toBe(
-				scenario.install
-			);
-			expect( runBlueprint ).toHaveBeenCalledTimes( scenario.blueprint ? 1 : 0 );
-			expect(
-				vi
-					.mocked( spawnPhpProcess )
-					.mock.calls.map( ( [ , options ] ) => options?.env?.STUDIO_SITE_HOST )
-			).toEqual( [ 'localhost', 'localhost', 'localhost', 'localhost' ] );
-			expect( requestSetAdminCredentials ).toHaveBeenCalledTimes(
-				scenario.install && ! scenario.blueprint ? 0 : 1
-			);
+			} );
 		} finally {
-			process.send = originalSend;
-			for ( const event of events ) {
-				for ( const listener of emitter.listeners( event ) ) {
-					if ( ! listeners.get( event )?.includes( listener ) ) {
-						if ( event === 'exit' && listener.name === 'killPhpProcess' ) {
-							listener();
-						}
-						emitter.removeListener( event, listener as ( ...args: unknown[] ) => void );
-					}
-				}
-			}
 			fs.rmSync( sitePath, { recursive: true, force: true } );
 		}
 	}
 );
+
+it( 'releases surplus workers after idle and serves the next burst on the same listener', async () => {
+	const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-idle-test-' ) );
+	const idleTimeoutMs = 20;
+	// Capture the public server's ephemeral port without reserving a fixed port in the test.
+	const createServer = http.createServer;
+	const servers = vi
+		.spyOn( http, 'createServer' )
+		.mockImplementation( ( listener ) => createServer( listener as http.RequestListener ) );
+	try {
+		nock.enableNetConnect( /^(localhost|127\.0\.0\.1):/ );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => new Response( null ) )
+		);
+		vi.useFakeTimers( { toFake: [ 'setTimeout', 'clearTimeout' ] } );
+		await withServerChild( async ( { startServer } ) => {
+			await startServer(
+				{ siteId: 'idle-test', sitePath, port: 0, fileAccess: 'all-files', phpWorkers: 2 },
+				new AbortController().signal,
+				idleTimeoutMs
+			);
+			const front = servers.mock.results.find(
+				( result ) =>
+					( result.value as http.Server ).address() &&
+					! [ ...backends.values() ].includes( result.value as http.Server )
+			)!.value as http.Server;
+			const { port } = front.address() as AddressInfo;
+			const request = async () => {
+				const [ res ] = await once( http.get( { port, path: '/', agent: false } ), 'response' );
+				const chunks: Buffer[] = [];
+				for await ( const chunk of res ) {
+					chunks.push( chunk );
+				}
+				expect( res.statusCode ).toBe( 200 );
+				expect( Buffer.concat( chunks ).toString() ).toBe( 'WordPress' );
+			};
+			const burst = () => {
+				// Hold the first backend request until both have been dispatched.
+				const responses: http.ServerResponse[] = [];
+				answerRequest = ( _req, res ) => {
+					responses.push( res );
+					if ( responses.length === 2 ) {
+						responses.forEach( ( response ) => response.end( 'WordPress' ) );
+					}
+				};
+				return Promise.all( [ request(), request() ] );
+			};
+
+			await burst();
+			const [ primary, surplus ] = backends.keys();
+			const surplusClosed = once( backends.get( surplus )!, 'close' );
+			await vi.advanceTimersByTimeAsync( idleTimeoutMs );
+			await surplusClosed;
+			expect( stopPhpChild ).toHaveBeenCalledWith(
+				surplus,
+				expect.any( Number ),
+				expect.any( Function )
+			);
+			expect( [ ...backends.keys() ] ).toEqual( [ primary ] );
+			await burst();
+			expect( spawnPhpProcess ).toHaveBeenCalledTimes( 3 );
+		} );
+	} finally {
+		nock.disableNetConnect();
+		fs.rmSync( sitePath, { recursive: true, force: true } );
+	}
+} );

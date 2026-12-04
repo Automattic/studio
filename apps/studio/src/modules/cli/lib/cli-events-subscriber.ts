@@ -1,3 +1,4 @@
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import {
 	AUTH_EVENTS,
 	cliAuthEventSchema,
@@ -62,6 +63,11 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 	}
 } );
 
+const handleAuthEvent = sequential( async ( event: AUTH_EVENTS ): Promise< void > => {
+	const token = event === AUTH_EVENTS.LOGIN ? await readAuthToken() : null;
+	await sendIpcEventToRenderer( 'auth-updated', { token } );
+} );
+
 let subscriber: ReturnType< typeof executeCliCommand > | null = null;
 
 export async function startCliEventsSubscriber(): Promise< void > {
@@ -94,12 +100,9 @@ export async function startCliEventsSubscriber(): Promise< void > {
 		eventEmitter.on( 'data', ( { data } ) => {
 			const authParsed = cliAuthEventSchema.safeParse( data );
 			if ( authParsed.success ) {
-				const { event, token } = authParsed.data.value;
-				if ( event === AUTH_EVENTS.LOGIN && token ) {
-					void sendIpcEventToRenderer( 'auth-updated', { token } );
-				} else {
-					void sendIpcEventToRenderer( 'auth-updated', { token: null } );
-				}
+				void handleAuthEvent( authParsed.data.value.event ).catch( ( error ) => {
+					console.error( 'Failed to refresh authentication:', error );
+				} );
 				return;
 			}
 

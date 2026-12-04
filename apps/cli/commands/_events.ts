@@ -86,8 +86,8 @@ async function emitAllSitesStopped(): Promise< void > {
 	}
 }
 
-function emitAuthEvent( event: AUTH_EVENTS, token?: AuthEvent[ 'token' ] ): void {
-	const payload: AuthEvent = { event, token };
+function emitAuthEvent( event: AUTH_EVENTS ): void {
+	const payload: AuthEvent = { event };
 	logger.reportKeyValuePair( 'auth-event', JSON.stringify( payload ) );
 }
 
@@ -125,7 +125,7 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 			switch ( parsed.event ) {
 				case AUTH_EVENTS.LOGIN:
 				case AUTH_EVENTS.LOGOUT:
-					void emitAuthEvent( parsed.event, parsed.data.token );
+					void emitAuthEvent( parsed.event );
 					break;
 
 				case SNAPSHOT_EVENTS.CREATED:

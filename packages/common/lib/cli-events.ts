@@ -5,7 +5,6 @@
  * subscribes to them to maintain its state without reading config files.
  */
 import { z } from 'zod';
-import { authTokenSchema } from '@studio/common/lib/auth-token-schema';
 import { siteFileAccessSchema } from '@studio/common/lib/site-file-access';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
 import { sitePhpWorkersSchema } from '@studio/common/lib/site-php-workers';
@@ -112,7 +111,6 @@ export type SnapshotEvent = z.infer< typeof snapshotEventSchema >;
 
 export const authEventSchema = z.object( {
 	event: z.enum( AUTH_EVENTS ),
-	token: authTokenSchema.optional(),
 } );
 
 export type AuthEvent = z.infer< typeof authEventSchema >;
@@ -141,9 +139,7 @@ const snapshotSocketEventSchema = z.union( [
 
 const authSocketEventSchema = z.object( {
 	event: z.enum( AUTH_EVENTS ),
-	data: z.object( {
-		token: authTokenSchema.optional(),
-	} ),
+	data: z.object( {} ),
 } );
 
 const syncSocketEventSchema = z.object( {

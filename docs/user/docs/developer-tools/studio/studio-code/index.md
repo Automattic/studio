@@ -271,7 +271,7 @@ studio code --help                         # Show every option
 
 In WordPress Studio, a notice above the chat box appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
 
-![The Usage page of WordPress Studio's Settings, showing the WordPress.com AI credits remaining and percentage used, an Add credits amount menu with a Buy credits button, and the number of active preview sites.](../../../../screenshots/images/settings-usage.webp)
+![WordPress Studio Settings → Usage showing the percentage and number of free credits left, a top-up amount selector, and the Add credits button.](../../../../screenshots/images/settings-usage.webp)
 
 ### What happens when you reach the limit
 

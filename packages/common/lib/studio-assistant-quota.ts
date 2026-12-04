@@ -331,16 +331,12 @@ export function resolveAiCreditsThresholdNotice(
 export function formatAiCreditsUsageTitle( fraction: number, locale?: string ): string {
 	return sprintf(
 		/* translators: %s: share of the AI credit balance used, formatted as a percentage (e.g. 90%). */
-		__( 'At %s usage' ),
+		__( 'You’ve used %s of your AI credits' ),
 		// Formatted, not concatenated: the percent sign moves and changes by locale.
 		new Intl.NumberFormat( locale, { style: 'percent', maximumFractionDigits: 0 } ).format(
 			fraction
 		)
 	);
-}
-
-export function formatAiCreditsThresholdDescription(): string {
-	return __( 'Add AI credits to keep chatting without interruption.' );
 }
 
 /**

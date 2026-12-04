@@ -170,7 +170,7 @@
 	--space-16: 64px;
 
 	--space-control-gap: var( --space-1_5 );
-	--space-row-gap: 1px;
+	--space-row-gap: var( --space-0_5 );
 	--space-control-inline: var( --space-2_5 );
 	--space-control-inset: var( --space-1 );
 	--space-menu-inset: var( --space-1_5 );
@@ -195,8 +195,8 @@
 	--control-size-compact: calc( var( --control-size ) - 2 * var( --space-control-inset ) );
 	--band-inset: var( --space-2 );
 	--band-separator-height: 16px;
-	--band-gap: var( --space-row-gap );
-	--sidebar-action-gap: var( --space-row-gap );
+	--band-gap: var( --space-0_5 );
+	--sidebar-action-gap: 0px;
 	--band-group-gap: var( --space-2 );
 	/* Shared scroll-edge fade: length and soft opacity stops. */
 	--surface-fade-size: 24px;

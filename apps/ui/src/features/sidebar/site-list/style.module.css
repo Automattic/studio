@@ -102,7 +102,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .site:has( + li:not( [data-reorder-preview] ) ) .chats {
-	/* The sidebar menu already adds 1px between rows. */
+	/* The sidebar menu already adds the row gap. */
 	padding-block-end: calc( var( --space-4 ) - var( --space-row-gap ) );
 }
 

@@ -71,7 +71,11 @@ export function QueuedPrompts( {
 	const reorderable = prompts.length > 1 && prompts.every( ( item ) => ! item.pendingDelivery );
 	if ( ! prompts.length ) return null;
 	return (
-		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
+		<section
+			className={ styles.root }
+			data-control-size="compact"
+			aria-label={ __( 'Queued messages' ) }
+		>
 			<VisuallyHidden role="status">
 				{ sprintf(
 					_n( '%d queued message', '%d queued messages', prompts.length ),
@@ -119,11 +123,7 @@ export function QueuedPrompts( {
 								{ ...itemProps }
 								className={ clsx( styles.item, itemProps.className ) }
 							>
-								<div
-									className={ styles.row }
-									data-control-size="compact"
-									data-control-shape="round"
-								>
+								<div className={ styles.row } data-control-size="compact">
 									{ item.pendingDelivery ? (
 										<span className={ styles.queueIcon }>
 											{ pauseReason === 'error' ? (

@@ -9,6 +9,20 @@ import type { PullSession } from 'cli/lib/pull/pull-session';
  * while Reprint commands run (the "link state"), and moves back afterwards (the "real state").
  */
 
+/**
+ * How the site's wp-content links into `raw/`: as flat-docroot links it. Windows gets a junction,
+ * which needs no symlink privilege and always holds an absolute target.
+ */
+export function wpContentLink(
+	sitePath: string,
+	rawDirectory: string,
+	platform: NodeJS.Platform = process.platform
+): { target: string; type?: 'junction' } {
+	return platform === 'win32'
+		? { target: path.win32.resolve( rawDirectory ), type: 'junction' }
+		: { target: path.posix.relative( sitePath, rawDirectory ) };
+}
+
 /** Where Reprint's layout keeps the site's wp-content. */
 export function rawWpContentDirectory( session: PullSession, contentDir: string | null ): string {
 	return contentDir
@@ -53,8 +67,8 @@ function linksIntoRaw( session: PullSession ): boolean {
 
 /**
  * Moves the site's real wp-content into `raw/` and links it back, so Reprint finds its layout.
- * Links `toRealState` made absolute get their original relative values back, so the tree in
- * `raw/` matches what Reprint recorded.
+ * Links `toRealState` made absolute get back the values Reprint wrote, so the tree in `raw/`
+ * matches what Reprint recorded.
  */
 export function toLinkState( session: PullSession, contentDir: string | null ): void {
 	const link = siteWpContent( session );
@@ -76,8 +90,9 @@ export function toLinkState( session: PullSession, contentDir: string | null ): 
 	} else if ( ! fs.existsSync( rawDirectory ) ) {
 		return;
 	}
-	fs.symlinkSync( path.relative( session.sitePath, rawDirectory ), link );
-	relativizeLinksIntoRaw( session, rawDirectory );
+	const { target, type } = wpContentLink( session.sitePath, rawDirectory );
+	fs.symlinkSync( target, link, type );
+	restoreRewrittenLinks( session, rawDirectory );
 }
 
 /**
@@ -101,12 +116,7 @@ export function toRealState( session: PullSession, contentDir: string | null ): 
 		return false;
 	}
 	move( rawDirectory, link );
-	const rewritten: RewrittenLinks = {};
-	absolutizeLinksIntoRaw( link, rawDirectory, session.rawDirectory, rewritten );
-	if ( Object.keys( rewritten ).length > 0 ) {
-		fs.mkdirSync( session.stateDirectory, { recursive: true } );
-		fs.writeFileSync( rewrittenLinksPath( session ), JSON.stringify( rewritten, null, 2 ) + '\n' );
-	}
+	absolutizeLinksIntoRaw( session, link, rawDirectory );
 	return true;
 }
 
@@ -126,24 +136,20 @@ function readRewrittenLinks( session: PullSession ): RewrittenLinks {
 }
 
 /**
- * Turns the links into `raw/` that `toRealState` made absolute back into the relative values
- * Reprint wrote. A link without a record, left by a move that stopped partway, gets the relative
- * path to its target.
+ * Gives the links `toRealState` made absolute the values Reprint wrote. Only recorded links whose
+ * value is still the one written change: other absolute links, such as the full Windows paths and
+ * junctions Reprint writes on Windows, are Reprint's own values.
  */
-function relativizeLinksIntoRaw( session: PullSession, rawDirectory: string ): void {
+function restoreRewrittenLinks( session: PullSession, rawDirectory: string ): void {
 	const rewritten = readRewrittenLinks( session );
-	walkLinks( rawDirectory, '', ( linkPath, relativePath, value ) => {
-		if ( ! path.isAbsolute( value ) || ! isInside( value, session.rawDirectory ) ) {
-			return;
+	for ( const [ relativePath, { original, absolute } ] of Object.entries( rewritten ) ) {
+		const linkPath = path.join( rawDirectory, relativePath );
+		const stat = fs.lstatSync( linkPath, { throwIfNoEntry: false } );
+		if ( stat?.isSymbolicLink() && fs.readlinkSync( linkPath ) === absolute ) {
+			fs.unlinkSync( linkPath );
+			fs.symlinkSync( original, linkPath );
 		}
-		const record = rewritten[ relativePath ];
-		const original =
-			record && record.absolute === value
-				? record.original
-				: path.relative( path.dirname( linkPath ), value );
-		fs.unlinkSync( linkPath );
-		fs.symlinkSync( original, linkPath );
-	} );
+	}
 	fs.rmSync( rewrittenLinksPath( session ), { force: true } );
 }
 
@@ -178,26 +184,41 @@ function walkLinks(
  * Links Reprint wrote inside wp-content, such as WordPress.com's managed plugins
  * (`plugins/akismet -> ../../../wordpress/plugins/akismet/latest`), are relative to the folder's
  * place in `raw/`. Once it has moved out, those that pointed into `raw/` point at absolute paths
- * there instead.
+ * there instead. The values Reprint wrote are recorded first, so `toLinkState` can restore them
+ * even after a move that stopped partway. On Windows Reprint writes full paths and junctions, so
+ * there is nothing to rewrite.
  */
 function absolutizeLinksIntoRaw(
+	session: PullSession,
 	directory: string,
-	formerDirectory: string,
-	rawRoot: string,
-	rewritten: RewrittenLinks
+	formerDirectory: string
 ): void {
+	// Keeps the records of a move back that stopped before `toLinkState` restored them.
+	const recorded = readRewrittenLinks( session );
+	const rewritten: RewrittenLinks = {};
 	walkLinks( directory, '', ( linkPath, relativePath, value ) => {
 		if ( path.isAbsolute( value ) ) {
 			return;
 		}
-		const formerTarget = path.resolve(
+		const absolute = path.resolve(
 			path.dirname( path.join( formerDirectory, relativePath ) ),
 			value
 		);
-		if ( isInside( formerTarget, rawRoot ) && ! fs.existsSync( linkPath ) ) {
-			fs.unlinkSync( linkPath );
-			fs.symlinkSync( formerTarget, linkPath );
-			rewritten[ relativePath ] = { original: value, absolute: formerTarget };
+		if ( isInside( absolute, session.rawDirectory ) && ! fs.existsSync( linkPath ) ) {
+			rewritten[ relativePath ] = { original: value, absolute };
 		}
 	} );
+	if ( Object.keys( rewritten ).length === 0 ) {
+		return;
+	}
+	fs.mkdirSync( session.stateDirectory, { recursive: true } );
+	fs.writeFileSync(
+		rewrittenLinksPath( session ),
+		JSON.stringify( { ...recorded, ...rewritten }, null, 2 ) + '\n'
+	);
+	for ( const [ relativePath, { absolute } ] of Object.entries( rewritten ) ) {
+		const linkPath = path.join( directory, relativePath );
+		fs.unlinkSync( linkPath );
+		fs.symlinkSync( absolute, linkPath );
+	}
 }

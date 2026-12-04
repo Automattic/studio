@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rawWpContentDirectory, toLinkState, toRealState } from 'cli/lib/pull/wp-content-swap';
+import {
+	rawWpContentDirectory,
+	toLinkState,
+	toRealState,
+	wpContentLink,
+} from 'cli/lib/pull/wp-content-swap';
 import type { PullSession } from 'cli/lib/pull/pull-session';
 
 const CONTENT_DIR = '/srv/htdocs/wp-content';
@@ -35,8 +40,12 @@ describe( 'wp-content swap', () => {
 		fs.rmSync( root, { recursive: true, force: true } );
 	} );
 
-	/** Reprint's layout after a pull: wp-content in raw/, a managed plugin linked next to it. */
-	function createLinkStateLayout() {
+	/**
+	 * Reprint's layout after a pull: wp-content in raw/, a managed plugin linked next to it. Reprint
+	 * links it with a relative value on Linux and macOS, and with a full path (or a junction, without
+	 * the symlink privilege) on Windows.
+	 */
+	function createLinkStateLayout( managedLink: 'relative' | 'absolute' = 'relative' ) {
 		const managedPlugin = path.join(
 			session.rawDirectory,
 			'srv',
@@ -48,14 +57,23 @@ describe( 'wp-content swap', () => {
 		fs.writeFileSync( path.join( managedPlugin, 'akismet.php' ), '<?php // managed' );
 		fs.mkdirSync( path.join( rawWpContent, 'plugins', 'local' ), { recursive: true } );
 		fs.writeFileSync( path.join( rawWpContent, 'plugins', 'local', 'local.php' ), '<?php' );
-		fs.symlinkSync(
-			'../../../wordpress/plugins/akismet',
-			path.join( rawWpContent, 'plugins', 'akismet' )
-		);
+		if ( managedLink === 'relative' ) {
+			fs.symlinkSync(
+				path.join( '..', '..', '..', 'wordpress', 'plugins', 'akismet' ),
+				path.join( rawWpContent, 'plugins', 'akismet' )
+			);
+		} else {
+			fs.symlinkSync(
+				managedPlugin,
+				path.join( rawWpContent, 'plugins', 'akismet' ),
+				process.platform === 'win32' ? 'junction' : undefined
+			);
+		}
 		// A link inside wp-content resolves from either place and is left alone.
 		fs.symlinkSync( 'local', path.join( rawWpContent, 'plugins', 'local-alias' ) );
 		fs.mkdirSync( session.sitePath, { recursive: true } );
-		fs.symlinkSync( path.relative( session.sitePath, rawWpContent ), siteWpContent );
+		const { target, type } = wpContentLink( session.sitePath, rawWpContent );
+		fs.symlinkSync( target, siteWpContent, type );
 		return managedPlugin;
 	}
 
@@ -77,8 +95,11 @@ describe( 'wp-content swap', () => {
 		).toBe( '<?php' );
 	} );
 
-	it( 'makes links into raw/ absolute in the real state and restores their exact values in raw/', () => {
+	it( 'makes relative links into raw/ absolute in the real state and restores their exact values in raw/', () => {
 		const managedPlugin = createLinkStateLayout();
+		const rawLink = path.join( rawWpContent, 'plugins', 'akismet' );
+		// As the platform stores it: Windows reads a relative value back with backslashes.
+		const written = fs.readlinkSync( rawLink );
 
 		toRealState( session, CONTENT_DIR );
 		const realLink = path.join( siteWpContent, 'plugins', 'akismet' );
@@ -91,9 +112,8 @@ describe( 'wp-content swap', () => {
 		);
 
 		toLinkState( session, CONTENT_DIR );
-		expect( fs.readlinkSync( path.join( rawWpContent, 'plugins', 'akismet' ) ) ).toBe(
-			'../../../wordpress/plugins/akismet'
-		);
+		expect( fs.readlinkSync( rawLink ) ).toBe( written );
+		expect( fs.realpathSync( rawLink ) ).toBe( managedPlugin );
 		expect( fs.readlinkSync( path.join( rawWpContent, 'plugins', 'local-alias' ) ) ).toBe(
 			'local'
 		);
@@ -103,20 +123,37 @@ describe( 'wp-content swap', () => {
 
 		// And again, as every re-pull does.
 		toRealState( session, CONTENT_DIR );
-		expect( fs.realpathSync( path.join( siteWpContent, 'plugins', 'akismet' ) ) ).toBe(
-			managedPlugin
-		);
+		expect( fs.realpathSync( realLink ) ).toBe( managedPlugin );
 	} );
 
-	it( 'gives an absolute link into raw/ without a record the relative path to its target', () => {
-		const managedPlugin = createLinkStateLayout();
+	it( 'leaves absolute links into raw/ as Reprint wrote them, as it does on Windows', () => {
+		const managedPlugin = createLinkStateLayout( 'absolute' );
+		const rawLink = path.join( rawWpContent, 'plugins', 'akismet' );
+		const written = fs.readlinkSync( rawLink );
+
 		toRealState( session, CONTENT_DIR );
-		fs.rmSync( path.join( session.stateDirectory, 'wp-content-links.json' ) );
+		const realLink = path.join( siteWpContent, 'plugins', 'akismet' );
+		expect( fs.readlinkSync( realLink ) ).toBe( written );
+		expect( fs.realpathSync( realLink ) ).toBe( managedPlugin );
+		expect( fs.existsSync( path.join( session.stateDirectory, 'wp-content-links.json' ) ) ).toBe(
+			false
+		);
 
 		toLinkState( session, CONTENT_DIR );
-		const rawLink = path.join( rawWpContent, 'plugins', 'akismet' );
-		expect( fs.readlinkSync( rawLink ) ).toBe( '../../../wordpress/plugins/akismet' );
-		expect( fs.realpathSync( rawLink ) ).toBe( managedPlugin );
+		expect( fs.readlinkSync( rawLink ) ).toBe( written );
+	} );
+
+	it( 'leaves a recorded link alone once something else has replaced its value', () => {
+		const managedPlugin = createLinkStateLayout();
+		toRealState( session, CONTENT_DIR );
+		const realLink = path.join( siteWpContent, 'plugins', 'akismet' );
+		fs.unlinkSync( realLink );
+		fs.symlinkSync( path.join( managedPlugin, 'akismet.php' ), realLink );
+
+		toLinkState( session, CONTENT_DIR );
+		expect( fs.readlinkSync( path.join( rawWpContent, 'plugins', 'akismet' ) ) ).toBe(
+			path.join( managedPlugin, 'akismet.php' )
+		);
 	} );
 
 	it( 'repairs a site left in the link state', () => {
@@ -137,6 +174,19 @@ describe( 'wp-content swap', () => {
 		expect( fs.existsSync( path.join( siteWpContent, 'plugins', 'local', 'local.php' ) ) ).toBe(
 			true
 		);
+	} );
+
+	it( 'repairs a site whose wp-content link holds an absolute target, as a junction does', () => {
+		createLinkStateLayout();
+		fs.unlinkSync( siteWpContent );
+		fs.symlinkSync(
+			rawWpContent,
+			siteWpContent,
+			process.platform === 'win32' ? 'junction' : undefined
+		);
+
+		expect( toRealState( session, CONTENT_DIR ) ).toBe( true );
+		expect( fs.lstatSync( siteWpContent ).isDirectory() ).toBe( true );
 	} );
 
 	it( 'leaves a site whose wp-content links elsewhere alone', () => {
@@ -167,5 +217,30 @@ describe( 'wp-content swap', () => {
 
 		expect( () => toLinkState( session, CONTENT_DIR ) ).toThrow( /different disks/ );
 		expect( fs.lstatSync( siteWpContent ).isDirectory() ).toBe( true );
+	} );
+} );
+
+describe( 'wpContentLink', () => {
+	it( 'links with a relative value on Linux and macOS, as flat-docroot does', () => {
+		expect(
+			wpContentLink(
+				'/home/me/Studio/site',
+				'/home/me/.studio/pulls/id/raw/srv/htdocs/wp-content',
+				'linux'
+			)
+		).toEqual( { target: '../../.studio/pulls/id/raw/srv/htdocs/wp-content' } );
+	} );
+
+	it( 'links with a junction to the absolute path on Windows, which needs no symlink privilege', () => {
+		expect(
+			wpContentLink(
+				'C:\\Users\\me\\Studio\\site',
+				'C:\\Users\\me\\.studio\\pulls\\id\\raw\\srv\\htdocs\\wp-content',
+				'win32'
+			)
+		).toEqual( {
+			target: 'C:\\Users\\me\\.studio\\pulls\\id\\raw\\srv\\htdocs\\wp-content',
+			type: 'junction',
+		} );
 	} );
 } );

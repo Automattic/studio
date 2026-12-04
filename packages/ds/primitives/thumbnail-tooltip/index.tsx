@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewFrame, PreviewImage } from '../preview-frame';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
@@ -25,12 +26,14 @@ export function ThumbnailTooltip( {
 	label,
 	children,
 	side,
+	className,
 	independentHoverDelay,
 	disabled,
 	onOpenChange,
 }: {
 	trigger: ReactElement;
 	side: 'bottom' | 'inline-end';
+	className?: string;
 	independentHoverDelay?: number;
 	disabled?: boolean;
 	onOpenChange?: ( open: boolean ) => void;
@@ -47,7 +50,7 @@ export function ThumbnailTooltip( {
 				side={ side }
 				align="start"
 				sideOffset={ side === 'bottom' ? 6 : 12 }
-				className={ styles.siteThumbnail }
+				className={ clsx( styles.siteThumbnail, className ) }
 			>
 				{ children ??
 					( label !== undefined && (

@@ -400,7 +400,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 	expect( screen.getByText( 'draft.txt' ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'Model' } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Queue message' } ) ).toBeVisible();
 	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	expect( composerText( input ) ).toBe( 'Original follow-up' );

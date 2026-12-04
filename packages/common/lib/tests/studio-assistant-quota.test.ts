@@ -4,7 +4,6 @@ import {
 	formatAiAccessRequiredNotice,
 	formatAiCreditsAddedTitle,
 	formatAiCreditsCallout,
-	formatAiCreditsThresholdDescription,
 	formatAiCreditsUsageTitle,
 	getAiCreditsMeter,
 	getAiCreditsMeterIntent,
@@ -408,14 +407,8 @@ describe( 'resolveAiCreditsThresholdNotice', () => {
 
 describe( 'AI credits notice copy', () => {
 	it( 'reports live usage, rounded to whole percent', () => {
-		expect( formatAiCreditsUsageTitle( 0.8, 'en' ) ).toBe( 'At 80% usage' );
-		expect( formatAiCreditsUsageTitle( 0.934, 'en' ) ).toBe( 'At 93% usage' );
-	} );
-
-	it( 'keeps one description for both steps', () => {
-		expect( formatAiCreditsThresholdDescription() ).toBe(
-			'Add AI credits to keep chatting without interruption.'
-		);
+		expect( formatAiCreditsUsageTitle( 0.8, 'en' ) ).toBe( 'You’ve used 80% of your AI credits' );
+		expect( formatAiCreditsUsageTitle( 0.934, 'en' ) ).toBe( 'You’ve used 93% of your AI credits' );
 	} );
 } );
 

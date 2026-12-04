@@ -106,7 +106,7 @@ it.each( [ 'push', 'pull', 'import', 'preview' ] as const )(
 		act( () => publish( { siteId: 'notice-site', activity: { kind: 'pending', direction } } ) );
 		expect( getVisibleToasts().find( ( item ) => item.id === id ) ).toMatchObject( {
 			processing: true,
-			description: 'Ocean',
+			description: undefined,
 		} );
 		act( () => {
 			dismissToast( id );
@@ -327,6 +327,26 @@ describe( 'usePullSite', () => {
 			expect( connector.openStudioLogs ).toHaveBeenCalledTimes( studioLogs ? 1 : 0 );
 		}
 	);
+
+	it( 'links a failed preview to the logs', async () => {
+		const { connector, publish } = setup( <Harness />, { studioLogs: true } );
+		const reason = 'The preview site could not be built from the archive: Import reference #123';
+
+		act( () =>
+			publish( { siteId: 'site-1', activity: { kind: 'pending', direction: 'preview' } } )
+		);
+		act( () =>
+			publish( {
+				siteId: 'site-1',
+				activity: { kind: 'error', direction: 'preview', message: reason },
+			} )
+		);
+
+		expect( latestNotice() ).toMatchObject( { intent: 'error', description: reason } );
+		expect( latestNotice().action?.label ).toBe( 'Open logs' );
+		await latestNotice().action?.onClick();
+		expect( connector.openStudioLogs ).toHaveBeenCalledTimes( 1 );
+	} );
 } );
 
 describe( 'cancelling a live sync', () => {
@@ -437,7 +457,7 @@ it( 'shows a preview that worked with a warning as a warning', () => {
 	);
 	expect( latestNotice() ).toMatchObject( {
 		intent: 'warning',
-		title: 'Ocean preview is ready',
+		title: 'Preview ready',
 		description: 'Theme edits won’t show.',
 		action: { label: 'Copy link', dismissOnSuccess: false },
 	} );
@@ -493,7 +513,7 @@ it( 'keeps preview creation progress and completion visible after reopening the 
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close panel' } ) );
 	expect( notice() ).toMatchObject( {
 		title: 'Creating preview link…',
-		description: 'Ocean',
+		description: undefined,
 		processing: true,
 	} );
 	const visible = notice();
@@ -505,14 +525,14 @@ it( 'keeps preview creation progress and completion visible after reopening the 
 		publish( { siteId: 'panel-notice', activity: { kind: 'success', direction: 'preview' } } )
 	);
 	expect( notice() ).toMatchObject( {
-		title: 'Preview link ready',
-		description: 'Ocean',
+		title: 'Preview ready',
+		description: undefined,
 		durationMs: 0,
 		processing: undefined,
 	} );
 } );
 
-it( 'confirms copying before starting the preview notice dismissal timer', async () => {
+it( 'allows repeated copying during and after the confirmation', async () => {
 	// The exact timings below fail when the clock also follows real time.
 	vi.useFakeTimers();
 	const queryClient = createTestQueryClient();
@@ -539,17 +559,24 @@ it( 'confirms copying before starting the preview notice dismissal timer', async
 	} );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://ocean.example.com/?share=secret' );
 	expect( notice() ).toMatchObject( {
-		title: 'Preview link ready',
-		description: 'Ocean',
+		title: 'Preview ready',
+		description: undefined,
 		durationMs: 0,
 		action: { label: 'Copied' },
 	} );
-	await act( () => vi.advanceTimersByTimeAsync( 2000 ) );
-	expect( notice() ).toMatchObject( { durationMs: 4500, action: { label: 'Copy link' } } );
-	await act( () => vi.advanceTimersByTimeAsync( 4499 ) );
-	expect( notice()?.leaving ).toBeUndefined();
-	await act( () => vi.advanceTimersByTimeAsync( 1 ) );
-	expect( notice()?.leaving ).toBe( true );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	await act( async () => {
+		await runNoticeAction( notice()!.action! );
+	} );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	expect( notice()?.action?.label ).toBe( 'Copied' );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	expect( notice() ).toMatchObject( { durationMs: 0, action: { label: 'Copy link' } } );
+	await act( async () => {
+		await runNoticeAction( notice()!.action! );
+	} );
+	expect( connector.copyText ).toHaveBeenCalledTimes( 3 );
+	expect( notice()?.action?.label ).toBe( 'Copied' );
 } );
 
 it.each( [
@@ -588,8 +615,7 @@ it.each( [
 		fireEvent.click( screen.getByRole( 'button', { name: 'Toggle panel' } ) );
 		expect( notice() ).toMatchObject( {
 			title,
-			description:
-				direction === 'push' || direction === 'pull' ? 'Ocean · Transferring files…' : 'Ocean',
+			description: direction === 'push' || direction === 'pull' ? 'Transferring files…' : undefined,
 			processing: true,
 		} );
 		const visible = notice();
@@ -598,8 +624,7 @@ it.each( [
 		act( () => pending( 'Finishing transfer…' ) );
 		expect( notice() ).toMatchObject( {
 			title,
-			description:
-				direction === 'push' || direction === 'pull' ? 'Ocean · Finishing transfer…' : 'Ocean',
+			description: direction === 'push' || direction === 'pull' ? 'Finishing transfer…' : undefined,
 			processing: true,
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Toggle panel' } ) );
@@ -694,6 +719,9 @@ it.each( [ 'preview', 'push' ] as const )(
 		act( () => publish( { siteId, activity: { kind: 'success', direction } } ) );
 		expect(
 			getVisibleToasts().find( ( notice ) => notice.id === `${ direction }-${ siteId }` )
-		).toMatchObject( { title: 'Changes published', description: 'Ocean' } );
+		).toMatchObject( {
+			title: direction === 'preview' ? 'Preview updated' : 'Changes published',
+			description: undefined,
+		} );
 	}
 );

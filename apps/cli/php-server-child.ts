@@ -1,7 +1,7 @@
 /**
  * Native PHP site server — our "Poor Man's php-fpm".
  *
- * Runs a WordPress site as a fixed pool of `php -S … router.php` workers with a
+ * Runs a WordPress site as an on-demand pool of `php -S … router.php` workers with a
  * Node.js HTTP proxy in front that load-balances requests across them: a cheap
  * stand-in for fpm-style process concurrency, not a real FastCGI process manager.
  */
@@ -34,12 +34,7 @@ import {
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
-import {
-	killAllLivePhpProcesses,
-	spawnPhpProcess,
-	stopPhpChild,
-	waitForChildSpawn,
-} from './lib/native-php/php-process';
+import { killAllLivePhpProcesses, spawnPhpProcess } from './lib/native-php/php-process';
 import {
 	getNativePhpMyAdminWpEnvPath,
 	getPhpMyAdminSessionPath,
@@ -51,59 +46,18 @@ import {
 	writeSiteUrlPrependFile,
 } from './lib/native-php/site-setup';
 import { StaticFiles } from './lib/native-php/static-files';
-import { getAvailablePorts } from './lib/native-php/worker-ports';
+import { PhpWorkerPool } from './lib/native-php/worker-pool';
 import { getSiteDatabasePath } from './lib/sqlite-collations';
 import { SymlinkWatcher, collectSymlinkAllowlistEntries } from './lib/symlinks';
-import type { ChildProcess } from 'node:child_process';
 
 const ROUTER_PATH = path.resolve( import.meta.dirname, 'php', 'router.php' );
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
-// Tracks how many proxied requests each PHP worker is currently handling.
-// Each `php -S` worker processes one request at a time, so a non-zero count
-// means the worker is busy and any additional requests are queued at the TCP
-// layer. The picker uses these counts to prefer idle workers, then to balance
-// the queue depth when all are busy. Workers warm up in order, and only those
-// already warm take requests, so no visitor waits on a worker still compiling.
-class PhpWorkerRequestTracker {
-	private readonly counts: number[];
-	private warmCount = 0;
+const PHP_WORKER_IDLE_TIMEOUT_MS = 60_000;
 
-	constructor( size: number ) {
-		this.counts = new Array( size ).fill( 0 );
-	}
-
-	get( index: number ): number {
-		return this.counts[ index ] ?? 0;
-	}
-
-	set( index: number, value: number ): void {
-		if ( index < 0 || index >= this.counts.length ) {
-			return;
-		}
-		this.counts[ index ] = Math.max( 0, value );
-	}
-
-	markNextWarm(): void {
-		this.warmCount = Math.min( this.warmCount + 1, this.counts.length );
-	}
-
-	getFirstFreeWorker(): number {
-		let bestIndex = 0;
-		for ( let i = 1; i < this.warmCount; i++ ) {
-			if ( this.counts[ i ] < this.counts[ bestIndex ] ) {
-				bestIndex = i;
-			}
-		}
-		return bestIndex;
-	}
-}
-
-let phpProcess: ChildProcess | null = null;
-let phpWorkerProcesses: ChildProcess[] = [];
+let phpWorkerPool: PhpWorkerPool | null = null;
 let phpProxyServer: http.Server | null = null;
-let phpWorkerPorts: number[] = [];
-let phpWorkerRequestTracker = new PhpWorkerRequestTracker( 0 );
+let restartingPromise: Promise< void > | null = null;
 let startupAbortController: AbortController | null = null;
 let startingPromise: Promise< void > | null = null;
 // The `start-server` message whose start is running, so its step times reach only that caller.
@@ -127,7 +81,6 @@ let symlinkRestartTimer: NodeJS.Timeout | null = null;
 let runningConfig: ServerConfig | null = null;
 
 const SYMLINK_RESTART_DEBOUNCE_MS = 750;
-const STOP_SERVER_TIMEOUT = 5000;
 
 // "Site directory" file access applies the open_basedir jail and
 // disable_functions list; "all files" runs PHP unrestricted.
@@ -164,19 +117,6 @@ function errorToConsole( ...args: Parameters< typeof console.error > ) {
 // request, POSTs included, balances across the pool.
 export function shouldUsePrimaryWorker( req: http.IncomingMessage ): boolean {
 	return ( req.url ?? '/' ).startsWith( '/phpmyadmin' );
-}
-
-function pickPhpWorker( req: http.IncomingMessage ): { index: number; port: number } {
-	if ( phpWorkerPorts.length === 0 ) {
-		throw new Error( 'No PHP worker ports are available' );
-	}
-
-	if ( shouldUsePrimaryWorker( req ) ) {
-		return { index: 0, port: phpWorkerPorts[ 0 ] };
-	}
-
-	const bestIndex = phpWorkerRequestTracker.getFirstFreeWorker();
-	return { index: bestIndex, port: phpWorkerPorts[ bestIndex ] };
 }
 
 export async function waitForServerReady( url: string, signal?: AbortSignal ): Promise< boolean > {
@@ -365,37 +305,33 @@ function scheduleAllowlistRestart(): void {
 	symlinkRestartTimer = setTimeout( () => {
 		symlinkRestartTimer = null;
 		logToConsole( `open_basedir extended with new symlink target(s); restarting PHP server` );
-		void restartPhpServer();
+		restartingPromise ??= restartPhpServer().finally( () => {
+			restartingPromise = null;
+		} );
 	}, SYMLINK_RESTART_DEBOUNCE_MS );
 }
 
 async function restartPhpServer(): Promise< void > {
-	if ( ! phpProcess || ! runningConfig ) {
+	const config = runningConfig;
+	if ( ! config || ! phpProxyServer ) {
 		return;
 	}
 
-	await stopCurrentPhpServer();
-
 	try {
-		phpProcess = await doStartServer( runningConfig );
-		void warmRemainingWorkers();
+		await stopCurrentPhpServer();
+		if ( runningConfig === config ) {
+			await doStartServer( config, undefined, PHP_WORKER_IDLE_TIMEOUT_MS );
+			phpWorkerPool?.enableIdleTimeout();
+		}
 	} catch ( error ) {
 		errorToConsole( `Failed to restart PHP server:`, error );
 		process.exit( 1 );
 	}
 }
 
-function getCurrentPhpProcesses(): ChildProcess[] {
-	return [
-		...new Set( [ phpProcess, ...phpWorkerProcesses ].filter( Boolean ) ),
-	] as ChildProcess[];
-}
-
 async function closePhpProxyServer(): Promise< void > {
 	const proxyServer = phpProxyServer;
 	phpProxyServer = null;
-	phpWorkerPorts = [];
-	phpWorkerRequestTracker = new PhpWorkerRequestTracker( 0 );
 
 	if ( ! proxyServer ) {
 		return;
@@ -410,50 +346,45 @@ async function closePhpProxyServer(): Promise< void > {
 }
 
 async function stopCurrentPhpServer(): Promise< void > {
-	const children = getCurrentPhpProcesses();
-	phpProcess = null;
-	phpWorkerProcesses = [];
-
-	await closePhpProxyServer();
-	await Promise.all(
-		children.map( ( child ) => stopPhpChild( child, STOP_SERVER_TIMEOUT, errorToConsole ) )
-	);
+	const pool = phpWorkerPool;
+	phpWorkerPool = null;
+	await Promise.all( [ closePhpProxyServer(), pool?.stop() ] );
 }
 
-function proxyRequestToPhpWorker(
+async function proxyRequestToPhpWorker(
+	pool: PhpWorkerPool,
 	config: ServerConfig,
 	req: http.IncomingMessage,
 	res: http.ServerResponse,
 	staticFiles: StaticFiles
-): void {
+): Promise< void > {
+	pool.noteActivity();
 	if ( staticFiles.answer( req, res ) ) {
 		return;
 	}
 
-	let worker: { index: number; port: number };
+	const { ready, release } = pool.acquire( shouldUsePrimaryWorker( req ) );
+	let port: number;
 	try {
-		worker = pickPhpWorker( req );
+		port = await ready;
 	} catch ( error ) {
 		errorToConsole(
 			`Failed to select PHP worker: ${
 				error instanceof Error ? error.stack ?? error.message : String( error )
 			}`
 		);
-		res.writeHead( 503 );
-		res.end( 'Service temporarily unavailable' );
+		release();
+		if ( ! res.destroyed ) {
+			res.writeHead( 503 );
+			res.end( 'Service temporarily unavailable' );
+		}
 		return;
 	}
 
-	phpWorkerRequestTracker.set( worker.index, phpWorkerRequestTracker.get( worker.index ) + 1 );
-	let released = false;
-	const release = () => {
-		if ( released ) {
-			return;
-		}
-		released = true;
-		phpWorkerRequestTracker.set( worker.index, phpWorkerRequestTracker.get( worker.index ) - 1 );
-	};
-	res.once( 'close', release );
+	if ( res.destroyed ) {
+		release();
+		return;
+	}
 
 	const headers = { ...req.headers };
 	headers.host = req.headers.host ?? `localhost:${ config.port }`;
@@ -463,7 +394,7 @@ function proxyRequestToPhpWorker(
 	const proxyReq = http.request(
 		{
 			hostname: '127.0.0.1',
-			port: worker.port,
+			port,
 			path: req.url,
 			method: req.method,
 			headers,
@@ -473,29 +404,48 @@ function proxyRequestToPhpWorker(
 			delete proxyRes.headers.connection;
 			staticFiles.addValidators( req, proxyRes.statusCode, proxyRes.headers );
 			res.writeHead( proxyRes.statusCode ?? 502, proxyRes.headers );
-			proxyRes.pipe( res );
+			proxyRes.once( 'end', release );
+			proxyRes.once( 'close', () => {
+				if ( ! proxyRes.complete ) {
+					res.destroy();
+				}
+			} );
+			proxyRes.on( 'error', () => res.destroy() );
+			if ( res.destroyed ) {
+				proxyRes.resume();
+			} else {
+				proxyRes.pipe( res );
+				res.once( 'close', () => proxyRes.resume() );
+			}
 		}
 	);
 
+	proxyReq.once( 'close', release );
 	proxyReq.on( 'error', ( error ) => {
-		release();
 		if ( ! res.headersSent ) {
 			res.writeHead( 502 );
 		}
 		res.end( `PHP worker proxy error: ${ error.message }` );
 	} );
 
+	// Let PHP finish a dispatched request even when the client disconnects.
+	res.once( 'close', () => {
+		if ( ! req.complete ) {
+			proxyReq.destroy();
+		}
+	} );
 	req.pipe( proxyReq );
 }
 
 async function startPhpProxyServer(
+	pool: PhpWorkerPool,
 	config: ServerConfig,
 	stopSignal?: AbortSignal
 ): Promise< http.Server > {
 	const staticFiles = new StaticFiles( config.sitePath );
-	const proxyServer = http.createServer( ( req, res ) =>
-		proxyRequestToPhpWorker( config, req, res, staticFiles )
-	);
+	const proxyServer = http.createServer( ( req, res ) => {
+		void proxyRequestToPhpWorker( pool, config, req, res, staticFiles );
+	} );
 
 	await new Promise< void >( ( resolve, reject ) => {
 		proxyServer.once( 'error', reject );
@@ -511,8 +461,12 @@ async function startPhpProxyServer(
 	return proxyServer;
 }
 
-export async function startServer( config: ServerConfig, signal: AbortSignal ): Promise< void > {
-	if ( phpProcess ) {
+export async function startServer(
+	config: ServerConfig,
+	signal: AbortSignal,
+	idleTimeoutMs = PHP_WORKER_IDLE_TIMEOUT_MS
+): Promise< void > {
+	if ( phpProxyServer || restartingPromise ) {
 		logToConsole( `Server already running` );
 		return;
 	}
@@ -621,7 +575,7 @@ export async function startServer( config: ServerConfig, signal: AbortSignal ): 
 
 		runningConfig = config;
 
-		phpProcess = await doStartServer( config, stopSignal, async ( needsInstallation ) => {
+		await doStartServer( config, stopSignal, idleTimeoutMs, async ( needsInstallation ) => {
 			if ( deferInstallCheck && needsInstallation ) {
 				credentialsJustInstalled = await timePhase( 'wordpress_install', () =>
 					installWordPress(
@@ -641,10 +595,10 @@ export async function startServer( config: ServerConfig, signal: AbortSignal ): 
 			await timePhase( 'admin_credentials', () => setAdminCredentials( config, stopSignal ) );
 			stopSignal.throwIfAborted();
 		}
-		void warmRemainingWorkers();
+		phpWorkerPool?.enableIdleTimeout();
 	} catch ( error ) {
+		await stopCurrentPhpServer();
 		killPhpProcess();
-		phpProcess = null;
 		await stopSymlinkWatcher();
 		runningConfig = null;
 		clearOpenBasedirAllowlist();
@@ -663,12 +617,11 @@ export async function startServer( config: ServerConfig, signal: AbortSignal ): 
 
 async function doStartServer(
 	config: ServerConfig,
-	stopSignal?: AbortSignal,
+	stopSignal: AbortSignal | undefined,
+	idleTimeoutMs: number,
 	onWorkersReady?: ( needsInstallation: boolean ) => Promise< void >
-): Promise< ChildProcess > {
+): Promise< void > {
 	const phpVersion = resolveSupportedPhpVersion( config.phpVersion ?? '' );
-	const spawnedChildren: ChildProcess[] = [];
-	let proxyServer: http.Server | null = null;
 	// Recorded before spawning so a later rescan can diff against what the workers
 	// were actually given, including on the failure paths that tear the pool down.
 	const openBasedirAllowlist = getEffectiveOpenBasedirAllowlist();
@@ -676,7 +629,7 @@ async function doStartServer(
 	const workerCount = getSitePhpWorkers( config );
 
 	logToConsole(
-		`Spawning native PHP worker pool with ${ workerCount } workers on public port ${ config.port }`
+		`Spawning native PHP worker pool with up to ${ workerCount } workers on public port ${ config.port }`
 	);
 
 	const workersStartedAt = Date.now();
@@ -693,48 +646,51 @@ async function doStartServer(
 		} catch ( error ) {
 			errorToConsole( `Failed to create the email folder ${ emailDirectory }:`, error );
 		}
-		const workerPorts = await getAvailablePorts( workerCount );
+		const pool = new PhpWorkerPool(
+			workerCount,
+			idleTimeoutMs,
+			( index, workerPort ) => {
+				const phpAddress = `127.0.0.1:${ workerPort }`;
+				logToConsole( `Spawning PHP worker ${ index + 1 }/${ workerCount } on ${ phpAddress }` );
+				// Workers are spawned without `detached`, so they share this wrapper's process
+				// group. That lets the daemon's group-kill reach every worker in one signal.
+				const serverChild = spawnPhpProcess( [ '-S', phpAddress, ROUTER_PATH ], {
+					phpVersion,
+					siteFolder: config.sitePath,
+					env: {
+						STUDIO_PHPMYADMIN_PATH: getPhpMyAdminPath() ?? '',
+						STUDIO_PHPMYADMIN_SUPPORTED: config.phpMyAdminSupported === false ? '0' : '1',
+						STUDIO_NATIVE_PHPMYADMIN_WP_ENV_PATH: phpMyAdminWpEnvPath,
+						STUDIO_PHPMYADMIN_SESSION_PATH: getPhpMyAdminSessionPath( config ),
+						STUDIO_SITE_HOST: siteHost,
+					},
+					onlyPathsThatPhpCanAccess: openBasedirAllowlist,
+					disallowRiskyFunctions: isFileAccessRestricted( config ),
+					enableXdebug: config.enableXdebug,
+					autoPrependFile,
+					emailDirectory,
+					workerIndex: index,
+				} );
 
-		phpWorkerPorts = workerPorts;
-		phpWorkerRequestTracker = new PhpWorkerRequestTracker( workerPorts.length );
+				// Report every worker pid to the daemon. The shared process group already lets
+				// the daemon clean these up, but the individual pids give it a direct fallback.
+				if ( serverChild.pid !== undefined ) {
+					const message: ChildMessageRaw = {
+						topic: 'server-process-started',
+						data: { pid: serverChild.pid },
+					};
+					process.send?.( message );
+				}
 
-		for ( const [ index, workerPort ] of workerPorts.entries() ) {
-			const phpAddress = `127.0.0.1:${ workerPort }`;
-			logToConsole( `Spawning PHP worker ${ index + 1 }/${ workerCount } on ${ phpAddress }` );
-			// Workers are spawned without `detached`, so they share this wrapper's process
-			// group. That lets the daemon's group-kill reach every worker in one signal.
-			const serverChild = spawnPhpProcess( [ '-S', phpAddress, ROUTER_PATH ], {
-				phpVersion,
-				siteFolder: config.sitePath,
-				env: {
-					STUDIO_PHPMYADMIN_PATH: getPhpMyAdminPath() ?? '',
-					STUDIO_PHPMYADMIN_SUPPORTED: config.phpMyAdminSupported === false ? '0' : '1',
-					STUDIO_NATIVE_PHPMYADMIN_WP_ENV_PATH: phpMyAdminWpEnvPath,
-					STUDIO_PHPMYADMIN_SESSION_PATH: getPhpMyAdminSessionPath( config ),
-					STUDIO_SITE_HOST: siteHost,
-				},
-				onlyPathsThatPhpCanAccess: openBasedirAllowlist,
-				disallowRiskyFunctions: isFileAccessRestricted( config ),
-				enableXdebug: config.enableXdebug,
-				autoPrependFile,
-				emailDirectory,
-				workerIndex: index,
-			} );
-			spawnedChildren.push( serverChild );
-
-			// Report every worker pid to the daemon. The shared process group already lets
-			// the daemon clean these up, but the individual pids give it a direct fallback.
-			if ( serverChild.pid !== undefined ) {
-				const message: ChildMessageRaw = {
-					topic: 'server-process-started',
-					data: { pid: serverChild.pid },
-				};
-				process.send?.( message );
-			}
-
-			await waitForChildSpawn( serverChild, stopSignal );
-
-			serverChild.once( 'exit', ( code, signalName ) => {
+				serverChild.once( 'exit', () => {
+					if ( serverChild.pid !== undefined && process.connected ) {
+						process.send?.( { topic: 'server-process-stopped', data: { pid: serverChild.pid } } );
+					}
+				} );
+				return serverChild;
+			},
+			errorToConsole,
+			( index, code, signalName ) => {
 				errorToConsole(
 					`PHP worker ${
 						index + 1
@@ -742,26 +698,19 @@ async function doStartServer(
 				);
 				killAllLivePhpProcesses();
 				process.exit( code ?? 1 );
-			} );
-		}
-
-		stopSignal?.throwIfAborted();
-		// Each worker has its own opcache, so its first request compiles WordPress and every active
-		// plugin. Warmed together, the workers split the CPU and all finish late, which on a slow
-		// machine outlasts the start's inactivity timeout. The first worker warms up alone and
-		// serves the site, and warmRemainingWorkers warms the rest once the site is ready.
+			}
+		);
+		phpWorkerPool = pool;
+		const primaryPort = await pool.startPrimary( stopSignal );
 		const needsInstallation = await waitForServerReady(
-			`http://127.0.0.1:${ workerPorts[ 0 ] }/`,
+			`http://127.0.0.1:${ primaryPort }/`,
 			stopSignal
 		);
-		phpWorkerRequestTracker.markNextWarm();
 		reportPhase( 'php_workers', workersStartedAt );
 		await onWorkersReady?.( needsInstallation );
 
 		// The proxy serves requests once it listens, and the worker behind it has already answered.
-		proxyServer = await startPhpProxyServer( config, stopSignal );
-		phpProxyServer = proxyServer;
-		phpWorkerProcesses = spawnedChildren;
+		phpProxyServer = await startPhpProxyServer( pool, config, stopSignal );
 		stopSignal?.throwIfAborted();
 
 		// Watch for symlinks created after startup. open_basedir cannot be extended
@@ -771,46 +720,10 @@ async function doStartServer(
 		if ( isFileAccessRestricted( config ) ) {
 			startSymlinkWatcher( config.sitePath );
 		}
-		return spawnedChildren[ 0 ];
 	} catch ( error ) {
-		const serverToClose = proxyServer;
-		if ( serverToClose ) {
-			await new Promise< void >( ( resolve ) => serverToClose.close( () => resolve() ) ).catch(
-				() => {}
-			);
-		}
-		for ( const child of spawnedChildren ) {
-			child.removeAllListeners( 'exit' );
-			if ( child.exitCode === null && child.signalCode === null ) {
-				child.kill( 'SIGKILL' );
-			}
-		}
-		phpWorkerPorts = [];
-		phpWorkerRequestTracker = new PhpWorkerRequestTracker( 0 );
-		phpWorkerProcesses = [];
+		await stopCurrentPhpServer();
 		await stopSymlinkWatcher();
-
 		throw error;
-	}
-}
-
-// Warms the workers after the first one at a time, once the start is done, so they compete
-// with neither the start nor each other. Stops quietly once the pool is replaced or stopped.
-async function warmRemainingWorkers(): Promise< void > {
-	const tracker = phpWorkerRequestTracker;
-	for ( const workerPort of phpWorkerPorts.slice( 1 ) ) {
-		try {
-			await waitForServerReady( `http://127.0.0.1:${ workerPort }/` );
-		} catch ( error ) {
-			if ( tracker === phpWorkerRequestTracker ) {
-				errorToConsole( `Failed to warm up the PHP worker on port ${ workerPort }:`, error );
-			}
-			return;
-		}
-		if ( tracker !== phpWorkerRequestTracker ) {
-			return;
-		}
-		tracker.markNextWarm();
 	}
 }
 
@@ -826,24 +739,11 @@ async function stopServer(): Promise< StopServerResult > {
 		return StopServerResult.ABORTED_STARTUP;
 	}
 
-	await stopSymlinkWatcher();
 	runningConfig = null;
+	await stopSymlinkWatcher();
+	await restartingPromise;
+	await stopSymlinkWatcher();
 	clearOpenBasedirAllowlist();
-
-	const children = getCurrentPhpProcesses();
-	if ( children.length === 0 && ! phpProxyServer ) {
-		logToConsole( 'No server running, nothing to stop' );
-		return StopServerResult.OK;
-	}
-
-	if (
-		children.length > 0 &&
-		children.every( ( child ) => child.exitCode !== null || child.signalCode !== null ) &&
-		! phpProxyServer
-	) {
-		logToConsole( 'Server already stopped' );
-		return StopServerResult.OK;
-	}
 
 	await stopCurrentPhpServer();
 
@@ -986,14 +886,11 @@ function killPhpProcess(): void {
 	phpProxyServer = null;
 
 	// Reap every PHP process we've spawned, not just the promoted servers in
-	// `getCurrentPhpProcesses()` — that misses workers still mid-startup and in-flight
+	// the pool — that misses workers still mid-startup and in-flight
 	// command subprocesses (install, blueprint), which would otherwise be orphaned.
 	killAllLivePhpProcesses();
 
-	phpProcess = null;
-	phpWorkerProcesses = [];
-	phpWorkerPorts = [];
-	phpWorkerRequestTracker = new PhpWorkerRequestTracker( 0 );
+	phpWorkerPool = null;
 }
 
 function shutdownOnSignal( signal: NodeJS.Signals ): void {

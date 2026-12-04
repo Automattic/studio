@@ -55,7 +55,7 @@ describe( 'Add site › Import', () => {
 				},
 			} );
 			if ( isEmpty ) {
-				await screen.findByText( 'Choose a folder containing an existing WordPress site.' );
+				await screen.findByText( 'Choose a folder containing an existing WordPress site' );
 				expect( screen.getByLabelText( 'Site folder' ) ).toHaveValue( previousPath );
 				expect( within( dialog ).getByText( backup.name ) ).toBeVisible();
 			} else {

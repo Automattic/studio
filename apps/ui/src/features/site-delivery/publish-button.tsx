@@ -27,7 +27,14 @@ import {
 	DialogFooter,
 } from '@studio/ds';
 import { useOffline, useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, ExternalLinkIcon, ChevronRightIcon } from '@studio/ds/icons';
+import {
+	GlobeIcon,
+	PlusIcon,
+	ExternalLinkIcon,
+	ChevronRightIcon,
+	ClockIcon,
+	PlugsConnectedIcon,
+} from '@studio/ds/icons';
 import {
 	getProvider,
 	getProviderSites,
@@ -62,8 +69,6 @@ import { useOpenSettings } from '@/data/use-open-settings';
 import { SpacefastConnectDialog } from '@/features/account';
 import { PreviewManagementDialog, type PreviewManagementAction } from '@/features/sharing';
 import { clearPublishSetupError, retryPublishSetup, usePublishSetupError } from '@/features/sync';
-import { ChangesIcon } from './changes-icon';
-import { ConnectSiteIcon } from './connection-icons';
 import { DestinationActionsMenu } from './destination-actions-menu';
 import { DestinationChooser } from './destination-chooser';
 import { DestinationRow } from './destination-row';
@@ -299,10 +304,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ newSiteInput, setNewSiteInput ] = useState( noNewSiteInput );
 	const canCreateHere = canCreate && connectedProviders.includes( emptyDestination );
 	const { NewSiteRows } = getProviderUi( emptyDestination );
-	const runNewSiteAction = useCallback(
+	const runSitesAction = useCallback(
 		( action: string, input?: Record< string, string > ) =>
-			connector.runSitesAction( emptyDestination, action, input ),
-		[ connector, emptyDestination ]
+			connector.runSitesAction( destinationProvider, action, input ),
+		[ connector, destinationProvider ]
 	);
 	const creationPolicy = useQuery( {
 		queryKey: [ 'site-creation-visibility', emptyDestination, newSiteInput ],
@@ -885,7 +890,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const connectExistingSiteRow = (
 		<DestinationRow
 			ref={ connectExistingSiteTrigger }
-			icon={ <ConnectSiteIcon /> }
+			icon={ <PlugsConnectedIcon /> }
 			label={ __( 'Connect to an existing site' ) }
 			trailing={ <ChevronRightIcon data-navigation-chevron /> }
 			disabled={ disabled }
@@ -1142,7 +1147,11 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						getOptions={ descriptor.visibility.options }
 						disabled={ disabled || selectedSignedOut }
 						fallback={ remote.visibility }
-						managementLink={ visibilityLink }
+						managementLink={
+							destinationProvider === 'wpcom' && ! visibility.query.isError
+								? undefined
+								: visibilityLink
+						}
 					/>
 				) }
 				{ ( showPreviewAccess || snapshot ) && (
@@ -1159,7 +1168,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				{ linkedSite && (
 					<DestinationRow
 						ref={ linkedSiteTrigger }
-						icon={ <ChangesIcon /> }
+						icon={ <ClockIcon /> }
 						label={ sprintf( __( 'Changes to %s' ), linkedSite.label ) }
 						trailing={ <ChevronRightIcon data-navigation-chevron /> }
 						disabled={ disabled }
@@ -1168,6 +1177,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				) }
 				{ remote && SiteRows && (
 					<SiteRows
+						key={ remote.id }
+						run={ runSitesAction }
 						site={ remote }
 						disabled={ disabled }
 						openUrl={ ( siteUrl ) => void connector.openExternalUrl( siteUrl ) }
@@ -1179,7 +1190,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						input={ newSiteInput }
 						disabled={ disabled }
 						onChange={ setNewSiteInput }
-						run={ runNewSiteAction }
+						run={ runSitesAction }
 						SelectRow={ SelectRow }
 					/>
 				) }

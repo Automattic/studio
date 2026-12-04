@@ -4,9 +4,9 @@ name: Publish Plugins
 # the marketplace agent apps install them from, and the repository Antigravity installs the plugin
 # from (wp-studio, with its .antigravity-plugin manifest and mcp_config.json). The package for
 # OpenAI's plugin directory is kept as a workflow artifact, and attached to releases: OpenAI's
-# dashboard has no API, so someone uploads it there. On releases, the plugin for Anthropic's
-# directory and Antigravity's marketplace, which downloads its CLI from the release, goes to the
-# claude-directory branch of the same repository.
+# dashboard has no API, so someone uploads it there. On releases, the plugins that download their
+# CLI from the release go to branches of the same repository: claude-directory for Anthropic's
+# directory, antigravity for Antigravity's marketplace.
 on:
   release:
     types: [published]
@@ -47,6 +47,7 @@ jobs:
           name: claude-directory-plugin
           path: |
             standalone-bundles/wp-studio-directory
+            standalone-bundles/wp-studio-antigravity
             standalone-bundles/wp-studio-cli-*.tar.br
           include-hidden-files: true
           compression-level: 0
@@ -105,3 +106,23 @@ jobs:
           git add -A
           git commit -qm "WordPress Studio $version for Anthropic's directory" -m "Published from Automattic/studio@$GITHUB_SHA."
           git push --force origin HEAD:claude-directory
+
+      # This branch keeps its history, in case a listing stays on the commit Google reviewed:
+      # without the CLI, a commit is small.
+      - name: Publish the plugin for Antigravity's marketplace
+        if: startsWith( github.ref, 'refs/tags/' )
+        run: |
+          version=$(jq -r .version apps/cli/package.json)
+          cd dist
+          if git fetch -q --depth 1 origin antigravity 2>/dev/null; then
+            git checkout -q -B antigravity FETCH_HEAD
+          else
+            git checkout -q --orphan antigravity
+          fi
+          git rm -rqf .
+          cp -R ../standalone-bundles/wp-studio-antigravity/. .
+          cp ../LICENSE.md .
+          git add -A
+          # Publishing a release again changes nothing here.
+          git diff --cached --quiet || git commit -qm "WordPress Studio $version for Antigravity's marketplace" -m "Published from Automattic/studio@$GITHUB_SHA."
+          git push origin HEAD:antigravity

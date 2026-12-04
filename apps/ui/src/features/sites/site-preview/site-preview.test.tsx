@@ -627,23 +627,22 @@ describe( 'site preview', () => {
 			expect.objectContaining( { path: DESIGN_SYSTEM_PREVIEW_PATH, designToken: 'colors.accent' } ),
 		] );
 		const noteId = getSiteAnnotations( 'one' ).editingId;
-		await user.type(
-			screen.getByRole( 'textbox', { name: 'Describe the change' } ),
-			'Change accent'
-		);
+		const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );
+		await user.type( input, 'Change accent' );
+		fireEvent.scroll( input );
+		expect( input ).toBeVisible();
 		await user.click( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) );
 		await user.click( swatch );
 		expect( getSiteAnnotations( 'one' ).editingId ).toBe( noteId );
-		await user.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
 		await user.click( board.getByRole( 'heading', { name: 'Color' } ) );
-		expect( getSiteAnnotations( 'one' ).notes[ 0 ] ).toMatchObject( {
+		const { notes, editingId } = getSiteAnnotations( 'one' );
+		expect( notes.find( ( note ) => note.id === editingId ) ).toMatchObject( {
 			path: DESIGN_SYSTEM_PREVIEW_PATH,
 			tag: 'h2',
 			nearbyText: 'Color',
 		} );
 		expect( screen.getByRole( 'button', { name: 'Draw' } ) ).toBeEnabled();
-		await user.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
-		await user.click( annotate );
+		await user.click( screen.getByRole( 'button', { name: 'Discard annotations' } ) );
 	} );
 
 	it( 'asks the site whether a framed page is there, and retries when it is not', async () => {
@@ -1043,11 +1042,11 @@ describe( 'preview address bar', () => {
 				{ site: site( { running: false } ), onPathChange: vi.fn() },
 				connector
 			);
-			expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toBeVisible();
+			expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Database D' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Email log E' } ) ).toBeVisible();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 			expect( screen.queryByRole( 'group', { name: 'Project tools' } ) ).not.toBeInTheDocument();
 			await act( async () => finish() );
@@ -1535,7 +1534,7 @@ describe( 'preview browser menu', () => {
 			await waitFor( () =>
 				expect( getVisibleToasts() ).toContainEqual(
 					expect.objectContaining( {
-						title: 'Could not update the admin bar setting. Please try again.',
+						title: 'Couldn’t save your settings',
 						intent: 'error',
 					} )
 				)

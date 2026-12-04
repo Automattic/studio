@@ -77,7 +77,7 @@ describe( 'Open Folder', () => {
 		const { connector } = await setup();
 		connector.selectSiteFolder.mockResolvedValueOnce( { ...folder, isWordPress: false } );
 		act( () => connector.emit( 'onOpenFolder' ) );
-		await screen.findByText( 'Choose an empty folder or an existing WordPress site.' );
+		await screen.findByText( 'Choose an empty folder or an existing WordPress site' );
 		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );

@@ -268,12 +268,12 @@ describe( 'sidebar selection', () => {
 		const menu = await bulkMenu();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: 'Archive 2 chats' } ) );
 		await waitFor( () =>
-			expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain( '2 chats archived' )
+			expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain( 'Archived chats' )
 		);
 		expect( selected() ).toEqual( [ 'site:two' ] );
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sessions/a' ) );
 		const left = history.location.pathname;
-		const notice = getVisibleToasts().find( ( toast ) => toast.title === '2 chats archived' )!;
+		const notice = getVisibleToasts().find( ( toast ) => toast.title === 'Archived chats' )!;
 		await act( async () => {
 			expect( await runNoticeAction( notice.action! ) ).toBe( true );
 		} );

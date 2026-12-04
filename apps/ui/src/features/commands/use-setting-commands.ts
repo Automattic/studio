@@ -35,7 +35,7 @@ function useSettingToggles(): SettingToggles {
 				},
 				{
 					onSuccess: () => toast.success( success ),
-					onError: () => toast.error( __( 'Could not update settings. Please try again.' ) ),
+					onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 				}
 			);
 		},
@@ -84,11 +84,11 @@ function useSettingToggles(): SettingToggles {
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,
 			preferences.batchAnnotations ?? true
-				? __( 'Disable batch notes' )
-				: __( 'Enable batch notes' ),
+				? __( 'Send changes one at a time' )
+				: __( 'Batch changes' ),
 			preferences.batchAnnotations ?? true
-				? __( 'Batch notes disabled.' )
-				: __( 'Batch notes enabled.' )
+				? __( 'Changes sent one at a time' )
+				: __( 'Changes batched' )
 		),
 
 		'open-chat-on-site-start': toggle(
@@ -105,8 +105,11 @@ function useSettingToggles(): SettingToggles {
 			'usage-statistics': toggle(
 				'analyticsEnabled',
 				false,
-				__( 'Enable anonymous usage statistics' ),
-				__( 'Anonymous usage statistics enabled.' )
+				__( 'Enable usage statistics' ),
+				// Turning this on counts as seeing the usage notice, so it says what the setting does.
+				__(
+					"Usage statistics enabled. When you're logged in to WordPress.com, stats are linked to your account."
+				)
 			),
 		} ),
 	};

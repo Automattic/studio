@@ -13,6 +13,7 @@ import {
 	useVisibleToasts,
 	type ToastMessage,
 } from '@/data/app-messages';
+import { AppMessageCards } from '../app-message-cards';
 import { NoticeCard } from '@/features/notifications/notice-card';
 import styles from './style.module.css';
 
@@ -135,7 +136,10 @@ export function AppToasts() {
 
 	return (
 		<Toast.Provider toastManager={ manager } timeout={ 0 } limit={ Infinity }>
-			<ToastDeck />
+			<div className={ styles.notices }>
+				<ToastDeck />
+				<AppMessageCards className={ styles.persistent } />
+			</div>
 		</Toast.Provider>
 	);
 }

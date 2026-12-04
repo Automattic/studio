@@ -215,6 +215,9 @@ async function waitFor( isDone: () => Promise< boolean >, timeoutMessage: string
 }
 
 function spawnDaemonProcess() {
+	if ( process.env.STUDIO_EVAL_DAEMON === '1' ) {
+		throw new Error( 'Cannot start an unowned process daemon for an eval' );
+	}
 	const daemonScriptPath = path.resolve( import.meta.dirname, 'process-manager-daemon.mjs' );
 	const daemonProcess = spawn( process.execPath, [ daemonScriptPath ], {
 		detached: true,
@@ -325,7 +328,10 @@ async function ensureDaemonIsRunning(): Promise< string[] > {
 		return [];
 	}
 
-	if ( ! isDaemonOutdated( daemonVersion, __STUDIO_CLI_VERSION__ ) ) {
+	if (
+		process.env.STUDIO_EVAL_DAEMON === '1' ||
+		! isDaemonOutdated( daemonVersion, __STUDIO_CLI_VERSION__ )
+	) {
 		return [];
 	}
 	return replaceDaemon();

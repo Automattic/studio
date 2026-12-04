@@ -20,7 +20,7 @@ import {
 	reapPhpTreeOnInterrupt,
 } from './native-php/php-process';
 import { getPulledSiteStartOptions } from './pull/pulled-site-start-options';
-import { getWpCliPhpIniArgs } from './wp-cli-php-ini';
+import { getWpCliOpcacheArgs, getWpCliPhpIniArgs } from './wp-cli-php-ini';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
@@ -231,6 +231,7 @@ export async function runWpCliCommand(
 		[
 			...defaultArgs,
 			...getWpCliPhpIniArgs(),
+			...getWpCliOpcacheArgs( site.id ),
 			getWpCliPharPath(),
 			`--path=${ site.path }`,
 			...wpCliArgs,

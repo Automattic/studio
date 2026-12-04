@@ -1,7 +1,7 @@
+import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-quota';
 import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pendingPromptSlot } from '@/features/composer';
 import {
 	aiSettings,
 	createFakeConnector,
@@ -15,8 +15,6 @@ import type { Blueprint } from '@wp-playground/blueprints';
 afterEach( () => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
-	const pending = pendingPromptSlot.getSnapshot();
-	if ( pending ) pendingPromptSlot.clear( pending );
 } );
 
 async function setup(
@@ -214,7 +212,39 @@ describe( 'Add site › blank setup', () => {
 			'wpcom',
 			expect.any( String )
 		);
-		expect( pendingPromptSlot.getSnapshot() ).toBeNull();
+	} );
+
+	it( 'sends the setup brief once after a payment method is added', async () => {
+		let hasPaymentMethod = false;
+		const { connector, dialog, history } = await setup(
+			{},
+			{
+				getStudioAssistantQuota: async () =>
+					studioAssistantQuotaSchema.parse( {
+						cost_usage: 0,
+						cost_cap: 100,
+						has_payment_method: hasPaymentMethod,
+					} ),
+			}
+		);
+		fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ), {
+			target: { value: 'Build a portfolio' },
+		} );
+		await createSite( dialog );
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		expect(
+			await screen.findByText( 'Add a payment method to use WordPress.com AI.' )
+		).toBeVisible();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		hasPaymentMethod = true;
+		fireEvent.focus( window, { relatedTarget: document.body } );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+				expect.any( String ),
+				'Build a portfolio',
+				expect.anything()
+			)
+		);
 	} );
 
 	it( 'keeps the initial brief pending if its provider disconnects before adding the site', async () => {
@@ -222,6 +252,7 @@ describe( 'Add site › blank setup', () => {
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Instructions' } ), {
 			target: { value: 'Build my portfolio' },
 		} );
+		const signedInUser = connector.state.user;
 		act( () => {
 			connector.state.user = null;
 			connector.emit( 'onAuthStateChanged' );
@@ -237,7 +268,17 @@ describe( 'Add site › blank setup', () => {
 			await screen.findByText( 'Connect a provider to build and edit your site.' )
 		).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( pendingPromptSlot.getSnapshot()?.prompt ).toBe( 'Build my portfolio' );
+		act( () => {
+			connector.state.user = signedInUser;
+			connector.emit( 'onAuthStateChanged' );
+		} );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+				expect.any( String ),
+				'Build my portfolio',
+				expect.anything()
+			)
+		);
 	} );
 
 	it( 'hides AI without a connected provider and adds the site without a chat', async () => {

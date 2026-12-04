@@ -3861,3 +3861,31 @@ it( 'dismisses Publish after a failed transfer while focus remains in its notifi
 	await user.click( document.body );
 	await waitFor( () => expect( panel ).not.toBeInTheDocument() );
 } );
+
+it( 'disconnects a Space using its newly published URL', async () => {
+	const saved = { ...space, url: '' };
+	const { user, connector } = setup( {
+		getSnapshots: async () => [],
+		getRemoteSites: async ( p ) => ( p === 'spacefast' ? [ saved ] : [] ),
+		listAccountSites: async ( p ) => ( p === 'spacefast' ? [ saved ] : [] ),
+		getSiteVisibility: async () => ( {
+			url: 'https://published-now.space.fast',
+			visibility: 'public',
+		} ),
+	} );
+	await openFirstDestination();
+	await screen.findByRole( 'link', { name: 'Open published-now.space.fast' } );
+	await openSiteActions( user );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Disconnect site…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', {
+		name: 'Disconnect published-now.space.fast?',
+	} );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Disconnect site' } ) );
+	await waitFor( () =>
+		expect( connector.disconnectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+			'spacefast',
+			site.id,
+			saved.id
+		)
+	);
+} );

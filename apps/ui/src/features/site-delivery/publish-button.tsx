@@ -373,7 +373,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ previewsBeforeCreation, setPreviewsBeforeCreation ] = useState< Set< number > >();
 	const activePreviewCreation = useRef< Set< number > >( undefined );
 	const [ previewAction, setPreviewAction ] = useState< PreviewManagementAction | null >( null );
-	const [ removeTarget, setRemoveTarget ] = useState< PublishTarget >();
+	const [ removeTarget, setRemoveTarget ] = useState< {
+		target: PublishTarget;
+		hostname?: string;
+	} >();
 	const [ pullPreview, setPullPreview ] = useState< {
 		snapshot: Snapshot;
 		name: string;
@@ -1137,7 +1140,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 								onDeletePreview={ deletePreview }
 								onDisconnect={ () => {
 									close();
-									setRemoveTarget( selected );
+									setRemoveTarget( { target: selected, hostname } );
 								} }
 							/>
 						) }
@@ -1746,11 +1749,12 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					} }
 				/>
 			) }
-			{ removeTarget?.remote && (
+			{ removeTarget?.target.remote && (
 				<DisconnectSiteDialog
 					siteId={ site.id }
-					provider={ removeTarget.provider }
-					remote={ removeTarget.remote }
+					provider={ removeTarget.target.provider }
+					remote={ removeTarget.target.remote }
+					hostname={ removeTarget.hostname }
 					returnFocus={ trigger }
 					onClose={ () => setRemoveTarget( undefined ) }
 					onDisconnected={ () => {

@@ -13,6 +13,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, type RefObject } from 'react';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useDisconnectRemoteSite } from '@/data/queries/use-sync-site';
 import type { RemoteSiteConnection } from '@/data/core';
 import type { SitesProviderId } from '@studio/providers';
@@ -21,6 +22,7 @@ export function DisconnectSiteDialog( {
 	siteId,
 	provider,
 	remote,
+	hostname,
 	returnFocus,
 	onClose,
 	onDisconnected,
@@ -28,6 +30,7 @@ export function DisconnectSiteDialog( {
 	siteId: string;
 	provider: SitesProviderId;
 	remote: RemoteSiteConnection< SitesProviderId >;
+	hostname?: string;
 	returnFocus: RefObject< HTMLButtonElement | null >;
 	onClose: () => void;
 	onDisconnected: () => void;
@@ -42,7 +45,7 @@ export function DisconnectSiteDialog( {
 					<DialogTitle>
 						{ sprintf(
 							/* translators: %s: remote site address. */ __( 'Disconnect %s?' ),
-							new URL( remote.url ).hostname
+							hostname || getRemoteSiteName( remote )
 						) }
 					</DialogTitle>
 					<DialogDescription>

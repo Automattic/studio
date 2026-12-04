@@ -133,7 +133,7 @@ Publishing replaces the parts of the website you choose with the same parts of y
 
 ![The Publish changes? dialog in WordPress Studio with What to publish open, listing Everything, Database (Posts, pages, and settings), Plugins, Themes, and Uploads, all checked, and Choose specific files, above the Cancel and Publish changes buttons.](../../../screenshots/images/publish-changes.webp)
 
-To pick single folders and files, click **Choose specific files** under **What to publish**. In **Choose files**, expand folders such as `plugins`, `themes`, and `uploads` to pick individual items, then click **Done**.
+To pick single folders and files, click **Choose specific files** under **What to publish**. In **Choose files**, expand folders such as `plugins`, `themes`, and `uploads` to pick individual items, then click **Save**.
 
 ![The Choose files dialog in WordPress Studio, listing mu-plugins, plugins, themes, upgrade, uploads, and index.php with checkboxes, themes unchecked, and a Done button.](../../../screenshots/images/publish-choose-files.webp)
 

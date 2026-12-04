@@ -1,3 +1,5 @@
+import { getVisibleToasts } from '@/data/app-messages';
+import { deferred } from '@/test/deferred';
 import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { createMemoryHistory } from '@tanstack/react-router';
@@ -1305,4 +1307,125 @@ describe( 'Add site Blueprint Tracks actions', () => {
 			/private|https?:|filePath|title|email|token|password|username/
 		);
 	} );
+} );
+
+it( 'sends the initial brief exactly once after Add site closes', async () => {
+	const { connector, history, site } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=blank',
+		strict: true,
+	} );
+	const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+
+	const gate = deferred< SiteDetails >();
+	connector.createSite.mockReturnValueOnce( gate.promise );
+	fireEvent.change( await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } ), {
+		target: { value: 'Create a bakery homepage' },
+	} );
+	await submit();
+	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add site' } ) );
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	await act( async () => {
+		connector.state.sites.push( site );
+		gate.resolve( site );
+	} );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+			expect.any( String ),
+			'Create a bakery homepage',
+			expect.anything()
+		)
+	);
+	expect( history.location.pathname ).toEqual( '/sites/existing/new' );
+} );
+it( 'accepts a second Blueprint while a dismissed creation is pending', async () => {
+	const path = '/sites/existing/new?addSite=create';
+	const { connector, history, site } = setup( { sites: [ makeSite( { id: 'existing' } ) ], path } );
+	const gate = deferred< SiteDetails >();
+	connector.createSite.mockReturnValueOnce( gate.promise );
+	await useBlueprint();
+	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Close Add site' } ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+	);
+	await act( async () => {
+		history.push( path );
+	} );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'View Portfolio' } ) );
+	const button = await within( screen.getByRole( 'dialog', { name: 'Add site' } ) ).findByRole(
+		'button',
+		{ name: 'Add site' }
+	);
+	expect( button ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.click( button );
+	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledTimes( 2 ) );
+	expect(
+		connector.trackEvent.mock.calls.filter(
+			( [ type ] ) => type === TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT
+		)
+	).toHaveLength( 2 );
+	await act( async () => {
+		connector.state.sites.push( site );
+		gate.resolve( site );
+	} );
+} );
+it( 'appends the new site to the latest sidebar pins after dismissal', async () => {
+	const { connector, site, queryClient } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=create&pin=true',
+	} );
+	const gate = deferred< SiteDetails >();
+	connector.createSite.mockReturnValueOnce( gate.promise );
+	await useBlueprint();
+	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Close Add site' } ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+	);
+	await act( async () => {
+		await connector.setUserPreferences( { sidebarPins: [ 'site:existing' ] } );
+		await queryClient.invalidateQueries( { queryKey: [ 'user-preferences' ] } );
+	} );
+	expect( connector.state.preferences.sidebarPins ).toEqual( [ 'site:existing' ] );
+	await act( async () => {
+		connector.state.sites.push( site );
+		gate.resolve( site );
+	} );
+	await waitFor( () =>
+		expect( connector.state.preferences.sidebarPins ).toEqual( [
+			'site:existing',
+			'site:' + site.id,
+		] )
+	);
+} );
+
+it( 'reports a background Blueprint folder validation failure', async () => {
+	const { connector } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=create',
+	} );
+
+	const gate = deferred< Awaited< ReturnType< typeof connector.generateProposedSitePath > > >();
+	connector.generateProposedSitePath.mockReturnValueOnce( gate.promise );
+	await useBlueprint();
+	await waitFor( () => expect( connector.generateProposedSitePath ).toHaveBeenCalled() );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Close Add site' } ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+	);
+	await act( async () =>
+		gate.resolve( { path: '/occupied', isEmpty: false, isWordPress: true, isNameTooLong: false } )
+	);
+	await waitFor( () => expect( connector.comparePaths ).toHaveBeenCalled() );
+	expect( connector.createSite ).not.toHaveBeenCalled();
+	await waitFor( () =>
+		expect( getVisibleToasts() ).toContainEqual(
+			expect.objectContaining( {
+				title: 'Couldn’t add the Blueprint',
+				description: expect.stringContaining( 'empty folder' ),
+			} )
+		)
+	);
 } );

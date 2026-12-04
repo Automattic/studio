@@ -25,6 +25,7 @@ import {
 import { LinkIcon, PlusIcon, SearchIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useRef } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
 import { SettingsGroup, SettingsRow, SettingsToggle } from '@/features/settings/settings-view/rows';
 import styles from './style.module.css';
 import type { ReactNode } from 'react';
@@ -247,15 +248,31 @@ export function DeleteSkillDialog( {
 	description?: string;
 	pending: boolean;
 	error?: string;
-	onConfirm: () => void;
+	onConfirm: () => Promise< void >;
 	onClose: () => void;
 	onClosed: () => void;
 } ) {
 	const cancelRef = useRef< HTMLButtonElement >( null );
+	const visit = useRef( 0 );
+	const close = () => {
+		visit.current++;
+		onClose();
+	};
+	const confirm = async () => {
+		const current = visit.current;
+		const stillOpen = () => current === visit.current && !! cancelRef.current?.isConnected;
+		try {
+			await onConfirm();
+			if ( stillOpen() ) close();
+		} catch ( cause ) {
+			if ( ! stillOpen() )
+				toast.error( __( 'Couldn’t delete the skill' ), { description: errorMessage( cause ) } );
+		}
+	};
 	return (
 		<AlertDialog
 			open={ open }
-			onOpenChange={ ( isOpen ) => ! isOpen && onClose() }
+			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 			onOpenChangeComplete={ ( isOpen ) => ! isOpen && onClosed() }
 		>
 			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
@@ -268,10 +285,10 @@ export function DeleteSkillDialog( {
 				</DialogHeader>
 				{ error ? <p className={ styles.dialogError }>{ error }</p> : null }
 				<DialogFooter>
-					<Button ref={ cancelRef } disabled={ pending } onClick={ onClose }>
+					<Button ref={ cancelRef } disabled={ pending } onClick={ close }>
 						{ __( 'Cancel' ) }
 					</Button>
-					<Button variant="destructive" loading={ pending } onClick={ onConfirm }>
+					<Button variant="destructive" loading={ pending } onClick={ confirm }>
 						{ __( 'Delete' ) }
 					</Button>
 				</DialogFooter>

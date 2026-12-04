@@ -206,9 +206,10 @@ export function SharingPanel() {
 					) : null }
 				</div>
 			) : null }
-			{ deleting && (
-				<DeletePreviewDialog snapshot={ deleting } onClose={ () => setDeleting( null ) } />
-			) }
+			{ deleting &&
+				previews.some( ( preview ) => preview.atomicSiteId === deleting.atomicSiteId ) && (
+					<DeletePreviewDialog snapshot={ deleting } onClose={ () => setDeleting( null ) } />
+				) }
 		</div>
 	);
 }

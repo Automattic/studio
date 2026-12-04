@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { getVisibleToasts } from '@/data/app-messages';
+import { deferred } from '@/test/deferred';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
@@ -214,4 +216,28 @@ describe( 'skills for all sites', () => {
 		await screen.findByText( 'Could not update skill' );
 		expect( toggle( 'Brand voice' ) ).toBeChecked();
 	} );
+} );
+
+it( 'reports a failed deletion after the skill dialog closes', async () => {
+	const { connector } = setup();
+	const gate = deferred< void >();
+	connector.removeGlobalSkill.mockReturnValueOnce( gate.promise );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Brand voice' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
+	const dialog = await screen.findByRole( 'alertdialog' );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () => expect( connector.removeGlobalSkill ).toHaveBeenCalledOnce() );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	await act( async () => gate.reject( new Error( 'Remove failed' ) ) );
+	expect( screen.queryByText( 'Remove failed' ) ).not.toBeInTheDocument();
+	await waitFor( () =>
+		expect( getVisibleToasts() ).toContainEqual(
+			expect.objectContaining( {
+				title: 'Couldn’t delete the skill',
+				description: 'Remove failed',
+			} )
+		)
+	);
+	expect( screen.getByText( '/brand-voice' ) ).toBeVisible();
 } );

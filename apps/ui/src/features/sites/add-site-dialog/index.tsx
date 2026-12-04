@@ -40,7 +40,7 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
-import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
@@ -103,7 +103,7 @@ export function AddSiteDialog() {
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );
 	const createSite = useCreateSite();
-	const addingBlueprint = useRef( false );
+	const addingBlueprint = useRef< symbol | null >( null );
 	const navigate = useNavigate();
 	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
@@ -153,7 +153,7 @@ export function AddSiteDialog() {
 		[ isDialogOpen ]
 	);
 	const [ createdSite, setCreatedSite ] = useState< CreatedSetupSite >();
-	const [ followedSite, followSite ] = useState< string >();
+	const [ followedSite, setFollowedSite ] = useState< string >();
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
 	const [ formActions, setFormActions ] = useState< HTMLElement | null >( null );
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
@@ -185,7 +185,7 @@ export function AddSiteDialog() {
 			setViewHistory( [] );
 			setVisitProgress( null );
 			setCreatedSite( undefined );
-			followSite( undefined );
+			setFollowedSite( undefined );
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
 			setIsBlueprintValid( true );
@@ -357,10 +357,10 @@ export function AddSiteDialog() {
 		canDropSiteFiles
 	);
 
-	const { pins, customSections, save } = useSidebarPreferences();
+	const { customSections, pinSite, save } = useSidebarPreferences();
 	const placeNewSite = ( siteId: string ) => {
 		if ( pin ) {
-			save( { sidebarPins: [ ...new Set( [ ...pins, sitePinKey( siteId ) ] ) ] } );
+			pinSite( siteId );
 		} else if ( sidebarSection && customSections ) {
 			save( {
 				sidebarSectionChange: { type: 'moveSites', siteIds: [ siteId ], sectionId: sidebarSection },
@@ -369,14 +369,15 @@ export function AddSiteDialog() {
 	};
 	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );
 	const addBlueprint = async ( blueprint: SelectedBlueprint ) => {
-		if ( addingBlueprint.current ) return;
+		if ( addingBlueprint.current === visit ) return;
 		const { name: baseName, ...defaults } = mapBlueprintToFormValues( blueprint );
 		if ( ! sites || inspectBlueprint( blueprint.blueprint ).multisite || defaults.customDomain ) {
 			selectBlueprint( blueprint );
 			return;
 		}
-		addingBlueprint.current = true;
+		addingBlueprint.current = visit;
 		setProgress( __( 'Creating site…' ) );
+		let creating = false;
 		try {
 			const name = await connector.generateNumberedSiteName(
 				baseName?.trim() || blueprint.title,
@@ -385,8 +386,10 @@ export function AddSiteDialog() {
 			const { path, error } = await generateProposedPath( name );
 			if ( error ) {
 				if ( isDialogOpen() ) selectBlueprint( blueprint );
+				else toast.error( __( 'Couldn’t add the Blueprint' ), { description: error } );
 				return;
 			}
+			creating = true;
 			const site = await createSite.mutateAsync( {
 				...defaults,
 				name,
@@ -396,17 +399,23 @@ export function AddSiteDialog() {
 			placeNewSite( site.id );
 			if ( isDialogOpen() )
 				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-		} catch {
+		} catch ( error ) {
 			if ( isDialogOpen() ) selectBlueprint( blueprint );
+			else if ( ! creating )
+				toast.error( __( 'Couldn’t add the Blueprint' ), {
+					description: getErrorMessage( error ),
+				} );
 		} finally {
-			addingBlueprint.current = false;
+			if ( addingBlueprint.current === visit ) addingBlueprint.current = null;
 			setProgress( null );
 		}
 	};
 	const context = {
 		isDialogOpen,
 		setProgress,
-		followSite,
+		followSite: ( siteId: string | undefined ) => {
+			if ( isDialogOpen() ) setFollowedSite( siteId );
+		},
 		actions,
 		formActions,
 		isBlueprintValid,

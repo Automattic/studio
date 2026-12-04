@@ -100,8 +100,13 @@ export default class Sidebar {
 			.and( this.page.locator( INTERACTIVE_SELECTOR ) )
 			.getByTestId( 'import-backup-file' )
 			.setInputFiles( backupPath );
-		const dialog = this.page.getByRole( 'alertdialog' );
-		await expect( dialog ).toContainText( 'Importing a backup will replace' );
-		await dialog.getByRole( 'button', { name: 'Import' } ).click();
+		const dialog = this.page.getByRole( 'alertdialog', {
+			name: `Overwrite ${ siteName }?`,
+			exact: true,
+		} );
+		await expect( dialog ).toHaveAccessibleDescription(
+			'This backup will replace the site’s files and database.'
+		);
+		await dialog.getByRole( 'button', { name: 'Overwrite', exact: true } ).click();
 	}
 }

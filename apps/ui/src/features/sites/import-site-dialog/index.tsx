@@ -127,7 +127,22 @@ export function ImportSiteDialog( {
 	onCancel,
 	onConfirm,
 }: ImportSiteDialogProps ) {
-	const confirmLabel = __( 'Overwrite' );
+	const extension = file?.name.split( '.' ).pop()?.toLowerCase();
+	const contentImport = extension === 'xml';
+	const databaseImport = extension === 'sql';
+	const confirmLabel = contentImport
+		? __( 'Import' )
+		: databaseImport
+		? __( 'Import database' )
+		: __( 'Overwrite' );
+	const title = contentImport
+		? /* translators: %s: local site name. */ sprintf( __( 'Import content into %s?' ), site.name )
+		: databaseImport
+		? /* translators: %s: local site name. */ sprintf(
+				__( 'Import a database into %s?' ),
+				site.name
+		  )
+		: /* translators: %s: local site name. */ sprintf( __( 'Overwrite %s?' ), site.name );
 	const handleKeyDown = useConfirmOnEnter( confirmLabel );
 	const cancelRef = useRef< HTMLButtonElement >( null );
 
@@ -135,9 +150,15 @@ export function ImportSiteDialog( {
 		<AlertDialog open={ open } onOpenChange={ ( next ) => ! next && onCancel() }>
 			<DialogContent layout="compact" initialFocus={ cancelRef } onKeyDown={ handleKeyDown }>
 				<DialogHeader>
-					<DialogTitle>{ sprintf( __( 'Overwrite %s?' ), site.name ) }</DialogTitle>
+					<DialogTitle>{ title }</DialogTitle>
 					<DialogDescription>
-						{ __( 'This backup will replace the site’s files and database.' ) }
+						{ contentImport
+							? __(
+									'This WordPress export adds its posts, pages, terms, authors, and media to your site.'
+							  )
+							: databaseImport
+							? __( 'This SQL file can overwrite data in the site’s database.' )
+							: __( 'This backup will replace the site’s files and database.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				{ file ? <p className={ styles.fileName }>{ file.name }</p> : null }
@@ -145,9 +166,7 @@ export function ImportSiteDialog( {
 					<Button ref={ cancelRef } onClick={ onCancel }>
 						{ __( 'Cancel' ) }
 					</Button>
-					{ /* Not destructive: the importer moves the site's existing wp-content
-					     and database to the trash rather than deleting them. */ }
-					<Button variant="destructive" onClick={ onConfirm }>
+					<Button variant={ contentImport ? 'accent' : 'destructive' } onClick={ onConfirm }>
 						{ confirmLabel }
 					</Button>
 				</DialogFooter>

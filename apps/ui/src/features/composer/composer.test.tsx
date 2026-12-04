@@ -1,3 +1,4 @@
+import { deferred } from '@/test/deferred';
 import { undo } from '@codemirror/commands';
 import { composerEditor, composerText, setComposerText } from '@/test/composer-input';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
@@ -1668,4 +1669,50 @@ describe( 'Composer drafts and attachments', () => {
 		expect( screen.queryByRole( 'listitem' ) ).not.toBeInTheDocument();
 		dialog.remove();
 	} );
+} );
+
+it( 'opens the new provider chat from its notification after dismissal', async () => {
+	const connector = createFakeConnector( {}, { getAiSettings: async () => ANTHROPIC_KEY } );
+	const empty = makeSession( { id: 'switched-unlisted' } );
+	const pending = deferred< void >();
+	connector.createSession.mockImplementationOnce( async () => {
+		await pending.promise;
+		return empty;
+	} );
+	const onSwitchSession = vi.fn();
+	const { input } = await setup(
+		{
+			model: 'balanced',
+			entries: [
+				{
+					type: 'custom',
+					id: 'prompt',
+					customType: 'studio.user_prompt',
+					data: { text: 'Earlier turn' },
+				} as SessionEntry,
+			],
+			ownerSiteId: 'site-1',
+			onSwitchSession,
+		},
+		connector
+	);
+	setComposerText( input, 'Keep working on the footer' );
+	fireEvent.click( await modelButton() );
+	fireEvent.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: /Start a new chat/ } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Start new chat' } ) );
+	await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Close' } ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: /Start a new chat/ } ) ).not.toBeInTheDocument()
+	);
+	await act( async () => pending.resolve() );
+	await waitFor( () =>
+		expect( getComposerDraft( empty.id )?.text ).toBe( 'Keep working on the footer' )
+	);
+	expect( onSwitchSession ).not.toHaveBeenCalled();
+	const notice = getVisibleToasts().find( ( item ) => item.action?.label === 'Open chat' );
+	expect( notice ).toBeDefined();
+	await act( async () => notice?.action?.onClick() );
+	expect( onSwitchSession ).toHaveBeenCalledExactlyOnceWith( empty.id );
 } );

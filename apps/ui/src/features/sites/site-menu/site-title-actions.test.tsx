@@ -211,6 +211,23 @@ describe( 'site title actions', () => {
 		expect( await screen.findByText( 'Import finished', {}, { timeout: 5000 } ) ).toBeVisible();
 	} );
 
+	it.each( [
+		[ 'export.XML', 'Import content into My site?', 'Import', /adds its posts/ ],
+		[ 'backup.SQL', 'Import a database into My site?', 'Import database', /site’s database/ ],
+	] as const )(
+		'describes the scope of %s before importing',
+		async ( filename, title, action, description ) => {
+			const { connector, container } = setup();
+			await screen.findByRole( 'button', { name: 'Site menu' } );
+			const input = container.querySelector< HTMLInputElement >( 'input[type=file]' )!;
+			fireEvent.change( input, { target: { files: [ new File( [ 'export' ], filename ) ] } } );
+			const dialog = await screen.findByRole( 'alertdialog', { name: title } );
+			expect( dialog ).toHaveAccessibleDescription( description );
+			expect( within( dialog ).getByRole( 'button', { name: action } ) ).toBeVisible();
+			expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
+		}
+	);
+
 	it( 'stops the selected running site from its title menu', async () => {
 		const { connector } = setup( [ site( { running: true } ) ] );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );

@@ -180,6 +180,11 @@ export function useModelSwitch( {
 			if ( ! dismissed.current ) {
 				setPendingFamilyChange( null );
 				onSwitchSession( newSession.id );
+			} else {
+				toast.success( __( 'New chat ready' ), {
+					action: { label: __( 'Open chat' ), onClick: () => onSwitchSession( newSession.id ) },
+					durationMs: 0,
+				} );
 			}
 		} catch {
 			toast.error( __( 'Couldn’t start a new chat' ) );

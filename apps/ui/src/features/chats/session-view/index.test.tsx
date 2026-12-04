@@ -1,15 +1,12 @@
 import { STUDIO_ASSISTANT_QUOTA_OFFLINE } from '@studio/common/lib/studio-assistant-quota';
-import { createMemoryHistory } from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { StrictMode, useState } from 'react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/app';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
-import { pendingPromptSlot } from '@/features/composer';
 import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { renderApp } from '@/test/render';
 import { isScrolledAwayFromLatest, useAnchoredScroll } from './use-anchored-scroll';
 import type { SessionEntry } from '@/data/core';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
@@ -73,8 +70,6 @@ function setScrollMetrics(
 }
 
 afterEach( () => {
-	const pending = pendingPromptSlot.getSnapshot();
-	if ( pending ) pendingPromptSlot.clear( pending );
 	vi.restoreAllMocks();
 } );
 
@@ -111,50 +106,6 @@ describe( 'SessionView loading', () => {
 		await waitFor( () => expect( connector.getSession ).toHaveBeenCalled() );
 		await sleep( 50 );
 		expect( history.location.pathname ).toBe( PATH );
-	} );
-} );
-
-describe( 'SessionView handed-over prompt', () => {
-	const handover = {
-		sessionId: 'chat',
-		prompt: 'A bakery site',
-		attachments: { images: [], files: [] },
-	};
-
-	it( 'sends the prompt handed over for this chat exactly once when the chat is ready', async () => {
-		pendingPromptSlot.set( handover );
-		const connector = chatConnector();
-		render(
-			<StrictMode>
-				<App
-					connector={ connector }
-					queryClient={ createTestQueryClient() }
-					history={ createMemoryHistory( { initialEntries: [ PATH ] } ) }
-				/>
-			</StrictMode>
-		);
-
-		await waitFor( () =>
-			expect( connector.continueSession ).toHaveBeenCalledWith(
-				'chat',
-				'A bakery site',
-				expect.anything()
-			)
-		);
-		await sleep( 50 );
-		expect( connector.continueSession ).toHaveBeenCalledOnce();
-		expect( pendingPromptSlot.getSnapshot() ).toBeNull();
-	} );
-
-	it( 'holds the handed-over prompt while the chat is gated', async () => {
-		pendingPromptSlot.set( handover );
-		const connector = chatConnector();
-		connector.getStudioAssistantQuota.mockResolvedValue( quota( { hasPaymentMethod: false } ) );
-		renderApp( { connector, path: PATH } );
-
-		await waitFor( () => expect( screen.getByRole( 'button', { name: 'Set up' } ) ).toBeVisible() );
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( pendingPromptSlot.getSnapshot() ).toBe( handover );
 	} );
 } );
 

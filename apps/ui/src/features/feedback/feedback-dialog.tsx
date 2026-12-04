@@ -27,7 +27,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { DiscardChangesDialog } from '@/features/dialogs';
 import { useConnector } from '@/data/core';
@@ -54,6 +54,15 @@ const getAreaOptions = () => [
 	{ value: 'publishing', label: __( 'Publishing' ) },
 ];
 
+interface FeedbackDraft {
+	type: StudioFeedbackType | null;
+	areas: string[];
+	message: string;
+	transcriptSessionId?: string;
+}
+
+const emptyDraft: FeedbackDraft = { type: null, areas: [], message: '' };
+
 /**
  * Sends feedback to the WordPress Studio team without going through a chat. Opened by
  * the `feedback` search param (`?feedback=true`).
@@ -62,15 +71,22 @@ export function FeedbackDialog() {
 	const navigate = useNavigate();
 	const user = useAuthUser();
 	const { feedback } = useSearch( { strict: false } ) as { feedback?: true };
+	const [ draft, setDraft ] = useState( emptyDraft );
 	const [ dirty, setDirty ] = useState( false );
 	const [ discard, setDiscard ] = useState( false );
-	const close = () =>
+	useEffect( () => {
+		if ( ! feedback ) setDiscard( false );
+	}, [ feedback ] );
+	const close = () => {
+		setDraft( emptyDraft );
+		setDirty( false );
 		void navigate( {
 			to: '.',
 			state: true,
 			search: ( { feedback: _feedback, ...rest }: Record< string, unknown > ) => rest,
 			replace: true,
 		} );
+	};
 
 	return (
 		<Dialog
@@ -86,14 +102,18 @@ export function FeedbackDialog() {
 				layout="confirmation"
 				className={ user.isSuccess && ! user.data ? styles.signedOutDialog : undefined }
 			>
-				<FeedbackForm setDirty={ setDirty } />
+				<FeedbackForm
+					draft={ draft }
+					setDirty={ setDirty }
+					onChange={ ( changes ) => setDraft( ( current ) => ( { ...current, ...changes } ) ) }
+					onSent={ () => setDraft( ( current ) => ( current === draft ? emptyDraft : current ) ) }
+				/>
 			</DialogContent>
 			<DiscardChangesDialog
-				open={ discard }
+				open={ !! feedback && discard }
 				onOpenChange={ setDiscard }
 				onDiscard={ () => {
 					setDiscard( false );
-					setDirty( false );
 					close();
 				} }
 			/>
@@ -101,7 +121,17 @@ export function FeedbackDialog() {
 	);
 }
 
-function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) {
+function FeedbackForm( {
+	draft,
+	onChange,
+	onSent,
+	setDirty,
+}: {
+	draft: FeedbackDraft;
+	onChange: ( changes: Partial< FeedbackDraft > ) => void;
+	onSent: () => void;
+	setDirty: ( dirty: boolean ) => void;
+} ) {
 	const formRef = useRef< HTMLFormElement >( null );
 	const connector = useConnector();
 	const user = useAuthUser();
@@ -113,10 +143,8 @@ function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) 
 			session.data ? transcriptToText( entriesToTranscriptItems( session.data.entries ) ) : '',
 		[ session.data ]
 	);
-	const [ type, setType ] = useState< StudioFeedbackType | null >( null );
-	const [ areas, setAreas ] = useState< string[] >( [] );
-	const [ message, setMessage ] = useState( '' );
-	const [ includeTranscript, setIncludeTranscript ] = useState( false );
+	const { type, areas, message } = draft;
+	const includeTranscript = !! sessionId && draft.transcriptSessionId === sessionId;
 	const messageId = useId();
 	const transcriptId = useId();
 	const send = useMutation( {
@@ -197,11 +225,14 @@ function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) 
 				? `${ report }\n\n--- Chat transcript ---\n${ transcript }`
 				: report;
 		setDirty( false );
-		void send.mutateAsync( { type: type ?? 'general', message: body } ).catch( () => {
-			if ( formRef.current?.isConnected && ! formRef.current.closest( '[data-closed]' ) )
-				setDirty( true );
-			else toast.error( __( 'Couldn’t send feedback' ) );
-		} );
+		void send
+			.mutateAsync( { type: type ?? 'general', message: body } )
+			.then( onSent )
+			.catch( () => {
+				if ( formRef.current?.isConnected && ! formRef.current.closest( '[data-closed]' ) )
+					setDirty( true );
+				else toast.error( __( 'Couldn’t send feedback' ) );
+			} );
 	};
 
 	return (
@@ -226,7 +257,7 @@ function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) 
 						items={ options }
 						value={ type }
 						disabled={ sending }
-						onValueChange={ ( next ) => next && setType( next as StudioFeedbackType ) }
+						onValueChange={ ( next ) => next && onChange( { type: next as StudioFeedbackType } ) }
 					>
 						<SelectTrigger fullWidth aria-label={ __( 'Feedback type' ) }>
 							<SelectValue placeholder={ __( 'Choose a topic' ) } />
@@ -253,11 +284,11 @@ function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) 
 									aria-pressed={ selected }
 									disabled={ sending }
 									onClick={ () =>
-										setAreas( ( current ) =>
-											selected
-												? current.filter( ( value ) => value !== area.value )
-												: [ ...current, area.value ]
-										)
+										onChange( {
+											areas: selected
+												? areas.filter( ( value ) => value !== area.value )
+												: [ ...areas, area.value ],
+										} )
 									}
 								>
 									{ selected ? (
@@ -281,7 +312,7 @@ function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) 
 						disabled={ sending }
 						placeholder={ __( 'Share details (required)' ) }
 						onChange={ ( event ) => {
-							setMessage( event.target.value );
+							onChange( { message: event.target.value } );
 							setDirty( !! event.target.value.trim() );
 						} }
 						autoFocus
@@ -299,7 +330,9 @@ function FeedbackForm( { setDirty }: { setDirty: ( dirty: boolean ) => void } ) 
 						<Checkbox
 							id={ transcriptId }
 							checked={ includeTranscript }
-							onCheckedChange={ setIncludeTranscript }
+							onCheckedChange={ ( checked ) =>
+								onChange( { transcriptSessionId: checked ? sessionId : undefined } )
+							}
 							disabled={ sending }
 						/>
 						<FieldContent>

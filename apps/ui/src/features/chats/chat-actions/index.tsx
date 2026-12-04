@@ -235,7 +235,7 @@ function RenameChatDialog( {
 	open: boolean;
 	onClose: () => void;
 } ) {
-	const update = useUpdateSessionMetadata();
+	const update = useUpdateSessionMetadata( session.id );
 	return (
 		<RenameDialog
 			open={ open }

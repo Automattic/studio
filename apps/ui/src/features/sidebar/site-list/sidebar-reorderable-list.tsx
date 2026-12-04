@@ -12,6 +12,7 @@ export function SidebarReorderableList< T >(
 		| 'renderItem'
 		| 'onReorder'
 		| 'onDragStart'
+		| 'reorderOnDrag'
 		| 'externalDrop'
 		| 'children'
 	>
@@ -19,7 +20,6 @@ export function SidebarReorderableList< T >(
 	return (
 		<ReorderableList
 			{ ...props }
-			reorderOnDrag
 			bounded={ false }
 			portalPreview
 			itemClassName={ styles.dragWrapper }

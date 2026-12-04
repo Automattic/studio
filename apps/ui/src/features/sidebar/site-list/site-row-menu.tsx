@@ -6,6 +6,7 @@ import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { SiteSectionSubmenu } from './custom-sections';
 import { SiteMenuItems, type SiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget } from './selection';
+import styles from './style.module.css';
 
 function SiteRowThumbnail( { siteId }: { siteId: string } ) {
 	const { data: thumbnail } = useSiteThumbnail( siteId );
@@ -37,6 +38,7 @@ export function SiteRowMenu( {
 		<Menu.ContextMenuRoot open={ menuOpen } onOpenChange={ setMenuOpen }>
 			<ThumbnailTooltip
 				side="inline-end"
+				className={ styles.siteThumbnail }
 				disabled={ menuOpen }
 				trigger={ <Menu.ContextMenuTrigger render={ trigger } { ...actions.shortcuts } /> }
 			>

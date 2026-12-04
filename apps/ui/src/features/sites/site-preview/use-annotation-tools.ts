@@ -106,12 +106,7 @@ export function useAnnotationTools( {
 			if ( otherImages.length >= STUDIO_CHAT_MAX_IMAGES ) {
 				setFailed( true );
 				toast.error(
-					sprintf(
-						__(
-							'You can attach up to %d images. Send or delete an annotation before capturing another area.'
-						),
-						STUDIO_CHAT_MAX_IMAGES
-					)
+					sprintf( __( 'You can attach up to %d images per message' ), STUDIO_CHAT_MAX_IMAGES )
 				);
 				return;
 			}
@@ -170,7 +165,7 @@ export function useAnnotationTools( {
 			} catch {
 				if ( generation.current !== attempt || draftRef.current?.id !== selection.id ) return;
 				setFailed( true );
-				toast.error( __( 'Could not capture the area. Your selection is kept. Try again.' ) );
+				toast.error( __( 'Couldn’t capture the selected area' ) );
 			} finally {
 				capturing.current = false;
 				setCapturePending( false );

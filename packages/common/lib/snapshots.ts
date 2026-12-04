@@ -118,7 +118,7 @@ export function getEditedDefaultThemesWarning( themes: string[] ): string {
 	return sprintf(
 		/* translators: %s: theme names, e.g. "Twenty Twenty-Five". Keep the first sentence short: notices show only its first line until expanded. */
 		__(
-			'Theme file edits won’t show. Your changes to %s’s files are left out: this preview uses WordPress.com’s original copy of the theme. Make them in the Site Editor or a child theme to see them in previews.'
+			'This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.'
 		),
 		themes.join( ', ' )
 	);

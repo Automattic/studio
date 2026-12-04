@@ -215,7 +215,7 @@ it( 'unlocks a ready preview before the publishing command returns', async () =>
 	);
 	expect(
 		getVisibleToasts().find( ( notice ) => notice.id === `preview-${ siteId }` )?.title
-	).toBe( 'Preview link ready' );
+	).toBe( 'Preview ready' );
 	expect( trigger.querySelector( '[data-slot="spinner"]' ) ).not.toBeInTheDocument();
 	await screen.findByRole( 'group', { name: 'Preview: Ready preview' } );
 	expect( screen.getByText( 'Anyone with the link' ) ).toBeVisible();
@@ -229,7 +229,7 @@ it( 'unlocks a ready preview before the publishing command returns', async () =>
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	await actions.click( trigger );
 	expect( await screen.findByRole( 'group', { name: 'Preview: Ready preview' } ) ).toBeVisible();
-	expect( screen.queryByText( 'Preview link ready', { selector: 'h3' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Preview ready', { selector: 'h3' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'keeps a single preview upload running when the popover is reopened', async () => {
@@ -1240,7 +1240,7 @@ it.each( [ false, true ] )(
 			expect( getVisibleToasts() ).toContainEqual(
 				expect.objectContaining( {
 					title: 'Your site is ready to publish',
-					description: remote.name,
+					description: undefined,
 				} )
 			);
 		} );
@@ -1814,8 +1814,8 @@ it( 'shows people-based visibility options with descriptions and the current che
 	expect( options[ 0 ] ).toHaveAccessibleName( 'Only you' );
 	expect( options[ 1 ] ).toHaveAccessibleName( 'Everyone' );
 	expect( options[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
-	expect( screen.getByText( 'Visitors see a coming soon page' ) ).toBeVisible();
-	expect( screen.getByText( 'Your WordPress is public' ) ).toBeVisible();
+	expect( screen.getByText( 'Visitors see a coming soon page.' ) ).toBeVisible();
+	expect( screen.getByText( 'Your WordPress is public.' ) ).toBeVisible();
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
@@ -1962,12 +1962,12 @@ it( 'offers provider settings instead of a dead-end retry when visibility API ac
 	);
 	await actions.click( screen.getByRole( 'option', { name: 'Manage on WordPress.com' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-		'https://wordpress.com/settings/general/42'
+		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
 	);
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
-it( 'offers provider settings while visibility loads and shows the confirmed value when ready', async () => {
+it( 'hides provider settings while visibility loads and after it succeeds', async () => {
 	const connector = setupHostedVisibility();
 	let finish!: () => void;
 	connector.getSiteVisibility.mockImplementation(
@@ -1983,7 +1983,9 @@ it( 'offers provider settings while visibility loads and shows the confirmed val
 		await screen.findByRole( 'combobox', { name: 'Who can view' } )
 	).toHaveAccessibleDescription( 'Checking access…' );
 	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
-	expect( await screen.findByRole( 'option', { name: 'Manage on WordPress.com' } ) ).toBeVisible();
+	expect(
+		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
+	).not.toBeInTheDocument();
 	await act( async () => finish() );
 	await waitFor( () =>
 		expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
@@ -1991,5 +1993,7 @@ it( 'offers provider settings while visibility loads and shows the confirmed val
 		)
 	);
 	expect( screen.getByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
-	expect( screen.getByRole( 'option', { name: 'Manage on WordPress.com' } ) ).toBeVisible();
+	expect(
+		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
+	).not.toBeInTheDocument();
 } );

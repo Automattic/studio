@@ -184,10 +184,6 @@
 	}
 }
 
-.sidebarCards {
-	padding-block-end: var( --space-2 );
-}
-
 .sidebarFlyoutAnchor {
 	position: absolute;
 	inset-block-start: var( --sidebar-flyout-top );

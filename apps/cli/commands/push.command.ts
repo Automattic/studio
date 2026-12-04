@@ -1,8 +1,8 @@
 import { __ } from '@wordpress/i18n';
-import { parseSyncOptions } from 'cli/lib/sync-api';
 import { StudioArgv } from 'cli/types';
 
-export const builder = ( yargs: StudioArgv ) => {
+export const builder = async ( yargs: StudioArgv ) => {
+	const { parseSyncOptions } = await import( 'cli/lib/sync-api' );
 	return yargs
 		.option( 'options', {
 			type: 'string',

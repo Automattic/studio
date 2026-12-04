@@ -1,15 +1,19 @@
 @layer ui {
 	.dropOverlay {
+		--surface: var( --accent-subtle );
+
 		position: absolute;
 		inset: 0;
 		z-index: var( --z-sidebar );
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		padding-inline: var( --space-3 );
 		border-radius: inherit;
-		background-color: light-dark(
-			color-mix( in srgb, var( --accent-text ) 15%, transparent ),
-			color-mix( in srgb, var( --accent-text ) 10%, transparent )
+		background-color: color-mix(
+			in srgb,
+			var( --surface ) var( --surface-alpha, 45% ),
+			transparent
 		);
 		pointer-events: none;
 	}

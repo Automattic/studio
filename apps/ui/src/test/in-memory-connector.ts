@@ -215,6 +215,8 @@ export function createInMemoryConnector(
 		setOnboardingCompleted: async ( completed ) => {
 			state.onboardingCompleted = completed;
 		},
+		getUsageNoticePending: async () => false,
+		setUsageNoticeSeen: async () => {},
 		getSites: async () => state.sites,
 		createSite: async ( params ) => {
 			const site = makeSite( {

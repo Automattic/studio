@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
-import { SITES_PROVIDER_IDS } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import semver from 'semver';
 import yargs from 'yargs';
@@ -23,7 +22,6 @@ import { registerCommand as registerUninstallCommand } from 'cli/commands/uninst
 import { recordLaunchStats } from 'cli/lib/bump-stat';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { setupServerFiles } from 'cli/lib/dependency-management/setup';
-import { setupErrorReporting } from 'cli/lib/error-reporting';
 import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
@@ -38,8 +36,7 @@ suppressPunycodeWarning();
 // The WP-CLI the SSH sites provider runs on the servers it reaches.
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
-async function main() {
-	setupErrorReporting();
+export async function main() {
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();
@@ -70,6 +67,7 @@ async function main() {
 
 	await setupTosNotice();
 
+	let showHelpOnFail = true;
 	const studioArgv: StudioArgv = yargs( process.argv.slice( 2 ) )
 		.scriptName( 'studio' )
 		.usage( __( 'WordPress Studio CLI' ) )
@@ -77,6 +75,18 @@ async function main() {
 		.version( version )
 		.alias( 'v', 'version' )
 		.alias( 'h', 'help' )
+		.fail( ( message, error, parser ) => {
+			if ( showHelpOnFail ) {
+				parser.showHelp( 'error' );
+				console.error();
+			}
+			if ( ! message && error ) {
+				// A rejected command must reach the bootstrap's crash handler before exiting.
+				throw error;
+			}
+			console.error( message );
+			process.exit( 1 );
+		} )
 		.wrap( Math.min( 90, yargs().terminalWidth() ?? 90 ) )
 		.option( 'avoid-telemetry', {
 			type: 'boolean',
@@ -100,9 +110,6 @@ async function main() {
 				'@studio/agent/node/sessions/root-migration'
 			);
 			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
-
-			const { prunePmLogs } = await import( 'cli/lib/prune-pm-logs' );
-			await prunePmLogs();
 		} )
 		.middleware( async ( argv ) => {
 			if ( __ENABLE_CLI_TELEMETRY__ && ! argv.avoidTelemetry ) {
@@ -206,15 +213,17 @@ async function main() {
 	studioArgv.command( {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
-		builder: ( yargs ) =>
-			yargs
+		builder: async ( yargs ) => {
+			const { SITES_PROVIDER_IDS } = await import( '@studio/providers' );
+			return yargs
 				.positional( 'remoteSiteId', { type: 'string', demandOption: true } )
 				.option( 'preview', { type: 'boolean' } )
 				.option( 'provider', {
 					type: 'string',
 					choices: SITES_PROVIDER_IDS,
 					default: 'wpcom' as const,
-				} ),
+				} );
+		},
 		handler: async ( argv ) => {
 			const { getDestinationStatus } = await import( 'cli/commands/publish-status' );
 			const { Logger } = await import( 'cli/logger' );
@@ -290,7 +299,8 @@ async function main() {
 		command: 'wp',
 		describe: __( 'WP-CLI' ),
 		builder: ( wpYargs ) => {
-			return wpYargs.help( false ).showHelpOnFail( false ).strict( false ).version( false );
+			showHelpOnFail = false;
+			return wpYargs.help( false ).strict( false ).version( false );
 		},
 		handler: async ( argv ) => {
 			const { commandHandler: wpCliCommandHandler } = await import( 'cli/commands/wp' );
@@ -364,5 +374,3 @@ async function main() {
 		process.send?.( { action: 'done' } );
 	}
 }
-
-void main();

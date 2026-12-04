@@ -65,7 +65,7 @@ export function useAiCreditsPurchaseResult(): void {
 				toast.success( formatAiCreditsAddedTitle( after - before, locale ), {
 					id: PURCHASE_TOAST_ID,
 					action: {
-						label: __( 'View usage' ),
+						label: __( 'View' ),
 						onClick: () => openSettings( 'usage' ),
 					},
 				} );

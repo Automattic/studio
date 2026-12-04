@@ -31,12 +31,24 @@ describe( 'Welcome dialog', () => {
 		expect( button ).not.toHaveAttribute( 'aria-busy', 'true' );
 	} );
 
+	it( 'shows the terms both choices accept above the buttons', async () => {
+		await firstLaunch();
+		const terms = screen.getByText( /By choosing either option below, you agree to our/ );
+		const continueButton = screen.getByRole( 'button', { name: 'Continue with WordPress.com' } );
+		expect( terms ).toBeVisible();
+		expect(
+			terms.compareDocumentPosition( continueButton ) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	} );
+
 	it.each( [ 'Close', 'Not now' ] )(
 		'continues without authentication using %s',
 		async ( dismissLabel ) => {
 			const { connector, history } = await firstLaunch();
 			expect(
-				screen.getByRole( 'checkbox', { name: 'Share anonymous usage statistics' } )
+				screen.getByRole( 'checkbox', {
+					name: "Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.",
+				} )
 			).toBeVisible();
 			fireEvent.click( screen.getByRole( 'button', { name: dismissLabel } ) );
 			await screen.findByRole( 'dialog', { name: 'Add site' } );

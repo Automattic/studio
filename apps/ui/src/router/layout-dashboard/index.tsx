@@ -507,7 +507,7 @@ function DashboardLayout() {
 		);
 
 	const content = (
-		<SidebarLayout>
+		<SidebarLayout chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
 				onOpenChange={ setProviderPromptOpen }

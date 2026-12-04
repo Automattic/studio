@@ -422,6 +422,20 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'centers notices only while chat is the sole workspace pane', async () => {
+		setup( { path: '/sites/one/new', sites: [ site( { running: true } ) ] } );
+		const notices = await screen.findByRole( 'region', { name: 'Notifications' } );
+		for ( const layout of [ 'Chat', 'Split view', 'Panel', 'Chat' ] as const ) {
+			await chooseWorkspaceLayout( layout );
+			await waitFor( () =>
+				expect( notices.parentElement ).toHaveAttribute(
+					'data-placement',
+					layout === 'Chat' ? 'top-center' : 'bottom-end'
+				)
+			);
+		}
+	} );
+
 	it( 'keeps the Share control available while authentication is loading', async () => {
 		const { connector } = setup( { sites: [ site( { running: true } ) ] } );
 		connector.getAuthUser.mockImplementation( () => new Promise( () => {} ) );

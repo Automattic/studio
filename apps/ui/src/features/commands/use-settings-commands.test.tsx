@@ -201,8 +201,10 @@ it( 'offers enabling usage statistics until it is enabled', async () => {
 	);
 	await waitFor( () => expect( command() ).toBeUndefined() );
 	await waitFor( () =>
-		expect( getVisibleToasts().at( 0 )?.title ).toBe(
-			"Usage statistics enabled. When you're logged in to WordPress.com, stats are linked to your account."
-		)
+		expect( getVisibleToasts().at( 0 ) ).toMatchObject( {
+			title: 'Usage statistics enabled',
+			description:
+				"When you're logged in to WordPress.com, new usage data is linked to your account.",
+		} )
 	);
 } );

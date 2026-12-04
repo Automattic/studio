@@ -161,13 +161,13 @@ describe( 'useStartSite', () => {
 		await waitFor( () => expect( result.current.sites.data ).toHaveLength( 1 ) );
 		await expect( result.current.start.mutateAsync( site.id ) ).rejects.toThrow();
 		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
-			title: 'Importing',
+			title: `${ site.name }: Importing`,
 			description: 'Try starting the site again when this finishes.',
 		} );
 		await expect( result.current.stop.mutateAsync( site.id ) ).rejects.toThrow();
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
-			title: 'Importing',
+			title: `${ site.name }: Importing`,
 			description: 'Try stopping the site again when this finishes.',
 			intent: 'info',
 		} );

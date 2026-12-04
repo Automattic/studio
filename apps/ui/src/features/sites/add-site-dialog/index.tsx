@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { inspectBlueprint } from '@studio/blueprints';
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
 import { isSupportedBackupFilename } from '@studio/common/lib/backup-files';
@@ -330,7 +331,7 @@ export function AddSiteDialog() {
 				const path = await connector.getFilePath( file );
 				await handleFolder( path, true );
 			} )().catch( ( error ) =>
-				toast.error( error instanceof Error ? error.message : __( 'Unable to open this folder.' ) )
+				toast.error( __( 'Couldn’t open the folder' ), { description: getErrorMessage( error ) } )
 			);
 		},
 		[ connector, handleFolder, handleSiteFile, progress ]

@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
@@ -249,7 +251,10 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					} );
 					return;
 				case 'error':
-					toast.error( event.message, { id: `chat-error-${ payload.sessionId }` } );
+					toast.error( __( 'Chat encountered an error' ), {
+						id: `chat-error-${ payload.sessionId }`,
+						description: event.message,
+					} );
 					return;
 				case 'turn.completed': {
 					if ( event.status === 'error' || event.status === 'max_turns' )
@@ -540,9 +545,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						startedAt: Date.now(),
 						interrupting: true,
 					} );
-					void connector
-						.interruptAgentRun( newRunId )
-						.catch( ( error ) => toast.error( String( error ) ) );
+					void connector.interruptAgentRun( newRunId ).catch( ( error ) =>
+						toast.error( __( 'Couldn’t stop the response' ), {
+							description: getErrorMessage( error ),
+						} )
+					);
 					return;
 				}
 				// The run's own events can beat the acknowledgement, even its exit.
@@ -564,7 +571,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				} );
 				interruptPendingStartSessionIdsRef.current.delete( sessionId );
 				dispatchSession( sessionId, { type: 'run_ended' } );
-				toast.error( err instanceof Error ? err.message : String( err ), {
+				toast.error( __( 'Couldn’t send the message' ), {
+					description: getErrorMessage( err ),
 					id: `chat-send-${ sessionId }`,
 				} );
 				throw err;
@@ -724,7 +732,9 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						type: 'questions_added',
 						questions: state.pendingQuestions,
 					} );
-					toast.error( error instanceof Error ? error.message : String( error ) );
+					toast.error( __( 'Couldn’t send the answers' ), {
+						description: getErrorMessage( error ),
+					} );
 				} );
 			} else {
 				dispatchSession( sessionId, { type: 'question_answered', question, answer } );

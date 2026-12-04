@@ -22,7 +22,8 @@ function useSettingToggles(): SettingToggles {
 		key: keyof UserPreferences,
 		checked: boolean | undefined,
 		label: string,
-		success: string
+		success: string,
+		description?: string
 	) => ( {
 		checked: !! checked,
 		label,
@@ -34,7 +35,7 @@ function useSettingToggles(): SettingToggles {
 					...( key === 'analyticsEnabled' && { source: { surface: 'settings' as const } } ),
 				},
 				{
-					onSuccess: () => toast.success( success ),
+					onSuccess: () => toast.success( success, { description } ),
 					onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 				}
 			);
@@ -107,9 +108,8 @@ function useSettingToggles(): SettingToggles {
 				false,
 				__( 'Enable usage statistics' ),
 				// Turning this on counts as seeing the usage notice, so it says what the setting does.
-				__(
-					"Usage statistics enabled. When you're logged in to WordPress.com, stats are linked to your account."
-				)
+				__( 'Usage statistics enabled' ),
+				__( "When you're logged in to WordPress.com, new usage data is linked to your account." )
 			),
 		} ),
 	};
@@ -169,7 +169,8 @@ export function useSettingCommands(
 					{ annotateHintDismissed: false },
 					{
 						onSuccess: () => toast.success( __( 'Tips reset.' ) ),
-						onError: () => toast.error( __( 'Could not reset tips. Please try again.' ) ),
+						onError: ( error ) =>
+							toast.error( __( 'Couldn’t reset tips' ), { description: error.message } ),
 					}
 				);
 			},

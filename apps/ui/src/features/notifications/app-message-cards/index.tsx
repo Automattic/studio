@@ -1,4 +1,5 @@
 import { Button } from '@studio/ds';
+import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useActivePersistentMessages } from '@/data/queries/use-app-messages';
 import { AddAiCreditsButton } from '@/features/credits';
@@ -20,7 +21,7 @@ export function AppMessageCards( { className }: { className?: string } ) {
 						notice={ { ...message, source: 'studio' } }
 						action={
 							message.purchaseCta ? (
-								<AddAiCreditsButton variant="outline" />
+								<AddAiCreditsButton>{ __( 'Add credits' ) }</AddAiCreditsButton>
 							) : message.action ? (
 								<Button onClick={ message.action.onClick }>{ message.action.label }</Button>
 							) : undefined

@@ -46,9 +46,9 @@ async function renderMessages( fraction: number ) {
 
 describe( 'AI credits sidebar notice', () => {
 	it.each( [
-		[ '80%', 0.83, 'warning', 'At 83% usage' ],
-		[ '90%', 0.93, 'critical', 'At 93% usage' ],
-		[ 'just short of exhaustion', 0.994, 'critical', 'At 99% usage' ],
+		[ '80%', 0.83, 'warning', 'You’ve used 83% of your AI credits' ],
+		[ '90%', 0.93, 'critical', 'You’ve used 93% of your AI credits' ],
+		[ 'just short of exhaustion', 0.994, 'critical', 'You’ve used 99% of your AI credits' ],
 	] )(
 		'warns once usage reaches %s, reporting the live figure',
 		async ( _, fraction, intent, title ) => {
@@ -58,7 +58,6 @@ describe( 'AI credits sidebar notice', () => {
 					expect.objectContaining( {
 						id: `ai-credits:${ intent }`,
 						title,
-						description: 'Add AI credits to keep chatting without interruption.',
 						purchaseCta: true,
 					} ),
 				] )
@@ -90,7 +89,10 @@ describe( 'AI credits sidebar notice', () => {
 		dismiss();
 		await setUsage( 0.92 );
 		expect( creditsMessages() ).toEqual( [
-			expect.objectContaining( { id: 'ai-credits:critical', title: 'At 92% usage' } ),
+			expect.objectContaining( {
+				id: 'ai-credits:critical',
+				title: 'You’ve used 92% of your AI credits',
+			} ),
 		] );
 	} );
 

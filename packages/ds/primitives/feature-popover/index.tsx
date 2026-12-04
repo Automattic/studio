@@ -39,7 +39,12 @@ export function Popup( {
 			data-color-scheme="light"
 			preserveWindowDrag
 		>
-			<Popover.Arrow className={ styles.arrow } />
+			<Popover.Arrow className={ styles.arrow }>
+				<svg width="32" height="14" viewBox="0 0 32 14" fill="none" aria-hidden="true">
+					<path d="M0 12C9 12 11 1 16 1S23 12 32 12V14H0Z" fill="var(--popover)" />
+					<path d="M0 12C9 12 11 1 16 1S23 12 32 12" className={ styles.arrowOutline } />
+				</svg>
+			</Popover.Arrow>
 			{ onDismiss ? (
 				<IconButton
 					className={ styles.dismiss }

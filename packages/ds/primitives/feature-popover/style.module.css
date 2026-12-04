@@ -109,37 +109,53 @@
 	}
 
 	.arrow {
-		width: 14px;
+		width: 32px;
 		height: 14px;
-		border-radius: calc( var( --radius-sm ) / 4 );
-		background: var( --accent );
-		border: var( --hairline-width ) solid var( --popover-border );
-		transform: rotate( 45deg );
+	}
+
+	.arrow svg {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate( -50%, -50% );
+	}
+
+	.arrowOutline {
+		stroke: var( --popover-border );
+		stroke-width: var( --hairline-width );
 	}
 
 	.arrow[data-side='bottom'] {
-		top: -7px;
-		clip-path: polygon( 0 0, 100% 0, 0 100% );
-		border-right: 0;
-		border-bottom: 0;
+		top: -12px;
 	}
+
 	.arrow[data-side='top'] {
-		bottom: -7px;
-		clip-path: polygon( 100% 0, 100% 100%, 0 100% );
-		border-top: 0;
-		border-left: 0;
+		bottom: -12px;
 	}
+
+	.arrow[data-side='top'] svg {
+		transform: translate( -50%, -50% ) rotate( 180deg );
+	}
+
+	.arrow:is( [data-side='left'], [data-side='right'] ) {
+		width: 14px;
+		height: 32px;
+	}
+
 	.arrow[data-side='left'] {
-		right: -7px;
-		clip-path: polygon( 0 0, 100% 0, 100% 100% );
-		border-bottom: 0;
-		border-left: 0;
+		right: -12px;
 	}
+
+	.arrow[data-side='left'] svg {
+		transform: translate( -50%, -50% ) rotate( 90deg );
+	}
+
 	.arrow[data-side='right'] {
-		left: -7px;
-		clip-path: polygon( 0 0, 100% 100%, 0 100% );
-		border-top: 0;
-		border-right: 0;
+		left: -12px;
+	}
+
+	.arrow[data-side='right'] svg {
+		transform: translate( -50%, -50% ) rotate( -90deg );
 	}
 
 	.footer {

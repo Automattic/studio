@@ -58,7 +58,7 @@ describe( 'AI credits sidebar notice', () => {
 					expect.objectContaining( {
 						id: `ai-credits:${ intent }`,
 						title,
-						purchaseCta: true,
+						action: 'add-credits',
 					} ),
 				] )
 			);

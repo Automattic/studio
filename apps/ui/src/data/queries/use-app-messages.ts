@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo } from 'react';
 import { setDismissedAiCreditsIntent, useDismissedAiCreditsIntent } from '@/data/ai-credits-notice';
-import { DISMISSED_MESSAGES_QUERY_KEY, type ToastAction } from '@/data/app-messages';
+import { DISMISSED_MESSAGES_QUERY_KEY, type Notice } from '@/data/app-messages';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useAiCreditsMeter } from './use-ai-credits-meter';
 
@@ -20,11 +20,7 @@ export interface PersistentMessage {
 	intent: 'info' | 'success' | 'warning' | 'error';
 	title: string;
 	description?: string;
-	action?: ToastAction;
-	// Renders the app's shared purchase button in place of an action, so a
-	// notice can't drift from the one entry point that knows whether to open
-	// the amount picker or go straight to checkout.
-	purchaseCta?: boolean;
+	action?: Notice[ 'action' ] | 'add-credits';
 	// A dismissal the message owns. The AI credits notice re-arms on its own
 	// terms; the generic id list would keep it hidden for the whole session.
 	onDismiss?: () => void;
@@ -61,7 +57,7 @@ function usePersistentMessageSources(): PersistentMessage[] {
 				id: `ai-credits:${ aiCreditsIntent }`,
 				intent: 'warning',
 				title: formatAiCreditsUsageTitle( aiCreditsFraction, locale ),
-				purchaseCta: true,
+				action: 'add-credits',
 				onDismiss: () => setDismissedAiCreditsIntent( aiCreditsIntent ),
 			} );
 		}

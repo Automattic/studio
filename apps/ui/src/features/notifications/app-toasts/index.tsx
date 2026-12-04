@@ -10,6 +10,7 @@ import {
 	notifyRendererUnmounted,
 	pauseToastExpiry,
 	resumeToastExpiry,
+	runNoticeAction,
 	useVisibleToasts,
 	type ToastMessage,
 } from '@/data/app-messages';
@@ -41,6 +42,7 @@ function ToastDeck( { topCenter }: { topCenter: boolean } ) {
 		>
 			{ toasts.map( ( item ) => {
 				const notice = item.data as ToastMessage;
+				const { action } = notice;
 				return (
 					<Toast.Root
 						key={ item.id }
@@ -81,7 +83,13 @@ function ToastDeck( { topCenter }: { topCenter: boolean } ) {
 						<Toast.Content className={ styles.content }>
 							<NoticeCard
 								className={ styles.card }
-								notice={ notice }
+								notice={ {
+									...notice,
+									action: action && {
+										label: action.label,
+										onClick: () => runNoticeAction( action ),
+									},
+								} }
 								onDismiss={
 									notice.dismissible === false ? undefined : () => dismissToast( notice.id )
 								}

@@ -124,7 +124,7 @@
 	--text-xs: 0.8125rem;
 	--text-xs--line-height: 1.1875rem;
 	--text-sm: 0.875rem;
-	--text-sm--line-height: 1.25rem;
+	--text-sm--line-height: calc( var( --text-sm ) * var( --leading-relaxed ) );
 	--text-md: 0.9375rem;
 	--text-base: 1rem;
 	--text-xl: 1.125rem;

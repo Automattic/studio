@@ -60,8 +60,6 @@
 
 .userText,
 .assistantText {
-	--text-sm--line-height: calc( var( --text-sm ) * var( --leading-relaxed ) );
-
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-2 );

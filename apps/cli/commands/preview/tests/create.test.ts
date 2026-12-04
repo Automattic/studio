@@ -149,12 +149,14 @@ describe( 'Preview Create Command', () => {
 
 		expect( findEditedDefaultThemes ).toHaveBeenCalledWith( mockFolder );
 		expect( logger.reportWarning ).toHaveBeenCalledWith(
-			expect.stringContaining( 'Your changes to Twenty Twenty-Five’s files' )
+			expect.stringContaining( 'This preview uses the original theme files for Twenty Twenty-Five' )
 		);
 		expect( reportSyncActivity ).toHaveBeenLastCalledWith( 'site-123', {
 			kind: 'success',
 			direction: 'preview',
-			warning: expect.stringContaining( 'Your changes to Twenty Twenty-Five’s files' ),
+			warning: expect.stringContaining(
+				'This preview uses the original theme files for Twenty Twenty-Five'
+			),
 		} );
 	} );
 

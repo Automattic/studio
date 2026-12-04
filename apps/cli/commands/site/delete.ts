@@ -471,8 +471,8 @@ async function deleteSite(
 			} else {
 				const warning = sprintf(
 					// translators: %s: the folders that are still on disk, separated by commas
-					__( 'The site files could not be moved to trash. Delete them yourself: %s' ),
-					remainingPaths.join( ', ' )
+					__( 'Studio removed the site, but couldn’t trash its files. To finish, delete %s.' ),
+					remainingPaths.map( ( remainingPath ) => `“${ remainingPath }”` ).join( ', ' )
 				);
 				warnings.push( warning );
 				logger.reportError( new LoggerError( warning, trashError ), false );

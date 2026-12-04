@@ -119,7 +119,7 @@ it.each( [ false, true ] )(
 			fails
 				? {
 						intent: 'error',
-						title: 'Could not update settings. Please try again.',
+						title: 'Couldn’t save your settings',
 				  }
 				: { intent: 'success', title: 'Automatic sidebar collapsing enabled.' }
 		);
@@ -162,7 +162,7 @@ it.each( [ false, true ] )(
 		const command = () =>
 			result.current.find( ( entry ) => entry.id === 'settings-general-batch-notes' );
 		await waitFor( () =>
-			expect( command()?.label ).toBe( checked ? 'Disable batch notes' : 'Enable batch notes' )
+			expect( command()?.label ).toBe( checked ? 'Send changes one at a time' : 'Batch changes' )
 		);
 		act( () => command()!.run() );
 		await waitFor( () =>

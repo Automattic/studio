@@ -215,7 +215,7 @@ it( 'unlocks a ready preview before the publishing command returns', async () =>
 	);
 	expect(
 		getVisibleToasts().find( ( notice ) => notice.id === `preview-${ siteId }` )?.title
-	).toBe( 'Preview link ready' );
+	).toBe( 'Preview ready' );
 	expect( trigger.querySelector( '[data-slot="spinner"]' ) ).not.toBeInTheDocument();
 	await screen.findByRole( 'group', { name: 'Preview: Ready preview' } );
 	expect( screen.getByText( 'Anyone with the link' ) ).toBeVisible();
@@ -229,7 +229,7 @@ it( 'unlocks a ready preview before the publishing command returns', async () =>
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	await actions.click( trigger );
 	expect( await screen.findByRole( 'group', { name: 'Preview: Ready preview' } ) ).toBeVisible();
-	expect( screen.queryByText( 'Preview link ready', { selector: 'h3' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Preview ready', { selector: 'h3' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'keeps a single preview upload running when the popover is reopened', async () => {
@@ -1240,7 +1240,7 @@ it.each( [ false, true ] )(
 			expect( getVisibleToasts() ).toContainEqual(
 				expect.objectContaining( {
 					title: 'Your site is ready to publish',
-					description: remote.name,
+					description: undefined,
 				} )
 			);
 		} );

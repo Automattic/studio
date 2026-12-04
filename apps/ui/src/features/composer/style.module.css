@@ -115,6 +115,7 @@
 .rightActions {
 	display: flex;
 	align-self: end;
+	gap: var( --space-row-gap );
 	align-items: center;
 	padding-block: var( --action-inset );
 }
@@ -129,7 +130,6 @@
 }
 
 .rightActions {
-	gap: var( --space-1 );
 	padding-inline-end: var( --action-inset );
 }
 

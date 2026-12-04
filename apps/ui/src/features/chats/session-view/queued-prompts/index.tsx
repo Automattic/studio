@@ -119,7 +119,11 @@ export function QueuedPrompts( {
 								{ ...itemProps }
 								className={ clsx( styles.item, itemProps.className ) }
 							>
-								<div className={ styles.row }>
+								<div
+									className={ styles.row }
+									data-control-size="compact"
+									data-control-shape="round"
+								>
 									{ item.pendingDelivery ? (
 										<span className={ styles.queueIcon }>
 											{ pauseReason === 'error' ? (

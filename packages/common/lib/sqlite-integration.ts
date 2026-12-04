@@ -16,6 +16,21 @@ const DB_PATH_DEFINITION = `if ( ! defined( 'DB_PATH' ) && ! defined( 'FQDB' ) &
 }
 `;
 
+// Adds the owner's write permission throughout a tree, so the site owns its copy. Symlinks are
+// left alone; a missing path is a no-op.
+async function makeOwnerWritable( target: string ): Promise< void > {
+	const stats = await fs.promises.lstat( target ).catch( () => null );
+	if ( ! stats || stats.isSymbolicLink() ) {
+		return;
+	}
+	await fs.promises.chmod( target, stats.mode | 0o200 );
+	if ( stats.isDirectory() ) {
+		for ( const entry of await fs.promises.readdir( target ) ) {
+			await makeOwnerWritable( path.join( target, entry ) );
+		}
+	}
+}
+
 export abstract class SqliteIntegrationProvider {
 	abstract getSqliteDirname(): string;
 	protected abstract getSqlitePluginSourcePath(): string;
@@ -131,11 +146,15 @@ export abstract class SqliteIntegrationProvider {
 		}
 
 		if ( ! keepInstalled ) {
+			// `cp` keeps the source's modes, so a read-only Studio install (a sealed or system-wide
+			// copy) leaves a read-only plugin in the site, which this replacement could not remove.
+			await makeOwnerWritable( sqliteDestPath );
 			await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
 			await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
 				recursive: true,
 				verbatimSymlinks: true,
 			} );
+			await makeOwnerWritable( sqliteDestPath );
 		}
 	}
 

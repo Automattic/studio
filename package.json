@@ -91,7 +91,7 @@
 		"eslint-plugin-prettier": "^5.5.7",
 		"eslint-plugin-studio": "file:tools/eslint-plugin-studio",
 		"fs-extra": "^11.3.3",
-		"glob": "^14.0.2",
+		"glob": "^14.0.7",
 		"jsdom": "^24.0.0",
 		"knip": "^6.41.0",
 		"memfs": "^4.57.1",

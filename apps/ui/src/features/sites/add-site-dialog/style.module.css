@@ -22,15 +22,9 @@
 	min-width: 0;
 }
 
-.sourceDropZone,
-.selectedSource {
-	border-radius: var( --radius-lg );
-}
-
 .sourceDropZone {
 	gap: var( --space-3 );
 	padding-block: var( --space-6 );
-	border: 0;
 	background-color: var( --muted );
 }
 
@@ -45,6 +39,7 @@
 	min-width: 0;
 	padding: var( --space-3 );
 	border: 1px solid var( --border );
+	border-radius: var( --radius-lg );
 }
 
 .sourceActions {

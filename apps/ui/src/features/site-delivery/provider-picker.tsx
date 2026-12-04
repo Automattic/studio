@@ -6,11 +6,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@studio/ds';
+import { MapPinIcon, PlugsConnectedIcon } from '@studio/ds/icons';
 import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { ProviderBetaBadge } from '@/features/account';
-import { ConnectSiteIcon } from './connection-icons';
-import { DestinationIcon } from './destination-icon';
 import { ProviderLogo } from './provider-logo';
 import styles from './style.module.css';
 import type { ComponentProps } from 'react';
@@ -82,7 +81,7 @@ export function ProviderPicker( {
 				aria-description={ selected.label }
 			>
 				<span className={ styles.destinationRowIcon }>
-					<DestinationIcon />
+					<MapPinIcon />
 				</span>
 				<span className={ styles.accessTriggerLabel }>{ __( 'Destination' ) }</span>
 				<span className={ styles.accessTriggerEnd }>
@@ -112,7 +111,7 @@ export function ProviderPicker( {
 					<SelectItem
 						value={ existingSite.value }
 						label={ existingSite.label }
-						icon={ <ConnectSiteIcon /> }
+						icon={ <PlugsConnectedIcon /> }
 						description={ existingSite.description }
 						aria-label={ existingSite.label }
 						aria-description={ existingSite.description }

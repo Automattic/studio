@@ -252,14 +252,16 @@ describe( 'sidebar cards', () => {
 			</>,
 			{ connector }
 		);
-		await screen.findByText( 'Downloading update' );
-		expect( screen.getByText( 'Updating from 1.0.0 to 1.1.0.' ) ).toBeVisible();
+		await screen.findByText( 'Downloading version 1.1.0' );
 		expect(
 			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
 		).toBeEmptyDOMElement();
-		expect( screen.getByRole( 'button', { name: 'Dismiss Downloading update' } ) ).toBeVisible();
+		expect(
+			screen.getByRole( 'button', { name: 'Dismiss Downloading version 1.1.0' } )
+		).toBeVisible();
 		expect( getVisibleToasts().find( ( notice ) => notice.id === 'app-update' ) ).toMatchObject( {
 			processing: true,
+			description: undefined,
 			dismissible: true,
 		} );
 		expect( screen.queryByRole( 'button', { name: 'Update available' } ) ).not.toBeInTheDocument();
@@ -271,7 +273,7 @@ describe( 'sidebar cards', () => {
 			} );
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Update available' } ) );
-		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Downloading version 1.1.0' ) ).not.toBeInTheDocument();
 		expect( await screen.findByText( 'Update ready. Restart Studio to finish' ) ).toBeVisible();
 		expect(
 			screen.getByRole( 'button', { name: 'Dismiss Update ready. Restart Studio to finish' } )
@@ -339,7 +341,7 @@ describe( 'sidebar cards', () => {
 				newVersion: '2.1.0',
 			} )
 		);
-		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Downloading version 2.1.0' ) ).not.toBeInTheDocument();
 		act( () =>
 			connector.emit( 'onAppUpdateStatusChanged', {
 				state: 'error',
@@ -369,12 +371,12 @@ describe( 'sidebar cards', () => {
 				</>,
 				{ connector }
 			);
-			await screen.findByText( 'Downloading update' );
+			await screen.findByText( 'Downloading version 2.1.0' );
 			if ( state === 'ready' ) {
 				act( () => connector.emit( 'onAppUpdateStatusChanged', { ...downloading, state } ) );
 			}
 			const title =
-				state === 'ready' ? 'Update ready. Restart Studio to finish' : 'Downloading update';
+				state === 'ready' ? 'Update ready. Restart Studio to finish' : 'Downloading version 2.1.0';
 			for ( let attempt = 0; attempt < 2; attempt++ ) {
 				fireEvent.click( await screen.findByRole( 'button', { name: `Dismiss ${ title }` } ) );
 				await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );
@@ -406,7 +408,7 @@ describe( 'sidebar cards', () => {
 			}
 		);
 		renderWithProviders( <AppToasts />, { connector } );
-		expect( await screen.findByText( 'Updating from 2.0.0.' ) ).toBeVisible();
+		expect( await screen.findByText( 'Downloading update' ) ).toBeVisible();
 		act( () =>
 			connector.emit( 'onAppUpdateStatusChanged', {
 				state: 'downloading',
@@ -414,8 +416,8 @@ describe( 'sidebar cards', () => {
 				newVersion: '2.1.0',
 			} )
 		);
-		expect( await screen.findByText( 'Updating from 2.0.0 to 2.1.0.' ) ).toBeVisible();
-		expect( screen.getAllByText( 'Downloading update' ) ).toHaveLength( 1 );
+		expect( await screen.findByText( 'Downloading version 2.1.0' ) ).toBeVisible();
+		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
 		);

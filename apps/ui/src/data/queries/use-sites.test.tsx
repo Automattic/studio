@@ -439,19 +439,52 @@ describe( 'export notices', () => {
 		expect( getVisibleToasts() ).toHaveLength( 0 );
 	} );
 
+	it.each( [
+		[
+			useExportFullSite,
+			'exportFullSite',
+			new Error( 'ENOSPC: no space left on device' ),
+			'Free up disk space to export this site',
+		],
+		[
+			useExportDatabase,
+			'exportDatabase',
+			Object.assign( new Error( 'Write failed' ), { code: 'ENOSPC' } ),
+			'Free up disk space to export this database',
+		],
+	] as const )(
+		'shows a single actionable title when %s runs out of space',
+		async ( useExport, method, error, title ) => {
+			const connector = createFakeConnector();
+			connector[ method ].mockRejectedValue( error );
+			const view = renderHook( useExport, { wrapper: providers( connector ) } );
+			await act( async () => {
+				await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toBe( error );
+			} );
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				title,
+				description: undefined,
+				intent: 'error',
+			} );
+		}
+	);
+
 	it( 'replaces progress with a failure', async () => {
 		const connector = createFakeConnector();
 		connector.exportFullSite.mockImplementation( async ( _siteId, options ) => {
 			options?.onStarted?.();
-			throw new Error( 'Disk full' );
+			throw new Error( 'Permission denied' );
 		} );
 		const view = renderHook( useExportFullSite, { wrapper: providers( connector ) } );
 		await act( async () => {
-			await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toThrow( 'Disk full' );
+			await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toThrow(
+				'Permission denied'
+			);
 		} );
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
 			title: 'Failed to export site',
+			description: 'Permission denied',
 			intent: 'error',
 		} );
 	} );

@@ -1,7 +1,9 @@
 import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels';
+import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef } from 'react';
@@ -142,6 +144,24 @@ export function useCopySite() {
 	} );
 }
 
+function getExportFailureNotice( error: unknown, databaseOnly: boolean ) {
+	const description = getErrorMessage( error );
+	if (
+		( isErrnoException( error ) && error.code === 'ENOSPC' ) ||
+		classifySyncFailure( description ) === 'disk_full'
+	) {
+		return {
+			title: databaseOnly
+				? __( 'Free up disk space to export this database' )
+				: __( 'Free up disk space to export this site' ),
+		};
+	}
+	return {
+		title: databaseOnly ? __( 'Failed to export database' ) : __( 'Failed to export site' ),
+		description,
+	};
+}
+
 function useExportSite( databaseOnly: boolean ) {
 	const connector = useConnector();
 	return useMutation( {
@@ -167,14 +187,8 @@ function useExportSite( databaseOnly: boolean ) {
 				}
 				return result;
 			} catch ( error ) {
-				toast.error(
-					databaseOnly ? __( 'Failed to export database' ) : __( 'Failed to export site' ),
-					{
-						id,
-						description: getErrorMessage( error ),
-						action: openStudioLogsAction( connector ),
-					}
-				);
+				const { title, description } = getExportFailureNotice( error, databaseOnly );
+				toast.error( title, { id, description, action: openStudioLogsAction( connector ) } );
 				throw error;
 			}
 		},

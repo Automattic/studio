@@ -78,7 +78,7 @@ function getStep(
 			};
 		case 'annotate':
 			return {
-				title: __( 'Point to what you want to change' ),
+				title: __( 'Annotate changes' ),
 				description: __(
 					'Click an element, select an area, or draw right on the page. Add a note about what you’d like to change.'
 				),

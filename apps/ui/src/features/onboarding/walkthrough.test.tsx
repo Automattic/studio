@@ -93,7 +93,7 @@ describe( 'first-time walkthrough', () => {
 		expect( screen.queryByRole( 'button', { name: 'Skip tour' } ) ).not.toBeInTheDocument();
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
 		const annotate = await screen.findByRole( 'dialog', {
-			name: 'Point to what you want to change',
+			name: 'Annotate changes',
 		} );
 		await user.click( within( annotate ).getByRole( 'button', { name: 'Next' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
@@ -172,9 +172,7 @@ describe( 'first-time walkthrough', () => {
 	it( 'resumes a saved annotation tip without opening the preview', async () => {
 		const { connector, readHints } = setup( { walkthroughStep: 'annotate' } );
 		renderWithProviders( <Targets />, { connector } );
-		expect(
-			await screen.findByRole( 'dialog', { name: 'Point to what you want to change' } )
-		).toBeVisible();
+		expect( await screen.findByRole( 'dialog', { name: 'Annotate changes' } ) ).toBeVisible();
 		expect( readHints().walkthroughStep ).toBe( 'annotate' );
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
@@ -479,7 +477,7 @@ describe( 'first-time walkthrough', () => {
 		await user.tab();
 		expect( screen.getByRole( 'button', { name: 'Next' } ) ).toHaveFocus();
 		await user.keyboard( '{Enter}' );
-		await screen.findByRole( 'dialog', { name: 'Point to what you want to change' } );
+		await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await waitFor( () =>
 			expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveFocus()
 		);
@@ -520,7 +518,7 @@ describe( 'first-time walkthrough', () => {
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		await screen.findByRole( 'dialog', { name: 'Chat with your site' } );
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
-		await screen.findByRole( 'dialog', { name: 'Point to what you want to change' } );
+		await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
 		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'publish' ) );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(

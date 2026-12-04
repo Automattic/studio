@@ -1,21 +1,64 @@
 /**
  * One version of everything on a site a change check reads: each file's
  * modified time and size outside WordPress core, with core's version file,
- * and the SQLite database WordPress saves to (wp-content/database/.ht.sqlite
- * and its write-ahead log). A call that leaves it as it was changed nothing a
+ * and the rows of the SQLite database WordPress saves to
+ * (wp-content/database/.ht.sqlite). A call that leaves it as it was changed nothing a
  * check could find, so the checks of what it changed have nothing to do.
  */
 import { createHash } from 'crypto';
 import { readdir, stat } from 'fs/promises';
 import path from 'path';
 import { fileStamp } from '@studio/agent/node/active-code';
+import { readWordPressSite } from '@studio/agent/node/site-database';
 
 // Core, whose files change only with its version, and what holds no file of
-// the site: the database, read as its files below, and a project's
+// the site: the database, read by its rows below, and a project's
 // dependencies and history.
 const SKIPPED = new Set( [ 'wp-admin', 'wp-includes', path.join( 'wp-content', 'database' ) ] );
 const SKIPPED_NAMES = new Set( [ 'node_modules', '.git' ] );
 const DATABASE = path.join( 'wp-content', 'database', '.ht.sqlite' );
+
+// Rows WordPress rewrites as it loads and serves pages, which no check reads:
+// cached values (transients, set_transient() in wp-includes/option.php, other
+// than the update checks themes.ts reads), scheduled events (_set_cron_array()
+// in wp-includes/cron.php) and the post locks wp_set_post_lock() saves.
+const VOLATILE: Record< string, string > = {
+	options: `option_name NOT IN ( 'cron' ) AND ( option_name NOT LIKE '\\_%transient\\_%' ESCAPE '\\' OR option_name LIKE '\\_site\\_transient\\_update\\_%' ESCAPE '\\' )`,
+	postmeta: `meta_key NOT IN ( '_edit_lock' )`,
+};
+
+// Each row of the site's tables, by table and its first column, as one
+// version each: the database's content, which its files' times are not, as
+// SQLite rewrites them as WordPress opens it. The SQLite integration's own
+// tables (named from _) hold what WordPress's tables do.
+function databaseStamps( root: string ): Promise< string[] > {
+	return readWordPressSite( root, ( site ) => {
+		const tables = site.query< { name: string } >(
+			"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'"
+		);
+		if ( ! tables.length ) {
+			throw new Error( `No tables in ${ root }'s database` );
+		}
+		return tables.flatMap( ( { name } ) => {
+			const volatile = VOLATILE[ name.slice( site.prefix.length ) ];
+			const rows = site.query< Record< string, unknown > >(
+				`SELECT * FROM "${ name }"${
+					name.startsWith( site.prefix ) && volatile ? ` WHERE ${ volatile }` : ''
+				}`
+			);
+			return rows.map(
+				( row ) =>
+					`${ name }/${ String( Object.values( row )[ 0 ] ) }:${ createHash( 'sha1' )
+						.update(
+							JSON.stringify( row, ( _key, value ) =>
+								typeof value === 'bigint' ? String( value ) : value
+							)
+						)
+						.digest( 'hex' ) }`
+			);
+		} );
+	} );
+}
 
 const stampOf = async ( file: string ) =>
 	fileStamp( await stat( file ).catch( () => ( { mtimeMs: 0, size: -1 } ) ) );
@@ -45,10 +88,9 @@ export async function siteFingerprint(
 	folders: string[] = []
 ): Promise< string | undefined > {
 	try {
-		const database = path.join( sitePath, DATABASE );
+		await stat( path.join( sitePath, DATABASE ) );
 		const stamps = [
-			`${ DATABASE }:${ fileStamp( await stat( database ) ) }`,
-			`${ DATABASE }-wal:${ await stampOf( `${ database }-wal` ) }`,
+			...( await databaseStamps( sitePath ) ),
 			`wp-includes/version.php:${ await stampOf(
 				path.join( sitePath, 'wp-includes', 'version.php' )
 			) }`,

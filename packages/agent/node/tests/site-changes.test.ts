@@ -231,11 +231,15 @@ describe( 'SiteChanges with a source that boots WordPress', () => {
 } );
 
 describe( 'SiteChanges on a site left as it was', () => {
-	it( 'reads and checks nothing until a file or the database changes', async () => {
+	it( 'reads and checks nothing until a file or a row WordPress keeps changes', async () => {
 		const root = mkdtempSync( path.join( os.tmpdir(), 'site-changes-' ) );
-		const database = path.join( root, 'wp-content', 'database', '.ht.sqlite' );
-		mkdirSync( path.dirname( database ), { recursive: true } );
-		writeFileSync( database, 'tables' );
+		const file = path.join( root, 'wp-content', 'database', '.ht.sqlite' );
+		mkdirSync( path.dirname( file ), { recursive: true } );
+		const { DatabaseSync } = await import( 'node:sqlite' );
+		const database = new DatabaseSync( file );
+		database.exec( 'CREATE TABLE wp_options ( option_id INTEGER PRIMARY KEY, option_name TEXT )' );
+		const add = ( name: string ) =>
+			database.prepare( 'INSERT INTO wp_options ( option_name ) VALUES ( ? )' ).run( name );
 		const log: string[] = [];
 		const counted = source( 'counted', 0, log );
 		const read = counted.read.bind( counted );
@@ -249,21 +253,25 @@ describe( 'SiteChanges on a site left as it was', () => {
 			async () => [ { path: root, name: 'Site' } as HostSite ],
 			[ counted ]
 		);
+		const settles = async () => {
+			log.length = 0;
+			await changes.settle();
+			await changes.snapshot();
+			return log.filter( ( entry ) => ! entry.startsWith( 'end' ) );
+		};
+		const checked = [ 'read', `start counted ${ root }` ];
 		try {
 			await changes.snapshot();
-			const settles = async () => {
-				log.length = 0;
-				await changes.settle();
-				await changes.snapshot();
-				return log.filter( ( entry ) => entry !== 'end counted ' + root );
-			};
 			expect( await settles() ).toEqual( [] );
 			writeFileSync( path.join( root, 'wp-content', 'style.css' ), 'a {}' );
-			expect( await settles() ).toEqual( [ 'read', `start counted ${ root }` ] );
+			expect( await settles() ).toEqual( checked );
+			add( 'blogname' );
+			expect( await settles() ).toEqual( checked );
+			// A cached value WordPress saves as it serves a page.
+			add( '_transient_doing_cron' );
 			expect( await settles() ).toEqual( [] );
-			writeFileSync( `${ database }-wal`, 'row' );
-			expect( await settles() ).toEqual( [ 'read', `start counted ${ root }` ] );
 		} finally {
+			database.close();
 			rmSync( root, { recursive: true, force: true } );
 		}
 	} );

@@ -195,6 +195,16 @@ async function readManifest( workspace: string ): Promise< Manifest > {
 	);
 }
 
+// Written only when it changed, so a read that changes nothing leaves the
+// workspace as it was (site-fingerprint.ts).
+async function writeManifest( workspace: string, manifest: Manifest ): Promise< void > {
+	const file = path.join( workspace, MANIFEST );
+	const text = JSON.stringify( manifest );
+	if ( ( await readFile( file, 'utf8' ).catch( () => undefined ) ) !== text ) {
+		await writeFile( file, text, 'utf8' );
+	}
+}
+
 async function writeCopy( file: string, content: string ): Promise< void > {
 	mkdirSync( path.dirname( file ), { recursive: true } );
 	await writeFile( file, content, 'utf8' );
@@ -409,7 +419,7 @@ export const postCopies: SiteChangeSource = {
 				}
 			}
 		}
-		await writeFile( path.join( workspace, MANIFEST ), JSON.stringify( manifest ), 'utf8' );
+		await writeManifest( workspace, manifest );
 		return versions;
 	},
 	// Saves each copy changed since Studio wrote it to its post, unless the
@@ -549,7 +559,7 @@ export const postCopies: SiteChangeSource = {
 				problem: resolved.problems.length ? resolved.problems.join( '\n' ) : undefined,
 			} );
 		}
-		await writeFile( path.join( workspace, MANIFEST ), JSON.stringify( manifest ), 'utf8' );
+		await writeManifest( workspace, manifest );
 		return { reports, next };
 	},
 };

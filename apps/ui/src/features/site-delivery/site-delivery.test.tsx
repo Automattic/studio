@@ -1814,8 +1814,8 @@ it( 'shows people-based visibility options with descriptions and the current che
 	expect( options[ 0 ] ).toHaveAccessibleName( 'Only you' );
 	expect( options[ 1 ] ).toHaveAccessibleName( 'Everyone' );
 	expect( options[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
-	expect( screen.getByText( 'Visitors see a coming soon page' ) ).toBeVisible();
-	expect( screen.getByText( 'Your WordPress is public' ) ).toBeVisible();
+	expect( screen.getByText( 'Visitors see a coming soon page.' ) ).toBeVisible();
+	expect( screen.getByText( 'Your WordPress is public.' ) ).toBeVisible();
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
@@ -1962,12 +1962,12 @@ it( 'offers provider settings instead of a dead-end retry when visibility API ac
 	);
 	await actions.click( screen.getByRole( 'option', { name: 'Manage on WordPress.com' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-		'https://wordpress.com/settings/general/42'
+		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
 	);
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
-it( 'offers provider settings while visibility loads and shows the confirmed value when ready', async () => {
+it( 'hides provider settings while visibility loads and after it succeeds', async () => {
 	const connector = setupHostedVisibility();
 	let finish!: () => void;
 	connector.getSiteVisibility.mockImplementation(
@@ -1983,7 +1983,9 @@ it( 'offers provider settings while visibility loads and shows the confirmed val
 		await screen.findByRole( 'combobox', { name: 'Who can view' } )
 	).toHaveAccessibleDescription( 'Checking access…' );
 	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
-	expect( await screen.findByRole( 'option', { name: 'Manage on WordPress.com' } ) ).toBeVisible();
+	expect(
+		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
+	).not.toBeInTheDocument();
 	await act( async () => finish() );
 	await waitFor( () =>
 		expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
@@ -1991,5 +1993,7 @@ it( 'offers provider settings while visibility loads and shows the confirmed val
 		)
 	);
 	expect( screen.getByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
-	expect( screen.getByRole( 'option', { name: 'Manage on WordPress.com' } ) ).toBeVisible();
+	expect(
+		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
+	).not.toBeInTheDocument();
 } );

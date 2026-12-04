@@ -13,6 +13,7 @@ import {
 	pollBackupStatus,
 	pollImportStatus,
 } from './api';
+import { wpcomClient } from '../api';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
 import { createTusUpload } from './upload';
@@ -180,6 +181,25 @@ async function followImport(
 }
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
+	async action( config, name, input ) {
+		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
+		const siteId = z.coerce.number().int().positive().parse( input.siteId );
+		const plans = await wpcomClient( requireToken( config ) ).req.get( {
+			path: `/sites/${ siteId }/plans`,
+			apiVersion: '1.1',
+		} );
+		const currentPurchase = z
+			.object( {
+				current_plan: z.literal( true ),
+				user_is_owner: z.literal( true ),
+				is_expired: z.literal( false ),
+				id: z.number().int().positive(),
+			} )
+			.nullable()
+			.catch( null );
+		const purchases = z.record( z.string(), currentPurchase ).parse( plans );
+		return Object.values( purchases ).find( ( purchase ) => purchase !== null )?.id ?? null;
+	},
 	visibility: {
 		get: ( config, id ) => getWpcomSiteVisibility( requireToken( config ), Number( id ) ),
 		set: ( config, id, value ) =>

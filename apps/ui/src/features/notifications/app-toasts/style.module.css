@@ -1,7 +1,7 @@
 /* Toasts: a deck at the window's bottom right, above dialogs and below menus.
    Collapsed, the toasts behind the front one shrink and peek out above it;
    hovering or focusing the deck spreads it into a list. */
-.viewport {
+.notices {
 	position: fixed;
 	inset-block-end: var( --space-3 );
 	inset-inline-end: var( --space-3 );
@@ -9,6 +9,18 @@
 	width: min( 320px, calc( 100vw - 24px ) );
 	pointer-events: none;
 	-webkit-app-region: no-drag;
+}
+
+.viewport {
+	position: relative;
+}
+
+.persistent {
+	pointer-events: auto;
+}
+
+.viewport:has( .toast ) + .persistent {
+	padding-block-start: var( --space-3 );
 }
 
 .toast {
@@ -145,7 +157,8 @@
 	padding: var( --space-3 );
 	inset-block-end: 0;
 	inset-inline-end: 0;
-	width: min( 344px, 100vw );
+	width: calc( 100% + var( --space-6 ) );
+	margin-inline: calc( -1 * var( --space-3 ) );
 	overflow-y: auto;
 	pointer-events: auto;
 	overscroll-behavior: contain;

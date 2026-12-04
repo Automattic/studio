@@ -20,7 +20,7 @@ export function useOpenGettingStarted() {
 	const open = useCallback( async () => {
 		if ( ! sites || isPending ) return;
 		await setHints( {
-			walkthroughStep: siteId ? 'composer' : 'create',
+			walkthroughStep: siteId ? 'intro' : 'create',
 		} );
 		restartWalkthroughTracking( connector );
 		window.dispatchEvent( new Event( GETTING_STARTED_REPLAY_EVENT ) );

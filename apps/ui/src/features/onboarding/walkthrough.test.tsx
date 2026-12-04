@@ -734,16 +734,42 @@ describe( 'first-time walkthrough', () => {
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'continues an older saved introduction in the workspace', async () => {
-		const { connector, readHints } = setup( { walkthroughStep: 'intro' } );
-		renderApp( { connector, path: '/sites/site-1/new' } );
-		expect( await screen.findByRole( 'dialog', { name: 'Chat with your site' } ) ).toBeVisible();
-		expect( readHints().walkthroughStep ).toBe( 'composer' );
-		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
-	} );
+	it.each( [ 1280, 800 ] )(
+		'leaves the sidebar under user control during the introduction at %ipx',
+		async ( width ) => {
+			vi.stubGlobal( 'innerWidth', width );
+			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
+			const { connector, readHints } = setup( { walkthroughStep: 'intro' } );
+			const { user } = renderApp( { connector, path: '/sites/site-1' } );
+			expect( await screen.findByRole( 'dialog', { name: 'Open the sidebar' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'separator', { name: 'Resize sidebar' } )
+			).not.toBeInTheDocument();
+			expect( localStorage.getItem( 'studio-ui-sidebar-collapsed' ) ).toBe( 'true' );
+			await user.click(
+				within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Show sidebar' } )
+			);
+			expect( await screen.findByRole( 'dialog', { name: 'Add a new site' } ) ).toBeVisible();
+			const hideSidebar = screen
+				.getAllByRole( 'button', { name: 'Hide sidebar' } )
+				.find( ( button ) => ! button.closest( '[inert]' ) );
+			await user.click( hideSidebar! );
+			const intro = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
+			expect( readHints().walkthroughStep ).toBe( 'intro' );
+			expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'separator', { name: 'Resize sidebar' } )
+			).not.toBeInTheDocument();
+			await user.click( within( intro ).getByRole( 'button', { name: 'Skip tour' } ) );
+			await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'skipped' ) );
+			expect( localStorage.getItem( 'studio-ui-sidebar-collapsed' ) ).toBe( 'true' );
+			expect( connector.createSite ).not.toHaveBeenCalled();
+		}
+	);
 
 	it.each( [ 1280, 800 ] )(
-		'starts an existing-site replay at chat without changing the sidebar at %ipx',
+		'tours site options before returning to an existing workspace at %ipx',
 		async ( width ) => {
 			vi.stubGlobal( 'innerWidth', width );
 			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
@@ -751,19 +777,38 @@ describe( 'first-time walkthrough', () => {
 			const { history, user } = renderApp( { connector, path: '/sites/site-1' } );
 			await waitFor( () => expect( connector.listenerCount( 'onShowGettingStarted' ) ).toBe( 1 ) );
 			act( () => connector.emit( 'onShowGettingStarted' ) );
-			const chat = await screen.findByRole( 'dialog', { name: 'Chat with your site' } );
+			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
+			await waitFor( () =>
+				expect( connector.trackEvent ).toHaveBeenCalledWith(
+					TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED,
+					expect.objectContaining( { step: 'intro', source: 'replay', variant: 'sidebar_closed' } )
+				)
+			);
+			within( sidebarTip ).getByRole( 'button', { name: 'Show sidebar' } ).focus();
+			await user.keyboard( '{Enter}' );
+			const intro = await screen.findByRole( 'dialog', { name: 'Add a new site' } );
+			const addSite = screen
+				.getAllByRole( 'button', { name: 'Add site' } )
+				.find( ( button ) => ! button.closest( '[inert]' ) );
+			await waitFor( () => expect( addSite ).toHaveFocus() );
+			expect( within( intro ).getByRole( 'button', { name: 'Skip tour' } ) ).toBeVisible();
+			expect( history.location.pathname ).toBe( '/sites/site-1/new' );
+			await user.keyboard( '{Enter}' );
+			const fresh = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
+			expect(
+				within( fresh ).queryByRole( 'button', { name: 'Skip tour' } )
+			).not.toBeInTheDocument();
+			await user.click( within( fresh ).getByRole( 'button', { name: 'Next' } ) );
+			const design = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
+			await user.click( within( design ).getByRole( 'button', { name: 'Next' } ) );
+			expect( await screen.findByRole( 'dialog', { name: 'Chat with your site' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
 			expect( readHints().walkthroughStep ).toBe( 'composer' );
 			expect( history.location.pathname ).toBe( '/sites/site-1/new' );
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
-			expect( localStorage.getItem( 'studio-ui-sidebar-collapsed' ) ).toBe( 'true' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
-			await user.click( within( chat ).getByRole( 'button', { name: 'Next' } ) );
-			expect(
-				await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } )
-			).toBeVisible();
-			expect( connector.trackEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED,
-				expect.objectContaining( { step: 'composer', source: 'replay' } )
+			expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
+			expect( localStorage.getItem( 'studio-ui-sidebar-collapsed' ) ).toBe(
+				width === 800 ? 'true' : 'false'
 			);
 		}
 	);

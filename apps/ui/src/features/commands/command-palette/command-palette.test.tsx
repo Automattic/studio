@@ -99,10 +99,10 @@ describe( 'command palette', () => {
 			expect( option( 'Take a tour' ) ).toBeVisible();
 		}
 		await user.click( option( 'Take a tour' ) );
-		await screen.findByRole( 'dialog', { name: 'Chat with your site' } );
+		await screen.findByRole( 'dialog', { name: 'Add a new site' } );
 		expect( history.location.pathname ).toBe( '/sites/one/new' );
 		expect( connector.setOnboardingHints ).toHaveBeenCalledWith( {
-			walkthroughStep: 'composer',
+			walkthroughStep: 'intro',
 		} );
 		expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();

@@ -2,8 +2,8 @@
 
 Use the [toast helpers](../../data/app-messages.ts) to report an operation and its outcome. Use the same ID when progress becomes a result so the notification updates in place. Persistent notifications come from [the app message sources](../../data/queries/use-app-messages.ts).
 
-- Write a short title that stands on its own. **Import finished** is enough for a routine success. When naming the app, use **WordPress Studio** in full.
-- Omit the description by default. Add one when it tells the person what was affected, why an operation failed, or how to recover. Remove any sentence that repeats the title or button label.
+- Start with one short title. For a routine success, **Import finished** is enough. For a failure with a known cause, put the specific problem in the title. Include the constraint the person needs to act, such as **File exceeds the {limit} upload limit**. Use the limit for that operation, including its unit. If the limit is unknown, **File too large to upload** still stands alone.
+- Stop there if the title makes the next step clear. Add a description only if omitting it would hide a consequence or a recovery step the person needs. For example, **Changes pulled** can need **The site couldn’t restart.** Telling someone to choose a smaller file after showing the upload limit repeats what the title already conveys.
 - Leave the action out when the title is all the person needs. Omit **OK** and **Done**. The card handles dismissal.
 
 ## Choosing an action

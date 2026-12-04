@@ -130,6 +130,8 @@ export function CreatePanel() {
 			suggestedName={ proposedName }
 			existingDomainNames={ existingDomainNames }
 			onSubmit={ handleSubmit }
+			onConnectProvider={ prompt.connectProvider }
+			takeProviderSetupSubmit={ prompt.takeProviderSetupSubmit }
 			isSubmitting={ submittedInitialValues !== null }
 			isSubmitDisabled={
 				! isBlueprintValid ||

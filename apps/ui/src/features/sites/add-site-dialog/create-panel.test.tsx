@@ -217,8 +217,8 @@ describe( 'Add site › blank setup', () => {
 		expect( pendingPromptSlot.getSnapshot() ).toBeNull();
 	} );
 
-	it( 'keeps the initial brief pending if its provider disconnects before adding the site', async () => {
-		const { connector, dialog, history } = await setup();
+	it( 'keeps drafted instructions when a provider disconnects before adding the site', async () => {
+		const { connector, dialog } = await setup();
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Instructions' } ), {
 			target: { value: 'Build my portfolio' },
 		} );
@@ -226,29 +226,23 @@ describe( 'Add site › blank setup', () => {
 			connector.state.user = null;
 			connector.emit( 'onAuthStateChanged' );
 		} );
-		await waitFor( () =>
-			expect(
-				within( dialog ).queryByRole( 'textbox', { name: 'Instructions' } )
-			).not.toBeInTheDocument()
-		);
-		await createSite( dialog );
-		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
 		expect(
 			await screen.findByText( 'Connect a provider to build and edit your site.' )
 		).toBeVisible();
+		expect( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ) ).toHaveValue(
+			'Build my portfolio'
+		);
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Connect and add site' } )
+		).toBeEnabled();
+		expect( connector.createSite ).not.toHaveBeenCalled();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( pendingPromptSlot.getSnapshot()?.prompt ).toBe( 'Build my portfolio' );
 	} );
 
-	it( 'hides AI without a connected provider and adds the site without a chat', async () => {
+	it( 'shows optional instructions and adds an empty brief without a chat', async () => {
 		const { connector, dialog, history } = await setup( { user: null } );
-		expect( within( dialog ).getByText( 'Instructions' ) ).not.toBeVisible();
-		expect(
-			within( dialog ).queryByRole( 'button', { name: 'Connect a provider' } )
-		).not.toBeInTheDocument();
-		expect(
-			within( dialog ).queryByRole( 'textbox', { name: 'Instructions' } )
-		).not.toBeInTheDocument();
+		expect( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ) ).toHaveValue( '' );
+		expect( await within( dialog ).findByRole( 'button', { name: /^Connect$/ } ) ).toBeVisible();
 		expect( within( dialog ).queryByRole( 'button', { name: 'Add' } ) ).not.toBeInTheDocument();
 		fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {
 			target: { value: 'Bakery' },
@@ -262,16 +256,13 @@ describe( 'Add site › blank setup', () => {
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps AI hidden without a provider while offline', async () => {
+	it( 'keeps instructions available without a provider while offline', async () => {
 		vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		const { dialog } = await setup( { user: null } );
-		expect( within( dialog ).getByText( 'Instructions' ) ).not.toBeVisible();
+		expect( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ) ).toBeVisible();
 		expect(
-			within( dialog ).queryByRole( 'textbox', { name: 'Instructions' } )
-		).not.toBeInTheDocument();
-		expect(
-			within( dialog ).queryByRole( 'button', { name: 'Connect a provider' } )
-		).not.toBeInTheDocument();
+			within( dialog ).getByText( 'You are offline. Reconnect to send a message.' )
+		).toBeVisible();
 	} );
 
 	it( 'keeps the composer available for a connected provider while offline', async () => {
@@ -285,7 +276,7 @@ describe( 'Add site › blank setup', () => {
 		).toBeVisible();
 	} );
 
-	it( 'keeps the site draft and attachments when reconnecting a provider in settings', async () => {
+	it( 'adds the drafted site with its instructions and attachments after connecting a provider', async () => {
 		let signedIn = true;
 		let anthropicConnected = false;
 		let selected: AiProviderId = 'wpcom';
@@ -294,7 +285,7 @@ describe( 'Add site › blank setup', () => {
 				...( signedIn ? [ 'wpcom' as const ] : [] ),
 				...( anthropicConnected ? [ 'anthropic' as const ] : [] ),
 			] );
-		const { connector, dialog, history } = await setup(
+		const { connector, dialog } = await setup(
 			{},
 			{
 				getAiSettings: async () => currentSettings(),
@@ -329,13 +320,11 @@ describe( 'Add site › blank setup', () => {
 			connector.state.user = null;
 			connector.emit( 'onAuthStateChanged' );
 		} );
-		await waitFor( () =>
-			expect(
-				within( dialog ).queryByRole( 'textbox', { name: 'Instructions' } )
-			).not.toBeInTheDocument()
+		fireEvent.click(
+			await within( dialog ).findByRole( 'button', { name: 'Connect and add site' } )
 		);
-		act( () => history.push( '/?addSite=blank&settings=ai' ) );
 		const settings = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		expect( connector.createSite ).not.toHaveBeenCalled();
 		fireEvent.click(
 			within( within( settings ).getByRole( 'group', { name: 'Anthropic' } ) ).getByRole(
 				'button',
@@ -350,30 +339,42 @@ describe( 'Add site › blank setup', () => {
 			}
 		);
 		fireEvent.submit( within( settings ).getByRole( 'form', { name: 'Anthropic connection' } ) );
-		await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalled() );
-		await waitFor( () =>
-			expect( within( settings ).queryByLabelText( 'Anthropic API key' ) ).not.toBeInTheDocument()
-		);
-		fireEvent.click( within( settings ).getByRole( 'button', { name: /Close .*ettings/ } ) );
-		const restored = await screen.findByRole( 'dialog', { name: 'Add site' } );
-		expect( within( restored ).getByLabelText( 'Site name' ) ).toHaveValue( 'Bakery' );
-		expect( within( restored ).getByRole( 'textbox', { name: 'Instructions' } ) ).toHaveValue(
-			'Build a seasonal bakery site'
-		);
-		expect(
-			await within( restored ).findByRole( 'listitem', { name: /^menu\.txt/ } )
-		).toBeVisible();
-		expect(
-			within( restored ).queryByText( 'Connect a provider to build and edit your site.' )
-		).not.toBeInTheDocument();
-		expect( within( restored ).queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
-		await createSite( restored );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
+		expect( connector.createSite ).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining( { name: 'Bakery', flowType: 'ai' } )
+		);
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			expect.any( String ),
+			'Build a seasonal bakery site',
+			expect.objectContaining( {
+				files: [ expect.objectContaining( { name: 'menu.txt' } ) ],
+			} )
+		);
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			expect.any( String ),
 			'anthropic',
 			expect.any( String )
 		);
+	} );
+
+	it( 'returns to the draft when provider settings is closed before connecting', async () => {
+		const { connector, dialog } = await setup( { user: null } );
+		fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {
+			target: { value: 'Bakery' },
+		} );
+		fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ), {
+			target: { value: 'Build a bakery site' },
+		} );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Connect and add site' } ) );
+		const settings = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		fireEvent.click( within( settings ).getByRole( 'button', { name: /Close .*ettings/ } ) );
+		const restored = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		expect( within( restored ).getByLabelText( 'Site name' ) ).toHaveValue( 'Bakery' );
+		expect( within( restored ).getByRole( 'textbox', { name: 'Instructions' } ) ).toHaveValue(
+			'Build a bakery site'
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps chat recovery through Settings and retries without creating another site or chat', async () => {

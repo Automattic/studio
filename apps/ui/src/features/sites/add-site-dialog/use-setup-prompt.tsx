@@ -50,7 +50,15 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const { setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } = useAddSite();
+	const {
+		setProgress,
+		formActions,
+		briefDraftKey,
+		createdSite,
+		setCreatedSite,
+		connectAndAddSite,
+		takeProviderSetupSubmit,
+	} = useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
 	const brief = useRef< SetupBrief | null >( null );
@@ -76,6 +84,11 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const provider = getEffectiveSessionProvider( [], settings );
 	const notice = useComposerNotice( provider );
 	const providerConnected = !! settings?.accounts[ provider ].connected;
+	const prompt = text.trim();
+	const hasBrief = !! prompt || attachments.length > 0;
+	const needsProvider = enabled && hasBrief && ! providerConnected;
+	const connectProvider = needsProvider ? connectAndAddSite : undefined;
+	const noticeAction = notice?.action;
 	const model = resolveSessionModelForProvider( [], provider, {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],
@@ -140,7 +153,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		</>
 	) : null;
 	const field = enabled ? (
-		<Field className={ styles.brief } hidden={ ! providerConnected } inert={ ! providerConnected }>
+		<Field className={ styles.brief }>
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
@@ -198,11 +211,11 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 			{ notice && (
 				<FieldDescription>
 					{ notice.message }
-					{ notice.action && (
+					{ noticeAction && ( ! connectProvider || noticeAction.kind !== 'connect-provider' ) && (
 						<>
 							{ ' ' }
-							<Button variant="inline-link" size="inline" onClick={ notice.action.onClick }>
-								{ notice.action.label }
+							<Button variant="inline-link" size="inline" onClick={ noticeAction.onClick }>
+								{ noticeAction.label }
 							</Button>
 						</>
 					) }
@@ -213,11 +226,12 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	return {
 		field,
 		recovery,
+		connectProvider,
+		takeProviderSetupSubmit: enabled && hasBrief ? takeProviderSetupSubmit : undefined,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
-			const prompt = text.trim();
 			brief.current =
-				enabled && ( prompt || attachments.length )
+				enabled && hasBrief
 					? { prompt, attachments: toComposerSendAttachments( attachments ) }
 					: null;
 			return !! brief.current;

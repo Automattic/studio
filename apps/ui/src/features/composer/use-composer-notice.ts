@@ -76,6 +76,7 @@ export function useComposerNotice(
 		return;
 	}
 	const connect = {
+		kind: 'connect-provider' as const,
 		label: __( 'Connect' ),
 		onClick: () =>
 			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build', scope: siteId } ),

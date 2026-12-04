@@ -601,9 +601,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
-	const addButton = (
-		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
-	);
+	const addButton = <IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
 	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );

@@ -138,6 +138,9 @@
 	--shadow-xs: 0 1px 2px 0 rgb( 0 0 0 / 5% );
 	--shadow-sm: 0 1px 3px rgb( 0 0 0 / 4% ), 0 2px 10px rgb( 0 0 0 / 4% );
 	--shadow-floating: 0 1px 2px light-dark( rgb( 0 0 0 / 10% ), rgb( 0 0 0 / 30% ) );
+	--shadow-dialog:
+		0 6px 16px -4px rgb( 0 0 0 / 9% ),
+		0 2px 4px -1px rgb( 0 0 0 / 6% );
 	--shadow-composer:
 		0 0 2px light-dark( rgb( 0 0 0 / 3% ), rgb( 0 0 0 / 15% ) ),
 		0 1px 4px light-dark( rgb( 0 0 0 / 4% ), rgb( 0 0 0 / 20% ) );
@@ -302,7 +305,7 @@
 	--background: var( --surface-0 );
 	--surface-offset: 8%;
 	--border-step: calc( 0.07 + var( --contrast, 0 ) * 0.0003 );
-	--surface-0: oklch( from #111 calc( l - var( --contrast, 0 ) * 0.0006 ) calc( var( --tint-intensity, 0 ) * 0.00025 * var( --tint-saturation, 1 ) ) var( --tint-hue, 260 ) );
+	--surface-0: oklch( from #171717 calc( l - var( --contrast, 0 ) * 0.0006 ) calc( var( --tint-intensity, 0 ) * 0.00025 * var( --tint-saturation, 1 ) ) var( --tint-hue, 260 ) );
 
 	/* Equal perceptual lightness steps keep interactions consistent on each base. */
 	--surface-step: calc( 0.096 + var( --contrast, 0 ) * 0.0002 );

@@ -41,6 +41,7 @@
 .shell[data-chat] {
 	--action-inset: var( --composer-chat-action-inset );
 	border-width: 0;
+	box-shadow: none;
 }
 
 /* Keep the hairline out of the toolbar's 8px inset at every display scale. */
@@ -168,6 +169,11 @@
 	max-height: calc( 6lh + 24px );
 	overflow-y: auto;
 }
+@media ( forced-colors: none ) {
+	.skillEditor :global( .cm-scroller[data-scroll-bottom] ) {
+		mask-image: linear-gradient( to top, transparent, black var( --scroll-fade-bottom ) );
+	}
+}
 .skillEditor :global( .cm-content ) {
 	min-width: 0;
 	padding: var( --composer-input-inset );
@@ -182,6 +188,13 @@
 	outline: var( --focus-border-width ) solid var( --ring );
 	outline-offset: calc( -1 * var( --input-group-border-width ) );
 }
+.shell[data-chat]:has( textarea:focus-visible, .skillEditor :focus-visible ):not(
+		:has( [aria-invalid='true'] )
+	) {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+}
+
 .skillLabel {
 	display: inline-flex;
 	max-width: 100%;

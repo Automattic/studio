@@ -639,8 +639,8 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		const picker = await screen.findByRole( 'listbox' );
-		expect( screen.getByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
-		expect( within( picker ).getByText( 'Skills' ) ).toBeVisible();
+		expect( within( picker ).getAllByRole( 'group' ) ).toHaveLength( 1 );
+		expect( within( picker ).queryByText( 'Skills' ) ).not.toBeInTheDocument();
 		const files = screen.getByRole( 'option', { name: 'Add files' } );
 		fireEvent.keyDown( picker, { key: 'Home' } );
 		expect( files ).toHaveAttribute( 'aria-selected', 'true' );

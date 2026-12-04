@@ -11,6 +11,7 @@ import { globSync } from 'glob';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
+import { pruneElectronLocales, pruneNodeModules } from '../../scripts/package-trim';
 import { buildSpotlightNative } from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
@@ -33,6 +34,11 @@ const config: ForgeConfig = {
 			// InfoPlist.strings written below.
 			LSHasLocalizedDisplayName: true,
 		},
+		afterExtract: [
+			async ( { buildPath } ) => {
+				pruneElectronLocales( buildPath );
+			},
+		],
 		afterCopy: [
 			async ( { buildPath, platform, arch } ) => {
 				if ( platform === 'darwin' ) {
@@ -41,6 +47,15 @@ const config: ForgeConfig = {
 			},
 		],
 		afterCopyExtraResources: [
+			async ( { buildPath } ) => {
+				// The Microsoft Store artwork, which `scripts/package-appx.mjs` reads from the source tree.
+				for ( const appxAssets of globSync( '**/{Resources,resources}/assets/appx', {
+					cwd: buildPath,
+					absolute: true,
+				} ) ) {
+					fs.rmSync( appxAssets, { recursive: true, force: true } );
+				}
+			},
 			async ( { buildPath, platform } ) => {
 				if ( platform !== 'darwin' ) {
 					return;
@@ -318,6 +333,9 @@ const config: ForgeConfig = {
 					);
 				}
 			}
+
+			console.log( 'Removing files the CLI never loads from its node_modules...' );
+			pruneNodeModules( cliNodeModules );
 
 			console.log( `Downloading Node.js binary for ${ platform }-${ arch }...` );
 			await execAsync( [

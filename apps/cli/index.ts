@@ -116,8 +116,12 @@ export async function main() {
 				await recordLaunchStats();
 			}
 		} )
-		.middleware( async () => {
-			await setupServerFiles();
+		.middleware( async ( argv ) => {
+			// The events relay runs as long as the app and never reads WordPress files, so unpacking them
+			// there would only leave that process holding the memory it used.
+			if ( argv._[ 0 ] !== '_events' ) {
+				await setupServerFiles();
+			}
 		} )
 		.command( 'auth', __( 'Manage authentication' ), async ( authYargs ) => {
 			const [

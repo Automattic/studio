@@ -1299,6 +1299,22 @@ describe( 'low WordPress.com credits', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
 	const label = '8% of your free WordPress.com allowance left.';
 
+	it( 'opens the amount picker from the notice when pricing is available', async () => {
+		const connector = createFakeConnector(
+			{},
+			{
+				getStudioAssistantQuota: async () => low,
+				getStudioAssistantTopUpPricing: async () => ( {
+					options: [ { credits: 100000, display: '$7.50' } ],
+				} ),
+			}
+		);
+		await setup( {}, connector );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Add credits' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Add AI credits' } ) ).toBeVisible();
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} );
+
 	it( 'offers checkout and keeps sending available', async () => {
 		const connector = createFakeConnector(
 			{},

@@ -413,7 +413,7 @@ describe( 'Composer access notices', () => {
 		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const alert = await notice();
 		expect( alert ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
-		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		expect( within( alert ).getByRole( 'button', { name: 'View usage' } ) ).toBeVisible();
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
 		const calls = connector.getStudioAssistantQuota.mock.calls.length;

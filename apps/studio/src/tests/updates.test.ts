@@ -325,6 +325,8 @@ describe( 'update status emissions', () => {
 		[ 'win32', 'System.Net.Sockets.SocketException: Verbindungsfehler', undefined, 'network' ],
 		[ 'win32', 'Invalid result:\n', undefined, 'no-output' ],
 		[ 'win32', 'Invalid result:\n<html>', undefined, null ],
+		[ 'win32', 'Command failed: 4294967295\n', undefined, 'no-output' ],
+		[ 'win32', 'Command failed: 4294967295\nSystem.IO.IOException', undefined, null ],
 		[ 'win32', 'Unrelated update failure', undefined, null ],
 		[ 'darwin', 'The request timed out.', -1001, 'network' ],
 		[ 'darwin', 'A server with the specified hostname could not be found.', -1003, 'network' ],

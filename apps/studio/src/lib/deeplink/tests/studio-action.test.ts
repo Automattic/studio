@@ -27,6 +27,21 @@ it( 'restores Studio and opens the site creation dialog', async () => {
 	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'add-site' );
 } );
 
+it( 'passes new site instructions to the renderer', async () => {
+	await handleDeeplink( 'wp-studio://app/v1/new-site?prompt=Build+a+web+app' );
+	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'add-site', {
+		prompt: 'Build a web app',
+	} );
+} );
+
+it( 'passes the linked name and instructions to the Add site form', async () => {
+	await handleDeeplink( 'wp-studio://app/v1/new-site?name=Example&prompt=Build+a+web+app' );
+	expect( sendIpcEventToRenderer ).toHaveBeenCalledExactlyOnceWith( 'add-site', {
+		name: 'Example',
+		prompt: 'Build a web app',
+	} );
+} );
+
 it( 'passes the selected site identifier to the renderer', async () => {
 	await handleDeeplink( buildStudioActionLink( { action: 'open-site', siteId: 'site-one' } ) );
 	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'open-site', { siteId: 'site-one' } );

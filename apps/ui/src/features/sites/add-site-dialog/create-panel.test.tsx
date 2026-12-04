@@ -75,6 +75,57 @@ async function createSite( dialog: HTMLElement, name = 'Add site' ) {
 }
 
 describe( 'Add site › blank setup', () => {
+	it( 'prefills a linked name and prompt and waits for the Add site button', async () => {
+		const connector = createFakeConnector();
+		renderApp( { connector, path: '/?addSite=create' } );
+		await screen.findByRole( 'dialog', { name: 'Add site' } );
+		act( () => connector.emit( 'onAddSite', { name: 'Web App', prompt: 'Build a web app' } ) );
+		const name = await screen.findByRole( 'textbox', { name: 'Site name' } );
+		expect( name ).toHaveValue( 'Web App' );
+		const input = await screen.findByRole( 'textbox', { name: 'Instructions' } );
+		expect( input ).toHaveValue( 'Build a web app' );
+		await waitFor( () =>
+			expect( screen.getByRole( 'textbox', { name: 'Site folder' } ) ).toHaveValue( 'Web App' )
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.change( name, { target: { value: 'Recipe Box' } } );
+		fireEvent.change( input, { target: { value: 'Build a recipe website' } } );
+		await createSite( screen.getByRole( 'dialog', { name: 'Add site' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.createSite ).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining( { name: 'Recipe Box', flowType: 'ai' } )
+		);
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			expect.any( String ),
+			'Build a recipe website',
+			expect.anything()
+		);
+	} );
+
+	it( 'keeps linked instructions visible and allows adding a blank site after clearing them', async () => {
+		const connector = createFakeConnector( { user: null } );
+		const { history } = renderApp( { connector, path: '/?addSite=create' } );
+		await screen.findByRole( 'dialog', { name: 'Add site' } );
+		act( () => connector.emit( 'onAddSite', { name: 'Web App', prompt: 'Build a web app' } ) );
+		expect( await screen.findByRole( 'textbox', { name: 'Site name' } ) ).toHaveValue( 'Web App' );
+		const form = screen.getByRole( 'dialog', { name: 'Add site' } );
+		const instructions = within( form ).getByRole( 'textbox', { name: 'Instructions' } );
+		expect( instructions ).toHaveValue( 'Build a web app' );
+		expect( within( form ).getByRole( 'button', { name: 'Add site' } ) ).toBeDisabled();
+		expect( await within( form ).findByRole( 'button', { name: 'Connect' } ) ).toBeVisible();
+		fireEvent.submit( instructions.closest( 'form' )! );
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		fireEvent.change( instructions, { target: { value: '' } } );
+		await createSite( form );
+		await waitFor( () =>
+			expect( history.location.pathname ).toMatch( /^\/sites\/created-.*\/new$/ )
+		);
+		expect( connector.createSite.mock.calls[ 0 ][ 0 ] ).not.toHaveProperty( 'flowType' );
+		expect( connector.createSession ).not.toHaveBeenCalled();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+	} );
+
 	it( 'shows only the selected source after choosing a Blueprint', async () => {
 		const { connector, dialog } = await setup();
 		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );

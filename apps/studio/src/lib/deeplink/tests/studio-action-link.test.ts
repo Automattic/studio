@@ -7,6 +7,15 @@ describe( 'Studio action links', () => {
 		} );
 	} );
 
+	it( 'round-trips a multiline site prompt with Unicode and URL syntax', () => {
+		const target = {
+			action: 'new-site' as const,
+			name: 'Café & Co.',
+			prompt: 'Build a café site\nInclude A+B & #1.',
+		};
+		expect( parseStudioActionLink( buildStudioActionLink( target ) ) ).toEqual( target );
+	} );
+
 	it( 'keeps site identifiers separate from URL syntax', () => {
 		const target = { action: 'open-site' as const, siteId: 'a/b?c&d=é #1' };
 		expect( parseStudioActionLink( buildStudioActionLink( target ) ) ).toEqual( target );
@@ -27,6 +36,14 @@ describe( 'Studio action links', () => {
 		'wp-studio://user@app/v1/new-site',
 		'wp-studio://app/v2/new-site',
 		'wp-studio://app/v1/new-site?unexpected=1',
+		'wp-studio://app/v1/new-site?prompt=+',
+		'wp-studio://app/v1/new-site?prompt=test%00',
+		'wp-studio://app/v1/new-site?prompt=one&prompt=two',
+		'wp-studio://app/v1/new-site?name=one&name=two',
+		'wp-studio://app/v1/new-site?name=+&prompt=test',
+		'wp-studio://app/v1/new-site?name=test%0Aexample&prompt=test',
+		'wp-studio://app/v1/new-site?prompt=one&unexpected=1',
+		`wp-studio://app/v1/new-site?prompt=${ 'a'.repeat( 4001 ) }`,
 		'wp-studio://app/v1/open-site',
 		'wp-studio://app/v1/open-site?id=',
 		'wp-studio://app/v1/open-site?id=%20',

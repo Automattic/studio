@@ -1,8 +1,10 @@
 import { PROTOCOL_PREFIX } from '@studio/common/constants';
 
+const MAX_SITE_PROMPT_LENGTH = 4_000;
+
 export type StudioAction =
 	| { action: 'import-site'; url: string; name?: string }
-	| { action: 'new-site' }
+	| { action: 'new-site'; name?: string; prompt?: string }
 	| { action: 'open-site'; siteId: string }
 	// Pulls a WordPress.com or Pressable site into the local site connected to it, or a new one.
 	| { action: 'pull-site'; remoteSiteId: number };
@@ -25,7 +27,10 @@ export function isAllowedBackupUrl( value: string ): boolean {
 
 export function buildStudioActionLink( target: StudioAction ): string {
 	const url = new URL( `${ PROTOCOL_PREFIX }://app/v1/${ target.action }` );
-	if ( target.action === 'open-site' ) {
+	if ( target.action === 'new-site' ) {
+		if ( target.name !== undefined ) url.searchParams.set( 'name', target.name );
+		if ( target.prompt !== undefined ) url.searchParams.set( 'prompt', target.prompt );
+	} else if ( target.action === 'open-site' ) {
 		url.searchParams.set( 'id', target.siteId );
 	} else if ( target.action === 'pull-site' ) {
 		url.searchParams.set( 'remoteSiteId', String( target.remoteSiteId ) );
@@ -49,8 +54,22 @@ export function parseStudioActionLink( value: string ): StudioAction | null {
 		) {
 			return null;
 		}
-		if ( url.pathname === '/v1/new-site' && ! url.search ) {
-			return { action: 'new-site' };
+		if ( url.pathname === '/v1/new-site' ) {
+			const names = url.searchParams.getAll( 'name' );
+			const prompts = url.searchParams.getAll( 'prompt' );
+			const name = names[ 0 ]?.trim();
+			const prompt = prompts[ 0 ];
+			if (
+				url.searchParams.size !== names.length + prompts.length ||
+				names.length > 1 ||
+				prompts.length > 1 ||
+				( names.length === 1 && ( ! name || name.length > 255 || /\p{Cc}/u.test( name ) ) ) ||
+				( prompts.length === 1 &&
+					( ! prompt.trim() || prompt.length > MAX_SITE_PROMPT_LENGTH || prompt.includes( '\0' ) ) )
+			) {
+				return null;
+			}
+			return { action: 'new-site', ...( name && { name } ), ...( prompt && { prompt } ) };
 		}
 		if ( url.pathname === '/v1/import-site' ) {
 			const urls = url.searchParams.getAll( 'url' );

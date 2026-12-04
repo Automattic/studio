@@ -12,6 +12,7 @@ export { pendingBackupSlot } from './pending-backup';
 export { pendingBlueprintSlot } from './pending-blueprint';
 export { pendingRemoteSiteSlot } from './pending-remote-site';
 export { pendingSiteFolderSlot } from './pending-site-folder';
+export { pendingSitePromptSlot } from './pending-site-prompt';
 export { PreviewParticles } from './preview-particles';
 export { PanelSplitFrame, type PanelSplitFramePanelProps } from './panel-split-frame';
 export {

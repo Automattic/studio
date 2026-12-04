@@ -21,6 +21,7 @@ import {
 	pendingBackupSlot,
 	pendingRemoteSiteSlot,
 	pendingSiteFolderSlot,
+	pendingSitePromptSlot,
 } from '@/features/sites';
 
 export function useAppMenuNavigation() {
@@ -87,6 +88,10 @@ export function useAppMenuNavigation() {
 	useEffect(
 		() =>
 			connector.onAddSite( ( payload ) => {
+				if ( payload?.prompt || payload?.name ) {
+					pendingSitePromptSlot.set( payload );
+					return;
+				}
 				if ( payload?.backup ) pendingBackupSlot.set( payload.backup );
 				openAddSite();
 			} ),

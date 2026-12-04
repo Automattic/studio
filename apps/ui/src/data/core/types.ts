@@ -813,9 +813,15 @@ export interface Connector {
 	onToggleSidebar( listener: () => void ): () => void;
 
 	// Fires when the user activates "File > Add Site…" (or its keyboard
-	// shortcut) in the application menu.
+	// shortcut) in the application menu or opens a link to add a site.
 	onAddSite(
-		listener: ( payload?: { backup?: { path: string; name: string } } | void ) => void
+		listener: (
+			payload?: {
+				backup?: { path: string; name: string };
+				name?: string;
+				prompt?: string;
+			} | void
+		) => void
 	): () => void;
 	onNewChat( listener: () => void ): () => void;
 	onOpenFolder( listener: () => void ): () => void;

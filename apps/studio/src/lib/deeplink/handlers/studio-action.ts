@@ -17,7 +17,15 @@ export async function handleStudioActionDeeplink( url: URL ): Promise< void > {
 	if ( target.action === 'import-site' ) {
 		await handleImportSite( target, window );
 	} else if ( target.action === 'new-site' ) {
-		await sendIpcEventToRenderer( 'add-site' );
+		const { name, prompt } = target;
+		if ( name || prompt ) {
+			await sendIpcEventToRenderer( 'add-site', {
+				...( name && { name } ),
+				...( prompt && { prompt } ),
+			} );
+		} else {
+			await sendIpcEventToRenderer( 'add-site' );
+		}
 	} else if ( target.action === 'pull-site' ) {
 		await sendIpcEventToRenderer( 'pull-site', { remoteSiteId: target.remoteSiteId } );
 	} else {

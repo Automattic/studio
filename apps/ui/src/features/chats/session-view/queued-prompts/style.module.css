@@ -55,8 +55,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: var( --control-size-compact );
-	height: var( --control-size-compact );
+	width: var( --control-size );
+	height: var( --control-size );
 }
 
 .queueIcon svg {

@@ -659,6 +659,7 @@ export function Tour( {
 						? 'start'
 						: 'end'
 				}
+				arrowPadding={ step === 'intro' || step === 'more-sites' ? 16 : 24 }
 				sideOffset={ 20 }
 				backdrop={ false }
 				initialFocus={ () => {

@@ -23,7 +23,7 @@ export interface SiteAnnotations {
 	active: boolean;
 	notes: PreviewAnnotation[];
 	editingId: string | null;
-	confirmingDiscard?: boolean;
+	confirmingDiscard?: { escapeAt?: number };
 	// A send is on its way to the chat.
 	sending?: boolean;
 	// Images dropped or pasted into a note are still being read.
@@ -122,14 +122,18 @@ export function setAnnotationsPreparing( siteId: string, preparing: boolean ) {
 	);
 }
 
-function confirmDraftDiscard( siteId: string, nextId?: string ) {
+function confirmDraftDiscard( siteId: string, nextId?: string, escapeAt?: number ) {
 	const current = getSiteAnnotations( siteId );
 	const draft =
 		current.notes.find(
 			( note ) => note.id === current.editingId && ! note.staged && hasAnnotationContent( note )
 		) ?? current.notes.find( ( note ) => ! note.staged && hasAnnotationContent( note ) );
 	if ( ! draft || draft.id === nextId ) return false;
-	update( siteId, ( current ) => ( { ...current, editingId: draft.id, confirmingDiscard: true } ) );
+	update( siteId, ( current ) => ( {
+		...current,
+		editingId: draft.id,
+		confirmingDiscard: { escapeAt },
+	} ) );
 	return true;
 }
 
@@ -143,7 +147,7 @@ export function canPickAnnotation( siteId: string ) {
 	const current = getSiteAnnotations( siteId );
 	if ( isAnnotationsBusy( current ) || confirmDraftDiscard( siteId ) ) return false;
 	if ( current.notes.filter( hasAnnotationContent ).length >= MAX_VISUAL_ANNOTATIONS ) {
-		toast.info( __( 'Send or delete some annotations before adding more' ), {
+		toast.info( __( 'Send or remove an annotation to add another' ), {
 			id: `annotation-limit-${ siteId }`,
 		} );
 		return false;
@@ -246,8 +250,20 @@ export function closeAnnotationEditor( siteId: string ) {
 
 export function escapeAnnotations( siteId: string ) {
 	const current = getSiteAnnotations( siteId );
-	if ( current.confirmingDiscard ) cancelAnnotationDiscard( siteId );
-	else if ( ! isAnnotationsBusy( current ) && ! confirmDraftDiscard( siteId ) )
+	const now = performance.now();
+	if ( current.confirmingDiscard ) {
+		const { escapeAt } = current.confirmingDiscard;
+		if (
+			escapeAt !== undefined &&
+			now - escapeAt <= 1000 &&
+			current.editingId &&
+			! isAnnotationsBusy( current )
+		) {
+			removeAnnotations( siteId, [ current.editingId ] );
+		} else {
+			cancelAnnotationDiscard( siteId );
+		}
+	} else if ( ! isAnnotationsBusy( current ) && ! confirmDraftDiscard( siteId, undefined, now ) )
 		setAnnotating( siteId, false );
 }
 

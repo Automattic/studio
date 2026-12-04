@@ -1016,10 +1016,10 @@ describe( 'Annotation attachments in the composer', () => {
 			expect( within( chip ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
 			await user.click( chip );
 			const firstEdit = await screen.findByRole( 'button', {
-				name: 'Edit annotation: Make the heading shorter',
+				name: 'Edit annotation 1: Make the heading shorter',
 			} );
 			expect( firstEdit ).not.toHaveFocus();
-			expect( firstEdit ).toHaveTextContent( /^Make the heading shorter$/ );
+			expect( firstEdit ).toHaveTextContent( /^1Make the heading shorter$/ );
 			expect( within( firstEdit ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			await user.keyboard( '{Enter}' );
@@ -1028,32 +1028,29 @@ describe( 'Annotation attachments in the composer', () => {
 			);
 			await user.keyboard( '{ArrowDown}' );
 			expect(
-				screen.getByRole( 'button', { name: 'Edit annotation: Make the background warmer' } )
+				screen.getByRole( 'button', { name: 'Edit annotation 2: Make the background warmer' } )
 			).toHaveFocus();
 			await user.keyboard( '{ArrowUp}' );
 			expect(
-				screen.getByRole( 'button', { name: 'Edit annotation: Make the heading shorter' } )
+				screen.getByRole( 'button', { name: 'Edit annotation 1: Make the heading shorter' } )
 			).toHaveFocus();
 			const remove = screen.getByRole( 'button', {
-				name: 'Delete annotation: Make the heading shorter',
+				name: 'Delete annotation 1: Make the heading shorter',
 			} );
 			await user.click( remove );
 			expect( getSiteAnnotations( SITE ).notes.map( ( note ) => note.id ) ).toEqual( [ second ] );
 			expect( screen.queryByRole( 'img', { name: 'capture.png' } ) ).not.toBeInTheDocument();
 			await waitFor( () =>
 				expect(
-					screen.getByRole( 'button', { name: 'Edit annotation: Make the background warmer' } )
+					screen.getByRole( 'button', { name: 'Edit annotation 2: Make the background warmer' } )
 				).toHaveFocus()
 			);
 			await user.keyboard( '{Escape}' );
 			expect( screen.getByRole( 'button', { name: '1 annotation' } ) ).toHaveFocus();
 			await user.click( screen.getByRole( 'button', { name: '1 annotation' } ) );
-			await user.click(
-				screen.getByRole( 'button', { name: 'Edit annotation: Make the background warmer' } )
-			);
 			expect( review ).toHaveBeenCalledExactlyOnceWith( second );
 			expect(
-				screen.queryByRole( 'button', { name: 'Edit annotation: Make the background warmer' } )
+				screen.queryByRole( 'button', { name: 'Edit annotation 2: Make the background warmer' } )
 			).not.toBeInTheDocument();
 		} finally {
 			unsubscribe();
@@ -1062,9 +1059,10 @@ describe( 'Annotation attachments in the composer', () => {
 
 	it( 'switches from annotations to a file preview without moving focus back', async () => {
 		stageNote( 'Make the heading shorter' );
+		stageNote( 'Second note' );
 		const { user } = await setup( { annotationSiteId: SITE } );
 		upload( 'notes.txt' );
-		const annotations = screen.getByRole( 'button', { name: '1 annotation' } );
+		const annotations = screen.getByRole( 'button', { name: '2 annotations' } );
 		const file = await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 
 		await user.click( annotations );
@@ -1080,8 +1078,9 @@ describe( 'Annotation attachments in the composer', () => {
 
 	it( 'previews an annotation image without closing review or moving focus', async () => {
 		stageNote( '', [ image( 'capture' ) ] );
+		stageNote( 'Second note' );
 		const { user, input } = await setup( { annotationSiteId: SITE } );
-		const trigger = screen.getByRole( 'button', { name: '1 annotation' } );
+		const trigger = screen.getByRole( 'button', { name: '2 annotations' } );
 		await user.click( trigger );
 		const review = await screen.findByRole( 'dialog', { name: 'Annotations' } );
 		const thumbnail = within( review ).getByRole( 'img', { name: 'capture.png' } );
@@ -1104,12 +1103,12 @@ describe( 'Annotation attachments in the composer', () => {
 		async ( method ) => {
 			stageNote( 'Make the heading shorter' );
 			const { user, input } = await setup( { annotationSiteId: SITE } );
-			await user.click( screen.getByRole( 'button', { name: '1 annotation' } ) );
+			const chip = screen.getByRole( 'button', { name: '1 annotation' } );
 			const remove = screen.getByRole( 'button', {
-				name: 'Delete annotation: Make the heading shorter',
+				name: 'Remove attachment',
 			} );
 			if ( method === 'keyboard' ) {
-				await user.tab();
+				chip.focus();
 				await user.tab();
 				expect( remove ).toHaveFocus();
 				await user.keyboard( '{Enter}' );

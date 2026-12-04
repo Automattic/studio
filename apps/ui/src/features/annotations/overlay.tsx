@@ -33,6 +33,7 @@ import {
 	stageAnnotations,
 	useSiteAnnotations,
 	type PreviewAnnotation,
+	type SiteAnnotations,
 } from './store';
 import styles from './style.module.css';
 import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
@@ -71,6 +72,7 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 				return;
 			}
 			event.preventDefault();
+			if ( event.repeat || event.isComposing ) return;
 			if ( getSiteAnnotations( siteId ).confirmingDiscard || ! onEscape?.() ) {
 				escapeAnnotations( siteId );
 			}
@@ -108,16 +110,25 @@ function NoteEditor( {
 	note: PreviewAnnotation;
 	anchor: AnnotationAnchor;
 	busy: boolean;
-	confirmingDiscard?: boolean;
+	confirmingDiscard?: SiteAnnotations[ 'confirmingDiscard' ];
 	onSend: ( noteIds?: string[] ) => void;
 } ) {
 	const [ editorNode, setEditorNode ] = useState< HTMLDivElement | null >( null );
 	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
-	const cancelRef = useRef< HTMLButtonElement | null >( null );
+	const shake = useCallback( () => {
+		if ( ! editorNode ) return;
+		editorNode.setAttribute( 'data-feedback', 'shake' );
+		for ( const animation of editorNode.getAnimations?.() ?? [] ) {
+			if ( animation instanceof CSSAnimation ) animation.currentTime = 0;
+		}
+	}, [ editorNode ] );
+	useEffect( () => {
+		if ( confirmingDiscard ) shake();
+	}, [ confirmingDiscard, shake ] );
+	const isConfirmingDiscard = Boolean( confirmingDiscard );
 	useLayoutEffect( () => {
-		if ( confirmingDiscard ) cancelRef.current?.focus();
-		else textareaRef.current?.focus();
-	}, [ confirmingDiscard ] );
+		textareaRef.current?.focus();
+	}, [ isConfirmingDiscard ] );
 	useLayoutEffect( () => {
 		const textarea = textareaRef.current;
 		if ( ! textarea ) return;
@@ -134,7 +145,7 @@ function NoteEditor( {
 		removeAttachment,
 		error: attachmentError,
 		setError: setAttachmentError,
-	} = useComposerAttachments( note.images );
+	} = useComposerAttachments( note.images, shake );
 	// Drawing annotations keep their captured page image first.
 	const visibleAttachments = note.kind === 'drawing' ? attachments.slice( 1 ) : attachments;
 	const addImages = useCallback(
@@ -209,7 +220,9 @@ function NoteEditor( {
 			role="group"
 			aria-label={ __( 'Annotation' ) }
 			className={ styles.editor }
-			data-feedback={ confirmingDiscard ? 'shake' : undefined }
+			onAnimationEnd={ ( event ) => {
+				if ( event.target === event.currentTarget ) delete event.currentTarget.dataset.feedback;
+			} }
 			style={ position }
 		>
 			{ confirmingDiscard && (
@@ -263,11 +276,7 @@ function NoteEditor( {
 				/>
 				{ confirmingDiscard ? (
 					<div className={ styles.discardActions }>
-						<Button
-							ref={ cancelRef }
-							shape="round"
-							onClick={ () => cancelAnnotationDiscard( siteId ) }
-						>
+						<Button shape="round" onClick={ () => cancelAnnotationDiscard( siteId ) }>
 							{ __( 'Cancel' ) }
 						</Button>
 						<Button

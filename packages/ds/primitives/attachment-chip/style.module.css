@@ -126,6 +126,11 @@
 		outline-offset: var( --space-0_5 );
 	}
 
+	.chip[data-variant='outline']:has( > .trigger:focus-visible ) {
+		border-color: transparent;
+		outline-offset: calc( -1 * var( --focus-width ) );
+	}
+
 	.chip[data-font='mono'] {
 		font-family: var( --font-mono );
 		font-size: var( --text-2xs );

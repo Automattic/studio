@@ -329,6 +329,12 @@
 		font-weight: inherit;
 	}
 
+	.button[data-destructive='always'] {
+		--destructive: inherit;
+		--button-hover-color: var( --destructive );
+		color: var( --destructive );
+	}
+
 	.button[data-destructive]:is( :hover, :active, :focus-visible ):not(
 			:disabled,
 			[data-disabled]

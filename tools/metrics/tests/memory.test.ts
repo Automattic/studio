@@ -257,7 +257,8 @@ test.describe( 'Memory Metrics', () => {
 				}
 			}
 
-			// At rest: the app is open, the site runs, and the tools' browser waits for a call.
+			// At rest: the app is open and the site runs. Builds that keep the tools' browser open
+			// between calls count it too; newer ones close it once it has been idle a few seconds.
 			await new Promise( ( resolve ) => setTimeout( resolve, SETTLE_MS ) );
 			const idleSamples: Usage[] = [];
 			for ( let sample = 0; sample < IDLE_SAMPLES; sample++ ) {
@@ -266,8 +267,13 @@ test.describe( 'Memory Metrics', () => {
 			}
 			const idleTotal = median( idleSamples.map( ( { total } ) => total ) );
 			const idle = idleSamples.find( ( { total } ) => total === idleTotal ) ?? idleSamples[ 0 ];
-			if ( ! idle.parts.browser || ! idle.parts.app ) {
-				throw new Error( `Found no app or no browser process: ${ describe( idle ) }` );
+			if ( ! idle.parts.app ) {
+				throw new Error( `Found no app process: ${ describe( idle ) }` );
+			}
+			if ( ! peak.parts.browser ) {
+				throw new Error(
+					`Found no browser process while taking screenshots: ${ describe( peak ) }`
+				);
 			}
 
 			console.log( `Memory at rest: ${ describe( idle ) }` );

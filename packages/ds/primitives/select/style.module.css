@@ -23,7 +23,7 @@
 	.value {
 		display: flex;
 		flex: 1;
-		gap: var( --space-1_5 );
+		gap: var( --space-control-gap );
 		align-items: center;
 		overflow: hidden;
 		text-align: start;
@@ -44,6 +44,13 @@
 		max-height: var( --available-height );
 		overflow-x: hidden;
 		overflow-y: auto;
+	}
+
+	.list,
+	.list [role='group'] {
+		display: flex;
+		flex-direction: column;
+		gap: var( --space-row-gap );
 	}
 
 	.item {
@@ -77,7 +84,7 @@
 		display: flex;
 		flex: 1;
 		flex-shrink: 0;
-		gap: var( --space-1_5 );
+		gap: var( --space-control-gap );
 		align-items: center;
 		white-space: nowrap;
 	}
@@ -90,7 +97,7 @@
 
 	.indicator {
 		position: absolute;
-		inset-inline-end: var( --space-2 );
+		inset-inline-end: var( --space-control-inline );
 		display: flex;
 		align-items: center;
 		justify-content: center;

@@ -7,7 +7,7 @@
 
 		display: inline-flex;
 		flex-shrink: 0;
-		gap: var( --space-1_5 );
+		gap: var( --space-control-gap );
 		align-items: center;
 		justify-content: center;
 		max-width: 100%;
@@ -100,18 +100,8 @@
 		color: var( --muted-foreground );
 	}
 
-	.button:has( > [data-icon='inline-start'] ) {
-		padding-inline-start: calc( var( --space-2 ) - 1px );
-	}
-
-	.button:has(
-			> :is(
-					[data-icon='inline-end'],
-					[data-slot='kbd']:last-child,
-					[data-slot='kbd-group']:last-child
-				)
-		) {
-		padding-inline-end: var( --space-1_5 );
+	.button:has( > :is( [data-slot='kbd'], [data-slot='kbd-group'] ):last-child ) {
+		padding-inline-end: calc( var( --space-control-inset ) - var( --button-border-width ) );
 	}
 
 	/* Variants. Hover only applies to enabled buttons. */
@@ -245,14 +235,6 @@
 	.button:is( [data-variant='ghost'], [data-variant='accent-ghost'] ) {
 		--button-hover-background: var( --hover );
 		--button-hover-color: var( --foreground );
-	}
-
-	.button:is(
-			[data-variant='ghost'],
-			[data-variant='accent-ghost'],
-			[data-variant='muted-ghost']
-		) {
-		--button-border-width: 0px;
 	}
 
 	.button[data-variant='accent-ghost']:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
@@ -393,33 +375,17 @@
 		}
 	}
 
+	:where( [data-control-shape='round'] ) .button:not( [data-size='inline'] ),
 	.button[data-shape='round'] {
 		--radius-button: var( --radius-full );
-	}
-
-	.button[data-shape='round']:not( [data-icon-button], [data-size='inline'] ):not(
-			:has( > [data-icon='inline-start'] )
-		) {
-		padding-inline-start: var( --space-3 );
-	}
-
-	.button[data-shape='round']:not( [data-icon-button], [data-size='inline'] ):not(
-			:has(
-					> :is(
-							[data-icon='inline-end'],
-							[data-slot='kbd']:last-child,
-							[data-slot='kbd-group']:last-child
-						)
-				)
-		) {
-		padding-inline-end: var( --space-3 );
 	}
 
 	.button[data-layout='row'] {
 		justify-content: flex-start;
 		width: 100%;
+		min-height: var( --button-size );
 		height: auto;
-		padding-block: var( --space-2 );
+		padding-block: var( --space-1 );
 		text-align: start;
 		white-space: normal;
 	}

@@ -21,9 +21,10 @@
 		display: inline-flex;
 		flex: 1;
 		align-items: center;
-		gap: var( --space-1_5 );
+		gap: var( --space-control-gap );
 		height: 100%;
-		padding: 0 var( --space-2 );
+		padding: 0 var( --space-control-inline );
+		border: var( --border-width ) solid transparent;
 		border-radius: var( --radius-control );
 		color: var( --muted-foreground );
 		font-weight: var( --font-weight-medium );
@@ -67,12 +68,12 @@
 	.menu {
 		display: flex;
 		flex-direction: column;
-		gap: 1px;
+		gap: var( --space-row-gap );
 	}
 
 	.item {
 		--sidebar-row-action-inset: var( --space-control-inset );
-		--sidebar-row-action-gap: var( --space-1 );
+		--sidebar-row-action-gap: var( --space-row-gap );
 		--sidebar-row-action-size: var( --control-size-compact );
 
 		position: relative;
@@ -84,10 +85,11 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: var( --space-1_5 );
+		gap: var( --space-control-gap );
 		min-width: 0;
 		height: var( --control-size );
-		padding-inline: var( --space-2 );
+		padding-inline: var( --space-control-inline );
+		border: var( --border-width ) solid transparent;
 		border-radius: var( --radius-control );
 		color: var( --foreground );
 		text-align: start;
@@ -97,12 +99,12 @@
 	}
 
 	.button[data-inset] {
-		padding-inline-start: calc( var( --space-2 ) + 16px + var( --space-1_5 ) );
+		padding-inline-start: calc( var( --space-control-inline ) + 16px + var( --space-control-gap ) );
 	}
 
 	.button[data-inset] > svg:first-child {
 		position: absolute;
-		inset-inline-start: var( --space-2 );
+		inset-inline-start: var( --space-control-inline );
 	}
 
 	.button[data-muted] {

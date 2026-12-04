@@ -60,11 +60,11 @@
 	}
 
 	.group:has( > [data-align='inline-end'] ) > input {
-		padding-inline-end: var( --space-1_5 );
+		padding-inline-end: var( --space-control-gap );
 	}
 
 	.group:has( > [data-align='inline-start'] ) > input {
-		padding-inline-start: var( --space-1_5 );
+		padding-inline-start: var( --space-control-gap );
 	}
 
 	.addon {
@@ -92,12 +92,12 @@
 
 	.addon[data-align='inline-start'] {
 		order: -1;
-		padding-inline-start: var( --space-2 );
+		padding-inline-start: var( --space-control-inline );
 	}
 
 	.addon[data-align='inline-end'] {
 		order: 1;
-		padding-inline-end: var( --space-2 );
+		padding-inline-end: var( --space-control-inline );
 	}
 
 	.addon[data-align='inline-start']:has( > button ) {

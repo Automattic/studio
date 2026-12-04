@@ -88,6 +88,10 @@ export function Button( {
 	);
 }
 
+export function ToolbarButton( props: ButtonProps ) {
+	return <Button variant="ghost" { ...props } />;
+}
+
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
 type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {

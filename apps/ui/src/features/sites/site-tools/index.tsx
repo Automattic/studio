@@ -186,7 +186,7 @@ export function SiteToolLauncher( {
 					>
 						<ToolIcon data-icon="inline-start" />
 						<span>{ startsSite ? __( 'Start site' ) : label }</span>
-						<Kbd className={ styles.shortcut }>{ shortcut }</Kbd>
+						<Kbd variant="inset">{ shortcut }</Kbd>
 					</Button>
 				);
 			} ) }

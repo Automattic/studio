@@ -55,7 +55,7 @@
 		--surface: var( --chrome );
 
 		flex-direction: column;
-		gap: 1px;
+		gap: var( --space-row-gap );
 		width: 100%;
 		min-width: 0;
 		padding: var( --dialog-inset, var( --space-dialog-inset ) );
@@ -64,7 +64,7 @@
 	.trigger {
 		position: relative;
 		display: inline-flex;
-		gap: var( --space-1_5 );
+		gap: var( --space-control-gap );
 		align-items: center;
 		border-radius: var( --radius-control );
 		color: var( --foreground );
@@ -105,7 +105,8 @@
 
 	[data-variant='sidebar'] > .trigger {
 		height: var( --control-size );
-		padding: var( --space-0_5 ) var( --space-2 );
+		padding: 0 var( --space-control-inline );
+		border: var( --border-width ) solid transparent;
 		text-align: start;
 	}
 

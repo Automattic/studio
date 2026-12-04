@@ -1,6 +1,6 @@
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	NotificationDot,
 	SidebarMenuActions,
 	SidebarMenuButton,
@@ -177,8 +177,7 @@ export function SiteSection( {
 							<TriangleAlertIcon />
 						</Badge>
 					) : null }
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						size="compact"
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat for %s' ), site.name ) }

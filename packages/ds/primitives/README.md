@@ -48,12 +48,15 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 - Use `variant="accent"` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `variant="destructive"` for a primary action that deletes, discards, or overwrites work.
 - Use `outline`, the default for `Button`, for supporting actions such as **Cancel**.
-- Use `muted-ghost` for secondary toolbar utilities, link variants for navigation within copy, and `destructive` for destructive actions or error feedback.
+- Use `ToolbarButton` or `IconButton` for header, chat, browser, and responsive toolbar actions. Both default to ghost. Use `SidebarIconButton` for sidebar actions such as Archive and More. It defaults to `muted-ghost`. Link variants belong in running text.
 - Add the `destructive` prop to a quiet `Button` or `IconButton` to use a destructive foreground on hover, press, and keyboard focus, with the standard neutral highlight. Use `variant="destructive"` for a filled destructive action.
 - The Publish menu trigger uses the neutral filled variant, `variant="neutral"`.
-- Ordinary buttons, select triggers and single-line fields are 32px tall. Omit `size` for these controls. Use `<IconButton size="sm">` for 28px message actions or `<IconButton size="compact">` for 24px actions embedded in a row.
+- Ordinary buttons, select and menu triggers, single-line inputs, sidebar items, menu options, and vertical settings tabs are 32px tall. Give adjacent peer rows 1px of separation. A row with a description can grow to fit its content.
+- Use the header **Publish** button as the text-only reference and the header site menu as the reference for an icon, label, and chevron. Both have 10px inline padding inside a 1px border. Icons and chevrons sit 6px from the label. Ghost controls reserve the same border space. A select supplies its own chevron. Add the same trailing indicator to a labeled menu of choices.
+- An inset action is 24px high, centered inside the 32px row. Put independent actions beside the main interactive element, as in a preview tab and its close button. `SidebarMenuActions` and `InputGroupAddon` size their actions automatically. A shortcut inside a tool button uses `<Kbd variant="inset">` and shares the button's click target.
+- Apply `data-control-shape="round"` to the composer so its controls inherit pill corners. Shape uses the same padding and icon gap as other controls.
 - Use `<Button size="xl">` for prominent 44px actions such as Create account and Start here.
-- Set the size once for a group. The Publish footer uses `data-control-size="lg"` for its 36px action buttons. A toolbar with `data-control-size="compact"` gives its buttons and single-line inputs the same 24px height and compact corners.
+- Set the size once for a group. The Publish footer uses `data-control-size="lg"` for its 36px action buttons. Use `data-control-size="compact"` around inset actions or `<IconButton size="compact">` for a single inset button.
 
 ## Spacing and corners
 

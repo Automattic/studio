@@ -32,6 +32,9 @@ const CONTROL_METRICS = [
 	'--radius-control',
 	'--radius-control-compact',
 	'--space-control-inset',
+	'--space-control-inline',
+	'--space-control-gap',
+	'--space-row-gap',
 ];
 const PRIMITIVE_PROPERTIES = [
 	...CONTROL_METRICS,

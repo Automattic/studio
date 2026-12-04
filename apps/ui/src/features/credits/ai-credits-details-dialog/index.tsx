@@ -55,6 +55,16 @@ export function AiCreditsDetailsDialog( {
 					<section className={ styles.section }>
 						<h3>{ __( 'How usage is calculated' ) }</h3>
 						<ul>
+							<li>
+								{ __(
+									'Your free allowance is used first. Its percentage shows how much of that one-time allowance is left.'
+								) }
+							</li>
+							<li>
+								{ __(
+									'For purchased credits, 100% is your balance immediately after your last top-up, including any credits you already had.'
+								) }
+							</li>
 							<li>{ __( 'AI credits are different from tokens.' ) }</li>
 							<li>{ __( 'Different AI models use credits at different rates.' ) }</li>
 							<li>{ __( 'Longer or more complex tasks can use more credits.' ) }</li>

@@ -1162,7 +1162,7 @@ describe( 'Composer model picker', () => {
 		expect( screen.queryByRole( 'option', { name: /^Sonnet 5.5/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'shows the AI credits left as a count, not a share of past top-ups', async () => {
+	it( 'shows separate free and purchased percentages', async () => {
 		const connector = createFakeConnector();
 		connector.getStudioAssistantQuota.mockResolvedValue( {
 			costCap: 1_000_000,
@@ -1178,7 +1178,7 @@ describe( 'Composer model picker', () => {
 		const trigger = await modelButton();
 		await waitFor( () =>
 			expect( trigger ).toHaveAccessibleDescription(
-				'Fast · WordPress.com · AI credits: 1.2M remaining'
+				'Fast · WordPress.com · 20% of free allowance left · 20% of purchased credits left'
 			)
 		);
 	} );
@@ -1295,6 +1295,63 @@ describe( 'Composer model picker', () => {
 	} );
 } );
 
+describe( 'low WordPress.com credits', () => {
+	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
+	const label = '8% of your free WordPress.com allowance left.';
+
+	it( 'offers checkout and keeps sending available', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ getStudioAssistantQuota: async () => low, getStudioAssistantTopUpPricing: async () => null }
+		);
+		const { input, onSend } = await setup( {}, connector );
+		expect( await screen.findByText( label ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add credits' } ) );
+		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledOnce() );
+		setComposerText( input, 'Keep going' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+	} );
+
+	it( 'keeps a dismissal across chats and re-arms after a top-up', async () => {
+		let balance = low;
+		const connector = createFakeConnector( {}, { getStudioAssistantQuota: async () => balance } );
+		const { queryClient, unmount } = await setup( {}, connector );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Dismiss credit notice' } ) );
+		await waitFor( () => expect( screen.queryByText( label ) ).not.toBeInTheDocument() );
+		unmount();
+		renderWithProviders(
+			<Composer
+				busy={ false }
+				model="balanced"
+				sessionId="another"
+				onSend={ vi.fn() }
+				onInterrupt={ interrupt }
+			/>,
+			{ connector, queryClient }
+		);
+		await modelButton();
+		expect( screen.queryByText( label ) ).not.toBeInTheDocument();
+		balance = { ...low, purchasedRemaining: 100, purchasedAtTopUp: 100 };
+		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
+		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
+		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
+		expect(
+			await screen.findByText( '8% of your purchased WordPress.com credits left.' )
+		).toBeVisible();
+	} );
+
+	it( 'stays quiet in a chat using another provider', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ getStudioAssistantQuota: async () => low, getAiSettings: async () => ANTHROPIC_KEY }
+		);
+		await setup( { provider: 'anthropic' }, connector );
+		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+		expect( screen.queryByText( label ) ).not.toBeInTheDocument();
+	} );
+} );
+
 describe( 'Composer as a form field', () => {
 	it( 'shows the credits notice while the form owns submission', async () => {
 		const connector = createFakeConnector(
@@ -1302,7 +1359,7 @@ describe( 'Composer as a form field', () => {
 			{ getStudioAssistantQuota: async () => OUT_OF_CREDITS }
 		);
 		await setup( { variant: 'field' }, connector );
-		expect( await screen.findByText( 'Add AI credits to send another message.' ) ).toBeVisible();
+		expect( await screen.findByText( 'You’re out of WordPress.com AI credits.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Add credits' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Send message' } ) ).not.toBeInTheDocument();
 	} );
@@ -1386,7 +1443,7 @@ describe( 'Composer sending', () => {
 		const { input, onSend } = await setup( {}, connector );
 
 		const notice = await screen.findByRole( 'alert' );
-		expect( notice ).toHaveTextContent( 'Add AI credits to send another message.' );
+		expect( notice ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
 		expect( within( notice ).getByRole( 'button', { name: 'Add credits' } ) ).toBeInTheDocument();
 
 		setComposerText( input, 'One more' );

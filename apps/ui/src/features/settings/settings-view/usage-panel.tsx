@@ -1,10 +1,9 @@
 import {
 	clampQuotaFraction,
-	formatAiCreditsCallout,
+	formatCreditPercentage,
 	formatQuotaPercentage,
 	formatQuotaResetDate,
-	getAiCreditsMeter,
-	getAiCreditsMeterIntent,
+	getAiCreditPools,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import {
@@ -46,7 +45,6 @@ import { OfflineNotice } from '@/features/settings/offline-banner';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { PlanPurchase, SiteLimit } from '@/data/core';
-import type { AiCreditsMeterIntent } from '@studio/common/lib/studio-assistant-quota';
 import type { ReactNode } from 'react';
 
 const DEFAULT_PREVIEW_SITE_LIMIT = 10;
@@ -59,18 +57,12 @@ function UnavailableMeter() {
 
 function UsageProgressBar( {
 	fraction,
-	intent = 'ok',
+	intent,
 }: {
 	fraction: number;
-	intent?: AiCreditsMeterIntent;
+	intent?: 'warning' | 'critical' | 'exhausted';
 } ) {
-	return (
-		<Progress
-			value={ fraction * 100 }
-			intent={ intent === 'ok' ? undefined : intent }
-			aria-hidden="true"
-		/>
-	);
+	return <Progress value={ fraction * 100 } intent={ intent } aria-hidden="true" />;
 }
 
 // A meter row: its figure on the left, a secondary figure on the right, the bar below.
@@ -128,11 +120,11 @@ function CreditPurchaseRow() {
 				/>
 			) : null }
 			<Button
-				variant="accent"
+				variant="neutral"
 				disabled={ isLoading }
 				onClick={ () => openCheckout( selected?.credits ) }
 			>
-				{ __( 'Buy credits' ) }
+				{ __( 'Add credits' ) }
 			</Button>
 		</SettingsRow>
 	);
@@ -207,81 +199,57 @@ function AiCreditsRows() {
 		);
 	}
 	if ( quota && showsCreditBalances ) {
-		const meter = getAiCreditsMeter( quota );
-		const intent = meter ? getAiCreditsMeterIntent( meter.fraction ) : 'ok';
 		const credits = new Intl.NumberFormat( locale );
 		return (
 			<>
-				{ meter ? (
+				{ getAiCreditPools( quota ).map( ( pool, index ) => (
 					<MeterRow
+						key={ pool.kind }
 						label={
 							<>
-								{ sprintf(
-									/* translators: %s: number of AI credits still available (e.g. 300,000). */
-									__( '%s credits remaining' ),
-									credits.format( meter.remainingCredits )
-								) }
-								<AiCreditsHelp />
+								{ pool.kind === 'free' ? __( 'Free allowance' ) : __( 'Purchased credits' ) }
+								{ index === 0 ? <AiCreditsHelp /> : null }
 							</>
 						}
-						detail={ sprintf(
-							/* translators: %s: share of the AI credits used, as a percentage (e.g. 61.14%). */
-							__( '%s used' ),
-							formatQuotaPercentage( meter.fraction, locale )
-						) }
+						detail={
+							pool.fraction === null
+								? undefined
+								: sprintf(
+										/* translators: %s: percentage remaining. */
+										__( '%s left' ),
+										formatCreditPercentage( pool.fraction, locale )
+								  )
+						}
 					>
-						<UsageProgressBar fraction={ meter.fraction } intent={ intent } />
+						{ pool.fraction !== null ? <UsageProgressBar fraction={ pool.fraction } /> : null }
 						<FieldDescription width="full">
-							{ formatAiCreditsCallout( quota, meter, locale ) }
+							{ sprintf(
+								/* translators: %s: exact number of AI credits remaining. */
+								__( '%s credits remaining' ),
+								credits.format( pool.remaining )
+							) }
 						</FieldDescription>
 					</MeterRow>
-				) : (
-					// No usable denominator (e.g. billing unreachable): plain
-					// figures instead of a bar, and only the known ones.
-					<Field className={ styles.meterRow }>
-						<FieldTitle>
-							{ __( 'AI credits' ) }
-							<AiCreditsHelp />
-						</FieldTitle>
-						{ quota.allowanceRemaining !== undefined ? (
-							<FieldDescription width="full">
-								{ sprintf(
-									/* translators: %s: number of free AI credits remaining (e.g. 960,000). */
-									__( 'Free credits remaining: %s' ),
-									credits.format( quota.allowanceRemaining )
-								) }
-							</FieldDescription>
-						) : null }
-						{ quota.purchasedRemaining !== undefined ? (
-							<FieldDescription width="full">
-								{ sprintf(
-									/* translators: %s: number of purchased AI credits remaining (e.g. 150,000). */
-									__( 'Purchased credits remaining: %s' ),
-									credits.format( quota.purchasedRemaining )
-								) }
-							</FieldDescription>
-						) : null }
-					</Field>
-				) }
+				) ) }
 				{ quota.hasPaymentMethod ? <CreditPurchaseRow /> : null }
 			</>
 		);
 	}
 	if ( quota && quota.costCap > 0 ) {
-		const fraction = clampQuotaFraction( quota.costUsage, quota.costCap );
+		const fraction = 1 - clampQuotaFraction( quota.costUsage, quota.costCap );
 		return (
 			<MeterRow
 				label={
 					quota.costResetDate
 						? sprintf(
-								/* translators: %1$s: percentage of monthly limit used (e.g. 7.5%). %2$s: date the limit resets (e.g. July 1, 2026). */
-								__( '%1$s of monthly limit used (resets on %2$s)' ),
+								/* translators: %1$s: percentage of monthly limit left (e.g. 7.5%). %2$s: date the limit resets (e.g. July 1, 2026). */
+								__( '%1$s of monthly limit left (resets on %2$s)' ),
 								formatQuotaPercentage( fraction, locale ),
 								formatQuotaResetDate( quota.costResetDate, locale )
 						  )
 						: sprintf(
-								/* translators: %s: percentage of monthly limit used (e.g. 7.5%). */
-								__( '%s of monthly limit used' ),
+								/* translators: %s: percentage of monthly limit left (e.g. 7.5%). */
+								__( '%s of monthly limit left' ),
 								formatQuotaPercentage( fraction, locale )
 						  )
 				}
@@ -477,7 +445,7 @@ function SiteLimitsUsage() {
 	const meter = ( { used, limit }: SiteLimit ) => (
 		<UsageProgressBar
 			fraction={ clampQuotaFraction( used, limit ) }
-			intent={ used >= limit ? 'warning' : 'ok' }
+			intent={ used >= limit ? 'warning' : undefined }
 		/>
 	);
 	return (
@@ -539,7 +507,7 @@ function SiteLimitsUsage() {
 				>
 					<UsageProgressBar
 						fraction={ clampQuotaFraction( limits.storage.used, limits.storage.limit ) }
-						intent={ limits.storage.used >= limits.storage.limit * 0.9 ? 'warning' : 'ok' }
+						intent={ limits.storage.used >= limits.storage.limit * 0.9 ? 'warning' : undefined }
 					/>
 				</MeterRow>
 			) : null }
@@ -564,7 +532,7 @@ export function UsagePanel() {
 					description={
 						<>
 							{ __(
-								'Bring your WordPress ideas to life through conversation. Use AI credits to build sites, shape content, and refine your design. A one-time free allowance helps you get started.'
+								'Use AI credits to build sites, shape content, and refine your design. A one-time free allowance helps you get started.'
 							) }{ ' ' }
 							<LearnMoreLink docsLinksKey="docsAiCredits" />
 						</>
@@ -580,7 +548,6 @@ export function UsagePanel() {
 			</SettingsGroup>
 			<PlanUsage />
 			<SiteLimitsUsage />
-			<PreviewSitesUsage />
 		</div>
 	);
 }

@@ -412,7 +412,7 @@ describe( 'Composer access notices', () => {
 	it( 'opens credit purchase and rechecks usage when returning to Studio', async () => {
 		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Add AI credits to send another message.' );
+		expect( alert ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );

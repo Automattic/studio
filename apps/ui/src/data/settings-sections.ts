@@ -14,7 +14,7 @@ import {
 	SlidersVerticalIcon,
 	SkillsIcon,
 	TerminalIcon,
-	GaugeIcon,
+	UsageGaugeIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -31,9 +31,9 @@ const STUDIO_SECTIONS = [
 	'general',
 	'appearance',
 	'providers',
+	'usage',
 	'mcp',
 	'sharing',
-	'usage',
 	'skills',
 	'instructions',
 	'keyboard',
@@ -337,6 +337,28 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			],
 		},
 		{
+			id: 'usage',
+			label: __( 'Usage' ),
+			icon: UsageGaugeIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'WordPress.com AI' ),
+						__( 'Use AI credits to build sites, shape content, and refine your design.' ),
+						'ai-credits'
+					),
+					aliases: [ __( 'Credit balance' ) ],
+				},
+				setting(
+					'navigate',
+					__( 'Add credits' ),
+					__( 'Get more WordPress.com AI credits to keep building.' ),
+					'add-credits'
+				),
+			],
+		},
+		{
 			id: 'mcp',
 			label: __( 'Agents' ),
 			icon: SparklesIcon,
@@ -388,35 +410,13 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Snapshots' ) ],
 				},
-				setting( 'section', __( 'Live previews' ) ),
-			],
-		},
-		{
-			id: 'usage',
-			label: __( 'Usage' ),
-			icon: GaugeIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'WordPress.com AI' ),
-						__( 'Use AI credits to build sites, shape content, and refine your design.' ),
-						'ai-credits'
-					),
-					aliases: [ __( 'Credit balance' ) ],
-				},
-				setting(
-					'navigate',
-					__( 'Add credits' ),
-					__( 'Get more WordPress.com AI credits to keep building.' ),
-					'add-credits'
-				),
 				setting(
 					'navigate',
 					__( 'Preview sites' ),
 					__( 'Track your preview site usage.' ),
 					'preview-site-usage'
 				),
+				setting( 'section', __( 'Live previews' ) ),
 			],
 		},
 		{

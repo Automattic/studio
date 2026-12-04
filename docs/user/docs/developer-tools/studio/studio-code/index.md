@@ -269,7 +269,7 @@ studio code --help                         # Show every option
 - **Desktop:** the model menu in the chat box, and **Settings → Usage**.
 - **Terminal:** the stats line at the end of each turn, and the `/credits` command.
 
-The agent warns you when you’ve used 80% and 90% of your AI credits.
+In WordPress Studio, a notice above the chat box appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
 
 ![The Usage page of WordPress Studio's Settings, showing the WordPress.com AI credits remaining and percentage used, an Add credits amount menu with a Buy credits button, and the number of active preview sites.](../../../../screenshots/images/settings-usage.webp)
 

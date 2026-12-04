@@ -1,4 +1,7 @@
-import { getStudioCodeAiAccessState } from '@studio/common/lib/studio-assistant-quota';
+import {
+	getAiCreditStatus,
+	getStudioCodeAiAccessState,
+} from '@studio/common/lib/studio-assistant-quota';
 import { useStudioAssistantQuota } from './use-assistant-quota';
 
 /**
@@ -12,12 +15,9 @@ import { useStudioAssistantQuota } from './use-assistant-quota';
  * offer the composer or the purchase card in its place.
  */
 export function useIsOutOfAiCredits(): boolean {
-	const { data: quota } = useStudioAssistantQuota();
-	if ( ! quota || getStudioCodeAiAccessState( quota ) !== 'available' ) {
+	const { data: quota, isError } = useStudioAssistantQuota();
+	if ( isError || ! quota || getStudioCodeAiAccessState( quota ) !== 'available' ) {
 		return false;
 	}
-	if ( quota.allowanceRemaining === undefined && quota.purchasedRemaining === undefined ) {
-		return false;
-	}
-	return ( quota.allowanceRemaining ?? 0 ) + ( quota.purchasedRemaining ?? 0 ) <= 0;
+	return getAiCreditStatus( quota ).state === 'empty';
 }

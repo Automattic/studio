@@ -107,21 +107,19 @@ You can also delete any of your previews in **Settings → Sharing**.
 
 **Settings → Sharing** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**. If you don’t have any live previews, the page shows **Share a preview of your site** instead.
 
-To check how many previews you’re using, open **Settings → Sharing** or **Settings → Usage**.
+The **Usage** section shows your active preview count and limit, for example “3 of 10 active preview sites”.
 
 ![The Sharing page of WordPress Studio's Settings, showing Sharing previews on WordPress.com, the number of active preview sites under Usage, and the Share a preview of your site prompt.](../../../screenshots/images/settings-sharing.webp)
 
 ## Delete all previews
 
-To delete all of your previews at once, use the **Usage** page in **Settings**.
-
 1.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-2.  Select the **Usage** page.
-3.  Open the **Preview site actions** (**⋯**) menu.
+2.  Select **Sharing**.
+3.  Under **Usage**, open the **Preview site actions** (**⋯**) menu.
 4.  Click **Delete all preview sites**.
 5.  Confirm.
 
-You can also open **Settings** from the account menu at the bottom of the sidebar, or go straight to the **Usage** page by choosing **Usage** from the account menu. Under **Usage**, WordPress Studio shows how many active previews you have, for example “3 of 10 active preview sites”.
+You can also open **Settings** from the account menu at the bottom of the sidebar.
 
 ## Preview changes to a live site
 

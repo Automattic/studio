@@ -6,9 +6,13 @@ import { PublishButton } from '@/features/site-delivery';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { SharingPanel } from './sharing-panel';
-import type { Snapshot } from '@/data/core';
+import type { Connector, Snapshot } from '@/data/core';
 
-function setup( showShare = false, initialSnapshots?: Snapshot[] ) {
+function setup(
+	showShare = false,
+	initialSnapshots?: Snapshot[],
+	overrides: Partial< Connector > = {}
+) {
 	const snapshots: Snapshot[] = initialSnapshots ?? [
 		{
 			atomicSiteId: 1,
@@ -40,6 +44,7 @@ function setup( showShare = false, initialSnapshots?: Snapshot[] ) {
 			getSnapshots: async () => snapshots,
 			getSnapshotUsage: async () => ( { siteCount: 10, siteLimit: 10 } ) as never,
 			publishPreviewSite: async () => ( { url: 'https://one.example.com' } ),
+			...overrides,
 		}
 	);
 	renderWithProviders(
@@ -207,4 +212,47 @@ it( 'confirms individual preview deletion before calling the backend', async () 
 			screen.queryByRole( 'alertdialog', { name: 'Delete preview' } )
 		).not.toBeInTheDocument()
 	);
+} );
+
+const openPreviewActions = async () => {
+	await screen.findByText( '10 of 10 active preview sites' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Preview site actions' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete all preview sites' } ) );
+};
+
+it( 'confirms before deleting all preview sites and shows the cleared count', async () => {
+	let finish!: () => void;
+	const { connector } = setup( false, undefined, {
+		deleteAllSnapshots: () =>
+			new Promise< void >( ( resolve ) => {
+				finish = resolve;
+			} ),
+	} );
+	await openPreviewActions();
+	await waitFor( () => expect( connector.deleteAllSnapshots ).toHaveBeenCalledOnce() );
+	expect( connector.confirmDeleteAllPreviewSites ).toHaveBeenCalledOnce();
+	expect( await screen.findByText( 'Loading…' ) ).toBeVisible();
+	await act( async () => finish() );
+	expect( await screen.findByText( '0 of 10 active preview sites' ) ).toBeVisible();
+} );
+
+it( 'does not delete when the confirmation is declined', async () => {
+	const { connector } = setup( false, undefined, {
+		confirmDeleteAllPreviewSites: async () => false,
+	} );
+	await openPreviewActions();
+	await waitFor( () => expect( connector.confirmDeleteAllPreviewSites ).toHaveBeenCalledOnce() );
+	expect( connector.deleteAllSnapshots ).not.toHaveBeenCalled();
+} );
+
+it( 'reports a failed deletion inline', async () => {
+	setup( false, undefined, {
+		deleteAllSnapshots: async () => Promise.reject( new Error( 'Failed' ) ),
+	} );
+	await openPreviewActions();
+	expect(
+		await screen.findByText(
+			'An error occurred while deleting all preview sites. Please try again.'
+		)
+	).toBeVisible();
 } );

@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests, showToast } from '@/data/app-messages';
-import { AppMessageCards, AppToasts, AppUpdateButton } from '@/features/notifications';
+import { AppToasts, AppUpdateButton } from '@/features/notifications';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 
@@ -212,20 +212,9 @@ describe( 'sidebar cards', () => {
 			detail: 'The update could not be downloaded.',
 		};
 		connector.getAppUpdateStatus.mockResolvedValue( status );
-		renderWithProviders(
-			<>
-				<aside aria-label="Sidebar notices">
-					<AppMessageCards />
-				</aside>
-				<AppToasts />
-			</>,
-			{ connector }
-		);
+		renderWithProviders( <AppToasts />, { connector } );
 		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		expect( screen.getByText( 'The update could not be downloaded.' ) ).toBeVisible();
-		expect(
-			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
-		).toBeEmptyDOMElement();
 		act( () => connector.emit( 'onAppUpdateStatusChanged', { ...status } ) );
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
@@ -244,18 +233,12 @@ describe( 'sidebar cards', () => {
 		} );
 		const { queryClient } = renderWithProviders(
 			<>
-				<aside aria-label="Sidebar notices">
-					<AppMessageCards />
-				</aside>
 				<AppUpdateButton />
 				<AppToasts />
 			</>,
 			{ connector }
 		);
 		await screen.findByText( 'Downloading version 1.1.0' );
-		expect(
-			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
-		).toBeEmptyDOMElement();
 		expect(
 			screen.getByRole( 'button', { name: 'Dismiss Downloading version 1.1.0' } )
 		).toBeVisible();
@@ -298,11 +281,6 @@ describe( 'sidebar cards', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update WordPress Studio' } )
 		).toBeVisible();
-		expect(
-			within( screen.getByRole( 'complementary', { name: 'Sidebar notices' } ) ).queryByText(
-				'Couldn’t update WordPress Studio'
-			)
-		).not.toBeInTheDocument();
 		const retryButtons = await screen.findAllByRole( 'button', { name: 'Try again' } );
 		fireEvent.click( retryButtons[ 0 ] );
 		await waitFor( () => expect( connector.checkForAppUpdates ).toHaveBeenCalledOnce() );

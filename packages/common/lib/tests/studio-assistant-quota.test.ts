@@ -1,16 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	canUsePaidAiModels,
+	getAiCreditStatus,
+	formatCreditPercentage,
 	formatAiAccessRequiredNotice,
 	formatAiCreditsAddedTitle,
-	formatAiCreditsCallout,
-	formatAiCreditsUsageTitle,
-	getAiCreditsMeter,
-	getAiCreditsMeterIntent,
 	formatUsageCapNotice,
 	getStudioCodeAiAccessState,
 	requestStudioAssistantQuota,
-	resolveAiCreditsThresholdNotice,
 	STUDIO_ASSISTANT_QUOTA_OFFLINE,
 	studioAssistantQuotaSchema,
 } from '@studio/common/lib/studio-assistant-quota';
@@ -211,204 +208,32 @@ describe( 'formatAiAccessRequiredNotice', () => {
 	} );
 } );
 
-describe( 'getAiCreditsMeter', () => {
-	// Realistic credit account: 1.5M-credit welcome allowance, part spent,
-	// plus a 500k purchased pool from the last top-up.
-	const creditQuota = {
-		costCap: 1500000,
-		allowanceRemaining: 960000,
-		purchasedRemaining: 150000,
-		purchasedAtTopUp: 500000,
+describe( 'getAiCreditStatus', () => {
+	const free = {
+		costCap: 1000,
+		allowanceRemaining: 100,
+		purchasedRemaining: 0,
+		purchasedAtTopUp: 0,
 	};
-
-	it( 'combines both pools into one bar', () => {
-		const meter = getAiCreditsMeter( creditQuota );
-		expect( meter ).toEqual( {
-			totalCredits: 2000000,
-			remainingCredits: 1110000,
-			usedCredits: 890000,
-			fraction: 0.445,
-		} );
+	it.each( [
+		[ free, 'low' ],
+		[ { ...free, allowanceRemaining: 101 }, 'available' ],
+		[ { ...free, allowanceRemaining: 0 }, 'empty' ],
+		[
+			{ ...free, allowanceRemaining: 1, purchasedRemaining: 50, purchasedAtTopUp: 1000 },
+			'available',
+		],
+		[ { ...free, allowanceRemaining: 0, purchasedRemaining: 50, purchasedAtTopUp: 1000 }, 'low' ],
+		[ { ...free, purchasedRemaining: undefined }, 'unknown' ],
+		[
+			{ ...free, allowanceRemaining: 0, purchasedRemaining: 100, purchasedAtTopUp: undefined },
+			'unknown',
+		],
+	] as const )( 'reads %j as %s', ( quota, state ) => {
+		expect( getAiCreditStatus( quota ).state ).toBe( state );
 	} );
-
-	it( 'measures a never-bought account against the free allowance alone', () => {
-		const meter = getAiCreditsMeter( {
-			costCap: 1500000,
-			allowanceRemaining: 960000,
-			purchasedRemaining: 0,
-			purchasedAtTopUp: 0,
-		} );
-		expect( meter?.totalCredits ).toBe( 1500000 );
-		expect( meter?.remainingCredits ).toBe( 960000 );
-	} );
-
-	it( 'leaves the purchased pool out when billing is unreachable (unknown, not spent)', () => {
-		const meter = getAiCreditsMeter( { ...creditQuota, purchasedRemaining: undefined } );
-		expect( meter?.totalCredits ).toBe( 1500000 );
-		expect( meter?.remainingCredits ).toBe( 960000 );
-	} );
-
-	it( 'drops the spent allowance from the total once a purchased pool exists', () => {
-		// Measuring against the purchased pool alone: right after a top-up the
-		// bar reads as the fresh purchase, not as mostly consumed by the gift.
-		const meter = getAiCreditsMeter( { ...creditQuota, allowanceRemaining: 0 } );
-		expect( meter?.totalCredits ).toBe( 500000 );
-		expect( meter?.remainingCredits ).toBe( 150000 );
-	} );
-
-	it( 'keeps the spent allowance as the meter when nothing was ever bought', () => {
-		const meter = getAiCreditsMeter( {
-			costCap: 1500000,
-			allowanceRemaining: 0,
-			purchasedRemaining: 0,
-			purchasedAtTopUp: 0,
-		} );
-		expect( meter?.totalCredits ).toBe( 1500000 );
-		expect( meter?.fraction ).toBe( 1 );
-	} );
-
-	it( 'resolves null when nothing is measurable', () => {
-		// Feature off: no pool figures at all.
-		expect(
-			getAiCreditsMeter( {
-				costCap: 1500000,
-				allowanceRemaining: undefined,
-				purchasedRemaining: undefined,
-				purchasedAtTopUp: undefined,
-			} )
-		).toBeNull();
-		// No usable denominator: zero cap and a never-bought purchased pool.
-		expect(
-			getAiCreditsMeter( {
-				costCap: 0,
-				allowanceRemaining: 0,
-				purchasedRemaining: 0,
-				purchasedAtTopUp: 0,
-			} )
-		).toBeNull();
-	} );
-
-	it( 'reads exhausted pools as a full bar', () => {
-		const meter = getAiCreditsMeter( {
-			costCap: 1500000,
-			allowanceRemaining: 0,
-			purchasedRemaining: 0,
-			purchasedAtTopUp: 500000,
-		} );
-		expect( meter?.fraction ).toBe( 1 );
-		// The spent allowance is out of the total; the purchased pool is the bar.
-		expect( meter?.totalCredits ).toBe( 500000 );
-	} );
-} );
-
-describe( 'getAiCreditsMeterIntent', () => {
-	it( 'escalates at 80%, 90%, and exhaustion', () => {
-		expect( getAiCreditsMeterIntent( 0 ) ).toBe( 'ok' );
-		expect( getAiCreditsMeterIntent( 0.79 ) ).toBe( 'ok' );
-		expect( getAiCreditsMeterIntent( 0.8 ) ).toBe( 'warning' );
-		expect( getAiCreditsMeterIntent( 0.9 ) ).toBe( 'critical' );
-		expect( getAiCreditsMeterIntent( 1 ) ).toBe( 'exhausted' );
-	} );
-} );
-
-describe( 'formatAiCreditsCallout', () => {
-	const neverBought = { costCap: 1500000, allowanceRemaining: 960000, purchasedAtTopUp: 0 };
-
-	it( 'welcomes with the allowance size from the quota, not a hardcoded figure', () => {
-		expect( formatAiCreditsCallout( neverBought, { fraction: 0.36 }, 'en-US' ) ).toBe(
-			'Your first 1,500,000 AI credits are on us.'
-		);
-	} );
-
-	it( 'drops the welcome once the free credits are spent, even with no purchase', () => {
-		expect(
-			formatAiCreditsCallout(
-				{ ...neverBought, allowanceRemaining: 0 },
-				{ fraction: 0.5 },
-				'en-US'
-			)
-		).toBe( 'Keep the ideas flowing. Stock up for whatever you build next.' );
-	} );
-
-	it( 'drops the welcome once the account has bought credits', () => {
-		expect(
-			formatAiCreditsCallout(
-				{ ...neverBought, purchasedAtTopUp: 500000 },
-				{ fraction: 0.36 },
-				'en-US'
-			)
-		).toBe( 'Keep the ideas flowing. Stock up for whatever you build next.' );
-	} );
-
-	it( 'escalates with the meter, beating the welcome', () => {
-		expect( formatAiCreditsCallout( neverBought, { fraction: 0.8 } ) ).toBe(
-			'Top up now so your next build doesn’t stop short.'
-		);
-		expect( formatAiCreditsCallout( neverBought, { fraction: 0.9 } ) ).toBe(
-			'You’re on a roll. Top up now and keep building.'
-		);
-		expect( formatAiCreditsCallout( neverBought, { fraction: 1 } ) ).toBe(
-			'Your next idea is ready when you are. Top up to bring it to life.'
-		);
-	} );
-} );
-
-describe( 'resolveAiCreditsThresholdNotice', () => {
-	// The sidebar owns the 80% and 90% steps; the composer notice owns exhaustion.
-	const SIDEBAR = [ 'warning', 'critical' ] as const;
-
-	it( 'shows an undismissed notice at a step the surface owns', () => {
-		expect( resolveAiCreditsThresholdNotice( 'warning', null, SIDEBAR ).visible ).toBe( true );
-		expect( resolveAiCreditsThresholdNotice( 'critical', null, SIDEBAR ).visible ).toBe( true );
-	} );
-
-	it( 'leaves a step it does not own to the surface that does', () => {
-		expect( resolveAiCreditsThresholdNotice( 'critical', null, [ 'warning' ] ).visible ).toBe(
-			false
-		);
-	} );
-
-	it( 'shows nothing below the first step, or once exhausted', () => {
-		expect( resolveAiCreditsThresholdNotice( 'ok', null, SIDEBAR ).visible ).toBe( false );
-		expect( resolveAiCreditsThresholdNotice( 'exhausted', null, SIDEBAR ).visible ).toBe( false );
-		expect( resolveAiCreditsThresholdNotice( null, null, SIDEBAR ).visible ).toBe( false );
-	} );
-
-	it( 'stays hidden at the step it was dismissed at', () => {
-		const state = resolveAiCreditsThresholdNotice( 'warning', 'warning', SIDEBAR );
-		expect( state.visible ).toBe( false );
-		expect( state.dismissedIntent ).toBe( 'warning' );
-	} );
-
-	it( 're-arms when usage escalates past the dismissed step', () => {
-		const state = resolveAiCreditsThresholdNotice( 'critical', 'warning', SIDEBAR );
-		expect( state.visible ).toBe( true );
-		expect( state.dismissedIntent ).toBeNull();
-	} );
-
-	it( 'retires a dismissal the current usage has left behind', () => {
-		// A top-up drops usage under 80%: the old dismissal must not survive to
-		// silence the notice when usage climbs back.
-		expect(
-			resolveAiCreditsThresholdNotice( 'ok', 'warning', SIDEBAR ).dismissedIntent
-		).toBeNull();
-		expect(
-			resolveAiCreditsThresholdNotice( 'exhausted', 'critical', SIDEBAR ).dismissedIntent
-		).toBeNull();
-	} );
-
-	it( 'retires a dismissal even at a step the surface does not own', () => {
-		// The sidebar's 80% dismissal must not outlive a trip through exhaustion.
-		expect(
-			resolveAiCreditsThresholdNotice( 'exhausted', 'warning', SIDEBAR ).dismissedIntent
-		).toBeNull();
-	} );
-} );
-
-describe( 'AI credits notice copy', () => {
-	it( 'reports live usage, rounded to whole percent', () => {
-		expect( formatAiCreditsUsageTitle( 0.8, 'en' ) ).toBe( 'You’ve used 80% of your AI credits' );
-		expect( formatAiCreditsUsageTitle( 0.934, 'en' ) ).toBe( 'You’ve used 93% of your AI credits' );
+	it( 'keeps a small positive balance distinct from zero', () => {
+		expect( formatCreditPercentage( 0.000001, 'en' ) ).toBe( 'Less than 1%' );
 	} );
 } );
 

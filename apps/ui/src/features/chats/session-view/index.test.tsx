@@ -269,16 +269,8 @@ describe( 'SessionView scrolling', () => {
 			renderApp( { connector, path: PATH } );
 			await composer();
 			const node = scroller();
-			const transcript = node.querySelector< HTMLElement >( '[data-chat-transcript]' )!;
-			const spacer = () => transcript.nextElementSibling as HTMLElement | null;
-			expect( spacer() ).toBeNull();
-
 			// jsdom has no layout or native scroll clamping.
-			let transcriptHeight = 1000;
-			setScrollMetrics( node, { clientHeight: 400 } );
-			vi.spyOn( node, 'scrollHeight', 'get' ).mockImplementation(
-				() => transcriptHeight + ( parseFloat( spacer()?.style.height ?? '' ) || 0 )
-			);
+			setScrollMetrics( node, { clientHeight: 400, scrollHeight: 1000 } );
 			let position = 0;
 			const bottom = () => node.scrollHeight - node.clientHeight;
 			Object.defineProperty( node, 'scrollTop', {
@@ -291,18 +283,22 @@ describe( 'SessionView scrolling', () => {
 				},
 			} );
 
+			node.scrollTop = readingHistory ? 200 : bottom();
+			fireEvent.scroll( node );
+			function expectReadingPosition() {
+				expect( node.scrollTop ).toBe( readingHistory ? 200 : bottom() );
+				if ( readingHistory ) {
+					expect( jumpButton() ).toHaveAttribute( 'data-visible' );
+				} else {
+					expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
+				}
+			}
+
+			setScrollMetrics( node, { scrollHeight: 1100 } );
 			setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Next question' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
-			await waitFor( () =>
-				expect( parseFloat( spacer()?.style.height ?? '' ) ).toBeGreaterThan( 0 )
-			);
-			expect( node.scrollTop ).toBe( bottom() );
-			expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
-			if ( readingHistory ) {
-				node.scrollTop = 200;
-				fireEvent.scroll( node );
-				expect( jumpButton() ).toHaveAttribute( 'data-visible' );
-			}
+			await screen.findByRole( 'button', { name: 'Stop response' } );
+			expectReadingPosition();
 
 			if ( end === 'Stop' ) {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Stop response' } ) );
@@ -323,22 +319,17 @@ describe( 'SessionView scrolling', () => {
 					} )
 				);
 			}
-			await waitFor( () => expect( spacer() ).toBeNull() );
+			await waitFor( () =>
+				expect(
+					within( jumpButton() ).queryByRole( 'status', { hidden: true } )
+				).not.toBeInTheDocument()
+			);
 			const resizeContent = () => act( () => contentResizes.forEach( ( resize ) => resize() ) );
 			resizeContent();
-			function expectReadingPosition() {
-				if ( readingHistory ) {
-					expect( node.scrollTop ).toBe( 200 );
-					expect( jumpButton() ).toHaveAttribute( 'data-visible' );
-				} else {
-					expect( node.scrollTop ).toBe( bottom() );
-					expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
-				}
-			}
 			expectReadingPosition();
 
 			// Late content can still resize the wrapper before the agent process exits.
-			transcriptHeight += 120;
+			setScrollMetrics( node, { scrollHeight: node.scrollHeight + 120 } );
 			resizeContent();
 			expectReadingPosition();
 		}
@@ -452,7 +443,7 @@ describe( 'SessionView stopped site', () => {
 describe( 'useAnchoredScroll', () => {
 	function AnchoredLog( { tops }: { tops: number[] } ) {
 		const [ node, setNode ] = useState< HTMLDivElement | null >( null );
-		const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+		const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 			scrollNode: node,
 			sessionId: 'chat',
 			content: tops,
@@ -464,7 +455,6 @@ describe( 'useAnchoredScroll', () => {
 					{ tops.map( ( top, index ) => (
 						<div key={ index } data-scroll-anchor="" data-top={ top } />
 					) ) }
-					<div ref={ spacerRef } data-testid="spacer" />
 				</div>
 				<button
 					type="button"
@@ -481,7 +471,6 @@ describe( 'useAnchoredScroll', () => {
 		const view = render( <AnchoredLog tops={ tops } /> );
 		return {
 			scroller: screen.getByTestId( 'scroller' ),
-			spacer: screen.getByTestId( 'spacer' ),
 			layOut: ( next: number[] ) => view.rerender( <AnchoredLog tops={ next } /> ),
 		};
 	}
@@ -533,26 +522,18 @@ describe( 'useAnchoredScroll', () => {
 		expect( node.scrollTop ).toBe( 400 );
 	} );
 
-	it( 'pins a new prompt near the top while its reply streams below', () => {
-		const { scroller: node, spacer, layOut } = renderLog( [ 0 ] );
-
-		setScrollMetrics( node, { scrollTop: 0, clientHeight: 600, scrollHeight: 1236 } );
-		spacer.dataset.top = '800';
-		layOut( [ 0, 700 ] );
-		expect( spacer ).toHaveStyle( { height: '436px' } );
-		expect( node.scrollTop ).toBe( 1236 );
-		expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
-
-		spacer.dataset.top = '1600';
-		setScrollMetrics( node, { scrollTop: 0, scrollHeight: 1800 } );
-		layOut( [ 0, 700 ] );
-		expect( spacer ).toHaveStyle( { height: '0px' } );
-		expect( node.scrollTop ).toBe( 1800 );
+	it( 'shows the beginning of a tall first prompt when sending into an empty chat', () => {
+		const { scroller: node, layOut } = renderLog( [] );
+		setScrollMetrics( node, { scrollTop: 0, clientHeight: 600, scrollHeight: 1800 } );
+		layOut( [ 64 ] );
+		expect( node.scrollTop ).toBe( 0 );
+		expect( jumpButton() ).toHaveAttribute( 'data-visible' );
 	} );
 
 	it( 'stops following the moment the user scrolls up while a reply streams', async () => {
 		const { scroller: node, layOut } = renderLog( [ 0 ] );
-		setScrollMetrics( node, { scrollTop: 0, clientHeight: 600, scrollHeight: 1800 } );
+		setScrollMetrics( node, { scrollTop: 1200, clientHeight: 600, scrollHeight: 1800 } );
+		fireEvent.scroll( node );
 		layOut( [ 0, 700 ] );
 		expect( node.scrollTop ).toBe( 1800 );
 

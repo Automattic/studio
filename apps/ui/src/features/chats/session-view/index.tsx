@@ -285,7 +285,7 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion ]
 	);
-	const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
@@ -716,7 +716,6 @@ function SessionViewContent( {
 					/>
 				) : null }
 			</div>
-			{ isRunning && <div ref={ spacerRef } aria-hidden="true" /> }
 		</SessionFrame>
 	);
 }

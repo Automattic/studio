@@ -79,10 +79,6 @@
 	z-index: 0;
 }
 
-.scroll:has( [data-chat-transcript] ) {
-	align-content: safe end;
-}
-
 @media ( forced-colors: none ) {
 	.scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
 		mask-image: var( --scroll-content-top, linear-gradient( #000, #000 ) ),

@@ -24,6 +24,7 @@
  * Site fact: what all the site's code registers, by registry, from the same
  * registries with the code loaded and skipped, and where WordPress lists each.
  */
+import path from 'node:path';
 import { activeCode } from '@studio/agent/node/active-code';
 import {
 	describeRemoteFonts,
@@ -113,18 +114,49 @@ foreach ( $denied['user'] && $role ? array_keys( array_filter( $role->capabiliti
 }
 echo 'DENIED_CAPS=' . wp_json_encode( $denied ) . "\\n";`;
 
-async function askWordPress(
-	host: StudioAgentHost,
-	site: HostSite,
-	skip: string[]
-): Promise< {
+interface Answer {
 	denied: Denied;
 	registered: Registered;
 	outOfRest: Registered;
 	remoteStyles: RemoteStyles;
 	hostedFonts: string[];
 	activeThemes: string[];
-} > {
+}
+
+// By site, the version of its code (readVersions()) and WordPress's answers for
+// it, by the plugins and themes skipped: the site fact and the check after a
+// change to the code ask the same questions of the same code, which WordPress
+// answers once.
+const answers = new Map< string, { code: string; bySkip: Map< string, Promise< Answer > > } >();
+
+function askWordPress(
+	host: StudioAgentHost,
+	site: HostSite,
+	code: string,
+	skip: string[]
+): Promise< Answer > {
+	const root = path.resolve( site.path );
+	let known = answers.get( root );
+	if ( known?.code !== code ) {
+		known = { code, bySkip: new Map() };
+		answers.set( root, known );
+	}
+	const key = skip.join( ' ' );
+	let answer = known.bySkip.get( key );
+	if ( ! answer ) {
+		answer = readAnswer( host, site, skip );
+		// A failed run is asked again.
+		answer.catch( () => known.bySkip.delete( key ) );
+		known.bySkip.set( key, answer );
+	}
+	return answer;
+}
+
+async function readAnswer(
+	host: StudioAgentHost,
+	site: HostSite,
+	skip: string[]
+): Promise< Answer > {
 	const output = await runWpCli( host, site, [
 		WITHOUT_CRON,
 		'eval',
@@ -281,7 +313,8 @@ const siteCodeFacts = new Map< string, { code: string; fact: Promise< string | u
 
 async function readSiteCodeFact(
 	host: StudioAgentHost,
-	sitePath: string
+	sitePath: string,
+	code: string
 ): Promise< string | undefined > {
 	const site = await host.sites.findByFolder( sitePath );
 	if ( ! site ) {
@@ -289,8 +322,8 @@ async function readSiteCodeFact(
 	}
 	try {
 		const [ withCode, core ] = await Promise.all( [
-			askWordPress( host, site, [] ),
-			askWordPress( host, site, [ '--skip-plugins', '--skip-themes' ] ),
+			askWordPress( host, site, code, [] ),
+			askWordPress( host, site, code, [ '--skip-plugins', '--skip-themes' ] ),
 		] );
 		return describeSiteCode( registeredBeyond( withCode, core ) );
 	} catch {
@@ -308,7 +341,7 @@ export async function siteCodeFact(
 	if ( known?.code === code ) {
 		return known.fact;
 	}
-	const fact = readSiteCodeFact( host, site.root );
+	const fact = readSiteCodeFact( host, site.root, code );
 	siteCodeFacts.set( site.root, { code, fact } );
 	return fact;
 }
@@ -322,16 +355,17 @@ export const adminCapabilities: SiteChangeSource = {
 		if ( ! changed.length && ! removed ) {
 			return { reports: [] };
 		}
-		const answers = await Promise.all( [
-			askWordPress( host, site, [] ),
-			askWordPress( host, site, [ '--skip-plugins', '--skip-themes' ] ),
-			changed.length ? askWordPress( host, site, skipping( changed ) ) : undefined,
+		const code = JSON.stringify( after );
+		const asked = await Promise.all( [
+			askWordPress( host, site, code, [] ),
+			askWordPress( host, site, code, [ '--skip-plugins', '--skip-themes' ] ),
+			changed.length ? askWordPress( host, site, code, skipping( changed ) ) : undefined,
 		] ).catch( () => undefined );
-		if ( ! answers ) {
+		if ( ! asked ) {
 			// Code that does not load is reported by what runs it.
 			return { reports: [] };
 		}
-		const [ withCode, core, skipped ] = answers;
+		const [ withCode, core, skipped ] = asked;
 		const without = skipped ?? withCode;
 		const denied = Object.fromEntries(
 			Object.entries( withCode.denied.caps ).filter( ( [ cap ] ) => ! ( cap in core.denied.caps ) )

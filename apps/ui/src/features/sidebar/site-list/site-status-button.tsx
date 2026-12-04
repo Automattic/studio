@@ -12,12 +12,15 @@ export function SiteStatusButton( {
 	actions,
 	isStarting,
 	isStopping,
+	menuOpen,
+	onMenuOpenChange,
 }: {
 	actions: SiteActions;
 	isStarting: boolean;
 	isStopping: boolean;
+	menuOpen: boolean;
+	onMenuOpenChange: ( open: boolean ) => void;
 } ) {
-	const [ menuOpen, setMenuOpen ] = useState( false );
 	const [ suppressCancelHover, setSuppressCancelHover ] = useState( false );
 	const { site } = actions;
 	const {
@@ -51,7 +54,7 @@ export function SiteStatusButton( {
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
-			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ setMenuOpen }>
+			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ onMenuOpenChange }>
 				<Menu.Trigger
 					render={
 						<IconButton
@@ -67,7 +70,7 @@ export function SiteStatusButton( {
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
 					<SiteMenuItems
-						closeMenu={ () => setMenuOpen( false ) }
+						closeMenu={ () => onMenuOpenChange( false ) }
 						actions={ actions }
 						inSidebar
 						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }

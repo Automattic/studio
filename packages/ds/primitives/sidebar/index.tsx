@@ -87,6 +87,11 @@ export function SidebarMenuItem( { className, ...props }: ComponentProps< 'li' >
 	);
 }
 
+/** Groups a site's button and actions separately from its nested menu. */
+export function SidebarMenuRow( { className, ...props }: ComponentProps< 'div' > ) {
+	return <div className={ clsx( styles.item, className ) } { ...props } />;
+}
+
 /**
  * A row's main control: an icon, then a label that truncates. `active` keeps it
  * highlighted, `inset` lines it up with a parent row's label, and `muted` dims

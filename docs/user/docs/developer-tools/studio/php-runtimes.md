@@ -73,7 +73,7 @@ studio config set --file-access site-directory
 
 Use `--file-access all-files` to go back to the default. You can also pass `--file-access` to `studio create`.
 
-On Windows, **Site directory** makes pages load noticeably slower, because PHP turns off its file path cache when `open_basedir` is set.
+On Windows, **Site directory** makes pages load a little slower, because PHP checks each file the site opens against the allowed folders.
 
 ### Child processes
 

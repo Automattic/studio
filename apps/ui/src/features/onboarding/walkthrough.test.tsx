@@ -65,15 +65,37 @@ function Targets( { onAction }: { onAction?: () => void } ) {
 
 function InteractiveTargets() {
 	const [ active, setActive ] = useState( false );
+	const [ drawing, setDrawing ] = useState( false );
+	const [ staged, setStaged ] = useState( false );
 	return (
 		<>
 			<input aria-label="Other UI" />
-			<textarea aria-label="Message" data-walkthrough="composer" />
+			<textarea
+				aria-label="Message"
+				data-walkthrough="composer"
+				data-walkthrough-annotations={ staged || undefined }
+			/>
 			<span data-walkthrough="annotate">
 				<button aria-pressed={ active } onClick={ () => setActive( ! active ) }>
 					Annotate
 				</button>
 			</span>
+			<div
+				hidden={ ! active }
+				data-walkthrough="annotate-tools"
+				role="group"
+				aria-label="Annotation tools"
+			>
+				<button aria-pressed={ ! drawing } onClick={ () => setDrawing( false ) }>
+					Select
+				</button>
+				<button aria-pressed={ drawing } onClick={ () => setDrawing( true ) }>
+					Draw
+				</button>
+			</div>
+			{ active ? (
+				<button onClick={ () => setStaged( true ) }>Add annotation to draft</button>
+			) : null }
 			<button data-walkthrough="publish">Publish</button>
 			<Walkthrough />
 		</>
@@ -171,17 +193,58 @@ describe( 'first-time walkthrough', () => {
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
 
-	it( 'opens annotation mode with Make a change and resumes at publishing after leaving it', async () => {
+	it( 'explains the dock after Make a change and closes annotation mode with Next', async () => {
 		const { connector, readHints } = setup( { walkthroughStep: 'annotate' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
+		const tools = await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } );
+		expect( readHints().walkthroughStep ).toBe( 'annotate-tools' );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
 			'aria-pressed',
 			'true'
 		);
-		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-		expect( readHints().walkthroughStep ).toBe( 'publish' );
+		await user.click( screen.getByRole( 'button', { name: 'Draw' } ) );
+		expect( screen.getByRole( 'button', { name: 'Draw' } ) ).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		expect( tools ).toBeVisible();
+		await user.click( within( tools ).getByRole( 'button', { name: 'Next' } ) );
+		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
+			'aria-pressed',
+			'false'
+		);
+		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
+	} );
+
+	it( 'leaves annotation mode open with Got it and explains a note added to the draft', async () => {
+		const { connector } = setup( { walkthroughStep: 'annotate' } );
+		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
+		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
+		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
+		const tools = await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } );
+		await user.click( within( tools ).getByRole( 'button', { name: 'Got it' } ) );
+		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Add annotation to draft' } ) );
+		const context = await screen.findByRole( 'dialog', { name: 'Give your changes context' } );
+		expect( context ).toHaveTextContent( 'Your note and selection are attached to this message.' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		await user.click( within( context ).getByRole( 'button', { name: 'Next' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
+	} );
+
+	it( 'continues after dismissing the dock tip and closing annotation mode', async () => {
+		const { connector } = setup( { walkthroughStep: 'annotate' } );
+		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
+		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
+		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
+		const tools = await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } );
+		await user.click( within( tools ).getByRole( 'button', { name: 'Got it' } ) );
 		await user.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
 	} );
@@ -542,6 +605,12 @@ describe( 'first-time walkthrough', () => {
 		await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } );
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
 		await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
+		await user.click(
+			within( screen.getByRole( 'dialog', { name: 'Annotate changes' } ) ).getByRole( 'button', {
+				name: 'Next',
+			} )
+		);
+		await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
 		await user.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
 		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'publish' ) );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(

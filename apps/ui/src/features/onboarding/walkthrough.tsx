@@ -17,6 +17,9 @@ import type { KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 
 type Step = NonNullable< OnboardingHintsState[ 'walkthroughStep' ] >;
 const PAUSED_TOUR_NOTICE_ID = 'walkthrough-paused';
+const ACTIVE_ANNOTATE_TARGET =
+	'[data-walkthrough~="annotate"][aria-pressed="true"], [data-walkthrough~="annotate"] [aria-pressed="true"]';
+const ANNOTATION_CONTEXT_TARGET = '[data-walkthrough~="composer"][data-walkthrough-annotations]';
 const ANNOTATE_TARGET = '[data-walkthrough~="annotate"]:not(:disabled, [aria-disabled="true"])';
 
 type CreateStage = 'gallery' | 'details' | 'setup';
@@ -83,6 +86,24 @@ function getStep(
 					'Click an element, select an area, or draw right on the page. Add a note about what you’d like to change.'
 				),
 				action: __( 'Make a change' ),
+				next: 'publish' as const,
+			};
+		case 'annotate-tools':
+			return {
+				title: __( 'Point, select, or draw' ),
+				description: __(
+					'Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.'
+				),
+				action: __( 'Next' ),
+				next: 'publish' as const,
+			};
+		case 'annotation-context':
+			return {
+				title: __( 'Give your changes context' ),
+				description: __(
+					'Your note and selection are attached to this message. Add any extra instructions, then send them together so WordPress Studio knows what to change and where.'
+				),
+				action: __( 'Next' ),
 				next: 'publish' as const,
 			};
 		case 'publish':
@@ -175,6 +196,7 @@ export function Walkthrough( {
 	const showNextImmediately = useRef( false );
 	const focusNextAnchor = useRef( false );
 	const [ dismissedCreateStages, setDismissedCreateStages ] = useState< CreateStage[] >( [] );
+	const [ dismissedAnnotationTools, setDismissedAnnotationTools ] = useState( false );
 	const [ suspended, setSuspended ] = useState( false );
 	const [ composerBlocked, setComposerBlocked ] = useState( false );
 	const { welcome, settings, addSite } = useSearch( { strict: false } ) as {
@@ -207,6 +229,7 @@ export function Walkthrough( {
 		const reset = () => {
 			dismissToast( PAUSED_TOUR_NOTICE_ID );
 			setDismissedCreateStages( [] );
+			setDismissedAnnotationTools( false );
 			setGalleryStep( 'fresh' );
 			showNextImmediately.current = false;
 			focusNextAnchor.current = false;
@@ -244,7 +267,11 @@ export function Walkthrough( {
 			const target =
 				Array.from(
 					document.querySelectorAll< HTMLElement >(
-						targetStep === 'annotate' ? ANNOTATE_TARGET : `[data-walkthrough~="${ targetStep }"]`
+						targetStep === 'annotate'
+							? ANNOTATE_TARGET
+							: targetStep === 'annotation-context'
+							? ANNOTATION_CONTEXT_TARGET
+							: `[data-walkthrough~="${ targetStep }"]`
 					)
 				).find( isAvailable ) ??
 				( step === 'intro'
@@ -259,6 +286,20 @@ export function Walkthrough( {
 					document.querySelectorAll< HTMLElement >( '[data-walkthrough~="publish"]' )
 				).some( isAvailable )
 			) {
+				setHints( { walkthroughStep: 'publish' } );
+				return;
+			}
+			if ( step === 'annotate-tools' ) {
+				const active = !! document.querySelector( ACTIVE_ANNOTATE_TARGET );
+				const noteReady =
+					document.querySelector( ANNOTATION_CONTEXT_TARGET ) &&
+					! document.querySelector( '[data-annotation-editor]' );
+				if ( noteReady || ! active || ! target ) {
+					setHints( { walkthroughStep: noteReady ? 'annotation-context' : 'publish' } );
+					return;
+				}
+			}
+			if ( step === 'annotation-context' && ! target ) {
 				setHints( { walkthroughStep: 'publish' } );
 				return;
 			}
@@ -298,9 +339,10 @@ export function Walkthrough( {
 			);
 			setSuspended(
 				otherSurface ||
-					!! document.querySelector(
-						'[data-walkthrough~="annotate"][aria-pressed="true"], [data-walkthrough~="annotate"] [aria-pressed="true"]'
-					)
+					!! document.querySelector( '[data-annotation-editor]' ) ||
+					( step !== 'annotate-tools' &&
+						step !== 'annotation-context' &&
+						!! document.querySelector( ACTIVE_ANNOTATE_TARGET ) )
 			);
 		};
 		findTarget();
@@ -319,6 +361,7 @@ export function Walkthrough( {
 				'data-walkthrough-reason',
 				'data-walkthrough-description',
 				'data-walkthrough-blocked',
+				'data-walkthrough-annotations',
 				'data-open',
 				'disabled',
 				'aria-disabled',
@@ -338,11 +381,13 @@ export function Walkthrough( {
 		anchor.isConnected &&
 		!! (
 			anchor.dataset.walkthrough?.split( ' ' ).includes( targetStep ?? '' ) ||
+			( step === 'annotation-context' && anchor.matches( ANNOTATION_CONTEXT_TARGET ) ) ||
 			( step === 'intro' && anchor.hasAttribute( 'data-sidebar-toggle' ) )
 		) &&
 		! blocked &&
 		! suspended &&
 		!! content &&
+		! ( step === 'annotate-tools' && dismissedAnnotationTools ) &&
 		! ( step === 'create' && dismissedCreateStages.includes( createStage ) );
 	useEffect( () => {
 		if ( ! eligible ) {
@@ -408,7 +453,7 @@ export function Walkthrough( {
 				);
 			} else if ( nextStep && ( step === 'annotate' || step === 'publish' ) ) {
 				setHints( {
-					walkthroughStep: nextStep,
+					walkthroughStep: step === 'annotate' ? 'annotate-tools' : nextStep,
 					whatsNewSeenVersion,
 				} );
 			}
@@ -481,6 +526,12 @@ export function Walkthrough( {
 			}
 			return;
 		}
+		if ( step === 'annotate-tools' || step === 'annotation-context' ) {
+			const active = document.querySelector< HTMLElement >( ACTIVE_ANNOTATE_TARGET );
+			active?.click();
+			continueTour();
+			return;
+		}
 		if ( step === 'annotate' ) {
 			track( 'try_annotate' );
 			getFocusTarget( anchor )?.click();
@@ -510,6 +561,12 @@ export function Walkthrough( {
 			? ( event: ReactMouseEvent< HTMLButtonElement > ) => {
 					if ( event.detail === 0 ) focusNextAnchor.current = true;
 					continueTour();
+			  }
+			: step === 'annotate-tools'
+			? () => {
+					track( 'dismiss', 'annotating' );
+					setDismissedAnnotationTools( true );
+					focusAnchor();
 			  }
 			: blueprintDetails
 			? dismissCreateTip
@@ -560,7 +617,10 @@ export function Walkthrough( {
 		>
 			<FeaturePopover.Popup
 				anchor={
-					step === 'composer' && ! target.description && anchor && sendButton
+					( step === 'composer' || step === 'annotation-context' ) &&
+					! target.description &&
+					anchor &&
+					sendButton
 						? {
 								contextElement: anchor,
 								getBoundingClientRect: () => {
@@ -574,7 +634,10 @@ export function Walkthrough( {
 				side={
 					step === 'intro'
 						? 'right'
-						: step === 'composer' || step === 'create' || step === 'try-chat'
+						: step === 'composer' ||
+						  step === 'annotation-context' ||
+						  step === 'create' ||
+						  step === 'try-chat'
 						? 'top'
 						: 'bottom'
 				}
@@ -605,7 +668,7 @@ export function Walkthrough( {
 						skipLabel={
 							connectStep || step === 'annotate'
 								? __( 'Next' )
-								: blueprintDetails
+								: blueprintDetails || step === 'annotate-tools'
 								? __( 'Got it' )
 								: step === 'try-chat'
 								? __( 'Done' )

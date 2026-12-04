@@ -630,6 +630,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				className={ styles.root }
 				ref={ setRootNode }
 				data-walkthrough={ isField || notice ? undefined : 'composer' }
+				data-walkthrough-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ trayOpen || undefined }
 			>

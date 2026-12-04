@@ -410,6 +410,8 @@ export const onboardingHintsSchema = z
 				'create',
 				'composer',
 				'annotate',
+				'annotate-tools',
+				'annotation-context',
 				'share',
 				'publish',
 				'try-chat',

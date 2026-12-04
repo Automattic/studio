@@ -209,7 +209,8 @@ describe( 'SiteChanges.created', () => {
 		changes.created( '/b' );
 		await changes.snapshot();
 		await changes.settle();
-		expect( reads ).toEqual( [ '/a false', '/b true', '/a false', '/b true' ] );
+		// The sites are read at once, in no order.
+		expect( reads.sort() ).toEqual( [ '/a false', '/a false', '/b true', '/b true' ] );
 	} );
 } );
 

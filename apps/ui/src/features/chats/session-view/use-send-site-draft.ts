@@ -6,7 +6,7 @@ import { useCallback } from 'react';
 import { useAgentRunStore } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { primeSessionQueryData, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import type { SendMessageOptions } from '@/data/agent-runs/store';
 import type { AiModelId, LoadedAiSession } from '@/data/core';
@@ -46,15 +46,6 @@ export function useSendSiteDraft( siteId: string | undefined ) {
 				}
 				const { id: sessionId } = session.summary;
 				await startRun( sessionId, prompt, options );
-				const current = queryClient.getQueryData< LoadedAiSession >( [
-					...SESSIONS_QUERY_KEY,
-					sessionId,
-				] )?.summary;
-				primeSessionQueryData( queryClient, {
-					...( current ?? session.summary ),
-					firstPrompt: current?.firstPrompt || options?.displayMessage || prompt,
-					updatedAt: new Date().toISOString(),
-				} );
 				if ( router.state.location.pathname === pathname ) {
 					await router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 				}

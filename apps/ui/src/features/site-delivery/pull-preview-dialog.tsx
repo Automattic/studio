@@ -43,24 +43,22 @@ export function PullPreviewDialog( {
 	}, [ activity, provider, snapshot.atomicSiteId, onClose ] );
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
-		<AlertDialog open onOpenChange={ ( open ) => ! open && ! pull.isPending && onClose() }>
-			<DialogContent
-				layout="confirmation"
-				initialFocus={ cancel }
-				finalFocus={ false }
-				closeButtonDisabled={ pull.isPending }
-			>
+		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: the preview's name. */
-							__( 'Update local site from %s?' ),
-							previewName
+							/* translators: %s: the local site's name. */
+							__( 'Replace %s?' ),
+							site.name
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ __(
-							'This replaces your local site with the preview. Any local changes will be lost.'
+						{ sprintf(
+							/* translators: %s: preview name. */ __(
+								'The files and database from %s will overwrite your local site. Any local changes will be lost.'
+							),
+							previewName
 						) }
 					</DialogDescription>
 				</DialogHeader>
@@ -74,8 +72,9 @@ export function PullPreviewDialog( {
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="accent"
+						variant="destructive"
 						disabled={ disabled }
+						loadingMode="replace"
 						loading={ pull.isPending }
 						onClick={ () =>
 							pull.mutate(

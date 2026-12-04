@@ -25,6 +25,7 @@ import {
 import { LinkIcon, PlusIcon, SearchIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useRef } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
 import { SettingsGroup, SettingsRow, SettingsToggle } from '@/features/settings/settings-view/rows';
 import styles from './style.module.css';
 import type { ReactNode } from 'react';
@@ -234,6 +235,7 @@ export function SkillsEmpty( { title, children }: { title: string; children: Rea
 export function DeleteSkillDialog( {
 	open,
 	question,
+	description,
 	pending,
 	error,
 	onConfirm,
@@ -243,38 +245,51 @@ export function DeleteSkillDialog( {
 	open: boolean;
 	// Names the skill and where it is deleted from.
 	question: string;
+	description?: string;
 	pending: boolean;
 	error?: string;
-	onConfirm: () => void;
+	onConfirm: () => Promise< void >;
 	onClose: () => void;
 	onClosed: () => void;
 } ) {
 	const cancelRef = useRef< HTMLButtonElement >( null );
+	const visit = useRef( 0 );
+	const close = () => {
+		visit.current++;
+		onClose();
+	};
+	const confirm = async () => {
+		const current = visit.current;
+		const stillOpen = () => current === visit.current && !! cancelRef.current?.isConnected;
+		try {
+			await onConfirm();
+			if ( stillOpen() ) close();
+		} catch ( cause ) {
+			if ( ! stillOpen() )
+				toast.error( __( 'Couldn’t delete the skill' ), { description: errorMessage( cause ) } );
+		}
+	};
 	return (
 		<AlertDialog
 			open={ open }
-			onOpenChange={ ( isOpen ) => ! isOpen && ! pending && onClose() }
+			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 			onOpenChangeComplete={ ( isOpen ) => ! isOpen && onClosed() }
 		>
-			<DialogContent
-				layout="confirmation"
-				closeButtonDisabled={ pending }
-				initialFocus={ cancelRef }
-			>
+			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'Delete skill' ) }</DialogTitle>
+					<DialogTitle>{ question }</DialogTitle>
 					<DialogDescription>
-						{ question }{ ' ' }
-						{ __( 'This removes the skill’s folder and all its files. You can’t undo this.' ) }
+						{ description ??
+							__( 'This removes the skill’s folder and all its files. You can’t undo this.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				{ error ? <p className={ styles.dialogError }>{ error }</p> : null }
 				<DialogFooter>
-					<Button ref={ cancelRef } disabled={ pending } onClick={ onClose }>
+					<Button ref={ cancelRef } disabled={ pending } onClick={ close }>
 						{ __( 'Cancel' ) }
 					</Button>
-					<Button variant="destructive" loading={ pending } onClick={ onConfirm }>
-						{ __( 'Delete skill' ) }
+					<Button variant="destructive" loading={ pending } onClick={ confirm }>
+						{ __( 'Delete' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

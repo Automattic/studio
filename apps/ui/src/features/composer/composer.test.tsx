@@ -1,3 +1,4 @@
+import { deferred } from '@/test/deferred';
 import { undo } from '@codemirror/commands';
 import { composerEditor, composerText, setComposerText } from '@/test/composer-input';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
@@ -1162,7 +1163,7 @@ describe( 'Composer model picker', () => {
 		expect( screen.queryByRole( 'option', { name: /^Sonnet 5.5/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'shows the AI credits left as a count, not a share of past top-ups', async () => {
+	it( 'shows separate free and purchased percentages', async () => {
 		const connector = createFakeConnector();
 		connector.getStudioAssistantQuota.mockResolvedValue( {
 			costCap: 1_000_000,
@@ -1178,7 +1179,7 @@ describe( 'Composer model picker', () => {
 		const trigger = await modelButton();
 		await waitFor( () =>
 			expect( trigger ).toHaveAccessibleDescription(
-				'Fast · WordPress.com · AI credits: 1.2M remaining'
+				'Fast · WordPress.com · 20% of free allowance left · 20% of purchased credits left'
 			)
 		);
 	} );
@@ -1267,13 +1268,14 @@ describe( 'Composer model picker', () => {
 
 		fireEvent.click( await modelButton() );
 		fireEvent.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
-		const dialog = await screen.findByRole( 'dialog' );
-		expect( dialog ).toHaveTextContent( 'Start a new chat?' );
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Start a new chat with Sonnet 5.5?',
+		} );
 		expect( connector.createSession ).not.toHaveBeenCalled();
-		expect( dialog ).toHaveTextContent(
-			'Switching from Balanced to Sonnet 5.5 starts a fresh chat because the models don’t share memory. You can find previous chats using Chat history below the chat box.'
+		expect( dialog ).toHaveAccessibleDescription(
+			'Earlier messages stay in this chat. You can come back to it anytime.'
 		);
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Yes, new chat' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Start new chat' } ) );
 
 		await waitFor( () => expect( onSwitchSession ).toHaveBeenCalledWith( 'fresh-session' ) );
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
@@ -1295,6 +1297,79 @@ describe( 'Composer model picker', () => {
 	} );
 } );
 
+describe( 'low WordPress.com credits', () => {
+	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
+	const label = '8% of your free WordPress.com allowance left.';
+
+	it( 'opens the amount picker from the notice when pricing is available', async () => {
+		const connector = createFakeConnector(
+			{},
+			{
+				getStudioAssistantQuota: async () => low,
+				getStudioAssistantTopUpPricing: async () => ( {
+					options: [ { credits: 100000, display: '$7.50' } ],
+				} ),
+			}
+		);
+		await setup( {}, connector );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Add credits' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Add AI credits' } ) ).toBeVisible();
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} );
+
+	it( 'offers checkout and keeps sending available', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ getStudioAssistantQuota: async () => low, getStudioAssistantTopUpPricing: async () => null }
+		);
+		const { input, onSend } = await setup( {}, connector );
+		expect( await screen.findByText( label ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add credits' } ) );
+		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledOnce() );
+		setComposerText( input, 'Keep going' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+	} );
+
+	it( 'keeps a dismissal across chats and re-arms after a top-up', async () => {
+		let balance = low;
+		const connector = createFakeConnector( {}, { getStudioAssistantQuota: async () => balance } );
+		const { queryClient, unmount } = await setup( {}, connector );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Dismiss credit notice' } ) );
+		await waitFor( () => expect( screen.queryByText( label ) ).not.toBeInTheDocument() );
+		unmount();
+		renderWithProviders(
+			<Composer
+				busy={ false }
+				model="balanced"
+				sessionId="another"
+				onSend={ vi.fn() }
+				onInterrupt={ interrupt }
+			/>,
+			{ connector, queryClient }
+		);
+		await modelButton();
+		expect( screen.queryByText( label ) ).not.toBeInTheDocument();
+		balance = { ...low, purchasedRemaining: 100, purchasedAtTopUp: 100 };
+		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
+		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
+		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
+		expect(
+			await screen.findByText( '8% of your purchased WordPress.com credits left.' )
+		).toBeVisible();
+	} );
+
+	it( 'stays quiet in a chat using another provider', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ getStudioAssistantQuota: async () => low, getAiSettings: async () => ANTHROPIC_KEY }
+		);
+		await setup( { provider: 'anthropic' }, connector );
+		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+		expect( screen.queryByText( label ) ).not.toBeInTheDocument();
+	} );
+} );
+
 describe( 'Composer as a form field', () => {
 	it( 'shows the credits notice while the form owns submission', async () => {
 		const connector = createFakeConnector(
@@ -1302,7 +1377,7 @@ describe( 'Composer as a form field', () => {
 			{ getStudioAssistantQuota: async () => OUT_OF_CREDITS }
 		);
 		await setup( { variant: 'field' }, connector );
-		expect( await screen.findByText( 'Add AI credits to send another message.' ) ).toBeVisible();
+		expect( await screen.findByText( 'You’re out of WordPress.com AI credits.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Add credits' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Send message' } ) ).not.toBeInTheDocument();
 	} );
@@ -1386,7 +1461,7 @@ describe( 'Composer sending', () => {
 		const { input, onSend } = await setup( {}, connector );
 
 		const notice = await screen.findByRole( 'alert' );
-		expect( notice ).toHaveTextContent( 'Add AI credits to send another message.' );
+		expect( notice ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
 		expect( within( notice ).getByRole( 'button', { name: 'Add credits' } ) ).toBeInTheDocument();
 
 		setComposerText( input, 'One more' );
@@ -1667,4 +1742,50 @@ describe( 'Composer drafts and attachments', () => {
 		expect( screen.queryByRole( 'listitem' ) ).not.toBeInTheDocument();
 		dialog.remove();
 	} );
+} );
+
+it( 'opens the new provider chat from its notification after dismissal', async () => {
+	const connector = createFakeConnector( {}, { getAiSettings: async () => ANTHROPIC_KEY } );
+	const empty = makeSession( { id: 'switched-unlisted' } );
+	const pending = deferred< void >();
+	connector.createSession.mockImplementationOnce( async () => {
+		await pending.promise;
+		return empty;
+	} );
+	const onSwitchSession = vi.fn();
+	const { input } = await setup(
+		{
+			model: 'balanced',
+			entries: [
+				{
+					type: 'custom',
+					id: 'prompt',
+					customType: 'studio.user_prompt',
+					data: { text: 'Earlier turn' },
+				} as SessionEntry,
+			],
+			ownerSiteId: 'site-1',
+			onSwitchSession,
+		},
+		connector
+	);
+	setComposerText( input, 'Keep working on the footer' );
+	fireEvent.click( await modelButton() );
+	fireEvent.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: /Start a new chat/ } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Start new chat' } ) );
+	await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Close' } ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: /Start a new chat/ } ) ).not.toBeInTheDocument()
+	);
+	await act( async () => pending.resolve() );
+	await waitFor( () =>
+		expect( getComposerDraft( empty.id )?.text ).toBe( 'Keep working on the footer' )
+	);
+	expect( onSwitchSession ).not.toHaveBeenCalled();
+	const notice = getVisibleToasts().find( ( item ) => item.action?.label === 'Open chat' );
+	expect( notice ).toBeDefined();
+	await act( async () => notice?.action?.onClick() );
+	expect( onSwitchSession ).toHaveBeenCalledExactlyOnceWith( empty.id );
 } );

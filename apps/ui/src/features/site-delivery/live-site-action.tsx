@@ -111,7 +111,7 @@ export function LiveSiteAction( {
 	const action = (
 		<Button
 			ref={ onConfirmPublish ? returnFocus : undefined }
-			variant="accent"
+			variant={ direction === 'pull' || showDatabaseWarning ? 'destructive' : 'accent' }
 			disabled={ disabled || blocked || working }
 			loading={ working || checking }
 			aria-describedby={ showDatabaseWarning ? databaseWarningId : undefined }
@@ -180,16 +180,15 @@ export function LiveSiteAction( {
 				>
 					<DialogHeader>
 						<DialogTitle>
-							{ confirmation === 'again' ? __( 'Publish again?' ) : __( 'Publish changes?' ) }
+							{ sprintf(
+								/* translators: %s: live site's domain. */ confirmation === 'again'
+									? __( 'Publish to %s again?' )
+									: __( 'Publish to %s?' ),
+								new URL( remote.url ).hostname
+							) }
 						</DialogTitle>
 						<DialogDescription render={ <div /> }>
-							<p>
-								{ sprintf(
-									/* translators: %s: the destination site's domain. */
-									__( 'Publish to %s.' ),
-									new URL( remote.url ).hostname
-								) }
-							</p>
+							<p>{ __( 'The selected changes will be visible on the live site.' ) }</p>
 							{ previewWarning && <p>{ previewWarning }</p> }
 							{ showDatabaseWarning && (
 								<p id={ databaseWarningId }>
@@ -232,19 +231,26 @@ export function LiveSiteAction( {
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: the live site's domain. */
-							__( 'Update local site from %s?' ),
-							hostname
+							/* translators: %s: local site's name. */
+							__( 'Replace content on %s?' ),
+							site.name
 						) }
 					</DialogTitle>
-					<DialogDescription>
-						{ sprintf(
-							/* translators: %s: the live site's domain. */
-							__(
-								'This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.'
-							),
-							hostname
-						) }
+					<DialogDescription render={ <div /> }>
+						<p>
+							{ sprintf(
+								/* translators: %s: the live site's domain. */
+								__(
+									'This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.'
+								),
+								hostname
+							) }
+						</p>
+						{ descriptor.hasBackups &&
+							selection.filesUnavailable &&
+							selection.scope !== 'custom' && (
+								<p>{ __( 'Choosing individual files requires a backup of this website.' ) }</p>
+							) }
 					</DialogDescription>
 				</DialogHeader>
 				{ descriptor.selective && (
@@ -280,26 +286,19 @@ export function LiveSiteAction( {
 						{ message }
 					</p>
 				) }
-				{ descriptor.hasBackups && selection.filesUnavailable && (
+				{ descriptor.hasBackups && selection.filesUnavailable && selection.scope === 'custom' && (
 					<p role="status">
-						{ selection.scope === 'custom'
-							? __(
-									'Your selected files are unavailable. Retry the backup check or choose another option to continue.'
-							  )
-							: __( 'Choosing individual files requires a backup of this website.' ) }
-						{ selection.scope === 'custom' && (
-							<>
-								{ ' ' }
-								<Button
-									variant="inline-link"
-									size="inline"
-									disabled={ selection.loading }
-									onClick={ selection.retry }
-								>
-									{ __( 'Try again' ) }
-								</Button>
-							</>
-						) }
+						{ __(
+							'Your selected files are unavailable. Retry the backup check or choose another option to continue.'
+						) }{ ' ' }
+						<Button
+							variant="inline-link"
+							size="inline"
+							disabled={ selection.loading }
+							onClick={ selection.retry }
+						>
+							{ __( 'Try again' ) }
+						</Button>
 					</p>
 				) }
 				{ selection.error && (

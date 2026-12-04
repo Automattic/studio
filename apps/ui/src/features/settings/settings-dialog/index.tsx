@@ -1,11 +1,7 @@
+import { DiscardChangesDialog } from '@/features/dialogs';
 import { getProvider, type ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
-	AlertDialog,
-	Button,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
 	IconButton,
 	Dialog,
 	DialogContent,
@@ -287,7 +283,6 @@ export function SettingsDialog() {
 	if ( showingSpacefast && ! spacefastOpen ) {
 		setShowingSpacefast( false );
 	}
-	const discardCancelRef = useRef< HTMLButtonElement >( null );
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
 	const [ content, setContent ] = useState< HTMLDivElement | null >( null );
 	const pendingExit = useRef< ( () => void ) | null >( null );
@@ -699,33 +694,15 @@ export function SettingsDialog() {
 				</Tabs>
 			</DialogContent>
 
-			<AlertDialog open={ confirmingDiscard } onOpenChange={ setConfirmingDiscard }>
-				<DialogContent
-					layout="confirmation"
-					showCloseButton={ false }
-					initialFocus={ discardCancelRef }
-				>
-					<DialogHeader>
-						<DialogTitle>{ __( 'Discard changes?' ) }</DialogTitle>
-						<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button ref={ discardCancelRef } onClick={ () => setConfirmingDiscard( false ) }>
-							{ __( 'Cancel' ) }
-						</Button>
-						<Button
-							variant="destructive"
-							onClick={ () => {
-								setConfirmingDiscard( false );
-								setDirty( false );
-								closeNow();
-							} }
-						>
-							{ __( 'Discard changes' ) }
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</AlertDialog>
+			<DiscardChangesDialog
+				open={ confirmingDiscard }
+				onOpenChange={ setConfirmingDiscard }
+				onDiscard={ () => {
+					setConfirmingDiscard( false );
+					setDirty( false );
+					closeNow();
+				} }
+			/>
 		</Dialog>
 	);
 

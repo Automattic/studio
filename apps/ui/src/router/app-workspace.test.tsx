@@ -546,7 +546,7 @@ describe( 'Studio workspace', () => {
 			purchasedRemaining: 0,
 			purchasedAtTopUp: 0,
 		} as never );
-		await screen.findByText( 'Add AI credits to send another message.' );
+		await screen.findByText( 'You’re out of WordPress.com AI credits.' );
 		expect( composer() ).toBeEnabled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );

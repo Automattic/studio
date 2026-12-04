@@ -28,8 +28,7 @@
 
 @container notice-workspace (max-width: 840px) {
 	/* Keep the centered notice clear of the header controls in compact workspaces. */
-	.viewport,
-	.persistent {
+	.viewport {
 		top: var( --band-height );
 		position: relative;
 	}
@@ -37,14 +36,6 @@
 
 .viewport {
 	position: relative;
-}
-
-.persistent {
-	pointer-events: auto;
-}
-
-.viewport:has( .toast ) + .persistent {
-	padding-block-start: var( --space-1_5 );
 }
 
 .toast {
@@ -196,10 +187,6 @@
 
 .notices[data-placement='top-center'] .toast::after {
 	inset-block: auto 100%;
-}
-
-.notices[data-placement='top-center'] .viewport:has( .toast ) + .persistent {
-	padding-block: 0 var( --space-1_5 );
 }
 
 .notices[data-placement='top-center'] .viewport[data-overflow] {

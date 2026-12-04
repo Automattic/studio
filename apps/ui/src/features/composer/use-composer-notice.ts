@@ -1,18 +1,12 @@
 import {
 	ADD_PAYMENT_METHOD_URL,
 	formatAiAccessRequiredHeadline,
-	getStudioCodeAiAccessState,
-	STUDIO_ASSISTANT_QUOTA_OFFLINE,
 	STUDIO_CODE_DOCS_URL,
 } from '@studio/common/lib/studio-assistant-quota';
-import { useOffline } from '@studio/ds/hooks';
-import { getProvider, type ProviderId } from '@studio/providers';
+import type { ProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { useAiSettings } from '@/data/queries/use-ai-settings';
-import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
-import { useAuthUser } from '@/data/queries/use-auth-user';
+import { useChatAvailability } from '@/data/queries/use-chat-availability';
 import { useOpenSettings } from '@/data/use-open-settings';
 import type { ComposerNotice } from './notice-tab';
 
@@ -28,57 +22,18 @@ export function useComposerNotice(
 ): ComposerNotice | undefined {
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
-	const isOffline = useOffline();
-	const { data: user, isLoading: isUserLoading } = useAuthUser();
-	const settings = useAiSettings();
-	const quota = useStudioAssistantQuota();
-	// Refetching a failed check (opening the model picker does) clears its
-	// error through every retry; the failure stands until one succeeds.
-	const [ settledQuotaError, setSettledQuotaError ] = useState( quota.error );
-	if ( ! quota.isFetching && quota.error !== settledQuotaError ) {
-		setSettledQuotaError( quota.error );
-	}
-	const quotaError = quota.error ?? settledQuotaError;
-	// A payment method added in the browser shows up once Studio is back in
-	// front, which a desktop window reports only as focus.
-	const needsPaymentMethod = provider === 'wpcom' && quota.data?.hasPaymentMethod === false;
-	const { refetch: refetchQuota } = quota;
-	useEffect( () => {
-		if ( ! needsPaymentMethod ) {
-			return;
-		}
-		const recheck = () => void refetchQuota();
-		window.addEventListener( 'focus', recheck );
-		return () => window.removeEventListener( 'focus', recheck );
-	}, [ needsPaymentMethod, refetchQuota ] );
-
-	const refresh = {
-		label: __( 'Refresh' ),
-		onClick: () => {
-			void settings.refetch();
-			void quota.refetch();
-		},
-	};
-	const needsInternet = ! getProvider( provider ).ai?.local;
-	const offlineGuidance = {
-		tourReason: 'offline' as const,
-		tourTitle: __( 'You’re offline' ),
-		tourDescription: __( 'Reconnect to send your first prompt.' ),
-	};
-	if ( isOffline && needsInternet ) {
-		return { ...offlineGuidance, message: __( 'You are offline. Reconnect to send a message.' ) };
-	}
-	if ( quotaError?.message === STUDIO_ASSISTANT_QUOTA_OFFLINE && needsInternet ) {
+	const { reason, quota, refresh: refetch } = useChatAvailability( provider );
+	const refresh = { label: __( 'Refresh' ), onClick: refetch };
+	if ( reason === 'offline' || reason === 'quota-offline' ) {
 		return {
-			...offlineGuidance,
 			message: __( 'You are offline. Reconnect to send a message.' ),
-			action: refresh,
+			tourReason: 'offline',
+			tourTitle: __( 'You’re offline' ),
+			tourDescription: __( 'Reconnect to send your first prompt.' ),
+			action: reason === 'quota-offline' ? refresh : undefined,
 		};
 	}
-	if ( settings.isLoading || ( provider === 'wpcom' && isUserLoading ) ) {
-		return;
-	}
-	if ( settings.isError ) {
+	if ( reason === 'settings-error' ) {
 		return {
 			message: __( 'Couldn’t load your AI provider.' ),
 			tourReason: 'provider_error',
@@ -87,15 +42,12 @@ export function useComposerNotice(
 			action: refresh,
 		};
 	}
-	if ( provider !== 'wpcom' ) {
-		return;
-	}
 	const connect = {
 		label: __( 'Connect' ),
 		onClick: () =>
 			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build', scope: siteId } ),
 	};
-	if ( ! user ) {
+	if ( reason === 'signed-out' ) {
 		return {
 			tourReason: 'connect',
 			tourTitle: __( 'Get ready to chat' ),
@@ -106,7 +58,7 @@ export function useComposerNotice(
 			action: connect,
 		};
 	}
-	if ( quotaError ) {
+	if ( reason === 'quota-error' ) {
 		return {
 			message: __( 'AI usage is currently unavailable.' ),
 			tourReason: 'quota_error',
@@ -115,11 +67,10 @@ export function useComposerNotice(
 			action: refresh,
 		};
 	}
-	if ( ! quota.data ) {
+	if ( ! quota ) {
 		return;
 	}
-	const access = getStudioCodeAiAccessState( quota.data );
-	if ( access === 'blocked' ) {
+	if ( reason === 'blocked' ) {
 		return {
 			message: __( 'Connect a different provider to continue this chat.' ),
 			tourReason: 'provider_blocked',
@@ -130,19 +81,18 @@ export function useComposerNotice(
 			action: connect,
 		};
 	}
-	if ( access === 'not-enabled' ) {
+	if ( reason === 'not-enabled' ) {
 		return {
-			message: formatAiAccessRequiredHeadline( quota.data ),
+			message: formatAiAccessRequiredHeadline( quota ),
 			tourReason: 'beta_access',
 			tourTitle: __( 'WordPress.com AI access' ),
-			tourDescription: formatAiAccessRequiredHeadline( quota.data ),
 			action: {
 				label: __( 'Learn more' ),
 				onClick: () => void connector.openExternalUrl( STUDIO_CODE_DOCS_URL ),
 			},
 		};
 	}
-	if ( ! quota.data.hasPaymentMethod ) {
+	if ( reason === 'payment-required' ) {
 		return {
 			message: __( 'Add a payment method to use WordPress.com AI.' ),
 			tourReason: 'payment_method',

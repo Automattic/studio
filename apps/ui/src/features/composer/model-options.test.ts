@@ -7,7 +7,7 @@ describe( 'getCreditsLabel', () => {
 		const quota = { allowanceRemaining: 0, purchasedRemaining: 0 } as StudioAssistantQuota;
 		expect( getCreditsLabel( quota ) ).toEqual( {
 			hasCredits: true,
-			label: 'No AI credits remaining',
+			label: 'No WordPress.com AI credits left',
 		} );
 	} );
 } );

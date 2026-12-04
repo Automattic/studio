@@ -10,6 +10,19 @@ import { renderApp, renderWithProviders } from '@/test/render';
 import { Tour } from './tour';
 import type { TourProgress } from '@/data/core';
 
+const availableQuota = {
+	costResetDate: undefined,
+	studioCodeAiHasAccess: undefined,
+	studioCodeAiAccess: undefined,
+	purchasedAtTopUp: undefined,
+	allowanceRemaining: undefined,
+	purchasedRemaining: undefined,
+	costUsage: 0,
+	costCap: 100,
+	emailVerified: true,
+	hasPaymentMethod: true,
+};
+
 afterEach( () => {
 	resetAppMessagesForTests();
 	vi.unstubAllGlobals();
@@ -729,12 +742,28 @@ describe( 'interactive tour', () => {
 		);
 	} );
 
+	it( 'guides the first prompt at low credit and points to Add credits when the balance runs out', async () => {
+		const { connector } = setup( { step: 'composer' } );
+		const low = { ...availableQuota, allowanceRemaining: 8, purchasedRemaining: 0 };
+		connector.getStudioAssistantQuota.mockResolvedValue( low );
+		const { queryClient, user } = renderApp( { connector, path: '/sites/site-1/new' } );
+		expect(
+			await screen.findByText( '8% of your free WordPress.com allowance left.' )
+		).toBeVisible();
+		expect(
+			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
+		).toBeVisible();
+
+		connector.getStudioAssistantQuota.mockResolvedValue( { ...low, allowanceRemaining: 0 } );
+		await act( () => queryClient.invalidateQueries( { queryKey: [ 'assistant-quota' ] } ) );
+		const tip = await screen.findByRole( 'dialog', { name: 'Out of credits' } );
+		expect( tip ).toHaveTextContent( 'Add AI credits to keep the conversation going.' );
+		expect( within( tip ).queryByRole( 'status' ) ).not.toBeInTheDocument();
+		await user.click( within( tip ).getByRole( 'button', { name: 'Next' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
+	} );
+
 	it.each( [
-		{
-			title: 'Out of credits',
-			quota: { allowanceRemaining: 0, purchasedRemaining: 0 },
-			message: 'Add AI credits to keep the conversation going.',
-		},
 		{
 			title: 'Add a payment method',
 			quota: { hasPaymentMethod: false },
@@ -754,19 +783,7 @@ describe( 'interactive tour', () => {
 		'points to the existing access action for $title ($message)',
 		async ( { title, quota, message } ) => {
 			const { connector } = setup( { step: 'composer' } );
-			connector.getStudioAssistantQuota.mockResolvedValue( {
-				costResetDate: undefined,
-				studioCodeAiHasAccess: undefined,
-				studioCodeAiAccess: undefined,
-				purchasedAtTopUp: undefined,
-				allowanceRemaining: undefined,
-				purchasedRemaining: undefined,
-				costUsage: 0,
-				costCap: 100,
-				emailVerified: true,
-				hasPaymentMethod: true,
-				...quota,
-			} );
+			connector.getStudioAssistantQuota.mockResolvedValue( { ...availableQuota, ...quota } );
 			const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 			const tip = await screen.findByRole( 'dialog', { name: title } );
 			expect( tip ).toHaveTextContent( message );

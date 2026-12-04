@@ -64,6 +64,7 @@ import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edi
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
 import { useInlineComposer } from '@/features/composer/use-inline-composer';
+import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { AiCreditsPurchaseDialog } from '@/features/credits';
@@ -240,14 +241,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const { openAddCredits, purchase, closePurchase } = useAddCredits();
-	const blockingComposerNotice =
+	const lowCreditNotice = useLowCreditNotice(
+		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
+		() => openAddCredits()
+	);
+	const blockingComposerNotice: ComposerNotice | undefined =
 		blockingNotice ??
 		( isOutOfCredits
 			? {
 					tourReason: 'credits',
 					tourTitle: __( 'Out of credits' ),
 					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
-					message: __( 'Add AI credits to send another message.' ),
+					message: __( 'You’re out of WordPress.com AI credits.' ),
+					remainingCreditFraction: 0,
 					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
 			  }
 			: undefined );
@@ -386,11 +392,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		validationError.notes === stagedNotes
 			? validationError.message
 			: null;
-	const notice =
+	const alertNotice =
 		blockingComposerNotice ??
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
 			: undefined );
+	const notice = alertNotice ?? lowCreditNotice;
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -629,7 +636,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			<div
 				className={ styles.root }
 				ref={ setRootNode }
-				data-tour={ isField || notice ? undefined : 'composer' }
+				data-tour={ isField || alertNotice ? undefined : 'composer' }
 				data-tour-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ trayOpen || undefined }
@@ -639,7 +646,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						notice={ notice }
 						feedback={ submitFeedback }
 						hidden={ trayOpen }
-						tour={ ! isField }
+						tour={ ! isField && !! alertNotice }
 					>
 						{ queue }
 					</NoticeTab>
@@ -873,7 +880,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				/>
 			</div>
 			<FamilySwitchConfirmDialog
-				currentModel={ model }
 				pendingModel={ pendingModel }
 				inFlight={ familySwitchInFlight }
 				onCancel={ cancelFamilyChange }

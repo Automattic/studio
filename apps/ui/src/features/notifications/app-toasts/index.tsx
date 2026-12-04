@@ -14,7 +14,6 @@ import {
 	useVisibleToasts,
 	type ToastMessage,
 } from '@/data/app-messages';
-import { AppMessageCards } from '../app-message-cards';
 import { NoticeCard } from '@/features/notifications/notice-card';
 import styles from './style.module.css';
 
@@ -148,7 +147,6 @@ export function AppToasts( { topCenter = false }: { topCenter?: boolean } ) {
 		<Toast.Provider toastManager={ manager } timeout={ 0 } limit={ Infinity }>
 			<div className={ styles.notices } data-placement={ topCenter ? 'top-center' : 'bottom-end' }>
 				<ToastDeck topCenter={ topCenter } />
-				<AppMessageCards className={ styles.persistent } />
 			</div>
 		</Toast.Provider>
 	);

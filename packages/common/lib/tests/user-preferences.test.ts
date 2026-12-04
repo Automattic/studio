@@ -87,6 +87,21 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	} );
 } );
 
+it( 'keeps concurrent site pins when both clients send an older list', async () => {
+	const context = { sitesRoot: configDir };
+	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
+	const pin = ( key: string ) =>
+		writeUserPreferences(
+			userPreferencesPatchSchema.parse( { sidebarPinToAdd: key, sidebarPins: [ key ] } ),
+			context
+		);
+	await Promise.all( [ pin( 'site:first' ), pin( 'site:second' ) ] );
+	await pin( 'site:first' );
+	const { sidebarPins } = await readUserPreferences( context );
+	expect( sidebarPins[ 0 ] ).toBe( 'chat:existing' );
+	expect( [ ...sidebarPins ].sort() ).toEqual( [ 'chat:existing', 'site:first', 'site:second' ] );
+} );
+
 it( 'places a newly created site without overwriting section edits made during creation', async () => {
 	const context = { sitesRoot: configDir };
 	writePreferences( {

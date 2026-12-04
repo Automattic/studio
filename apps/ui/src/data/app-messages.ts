@@ -2,9 +2,6 @@ import { __ } from '@wordpress/i18n';
 import { useSyncExternalStore } from 'react';
 import type { Connector } from '@/data/core';
 
-// Session-only dismissals for persistent sidebar cards.
-export const DISMISSED_MESSAGES_QUERY_KEY = [ 'dismissed-messages' ] as const;
-
 type ToastIntent = 'success' | 'info' | 'warning' | 'error';
 
 export type ToastAction = {

@@ -88,9 +88,22 @@ describe( 'Site directory open_basedir jail', { tags: [ 'e2e' ] }, () => {
 		allowlist = [ siteRoot, routerPath ];
 	} );
 
-	afterAll( () => {
-		servers.forEach( ( server ) => server.kill() );
-		fs.rmSync( fixtureDirectory, { recursive: true, force: true } );
+	afterAll( async () => {
+		// Windows keeps the fixture files locked until the PHP processes have exited.
+		await Promise.all(
+			servers.map(
+				( server ) =>
+					new Promise< void >( ( resolve ) => {
+						if ( server.exitCode !== null || server.signalCode !== null ) {
+							resolve();
+							return;
+						}
+						server.once( 'exit', () => resolve() );
+						server.kill();
+					} )
+			)
+		);
+		fs.rmSync( fixtureDirectory, { recursive: true, force: true, maxRetries: 5 } );
 	} );
 
 	it( 'jails every request while keeping the realpath cache on', async () => {

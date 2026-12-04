@@ -19,8 +19,13 @@ export function NoticeTabRow( {
 	action,
 	onDismiss,
 	feedback,
+	quietAction = false,
 	role,
-}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert' | 'status' } ) {
+}: ComposerNotice & {
+	feedback?: SubmitFeedback;
+	quietAction?: boolean;
+	role?: 'alert' | 'status';
+} ) {
 	const openSettings = useOpenSettings();
 	return (
 		<div
@@ -50,7 +55,7 @@ export function NoticeTabRow( {
 					{ action ? (
 						<Button
 							shape={ role ? 'round' : undefined }
-							variant={ feedback ? 'destructive' : role ? 'outline' : 'muted-ghost' }
+							variant={ feedback ? 'destructive' : quietAction ? 'muted-ghost' : 'outline' }
 							aria-label={ action.ariaLabel }
 							onClick={ action.onClick }
 						>

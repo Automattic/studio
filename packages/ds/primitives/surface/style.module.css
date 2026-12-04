@@ -46,7 +46,7 @@
 
 	.popup:has(
 			.item[data-has-icon],
-			.item > svg:first-child:not( [data-icon='inline-end'] ),
+			.item > :is( svg, img ):first-child:not( [data-icon='inline-end'] ),
 			.item > [data-icon='inline-start']:first-child
 		) {
 		--item-leading-padding: calc(
@@ -141,7 +141,7 @@
 	}
 
 	.item:has(
-			> svg:first-child:not( [data-icon='inline-end'] ),
+			> :is( svg, img ):first-child:not( [data-icon='inline-end'] ),
 			> [data-icon='inline-start']:first-child
 		),
 	.item[data-has-icon] {

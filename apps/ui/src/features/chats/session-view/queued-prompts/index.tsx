@@ -79,6 +79,7 @@ export function QueuedPrompts( {
 				) }
 			</VisuallyHidden>
 			<NoticeTabRow
+				quietAction={ ! pauseReason }
 				message={
 					pauseReason === 'error'
 						? __( 'Waiting after an error' )

@@ -1,9 +1,11 @@
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDefaultPhpArgs } from 'cli/lib/native-php/config';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import { deleteSiteOpcache } from 'cli/lib/wp-cli-php-ini';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const spawnMock = vi.hoisted( () => vi.fn() );
@@ -66,7 +68,7 @@ afterEach( () => {
 } );
 
 describe( 'opcache file cache', () => {
-	it( 'is on for WP-CLI, ahead of the phar, in a directory that exists', async () => {
+	it( 'is on for WP-CLI, ahead of the phar, in a directory the site owns', async () => {
 		using command = await runWpCliCommand( site, [ 'plugin', 'list' ] );
 		void command;
 
@@ -78,10 +80,31 @@ describe( 'opcache file cache', () => {
 		expect( fileCacheArg ).toBeDefined();
 		const directory = fileCacheArg!.slice( 'opcache.file_cache='.length ).replace( /"/g, '' );
 		expect( fs.statSync( directory ).isDirectory() ).toBe( true );
+		expect( path.basename( directory ) ).toBe( site.id );
 		// The phar must come after the -d flags, or PHP treats them as script arguments.
 		expect( argv.indexOf( '/fake/wp-cli.phar' ) ).toBeGreaterThan(
 			argv.indexOf( 'opcache.file_cache_only=1' )
 		);
+	} );
+
+	it( "is removed with the site, leaving other sites' caches", async () => {
+		using first = await runWpCliCommand( site, [ 'option', 'get', 'home' ] );
+		using second = await runWpCliCommand( { ...site, id: 'site-2' }, [ 'option', 'get', 'home' ] );
+		void first;
+		void second;
+		const directories = spawnMock.mock.calls
+			.slice( -2 )
+			.map( ( [ , argv ] ) =>
+				( argv as string[] )
+					.find( ( arg ) => arg.startsWith( 'opcache.file_cache=' ) )!
+					.slice( 'opcache.file_cache='.length )
+					.replace( /"/g, '' )
+			);
+
+		deleteSiteOpcache( site.id );
+
+		expect( fs.existsSync( directories[ 0 ] ) ).toBe( false );
+		expect( fs.existsSync( directories[ 1 ] ) ).toBe( true );
 	} );
 
 	it.each( [ 'darwin', 'linux', 'win32' ] as const )(

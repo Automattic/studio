@@ -24,6 +24,18 @@ const WP_CLI_PHP_INI_ENTRIES = {
 	memory_limit: -1,
 } as const;
 
+function getOpcacheRoot(): string {
+	return path.join( getConfigDirectory(), 'opcache' );
+}
+
+// One site's directory under one CLI version's, so deleting a site can remove it.
+function getSiteOpcacheDirectory( root: string, siteId: string ): string {
+	if ( ! siteId || siteId !== path.basename( siteId ) || siteId === '.' || siteId === '..' ) {
+		throw new Error( `Invalid site ID: ${ siteId }` );
+	}
+	return path.join( root, siteId );
+}
+
 /**
  * Lets one-shot WP-CLI processes reuse the code PHP compiled in earlier calls. This is PHP's
  * own opcache, kept in files and checked against each script's timestamp, not a cache of
@@ -31,17 +43,21 @@ const WP_CLI_PHP_INI_ENTRIES = {
  * that site server workers use (on Windows, a segment shared by cache_id), so they never
  * attach to one. Site server workers don't get this: see `getOpcacheArgs` in native-php/config.
  *
- * PHP keeps each build's files apart by its system id, and each script by its absolute path.
- * The first call of a new CLI version removes the directories of older versions, which bounds
- * the cache to the scripts of the current sites. A newer version's directory stays: a Studio
- * app and a terminal CLI of different versions can run side by side.
+ * Each site gets its own directory, which `site delete` removes: sites share no scripts,
+ * since each has its own copy of WordPress. PHP keeps each build's files apart by its system
+ * id. The first call of a new CLI version removes the directories of older versions. A newer
+ * version's directory stays: a Studio app and a terminal CLI of different versions can run
+ * side by side.
  */
-function getWpCliOpcacheArgs(): string[] {
+export function getWpCliOpcacheArgs( siteId: string ): string[] {
 	const version = typeof __STUDIO_CLI_VERSION__ === 'string' ? __STUDIO_CLI_VERSION__ : 'dev';
-	const root = path.join( getConfigDirectory(), 'opcache' );
-	const directory = path.join( root, version );
+	const root = getOpcacheRoot();
+	const versionDirectory = path.join( root, version );
+	const directory = getSiteOpcacheDirectory( versionDirectory, siteId );
 	try {
-		if ( fs.mkdirSync( directory, { recursive: true } ) && semver.valid( version ) ) {
+		const createdVersion = ! fs.existsSync( versionDirectory );
+		fs.mkdirSync( directory, { recursive: true } );
+		if ( createdVersion && semver.valid( version ) ) {
 			for ( const entry of fs.readdirSync( root ) ) {
 				if ( semver.valid( entry ) && semver.lt( entry, version ) ) {
 					fs.rmSync( path.join( root, entry ), { recursive: true, force: true } );
@@ -68,12 +84,23 @@ function getWpCliOpcacheArgs(): string[] {
 	];
 }
 
+// Removes a deleted site's compiled code from every CLI version's cache.
+export function deleteSiteOpcache( siteId: string ): void {
+	const root = getOpcacheRoot();
+	if ( ! fs.existsSync( root ) ) {
+		return;
+	}
+	for ( const version of fs.readdirSync( root ) ) {
+		fs.rmSync( getSiteOpcacheDirectory( path.join( root, version ), siteId ), {
+			recursive: true,
+			force: true,
+		} );
+	}
+}
+
 export function getWpCliPhpIniArgs(): string[] {
-	return [
-		...Object.entries( WP_CLI_PHP_INI_ENTRIES ).flatMap( ( [ key, value ] ) => [
-			'-d',
-			`${ key }=${ value }`,
-		] ),
-		...getWpCliOpcacheArgs(),
-	];
+	return Object.entries( WP_CLI_PHP_INI_ENTRIES ).flatMap( ( [ key, value ] ) => [
+		'-d',
+		`${ key }=${ value }`,
+	] );
 }

@@ -291,6 +291,7 @@ export async function connectedSites< Id extends SitesProviderId >(
 				localSiteId: _localSiteId,
 				lastPushTimestamp: _push,
 				lastPullTimestamp: _pull,
+				lastDatabaseSyncTimestamp: _databaseSync,
 				localVersionId: _version,
 				...site
 			} ) => site as unknown as ProviderSites[ Id ]

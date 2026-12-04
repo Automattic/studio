@@ -83,6 +83,37 @@ it( 'records each sync and keeps the times of the others', async () => {
 	} );
 } );
 
+it( 'records when a sync last included the database, and keeps it through file-only syncs', async () => {
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'pull', database: true } );
+	const [ pulled ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( pulled.lastDatabaseSyncTimestamp ).toBe( pulled.lastPullTimestamp );
+
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push', database: false } );
+	const [ pushedFiles ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( pushedFiles.lastPushTimestamp ).not.toBeNull();
+	expect( pushedFiles.lastDatabaseSyncTimestamp ).toBe( pulled.lastPullTimestamp );
+} );
+
+it( 'starts recording database syncs on a connection saved before them from its last sync', async () => {
+	const lastPullTimestamp = '2026-11-01T10:00:00.000Z';
+	await updateConfig( ( config ) => {
+		config.sites[ 0 ].connections = [
+			{
+				provider: 'wpcom',
+				account: '7',
+				site: { id: 1, name: 'Live' },
+				lastPullTimestamp,
+				lastPushTimestamp: null,
+			},
+		];
+	} );
+
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push', database: false } );
+
+	const [ site ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( site.lastDatabaseSyncTimestamp ).toBe( lastPullTimestamp );
+} );
+
 it( 'lists only the signed-in account’s WordPress.com connections', async () => {
 	await rememberRemoteSite( 'wpcom', 'local-a', listedSite );
 	await updateConfig( ( { providers } ) => {
@@ -205,6 +236,12 @@ it( 'updates an existing destination without dropping other legacy connections',
 	await rememberRemoteSite( 'wpcom', 'local-a', { ...listedSite, id: 2 } );
 	await recordRemoteSitePublish( 'wpcom', 'local-a', listedSite, 'new-version' );
 	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toHaveLength( 2 );
+} );
+
+it( 'records when a published push included the database', async () => {
+	await recordRemoteSitePublish( 'wpcom', 'local-a', listedSite, 'new-version', true );
+	const [ site ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( site.lastDatabaseSyncTimestamp ).toBe( site.lastPushTimestamp );
 } );
 
 it( 'keeps existing connections when a new destination is pushed from the CLI', async () => {

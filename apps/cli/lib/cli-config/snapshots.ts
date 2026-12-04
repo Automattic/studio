@@ -2,6 +2,7 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { setRemoteSiteDetails } from '@studio/common/lib/remote-sites';
 import {
 	destinationConnection,
+	recordDatabaseSync,
 	recordTransfer,
 	findPreviewConnection,
 	lastTransferTime,
@@ -123,14 +124,16 @@ export async function saveSnapshotToConfig(
 /**
  * Attaches a pulled preview to the local site it was pulled into, so updating the preview pushes
  * this site to it. A preview already attached to another local site keeps that link. Without
- * `sync`, the pull was partial, so what the two have in common is unknown.
+ * `sync`, the pull was partial, so what the two have in common is unknown. `database` is whether
+ * the pull included the database.
  */
 export async function linkPulledPreview(
 	localSiteId: string,
 	userId: number,
 	preview: PreviewSite,
 	remote: SyncSite,
-	sync?: { versionId?: string; syncedAt: number }
+	sync?: { versionId?: string; syncedAt: number },
+	database = false
 ): Promise< void > {
 	const fields = previewFields( preview );
 	return updateConfig( ( config ) => {
@@ -144,12 +147,9 @@ export async function linkPulledPreview(
 			// Remember this pull even if another local site owns the preview.
 			const connection = destinationConnection( local, 'wpcom', String( userId ), remote.id );
 			setRemoteSiteDetails( connection, 'wpcom', remote );
-			recordTransfer(
-				connection,
-				'pull',
-				sync ? sync.versionId : null,
-				sync?.syncedAt ?? Date.now()
-			);
+			const pulledAt = sync?.syncedAt ?? Date.now();
+			recordDatabaseSync( connection, database, pulledAt );
+			recordTransfer( connection, 'pull', sync ? sync.versionId : null, pulledAt );
 		}
 		if ( ! snapshot.localSiteId ) snapshot.localSiteId = localSiteId;
 		if ( snapshot.localSiteId === localSiteId ) {

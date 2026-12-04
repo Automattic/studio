@@ -1,3 +1,4 @@
+import { getLastSyncTime } from './sync/live-changes';
 import type { ConfigSite, SiteConnection } from './config/schema';
 import type { Snapshot } from '../types/snapshot';
 import type { SitesProviderId } from '@studio/providers';
@@ -15,6 +16,24 @@ export function recordTransfer(
 	connection[ direction === 'push' ? 'lastPushTimestamp' : 'lastPullTimestamp' ] = new Date(
 		at
 	).toISOString();
+}
+
+/**
+ * Records whether a sync included the database, which the live-changes check compares with. Runs
+ * before `recordTransfer` moves the sync times.
+ */
+export function recordDatabaseSync(
+	connection: SiteConnection,
+	database: boolean,
+	at = Date.now()
+) {
+	if ( database ) {
+		connection.lastDatabaseSyncTimestamp = new Date( at ).toISOString();
+	} else if ( connection.lastDatabaseSyncTimestamp === undefined ) {
+		// Saved before database syncs were recorded: the last sync of any kind is the best guess,
+		// and it stops being one once this sync moves it.
+		connection.lastDatabaseSyncTimestamp = getLastSyncTime( connection ) ?? null;
+	}
 }
 
 export function findPreviewConnection(

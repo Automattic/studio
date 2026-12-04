@@ -484,12 +484,14 @@ async function pullSite(
 						sourceSite.wpComSite,
 						pulledAt === undefined
 							? undefined
-							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined }
+							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined },
+						! selection.skipDatabase
 					);
 				} else {
 					await rememberRemoteSite( 'wpcom', site.id, sourceSite.wpComSite, {
 						synced: 'pull',
 						localVersionId,
+						database: ! selection.skipDatabase,
 					} );
 				}
 			} catch ( error ) {

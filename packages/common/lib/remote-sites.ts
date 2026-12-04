@@ -1,7 +1,7 @@
-import { getProvider } from '@studio/providers';
+import { getProvider, getProviderSites } from '@studio/providers';
 import { readConfig, updateConfig } from './config/store';
 import { providerConfigFrom } from './provider-config';
-import { destinationConnection, recordTransfer } from './site-connections';
+import { destinationConnection, recordDatabaseSync, recordTransfer } from './site-connections';
 import type { Config, ConfigSite, SiteConnection } from './config/schema';
 import type { ProviderSites, SitesProviderId } from '@studio/providers';
 
@@ -15,6 +15,7 @@ export interface SyncTimes {
 	localSiteId: string;
 	lastPushTimestamp: string | null;
 	lastPullTimestamp: string | null;
+	lastDatabaseSyncTimestamp?: string | null;
 	localVersionId?: string | null;
 }
 
@@ -64,13 +65,20 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 					( connection ) => ! connection.preview && isConnection( connection, provider, account )
 				)
 				.map(
-					( { site: remote, lastPushTimestamp, lastPullTimestamp, localVersionId } ) =>
+					( {
+						site: remote,
+						lastPushTimestamp,
+						lastPullTimestamp,
+						lastDatabaseSyncTimestamp,
+						localVersionId,
+					} ) =>
 						( {
 							...remote,
 							...( localVersionId === undefined ? {} : { localVersionId } ),
 							localSiteId: site.id,
 							lastPushTimestamp,
 							lastPullTimestamp,
+							...( lastDatabaseSyncTimestamp === undefined ? {} : { lastDatabaseSyncTimestamp } ),
 						} ) as RemoteSiteConnection< Id >
 				)
 		);
@@ -104,6 +112,7 @@ export function setRemoteSiteDetails< Id extends SitesProviderId >(
 		localVersionId: _version,
 		lastPushTimestamp,
 		lastPullTimestamp,
+		lastDatabaseSyncTimestamp: _lastDatabaseSync,
 		...remote
 	} = withoutUndefined( site );
 	if ( provider === 'wpcom' ) remote.syncSupport = 'already-connected';
@@ -113,16 +122,36 @@ export function setRemoteSiteDetails< Id extends SitesProviderId >(
 	if ( typeof lastPullTimestamp === 'string' ) connection.lastPullTimestamp = lastPullTimestamp;
 }
 
+// Records a sync that just finished, and whether it included the database, which the
+// live-changes check compares with. A provider that receives a static copy has no database.
+function recordSync(
+	connection: SiteConnection,
+	provider: SitesProviderId,
+	direction: 'push' | 'pull',
+	localVersionId: string | null | undefined,
+	database: boolean
+) {
+	const at = Date.now();
+	if ( getProviderSites( provider ).content !== 'static' ) {
+		recordDatabaseSync( connection, database, at );
+	}
+	recordTransfer( connection, direction, localVersionId, at );
+}
+
 export async function rememberRemoteSite< Id extends SitesProviderId >(
 	provider: Id,
 	localSiteId: string,
 	site: ProviderSites[ Id ],
-	{ synced, localVersionId }: { synced?: 'push' | 'pull'; localVersionId?: string | null } = {}
+	{
+		synced,
+		localVersionId,
+		database = false,
+	}: { synced?: 'push' | 'pull'; localVersionId?: string | null; database?: boolean } = {}
 ): Promise< void > {
 	await updateConnections( provider, localSiteId, ( local, account ) => {
 		const connection = destinationConnection( local, provider, account, site.id );
 		setRemoteSiteDetails( connection, provider, site );
-		if ( synced ) recordTransfer( connection, synced, localVersionId ?? null );
+		if ( synced ) recordSync( connection, provider, synced, localVersionId ?? null, database );
 	} );
 }
 
@@ -158,7 +187,8 @@ async function savePublishingSite< Id extends SitesProviderId >(
 	provider: Id,
 	localSiteId: string,
 	site: ProviderSites[ Id ],
-	localVersionId?: string | null
+	localVersionId?: string | null,
+	database = false
 ): Promise< void > {
 	await updateConfig( ( config ) => {
 		const account = getAccount( config, provider );
@@ -172,7 +202,7 @@ async function savePublishingSite< Id extends SitesProviderId >(
 		const replacing = ! published || connection.site.launchAfterPush;
 		setRemoteSiteDetails( connection, provider, site );
 		if ( published ) {
-			recordTransfer( connection, 'push', localVersionId );
+			recordSync( connection, provider, 'push', localVersionId, database );
 		}
 		if ( replacing ) replacePublishingDestination( config, local, connection );
 	} );
@@ -182,9 +212,10 @@ export function recordRemoteSitePublish< Id extends SitesProviderId >(
 	provider: Id,
 	localSiteId: string,
 	site: ProviderSites[ Id ],
-	localVersionId: string | null
+	localVersionId: string | null,
+	database = false
 ): Promise< void > {
-	return savePublishingSite( provider, localSiteId, site, localVersionId );
+	return savePublishingSite( provider, localSiteId, site, localVersionId, database );
 }
 
 export function connectPublishingSite< Id extends SitesProviderId >(

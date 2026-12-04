@@ -13,6 +13,7 @@ import {
 	classifySyncSelection,
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
+import { checkLiveChanges, LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { SyncOption } from '@studio/common/types/sync';
@@ -78,7 +79,7 @@ export async function runCommand(
 	syncOptions?: SyncOption[],
 	remoteSiteIdentifier?: string,
 	logger: Logger< LoggerAction > = defaultLogger,
-	{ includeOnly }: PushFlags = {}
+	flags: PushFlags = {}
 ): Promise< RemoteSite | undefined > {
 	const startedAt = Date.now();
 	const { provider, identifier } = parseRemoteSite( remoteSiteIdentifier );
@@ -89,13 +90,16 @@ export async function runCommand(
 	const pushed: PushOutcome = {
 		provider,
 		selection: syncOptions
-			? classifySyncSelection( { optionsToSync: syncOptions, specificSelectionPaths: includeOnly } )
+			? classifySyncSelection( {
+					optionsToSync: syncOptions,
+					specificSelectionPaths: flags.includeOnly,
+			  } )
 			: undefined,
 	};
 	const settled = { direction: 'push' as const, provider };
 
 	try {
-		await runPush( siteFolder, syncOptions, includeOnly, identifier, logger, pushed );
+		await runPush( siteFolder, syncOptions, flags, identifier, logger, pushed );
 	} catch ( error ) {
 		if ( pushed.siteId ) {
 			await reportSyncActivity( pushed.siteId, {
@@ -103,6 +107,7 @@ export async function runCommand(
 				...settled,
 				remoteSiteId: pushed.remoteSite?.id,
 				message: error instanceof Error ? error.message : String( error ),
+				...( error instanceof LoggerError && error.code ? { code: error.code } : {} ),
 			} );
 		}
 		await recordSyncPushEvent(
@@ -125,7 +130,9 @@ export async function runCommand(
 			remoteSiteId: pushed.remoteSite?.id,
 			...( pushed.launchError
 				? { kind: 'error', message: pushed.launchError }
-				: { kind: pushed.completed ? 'success' : 'cancelled' } ),
+				: pushed.completed
+				? { kind: 'success', ...( pushed.warning ? { warning: pushed.warning } : {} ) }
+				: { kind: 'cancelled' } ),
 		} );
 	}
 	// Backing out of the site picker or the item selector returns without
@@ -144,7 +151,12 @@ export async function runCommand(
 	return pushed.completed ? pushed.remoteSite : undefined;
 }
 
-type PushFlags = { includeOnly?: string[] };
+type PushFlags = {
+	includeOnly?: string[];
+	overwriteLiveChanges?: boolean;
+	// Asks whether to replace what changed on the live site. Without it, the push refuses.
+	confirmOverwriteLiveChanges?: ( message: string ) => Promise< boolean >;
+};
 type PushOutcome = {
 	provider: SitesProviderId;
 	selection?: SyncSelectionProps;
@@ -152,6 +164,8 @@ type PushOutcome = {
 	remoteSite?: RemoteSite;
 	completed?: boolean;
 	launchError?: string;
+	// Something the user should know about a push that went ahead.
+	warning?: string;
 	// The step a failure is attributed to when its error names no cause of its own.
 	failurePhase?: SyncFailurePhase;
 };
@@ -182,7 +196,7 @@ const FAILURE_PHASES: Record< PushPhase, SyncFailurePhase > = {
 async function runPush(
 	siteFolder: string,
 	syncOptions: SyncOption[] | undefined,
-	includeOnly: string[] | undefined,
+	{ includeOnly, overwriteLiveChanges, confirmOverwriteLiveChanges }: PushFlags,
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >,
 	pushed: PushOutcome
@@ -257,6 +271,25 @@ async function runPush(
 	}
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
+
+	const pushesDatabase =
+		sites.content !== 'static' &&
+		( optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' ) );
+	if (
+		pushesDatabase &&
+		! overwriteLiveChanges &&
+		! ( await confirmLiveChanges(
+			provider,
+			config,
+			site.id,
+			remoteSite,
+			logger,
+			confirmOverwriteLiveChanges,
+			pushed
+		) )
+	) {
+		return;
+	}
 
 	if ( sites.content !== 'static' ) {
 		reportPhase( 'creatingBackup' );
@@ -376,7 +409,13 @@ async function runPush(
 		// can surface it without re-selecting from the full site list.
 		try {
 			if ( ! pushed.launchError ) {
-				await recordRemoteSitePublish( provider, site.id, remoteSite, localVersionId );
+				await recordRemoteSitePublish(
+					provider,
+					site.id,
+					remoteSite,
+					localVersionId,
+					pushesDatabase
+				);
 			}
 		} catch ( error ) {
 			throw toLoggerError( error, __( 'Failed to save connected site' ) );
@@ -396,6 +435,58 @@ async function runPush(
 		forgetTempDir();
 		await removeTempDir();
 	}
+}
+
+/**
+ * Pushing the database replaces the live one, so what changed live since the last pull or push
+ * would be lost. When something did, asks with `confirm` when given one, and otherwise refuses
+ * with `LIVE_CHANGED_CODE` so the caller can ask and push again with `overwriteLiveChanges`.
+ * Resolves false when the user declines. A site never synced has nothing to compare with, and a
+ * failed check only warns: neither stops the push.
+ */
+async function confirmLiveChanges(
+	provider: SitesProviderId,
+	config: Config,
+	localSiteId: string,
+	remoteSite: RemoteSite,
+	logger: Logger< LoggerAction >,
+	confirmOverwrite: PushFlags[ 'confirmOverwriteLiveChanges' ],
+	pushed: PushOutcome
+): Promise< boolean > {
+	const service = getProviderServices( provider ).sites!;
+	if ( ! service.liveChanges ) {
+		return true;
+	}
+	const connection = ( await getRemoteSites( provider, localSiteId ) ).find(
+		( candidate ) => String( candidate.id ) === String( remoteSite.id )
+	);
+	logger.reportStart(
+		LoggerAction.CHECK_LIVE_CHANGES,
+		__( 'Checking the live site for changes…' )
+	);
+	const check = await checkLiveChanges( {
+		connection,
+		siteName: remoteSite.name,
+		fetchChanges: ( since ) => service.liveChanges!( config as never, remoteSite as never, since ),
+	} );
+	if ( check.kind === 'skipped' ) {
+		logger.spinner.stop();
+		return true;
+	}
+	if ( check.kind === 'failed' ) {
+		logger.reportWarning( check.warning );
+		pushed.warning = check.warning;
+		return true;
+	}
+	if ( check.kind === 'unchanged' ) {
+		logger.reportSuccess( __( 'No changes on the live site since your last sync' ) );
+		return true;
+	}
+	logger.spinner.stop();
+	if ( confirmOverwrite ) {
+		return confirmOverwrite( check.message );
+	}
+	throw new LoggerError( check.message, undefined, LIVE_CHANGED_CODE );
 }
 
 // The provider's config. In a terminal, offers to sign in to WordPress.com, or to connect a
@@ -627,14 +718,31 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 	}
 }
 
+async function confirmInTerminal( message: string ): Promise< boolean > {
+	defaultLogger.reportWarning( message );
+	return confirm( { message: __( 'Overwrite the changes on the live site?' ), default: false } );
+}
+
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const stopListeningForCancel = exitOnCancel();
 	try {
 		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
+			overwriteLiveChanges: argv.overwriteLiveChanges,
+			confirmOverwriteLiveChanges: process.stdin.isTTY ? confirmInTerminal : undefined,
 		} );
 	} catch ( error ) {
-		if ( error instanceof LoggerError ) {
+		if ( error instanceof LoggerError && error.code === LIVE_CHANGED_CODE ) {
+			defaultLogger.reportError(
+				new LoggerError(
+					`${ error.message } ${ __(
+						'Push again with --overwrite-live-changes to replace them. Pulling instead keeps them, but replaces your local changes.'
+					) }`,
+					undefined,
+					error.code
+				)
+			);
+		} else if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );
 		} else {
 			const loggerError = new LoggerError( __( 'Push failed' ), error );

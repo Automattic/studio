@@ -1052,6 +1052,71 @@ it( 'reports a failed live push as a notification while keeping the panel open',
 	expect( within( panel ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	expect( within( panel ).getByRole( 'button', { name: 'Update' } ) ).toBeEnabled();
 } );
+async function refusePushOverLiveChanges() {
+	const rendered = setup( {
+		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+		getSnapshots: async () => [],
+		getSitePublishStatus: async () => ( { localChanged: true } ),
+	} );
+	await openFirstDestination();
+	await rendered.user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
+	await confirmPublish();
+	await waitFor( () => expect( rendered.connector.pushSite ).toHaveBeenCalledTimes( 1 ) );
+	act( () =>
+		rendered.connector.emit( 'onSyncActivity', {
+			siteId: site.id,
+			activity: {
+				kind: 'error',
+				direction: 'push',
+				provider: 'wpcom',
+				remoteSiteId: live.id,
+				code: 'live_changed',
+				message: 'Since your last sync, Live has 2 content changes.',
+			},
+		} )
+	);
+	return rendered;
+}
+it( 'offers to publish anyway when the live site changed since the last sync', async () => {
+	const { connector, user } = await refusePushOverLiveChanges();
+	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	expect(
+		within( dialog ).getByText( /Since your last sync, Live has 2 content changes\./ )
+	).toBeVisible();
+	const publishAnyway = within( dialog ).getByRole( 'button', { name: 'Publish anyway' } );
+	await waitFor( () => expect( publishAnyway ).toBeEnabled() );
+	await user.click( publishAnyway );
+	await waitFor( () =>
+		expect( connector.pushSite ).toHaveBeenLastCalledWith(
+			'wpcom',
+			site.id,
+			live.id,
+			expect.objectContaining( { overwriteLiveChanges: true } )
+		)
+	);
+	expect( connector.pushSite.mock.calls[ 0 ][ 3 ] ).not.toHaveProperty( 'overwriteLiveChanges' );
+} );
+it( 'offers publishing anyway only while the selection still includes the database', async () => {
+	const { user } = await refusePushOverLiveChanges();
+	await waitFor( () =>
+		expect(
+			getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` )
+		).toMatchObject( { title: 'Publishing didn’t finish', action: undefined } )
+	);
+	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	expect( within( dialog ).getByRole( 'button', { name: 'Publish anyway' } ) ).toBeVisible();
+	await user.click( within( dialog ).getByRole( 'button', { name: 'What to publish' } ) );
+	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );
+	await user.keyboard( '{Escape}' );
+	expect(
+		await within( dialog ).findByRole( 'button', { name: 'Publish changes' } )
+	).toBeVisible();
+	expect(
+		within( dialog ).queryByRole( 'button', { name: 'Publish anyway' } )
+	).not.toBeInTheDocument();
+} );
 it( 'shows preview names in the chooser and only the domain in selected details', async () => {
 	const unnamed = { ...preview, sequence: 7, date: Date.now() - 1000 };
 	const named = {

@@ -314,6 +314,7 @@ export async function runCommand(
 				await rememberRemoteSite( provider, site.id, remoteSite, {
 					synced: 'pull',
 					localVersionId,
+					database: optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' ),
 				} );
 			} catch ( error ) {
 				logger.reportError( new LoggerError( 'Failed to save connected site', error ), false );

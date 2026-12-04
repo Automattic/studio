@@ -139,7 +139,8 @@ export function useChatActions(
 		) {
 			return;
 		}
-		toast.success( __( 'Chat archived' ), {
+		toast.success( __( 'Archived chat' ), {
+			icon: 'archive',
 			durationMs: 10_000,
 			action: {
 				label: __( 'Undo' ),

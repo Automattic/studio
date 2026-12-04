@@ -12,6 +12,7 @@ import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
+	cloneElement,
 	useCallback,
 	useEffect,
 	useEffectEvent,
@@ -23,6 +24,7 @@ import {
 	type ReactNode,
 } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
@@ -120,6 +122,7 @@ export function SiteList( {
 	const chatNavigation = useRouterState( {
 		select: ( state ) => state.location.state.chatNavigation,
 	} );
+	const canReorderSectionSites = useConnector().capabilities.sidebarSiteReorder;
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 	const {
 		customSections,
@@ -132,6 +135,7 @@ export function SiteList( {
 		showRecentChats,
 		autoCollapseSites,
 		save,
+		saveAsync,
 	} = useSidebarPreferences();
 
 	const orderedSites = useMemo( () => sortSites( [ ...( sites ?? [] ) ] ), [ sites ] );
@@ -241,7 +245,7 @@ export function SiteList( {
 					: undefined
 			}
 			onReorderChats={ ( ids ) =>
-				save(
+				saveAsync(
 					{
 						sidebarChatSort: 'manual',
 						sidebarChatOrder: {
@@ -264,31 +268,69 @@ export function SiteList( {
 		/>
 	);
 
-	const renderList = ( groupRows: SiteRow[] ) => {
+	const renderList = ( groupRows: SiteRow[], sectionId?: string ) => {
 		if ( ! reorderable ) {
 			return <SidebarMenu>{ groupRows.map( ( row ) => renderSiteRow( row ) ) }</SidebarMenu>;
 		}
 		return (
 			<SidebarReorderableList
 				items={ groupRows }
+				externalDrop={
+					sections && customSections?.length
+						? {
+								target: ( hit ) => {
+									const target = hit.closest< HTMLElement >( '[data-site-section]' );
+									if (
+										target &&
+										listRef.current?.contains( target ) &&
+										target.dataset.siteSection !== ( sectionId ?? '' )
+									)
+										return target;
+								},
+								commit: ( siteId, target ) =>
+									save( {
+										sidebarSectionChange: {
+											type: 'moveSites',
+											siteIds: [ siteId ],
+											sectionId: target.dataset.siteSection || undefined,
+										},
+									} ),
+						  }
+						: undefined
+				}
 				getItemId={ ( row ) => row.site.id }
 				getItemLabel={ ( row ) => row.site.name }
 				renderItem={ renderSiteRow }
-				onReorder={ ( ids ) =>
-					updateSitesSortOrder.mutate(
-						mergeVisibleOrder(
-							orderedSites.map( ( site ) => site.id ),
-							ids
-						),
-						{
-							onSuccess: () => save( { sidebarSiteSort: 'manual' } ),
-							onError: ( error ) =>
-								toast.error( __( 'Couldn’t save the site order' ), {
-									description: errorMessage( error ),
-								} ),
-						}
-					)
-				}
+				onReorder={ ( ids, movedId ) => {
+					if ( sections && customSections && canReorderSectionSites ) {
+						return saveAsync(
+							{
+								sidebarSectionChange: {
+									type: 'reorderSite',
+									sectionId,
+									siteId: movedId,
+									order: ids,
+								},
+							},
+							__( 'Couldn’t save the site order' )
+						);
+					}
+					return updateSitesSortOrder
+						.mutateAsync(
+							mergeVisibleOrder(
+								orderedSites.map( ( site ) => site.id ),
+								ids
+							),
+							{
+								onSuccess: () => save( { sidebarSiteSort: 'manual' } ),
+								onError: ( error ) =>
+									toast.error( __( 'Couldn’t save the site order' ), {
+										description: errorMessage( error ),
+									} ),
+							}
+						)
+						.catch( () => false );
+				} }
 				onDragStart={ ( row ) => fold( [ row.site.id ] ) }
 			/>
 		);
@@ -392,7 +434,7 @@ export function SiteList( {
 						: renderChat( item.session, item.siteName, itemProps, 'pinned' )
 				}
 				onReorder={ ( ids ) =>
-					save( { sidebarPins: mergeVisibleOrder( pins, ids ), sidebarPinnedSort: 'manual' } )
+					saveAsync( { sidebarPins: mergeVisibleOrder( pins, ids ), sidebarPinnedSort: 'manual' } )
 				}
 				onDragStart={ ( item ) => item.row && fold( [ item.row.site.id ] ) }
 			/>
@@ -463,7 +505,7 @@ export function SiteList( {
 						</>
 					}
 				>
-					{ renderList( members ) }
+					{ renderList( members, section.id ) }
 				</SiteListGroup>
 			);
 		} ),
@@ -501,6 +543,7 @@ export function SiteList( {
 	);
 	const ordered = ids.map( ( id ) => byId.get( id )! );
 	const visible = ordered.filter( ( group ) => ! group.props.hidden );
+	const canReorderSections = !! groupOrder && visible.length > 1;
 
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
@@ -532,9 +575,9 @@ export function SiteList( {
 						getItemId={ ( group ) => group.props.id }
 						getItemLabel={ ( group ) => group.props.title }
 						headerSelector={ `.${ styles.groupHeader } > :first-child` }
-						disabled={ ! groupOrder || visible.length < 2 }
+						disabled={ ! canReorderSections }
 						onReorder={ ( visibleIds ) =>
-							save( { sidebarGroupOrder: mergeVisibleOrder( ids, visibleIds ) } )
+							saveAsync( { sidebarGroupOrder: mergeVisibleOrder( ids, visibleIds ) } )
 						}
 						renderItem={ ( group, props ) => {
 							if ( props[ 'data-reorder-preview' ] ) {
@@ -547,8 +590,18 @@ export function SiteList( {
 								);
 							}
 							return (
-								<li { ...props } hidden={ group.props.hidden }>
-									{ group }
+								<li
+									{ ...props }
+									hidden={ group.props.hidden }
+									data-site-section={
+										group.props.id === 'sites'
+											? ''
+											: group.props.id.startsWith( 'custom-' )
+											? group.props.id.slice( 'custom-'.length )
+											: undefined
+									}
+								>
+									{ cloneElement( group, { reorderable: canReorderSections } ) }
 								</li>
 							);
 						} }

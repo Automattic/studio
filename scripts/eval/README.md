@@ -37,7 +37,7 @@ STUDIO_EVAL_HARNESS=claude-code STUDIO_EVAL_MODEL=<shared-model-id> npm run eval
 npm run eval:view
 ```
 
-Do not put shell environment assignments after promptfoo's `exec:` prefix; set them on the eval process as above.
+The Studio eval provider forwards promptfoo cancellation to the case runner. The case owns its daemon: when the runner exits, even after a forced kill, the daemon stops the case's servers and removes the temporary config. This does not affect your regular Studio daemon.
 
 ## How a case is judged
 
@@ -46,7 +46,7 @@ After the turn, the runner captures what it left (`apps/cli/ai/eval-outcome.ts`)
 - **Each site the turn created, and the seeded active site:** active theme and parent, active plugins, every published page, post, template, template part, navigation and pattern (content plus block counts), registered block style variations, the merged theme palette and styles, saved Global Styles, custom CSS, `DESIGN.md`, the active theme's files, its screenshot's real format, and which theme files differ from their WordPress.org release. The home page is rendered (status, PHP errors, navigation links, element ids), and every published page, template and part is validated in the site's own block editor.
 - **Every other site:** whether the turn changed or removed it, by its `wp-content` modification time. Each case runs against its own site registry holding two stopped sites the request is not about ("Portfolio" and "Client Work"), so concurrent cases and the user's real sites stay out of the comparison.
 
-The checks in `outcome.mjs` read that state. A case names the site it asks for in `vars.siteName`; the runner deletes a leftover from an earlier run before the turn, so prompts read the way a user would write them. Most site cases also assert `siteWorks` (renders without PHP errors, all blocks valid) and `otherSitesUntouched`.
+The checks in `outcome.mjs` read that state. A case names the site it asks for in `vars.siteName`. Most site cases also assert `siteWorks` (renders without PHP errors, all blocks valid) and `otherSitesUntouched`. Each case gets its own temporary sites directory. After capturing outcomes and running inspections, the runner unregisters the sites in that directory and removes the directory permanently. Harness cleanup leaves other cases, the user's sites, and the OS Trash alone.
 
 ## Cases
 

@@ -235,7 +235,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
 	let agentSteering = ! remote;
-	let serverCapabilities: { branchSession?: boolean; agentSteering?: boolean } = {};
+	let serverCapabilities: {
+		branchSession?: boolean;
+		agentSteering?: boolean;
+		sidebarSiteReorder?: boolean;
+	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
@@ -246,6 +250,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 
 	const capabilities: Connector[ 'capabilities' ] = {
 		messageReplies: ! remote,
+		sidebarSiteReorder: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
@@ -266,6 +271,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				features?: { walkthroughEnrollment?: boolean };
 			} >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
+			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -451,6 +457,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				method: 'PATCH',
 				body: JSON.stringify( { completed, analytics } ),
 			} );
+		},
+		async getUsageNoticePending() {
+			return api< boolean >( '/usage-notice' );
+		},
+		async setUsageNoticeSeen() {
+			await api( '/usage-notice/seen', { method: 'PUT' } );
 		},
 
 		// Sites — the local machine's real Studio sites, served by the CLI.

@@ -796,7 +796,7 @@ describe( 'Add site flow', () => {
 		const { connector } = setup();
 		connector.createSite.mockRejectedValueOnce( new Error( 'Invalid recipe' ) );
 		await useBlueprint();
-		expect( await screen.findByText( 'Invalid recipe' ) ).toBeInTheDocument();
+		expect( await screen.findByText( 'Invalid recipe.' ) ).toBeInTheDocument();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Browse Blueprints' } ) );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Connect' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );

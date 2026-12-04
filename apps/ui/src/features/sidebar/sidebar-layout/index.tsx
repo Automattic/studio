@@ -23,7 +23,7 @@ import {
 	SidebarToggleContext,
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
-import { AppMessageCards, AppToasts } from '@/features/notifications';
+import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
@@ -61,7 +61,6 @@ function SidebarContents( {
 				</Menu.CollisionPaddingContext.Provider>
 			</div>
 			<div className={ styles.sidebarFooter } inert={ ! active }>
-				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
 				<UserMenu />
 			</div>
 		</>
@@ -71,9 +70,11 @@ function SidebarContents( {
 export function SidebarLayout( {
 	children,
 	headerAction,
+	chatOnly = false,
 }: {
 	children: ReactNode;
 	headerAction?: ReactNode;
+	chatOnly?: boolean;
 } ) {
 	const connector = useConnector();
 	const fullscreen = useFullscreen();
@@ -280,7 +281,10 @@ export function SidebarLayout( {
 		setCollapsed,
 		clearHoverTimer,
 	] );
-	const sidebarStyle = { '--sidebar-width': `${ sidebarResize.width }px` } as CSSProperties;
+	const sidebarStyle = {
+		'--sidebar-width': `${ sidebarResize.width }px`,
+		'--docked-sidebar-width': docked ? 'var(--sidebar-width)' : '0px',
+	} as CSSProperties;
 
 	useEffect( () => connector.onToggleSidebar( toggleSidebar ), [ connector, toggleSidebar ] );
 
@@ -448,7 +452,7 @@ export function SidebarLayout( {
 									{ children }
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
-								<AppToasts />
+								<AppToasts topCenter={ chatOnly } />
 							</div>
 						</SidebarHoverContext.Provider>
 					</SidebarToggleContext.Provider>

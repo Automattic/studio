@@ -188,7 +188,7 @@
 					"press": "Escape"
 				},
 				{
-					"wait": 600
+					"waitFor": { "role": "button", "name": "Discard", "exact": true }
 				}
 			]
 		},
@@ -201,7 +201,7 @@
 				{
 					"click": {
 						"role": "button",
-						"name": "Delete annotation",
+						"name": "Discard",
 						"exact": true
 					}
 				},

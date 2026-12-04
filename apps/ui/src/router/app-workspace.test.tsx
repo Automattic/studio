@@ -282,9 +282,7 @@ describe( 'Studio workspace', () => {
 		} );
 		try {
 			fireEvent.click( await screen.findByRole( 'button', { name: '1 annotation' } ) );
-			fireEvent.click(
-				await screen.findByRole( 'button', { name: 'Edit annotation: Review this heading' } )
-			);
+
 			await waitFor( () => expect( getSiteAnnotations( 'one' ).active ).toBe( true ) );
 			await findLayoutControl( 'split' );
 			expect( getSiteAnnotations( 'one' ).editingId ).toBe( id );
@@ -420,6 +418,20 @@ describe( 'Studio workspace', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		expect( composerText( await findComposer() ) ).toBe( '' );
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'centers notices only while chat is the sole workspace pane', async () => {
+		setup( { path: '/sites/one/new', sites: [ site( { running: true } ) ] } );
+		const notices = await screen.findByRole( 'region', { name: 'Notifications' } );
+		for ( const layout of [ 'Chat', 'Split view', 'Panel', 'Chat' ] as const ) {
+			await chooseWorkspaceLayout( layout );
+			await waitFor( () =>
+				expect( notices.parentElement ).toHaveAttribute(
+					'data-placement',
+					layout === 'Chat' ? 'top-center' : 'bottom-end'
+				)
+			);
+		}
 	} );
 
 	it( 'keeps the Share control available while authentication is loading', async () => {
@@ -739,7 +751,7 @@ describe( 'Studio workspace', () => {
 						};
 					} )
 			);
-			fireEvent.click( await within( panel ).findByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( await within( panel ).findByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			expect( getLayoutControl( 'panel' ) ).toBeVisible();
 			await waitFor( () =>
@@ -875,7 +887,7 @@ describe( 'Studio workspace', () => {
 			const panel = await screen.findByRole( 'complementary', { name: 'Panel' } );
 			expect(
 				await within( panel ).findByRole( 'button', {
-					name: 'Browser B',
+					name: 'Start site B',
 				} )
 			).toBeVisible();
 			expect( input ).toBeVisible();

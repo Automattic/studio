@@ -56,7 +56,7 @@ if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
 	studio_core=$(dirname "$(readlink wp-load.php)")
 	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
 fi
-studio_wp() { ${ php } "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
+studio_wp() { ${ php } -d memory_limit=-1 "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
 }
 
 // Windows ships the OpenSSH client, which an app's PATH doesn't always include.

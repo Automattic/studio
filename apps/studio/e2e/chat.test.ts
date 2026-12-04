@@ -188,11 +188,15 @@ test.describe( 'Chat', () => {
 		await inspect( `${ marker }.click()` );
 		await expect( note ).toBeVisible();
 		await expect.poll( () => inspect( `${ marker }?.dataset.pending` ) ).toBe( 'false' );
-		await page.locator( '[data-annotation-overlay] input[type=file]' ).setInputFiles( {
-			name: 'reference.png',
-			mimeType: 'image/png',
-			buffer: png,
-		} );
+		await note.evaluate( ( element, bytes ) => {
+			const clipboardData = new DataTransfer();
+			clipboardData.items.add(
+				new File( [ new Uint8Array( bytes ) ], 'reference.png', { type: 'image/png' } )
+			);
+			element.dispatchEvent(
+				new ClipboardEvent( 'paste', { bubbles: true, cancelable: true, clipboardData } )
+			);
+		}, Array.from( png ) );
 		await expect(
 			page
 				.getByRole( 'group', { name: 'Annotation', exact: true } )
@@ -206,18 +210,14 @@ test.describe( 'Chat', () => {
 		}
 		const annotations = page.getByRole( 'button', { name: '1 annotation', exact: true } );
 		await expect( annotations ).toBeVisible();
-		const review = page.getByRole( 'dialog', { name: 'Annotations' } );
 		await annotations.hover();
-		await expect( review ).toBeHidden();
+		await expect( note ).toBeHidden();
 		await annotations.click();
-		await expect( review ).toBeVisible();
-		await expect( review.getByRole( 'img', { name: 'reference.png' } ) ).toBeVisible();
-		await review.getByRole( 'button', { name: /Edit annotation:/ } ).hover();
-		await expect( review ).toBeVisible();
-		await composer().hover();
-		await expect( review ).toBeVisible();
-		await composer().click();
-		await expect( review ).toBeHidden();
+		await expect( note ).toHaveValue( 'Make this heading shorter' );
+		const editor = page.getByRole( 'group', { name: 'Annotation', exact: true } );
+		await expect( editor.getByRole( 'img', { name: 'reference.png' } ) ).toBeVisible();
+		await note.press( 'Enter' );
+		await expect( note ).toBeHidden();
 		await page.getByRole( 'button', { name: 'Send message', exact: true } ).click();
 
 		await expect.poll( async () => ( await sentPrompts() ).length ).toBe( 1 );

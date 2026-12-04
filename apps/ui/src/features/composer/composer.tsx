@@ -63,6 +63,7 @@ import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
+import { useInlineComposer } from '@/features/composer/use-inline-composer';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { AiCreditsPurchaseDialog } from '@/features/credits';
@@ -80,7 +81,7 @@ export function ComposerSkeleton() {
 		<div className={ styles.root } style={ { visibility: 'hidden' } } inert>
 			<div className={ styles.shell }>
 				<textarea className={ styles.input } rows={ 1 } />
-				<div className={ styles.toolbar }>
+				<div className={ styles.leftActions }>
 					<Button />
 				</div>
 			</div>
@@ -594,7 +595,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStop = ! isField && busy && ! draftEdit.editing;
 	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
 	const canSend = hasContent && ! sending;
 	const queueMessage = busy && ! ( answerQuestion && value.trim() );
@@ -604,10 +604,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
-	const addButton = (
-		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
-	);
+	const addButton = <IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
+	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
+	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
 		<Popover.Root
@@ -646,6 +646,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				<InputGroup
 					ref={ setShellNode }
 					variant="composer"
+					data-chat={ ! isField || undefined }
 					className={ styles.shell }
 					onMouseDown={ focusTextareaFromShell }
 				>
@@ -773,93 +774,86 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							} }
 						/>
 					</div>
-					<div className={ styles.toolbar }>
-						<div className={ styles.leftActions }>
-							<Popover.Trigger render={ addButton } />
-							{ autoStartOn ? (
-								<ModeChip
-									icon={ PlayIcon }
-									label={ __( 'Auto-start' ) }
-									onRemove={ () => setAutoStart( false ) }
-								/>
-							) : null }
-							{ environment === 'live' ? (
-								<ModeChip
-									icon={ GlobeIcon }
-									label={ __( 'Live' ) }
-									disabled={ busy || draftEdit.editing }
-									onRemove={ () => onEnvironmentChange?.( 'local' ) }
-								/>
-							) : null }
-							<input
-								ref={ fileInputRef }
-								type="file"
-								multiple
-								className={ styles.fileInput }
-								aria-label={ __( 'Upload attachments' ) }
-								onChange={ onFileInputChange }
+					<div className={ styles.leftActions }>
+						<Popover.Trigger render={ addButton } />
+						{ autoStartOn ? (
+							<ModeChip
+								icon={ PlayIcon }
+								label={ __( 'Auto-start' ) }
+								onRemove={ () => setAutoStart( false ) }
 							/>
-						</div>
-						<div className={ styles.rightActions }>
-							{ showModelPicker ? (
-								<ModelPicker
-									open={ modelOpen }
-									onOpenChange={ ( open ) => {
-										if ( open && sheet.open ) {
-											sheet.close();
-										}
-										setModelOpen( open );
-									} }
-									model={ model }
-									providers={ providers }
-									sessionProvider={ sessionProvider }
-									isModelLocked={ isModelLocked }
-									disabled={ busy }
-									anchor={ rootNode }
-									onChange={ changeModel }
-									thinking={ thinking }
-									onThinkingChange={ onThinkingChange }
-									onAddCredits={ openAddCredits }
-								/>
-							) : null }
-							{ showStop ? (
-								<StopButton
-									isInterrupting={ isInterrupting }
-									variant={ hasContent ? 'ghost' : 'accent' }
-									onStop={ () => void onInterrupt() }
-								/>
-							) : null }
-							{ draftEdit.editing ? (
-								<>
-									<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
-										{ __( 'Cancel' ) }
-									</Button>
-									<Button
-										variant="accent"
-										shape="round"
-										disabled={ ! canSend }
-										onClick={ () => void send() }
-									>
-										{ __( 'Save' ) }
-									</Button>
-								</>
-							) : isField || ( showStop && ! hasContent ) ? null : showStart ? (
-								<StartButton
-									disabled={ siteActionDisabled }
-									isStarting={ isSiteStarting }
-									onStart={ onStartSite }
-								/>
-							) : (
-								<SendButton
-									label={ queueMessage ? __( 'Queue message' ) : sendLabel }
-									tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
-									canSend={ canSend }
-									steeringAvailable={ canSteerDraft }
-									feedback={ submitFeedback }
-									onSend={ () => void send() }
-								/>
-							) }
-						</div>
+						) : null }
+						{ environment === 'live' ? (
+							<ModeChip
+								icon={ GlobeIcon }
+								label={ __( 'Live' ) }
+								disabled={ busy || draftEdit.editing }
+								onRemove={ () => onEnvironmentChange?.( 'local' ) }
+							/>
+						) : null }
+						<input
+							ref={ fileInputRef }
+							type="file"
+							multiple
+							className={ styles.fileInput }
+							aria-label={ __( 'Upload attachments' ) }
+							onChange={ onFileInputChange }
+						/>
+					</div>
+					<div className={ styles.rightActions }>
+						{ showModelPicker ? (
+							<ModelPicker
+								open={ modelOpen }
+								onOpenChange={ ( open ) => {
+									if ( open && sheet.open ) {
+										sheet.close();
+									}
+									setModelOpen( open );
+								} }
+								model={ model }
+								providers={ providers }
+								sessionProvider={ sessionProvider }
+								isModelLocked={ isModelLocked }
+								disabled={ busy }
+								anchor={ rootNode }
+								onChange={ changeModel }
+								thinking={ thinking }
+								onThinkingChange={ onThinkingChange }
+								onAddCredits={ openAddCredits }
+							/>
+						) : null }
+						{ draftEdit.editing ? (
+							<>
+								<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
+									{ __( 'Cancel' ) }
+								</Button>
+								<Button
+									variant="accent"
+									shape="round"
+									disabled={ ! canSend }
+									onClick={ () => void send() }
+								>
+									{ __( 'Save' ) }
+								</Button>
+							</>
+						) : isField ? null : busy && ! hasContent ? (
+							<StopButton isInterrupting={ isInterrupting } onStop={ () => void onInterrupt() } />
+						) : showStart ? (
+							<StartButton
+								disabled={ siteActionDisabled }
+								isStarting={ isSiteStarting }
+								onStart={ onStartSite }
+							/>
+						) : (
+							<SendButton
+								label={ queueMessage ? __( 'Queue message' ) : sendLabel }
+								tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
+								canSend={ canSend }
+								steeringAvailable={ canSteerDraft }
+								feedback={ submitFeedback }
+								onSend={ () => void send() }
+							/>
+						) }
 					</div>
 				</InputGroup>
 				<ComposerTray

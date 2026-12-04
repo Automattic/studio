@@ -2825,7 +2825,7 @@ it( 'uses the shared visibility picker with Spacefast options and saves restrict
 	const restricted = screen.getByRole( 'option', { name: 'Restricted' } );
 	expect( restricted ).toHaveAccessibleDescription( 'Your team and people you give access to' );
 	expect( restricted.querySelector( 'svg' )?.outerHTML ).toBe( padlock );
-	expect( screen.queryByText( 'Visitors see a coming soon page' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Visitors see a coming soon page.' ) ).not.toBeInTheDocument();
 	await user.click( screen.getByRole( 'option', { name: 'Manage on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://my.spacefast.com/studio/lente/access'
@@ -3328,6 +3328,10 @@ it.each( [ 'private', 'coming-soon', 'public' ] as const )(
 	async ( visibility ) => {
 		const paid = { ...live, hasPaidPlan: true, planName: 'Business' };
 		const { user, connector } = setup( {
+			runSitesAction: async () => {
+				if ( visibility === 'private' ) throw new Error( 'Lookup failed' );
+				return visibility === 'public' ? 123 : null;
+			},
 			getSnapshots: async () => [],
 			getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ paid ] : [] ),
 			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ paid ] : [] ),
@@ -3340,7 +3344,9 @@ it.each( [ 'private', 'coming-soon', 'public' ] as const )(
 		const panel = await openShare();
 		await user.click( await within( panel ).findByRole( 'button', { name: 'Plan Business' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
-			'https://wordpress.com/plans/my-plan/lente.blog'
+			visibility === 'public'
+				? 'https://wordpress.com/purchases/subscriptions/lente.blog/123'
+				: 'https://wordpress.com/plans/my-plan/lente.blog'
 		);
 		expect(
 			within( panel ).queryByRole( 'button', {

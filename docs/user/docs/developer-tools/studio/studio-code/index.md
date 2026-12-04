@@ -91,29 +91,29 @@ The Fast tier reads text only. To send an image, choose Balanced or Strong, or a
 
 <span id="annotate"></span>Instead of describing which part of the page you mean, point at it. Annotate works on a local site’s preview and on the **Design System** board (including Global Styles) in the desktop app, and on the **Design System** board in `studio ui`. If the site is stopped, turning on Annotate starts it.
 
-1.  Click **Annotate** at the end of the site preview’s address bar. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
+1.  Choose **Annotate** from **Browser options**, or click it in the address bar if it’s pinned. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
 2.  With **Select**, click an element in the preview (or a token on the Design System board), or drag to select an area. With **Draw**, sketch on the page or Design System board. A numbered marker appears, with a note box.
 3.  Type your note in **Describe the change**.
-4.  Press Enter. The note is staged in the chat box, shown as one attachment such as “2 annotations”.
+4.  Click the checkmark or press Enter to add the note to the batch. The chat box shows the collected notes as one attachment, such as “2 annotations”.
 5.  Add more notes the same way.
 6.  Send the message from the chat box.
 
 The agent gets your message and every note, each with the element or area it points at. A selected area or a drawing also comes with a screenshot of that part of the page, including the drawing.
 
-You can also turn on Annotate from the chat box’s **+** menu, or press ⇧⌘. (Ctrl+Shift+. on Windows and Linux). To add a reference image to a note, click **Attach image** (the paperclip), or paste or drop a PNG, JPEG, GIF, or WebP image into the note. Instead of pressing Enter, you can click **Add annotation to batch** (the arrow).
+You can also turn on Annotate from the chat box’s **+** menu, or press ⇧⌘. (Ctrl+Shift+. on Windows and Linux). To add a reference image, paste or drop a PNG, JPEG, GIF, or WebP image into the note. Use Shift+Enter to start a new line.
 
-![Annotating a site preview with Annotate turned on in the address bar: numbered markers 1 and 2 on the wordmark and the tagline, and an open note on the photo reading “Swap in the wool close-up”, with the attach, delete, and add buttons. The chat box shows 2 annotations.](../../../../screenshots/images/annotate-note.webp)
+![Two numbered markers on the wordmark and tagline. An open note on the photo reads “Swap in the wool close-up” with a checkmark on the right. The chat box shows 2 annotations.](../../../../screenshots/images/annotate-note.webp)
 
 ![The WordPress Studio window with Annotate turned on above the site preview: two notes marked 1 and 2 on the page wait in the chat box as 2 annotations, ready to send with a message.](../../../../screenshots/images/annotate-staged.webp)
 
 ### Edit, send, or discard notes
 
 - **Edit a note:** click its marker, or the note in the chat box’s list of annotations.
-- **Delete a note:** click its marker, then **Delete annotation** (the trash can), or delete it from the list in the chat box.
+- **Delete a batched note:** open the list of annotations in the chat box and click the trash can beside the note.
 - **Send one note right away:** press ⌘Enter (Ctrl+Enter on Windows and Linux) in the note.
-- **Send every note as soon as you finish it:** turn off **Batch notes** in **Settings → General** (“Collect annotations and send them together instead of one at a time.”). Enter then sends the note.
-- **Close a note:** press Esc.
-- **Leave annotation mode:** press Esc again, or click **Annotate** again (**Stop annotating**). Your notes are kept.
+- **Send every note as soon as you finish it:** turn off **Batch notes** in **Settings → General**. Click the send arrow or press Enter to send the note.
+- **Discard an unfinished note:** press Esc, then choose **Discard** or press Esc again within one second. Choose **Cancel** to keep editing. Your other notes stay in the chat box.
+- **Leave annotation mode:** press Esc after adding a note. To leave with a note still in progress, click **Annotate** again. You can continue the note when you turn Annotate back on.
 - **Delete every note and leave annotation mode:** click **Discard annotations**.
 
 If the agent is still replying, a note you send waits in the queue until the reply ends. Notes staged in the chat box also wait, because they point at the page as it is now.
@@ -137,11 +137,11 @@ When the agent edits a block theme’s template, template part, or styles that y
 
 <span id="ai-model-tiers"></span>With WordPress.com, you choose a tier instead of a model by name:
 
-| Tier | Use it for |
-| --- | --- |
-| **Fast** | Everyday changes, small edits, and quick fixes |
-| **Balanced** | Work that benefits from more careful reasoning |
-| **Strong** | Complex, multi-step, or architecture-level work |
+| Tier         | Use it for                                      |
+| ------------ | ----------------------------------------------- |
+| **Fast**     | Everyday changes, small edits, and quick fixes  |
+| **Balanced** | Work that benefits from more careful reasoning  |
+| **Strong**   | Complex, multi-step, or architecture-level work |
 
 New chats start on Fast. Once your account has purchased AI credits, new chats start on Balanced. Balanced and Strong need purchased AI credits. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
 
@@ -211,36 +211,36 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 
 ![The chat box + menu open, listing Add files, Annotate, and Connect AI providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
 
-| Command | Description | Available in |
-| --- | --- | --- |
-| `/annotate` | Open a visual inspector to annotate page elements and give the agent instructions | Terminal and desktop |
-| `/auto-start` | Start stopped sites when you send a chat message (shown as **Auto-start** while it’s off) | Desktop |
-| `/branch` | Branch from a completed turn into a new chat | Terminal |
-| `/browser` | Open the active site in your browser | Terminal |
-| `/clear` | Clear the conversation and start a new session | Terminal |
-| `/connect` | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal |
-| `/connect-provider` | Open **Settings → Providers** to choose what powers chat (shown as **Connect AI providers**) | Desktop |
-| `/create-skill` | Teach agents a task to do the same way each time (shown as **Create skill**) | Terminal and desktop |
-| `/credits` | Show your AI credit balance and buy more AI credits | Terminal |
-| `/disconnect` | Disconnect a provider | Terminal |
-| `/exit` | Exit the chat | Terminal |
-| `/feedback` | Send feedback about WordPress Studio to the WordPress Studio team (shown as **Send feedback**). See [Send feedback from a chat](https://wordpress.studio/docs/studio-code/#send-feedback-from-a-chat) | Terminal and desktop |
-| `/liberate` | Migrate and rebuild a site from a closed platform to WordPress | Terminal and desktop |
-| `/local` | Switch a chat that works on the live site back to the local site (shown as **Work on local site**) | Desktop |
-| `/login` | Log in to WordPress.com | Terminal |
-| `/logout` | Log out of WordPress.com | Terminal |
-| `/model` | Switch the AI model or tier (shown as **Choose model** in the desktop app) | Terminal and desktop |
-| `/need-for-speed` | Run a performance audit on your site | Terminal and desktop |
-| `/new` | Start a new chat for the active site (shown as **New chat** when typed) | Desktop |
-| `/preview` | Create or update a preview of the active site on WordPress.com | Terminal |
-| `/provider` | Switch the AI provider, such as WordPress.com, Anthropic, or OpenAI | Terminal |
-| `/publish` | Publish the active site to WordPress.com | Terminal |
-| `/rank-me-up` | Run an on-page SEO audit on your site | Terminal and desktop |
-| `/reply` | Reply to an earlier message in the conversation | Terminal |
-| `/start`, `/stop` | Start or stop the active site (shown as **Start site** and **Stop site**) | Desktop |
-| `/thinking` | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Thinking** in the model menu | Terminal |
-| `/swag` | Treat yourself to some WordPress swag | Terminal |
-| `/taxonomist` | Optimize your category taxonomy | Terminal and desktop |
+| Command             | Description                                                                                                                                                                                                                              | Available in         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `/annotate`         | Open a visual inspector to annotate page elements and give the agent instructions                                                                                                                                                        | Terminal and desktop |
+| `/auto-start`       | Start stopped sites when you send a chat message (shown as **Auto-start** while it’s off)                                                                                                                                                | Desktop              |
+| `/branch`           | Branch from a completed turn into a new chat                                                                                                                                                                                             | Terminal             |
+| `/browser`          | Open the active site in your browser                                                                                                                                                                                                     | Terminal             |
+| `/clear`            | Clear the conversation and start a new session                                                                                                                                                                                           | Terminal             |
+| `/connect`          | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal             |
+| `/connect-provider` | Open **Settings → Providers** to choose what powers chat (shown as **Connect AI providers**)                                                                                                                                             | Desktop              |
+| `/create-skill`     | Teach agents a task to do the same way each time (shown as **Create skill**)                                                                                                                                                             | Terminal and desktop |
+| `/credits`          | Show your AI credit balance and buy more AI credits                                                                                                                                                                                      | Terminal             |
+| `/disconnect`       | Disconnect a provider                                                                                                                                                                                                                    | Terminal             |
+| `/exit`             | Exit the chat                                                                                                                                                                                                                            | Terminal             |
+| `/feedback`         | Send feedback about WordPress Studio to the WordPress Studio team (shown as **Send feedback**). See [Send feedback from a chat](https://wordpress.studio/docs/studio-code/#send-feedback-from-a-chat)                                    | Terminal and desktop |
+| `/liberate`         | Migrate and rebuild a site from a closed platform to WordPress                                                                                                                                                                           | Terminal and desktop |
+| `/local`            | Switch a chat that works on the live site back to the local site (shown as **Work on local site**)                                                                                                                                       | Desktop              |
+| `/login`            | Log in to WordPress.com                                                                                                                                                                                                                  | Terminal             |
+| `/logout`           | Log out of WordPress.com                                                                                                                                                                                                                 | Terminal             |
+| `/model`            | Switch the AI model or tier (shown as **Choose model** in the desktop app)                                                                                                                                                               | Terminal and desktop |
+| `/need-for-speed`   | Run a performance audit on your site                                                                                                                                                                                                     | Terminal and desktop |
+| `/new`              | Start a new chat for the active site (shown as **New chat** when typed)                                                                                                                                                                  | Desktop              |
+| `/preview`          | Create or update a preview of the active site on WordPress.com                                                                                                                                                                           | Terminal             |
+| `/provider`         | Switch the AI provider, such as WordPress.com, Anthropic, or OpenAI                                                                                                                                                                      | Terminal             |
+| `/publish`          | Publish the active site to WordPress.com                                                                                                                                                                                                 | Terminal             |
+| `/rank-me-up`       | Run an on-page SEO audit on your site                                                                                                                                                                                                    | Terminal and desktop |
+| `/reply`            | Reply to an earlier message in the conversation                                                                                                                                                                                          | Terminal             |
+| `/start`, `/stop`   | Start or stop the active site (shown as **Start site** and **Stop site**)                                                                                                                                                                | Desktop              |
+| `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Thinking** in the model menu                                                                                         | Terminal             |
+| `/swag`             | Treat yourself to some WordPress swag                                                                                                                                                                                                    | Terminal             |
+| `/taxonomist`       | Optimize your category taxonomy                                                                                                                                                                                                          | Terminal and desktop |
 
 ## Terminal-specific guidance
 
@@ -286,13 +286,13 @@ AI responses pause until you add more AI credits. Your local sites keep running,
 
 <span id="when-the-chat-box-cant-send"></span>In the desktop app, when a WordPress.com chat can’t send yet, the chat box says why and offers the next step. You can still read the chat while the notice shows.
 
-| The chat box shows | What to do |
-| --- | --- |
-| “Connect a provider to build and edit your site.” | Click **Connect** to open **Settings → Providers**, and log in with WordPress.com or connect another AI provider. |
-| “Add a payment method to use WordPress.com AI.” | Click **Set up** to add one on WordPress.com. WordPress Studio checks again when you come back to the app. |
-| “Studio Code AI is currently available through limited beta access.” | Click **Learn more**. |
-| “Connect a different provider to continue this chat.” | Click **Connect** to open **Settings → Providers**. |
-| “Add AI credits to send another message.” | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
+| The chat box shows                                                   | What to do                                                                                                                                                        |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “Connect a provider to build and edit your site.”                    | Click **Connect** to open **Settings → Providers**, and log in with WordPress.com or connect another AI provider.                                                 |
+| “Add a payment method to use WordPress.com AI.”                      | Click **Set up** to add one on WordPress.com. WordPress Studio checks again when you come back to the app.                                                        |
+| “Studio Code AI is currently available through limited beta access.” | Click **Learn more**.                                                                                                                                             |
+| “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Providers**.                                                                                                               |
+| “Add AI credits to send another message.”                            | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
 
 ### Why can’t I choose Balanced or Strong?
 

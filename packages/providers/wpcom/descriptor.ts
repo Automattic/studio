@@ -87,9 +87,13 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 				{
 					value: 'coming-soon',
 					label: __( 'Only you' ),
-					description: __( 'Visitors see a coming soon page' ),
+					description: __( 'Visitors see a coming soon page.' ),
 				},
-				{ value: 'public', label: __( 'Everyone' ), description: __( 'Your WordPress is public' ) },
+				{
+					value: 'public',
+					label: __( 'Everyone' ),
+					description: __( 'Your WordPress is public.' ),
+				},
 				...( current === 'private'
 					? [
 							{

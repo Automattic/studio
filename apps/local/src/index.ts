@@ -154,7 +154,9 @@ import {
 import {
 	initializeWalkthrough,
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
@@ -653,7 +655,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.json( {
 			version: options.version ?? null,
 			features: { walkthroughEnrollment: true },
-			capabilities: { agentSteering: true, branchSession: true },
+			capabilities: { agentSteering: true, branchSession: true, sidebarSiteReorder: true },
 		} );
 	} );
 
@@ -1877,6 +1879,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					...parsed.data.analytics,
 				} );
 			}
+			res.status( 204 ).end();
+		} )
+	);
+
+	api.get(
+		'/usage-notice',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readUsageNoticePending() );
+		} )
+	);
+
+	api.put(
+		'/usage-notice/seen',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			await writeUsageNoticeSeen();
 			res.status( 204 ).end();
 		} )
 	);

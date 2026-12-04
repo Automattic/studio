@@ -8,25 +8,6 @@ import type { AppUpdateStatus } from '@/data/core';
 const APP_UPDATE_STATUS_QUERY_KEY = [ 'app-update-status' ] as const;
 const APP_UPDATE_NOTICE_ID = 'app-update';
 
-function describeVersionChange( currentVersion: string | null, newVersion: string | null ) {
-	if ( currentVersion && newVersion ) {
-		return sprintf(
-			/* translators: 1: current version, e.g. "1.20.0". 2: new version, e.g. "1.21.0". */
-			__( 'Updating from %1$s to %2$s.' ),
-			currentVersion,
-			newVersion
-		);
-	}
-	if ( currentVersion ) {
-		return sprintf(
-			/* translators: %s: current version number, e.g. "1.20.0". */
-			__( 'Updating from %s.' ),
-			currentVersion
-		);
-	}
-	return undefined;
-}
-
 export function useRetryAppUpdate() {
 	const connector = useConnector();
 	return useMutation( {
@@ -78,10 +59,16 @@ export function useSyncAppUpdateStatus(): void {
 		if ( status.requested ) clearToast( APP_UPDATE_NOTICE_ID );
 		if ( status.state === 'downloading' ) {
 			processing.current = true;
-			toast.processing( __( 'Downloading update' ), {
+			const title = status.newVersion
+				? sprintf(
+						/* translators: %s: version being downloaded, e.g. "2.5.1". */
+						__( 'Downloading version %s' ),
+						status.newVersion
+				  )
+				: __( 'Downloading update' );
+			toast.processing( title, {
 				id: APP_UPDATE_NOTICE_ID,
 				dismissible: true,
-				description: describeVersionChange( status.currentVersion, status.newVersion ),
 			} );
 			return;
 		}
@@ -106,9 +93,8 @@ export function useSyncAppUpdateStatus(): void {
 		if ( status.state === 'ready' ) {
 			if ( processing.current || status.requested ) {
 				processing.current = false;
-				toast.success( __( 'Update ready' ), {
+				toast.success( __( 'Update ready. Restart Studio to finish' ), {
 					id: APP_UPDATE_NOTICE_ID,
-					description: __( 'Restart WordPress Studio to finish updating.' ),
 				} );
 			} else {
 				clearToast( APP_UPDATE_NOTICE_ID );
@@ -126,7 +112,7 @@ export function useSyncAppUpdateStatus(): void {
 		processing.current = false;
 		toast.error( __( 'Couldn’t update Studio' ), {
 			id: APP_UPDATE_NOTICE_ID,
-			description: status.detail ?? __( 'Try downloading the update again.' ),
+			description: status.detail ?? undefined,
 			action: { label: __( 'Try again' ), onClick: () => retry(), dismissOnSuccess: false },
 		} );
 	}, [ status, retry, manualCheckCount ] );

@@ -20,6 +20,7 @@ type ToastInput = {
 	// user can spam, like "Copied".
 	id?: string;
 	intent?: ToastIntent;
+	icon?: 'archive' | 'database';
 	title: string;
 	description?: string;
 	action?: ToastAction;
@@ -32,6 +33,7 @@ type ToastInput = {
 export type ToastMessage = {
 	id: string;
 	intent: ToastIntent;
+	icon?: ToastInput[ 'icon' ];
 	title: string;
 	description?: string;
 	action?: ToastAction;
@@ -48,7 +50,7 @@ export type NoticeIntent = ToastIntent;
 
 export type Notice = Pick<
 	ToastMessage,
-	'intent' | 'title' | 'description' | 'action' | 'actionPending' | 'processing'
+	'intent' | 'icon' | 'title' | 'description' | 'action' | 'actionPending' | 'processing'
 > & { source?: 'studio' };
 
 const DEFAULT_TOAST_TTL_MS = 4_500;
@@ -167,6 +169,7 @@ export function showToast( input: ToastInput ): string {
 	const toastMessage: ToastMessage = {
 		id: input.id ?? duplicate?.id ?? `toast-${ nextId++ }`,
 		intent,
+		icon: input.icon,
 		title: input.title,
 		description: input.description,
 		action: input.action,
@@ -369,11 +372,6 @@ export function getQueuedToastCount(): number {
 }
 
 const EMPTY_TOASTS: readonly ToastMessage[] = [];
-// Title plus the full description, for the clipboard.
-export function noticeToText( notice: Pick< Notice, 'title' | 'description' > ): string {
-	return notice.description ? `${ notice.title }\n${ notice.description }` : notice.title;
-}
-
 export function resetAppMessagesForTests(): void {
 	for ( const timer of timers.values() ) {
 		clearTimeout( timer );

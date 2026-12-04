@@ -68,7 +68,7 @@ export function useAppCommands() {
 		},
 		savePreferences: ( preferences ) =>
 			savePreferences.mutate( preferences, {
-				onError: () => toast.error( __( 'Could not update settings. Please try again.' ) ),
+				onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 			} ),
 		toggleSidebar: () => setPendingSidebarToggle( true ),
 		openWhatsNew,

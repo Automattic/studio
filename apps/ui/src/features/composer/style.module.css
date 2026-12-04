@@ -1,5 +1,4 @@
 .root {
-	--composer-input-inset: var( --space-3_5 );
 	--composer-tray-surface: var( --muted );
 
 	display: flex;
@@ -26,9 +25,61 @@
 }
 
 .shell {
-	flex-direction: column;
-	align-items: stretch;
+	--action-inset: var( --space-composer-toolbar-inset );
+
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
+	align-items: center;
+	column-gap: var( --space-2 );
 	height: auto;
+}
+
+.shell > :not( .leftActions, .rightActions ) {
+	grid-column: 1 / -1;
+}
+
+.shell[data-chat] {
+	--action-inset: var( --composer-chat-action-inset );
+	border-width: 0;
+	box-shadow: none;
+}
+
+/* Keep the hairline out of the toolbar's 8px inset at every display scale. */
+.shell[data-chat]::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: var( --input-group-border-width ) solid;
+	border-color: inherit;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.shell[data-inline] {
+	grid-template-columns: auto minmax( 0, 1fr ) auto;
+	reading-flow: grid-rows;
+	border-radius: var( --radius-full );
+}
+
+.shell[data-inline] .leftActions {
+	grid-area: 1 / 1;
+}
+
+.shell[data-inline] .inputArea {
+	grid-area: 1 / 2;
+}
+
+.shell[data-inline] .rightActions {
+	grid-area: 1 / 3;
+}
+
+.shell[data-inline] .skillEditor :global( .cm-content ) {
+	padding: var( --space-2 ) 0;
+}
+
+.shell[data-inline] .placeholder {
+	inset-block-start: var( --space-2 );
+	inset-inline: 0;
 }
 
 .fileInput {
@@ -60,31 +111,26 @@
 	pointer-events: none;
 }
 
-.toolbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var( --space-2 );
-	min-width: 0;
-	padding: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
-}
-
 .leftActions,
 .rightActions {
 	display: flex;
+	align-self: end;
 	align-items: center;
+	padding-block: var( --action-inset );
 }
 
 .leftActions {
-	flex: 1 1 auto;
+	justify-self: start;
 	min-width: 0;
+	max-width: 100%;
+	padding-inline-start: var( --action-inset );
 	overflow-x: auto;
 	scrollbar-width: none;
 }
 
 .rightActions {
-	flex: 0 0 auto;
 	gap: var( --space-1 );
+	padding-inline-end: var( --action-inset );
 }
 
 .dialogDescription {
@@ -123,6 +169,11 @@
 	max-height: calc( 6lh + 24px );
 	overflow-y: auto;
 }
+@media ( forced-colors: none ) {
+	.skillEditor :global( .cm-scroller[data-scroll-bottom] ) {
+		mask-image: linear-gradient( to top, transparent, black var( --scroll-fade-bottom ) );
+	}
+}
 .skillEditor :global( .cm-content ) {
 	min-width: 0;
 	padding: var( --composer-input-inset );
@@ -137,6 +188,13 @@
 	outline: var( --focus-border-width ) solid var( --ring );
 	outline-offset: calc( -1 * var( --input-group-border-width ) );
 }
+.shell[data-chat]:has( textarea:focus-visible, .skillEditor :focus-visible ):not(
+		:has( [aria-invalid='true'] )
+	) {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+}
+
 .skillLabel {
 	display: inline-flex;
 	max-width: 100%;

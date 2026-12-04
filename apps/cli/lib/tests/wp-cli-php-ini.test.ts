@@ -1,10 +1,12 @@
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import { PassThrough } from 'node:stream';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDefaultPhpArgs } from 'cli/lib/native-php/config';
+import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-const spawnMock = vi.fn();
+const spawnMock = vi.hoisted( () => vi.fn() );
 
 vi.mock( 'node:child_process', () => {
 	const mockedModule = { spawn: spawnMock, spawnSync: vi.fn() };
@@ -15,14 +17,11 @@ vi.mock( 'cli/lib/dependency-management/paths', () => ( {
 	getPhpBinaryPath: () => '/fake/php',
 	getWpCliPharPath: () => '/fake/wp-cli.phar',
 	getSqliteCommandPath: () => '/fake/sqlite-command',
+	getBundledSendmailScriptPath: () => '/fake/sendmail.php',
 } ) );
 
 vi.mock( 'cli/lib/dependency-management/php-binary', () => ( {
 	ensurePhpBinaryAvailable: vi.fn().mockResolvedValue( undefined ),
-} ) );
-
-vi.mock( 'cli/lib/native-php/config', () => ( {
-	getDefaultPhpArgs: () => [ '-c', '/fake/php.ini' ],
 } ) );
 
 vi.mock( 'cli/lib/native-php/php-process', () => ( {
@@ -49,6 +48,8 @@ const site: ConfigSite = {
 	phpVersion: '8.5',
 };
 
+const originalPlatform = process.platform;
+
 function fakeChild() {
 	const child = new EventEmitter() as EventEmitter & Record< string, unknown >;
 	child.stdout = new PassThrough();
@@ -61,47 +62,41 @@ function fakeChild() {
 }
 
 beforeEach( () => {
-	vi.clearAllMocks();
 	spawnMock.mockImplementation( () => fakeChild() );
 } );
 
-describe( 'WP-CLI PHP ini policy', () => {
-	it( 'formats the policy as PHP CLI -d arguments', () => {
-		expect( getWpCliPhpIniArgs() ).toEqual( [
-			'-d',
-			'error_reporting=32767',
-			'-d',
-			'display_errors=stderr',
-			'-d',
-			'log_errors=0',
-			'-d',
-			'memory_limit=-1',
-		] );
-	} );
+afterEach( () => {
+	Object.defineProperty( process, 'platform', { value: originalPlatform } );
 } );
 
-describe( 'WP-CLI launchers apply the PHP ini policy', () => {
-	it( 'passes the -d arguments to the native PHP binary', async () => {
-		const { runWpCliCommand } = await import( 'cli/lib/run-wp-cli-command' );
-
+describe( 'opcache file cache', () => {
+	it( 'is on for WP-CLI, ahead of the phar, in a directory that exists', async () => {
 		using command = await runWpCliCommand( site, [ 'plugin', 'list' ] );
 		void command;
 
-		expect( spawnMock ).toHaveBeenCalledOnce();
-		const [ , argv ] = spawnMock.mock.calls[ 0 ];
+		const [ , argv ] = spawnMock.mock.calls[ 0 ] as [ string, string[] ];
+		const fileCacheArg = argv.find( ( arg ) => arg.startsWith( 'opcache.file_cache=' ) );
 		expect( argv ).toEqual(
-			expect.arrayContaining( [
-				'-d',
-				'error_reporting=32767',
-				'-d',
-				'display_errors=stderr',
-				'-d',
-				'log_errors=0',
-			] )
+			expect.arrayContaining( [ 'opcache.enable_cli=1', 'opcache.file_cache_only=1' ] )
 		);
+		expect( fileCacheArg ).toBeDefined();
+		const directory = fileCacheArg!.slice( 'opcache.file_cache='.length ).replace( /"/g, '' );
+		expect( fs.statSync( directory ).isDirectory() ).toBe( true );
 		// The phar must come after the -d flags, or PHP treats them as script arguments.
 		expect( argv.indexOf( '/fake/wp-cli.phar' ) ).toBeGreaterThan(
-			argv.lastIndexOf( 'display_errors=stderr' )
+			argv.indexOf( 'opcache.file_cache_only=1' )
 		);
 	} );
+
+	it.each( [ 'darwin', 'linux', 'win32' ] as const )(
+		'is off for site server workers on %s',
+		( platform ) => {
+			Object.defineProperty( process, 'platform', { value: platform } );
+
+			const args = getDefaultPhpArgs( '8.4', { workerIndex: 0 } ).join( ' ' );
+
+			expect( args ).not.toContain( 'opcache.file_cache' );
+			expect( args ).not.toContain( 'opcache.enable_cli' );
+		}
+	);
 } );

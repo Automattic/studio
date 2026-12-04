@@ -4,7 +4,15 @@ Use the [toast helpers](../../data/app-messages.ts) to report an operation and i
 
 - Write a short title that stands on its own. **Import finished** is enough for a routine success. When naming the app, use **WordPress Studio** in full.
 - Omit the description by default. Add one when it tells the person what was affected, why an operation failed, or how to recover. Remove any sentence that repeats the title or button label.
-- Offer at most one action. Use a short verb label such as **Copy link** or **Try again**. Supply the label and handler. The notification card provides the primary button, its placement, and a separate dismissal control when applicable.
+- Leave the action out when the title is all the person needs. Omit **OK** and **Done**. The card handles dismissal.
+
+## Choosing an action
+
+Offer at most one action. Supply its label and handler. The card provides the button and its placement.
+
+- **Undo** lets the person reverse a change that just took effect, such as [archiving a chat](../chats/chat-actions/index.tsx). Offer it when the previous state can be restored. For a partial success, undo only the items that changed.
+- **Try again** reruns the failed operation with the same inputs. Use it when another attempt can help and is safe to repeat, such as [checking for an update](../../data/queries/use-app-update.ts). If the person must first change a setting or fix a file, explain that step instead. If the first attempt may have succeeded, resolve its status before offering a retry.
+- Offer a result action when it saves the person a likely next step, such as **Copy link** after publishing a preview. Start the label with a verb and name its object when the verb alone is ambiguous, such as **Open site**.
 
 The [preview notification](../../data/queries/use-sync-site.ts) shows **Preview ready** with **Copy link**. Only a warning adds a description. Copying briefly changes the label to **Copied** and leaves the link available to copy again.
 

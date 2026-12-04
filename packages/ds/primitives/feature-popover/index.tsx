@@ -40,9 +40,15 @@ export function Popup( {
 			preserveWindowDrag
 		>
 			<Popover.Arrow className={ styles.arrow }>
-				<svg width="32" height="14" viewBox="0 0 32 14" fill="none" aria-hidden="true">
-					<path d="M0 12C9 12 11 1 16 1S23 12 32 12V14H0Z" fill="var(--popover)" />
-					<path d="M0 12C9 12 11 1 16 1S23 12 32 12" className={ styles.arrowOutline } />
+				<svg width="36" height="16" viewBox="0 0 36 16" fill="none" aria-hidden="true">
+					<path
+						d="M0 14C10 14 11 8 14 4C15.5 1.5 16.25 1 18 1S20.5 1.5 22 4C25 8 26 14 36 14V16H0Z"
+						fill="var(--popover)"
+					/>
+					<path
+						d="M0 14C10 14 11 8 14 4C15.5 1.5 16.25 1 18 1S20.5 1.5 22 4C25 8 26 14 36 14"
+						className={ styles.arrowOutline }
+					/>
 				</svg>
 			</Popover.Arrow>
 			{ onDismiss ? (

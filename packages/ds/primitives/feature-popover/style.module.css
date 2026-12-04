@@ -109,8 +109,8 @@
 	}
 
 	.arrow {
-		width: 32px;
-		height: 14px;
+		width: 36px;
+		height: 16px;
 	}
 
 	.arrow svg {
@@ -126,11 +126,11 @@
 	}
 
 	.arrow[data-side='bottom'] {
-		top: -12px;
+		top: -14px;
 	}
 
 	.arrow[data-side='top'] {
-		bottom: -12px;
+		bottom: -14px;
 	}
 
 	.arrow[data-side='top'] svg {
@@ -138,12 +138,12 @@
 	}
 
 	.arrow:is( [data-side='left'], [data-side='right'] ) {
-		width: 14px;
-		height: 32px;
+		width: 16px;
+		height: 36px;
 	}
 
 	.arrow[data-side='left'] {
-		right: -12px;
+		right: -14px;
 	}
 
 	.arrow[data-side='left'] svg {
@@ -151,7 +151,7 @@
 	}
 
 	.arrow[data-side='right'] {
-		left: -12px;
+		left: -14px;
 	}
 
 	.arrow[data-side='right'] svg {

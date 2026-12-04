@@ -1,5 +1,4 @@
 .root {
-	--composer-input-inset: var( --space-3_5 );
 	--composer-tray-surface: var( --muted );
 
 	display: flex;
@@ -40,7 +39,7 @@
 }
 
 .shell[data-chat] {
-	--action-inset: var( --space-2 );
+	--action-inset: var( --composer-chat-action-inset );
 	border-width: 0;
 }
 

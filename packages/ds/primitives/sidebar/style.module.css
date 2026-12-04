@@ -156,6 +156,7 @@
 
 	/* Hovering an action also highlights its row. */
 	.actions {
+		--destructive: inherit;
 		--hover: inherit;
 		--surface: var( --hover );
 

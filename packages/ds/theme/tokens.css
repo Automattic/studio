@@ -97,6 +97,8 @@
 	--radius-2xl: 1rem;
 	--radius-3xl: 1.5rem;
 	--radius-composer: var( --radius-3xl );
+	--composer-input-inset: var( --space-3_5 );
+	--composer-chat-action-inset: var( --space-2 );
 	--composer-attachment-inset: var( --space-2 );
 	--radius-attachment-thumbnail: max(
 		0px,

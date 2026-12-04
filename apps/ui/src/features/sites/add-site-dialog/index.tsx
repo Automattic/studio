@@ -36,12 +36,14 @@ import {
 } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
+import { useOpenSettings } from '@/data/use-open-settings';
 import { saveComposerDraft } from '@/features/composer';
 import { BlueprintErrorDialog } from '@/features/sites/blueprint-error-dialog';
 import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
@@ -104,6 +106,7 @@ export function AddSiteDialog() {
 	const createSite = useCreateSite();
 	const addingBlueprint = useRef( false );
 	const navigate = useNavigate();
+	const openSettings = useOpenSettings();
 	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
 		pin?: true;
@@ -117,6 +120,38 @@ export function AddSiteDialog() {
 	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
 	const { data: blueprints } = useBlueprints( !! addSite && ! settings && hasSidebar );
 	const useCases = getUseCases( blueprints ?? [] );
+	const providerSetup = useRef< 'opening' | 'connecting' | 'ready' | null >( null );
+	const { data: aiSettings } = useAiSettings();
+	const providerConnected = hasConnectedProvider( aiSettings );
+	useEffect( () => {
+		const intent = providerSetup.current;
+		if ( ! intent ) return;
+		if (
+			! addSite ||
+			view.name !== 'setup' ||
+			( intent === 'connecting' && settings !== 'providers' )
+		) {
+			providerSetup.current = null;
+			return;
+		}
+		if ( settings !== 'providers' || intent === 'ready' ) return;
+		if ( ! providerConnected ) {
+			providerSetup.current = 'connecting';
+			return;
+		}
+		providerSetup.current = 'ready';
+		void navigate( {
+			to: '.',
+			state: true,
+			search: ( {
+				settings: _section,
+				settingsSite: _site,
+				settingsFocus: _focus,
+				...rest
+			}: Record< string, unknown > ) => rest,
+			replace: true,
+		} );
+	}, [ addSite, view.name, settings, providerConnected, navigate ] );
 	const scrollArea = useRef< HTMLDivElement >( null );
 	const scrollPositions = useRef( new Map< View, number >() );
 	const [ viewHistory, setViewHistory ] = useState< View[] >( [] );
@@ -407,6 +442,17 @@ export function AddSiteDialog() {
 		createdSite,
 		setCreatedSite,
 		briefDraftKey,
+		connectAndAddSite: () => {
+			providerSetup.current = 'opening';
+			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build' } );
+		},
+		takeProviderSetupSubmit: settings
+			? undefined
+			: () => {
+					if ( providerSetup.current !== 'ready' ) return false;
+					providerSetup.current = null;
+					return true;
+			  },
 	};
 
 	const close = () => {

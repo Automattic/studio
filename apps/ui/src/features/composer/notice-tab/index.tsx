@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
-	action?: { label: string; onClick: () => void; ariaLabel?: string };
+	action?: { label: string; onClick: () => void; ariaLabel?: string; kind?: 'connect-provider' };
 }
 
 export function NoticeTabRow( {

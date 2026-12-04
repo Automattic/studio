@@ -54,6 +54,8 @@ interface AddSiteContextValue {
 	createdSite?: CreatedSetupSite;
 	setCreatedSite: Dispatch< SetStateAction< CreatedSetupSite | undefined > >;
 	briefDraftKey: string;
+	connectAndAddSite: () => void;
+	takeProviderSetupSubmit?: () => boolean;
 }
 
 export const AddSiteContext = createContext< AddSiteContextValue | null >( null );

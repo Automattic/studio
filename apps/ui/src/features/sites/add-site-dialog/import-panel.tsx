@@ -171,6 +171,8 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				initialValues={ initialValues }
 				existingDomainNames={ existingDomainNames }
 				onSubmit={ handleSubmit }
+				onConnectProvider={ prompt.connectProvider }
+				takeProviderSetupSubmit={ prompt.takeProviderSetupSubmit }
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
 				isSubmitDisabled={ ! isBlueprintValid }

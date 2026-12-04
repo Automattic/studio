@@ -70,6 +70,8 @@ interface CreateSiteFormProps {
 	suggestedName?: string;
 	existingDomainNames: string[];
 	onSubmit: ( values: CreateSiteFormValues ) => void;
+	onConnectProvider?: () => void;
+	takeProviderSetupSubmit?: () => boolean;
 	isSubmitting?: boolean;
 	isSubmitDisabled?: boolean;
 	requiresCustomDomain?: boolean;
@@ -96,6 +98,8 @@ export function CreateSiteForm( {
 	suggestedName,
 	existingDomainNames,
 	onSubmit,
+	onConnectProvider,
+	takeProviderSetupSubmit,
 	isSubmitting,
 	isSubmitDisabled,
 	requiresCustomDomain,
@@ -119,13 +123,15 @@ export function CreateSiteForm( {
 	const credentialsId = useId();
 	const [ defaults ] = useState( createDefaultFormData );
 	const suggestedFieldsRef = useRef( getSuggestedFields( initialValues ?? {} ) );
-	const [ data, setData ] = useState< FormData >( () =>
-		applyInitialValues(
+	const [ data, setData ] = useState< FormData >( () => ( {
+		...applyInitialValues(
 			applyInitialValues( defaults, initialValues ?? {}, defaults ),
 			draft ?? {},
 			defaults
-		)
-	);
+		),
+		// The folder is revalidated after mount, including when restoring a draft.
+		isPathPending: true,
+	} ) );
 	const dirtyFieldsRef = useRef( getSuggestedFields( draft ?? {} ) );
 	const [ isNameEdited, setIsNameEdited ] = useState( draft?.name !== undefined );
 	const [ isNameFocused, setIsNameFocused ] = useState( false );
@@ -311,7 +317,12 @@ export function CreateSiteForm( {
 	// disabling the submit button on it makes the button blink. Submits that
 	// land inside that window are queued and fired once the path resolves.
 	const canSubmit =
-		! nameError && ! pathError && ! errorCount && ! isSubmitting && ! isSubmitDisabled;
+		! nameError &&
+		! pathError &&
+		! errorCount &&
+		! isSubmitting &&
+		! isSubmitDisabled &&
+		! onConnectProvider;
 
 	const submitForm = () => {
 		onSubmit( getSubmittedValues( data, suggestedName ) );
@@ -320,6 +331,7 @@ export function CreateSiteForm( {
 	const handleSubmit = ( event: FormEvent ) => {
 		event.preventDefault();
 		if ( ! canSubmit ) return;
+		takeProviderSetupSubmit?.();
 		if ( data.isPathPending ) {
 			isSubmitQueuedRef.current = true;
 			return;
@@ -328,7 +340,9 @@ export function CreateSiteForm( {
 	};
 
 	useEffect( () => {
-		if ( data.isPathPending || ! isSubmitQueuedRef.current ) return;
+		if ( data.isPathPending && ! onConnectProvider ) return;
+		const resumeSubmit = takeProviderSetupSubmit?.();
+		if ( ! isSubmitQueuedRef.current && ! resumeSubmit ) return;
 		isSubmitQueuedRef.current = false;
 		if ( canSubmit ) submitForm();
 	} );
@@ -529,17 +543,28 @@ export function CreateSiteForm( {
 	const actions = (
 		<>
 			{ advancedTrigger }
-			<Button
-				variant="accent"
-				type="submit"
-				form={ formId }
-				disabled={ ! canSubmit }
-				loading={ isSubmitting }
-				loadingAnnouncement={ __( 'Adding site' ) }
-				data-testid="create-site-submit"
-			>
-				{ __( 'Add site' ) }
-			</Button>
+			{ onConnectProvider ? (
+				<Button
+					variant="accent"
+					type="button"
+					disabled={ isSubmitting }
+					onClick={ onConnectProvider }
+				>
+					{ __( 'Connect and add site' ) }
+				</Button>
+			) : (
+				<Button
+					variant="accent"
+					type="submit"
+					form={ formId }
+					disabled={ ! canSubmit }
+					loading={ isSubmitting }
+					loadingAnnouncement={ __( 'Adding site' ) }
+					data-testid="create-site-submit"
+				>
+					{ __( 'Add site' ) }
+				</Button>
+			) }
 		</>
 	);
 

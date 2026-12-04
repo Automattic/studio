@@ -258,8 +258,7 @@
 	.button[data-variant='accent-ghost']:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
 			:not( [data-toggle-highlight='false'] )
 		) {
-		--surface: var( --accent-subtle );
-		--button-hover-background: var( --surface );
+		--button-hover-background: var( --accent-highlight );
 		--button-hover-color: var( --accent-subtle-foreground );
 	}
 
@@ -267,8 +266,7 @@
 			[aria-pressed='true'],
 			[aria-expanded='true']
 		):hover:not( :disabled, [data-disabled], [data-toggle-highlight='false'] ) {
-		--surface: var( --accent-subtle-hover );
-		--button-hover-background: var( --surface );
+		--button-hover-background: var( --accent-highlight-hover );
 		--button-hover-color: var( --accent-subtle-hover-foreground );
 	}
 

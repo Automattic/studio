@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { validateSelectedSitePath } from '@studio/common/lib/site-path-validation';
 import { replaceOpenDialogs } from '@studio/ds';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,13 +69,15 @@ export function useAppMenuNavigation() {
 							}
 							const result = validateSelectedSitePath( folder, false );
 							if ( result.error ) {
-								toast.error( result.error );
+								toast.error( __( 'Couldn’t open the folder' ), { description: result.error } );
 								return;
 							}
 							pendingSiteFolderSlot.set( folder );
 							openAddSite();
-						} catch {
-							toast.error( __( 'WordPress Studio could not open the folder. Please try again.' ) );
+						} catch ( error ) {
+							toast.error( __( 'Couldn’t open the folder' ), {
+								description: getErrorMessage( error ),
+							} );
 						} finally {
 							pickingFolder.current = false;
 						}

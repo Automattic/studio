@@ -169,14 +169,26 @@ it( 'does not show the usage notice to people who turned usage statistics off', 
 	expect( await readUsageNoticePending() ).toBe( false );
 } );
 
-it( 'counts turning usage statistics back on as seeing the usage notice', async () => {
+it.each( [ 'onboarding', 'settings' ] as const )(
+	'counts turning sharing on from %s as seeing the disclosure',
+	async ( surface ) => {
+		await updateConfig( ( { preferences } ) => {
+			preferences.onboardingCompleted = true;
+			preferences.analyticsOptOut = true;
+		} );
+		await writeUserPreferences( { analyticsEnabled: true, surface }, { sitesRoot: configDir } );
+		expect( ( await readConfig() ).preferences.usageNoticeSeen ).toBe( true );
+		expect( await readUsageNoticePending() ).toBe( false );
+	}
+);
+
+it( 'keeps the one-time notice due when sharing is enabled from the command palette', async () => {
 	await updateConfig( ( { preferences } ) => {
 		preferences.onboardingCompleted = true;
 		preferences.analyticsOptOut = true;
 	} );
 	await writeUserPreferences( { analyticsEnabled: true }, { sitesRoot: configDir } );
-	expect( ( await readConfig() ).preferences.usageNoticeSeen ).toBe( true );
-	expect( await readUsageNoticePending() ).toBe( false );
+	expect( await readUsageNoticePending() ).toBe( true );
 } );
 
 it( 'keeps the usage notice due when usage statistics were already on', async () => {

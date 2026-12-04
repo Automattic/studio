@@ -1,4 +1,5 @@
 import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
@@ -697,8 +698,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				clearPublishSetupError( site.id );
 				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
 				if ( ! snapshot ) {
-					void connector.watchForPublishedSite?.( site.id ).catch( () => {
-						toast.error( __( 'Could not watch for your new site. Please try again.' ) );
+					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
+						toast.error( __( 'Couldn’t watch for your new site' ), {
+							description: getErrorMessage( error ),
+						} );
 					} );
 				}
 				await connector.openExternalUrl( checkoutUrl );
@@ -743,8 +746,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			}
 		} catch ( error ) {
 			if ( sites.newSite === 'create' ) void creationPolicy.refetch();
-			const message =
-				error instanceof Error ? error.message : __( 'Could not publish. Please try again.' );
+			const message = getErrorMessage( error );
 			if ( sites.newSite === 'create' ) {
 				showCreationFeedback();
 				toast.error( __( 'Publishing didn’t finish' ), {
@@ -753,7 +755,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					durationMs: 0,
 				} );
 			} else {
-				setFailure( message );
+				setFailure( message ?? __( 'Could not publish. Please try again.' ) );
 			}
 		} finally {
 			setPreparing( createdSite ? 'confirm' : undefined );

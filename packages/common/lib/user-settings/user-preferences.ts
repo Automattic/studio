@@ -388,7 +388,7 @@ export async function writeUserPreferences(
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			// The setting says stats are linked to the account, so turning it back on counts as
 			// having seen the usage notice.
-			if ( patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
+			if ( patch.surface && patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
 				preferences.usageNoticeSeen = true;
 			}
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;

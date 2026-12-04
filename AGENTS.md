@@ -2,6 +2,8 @@
 
 WordPress Studio - Electron desktop app for managing local WordPress sites. Built with React + TypeScript, runs sites with a bundled native PHP binary.
 
+Use **WordPress Studio** in full every time you name the app in user-facing copy, documentation, PR descriptions, and replies to the user (including progress updates). This applies after the first mention and when the user calls it “Studio.” Preserve literal commands, package names, and identifiers such as `studio ui` and `@studio/ds`.
+
 ## Essential Commands
 
 **Dev/Build**: `npm start` | `npm run cli:build` | `node apps/cli/dist/cli/main.mjs` | `npm -w @studio/ui run playground` (real `apps/ui` components with sample data and no backend, light and dark: chat transcript, preview animation; see `apps/ui/src/dev/README.md`)
@@ -85,6 +87,7 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 
 **UI tests** (`apps/ui`): behavior tests render the real providers over the in-memory fake connector (`src/test/`), query by role and don't `vi.mock` app modules; `apps/ui/e2e` stays a small set of critical flows run on every platform. See the Testing section of `apps/ui/README.md`.
 **UI primitives** (`packages/ds/primitives/`, imported from `@studio/ds`): Button, IconButton, Dialog, Menu, Select, Field, Tooltip… built on Base UI and styled with the theme tokens. Feature code uses these rather than Base UI directly wherever a primitive exists; `@wordpress/ui`, `@wordpress/components`, `@wordpress/dataviews` and `@wordpress/theme` are not used (lint-enforced). Primitives sit in the `ui` cascade layer, so a feature's CSS module overrides them without specificity tricks; change a button's resting fill with `--button-background`, not `background-color`. Primitives import nothing from app code (`data/`, `features/`, the router; lint-enforced). The primitives README (`packages/ds/primitives/README.md`) says which primitive fits a need and how to restyle one.
+**Notifications**: Before adding or changing a toast or persistent notification, follow the [notification pattern](apps/ui/src/features/notifications/README.md).
 **Icons**: `lucide-react`, or a custom glyph from `@studio/ds/icons`. A new generic glyph goes in `packages/ds/icons` as its own file (see its README), not as inline `<svg>`/`<path>` in feature code.
 **IPC Handlers** (`apps/studio/src/ipc-handlers.ts`): every export is registered as a handler under its name, as `handlerName(event, ...args)` | Fire-and-forget handlers (called with `ipcRenderer.send`) are listed in `IPC_VOID_HANDLERS` in `apps/studio/src/constants.ts`
 **Storage**: **CRITICAL** - Read and write `~/.studio/config.json` only through `packages/common/lib/config/store.ts`: `readConfig()` to read, `updateConfig( ( config ) => { … } )` to change it (it takes the lock, writes only the sections you changed, and can't be nested; keep the callback short and free of network requests). Its sections and the rules for changing their shape are in `packages/common/lib/config/README.md`.

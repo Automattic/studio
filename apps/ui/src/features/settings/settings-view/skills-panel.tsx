@@ -78,7 +78,7 @@ export function SkillsPanel( {
 				<Menu.Item
 					onClick={ () =>
 						void connector.openGlobalSkill( skill.source, skill.id ).catch( ( error: Error ) => {
-							toast.error( error.message );
+							toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
 						} )
 					}
 				>

@@ -221,7 +221,7 @@ describe( 'sidebar cards', () => {
 			</>,
 			{ connector }
 		);
-		await screen.findByText( 'Couldn’t update Studio' );
+		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		expect( screen.getByText( 'The update could not be downloaded.' ) ).toBeVisible();
 		expect(
 			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
@@ -274,9 +274,9 @@ describe( 'sidebar cards', () => {
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Update available' } ) );
 		expect( screen.queryByText( 'Downloading version 1.1.0' ) ).not.toBeInTheDocument();
-		expect( await screen.findByText( 'Update ready. Restart Studio to finish' ) ).toBeVisible();
+		expect( await screen.findByText( 'Restart to finish updating' ) ).toBeVisible();
 		expect(
-			screen.getByRole( 'button', { name: 'Dismiss Update ready. Restart Studio to finish' } )
+			screen.getByRole( 'button', { name: 'Dismiss Restart to finish updating' } )
 		).toBeVisible();
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
@@ -294,13 +294,13 @@ describe( 'sidebar cards', () => {
 				currentVersion: '1.0.0',
 			} );
 		} );
-		await screen.findByText( 'Couldn’t update Studio' );
+		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		expect(
-			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update Studio' } )
+			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update WordPress Studio' } )
 		).toBeVisible();
 		expect(
 			within( screen.getByRole( 'complementary', { name: 'Sidebar notices' } ) ).queryByText(
-				'Couldn’t update Studio'
+				'Couldn’t update WordPress Studio'
 			)
 		).not.toBeInTheDocument();
 		const retryButtons = await screen.findAllByRole( 'button', { name: 'Try again' } );
@@ -349,7 +349,7 @@ describe( 'sidebar cards', () => {
 				reason: 'generic',
 			} )
 		);
-		expect( await screen.findByText( 'Couldn’t update Studio' ) ).toBeVisible();
+		expect( await screen.findByText( 'Couldn’t update WordPress Studio' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Try again' } ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Download update' } ) ).toBeVisible();
 	} );
@@ -375,8 +375,7 @@ describe( 'sidebar cards', () => {
 			if ( state === 'ready' ) {
 				act( () => connector.emit( 'onAppUpdateStatusChanged', { ...downloading, state } ) );
 			}
-			const title =
-				state === 'ready' ? 'Update ready. Restart Studio to finish' : 'Downloading version 2.1.0';
+			const title = state === 'ready' ? 'Restart to finish updating' : 'Downloading version 2.1.0';
 			for ( let attempt = 0; attempt < 2; attempt++ ) {
 				fireEvent.click( await screen.findByRole( 'button', { name: `Dismiss ${ title }` } ) );
 				await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );

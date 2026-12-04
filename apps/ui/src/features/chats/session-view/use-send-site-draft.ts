@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
@@ -39,7 +41,7 @@ export function useSendSiteDraft( siteId: string | undefined ) {
 					session = await connector.getSession( sessionId );
 					queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], session );
 				} catch ( error ) {
-					toast.error( error instanceof Error ? error.message : String( error ) );
+					toast.error( __( 'Couldn’t start the chat' ), { description: getErrorMessage( error ) } );
 					throw error;
 				}
 				const { id: sessionId } = session.summary;

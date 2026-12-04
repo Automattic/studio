@@ -50,8 +50,11 @@ export type NoticeIntent = ToastIntent;
 
 export type Notice = Pick<
 	ToastMessage,
-	'intent' | 'icon' | 'title' | 'description' | 'action' | 'actionPending' | 'processing'
-> & { source?: 'studio' };
+	'intent' | 'icon' | 'title' | 'description' | 'actionPending' | 'processing'
+> & {
+	source?: 'studio';
+	action?: Pick< ToastAction, 'label' | 'onClick' >;
+};
 
 const DEFAULT_TOAST_TTL_MS = 4_500;
 const MAX_VISIBLE_TOASTS = 3;

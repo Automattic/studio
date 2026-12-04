@@ -747,6 +747,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const attempt = authAttempts.take(
 				typeof req.body?.auth_attempt_id === 'string' ? req.body.auth_attempt_id : undefined
 			);
+			// Any page can open /auth/callback, so accept only the answer to a sign-in this server started.
+			if ( ! attempt ) {
+				res.status( 400 ).json( { error: 'Authentication failed' } );
+				return;
+			}
 			const props = getAuthTracksProps( attempt );
 			const token = typeof req.body?.token === 'string' ? req.body.token : '';
 			const error = typeof req.body?.error === 'string' ? req.body.error : '';

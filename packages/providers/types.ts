@@ -130,6 +130,7 @@ export interface SelectRowProps {
 export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	site: Site;
 	disabled: boolean;
+	run( action: string, input?: Record< string, string > ): Promise< unknown >;
 	openUrl( url: string ): void;
 	// The panel's own row, so a provider's rows look like the rest.
 	Row: ComponentType< SiteRowProps >;

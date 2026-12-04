@@ -105,8 +105,11 @@ function useSettingToggles(): SettingToggles {
 			'usage-statistics': toggle(
 				'analyticsEnabled',
 				false,
-				__( 'Enable anonymous usage statistics' ),
-				__( 'Anonymous usage statistics enabled.' )
+				__( 'Enable usage statistics' ),
+				// Turning this on counts as seeing the usage notice, so it says what the setting does.
+				__(
+					"Usage statistics enabled. When you're logged in to WordPress.com, stats are linked to your account."
+				)
 			),
 		} ),
 	};

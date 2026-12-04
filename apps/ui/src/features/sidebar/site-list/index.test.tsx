@@ -422,7 +422,8 @@ it( 'switches a status-sorted site drag to manual order and retains pinned site 
 		await siteButton( 'My site' ),
 	] );
 	drag( running, 60 );
-	expect( stopped.nextElementSibling ).toBe( running );
+	expect( running.nextElementSibling ).toBe( stopped );
+	expect( stopped ).toHaveAttribute( 'data-drop-position', 'after' );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' ) );
 	expect( connector.state.sites.map( ( { id, sortOrder } ) => [ id, sortOrder ] ) ).toEqual( [
@@ -447,7 +448,8 @@ it( 'switches a type-sorted pin drag to manual order without dropping hidden pin
 		pinned.getByRole( 'button', { name: 'Prompt of old' } ),
 	] );
 	drag( site, 60 );
-	expect( chatRow.nextElementSibling ).toBe( site );
+	expect( site.nextElementSibling ).toBe( chatRow );
+	expect( chatRow ).toHaveAttribute( 'data-drop-position', 'after' );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarPinnedSort ).toBe( 'manual' ) );
 	expect( connector.state.preferences.sidebarPins ).toEqual( [
@@ -538,7 +540,8 @@ it( 'restores the order within a section when saving a reorder fails', async () 
 		await siteButton( 'My site' ),
 	] );
 	drag( source, 60 );
-	expect( neighbor.nextElementSibling ).toBe( source );
+	expect( source.nextElementSibling ).toBe( neighbor );
+	expect( neighbor ).toHaveAttribute( 'data-drop-position', 'after' );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( source.nextElementSibling ).toBe( neighbor ) );
 	expect( connector.setUserPreferences ).toHaveBeenCalledTimes( 1 );

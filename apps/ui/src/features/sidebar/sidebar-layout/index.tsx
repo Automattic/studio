@@ -22,7 +22,7 @@ import {
 	SidebarToggleContext,
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
-import { AppMessageCards, AppToasts } from '@/features/notifications';
+import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
@@ -69,7 +69,6 @@ function SidebarContents( {
 				</Menu.CollisionPaddingContext.Provider>
 			</div>
 			<div className={ styles.sidebarFooter } inert={ ! active }>
-				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
 				<UserMenu />
 			</div>
 		</>

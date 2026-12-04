@@ -304,10 +304,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ newSiteInput, setNewSiteInput ] = useState( noNewSiteInput );
 	const canCreateHere = canCreate && connectedProviders.includes( emptyDestination );
 	const { NewSiteRows } = getProviderUi( emptyDestination );
-	const runNewSiteAction = useCallback(
+	const runSitesAction = useCallback(
 		( action: string, input?: Record< string, string > ) =>
-			connector.runSitesAction( emptyDestination, action, input ),
-		[ connector, emptyDestination ]
+			connector.runSitesAction( destinationProvider, action, input ),
+		[ connector, destinationProvider ]
 	);
 	const creationPolicy = useQuery( {
 		queryKey: [ 'site-creation-visibility', emptyDestination, newSiteInput ],
@@ -1147,7 +1147,11 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						getOptions={ descriptor.visibility.options }
 						disabled={ disabled || selectedSignedOut }
 						fallback={ remote.visibility }
-						managementLink={ visibilityLink }
+						managementLink={
+							destinationProvider === 'wpcom' && ! visibility.query.isError
+								? undefined
+								: visibilityLink
+						}
 					/>
 				) }
 				{ ( showPreviewAccess || snapshot ) && (
@@ -1173,6 +1177,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				) }
 				{ remote && SiteRows && (
 					<SiteRows
+						key={ remote.id }
+						run={ runSitesAction }
 						site={ remote }
 						disabled={ disabled }
 						openUrl={ ( siteUrl ) => void connector.openExternalUrl( siteUrl ) }
@@ -1184,7 +1190,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						input={ newSiteInput }
 						disabled={ disabled }
 						onChange={ setNewSiteInput }
-						run={ runNewSiteAction }
+						run={ runSitesAction }
 						SelectRow={ SelectRow }
 					/>
 				) }

@@ -14,7 +14,8 @@ import { useOpenAiCreditsCheckout } from '@/features/credits/use-open-ai-credits
 export function AddAiCreditsButton( {
 	variant = 'outline',
 	size,
-}: Pick< ButtonProps, 'variant' | 'size' > ) {
+	children,
+}: Pick< ButtonProps, 'variant' | 'size' | 'children' > ) {
 	const openCheckout = useOpenAiCreditsCheckout();
 	const { data: pricing } = useStudioAssistantTopUpPricing();
 	const [ dialogOpen, setDialogOpen ] = useState( false );
@@ -33,7 +34,7 @@ export function AddAiCreditsButton( {
 					openCheckout();
 				} }
 			>
-				{ __( 'Add AI credits' ) }
+				{ children ?? __( 'Add AI credits' ) }
 			</Button>
 			<AiCreditsPurchaseDialog open={ dialogOpen } onOpenChange={ setDialogOpen } />
 		</>

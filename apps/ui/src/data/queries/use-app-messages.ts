@@ -1,5 +1,4 @@
 import {
-	formatAiCreditsThresholdDescription,
 	formatAiCreditsUsageTitle,
 	getAiCreditsMeterIntent,
 	resolveAiCreditsThresholdNotice,
@@ -62,7 +61,6 @@ function usePersistentMessageSources(): PersistentMessage[] {
 				id: `ai-credits:${ aiCreditsIntent }`,
 				intent: 'warning',
 				title: formatAiCreditsUsageTitle( aiCreditsFraction, locale ),
-				description: formatAiCreditsThresholdDescription(),
 				purchaseCta: true,
 				onDismiss: () => setDismissedAiCreditsIntent( aiCreditsIntent ),
 			} );

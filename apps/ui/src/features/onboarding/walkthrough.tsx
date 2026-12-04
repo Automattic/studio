@@ -421,6 +421,7 @@ export function Walkthrough( {
 	}, [ open, anchor, step, nextStep, setHints, createStage, track, whatsNewSeenVersion ] );
 
 	if ( ! content || ! popoverHost || popoverHost.anchor !== anchor ) return null;
+	const sendButton = anchor?.querySelector< HTMLElement >( '[data-composer-send]' );
 	const connectStep = step === 'composer' && target.reason === 'connect';
 	const blueprintDetails = step === 'create' && createStage === 'details';
 	const dismissCreateTip = () => {
@@ -554,7 +555,18 @@ export function Walkthrough( {
 			} }
 		>
 			<FeaturePopover.Popup
-				anchor={ anchor }
+				anchor={
+					step === 'composer' && ! target.description && anchor && sendButton
+						? {
+								contextElement: anchor,
+								getBoundingClientRect: () => {
+									const composer = anchor.getBoundingClientRect();
+									const button = sendButton.getBoundingClientRect();
+									return new DOMRect( button.x, composer.y, button.width, composer.height );
+								},
+						  }
+						: anchor
+				}
 				side={
 					step === 'intro'
 						? 'right'

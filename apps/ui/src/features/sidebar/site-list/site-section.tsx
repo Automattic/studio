@@ -138,6 +138,7 @@ export function SiteSection( {
 						onClick={ handleOpenSite }
 					>
 						<span
+							data-icon="inline-start"
 							role={ site.enableXdebug ? 'img' : undefined }
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>

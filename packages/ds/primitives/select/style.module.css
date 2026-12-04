@@ -97,7 +97,7 @@
 
 	.indicator {
 		position: absolute;
-		inset-inline-end: var( --space-control-inline );
+		inset-inline-end: var( --control-icon-padding );
 		display: flex;
 		align-items: center;
 		justify-content: center;

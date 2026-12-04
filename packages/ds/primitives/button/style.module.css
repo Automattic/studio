@@ -100,6 +100,16 @@
 		color: var( --muted-foreground );
 	}
 
+	.button:where(
+			:has( > [data-icon='inline-start'], > [data-slot='select-value'] > svg:first-child )
+		) {
+		padding-inline-start: min( var( --button-padding-inline ), var( --control-icon-padding ) );
+	}
+
+	.button:where( :has( > [data-icon='inline-end'] ) ) {
+		padding-inline-end: min( var( --button-padding-inline ), var( --control-icon-padding ) );
+	}
+
 	.button:has( > :is( [data-slot='kbd'], [data-slot='kbd-group'] ):last-child ) {
 		padding-inline-end: calc( var( --space-control-inset ) - var( --button-border-width ) );
 	}

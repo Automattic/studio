@@ -103,6 +103,10 @@
 		color: var( --foreground );
 	}
 
+	[data-variant='sidebar'] > .trigger:has( > svg:first-child ) {
+		padding-inline-start: var( --control-icon-padding );
+	}
+
 	[data-variant='sidebar'] > .trigger {
 		height: var( --control-size );
 		padding: 0 var( --space-control-inline );

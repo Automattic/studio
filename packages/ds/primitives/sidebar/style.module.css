@@ -98,13 +98,21 @@
 		user-select: none;
 	}
 
+	.button:where( :has( > :is( svg, [data-icon='inline-start'] ):first-child ) ) {
+		padding-inline-start: var( --control-icon-padding );
+	}
+
+	.groupLabel:has( > svg:last-child ) {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
 	.button[data-inset] {
-		padding-inline-start: calc( var( --space-control-inline ) + 16px + var( --space-control-gap ) );
+		padding-inline-start: calc( var( --control-icon-padding ) + 16px + var( --space-control-gap ) );
 	}
 
 	.button[data-inset] > svg:first-child {
 		position: absolute;
-		inset-inline-start: var( --space-control-inline );
+		inset-inline-start: var( --control-icon-padding );
 	}
 
 	.button[data-muted] {

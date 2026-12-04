@@ -57,7 +57,7 @@ test.describe( 'Publish', () => {
 		};
 		await expect( header ).toBeVisible();
 		const reference = await header.evaluate( positions );
-		expect( reference.height ).toBe( 32 );
+		expect( reference ).toEqual( { height: 32, icon: 8, label: 30 } );
 		expect( await row.evaluate( positions ) ).toEqual( reference );
 	} );
 

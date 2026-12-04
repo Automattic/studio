@@ -129,6 +129,15 @@
 		user-select: none;
 	}
 
+	.item:has( > svg:first-child:not( [data-icon='inline-end'] ) ),
+	.item[data-has-icon] {
+		padding-inline-start: var( --control-icon-padding );
+	}
+
+	.item:has( > [data-icon='inline-end']:last-child ) {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
 	.item svg {
 		flex-shrink: 0;
 		pointer-events: none;

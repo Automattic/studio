@@ -100,9 +100,17 @@
 		padding-inline-end: var( --space-control-inline );
 	}
 
+	.group:has( > input ) > .addon[data-align='inline-start']:has( > svg:only-child ) {
+		padding-inline-start: var( --control-icon-padding );
+	}
+
 	.addon[data-align='inline-start']:has( > button ) {
 		padding-inline-start: calc( var( --space-control-inset ) - var( --input-group-border-width ) );
 		padding-block: 0;
+	}
+
+	.group:has( > input ) > .addon[data-align='inline-end']:has( > svg:only-child ) {
+		padding-inline-end: var( --control-icon-padding );
 	}
 
 	.addon[data-align='inline-end']:has( > button ) {

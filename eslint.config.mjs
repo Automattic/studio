@@ -33,6 +33,7 @@ const CONTROL_METRICS = [
 	'--radius-control-compact',
 	'--space-control-inset',
 	'--space-control-inline',
+	'--control-icon-padding',
 	'--space-control-gap',
 	'--space-row-gap',
 ];

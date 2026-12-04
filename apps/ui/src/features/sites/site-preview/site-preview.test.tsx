@@ -1534,7 +1534,7 @@ describe( 'preview browser menu', () => {
 			await waitFor( () =>
 				expect( getVisibleToasts() ).toContainEqual(
 					expect.objectContaining( {
-						title: 'Could not update the admin bar setting. Please try again.',
+						title: 'Couldn’t save your settings',
 						intent: 'error',
 					} )
 				)

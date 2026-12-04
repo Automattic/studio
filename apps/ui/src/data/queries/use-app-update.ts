@@ -106,9 +106,8 @@ export function useSyncAppUpdateStatus(): void {
 		if ( status.state === 'ready' ) {
 			if ( processing.current || status.requested ) {
 				processing.current = false;
-				toast.success( __( 'Update ready' ), {
+				toast.success( __( 'Update ready. Restart Studio to finish' ), {
 					id: APP_UPDATE_NOTICE_ID,
-					description: __( 'Restart WordPress Studio to finish updating.' ),
 				} );
 			} else {
 				clearToast( APP_UPDATE_NOTICE_ID );
@@ -126,7 +125,7 @@ export function useSyncAppUpdateStatus(): void {
 		processing.current = false;
 		toast.error( __( 'Couldn’t update Studio' ), {
 			id: APP_UPDATE_NOTICE_ID,
-			description: status.detail ?? __( 'Try downloading the update again.' ),
+			description: status.detail ?? undefined,
 			action: { label: __( 'Try again' ), onClick: () => retry(), dismissOnSuccess: false },
 		} );
 	}, [ status, retry, manualCheckCount ] );

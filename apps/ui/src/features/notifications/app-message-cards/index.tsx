@@ -21,9 +21,11 @@ export function AppMessageCards( { className }: { className?: string } ) {
 						notice={ { ...message, source: 'studio' } }
 						action={
 							message.purchaseCta ? (
-								<AddAiCreditsButton>{ __( 'Add credits' ) }</AddAiCreditsButton>
+								<AddAiCreditsButton variant="neutral">{ __( 'Add credits' ) }</AddAiCreditsButton>
 							) : message.action ? (
-								<Button onClick={ message.action.onClick }>{ message.action.label }</Button>
+								<Button variant="neutral" onClick={ message.action.onClick }>
+									{ message.action.label }
+								</Button>
 							) : undefined
 						}
 						onDismiss={ () => dismiss( message ) }

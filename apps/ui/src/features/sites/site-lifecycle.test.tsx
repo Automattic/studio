@@ -913,7 +913,7 @@ describe( 'site lifecycle and preview', () => {
 		const { connector } = setup();
 		connector.startSite.mockRejectedValueOnce( new Error( 'Port is unavailable' ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Start My site' } ) );
-		expect( ( await screen.findAllByText( 'Port is unavailable' ) )[ 0 ] ).toBeVisible();
+		expect( ( await screen.findAllByText( 'Port is unavailable.' ) )[ 0 ] ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
 		expect( frame() ).not.toBeInTheDocument();
 	} );

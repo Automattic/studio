@@ -40,12 +40,12 @@ describe( 'notification details', () => {
 			...matchMedia( query ),
 			matches: query === '(prefers-reduced-motion: reduce)',
 		} ) );
-		showToast( { title: 'Import failed', description: 'Full error details' } );
+		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const disclosure = await screen.findByRole( 'button', {
 			name: 'View notification: Import failed',
 		} );
-		const description = screen.getByText( 'Full error details' );
+		const description = screen.getByText( 'Full error details.' );
 		fireEvent.click( disclosure );
 		expect( description ).not.toHaveAttribute( 'data-clamped' );
 		fireEvent.click( disclosure );
@@ -64,7 +64,7 @@ describe( 'notification details', () => {
 	it( 'toggles notification details with pointer and keyboard input', async () => {
 		const onAction = vi.fn( () => new Promise< void >( () => {} ) );
 		const title = 'Import needs attention';
-		const description = 'Full details about the import';
+		const description = 'Full details about the import.';
 		showToast( { title, description, action: { label: 'Retry', onClick: onAction } } );
 		const { user } = await setup();
 		const disclosure = await screen.findByRole( 'button', {
@@ -93,7 +93,7 @@ describe( 'notification details', () => {
 	} );
 
 	it( 'toggles a toast when swipe capture redirects the click to its container', async () => {
-		showToast( { title: 'Import failed', description: 'Full error details' } );
+		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
 		const title = screen.getByText( 'Import failed' );
@@ -108,7 +108,7 @@ describe( 'notification details', () => {
 	} );
 
 	it( 'keeps toast details closed after an unfinished swipe returns to its starting point', async () => {
-		showToast( { title: 'Import failed', description: 'Full error details' } );
+		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
 		const disclosure = screen.getByRole( 'button', { name: 'View notification: Import failed' } );
@@ -128,7 +128,7 @@ describe( 'notification details', () => {
 	} );
 
 	it( 'keeps expanded notification text selectable', async () => {
-		const description = 'Select these error details to copy them';
+		const description = 'Select these error details to copy them.';
 		showToast( { title: 'Import failed', description } );
 		const { user } = await setup();
 		const disclosure = await screen.findByRole( 'button', {
@@ -152,9 +152,9 @@ describe( 'notification details', () => {
 
 	it( 'shows fully visible descriptions without disclosure controls', async () => {
 		vi.spyOn( HTMLElement.prototype, 'scrollHeight', 'get' ).mockReturnValue( 20 );
-		showToast( { title: 'Operation failed', description: 'Origin not allowed', intent: 'error' } );
+		showToast( { title: 'Operation failed', description: 'Origin not allowed.', intent: 'error' } );
 		await setup();
-		expect( await screen.findByText( 'Origin not allowed' ) ).toBeVisible();
+		expect( await screen.findByText( 'Origin not allowed.' ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'button', { name: 'View notification: Operation failed' } )
 		).not.toBeInTheDocument();
@@ -169,31 +169,18 @@ describe( 'notification details', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it.each( [ undefined, 'Restart to finish updating.' ] )(
-		'expands the original title without duplicating it (description: %s)',
-		async ( description ) => {
-			vi.spyOn( HTMLElement.prototype, 'scrollWidth', 'get' ).mockReturnValue( 500 );
-			vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 120 );
-			const title = 'A long site name that does not fit on one line';
-			showToast( { title, description } );
-			await setup();
-			expect( screen.queryByText( 'View details' ) ).not.toBeInTheDocument();
-			const disclosure = await screen.findByRole( 'button', {
-				name: `View notification: ${ title }`,
-			} );
-			expect( disclosure ).toHaveAttribute( 'aria-expanded', 'false' );
-			fireEvent.click( disclosure );
-			expect( disclosure ).toHaveAttribute( 'aria-expanded', 'true' );
-			expect( screen.getAllByText( title ) ).toHaveLength( 1 );
-			expect( screen.getByText( title ) ).toHaveAttribute( 'data-expanded', 'true' );
-			fireEvent.click( disclosure );
-			expect( disclosure ).toHaveAttribute( 'aria-expanded', 'false' );
-			expect( screen.getByText( title ) ).not.toHaveAttribute( 'data-expanded' );
-		}
-	);
+	it( 'shows the whole title without a disclosure control', async () => {
+		const title = 'A long site name that does not fit on one line';
+		showToast( { title } );
+		await setup();
+		expect( await screen.findByText( title ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'button', { name: 'View notification: ' + title } )
+		).not.toBeInTheDocument();
+	} );
 
 	it.each( [ false, true ] )(
-		'keeps one error action available when expanded (primary action: %s)',
+		'keeps the supplied error action available when expanded (primary action: %s)',
 		async ( hasAction ) => {
 			const title = 'Could not update';
 			showToast( {
@@ -207,11 +194,10 @@ describe( 'notification details', () => {
 				name: `View notification: ${ title }`,
 			} );
 			fireEvent.click( disclosure );
-			const action = screen.getByRole( 'button', {
-				name: hasAction ? 'Retry' : 'Copy',
-			} );
-			expect( action ).toBeVisible();
-			expect( screen.getAllByRole( 'button', { name: /^(Copy|Retry)$/ } ) ).toHaveLength( 1 );
+			expect( screen.queryAllByRole( 'button', { name: 'Retry' } ) ).toHaveLength(
+				hasAction ? 1 : 0
+			);
+			expect( screen.queryByRole( 'button', { name: 'Copy' } ) ).not.toBeInTheDocument();
 		}
 	);
 } );
@@ -236,7 +222,7 @@ describe( 'sidebar cards', () => {
 			{ connector }
 		);
 		await screen.findByText( 'Couldn’t update Studio' );
-		expect( screen.getByText( status.detail ) ).toBeVisible();
+		expect( screen.getByText( 'The update could not be downloaded.' ) ).toBeVisible();
 		expect(
 			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
 		).toBeEmptyDOMElement();
@@ -286,8 +272,10 @@ describe( 'sidebar cards', () => {
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Update available' } ) );
 		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
-		expect( await screen.findByText( 'Update ready' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Dismiss Update ready' } ) ).toBeVisible();
+		expect( await screen.findByText( 'Update ready. Restart Studio to finish' ) ).toBeVisible();
+		expect(
+			screen.getByRole( 'button', { name: 'Dismiss Update ready. Restart Studio to finish' } )
+		).toBeVisible();
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
 		);
@@ -385,7 +373,8 @@ describe( 'sidebar cards', () => {
 			if ( state === 'ready' ) {
 				act( () => connector.emit( 'onAppUpdateStatusChanged', { ...downloading, state } ) );
 			}
-			const title = state === 'ready' ? 'Update ready' : 'Downloading update';
+			const title =
+				state === 'ready' ? 'Update ready. Restart Studio to finish' : 'Downloading update';
 			for ( let attempt = 0; attempt < 2; attempt++ ) {
 				fireEvent.click( await screen.findByRole( 'button', { name: `Dismiss ${ title }` } ) );
 				await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );

@@ -10,7 +10,7 @@ The set of supported languages is defined by `supportedLocaleNames` in
 `packages/common/lib/locale.ts`. To add a new language:
 
 1. Add a `studio-<locale>.jed.json` file in `packages/common/translations/`.
-2. Add a loader for it to `localeDataLoaders` in
+2. Import it and register it in `localeDataDictionary` in
    `packages/common/translations/index.ts`.
 3. Add a `supportedLocaleNames` entry (its display name) in
    `packages/common/lib/locale.ts`.

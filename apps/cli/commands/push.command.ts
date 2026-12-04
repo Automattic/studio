@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { StudioArgv } from 'cli/types';
 
 export const builder = async ( yargs: StudioArgv ) => {
-	const { parseSyncOptions } = await import( 'cli/lib/sync-options' );
+	const { parseSyncOptions } = await import( 'cli/lib/sync-api' );
 	return yargs
 		.option( 'options', {
 			type: 'string',

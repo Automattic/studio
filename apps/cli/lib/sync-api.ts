@@ -1,13 +1,34 @@
 import fs from 'fs';
 import { Readable } from 'stream';
+import { syncOptionSchema } from '@studio/common/types/sync';
 import { backupLsItemSchema } from '@studio/common/types/sync-tree';
 import { NotConnectedError, RemoteSiteError } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { LoggerError } from 'cli/logger';
-import type { SyncSite, PullSyncOptions } from '@studio/common/types/sync';
+import type { SyncSite, SyncOption, PullSyncOptions } from '@studio/common/types/sync';
 
 export const wpcomSites = getProviderServices( 'wpcom' ).sites!;
+
+export function parseSyncOptions( optionsString?: string ): SyncOption[] {
+	if ( ! optionsString ) {
+		return [ 'all' ];
+	}
+
+	return optionsString.split( ',' ).map( ( o ) => {
+		const result = syncOptionSchema.safeParse( o.trim() );
+		if ( ! result.success ) {
+			throw new LoggerError(
+				sprintf(
+					__( 'Invalid sync option: %s. Valid options: %s' ),
+					o.trim(),
+					syncOptionSchema.options.join( ', ' )
+				)
+			);
+		}
+		return result.data;
+	} );
+}
 
 // Keeps a provider's message and its analytics code, so the failure is reported
 // against the step that failed.

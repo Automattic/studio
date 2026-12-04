@@ -5,7 +5,7 @@ import { StudioArgv } from 'cli/types';
 export const builder = async ( builderYargs: StudioArgv ) => {
 	const [ { isReprintPullEnabled }, { parseSyncOptions } ] = await Promise.all( [
 		import( '@studio/common/lib/sync/reprint-pull' ),
-		import( 'cli/lib/sync-options' ),
+		import( 'cli/lib/sync-api' ),
 	] );
 	const reprint = isReprintPullEnabled();
 	return builderYargs

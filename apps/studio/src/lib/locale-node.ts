@@ -3,11 +3,11 @@ import { match } from '@formatjs/intl-localematcher';
 import { readConfig } from '@studio/common/lib/config/store';
 import {
 	DEFAULT_LOCALE,
-	getLocaleData,
 	isSupportedLocale,
 	SupportedLocale,
 	supportedLocales,
 } from '@studio/common/lib/locale';
+import { getLocaleData } from '@studio/common/lib/locale-data';
 import { defaultI18n } from '@wordpress/i18n';
 
 export function getSupportedLocale() {
@@ -46,6 +46,6 @@ export function setMacAppLanguage( locale: string ) {
 	}
 }
 
-export async function loadLocaleData( locale: string ) {
-	defaultI18n.resetLocaleData( ( await getLocaleData( locale ) )?.messages );
+export function loadLocaleData( locale: string ) {
+	defaultI18n.resetLocaleData( getLocaleData( locale )?.messages );
 }

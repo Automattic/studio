@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { app } from 'electron';
-import { getLocaleData } from '@studio/common/lib/locale';
+import { getLocaleData } from '@studio/common/lib/locale-data';
 import { createI18n } from '@wordpress/i18n';
 import { vi } from 'vitest';
 import { getSupportedLocale } from 'src/lib/locale-node';
@@ -51,17 +51,17 @@ describe( 'getSupportedLocale', () => {
 
 describe( 'getLocaleData', () => {
 	it( 'returns null for unsupported locales', async () => {
-		const localeData = await getLocaleData( 'mi-NZ' );
+		const localeData = getLocaleData( 'mi-NZ' );
 		expect( localeData ).toBeNull();
 	} );
 
 	it( 'returns null for English', async () => {
-		const localeData = await getLocaleData( 'en' );
+		const localeData = getLocaleData( 'en' );
 		expect( localeData ).toBeNull();
 	} );
 
 	it( 'returns locale data for supported locales', async () => {
-		const localeData = await getLocaleData( 'ar' );
+		const localeData = getLocaleData( 'ar' );
 		expect( localeData ).not.toBeNull();
 
 		// Do some translating with the loaded data

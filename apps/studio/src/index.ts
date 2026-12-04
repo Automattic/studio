@@ -461,7 +461,7 @@ async function appBoot() {
 	app.on( 'ready', async () => {
 		const savedLocale = await getSavedLocale();
 		const locale = savedLocale ?? getSupportedLocale();
-		await loadLocaleData( locale );
+		loadLocaleData( locale );
 		// The locale may have been changed outside the app (e.g. from `studio ui`).
 		if ( savedLocale ) {
 			setMacAppLanguage( savedLocale );

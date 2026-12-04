@@ -84,7 +84,7 @@ export async function setUserPreferences(
 		nativeTheme.themeSource = parsed.colorScheme ?? DEFAULT_COLOR_SCHEME;
 	}
 	if ( parsed.locale ) {
-		await loadLocaleData( parsed.locale );
+		loadLocaleData( parsed.locale );
 		setMacAppLanguage( parsed.locale );
 		void refreshSpotlightIndex();
 	}

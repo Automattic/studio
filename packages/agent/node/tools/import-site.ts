@@ -1,4 +1,7 @@
+import path from 'node:path';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
+import { confirmAction } from './confirm-action';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
 
@@ -13,6 +16,29 @@ export const importSiteTool = defineTool(
 	async ( args, context ) => {
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
+			const extension = path.extname( args.importFile ).toLowerCase();
+			const refusal = await confirmAction( context.host, () => ( {
+				heading: sprintf(
+					/* translators: 1: backup file name, 2: local site name */
+					__( 'Import “%1$s” into “%2$s”' ),
+					path.basename( args.importFile ),
+					site.name
+				),
+				details: [
+					/* translators: %s: backup file path */
+					sprintf( __( 'Backup file: %s' ), args.importFile ),
+					extension === '.xml'
+						? __( 'Adds the export’s content to the site.' )
+						: extension === '.sql'
+						? __(
+								'Replaces the tables in the site’s database that the backup holds, and keeps its other tables.'
+						  )
+						: __( 'Replaces the site’s database and files with the ones the backup holds.' ),
+				],
+			} ) );
+			if ( refusal ) {
+				return refusal;
+			}
 			await context.host.sites.import( site, args.importFile, context.onProgress );
 			return textResult( `Imported ${ args.importFile } into "${ site.name }".` );
 		} catch ( error ) {

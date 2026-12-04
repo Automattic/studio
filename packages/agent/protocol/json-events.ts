@@ -28,6 +28,8 @@ export type JsonEvent =
 				question: string;
 				options: Array< { label: string; description: string; image?: string } >;
 				multiSelect?: boolean;
+				// Studio's confirmation card: `options` are approve then decline.
+				confirmation?: { details: string[] };
 			} >;
 	  }
 	| { type: 'preview.reload'; timestamp: string }

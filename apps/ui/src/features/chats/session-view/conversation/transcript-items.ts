@@ -27,6 +27,8 @@ export interface AgentQuestionRenderItem {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	pickedLabel?: string;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 type RenderItem =
@@ -250,6 +252,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				if ( ! data ) {
 					continue;
 				}
+				// A confirmation card stands on its own, never in a batch of questions.
+				if ( questions.length && ( data.confirmation || questions[ 0 ].confirmation ) ) {
+					break;
+				}
 				questions.push( {
 					key: `${ entryIndex }:question`,
 					entryId: entries[ entryIndex ].id,
@@ -257,6 +263,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					options: data.options,
 					multiSelect: data.multiSelect,
 					pickedLabel: data.selectedLabel ?? resolveBatchedAnswerForQuestion( entries, entryIndex ),
+					...( data.confirmation ? { confirmation: data.confirmation } : {} ),
 				} );
 			}
 			entryIndex -= 1;

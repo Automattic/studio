@@ -113,6 +113,16 @@ describe( 'getSlashCommandMatches', () => {
 		}
 	} );
 
+	it( 'puts the entry whose name the fragment is exactly first', () => {
+		const autoStart = { name: 'auto-start', description: 'Start stopped sites.' };
+		const auto = { name: 'auto', description: 'Run destructive actions without asking.' };
+		expect(
+			getSlashCommandMatches( '/auto', null, [ autoStart, auto ], [] ).matches.map(
+				( command ) => command.name
+			)
+		).toEqual( [ 'auto', 'auto-start' ] );
+	} );
+
 	it( 'matches descriptions case-insensitively', () => {
 		const result = getSlashCommandMatches( '/MIGRATE', null );
 		expect( result.open ).toBe( true );

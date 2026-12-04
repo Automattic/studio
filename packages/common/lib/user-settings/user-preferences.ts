@@ -79,6 +79,9 @@ export interface UserPreferences extends ColorTint {
 	batchAnnotations: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull: boolean;
+	// Studio Code runs destructive actions without asking for confirmation, except
+	// deleting a local site. Off is Ask, the default.
+	agentAutoMode: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -133,6 +136,7 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
+	agentAutoMode: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -169,6 +173,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
+	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -245,6 +250,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: config.reprintPull !== false,
+		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -284,6 +290,21 @@ export async function readQuitSitesBehavior(): Promise< QuitSitesBehavior | unde
 export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Promise< void > {
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
+	} );
+}
+
+// Whether Studio Code runs in Auto rather than Ask.
+export async function readAgentAutoMode(): Promise< boolean > {
+	return ( await readConfig() ).preferences.agentAutoMode === true;
+}
+
+export async function writeAgentAutoMode( on: boolean ): Promise< void > {
+	await updateConfig( ( { preferences } ) => {
+		if ( on ) {
+			preferences.agentAutoMode = true;
+		} else {
+			delete preferences.agentAutoMode;
+		}
 	} );
 }
 

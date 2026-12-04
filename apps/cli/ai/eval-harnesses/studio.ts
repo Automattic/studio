@@ -7,6 +7,7 @@ import {
 	createAgent,
 	createTokenUsage,
 	type AskUserHandler,
+	type AskUserQuestion,
 	type HostSite,
 } from '@studio/agent/node';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
@@ -127,11 +128,25 @@ export async function runStudioConversation(
 	input: HarnessInput,
 	ctx: HarnessContext
 ): Promise< HarnessTranscript > {
+	const questions: HarnessTranscript[ 'questions' ] = [];
+	const pendingAnswers = [ ...( input.answers ?? [] ) ];
+	const answerNext = ( { question, options, confirmation }: AskUserQuestion ) => {
+		const answer = pendingAnswers.shift()?.label ?? 'Cancel';
+		questions.push( {
+			question,
+			options: options.map( ( option ) => option.label ),
+			answer,
+			...( confirmation ? { details: confirmation.details } : {} ),
+		} );
+		return answer;
+	};
 	// The real sendFeedback files a report with the Studio team under the eval user's login,
 	// so a case that fails by sending feedback would still deliver it.
 	const evalHost = {
 		...cliAgentHost,
 		sendFeedback: async () => ( { feedbackId: 0 } ),
+		// A case without scripted answers has nobody to answer a card.
+		confirm: async ( card: AskUserQuestion ) => ( input.answers ? answerNext( card ) : undefined ),
 	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
 	const host = ctx.seededRemoteSites
@@ -182,20 +197,10 @@ export async function runStudioConversation(
 	const toolEvents: ToolEvent[] = [];
 	const requests: ModelRequestRecord[] = [];
 	const textSegments: string[] = [];
-	const questions: Array< { question: string; options: string[]; answer: string } > = [];
-	const pendingAnswers = [ ...( input.answers ?? [] ) ];
 	const onAskUser: AskUserHandler | undefined = input.answers
 		? async ( asked ) =>
 				Object.fromEntries(
-					asked.map( ( { question, options } ) => {
-						const answer = pendingAnswers.shift()?.label ?? 'Cancel';
-						questions.push( {
-							question,
-							options: options.map( ( option ) => option.label ),
-							answer,
-						} );
-						return [ question, answer ];
-					} )
+					asked.map( ( question ) => [ question.question, answerNext( question ) ] )
 				)
 		: undefined;
 	const toolNameById = new Map< string, string >();

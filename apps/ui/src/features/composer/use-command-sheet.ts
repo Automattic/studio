@@ -45,15 +45,18 @@ export function useCommandSheet( {
 		searching: ! addOpen && suggestions.open && ! value.endsWith( '/' ),
 		isDisabled,
 	} );
+	// Until the user moves it, the highlight is on the first match: the entry the
+	// fragment names exactly when there is one, whichever group it shows in.
+	const current = highlight ?? ( addOpen ? undefined : suggestions.matches[ 0 ]?.name );
 
 	return {
 		open,
 		addOpen,
 		skills,
 		groups,
-		highlight,
+		highlight: current,
 		setHighlight,
-		activeCommand: open ? getActiveCommand( groups, highlight ) : undefined,
+		activeCommand: open ? getActiveCommand( groups, current ) : undefined,
 		close() {
 			setAddOpen( false );
 			setDismissedText( value );

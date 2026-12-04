@@ -14,6 +14,19 @@
 	-webkit-app-region: no-drag;
 }
 
+body:has( .root [data-reordering] ) .siteThumbnail {
+	display: none;
+}
+
+/* Keep rows and sections available for drop hit-testing while their controls ignore hover. */
+.root:has( [data-reordering] ) :not( [data-reorder-id], [data-reordering] ) {
+	pointer-events: none;
+}
+
+.root:has( [data-reordering] ) :is( [data-reorder-id], [data-reordering] ) {
+	pointer-events: auto;
+}
+
 .dragWrapper {
 	border-radius: var( --radius-control );
 }
@@ -25,7 +38,8 @@
 }
 
 .dragPreview {
-	opacity: 1;
+	--surface: var( --sidebar-surface );
+	opacity: 0.8;
 	border-radius: var( --radius-control );
 }
 
@@ -159,7 +173,6 @@
 	border-radius: var( --radius-control );
 }
 
-.dragPreview,
 .sectionChoice[data-highlighted],
 .sectionList > [data-reorder-target]::before {
 	background-color: color-mix(

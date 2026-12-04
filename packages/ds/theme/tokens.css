@@ -70,6 +70,9 @@
 	--accent-subtle: oklch( from #dfe7ff l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) );
 	--accent-subtle-hover: oklch( from #d3deff l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) );
 
+	--accent-highlight-opacity: var( --surface-alpha, 45% );
+	--accent-highlight: color-mix( in srgb, var( --accent-subtle ) var( --accent-highlight-opacity ), transparent );
+	--accent-highlight-hover: color-mix( in srgb, var( --accent-subtle-hover ) var( --accent-highlight-opacity ), transparent );
 	--accent-subtle-foreground: var( --accent-subtle-foreground-fill, var( --accent-text-base ) );
 	--accent-subtle-hover-foreground: var( --accent-subtle-hover-foreground-fill, var( --accent-text-hover-base ) );
 

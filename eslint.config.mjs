@@ -34,6 +34,7 @@ const CONTROL_METRICS = [
 	'--space-control-inset',
 	'--space-control-inline',
 	'--control-icon-padding',
+	'--space-control-compact-inline',
 	'--space-control-gap',
 	'--space-row-gap',
 ];

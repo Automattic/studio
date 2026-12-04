@@ -38,9 +38,20 @@
 
 	.popup {
 		--popup-inset: var( --space-menu-inset );
+		--item-leading-padding: var( --space-control-inline );
 		--radius-popup: calc( var( --radius-menu-row ) + var( --popup-inset ) );
 
 		border-radius: var( --radius-popup );
+	}
+
+	.popup:has(
+			.item[data-has-icon],
+			.item > svg:first-child:not( [data-icon='inline-end'] ),
+			.item > [data-icon='inline-start']:first-child
+		) {
+		--item-leading-padding: calc(
+			var( --control-icon-padding ) + 16px + var( --space-control-gap )
+		);
 	}
 
 	.padded {
@@ -117,7 +128,7 @@
 		align-items: center;
 		min-height: var( --control-size );
 		padding-block: var( --space-1 );
-		padding-inline: var( --space-control-inline )
+		padding-inline: var( --item-leading-padding, var( --space-control-inline ) )
 			var( --item-padding-inline-end, var( --space-control-inline ) );
 		border: var( --border-width ) solid transparent;
 		border-radius: var( --radius-menu-row );
@@ -129,7 +140,10 @@
 		user-select: none;
 	}
 
-	.item:has( > svg:first-child:not( [data-icon='inline-end'] ) ),
+	.item:has(
+			> svg:first-child:not( [data-icon='inline-end'] ),
+			> [data-icon='inline-start']:first-child
+		),
 	.item[data-has-icon] {
 		padding-inline-start: var( --control-icon-padding );
 	}

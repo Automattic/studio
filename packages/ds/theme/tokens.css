@@ -171,6 +171,7 @@
 
 	--space-control-gap: var( --space-1_5 );
 	--space-row-gap: 1px;
+	--space-control-compact-inline: var( --space-1_5 );
 	--control-icon-padding: calc( var( --space-2 ) - var( --border-width ) );
 	--space-control-inline: var( --space-2_5 );
 	--space-control-inset: var( --space-1 );

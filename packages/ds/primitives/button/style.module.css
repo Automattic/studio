@@ -367,7 +367,7 @@
 	.button[data-icon-button='compact'] {
 		--button-size: var( --control-size-compact );
 		--radius-button: var( --radius-control-compact );
-		--button-padding-inline: var( --space-1_5 );
+		--button-padding-inline: var( --space-control-compact-inline );
 
 		& > svg:not( [data-size] ) {
 			max-width: var( --space-3_5 );

@@ -362,6 +362,10 @@ export const postCopies: SiteChangeSource = {
 	},
 	// Writes the copy of each post that has none, or whose post changed while
 	// the copy did not, and returns each post's version and its copy's hash.
+	async folders( sitePath, host ) {
+		const workspace = await workspaceOf( host, sitePath );
+		return workspace ? [ workspace ] : [];
+	},
 	async read( sitePath, _last, host ) {
 		const workspace = await workspaceOf( host, sitePath );
 		if ( ! workspace || ! existsSync( workspace ) ) {

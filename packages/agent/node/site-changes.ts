@@ -23,6 +23,7 @@ import { renamedSlugs } from '@studio/agent/node/renamed-slugs';
 import { resolvedStyles } from '@studio/agent/node/resolved-styles';
 import { sectionLinks } from '@studio/agent/node/section-links';
 import { siteFileWrites } from '@studio/agent/node/site-file-writes';
+import { siteFingerprint } from '@studio/agent/node/site-fingerprint';
 import { siteSettingsCopy } from '@studio/agent/node/site-settings-copy';
 import { templatePartAreas } from '@studio/agent/node/template-part-areas';
 import { themeErrors } from '@studio/agent/node/theme-errors';
@@ -79,6 +80,8 @@ export interface SiteChangeSource {
 	 * otherwise reach for the file where the call left it.
 	 */
 	rewritesWrite?( file: string ): boolean;
+	/** The folders outside the site its read reads, which the site's fingerprint covers. */
+	folders?( sitePath: string, host: StudioAgentHost ): Promise< string[] >;
 	/**
 	 * The versions on a site now; the last ones read let a source reuse work.
 	 * `host` is the app the agent runs in, for what Studio knows of the site;
@@ -144,6 +147,8 @@ export class SiteChanges {
 	private settling: Promise< unknown > = Promise.resolve();
 	// The sites the session made.
 	private readonly made = new Set< string >();
+	// By site, its fingerprint (site-fingerprint.ts) as its snapshot was taken.
+	private readonly fingerprints = new Map< string, string >();
 
 	constructor(
 		private readonly host: StudioAgentHost,
@@ -156,6 +161,38 @@ export class SiteChanges {
 
 	private readsOn( source: SiteChangeSource, site: HostSite ): boolean {
 		return ! source.bootsWordPress || this.isRequestSite( site.path );
+	}
+
+	/**
+	 * The site's fingerprint now, and whether it is the one kept with its
+	 * snapshot, every source's snapshot there: then nothing a source reads
+	 * changed, and its versions and checks would be the snapshot's again.
+	 */
+	private async unchanged( site: HostSite ): Promise< { print?: string; same: boolean } > {
+		const print = await this.timed( 'fingerprint', () => this.fingerprint( site ) );
+		const same =
+			print !== undefined &&
+			this.fingerprints.get( site.path ) === print &&
+			this.sources.every(
+				( source ) =>
+					! this.readsOn( source, site ) || this.snapshots.has( `${ source.name } ${ site.path }` )
+			);
+		return { print, same };
+	}
+
+	private async fingerprint( site: HostSite ): Promise< string | undefined > {
+		const folders = await Promise.all(
+			this.sources.map( ( source ) => source.folders?.( site.path, this.host ) ?? [] )
+		);
+		return siteFingerprint( site.path, folders.flat() );
+	}
+
+	private keepFingerprint( site: HostSite, print: string | undefined ): void {
+		if ( print ) {
+			this.fingerprints.set( site.path, print );
+		} else {
+			this.fingerprints.delete( site.path );
+		}
 	}
 
 	/**
@@ -242,6 +279,10 @@ export class SiteChanges {
 	private async read(): Promise< void > {
 		await Promise.all(
 			( await this.sites() ).map( async ( site ) => {
+				if ( ( await this.unchanged( site ) ).same ) {
+					return;
+				}
+				const generation = this.generation;
 				const open = this.open;
 				// Its checks boot WordPress, as a source's read may.
 				if ( open && this.isRequestSite( site.path ) ) {
@@ -264,6 +305,12 @@ export class SiteChanges {
 								)
 							);
 						} )
+				);
+				// Taken after the reads, as WordPress saves to the site as a read boots
+				// it; a change Studio made meanwhile leaves none to compare with.
+				this.keepFingerprint(
+					site,
+					generation === this.generation ? await this.fingerprint( site ) : undefined
 				);
 			} )
 		);
@@ -324,6 +371,10 @@ export class SiteChanges {
 
 	// Each source's reports on a site, in the sources' order.
 	private async settleSite( site: HostSite ): Promise< ChangeReport[][] > {
+		const { print, same } = await this.unchanged( site );
+		if ( same ) {
+			return this.sources.map( () => [] );
+		}
 		const settleSource = async ( source: SiteChangeSource ): Promise< ChangeReport[] > => {
 			if ( ! this.readsOn( source, site ) ) {
 				return [];
@@ -351,6 +402,8 @@ export class SiteChanges {
 				.filter( ( source ) => ! source.saves )
 				.map( async ( source ) => reports.set( source, await settleSource( source ) ) )
 		);
+		// Taken before the checks, so the snapshot after them reads what their fixes saved.
+		this.keepFingerprint( site, print );
 		return this.sources.map( ( source ) => reports.get( source ) ?? [] );
 	}
 }

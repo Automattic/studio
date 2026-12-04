@@ -100,6 +100,10 @@ export const siteSettingsCopy: SiteChangeSource = {
 	// Writes the copy when it is missing or new to this session, or when the
 	// options changed while the copy did not, and returns the options' and the
 	// copy's hashes.
+	async folders( sitePath, host ) {
+		const workspace = await workspaceOf( host, sitePath );
+		return workspace ? [ workspace ] : [];
+	},
 	async read( sitePath, last, host ): Promise< Versions > {
 		const workspace = await workspaceOf( host, sitePath );
 		if ( ! workspace || ! existsSync( workspace ) ) {

@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import os from 'os';
+import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { SiteChanges, type SiteChangeSource } from '@studio/agent/node/site-changes';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
@@ -182,7 +185,7 @@ describe( 'SiteChanges.takeSourceMs', () => {
 		await changes.snapshot();
 		await changes.settle();
 		const taken = changes.takeSourceMs();
-		expect( Object.keys( taken ) ).toEqual( [ 'read slow', 'check slow' ] );
+		expect( Object.keys( taken ) ).toEqual( [ 'fingerprint', 'read slow', 'check slow' ] );
 		expect( taken[ 'check slow' ] ).toBeGreaterThanOrEqual( 25 );
 		expect( changes.takeSourceMs() ).toEqual( {} );
 	} );
@@ -224,5 +227,44 @@ describe( 'SiteChanges with a source that boots WordPress', () => {
 		await changes.snapshot();
 		await changes.settle();
 		expect( log ).toEqual( [ 'start render /b', 'end render /b' ] );
+	} );
+} );
+
+describe( 'SiteChanges on a site left as it was', () => {
+	it( 'reads and checks nothing until a file or the database changes', async () => {
+		const root = mkdtempSync( path.join( os.tmpdir(), 'site-changes-' ) );
+		const database = path.join( root, 'wp-content', 'database', '.ht.sqlite' );
+		mkdirSync( path.dirname( database ), { recursive: true } );
+		writeFileSync( database, 'tables' );
+		const log: string[] = [];
+		const counted = source( 'counted', 0, log );
+		const read = counted.read.bind( counted );
+		counted.read = async ( ...args ) => {
+			log.push( 'read' );
+			return read( ...args );
+		};
+		const changes = new SiteChanges(
+			createFakeHost(),
+			undefined,
+			async () => [ { path: root, name: 'Site' } as HostSite ],
+			[ counted ]
+		);
+		try {
+			await changes.snapshot();
+			const settles = async () => {
+				log.length = 0;
+				await changes.settle();
+				await changes.snapshot();
+				return log.filter( ( entry ) => entry !== 'end counted ' + root );
+			};
+			expect( await settles() ).toEqual( [] );
+			writeFileSync( path.join( root, 'wp-content', 'style.css' ), 'a {}' );
+			expect( await settles() ).toEqual( [ 'read', `start counted ${ root }` ] );
+			expect( await settles() ).toEqual( [] );
+			writeFileSync( `${ database }-wal`, 'row' );
+			expect( await settles() ).toEqual( [ 'read', `start counted ${ root }` ] );
+		} finally {
+			rmSync( root, { recursive: true, force: true } );
+		}
 	} );
 } );

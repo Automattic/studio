@@ -120,7 +120,8 @@ export function shouldUsePrimaryWorker( req: http.IncomingMessage ): boolean {
 }
 
 export async function waitForServerReady( url: string, signal?: AbortSignal ): Promise< boolean > {
-	const pollIntervalMs = 50;
+	// A refused connection fails at once, and the site's start waits on this.
+	const pollIntervalMs = 10;
 	const timeoutMs = 30_000;
 	const deadline = Date.now() + timeoutMs;
 

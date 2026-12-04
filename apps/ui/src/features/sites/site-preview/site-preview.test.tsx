@@ -1042,11 +1042,11 @@ describe( 'preview address bar', () => {
 				{ site: site( { running: false } ), onPathChange: vi.fn() },
 				connector
 			);
-			expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toBeVisible();
+			expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Database D' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Email log E' } ) ).toBeVisible();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 			expect( screen.queryByRole( 'group', { name: 'Project tools' } ) ).not.toBeInTheDocument();
 			await act( async () => finish() );

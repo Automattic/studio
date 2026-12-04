@@ -11,6 +11,8 @@ export function useSiteLifecycleState(
 	const activity = useSiteSyncActivity( site.id );
 	const isSyncPending = activity?.kind === 'pending' && activity.direction !== 'preview';
 	const operation = useSiteOperation( site );
+	const exportingPreview =
+		operation === 'export' && activity?.kind === 'pending' && activity.direction === 'preview';
 	const starting = operation === 'start' || ( isStarting && ! operation );
 	const stoppingStart = starting && ( isStopping || site.operation?.cancelRequested === true );
 	const canStopStart =
@@ -27,7 +29,7 @@ export function useSiteLifecycleState(
 		stoppingStart,
 		canStopStart,
 		visuallyStopped,
-		visualBusy: isSyncPending || ( siteBusy && ! visuallyStopped ),
+		visualBusy: isSyncPending || ( siteBusy && ! visuallyStopped && ! exportingPreview ),
 		visualRunning: !! site.running && ! visuallyStopped,
 		disabled: ( siteBusy || isSyncPending ) && ! canStopStart,
 	};

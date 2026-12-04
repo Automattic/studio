@@ -6,9 +6,9 @@
 	"description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with Studio's design workflow, preview them, and publish to WordPress.com.",
 	"logo": "assets/logo.png",
 	"suggestedPrompts": [
-		"Build a WordPress site for my bakery on my computer.",
-		"Redesign the home page of my local Studio site.",
-		"Check the speed and SEO of my local site and tell me what to fix."
+		"Build a WordPress site for my bakery",
+		"Redesign my Studio site",
+		"Publish my site to WordPress.com"
 	],
 	"author": {
 		"name": "Automattic Inc.",

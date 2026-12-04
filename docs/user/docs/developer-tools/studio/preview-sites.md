@@ -97,7 +97,7 @@ Deleting a preview deletes its copy of your site, and its preview link stops wor
 2.  Click **Publish**, and click the preview if the panel lists several.
 3.  Open the **Preview actions** (**⋯**) menu.
 4.  Choose **Delete preview…**.
-5.  In the **Delete preview?** dialog, click **Delete preview**.
+5.  In the **Delete preview?** dialog, click **Delete**.
 
 ![The Preview actions menu open in Preview details in the WordPress Studio Publish panel, with Copy link and Delete preview….](../../../screenshots/images/preview-actions.webp)
 

@@ -317,7 +317,7 @@ it( 'opens Sharing settings from the preview limit dialog', async () => {
 	await waitFor( () => expect( create ).toBeEnabled() );
 	expect( within( panel ).queryByText( /preview limit/i ) ).not.toBeInTheDocument();
 	await user.click( create );
-	const limit = await screen.findByRole( 'alertdialog', { name: 'Preview limit reached' } );
+	const limit = await screen.findByRole( 'dialog', { name: 'Preview limit reached' } );
 	await user.click( within( limit ).getByRole( 'button', { name: 'Open settings' } ) );
 	await waitFor( () => expect( history.location.search ).toBe( '?settings=sharing' ) );
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -552,7 +552,7 @@ it( 'shows the server expiry and confirms deletion without recreating the previe
 	await actions.click( await screen.findByRole( 'button', { name: 'Preview actions' } ) );
 	await actions.click( await screen.findByRole( 'menuitem', { name: 'Delete preview…' } ) );
 	await screen.findByRole( 'alertdialog', { name: 'Delete preview?' } );
-	await actions.click( screen.getByRole( 'button', { name: 'Delete preview' } ) );
+	await actions.click( screen.getByRole( 'button', { name: 'Delete' } ) );
 	await waitFor( () =>
 		expect( connector.deleteSnapshot ).toHaveBeenCalledExactlyOnceWith( 'delete.example.com' )
 	);
@@ -664,7 +664,7 @@ it.each( [ false, true ] )(
 		} else {
 			await waitFor( () => expect( create ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 			await actions.click( create );
-			const limit = await screen.findByRole( 'alertdialog', { name: 'Preview limit reached' } );
+			const limit = await screen.findByRole( 'dialog', { name: 'Preview limit reached' } );
 			await actions.click( within( limit ).getByRole( 'button', { name: 'Cancel' } ) );
 			await waitFor( () => expect( limit ).not.toBeInTheDocument() );
 			expect( trigger ).toHaveFocus();
@@ -783,10 +783,10 @@ it( 'confirms before pulling the preview for the row and supports retry after fa
 	await openPreviewMenu( actions, 'Preview 1' );
 	await actions.click( screen.getByRole( 'menuitem', { name: 'Pull from preview…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', {
-		name: 'Update local site from Preview 1?',
+		name: 'Replace My site?',
 	} );
 	expect( dialog ).toHaveTextContent(
-		'This replaces your local site with the preview. Any local changes will be lost.'
+		'The files and database from Preview 1 will overwrite your local site. Any local changes will be lost.'
 	);
 	expect( connector.pullSite ).not.toHaveBeenCalled();
 	await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
@@ -796,7 +796,7 @@ it( 'confirms before pulling the preview for the row and supports retry after fa
 	);
 	await openPreviewMenu( actions, 'Preview 1' );
 	await actions.click( screen.getByRole( 'menuitem', { name: 'Pull from preview…' } ) );
-	await screen.findByRole( 'alertdialog', { name: 'Update local site from Preview 1?' } );
+	await screen.findByRole( 'alertdialog', { name: 'Replace My site?' } );
 	await actions.click( screen.getByRole( 'button', { name: 'Replace local site' } ) );
 	await waitFor( () =>
 		expect( connector.pullSite ).toHaveBeenCalledExactlyOnceWith(
@@ -872,7 +872,7 @@ it.each( [ false, true ] )(
 		const pull = await screen.findByRole( 'button', { name: 'Pull from preview…' } );
 		expect( pull ).toHaveAttribute( 'data-variant', 'outline' );
 		await actions.click( pull );
-		await screen.findByRole( 'alertdialog', { name: 'Update local site from Client review?' } );
+		await screen.findByRole( 'alertdialog', { name: 'Replace My site?' } );
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 		await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Preview details' } ) ).toBeVisible();
@@ -880,7 +880,7 @@ it.each( [ false, true ] )(
 		expect( update ).toHaveAttribute( 'data-variant', 'accent' );
 		expect( connector.getPreviewStatus ).toHaveBeenCalledWith( 'edited.example.com' );
 		await actions.click( update );
-		await screen.findByText( 'Replace preview changes?' );
+		await screen.findByText( 'Replace edited.example.com?' );
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 		await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
@@ -944,7 +944,9 @@ it( 'chooses the connected website and keeps preview updates separate from live 
 	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toBeVisible();
 	await waitFor( () => expect( screen.getByRole( 'button', { name: 'Update…' } ) ).toBeEnabled() );
 	await actions.click( screen.getByRole( 'button', { name: 'Update…' } ) );
-	const confirmation = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: 'Publish to published.example.com?',
+	} );
 	await actions.click( within( confirmation ).getByRole( 'button', { name: 'Publish changes' } ) );
 	await waitFor( () =>
 		expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', siteId, remote.id, {
@@ -1035,7 +1037,7 @@ it.each( [ false, true ] )(
 		await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 		await openPreviewMenu( actions, 'Preview 1' );
 		await actions.click( screen.getByRole( 'menuitem', { name: 'Delete preview…' } ) );
-		await actions.click( await screen.findByRole( 'button', { name: 'Delete preview' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: 'Delete' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
 		expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument();
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -1085,9 +1087,9 @@ it( 'keeps local changes usable and confirms replacement when remote changes are
 	expect( screen.queryByText( /couldn’t compare the local site/i ) ).not.toBeInTheDocument();
 	expect( getVisibleToasts().filter( ( item ) => item.intent === 'error' ) ).toHaveLength( 0 );
 	await actions.click( screen.getByRole( 'button', { name: 'Update…' } ) );
-	expect( await screen.findByText( 'Replace preview contents?' ) ).toBeVisible();
+	expect( await screen.findByText( 'Replace unknown.example.com?' ) ).toBeVisible();
 	expect( screen.getByRole( 'alertdialog' ) ).toHaveAccessibleDescription(
-		'Studio can’t tell whether anyone edited unknown.example.com. Updating the preview will replace it with your local site.'
+		'WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.'
 	);
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 	await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
@@ -1386,12 +1388,14 @@ it( 'keeps checklist choices live in the confirmation and publishes the selectio
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 	expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
 	await actions.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
-	const confirmation = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: 'Publish to example.com?',
+	} );
 	await actions.click( within( confirmation ).getByRole( 'button', { name: 'What to publish' } ) );
 	expect( await screen.findByRole( 'checkbox', { name: 'Themes' } ) ).toBeChecked();
 	expect( screen.getAllByRole( 'checkbox' ) ).toHaveLength( 5 );
 	expect(
-		within( confirmation ).getByRole( 'heading', { name: 'Publish changes?' } )
+		within( confirmation ).getByRole( 'heading', { name: 'Publish to example.com?' } )
 	).toBeVisible();
 	await actions.click( screen.getByRole( 'checkbox', { name: /Database/ } ) );
 	expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveAccessibleDescription(
@@ -1430,7 +1434,7 @@ it( 'keeps checklist choices live in the confirmation and publishes the selectio
 	await actions.keyboard( '{Escape}' );
 	expect( screen.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
 	expect(
-		within( confirmation ).getByRole( 'heading', { name: 'Publish changes?' } )
+		within( confirmation ).getByRole( 'heading', { name: 'Publish to example.com?' } )
 	).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveFocus();
 	const publish = within( confirmation ).getByRole( 'button', { name: 'Publish changes' } );

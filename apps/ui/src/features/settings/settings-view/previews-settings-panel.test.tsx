@@ -1,7 +1,9 @@
+import { getVisibleToasts } from '@/data/app-messages';
+import { deferred } from '@/test/deferred';
 import { DAY_MS } from '@studio/common/constants';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { PublishButton } from '@/features/site-delivery';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
@@ -179,39 +181,101 @@ it( 'confirms individual preview deletion before calling the backend', async () 
 	await screen.findByText( '10 of 10 active preview sites' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Delete preview' } ) );
 	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete preview' } );
-	const description = within( dialog ).getByText(
-		'Are you sure you want to remove the preview for “First site” from WordPress Studio?'
-	);
-	const originalText = dialog.textContent;
+	const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete preview?' } );
 	const close = within( dialog ).getByRole( 'button', { name: 'Close' } );
-	expect( close ).toBeEnabled();
-	expect(
-		within( dialog ).getByText(
-			'Are you sure you want to remove the preview for “First site” from WordPress Studio?'
-		)
-	).toBeVisible();
-	expect(
-		within( dialog ).getByText(
-			'Anyone you’ve shared this preview with will no longer be able to view it. Your site will not be deleted.'
-		)
-	).toBeVisible();
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete preview' } ) );
+	expect( dialog ).toHaveTextContent( 'First site' );
+	expect( dialog ).toHaveAccessibleDescription(
+		'Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.'
+	);
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete' } ) );
 	await waitFor( () =>
 		expect( connector.deleteSnapshot ).toHaveBeenCalledWith( 'one.example.com' )
 	);
-	expect( dialog ).toHaveTextContent( originalText );
-	expect( close ).toBeVisible();
-	expect( close ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( close ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.click( close );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
 	await act( async () => finish() );
-	expect( description ).toHaveTextContent(
-		'Are you sure you want to remove the preview for “First site” from WordPress Studio?'
-	);
+	expect( connector.deleteSnapshot ).toHaveBeenCalledTimes( 1 );
+} );
+
+it( 'reports a failed inline rename after Cancel', async () => {
+	const { connector } = setup();
+	const gate = deferred< void >();
+	connector.renameSnapshot.mockReturnValueOnce( gate.promise );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Rename preview' } ) );
+	const input = await screen.findByRole( 'textbox', { name: 'Preview name' } );
+	fireEvent.change( input, { target: { value: 'New name' } } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( connector.renameSnapshot ).toHaveBeenCalledOnce() );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+	await waitFor( () => expect( input ).not.toBeInTheDocument() );
+	await act( async () => gate.reject( new Error( 'Rename failed' ) ) );
 	await waitFor( () =>
-		expect(
-			screen.queryByRole( 'alertdialog', { name: 'Delete preview' } )
-		).not.toBeInTheDocument()
+		expect( getVisibleToasts() ).toContainEqual(
+			expect.objectContaining( {
+				title: 'Couldn’t rename the preview',
+				description: 'Rename failed',
+			} )
+		)
 	);
+	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
+} );
+
+it( 'keeps deletion pending for the same preview after reopening', async () => {
+	const { connector } = setup();
+	const gate = deferred< void >();
+	connector.deleteSnapshot.mockReturnValueOnce( gate.promise );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Delete preview' } ) );
+	const first = await screen.findByRole( 'alertdialog' );
+	fireEvent.click( within( first ).getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () => expect( connector.deleteSnapshot ).toHaveBeenCalledTimes( 1 ) );
+	fireEvent.click( within( first ).getByRole( 'button', { name: 'Close' } ) );
+	await waitFor( () => expect( first ).not.toBeInTheDocument() );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Delete preview' } ) );
+	const second = await screen.findByRole( 'alertdialog' );
+	const again = within( second ).getByRole( 'button', { name: 'Delete' } );
+	expect( again ).toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.click( again );
+	expect( connector.deleteSnapshot ).toHaveBeenCalledTimes( 1 );
+	await act( async () => gate.resolve() );
+	await waitFor( () => expect( second ).not.toBeInTheDocument() );
+} );
+it( 'identifies equally named previews by hostname before deletion', async () => {
+	const common = { userId: 1, date: Date.now(), sequence: 1 };
+	setup( false, [
+		{ ...common, atomicSiteId: 10, localSiteId: 'one', url: 'one.example.com' },
+		{ ...common, atomicSiteId: 11, localSiteId: 'two', url: 'two.example.com' },
+	] );
+	await screen.findByRole( 'group', { name: 'Live previews' } );
+	const contents = [];
+	for ( const index of [ 0, 1 ] ) {
+		fireEvent.click( screen.getAllByRole( 'button', { name: 'Delete preview' } )[ index ] );
+		const modal = await screen.findByRole( 'alertdialog' );
+		contents.push( modal.textContent );
+		fireEvent.click( within( modal ).getByRole( 'button', { name: 'Cancel' } ) );
+		await waitFor( () => expect( modal ).not.toBeInTheDocument() );
+	}
+	expect( contents[ 0 ] ).toContain( 'one.example.com' );
+	expect( contents[ 1 ] ).toContain( 'two.example.com' );
+	expect( contents[ 0 ] ).toContain( 'Preview 1' );
+} );
+
+it( 'removes an expired preview from Settings while offline', async () => {
+	const off = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
+	try {
+		const { connector } = setup();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Show expired previews (1)' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Remove expired preview' } ) );
+		const remove = within(
+			await screen.findByRole( 'alertdialog', { name: 'Remove expired preview?' } )
+		).getByRole( 'button', { name: 'Remove' } );
+		fireEvent.click( remove );
+		await waitFor( () =>
+			expect( connector.deleteSnapshot ).toHaveBeenCalledExactlyOnceWith( 'two.example.com' )
+		);
+	} finally {
+		off.mockRestore();
+	}
 } );
 
 const openPreviewActions = async () => {

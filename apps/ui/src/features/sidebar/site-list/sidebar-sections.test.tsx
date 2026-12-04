@@ -1,3 +1,4 @@
+import { deferred } from '@/test/deferred';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
@@ -685,4 +686,49 @@ describe( 'sidebar site sections', () => {
 			expect( within( siteButton ).queryByText( 'Needs input' ) ).not.toBeInTheDocument()
 		);
 	} );
+} );
+
+it( 'writes successive chat renames in submission order after reopening', async () => {
+	const { connector } = setup( {
+		sites: [ makeSite( { ...site, running: true } ) ],
+		sessions: [ chat( 'race-chat', 'one', { firstPrompt: 'Original', title: 'Original' } ) ],
+		path: '/sessions/race-chat',
+	} );
+	const original = connector.updateSessionMetadata.getMockImplementation()!;
+	const pending = deferred< void >();
+	connector.updateSessionMetadata.mockImplementationOnce( async ( ...args ) => {
+		await pending.promise;
+		return original( ...args );
+	} );
+	const rows = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	const rename = async ( oldName: string, name: string ) => {
+		fireEvent.contextMenu( await rows.findByRole( 'button', { name: oldName } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Rename' } ) );
+		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Chat title' } ), {
+			target: { value: name },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	};
+	await rename( 'Original', 'First save' );
+	await waitFor( () => expect( connector.updateSessionMetadata ).toHaveBeenCalledOnce() );
+	fireEvent.click(
+		within( screen.getByRole( 'dialog', { name: 'Rename chat' } ) ).getByRole( 'button', {
+			name: 'Close',
+		} )
+	);
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: 'Rename chat' } ) ).not.toBeInTheDocument()
+	);
+	await rename( 'First save', 'Second save' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'textbox', { name: 'Chat title' } ) ).toBeDisabled()
+	);
+	expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 1 );
+	await act( async () => pending.resolve() );
+	await waitFor( () => expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 2 ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: 'Rename chat' } ) ).not.toBeInTheDocument()
+	);
+	expect( await rows.findByRole( 'button', { name: 'Second save' } ) ).toBeVisible();
+	expect( ( await connector.getSession( 'race-chat' ) ).summary.title ).toBe( 'Second save' );
 } );

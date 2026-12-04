@@ -592,7 +592,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStop = ! isField && busy && ! draftEdit.editing;
 	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
 	const canSend = hasContent && ! sending;
 	const queueMessage = busy && ! ( answerQuestion && value.trim() );
@@ -816,13 +815,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onAddCredits={ openAddCredits }
 							/>
 						) : null }
-						{ showStop ? (
-							<StopButton
-								isInterrupting={ isInterrupting }
-								variant={ hasContent ? 'ghost' : 'accent' }
-								onStop={ () => void onInterrupt() }
-							/>
-						) : null }
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
@@ -837,7 +829,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									{ __( 'Save' ) }
 								</Button>
 							</>
-						) : isField || ( showStop && ! hasContent ) ? null : showStart ? (
+						) : isField ? null : busy && ! hasContent ? (
+							<StopButton isInterrupting={ isInterrupting } onStop={ () => void onInterrupt() } />
+						) : showStart ? (
 							<StartButton
 								disabled={ siteActionDisabled }
 								isStarting={ isSiteStarting }

@@ -1,8 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as reprintClient from 'cli/lib/pull/reprint-client';
-import { getReprintMetadata } from './reprint-metadata';
+import { emptyReprintMetadata, getReprintMetadata } from './reprint-metadata';
 
 describe( 'reprint metadata', () => {
+	it.each( [ '--exec=phpinfo();#', '../wp_', 'wp$_', 'wp_\n', '' ] )(
+		'rejects an invalid remote table prefix %j',
+		async ( tablePrefix ) => {
+			vi.spyOn( reprintClient, 'runReprintCommandUntilComplete' ).mockResolvedValue( {
+				stdout: JSON.stringify( {
+					...emptyReprintMetadata,
+					sourceSite: { ...emptyReprintMetadata.sourceSite, tablePrefix },
+				} ),
+				stderr: '',
+				exitCode: 0,
+			} );
+			await expect(
+				getReprintMetadata( {
+					apiUrl: 'https://example.com',
+					stateDirectory: '/state',
+					verbose: false,
+				} )
+			).rejects.toThrow( /Invalid metadata/ );
+		}
+	);
+
 	it( 'reads the one-line metadata response from Reprint', async () => {
 		vi.spyOn( reprintClient, 'runReprintCommandUntilComplete' ).mockResolvedValue( {
 			stdout: JSON.stringify( {

@@ -181,6 +181,10 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 		if ( ! prefix ) {
 			return;
 		}
+		if ( /[^A-Za-z0-9_]/.test( prefix ) ) {
+			console.warn( __( 'Skipping an invalid database table prefix.' ) );
+			return;
+		}
 		const config = await fs.promises.readFile( path.join( site.path, 'wp-config.php' ), 'utf8' );
 		if ( /\$table_prefix\s*=\s*['"]([^'"]*)['"]/.exec( config )?.[ 1 ] !== prefix ) {
 			await using update = await runWpCliCommand(

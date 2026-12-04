@@ -33,7 +33,7 @@ describe( 'export-database', () => {
 	let consoleErrorSpy: ReturnType< typeof vi.spyOn >;
 
 	beforeEach( () => {
-		vi.clearAllMocks();
+		vi.resetAllMocks();
 		consoleErrorSpy = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 	} );
 
@@ -89,6 +89,37 @@ describe( 'export-database', () => {
 	} );
 
 	describe( 'exportDatabaseToMultipleFiles', () => {
+		it.each( [
+			'--exec=phpinfo();#options',
+			'../outside',
+			'/absolute',
+			'wp_posts\\outside',
+			'wp posts',
+			'wp_posts\n',
+		] )( 'rejects unsafe table name %j before exporting files', async ( table ) => {
+			mockWpCliResult( { stdout: JSON.stringify( [ 'wp_options', table ] ) } );
+			mockWpCliResult( { stdout: 'wp_\n' } );
+			mockWpCliResult( {} );
+			mockWpCliResult( {} );
+
+			const error = await captureError( exportDatabaseToMultipleFiles( site, '/dest' ) );
+
+			expect( error.code ).toBe( 'database_export' );
+			expect(
+				vi.mocked( runWpCliCommand ).mock.calls.some( ( [ , args ] ) => args[ 1 ] === 'export' )
+			).toBe( false );
+			expect( move ).not.toHaveBeenCalled();
+		} );
+
+		it( 'exports table names containing dollar signs', async () => {
+			mockWpCliResult( { stdout: '["wp_$posts"]' } );
+			mockWpCliResult( { stdout: 'wp_\n' } );
+			mockWpCliResult( {} );
+			expect( await exportDatabaseToMultipleFiles( site, '/dest' ) ).toEqual( [
+				path.join( '/dest', 'wp_$posts.sql' ),
+			] );
+		} );
+
 		it( 'logs and includes the WP-CLI SQLite error when listing tables fails', async () => {
 			mockWpCliResult( { exitCode: 1, stderr: 'Error: database disk image is malformed' } );
 

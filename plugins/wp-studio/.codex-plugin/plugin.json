@@ -42,7 +42,7 @@
     "termsOfServiceURL": "https://automattic.com/tos/",
     "defaultPrompt": [
       "Build a WordPress site for my bakery",
-      "Redesign my Studio site",
+      "Redesign my WordPress Studio site",
       "Publish my site to WordPress.com"
     ],
     "brandColor": "#101517",

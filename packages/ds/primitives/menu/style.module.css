@@ -10,7 +10,7 @@
 	}
 
 	.popup,
-	.popup [role='group'] {
+	.popup :where( [role='group'], :has( > [role^='menuitem'] ) ) {
 		display: flex;
 		flex-direction: column;
 		gap: var( --space-row-gap );

@@ -23,15 +23,11 @@
 		flex-direction: column;
 		width: 216px;
 		background-color: var( --chrome );
+		box-shadow: inset calc( -1 * var( --hairline-width ) ) 0 var( --border );
 	}
 
-	.sidebar::after {
-		position: absolute;
-		inset-block: 0;
-		inset-inline-end: 0;
-		width: 1px;
-		background-color: var( --border );
-		content: '';
+	.sidebar:dir( rtl ) {
+		box-shadow: inset var( --hairline-width ) 0 var( --border );
 	}
 
 	.list {

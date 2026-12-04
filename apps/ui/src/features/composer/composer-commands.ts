@@ -172,20 +172,18 @@ export function getCommandGroups( {
 			disabled: isDisabled( command.name ),
 		};
 	};
+	const actions = ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
+		.filter(
+			( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
+		)
+		.map( toCommand );
+	const skillItems = ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand );
+	if ( addOpen ) {
+		return [ { label: __( 'Commands' ), items: [ ...actions, ...skillItems ] } ];
+	}
 	return [
-		{
-			label: __( 'Commands' ),
-			items: ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
-				.filter(
-					( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
-				)
-				.map( toCommand ),
-		},
-		{
-			label: __( 'Skills' ),
-			heading: addOpen ? __( 'Skills' ) : undefined,
-			items: ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand ),
-		},
+		{ label: __( 'Commands' ), items: actions },
+		{ label: __( 'Skills' ), items: skillItems },
 	];
 }
 

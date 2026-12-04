@@ -3,7 +3,7 @@
 	"name": "wp-studio",
 	"displayName": "WordPress Studio",
 	"version": "0.1.1",
-	"description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with Studio's design workflow, preview them, and publish to WordPress.com.",
+	"description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with its design workflow, preview them, and publish to WordPress.com.",
 	"logo": "assets/logo.png",
 	"suggestedPrompts": [
 		"Build a WordPress site for my bakery",

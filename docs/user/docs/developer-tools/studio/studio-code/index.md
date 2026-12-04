@@ -62,7 +62,7 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”
 
-The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. It asks you to confirm the site before it publishes. After the agent builds a site, it suggests a performance audit and an SEO audit. WordPress Studio Code does not read or edit WordPress Studio’s settings folder (`~/.studio`, except `tmp`, `skills`, and `knowledge`), where sign-ins and API keys are stored.
+The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. Before it publishes, deletes, or replaces your work, it asks you to [approve the action](https://wordpress.studio/docs/studio-code/#approve-actions-before-they-run). After the agent builds a site, it suggests a performance audit and an SEO audit. WordPress Studio Code does not read or edit WordPress Studio’s settings folder (`~/.studio`, except `tmp`, `skills`, and `knowledge`), where sign-ins and API keys are stored.
 
 To give the agent instructions for every new chat, across all your sites, add them under **Custom instructions** in **Settings → Instructions** in the desktop app. For example: “Always answer in French. My sites are for restaurants.” A site’s own instruction files, such as `AGENTS.md`, are listed on the **Instructions** page of that site’s settings.
 
@@ -129,9 +129,35 @@ If the agent is still replying, a note you send waits in the queue until the rep
 
 <span id="working-with-wordpresscom-sites"></span>One agent handles both your local sites and your WordPress.com sites, so a single chat can, for example, copy a live post into a local site. When the active site is a WordPress.com site, the agent works on the live site and only makes a local copy if you ask.
 
-When a chat for a local site that’s [connected to a WordPress.com site](https://wordpress.studio/docs/sync/) works on the live site, a **Live** chip appears in the chat box. To switch back, click **+** and choose **Work on local site**, or remove the chip. The agent never pulls a live site over a local one without your confirmation.
+When a chat for a local site that’s [connected to a WordPress.com site](https://wordpress.studio/docs/sync/) works on the live site, a **Live** chip appears in the chat box. To switch back, click **+** and choose **Work on local site**, or remove the chip. Pulling a live site over a local one [asks you first](https://wordpress.studio/docs/studio-code/#approve-actions-before-they-run), unless Auto is on.
 
 When the agent edits a block theme’s template, template part, or styles that you’ve customized in the WordPress Site Editor, it makes the change in your customized copy too, keeps your other edits, and tells you.
+
+## Approve actions before they run
+
+<span id="confirmations"></span>Before the agent does something that deletes or replaces your work, WordPress Studio shows a confirmation card in the chat. The card names the action, the site, file, or command it acts on, and what it deletes or replaces. The action runs only when you click **Approve**. These actions ask first:
+
+- Deleting a local site or a preview site
+- Publishing (pushing) a site, pulling a remote site into a local site, and importing a backup
+- On a live WordPress.com site: deleting content, installing, activating, deactivating, or removing plugins, and switching themes
+- WP-CLI commands that reset the database (`db reset`, `db drop`, `site empty`), delete posts or comments with `--force`, delete users, terms, menus, plugins, or themes (such as `user delete` or `plugin uninstall`), or run `search-replace` without `--dry-run`
+
+Everything else, such as building a site, editing content, or installing plugins on a local site, runs without asking.
+
+If you click **Decline**, the action doesn’t run, and the agent asks what you want to do instead. In the desktop app, you can also type a reply instead of choosing: the action doesn’t run, and the agent reads your reply. In the terminal, press Esc to decline. Stopping the response while a card waits doesn’t run the action either.
+
+Deleting a local site keeps its folder on your computer unless you ask the agent to delete the site’s files too. Then the folder goes to the Trash. The card says which will happen.
+
+### Auto
+
+To let these actions run without asking, turn on **Auto**:
+
+- **Desktop:** click **+** in the chat box and choose **Turn on Auto (skip confirmations)**, or type `/auto`. An **Auto** chip shows in the chat box of every chat while it’s on. Remove the chip, or type `/auto` again, to ask again.
+- **Terminal:** run `/auto`. **Auto** shows below the chat box while it’s on. Run `/auto` again to ask again.
+
+Auto is one setting for the desktop app, the `studio ui` browser app, and the terminal, and it stays on until you turn it off. A switch made in one of them shows in the desktop app and the browser app when their window comes back to the front, and in a terminal chat that’s already open when its next response starts. Deleting a local site still asks with Auto on.
+
+When `studio code --json` runs from a shell, nobody can answer a card: an action that would ask doesn’t run, and the agent says so in its reply. Deleting a local site doesn’t run there either, even with Auto on.
 
 ## Choose a model tier
 
@@ -214,6 +240,7 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | Command | Description | Available in |
 | --- | --- | --- |
 | `/annotate` | Open a visual inspector to annotate page elements and give the agent instructions | Terminal and desktop |
+| `/auto` | Switch between asking before actions that delete or replace your work and running them without asking, both ways (shown as **Turn on Auto (skip confirmations)** or **Turn off Auto (ask for confirmations)**). See [Approve actions before they run](https://wordpress.studio/docs/studio-code/#approve-actions-before-they-run) | Terminal and desktop |
 | `/auto-start` | Start stopped sites when you send a chat message (shown as **Auto-start** while it’s off) | Desktop |
 | `/branch` | Branch from a completed turn into a new chat | Terminal |
 | `/browser` | Open the active site in your browser | Terminal |

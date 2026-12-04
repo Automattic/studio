@@ -21,6 +21,10 @@ import {
 	formatTopUpOptionCreditsLabel,
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import {
+	readAgentAutoMode,
+	writeAgentAutoMode,
+} from '@studio/common/lib/user-settings/user-preferences';
+import {
 	AI_PROVIDER_IDS,
 	findAiModel,
 	getAiModels,
@@ -177,6 +181,23 @@ async function pickProvider< Id extends ProviderId >(
 
 export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 	{ name: 'queue', description: __( 'Queue a message or manage queued work' ) },
+	{
+		name: 'auto',
+		description: __( 'Switch between Ask and Auto for destructive actions' ),
+		handler: async ( _prompt, ctx ) => {
+			const on = ! ( await readAgentAutoMode() );
+			await writeAgentAutoMode( on );
+			ctx.ui.setAutoMode( on );
+			ctx.ui.showInfo(
+				on
+					? __(
+							'Auto is on: destructive actions run without asking, except deleting a site. Run /auto again to switch back to Ask.'
+					  )
+					: __( 'Ask is on: Studio Code asks before destructive actions.' )
+			);
+			return 'continue';
+		},
+	},
 	{
 		name: 'browser',
 		description: __( 'Open the active site in the browser' ),

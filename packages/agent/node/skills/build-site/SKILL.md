@@ -65,7 +65,7 @@ Use wp_cli to activate the theme, install and activate the plugins the Site Spec
 
 ## 5. Validate and publish the content
 
-Validate each template and part with validate_blocks right after writing it, and validate page and post content before it reaches the site. Then create or update the pages and posts with the validated content. A build that skips validate_blocks is incomplete.
+Validate each template and part with validate_blocks right after writing it, and validate page and post content before it reaches the site. Then create or update the pages and posts with the validated content. A build that skips validate_blocks is incomplete. When you delete posts or pages, leave out `--force` entirely, so WP-CLI trashes them where it can: `--force=false` deletes them for good too.
 
 ## 6. Check and polish the result
 

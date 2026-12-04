@@ -1,4 +1,4 @@
-import type { SiteInfo } from './types';
+import type { AskUserQuestion, SiteInfo } from './types';
 import type { ImageGenerator } from '@studio/agent/node/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -166,4 +166,9 @@ export interface StudioAgentHost {
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
+	// Asks the user, with Studio's confirmation card, to approve an action a
+	// destructive tool is about to run, resolving to their answer: the label of the
+	// option they picked, or what they wrote instead. Resolves to nothing when
+	// nobody can answer. Without it, the tools run without asking.
+	confirm?( card: AskUserQuestion ): Promise< string | undefined >;
 }

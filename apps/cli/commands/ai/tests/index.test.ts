@@ -239,6 +239,105 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 	} );
 } );
 
+describe( 'AI runCommand — confirmation cards', () => {
+	const card = {
+		question: 'Delete the site “My Site”',
+		options: [
+			{ label: 'Approve', description: '' },
+			{ label: 'Decline', description: '' },
+		],
+		confirmation: { details: [ 'Keeps its folder on disk: /sites/my-site' ] },
+	};
+	const originalSend = process.send;
+	let stdoutSpy: ReturnType< typeof vi.spyOn >;
+	let session: { appendCustomEntry: Mock };
+
+	// Runs one JSON turn in which the agent asks to confirm the card.
+	const runTurnAskingToConfirm = async () => {
+		let answer: Promise< string | undefined > | undefined;
+		vi.mocked( runStudioAgentTurn ).mockImplementationOnce( ( host ) => {
+			answer = host.confirm!( card );
+			return {
+				result: answer.then( () => undefined ),
+				interrupt: vi.fn(),
+				hasTool: () => true,
+				steer: vi.fn(),
+			};
+		} );
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete My Site' } );
+		return answer;
+	};
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		session = {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [],
+		} as never;
+		( createStudioSession as Mock ).mockResolvedValue( session );
+		( readAuthToken as Mock ).mockResolvedValue( null );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		stdoutSpy = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
+	} );
+
+	afterEach( () => {
+		process.send = originalSend;
+		stdoutSpy.mockRestore();
+		vi.restoreAllMocks();
+	} );
+
+	it( 'refuses a card without asking or pausing when `--json` runs from a shell', async () => {
+		process.send = undefined;
+
+		await expect( runTurnAskingToConfirm() ).resolves.toBeUndefined();
+
+		const events: Array< { type: string; status?: string } > = stdoutSpy.mock.calls.map(
+			( [ line ]: unknown[] ) => JSON.parse( String( line ) )
+		);
+		expect( events.map( ( event ) => event.type ) ).not.toContain( 'question.asked' );
+		expect(
+			events.filter( ( event ) => event.type === 'turn.completed' ).map( ( event ) => event.status )
+		).not.toContain( 'paused' );
+		expect( session.appendCustomEntry ).not.toHaveBeenCalledWith(
+			'studio.agent_question',
+			expect.anything()
+		);
+	} );
+
+	it( 'asks the app that forked it with the card, saves the card in the session, and returns the answer', async () => {
+		const send = vi.fn( ( _event: { type?: string } ) => true );
+		process.send = send as never;
+		const listeners: Array< ( message: unknown ) => void > = [];
+		const on = process.on.bind( process );
+		vi.spyOn( process, 'on' ).mockImplementation( ( ( event: string, listener: never ) =>
+			event === 'message'
+				? ( listeners.push( listener ), process )
+				: on( event, listener ) ) as never );
+		vi.spyOn( process, 'off' ).mockImplementation( () => process );
+		send.mockImplementation( ( event: { type?: string } ) => {
+			if ( event.type === 'question.asked' ) {
+				queueMicrotask( () =>
+					listeners.forEach( ( listener ) =>
+						listener( { type: 'answer', answers: { [ card.question ]: 'Approve' } } )
+					)
+				);
+			}
+			return true;
+		} );
+
+		await expect( runTurnAskingToConfirm() ).resolves.toBe( 'Approve' );
+
+		expect( send ).toHaveBeenCalledWith(
+			expect.objectContaining( { type: 'question.asked', questions: [ card ] } )
+		);
+		expect( session.appendCustomEntry ).toHaveBeenCalledWith(
+			'studio.agent_question',
+			expect.objectContaining( { question: card.question, confirmation: card.confirmation } )
+		);
+	} );
+} );
+
 describe( 'AI runCommand — resume by id restores session model', () => {
 	let stdoutSpy: ReturnType< typeof vi.spyOn >;
 

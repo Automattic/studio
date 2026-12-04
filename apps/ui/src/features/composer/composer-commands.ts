@@ -41,6 +41,7 @@ const COMMAND_ICONS: IconMap = {
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
 	'auto-start': PlayIcon,
+	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
 	model: SlidersHorizontalIcon,
@@ -56,6 +57,8 @@ export function getSkillIcon( name: string ) {
 export function getComposerCommands( {
 	canAutoStart,
 	autoStartOn,
+	canAutoMode = false,
+	autoModeOn = false,
 	canChooseModel,
 	environment,
 	canChangeEnvironment,
@@ -66,6 +69,8 @@ export function getComposerCommands( {
 }: {
 	canAutoStart: boolean;
 	autoStartOn: boolean;
+	canAutoMode?: boolean;
+	autoModeOn?: boolean;
 	canChooseModel: boolean;
 	environment: 'local' | 'live';
 	canChangeEnvironment: boolean;
@@ -114,6 +119,23 @@ export function getComposerCommands( {
 						displayName: __( 'Auto-start' ),
 						description: __( 'Start stopped sites when you send a chat message.' ),
 					},
+			  ]
+			: [] ),
+		...( canAutoMode
+			? [
+					autoModeOn
+						? {
+								name: 'auto',
+								displayName: __( 'Turn off Auto (ask for confirmations)' ),
+								description: __( 'Ask before destructive actions again.' ),
+						  }
+						: {
+								name: 'auto',
+								displayName: __( 'Turn on Auto (skip confirmations)' ),
+								description: __(
+									'Run destructive actions without asking first, except deleting a site.'
+								),
+						  },
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),

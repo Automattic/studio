@@ -20,6 +20,7 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
@@ -259,8 +260,24 @@ export const Conversation = memo( function Conversation( {
 							isRunning={ item.running ?? false }
 						/>
 					);
-				case 'agent-question-batch':
-					return (
+				case 'agent-question-batch': {
+					const [ card ] = item.questions;
+					return card.confirmation ? (
+						<ConfirmationCard
+							key={ item.key }
+							question={ card }
+							// An answered card stays read-only when a later card with the same
+							// heading waits: answers travel keyed by the heading.
+							isWaiting={
+								! card.pickedLabel &&
+								pendingQuestions.has( card.question ) &&
+								! pendingAnswers[ card.question ]
+							}
+							pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+							onAnswer={ onAnswerQuestion }
+							{ ...joined }
+						/>
+					) : (
 						<AgentQuestionBatch
 							key={ item.key }
 							questions={ item.questions }
@@ -272,6 +289,7 @@ export const Conversation = memo( function Conversation( {
 							{ ...joined }
 						/>
 					);
+				}
 				case 'chat-artifact':
 					return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
 				case 'activity':

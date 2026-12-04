@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type, type Static, type TObjectOptions, type TSchema } from 'typebox';
+import { confirmAction } from './confirm-action';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
@@ -156,6 +158,63 @@ async function resolveRequestBody(
 	return mergeBodyFiles( host, body, bodyFiles );
 }
 
+// A change to a live site that asks before it runs, as its card's heading for
+// the site's URL, or nothing for reads and content edits. `sitePath` is the
+// request's path below the site.
+function findLiveSiteChange(
+	method: string,
+	apiNamespace: string,
+	sitePath: string,
+	query: Record< string, unknown >,
+	body: Record< string, unknown > | undefined
+): ( ( site: string ) => string ) | undefined {
+	const v1 = apiNamespace === '';
+	const plugin = sitePath.match( /^\/plugins\/(.+)$/ )?.[ 1 ];
+	if ( method === 'DELETE' || ( v1 && sitePath.endsWith( '/delete' ) ) ) {
+		const deleted = sitePath.replace( /\/delete$/, '' );
+		return query.force === true || query.force === 'true'
+			? /* translators: 1: path of what the request deletes, 2: site URL */
+			  ( site ) => sprintf( __( 'Permanently delete %1$s on %2$s' ), deleted, site )
+			: /* translators: 1: path of what the request deletes, 2: site URL */
+			  ( site ) => sprintf( __( 'Delete %1$s on %2$s' ), deleted, site );
+	}
+	// WordPress takes an update as a PUT as well as a POST.
+	if ( method !== 'POST' && method !== 'PUT' ) {
+		return undefined;
+	}
+	const install = v1 ? plugin?.match( /^([^/]+)\/install$/ )?.[ 1 ] : undefined;
+	if ( install || ( ! v1 && sitePath === '/plugins' ) ) {
+		const name = install ?? String( body?.slug ?? '' );
+		return ! v1 && body?.status === 'active'
+			? /* translators: 1: plugin, 2: site URL */
+			  ( site ) => sprintf( __( 'Install and activate the plugin “%1$s” on %2$s' ), name, site )
+			: /* translators: 1: plugin, 2: site URL */
+			  ( site ) => sprintf( __( 'Install the plugin “%1$s” on %2$s' ), name, site );
+	}
+	if ( plugin && ( v1 ? body?.active === true : body?.status === 'active' ) ) {
+		/* translators: 1: plugin, 2: site URL */
+		return ( site ) => sprintf( __( 'Activate the plugin “%1$s” on %2$s' ), plugin, site );
+	}
+	if ( plugin && ( v1 ? body?.active === false : body?.status === 'inactive' ) ) {
+		/* translators: 1: plugin, 2: site URL */
+		return ( site ) => sprintf( __( 'Deactivate the plugin “%1$s” on %2$s' ), plugin, site );
+	}
+	if ( v1 && sitePath === '/themes/mine' ) {
+		const theme = String( body?.theme ?? '' );
+		/* translators: 1: site URL, 2: theme */
+		return ( site ) => sprintf( __( 'Switch the theme of %1$s to “%2$s”' ), site, theme );
+	}
+	return undefined;
+}
+
+// A WordPress.com site by URL, from the user's sites, or by ID.
+async function describeLiveSite( host: StudioAgentHost, siteId: number ): Promise< string > {
+	const sites = ( await host.wpcom.sites() ) as Array< { id?: unknown; url?: unknown } >;
+	const url = sites.find( ( site ) => site.id === siteId )?.url;
+	/* translators: %d: WordPress.com site ID */
+	return typeof url === 'string' ? url : sprintf( __( 'WordPress.com site %d' ), siteId );
+}
+
 export const WPCOM_REQUEST_TOOL_NAME = 'wpcom_request';
 
 /**
@@ -237,14 +296,33 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				if ( ! hasBody && ( args.bodyFile || args.bodyFiles ) ) {
 					throw new Error( 'bodyFile and bodyFiles can only be used with POST or PUT requests.' );
 				}
-				const result: ApiResponse = await host.wpcom.request(
+				const body = hasBody
+					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
+					: undefined;
+				const headingFor = findLiveSiteChange(
 					method,
-					fullPath,
-					queryParams,
-					hasBody
-						? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
-						: undefined
+					apiNamespace,
+					fullPath
+						.replace( /^\/sites\/[^/]+/, '' )
+						.split( '?' )[ 0 ]
+						.replace( /\/+$/, '' ),
+					args.query ?? {},
+					body
 				);
+				if ( headingFor ) {
+					const refusal = await confirmAction( host, async () => {
+						const site = await describeLiveSite( host, args.siteId );
+						return {
+							heading: headingFor( site ),
+							/* translators: 1: HTTP method, 2: request path */
+							details: [ sprintf( __( 'Request: %1$s %2$s' ), method, fullPath ) ],
+						};
+					} );
+					if ( refusal ) {
+						return refusal;
+					}
+				}
+				const result: ApiResponse = await host.wpcom.request( method, fullPath, queryParams, body );
 
 				const compacted = stripOversizedFields( result );
 				return textResult( JSON.stringify( compacted ) );

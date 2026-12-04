@@ -1,8 +1,8 @@
-import { useSearch } from '@tanstack/react-router';
+import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { toast } from '@/data/app-messages';
+import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useOnboardingHints, useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useSites } from '@/data/queries/use-sites';
@@ -16,6 +16,7 @@ import type { OnboardingHintsState } from '@/data/core';
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 
 type Step = NonNullable< OnboardingHintsState[ 'walkthroughStep' ] >;
+const PAUSED_TOUR_NOTICE_ID = 'walkthrough-paused';
 const ANNOTATE_TARGET = '[data-walkthrough~="annotate"]:not(:disabled, [aria-disabled="true"])';
 
 type CreateStage = 'gallery' | 'details' | 'setup';
@@ -46,7 +47,7 @@ function getStep(
 					createStage === 'gallery'
 						? galleryStep === 'fresh'
 							? __( 'Start from scratch' )
-							: __( 'Start with a design' )
+							: __( 'Start with a blueprint' )
 						: __( 'Make it yours' ),
 				description:
 					createStage === 'details'
@@ -150,9 +151,11 @@ export function Walkthrough( {
 	onContinue?: () => void;
 } ) {
 	const connector = useConnector();
+	const navigate = useNavigate();
+	const location = useLocation();
 	const { open: openGettingStarted } = useOpenGettingStarted();
 	const { data: hints } = useOnboardingHints();
-	const { mutate: setHints } = useSetOnboardingHints();
+	const { mutate: setHints, mutateAsync: restoreHints } = useSetOnboardingHints();
 	const { data: sites } = useSites();
 	const descriptionId = useId();
 	const [ target, setTarget ] = useState< {
@@ -202,6 +205,7 @@ export function Walkthrough( {
 		( step === 'create' ? ! addSite : !! addSite || ! sites?.length );
 	useEffect( () => {
 		const reset = () => {
+			dismissToast( PAUSED_TOUR_NOTICE_ID );
 			setDismissedCreateStages( [] );
 			setGalleryStep( 'fresh' );
 			showNextImmediately.current = false;
@@ -528,7 +532,21 @@ export function Walkthrough( {
 			onOpenChange={ ( nextOpen, details ) => {
 				if ( ! nextOpen && details.reason === 'escape-key' ) {
 					details.event.stopPropagation();
-					finish( 'skipped', 'escape' );
+					focusAnchor();
+					track( 'escape', 'paused' );
+					setHints( { walkthroughStep: 'skipped', whatsNewSeenVersion } );
+					toast.info( __( 'Tour paused' ), {
+						id: PAUSED_TOUR_NOTICE_ID,
+						durationMs: 0,
+						action: {
+							label: __( 'Continue tour' ),
+							onClick: async () => {
+								await navigate( { href: location.href } );
+								await restoreHints( { walkthroughStep: step } );
+								track( 'resume', 'resumed' );
+							},
+						},
+					} );
 				}
 			} }
 		>

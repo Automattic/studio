@@ -1,3 +1,5 @@
+import { resetAppMessagesForTests } from '@/data/app-messages';
+import { AppToasts } from '@/features/notifications';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -9,6 +11,7 @@ import { Walkthrough } from './walkthrough';
 import type { OnboardingHintsState } from '@/data/core';
 
 afterEach( () => {
+	resetAppMessagesForTests();
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
 	localStorage.removeItem( 'studio-ui-sidebar-collapsed' );
@@ -176,21 +179,47 @@ describe( 'first-time walkthrough', () => {
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'ends the whole walkthrough with Escape', async () => {
+	it( 'pauses with Escape and continues from the same step', async () => {
 		const { connector, readHints } = setup( { walkthroughStep: 'composer' } );
-		const { user, unmount } = renderWithProviders( <Targets />, { connector } );
+		const { user } = renderWithProviders(
+			<>
+				<Targets />
+				<AppToasts />
+			</>,
+			{ connector }
+		);
 		const tip = await screen.findByRole( 'dialog', { name: 'Chat with your site' } );
 		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'skipped' ) );
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.WALKTHROUGH_ACTION,
-			expect.objectContaining( { step: 'composer', action: 'escape', outcome: 'skipped' } )
+			expect.objectContaining( { step: 'composer', action: 'escape', outcome: 'paused' } )
 		);
-		unmount();
-		renderWithProviders( <Targets />, { connector } );
-		await waitFor( () => expect( connector.getOnboardingHints ).toHaveBeenCalledTimes( 2 ) );
-		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Chat with your site' } )
+		).not.toBeInTheDocument();
+		expect( screen.getByText( 'Tour paused' ) ).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Continue tour' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Chat with your site' } ) ).toBeVisible();
+		expect( readHints().walkthroughStep ).toBe( 'composer' );
+		expect( connector.trackEvent ).toHaveBeenCalledWith(
+			TRACKS_EVENTS.WALKTHROUGH_ACTION,
+			expect.objectContaining( { step: 'composer', action: 'resume', outcome: 'resumed' } )
+		);
+	} );
+
+	it( 'continues the same gallery tip after Escape', async () => {
+		const { connector } = setup( { walkthroughStep: 'create' }, { sites: [] } );
+		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
+		const first = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
+		await user.click( within( first ).getByRole( 'button', { name: 'Next' } ) );
+		const tip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
+		within( tip ).getByRole( 'button', { name: 'Browse designs' } ).focus();
+		await user.keyboard( '{Escape}' );
+		await user.click( await screen.findByRole( 'button', { name: 'Continue tour' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } ) ).toBeVisible();
+		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'offers Skip tour on the opening step and preserves dismissal after relaunch', async () => {
@@ -227,7 +256,7 @@ describe( 'first-time walkthrough', () => {
 		expect( within( introduction ).queryByRole( 'status' ) ).not.toBeInTheDocument();
 		within( introduction ).getByRole( 'button', { name: 'Next' } ).focus();
 		await user.keyboard( '{Enter}' );
-		const designTip = await screen.findByRole( 'dialog', { name: 'Start with a design' } );
+		const designTip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
 		expect(
 			within( designTip ).queryByRole( 'button', { name: 'Skip tour' } )
 		).not.toBeInTheDocument();
@@ -269,7 +298,7 @@ describe( 'first-time walkthrough', () => {
 		await user.tab();
 		await user.tab();
 		await user.keyboard( '{Enter}' );
-		const designTip = await screen.findByRole( 'dialog', { name: 'Start with a design' } );
+		const designTip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
 		const design = screen.getByRole( 'button', { name: 'View Substrata' } );
 		expect( design ).toHaveFocus();
 		await user.tab();
@@ -326,21 +355,21 @@ describe( 'first-time walkthrough', () => {
 			await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 			if ( tab === 'Import' ) {
 				await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
-				await screen.findByRole( 'dialog', { name: 'Start with a design' } );
+				await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
 			}
 			await user.click( screen.getByRole( 'tab', { name: tab } ) );
 			expect(
 				screen.queryByRole( 'dialog', { name: 'Start from scratch' } )
 			).not.toBeInTheDocument();
 			expect(
-				screen.queryByRole( 'dialog', { name: 'Start with a design' } )
+				screen.queryByRole( 'dialog', { name: 'Start with a blueprint' } )
 			).not.toBeInTheDocument();
 			expect( readHints().walkthroughStep ).toBe( 'create' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
 			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 			expect(
 				await screen.findByRole( 'dialog', {
-					name: tab === 'Connect' ? 'Start from scratch' : 'Start with a design',
+					name: tab === 'Connect' ? 'Start from scratch' : 'Start with a blueprint',
 				} )
 			).toBeVisible();
 		}
@@ -772,7 +801,7 @@ describe( 'first-time walkthrough', () => {
 				within( fresh ).queryByRole( 'button', { name: 'Skip tour' } )
 			).not.toBeInTheDocument();
 			await user.click( within( fresh ).getByRole( 'button', { name: 'Next' } ) );
-			const design = await screen.findByRole( 'dialog', { name: 'Start with a design' } );
+			const design = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
 			await user.click( within( design ).getByRole( 'button', { name: 'Next' } ) );
 			expect( await screen.findByRole( 'dialog', { name: 'Chat with your site' } ) ).toBeVisible();
 			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
@@ -843,7 +872,7 @@ describe( 'first-time walkthrough', () => {
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
-		const tip = await screen.findByRole( 'dialog', { name: 'Start with a design' } );
+		const tip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Browse designs' } ) );
 		await waitFor( () => expect( tip ).not.toBeInTheDocument() );
 		const isApple = /Mac|iPhone|iPad/.test( navigator.platform );

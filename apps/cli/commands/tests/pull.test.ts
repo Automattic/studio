@@ -245,20 +245,14 @@ describe( 'CLI: studio pull single pull phase', () => {
 			`--state-dir=${ stateDirectory }`,
 			`--fs-root=${ rawDirectory }`,
 		] );
-		// The remote URL selects Reprint's pull state; --flat-document-root replaces --fs-root.
+		// The remote URL selects Reprint's pull state; --flat-document-root replaces --fs-root. The
+		// site runs from its own wp-content, which the database path names.
 		expect( runtimeArgs ).toEqual( [
 			'apply-runtime',
 			'https://example.com/?reprint-api-jetpack',
 			'--runtime=nginx-fpm',
 			'--target-engine=sqlite',
-			`--target-sqlite-path=${ path.join(
-				rawDirectory,
-				'srv',
-				'htdocs',
-				'wp-content',
-				'database',
-				'.ht.sqlite'
-			) }`,
+			`--target-sqlite-path=${ path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ) }`,
 			`--output-dir=${ runtimeDirectory }`,
 			`--flat-document-root=${ sitePath }`,
 			`--state-dir=${ stateDirectory }`,
@@ -340,8 +334,10 @@ describe( 'CLI: studio pull single pull phase', () => {
 		expect( flattenArgs ).not.toContain( '--force' );
 		const runtimeArgs = reprint.mock.calls[ 2 ][ 0 ] as string[];
 		expect( runtimeArgs ).toContain( '--target-engine=sqlite' );
-		expect( runtimeArgs ).toContain( `--target-sqlite-path=${ legacySqlitePath }` );
-		expect( fs.readFileSync( legacySqlitePath, 'utf8' ) ).toBe( 'local database' );
+		// The kept database moves with wp-content out of raw/ into the site.
+		const siteSqlitePath = path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' );
+		expect( runtimeArgs ).toContain( `--target-sqlite-path=${ siteSqlitePath }` );
+		expect( fs.readFileSync( siteSqlitePath, 'utf8' ) ).toBe( 'local database' );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );

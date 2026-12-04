@@ -78,7 +78,7 @@
 }
 
 .dimension {
-	width: calc( 5ch + 2 * ( var( --space-control-inline ) + var( --border-width ) ) );
+	width: auto;
 	font-size: var( --text-xxs );
 	font-weight: var( --font-weight-medium );
 	line-height: var( --text-xxs--line-height );

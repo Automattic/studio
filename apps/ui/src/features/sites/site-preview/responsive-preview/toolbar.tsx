@@ -26,6 +26,7 @@ function DimensionInput( {
 			className={ styles.dimension }
 			aria-label={ label }
 			inputMode="numeric"
+			size={ 5 }
 			value={ focused ? draft : String( value ) }
 			onFocus={ ( event ) => {
 				setDraft( String( value ) );
@@ -80,6 +81,7 @@ export function ResponsiveToolbar( {
 		<div
 			className={ styles.responsiveToolbar }
 			role="toolbar"
+			data-control-size="compact"
 			data-preview-device-controls
 			aria-label={ __( 'Responsive preview' ) }
 		>

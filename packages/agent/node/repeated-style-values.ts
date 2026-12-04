@@ -30,7 +30,13 @@ import {
 } from '@studio/agent/node/block-validation-gate';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { isBlockMarkup, type SiteFile } from '@studio/agent/node/site-file';
-import { placeOf, saveMarkup, siteMarkup, type Markup } from '@studio/agent/node/site-markup';
+import {
+	placeOf,
+	saveMarkup,
+	siteMarkup,
+	type Markup,
+	type MarkupEdit,
+} from '@studio/agent/node/site-markup';
 import { studioChange } from '@studio/agent/node/studio-file-changes';
 import { themePresets } from '@studio/agent/node/theme-presets';
 import { activeThemes, isUpdatableTheme, parentTheme, themesDir } from '@studio/agent/node/themes';
@@ -356,8 +362,8 @@ async function otherMarkup(
 	);
 }
 
-// The markup saved side by side, at most this many at a time: each save
-// waits mostly on the block editor and WP-CLI.
+// The markup validated side by side, at most this many at a time: each waits
+// mostly on the block editor.
 const SIDE_BY_SIDE = 3;
 
 /**
@@ -381,6 +387,7 @@ async function saveWithPresets(
 	if ( saving.length ) {
 		const siteUrl = ( await host.sites.resolve( siteRoot ) ).url;
 		const presetValues = await sitePresetValues( host, siteRoot, theme?.slug );
+		const edits: MarkupEdit[] = [];
 		let next = 0;
 		const worker = async () => {
 			for ( let i = next++; i < saving.length; i = next++ ) {
@@ -395,12 +402,13 @@ async function saveWithPresets(
 							blockEditorOf( item )
 					  );
 				if ( fixedContent !== undefined ) {
-					await saveMarkup( host, siteRoot, item, fixedContent );
-					saved.add( item );
+					edits.push( { item, content: fixedContent } );
 				}
 			}
 		};
 		await Promise.all( Array.from( { length: Math.min( SIDE_BY_SIDE, saving.length ) }, worker ) );
+		await saveMarkup( host, siteRoot, edits );
+		edits.forEach( ( { item } ) => saved.add( item ) );
 	}
 	return holding
 		.filter( ( item ) => saved.has( item ) )

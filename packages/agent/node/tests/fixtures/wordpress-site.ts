@@ -3,6 +3,18 @@ import { DatabaseSync } from 'node:sqlite';
 import os from 'os';
 import path from 'path';
 
+/**
+ * The posts a `wp eval` of savePosts() saves, each with the file it saves
+ * from; none for other PHP.
+ */
+export function postSaves( args: string[] ): Array< { id: number; file: string } > {
+	const php = args.at( -1 ) ?? '';
+	const data = /\$data = json_decode\( base64_decode\( '([^']+)' \)/.exec( php );
+	return data && php.includes( 'wp_update_post' )
+		? JSON.parse( Buffer.from( data[ 1 ], 'base64' ).toString() )
+		: [];
+}
+
 // A WordPress 7.1.3 install with its tables, the child theme bakery active.
 export function createSite( prefix = 'wp_' ) {
 	const root = mkdtempSync( path.join( os.tmpdir(), 'site-facts-' ) );

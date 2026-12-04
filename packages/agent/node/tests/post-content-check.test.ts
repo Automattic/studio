@@ -7,7 +7,7 @@ import { OpenProblems } from '@studio/agent/node/open-problems';
 import { postContentChanges } from '@studio/agent/node/post-content-check';
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
-import { createSite } from '@studio/agent/node/tests/fixtures/wordpress-site';
+import { createSite, postSaves } from '@studio/agent/node/tests/fixtures/wordpress-site';
 import type { HostSite } from '@studio/agent/node/host';
 
 // The block editor, which the unit tests do not load: every block is valid,
@@ -78,15 +78,8 @@ describe( 'postContentChanges', () => {
 			writeFileSync( path.join( theme, 'templates/index.html' ), '' );
 		}
 		vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
-			const saved = /'ID' => (\d+), 'post_content' => file_get_contents\( "([^"]+)" \)/.exec(
-				args.join( ' ' )
-			);
-			if ( saved ) {
-				site.edit(
-					Number( saved[ 1 ] ),
-					readFileSync( saved[ 2 ], 'utf8' ),
-					'2026-10-24 00:00:00'
-				);
+			for ( const saved of postSaves( args ) ) {
+				site.edit( saved.id, readFileSync( saved.file, 'utf8' ), '2026-10-24 00:00:00' );
 			}
 			return {
 				exitCode: 0,
@@ -426,16 +419,9 @@ describe( 'postContentChanges', () => {
 		// WordPress resolves the font sizes theme.json holds, and saves a post's content.
 		const saves: number[] = [];
 		vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
-			const saved = /'ID' => (\d+), 'post_content' => file_get_contents\( "([^"]+)" \)/.exec(
-				args.join( ' ' )
-			);
-			if ( saved ) {
-				saves.push( Number( saved[ 1 ] ) );
-				site.edit(
-					Number( saved[ 1 ] ),
-					readFileSync( saved[ 2 ], 'utf8' ),
-					'2026-10-24 00:00:00'
-				);
+			for ( const saved of postSaves( args ) ) {
+				saves.push( saved.id );
+				site.edit( saved.id, readFileSync( saved.file, 'utf8' ), '2026-10-24 00:00:00' );
 			}
 			return {
 				exitCode: 0,

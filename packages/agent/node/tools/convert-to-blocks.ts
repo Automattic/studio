@@ -296,7 +296,7 @@ export const convertToBlocksTool = defineTool(
 			await writeFile( file, content );
 		} else {
 			await failsAs( `Saving post ${ args.postId } failed`, () =>
-				saveMarkup( host, site.path, { post: args.postId, content }, content )
+				saveMarkup( host, site.path, [ { item: { post: args.postId, content }, content } ] )
 			);
 		}
 		const stylesheets = await installSupportStylesheets(

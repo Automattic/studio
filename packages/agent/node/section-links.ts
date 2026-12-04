@@ -19,7 +19,7 @@ import {
 	type RenderedPage,
 } from '@studio/agent/node/front-page-render';
 import { readWordPressSite } from '@studio/agent/node/site-database';
-import { siteMarkup, saveMarkup, placeOf } from '@studio/agent/node/site-markup';
+import { siteMarkup, saveMarkup, placeOf, type MarkupEdit } from '@studio/agent/node/site-markup';
 import { isUpdatableTheme, themesDir } from '@studio/agent/node/themes';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
 
@@ -91,6 +91,7 @@ export const sectionLinks: SiteChangeSource = {
 				? themesDir( site.path, front.stylesheet )
 				: undefined;
 		const places: string[] = [];
+		const edits: MarkupEdit[] = [];
 		const fixed = new Set< string >();
 		for ( const item of await siteMarkup( site.path, themeDir, {
 			holding: '%#%',
@@ -112,10 +113,11 @@ export const sectionLinks: SiteChangeSource = {
 				}
 			}
 			if ( content !== item.content ) {
-				await saveMarkup( host, site.path, item, content );
+				edits.push( { item, content } );
 				places.push( placeOf( item, site.path ) );
 			}
 		}
+		await saveMarkup( host, site.path, edits );
 		const named = ( urls: string[] ) =>
 			urls
 				.map( ( url ) => ( front.links[ url ] ? `"${ front.links[ url ] }" (${ url })` : url ) )

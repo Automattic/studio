@@ -8,7 +8,7 @@ import {
 } from '@studio/agent/node/block-validator';
 import { postContentChanges } from '@studio/agent/node/post-content-check';
 import { SiteChanges } from '@studio/agent/node/site-changes';
-import { createSite } from '@studio/agent/node/tests/fixtures/wordpress-site';
+import { createSite, postSaves } from '@studio/agent/node/tests/fixtures/wordpress-site';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
@@ -87,14 +87,13 @@ function saves( works: boolean ) {
 	vi.mocked( runWpCliCommand )
 		.mockReset()
 		.mockImplementation( async ( _site, args, options ) => {
-			const php = args.at( -1 );
-			if ( ! php?.includes( 'file_get_contents' ) ) {
+			const posts = postSaves( args );
+			if ( ! posts.length ) {
 				return realWpCli( _site, args, options );
 			}
-			const [ , id, file ] = php.match( /'ID' => (\d+)[\s\S]*file_get_contents\( "([^"]+)"/ )!;
-			expect( php ).toContain( 'kses_remove_filters();' );
+			expect( args.at( -1 ) ).toContain( 'kses_remove_filters();' );
 			if ( works ) {
-				fixture.edit( Number( id ), readFileSync( file, 'utf8' ) );
+				posts.forEach( ( { id, file } ) => fixture.edit( id, readFileSync( file, 'utf8' ) ) );
 			}
 			return {
 				response: { exitCode: Promise.resolve( works ? 0 : 1 ) },

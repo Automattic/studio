@@ -77,24 +77,27 @@ export async function siteMarkup(
 }
 
 /**
- * Saves a post's content from a file, as an administrator's save
- * in the editor does: through wp_update_post(), as the site's administrator,
- * and without the kses filters a user without unfiltered_html saves through
- * (kses_remove_filters()), which on a multisite only a super admin has.
+ * Saves posts' content, each from its file, in one run of WordPress, as an
+ * administrator's save in the editor does: through wp_update_post(), as the
+ * site's administrator, and without the kses filters a user without
+ * unfiltered_html saves through (kses_remove_filters()), which on a multisite
+ * only a super admin has. A post WordPress refuses stops the saves after it.
  */
-export async function savePost(
+export async function savePosts(
 	host: StudioAgentHost,
 	site: HostSite,
-	id: number,
-	file: string
+	posts: Array< { id: number; file: string } >
 ): Promise< void > {
+	if ( ! posts.length ) {
+		return;
+	}
 	const php = `${ AS_ADMINISTRATOR }
 kses_remove_filters();
-$saved = wp_update_post( wp_slash( array( 'ID' => ${ id }, 'post_content' => file_get_contents( ${ JSON.stringify(
-		file
-	) } ) ) ), true );
-if ( is_wp_error( $saved ) ) { fwrite( STDERR, $saved->get_error_message() ); exit( 1 ); }`;
-	await wpEval( host, site, php );
+foreach ( $data as $post ) {
+	$saved = wp_update_post( wp_slash( array( 'ID' => (int) $post['id'], 'post_content' => file_get_contents( $post['file'] ) ) ), true );
+	if ( is_wp_error( $saved ) ) { fwrite( STDERR, $saved->get_error_message() ); exit( 1 ); }
+}`;
+	await wpEval( host, site, php, posts );
 }
 
 /**
@@ -119,24 +122,37 @@ echo wp_json_encode( array( 'id' => $id, 'link' => get_permalink( $id ) ) );`,
 	);
 }
 
-/** Saves new content to where a piece of markup is held: its file, or its post. */
+/** New content for a piece of markup. */
+export type MarkupEdit = { item: Markup; content: string };
+
+/**
+ * Saves new content to where each piece of markup is held: its file, or its
+ * post, the posts in one run of WordPress (savePosts()).
+ */
 export async function saveMarkup(
 	host: StudioAgentHost,
 	siteRoot: string,
-	item: Markup,
-	content: string
+	edits: MarkupEdit[]
 ): Promise< void > {
-	if ( item.file ) {
-		await writeFile( item.file, content, 'utf8' );
+	const posts = edits.filter( ( { item } ) => ! item.file );
+	for ( const { item, content } of edits.filter( ( edit ) => edit.item.file ) ) {
+		await writeFile( item.file!, content, 'utf8' );
+	}
+	if ( ! posts.length ) {
 		return;
 	}
-	const draft = path.join( siteRoot, 'tmp', `post-${ item.post }-${ process.pid }.html` );
-	await mkdir( path.dirname( draft ), { recursive: true } );
-	await writeFile( draft, content, 'utf8' );
+	const drafts = posts.map( ( { item } ) => ( {
+		id: item.post!,
+		file: path.join( siteRoot, 'tmp', `post-${ item.post }-${ process.pid }.html` ),
+	} ) );
+	await mkdir( path.join( siteRoot, 'tmp' ), { recursive: true } );
 	try {
-		await savePost( host, await host.sites.resolve( siteRoot ), item.post!, draft );
+		await Promise.all(
+			drafts.map( ( { file }, i ) => writeFile( file, posts[ i ].content, 'utf8' ) )
+		);
+		await savePosts( host, await host.sites.resolve( siteRoot ), drafts );
 	} finally {
-		await rm( draft, { force: true } );
+		await Promise.all( drafts.map( ( { file } ) => rm( file, { force: true } ) ) );
 	}
 }
 

@@ -490,12 +490,16 @@ export async function moveToBlockStyle(
 	}
 	const changed = styled.filter( ( item ) => item.styled !== item.content );
 	// The posts first: one Studio cannot save leaves the stylesheet as it was.
-	for ( const item of changed.filter( ( candidate ) => candidate.post ) ) {
-		try {
-			await saveMarkup( host, siteRoot, item, item.styled! );
-		} catch {
-			return undefined;
-		}
+	try {
+		await saveMarkup(
+			host,
+			siteRoot,
+			changed
+				.filter( ( candidate ) => candidate.post )
+				.map( ( item ) => ( { item, content: item.styled! } ) )
+		);
+	} catch {
+		return undefined;
 	}
 	for ( const item of changed.filter( ( candidate ) => candidate.file ) ) {
 		await writeFile( item.file!, item.styled!, 'utf8' );

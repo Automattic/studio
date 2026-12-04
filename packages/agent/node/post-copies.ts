@@ -4,7 +4,7 @@
  * the site: <config>/workspace/<site id>/<post type>/<ID>.html.
  *
  * A change to a copy, by any tool or script, is saved to its post as an
- * administrator's save in the editor saves it (savePost() in
+ * administrator's save in the editor saves it (savePosts() in
  * site-markup.ts), which then checks it as it checks any saved post. A
  * change to a post, in the editor or by any route, rewrites its copy. When a
  * copy and its post both changed, the post stands: the copy is rewritten from
@@ -41,7 +41,7 @@ import {
 	RENDERED,
 	RENDERED_TYPES,
 	createPost,
-	savePost,
+	savePosts,
 } from '@studio/agent/node/site-markup';
 import { activeIsBlockTheme, activeThemes } from '@studio/agent/node/themes';
 import { boundedLines } from '@studio/agent/node/bounded-list';
@@ -530,7 +530,7 @@ export const postCopies: SiteChangeSource = {
 				if ( type === GLOBAL_STYLES ) {
 					resolved = await saveStylesCopy( host, site, file );
 				} else {
-					await savePost( host, site, Number( id ), file );
+					await savePosts( host, site, [ { id: Number( id ), file } ] );
 				}
 			} catch ( error ) {
 				reports.push( {

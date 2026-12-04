@@ -19,7 +19,7 @@ import { imagePlaceholderNotes } from '@studio/agent/node/image-placeholders';
 import { navigationEntityLinkReport } from '@studio/agent/node/navigation-entity-links';
 import { repeatedPostStyleNotes } from '@studio/agent/node/repeated-style-values';
 import { readWordPressSite } from '@studio/agent/node/site-database';
-import { POST_VERSION, RENDERED, RENDERED_TYPES, savePost } from '@studio/agent/node/site-markup';
+import { POST_VERSION, RENDERED, RENDERED_TYPES, savePosts } from '@studio/agent/node/site-markup';
 import { validationSummary } from '@studio/agent/node/studio-message';
 import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
 import type { PresetValues } from '@studio/agent/node/block-validator';
@@ -314,7 +314,7 @@ async function validatePost(
 	const saves = describeEditorSave( result, ' that do not match what the block saves' );
 	const saved =
 		save &&
-		( await savePost( host, site, post.id, fixFile ).then(
+		( await savePosts( host, site, [ { id: post.id, file: fixFile } ] ).then(
 			() => true,
 			() => false
 		) );

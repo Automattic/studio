@@ -4,7 +4,7 @@ import path from 'path';
 import { expect, it, vi } from 'vitest';
 import { postCopies } from '@studio/agent/node/post-copies';
 import { createFakeHost, fakeSite } from '@studio/agent/node/tests/fake-host';
-import { createSite } from './fixtures/wordpress-site';
+import { createSite, postSaves } from './fixtures/wordpress-site';
 import type { HostSite } from '@studio/agent/node/host';
 
 // As run eval5 picky 2: a perl edit that failed printed nothing, and
@@ -101,7 +101,7 @@ it( 'publishes a new file named for a slug as a page, and makes it its copy', as
 	const inserted: unknown[] = [];
 	vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
 		const given = args.at( -1 )!.match( /base64_decode\( '([^']+)'/ )?.[ 1 ];
-		if ( ! given ) {
+		if ( ! given || postSaves( args ).length ) {
 			return { exitCode: 0, stdout: '', stderr: '' };
 		}
 		const data = JSON.parse( Buffer.from( given, 'base64' ).toString() );

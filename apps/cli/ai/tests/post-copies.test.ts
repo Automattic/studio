@@ -18,7 +18,7 @@ import {
 import { Writers } from '@studio/agent/node/runtime/writers';
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { readWordPressSite } from '@studio/agent/node/site-database';
-import { createSite } from '@studio/agent/node/tests/fixtures/wordpress-site';
+import { createSite, postSaves } from '@studio/agent/node/tests/fixtures/wordpress-site';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
@@ -60,10 +60,9 @@ beforeEach( () => {
 	vi.mocked( runWpCliCommand )
 		.mockReset()
 		.mockImplementation( async ( _site, args ) => {
-			const [ , id, file ] = args
-				.at( -1 )!
-				.match( /'ID' => (\d+)[\s\S]*file_get_contents\( "([^"]+)"/ )!;
-			fixture.edit( Number( id ), readFileSync( file, 'utf8' ), '2026-10-24 00:00:00' );
+			for ( const { id, file } of postSaves( args ) ) {
+				fixture.edit( id, readFileSync( file, 'utf8' ), '2026-10-24 00:00:00' );
+			}
 			return {
 				response: { exitCode: Promise.resolve( 0 ) },
 				[ Symbol.asyncDispose ]: async () => {},

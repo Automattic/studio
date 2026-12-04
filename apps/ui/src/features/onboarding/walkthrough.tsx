@@ -546,7 +546,7 @@ export function Walkthrough( {
 						id: PAUSED_TOUR_NOTICE_ID,
 						durationMs: 0,
 						action: {
-							label: __( 'Continue tour' ),
+							label: __( 'Continue' ),
 							onClick: async () => {
 								await navigate( { href: location.href } );
 								await restoreHints( { walkthroughStep: step } );

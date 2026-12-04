@@ -215,7 +215,7 @@ describe( 'first-time walkthrough', () => {
 			screen.queryByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).not.toBeInTheDocument();
 		expect( screen.getByText( 'Tour paused' ) ).toBeVisible();
-		await user.click( screen.getByRole( 'button', { name: 'Continue tour' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
@@ -234,7 +234,7 @@ describe( 'first-time walkthrough', () => {
 		const tip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
 		within( tip ).getByRole( 'button', { name: 'Browse designs' } ).focus();
 		await user.keyboard( '{Escape}' );
-		await user.click( await screen.findByRole( 'button', { name: 'Continue tour' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Continue' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } ) ).toBeVisible();
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );

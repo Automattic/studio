@@ -1,21 +1,23 @@
-import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { dismissToast, toast } from '@/data/app-messages';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useOnboardingHints, useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useSites } from '@/data/queries/use-sites';
+import { useRevealSiteChat } from '@/data/use-open-site';
+import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useTourTracking } from '@/data/tour-analytics';
-import { FeaturePopover } from '@studio/ds';
+import { FeaturePopover, replaceOpenDialogs } from '@studio/ds';
 import { useOnboardingGuide } from './onboarding-guide/use-onboarding-guide';
 import { WHATS_NEW_VERSION } from './onboarding-guide/whats-new';
 import { GETTING_STARTED_REPLAY_EVENT, useOpenGettingStarted } from './use-open-getting-started';
+import { usePausedTourNotice } from './use-paused-tour';
 import type { OnboardingHintsState } from '@/data/core';
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 
 type Step = NonNullable< OnboardingHintsState[ 'walkthroughStep' ] >;
-const PAUSED_TOUR_NOTICE_ID = 'walkthrough-paused';
 const ACTIVE_ANNOTATE_TARGET =
 	'[data-walkthrough~="annotate"][aria-pressed="true"], [data-walkthrough~="annotate"] [aria-pressed="true"]';
 const ANNOTATION_CONTEXT_TARGET = '[data-walkthrough~="composer"][data-walkthrough-annotations]';
@@ -166,18 +168,21 @@ function getFocusTarget( anchor: HTMLElement | null ): HTMLElement | null | unde
 export function Tour( {
 	inSiteDialog = false,
 	createStage = 'gallery',
+	blueprint,
 	onContinue,
 }: {
 	inSiteDialog?: boolean;
 	createStage?: CreateStage;
+	blueprint?: string;
 	onContinue?: () => void;
 } ) {
 	const connector = useConnector();
-	const navigate = useNavigate();
-	const location = useLocation();
+	const { siteId, sessionId } = useParams( { strict: false } );
+	const preview = useOptionalSessionPreviewUI();
+	const revealChat = useRevealSiteChat();
 	const { open: openGettingStarted } = useOpenGettingStarted();
 	const { data: hints } = useOnboardingHints();
-	const { mutate: setHints, mutateAsync: restoreHints } = useSetOnboardingHints();
+	const { mutate: setHints } = useSetOnboardingHints();
 	const { data: sites } = useSites();
 	const descriptionId = useId();
 	const [ target, setTarget ] = useState< {
@@ -192,7 +197,8 @@ export function Tour( {
 		anchor: HTMLElement;
 		element: HTMLElement;
 	} | null >( null );
-	const [ galleryStep, setGalleryStep ] = useState< GalleryStep >( 'fresh' );
+	const galleryStep = hints?.walkthroughGallery ?? 'fresh';
+	const sawAnnotationMode = useRef( false );
 	const [ revealedAnchor, setRevealedAnchor ] = useState< HTMLElement | null >( null );
 	const showNextImmediately = useRef( false );
 	const focusNextAnchor = useRef( false );
@@ -206,11 +212,12 @@ export function Tour( {
 		addSite?: string;
 	};
 	const { isOpen: guideOpen } = useOnboardingGuide();
-	const step = hints?.walkthroughStep;
+	usePausedTourNotice( inSiteDialog ? undefined : hints, sites );
+	const step = hints?.walkthroughPause ? undefined : hints?.walkthroughStep;
+	const activeSiteId = siteId ?? preview?.siteId ?? sites?.[ 0 ]?.id;
 	const whatsNewSeenVersion = Math.max( hints?.whatsNewSeenVersion ?? 0, WHATS_NEW_VERSION );
-	const sidebarClosed =
-		( step === 'intro' || step === 'more-sites' ) &&
-		!! anchor?.hasAttribute( 'data-sidebar-toggle' );
+	const sidebarStep = step === 'intro' || step === 'more-sites';
+	const sidebarClosed = sidebarStep && !! anchor?.hasAttribute( 'data-sidebar-toggle' );
 	const matchesPlacement = inSiteDialog ? step === 'create' : step !== 'create';
 	const content =
 		step && matchesPlacement ? getStep( step, createStage, galleryStep, sidebarClosed ) : null;
@@ -230,19 +237,20 @@ export function Tour( {
 		( step === 'create' ? ! addSite : !! addSite || ! sites?.length );
 	useEffect( () => {
 		const reset = () => {
-			dismissToast( PAUSED_TOUR_NOTICE_ID );
 			setDismissedCreateStages( [] );
 			setDismissedAnnotationTools( false );
-			setGalleryStep( 'fresh' );
+			sawAnnotationMode.current = false;
 			showNextImmediately.current = false;
 			focusNextAnchor.current = false;
 		};
 		window.addEventListener( GETTING_STARTED_REPLAY_EVENT, reset );
 		const unsubscribe = connector.onShowGettingStarted( () => {
 			if ( inSiteDialog ) return;
-			void openGettingStarted().catch( () =>
-				toast.error( __( 'Could not start the tour. Please try again.' ) )
-			);
+			replaceOpenDialogs( () => {
+				void openGettingStarted().catch( () =>
+					toast.error( __( 'Could not start the tour. Please try again.' ) )
+				);
+			} );
 		} );
 		return () => {
 			window.removeEventListener( GETTING_STARTED_REPLAY_EVENT, reset );
@@ -260,6 +268,11 @@ export function Tour( {
 		}
 		if ( step === 'share' || step === 'try-chat' ) setHints( { walkthroughStep: 'publish' } );
 	}, [ step, sites?.length, welcome, addSite, setHints, inSiteDialog, whatsNewSeenVersion ] );
+
+	useEffect( () => {
+		if ( ! inSiteDialog && step === 'composer' && ! blocked && activeSiteId )
+			revealChat( activeSiteId );
+	}, [ inSiteDialog, step, blocked, activeSiteId, revealChat ] );
 
 	useEffect( () => {
 		if ( ! hasContent || blocked ) {
@@ -282,6 +295,12 @@ export function Tour( {
 							isAvailable
 					  )
 					: undefined );
+			const annotating = !! document.querySelector( ACTIVE_ANNOTATE_TARGET );
+			if ( step === 'annotate' && annotating ) {
+				sawAnnotationMode.current = true;
+				setHints( { walkthroughStep: 'annotate-tools' } );
+				return;
+			}
 			if (
 				step === 'annotate' &&
 				! target &&
@@ -293,12 +312,18 @@ export function Tour( {
 				return;
 			}
 			if ( step === 'annotate-tools' ) {
-				const active = !! document.querySelector( ACTIVE_ANNOTATE_TARGET );
+				if ( annotating ) sawAnnotationMode.current = true;
 				const noteReady =
 					document.querySelector( ANNOTATION_CONTEXT_TARGET ) &&
 					! document.querySelector( '[data-annotation-editor]' );
-				if ( noteReady || ! active || ! target ) {
-					setHints( { walkthroughStep: noteReady ? 'annotation-context' : 'publish' } );
+				if ( noteReady || ! annotating ) {
+					setHints( {
+						walkthroughStep: noteReady
+							? 'annotation-context'
+							: sawAnnotationMode.current
+							? 'publish'
+							: 'annotate',
+					} );
 					return;
 				}
 			}
@@ -332,7 +357,7 @@ export function Tour( {
 			).some(
 				( element ) =>
 					element.getAttribute( 'aria-describedby' ) !== descriptionId &&
-					! ( step === 'intro' && target && element.contains( target ) ) &&
+					! ( sidebarStep && target && element.contains( target ) ) &&
 					( ! inSiteDialog || element !== target?.closest( '[data-slot="dialog-content"]' ) )
 			);
 			setSuspended(
@@ -372,7 +397,16 @@ export function Tour( {
 			observer.disconnect();
 			window.removeEventListener( 'resize', findTarget );
 		};
-	}, [ targetStep, hasContent, blocked, descriptionId, inSiteDialog, step, setHints ] );
+	}, [
+		targetStep,
+		hasContent,
+		blocked,
+		descriptionId,
+		inSiteDialog,
+		sidebarStep,
+		step,
+		setHints,
+	] );
 
 	const eligible =
 		!! anchor &&
@@ -452,12 +486,10 @@ export function Tour( {
 				);
 			} else if (
 				nextStep &&
-				( step === 'annotate' ||
-					step === 'publish' ||
-					( step === 'more-sites' && ! sidebarClosed ) )
+				( step === 'publish' || ( step === 'more-sites' && ! sidebarClosed ) )
 			) {
 				setHints( {
-					walkthroughStep: step === 'annotate' ? 'annotate-tools' : nextStep,
+					walkthroughStep: nextStep,
 					whatsNewSeenVersion,
 				} );
 			}
@@ -475,6 +507,41 @@ export function Tour( {
 		whatsNewSeenVersion,
 		sidebarClosed,
 	] );
+
+	const pause = useCallback( () => {
+		getFocusTarget( anchor )?.focus();
+		track( 'escape', 'paused' );
+		setHints( {
+			walkthroughPause: { siteId: siteId ?? preview?.siteId ?? undefined, sessionId, blueprint },
+			whatsNewSeenVersion,
+		} );
+	}, [
+		anchor,
+		track,
+		setHints,
+		siteId,
+		preview?.siteId,
+		sessionId,
+		blueprint,
+		whatsNewSeenVersion,
+	] );
+	useEffect( () => {
+		if ( ! open || ! anchor ) return;
+		const escape = ( event: globalThis.KeyboardEvent ) => {
+			if (
+				event.key !== 'Escape' ||
+				event.isComposing ||
+				! ( event.target instanceof Node ) ||
+				! ( anchor.contains( event.target ) || event.target === getFocusTarget( anchor ) )
+			)
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+			pause();
+		};
+		window.addEventListener( 'keydown', escape, true );
+		return () => window.removeEventListener( 'keydown', escape, true );
+	}, [ open, anchor, pause ] );
 
 	if ( ! content || ! popoverHost || popoverHost.anchor !== anchor ) return null;
 	const sendButton = anchor?.querySelector< HTMLElement >( '[data-composer-send]' );
@@ -527,7 +594,7 @@ export function Tour( {
 			if ( firstStep && target.nextElement ) {
 				track( 'next' );
 				showNextImmediately.current = true;
-				setGalleryStep( 'design' );
+				setHints( { walkthroughGallery: 'design' } );
 				target.nextElement.focus();
 			} else if ( blueprintDetails ) {
 				track( 'next' );
@@ -607,26 +674,16 @@ export function Tour( {
 			onOpenChange={ ( nextOpen, details ) => {
 				if ( ! nextOpen && details.reason === 'escape-key' ) {
 					details.event.stopPropagation();
-					focusAnchor();
-					track( 'escape', 'paused' );
-					setHints( { walkthroughStep: 'skipped', whatsNewSeenVersion } );
-					toast.info( __( 'Tour paused' ), {
-						id: PAUSED_TOUR_NOTICE_ID,
-						icon: 'map',
-						durationMs: 0,
-						action: {
-							label: __( 'Continue' ),
-							onClick: async () => {
-								await navigate( { href: location.href } );
-								await restoreHints( { walkthroughStep: step } );
-								track( 'resume', 'resumed' );
-							},
-						},
-					} );
+					pause();
 				}
 			} }
 		>
 			<FeaturePopover.Popup
+				container={
+					sidebarStep
+						? anchor?.closest< HTMLElement >( '[data-slot="popover-content"]' ) ?? undefined
+						: undefined
+				}
 				anchor={
 					( step === 'composer' || step === 'annotation-context' ) &&
 					! target.description &&

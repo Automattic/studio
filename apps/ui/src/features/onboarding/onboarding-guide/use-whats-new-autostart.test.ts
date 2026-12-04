@@ -69,7 +69,20 @@ describe( 'deriveWhatsNewAutostart', () => {
 		).toBeNull();
 	} );
 
-	it.each( [ 'completed', 'skipped' ] as const )(
+	it( 'shows future announcements while a tour is paused', () => {
+		expect(
+			deriveWhatsNewAutostart( {
+				...base,
+				hints: {
+					walkthroughStep: 'composer',
+					walkthroughPause: {},
+					whatsNewSeenVersion: WHATS_NEW_VERSION - 1,
+				},
+			} )
+		).toBe( 'show' );
+	} );
+
+	it.each( [ 'completed', 'skipped', 'ineligible' ] as const )(
 		'shows future releases after a %s walkthrough',
 		( walkthroughStep ) => {
 			expect(

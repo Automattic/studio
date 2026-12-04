@@ -101,8 +101,12 @@ describe( 'command palette', () => {
 		await user.click( option( 'Take a tour' ) );
 		await screen.findByRole( 'dialog', { name: 'Add a new site' } );
 		expect( history.location.pathname ).toBe( '/sites/one/new' );
-		expect( connector.setOnboardingHints ).toHaveBeenCalledWith( {
+		expect( hints ).toEqual( {
 			walkthroughStep: 'intro',
+			walkthroughPause: null,
+			walkthroughGallery: null,
+			annotateHintDismissed: true,
+			whatsNewSeenVersion: 10,
 		} );
 		expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();

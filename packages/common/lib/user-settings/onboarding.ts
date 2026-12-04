@@ -4,8 +4,8 @@ import { onboardingHintsSchema } from './user-preferences';
 /** Capture first-use eligibility before launch stats or welcome completion are written. */
 export async function initializeWalkthrough(): Promise< void > {
 	await updateConfig( ( { preferences, stats, sites, snapshots } ) => {
+		if ( preferences.onboardingHints?.walkthroughStep !== undefined ) return;
 		const hints = onboardingHintsSchema.catch( {} ).parse( preferences.onboardingHints );
-		if ( hints.walkthroughStep !== undefined ) return;
 		const usedBefore =
 			preferences.onboardingCompleted === true ||
 			Object.keys( stats.lastBump ).length > 0 ||

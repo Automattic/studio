@@ -43,9 +43,11 @@ export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boole
 export function ProviderRow( {
 	provider,
 	methods,
+	onConnected,
 }: {
 	provider: ProviderId;
 	methods: ConnectMethod[];
+	onConnected?: () => void;
 } ) {
 	const openSignIn = useContext( ProviderSignInContext );
 	const settings = useAiSettings();
@@ -77,11 +79,12 @@ export function ProviderRow( {
 			return;
 		}
 		closeForm();
-		openSignIn( provider, method.id );
+		openSignIn( provider, method.id, onConnected );
 	};
 	const save = async () => {
 		await connect.mutateAsync( { method: formMethod!.id, input: values } );
 		closeForm();
+		onConnected?.();
 	};
 
 	let control;
@@ -305,7 +308,8 @@ export function AiProviders( {
 		},
 		[ promptRef ]
 	);
-	const isTourConnection = hints?.walkthroughStep === 'composer' && origin?.intent === 'build';
+	const isTourConnection =
+		hints?.walkthroughStep === 'composer' && ! hints.walkthroughPause && origin?.intent === 'build';
 	const tourOpen =
 		!! connectButton &&
 		! user &&
@@ -427,6 +431,7 @@ export function AiProviders( {
 						key={ id }
 						provider={ id }
 						methods={ getProviderConnectMethods( id, loopbackSignIn ) }
+						onConnected={ isTourConnection ? onResumeTour : undefined }
 					/>
 				) ) }
 		</SettingsGroup>

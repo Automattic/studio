@@ -81,7 +81,10 @@ export function SidebarLayout( {
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
 	const { data: hints } = useOnboardingHints();
-	const touringSites = hints?.walkthroughStep === 'intro' && ! hasOpenDialog;
+	const touringSites =
+		( hints?.walkthroughStep === 'intro' || hints?.walkthroughStep === 'more-sites' ) &&
+		! hints.walkthroughPause &&
+		! hasOpenDialog;
 	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
 	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
 	const sidebarResize = useResizablePanel( {

@@ -1,4 +1,4 @@
-import { Tour } from '@/features/onboarding';
+import { pendingTourGallery, Tour } from '@/features/onboarding';
 import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { inspectBlueprint } from '@studio/blueprints';
@@ -119,7 +119,13 @@ export function AddSiteDialog() {
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
 	const view = chosenView ?? initialView;
 	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
-	const { data: blueprints } = useBlueprints( !! addSite && ! settings && hasSidebar );
+	const tourGallery = useSyncExternalStore(
+		pendingTourGallery.subscribe,
+		pendingTourGallery.getSnapshot
+	);
+	const { data: blueprints, isError: libraryFailed } = useBlueprints(
+		!! addSite && ! settings && ( hasSidebar || !! tourGallery?.blueprint )
+	);
 	const useCases = getUseCases( blueprints ?? [] );
 	const scrollArea = useRef< HTMLDivElement >( null );
 	const scrollPositions = useRef( new Map< View, number >() );
@@ -180,6 +186,18 @@ export function AddSiteDialog() {
 			setIsBlueprintValid( true );
 		}
 	}
+	useEffect( () => {
+		if ( ! addSite || ! tourGallery || progress ) return;
+		if ( tourGallery.blueprint && ! blueprints && ! libraryFailed ) return;
+		pendingTourGallery.clear( tourGallery );
+		const blueprint = blueprints?.find( ( item ) => item.slug === tourGallery.blueprint );
+		if ( blueprint && ( view.name !== 'details' || view.blueprint.slug !== blueprint.slug ) ) {
+			setView( { name: 'details', blueprint } );
+		} else if ( ! blueprint && ( view.name !== 'gallery' || view.useCase ) ) {
+			setView( { name: 'gallery' } );
+		}
+	}, [ addSite, tourGallery, blueprints, libraryFailed, progress, setView, view ] );
+
 	const pendingBlueprint = useSyncExternalStore(
 		pendingBlueprintSlot.subscribe,
 		pendingBlueprintSlot.getSnapshot
@@ -627,7 +645,9 @@ export function AddSiteDialog() {
 		<Dialog
 			replaceable
 			open={ !! addSite && ! settings }
-			disablePointerDismissal={ onboardingHints?.walkthroughStep === 'create' }
+			disablePointerDismissal={
+				onboardingHints?.walkthroughStep === 'create' && ! onboardingHints.walkthroughPause
+			}
 			onOpenChange={ ( open ) => ! open && close() }
 		>
 			<DialogContent
@@ -651,6 +671,7 @@ export function AddSiteDialog() {
 				) : null }
 				<Tour
 					inSiteDialog
+					blueprint={ view.name === 'details' ? view.blueprint.slug : undefined }
 					onContinue={ sites?.length ? close : undefined }
 					createStage={
 						view.name === 'details' ? 'details' : view.name === 'setup' ? 'setup' : 'gallery'

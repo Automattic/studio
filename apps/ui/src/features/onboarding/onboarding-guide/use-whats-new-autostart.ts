@@ -41,6 +41,7 @@ export function deriveWhatsNewAutostart( {
 	}
 	if (
 		hints.walkthroughStep &&
+		! hints.walkthroughPause &&
 		! [ 'ineligible', 'completed', 'skipped' ].includes( hints.walkthroughStep )
 	) {
 		return null;
@@ -49,8 +50,7 @@ export function deriveWhatsNewAutostart( {
 		return null;
 	}
 	const orientationSeen =
-		hints.walkthroughStep === 'completed' ||
-		hints.walkthroughStep === 'skipped' ||
+		!! hints.walkthroughStep ||
 		( hints.tourCompletedVersion ?? 0 ) >= ORIENTATION_GUIDE_VERSION ||
 		( hints.tourDismissedVersion ?? 0 ) >= ORIENTATION_GUIDE_VERSION;
 	return orientationSeen ? 'show' : 'mark-seen';

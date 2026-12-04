@@ -15,22 +15,22 @@ export function useOpenGettingStarted() {
 	const { mutateAsync: setHints, isPending } = useSetOnboardingHints();
 	const preview = useOptionalSessionPreviewUI();
 	const siteId = sites?.find( ( site ) => site.id === preview?.siteId )?.id ?? sites?.[ 0 ]?.id;
-	const setChatHidden = preview?.setChatHidden;
 
 	const open = useCallback( async () => {
 		if ( ! sites || isPending ) return;
 		await setHints( {
 			walkthroughStep: siteId ? 'intro' : 'create',
+			walkthroughPause: null,
+			walkthroughGallery: null,
 		} );
 		restartTourTracking( connector );
 		window.dispatchEvent( new Event( GETTING_STARTED_REPLAY_EVENT ) );
 		if ( siteId ) {
-			setChatHidden?.( false, siteId );
 			await navigate( { to: '/sites/$siteId/new', params: { siteId }, search: {} } );
 		} else {
 			await navigate( { to: '/sites', search: { addSite: 'create' } } );
 		}
-	}, [ connector, sites, siteId, isPending, setHints, setChatHidden, navigate ] );
+	}, [ connector, sites, siteId, isPending, setHints, navigate ] );
 
 	return { open, isPending };
 }

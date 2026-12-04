@@ -900,6 +900,8 @@ export interface OnboardingHintsState {
 		| 'completed'
 		| 'skipped'
 		| 'ineligible';
+	walkthroughPause?: { siteId?: string; sessionId?: string; blueprint?: string } | null;
+	walkthroughGallery?: 'design' | null;
 	// Version of the orientation guide the user finished or explicitly skipped.
 	tourCompletedVersion?: number;
 	// Version of the orientation guide the user closed early (Esc / Skip).

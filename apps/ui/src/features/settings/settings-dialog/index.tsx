@@ -73,18 +73,29 @@ function ProviderSignIn( {
 	provider,
 	method,
 	onClose,
+	onConnected,
 }: {
 	provider: ProviderId;
 	method: string;
 	onClose: () => void;
+	onConnected?: () => void;
 } ) {
 	const { mutate, cancel, pending, isPending, error, confirmBrowserOpened } = useConnectProvider(
 		provider,
 		{ openBrowser: false, waitForBrowser: true }
 	);
 	const start = useCallback(
-		() => mutate( { method }, { onSuccess: onClose } ),
-		[ method, mutate, onClose ]
+		() =>
+			mutate(
+				{ method },
+				{
+					onSuccess: () => {
+						onClose();
+						onConnected?.();
+					},
+				}
+			),
+		[ method, mutate, onClose, onConnected ]
 	);
 	useEffect( () => {
 		start();
@@ -265,6 +276,7 @@ export function SettingsDialog() {
 	const [ providerSignIn, setProviderSignIn ] = useState< {
 		provider: ProviderId;
 		method: string;
+		onConnected?: () => void;
 	} | null >( null );
 	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [] );
 	const providerSignInOpen = !! settings && section === 'providers' && providerSignIn !== null;
@@ -627,9 +639,9 @@ export function SettingsDialog() {
 							{ scope === 'studio' ? (
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
-										value={ ( provider, method ) => {
+										value={ ( provider, method, onConnected ) => {
 											restoreProviderFocus.current = provider;
-											setProviderSignIn( { provider, method } );
+											setProviderSignIn( { provider, method, onConnected } );
 										} }
 									>
 										<StudioSection

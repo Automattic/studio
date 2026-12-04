@@ -68,7 +68,7 @@ WordPress.com account (`_ut=wpcom:user_id`, the user id) when all of these hold,
 
 A linked event never carries the install UUID, so the install's anonymous events, earlier or later,
 can't be joined to the account. The same goes for the random ids that join events to each other
-(`site_id`, `preview_id`, `ai_session_id`, `journey_id`, `auth_attempt_id`, `turn_id`, `draw_id`): on
+(`site_id`, `preview_id`, `ai_session_id`, `journey_id`, `auth_attempt_id`, `attempt_id`, `turn_id`, `draw_id`). On
 a linked event each is replaced by an HMAC of it and the user id under `install.accountTracksKey`, a
 random secret that never leaves the computer. One account's linked events still join each other, but
 never an anonymous event or another account's on the same computer.
@@ -874,15 +874,18 @@ Views are deduplicated across popover remounts and temporary hiding in the same 
 A primary button that activates the highlighted control can emit both `next` and
 `target_clicked`; count by action and unique attempt rather than adding them together.
 
-Measure reach and progression by distinct anonymous installations and by attempts, partitioned by
-tour version and source. A terminal `skipped` outcome is an explicit skip. Infer passive drop-off
-from the last viewed step without a later view or terminal outcome after a defined observation
-window, allowing for users who return later. Closing the app is not reported as an explicit skip.
-Step views and actions describe use of the tour. They do not establish a causal lift.
+Measure reach separately for anonymous installations and signed-in accounts. Report attempts
+within each identity type, tour version and source. After the usage notice, WordPress Studio
+attributes signed-in events to the WordPress.com account and scopes the attempt ID to that
+account on that installation. Signing in during a tour therefore splits its observable activity
+across two identities. Keep those populations separate when counting attempts and drop-off.
 
-Use the existing `studio_site_created`, account/auth journey events, `studio_code_message_sent`,
-`studio_code_turn_completed`, `studio_annotation_submitted`, and publish/preview events to measure
-subsequent outcomes on the same anonymous installation over a stated time window. These retain
-their own identifiers and do not carry `attempt_id`; attribution is temporal within an installation.
-Prompt `sent` means the UI dispatch promise resolved. Agent success comes from turn completion.
-The events contain no user-entered text, prompt text, site content, URLs, paths, or account identity.
+A terminal `skipped` outcome records an explicit skip. For passive drop-off, report the observation
+window after the last view or action. A pause can span launches. Views and subsequent actions
+describe participation and cannot establish a causal effect.
+
+Measure subsequent site creation, account connection, chat, annotation and publishing within
+the same Tracks identity and a stated time window. Those events carry their own identifiers.
+An anonymous identity represents an installation. A signed-in identity can span installations,
+so a time-based match supports account-level attribution only. A sent prompt records a
+resolved dispatch. Use turn completion to measure agent success.

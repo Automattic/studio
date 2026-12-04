@@ -67,6 +67,27 @@ it( 'persists the annotation hint without losing other tips or guide progress', 
 	} );
 } );
 
+it( 'preserves an unknown saved step and unrelated preferences across older hosts', async () => {
+	const hints = {
+		walkthroughStep: 'future-step',
+		whatsNewSeenVersion: 4,
+		annotateHintDismissed: true,
+	};
+	await updateConfig( ( { preferences } ) => {
+		preferences.onboardingHints = hints;
+	} );
+	await initializeWalkthrough();
+	expect( await readOnboardingHints() ).toMatchObject( {
+		...hints,
+		walkthroughStep: 'ineligible',
+	} );
+	await writeOnboardingHints( { tourCompletedVersion: 2 } );
+	expect( ( await readConfig() ).preferences.onboardingHints ).toEqual( {
+		...hints,
+		tourCompletedVersion: 2,
+	} );
+} );
+
 it( 'enrolls a fresh profile and preserves progress across hosts', async () => {
 	await Promise.all( [ initializeWalkthrough(), initializeWalkthrough() ] );
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'create' } );

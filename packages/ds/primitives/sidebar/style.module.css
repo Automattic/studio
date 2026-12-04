@@ -24,6 +24,7 @@
 		gap: var( --space-control-gap );
 		height: 100%;
 		padding: 0 var( --space-control-inline );
+		padding-inline-start: var( --control-icon-padding );
 		border: var( --border-width ) solid transparent;
 		border-radius: var( --radius-control );
 		color: var( --muted-foreground );
@@ -73,7 +74,7 @@
 
 	.item {
 		--sidebar-row-action-inset: var( --space-control-inset );
-		--sidebar-row-action-gap: var( --space-row-gap );
+		--sidebar-row-action-gap: var( --band-gap );
 		--sidebar-row-action-size: var( --control-size-compact );
 
 		position: relative;

@@ -24,7 +24,8 @@ export function NoticeTabRow( {
 			<MarqueeLabel>{ message }</MarqueeLabel>
 			{ action ? (
 				<Button
-					variant={ feedback ? 'destructive' : 'outline' }
+					variant={ feedback ? 'destructive' : role === 'alert' ? 'outline' : 'muted-ghost' }
+					shape={ role === 'alert' ? 'round' : undefined }
 					aria-label={ action.ariaLabel }
 					onClick={ action.onClick }
 				>

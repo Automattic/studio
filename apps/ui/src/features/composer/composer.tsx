@@ -629,7 +629,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			} }
 		>
 			<div
-				data-control-shape="round"
 				className={ styles.root }
 				ref={ setRootNode }
 				onBlur={ closeSheetOnFocusOut }
@@ -642,6 +641,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				) : null }
 				<InputGroup
 					ref={ setShellNode }
+					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }
 					className={ styles.shell }

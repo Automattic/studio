@@ -3,6 +3,7 @@ import type { SelectedSiteFolder } from '@/data/core';
 import type { ComposerSendAttachments } from '@/data/use-composer-attachments';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormDraft, CreateSiteFormError } from '@/features/sites/create-site-form';
+import type { LinkedSiteSetup } from '@/features/sites/pending-site-prompt';
 import type { ProviderSites, SitesProviderId } from '@studio/providers';
 import type { Dispatch, SetStateAction } from 'react';
 
@@ -54,6 +55,7 @@ interface AddSiteContextValue {
 	createdSite?: CreatedSetupSite;
 	setCreatedSite: Dispatch< SetStateAction< CreatedSetupSite | undefined > >;
 	briefDraftKey: string;
+	linkedSetup?: LinkedSiteSetup;
 }
 
 export const AddSiteContext = createContext< AddSiteContextValue | null >( null );

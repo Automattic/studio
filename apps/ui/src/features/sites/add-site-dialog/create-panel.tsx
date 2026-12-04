@@ -56,6 +56,7 @@ export function CreatePanel() {
 		source,
 		adoptFolder,
 		folderResetKey,
+		linkedSetup,
 	} = useAddSite();
 	const [ restoredDraft ] = useState( setupDraft );
 	const { data: sites } = useSites();
@@ -81,12 +82,14 @@ export function CreatePanel() {
 	useEffect( () => () => setProgress( null ), [ setProgress ] );
 	const requiresCustomDomain =
 		!! selectedBlueprint && inspectBlueprint( selectedBlueprint.blueprint ).multisite;
+	const linkedName = linkedSetup?.name;
 	const initialValues = useMemo(
 		() => ( {
 			...( selectedBlueprint ? mapBlueprintToFormValues( selectedBlueprint ) : {} ),
 			...( ( remote || selectedBlueprint ) && proposedName ? { name: proposedName } : {} ),
+			...( source.type === 'blank' && linkedName ? { name: linkedName } : {} ),
 		} ),
-		[ remote, proposedName, selectedBlueprint ]
+		[ remote, proposedName, selectedBlueprint, source.type, linkedName ]
 	);
 
 	const handleSubmit = async ( values: CreateSiteFormValues ) => {
@@ -132,6 +135,7 @@ export function CreatePanel() {
 			onSubmit={ handleSubmit }
 			isSubmitting={ submittedInitialValues !== null }
 			isSubmitDisabled={
+				prompt.needsLinkedProvider ||
 				! isBlueprintValid ||
 				( ! remote &&
 					! existing &&

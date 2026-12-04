@@ -51,6 +51,8 @@ import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-bluepr
 import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
+import { pendingSitePromptSlot, type LinkedSiteSetup } from '@/features/sites/pending-site-prompt';
+import { useOpenAddSite } from '@/features/sites/use-open-add-site';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
@@ -104,6 +106,7 @@ export function AddSiteDialog() {
 	const createSite = useCreateSite();
 	const addingBlueprint = useRef( false );
 	const navigate = useNavigate();
+	const openAddSite = useOpenAddSite();
 	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
 		pin?: true;
@@ -145,12 +148,36 @@ export function AddSiteDialog() {
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
+	const [ linkedSetup, setLinkedSetup ] = useState< LinkedSiteSetup >();
 	useEffect( () => {
 		if ( addSite ) return;
 		scrollPositions.current.clear();
 		setSource( { type: 'blank' } );
+		setLinkedSetup( undefined );
 		saveComposerDraft( briefDraftKey, { text: '', attachments: [] } );
 	}, [ addSite, briefDraftKey, setSource ] );
+	const pendingSetup = useSyncExternalStore(
+		pendingSitePromptSlot.subscribe,
+		pendingSitePromptSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! pendingSetup ) return;
+		pendingSitePromptSlot.clear( pendingSetup );
+		if ( progress || ( addSite && ( view.name !== 'gallery' || setupDraft ) ) ) return;
+		saveComposerDraft( briefDraftKey, { text: pendingSetup.prompt ?? '', attachments: [] } );
+		setSource( { type: 'blank' } );
+		setLinkedSetup( pendingSetup );
+		openAddSite( 'blank' );
+	}, [
+		addSite,
+		briefDraftKey,
+		pendingSetup,
+		openAddSite,
+		progress,
+		setSource,
+		setupDraft,
+		view.name,
+	] );
 	const popup = useRef< HTMLDivElement >( null );
 	const createTab = useRef< HTMLButtonElement >( null );
 	const getInitialFocus = useCallback(
@@ -407,6 +434,7 @@ export function AddSiteDialog() {
 		createdSite,
 		setCreatedSite,
 		briefDraftKey,
+		linkedSetup,
 	};
 
 	const close = () => {

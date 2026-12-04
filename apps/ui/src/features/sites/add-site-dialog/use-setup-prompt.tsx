@@ -50,7 +50,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const { setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } = useAddSite();
+	const { setProgress, formActions, briefDraftKey, linkedSetup, createdSite, setCreatedSite } =
+		useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
 	const brief = useRef< SetupBrief | null >( null );
@@ -76,6 +77,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const provider = getEffectiveSessionProvider( [], settings );
 	const notice = useComposerNotice( provider );
 	const providerConnected = !! settings?.accounts[ provider ].connected;
+	const showInstructions = providerConnected || !! linkedSetup?.prompt;
 	const model = resolveSessionModelForProvider( [], provider, {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],
@@ -140,7 +142,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		</>
 	) : null;
 	const field = enabled ? (
-		<Field className={ styles.brief } hidden={ ! providerConnected } inert={ ! providerConnected }>
+		<Field className={ styles.brief } hidden={ ! showInstructions } inert={ ! showInstructions }>
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
@@ -212,6 +214,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	) : null;
 	return {
 		field,
+		needsLinkedProvider:
+			!! linkedSetup?.prompt && !! ( text.trim() || attachments.length ) && ! providerConnected,
 		recovery,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {

@@ -141,13 +141,14 @@ describe( 'site title actions', () => {
 		'does not open %s when starting fails',
 		async ( label ) => {
 			const { connector } = setup();
-			connector.startSite.mockRejectedValueOnce( new Error( 'Start failed' ) );
+			connector.startSite.mockRejectedValueOnce( new Error( 'Failed to start site' ) );
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 			if ( label !== 'Admin' ) {
 				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
 			}
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
-			await screen.findAllByText( 'Start failed' );
+			await screen.findByText( 'Failed to start site' );
+			expect( screen.getAllByText( /^Failed to start site\.?$/ ) ).toHaveLength( 1 );
 			expect( connector.openSiteUrl ).not.toHaveBeenCalled();
 		}
 	);
@@ -260,7 +261,7 @@ describe( 'site title actions', () => {
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Terminal' } ) );
 		expect( await screen.findByText( 'Couldn’t open Terminal' ) ).toBeVisible();
-		expect( screen.getByText( 'Terminal unavailable' ) ).toBeVisible();
+		expect( screen.getByText( 'Terminal unavailable.' ) ).toBeVisible();
 	} );
 
 	it( 'leaves out the editor when none is preferred or installed', async () => {

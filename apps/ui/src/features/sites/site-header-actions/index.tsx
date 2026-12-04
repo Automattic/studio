@@ -100,10 +100,12 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 										aria-hidden="true"
 										className={ canStopStart ? styles.startSpinner : undefined }
 									/>
-									{ canStopStart && <SquareIcon className={ styles.cancelStartIcon } /> }
+									{ canStopStart && (
+										<SquareIcon fill="currentColor" className={ styles.cancelStartIcon } />
+									) }
 								</>
 							) : visualRunning ? (
-								<SquareIcon />
+								<SquareIcon fill="currentColor" />
 							) : (
 								<PlayIcon />
 							)

@@ -147,18 +147,29 @@ describe( 'useCreateSite', () => {
 } );
 
 describe( 'useStartSite', () => {
-	it( 'keeps a busy-site title short and puts recovery and diagnostics in the description', async () => {
-		const site = makeSite( { id: 'busy-site', operation: { kind: 'start', pid: 1234 } } );
+	it( 'shares one busy notice across start and stop attempts', async () => {
+		const site = makeSite( { id: 'busy-site', operation: { kind: 'import', pid: 1234 } } );
 		const connector = createFakeConnector( { sites: [ site ] } );
 		connector.startSite.mockRejectedValue( new Error( 'Server could not listen' ) );
-		const { result } = renderHook( () => ( { sites: useSites(), start: useStartSite() } ), {
-			wrapper: providers( connector ),
-		} );
+		connector.stopSite.mockRejectedValue( new Error( 'Busy' ) );
+		const { result } = renderHook(
+			() => ( { sites: useSites(), start: useStartSite(), stop: useStopSite() } ),
+			{
+				wrapper: providers( connector ),
+			}
+		);
 		await waitFor( () => expect( result.current.sites.data ).toHaveLength( 1 ) );
 		await expect( result.current.start.mutateAsync( site.id ) ).rejects.toThrow();
 		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
-			title: 'Site is busy',
-			description: 'Wait for a site start to finish, then try again.\n\nServer could not listen',
+			title: 'Importing',
+			description: 'Try starting the site again when this finishes.',
+		} );
+		await expect( result.current.stop.mutateAsync( site.id ) ).rejects.toThrow();
+		expect( getVisibleToasts() ).toHaveLength( 1 );
+		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+			title: 'Importing',
+			description: 'Try stopping the site again when this finishes.',
+			intent: 'info',
 		} );
 	} );
 
@@ -409,7 +420,13 @@ describe( 'export notices', () => {
 			view.unmount();
 			await act( async () => finish( '/tmp/ocean.zip' ) );
 			expect( getVisibleToasts() ).toHaveLength( 1 );
-			expect( getVisibleToasts()[ 0 ] ).toMatchObject( { id, title: success, intent: 'success' } );
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				id,
+				title: success,
+				intent: 'success',
+				description: undefined,
+				icon: method === 'exportDatabase' ? 'database' : undefined,
+			} );
 			expect( getVisibleToasts()[ 0 ].leaving ).not.toBe( true );
 		}
 	);
@@ -422,19 +439,52 @@ describe( 'export notices', () => {
 		expect( getVisibleToasts() ).toHaveLength( 0 );
 	} );
 
+	it.each( [
+		[
+			useExportFullSite,
+			'exportFullSite',
+			new Error( 'ENOSPC: no space left on device' ),
+			'Free up disk space to export this site',
+		],
+		[
+			useExportDatabase,
+			'exportDatabase',
+			Object.assign( new Error( 'Write failed' ), { code: 'ENOSPC' } ),
+			'Free up disk space to export this database',
+		],
+	] as const )(
+		'shows a single actionable title when %s runs out of space',
+		async ( useExport, method, error, title ) => {
+			const connector = createFakeConnector();
+			connector[ method ].mockRejectedValue( error );
+			const view = renderHook( useExport, { wrapper: providers( connector ) } );
+			await act( async () => {
+				await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toBe( error );
+			} );
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				title,
+				description: undefined,
+				intent: 'error',
+			} );
+		}
+	);
+
 	it( 'replaces progress with a failure', async () => {
 		const connector = createFakeConnector();
 		connector.exportFullSite.mockImplementation( async ( _siteId, options ) => {
 			options?.onStarted?.();
-			throw new Error( 'Disk full' );
+			throw new Error( 'Permission denied' );
 		} );
 		const view = renderHook( useExportFullSite, { wrapper: providers( connector ) } );
 		await act( async () => {
-			await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toThrow( 'Disk full' );
+			await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toThrow(
+				'Permission denied'
+			);
 		} );
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
 			title: 'Failed to export site',
+			description: 'Permission denied',
 			intent: 'error',
 		} );
 	} );

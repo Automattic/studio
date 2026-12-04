@@ -307,7 +307,7 @@ it.each( [ false, true ] )(
 		const pane = screen.getByRole( 'complementary', { name: 'Panel' } );
 		expect(
 			await within( pane ).findByRole( 'button', {
-				name: 'Browser B',
+				name: 'Start site B',
 			} )
 		).toBeVisible();
 	}
@@ -638,7 +638,7 @@ it( 'keeps Admin in the preview picker while the site menu offers it externally'
 
 it( 'starts a stopped project from Browser and uses its first preview tab', async () => {
 	const { connector, user } = await setup( false );
-	await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 	expect( await screen.findByRole( 'button', { name: 'New tab' } ) ).toBeVisible();
 	await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 	await waitFor( () => expect( document.querySelector( 'iframe' ) ).not.toBeNull() );
@@ -748,7 +748,7 @@ it.each( [ false, true ] )(
 			await ready;
 			return start( id );
 		} );
-		await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		const preview = screen.getByRole( 'complementary', { name: 'Panel' } );
 		expect( within( preview ).getByText( 'Loading site preview' ) ).toBeInTheDocument();
@@ -855,7 +855,7 @@ it( 'focuses the centered tools with the primary T shortcut on a stopped site', 
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
 	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toHaveFocus()
+		expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toHaveFocus()
 	);
 } );
 

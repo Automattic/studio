@@ -739,7 +739,7 @@ describe( 'Studio workspace', () => {
 						};
 					} )
 			);
-			fireEvent.click( await within( panel ).findByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( await within( panel ).findByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			expect( getLayoutControl( 'panel' ) ).toBeVisible();
 			await waitFor( () =>
@@ -875,7 +875,7 @@ describe( 'Studio workspace', () => {
 			const panel = await screen.findByRole( 'complementary', { name: 'Panel' } );
 			expect(
 				await within( panel ).findByRole( 'button', {
-					name: 'Browser B',
+					name: 'Start site B',
 				} )
 			).toBeVisible();
 			expect( input ).toBeVisible();

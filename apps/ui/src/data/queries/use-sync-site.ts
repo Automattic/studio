@@ -155,19 +155,14 @@ export function useSettleSync() {
 					id: noticeId,
 					action,
 					description:
-						[
-							siteName(),
-							live &&
-							settled.progress !== undefined &&
-							! settled.phase &&
-							! settled.message?.includes( '%' )
-								? formatProgressLabel( settled.message ?? title, settled.progress )
-								: live
-								? settled.message
-								: undefined,
-						]
-							.filter( Boolean )
-							.join( ' · ' ) || undefined,
+						live &&
+						settled.progress !== undefined &&
+						! settled.phase &&
+						! settled.message?.includes( '%' )
+							? formatProgressLabel( settled.message ?? title, settled.progress )
+							: live
+							? settled.message
+							: undefined,
 				} );
 				return;
 			}
@@ -179,11 +174,9 @@ export function useSettleSync() {
 				if ( settled.kind === 'success' ) {
 					const title =
 						previous?.kind === 'pending' && previous.hostname
-							? __( 'Changes published' )
-							: settled.warning
-							? sprintf( /* translators: %s: site name. */ __( '%s preview is ready' ), siteName() )
-							: __( 'Preview link ready' );
-					const description = settled.warning ?? siteName();
+							? __( 'Preview updated' )
+							: __( 'Preview ready' );
+					const description = settled.warning;
 					const showNotice = settled.warning ? toast.warning : toast.success;
 					const copyAction: ToastAction = {
 						label: __( 'Copy link' ),
@@ -202,11 +195,18 @@ export function useSettleSync() {
 									( notice ) =>
 										notice.id === noticeId && notice.action === action && ! notice.leaving
 								);
-							if ( ! ownsNotice( copyAction ) ) return;
+							if (
+								! getVisibleToasts().some(
+									( notice ) =>
+										notice.id === noticeId &&
+										notice.action?.onClick === copyAction.onClick &&
+										! notice.leaving
+								)
+							)
+								return;
 							const copiedAction: ToastAction = {
 								...copyAction,
 								label: __( 'Copied' ),
-								onClick: () => {},
 							};
 							showNotice( title, {
 								id: noticeId,
@@ -216,7 +216,12 @@ export function useSettleSync() {
 							} );
 							setTimeout( () => {
 								if ( ownsNotice( copiedAction ) )
-									showNotice( title, { id: noticeId, description, action: copyAction } );
+									showNotice( title, {
+										id: noticeId,
+										description,
+										durationMs: 0,
+										action: copyAction,
+									} );
 							}, 2000 );
 						},
 					};
@@ -231,7 +236,6 @@ export function useSettleSync() {
 				} else if ( settled.kind === 'cancelled' ) {
 					toast.info( __( 'Preview creation cancelled' ), {
 						id: noticeId,
-						description: siteName(),
 					} );
 				}
 				return;
@@ -247,15 +251,15 @@ export function useSettleSync() {
 					void queryClient.invalidateQueries( { queryKey } );
 				}
 				if ( settled.kind === 'success' ) {
-					toast.success( __( 'Import finished' ), { id: noticeId, description: siteName() } );
+					toast.success( __( 'Import finished' ), { id: noticeId } );
 				} else if ( settled.kind === 'error' ) {
 					toast.error( __( "Import didn't complete" ), {
 						id: noticeId,
-						description: [ siteName(), settled.message ].filter( Boolean ).join( ' · ' ),
+						description: settled.message,
 						action: openStudioLogsAction( connector ),
 					} );
 				} else if ( settled.kind === 'cancelled' ) {
-					toast.info( __( 'Import cancelled' ), { id: noticeId, description: siteName() } );
+					toast.info( __( 'Import cancelled' ), { id: noticeId } );
 				}
 				return;
 			}
@@ -291,7 +295,7 @@ export function useSettleSync() {
 						  ),
 					{
 						id: noticeId,
-						description: settled.warning ?? ( isPush ? siteName() : undefined ),
+						description: settled.warning,
 						action: viewSite && {
 							label: __( 'View' ),
 							onClick: () => viewSite(),
@@ -308,7 +312,7 @@ export function useSettleSync() {
 					: __( 'Pulling didn’t finish' );
 				toast.error( title, {
 					id: noticeId,
-					description: [ siteName(), settled.message ].filter( Boolean ).join( ' · ' ),
+					description: settled.message,
 					action: settled.localChangesApplied
 						? {
 								label: __( 'Start site' ),
@@ -322,7 +326,6 @@ export function useSettleSync() {
 			} else if ( settled.kind === 'cancelled' ) {
 				toast.info( isPush ? __( 'Publishing cancelled' ) : __( 'Pull cancelled' ), {
 					id: noticeId,
-					description: siteName(),
 				} );
 			}
 		},

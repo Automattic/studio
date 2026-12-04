@@ -706,12 +706,12 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
 	} );
 
-	it( 'preserves queueing and stopping during an active run', async () => {
+	it( 'switches from Stop to Queue while drafting a follow-up and back after submission', async () => {
 		const { input, onSend } = await setup( { busy: true } );
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
 		setComposerText( input, 'Follow up' );
-		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'button', { name: 'Stop response' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop response' } ) );

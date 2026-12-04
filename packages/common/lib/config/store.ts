@@ -57,13 +57,10 @@ export function parseRaw( content: string ): RawConfig | null {
 	}
 }
 
-type FileContent = { content: string; raw: RawConfig | null };
-
-// Undefined when the file is missing; `raw` is `null` when it isn't a JSON object.
-async function readFileContent(): Promise< FileContent | undefined > {
+// Undefined when the file is missing; `null` when it isn't a JSON object.
+async function readRaw(): Promise< RawConfig | null | undefined > {
 	try {
-		const content = await readFile( getConfigPath(), { encoding: 'utf8' } );
-		return { content, raw: parseRaw( content ) };
+		return parseRaw( await readFile( getConfigPath(), { encoding: 'utf8' } ) );
 	} catch ( error ) {
 		if ( isErrnoException( error ) && error.code === 'ENOENT' ) {
 			return undefined;
@@ -111,7 +108,7 @@ async function withLock< T >( run: () => Promise< T > ): Promise< T > {
 
 // Brings the file up to date. Runs under the lock.
 async function prepareRaw(): Promise< RawConfig > {
-	const raw = ( await readFileContent() )?.raw;
+	const raw = await readRaw();
 	if ( isCurrent( raw ) ) {
 		return raw;
 	}
@@ -151,43 +148,16 @@ function validateSection( raw: RawConfig, name: ConfigSectionName ): unknown {
 	return CONFIG_SECTIONS[ name ].parse( EMPTY_SECTIONS[ name ] );
 }
 
-// The sections validated from the file content read last, reused while the file is unchanged.
-// Every config gets its own copy, so a caller changing one can't change what the next read sees.
-let validated: {
-	content: string;
-	sections: Partial< Record< ConfigSectionName, unknown > >;
-} | null = null;
-
-/**
- * Validates each section the first time it is read, so a command pays only for the sections it
- * uses. `content` is the file the raw config was parsed from, to reuse sections validated from it.
- */
+// Validates each section the first time it is read, so a command pays only for the sections it uses.
 function parseSections(
 	raw: RawConfig,
-	content?: string,
 	onFirstRead?: ( name: ConfigSectionName, value: unknown ) => void
 ): Config {
-	let shared: NonNullable< typeof validated > | undefined;
-	if ( content !== undefined ) {
-		if ( validated?.content !== content ) {
-			validated = { content, sections: {} };
-		}
-		shared = validated;
-	}
 	const values: Partial< Record< ConfigSectionName, unknown > > = {};
 	const read = ( name: ConfigSectionName ): unknown => {
 		if ( ! ( name in values ) ) {
-			let value: unknown;
-			if ( shared ) {
-				if ( ! ( name in shared.sections ) ) {
-					shared.sections[ name ] = validateSection( raw, name );
-				}
-				value = structuredClone( shared.sections[ name ] );
-			} else {
-				value = validateSection( raw, name );
-			}
-			values[ name ] = value;
-			onFirstRead?.( name, value );
+			values[ name ] = validateSection( raw, name );
+			onFirstRead?.( name, values[ name ] );
 		}
 		return values[ name ];
 	};
@@ -206,24 +176,22 @@ function parseSections(
 }
 
 export async function readConfig(): Promise< Config > {
-	const file = await readFileContent();
-	if ( file && isCurrent( file.raw ) ) {
-		return parseSections( file.raw, file.content );
+	const raw = await readRaw();
+	if ( isCurrent( raw ) ) {
+		return parseSections( raw );
 	}
 	return parseSections( await withLock( prepareRaw ) );
 }
 
 // Synchronous startup consumers get the updated shape in memory. Only a locked read persists it.
 export function readConfigSync(): Config {
-	let content: string | undefined;
 	let raw: RawConfig | null = null;
 	try {
-		content = fs.readFileSync( getConfigPath(), 'utf8' );
-		raw = parseRaw( content );
+		raw = parseRaw( fs.readFileSync( getConfigPath(), 'utf8' ) );
 	} catch {
 		// Missing.
 	}
-	if ( raw?.version === CONFIG_VERSION ) return parseSections( raw, content );
+	if ( raw?.version === CONFIG_VERSION ) return parseSections( raw );
 	if (
 		raw &&
 		typeof raw.version === 'number' &&
@@ -252,7 +220,7 @@ export async function updateConfig< T >(
 			const raw = await prepareRaw();
 			// Only the sections `update` reads can change.
 			const before = new Map< ConfigSectionName, string >();
-			const config = parseSections( raw, undefined, ( name, value ) =>
+			const config = parseSections( raw, ( name, value ) =>
 				before.set( name, JSON.stringify( value ) )
 			);
 			const result = await update( config );

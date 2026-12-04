@@ -209,8 +209,10 @@ describe( 'first-time walkthrough', () => {
 		);
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		await user.click( screen.getByRole( 'button', { name: 'Add annotation to draft' } ) );
-		const context = await screen.findByRole( 'dialog', { name: 'Give your changes context' } );
-		expect( context ).toHaveTextContent( 'Your note and selection are attached to this message.' );
+		const context = await screen.findByRole( 'dialog', { name: 'Send your note' } );
+		expect( context ).toHaveTextContent(
+			'Add anything else you’d like to change, then send your message.'
+		);
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		await user.click( within( context ).getByRole( 'button', { name: 'Next' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();

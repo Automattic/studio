@@ -98,10 +98,8 @@ function getStep(
 			};
 		case 'annotation-context':
 			return {
-				title: __( 'Give your changes context' ),
-				description: __(
-					'Your note and selection are attached to this message. Add any extra instructions, then send them together so WordPress Studio knows what to change and where.'
-				),
+				title: __( 'Send your note' ),
+				description: __( 'Add anything else you’d like to change, then send your message.' ),
 				action: __( 'Next' ),
 				next: 'publish' as const,
 			};
@@ -639,7 +637,7 @@ export function Tour( {
 								getBoundingClientRect: () => {
 									const composer = anchor.getBoundingClientRect();
 									const button = sendButton.getBoundingClientRect();
-									return new DOMRect( button.x, composer.y, button.width, composer.height );
+									return new DOMRect( button.x - 16, composer.y, button.width, composer.height );
 								},
 						  }
 						: anchor

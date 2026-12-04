@@ -46,7 +46,6 @@ type BasePhpOptions = {
 	emailDirectory?: string;
 	env?: NodeJS.ProcessEnv;
 	enableXdebug?: boolean;
-	onlyPathsThatPhpCanAccess?: string[];
 	phpVersion: SupportedPHPVersion;
 	siteFolder?: string;
 	signal?: AbortSignal;
@@ -89,7 +88,6 @@ export function spawnPhpProcess(
 		mode = 'pipe',
 		detached = false,
 		enableXdebug = false,
-		onlyPathsThatPhpCanAccess = [],
 		disallowRiskyFunctions = false,
 		autoPrependFile,
 		workerIndex,
@@ -97,7 +95,6 @@ export function spawnPhpProcess(
 	}: SpawnPhpProcessOptions
 ): ChildProcess {
 	const defaultArgs = getDefaultPhpArgs( phpVersion, {
-		openBasedir: onlyPathsThatPhpCanAccess,
 		disallowRiskyFunctions,
 		enableXdebug,
 		autoPrependFile,

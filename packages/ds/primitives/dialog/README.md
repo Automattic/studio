@@ -20,6 +20,7 @@ Group footer buttons at the trailing edge with the shared footer gap. In a form 
 
 - Use sentence case. Name the task in a form title and ask a direct question in a confirmation. Name the affected site or publishing destination when a mistake would be costly. For a single chat or section, its type is usually enough. For a bulk action, give the count.
 - Put the explanation together under the title, before the first control. Write one useful sentence ending in a period. Add a second when it explains a consequence the person needs to know. Keep field labels, help, and validation errors with the control they describe. **Add site** opens directly on its labeled fields.
+- When a dialog has a single entry field and the title makes its purpose clear, omit the visible field label. For **Rename site**, show the current name in the input and give it the translated accessible name **Site name** with `aria-label`. Keep visible labels when there are multiple fields or the control needs its own explanation.
 - Explain the task in the person’s terms. For **Rename section**, give a tip about organizing sites. “Group sites by client or project.” When switching models starts a new chat, explain where earlier messages stay.
 - **Avoid English orphans.** Check the rendered title and description at both desktop and narrow widths. If a single word sits alone on the last line, shorten or rephrase the copy and check again. Use the shared dialog wrapping and let translations wrap naturally.
 

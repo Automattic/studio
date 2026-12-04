@@ -184,6 +184,9 @@ export function Walkthrough( {
 	};
 	const { isOpen: guideOpen } = useOnboardingGuide();
 	const step = hints?.walkthroughStep;
+	useEffect( () => {
+		if ( step === 'intro' ) setHints( { walkthroughStep: 'composer' } );
+	}, [ step, setHints ] );
 	const whatsNewSeenVersion = Math.max( hints?.whatsNewSeenVersion ?? 0, WHATS_NEW_VERSION );
 	const sidebarClosed = step === 'intro' && !! anchor?.hasAttribute( 'data-sidebar-toggle' );
 	const matchesPlacement = inSiteDialog ? step === 'create' : step !== 'create';

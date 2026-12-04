@@ -29,6 +29,7 @@ import { __ } from '@wordpress/i18n';
 import {
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useId,
 	useMemo,
 	useRef,
@@ -44,7 +45,6 @@ import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
 import { saveComposerDraft } from '@/features/composer';
-import { BlueprintErrorDialog } from '@/features/sites/blueprint-error-dialog';
 import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { SiteFileUpload } from '@/features/sites/blueprint-upload';
 import { isBlueprintFile } from '@/features/sites/blueprint-upload/load-blueprint-file';
@@ -136,7 +136,22 @@ export function AddSiteDialog() {
 		} );
 		return () => cancelAnimationFrame( frame );
 	}, [ view ] );
-	const [ progress, setProgress ] = useState< string | null >( null );
+	const visit = useMemo( () => Symbol( addSite ), [ addSite ] );
+	const activeVisit = useRef< symbol | null >( null );
+	useLayoutEffect( () => {
+		activeVisit.current = visit;
+		return () => {
+			activeVisit.current = null;
+		};
+	}, [ visit ] );
+	const isDialogOpen = useCallback( () => activeVisit.current === visit, [ visit ] );
+	const [ progress, setVisitProgress ] = useState< string | null >( null );
+	const setProgress = useCallback(
+		( message: string | null ) => {
+			if ( isDialogOpen() ) setVisitProgress( message );
+		},
+		[ isDialogOpen ]
+	);
 	const [ createdSite, setCreatedSite ] = useState< CreatedSetupSite >();
 	const [ followedSite, followSite ] = useState< string >();
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
@@ -168,7 +183,7 @@ export function AddSiteDialog() {
 		if ( addSite ) {
 			replaceView( null );
 			setViewHistory( [] );
-			setProgress( null );
+			setVisitProgress( null );
 			setCreatedSite( undefined );
 			followSite( undefined );
 			setLastViewed( undefined );
@@ -369,7 +384,7 @@ export function AddSiteDialog() {
 			);
 			const { path, error } = await generateProposedPath( name );
 			if ( error ) {
-				selectBlueprint( blueprint );
+				if ( isDialogOpen() ) selectBlueprint( blueprint );
 				return;
 			}
 			const site = await createSite.mutateAsync( {
@@ -379,15 +394,17 @@ export function AddSiteDialog() {
 				blueprint: blueprint.source,
 			} );
 			placeNewSite( site.id );
-			void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+			if ( isDialogOpen() )
+				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 		} catch {
-			selectBlueprint( blueprint );
+			if ( isDialogOpen() ) selectBlueprint( blueprint );
 		} finally {
 			addingBlueprint.current = false;
 			setProgress( null );
 		}
 	};
 	const context = {
+		isDialogOpen,
 		setProgress,
 		followSite,
 		actions,
@@ -411,7 +428,7 @@ export function AddSiteDialog() {
 	};
 
 	const close = () => {
-		if ( progress ) return;
+		activeVisit.current = null;
 		void navigate( {
 			to: '.',
 			state: true,
@@ -556,7 +573,6 @@ export function AddSiteDialog() {
 							<div ref={ setActions } className={ styles.actions } />
 						</>
 					}
-					disabled={ !! progress }
 					onClose={ close }
 					closeLabel={ __( 'Close Add site' ) }
 				/>
@@ -634,7 +650,6 @@ export function AddSiteDialog() {
 				finalFocus={ getFinalFocus }
 			>
 				<DialogTitle render={ <VisuallyHidden /> }>{ __( 'Add site' ) }</DialogTitle>
-				<BlueprintErrorDialog error={ upload.error } onDismiss={ upload.dismissError } />
 				{ ( isDragging || upload.isLoading ) && ! progress ? (
 					<DropOverlay>
 						{ upload.isLoading ? <Spinner aria-hidden="true" /> : null }

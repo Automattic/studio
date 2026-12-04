@@ -45,11 +45,13 @@ afterEach( () => vi.unstubAllGlobals() );
 function setup( {
 	blueprint = portfolio,
 	path = '/?addSite=create',
+	sites = [],
 	colorScheme = 'light',
 	strict = false,
 }: {
 	blueprint?: GalleryEntry | null;
 	path?: string;
+	sites?: ReturnType< typeof makeSite >[];
 	colorScheme?: 'light' | 'dark';
 	strict?: boolean;
 } = {} ) {
@@ -63,7 +65,7 @@ function setup( {
 	);
 	const site = makeSite( { id: 'created', name: 'New site', path: '/sites/new' } );
 	const connector = createFakeConnector(
-		{ preferences: { colorScheme } },
+		{ sites, preferences: { colorScheme } },
 		{
 			createSite: async () => {
 				connector.state.sites = [ ...connector.state.sites, site ];
@@ -148,7 +150,7 @@ describe( 'Add site flow', () => {
 			);
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Pull from live site…' } ) );
 			const confirmation = await screen.findByRole( 'alertdialog', {
-				name: 'Update local site from remote.example?',
+				name: `Replace content on ${ site.name }?`,
 			} );
 			const retry = within( confirmation ).getByRole( 'button', {
 				name: 'Replace selected content',
@@ -564,8 +566,10 @@ describe( 'Add site flow', () => {
 		}
 	);
 
-	it( 'creates with Blueprint defaults and keeps details locked while pending', async () => {
+	it( 'creates with Blueprint defaults and continues creation after dismissal', async () => {
 		const { connector, history, site } = setup( {
+			sites: [ makeSite( { id: 'existing', name: 'Existing site' } ) ],
+			path: '/sites/existing/new?addSite=create',
 			blueprint: {
 				...portfolio,
 				blueprint: {
@@ -606,7 +610,7 @@ describe( 'Add site flow', () => {
 		).toHaveLength( 1 );
 		expect( screen.getByRole( 'status', { name: 'Adding site' } ) ).toBeInTheDocument();
 		expect( screen.queryByText( 'Creating site…' ) ).not.toBeInTheDocument();
-		expect( screen.getByRole( 'button', { name: 'Close Add site' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'button', { name: 'Close Add site' } ) ).not.toHaveAttribute(
 			'aria-disabled',
 			'true'
 		);
@@ -617,12 +621,15 @@ describe( 'Add site flow', () => {
 		expect( screen.queryByText( 'Creating your site…' ) ).not.toBeInTheDocument();
 		expect( screen.queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( document.activeElement!, { key: 'Escape', code: 'Escape' } );
-		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeInTheDocument();
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+		);
 		await act( async () => {
 			connector.state.sites = [ ...connector.state.sites, site ];
 			complete( site );
 		} );
-		await created( history );
+		await waitFor( () => expect( screen.getByText( 'Site created: New site' ) ).toBeVisible() );
+		expect( history.location.pathname ).toBe( '/sites/existing/new' );
 	} );
 
 	it( 'uses the bottom failure notice and retries without reselecting the Blueprint', async () => {
@@ -794,7 +801,7 @@ describe( 'Modal-wide file drops', () => {
 				)
 			);
 			expect( screen.getByRole( 'heading', { name: 'Add site' } ) ).toBeVisible();
-			expect( screen.queryByRole( 'button', { name: 'Cancel' } ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 			expect(
 				within( screen.getByRole( 'dialog', { name: 'Add site' } ) ).getByRole( 'button', {
 					name: 'Add site',
@@ -841,7 +848,7 @@ describe( 'Modal-wide file drops', () => {
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 		connector.readBlueprint.mockRejectedValueOnce( new SyntaxError( 'Unexpected token' ) );
 		drop( screen.getByRole( 'dialog', { name: 'Add site' } ) );
-		await screen.findByRole( 'dialog', { name: 'Blueprint error' } );
+		expect( await screen.findByText( 'Unexpected token' ) ).toBeVisible();
 		expect( screen.queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
 	} );
 
@@ -913,9 +920,7 @@ describe( 'Modal-wide file drops', () => {
 				expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' )
 			);
 			expect( within( dialog ).getByRole( 'heading', { name: 'Add site' } ) ).toBeVisible();
-			expect(
-				within( dialog ).queryByRole( 'button', { name: 'Cancel' } )
-			).not.toBeInTheDocument();
+			expect( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 			expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
 			expect( connector.readBlueprint ).toHaveBeenCalledOnce();
 			expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
@@ -959,8 +964,7 @@ describe( 'Modal-wide file drops', () => {
 				name: 'Add site',
 			} )
 		);
-		await screen.findByRole( 'dialog', { name: 'Blueprint error' } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close' } ) );
+		expect( await screen.findByText( 'Invalid ZIP' ) ).toBeVisible();
 		expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'My Edited Title' );
 		await submit();
 		await waitFor( () =>

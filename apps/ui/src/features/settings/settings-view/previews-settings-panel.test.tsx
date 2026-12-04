@@ -174,37 +174,19 @@ it( 'confirms individual preview deletion before calling the backend', async () 
 	await screen.findByText( '10 of 10 active preview sites' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Delete preview' } ) );
 	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete preview' } );
-	const description = within( dialog ).getByText(
-		'Are you sure you want to remove the preview for “First site” from WordPress Studio?'
-	);
-	const originalText = dialog.textContent;
+	const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete preview?' } );
 	const close = within( dialog ).getByRole( 'button', { name: 'Close' } );
-	expect( close ).toBeEnabled();
-	expect(
-		within( dialog ).getByText(
-			'Are you sure you want to remove the preview for “First site” from WordPress Studio?'
-		)
-	).toBeVisible();
-	expect(
-		within( dialog ).getByText(
-			'Anyone you’ve shared this preview with will no longer be able to view it. Your site will not be deleted.'
-		)
-	).toBeVisible();
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete preview' } ) );
+	expect( dialog ).toHaveTextContent( 'First site' );
+	expect( dialog ).toHaveAccessibleDescription(
+		'Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.'
+	);
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete' } ) );
 	await waitFor( () =>
 		expect( connector.deleteSnapshot ).toHaveBeenCalledWith( 'one.example.com' )
 	);
-	expect( dialog ).toHaveTextContent( originalText );
-	expect( close ).toBeVisible();
-	expect( close ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( close ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.click( close );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
 	await act( async () => finish() );
-	expect( description ).toHaveTextContent(
-		'Are you sure you want to remove the preview for “First site” from WordPress Studio?'
-	);
-	await waitFor( () =>
-		expect(
-			screen.queryByRole( 'alertdialog', { name: 'Delete preview' } )
-		).not.toBeInTheDocument()
-	);
+	expect( connector.deleteSnapshot ).toHaveBeenCalledTimes( 1 );
 } );

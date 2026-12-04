@@ -863,7 +863,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				/>
 			</div>
 			<FamilySwitchConfirmDialog
-				currentModel={ model }
 				pendingModel={ pendingModel }
 				inFlight={ familySwitchInFlight }
 				onCancel={ cancelFamilyChange }

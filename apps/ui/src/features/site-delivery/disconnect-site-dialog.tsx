@@ -1,3 +1,4 @@
+import { toast } from '@/data/app-messages';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getSyncType } from '@studio/common/lib/sync/sync-type';
 import {
@@ -35,17 +36,18 @@ export function DisconnectSiteDialog( {
 	const disconnect = useDisconnectRemoteSite();
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
-		<AlertDialog open onOpenChange={ ( next ) => ! next && ! disconnect.isPending && onClose() }>
+		<AlertDialog open onOpenChange={ ( next ) => ! next && onClose() }>
 			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'Disconnect site?' ) }</DialogTitle>
-					<DialogDescription>
+					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: the published site's address. */
-							__(
-								'Remove %s from WordPress Studio? The published site and your local WordPress won’t change.'
-							),
-							remote.url
+							/* translators: %s: remote site address. */ __( 'Disconnect %s?' ),
+							new URL( remote.url ).hostname
+						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ __(
+							'You can reconnect this site later. Its local and published content will stay as it is.'
 						) }
 					</DialogDescription>
 				</DialogHeader>
@@ -55,15 +57,21 @@ export function DisconnectSiteDialog( {
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="destructive"
+						variant="accent"
+						loadingMode="replace"
 						loading={ disconnect.isPending }
 						onClick={ () => {
 							void connector.trackEvent( TRACKS_EVENTS.SYNC_DISCONNECT, {
 								sync_type: getSyncType( remote, provider ),
 							} );
-							disconnect.mutate(
-								{ provider, siteId, remoteSiteId: remote.id },
-								{ onSuccess: onDisconnected }
+							void disconnect.mutateAsync( { provider, siteId, remoteSiteId: remote.id } ).then(
+								() => {
+									if ( cancel.current?.isConnected ) onDisconnected();
+								},
+								() => {
+									if ( ! cancel.current?.isConnected )
+										toast.error( __( 'Couldn’t disconnect the site' ) );
+								}
 							);
 						} }
 					>

@@ -26,6 +26,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -50,7 +51,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const { setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } = useAddSite();
+	const { isDialogOpen, setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } =
+		useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
 	const brief = useRef< SetupBrief | null >( null );
@@ -80,8 +82,9 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],
 	} );
-	const openSite = ( siteId: string ) =>
-		navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+	const openSite = ( siteId: string ) => {
+		if ( isDialogOpen() ) return navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+	};
 	const startChat = async ( created = createdSite ) => {
 		if ( ! created?.brief ) return;
 		let chatId = created.chatId;
@@ -89,7 +92,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		setProgress( __( 'Starting chat…' ) );
 		try {
 			chatId ??= ( await openNewSession( { connector, queryClient }, created.siteId ) ).id;
-			setCreatedSite( { ...created, chatId } );
+			if ( isDialogOpen() ) setCreatedSite( { ...created, chatId } );
 			await connector.setSessionProvider( chatId, provider, model );
 			queryClient.setQueryData(
 				[ ...SESSIONS_QUERY_KEY, chatId ],
@@ -101,8 +104,13 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					created.brief.prompt || __( 'Build this site using the attached files as references.' ),
 				attachments: created.brief.attachments,
 			} );
-			await navigate( { to: '/sessions/$sessionId', params: { sessionId: chatId } } );
+			if ( isDialogOpen() )
+				await navigate( { to: '/sessions/$sessionId', params: { sessionId: chatId } } );
 		} catch ( failure ) {
+			if ( ! isDialogOpen() ) {
+				toast.error( __( 'The site was created, but its chat couldn’t start.' ) );
+				return;
+			}
 			setCreatedSite( {
 				...created,
 				chatId,
@@ -224,7 +232,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		},
 		finish: async ( siteId: string ) => {
 			const created = { siteId, brief: brief.current };
-			setCreatedSite( created );
+			if ( isDialogOpen() ) setCreatedSite( created );
 			if ( created.brief ) await startChat( created );
 			else await openSite( siteId );
 		},

@@ -1267,13 +1267,14 @@ describe( 'Composer model picker', () => {
 
 		fireEvent.click( await modelButton() );
 		fireEvent.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
-		const dialog = await screen.findByRole( 'dialog' );
-		expect( dialog ).toHaveTextContent( 'Start a new chat?' );
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Start a new chat with Sonnet 5.5?',
+		} );
 		expect( connector.createSession ).not.toHaveBeenCalled();
-		expect( dialog ).toHaveTextContent(
-			'Switching from Balanced to Sonnet 5.5 starts a fresh chat because the models don’t share memory. You can find previous chats using Chat history below the chat box.'
+		expect( dialog ).toHaveAccessibleDescription(
+			'Earlier messages stay in this chat. You can come back to it anytime.'
 		);
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Yes, new chat' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Start new chat' } ) );
 
 		await waitFor( () => expect( onSwitchSession ).toHaveBeenCalledWith( 'fresh-session' ) );
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(

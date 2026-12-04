@@ -93,15 +93,17 @@ export function SkillsPanel( {
 		<DeleteSkillDialog
 			open={ deleteOpen }
 			question={ sprintf(
-				deleting?.linked
-					? /* translators: %s: the skill's name. */
-					  __(
-							'Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?'
-					  )
-					: /* translators: %s: the skill's name. */
-					  __( 'Delete “%s” from all sites?' ),
+				/* translators: %s: the skill’s name. */
+				__( 'Delete “%s” from all sites?' ),
 				deleting?.displayName ?? ''
 			) }
+			description={
+				deleting?.linked
+					? __(
+							'This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.'
+					  )
+					: undefined
+			}
 			pending={ update.isPending }
 			error={ update.error?.message }
 			onConfirm={ () =>

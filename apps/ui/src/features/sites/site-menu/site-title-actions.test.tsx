@@ -74,7 +74,7 @@ describe( 'sidebar site menu', () => {
 		fireEvent.contextMenu( row );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Remove Other site',
+			name: 'Remove Other site?',
 		} );
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Remove site' } ) );
@@ -200,7 +200,7 @@ describe( 'site title actions', () => {
 		expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
 		fireEvent.change( input, { target: { files: [ file ] } } );
 		dialog = await screen.findByRole( 'alertdialog', { name: 'Overwrite My site?' } );
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Import' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Overwrite' } ) );
 		await waitFor( () =>
 			expect( connector.importSiteFromBackup ).toHaveBeenCalledWith(
 				'backup',

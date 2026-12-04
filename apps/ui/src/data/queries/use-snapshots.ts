@@ -127,6 +127,5 @@ export function useRenameSnapshot() {
 					)
 			);
 		},
-		onError: () => toast.error( __( "Couldn't rename the preview site" ) ),
 	} );
 }

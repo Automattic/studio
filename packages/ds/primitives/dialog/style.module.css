@@ -170,6 +170,7 @@
 	}
 
 	.title {
+		overflow-wrap: anywhere;
 		font-weight: var( --font-weight-medium );
 	}
 
@@ -183,6 +184,10 @@
 	.description {
 		color: var( --muted-foreground );
 		font-size: var( --text-sm );
+	}
+
+	:is( .title, .description ):lang( en ) {
+		text-wrap-style: balance;
 	}
 
 	.description p + p {

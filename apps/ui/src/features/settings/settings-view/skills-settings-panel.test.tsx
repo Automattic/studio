@@ -108,10 +108,10 @@ describe( 'skills for all sites', () => {
 		const { connector } = setup();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Brand voice' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
-		const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete skill' } );
+		const dialog = await screen.findByRole( 'alertdialog', { name: /^Delete “/ } );
 		expect( dialog ).toHaveTextContent( 'Delete “Brand voice” from all sites?' );
 		expect( connector.removeGlobalSkill ).not.toHaveBeenCalled();
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete skill' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete' } ) );
 		await waitFor( () =>
 			expect( connector.removeGlobalSkill ).toHaveBeenCalledWith( 'brand-voice' )
 		);
@@ -162,12 +162,12 @@ describe( 'skills for all sites', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for Changelog' } ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Edit' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Delete' } ) );
-		const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete skill' } );
+		const dialog = await screen.findByRole( 'alertdialog', { name: /^Delete “/ } );
 		expect( dialog ).toHaveTextContent(
-			'Delete “Changelog” from all sites, and from ~/.agents/skills, where your other agents use it?'
+			'This also removes the linked folder from ~/.agents/skills, where your other agents use it.'
 		);
 		expect( connector.removeGlobalSkill ).not.toHaveBeenCalled();
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete skill' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete' } ) );
 		await waitFor( () =>
 			expect( connector.removeGlobalSkill ).toHaveBeenCalledWith( 'changelog' )
 		);

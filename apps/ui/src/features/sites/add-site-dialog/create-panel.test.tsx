@@ -466,7 +466,7 @@ describe( 'Add site › blank setup', () => {
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps creation feedback in the footer button and locks dismissal while pending', async () => {
+	it( 'keeps creation feedback in the footer button and allows dismissal while pending', async () => {
 		const { connector, dialog } = await setup();
 		connector.createSite.mockReturnValueOnce( new Promise( () => {} ) );
 		const button = within( dialog ).getByRole< HTMLButtonElement >( 'button', {
@@ -476,12 +476,11 @@ describe( 'Add site › blank setup', () => {
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
 		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( within( button ).getByRole( 'status', { name: 'Adding site' } ) ).toBeInTheDocument();
-		expect( within( dialog ).getByRole( 'button', { name: 'Close Add site' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'true'
-		);
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Close Add site' } )
+		).not.toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.keyDown( document.activeElement!, { key: 'Escape', code: 'Escape' } );
-		expect( dialog ).toBeInTheDocument();
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
 	} );
 
 	it( 'identifies an uploaded Blueprint by its filename without extra details', async () => {

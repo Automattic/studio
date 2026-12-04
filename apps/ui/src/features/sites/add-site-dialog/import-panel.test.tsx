@@ -171,7 +171,7 @@ describe( 'Add site › Import', () => {
 		);
 		expect( within( dialog ).getByText( 'another-backup.zip' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
-		expect( within( dialog ).queryByRole( 'button', { name: 'Cancel' } ) ).not.toBeInTheDocument();
+		expect( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 	} );
 
 	it( 'adopts the chosen backup, resolving its path only on submit', async () => {

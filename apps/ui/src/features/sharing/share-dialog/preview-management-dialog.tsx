@@ -44,13 +44,13 @@ export function PreviewManagementDialog( {
 	);
 }
 
-function DeletePreviewDialog( {
+export function DeletePreviewDialog( {
 	snapshot,
 	site,
 	onClose,
 }: {
 	snapshot: Snapshot;
-	site: SiteDetails;
+	site?: SiteDetails;
 	onClose: () => void;
 } ) {
 	const remove = useDeleteSnapshot();
@@ -59,21 +59,20 @@ function DeletePreviewDialog( {
 	const cancel = useRef< HTMLButtonElement >( null );
 	const offline = useOffline();
 	const siteBusy = useIsSiteBusy( site );
-	const activity = useSiteSyncActivity( site.id );
+	const activity = useSiteSyncActivity( site?.id ?? snapshot.localSiteId );
 	const creating =
 		activity?.kind === 'pending' && activity.direction === 'preview' && ! activity.hostname;
 	return (
 		<AlertDialog
 			open
 			onOpenChange={ ( next ) => {
-				if ( ! next && ! remove.isPending ) onClose();
+				if ( ! next ) onClose();
 			} }
 		>
 			<DialogContent
 				layout="confirmation"
-				closeButtonDisabled={ remove.isPending }
 				initialFocus={ cancel }
-				finalFocus={ false }
+				finalFocus={ site ? false : undefined }
 			>
 				<DialogHeader>
 					<DialogTitle>{ __( 'Delete preview?' ) }</DialogTitle>
@@ -100,12 +99,13 @@ function DeletePreviewDialog( {
 					<Button
 						variant="destructive"
 						disabled={ offline || ( ! creating && ( siteBusy || activity?.kind === 'pending' ) ) }
+						loadingMode="replace"
 						loading={ remove.isPending }
 						onClick={ () =>
 							remove.mutate( { hostname: getSnapshotHostname( snapshot ) }, { onSuccess: onClose } )
 						}
 					>
-						{ __( 'Delete preview' ) }
+						{ __( 'Delete' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

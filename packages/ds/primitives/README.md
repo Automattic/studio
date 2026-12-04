@@ -46,8 +46,8 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ## Button hierarchy
 
-- On screens and forms outside dialogs, use `variant="accent"` for the primary action, such as Publish, Send, or Save. In dialogs, use solid neutral by default, accent for the final creation action, and destructive for actions that delete or overwrite work.
-- Use `outline`, the default for `Button`, for supporting actions such as Manage, Reload, Cancel, and a dismiss-only Done.
+- Use `variant="accent"` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `variant="destructive"` for a primary action that deletes, discards, or overwrites work.
+- Use `outline`, the default for `Button`, for supporting actions such as **Cancel**.
 - Use `muted-ghost` for secondary toolbar utilities, link variants for navigation within copy, and `destructive` for destructive actions or error feedback.
 - Add the `destructive` prop to a quiet `Button` or `IconButton` to use a destructive foreground on hover, press, and keyboard focus, with the standard neutral highlight. Use `variant="destructive"` for a filled destructive action.
 - The Publish menu trigger uses the neutral filled variant, `variant="neutral"`.

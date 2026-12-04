@@ -1,38 +1,33 @@
 # Dialog guidelines
 
-Use a dialog for a focused task or a decision that needs the person’s attention. For a fully reversible archive, apply the change immediately and offer **Undo** in a notification. Ask for confirmation before permanent deletion or overwriting work. If a selected file cannot be used, show a notice with the reason and keep the picker or form available.
+Use a dialog when someone needs to complete a focused task or confirm a consequential action. Confirm before deleting or overwriting work. Archive a chat immediately and offer **Undo**. If a file cannot be used, keep the form open and put the specific reason in a [notice](../../../../apps/ui/src/features/notifications/README.md).
 
-## Title and description
+## Actions
 
-Give dialogs a short, sentence-case title. Group explanatory copy in one description directly below the title, before any inputs. Keep labels, field-specific help, and validation errors with their controls. The Add site setup form uses its field labels and help directly, without an introductory description. Use an action title for a form (**Rename chat**, **Add site**) and a direct question for a confirmation (**Delete chat?**). For a read-only dialog, name its subject.
+Give each dialog step one primary button. Use **accent** for ordinary primary actions, including **Save**, **Continue**, and **Done**. Use **destructive** only on the primary action when it deletes, discards, or overwrites work.
 
-Check English titles and descriptions at desktop and narrow widths. Shorten or rephrase copy that leaves a single word on its last line. Usually one complete sentence ending in a period is enough. Give a practical tip, explain a consequence, or resolve uncertainty. **Rename chat** can say “Keep the name short and recognizable.” For deletion, say what will be lost. Add a second sentence about permanence when it matters and is true.
+| Title                         | Primary action | Why                                                          |
+| ----------------------------- | -------------- | ------------------------------------------------------------ |
+| Rename section                | Save           | Saves an edit to an existing item.                           |
+| Add site                      | Add site       | Names what will be added.                                    |
+| Start a new chat with Sonnet? | Start new chat | Names what happens when the model changes.                   |
+| Delete chat?                  | Delete         | The question already identifies the target.                  |
+| Overwrite Bakery?             | Overwrite      | Names the site at risk and matches the verb in the question. |
 
-Name the affected site or publishing destination when choosing the wrong one matters. Identify a single chat or sidebar section by its type unless the target is ambiguous. For a bulk action, give the count. The title identifies the target, the description explains the scope, and the button says what the click does.
+Group footer buttons at the trailing edge with the shared footer gap. In a form or confirmation, place outline **Cancel** immediately before the primary button. Keep progress indicators and status messages above or before the whole group. A read-only dialog or an immediate-save settings panel can use the header close control alone.
 
-## Footer and button copy
+## Titles and descriptions
 
-Group footer buttons at the trailing edge with the shared footer gap. Put status messages or progress indicators above the actions or before the entire group. Use one primary action at the end of the footer. For a form or decision, put an outline **Cancel** immediately before it. A read-only dialog or a settings screen that saves immediately can use its close control alone.
+- Use sentence case. Name the task in a form title and ask a direct question in a confirmation. Name the affected site or publishing destination when a mistake would be costly. For a single chat or section, its type is usually enough. For a bulk action, give the count.
+- Put the explanation together under the title, before the first control. Write one useful sentence ending in a period. Add a second when it explains a consequence the person needs to know. Keep field labels, help, and validation errors with the control they describe. **Add site** opens directly on its labeled fields.
+- Explain the task in the person’s terms. For **Rename section**, give a tip about organizing sites. “Group sites by client or project.” When switching models starts a new chat, explain where earlier messages stay.
+- **Avoid English orphans.** Check the rendered title and description at both desktop and narrow widths. If a single word sits alone on the last line, shorten or rephrase the copy and check again. Use the shared dialog wrapping and let translations wrap naturally.
 
-| Dialog title        | Primary button | Variant                    |
-| ------------------- | -------------- | -------------------------- |
-| Rename chat         | Save           | `accent`                   |
-| Add site            | Add site       | `accent` on the final step |
-| Create section      | Create section | `accent`                   |
-| Delete chat?        | Delete         | `destructive`              |
-| Overwrite “Bakery”? | Overwrite      | `destructive`              |
+## Focus and dismissal
 
-Use the accent variant for the primary action on each dialog step, including **Save**, **Continue**, and **Done**. Use **Save** for edits to an existing item. For creation, include the noun when it clarifies what will be added. Give supporting actions such as choosing a file a secondary treatment.
+- Show an enabled, accessibly labeled **×** in the header. Before submission, **×**, Escape, and a backdrop click all act as **Cancel**. If leaving would lose substantial edits, each route opens the same discard confirmation. Dismissing that confirmation keeps the draft.
+- Focus the first relevant input and select the existing text for a rename. In destructive confirmations, focus **Cancel** so an immediate Enter is safe. In an informational dialog, focus the close control or, for longer content, the heading. Return focus to the opener or its logical successor.
+- Keep a quick save open until it succeeds or the person dismisses it. Prevent double submission and keep the primary button’s width stable. Once work is accepted, closing the dialog lets it continue. **Cancel** may be disabled when cancellation is impossible. **×**, Escape, and backdrop dismissal stay available.
+- Preserve the draft after a failed save. Put `FieldError` directly below the input inside the same `Field` and connect it with `aria-describedby`. If the person already closed the dialog, report the failure once in a notice. For longer operations, show progress where the person can follow it after dismissal.
 
-For deletion, discarding edits, or overwriting work, use the destructive variant on the primary button only. Match the verb in the question. **Delete** works when the title identifies the target. Keep the noun when it clarifies the effect, as in **Replace preview**.
-
-## Dismissal, focus, and pending work
-
-- Always provide a visible, enabled **×** at the top right with an accessible close label. **×**, Escape, and clicking the backdrop dismiss both ordinary dialogs and confirmations. Before submission they have the same effect as **Cancel**. Dismissing a quick rename drops the draft. If closing would lose substantial edits, offer a discard decision consistently from every way out.
-- Focus the first relevant input when a form opens. For a rename, select its existing value. Focus **Cancel** in destructive confirmations so Enter is safe on open. In a simple informational dialog, focus the close control. For longer content, focus the heading. Return focus to the opener or a logical successor when it no longer exists.
-- For a quick save, keep the dialog open until success unless the person dismisses it. Prevent a second submission and keep the primary button’s width stable as its loading indicator appears. Cancel may be disabled once cancellation is impossible. The **×**, Escape, and backdrop still dismiss the dialog. Closing after submission lets the accepted operation continue.
-- Preserve the entered value if a save fails while the dialog is open. For a field error, place `FieldError` directly below the input inside the same `Field` and associate the message with the input using `aria-describedby`. If the person has already left, report the failure in a notification. Keep success quiet when the result is visible. For longer operations such as publishing, close after the operation is accepted and show progress and any real cancellation action where the person can follow it.
-
-## Implementation
-
-Use the shared dialog [primitives](../README.md). Forms and confirmations share their visual structure. Preserve the accessible alert-dialog role for decisions that warrant an interruption. Use the field, footer, and button primitives for consistent focus, spacing, and control states.
+Use the shared [dialog, field, and button primitives](../README.md). Use the alert-dialog role for confirmations that warrant an interruption.

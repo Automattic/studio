@@ -4,7 +4,7 @@ import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { Connector } from '@/data/core';
 
-const TITLE = 'Usage statistics are changing';
+const TITLE = 'Usage data and your account';
 
 function launch( overrides: Partial< Connector > = {}, sites = [ makeSite() ] ) {
 	let pending = true;
@@ -27,7 +27,9 @@ describe( 'Usage notice', () => {
 	it( 'tells people onboarded before the change, and Got it marks it seen for good', async () => {
 		const { connector, unmount } = launch();
 		const notice = await screen.findByRole( 'alertdialog', { name: TITLE } );
-		expect( within( notice ).getByText( /stats are now linked to your account/ ) ).toBeVisible();
+		expect(
+			within( notice ).getByText( /WordPress Studio will link new usage data to your account/ )
+		).toBeVisible();
 
 		fireEvent.click( within( notice ).getByRole( 'button', { name: 'Learn more…' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith(

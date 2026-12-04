@@ -5,6 +5,7 @@ export const RESERVED_SKILL_NAMES = [
 	'annotate',
 	'block-content',
 	'build-site',
+	'classic-to-blocks',
 	'create-skill',
 	'edit-manage-remote-site',
 	'edit-manage-site',

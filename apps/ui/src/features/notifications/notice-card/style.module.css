@@ -164,10 +164,6 @@
 .titleSummary {
 	margin-inline-start: var( --space-1 );
 }
-.action {
-	display: inline-flex;
-	gap: var( --space-1 );
-}
 .trailing {
 	display: flex;
 	grid-area: 1 / 3;

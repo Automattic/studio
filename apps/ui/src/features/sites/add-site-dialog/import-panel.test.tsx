@@ -1,3 +1,4 @@
+import { deferred } from '@/test/deferred';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
@@ -171,7 +172,7 @@ describe( 'Add site › Import', () => {
 		);
 		expect( within( dialog ).getByText( 'another-backup.zip' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
-		expect( within( dialog ).queryByRole( 'button', { name: 'Cancel' } ) ).not.toBeInTheDocument();
+		expect( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 	} );
 
 	it( 'adopts the chosen backup, resolving its path only on submit', async () => {
@@ -297,4 +298,42 @@ describe( 'Add site › Import', () => {
 			expect( within( dialog ).getByLabelText( 'Site name' ) ).toBeEnabled();
 		}
 	);
+} );
+
+it( 'retains progress for the current import when a dismissed import finishes', async () => {
+	const { dialog, connector, submit, history } = await setup();
+	const firstImport = deferred< void >();
+	connector.importSiteFromBackup
+		.mockReturnValueOnce( firstImport.promise )
+		.mockReturnValueOnce( new Promise< void >( () => {} ) );
+	await submit();
+	await waitFor( () => expect( connector.importSiteFromBackup ).toHaveBeenCalledTimes( 1 ) );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add site' } ) );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+	);
+	act( () => history.push( '/?addSite=import' ) );
+	const fresh = await screen.findByRole( 'dialog', { name: 'Add site' } );
+	fireEvent.change( fresh.querySelector( 'input[type="file"]' )!, {
+		target: { files: [ new File( [ 'backup' ], 'studio-backup-Other Store-2026-07-17.zip' ) ] },
+	} );
+	await waitFor( () =>
+		expect( within( fresh ).getByLabelText( 'Site name' ) ).toHaveValue( 'Other Store' )
+	);
+	const send = within( fresh ).getByRole( 'button', { name: 'Add site' } );
+	await waitFor( () => expect( send ).toBeEnabled() );
+	fireEvent.click( send );
+	await waitFor( () => expect( connector.importSiteFromBackup ).toHaveBeenCalledTimes( 2 ) );
+	const [ aSite ] = connector.importSiteFromBackup.mock.calls[ 0 ];
+	const [ bSite ] = connector.importSiteFromBackup.mock.calls[ 1 ];
+	expect( aSite ).not.toEqual( bSite );
+	act( () =>
+		connector.emit( 'onSyncActivity', {
+			siteId: bSite,
+			activity: { kind: 'pending', direction: 'import', message: '37% · Working on Other Store' },
+		} )
+	);
+	expect( await within( fresh ).findByText( '37% · Working on Other Store' ) ).toBeVisible();
+	await act( async () => firstImport.resolve() );
+	expect( within( fresh ).getByText( '37% · Working on Other Store' ) ).toBeVisible();
 } );

@@ -161,7 +161,7 @@ describe( 'Chat model picker', () => {
 		await waitFor( () =>
 			expect( trigger ).toHaveAttribute(
 				'aria-description',
-				'Fast · WordPress.com · AI allowance: 60% remaining'
+				'Fast · WordPress.com · 60% of monthly limit left'
 			)
 		);
 		fireEvent.click( trigger );

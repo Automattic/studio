@@ -1,7 +1,9 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { toStoredProviderId, type ProviderId } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
+import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import {
 	createModelChangeEntry,
@@ -64,6 +66,7 @@ export function useModelSwitch( {
 		model: AiModelId;
 		provider?: ProviderId;
 	} | null >( null );
+	const dismissed = useRef( false );
 	const [ familySwitchInFlight, setFamilySwitchInFlight ] = useState( false );
 
 	// Show the entry right away, then write it; refetch on write fail so the
@@ -143,17 +146,16 @@ export function useModelSwitch( {
 	);
 
 	const cancelFamilyChange = useCallback( () => {
-		if ( familySwitchInFlight ) {
-			return;
-		}
+		dismissed.current = true;
 		setPendingFamilyChange( null );
-	}, [ familySwitchInFlight ] );
+	}, [] );
 
 	const confirmFamilyChange = useCallback( async () => {
 		if ( ! pendingFamilyChange || ! onSwitchSession ) {
 			return;
 		}
 		const { model: pickedModel, provider: pickedProvider } = pendingFamilyChange;
+		dismissed.current = false;
 		setFamilySwitchInFlight( true );
 		try {
 			const newSession = await openNewSession(
@@ -175,8 +177,17 @@ export function useModelSwitch( {
 					.catch( () => undefined );
 			}
 			saveComposerDraft( newSession.id, { text, attachments, reply } );
-			setPendingFamilyChange( null );
-			onSwitchSession( newSession.id );
+			if ( ! dismissed.current ) {
+				setPendingFamilyChange( null );
+				onSwitchSession( newSession.id );
+			} else {
+				toast.success( __( 'New chat ready' ), {
+					action: { label: __( 'Open chat' ), onClick: () => onSwitchSession( newSession.id ) },
+					durationMs: 0,
+				} );
+			}
+		} catch {
+			toast.error( __( 'Couldn’t start a new chat' ) );
 		} finally {
 			setFamilySwitchInFlight( false );
 		}

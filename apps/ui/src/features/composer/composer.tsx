@@ -64,6 +64,7 @@ import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edi
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
 import { useInlineComposer } from '@/features/composer/use-inline-composer';
+import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { AiCreditsPurchaseDialog } from '@/features/credits';
@@ -240,11 +241,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const { openAddCredits, purchase, closePurchase } = useAddCredits();
+	const lowCreditNotice = useLowCreditNotice(
+		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
+		() => openAddCredits()
+	);
 	const blockingComposerNotice =
 		blockingNotice ??
 		( isOutOfCredits
 			? {
-					message: __( 'Add AI credits to send another message.' ),
+					message: __( 'You’re out of WordPress.com AI credits.' ),
+					remainingCreditFraction: 0,
 					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
 			  }
 			: undefined );
@@ -387,7 +393,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		blockingComposerNotice ??
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
-			: undefined );
+			: lowCreditNotice );
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -863,7 +869,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				/>
 			</div>
 			<FamilySwitchConfirmDialog
-				currentModel={ model }
 				pendingModel={ pendingModel }
 				inFlight={ familySwitchInFlight }
 				onCancel={ cancelFamilyChange }

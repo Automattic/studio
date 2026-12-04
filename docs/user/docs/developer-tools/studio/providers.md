@@ -266,7 +266,7 @@ No connected provider makes images. Anthropic, GitHub Copilot, OpenRouter, Local
 
 ### Why did switching models start a new chat?
 
-You picked a model from another provider, and the new model can’t read the old one’s conversation. In the **Start a new chat?** dialog, click **Yes, new chat** to switch, or **Cancel** to keep the current model. Your earlier chat stays in the sidebar. See [Choose the AI for a chat](https://wordpress.studio/docs/providers/#choose-the-ai-for-a-chat).
+You picked a model from another provider, and the new model can’t read the old one’s conversation. In the confirmation naming the selected model, click **Start new chat** to switch, or **Cancel** to keep the current model. Your earlier chat stays in the sidebar. See [Choose the AI for a chat](https://wordpress.studio/docs/providers/#choose-the-ai-for-a-chat).
 
 ### Why does WordPress Studio say my Grok or X plan can’t be used?
 

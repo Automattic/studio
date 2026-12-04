@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { VisuallyHidden, Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -90,7 +90,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const [ deleting, setDeleting ] = useState< string[] | null >( null );
 	const anchor = useRef< string | null >( null );
 	const root = useRef< HTMLDivElement >( null );
-	const navigate = useNavigate();
+	const router = useRouter();
+	const href = useLocation( { select: ( location ) => location.href } );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
@@ -238,8 +239,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 							( site.id === params.siteId ||
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
-					if ( viewingDeleted ) {
-						void navigate( { to: '/' } );
+					if ( viewingDeleted && router.state.location.href === href ) {
+						void router.navigate( { to: '/' } );
 					}
 				} }
 			/>

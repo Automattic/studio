@@ -11,7 +11,7 @@ import { getAccountJourney, completeAccountJourney } from '@/data/account-analyt
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
-import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { primeSessionQueryData, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import {
 	GLOBAL_SKILLS_QUERY_KEY,
 	SITE_AGENT_FILES_QUERY_KEY,
@@ -536,6 +536,16 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					visualAnnotations,
 					...( reply ? { reply } : {} ),
 				} );
+				if ( summary && ! summary.firstPrompt ) {
+					const current =
+						queryClient.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, sessionId ] )
+							?.summary ?? summary;
+					primeSessionQueryData( queryClient, {
+						...current,
+						firstPrompt: current.firstPrompt || displayMessage,
+						updatedAt: nowIso(),
+					} );
+				}
 				if ( interruptPendingStartSessionIdsRef.current.has( sessionId ) ) {
 					interruptPendingStartSessionIdsRef.current.delete( sessionId );
 					ignoredRunIdsRef.current.add( newRunId );

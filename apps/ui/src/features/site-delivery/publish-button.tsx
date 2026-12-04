@@ -1,4 +1,4 @@
-import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useTourHints } from '@/data/queries/use-onboarding-hints';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
@@ -144,7 +144,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		contentView.kind === 'details' ? contentView.previewSiteId : undefined
 	);
 	const user = useAuthUser();
-	const { data: hints } = useOnboardingHints();
+	const { data: hints } = useTourHints();
 	const accounts = useAiSettings();
 	const { data: preferences } = useUserPreferences();
 	const openSettings = useOpenSettings();

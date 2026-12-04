@@ -235,7 +235,7 @@ interface ConnectorCapabilities {
 	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
 	// natively on a machine somewhere else.
 	localMachine: boolean;
-	// The host enrolls fresh profiles in the interactive getting-started tour.
+	// The host initializes and saves progress for the interactive tour.
 	walkthroughEnrollment?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
 	// machine on an older Studio doesn't.
@@ -848,13 +848,9 @@ export interface Connector {
 	getOnboardingHints(): Promise< OnboardingHintsState >;
 	setOnboardingHints( partial: Partial< OnboardingHintsState > ): Promise< void >;
 
-	// Fires when the user picks Help ▸ Getting Started in the application menu
+	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
 	onShowGettingStarted( listener: () => void ): () => void;
-
-	// Fires when the user picks Help ▸ What's New in the application menu
-	// (desktop only). No-ops where there's no OS menu.
-	onShowWhatsNew( listener: () => void ): () => void;
 
 	// Auto-updater status.
 	getAppUpdateStatus(): Promise< AppUpdateStatus >;
@@ -902,14 +898,6 @@ export interface OnboardingHintsState {
 		| 'ineligible';
 	walkthroughPause?: { siteId?: string; sessionId?: string; blueprint?: string } | null;
 	walkthroughGallery?: 'design' | null;
-	// Version of the orientation guide the user finished or explicitly skipped.
-	tourCompletedVersion?: number;
-	// Version of the orientation guide the user closed early (Esc / Skip).
-	tourDismissedVersion?: number;
-	// Retained to identify people upgrading from classic Studio.
-	migratedFromClassic?: boolean;
-	// WHATS_NEW_VERSION of the What's New guide the user last saw.
-	whatsNewSeenVersion?: number;
 	annotateHintDismissed?: boolean;
 }
 

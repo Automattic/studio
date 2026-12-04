@@ -1086,10 +1086,6 @@ export function createIpcConnector(): Connector {
 			return ipcListener.subscribe( 'show-getting-started', () => listener() );
 		},
 
-		onShowWhatsNew( listener ) {
-			return ipcListener.subscribe( 'show-whats-new', () => listener() );
-		},
-
 		async getAppUpdateStatus() {
 			return ipcApi.getAppUpdateStatus();
 		},

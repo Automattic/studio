@@ -7,11 +7,12 @@ import type { OnboardingHintsState } from '@/data/core';
 
 const ONBOARDING_HINTS_QUERY_KEY = [ 'onboarding-hints' ] as const;
 
-export function useOnboardingHints() {
+export function useTourHints() {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: ONBOARDING_HINTS_QUERY_KEY,
 		queryFn: () => connector.getOnboardingHints(),
+		enabled: connector.capabilities.walkthroughEnrollment === true,
 		meta: { persist: false },
 	} );
 }

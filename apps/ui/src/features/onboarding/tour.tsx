@@ -4,14 +4,12 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useOnboardingHints, useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useTourHints, useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useSites } from '@/data/queries/use-sites';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useTourTracking } from '@/data/tour-analytics';
 import { FeaturePopover, replaceOpenDialogs } from '@studio/ds';
-import { useOnboardingGuide } from './onboarding-guide/use-onboarding-guide';
-import { WHATS_NEW_VERSION } from './onboarding-guide/whats-new';
 import { GETTING_STARTED_REPLAY_EVENT, useOpenGettingStarted } from './use-open-getting-started';
 import { usePausedTourNotice } from './use-paused-tour';
 import type { OnboardingHintsState } from '@/data/core';
@@ -181,7 +179,7 @@ export function Tour( {
 	const preview = useOptionalSessionPreviewUI();
 	const revealChat = useRevealSiteChat();
 	const { open: openGettingStarted } = useOpenGettingStarted();
-	const { data: hints } = useOnboardingHints();
+	const { data: hints } = useTourHints();
 	const { mutate: setHints } = useSetOnboardingHints();
 	const { data: sites } = useSites();
 	const descriptionId = useId();
@@ -211,11 +209,9 @@ export function Tour( {
 		settings?: string;
 		addSite?: string;
 	};
-	const { isOpen: guideOpen } = useOnboardingGuide();
 	usePausedTourNotice( inSiteDialog ? undefined : hints, sites );
 	const step = hints?.walkthroughPause ? undefined : hints?.walkthroughStep;
 	const activeSiteId = siteId ?? preview?.siteId ?? sites?.[ 0 ]?.id;
-	const whatsNewSeenVersion = Math.max( hints?.whatsNewSeenVersion ?? 0, WHATS_NEW_VERSION );
 	const sidebarStep = step === 'intro' || step === 'more-sites';
 	const sidebarClosed = sidebarStep && !! anchor?.hasAttribute( 'data-sidebar-toggle' );
 	const matchesPlacement = inSiteDialog ? step === 'create' : step !== 'create';
@@ -231,10 +227,7 @@ export function Tour( {
 				: step
 			: step;
 	const blocked =
-		!! welcome ||
-		!! settings ||
-		guideOpen ||
-		( step === 'create' ? ! addSite : !! addSite || ! sites?.length );
+		!! welcome || !! settings || ( step === 'create' ? ! addSite : !! addSite || ! sites?.length );
 	useEffect( () => {
 		const reset = () => {
 			setDismissedCreateStages( [] );
@@ -264,10 +257,10 @@ export function Tour( {
 			setHints( { walkthroughStep: 'create' } );
 		}
 		if ( step === 'create' && sites?.length && ! welcome && ! addSite ) {
-			setHints( { walkthroughStep: 'composer', whatsNewSeenVersion } );
+			setHints( { walkthroughStep: 'composer' } );
 		}
 		if ( step === 'share' || step === 'try-chat' ) setHints( { walkthroughStep: 'publish' } );
-	}, [ step, sites?.length, welcome, addSite, setHints, inSiteDialog, whatsNewSeenVersion ] );
+	}, [ step, sites?.length, welcome, addSite, setHints, inSiteDialog ] );
 
 	useEffect( () => {
 		if ( ! inSiteDialog && step === 'composer' && ! blocked && activeSiteId )
@@ -488,43 +481,20 @@ export function Tour( {
 				nextStep &&
 				( step === 'publish' || ( step === 'more-sites' && ! sidebarClosed ) )
 			) {
-				setHints( {
-					walkthroughStep: nextStep,
-					whatsNewSeenVersion,
-				} );
+				setHints( { walkthroughStep: nextStep } );
 			}
 		};
 		anchor.addEventListener( 'click', act, true );
 		return () => anchor.removeEventListener( 'click', act, true );
-	}, [
-		open,
-		anchor,
-		step,
-		nextStep,
-		setHints,
-		createStage,
-		track,
-		whatsNewSeenVersion,
-		sidebarClosed,
-	] );
+	}, [ open, anchor, step, nextStep, setHints, createStage, track, sidebarClosed ] );
 
 	const pause = useCallback( () => {
 		getFocusTarget( anchor )?.focus();
 		track( 'escape', 'paused' );
 		setHints( {
 			walkthroughPause: { siteId: siteId ?? preview?.siteId ?? undefined, sessionId, blueprint },
-			whatsNewSeenVersion,
 		} );
-	}, [
-		anchor,
-		track,
-		setHints,
-		siteId,
-		preview?.siteId,
-		sessionId,
-		blueprint,
-		whatsNewSeenVersion,
-	] );
+	}, [ anchor, track, setHints, siteId, preview?.siteId, sessionId, blueprint ] );
 	useEffect( () => {
 		if ( ! open || ! anchor ) return;
 		const escape = ( event: globalThis.KeyboardEvent ) => {
@@ -564,10 +534,7 @@ export function Tour( {
 		) {
 			focusAnchor();
 		}
-		setHints( {
-			walkthroughStep: next,
-			whatsNewSeenVersion,
-		} );
+		setHints( { walkthroughStep: next } );
 	};
 	const continueTour = () => {
 		showNextImmediately.current = true;

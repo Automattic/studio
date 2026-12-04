@@ -39,11 +39,6 @@ import {
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	useOrientationAutostart,
-	useWhatsNewAutostart,
-	useWhatsNewReplay,
-} from '@/features/onboarding';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
@@ -116,10 +111,6 @@ function DashboardLayout() {
 	const { data: sessions } = useSessions();
 	const sessionSummary =
 		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
-	// Per-release announcements behind Help ▸ What's New.
-	useOrientationAutostart( connector.capabilities.walkthroughEnrollment === false );
-	useWhatsNewAutostart();
-	useWhatsNewReplay();
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
 	const sessionSite = findAiSessionOwnerSite( sites, sessionSummary );

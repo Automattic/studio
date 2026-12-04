@@ -1,5 +1,5 @@
 import { pendingTourGallery, Tour } from '@/features/onboarding';
-import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useTourHints } from '@/data/queries/use-onboarding-hints';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { inspectBlueprint } from '@studio/blueprints';
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
@@ -113,7 +113,7 @@ export function AddSiteDialog() {
 		sidebarSection?: string;
 		settings?: string;
 	};
-	const { data: onboardingHints } = useOnboardingHints();
+	const { data: onboardingHints } = useTourHints();
 	const [ openedWith, setOpenedWith ] = useState( addSite );
 	const [ chosenView, replaceView ] = useState< View | null >( null );
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );

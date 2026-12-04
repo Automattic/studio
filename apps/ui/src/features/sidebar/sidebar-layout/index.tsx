@@ -5,7 +5,7 @@ import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useTourHints } from '@/data/queries/use-onboarding-hints';
 import { useFullscreen } from '@/data/host/use-fullscreen';
 import { useSites } from '@/data/queries/use-sites';
 import {
@@ -80,7 +80,7 @@ export function SidebarLayout( {
 	const fullscreen = useFullscreen();
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
-	const { data: hints } = useOnboardingHints();
+	const { data: hints } = useTourHints();
 	const touringSites =
 		( hints?.walkthroughStep === 'intro' || hints?.walkthroughStep === 'more-sites' ) &&
 		! hints.walkthroughPause &&

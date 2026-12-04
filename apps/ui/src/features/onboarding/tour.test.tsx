@@ -107,7 +107,6 @@ describe( 'first-time walkthrough', () => {
 	it( 'introduces all workspace steps without running actions and persists completion', async () => {
 		const { connector, readHints } = setup( {
 			walkthroughStep: 'composer',
-			whatsNewSeenVersion: 10,
 		} );
 		const onAction = vi.fn();
 		const { user } = renderWithProviders( <Targets onAction={ onAction } />, { connector } );
@@ -129,7 +128,6 @@ describe( 'first-time walkthrough', () => {
 		await waitFor( () => expect( readHints().walkthroughStep ).toBe( 'completed' ) );
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toHaveFocus();
 		expect( onAction ).not.toHaveBeenCalled();
-		expect( readHints().whatsNewSeenVersion ).toBe( 10 );
 		const views = connector.trackEvent.mock.calls.filter(
 			( [ event ] ) => event === TRACKS_EVENTS.WALKTHROUGH_STEP_VIEWED
 		);
@@ -874,7 +872,7 @@ describe( 'first-time walkthrough', () => {
 			vi.stubGlobal( 'innerWidth', width );
 			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
 			const { connector, readHints } = setup(
-				{ walkthroughStep: 'ineligible', whatsNewSeenVersion: 10 },
+				{ walkthroughStep: 'ineligible' },
 				{ sites: [ makeSite( { running: width === 500 } ) ] }
 			);
 			const { history, user } = renderApp( { connector, path: '/sites/site-1' } );

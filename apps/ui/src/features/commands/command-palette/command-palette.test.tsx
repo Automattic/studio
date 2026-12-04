@@ -77,11 +77,29 @@ describe( 'command palette', () => {
 		}
 	);
 
+	it.each( [ true, false ] )(
+		'lists the interactive tour according to server support (%s) and omits the release guide',
+		async ( walkthroughEnrollment ) => {
+			const connector = createFakeConnector(
+				{ sites: [ testSite ] },
+				{ capabilities: { walkthroughEnrollment }, getOnboardingHints: async () => ( {} ) }
+			);
+			await renderPalette( { connector } );
+			if ( ! walkthroughEnrollment ) expect( connector.getOnboardingHints ).not.toHaveBeenCalled();
+			await openPalette();
+			search( 'Take a tour' );
+			expect( !! screen.queryByRole( 'option', { name: 'Take a tour' } ) ).toBe(
+				walkthroughEnrollment
+			);
+			search( 'New features' );
+			expect( screen.queryByRole( 'option', { name: 'What’s New' } ) ).not.toBeInTheDocument();
+		}
+	);
+
 	it( 'finds the tour by its aliases and replays it without resetting preferences', async () => {
 		let hints: OnboardingHintsState = {
 			walkthroughStep: 'skipped',
 			annotateHintDismissed: true,
-			whatsNewSeenVersion: 10,
 		};
 		const connector = createFakeConnector(
 			{ sites: [ testSite ], preferences: { colorScheme: 'dark' } },
@@ -106,7 +124,6 @@ describe( 'command palette', () => {
 			walkthroughPause: null,
 			walkthroughGallery: null,
 			annotateHintDismissed: true,
-			whatsNewSeenVersion: 10,
 		} );
 		expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
@@ -912,21 +929,6 @@ describe( 'Command palette in the Studio workspace', () => {
 		await screen.findByRole( 'dialog', { name: 'Settings' } );
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Intensity', { selector: 'input' } ) ).toHaveFocus()
-		);
-	} );
-
-	it( 'replays What’s New from the palette and marks it seen when skipped', async () => {
-		const { connector } = setup();
-		await screen.findByRole( 'button', { name: 'Site menu' } );
-		await paletteCommand( 'new features', /^What’s New/ );
-		expect(
-			await screen.findByRole( 'dialog', { name: 'Meet the new WordPress Studio' } )
-		).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
-		await waitFor( () =>
-			expect( connector.setOnboardingHints ).toHaveBeenCalledWith(
-				expect.objectContaining( { whatsNewSeenVersion: expect.any( Number ) } )
-			)
 		);
 	} );
 

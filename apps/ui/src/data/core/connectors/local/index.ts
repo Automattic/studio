@@ -1288,10 +1288,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// No application menu in a browser tab.
 			return () => {};
 		},
-		onShowWhatsNew() {
-			// No application menu in a browser tab.
-			return () => {};
-		},
 		async getAppUpdateStatus() {
 			// This front end updates through the CLI's own notifier, not Electron's autoUpdater.
 			return { state: 'idle', currentVersion: null };

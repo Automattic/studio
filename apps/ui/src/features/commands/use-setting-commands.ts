@@ -152,7 +152,7 @@ export function useSettingCommands(
 		},
 		openSettings,
 	} );
-	if ( scope === 'studio' ) {
+	if ( scope === 'studio' && connector.capabilities.walkthroughEnrollment ) {
 		commands.push( {
 			id: 'take-tour',
 			group: 'commands',
@@ -166,6 +166,8 @@ export function useSettingCommands(
 					.catch( () => toast.error( __( 'Could not start the tour. Please try again.' ) ) );
 			},
 		} );
+	}
+	if ( scope === 'studio' ) {
 		commands.push( {
 			id: 'reset-tips',
 			group: 'commands',

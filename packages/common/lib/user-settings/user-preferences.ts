@@ -400,8 +400,7 @@ export async function writeUserPreferences(
 	}
 }
 
-// The orientation guide's progress, shared so finishing the tour in either front
-// end settles both. `.loose()` keeps any field a newer build adds.
+// Tour progress is shared across front ends. `.loose()` preserves fields from newer builds.
 export const onboardingHintsSchema = z
 	.object( {
 		walkthroughStep: z
@@ -430,6 +429,7 @@ export const onboardingHintsSchema = z
 			.loose()
 			.nullish(),
 		walkthroughGallery: z.literal( 'design' ).nullish(),
+		// Saved by older releases and used to recognize returning users.
 		tourCompletedVersion: z.number().optional(),
 		tourDismissedVersion: z.number().optional(),
 		migratedFromClassic: z.boolean().optional(),

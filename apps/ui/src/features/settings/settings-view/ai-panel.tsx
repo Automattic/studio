@@ -20,7 +20,7 @@ import {
 	useSetAiProvider,
 } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
-import { useOnboardingHints } from '@/data/queries/use-onboarding-hints';
+import { useTourHints } from '@/data/queries/use-onboarding-hints';
 import { useTourTracking } from '@/data/tour-analytics';
 import { Markdown } from '@/features/chats';
 import { LearnMoreLink } from '@/features/onboarding';
@@ -298,7 +298,7 @@ export function AiProviders( {
 	const isOffline = useOffline();
 	const [ wpcomRequested, setWpcomRequested ] = useState< 'settings' | 'tour' >();
 
-	const { data: hints } = useOnboardingHints();
+	const { data: hints } = useTourHints();
 	const [ connectButton, setConnectButton ] = useState< HTMLButtonElement | null >( null );
 	const [ dismissedJourney, setDismissedJourney ] = useState< string >();
 	const connectRef = useCallback(

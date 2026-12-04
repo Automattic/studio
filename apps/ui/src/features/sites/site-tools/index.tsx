@@ -181,7 +181,9 @@ export function SiteToolLauncher( {
 					aria-keyshortcuts={ shortcut }
 				>
 					<Icon data-icon="inline-start" />
-					<span>{ label }</span>
+					<span>
+						{ id === 'frontend' && ! live && ! site.running ? __( 'Start site' ) : label }
+					</span>
 					<Kbd className={ styles.shortcut }>{ shortcut }</Kbd>
 				</Button>
 			) ) }

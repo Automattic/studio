@@ -754,7 +754,7 @@ describe( 'site lifecycle and preview', () => {
 				}
 			);
 			renderApp( { connector, path: '/sites/one' } );
-			const browser = await screen.findByRole( 'button', { name: 'Browser B' } );
+			const browser = await screen.findByRole( 'button', { name: 'Start site B' } );
 			const startButton = screen.getByRole( 'button', { name: 'Start My site' } );
 			expect(
 				within( screen.getByRole( 'complementary', { name: 'Panel' } ) ).queryByRole( 'button', {

@@ -252,7 +252,11 @@ describe( 'sidebar selection', () => {
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sessions/a' ) );
 		const left = history.location.pathname;
 		const notice = getVisibleToasts()[ 0 ];
-		expect( notice.action?.label ).toBe( 'Undo' );
+		expect( notice ).toMatchObject( {
+			title: 'Couldn’t update 1 of 2 chats',
+			description: 'Failed b',
+			action: { label: 'Undo' },
+		} );
 		await act( async () => {
 			expect( await runNoticeAction( notice.action! ) ).toBe( true );
 		} );
@@ -260,6 +264,23 @@ describe( 'sidebar selection', () => {
 		expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'b', { archived: false } );
 		expect( selected() ).toEqual( [ 'chat:b', 'site:two' ] );
 		expect( history.location.pathname ).toBe( left );
+	} );
+
+	it( 'keeps chats with different failures selected for retry', async () => {
+		const { connector } = await setup( { path: '/sessions/a' } );
+		connector.updateSessionMetadata.mockImplementation( async ( id ) => {
+			throw new Error( id );
+		} );
+		select( 'b', 'two' );
+		const menu = await bulkMenu();
+		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) );
+		await waitFor( () =>
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				title: 'Couldn’t update 2 of 2 chats',
+				description: 'The affected chats are still selected. Try updating them again.',
+			} )
+		);
+		expect( selected() ).toEqual( expect.arrayContaining( [ 'chat:a', 'chat:b' ] ) );
 	} );
 
 	it( 'undoes a bulk archive without reopening the archived chat', async () => {

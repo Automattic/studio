@@ -135,7 +135,7 @@ export function useCopySite() {
 			/* translators: %s: name of the new copy of a site */
 			toast.success( sprintf( __( 'Site duplicated: %s' ), site.name ), {
 				id: noticeId,
-				action: { label: __( 'Open' ), onClick: () => openSite( site ) },
+				action: { label: __( 'Open site' ), onClick: () => openSite( site ) },
 			} );
 			return queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
@@ -430,12 +430,16 @@ function isSiteMutating(
  */
 function showBusyNotice( queryClient: QueryClient, siteId: string, description: string ) {
 	const sites = queryClient.getQueryData< SiteDetails[] >( SITES_QUERY_KEY );
-	const operation = sites?.find( ( site ) => site.id === siteId )?.operation?.kind;
-	if ( ! operation ) return false;
-	toast.info( getSiteOperationLabel( operation ), {
-		id: `busy-${ siteId }`,
-		description,
-	} );
+	const site = sites?.find( ( item ) => item.id === siteId );
+	if ( ! site?.operation ) return false;
+	/* translators: 1: site name, 2: operation in progress, e.g. “Importing”. */
+	toast.info(
+		sprintf( __( '%1$s: %2$s' ), site.name, getSiteOperationLabel( site.operation.kind ) ),
+		{
+			id: `busy-${ siteId }`,
+			description,
+		}
+	);
 	return true;
 }
 

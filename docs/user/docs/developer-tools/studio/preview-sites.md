@@ -169,7 +169,7 @@ WordPress Studio can’t create or update a preview when one of these is true:
 
 WordPress.com uses its own copy of the default WordPress themes, such as Twenty Twenty-Five. Changes you make to a default theme’s files, for example `parts/footer.html`, don’t show in a preview.
 
-When the active theme is a default theme with edited files, the notice that the preview is ready warns “Theme file edits won’t show.” The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
+When the active theme is a default theme with edited files, the **Preview ready** or **Preview updated** notification names the theme whose original files the preview uses. The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
 
 ### Why did my preview link change after I updated a preview?
 

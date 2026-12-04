@@ -180,13 +180,13 @@ export function useConnectSite() {
 			if ( ! ( error instanceof ConnectSiteLifecycleError && error.connectionPersisted ) ) {
 				throw error;
 			}
-			toast.error(
-				sprintf(
+			toast.error( __( 'Site setup didn’t finish' ), {
+				description: sprintf(
 					/* translators: %s: hosting provider name. */
-					__( 'Setup did not finish. The local site and %s connection were kept' ),
+					__( 'Your local site and its %s connection were kept.' ),
 					label
-				)
-			);
+				),
+			} );
 			if ( error.localSiteId ) {
 				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
 			}

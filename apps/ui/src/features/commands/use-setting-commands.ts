@@ -1,7 +1,6 @@
 import { getLocalizedLink, REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
-import { RotateCcwIcon } from '@studio/ds/icons';
+import { MapIcon, RotateCcwIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { CompassIcon } from 'lucide-react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
@@ -164,7 +163,7 @@ export function useSettingCommands(
 			id: 'take-tour',
 			group: 'commands',
 			label: __( 'Take a tour' ),
-			icon: CompassIcon,
+			icon: MapIcon,
 			aliases: [ __( 'Getting started' ), __( 'Walkthrough' ) ],
 			keywords: [ __( 'Tour' ), __( 'Onboarding' ) ],
 			run: () => {

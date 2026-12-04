@@ -20,7 +20,7 @@ type ToastInput = {
 	// user can spam, like "Copied".
 	id?: string;
 	intent?: ToastIntent;
-	icon?: 'archive' | 'database';
+	icon?: 'archive' | 'database' | 'map';
 	title: string;
 	description?: string;
 	action?: ToastAction;

@@ -112,3 +112,4 @@ export * from './search-icon';
 export * from './check-icon';
 export * from './chevron-left-icon';
 export { StrokeIcon } from './stroke-icon';
+export { MapIcon } from './map-icon';

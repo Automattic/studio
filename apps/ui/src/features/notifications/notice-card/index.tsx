@@ -1,6 +1,7 @@
 import { Button, IconButton, Spinner } from '@studio/ds';
 import {
 	ArchiveIcon,
+	MapIcon,
 	DatabaseIcon,
 	ChevronRightIcon,
 	CircleXIcon,
@@ -169,7 +170,11 @@ export function NoticeCard( {
 				</span>
 			) : notice.icon ? (
 				<span className={ styles.status } aria-hidden="true">
-					{ notice.icon === 'archive' ? <ArchiveIcon /> : <DatabaseIcon /> }
+					{
+						{ archive: <ArchiveIcon />, database: <DatabaseIcon />, map: <MapIcon /> }[
+							notice.icon
+						]
+					}
 				</span>
 			) : (
 				<StatusIcon intent={ notice.intent } source={ notice.source } />

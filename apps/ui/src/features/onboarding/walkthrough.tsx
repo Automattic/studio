@@ -544,6 +544,7 @@ export function Walkthrough( {
 					setHints( { walkthroughStep: 'skipped', whatsNewSeenVersion } );
 					toast.info( __( 'Tour paused' ), {
 						id: PAUSED_TOUR_NOTICE_ID,
+						icon: 'map',
 						durationMs: 0,
 						action: {
 							label: __( 'Continue' ),

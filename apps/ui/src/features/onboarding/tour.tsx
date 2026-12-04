@@ -512,7 +512,7 @@ export function Tour( {
 					isAvailable
 				)
 				? 'annotate'
-				: nextStep ?? content.next
+				: content.next
 		);
 	};
 	const onPrimary = ( event: ReactMouseEvent< HTMLButtonElement > ) => {
@@ -659,7 +659,7 @@ export function Tour( {
 						? 'start'
 						: 'end'
 				}
-				arrowPadding={ step === 'intro' || step === 'more-sites' ? 16 : 24 }
+				arrowPadding={ step === 'intro' || step === 'more-sites' ? 12 : 24 }
 				sideOffset={ 20 }
 				backdrop={ false }
 				initialFocus={ () => {

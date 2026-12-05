@@ -266,11 +266,11 @@ function SessionViewContent( {
 		},
 		[ answerQuestion ]
 	);
-	// The batch blocks the run until every question has an answer, so a reply
-	// belongs to the one the agent is still waiting on — the armed question when
-	// the user picked one, otherwise the next unanswered in order.
+	// A reply answers the question the batch shows: the one the user moved to
+	// with Next or Back, otherwise the first unanswered in order.
+	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const targetQuestion =
-		freeFormQuestion ??
+		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
 	const answerTargetQuestion = useCallback(
@@ -280,8 +280,10 @@ function SessionViewContent( {
 			}
 			setArmedFreeFormQuestion( null );
 			answerQuestion( targetQuestion, answer );
+			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
+			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
 		},
-		[ answerQuestion, targetQuestion ]
+		[ answerQuestion, targetQuestion, pendingQuestions ]
 	);
 	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
@@ -646,6 +648,8 @@ function SessionViewContent( {
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
 						freeFormQuestion={ freeFormQuestion }
+						shownQuestion={ targetQuestion }
+						onShowQuestion={ setShownQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }

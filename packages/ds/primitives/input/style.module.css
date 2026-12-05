@@ -1,15 +1,13 @@
 @layer ui {
 	.input {
+		composes: field from '../control.module.css';
 		composes: field from '../focus.module.css';
 		width: 100%;
 		min-width: 0;
-		height: var( --control-size );
-		padding: var( --space-1 ) var( --space-control-inline );
-		border: var( --border-width ) solid var( --input );
-		border-radius: var( --radius-control );
+		padding-block: var( --space-1 );
+		border-color: var( --input );
 		font-size: var( --text-sm );
 		line-height: var( --text-sm--line-height );
-		outline: none;
 	}
 
 	.input::placeholder {
@@ -18,7 +16,7 @@
 
 	:where( [data-control-size='compact'] ) .input:not( [data-variant='group'] ) {
 		height: var( --control-size-compact );
-		padding-block: 0;
+		padding: 0 var( --space-control-compact-inline );
 		border-radius: var( --radius-control-compact );
 	}
 
@@ -50,7 +48,9 @@
 	}
 
 	.input[data-adorned] {
-		padding-inline-end: 36px;
+		padding-inline-end: calc(
+			var( --control-size-compact ) + var( --space-control-inset ) + var( --space-2 )
+		);
 	}
 
 	.input[data-variant='group'] {
@@ -70,7 +70,8 @@
 	.adornment {
 		position: absolute;
 		top: 50%;
-		inset-inline-end: var( --space-1 );
+		inset-inline-end: var( --space-control-inset );
+		display: flex;
 		transform: translateY( -50% );
 	}
 }

@@ -1,6 +1,6 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { Tooltip, TooltipContent, TooltipTrigger, Menu, Button } from '@studio/ds';
+import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
 	ExportIcon,
@@ -234,7 +234,7 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon />
+					<SquareIcon fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
@@ -250,14 +250,14 @@ export function SiteMenuItems( {
 							}
 						} }
 					>
-						<SquareIcon />
+						<SquareIcon fill="currentColor" />
 						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						<Menu.Item onClick={ actions.toggleRunning }>
-							<SquareIcon />
+							<SquareIcon fill="currentColor" />
 							{ __( 'Stop site' ) }
 							{ lifecycleShortcut }
 						</Menu.Item>
@@ -372,8 +372,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 						render={
 							<TooltipTrigger
 								render={
-									<Button
-										variant="ghost"
+									<ToolbarButton
 										aria-label={ label }
 										aria-busy={ actions.busy || undefined }
 										className={ styles.trigger }

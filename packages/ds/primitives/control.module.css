@@ -1,0 +1,69 @@
+@layer ui {
+	:where( .buttonBase, .field, [data-variant='sidebar'] > .tab ) {
+		--control-height: var( --control-size );
+		--control-padding-inline: var( --space-control-inline );
+		--control-corner-radius: var( --radius-control );
+
+		height: var( --control-height );
+		padding-inline: var( --control-padding-inline );
+		border: var( --border-width ) solid transparent;
+		border-radius: var( --control-corner-radius );
+		outline: none;
+	}
+
+	:where( .buttonBase, .menuRow, .tab ) {
+		align-items: center;
+		gap: var( --space-control-gap );
+	}
+
+	:where( .buttonBase, .menuRow ) {
+		font-size: var( --text-xs );
+		line-height: var( --text-xs--line-height );
+	}
+
+	:where( .buttonBase ) {
+		cursor: pointer;
+		user-select: none;
+	}
+
+	.buttonBase:where(
+			:has( > [data-icon='inline-start'], > [data-slot='select-value'] > svg:first-child )
+		) {
+		padding-inline-start: min( var( --control-padding-inline ), var( --control-icon-padding ) );
+	}
+
+	.sidebarRow,
+	:where( [data-variant='sidebar'] ) > .tab {
+		min-width: 0;
+		padding-block: 0;
+		color: var( --foreground );
+		font-weight: var( --font-weight-normal );
+		text-align: start;
+
+		&:where( :has( > :is( svg, [data-icon='inline-start'] ):first-child ) ) {
+			padding-inline-start: var( --control-icon-padding );
+		}
+
+		&:where( :hover, :focus-visible, :has( :focus-visible ), [data-highlighted] ) {
+			background-color: var( --hover );
+		}
+
+
+		&[data-muted] {
+			color: var( --muted-foreground );
+		}
+
+		&[data-muted]:where( :hover ) {
+			color: var( --foreground );
+		}
+
+		&:is( [data-active], [data-selected] ),
+		[data-selected] > & {
+			--muted: inherit;
+			--surface: var( --muted );
+
+			background-color: var( --surface );
+			color: var( --primary );
+		}
+	}
+}

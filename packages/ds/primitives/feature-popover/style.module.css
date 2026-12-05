@@ -50,7 +50,10 @@
 	}
 
 	.card .dismiss {
-		--radius-button: max( 0px, calc( var( --radius-popup ) - var( --popover-action-inset ) ) );
+		--control-corner-radius: max(
+			0px,
+			calc( var( --radius-popup ) - var( --popover-action-inset ) )
+		);
 		--button-background: transparent;
 
 		position: absolute;

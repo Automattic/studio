@@ -10,37 +10,37 @@ export const getAiSkillCommands = (): SkillSlashCommand[] => [
 	{
 		name: 'annotate',
 		displayName: __( 'Visual Annotations' ),
-		description: __( 'Annotate site elements visually in a browser.' ),
+		description: __( 'Mark up a page in your browser.' ),
 	},
 	{
 		name: 'taxonomist',
 		displayName: __( 'Taxonomist' ),
-		description: __( 'Optimize category taxonomy with AI.' ),
+		description: __( 'Tidy up post categories.' ),
 	},
 	{
 		name: 'need-for-speed',
 		displayName: __( 'Performance audit' ),
-		description: __( 'Run a performance audit on a site.' ),
+		description: __( 'Find what slows a page down.' ),
 	},
 	{
 		name: 'rank-me-up',
 		displayName: __( 'SEO audit' ),
-		description: __( 'Run an on-page SEO audit on a site.' ),
+		description: __( 'Find on-page SEO issues.' ),
 	},
 	{
 		name: 'liberate',
 		displayName: __( 'Liberate' ),
-		description: __( 'Migrate & rebuild a site from a closed platform.' ),
+		description: __( 'Migrate a site to WordPress.' ),
 	},
 	{
 		name: 'create-skill',
 		displayName: __( 'Create skill' ),
-		description: __( 'Teach agents a task to do the same way each time.' ),
+		description: __( 'Save steps for a recurring task.' ),
 	},
 	{
 		name: 'feedback',
 		displayName: __( 'Send feedback' ),
-		description: __( 'Request a feature or report a bug.' ),
+		description: __( 'Share ideas or report bugs.' ),
 	},
 ];
 

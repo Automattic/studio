@@ -22,7 +22,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 ## Which primitive
 
 - An action: `Button`. Icon only: `IconButton`, whose `label` is also its tooltip. A link inside copy: `Button variant="inline-link" size="inline"`.
-- A toolbar mode toggle: `Button` or `IconButton` with `variant="accent-ghost"` and `aria-pressed`. Use `highlightOnToggle={ false }` for a panel disclosure whose resting appearance stays the same while open. Keep its ARIA state and its pointer and keyboard feedback.
+- A toolbar mode toggle: `ToolbarButton` or `IconButton` with `variant="accent-ghost"` and `aria-pressed`. Use `highlightOnToggle={ false }` for a panel disclosure whose resting appearance stays the same while open. Keep its ARIA state and its pointer and keyboard feedback.
 - A form row: `Field` with `FieldLabel`, `FieldDescription` and `FieldError`, grouped in a `FieldGroup`. Text: `Input` and `Textarea`, or `InputGroup` for buttons and icons inside the border.
 - Dismiss controls: `DismissButton` for the small floating close button on notifications and attachments; its `label` supplies the tooltip. `AttachmentRemoveButton` is its attachment alias.
 - File drops: `DropOverlay` for drag feedback, with a translated action label as its children; `DropZone` for a file picker's resting placeholder, with an icon, title, description, and file-selection controls. `<DropZone compact>` uses text-xs and tighter caption spacing for compact areas. Feature code owns file handling.
@@ -46,14 +46,37 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ## Button hierarchy
 
-- Use `variant="accent"` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `variant="destructive"` for a primary action that deletes, discards, or overwrites work.
-- Use `outline`, the default for `Button`, for supporting actions such as **Cancel**.
-- Use `muted-ghost` for secondary toolbar utilities, link variants for navigation within copy, and `destructive` for destructive actions or error feedback.
-- Add the `destructive` prop to a quiet `Button` or `IconButton` to use a destructive foreground on hover, press, and keyboard focus, with the standard neutral highlight. Use `variant="destructive"` for a filled destructive action.
-- The Publish menu trigger uses the neutral filled variant, `variant="neutral"`.
-- Ordinary buttons, select triggers and single-line fields are 32px tall. Omit `size` for these controls. Use `<IconButton size="sm">` for 28px message actions or `<IconButton size="compact">` for 24px actions embedded in a row.
-- Use `<Button size="xl">` for prominent 44px actions such as Create account and Start here.
-- Set the size once for a group. The Publish footer uses `data-control-size="lg"` for its 36px action buttons. A toolbar with `data-control-size="compact"` gives its buttons and single-line inputs the same 24px height and compact corners.
+- Use `accent` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `destructive` for a primary action that deletes, discards, or overwrites work.
+- Use `outline`, the default for `Button`, for supporting actions such as **Cancel** and **Resume**. The header **Publish** menu trigger uses the filled `neutral` variant.
+- Use `ToolbarButton` for labeled toolbar actions and `IconButton` for icon-only actions. Both default to ghost in the header, chat, browser and responsive toolbars. Use `SidebarIconButton` for sidebar actions such as Archive and More. It defaults to `muted-ghost`.
+- For a quiet destructive action, add the `destructive` prop to a quiet `Button` or `IconButton`. Its foreground changes on hover, press and keyboard focus. Use link variants in running text.
+
+## Control size and spacing
+
+- Use the standard 32px height for buttons, menu and select triggers, single-line inputs, navigation rows, and single-line menu options. A row with a description can grow. Queue actions, including Steer and Resume, use the standard size.
+- Use a 2px gap between neighboring controls in a header, tab strip, toolbar or composer action group, and between stacked navigation rows. Dropdown menus, submenus and select lists have a 0px gap between items. The sidebar Back and Forward controls and the right-side actions in each sidebar section header also touch.
+- Use the header **Publish** button as the text-only reference. Text has 10px padding inside the 1px border. The header site menu shows the icon treatment. Leading icons and trailing chevrons sit 8px from the outer edge, with 6px between icon and label. Ghost controls reserve the same border space. Center standalone icons in their square buttons.
+- Inside one menu or select list, align labels in one column. If any row has a leading icon, reserve its space in every row. App logos count as leading icons. Trailing pins, checks and chevrons occupy the trailing edge. A list with only trailing icons keeps the normal text inset. Selects supply their own chevron. Use the same indicator for a labeled menu of choices.
+- Apply `data-control-shape="round"` to the composer input so its controls inherit pill corners and the shared padding and icon gap.
+
+### Inset and larger actions
+
+- Center a 24px inset action in its 32px parent. A password visibility toggle belongs in the input’s `endAdornment`. That slot, `InputGroupAddon` and `SidebarMenuActions` size their actions automatically.
+- Give independent actions separate click targets, as with a tab and its close button. A keyboard shortcut displayed inside a preview tool button uses `<Kbd variant="inset">` and shares the button’s target.
+- Set `data-control-size="compact"` once on a compact group or use `<IconButton size="compact">` for one inset action. The responsive preview toolbar uses the compact group for its pickers, dimension fields, rotate button and close button.
+- The Publish footer uses `data-control-size="lg"` for 36px buttons. Use `<Button size="xl">` for prominent 44px actions such as **Create account** and **Start here**.
+
+### Control labels and navigation states
+
+| Surface                                                       | Label size         | Weight |
+| ------------------------------------------------------------- | ------------------ | ------ |
+| Standard button, select trigger, dropdown or submenu option   | 13px (`--text-xs`) | 450    |
+| Labeled toolbar button                                        | 13px               | 400    |
+| Workspace sidebar item, Settings or Add site vertical tab     | 14px (`--text-sm`) | 400    |
+| Workspace sidebar section heading, browser preview tool label | 14px               | 450    |
+| Header site name                                              | 14px               | 500    |
+
+Use the same row styling for workspace sidebar items and vertical sidebar tabs. Their icon spacing, hover, keyboard focus and selected treatment match. The active row uses `--primary` text on the `--muted` background. Align sidebar section titles with the leading icons below them.
 
 ## Spacing and corners
 

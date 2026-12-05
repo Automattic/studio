@@ -30,11 +30,20 @@ export interface SignInUrlOptions {
 	state?: string;
 	// Create an account before approving access.
 	signup?: boolean;
+	// Which Studio prompt asked to sign in, such as `studio-mcp-library`, for WordPress.com to
+	// record where a sign-in or sign-up came from.
+	ref?: string;
 }
 
 // Signing in to Studio: the implicit grant, which sends the token back in the
 // redirect's fragment, with `expires_in` and the `state` it was given.
-export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlOptions ): string {
+export function getSignInUrl( {
+	redirectUri,
+	locale,
+	state,
+	signup,
+	ref,
+}: SignInUrlOptions ): string {
 	const url = new URL( 'https://public-api.wordpress.com/oauth2/authorize' );
 	url.searchParams.set( 'response_type', 'token' );
 	url.searchParams.set( 'client_id', CLIENT_ID );
@@ -44,6 +53,9 @@ export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlO
 	if ( state ) {
 		url.searchParams.set( 'state', state );
 	}
+	if ( ref ) {
+		url.searchParams.set( 'ref', ref );
+	}
 	if ( ! signup ) {
 		return url.toString();
 	}
@@ -51,6 +63,9 @@ export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlO
 	signupUrl.searchParams.set( 'oauth2_client_id', CLIENT_ID );
 	signupUrl.searchParams.set( 'oauth2_redirect', url.toString() );
 	signupUrl.searchParams.set( 'locale', locale );
+	if ( ref ) {
+		signupUrl.searchParams.set( 'ref', ref );
+	}
 	return signupUrl.toString();
 }
 

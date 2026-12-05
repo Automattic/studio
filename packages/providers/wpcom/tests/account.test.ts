@@ -48,6 +48,23 @@ describe( 'getSignInUrl', () => {
 		expect( url.searchParams.get( 'oauth2_client_id' ) ).toBe( '95109' );
 		expect( authorize.searchParams.get( 'redirect_uri' ) ).toBe( 'http://localhost/cb' );
 		expect( authorize.searchParams.get( 'state' ) ).toBe( 'abc' );
+		expect( url.searchParams.has( 'ref' ) ).toBe( false );
+		expect( authorize.searchParams.has( 'ref' ) ).toBe( false );
+	} );
+
+	it.each( [ false, true ] )( 'passes on which prompt asked (signup: %s)', ( signup ) => {
+		const url = new URL(
+			getSignInUrl( {
+				redirectUri: 'http://localhost/cb',
+				locale: 'en',
+				signup,
+				ref: 'studio-mcp-library',
+			} )
+		);
+		const authorize = signup ? new URL( url.searchParams.get( 'oauth2_redirect' )! ) : url;
+
+		expect( url.searchParams.get( 'ref' ) ).toBe( 'studio-mcp-library' );
+		expect( authorize.searchParams.get( 'ref' ) ).toBe( 'studio-mcp-library' );
 	} );
 } );
 

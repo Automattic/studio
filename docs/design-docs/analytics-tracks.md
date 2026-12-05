@@ -158,7 +158,11 @@ where the sender actually runs — see Testing below for what fires in which bui
   `SnapshotManager` fork in `packages/common/sites/snapshots.ts` and the direct `preview delete --all`
   fork), so the CLI is the sole emitter and each action is counted once whether it originated in a UI or
   standalone — `channel`/`ui_version` resolve from `STUDIO_TRACKS_ORIGIN` exactly as for
-  `studio_site_start`. The **`studio_preview_site_open`** event was the exception: it fired from Classic's
+  `studio_site_start`. When an agent's `preview_create`/`preview_update`/`preview_delete` tool runs the
+  command (Studio Code, or an agent app through `studio mcp`), its events also carry the session's
+  `ai_session_id`, `agent_name` and `client`, the same identity as the design events below
+  (`withTracksProps` in `apps/cli/lib/tracks.ts`); a command run any other way has none. The
+  **`studio_preview_site_open`** event was the exception: it fired from Classic's
   Previews list and is no longer emitted.
 - **`studio_site_imported`/`studio_site_exported`** are emitted **only** by the CLI, from the `import`
   and `export` commands (`apps/cli/commands/import.ts`, `apps/cli/commands/export.ts`). The desktop

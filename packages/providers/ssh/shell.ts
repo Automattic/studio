@@ -111,23 +111,24 @@ function sshArgs(
 		destination,
 		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
 		// back as 254.
-		oneLine( `(\n${ command }\n)` ) +
-			'; status=$?; [ "$status" != 255 ] || status=254; exit "$status"',
+		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
 	];
 }
 
-const PRINTF_ESCAPES: Record< string, string > = {
-	'\\': '\\\\',
-	'%': '%%',
-	'\n': '\\n',
-	'\t': '\\t',
-};
-
-// Runs a script from one line: some hosts, such as WP Engine's SSH gateway, turn the newlines of a
-// command into spaces.
+/**
+ * Runs a script from a line that no SSH gateway changes. Some, such as WP Engine's, split a command
+ * as a shell would, dropping its quotes and backslashes, and join the words back with spaces. The
+ * script travels as `printf` octal escapes, whose backslash `tr` makes from the range `Z-]`.
+ */
 function oneLine( script: string ): string {
-	const format = script.replace( /[\\%\n\t]/g, ( char ) => PRINTF_ESCAPES[ char ] );
-	return `eval "$(printf ${ shellQuote( format ) })"`;
+	const format = Array.from( Buffer.from( `set +f\nunset IFS b\n${ script }` ), ( byte ) => {
+		const char = String.fromCharCode( byte );
+		if ( char === '%' ) {
+			return '%%';
+		}
+		return /[\w.,:/+@=-]/.test( char ) ? char : '${b}' + byte.toString( 8 ).padStart( 3, '0' );
+	} ).join( '' );
+	return `set -f;b=$(echo C|LC_ALL=C tr A-D Z-]);IFS=;eval $(printf ${ format })`;
 }
 
 const lastLine = ( text: string ) =>

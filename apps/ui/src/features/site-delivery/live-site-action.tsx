@@ -1,4 +1,5 @@
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
+import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import {
 	AlertDialog,
 	Button,
@@ -103,11 +104,7 @@ export function LiveSiteAction( {
 		}
 	};
 	const showDatabaseWarning =
-		confirmation &&
-		descriptor.selective &&
-		selection.options.push.optionsToSync?.some(
-			( option ) => option === 'all' || option === 'sqls'
-		);
+		confirmation && descriptor.selective && pushesDatabase( selection.options.push.optionsToSync );
 	const action = (
 		<Button
 			ref={ onConfirmPublish ? returnFocus : undefined }
@@ -195,6 +192,7 @@ export function LiveSiteAction( {
 									{ __(
 										'Publishing the database replaces changes made on the live site, including new comments or orders.'
 									) }
+									{ provider === 'wpcom' && ` ${ getPushUsersWarning() }` }
 								</p>
 							) }
 						</DialogDescription>

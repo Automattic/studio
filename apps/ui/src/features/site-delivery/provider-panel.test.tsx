@@ -2556,6 +2556,7 @@ it( 'preserves selective publishing on the first push to an existing live site',
 	expect( within( all ).getByText( warning ) ).toBeVisible();
 	const publish = within( all ).getByRole( 'button', { name: 'Publish changes' } );
 	expect( publish ).toHaveAccessibleDescription( warning );
+	expect( publish ).toHaveAccessibleDescription( /Users aren’t published/ );
 	await user.click( scope );
 	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );
 	await user.keyboard( '{Escape}' );

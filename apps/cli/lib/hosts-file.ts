@@ -45,19 +45,24 @@ const readHostsFile = async (): Promise< string > => {
  */
 export const writeHostsFile = async ( content: string ): Promise< void > => {
 	const hostsPath = getHostsFilePath();
+	const tempDirectory = await fs.promises.mkdtemp( path.join( tmpdir(), 'wp-studio-hosts-' ) );
 	try {
-		const tempPath = path.join( tmpdir(), 'wp-studio-hosts' );
-		await writeFile( tempPath, content );
+		const tempPath = path.join( tempDirectory, 'hosts' );
+		await writeFile( tempPath, content, { mode: 0o600, flag: 'wx' } );
+		const quote = ( value: string ) =>
+			platform() === 'win32' ? `"${ value }"` : `'${ value.replace( /'/g, "'\\''" ) }'`;
 		const command =
 			platform() === 'win32'
-				? `type ${ tempPath } > ${ hostsPath }`
-				: `tee ${ hostsPath } < ${ tempPath } > /dev/null`;
+				? `type ${ quote( tempPath ) } > ${ quote( hostsPath ) }`
+				: `tee ${ quote( hostsPath ) } < ${ quote( tempPath ) } > /dev/null`;
 		await sudoExec( command, {
 			name: 'WordPress Studio',
 		} );
 	} catch ( error ) {
 		console.error( 'Error writing hosts file:', error );
 		throw error;
+	} finally {
+		await fs.promises.rm( tempDirectory, { recursive: true, force: true } );
 	}
 };
 

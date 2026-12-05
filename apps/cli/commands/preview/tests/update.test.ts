@@ -1,3 +1,4 @@
+import { existsSync, statSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { DEMO_SITE_EXPIRATION_DAYS } from '@studio/common/constants';
@@ -61,7 +62,7 @@ describe( 'Preview Update Command', () => {
 	const mockFolder = '/test/folder';
 	const mockBasename = 'folder';
 	const mockDate = 1234567890;
-	const mockArchivePath = path.join( os.tmpdir(), `${ mockBasename }-${ mockDate }.zip` );
+	const mockArchivePath = expect.any( String );
 	const mockSiteUrl = 'test-preview.wpcomstaging.com';
 	const mockShareUrl = `https://${ mockSiteUrl }/?share=abc123`;
 	const mockAtomicSiteId = 12345;
@@ -122,6 +123,29 @@ describe( 'Preview Update Command', () => {
 
 	afterEach( () => {
 		vi.restoreAllMocks();
+	} );
+
+	it( 'uploads from a private archive directory and removes it afterward', async () => {
+		let archivePath = '';
+		vi.mocked( archiveSiteContent, { partial: true } ).mockImplementationOnce(
+			async ( _site, archive ) => {
+				archivePath = archive;
+				expect( path.dirname( archive ) ).not.toBe( os.tmpdir() );
+				if ( process.platform !== 'win32' ) {
+					expect( statSync( path.dirname( archive ) ).mode & 0o777 ).toBe( 0o700 );
+				}
+				return mockArchiver;
+			}
+		);
+		await runCommand( mockFolder, mockSiteUrl, false );
+		expect( buildPreviewSite ).toHaveBeenCalledWith(
+			mockAuthToken.accessToken,
+			archivePath,
+			expect.anything(),
+			expect.anything(),
+			expect.any( Function )
+		);
+		expect( existsSync( path.dirname( archivePath ) ) ).toBe( false );
 	} );
 
 	it( 'updates a WordPress.com preview with a push to it', async () => {

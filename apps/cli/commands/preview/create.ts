@@ -138,10 +138,8 @@ export async function runCommand(
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
 	liveSiteSelection?: string
 ): Promise< Snapshot > {
-	const archivePath = path.join(
-		os.tmpdir(),
-		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
-	);
+	const archiveDirectory = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-preview-' ) );
+	const archivePath = path.join( archiveDirectory, 'preview.zip' );
 	const startedAt = Date.now();
 	let siteId: string | undefined;
 	let snapshot: Snapshot | undefined;
@@ -236,7 +234,8 @@ export async function runCommand(
 			? error
 			: new LoggerError( __( 'Failed to create preview site' ), error );
 	} finally {
-		void cleanup( archivePath );
+		await cleanup( archivePath );
+		await fs.promises.rm( archiveDirectory, { recursive: true, force: true } );
 	}
 }
 

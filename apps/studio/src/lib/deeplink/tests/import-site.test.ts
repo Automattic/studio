@@ -5,7 +5,7 @@ import path from 'path';
 import { Readable } from 'stream';
 import { https } from 'follow-redirects';
 import fs from 'fs-extra';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { downloadBackup, handleImportSite } from '../handlers/import-site';
 import { buildStudioActionLink, parseStudioActionLink } from '../studio-action-link';
@@ -20,6 +20,14 @@ vi.mock( 'src/logging', () => ( { getLogsFilePath: () => '/logs' } ) );
 const window = {} as BrowserWindow;
 
 const directories: string[] = [];
+let stagingRoot: string;
+beforeEach( async () => {
+	stagingRoot = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-import-test-' ) );
+	directories.push( stagingRoot );
+	vi.spyOn( os, 'tmpdir' ).mockReturnValue( stagingRoot );
+	await fs.ensureDir( path.join( stagingRoot, 'wp-studio-import-site' ) );
+	await fs.writeFile( path.join( stagingRoot, 'wp-studio-import-site', 'planted' ), 'untouched' );
+} );
 afterEach( async () => {
 	await Promise.all( directories.splice( 0 ).map( ( dir ) => fs.remove( dir ) ) );
 	vi.clearAllMocks();
@@ -65,6 +73,13 @@ it.each( [
 	expect( payload.backup.name ).not.toContain( '/' );
 	expect( payload.backup.name.endsWith( extension ) ).toBe( true );
 	expect( await fs.pathExists( payload.backup.path ) ).toBe( true );
+	expect(
+		await fs.readFile( path.join( stagingRoot, 'wp-studio-import-site', 'planted' ), 'utf8' )
+	).toBe( 'untouched' );
+	if ( process.platform !== 'win32' ) {
+		expect( ( await fs.stat( path.dirname( payload.backup.path ) ) ).mode & 0o777 ).toBe( 0o700 );
+		expect( ( await fs.stat( payload.backup.path ) ).mode & 0o777 ).toBe( 0o600 );
+	}
 	expect( dialog.showMessageBox ).not.toHaveBeenCalled();
 	const options = vi.mocked( https.get ).mock.calls[ 0 ][ 1 ] as {
 		beforeRedirect: ( options: { protocol: string } ) => void;
@@ -88,6 +103,7 @@ it( 'rejects non-archive content with a logs error and removes the download', as
 	vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 	const rename = vi.spyOn( fs, 'rename' );
 	await handleImportSite( { action: 'import-site', url: 'https://liberate.sh/file' }, window );
+	expect( await fs.readdir( stagingRoot ) ).toEqual( [ 'wp-studio-import-site' ] );
 	expect( rename ).not.toHaveBeenCalled();
 	expect( sendIpcEventToRenderer ).not.toHaveBeenCalled();
 	expect( dialog.showMessageBox ).toHaveBeenCalledWith(

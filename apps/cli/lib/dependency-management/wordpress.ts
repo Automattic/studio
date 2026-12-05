@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -22,11 +21,10 @@ export async function downloadWordPress(
 		return;
 	}
 
-	const tempDir = path.join( os.tmpdir(), 'wordpress-download-', crypto.randomUUID() );
-	await fs.promises.mkdir( tempDir, { recursive: true } );
+	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'wordpress-download-' ) );
 
 	try {
-		const tmpDownloadPath = path.join( os.tmpdir(), `wordpress-${ crypto.randomUUID() }.zip` );
+		const tmpDownloadPath = path.join( tempDir, 'wordpress.zip' );
 
 		try {
 			await downloadFile( getWordPressVersionUrl( wordPressVersion ), tmpDownloadPath );

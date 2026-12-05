@@ -12,6 +12,12 @@
 	color: var( --foreground );
 }
 
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-row-gap );
+}
+
 .item {
 	min-width: 0;
 	border-radius: var( --radius-md );
@@ -22,13 +28,14 @@
 
 .row {
 	display: flex;
+	padding-inline: var( --space-control-inset );
 	align-items: center;
 }
 
 .message {
 	display: flex;
 	flex: 1;
-	gap: var( --space-1_5 );
+	gap: var( --space-control-gap );
 	align-items: center;
 	min-width: 0;
 	min-height: var( --control-size );
@@ -73,7 +80,7 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 1px;
+	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
 }
 

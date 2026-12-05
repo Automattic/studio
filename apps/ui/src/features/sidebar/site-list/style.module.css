@@ -18,12 +18,22 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	display: none;
 }
 
-/* Keep rows and sections available for drop hit-testing while their controls ignore hover. */
-.root:has( [data-reordering] ) :not( [data-reorder-id], [data-reordering] ) {
+.siteThumbnailLoading {
+	--preview-frame-shadow: none;
+	display: grid;
+	place-items: center;
+	border-radius: var( --radius-menu-row );
+	color: var( --muted-foreground );
+}
+
+/* Keep drop zones available for hit-testing while their controls ignore hover. */
+.root:has( [data-reordering] )
+	:not( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
 	pointer-events: none;
 }
 
-.root:has( [data-reordering] ) :is( [data-reorder-id], [data-reordering] ) {
+.root:has( [data-reordering] )
+	:is( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
 	pointer-events: auto;
 }
 
@@ -98,12 +108,12 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 .chats {
 	display: flex;
 	flex-direction: column;
-	padding-block-start: 1px;
+	padding-block-start: var( --space-row-gap );
 }
 
 .site:has( + li:not( [data-reorder-preview] ) ) .chats {
-	/* The sidebar menu already adds 1px between rows. */
-	padding-block-end: calc( var( --space-4 ) - 1px );
+	/* The sidebar menu already adds the row gap. */
+	padding-block-end: calc( var( --space-4 ) - var( --space-row-gap ) );
 }
 
 .empty {
@@ -194,7 +204,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .groupPanel {
-	margin-block-start: 1px;
+	margin-block-start: var( --space-row-gap );
 	mask-image: linear-gradient(
 		to bottom,
 		transparent var( --group-clip-top, 0px ),
@@ -229,7 +239,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .loadingMenu {
-	gap: var( --space-1 );
+	gap: var( --space-row-gap );
 	padding-block-start: var( --space-3 );
 }
 

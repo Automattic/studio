@@ -30,12 +30,18 @@ export function NoticeTabRow( {
 	action,
 	onDismiss,
 	feedback,
+	quietAction = false,
 	role,
 	tour = false,
 	tourReason,
 	tourTitle,
 	tourDescription,
-}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert' | 'status'; tour?: boolean } ) {
+}: ComposerNotice & {
+	feedback?: SubmitFeedback;
+	quietAction?: boolean;
+	role?: 'alert' | 'status';
+	tour?: boolean;
+} ) {
 	const openSettings = useOpenSettings();
 	const tourProps = {
 		'data-tour-blocked': tour || undefined,
@@ -74,8 +80,8 @@ export function NoticeTabRow( {
 						<Button
 							data-tour={ tour ? 'composer' : undefined }
 							{ ...tourProps }
-							shape="round"
-							variant={ feedback ? 'destructive' : 'outline' }
+							shape={ role ? 'round' : undefined }
+							variant={ feedback ? 'destructive' : quietAction ? 'muted-ghost' : 'outline' }
 							aria-label={ action.ariaLabel }
 							onClick={ action.onClick }
 						>

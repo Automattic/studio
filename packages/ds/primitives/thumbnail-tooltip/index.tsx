@@ -65,44 +65,82 @@ export function ThumbnailTooltip( {
 	return <TooltipProvider timeout={ 0 }>{ tooltip }</TooltipProvider>;
 }
 
-/** A thumbnail that can stay open alongside tooltips on controls inside its trigger. */
-export function ThumbnailPreviewCard( {
-	trigger,
-	children,
+export const createThumbnailPreviewHandle = PreviewCard.createHandle;
+
+/** A shared thumbnail that can stay open alongside tooltips on row controls. */
+export function ThumbnailPreviewCard< Payload >( {
+	handle,
+	renderThumbnail,
 	className,
-	open,
-	onOpenChange,
 }: {
-	trigger: ReactElement;
-	children: ReactNode;
+	handle: PreviewCard.Handle< Payload >;
+	renderThumbnail: ( payload: Payload ) => ReactNode;
 	className?: string;
-	open: boolean;
-	onOpenChange: ( open: boolean ) => void;
 } ) {
-	const actions = useRef< PreviewCard.Root.Actions >( null );
+	const activeTrigger = useRef< Element >( null );
 	return (
-		<PreviewCard.Root open={ open } onOpenChange={ onOpenChange } actionsRef={ actions }>
-			<PreviewCard.Trigger
-				delay={ 150 }
-				closeDelay={ 0 }
-				onClickCapture={ () => actions.current?.close() }
-				render={ trigger }
-			/>
-			<PreviewCard.Portal>
-				<PreviewCard.Positioner
-					side="inline-end"
-					align="start"
-					sideOffset={ 12 }
-					className={ styles.positioner }
-				>
-					<PreviewCard.Popup
-						render={ <FloatingSurface /> }
-						className={ clsx( styles.siteThumbnail, className ) }
+		<PreviewCard.Root
+			handle={ handle }
+			onOpenChange={ ( open, details ) => {
+				if ( open && details.trigger?.hasAttribute( 'data-thumbnail-preview-disabled' ) ) {
+					details.cancel();
+					return;
+				}
+				// A delayed blur from an earlier trigger can arrive after a hover handoff.
+				if (
+					! open &&
+					details.reason === 'trigger-focus' &&
+					activeTrigger.current &&
+					details.event.target instanceof Node &&
+					! activeTrigger.current.contains( details.event.target )
+				) {
+					details.cancel();
+					return;
+				}
+				activeTrigger.current = open ? details.trigger ?? null : null;
+			} }
+		>
+			{ ( { payload } ) => (
+				<PreviewCard.Portal>
+					<PreviewCard.Positioner
+						side="inline-end"
+						align="start"
+						sideOffset={ 12 }
+						className={ styles.positioner }
 					>
-						{ children }
-					</PreviewCard.Popup>
-				</PreviewCard.Positioner>
-			</PreviewCard.Portal>
+						<PreviewCard.Popup
+							render={ <FloatingSurface /> }
+							className={ clsx( styles.siteThumbnail, className ) }
+						>
+							{ payload !== undefined && renderThumbnail( payload ) }
+						</PreviewCard.Popup>
+					</PreviewCard.Positioner>
+				</PreviewCard.Portal>
+			) }
 		</PreviewCard.Root>
+	);
+}
+
+export function ThumbnailPreviewTrigger< Payload >( {
+	handle,
+	payload,
+	render,
+	disabled,
+}: {
+	handle: PreviewCard.Handle< Payload >;
+	payload: Payload;
+	render: ReactElement;
+	disabled?: boolean;
+} ) {
+	return (
+		<PreviewCard.Trigger
+			handle={ handle }
+			payload={ payload }
+			delay={ 150 }
+			closeDelay={ 100 }
+			data-thumbnail-preview-disabled={ disabled || undefined }
+			onClickCapture={ () => handle.close() }
+			render={ render }
+		/>
 	);
 }

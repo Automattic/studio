@@ -655,7 +655,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.json( {
 			version: options.version ?? null,
 			features: { walkthroughEnrollment: true },
-			capabilities: { agentSteering: true, branchSession: true, sidebarSiteReorder: true },
+			capabilities: {
+				agentSteering: true,
+				branchSession: true,
+				sidebarSiteReorder: true,
+				sidebarSiteInsert: true,
+			},
 		} );
 	} );
 

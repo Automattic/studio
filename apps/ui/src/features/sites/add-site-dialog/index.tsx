@@ -18,6 +18,7 @@ import {
 	PanelHeader,
 	Spinner,
 	SidebarGroupHeader,
+	SidebarGroupLabel,
 	Tabs,
 	TabsList,
 	TabsSidebar,
@@ -718,7 +719,7 @@ export function AddSiteDialog() {
 									role="heading"
 									aria-level={ 2 }
 								>
-									<span className={ styles.useCaseHeading }>{ __( 'Blueprints' ) }</span>
+									<SidebarGroupLabel>{ __( 'Blueprints' ) }</SidebarGroupLabel>
 								</SidebarGroupHeader>
 								{ useCases.map( ( { slug, name } ) => (
 									<TabsTrigger key={ slug } value={ `category:${ slug }` }>

@@ -94,7 +94,7 @@ export function getComposerCommands( {
 					{
 						name: 'annotate',
 						displayName: __( 'Annotate' ),
-						description: __( 'Point or draw to suggest a change.' ),
+						description: __( 'Point out a change on the preview.' ),
 					},
 			  ]
 			: [] ),
@@ -103,7 +103,7 @@ export function getComposerCommands( {
 					{
 						name: siteCommand,
 						displayName: siteCommand === 'start' ? __( 'Start site' ) : __( 'Stop site' ),
-						description: siteCommand === 'start' ? __( 'Start this site.' ) : '',
+						description: '',
 					},
 			  ]
 			: [] ),
@@ -112,7 +112,7 @@ export function getComposerCommands( {
 					{
 						name: 'auto-start',
 						displayName: __( 'Auto-start' ),
-						description: __( 'Start stopped sites when you send a chat message.' ),
+						description: __( 'Start sites when you send a message.' ),
 					},
 			  ]
 			: [] ),
@@ -122,21 +122,21 @@ export function getComposerCommands( {
 					{
 						name: 'model',
 						displayName: __( 'Choose model' ),
-						description: __( 'Select a model for this chat.' ),
+						description: __( 'For this chat.' ),
 					},
 			  ]
 			: [] ),
 		{
 			name: 'connect-provider',
 			displayName: __( 'Connect AI providers' ),
-			description: __( 'Choose what powers chat in WordPress Studio.' ),
+			description: __( 'Use a subscription or API key.' ),
 		},
 		...( canChangeEnvironment && environment === 'live'
 			? [
 					{
 						name: 'local',
 						displayName: __( 'Work on local site' ),
-						description: __( 'Work on the local site on your computer.' ),
+						description: __( 'Switch to your local copy.' ),
 					},
 			  ]
 			: [] ),

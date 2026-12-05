@@ -28,7 +28,6 @@ export function SendButton( {
 						className={ styles.sendButton }
 						data-composer-send
 						variant={ feedback ? 'destructive' : 'accent' }
-						shape="round"
 						onClick={ onSend }
 						disabled={ ! canSend }
 						label={ label }
@@ -62,7 +61,6 @@ export function StartButton( {
 	return (
 		<IconButton
 			variant="accent"
-			shape="round"
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
 			icon={ <PlayIcon filled /> }
 			loading={ isStarting }
@@ -83,7 +81,6 @@ export function StopButton( {
 	return (
 		<IconButton
 			variant="accent"
-			shape="round"
 			className={ styles.stopButton }
 			onClick={ onStop }
 			label={ isInterrupting ? __( 'Force stop' ) : __( 'Stop response' ) }

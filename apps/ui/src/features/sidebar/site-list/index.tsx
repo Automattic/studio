@@ -674,6 +674,7 @@ export function SiteList( {
 						<SidebarIconButton
 							icon={ <PlusIcon /> }
 							label={ __( 'Add site' ) }
+							data-tour="intro"
 							onClick={ () => openAddSite() }
 						/>
 					) }

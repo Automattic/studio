@@ -11,8 +11,8 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { assistantTextEntry, promptEntry } from '@/test/session-entries';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
+import { assistantTextEntry, promptEntry } from '@/test/session-entries';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 const testSite = makeSite( { id: 'one', name: 'Test site' } );
@@ -76,6 +76,65 @@ describe( 'command palette', () => {
 			);
 		}
 	);
+
+	it.each( [ true, false ] )(
+		'lists the interactive tour according to server support (%s) and omits the release guide',
+		async ( interactiveTour ) => {
+			const connector = createFakeConnector(
+				{ sites: [ testSite ] },
+				{ capabilities: { interactiveTour } }
+			);
+			await renderPalette( { connector } );
+			if ( ! interactiveTour ) expect( connector.getTourProgress ).not.toHaveBeenCalled();
+			await openPalette();
+			search( 'Take a tour' );
+			expect( !! screen.queryByRole( 'option', { name: 'Take a tour' } ) ).toBe( interactiveTour );
+			search( 'New features' );
+			expect( screen.queryByRole( 'option', { name: 'What’s New' } ) ).not.toBeInTheDocument();
+		}
+	);
+
+	it( 'finds the tour by its aliases and replays it without resetting preferences', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			preferences: { colorScheme: 'dark' },
+			tourProgress: { step: 'skipped' },
+		} );
+		const { user, history } = await renderPalette( { connector } );
+		await openPalette();
+		for ( const query of [ 'Take a tour', 'Getting started', 'Tour guide' ] ) {
+			search( query );
+			expect( option( 'Take a tour' ) ).toBeVisible();
+		}
+		await user.click( option( 'Take a tour' ) );
+		await screen.findByRole( 'dialog', { name: 'Add a new site' } );
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+		expect( connector.state.tourProgress ).toEqual( {
+			step: 'intro',
+			pause: null,
+			gallery: null,
+		} );
+		expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+	} );
+
+	it( 'starts the tour at site creation when there are no sites', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => Response.json( { blueprints: [] } ) )
+		);
+		const connector = createFakeConnector( { sites: [], tourProgress: { step: 'skipped' } } );
+		const { user } = renderApp( { connector, path: '/sites' } );
+		await user.click( await screen.findByRole( 'button', { name: 'Close Add site' } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+		);
+		await openPalette();
+		search( 'Take a tour' );
+		await user.click( option( 'Take a tour' ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
+		expect( connector.createSite ).not.toHaveBeenCalled();
+	} );
 
 	it( 'shows each matching chat once and opens the conversation', async () => {
 		const connector = createFakeConnector( {
@@ -822,21 +881,6 @@ describe( 'Command palette in the Studio workspace', () => {
 		await screen.findByRole( 'dialog', { name: 'Settings' } );
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Intensity', { selector: 'input' } ) ).toHaveFocus()
-		);
-	} );
-
-	it( 'replays What’s New from the palette and marks it seen when skipped', async () => {
-		const { connector } = setup();
-		await screen.findByRole( 'button', { name: 'Site menu' } );
-		await paletteCommand( 'new features', /^What’s New/ );
-		expect(
-			await screen.findByRole( 'dialog', { name: 'Meet the new WordPress Studio' } )
-		).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
-		await waitFor( () =>
-			expect( connector.setOnboardingHints ).toHaveBeenCalledWith(
-				expect.objectContaining( { whatsNewSeenVersion: expect.any( Number ) } )
-			)
 		);
 	} );
 

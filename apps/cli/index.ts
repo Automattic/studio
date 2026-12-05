@@ -103,13 +103,17 @@ export async function main() {
 				return path.resolve( untildify( value ) );
 			},
 		} )
-		.middleware( async () => {
+		.middleware( async ( argv ) => {
 			const { runStartupTasks } = await import( '@studio/common/lib/startup-tasks' );
 			const { installBundledDefaultPhp } = await import( 'cli/lib/install-bundled-default-php' );
 			const { moveAiSessionsToStudioDir } = await import(
 				'@studio/agent/node/sessions/root-migration'
 			);
 			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
+			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
+				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
+				await initializeTour();
+			}
 		} )
 		.middleware( async ( argv ) => {
 			if ( __ENABLE_CLI_TELEMETRY__ && ! argv.avoidTelemetry ) {

@@ -5,6 +5,7 @@ import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
 import { useSites } from '@/data/queries/use-sites';
 import {
@@ -88,6 +89,11 @@ export function SidebarLayout( {
 	const fullscreen = useFullscreen();
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
+	const { data: progress } = useTourProgress();
+	const touringSites =
+		( progress?.step === 'intro' || progress?.step === 'more-sites' ) &&
+		! progress.pause &&
+		! hasOpenDialog;
 	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
 	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
 	const sidebarResize = useResizablePanel( {
@@ -355,6 +361,7 @@ export function SidebarLayout( {
 										} }
 									>
 										<Popover.Popup
+											preserveWindowDrag={ touringSites }
 											// Sidebar items own dialogs that must survive the flyout closing.
 											keepMounted={ hasOpenDialog }
 											container={ workspaceRef }

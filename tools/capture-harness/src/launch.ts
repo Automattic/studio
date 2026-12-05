@@ -6,14 +6,9 @@ import type { Look } from './schema.ts';
 
 export type { Studio } from './drivers/types.ts';
 
-// `ORIENTATION_GUIDE_VERSION` and `WHATS_NEW_VERSION` in the Studio source,
-// apps/ui/src/features/onboarding/onboarding-guide/ (2 and 1 as of 2.0).
-const ORIENTATION_GUIDE_VERSION = 2;
-const WHATS_NEW_VERSION = 1;
-
 /**
  * The preferences for a launch. `firstRun` starts on the Welcome dialog;
- * otherwise onboarding and both guides are marked done. The appearance comes
+ * otherwise onboarding is complete. The appearance comes
  * from the look, so captures don't follow the OS.
  */
 function buildPreferences( firstRun: boolean, appearance: Look[ 'appearance' ] ) {
@@ -25,11 +20,7 @@ function buildPreferences( firstRun: boolean, appearance: Look[ 'appearance' ] )
 			: {
 					onboardingCompleted: true,
 					usageNoticeSeen: true,
-					onboardingHints: {
-						tourDismissedVersion: ORIENTATION_GUIDE_VERSION,
-						whatsNewSeenVersion: WHATS_NEW_VERSION,
-						annotateHintDismissed: true,
-					},
+					onboardingHints: { annotateHintDismissed: true },
 			  } ),
 	};
 }

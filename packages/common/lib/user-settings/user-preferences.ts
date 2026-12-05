@@ -442,10 +442,36 @@ export async function writeUserPreferences(
 	}
 }
 
-// The orientation guide's progress, shared so finishing the tour in either front
-// end settles both. `.loose()` keeps any field a newer build adds.
+// Tour progress is shared across front ends. `.loose()` preserves fields from newer builds.
 export const onboardingHintsSchema = z
 	.object( {
+		walkthroughStep: z
+			.enum( [
+				'intro',
+				'create',
+				'composer',
+				'annotate',
+				'annotate-tools',
+				'annotation-context',
+				'share',
+				'publish',
+				'more-sites',
+				'try-chat',
+				'completed',
+				'skipped',
+				'ineligible',
+			] )
+			.optional(),
+		walkthroughPause: z
+			.object( {
+				siteId: z.string().optional(),
+				sessionId: z.string().optional(),
+				blueprint: z.string().optional(),
+			} )
+			.loose()
+			.nullish(),
+		walkthroughGallery: z.literal( 'design' ).nullish(),
+		// Saved by older releases and used to recognize returning users.
 		tourCompletedVersion: z.number().optional(),
 		tourDismissedVersion: z.number().optional(),
 		migratedFromClassic: z.boolean().optional(),
@@ -456,8 +482,15 @@ export const onboardingHintsSchema = z
 
 export type OnboardingHints = z.infer< typeof onboardingHintsSchema >;
 
+// A newer build can add a step. Leave it on disk and suppress the unsupported tour here.
+const storedOnboardingHints = onboardingHintsSchema.extend( {
+	walkthroughStep: onboardingHintsSchema.shape.walkthroughStep.catch( 'ineligible' ),
+	walkthroughGallery: onboardingHintsSchema.shape.walkthroughGallery.catch( null ),
+	walkthroughPause: onboardingHintsSchema.shape.walkthroughPause.catch( null ),
+} );
+
 export async function readOnboardingHints(): Promise< OnboardingHints > {
-	return onboardingHintsSchema
+	return storedOnboardingHints
 		.catch( {} )
 		.parse( ( await readConfig() ).preferences.onboardingHints );
 }
@@ -465,7 +498,7 @@ export async function readOnboardingHints(): Promise< OnboardingHints > {
 export async function writeOnboardingHints( patch: OnboardingHints ): Promise< void > {
 	await updateConfig( ( { preferences } ) => {
 		preferences.onboardingHints = {
-			...onboardingHintsSchema.catch( {} ).parse( preferences.onboardingHints ),
+			...preferences.onboardingHints,
 			...patch,
 		};
 	} );

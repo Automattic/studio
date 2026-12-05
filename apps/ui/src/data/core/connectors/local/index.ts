@@ -1,3 +1,5 @@
+import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
+import { readTourProgress, tourProgressPatch } from '../tour-progress';
 import { stripCliErrorEnvelope } from '@studio/common/lib/error-formatting';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
@@ -26,7 +28,6 @@ import type {
 	InstalledApps,
 	LoadedAiSession,
 	LocalMediaFile,
-	OnboardingHintsState,
 	ProposedSitePath,
 	SelectedSiteFolder,
 	SiteDetails,
@@ -250,7 +251,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			body: JSON.stringify( { entryId } ),
 		} );
 
-	const capabilities = {
+	const capabilities: Connector[ 'capabilities' ] = {
 		messageReplies: ! remote,
 		sidebarSiteReorder: false,
 		sidebarSiteInsert: false,
@@ -259,6 +260,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		studioLogs: false,
 		localMachine: ! remote,
 		loopbackSignIn: ! remote,
+		interactiveTour: ! remote,
 		providerConnectCancellation: ! remote,
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
@@ -271,6 +273,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			const server = await api< {
 				version: string | null;
 				capabilities?: typeof serverCapabilities;
+				features?: { walkthroughEnrollment?: boolean };
 			} >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
@@ -287,6 +290,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities.messageReplies = supportsMessageReplies( version );
 				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
 				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
+				capabilities.interactiveTour = server.features?.walkthroughEnrollment === true;
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
 				// preview's frame counts), and reopening it refetches what changed meanwhile. The
@@ -1275,17 +1279,16 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// A browser tab can't receive the wp-studio:// checkout return link.
 			return () => {};
 		},
-		async getOnboardingHints() {
-			return api< OnboardingHintsState >( '/onboarding-hints' );
+		async getTourProgress() {
+			return readTourProgress( await api< OnboardingHints >( '/onboarding-hints' ) );
 		},
-		async setOnboardingHints( partial ) {
-			await api( '/onboarding-hints', { method: 'PATCH', body: JSON.stringify( partial ) } );
+		updateTourProgress( patch ) {
+			return api< void >( '/onboarding-hints', {
+				method: 'PATCH',
+				body: JSON.stringify( tourProgressPatch( patch ) ),
+			} );
 		},
-		onShowGettingStarted() {
-			// No application menu in a browser tab.
-			return () => {};
-		},
-		onShowWhatsNew() {
+		onReplayTour() {
 			// No application menu in a browser tab.
 			return () => {};
 		},

@@ -105,6 +105,7 @@ it.each( [ 1, 3, 100 ] )( 'records one safe browser event for %i annotations', a
 			arch: process.arch,
 			app_version: 'test-version',
 			is_a11n: false,
+			is_test: true,
 			channel: 'studio-browser',
 			ui_version: 'v2',
 			annotation_count: count,

@@ -1,3 +1,4 @@
+import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
@@ -57,6 +58,11 @@ async function commonProps(): Promise< TracksProps > {
 	};
 }
 
+// A dev build sends only when a developer forces it with `STUDIO_FORCE_CLI_TELEMETRY`.
+function isTestRun(): boolean {
+	return ! __ENABLE_CLI_TELEMETRY__ || isTestEnvironment();
+}
+
 // The CLI choke point for Tracks. Two distinct CLI telemetry mechanisms apply here — don't conflate
 // them:
 //
@@ -94,8 +100,8 @@ export async function recordTracksEvent(
 	}
 
 	const identified = await identifyTracksEvent(
-		// Every CLI event carries its origin, and only `STUDIO_TRACKS_ORIGIN` decides it.
-		{ ...( await commonProps() ), ...props, ...getTracksOrigin() },
+		// Every CLI event carries its origin and `is_test`, which no caller can override.
+		{ ...( await commonProps() ), ...props, ...getTracksOrigin(), is_test: isTestRun() },
 		{ linkAccount: isStudioAppOrigin() }
 	);
 	__recordTracksEvent( event, identified.identity, identified.props );

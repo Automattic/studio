@@ -46,9 +46,9 @@ function InviteDetails( { referral, locale }: { referral: StudioReferral; locale
 					/>
 				</InputGroupAddon>
 			</InputGroup>
-			<InviteShareLinks inviteUrl={ referral.inviteUrl } />
 			<InviteProgress referral={ referral } locale={ locale } />
 			<DialogFooter>
+				<InviteShareButton inviteUrl={ referral.inviteUrl } />
 				<Button variant="neutral" onClick={ copy }>
 					<CopyIcon />
 					{ __( 'Copy link' ) }
@@ -59,44 +59,18 @@ function InviteDetails( { referral, locale }: { referral: StudioReferral; locale
 	);
 }
 
-function InviteShareLinks( { inviteUrl }: { inviteUrl: string } ) {
+function InviteShareButton( { inviteUrl }: { inviteUrl: string } ) {
 	const { openExternalUrl } = useConnector();
-	const links = [
-		{
-			label: __( 'Share on X' ),
-			href: `https://x.com/intent/tweet?${ new URLSearchParams( {
-				text: __( 'Build WordPress sites locally with WordPress Studio.' ),
-				url: inviteUrl,
-			} ) }`,
-		},
-		{
-			label: __( 'Share on LinkedIn' ),
-			href: `https://www.linkedin.com/sharing/share-offsite/?${ new URLSearchParams( {
-				url: inviteUrl,
-			} ) }`,
-		},
-	];
+	const href = `https://x.com/intent/tweet?${ new URLSearchParams( {
+		text: __( 'Build WordPress sites locally with WordPress Studio.' ),
+		url: inviteUrl,
+	} ) }`;
 
 	return (
-		<div className={ styles.shareLinks }>
-			{ links.map( ( { label, href } ) => (
-				<Button
-					key={ href }
-					render={ <a href={ href } target="_blank" rel="noopener noreferrer" /> }
-					nativeButton={ false }
-					role="link"
-					variant="inline-accent"
-					size="inline"
-					onClick={ ( event ) => {
-						event.preventDefault();
-						void openExternalUrl( href );
-					} }
-				>
-					{ label }
-					<ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
-				</Button>
-			) ) }
-		</div>
+		<Button variant="outline" onClick={ () => void openExternalUrl( href ) }>
+			{ __( 'Share on X' ) }
+			<ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
+		</Button>
 	);
 }
 

@@ -53,27 +53,24 @@ describe( 'InviteDialog', () => {
 		);
 	} );
 
-	it( 'opens prefilled social share links for the personal invite URL', async () => {
+	it( 'opens a prefilled X post with the personal invite URL', async () => {
 		const inviteUrl = `${ REFERRAL.inviteUrl }?source=invite&medium=social#invite`;
 		const { user, connector } = await openInvite( { ...REFERRAL, inviteUrl } );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Invite a friend' } );
 
-		await user.click( await within( dialog ).findByRole( 'link', { name: 'Share on X' } ) );
-		await user.click( within( dialog ).getByRole( 'link', { name: 'Share on LinkedIn' } ) );
+		await user.click( await within( dialog ).findByRole( 'button', { name: 'Share on X' } ) );
 
-		const [ [ xShareUrl ], [ linkedInShareUrl ] ] = connector.openExternalUrl.mock.calls;
+		expect(
+			within( dialog ).queryByRole( 'button', { name: 'Share on LinkedIn' } )
+		).not.toBeInTheDocument();
+		expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
+		const [ [ xShareUrl ] ] = connector.openExternalUrl.mock.calls;
 		const xShare = new URL( xShareUrl );
 		expect( xShare.origin + xShare.pathname ).toBe( 'https://x.com/intent/tweet' );
 		expect( xShare.searchParams.get( 'url' ) ).toBe( inviteUrl );
 		expect( xShare.searchParams.get( 'text' ) ).toBe(
 			'Build WordPress sites locally with WordPress Studio.'
 		);
-
-		const linkedInShare = new URL( linkedInShareUrl );
-		expect( linkedInShare.origin + linkedInShare.pathname ).toBe(
-			'https://www.linkedin.com/sharing/share-offsite/'
-		);
-		expect( linkedInShare.searchParams.get( 'url' ) ).toBe( inviteUrl );
 	} );
 
 	it( 'focuses the header close control and returns focus to the account menu', async () => {

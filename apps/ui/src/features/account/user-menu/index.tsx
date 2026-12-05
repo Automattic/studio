@@ -170,7 +170,7 @@ export function UserMenu() {
 				source="settings"
 				analytics={ { placement: 'account_menu', intent: 'account' } }
 			/>
-			<InviteDialog open={ inviteOpen } onOpenChange={ setInviteOpen } />
+			<InviteDialog open={ inviteOpen } onOpenChange={ setInviteOpen } finalFocus={ trigger } />
 		</div>
 	);
 }

@@ -1,40 +1,43 @@
 import {
 	Button,
 	Dialog,
-	DialogClose,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	InputGroup,
-	InputGroupAddon,
-	InputGroupInput,
+	Input,
 	Skeleton,
+	VisuallyHidden,
 } from '@studio/ds';
+import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import styles from './style.module.css';
 import type { StudioReferral } from '@/data/core';
+import type { RefObject } from 'react';
 
-function InviteLink( { referral }: { referral: StudioReferral } ) {
+function InviteDetails( { referral, locale }: { referral: StudioReferral; locale?: string } ) {
 	const { copied, copy } = useCopyText( referral.inviteUrl );
 	return (
-		<InputGroup>
-			<InputGroupInput
+		<>
+			<Input
 				readOnly
 				value={ referral.inviteUrl }
 				aria-label={ __( 'Your invite link' ) }
 				onFocus={ ( event ) => event.currentTarget.select() }
 			/>
-			<InputGroupAddon align="inline-end">
+			<InviteProgress referral={ referral } locale={ locale } />
+			<DialogFooter>
 				<Button variant="accent" onClick={ copy }>
-					{ copied ? __( 'Copied' ) : __( 'Copy link' ) }
+					{ copied ? <CheckIcon /> : <DuplicateIcon /> }
+					{ __( 'Copy link' ) }
 				</Button>
-			</InputGroupAddon>
-		</InputGroup>
+			</DialogFooter>
+			<VisuallyHidden role="status">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
+		</>
 	);
 }
 
@@ -67,55 +70,54 @@ function InviteProgress( { referral, locale }: { referral: StudioReferral; local
 			)
 		);
 	}
-	return <p className={ styles.progress }>{ items.join( ' · ' ) }</p>;
+	return (
+		<ul className={ styles.progress }>
+			{ items.map( ( item ) => (
+				<li key={ item }>{ item }</li>
+			) ) }
+		</ul>
+	);
 }
 
-// "Share WordPress Studio with a friend": the signed-in user's invite link (STU-2754).
 export function InviteDialog( {
 	open,
 	onOpenChange,
+	finalFocus,
 }: {
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
+	finalFocus: RefObject< HTMLButtonElement | null >;
 } ) {
 	const locale = useUserLocale();
 	const referral = useStudioReferral( { enabled: open } );
 	return (
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent layout="compact" showCloseButton={ false }>
+			<DialogContent layout="compact" finalFocus={ finalFocus }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'Share WordPress Studio with a friend' ) }</DialogTitle>
-				</DialogHeader>
-				<DialogDescription className={ styles.body } render={ <div /> }>
-					{ referral.data ? (
-						<>
-							<p>
-								{ sprintf(
-									/* translators: %s: AI credits earned per invite (e.g. 50,000). */
-									__(
-										'Get %s AI credits for each friend who joins with your link and makes their first purchase on WordPress.com.'
-									),
-									new Intl.NumberFormat( locale ).format( referral.data.rewardAmount )
-								) }
-							</p>
-							<InviteLink referral={ referral.data } />
-							<InviteProgress referral={ referral.data } locale={ locale } />
-							<p className={ styles.terms }>
-								{ __( 'Credits arrive once the purchase can no longer be refunded.' ) }
-							</p>
-						</>
-					) : referral.isError ? (
-						<p role="alert">{ __( 'Your invite link couldn’t be loaded.' ) }</p>
-					) : (
-						<div aria-busy="true" aria-label={ __( 'Loading your invite link' ) }>
-							<Skeleton className={ styles.skeletonText } />
-							<Skeleton className={ styles.skeletonField } />
-						</div>
+					<DialogTitle>{ __( 'Invite a friend' ) }</DialogTitle>
+					{ referral.data && (
+						<DialogDescription>
+							{ sprintf(
+								/* translators: %s: AI credits earned per invite (e.g. 50,000). */
+								__(
+									'Earn %s AI credits when a friend joins with your link and makes their first purchase on WordPress.com.'
+								),
+								new Intl.NumberFormat( locale ).format( referral.data.rewardAmount )
+							) }{ ' ' }
+							{ __( 'Credits arrive after the refund period.' ) }
+						</DialogDescription>
 					) }
-				</DialogDescription>
-				<DialogFooter>
-					<DialogClose render={ <Button /> }>{ __( 'Close' ) }</DialogClose>
-				</DialogFooter>
+				</DialogHeader>
+				{ referral.data ? (
+					<InviteDetails referral={ referral.data } locale={ locale } />
+				) : referral.isPending ? (
+					<div role="status" aria-label={ __( 'Loading your invite link' ) }>
+						<Skeleton className={ styles.skeletonText } />
+						<Skeleton className={ styles.skeletonField } />
+					</div>
+				) : (
+					<p role="alert">{ __( 'Your invite link couldn’t be loaded.' ) }</p>
+				) }
 			</DialogContent>
 		</Dialog>
 	);

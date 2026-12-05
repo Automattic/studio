@@ -1,17 +1,8 @@
-.body {
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-3 );
-}
-
 .progress {
-	color: var( --foreground );
-	font-weight: var( --font-weight-medium );
-}
-
-.terms {
-	color: var( --muted-foreground );
-	font-size: var( --text-sm );
+	display: grid;
+	gap: var( --space-1 );
+	padding-inline-start: var( --space-4 );
+	list-style: disc;
 }
 
 .skeletonText {

@@ -61,9 +61,9 @@ studio_export "$dir/backup.sql" "\${tables#,}"
 if studio_has gzip; then gzip "$dir/backup.sql"; fi`;
 }
 
-// Gives the staging tables the server's URL wherever the local one is, in each way it's written, and
-// the server's own home, site URL and roles option.
-const REPLACE_URLS = `global $wpdb;
+// Gives the staging tables the server's URL wherever the local one is, in each way it's written, the
+// server's own home, site URL and roles option, and authors who are users of the server.
+const FIT_TO_SERVER = `global $wpdb;
 $staging = '${ STAGING }';
 $tables = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $staging ) . '%' ) );
 $local = $wpdb->get_var( "SELECT option_value FROM {$staging}options WHERE option_name = 'siteurl'" );
@@ -79,7 +79,7 @@ if ( $local ) {
 		foreach ( $ways as $way ) {
 			WP_CLI::run_command(
 				array_merge( array( 'search-replace', $way( $scheme . $bare ), $way( $home ) ), $tables ),
-				array( 'all-tables' => true, 'skip-columns' => 'guid' )
+				array( 'all-tables' => true )
 			);
 		}
 	}
@@ -96,7 +96,15 @@ $wpdb->update(
 	"{$staging}options",
 	array( 'option_name' => $wpdb->prefix . 'user_roles' ),
 	array( 'option_name' => getenv( 'STUDIO_SOURCE_PREFIX' ) . 'user_roles' )
-);`;
+);
+// Users aren't pushed, so posts by an author the server doesn't have go to its first administrator.
+$admins = get_users( array( 'role' => 'administrator', 'orderby' => 'ID', 'number' => 1, 'fields' => 'ID' ) );
+if ( $admins && in_array( "{$staging}posts", $tables, true ) ) {
+	$wpdb->query( $wpdb->prepare(
+		"UPDATE {$staging}posts SET post_author = %d WHERE post_author <> 0 AND post_author NOT IN ( SELECT ID FROM {$wpdb->users} )",
+		$admins[0]
+	) );
+}`;
 
 // Drops staging tables a push that failed left behind.
 const DROP_STAGING = `global $wpdb;
@@ -139,7 +147,7 @@ if [ -d "$dir/site/sql" ]; then
 	for file in "$dir"/site/sql/*.sql; do
 		sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"
 	done | studio_import
-	studio_wp eval ${ shellQuote( REPLACE_URLS ) }
+	studio_wp eval ${ shellQuote( FIT_TO_SERVER ) }
 fi
 if [ -d "$dir/site/wp-content" ]; then
 	# The server's caching drop-ins belong to its host.

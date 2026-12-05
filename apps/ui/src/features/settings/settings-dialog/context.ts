@@ -20,5 +20,5 @@ export function useSettingsDialog() {
 export const SettingsLinkContext = createContext( false );
 
 export const ProviderSignInContext = createContext<
-	( provider: ProviderId, method: string ) => void
+	( provider: ProviderId, method: string, onConnected?: () => void ) => void
 >( () => {} );

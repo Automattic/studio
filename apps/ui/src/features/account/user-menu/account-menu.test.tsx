@@ -66,6 +66,17 @@ describe( 'AccountMenu', () => {
 		}
 	);
 
+	it.each( [
+		[ 'logged out', null, 'Account' ],
+		[ 'logged in', TEST_USER, TEST_USER.displayName ],
+	] as const )( 'names the account button in a tooltip when %s', async ( _, account, name ) => {
+		const { user } = setup( account );
+		await user.hover( await screen.findByRole( 'button', { name } ) );
+		expect(
+			await screen.findByText( name, { selector: '[data-slot=tooltip-content]' } )
+		).toBeVisible();
+	} );
+
 	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',
 		async ( label ) => {

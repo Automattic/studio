@@ -57,7 +57,7 @@ describe( 'Welcome dialog', () => {
 				true,
 				expect.any( Object )
 			);
-			expect( connector.setOnboardingHints ).not.toHaveBeenCalled();
+			expect( connector.updateTourProgress ).not.toHaveBeenCalled();
 			expect( history.location.search ).toContain( 'addSite=create' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Close Add site' } ) );
 			expect( await screen.findByRole( 'button', { name: 'Start here' } ) ).toBeVisible();

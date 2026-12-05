@@ -8,6 +8,17 @@ import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
+	tourReason?:
+		| 'offline'
+		| 'provider_error'
+		| 'connect'
+		| 'quota_error'
+		| 'provider_blocked'
+		| 'beta_access'
+		| 'payment_method'
+		| 'credits';
+	tourTitle?: string;
+	tourDescription?: string;
 	remainingCreditFraction?: number;
 	onDismiss?: () => void;
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
@@ -21,15 +32,28 @@ export function NoticeTabRow( {
 	feedback,
 	quietAction = false,
 	role,
+	tour = false,
+	tourReason,
+	tourTitle,
+	tourDescription,
 }: ComposerNotice & {
 	feedback?: SubmitFeedback;
 	quietAction?: boolean;
 	role?: 'alert' | 'status';
+	tour?: boolean;
 } ) {
 	const openSettings = useOpenSettings();
+	const tourProps = {
+		'data-tour-blocked': tour || undefined,
+		'data-tour-reason': tourReason,
+		'data-tour-title': tourTitle,
+		'data-tour-description': tourDescription ?? message,
+	};
 	return (
 		<div
 			className={ styles.noticeContent }
+			data-tour={ tour && ! action ? 'composer' : undefined }
+			{ ...tourProps }
 			role={ role }
 			data-marquee-row
 			data-feedback={ feedback ?? undefined }
@@ -54,6 +78,8 @@ export function NoticeTabRow( {
 				<div className={ styles.actions }>
 					{ action ? (
 						<Button
+							data-tour={ tour ? 'composer' : undefined }
+							{ ...tourProps }
 							shape={ role ? 'round' : undefined }
 							variant={ feedback ? 'destructive' : quietAction ? 'muted-ghost' : 'outline' }
 							aria-label={ action.ariaLabel }
@@ -83,16 +109,19 @@ export function NoticeTab( {
 	notice,
 	feedback,
 	hidden,
+	tour = false,
 	children,
 }: {
 	notice?: ComposerNotice;
 	feedback: SubmitFeedback;
 	hidden?: boolean;
+	tour?: boolean;
 	children?: ReactNode;
 } ) {
 	return (
 		<div
 			className={ styles.notice }
+			data-has-queue={ Boolean( children ) || undefined }
 			hidden={ hidden }
 			data-feedback={ notice ? feedback ?? undefined : undefined }
 		>
@@ -102,6 +131,7 @@ export function NoticeTab( {
 					{ ...notice }
 					role={ notice.onDismiss ? 'status' : 'alert' }
 					feedback={ feedback }
+					tour={ tour }
 				/>
 			) : null }
 		</div>

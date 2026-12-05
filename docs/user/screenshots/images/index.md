@@ -73,7 +73,6 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | --- | --- | --- |
 | `add-site-connect` | first-run | Add site → Connect, signed out: Connect to an existing WordPress |
 | `create-site` | first-run | Add site form for a blank site: Site name, Site folder, and Start from |
-| `orientation-guide` | first-run | Orientation guide, page 1, shown after the first site is created |
 | `main-window-signed-out` | workspace | Main window, signed out: sidebar, Studio Code chat, and the site preview |
 | `site-menu-export` | site-menu | Site menu → Export (Export site / Export database) |
 | `import-overwrite-dialog` | site-menu | Import a backup into an existing site: the overwrite confirmation |

@@ -1,0 +1,21 @@
+# Settings
+
+Use the shared [settings row and controls](settings-view/rows.tsx) for app and site preferences.
+
+## Organizing settings
+
+- Choose the scope first. **App** holds preferences shared across sites, including defaults for new sites. **Site** holds configuration for the selected site.
+- Use a sidebar tab for a destination someone would look for by name, such as **Appearance** or **PHP**. Try placing a new preference in an existing destination first.
+- Within a tab, group controls people would look for or change together. Use a titled `SettingsGroup` when the group name adds context. For example, **General → Default apps** groups **Code editor**, **Browser**, and **Terminal**. The heading supplies “Default” for all three rows. The group title provides the fieldset legend. Review peer controls together. When they need the same context, write it once under the legend and keep each row to its label and control. Reserve row-specific help for a distinct consequence or requirement. A standalone row can use its own label.
+- Give each independent decision its own `SettingsRow`. Use a switch for an on/off preference, a select for one of several named values, an input for a value the person supplies, and a button for an action such as **Reset interface**. Put a dependent control immediately after the setting that enables it.
+- Keep compact controls beside their labels. Use a stacked row when an input needs room to show or edit its value, such as a directory path.
+
+## Writing a row
+
+Use **composer** when a setting refers to where someone drafts a message or stages annotations.
+
+- Give a picker a short noun label, such as **Interface theme**. Let the picker show its choices.
+- For a switch, describe what happens when it’s on. **Show chat when a site starts** makes clear which event triggers the change. Give the control the same accessible name as its visible label.
+- Start with the label and control alone. Add a sentence only if someone needs another detail to choose confidently. **Reset interface** keeps “Restore default panel widths, theme, colors, and interface settings.” so people can see what they’ll reset.
+- Explain scope when it could be mistaken for a system-wide preference or a change to every site. Name the affected action or sites.
+- When renaming a row, update the [Settings search catalog](../../data/settings-sections.ts) and preserve its setting ID so existing links still work. Use search aliases for familiar terms or option names that no longer appear on screen.

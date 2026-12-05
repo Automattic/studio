@@ -16,6 +16,13 @@
 	padding-inline-end: var( --composer-chat-action-inset );
 }
 
+.notice[data-has-queue] {
+	--notice-content-inset: var( --composer-chat-action-inset );
+
+	padding: var( --notice-content-inset );
+	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );
+}
+
 .notice[data-feedback] {
 	background-color: var( --destructive-surface );
 	color: var( --destructive );

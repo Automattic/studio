@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { parseWebUrl } from '@studio/agent/node/page-urls';
-import type { Page } from 'playwright';
+import type { Page, Response } from 'playwright';
 
 export interface PageOptions {
 	viewport?: { width: number; height: number };
@@ -26,8 +26,57 @@ export interface PageOptions {
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
 const PAGE_SETTLE_TIMEOUT_MS = 2500;
+// Bot-protection pages such as Cloudflare's and Hostinger's, which reload into
+// the real page once the browser passes their check.
+const BROWSER_CHECK_PATTERN =
+	/checking your browser|just a moment\.\.\.|verify(ing)? you are (a )?human|attention required|ddos protection/i;
+const BROWSER_CHECK_POLL_MS = 500;
+const BROWSER_CHECK_POLLS = 20;
 
 const statuses = new WeakMap< Page, number >();
+const browserChecks = new WeakMap< Page, string >();
+
+// The line of the page's title or opening text that reads like a browser check.
+async function findBrowserCheck( page: Page ): Promise< string | undefined > {
+	const text = await page.evaluate(
+		() => `${ document.title }\n${ document.body?.innerText.slice( 0, 500 ) ?? '' }`
+	);
+	return text
+		.split( '\n' )
+		.map( ( line ) => line.trim() )
+		.find( ( line ) => BROWSER_CHECK_PATTERN.test( line ) );
+}
+
+// Waits for a browser check to reload into the page. Returns the check's text
+// if it stays, and the status of the page it reloaded into.
+async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; status?: number } > {
+	let check = await findBrowserCheck( page ).catch( () => undefined );
+	if ( ! check ) {
+		return {};
+	}
+	let status: number | undefined;
+	const onResponse = ( response: Response ) => {
+		if ( response.request().isNavigationRequest() && response.frame() === page.mainFrame() ) {
+			status = response.status();
+		}
+	};
+	page.on( 'response', onResponse );
+	try {
+		for ( let poll = 0; check && poll < BROWSER_CHECK_POLLS; poll++ ) {
+			await page.waitForTimeout( BROWSER_CHECK_POLL_MS );
+			// The page throws while it navigates away, which means the check is still finishing.
+			check = await findBrowserCheck( page ).catch( () => check );
+		}
+	} finally {
+		page.off( 'response', onResponse );
+	}
+	if ( ! check ) {
+		await page
+			.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
+			.catch( () => {} );
+	}
+	return { check, status };
+}
 
 /**
  * Opens a page in the shared browser and resolves once it has loaded. `signIn`
@@ -90,6 +139,14 @@ export async function openPage(
 				.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
 				.catch( () => {} );
 		}
+		let status = response?.status() ?? 0;
+		if ( 'url' in target && ! options.siteCertificate ) {
+			const browserCheck = await waitOutBrowserCheck( page );
+			status = browserCheck.status ?? status;
+			if ( browserCheck.check ) {
+				browserChecks.set( page, browserCheck.check );
+			}
+		}
 		// Routes miss the requests a redirect makes, so check where the page and its frames ended up.
 		const blocked = allowUrl && page.frames().find( ( frame ) => ! allowUrl( frame.url() ) );
 		if ( blocked ) {
@@ -97,7 +154,7 @@ export async function openPage(
 				`The page went to ${ new URL( blocked.url() ).origin }, which cannot be opened.`
 			);
 		}
-		statuses.set( page, response?.status() ?? 0 );
+		statuses.set( page, status );
 		return page;
 	} catch ( error ) {
 		await page.close().catch( () => {} );
@@ -108,6 +165,11 @@ export async function openPage(
 // The HTTP status of the page's own response; 0 for a rendered document.
 export function pageStatus( page: Page ): number {
 	return statuses.get( page ) ?? 0;
+}
+
+// The text of the browser check the page still showed once openPage gave up waiting on it.
+export function pageBrowserCheck( page: Page ): string | undefined {
+	return browserChecks.get( page );
 }
 
 // Fetches a text resource, such as a site's robots.txt, without a page.

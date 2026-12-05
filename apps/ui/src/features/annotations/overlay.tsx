@@ -217,6 +217,7 @@ function NoteEditor( {
 	return (
 		<div
 			ref={ setEditorNode }
+			data-annotation-editor
 			role="group"
 			aria-label={ __( 'Annotation' ) }
 			className={ styles.editor }

@@ -28,8 +28,6 @@ interface QueuedPromptsProps {
 	pauseReason: QueuePauseReason | null;
 	busy: boolean;
 	steeringAvailable: boolean;
-	onResume: () => void;
-	onPause: () => void;
 	editingId?: string;
 	onEdit: ( prompt: QueuedPrompt ) => void;
 	onReorder: ( ids: string[] ) => void;
@@ -61,8 +59,6 @@ export function QueuedPrompts( {
 	pauseReason,
 	busy,
 	steeringAvailable,
-	onResume,
-	onPause,
 	editingId,
 	onEdit,
 	onReorder,
@@ -78,27 +74,9 @@ export function QueuedPrompts( {
 					prompts.length
 				) }
 			</VisuallyHidden>
-			<NoticeTabRow
-				quietAction={ ! pauseReason }
-				message={
-					pauseReason === 'error'
-						? __( 'Waiting after an error' )
-						: pauseReason
-						? __( 'Queue paused' )
-						: __( 'Queued' )
-				}
-				action={ {
-					onClick: pauseReason ? onResume : onPause,
-					label:
-						pauseReason === 'error' ? __( 'Retry' ) : pauseReason ? __( 'Resume' ) : __( 'Pause' ),
-					ariaLabel:
-						pauseReason === 'error'
-							? __( 'Retry queue' )
-							: pauseReason
-							? __( 'Resume queue' )
-							: __( 'Pause queue' ),
-				} }
-			/>
+			{ pauseReason === 'error' ? (
+				<NoticeTabRow message={ __( 'Waiting after an error' ) } role="status" />
+			) : null }
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }

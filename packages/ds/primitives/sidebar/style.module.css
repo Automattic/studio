@@ -17,6 +17,7 @@
 	}
 
 	.groupLabel {
+		composes: navigationLabel from '../../theme/recipes.module.css';
 		min-width: 0;
 		display: inline-flex;
 		flex: 1;
@@ -83,24 +84,10 @@
 	}
 
 	.button {
+		composes: buttonBase sidebarRow from '../control.module.css';
+		composes: navigationLabel from '../../theme/recipes.module.css';
 		position: relative;
 		display: flex;
-		align-items: center;
-		gap: var( --space-control-gap );
-		min-width: 0;
-		height: var( --control-size );
-		padding-inline: var( --space-control-inline );
-		border: var( --border-width ) solid transparent;
-		border-radius: var( --radius-control );
-		color: var( --foreground );
-		text-align: start;
-		outline: none;
-		cursor: pointer;
-		user-select: none;
-	}
-
-	.button:where( :has( > :is( svg, [data-icon='inline-start'] ):first-child ) ) {
-		padding-inline-start: var( --control-icon-padding );
 	}
 
 	.groupLabel:has( > svg:last-child ) {
@@ -116,10 +103,6 @@
 		inset-inline-start: var( --control-icon-padding );
 	}
 
-	.button[data-muted] {
-		color: var( --muted-foreground );
-	}
-
 	.button > svg {
 		flex-shrink: 0;
 	}
@@ -128,11 +111,6 @@
 		outline: none;
 	}
 
-	.button:is( :focus-visible, :has( :focus-visible ) ) {
-		box-shadow: inset 0 0 0 2px var( --ring );
-	}
-
-	.button:where( :hover, :has( :focus-visible ) ),
 	.item:where( :has( > .actions:hover ) ) > .button {
 		background-color: var( --hover );
 	}
@@ -140,18 +118,6 @@
 	.button[data-popup-open],
 	.item:is( [data-popup-open], :has( > .actions [data-popup-open] ) ) > .button {
 		background-color: var( --hover );
-	}
-
-	.button:is( [data-active], [data-selected] ),
-	.item[data-selected] > .button {
-		--muted: inherit;
-		--surface: var( --muted );
-
-		background-color: var( --surface );
-	}
-
-	.button[data-muted]:hover {
-		color: var( --foreground );
 	}
 
 	.label {

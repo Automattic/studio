@@ -50,7 +50,7 @@
 	.list [role='group'] {
 		display: flex;
 		flex-direction: column;
-		gap: var( --space-row-gap );
+		row-gap: 0;
 	}
 
 	.item {

@@ -62,10 +62,10 @@
 	}
 
 	.trigger {
+		composes: tab from '../control.module.css';
+		composes: navigationTab from '../../theme/recipes.module.css';
 		position: relative;
 		display: inline-flex;
-		gap: var( --space-control-gap );
-		align-items: center;
 		border-radius: var( --radius-control );
 		color: var( --foreground );
 		font-size: var( --text-sm );
@@ -101,21 +101,6 @@
 			:is( :hover, :focus-visible ):not( :disabled, [data-disabled] )
 		) {
 		color: var( --foreground );
-	}
-
-	[data-variant='sidebar'] > .trigger:has( > svg:first-child ) {
-		padding-inline-start: var( --control-icon-padding );
-	}
-
-	[data-variant='sidebar'] > .trigger {
-		height: var( --control-size );
-		padding: 0 var( --space-control-inline );
-		border: var( --border-width ) solid transparent;
-		text-align: start;
-	}
-
-	[data-variant='sidebar'] > .trigger:where( :hover, [data-highlighted], [data-active] ) {
-		background-color: var( --hover );
 	}
 
 	.indicator {

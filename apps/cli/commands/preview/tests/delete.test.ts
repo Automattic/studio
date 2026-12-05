@@ -34,7 +34,7 @@ vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 	const actual = await importActual< typeof import('cli/lib/tracks') >();
 	return { ...actual, recordTracksEvent: vi.fn() };
 } );
-vi.mock( 'cli/logger', () => ( {
+vi.mock( 'cli/logger', async () => ( {
 	Logger: class {
 		reportStart = mockReportStart;
 		reportSuccess = mockReportSuccess;
@@ -46,7 +46,10 @@ vi.mock( 'cli/logger', () => ( {
 		spinner = {};
 		currentAction = null;
 	},
-	LoggerError: class LoggerError extends Error {},
+	// The real error, whose code the failure_reason is read from.
+	LoggerError: (
+		await vi.importActual< typeof import('cli/lib/logger-error') >( 'cli/lib/logger-error' )
+	).LoggerError,
 } ) );
 
 describe( 'Preview Delete Command', () => {
@@ -169,7 +172,7 @@ describe( 'Preview Delete Command', () => {
 
 		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
 			TRACKS_EVENTS.PREVIEW_SITE_DELETE,
-			{ success: false, failure_reason: 'validate' }
+			{ success: false, failure_reason: 'not_found' }
 		);
 	} );
 

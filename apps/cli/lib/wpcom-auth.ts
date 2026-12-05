@@ -20,9 +20,9 @@ import { LoggerError } from 'cli/logger';
 
 const CLI_REDIRECT_URI = `https://developer.wordpress.com/copy-oauth-token`;
 
-// The authorization page shows the token for the user to copy back.
-export async function getCliAuthenticationUrl(): Promise< string > {
-	return getSignInUrl( { redirectUri: CLI_REDIRECT_URI, locale: await getAppLocale() } );
+// The authorization page shows the token for the user to copy back. `ref` says which prompt asked.
+export async function getCliAuthenticationUrl( ref?: string ): Promise< string > {
+	return getSignInUrl( { redirectUri: CLI_REDIRECT_URI, locale: await getAppLocale(), ref } );
 }
 
 // Checks a pasted token against WordPress.com and stores it. Throws a

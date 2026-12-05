@@ -24,7 +24,10 @@ describe( 'setting link labels', () => {
 	it( 'copies the stable link and keeps the label accessible', async () => {
 		const { button, connector } = await renderLabel();
 		fireEvent.click( button );
-		expect( await screen.findByText( 'Copied' ) ).toBeInTheDocument();
+		await waitFor( () => expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Copied' ) );
+		expect( button ).toHaveAccessibleName( 'Copy link to Language' );
+		fireEvent.click( button );
+		expect( connector.copyText ).toHaveBeenCalledTimes( 2 );
 		expect( connector.copyText ).toHaveBeenCalledWith( 'wp-studio://app/v1/settings?id=language' );
 		expect( screen.getByRole( 'textbox', { name: 'Language' } ) ).toBeInTheDocument();
 	} );

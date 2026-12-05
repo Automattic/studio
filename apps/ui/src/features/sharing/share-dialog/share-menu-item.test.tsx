@@ -1,5 +1,5 @@
 import { Menu } from '@studio/ds';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { SessionUIProvider } from '@/data/use-session-ui';
@@ -65,25 +65,20 @@ it( 'copies and visits previews and recovers from a failed copy', async () => {
 	} );
 	expect( screen.queryByRole( 'menuitem', { name: 'Expired' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'menuitem', { name: 'Other site' } ) ).not.toBeInTheDocument();
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Design review' } ) );
-	await waitFor( () => expect( copyText ).toHaveBeenCalledWith( preview.shareUrl ) );
+	const item = await screen.findByRole( 'menuitem', { name: 'Design review' } );
+	fireEvent.click( item );
 	await waitFor( () =>
-		expect( getVisibleToasts().some( ( notice ) => notice.title === 'Could not copy' ) ).toBe(
-			true
-		)
+		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Could not copy' )
 	);
-	await open();
-	fireEvent.keyDown( await screen.findByRole( 'menuitem', { name: 'Copy links' } ), {
-		key: 'ArrowRight',
-	} );
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Design review' } ) );
+	fireEvent.click( item );
 	await waitFor( () =>
-		expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( true )
+		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
 	);
-	expect(
-		getVisibleToasts().some( ( notice ) => notice.title === 'Could not copy' && ! notice.leaving )
-	).toBe( false );
-	await open();
+	expect( item ).toBeVisible();
+	expect( copyText ).toHaveBeenCalledTimes( 2 );
+	expect( copyText ).toHaveBeenLastCalledWith( preview.shareUrl );
+	expect( getVisibleToasts() ).toHaveLength( 0 );
+	fireEvent.keyDown( item, { key: 'ArrowLeft' } );
 	fireEvent.keyDown( await screen.findByRole( 'menuitem', { name: 'Visit previews' } ), {
 		key: 'ArrowRight',
 	} );

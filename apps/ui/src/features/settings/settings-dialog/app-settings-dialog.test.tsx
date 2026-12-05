@@ -649,16 +649,14 @@ describe( 'WordPress Studio settings', () => {
 				nativeFolderPicker: true,
 				overrides: { selectDefaultSiteDirectory: async () => selected },
 			} );
-			const choose_ = await screen.findByRole( 'button', {
-				name: 'Default directory: /sites. Choose a different folder.',
-			} );
+			const chooseFolder = await screen.findByRole( 'button', { name: 'Choose folder…' } );
+			const directoryRow = within( row( 'default-directory' ) );
+			expect( directoryRow.getByText( '/sites' ) ).toBeVisible();
 			expect(
 				screen.queryByRole( 'textbox', { name: 'Default directory' } )
 			).not.toBeInTheDocument();
-			expect(
-				within( row( 'default-directory' ) ).queryByRole( 'button', { name: 'Save' } )
-			).not.toBeInTheDocument();
-			fireEvent.click( choose_ );
+			expect( directoryRow.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
+			fireEvent.click( chooseFolder );
 			await waitFor( () =>
 				expect( connector.selectDefaultSiteDirectory ).toHaveBeenCalledWith( '/sites' )
 			);
@@ -669,8 +667,10 @@ describe( 'WordPress Studio settings', () => {
 						undefined
 					)
 				);
+				expect( await directoryRow.findByText( selected ) ).toBeVisible();
 			} else {
 				expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+				expect( directoryRow.getByText( '/sites' ) ).toBeVisible();
 			}
 		}
 	);

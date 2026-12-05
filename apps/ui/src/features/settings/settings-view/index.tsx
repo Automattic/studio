@@ -10,7 +10,7 @@ import {
 import { SUPPORTED_TERMINALS, terminalConfig } from '@studio/common/lib/user-settings/terminal';
 import { Input, Button } from '@studio/ds';
 import { ExternalLinkIcon } from '@studio/ds/icons';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
@@ -127,20 +127,10 @@ function DefaultSiteDirectoryRow( {
 	}
 	return (
 		<SettingsRow title={ title } description={ description } stacked>
-			<Button
-				layout="inline"
-				className={ styles.pathPickerButton }
-				aria-label={
-					value
-						? sprintf( __( 'Default directory: %s. Choose a different folder.' ), value )
-						: __( 'Choose a default directory' )
-				}
-				onClick={ onSelect }
-			>
-				<span className={ value ? styles.pathPickerValue : styles.pathPickerPlaceholder }>
-					{ value || __( 'Choose a folder…' ) }
-				</span>
-			</Button>
+			<div className={ styles.pathPicker }>
+				<bdi className={ styles.pathPickerValue }>{ value }</bdi>
+				<Button onClick={ onSelect }>{ __( 'Choose folder…' ) }</Button>
+			</div>
 		</SettingsRow>
 	);
 }

@@ -22,6 +22,12 @@ export const builder = async ( yargs: StudioArgv ) => {
 			type: 'string',
 			array: true,
 			description: __( 'Only push these paths from the selection made with --options' ),
+		} )
+		.option( 'dry-run', {
+			alias: 'preview',
+			type: 'boolean',
+			description: __( 'Show which site would be overwritten and with what, without pushing' ),
+			default: false,
 		} );
 };
 

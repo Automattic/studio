@@ -22,10 +22,10 @@ In the app, publishing, pulling and [previews](https://wordpress.studio/docs/pre
 - Jetpack Security
 - Jetpack Complete
 
-| Website | What you need to do |
-| --- | --- |
-| WordPress.com, paid plan | [Activate your plan features](https://wordpress.com/support/activate-your-plan/), if you haven’t. Commerce plan sites are activated automatically. |
-| Pressable | Activate and connect the Jetpack Security plugin, which Pressable includes. Use the same WordPress.com account in Jetpack and in WordPress Studio, or the site won’t appear in the list of sites to connect. See the [Pressable documentation](https://pressable.com/knowledgebase/studio-for-pressable/). |
+| Website                  | What you need to do                                                                                                                                                                                                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WordPress.com, paid plan | [Activate your plan features](https://wordpress.com/support/activate-your-plan/), if you haven’t. Commerce plan sites are activated automatically.                                                                                                                                                         |
+| Pressable                | Activate and connect the Jetpack Security plugin, which Pressable includes. Use the same WordPress.com account in Jetpack and in WordPress Studio, or the site won’t appear in the list of sites to connect. See the [Pressable documentation](https://pressable.com/knowledgebase/studio-for-pressable/). |
 
 ### Hosting providers
 
@@ -33,7 +33,7 @@ To publish from WordPress Studio, connect an account under **Hosting providers**
 
 - **WordPress.com** publishes to a new or existing WordPress.com site, or updates a site you host on Pressable. Click **Connect** to log in with your WordPress.com account.
 - **[Spacefast](https://spacefast.com)** hosts a static copy of your site. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
-- **SSH** *(Beta)* pushes to and pulls from a WordPress site on any server you reach over SSH with a key and PHP. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
+- **SSH** _(Beta)_ pushes to and pulls from a WordPress site on any server you reach over SSH with a key and PHP. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
 
 **Default hosting provider** sets which provider **Destination** starts on when you publish a site you haven’t published or shared yet. You can choose another one there.
 
@@ -178,7 +178,7 @@ A **Pulling changes…** notification shows the pull’s progress. It has a **Ca
 
 ## Publish a static copy to Spacefast
 
-[Spacefast](https://spacefast.com) hosts static sites. WordPress Studio can turn your local site into static HTML files and publish them to a *Space*, a static site in your Spacefast account. Forms, comments, and other features that need WordPress running don’t work in the published copy.
+[Spacefast](https://spacefast.com) hosts static sites. WordPress Studio can turn your local site into static HTML files and publish them to a _Space_, a static site in your Spacefast account. Forms, comments, and other features that need WordPress running don’t work in the published copy.
 
 To connect your Spacefast account:
 
@@ -207,13 +207,13 @@ Each publish replaces the Space with your site as it is now. You can’t choose 
 
 ## Publish and pull over SSH
 
-The **SSH** *(Beta)* hosting provider lets you push to and pull from a WordPress site on any server you reach over SSH—including self-managed servers as well as WordPress.com and Pressable SSH hosts—using your local SSH setup. WordPress Studio never stores a password.
+The **SSH** _(Beta)_ hosting provider lets you push to and pull from a WordPress site on any server you reach over SSH—including self-managed servers as well as WordPress.com and Pressable SSH hosts—using your local SSH setup. WordPress Studio never stores a password.
 
 You need:
 
--   An OpenSSH client (`ssh`) on your computer. On Windows, add it in **Settings → System → Optional features** if it isn’t installed.
--   Key-based SSH access to the server so `ssh <host>` connects in a terminal without prompting for a password (load passphrase-protected keys in `ssh-agent`).
--   PHP and a POSIX shell on the server. Multisite networks aren’t supported yet.
+- An OpenSSH client (`ssh`) on your computer. On Windows, add it in **Settings → System → Optional features** if it isn’t installed.
+- Key-based SSH access to the server so `ssh <host>` connects in a terminal without prompting for a password (load passphrase-protected keys in `ssh-agent`).
+- PHP and a POSIX shell on the server. Multisite networks aren’t supported yet.
 
 To connect an existing site over SSH:
 
@@ -226,19 +226,20 @@ To connect an existing site over SSH:
 
 Once connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
 
--   **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs and Jetpack options, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. Only the upload step can be cancelled.
--   **Pulling:** Click **Pull from live site…** to replace **Entire site**, **Files only**, or **Content and settings only** (**Choose files…** isn’t available over SSH).
+- **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs and Jetpack options, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. Only the upload step can be cancelled.
+- **Pulling:** Click **Pull from live site…** to replace **Entire site**, **Files only**, or **Content and settings only** (**Choose files…** isn’t available over SSH).
 
 ## Publish and pull from the terminal
 
-| Command | What it does |
-| --- | --- |
-| `studio push` | Publishes the local site to its connected website. |
-| `studio pull` | Pulls the connected website into the local site. |
-| `studio push --remote-site spacefast` | Publishes the site to Spacefast. Add `:<space>` with a Space’s ID, URL, or slug to choose a Space. Without one, it publishes to the Space the site last published to. |
-| `studio push --remote-site ssh:<user@host:/path>` | Pushes the local site to a WordPress site over SSH (or use an SSH config host alias). |
-| `studio pull --remote-site ssh:<address>` | Pulls a WordPress site into the local site over SSH. |
-| `studio export-static <output-dir>` | Writes the static files to a folder instead. Run it from the site’s folder, or add `--path` with the site’s folder. |
+| Command                                           | What it does                                                                                                                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio push`                                     | Publishes the local site to its connected website.                                                                                                                               |
+| `studio pull`                                     | Pulls the connected website into the local site.                                                                                                                                 |
+| `studio push --remote-site spacefast`             | Publishes the site to Spacefast. Add `:<space>` with a Space’s ID, URL, or slug to choose a Space. Without one, it publishes to the site’s connected Space when it has only one. |
+| `studio push --remote-site ssh:<user@host:/path>` | Pushes the local site to a WordPress site over SSH (or use an SSH config host alias).                                                                                            |
+| `studio pull --remote-site ssh:<address>`         | Pulls a WordPress site into the local site over SSH.                                                                                                                             |
+| `studio push --dry-run`, `studio pull --dry-run`  | Shows which website would be replaced, and with what, without pushing or pulling.                                                                                                |
+| `studio export-static <output-dir>`               | Writes the static files to a folder instead. Run it from the site’s folder, or add `--path` with the site’s folder.                                                              |
 
 See [Publish and pull](https://wordpress.studio/docs/cli/#publish-and-pull) in the CLI reference for all options.
 

@@ -7,6 +7,17 @@
 		height: 11px;
 	}
 
+	.navigationLabel,
+	[data-variant='sidebar'] > .navigationTab {
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
+	}
+
+	.siteHeaderTitle {
+		composes: navigationLabel;
+		font-weight: 500;
+	}
+
 	/* One line of text, cut with an ellipsis. */
 	.truncate {
 		overflow: hidden;

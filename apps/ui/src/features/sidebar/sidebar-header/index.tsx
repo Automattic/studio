@@ -1,5 +1,5 @@
 import { EllipsisVerticalIcon } from '@studio/ds/icons';
-import { IconButton } from '@studio/ds';
+import { SidebarIconButton } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
@@ -21,7 +21,7 @@ export function SidebarHeader( { action }: { action?: ReactNode } ) {
 	return (
 		<div className={ clsx( styles.root, ! reserveTrafficLightSpace && styles.flush ) }>
 			{ connector.showsAppMenuButton && (
-				<IconButton
+				<SidebarIconButton
 					icon={ <EllipsisVerticalIcon /> }
 					label={ __( 'Menu' ) }
 					tabIndex={ collapsed ? -1 : undefined }

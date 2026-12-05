@@ -59,7 +59,7 @@ import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
 import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
-import { getSites, stopAllServers } from 'src/lib/sites';
+import { getSites, listSitesAtStartup, stopAllServers } from 'src/lib/sites';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 import { setupLogging } from 'src/logging';
@@ -589,8 +589,9 @@ async function appBoot() {
 			return;
 		}
 
-		await startCliEventsSubscriber();
-		void refreshSpotlightIndex();
+		const startupSites = listSitesAtStartup();
+		await startCliEventsSubscriber( startupSites );
+		void refreshSpotlightIndex( startupSites );
 
 		await initializeTour();
 

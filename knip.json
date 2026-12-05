@@ -19,6 +19,7 @@
 		},
 		"apps/cli": {
 			"entry": [
+				"entries/*.ts",
 				"index.ts",
 				"bootstrap.ts",
 				"bump-stat-sender.ts",

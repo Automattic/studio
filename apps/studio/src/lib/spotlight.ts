@@ -4,6 +4,7 @@ import { openDeeplink } from 'src/lib/deeplink';
 import { buildStudioActionLink, parseStudioActionLink } from 'src/lib/deeplink/studio-action-link';
 import { getSites } from 'src/lib/sites';
 import { replaceSpotlightEntries } from 'src/lib/spotlight-native';
+import type { SiteListItem } from '@studio/common/lib/cli-events';
 
 export function getSpotlightEntries( sites: { id: string; name: string }[] ) {
 	const keywords = [ 'WordPress Studio', 'WordPress', 'Studio' ];
@@ -27,15 +28,22 @@ export function getSpotlightEntries( sites: { id: string; name: string }[] ) {
 }
 
 let pending = Promise.resolve();
+// An update that hasn't started yet reads the sites after any change made meanwhile, so it covers
+// later requests too: a burst of site events then lists the sites once, not once per event.
+let queued: Promise< void > | null = null;
 let indexedEntries: string | undefined;
 
-export function refreshSpotlightIndex(): Promise< void > {
+export function refreshSpotlightIndex( sites?: Promise< SiteListItem[] > ): Promise< void > {
 	// Development Electron bundles have a different identity and must not leave search results behind.
 	if ( process.platform !== 'darwin' || ! app.isPackaged ) {
 		return Promise.resolve();
 	}
+	if ( queued ) {
+		return queued;
+	}
 	const update = pending.then( async () => {
-		const entries = JSON.stringify( getSpotlightEntries( await getSites() ) );
+		queued = null;
+		const entries = JSON.stringify( getSpotlightEntries( await ( sites ?? getSites() ) ) );
 		if ( entries !== indexedEntries ) {
 			await replaceSpotlightEntries( entries );
 			indexedEntries = entries;
@@ -44,6 +52,7 @@ export function refreshSpotlightIndex(): Promise< void > {
 	pending = update.catch( ( error ) =>
 		console.warn( 'Could not update Spotlight entries:', error )
 	);
+	queued = pending;
 	return pending;
 }
 

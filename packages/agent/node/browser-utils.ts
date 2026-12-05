@@ -31,6 +31,29 @@ function downloadingError(): Error {
 }
 
 let browserPromise: Promise< Browser > | null = null;
+// The shared browser is a whole Chromium, a few hundred MB, and the process that holds it can live as
+// long as an agent conversation. The calls of one turn come back to back, so it closes once it has had
+// no page open for this long, and the next call starts it again.
+const BROWSER_IDLE_CLOSE_MS = 3000;
+let idleTimer: ReturnType< typeof setTimeout > | undefined;
+let exitCleanupRegistered = false;
+
+function closeWhenIdle( browser: Browser ) {
+	clearTimeout( idleTimer );
+	idleTimer = setTimeout( () => {
+		if ( browser.contexts().length > 0 ) {
+			closeWhenIdle( browser );
+			return;
+		}
+		void browserPromise?.then( ( current ) => {
+			if ( current === browser ) {
+				browserPromise = null;
+				void browser.close().catch( () => {} );
+			}
+		} );
+	}, BROWSER_IDLE_CLOSE_MS );
+	idleTimer.unref();
+}
 const execFileAsync = promisify( execFile );
 
 export function buildChromiumLaunchAttempts(
@@ -151,24 +174,24 @@ export async function launchChromiumWithInstall(
  */
 export async function getSharedBrowser(): Promise< Browser > {
 	if ( ! browserPromise ) {
-		browserPromise = ( async () => {
-			const browser = await launchChromiumWithInstall();
-
+		browserPromise = launchChromiumWithInstall().catch( ( error ) => {
+			browserPromise = null;
+			throw error;
+		} );
+		if ( ! exitCleanupRegistered ) {
+			exitCleanupRegistered = true;
 			const cleanup = () => {
-				browser.close().catch( () => {} );
+				void browserPromise?.then( ( browser ) => browser.close() ).catch( () => {} );
 				browserPromise = null;
 			};
 			process.on( 'exit', cleanup );
 			process.on( 'SIGINT', cleanup );
 			process.on( 'SIGTERM', cleanup );
-
-			return browser;
-		} )().catch( ( error ) => {
-			browserPromise = null;
-			throw error;
-		} );
+		}
 	}
-	return browserPromise;
+	const browser = await browserPromise;
+	closeWhenIdle( browser );
+	return browser;
 }
 
 /**
@@ -176,6 +199,7 @@ export async function getSharedBrowser(): Promise< Browser > {
  * drain and the process can exit naturally without calling process.exit().
  */
 export async function closeSharedBrowser(): Promise< void > {
+	clearTimeout( idleTimer );
 	if ( browserPromise ) {
 		const browser = await browserPromise;
 		await browser.close().catch( () => {} );

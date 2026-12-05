@@ -676,7 +676,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		}: {
 			visibility?: SiteCreationVisibility;
 			input?: Record< string, string >;
-			entryPoint?: 'publish' | 'launch';
+			// Which button opened checkout: Publish, Launch, or Continue.
+			entryPoint?: 'publish' | 'launch' | 'continue';
 		} = {}
 	) => {
 		const sites = getProviderSites( provider );
@@ -697,7 +698,15 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					return;
 				}
 				clearPublishSetupError( site.id );
-				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
+				void connector.trackEvent(
+					TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+					{
+						entry_point: entryPoint,
+						// Checkout for a preview's site: the preview is the WordPress.com site bought.
+						...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
+					},
+					site.id
+				);
 				if ( ! snapshot ) {
 					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
 						toast.error( __( 'Couldn’t watch for your new site' ), {
@@ -1021,7 +1030,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					disabled={ disabled || connectionUnavailable }
 					loading={ openingCheckout }
 					aria-description={ openingCheckout ? openingDescription : undefined }
-					onClick={ () => void startProvider( publicDestination ) }
+					onClick={ () => void startProvider( publicDestination, { entryPoint: 'continue' } ) }
 				>
 					{ continueLabel }
 					<ExternalLinkIcon data-icon="inline-end" />

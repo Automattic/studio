@@ -27,7 +27,8 @@ export const updatePreviewTool = defineTool(
 				site,
 				normalizedHost,
 				args.overwrite ?? false,
-				context.onProgress
+				context.onProgress,
+				context.tracks
 			);
 			const link = getSnapshotLink( preview );
 			const moved =

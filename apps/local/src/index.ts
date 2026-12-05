@@ -655,6 +655,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				branchSession: true,
 				remoteChats: true,
 				sidebarSiteReorder: true,
+				sidebarSiteInsert: true,
 			},
 		} );
 	} );

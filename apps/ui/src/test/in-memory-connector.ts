@@ -426,24 +426,28 @@ export function createInMemoryConnector(
 				};
 				return;
 			}
-			state.preferences = sidebarSectionChange
-				? {
-						...preferences,
-						...( sidebarSectionChange.type === 'reorderSite'
-							? applySidebarSiteOrder(
-									state.sites,
-									preferences.sidebarSections ?? [],
-									preferences.sidebarPins ?? [],
-									sidebarSectionChange,
-									preferences.sidebarSiteSort !== 'status'
-							  )
-							: applySidebarSectionChange(
-									preferences.sidebarSections ?? [],
-									preferences.sidebarPins ?? [],
-									sidebarSectionChange
-							  ) ),
-				  }
-				: preferences;
+			const sections = preferences.sidebarSections ?? [];
+			const pins = preferences.sidebarPins ?? [];
+			if ( sidebarSectionChange?.type === 'reorderSite' ) {
+				const sites = state.sites.map( ( site ) => ( { ...site } ) );
+				Object.assign(
+					preferences,
+					applySidebarSiteOrder(
+						sites,
+						sections,
+						pins,
+						sidebarSectionChange,
+						preferences.sidebarSiteSort !== 'status'
+					)
+				);
+				state.sites = sites;
+			} else if ( sidebarSectionChange ) {
+				Object.assign(
+					preferences,
+					applySidebarSectionChange( sections, pins, sidebarSectionChange )
+				);
+			}
+			state.preferences = preferences;
 		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
@@ -579,6 +583,7 @@ export function createInMemoryConnector(
 			loopbackSignIn: true,
 			localMachine: true,
 			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			globalSkills: true,
 			skillEditing: true,
 			remoteChats: true,

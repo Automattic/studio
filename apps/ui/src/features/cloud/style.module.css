@@ -102,11 +102,14 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	height: 42px;
-	padding: 0 22px;
+	height: auto;
+	min-height: 42px;
+	padding: var( --space-1 ) 22px;
 	border-radius: var( --radius-full );
 	font: inherit;
 	font-weight: var( --font-weight-medium );
+	white-space: normal;
+	text-align: center;
 	cursor: pointer;
 	transition: background-color var( --motion-duration-feedback ) var( --motion-ease-enter );
 }

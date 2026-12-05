@@ -46,10 +46,17 @@ function NoticeDescription( { notice }: { notice: Notice } ) {
 	const [ expandable, setExpandable ] = useState( false );
 	useLayoutEffect( () => {
 		const description = ref.current;
-		if ( ! description || ! clamped ) {
+		const summary = description?.parentElement;
+		if ( ! description || ! summary || ! clamped ) {
 			return;
 		}
-		const update = () => setExpandable( description.scrollHeight > description.clientHeight + 1 );
+		const update = () => {
+			// Measure at full width so the disclosure can't cause the overflow it detects.
+			summary.setAttribute( 'data-measuring', '' );
+			const overflows = description.scrollHeight > description.clientHeight + 1;
+			summary.removeAttribute( 'data-measuring' );
+			setExpandable( overflows );
+		};
 		update();
 		const observer = new ResizeObserver( update );
 		observer.observe( description );

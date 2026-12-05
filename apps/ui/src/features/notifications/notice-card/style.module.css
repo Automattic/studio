@@ -90,7 +90,7 @@
 }
 
 /* Reserve space for the disclosure when the description overflows. */
-.summary:has( .toggle ) {
+.summary:has( .toggle ):not( [data-measuring] ) {
 	padding-inline-end: calc( var( --control-size-compact ) + var( --space-1 ) );
 }
 

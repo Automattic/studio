@@ -234,7 +234,7 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon />
+					<SquareIcon fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
@@ -250,14 +250,14 @@ export function SiteMenuItems( {
 							}
 						} }
 					>
-						<SquareIcon />
+						<SquareIcon fill="currentColor" />
 						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						<Menu.Item onClick={ actions.toggleRunning }>
-							<SquareIcon />
+							<SquareIcon fill="currentColor" />
 							{ __( 'Stop site' ) }
 							{ lifecycleShortcut }
 						</Menu.Item>

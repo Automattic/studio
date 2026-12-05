@@ -6,10 +6,18 @@ import { useConnector } from '@/data/core';
 // Electron only permits clipboard writes through its host connector.
 export function useCopyText(
 	text: string,
-	{ inlineError = false }: { inlineError?: boolean } = {}
+	{
+		isInlineFeedbackVisible,
+		fallbackSuccessMessage,
+	}: { isInlineFeedbackVisible?: () => boolean; fallbackSuccessMessage?: string } = {}
 ) {
 	const connector = useConnector();
-	const [ feedback, setFeedback ] = useState< { text: string; result: 'copied' | 'failed' } >();
+	const [ feedback, setFeedback ] = useState< {
+		text: string;
+		result: 'copied' | 'failed';
+		sequence: number;
+	} >();
+	const feedbackSequence = useRef( 0 );
 	const resetTimer = useRef< ReturnType< typeof setTimeout > | null >( null );
 	const unmounted = useRef( false );
 
@@ -26,9 +34,12 @@ export function useCopyText(
 		try {
 			await connector.copyText( text );
 			dismissToast( 'clipboard-error' );
+			if ( fallbackSuccessMessage && ! isInlineFeedbackVisible?.() ) {
+				toast.success( fallbackSuccessMessage, { id: 'clipboard-success' } );
+			}
 			result = 'copied';
 		} catch ( error ) {
-			if ( ! inlineError || unmounted.current ) {
+			if ( ! isInlineFeedbackVisible?.() ) {
 				toast.error( __( 'Could not copy' ), {
 					id: 'clipboard-error',
 					description: errorMessage( error ),
@@ -38,12 +49,18 @@ export function useCopyText(
 		}
 		if ( ! unmounted.current ) {
 			if ( resetTimer.current ) clearTimeout( resetTimer.current );
-			setFeedback( { text, result } );
+			const sequence = ++feedbackSequence.current;
+			setFeedback( { text, result, sequence } );
 			resetTimer.current = setTimeout( () => setFeedback( undefined ), 2000 );
 		}
 		return result === 'copied';
-	}, [ connector, text, inlineError ] );
+	}, [ connector, text, isInlineFeedbackVisible, fallbackSuccessMessage ] );
 
-	const result = feedback?.text === text ? feedback.result : undefined;
-	return { copied: result === 'copied', failed: result === 'failed', copy };
+	const current = feedback?.text === text ? feedback : undefined;
+	return {
+		copied: current?.result === 'copied',
+		failed: current?.result === 'failed',
+		feedbackSequence: current?.sequence,
+		copy,
+	};
 }

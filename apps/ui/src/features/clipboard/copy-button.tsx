@@ -24,12 +24,20 @@ export function CopyButton( {
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
 } ) {
-	const { copied, copy } = useCopyText( appLink !== undefined ? appLink : text );
+	const { copied, feedbackSequence, copy } = useCopyText( appLink !== undefined ? appLink : text );
 	const [ hovered, setHovered ] = useState( false );
+	const [ dismissedFeedback, setDismissedFeedback ] = useState< number >();
+	const showCopyTooltip = keepTooltipOpenOnCopy && copied && feedbackSequence !== dismissedFeedback;
 	const Icon = copied ? CheckIcon : appLink !== undefined ? LinkIcon : DuplicateIcon;
 	return (
 		<>
-			<Tooltip open={ hovered || ( keepTooltipOpenOnCopy && copied ) } onOpenChange={ setHovered }>
+			<Tooltip
+				open={ hovered || showCopyTooltip }
+				onOpenChange={ ( open, { reason } ) => {
+					setHovered( open );
+					if ( reason === 'escape-key' ) setDismissedFeedback( feedbackSequence );
+				} }
+			>
 				<TooltipTrigger
 					render={
 						<IconButton
@@ -50,7 +58,7 @@ export function CopyButton( {
 				<TooltipContent>{ copied ? __( 'Copied' ) : label }</TooltipContent>
 			</Tooltip>
 			<VisuallyHidden role="status" aria-live="polite">
-				{ copied ? __( 'Copied' ) : '' }
+				{ copied && <span key={ feedbackSequence }>{ __( 'Copied' ) }</span> }
 			</VisuallyHidden>
 		</>
 	);

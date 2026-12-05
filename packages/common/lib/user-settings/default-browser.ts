@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { browserConfig, SUPPORTED_BROWSERS, type SystemBrowser } from './browser';
 
 const macBrowserScript = `
@@ -61,7 +62,7 @@ export async function detectDefaultBrowser(): Promise< SystemBrowser | null > {
 			}
 		}
 		if ( process.platform === 'win32' ) {
-			const choice = await readCommand( 'reg.exe', [
+			const choice = await readCommand( getWindowsSystemExecutable( 'reg.exe' ), [
 				'query',
 				'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice',
 				'/v',
@@ -69,7 +70,7 @@ export async function detectDefaultBrowser(): Promise< SystemBrowser | null > {
 			] );
 			const progId = registryValue( choice, 'ProgId' );
 			if ( ! progId || ! /^[\w.-]+$/.test( progId ) ) return null;
-			const application = await readCommand( 'reg.exe', [
+			const application = await readCommand( getWindowsSystemExecutable( 'reg.exe' ), [
 				'query',
 				`HKCR\\${ progId }\\Application`,
 				'/v',

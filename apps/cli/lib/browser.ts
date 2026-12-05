@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 
 export async function openBrowser( url: string ): Promise< void > {
 	const platform = process.platform;
@@ -11,7 +12,7 @@ export async function openBrowser( url: string ): Promise< void > {
 			args = [ url ];
 			break;
 		case 'win32':
-			cmd = 'PowerShell';
+			cmd = getWindowsSystemExecutable( 'powershell.exe' );
 			args = [
 				'-NoProfile',
 				'-NonInteractive',

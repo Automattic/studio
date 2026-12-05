@@ -20,7 +20,16 @@ if exist "%BUNDLED_NODE_EXECUTABLE%" (
 	if not exist "!CLI_SCRIPT!" (
 		set "CLI_SCRIPT=%~dp0..\dist\cli\main.mjs"
 	)
-	node "!CLI_SCRIPT!" %*
+	set "PATH_NODE_EXECUTABLE="
+	for /f "delims=" %%i in ('"%SystemRoot%\System32\where.exe" $PATH:node.exe 2^>nul') do (
+		if not defined PATH_NODE_EXECUTABLE set "PATH_NODE_EXECUTABLE=%%i"
+	)
+	if not defined PATH_NODE_EXECUTABLE (
+		echo Node.js was not found on PATH. Install Node.js or reinstall Studio. >&2
+		"%SystemRoot%\System32\chcp.com" !ORIGINAL_CP! >nul
+		exit /b 1
+	)
+	"!PATH_NODE_EXECUTABLE!" "!CLI_SCRIPT!" %*
 )
 
 set "EXIT_CODE=!ERRORLEVEL!"

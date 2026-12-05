@@ -426,20 +426,22 @@ describe( 'ProcessManagerDaemon', () => {
 		}
 
 		const originalPlatform = process.platform;
+		vi.stubEnv( 'SystemRoot', 'C:\\Windows' );
 		Object.defineProperty( process, 'platform', { value: 'win32', configurable: true } );
 		try {
 			await daemonInternal.signalProcessGroup( managedProcess, 'SIGKILL' );
 			expect( spawnSyncMock ).toHaveBeenCalledWith(
-				'taskkill',
+				'C:\\Windows\\System32\\taskkill.exe',
 				[ '/F', '/T', '/PID', '4321' ],
 				expect.objectContaining( { windowsHide: true } )
 			);
 			expect( spawnSyncMock ).toHaveBeenCalledWith(
-				'taskkill',
+				'C:\\Windows\\System32\\taskkill.exe',
 				[ '/F', '/T', '/PID', '9876' ],
 				expect.objectContaining( { windowsHide: true } )
 			);
 		} finally {
+			vi.unstubAllEnvs();
 			Object.defineProperty( process, 'platform', {
 				value: originalPlatform,
 				configurable: true,

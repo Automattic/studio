@@ -25,6 +25,7 @@ import fs from 'fs';
 import fsPromises from 'fs/promises';
 import os from 'os';
 import nodePath from 'path';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import * as Sentry from '@sentry/electron/main';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
 import {
@@ -1381,7 +1382,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 	if ( platform === 'darwin' ) {
 		return openMacosTerminal( preferredTerminal, targetPath );
 	} else if ( platform === 'win32' ) {
-		const defaultShell = process.env.ComSpec || 'cmd.exe';
+		const defaultShell = getWindowsSystemExecutable( 'cmd.exe' );
 
 		if ( preferredTerminal === 'warp' ) {
 			const encodedPath = encodeURIComponent( targetPath );

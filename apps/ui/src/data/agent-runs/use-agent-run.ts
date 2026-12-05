@@ -40,7 +40,6 @@ interface LiveAgentEvents {
 	editQueuedPrompt: ( id: string ) => void;
 	finishEditingQueuedPrompt: ( id: string ) => void;
 	steeringAvailable: boolean;
-	pauseQueue: () => void;
 	resumeQueue: () => void;
 	updateQueuedPrompt: ( prompt: QueuedPrompt ) => void;
 	reorderQueuedPrompts: ( ids: string[] ) => void;
@@ -206,9 +205,6 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			!! state.runId &&
 			! isInterrupting &&
 			! pendingQuestions.length,
-		pauseQueue: () => {
-			if ( sessionId ) dispatchSession( sessionId, { type: 'queue_pause' } );
-		},
 		resumeQueue: () => {
 			if ( ! sessionId ) return;
 			if ( stateStore.getState()[ sessionId ]?.phase !== 'idle' ) {

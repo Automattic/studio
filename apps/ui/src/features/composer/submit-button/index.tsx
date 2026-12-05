@@ -71,20 +71,28 @@ export function StartButton( {
 	);
 }
 
-export function StopButton( {
+export interface ResumeQueueAction {
+	label: string;
+	onClick: () => void;
+}
+
+export function RunButton( {
 	isInterrupting,
 	onStop,
+	resumeQueueAction,
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
+	resumeQueueAction?: ResumeQueueAction;
 } ) {
+	const stopLabel = isInterrupting ? __( 'Force stop' ) : __( 'Stop response' );
 	return (
 		<IconButton
 			variant="accent"
 			className={ styles.stopButton }
-			onClick={ onStop }
-			label={ isInterrupting ? __( 'Force stop' ) : __( 'Stop response' ) }
-			icon={ <SquareIcon fill="currentColor" /> }
+			onClick={ resumeQueueAction?.onClick ?? onStop }
+			label={ resumeQueueAction?.label ?? stopLabel }
+			icon={ resumeQueueAction ? <PlayIcon filled /> : <SquareIcon fill="currentColor" /> }
 			aria-busy={ isInterrupting }
 		/>
 	);

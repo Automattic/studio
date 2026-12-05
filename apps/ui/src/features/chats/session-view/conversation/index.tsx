@@ -14,11 +14,14 @@ import {
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { IconButton } from '@studio/ds';
+import { DownloadIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
@@ -55,9 +58,24 @@ function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft
 	const src = localPath ? localFileQuery.data ?? null : safeUrl;
 
 	if ( src ) {
+		const filename = src.startsWith( 'data:' ) ? getImageFilename( src, localPath ) : null;
 		return (
 			<div className={ styles.mediaArtifactImage }>
-				<img src={ src } alt={ getMediaAltText( widget, __( 'Image' ) ) } />
+				<img
+					src={ src }
+					alt={ getMediaAltText( widget, __( 'Image' ) ) }
+					{ ...( filename ? { [ SAVE_IMAGE_ATTRIBUTE ]: filename } : {} ) }
+				/>
+				{ filename ? (
+					<IconButton
+						className={ styles.saveImage }
+						variant="outline"
+						size="compact"
+						icon={ <DownloadIcon /> }
+						label={ __( 'Save image' ) }
+						onClick={ () => saveImage( src, filename ) }
+					/>
+				) : null }
 			</div>
 		);
 	}

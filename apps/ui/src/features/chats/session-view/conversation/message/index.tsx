@@ -5,6 +5,7 @@ import { __ } from '@wordpress/i18n';
 import { memo } from 'react';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
+import { SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
 import {
 	joinedAttributes,
 	isThumbnail,
@@ -95,6 +96,7 @@ export const UserTurn = memo( function UserTurn( {
 							className={ styles.userImageAttachmentContent }
 							src={ attachment.previewDataUrl }
 							alt={ attachment.name }
+							{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: attachment.name } }
 						/>
 					</li>
 				) : (

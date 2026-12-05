@@ -16,6 +16,7 @@ export function CopyButton( {
 	size,
 	disabled,
 	ref,
+	onCopy,
 }: CopyTarget & {
 	label: string;
 	className?: string;
@@ -23,6 +24,7 @@ export function CopyButton( {
 	size?: ComponentProps< typeof IconButton >[ 'size' ];
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
+	onCopy?: () => void;
 } ) {
 	const { copied, feedbackSequence, copy } = useCopyText( appLink !== undefined ? appLink : text );
 	const [ hovered, setHovered ] = useState( false );
@@ -51,7 +53,10 @@ export function CopyButton( {
 							data-copied={ copied || undefined }
 							label={ label }
 							disabled={ disabled }
-							onClick={ copy }
+							onClick={ () => {
+								onCopy?.();
+								copy();
+							} }
 						/>
 					}
 				/>

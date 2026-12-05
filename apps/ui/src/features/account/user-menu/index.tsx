@@ -74,7 +74,6 @@ export function UserMenu() {
 							<IconButton
 								ref={ trigger }
 								variant="muted-ghost"
-								tooltip={ false }
 								icon={
 									user ? (
 										<Gravatar email={ user.email } className={ styles.avatar } />

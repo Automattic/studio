@@ -702,9 +702,9 @@ export function Tour( {
 				footer={
 					<FeaturePopover.Navigation
 						skipLabel={
-							connectStep ||
-							step === 'annotate' ||
-							( step === 'create' && ! blueprintDetails && onContinue )
+							connectStep
+								? __( 'Skip' )
+								: step === 'annotate' || ( step === 'create' && ! blueprintDetails && onContinue )
 								? __( 'Next' )
 								: blueprintDetails || step === 'annotate-tools'
 								? __( 'Got it' )

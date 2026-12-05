@@ -677,7 +677,7 @@ describe( 'interactive tour', () => {
 		expect( readProgress().step ).toBe( 'composer' );
 		await user.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Get ready to chat' } ) ).toBeVisible();
-		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Skip' } ) );
 		const publish = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
 		expect( publish ).toHaveTextContent(
 			'Share a preview to get feedback, or publish your site so anyone can discover it.'
@@ -690,7 +690,7 @@ describe( 'interactive tour', () => {
 		const tip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
 		within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Connect' } ).focus();
 		await user.tab();
-		expect( within( tip ).getByRole( 'button', { name: 'Next' } ) ).toHaveFocus();
+		expect( within( tip ).getByRole( 'button', { name: 'Skip' } ) ).toHaveFocus();
 		await user.keyboard( '{Enter}' );
 		await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
 		await waitFor( () =>

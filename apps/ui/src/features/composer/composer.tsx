@@ -64,6 +64,7 @@ import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edi
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
 import { useInlineComposer } from '@/features/composer/use-inline-composer';
+import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { AiCreditsPurchaseDialog } from '@/features/credits';
@@ -238,11 +239,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const { openAddCredits, purchase, closePurchase } = useAddCredits();
+	const lowCreditNotice = useLowCreditNotice(
+		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
+		() => openAddCredits()
+	);
 	const blockingComposerNotice =
 		blockingNotice ??
 		( isOutOfCredits
 			? {
-					message: __( 'Add AI credits to send another message.' ),
+					message: __( 'You’re out of WordPress.com AI credits.' ),
+					remainingCreditFraction: 0,
 					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
 			  }
 			: undefined );
@@ -380,7 +386,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		blockingComposerNotice ??
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
-			: undefined );
+			: lowCreditNotice );
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -585,7 +591,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStop = ! isField && busy && ! draftEdit.editing;
 	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
 	const canSend = hasContent && ! sending;
 	const queueMessage = busy && ! ( answerQuestion && value.trim() );
@@ -595,9 +600,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
-	const addButton = (
-		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
-	);
+	const addButton = <IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
 	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
@@ -801,13 +804,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onAddCredits={ openAddCredits }
 							/>
 						) : null }
-						{ showStop ? (
-							<StopButton
-								isInterrupting={ isInterrupting }
-								variant={ hasContent ? 'ghost' : 'accent' }
-								onStop={ () => void onInterrupt() }
-							/>
-						) : null }
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
@@ -822,7 +818,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									{ __( 'Save' ) }
 								</Button>
 							</>
-						) : isField || ( showStop && ! hasContent ) ? null : showStart ? (
+						) : isField ? null : busy && ! hasContent ? (
+							<StopButton isInterrupting={ isInterrupting } onStop={ () => void onInterrupt() } />
+						) : showStart ? (
 							<StartButton
 								disabled={ siteActionDisabled }
 								isStarting={ isSiteStarting }
@@ -856,7 +854,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				/>
 			</div>
 			<FamilySwitchConfirmDialog
-				currentModel={ model }
 				pendingModel={ pendingModel }
 				inFlight={ familySwitchInFlight }
 				onCancel={ cancelFamilyChange }

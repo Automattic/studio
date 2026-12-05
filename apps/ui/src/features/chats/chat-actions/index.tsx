@@ -2,19 +2,7 @@ import {
 	aiSessionBelongsToSite,
 	findAiSessionOwnerSite,
 } from '@studio/agent/protocol/sessions/owner-site';
-import {
-	Spinner,
-	Menu,
-	Input,
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	Button,
-} from '@studio/ds';
+import { Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, PencilIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
@@ -36,7 +24,7 @@ import {
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { getSessionTitle } from '@/features/chats/session-view/session-chat-actions';
 import { useItemShortcuts } from '@/features/sites';
-import styles from './style.module.css';
+import { RenameDialog } from '@/features/dialogs';
 import type { AiSessionSummary } from '@/data/core';
 
 declare module '@tanstack/react-router' {
@@ -139,7 +127,8 @@ export function useChatActions(
 		) {
 			return;
 		}
-		toast.success( __( 'Chat archived' ), {
+		toast.success( __( 'Archived chat' ), {
+			icon: 'archive',
 			durationMs: 10_000,
 			action: {
 				label: __( 'Undo' ),
@@ -246,67 +235,17 @@ function RenameChatDialog( {
 	open: boolean;
 	onClose: () => void;
 } ) {
-	const updateSessionMetadata = useUpdateSessionMetadata();
-	const saving = updateSessionMetadata.isPending;
-	const save = ( title: string ) =>
-		// An empty name falls back to the chat's first prompt.
-		updateSessionMetadata.mutate(
-			{ sessionId: session.id, patch: { title: title.trim() } },
-			{
-				onSuccess: onClose,
-				onError: ( error ) =>
-					toast.error( __( 'Couldn’t rename the chat' ), { description: errorMessage( error ) } ),
-			}
-		);
+	const update = useUpdateSessionMetadata( session.id );
 	return (
-		<Dialog open={ open } onOpenChange={ ( next ) => ! next && ! saving && onClose() }>
-			<DialogContent layout="compact">
-				<RenameChatForm session={ session } saving={ saving } onSave={ save } />
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-function RenameChatForm( {
-	session,
-	saving,
-	onSave,
-}: {
-	session: AiSessionSummary;
-	saving: boolean;
-	onSave: ( title: string ) => void;
-} ) {
-	const [ title, setTitle ] = useState( () => getSessionTitle( session ) );
-
-	return (
-		<form
-			className={ styles.form }
-			onSubmit={ ( event ) => {
-				event.preventDefault();
-				onSave( title );
-			} }
-		>
-			<DialogHeader>
-				<DialogTitle>{ __( 'Rename chat' ) }</DialogTitle>
-				<DialogDescription>{ __( 'Choose a name that’s easy to find later.' ) }</DialogDescription>
-			</DialogHeader>
-			<Input
-				aria-label={ __( 'Chat title' ) }
-				value={ title }
-				disabled={ saving }
-				onChange={ ( event ) => setTitle( event.target.value ) }
-				onFocus={ ( event ) => event.target.select() }
-				autoFocus
-			/>
-			<DialogFooter>
-				<DialogClose render={ <Button /> } disabled={ saving }>
-					{ __( 'Cancel' ) }
-				</DialogClose>
-				<Button variant="accent" type="submit" disabled={ saving }>
-					{ saving ? <Spinner aria-hidden="true" /> : null }
-					{ __( 'Save' ) }
-				</Button>
-			</DialogFooter>
-		</form>
+		<RenameDialog
+			open={ open }
+			onClose={ onClose }
+			title={ __( 'Rename chat' ) }
+			name={ getSessionTitle( session ) }
+			inputLabel={ __( 'Chat title' ) }
+			failure={ __( 'Couldn’t rename the chat' ) }
+			allowEmpty
+			onSave={ ( title ) => update.mutateAsync( { sessionId: session.id, patch: { title } } ) }
+		/>
 	);
 }

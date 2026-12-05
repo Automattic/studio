@@ -112,6 +112,7 @@ const LEGACY_PANEL_LAYOUT_STORAGE_KEYS = [
 	LEGACY_PANEL_OPEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 ];
+export const CHAT_WIDTH_RESET_EVENT = 'studio-chat-width-reset';
 export const PANEL_WIDTHS_RESET_EVENT = 'studio-panel-widths-reset';
 
 function getPanelWidthStorageKeys(): string[] {

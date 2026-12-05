@@ -26,12 +26,14 @@
 	.raised,
 	.floating,
 	.commands[data-slot] {
+		--surface-shadow: var( --shadow-floating );
+
 		background-color: var( --surface );
 		color: var( --popover-foreground );
 		outline: none;
 		box-shadow:
-			0 0 0 var( --hairline-width ) color-mix( in srgb, var( --popover-border ) 90%, transparent ),
-			var( --shadow-floating );
+			0 0 0 var( --hairline-width ) var( --popover-border ),
+			var( --surface-shadow );
 	}
 
 	.popup {

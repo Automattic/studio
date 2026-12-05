@@ -20,7 +20,7 @@ import {
 	useSites,
 } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
-import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
+import { CHAT_WIDTH_RESET_EVENT, NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { PanelCommandContext } from '@/data/use-panel-command';
@@ -409,8 +409,10 @@ function DashboardLayout() {
 		},
 		[ setOpen, setChatHidden, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
 	);
-	const changePanelFullscreen = ( fullscreen: boolean ) =>
+	const changePanelFullscreen = ( fullscreen: boolean ) => {
+		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
 		setPanelFullscreen( fullscreen, { instant: true, userInitiated: true } );
+	};
 	const toggleChat = () => {
 		if ( narrow ) {
 			setPanelOpen( ! panelVisible, { instant: true, userInitiated: true } );
@@ -507,7 +509,7 @@ function DashboardLayout() {
 		);
 
 	const content = (
-		<SidebarLayout>
+		<SidebarLayout chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
 				onOpenChange={ setProviderPromptOpen }

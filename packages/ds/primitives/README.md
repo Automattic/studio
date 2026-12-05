@@ -42,10 +42,12 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 
 When none fits, add one here rather than styling a `div` in a feature.
 
+See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
+
 ## Button hierarchy
 
-- Use `variant="accent"` for the primary action in a screen, form or dialog: Publish, Send, Create site, Save, Import and Continue.
-- Supporting actions use `outline`, the default for `Button`: Manage, Connect, Reload, Retry, Cancel, Discard and dismiss-only Done buttons. Choose by role in context: Buy credits is accent as the primary action in Add credits.
+- Use `variant="accent"` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `variant="destructive"` for a primary action that deletes, discards, or overwrites work.
+- Use `outline`, the default for `Button`, for supporting actions such as **Cancel**.
 - Use `muted-ghost` for secondary toolbar utilities, link variants for navigation within copy, and `destructive` for destructive actions or error feedback.
 - Add the `destructive` prop to a quiet `Button` or `IconButton` to use a destructive foreground on hover, press, and keyboard focus, with the standard neutral highlight. Use `variant="destructive"` for a filled destructive action.
 - The Publish menu trigger uses the neutral filled variant, `variant="neutral"`.

@@ -63,10 +63,10 @@ export function useSettleSync() {
 	const queryClient = useQueryClient();
 	return useCallback(
 		( siteId: string, activity: SyncActivity ) => {
-			// Only point at the logs where the user can actually open them.
-			const canOpenLogs = connector.capabilities.studioLogs;
 			const plainMessage =
-				activity.kind === 'error' ? getPlainErrorMessage( activity, canOpenLogs ) : undefined;
+				activity.kind === 'error'
+					? getPlainErrorMessage( activity, connector.capabilities.studioLogs )
+					: undefined;
 			const incoming =
 				activity.kind === 'error' && plainMessage
 					? { ...activity, message: plainMessage }
@@ -78,10 +78,6 @@ export function useSettleSync() {
 				console.error( 'Sync activity failed:', activity.direction, activity.message );
 			}
 
-			const siteName = () =>
-				queryClient
-					.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
-					?.find( ( { id } ) => id === siteId )?.name ?? '';
 			const noticeId = `${ settled.direction }-${ siteId }`;
 			if ( settled.kind === 'pending' ) {
 				const panels = openSyncPanels.get( siteId );
@@ -151,27 +147,24 @@ export function useSettleSync() {
 						};
 					}
 				}
-				toast.processing( title, {
-					id: noticeId,
-					action,
-					description:
-						[
-							siteName(),
-							live &&
-							settled.progress !== undefined &&
-							! settled.phase &&
-							! settled.message?.includes( '%' )
-								? formatProgressLabel( settled.message ?? title, settled.progress )
-								: live
-								? settled.message
-								: undefined,
-						]
-							.filter( Boolean )
-							.join( ' · ' ) || undefined,
-				} );
+				const step = live && settled.message !== title ? settled.message : undefined;
+				const percent =
+					live && ! settled.phase && ! step?.includes( '%' ) ? settled.progress : undefined;
+				toast.processing(
+					percent !== undefined && ! step ? formatProgressLabel( title, percent ) : title,
+					{
+						id: noticeId,
+						action,
+						description:
+							step && percent !== undefined ? formatProgressLabel( step, percent ) : step,
+					}
+				);
 				return;
 			}
 			if ( ! didSettle ) return;
+			const siteName = queryClient
+				.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
+				?.find( ( { id } ) => id === siteId )?.name;
 			void queryClient.invalidateQueries( { queryKey: [ 'destination-changes', siteId ] } );
 			void queryClient.invalidateQueries( { queryKey: [ 'preview-status' ] } );
 			if ( settled.direction === 'preview' ) {
@@ -179,11 +172,9 @@ export function useSettleSync() {
 				if ( settled.kind === 'success' ) {
 					const title =
 						previous?.kind === 'pending' && previous.hostname
-							? __( 'Changes published' )
-							: settled.warning
-							? sprintf( /* translators: %s: site name. */ __( '%s preview is ready' ), siteName() )
-							: __( 'Preview link ready' );
-					const description = settled.warning ?? siteName();
+							? __( 'Preview updated' )
+							: __( 'Preview ready' );
+					const description = settled.warning;
 					const showNotice = settled.warning ? toast.warning : toast.success;
 					const copyAction: ToastAction = {
 						label: __( 'Copy link' ),
@@ -202,11 +193,18 @@ export function useSettleSync() {
 									( notice ) =>
 										notice.id === noticeId && notice.action === action && ! notice.leaving
 								);
-							if ( ! ownsNotice( copyAction ) ) return;
+							if (
+								! getVisibleToasts().some(
+									( notice ) =>
+										notice.id === noticeId &&
+										notice.action?.onClick === copyAction.onClick &&
+										! notice.leaving
+								)
+							)
+								return;
 							const copiedAction: ToastAction = {
 								...copyAction,
 								label: __( 'Copied' ),
-								onClick: () => {},
 							};
 							showNotice( title, {
 								id: noticeId,
@@ -216,22 +214,33 @@ export function useSettleSync() {
 							} );
 							setTimeout( () => {
 								if ( ownsNotice( copiedAction ) )
-									showNotice( title, { id: noticeId, description, action: copyAction } );
+									showNotice( title, {
+										id: noticeId,
+										description,
+										durationMs: 0,
+										action: copyAction,
+									} );
 							}, 2000 );
 						},
 					};
 					showNotice( title, { id: noticeId, description, durationMs: 0, action: copyAction } );
 				} else if ( settled.kind === 'error' ) {
-					/* translators: %s: site name */
-					toast.error( sprintf( __( 'Couldn’t publish preview: %s' ), siteName() ), {
-						id: noticeId,
-						description: settled.message,
-						action: openStudioLogsAction( connector ),
-					} );
+					toast.error(
+						siteName
+							? /* translators: %s: site name */ sprintf(
+									__( 'Couldn’t publish preview: %s' ),
+									siteName
+							  )
+							: __( 'Couldn’t publish the preview' ),
+						{
+							id: noticeId,
+							description: settled.message,
+							action: openStudioLogsAction( connector ),
+						}
+					);
 				} else if ( settled.kind === 'cancelled' ) {
 					toast.info( __( 'Preview creation cancelled' ), {
 						id: noticeId,
-						description: siteName(),
 					} );
 				}
 				return;
@@ -247,15 +256,17 @@ export function useSettleSync() {
 					void queryClient.invalidateQueries( { queryKey } );
 				}
 				if ( settled.kind === 'success' ) {
-					toast.success( __( 'Import finished' ), { id: noticeId, description: siteName() } );
+					toast.success( __( 'Import finished' ), { id: noticeId } );
 				} else if ( settled.kind === 'error' ) {
 					toast.error( __( "Import didn't complete" ), {
 						id: noticeId,
-						description: [ siteName(), settled.message ].filter( Boolean ).join( ' · ' ),
+						description: __(
+							'Check that the backup is complete and in a supported format, then try again.'
+						),
 						action: openStudioLogsAction( connector ),
 					} );
 				} else if ( settled.kind === 'cancelled' ) {
-					toast.info( __( 'Import cancelled' ), { id: noticeId, description: siteName() } );
+					toast.info( __( 'Import cancelled' ), { id: noticeId } );
 				}
 				return;
 			}
@@ -274,6 +285,9 @@ export function useSettleSync() {
 			if ( settled.direction === 'pull' ) {
 				void queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			}
+			const pulledTitle = siteName
+				? /* translators: %s: site name */ sprintf( __( 'Changes pulled into %s' ), siteName )
+				: __( 'Changes pulled' );
 			const isPush = settled.direction === 'push';
 			if ( settled.kind === 'success' ) {
 				const remote = queryClient
@@ -283,17 +297,12 @@ export function useSettleSync() {
 					? remote && ( () => connector.openExternalUrl( remote.url ) )
 					: () => connector.openSiteUrl( siteId, '', { autoLogin: false } );
 				( settled.warning ? toast.warning : toast.success )(
-					isPush
-						? __( 'Changes published' )
-						: sprintf(
-								/* translators: %s: site name */ __( 'Changes pulled into %s' ),
-								siteName()
-						  ),
+					isPush ? __( 'Changes published' ) : pulledTitle,
 					{
 						id: noticeId,
-						description: settled.warning ?? ( isPush ? siteName() : undefined ),
+						description: settled.warning,
 						action: viewSite && {
-							label: __( 'View' ),
+							label: __( 'View site' ),
 							onClick: () => viewSite(),
 							dismissOnSuccess: ! settled.warning,
 						},
@@ -303,12 +312,15 @@ export function useSettleSync() {
 				const title = isPush
 					? __( 'Publishing didn’t finish' )
 					: settled.localChangesApplied
-					? /* translators: %s: site name */
-					  sprintf( __( 'Changes pulled into %s' ), siteName() )
+					? pulledTitle
 					: __( 'Pulling didn’t finish' );
 				toast.error( title, {
 					id: noticeId,
-					description: [ siteName(), settled.message ].filter( Boolean ).join( ' · ' ),
+					description: isPush
+						? settled.message
+						: settled.localChangesApplied
+						? __( 'The site couldn’t restart.' )
+						: __( 'Open the Publish panel to try the pull again.' ),
 					action: settled.localChangesApplied
 						? {
 								label: __( 'Start site' ),
@@ -322,7 +334,6 @@ export function useSettleSync() {
 			} else if ( settled.kind === 'cancelled' ) {
 				toast.info( isPush ? __( 'Publishing cancelled' ) : __( 'Pull cancelled' ), {
 					id: noticeId,
-					description: siteName(),
 				} );
 			}
 		},

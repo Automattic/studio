@@ -25,6 +25,7 @@ export function SendButton( {
 			<TooltipTrigger
 				render={
 					<IconButton
+						className={ styles.sendButton }
 						variant={ feedback ? 'destructive' : 'accent' }
 						shape="round"
 						onClick={ onSend }
@@ -74,15 +75,13 @@ export function StartButton( {
 export function StopButton( {
 	isInterrupting,
 	onStop,
-	variant = 'accent',
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
-	variant?: 'accent' | 'ghost';
 } ) {
 	return (
 		<IconButton
-			variant={ variant }
+			variant="accent"
 			shape="round"
 			className={ styles.stopButton }
 			onClick={ onStop }

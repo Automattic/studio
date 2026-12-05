@@ -36,16 +36,21 @@ describe( 'getCommandGroups', () => {
 		group.items.map( ( item ) => item.value );
 
 	it( 'lists suggested commands and skills in the add menu', () => {
-		const [ actions, skillGroup ] = getCommandGroups( {
+		const groups = getCommandGroups( {
 			addOpen: true,
 			commands,
 			skills,
 			matches: [],
 			isDisabled: () => false,
 		} );
-		expect( values( actions ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( values( skillGroup ) ).toEqual( [ 'annotate', 'liberate' ] );
-		expect( skillGroup.heading ).toBe( 'Skills' );
+		expect( groups ).toHaveLength( 1 );
+		expect( values( groups[ 0 ] ) ).toEqual( [
+			'add-files',
+			'connect-provider',
+			'annotate',
+			'liberate',
+		] );
+		expect( groups[ 0 ].heading ).toBeUndefined();
 	} );
 
 	it( 'splits slash matches into commands and skills', () => {
@@ -74,7 +79,11 @@ describe( 'getCommandGroups', () => {
 		};
 		for ( const addOpen of [ true, false ] ) {
 			const [ actions ] = getCommandGroups( { ...options, addOpen } );
-			expect( values( actions ) ).toEqual( [ 'add-files', 'connect-provider' ] );
+			expect( values( actions ) ).toEqual(
+				addOpen
+					? [ 'add-files', 'connect-provider', 'annotate', 'liberate' ]
+					: [ 'add-files', 'connect-provider' ]
+			);
 		}
 		const [ actions ] = getCommandGroups( {
 			...options,

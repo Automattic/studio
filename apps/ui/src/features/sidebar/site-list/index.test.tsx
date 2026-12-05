@@ -206,6 +206,32 @@ describe( 'sidebar site list', () => {
 		);
 	} );
 
+	it( 'keeps the site preview visible over both row actions until the menu opens', async () => {
+		const { user, connector } = await setup();
+		connector.getSiteThumbnail.mockResolvedValue( 'data:image/png;base64,preview' );
+		await user.hover( await siteButton( 'Running site' ) );
+		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+
+		const menu = screen.getByRole( 'button', { name: 'Actions for Running site' } );
+		for ( const [ button, label ] of [
+			[
+				screen.getByRole( 'button', { name: 'New chat for Running site' } ),
+				'New chat for Running site',
+			],
+			[ menu, 'Site menu' ],
+		] as const ) {
+			await user.hover( button );
+			expect(
+				await screen.findByText( label, { selector: '[data-slot=tooltip-content]' } )
+			).toBeVisible();
+			expect( preview ).toBeVisible();
+		}
+
+		await user.click( menu );
+		expect( await screen.findByRole( 'menu' ) ).toBeVisible();
+		await waitFor( () => expect( preview ).not.toBeInTheDocument() );
+	} );
+
 	it( 'records external Open in destinations and internal project tools separately', async () => {
 		const { connector } = await setup();
 		await openIn( 'My site' );

@@ -6,14 +6,18 @@ import {
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarMenuLabel,
+	SidebarMenuRow,
+	ThumbnailPreviewCard,
+	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { GlobeIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
+import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useIsSiteStarting, useIsSiteStopping, useSiteOperation } from '@/data/queries/use-sites';
 import { useOpenSite } from '@/data/use-open-site';
@@ -32,6 +36,11 @@ import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
+
+function SiteRowThumbnail( { siteId }: { siteId: string } ) {
+	const { data: thumbnail } = useSiteThumbnail( siteId );
+	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
+}
 
 export function SiteSection( {
 	row,
@@ -65,6 +74,9 @@ export function SiteSection( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const [ openSurface, setOpenSurface ] = useState<
+		'preview' | 'context-menu' | 'actions-menu' | null
+	>( null );
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
 	const navigate = useNavigate();
@@ -110,13 +122,11 @@ export function SiteSection( {
 
 	const actions = useSiteActions( site, { onOpen: onSiteOpen, onStart: handleStartSite } );
 
-	return (
-		<SidebarMenuItem
-			{ ...itemProps }
-			ref={ sectionRef }
-			className={ clsx( styles.site, itemProps?.className ) }
-		>
+	const siteRow = (
+		<SidebarMenuRow>
 			<SiteRowMenu
+				open={ openSurface === 'context-menu' }
+				onOpenChange={ ( open ) => setOpenSurface( open ? 'context-menu' : null ) }
 				actions={ actions }
 				trigger={
 					<SidebarMenuButton
@@ -188,18 +198,48 @@ export function SiteSection( {
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );
 								if ( ! hideChat ) {
-									return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+									return navigate( {
+										to: '/sites/$siteId/new',
+										params: { siteId: site.id },
+									} );
 								}
 							} );
 						} }
 					/>
 					<SiteStatusButton
+						menuOpen={ openSurface === 'actions-menu' }
+						onMenuOpenChange={ ( open ) => setOpenSurface( open ? 'actions-menu' : null ) }
 						actions={ actions }
 						isStarting={ isStarting }
 						isStopping={ isStopping }
 					/>
 				</SidebarMenuActions>
 			) }
+		</SidebarMenuRow>
+	);
+
+	return (
+		<SidebarMenuItem
+			{ ...itemProps }
+			ref={ sectionRef }
+			className={ clsx( styles.site, itemProps?.className ) }
+		>
+			<ThumbnailPreviewCard
+				open={ openSurface === 'preview' }
+				onOpenChange={ ( open ) =>
+					setOpenSurface( ( current ) =>
+						current === 'context-menu' || current === 'actions-menu'
+							? current
+							: open
+							? 'preview'
+							: null
+					)
+				}
+				className={ styles.siteThumbnail }
+				trigger={ siteRow }
+			>
+				<SiteRowThumbnail siteId={ site.id } />
+			</ThumbnailPreviewCard>
 			{ actions.dialogs }
 			<SiteChats
 				site={ site }

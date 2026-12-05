@@ -978,6 +978,7 @@ export type WritableUserPreferences = Omit<
 	'locale' | 'studioCliExternallyManaged' | 'sidebarSections' | 'sidebarLiveSections'
 > & {
 	locale: SupportedLocale;
+	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
 	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
 };

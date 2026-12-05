@@ -146,7 +146,7 @@ function SiteCommands( {
 		copyUrl: () =>
 			void connector
 				.copyText( getSiteUrl( site ) )
-				.then( () => toast.success( __( 'Site URL copied' ) ) ),
+				.then( () => toast.success( __( 'Site link copied' ) ) ),
 	} );
 
 	const props = {

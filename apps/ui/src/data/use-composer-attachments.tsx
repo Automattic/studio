@@ -15,9 +15,19 @@ import { useConnector } from '@/data/core';
 export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
 
-export function useComposerAttachments( initialAttachments: ComposerAttachment[] = [] ) {
+export function useComposerAttachments(
+	initialAttachments: ComposerAttachment[] = [],
+	onError?: () => void
+) {
 	const connector = useConnector();
-	const [ error, setError ] = useState< string | null >( null );
+	const [ error, setErrorMessage ] = useState< string | null >( null );
+	const setError = useCallback(
+		( message: string | null ) => {
+			setErrorMessage( message );
+			if ( message ) onError?.();
+		},
+		[ onError ]
+	);
 	const [ attachments, setAttachments ] = useState< ComposerAttachment[] >( initialAttachments );
 	const attachmentsRef = useRef< ComposerAttachment[] >( initialAttachments );
 
@@ -26,14 +36,17 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 		setAttachments( next );
 	}, [] );
 
-	const removeAttachment = useCallback( ( id: string ) => {
-		setError( null );
-		setAttachments( ( current ) => {
-			const next = current.filter( ( item ) => item.id !== id );
-			attachmentsRef.current = next;
-			return next;
-		} );
-	}, [] );
+	const removeAttachment = useCallback(
+		( id: string ) => {
+			setError( null );
+			setAttachments( ( current ) => {
+				const next = current.filter( ( item ) => item.id !== id );
+				attachmentsRef.current = next;
+				return next;
+			} );
+		},
+		[ setError ]
+	);
 
 	const restore = useCallback(
 		(
@@ -44,7 +57,7 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 				typeof items === 'function' ? items( attachmentsRef.current ) : items
 			);
 		},
-		[ setTrackedAttachments ]
+		[ setError, setTrackedAttachments ]
 	);
 
 	// `reserved` attachments travel in the same message from elsewhere, so they
@@ -61,7 +74,7 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 				fileAttachFailed: __( 'This file could not be attached' ),
 				maxImages: sprintf(
 					/* translators: %d: maximum number of images. */
-					__( 'You can attach up to %d images' ),
+					__( 'You can attach up to %d images per message' ),
 					STUDIO_CHAT_MAX_IMAGES
 				),
 				totalImagesTooLarge: __( 'Attached images are too large to send together' ),
@@ -77,10 +90,8 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 				messages,
 				existingAttachments: [ ...reserved, ...attachmentsRef.current ],
 			} );
-			if ( prepared.error ) {
-				setError( prepared.error );
-			}
 			if ( prepared.attachments.length === 0 ) {
+				if ( prepared.error ) setError( prepared.error );
 				return;
 			}
 
@@ -92,7 +103,7 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 			setError( merged.error ?? prepared.error ?? null );
 			setTrackedAttachments( merged.attachments.slice( reserved.length ) );
 		},
-		[ connector, setTrackedAttachments ]
+		[ connector, setError, setTrackedAttachments ]
 	);
 
 	const onPaste = useCallback(

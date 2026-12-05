@@ -53,9 +53,10 @@ function inspectorScript( emit: string ) {
 		'.highlight{position:fixed;pointer-events:none;box-sizing:border-box;border:2px solid var(--accent);box-shadow:0 0 0 0.5px color-mix(in srgb,var(--on-accent) 20%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}' +
 		'.highlight[data-region]{border:0;box-shadow:none}' +
 		'.highlight[data-region]::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:2px dashed var(--accent);filter:drop-shadow(0 0 0.5px color-mix(in srgb,var(--on-accent) 20%,transparent))}' +
-		'button{position:fixed;transform:translate(-50%,-50%);border:0;border-radius:50%;width:36px;height:36px;padding:0;font:500 12px var(--marker-font-family,system-ui);font-variant-numeric:tabular-nums;background:var(--marker) center/contain no-repeat;color:var(--on-accent);cursor:pointer;pointer-events:auto}' +
+		'button{position:fixed;transform:translate(-50%,-50%);border:0;border-radius:50%;width:40px;height:40px;padding:0;font:400 13px/1 var(--marker-font-family,system-ui);font-variant-numeric:tabular-nums;background:transparent;color:var(--on-accent);cursor:pointer;pointer-events:auto}' +
+		'button::before{content:"";position:absolute;inset:4px;border-radius:inherit;background:var(--accent)}' +
 		'button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}' +
-		'.enter{animation:marker-in 600ms linear(0 0%,.0325 2.5%,.1163 5%,.2331 7.5%,.6385 15%,.7594 17.5%,.8639 20%,.9497 22.5%,1.0164 25%,1.0648 27.5%,1.0966 30%,1.1142 32.5%,1.1172 37.5%,1.0941 42.5%,1.0178 55%,.9887 65%,.9858 72.5%,1 100%) both,marker-fade-in var(--motion-duration-feedback,100ms) ease-out both}' +
+		'.enter{animation:marker-in 260ms var(--motion-ease-enter) both,marker-fade-in var(--motion-duration-feedback,100ms) ease-out both}' +
 		'.confirm{animation:marker-confirm 220ms ease-out both}' +
 		'.leave{animation:marker-out 120ms ease-in both;pointer-events:none}' +
 		'.plus,.number{position:absolute;inset:0;display:grid;place-items:center;transition:opacity 100ms var(--motion-ease-enter),transform var(--motion-duration-surface) var(--motion-ease-enter)}' +
@@ -63,7 +64,7 @@ function inspectorScript( emit: string ) {
 		'.number{opacity:1;transform:translateY(0)}' +
 		'button[data-pending="true"] .plus{opacity:1;transform:scale(1)}' +
 		'button[data-pending="true"] .number{opacity:0;transform:translateY(2px)}' +
-		'@keyframes marker-in{from{transform:translate(-50%,-50%) scale(0)}to{transform:translate(-50%,-50%) scale(1)}}' +
+		'@keyframes marker-in{from{transform:translate(-50%,-50%) scale(.72)}55%{transform:translate(-50%,-50%) scale(1.05)}to{transform:translate(-50%,-50%) scale(1)}}' +
 		'@keyframes marker-confirm{from{transform:translate(-50%,-50%) scale(1)}25%{transform:translate(-50%,-50%) scale(.94)}65%{transform:translate(-50%,-50%) scale(1.06)}to{transform:translate(-50%,-50%) scale(1)}}' +
 		'@keyframes marker-fade-in{from{opacity:0}to{opacity:1}}' +
 		'@keyframes marker-out{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(-50%,-50%) scale(0);opacity:0}}' +
@@ -231,10 +232,6 @@ function inspectorScript( emit: string ) {
 			${ emit }
 		} catch {}
 	}
-	function art(accent, onAccent) {
-		const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs><filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.14"/></filter></defs><circle cx="16" cy="16" r="12" fill="' + accent + '" filter="url(#s)"/><circle cx="16" cy="16" r="11.5" fill="none" stroke="' + onAccent + '" stroke-opacity="0.06" stroke-width="1"/></svg>';
-		return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-	}
 	function drawingCursor() {
 		const path = '${ RENAME_ICON.path }';
 		const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="${
@@ -361,7 +358,9 @@ function inspectorScript( emit: string ) {
 				marker = document.createElement('button');
 				marker.type = 'button';
 				marker.className = 'enter';
-				marker.innerHTML = '<span class="plus" aria-hidden="true"><svg width="12" height="12" viewBox="${
+				marker.innerHTML = '<span class="plus" aria-hidden="true"><svg width="${
+					PLUS_ICON.size
+				}" height="${ PLUS_ICON.size }" viewBox="${
 					PLUS_ICON.viewBox
 				}" fill="currentColor"><path d="${
 					PLUS_ICON.path
@@ -468,7 +467,6 @@ function inspectorScript( emit: string ) {
 			host.style.setProperty('--accent', state.accent);
 			host.style.setProperty('--on-accent', state.onAccent);
 			host.style.setProperty('--marker-font-family', state.fontFamily || 'system-ui');
-			host.style.setProperty('--marker', art(state.accent, state.onAccent));
 			host.style.setProperty('--motion-duration-surface', state.motionDuration || '180ms');
 			host.style.setProperty('--motion-ease-enter', state.motionEasing || 'cubic-bezier(.165,.84,.44,1)');
 			const cursor = state.tool === 'draw' ? drawingCursor() : 'crosshair';
@@ -635,6 +633,7 @@ function inspectorScript( emit: string ) {
 			if (state.active && e.key === 'Escape') {
 				e.preventDefault();
 				e.stopPropagation();
+				if (e.repeat || e.isComposing) return;
 				if (strokes.length || pendingSelection || gesture) { if (!state.busy) { clearSelection(); schedule(); } return; }
 				emit({ type: 'escape' });
 				return;

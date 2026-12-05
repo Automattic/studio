@@ -89,7 +89,7 @@ where the sender actually runs — see Testing below for what fires in which bui
   CLI. Until it is set, logged-in events stay anonymous. It is set when someone finishes onboarding
   (`writeOnboardingCompleted`, whose welcome dialog explains it), when someone turns usage
   statistics back on (`writeUserPreferences`; the setting explains it), or, for people who were
-  using Studio before this, when they dismiss the one-time "Usage statistics are changing" notice
+  using Studio before this, when they dismiss the one-time "Usage data and your account" notice
   (`apps/ui/src/features/onboarding/usage-notice/`), with either button. The notice is due
   (`readUsageNoticePending`) when `usageNoticeSeen` isn't set, usage statistics are on, and the
   person is past onboarding: `onboardingCompleted` is set or they have a site, since people who had

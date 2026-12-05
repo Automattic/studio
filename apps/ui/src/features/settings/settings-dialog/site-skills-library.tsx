@@ -56,7 +56,7 @@ export function SiteSkillsLibrary( {
 	const skills = files.filter( ( file ) => file.installed && ! file.globalSource );
 	const shown = skills.filter( ( skill ) => matchesSkillSearch( skill, query ) );
 	const report = ( error: Error ) => {
-		toast.error( error.message );
+		toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
 	};
 
 	const actionsFor = ( skill: SiteAgentFile, canEdit: boolean ) => (
@@ -103,18 +103,11 @@ export function SiteSkillsLibrary( {
 			) }
 			pending={ update.isPending }
 			error={ update.error?.message }
-			onConfirm={ () =>
-				deleting &&
-				update.mutate(
-					{ remove: deleting.id },
-					{
-						onSuccess: () => {
-							setDeleteOpen( false );
-							setEditing( null );
-						},
-					}
-				)
-			}
+			onConfirm={ async () => {
+				if ( ! deleting ) return;
+				await update.mutateAsync( { remove: deleting.id } );
+				setEditing( ( current ) => ( current?.id === deleting.id ? null : current ) );
+			} }
 			onClose={ () => setDeleteOpen( false ) }
 			onClosed={ () => {
 				setDeleting( null );

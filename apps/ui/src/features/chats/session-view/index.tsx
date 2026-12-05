@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -13,15 +14,7 @@ import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import {
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-	type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -60,7 +53,6 @@ import {
 import {
 	Composer,
 	ComposerSkeleton,
-	pendingPromptSlot,
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
@@ -273,7 +265,7 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion ]
 	);
-	const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
@@ -358,15 +350,8 @@ function SessionViewContent( {
 		  )
 		: undefined;
 
-	// The create-site flow's brief goes out as if typed here, but only once the
-	// chat is usable — it must not be fired into a gated view.
-	const handedOver = useSyncExternalStore(
-		pendingPromptSlot.subscribe,
-		pendingPromptSlot.getSnapshot
-	);
-	const pendingPrompt = sessionId && handedOver?.sessionId === sessionId ? handedOver : null;
 	// The empty state fades out under the first prompt, then unmounts.
-	const showEmpty = isEmpty && ! pendingPrompt;
+	const showEmpty = isEmpty && ! queuedPrompts.length;
 	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
 	if ( showEmpty && emptySessionId !== draftKey ) {
 		setEmptySessionId( draftKey );
@@ -384,16 +369,6 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
-	useEffect( () => {
-		// Read the slot live rather than the rendered value: StrictMode runs the
-		// effect twice for one render, and the second pass must find it empty.
-		const prompt = pendingPromptSlot.getSnapshot();
-		if ( ! sessionId || ! isChatReady || prompt?.sessionId !== sessionId ) return;
-		pendingPromptSlot.clear( prompt );
-		void sendMessage( prompt.prompt, prompt.attachments ).catch( () => {
-			composerRef.current?.replaceDraft( prompt.prompt, prompt.attachments );
-		} );
-	}, [ isChatReady, pendingPrompt, sendMessage, sessionId ] );
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -415,7 +390,9 @@ function SessionViewContent( {
 					.then( () => removeAnnotations( annotationSiteId, noteIds ) )
 					.catch( () => undefined );
 			} catch ( error ) {
-				toast.error( ( error as Error ).message );
+				toast.error( __( 'Couldn’t send the annotations' ), {
+					description: getErrorMessage( error ),
+				} );
 			}
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
@@ -545,7 +522,9 @@ function SessionViewContent( {
 									onReorder={ reorderQueuedPrompts }
 									onSend={ ( item ) =>
 										void sendQueuedPrompt( item ).catch( ( error ) =>
-											toast.error( String( error ) )
+											toast.error( __( 'Couldn’t send the queued message' ), {
+												description: getErrorMessage( error ),
+											} )
 										)
 									}
 								/>
@@ -658,7 +637,9 @@ function SessionViewContent( {
 												switchSession( summary.id );
 											} )
 											.catch( ( error ) =>
-												toast.error( error instanceof Error ? error.message : String( error ) )
+												toast.error( __( 'Couldn’t branch the chat' ), {
+													description: getErrorMessage( error ),
+												} )
 											)
 											.finally( () => setBranching( false ) );
 								  }
@@ -690,7 +671,6 @@ function SessionViewContent( {
 					/>
 				) : null }
 			</div>
-			{ isRunning && <div ref={ spacerRef } aria-hidden="true" /> }
 		</SessionFrame>
 	);
 }

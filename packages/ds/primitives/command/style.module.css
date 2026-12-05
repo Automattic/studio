@@ -126,6 +126,7 @@
 	}
 
 	.list[data-layout='palette'] .description {
+		flex: 0 1 auto;
 		max-width: 45%;
 		margin-inline-start: auto;
 		font-size: var( --text-xs );

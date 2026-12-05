@@ -1,13 +1,19 @@
 import { getDefaultSidebarChatSort } from '@studio/common/lib/user-settings/preferences';
+import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { errorMessage, toast } from '@/data/app-messages';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import type { WritableUserPreferences } from '@/data/core';
+import {
+	USER_PREFERENCES_QUERY_KEY,
+	useSaveUserPreferences,
+	useUserPreferences,
+} from '@/data/queries/use-user-preferences';
+import type { UserPreferences, WritableUserPreferences } from '@/data/core';
 
 type SidebarPreferences = Partial<
 	Pick<
 		WritableUserPreferences,
 		| 'sidebarSectionChange'
+		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
 		| 'sidebarLiveSiteSort'
 		| 'sidebarLiveSiteOrder'
@@ -41,6 +47,7 @@ export const chatPinKey = ( sessionId: string ) => `chat:${ sessionId }`;
 
 // The sidebar's preferences, kept in the config file so both Studio apps share them.
 export function useSidebarPreferences( live = false ) {
+	const queryClient = useQueryClient();
 	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
@@ -74,6 +81,13 @@ export function useSidebarPreferences( live = false ) {
 
 	return {
 		saveAsync,
+		pinSite: ( siteId: string ) => {
+			const key = sitePinKey( siteId );
+			const pins =
+				queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY )?.sidebarPins ??
+				[];
+			save( { sidebarPinToAdd: key, sidebarPins: [ ...new Set( [ ...pins, key ] ) ] } );
+		},
 		customSections: live ? preferences?.sidebarLiveSections : preferences?.sidebarSections,
 		liveSiteSort:
 			preferences?.sidebarLiveSiteSort ??

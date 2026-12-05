@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -218,7 +220,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 					if ( reconciled ) dispatchSession( sessionId, { type: 'queue_resume' } );
 				} )
 				.catch( ( error ) =>
-					toast.error( error instanceof Error ? error.message : String( error ) )
+					toast.error( __( 'Couldn’t resume the message queue' ), {
+						description: getErrorMessage( error ),
+					} )
 				);
 		},
 		updateQueuedPrompt: ( prompt ) => {

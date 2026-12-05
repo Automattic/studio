@@ -10,17 +10,17 @@ import {
 	notifyRendererUnmounted,
 	pauseToastExpiry,
 	resumeToastExpiry,
+	runNoticeAction,
 	useVisibleToasts,
 	type ToastMessage,
 } from '@/data/app-messages';
-import { AppMessageCards } from '../app-message-cards';
 import { NoticeCard } from '@/features/notifications/notice-card';
 import styles from './style.module.css';
 
 const pauseAll = () => getVisibleToasts().forEach( ( item ) => pauseToastExpiry( item.id ) );
 const resumeAll = () => getVisibleToasts().forEach( ( item ) => resumeToastExpiry( item.id ) );
 
-function ToastDeck() {
+function ToastDeck( { topCenter }: { topCenter: boolean } ) {
 	const { toasts } = Toast.useToastManager();
 	const overflow = toasts.length > 3;
 	const pointerGesture = useRef< { x: number; y: number; dragged: boolean } | null >( null );
@@ -41,11 +41,14 @@ function ToastDeck() {
 		>
 			{ toasts.map( ( item ) => {
 				const notice = item.data as ToastMessage;
+				const { action } = notice;
 				return (
 					<Toast.Root
 						key={ item.id }
 						toast={ item }
-						swipeDirection={ notice.dismissible === false || overflow ? [] : undefined }
+						swipeDirection={
+							notice.dismissible === false || overflow ? [] : [ topCenter ? 'up' : 'down', 'right' ]
+						}
 						onKeyDown={ ( event ) => {
 							if ( notice.dismissible === false && event.key === 'Escape' )
 								event.preventBaseUIHandler();
@@ -79,7 +82,13 @@ function ToastDeck() {
 						<Toast.Content className={ styles.content }>
 							<NoticeCard
 								className={ styles.card }
-								notice={ notice }
+								notice={ {
+									...notice,
+									action: action && {
+										label: action.label,
+										onClick: () => runNoticeAction( action ),
+									},
+								} }
 								onDismiss={
 									notice.dismissible === false ? undefined : () => dismissToast( notice.id )
 								}
@@ -92,7 +101,7 @@ function ToastDeck() {
 	);
 }
 
-export function AppToasts() {
+export function AppToasts( { topCenter = false }: { topCenter?: boolean } ) {
 	const toasts = useVisibleToasts();
 	const [ manager ] = useState( Toast.createToastManager );
 	const synced = useRef< readonly ToastMessage[] >( [] );
@@ -136,9 +145,8 @@ export function AppToasts() {
 
 	return (
 		<Toast.Provider toastManager={ manager } timeout={ 0 } limit={ Infinity }>
-			<div className={ styles.notices }>
-				<ToastDeck />
-				<AppMessageCards className={ styles.persistent } />
+			<div className={ styles.notices } data-placement={ topCenter ? 'top-center' : 'bottom-end' }>
+				<ToastDeck topCenter={ topCenter } />
 			</div>
 		</Toast.Provider>
 	);

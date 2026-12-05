@@ -170,7 +170,7 @@ function mergeSessionMetadata(
 	return { ...summary, ...patch };
 }
 
-export function useUpdateSessionMetadata() {
+export function useUpdateSessionMetadata( sessionId?: string ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation<
@@ -185,6 +185,7 @@ export function useUpdateSessionMetadata() {
 			previousSession: LoadedAiSession | undefined;
 		}
 	>( {
+		scope: sessionId ? { id: `session-metadata-${ sessionId }` } : undefined,
 		mutationFn: ( { sessionId, patch } ) => connector.updateSessionMetadata( sessionId, patch ),
 		onMutate: async ( { sessionId, patch } ) => {
 			const sessionKey = [ ...SESSIONS_QUERY_KEY, sessionId ];

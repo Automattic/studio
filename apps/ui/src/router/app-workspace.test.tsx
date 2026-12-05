@@ -306,9 +306,7 @@ describe( 'Studio workspace', () => {
 		} );
 		try {
 			fireEvent.click( await screen.findByRole( 'button', { name: '1 annotation' } ) );
-			fireEvent.click(
-				await screen.findByRole( 'button', { name: 'Edit annotation: Review this heading' } )
-			);
+
 			await waitFor( () => expect( getSiteAnnotations( 'one' ).active ).toBe( true ) );
 			await findLayoutControl( 'split' );
 			expect( getSiteAnnotations( 'one' ).editingId ).toBe( id );
@@ -446,6 +444,20 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'centers notices only while chat is the sole workspace pane', async () => {
+		setup( { path: '/sites/one/new', sites: [ site( { running: true } ) ] } );
+		const notices = await screen.findByRole( 'region', { name: 'Notifications' } );
+		for ( const layout of [ 'Chat', 'Split view', 'Panel', 'Chat' ] as const ) {
+			await chooseWorkspaceLayout( layout );
+			await waitFor( () =>
+				expect( notices.parentElement ).toHaveAttribute(
+					'data-placement',
+					layout === 'Chat' ? 'top-center' : 'bottom-end'
+				)
+			);
+		}
+	} );
+
 	it( 'keeps the Share control available while authentication is loading', async () => {
 		const { connector } = setup( { sites: [ site( { running: true } ) ] } );
 		connector.getAuthUser.mockImplementation( () => new Promise( () => {} ) );
@@ -558,7 +570,7 @@ describe( 'Studio workspace', () => {
 			purchasedRemaining: 0,
 			purchasedAtTopUp: 0,
 		} as never );
-		await screen.findByText( 'Add AI credits to send another message.' );
+		await screen.findByText( 'You’re out of WordPress.com AI credits.' );
 		expect( composer() ).toBeEnabled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
@@ -820,7 +832,7 @@ describe( 'Studio workspace', () => {
 						};
 					} )
 			);
-			fireEvent.click( await within( panel ).findByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( await within( panel ).findByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			expect( getLayoutControl( 'panel' ) ).toBeVisible();
 			await waitFor( () =>
@@ -956,7 +968,7 @@ describe( 'Studio workspace', () => {
 			const panel = await screen.findByRole( 'complementary', { name: 'Panel' } );
 			expect(
 				await within( panel ).findByRole( 'button', {
-					name: 'Browser B',
+					name: 'Start site B',
 				} )
 			).toBeVisible();
 			expect( input ).toBeVisible();

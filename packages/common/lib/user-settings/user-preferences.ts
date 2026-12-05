@@ -129,6 +129,7 @@ export const userPreferencesPatchSchema = z.object( {
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
 	sidebarLiveSectionChange: sidebarSectionEditSchema.optional(),
@@ -384,7 +385,10 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
+	// Older servers use the full list. Here the new pin is appended under the config lock.
+	const entries = STORED_KEYS.filter(
+		( [ key ] ) => key in patch && ! ( key === 'sidebarPins' && patch.sidebarPinToAdd )
+	);
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
@@ -395,6 +399,11 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.sidebarPinToAdd ) {
+			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
+			if ( ! pins.includes( patch.sidebarPinToAdd ) )
+				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
 		const change = patch.sidebarLiveSectionChange ?? patch.sidebarSectionChange;
 		if ( change ) {
@@ -421,7 +430,7 @@ export async function writeUserPreferences(
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			// The setting says stats are linked to the account, so turning it back on counts as
 			// having seen the usage notice.
-			if ( patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
+			if ( patch.surface && patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
 				preferences.usageNoticeSeen = true;
 			}
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;

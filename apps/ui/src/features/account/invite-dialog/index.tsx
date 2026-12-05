@@ -11,35 +11,15 @@ import {
 import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { Link2Icon, UserRoundIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
+import { SitePreviewIllustration } from '../account-prompt/site-preview-illustration';
 import promptStyles from '../account-prompt/style.module.css';
 import styles from './style.module.css';
 import type { StudioReferral } from '@/data/core';
 import type { RefObject } from 'react';
-
-function InviteIllustration() {
-	return (
-		<div className={ promptStyles.illustration } aria-hidden="true">
-			<div className={ styles.illustration }>
-				<div className={ styles.profileStart }>
-					<UserRoundIcon className={ styles.avatar } />
-					<span className={ styles.profileLines } />
-				</div>
-				<div className={ styles.profileEnd }>
-					<UserRoundIcon className={ styles.avatar } />
-					<span className={ styles.profileLines } />
-				</div>
-				<div className={ styles.linkBadge }>
-					<Link2Icon />
-				</div>
-			</div>
-		</div>
-	);
-}
 
 function InviteDetails( { referral, locale }: { referral: StudioReferral; locale?: string } ) {
 	const { copied, copy } = useCopyText( referral.inviteUrl );
@@ -115,7 +95,7 @@ export function InviteDialog( {
 					</VisuallyHidden>
 				</DialogHeader>
 				<div className={ clsx( promptStyles.body, promptStyles.flush ) }>
-					<InviteIllustration />
+					<SitePreviewIllustration />
 					<h2 className={ promptStyles.title }>{ title }</h2>
 					{ referral.data ? (
 						<>

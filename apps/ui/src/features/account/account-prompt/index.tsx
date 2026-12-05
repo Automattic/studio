@@ -1,6 +1,5 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
-	StudioIcon,
 	Button,
 	Dialog,
 	DialogContent,
@@ -22,14 +21,12 @@ import {
 import { useAnalyticsExposure } from '@/data/account-analytics';
 import { useLogin } from '@/data/queries/use-auth-user';
 import { AnnotationIllustration } from './annotation-illustration';
-import site1 from './assets/site-1.png';
-import site2 from './assets/site-2.png';
-import site3 from './assets/site-3.png';
+import { SitePreviewIllustration } from './site-preview-illustration';
 import styles from './style.module.css';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 
-export const previewSiteImage = site2;
+export { previewSiteImage } from './site-preview-illustration';
 
 // Asks a signed-out user to create a WordPress.com account or log in before
 // something that needs one, like publishing or sharing.
@@ -48,7 +45,7 @@ export function AccountPrompt( {
 	busy,
 	disabled,
 	flush,
-	showStudioIcon = true,
+	showStudioIcon,
 	illustration = 'sites',
 	beforeActions,
 	className,
@@ -93,12 +90,7 @@ export function AccountPrompt( {
 			{ illustration === 'annotations' ? (
 				<AnnotationIllustration />
 			) : (
-				<div aria-hidden="true" className={ styles.illustration }>
-					<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
-					<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
-					<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
-					{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
-				</div>
+				<SitePreviewIllustration showStudioIcon={ showStudioIcon } />
 			) }
 			<h2 className={ styles.title }>{ title }</h2>
 			<p id={ descriptionId } className={ styles.description }>

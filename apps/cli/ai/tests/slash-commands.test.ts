@@ -2,6 +2,8 @@ import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_CHAT_SLASH_COMMANDS, type SlashCommandContext } from 'cli/ai/slash-commands';
+import { runCommand as runPushCommand } from 'cli/commands/push';
+import { fetchSyncableSites } from 'cli/lib/sync-api';
 
 vi.mock( 'cli/lib/providers', () => ( { isProviderConnected: vi.fn() } ) );
 vi.mock( '@studio/common/lib/ai-settings', async ( importOriginal ) => ( {
@@ -14,6 +16,11 @@ vi.mock( 'cli/commands/auth/login', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/auth/logout', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/preview/create', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/preview/update', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/push', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/lib/sync-api', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/sync-api') >() ),
+	fetchSyncableSites: vi.fn(),
+} ) );
 vi.mock( '@studio/common/lib/auth-token', () => ( {
 	readAuthToken: vi.fn(),
 	isAutomatticianFromToken: vi.fn().mockResolvedValue( true ),
@@ -443,3 +450,73 @@ it.each( [ false, true ] )(
 		else expect( ctx.ui.showError ).not.toHaveBeenCalled();
 	}
 );
+
+describe( '/publish slash command', () => {
+	const publishHandler = AI_CHAT_SLASH_COMMANDS.find( ( c ) => c.name === 'publish' )?.handler;
+	const sameNameSites = [
+		{ id: 1, name: 'Acme', url: 'https://acme.example', syncSupport: 'syncable' },
+		{ id: 2, name: 'Acme', url: 'https://staging.acme.example', syncSupport: 'syncable' },
+	];
+
+	type Question = { question: string; options: Array< { label: string; description: string } > };
+
+	function buildPublishCtx( pick: ( options: Question[ 'options' ] ) => string, confirm: string ) {
+		const askUser = vi.fn( async ( [ q ]: Question[] ) => ( {
+			0: q.question.startsWith( 'Select' ) ? pick( q.options ) : confirm,
+		} ) );
+		const ui = {
+			activeSite: { name: 'local', path: '/Users/test/Studio/local', running: true },
+			askUser,
+			showInfo: vi.fn(),
+			showError: vi.fn(),
+			showSuccess: vi.fn(),
+			showProgress: vi.fn(),
+			setBusy: vi.fn(),
+			setLoaderMessage: vi.fn(),
+		};
+		return { ctx: { ui } as unknown as SlashCommandContext, ui, askUser };
+	}
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		vi.mocked( readAuthToken ).mockResolvedValue( { accessToken: 'token' } as never );
+		vi.mocked( fetchSyncableSites ).mockResolvedValue( sameNameSites as never );
+	} );
+
+	it( 'pushes to the site the user picked when two sites share a name', async () => {
+		const { ctx, askUser } = buildPublishCtx( ( options ) => options[ 1 ].label, 'Publish' );
+
+		await publishHandler?.( '', ctx );
+
+		const [ pickerQuestion ] = askUser.mock.calls[ 0 ][ 0 ];
+		const labels = pickerQuestion.options.map( ( o ) => o.label );
+		expect( new Set( labels ).size ).toBe( labels.length );
+		expect( runPushCommand ).toHaveBeenCalledTimes( 1 );
+		expect( vi.mocked( runPushCommand ).mock.calls[ 0 ][ 2 ] ).toBe( '2' );
+	} );
+
+	it( 'names the picked site URL in the confirmation and pushes nothing when canceled', async () => {
+		const { ctx, askUser, ui } = buildPublishCtx( ( options ) => options[ 1 ].label, 'Cancel' );
+
+		await publishHandler?.( '', ctx );
+
+		const confirmQuestion = askUser.mock.calls[ 1 ]?.[ 0 ][ 0 ];
+		expect( confirmQuestion?.question ).toContain( 'https://staging.acme.example' );
+		expect( runPushCommand ).not.toHaveBeenCalled();
+		expect( ui.showInfo ).toHaveBeenCalledWith( 'Publish canceled.' );
+	} );
+
+	it( 'keeps the plain name as the label when names are unique', async () => {
+		vi.mocked( fetchSyncableSites ).mockResolvedValue( [
+			{ id: 1, name: 'Acme', url: 'https://acme.example', syncSupport: 'syncable' },
+			{ id: 3, name: 'Blog', url: 'https://blog.example', syncSupport: 'syncable' },
+		] as never );
+		const { ctx, askUser } = buildPublishCtx( ( options ) => options[ 1 ].label, 'Publish' );
+
+		await publishHandler?.( '', ctx );
+
+		const [ pickerQuestion ] = askUser.mock.calls[ 0 ][ 0 ];
+		expect( pickerQuestion.options.map( ( o ) => o.label ) ).toEqual( [ 'Acme', 'Blog' ] );
+		expect( vi.mocked( runPushCommand ).mock.calls[ 0 ][ 2 ] ).toBe( '3' );
+	} );
+} );

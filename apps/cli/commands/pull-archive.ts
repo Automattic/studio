@@ -360,6 +360,7 @@ export async function runCommand(
 		await recordSyncPullEvent( {
 			...buildSyncEventProps( {
 				startedAt,
+				provider,
 				site: remoteSite,
 				selection: selectionProps,
 				error: pullError,

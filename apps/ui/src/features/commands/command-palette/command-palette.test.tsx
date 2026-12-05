@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetAppMessagesForTests } from '@/data/app-messages';
+import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	createFakeConnector,
@@ -779,6 +779,25 @@ describe( 'Command palette in the Studio workspace', () => {
 		fireEvent.click( await screen.findByRole( 'option', { name: 'Open in Finder My site' } ) );
 		expect( connector.openSiteFolder ).toHaveBeenCalledWith( 'one' );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	} );
+
+	it( 'reports a failed site URL copy and lets the command run again', async () => {
+		const { connector } = setup( { sites: [ site( { running: true } ) ] } );
+		connector.copyText.mockRejectedValueOnce( new Error( 'Clipboard unavailable' ) );
+		await screen.findByRole( 'button', { name: 'Site menu' } );
+		await paletteCommand( 'copy site URL', /^Copy site URL/ );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Could not copy' } )
+			)
+		);
+		await paletteCommand( 'copy site URL', /^Copy site URL/ );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Site link copied' } )
+			)
+		);
+		expect( connector.copyText ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'executes palette site actions once and reuses import confirmation', async () => {

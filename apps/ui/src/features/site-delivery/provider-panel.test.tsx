@@ -138,7 +138,13 @@ async function openSiteActions( user: ReturnType< typeof setup >[ 'user' ] ) {
 async function copyLink( user: ReturnType< typeof setup >[ 'user' ], panel?: HTMLElement ) {
 	const scope = panel ? within( panel ) : screen;
 	await user.click( scope.getByRole( 'button', { name: /^(Preview|Site) actions$/ } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
+	const item = await screen.findByRole( 'menuitem', { name: 'Copy link' } );
+	await user.click( item );
+	await waitFor( () =>
+		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
+	);
+	expect( item ).toBeVisible();
+	await user.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 }
 async function confirmPublish() {

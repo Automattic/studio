@@ -113,7 +113,8 @@ async function copyPreviewLink( actions: ReturnType< typeof userEvent.setup > ) 
 	await screen.findByRole( 'group', { name: /^Preview: / } );
 	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
 	await actions.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
-	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
+	expect( screen.getByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
+	await actions.keyboard( '{Escape}' );
 }
 
 it( 'routes external publishing requests to the replacement panel', async () => {
@@ -1484,9 +1485,16 @@ it( 'opens and copies a preview from its preview row', async () => {
 	expect( within( panel ).getByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
 	expect( within( panel ).queryByText( /^Last updated/ ) ).not.toBeInTheDocument();
 	const row = screen.getByRole( 'group', { name: 'Preview: Preview 1' } );
-	await copyPreviewLink( actions );
+	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
+	const copyItem = await screen.findByRole( 'menuitem', { name: 'Copy link' } );
+	copyItem.focus();
+	await actions.keyboard( '{Enter}' );
+	expect( within( copyItem ).getByRole( 'status' ) ).toHaveTextContent( /^$/ );
 	await act( async () => finishCopy() );
-	expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( true );
+	expect( copyItem ).toHaveFocus();
+	expect( within( copyItem ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' );
+	await actions.keyboard( '{Escape}' );
+	expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( false );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://copy.example.com/?share=test' );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	const openPreview = within( row ).getByRole( 'link', { name: /^Open preview:/ } );
@@ -1505,9 +1513,6 @@ it( 'opens and copies a preview from its preview row', async () => {
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://copy.example.com/?share=test'
 	);
-	expect( getVisibleToasts().find( ( item ) => item.id === 'clipboard-success' ) ).toMatchObject( {
-		title: 'Link copied',
-	} );
 
 	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 } );

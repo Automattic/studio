@@ -27,3 +27,5 @@ Code that draws without React, such as the annotation script injected into the s
 `DragHandleIcon` uses the supplied six-dot artwork.
 
 The shared interface icons also adapt Solar Linear artwork for a fixed 1.25px stroke. The distributed attribution is in `apps/ui/public/solar-icons-license.txt`.
+
+`MapIcon` uses the supplied [RuneIcon](https://runeicon.com) artwork for the getting-started tour.

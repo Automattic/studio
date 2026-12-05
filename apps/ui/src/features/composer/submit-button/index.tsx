@@ -26,6 +26,7 @@ export function SendButton( {
 				render={
 					<IconButton
 						className={ styles.sendButton }
+						data-composer-send
 						variant={ feedback ? 'destructive' : 'accent' }
 						onClick={ onSend }
 						disabled={ ! canSend }

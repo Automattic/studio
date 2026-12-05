@@ -24,12 +24,24 @@ export function useComposerNotice(
 	const openSettings = useOpenSettings();
 	const { reason, quota, refresh: refetch } = useChatAvailability( provider );
 	const refresh = { label: __( 'Refresh' ), onClick: refetch };
-	if ( reason === 'offline' )
-		return { message: __( 'You are offline. Reconnect to send a message.' ) };
-	if ( reason === 'quota-offline' )
-		return { message: __( 'You are offline. Reconnect to send a message.' ), action: refresh };
-	if ( reason === 'settings-error' )
-		return { message: __( 'Couldn’t load your AI provider.' ), action: refresh };
+	if ( reason === 'offline' || reason === 'quota-offline' ) {
+		return {
+			message: __( 'You are offline. Reconnect to send a message.' ),
+			tourReason: 'offline',
+			tourTitle: __( 'You’re offline' ),
+			tourDescription: __( 'Reconnect to send your first prompt.' ),
+			action: reason === 'quota-offline' ? refresh : undefined,
+		};
+	}
+	if ( reason === 'settings-error' ) {
+		return {
+			message: __( 'Couldn’t load your AI provider.' ),
+			tourReason: 'provider_error',
+			tourTitle: __( 'Couldn’t reach your provider' ),
+			tourDescription: __( 'Try again. If it keeps failing, check your provider settings.' ),
+			action: refresh,
+		};
+	}
 	const connect = {
 		label: __( 'Connect' ),
 		onClick: () =>
@@ -37,12 +49,23 @@ export function useComposerNotice(
 	};
 	if ( reason === 'signed-out' ) {
 		return {
+			tourReason: 'connect',
+			tourTitle: __( 'Get ready to chat' ),
+			tourDescription: __(
+				'Sign in with your AI subscription or start with WordPress.com. Chat to make changes.'
+			),
 			message: __( 'Connect a provider to build and edit your site.' ),
 			action: connect,
 		};
 	}
 	if ( reason === 'quota-error' ) {
-		return { message: __( 'AI usage is currently unavailable.' ), action: refresh };
+		return {
+			message: __( 'AI usage is currently unavailable.' ),
+			tourReason: 'quota_error',
+			tourTitle: __( 'AI is unavailable right now' ),
+			tourDescription: __( 'Give it a moment, then try again.' ),
+			action: refresh,
+		};
 	}
 	if ( ! quota ) {
 		return;
@@ -50,12 +73,19 @@ export function useComposerNotice(
 	if ( reason === 'blocked' ) {
 		return {
 			message: __( 'Connect a different provider to continue this chat.' ),
+			tourReason: 'provider_blocked',
+			tourTitle: __( 'Switch providers' ),
+			tourDescription: __(
+				'Your current provider isn’t available here. Connect another to keep editing through chat.'
+			),
 			action: connect,
 		};
 	}
 	if ( reason === 'not-enabled' ) {
 		return {
 			message: formatAiAccessRequiredHeadline( quota ),
+			tourReason: 'beta_access',
+			tourTitle: __( 'WordPress.com AI access' ),
 			action: {
 				label: __( 'Learn more' ),
 				onClick: () => void connector.openExternalUrl( STUDIO_CODE_DOCS_URL ),
@@ -65,6 +95,11 @@ export function useComposerNotice(
 	if ( reason === 'payment-required' ) {
 		return {
 			message: __( 'Add a payment method to use WordPress.com AI.' ),
+			tourReason: 'payment_method',
+			tourTitle: __( 'Add a payment method' ),
+			tourDescription: __(
+				'WordPress.com AI needs a payment method on file before you can send a message.'
+			),
 			action: {
 				label: __( 'Set up' ),
 				onClick: () => void connector.openExternalUrl( ADD_PAYMENT_METHOD_URL ),

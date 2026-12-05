@@ -1,16 +1,16 @@
 import { getLocalizedLink, REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
-import { RotateCcwIcon } from '@studio/ds/icons';
+import { MapIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
-import { useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { getSettingCommands } from '@/features/commands/studio-commands';
+import { useReplayTour } from '@/features/tour';
 import type { SiteDetails, UserPreferences } from '@/data/core';
 import type { PaletteCommand, SettingToggles } from '@/features/commands/studio-commands';
 
@@ -120,7 +120,7 @@ export function useSettingCommands(
 	const locale = useUserLocale();
 	const resetAppearance = useResetAppearance();
 	const resetInterface = useResetInterface();
-	const setHints = useSetOnboardingHints();
+	const replayTour = useReplayTour();
 
 	const commands = getSettingCommands( {
 		scope,
@@ -150,22 +150,17 @@ export function useSettingCommands(
 		},
 		openSettings,
 	} );
-	if ( scope === 'studio' ) {
+	if ( scope === 'studio' && connector.capabilities.interactiveTour ) {
 		commands.push( {
-			id: 'reset-tips',
+			id: 'take-tour',
 			group: 'commands',
-			label: __( 'Reset tips' ),
-			icon: RotateCcwIcon,
-			keywords: [ __( 'Hints' ), __( 'First use' ) ],
+			label: __( 'Take a tour' ),
+			icon: MapIcon,
+			aliases: [ __( 'Getting started' ) ],
+			keywords: [ __( 'Tour guide' ) ],
 			run: () => {
-				if ( setHints.isPending ) return;
-				setHints.mutate(
-					{ annotateHintDismissed: false },
-					{
-						onSuccess: () => toast.success( __( 'Tips reset.' ) ),
-						onError: ( error ) =>
-							toast.error( __( 'Couldn’t reset tips' ), { description: error.message } ),
-					}
+				void replayTour().catch( () =>
+					toast.error( __( 'Could not start the tour. Please try again.' ) )
 				);
 			},
 		} );

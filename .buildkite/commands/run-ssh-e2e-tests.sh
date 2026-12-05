@@ -25,4 +25,8 @@ echo '--- :wordpress: Seed server files'
 node apps/cli/dist/cli/main.mjs site list
 
 echo '--- :vitest: Run SSH E2E Tests'
-STUDIO_SSH_E2E_KEY="$key_dir/key" npm test -- --project cli --tagsFilter='e2e' ssh.e2e
+STUDIO_SSH_E2E_KEY="$key_dir/key" npm test -- --project cli --tagsFilter='e2e' \
+  --reporter=default --reporter=json --outputFile.json=test-results/ssh-e2e.json ssh.e2e
+# The suite skips itself when its server or the built CLI is missing, which must fail this job.
+jq -e '.numTotalTests > 0 and .numPassedTests == .numTotalTests' test-results/ssh-e2e.json > /dev/null \
+  || { echo '^^^ +++ Some SSH E2E tests didn’t run' >&2; exit 1; }

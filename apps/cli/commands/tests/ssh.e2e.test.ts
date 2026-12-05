@@ -63,48 +63,42 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 
 	const onServer = ( command: string ) =>
 		execFileSync( 'ssh', [ 'acme', command ], { encoding: 'utf8' } );
-	const localPosts = async () =>
-		( await runCli( [ 'wp', '--path', sitePath, 'post', 'list', '--field=post_title' ], env ) )
-			.stdout;
+	const wp = ( ...args: string[] ) => runCli( [ 'wp', '--path', sitePath, ...args ], env );
+	const sync = ( command: 'pull' | 'push', options: string ) =>
+		runCli(
+			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options ],
+			env
+		);
 
 	it( 'pulls the site', TEST, async () => {
 		expect(
 			await runCli( [ 'site', 'create', '--name', 'Acme', '--path', sitePath, '--no-start' ], env )
 		).toMatchObject( { code: 0 } );
-		expect(
-			await runCli(
-				[ 'pull', '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', 'all' ],
-				env
-			)
-		).toMatchObject( { code: 0 } );
-		expect( await localPosts() ).toContain( 'Only on production' );
+		expect( await sync( 'pull', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( ( await wp( 'post', 'list', '--field=post_title' ) ).stdout ).toContain(
+			'Only on production'
+		);
 		expect( fs.existsSync( path.join( sitePath, 'wp-content/uploads/prod/kept.txt' ) ) ).toBe(
 			true
 		);
 	} );
 
 	it( 'pushes a new post, keeping the server’s uploads', TEST, async () => {
-		await runCli(
-			[
-				'wp',
-				'--path',
-				sitePath,
-				'post',
-				'create',
-				'--post_title=From Studio',
-				'--post_status=publish',
-			],
-			env
-		);
+		await wp( 'post', 'create', '--post_title=From Studio', '--post_status=publish' );
 		fs.rmSync( path.join( sitePath, 'wp-content/uploads/prod' ), { recursive: true } );
-		expect(
-			await runCli(
-				[ 'push', '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', 'all' ],
-				env
-			)
-		).toMatchObject( { code: 0 } );
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
 		expect( onServer( 'acme-posts' ) ).toContain( 'From Studio' );
 		expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
+	} );
+
+	it( 'pushes only the plugins when asked, leaving the database alone', TEST, async () => {
+		await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );
+		const plugin = path.join( sitePath, 'wp-content/plugins/local-only/local-only.php' );
+		fs.mkdirSync( path.dirname( plugin ) );
+		fs.writeFileSync( plugin, '<?php // Plugin Name: Local only\n' );
+		expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
+		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
 	} );
 
 	it( 'says what went wrong with a folder the server doesn’t have', TEST, async () => {

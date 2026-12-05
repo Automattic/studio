@@ -47,6 +47,12 @@ import {
 	pickSyncSite,
 	resolveFormConnectedSite,
 } from 'cli/lib/sync-site-picker';
+import {
+	describeSyncOptions,
+	describeTransfer,
+	reviewInTerminal,
+	type ReviewTransfer,
+} from 'cli/lib/sync-review';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import {
@@ -157,7 +163,8 @@ export async function runCommand(
 	syncIncludePathList?: string[],
 	logger: Logger< LoggerAction > = defaultLogger,
 	confirmLargeBackup?: () => Promise< boolean >,
-	specificSelectionPaths?: string[]
+	specificSelectionPaths?: string[],
+	{ dryRun = false, review }: { dryRun?: boolean; review?: ReviewTransfer } = {}
 ): Promise< PulledSite | undefined > {
 	const { provider, identifier } = parseRemoteSite( siteIdentifier );
 	let pullError: unknown;
@@ -182,8 +189,11 @@ export async function runCommand(
 		logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 		const site = await getSiteByFolder( siteFolder );
 		logger.reportSuccess( __( 'Site loaded' ) );
-		siteId = site.id;
-		stopReportingProgress = reportPullProgress( site.id, provider, logger, () => remoteSite?.id );
+		if ( ! dryRun ) {
+			siteId = site.id;
+			stopReportingProgress = reportPullProgress( site.id, provider, logger, () => remoteSite?.id );
+		}
+		let picked = false;
 
 		let optionsToSync: SyncOption[] = syncOptions ?? [ 'all' ];
 		let includePathList = syncIncludePathList;
@@ -195,8 +205,10 @@ export async function runCommand(
 					sprintf( __( '%s sites can’t be pulled.' ), getProvider( provider ).label )
 				);
 			}
-			const connected = await resolveFormConnectedSite( provider, site.id, identifier, logger );
+			const resolved = await resolveFormConnectedSite( provider, site.id, identifier, logger );
+			const connected = resolved.site;
 			remoteSite = connected;
+			picked = resolved.picked;
 			fetchArchive = ( folder ) =>
 				pullProviderArchive(
 					provider,
@@ -218,6 +230,7 @@ export async function runCommand(
 				return;
 			}
 			remoteSite = wpcomSite;
+			picked = ! identifier;
 
 			if ( ! syncOptions ) {
 				logger.reportStart( LoggerAction.FETCH_REMOTE_SITES, __( 'Fetching file tree…' ) );
@@ -247,6 +260,21 @@ export async function runCommand(
 		}
 
 		selectionProps ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
+
+		const summary = describeTransfer( {
+			direction: 'pull',
+			provider,
+			localSiteName: site.name,
+			remoteSite,
+			items: describeSyncOptions( optionsToSync, specificSelectionPaths ),
+		} );
+		if ( dryRun ) {
+			console.log( summary );
+			return;
+		}
+		if ( review && ! ( await review( summary, { picked } ) ) ) {
+			return;
+		}
 		const fullPull =
 			optionsToSync.includes( 'all' ) &&
 			! includePathList?.length &&
@@ -334,6 +362,13 @@ export async function runCommand(
 	} finally {
 		stopReportingProgress();
 		await disconnectFromDaemon();
+	}
+
+	if ( dryRun ) {
+		if ( pullError !== undefined ) {
+			throw pullError;
+		}
+		return undefined;
 	}
 
 	const failure = pullError ?? restartSiteError;
@@ -448,7 +483,8 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 							default: true,
 						} )
 				: undefined,
-			argv.only
+			argv.only,
+			{ dryRun: argv.dryRun, review: reviewInTerminal }
 		);
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {

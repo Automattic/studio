@@ -30,13 +30,13 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
 | `main-window-signed-in.webp` | signed-in | Main window, signed in: the account menu button at the bottom of the sidebar | `index.md` | — |
 | `account-menu.webp` | signed-in | Account menu: name, email, Providers, Usage, Support, Settings, Log out | `index.md` | — |
-| `composer-add-menu.webp` | signed-in | Chat box + menu, signed in: Add files, the commands, and Skills | `studio-code/index.md` | — |
+| `composer-add-menu.webp` | signed-in | Composer + menu, signed in: Add files, the commands, and Skills | `studio-code/index.md` | — |
 | `annotate-note.webp` | signed-in | Annotate: two saved notes on the page, and a third open on the hero photo, being typed | `studio-code/index.md` | — |
-| `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the chat box as "2 annotations" | `studio-code/index.md` | — |
+| `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the composer as "2 annotations" | `studio-code/index.md` | — |
 | `publish-setup.webp` | signed-in | Publish panel on a site with nothing published yet: Destination (WordPress.com), Who can view (Anyone with the link), Launch on WordPress.com and Create preview | `sync.md`<br>`preview-sites.md` | — |
 | `publish-destination.webp` | signed-in | Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site | `sync.md` | — |
 | `publish-choose-site.webp` | signed-in | Publish → Destination → Connect to an existing site: Choose an existing site, listing the account’s WordPress.com and Pressable sites | `sync.md` | `2025/01/studio-connect-live-site.png` |
-| `model-menu.webp` | signed-in | Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
+| `model-menu.webp` | signed-in | Composer model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
 | `add-ai-credits.webp` | signed-in | Add AI credits: the four one-time credit amounts | `studio-code/ai-credits-guidelines.md` | — |
 | `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
 | `settings-sharing.webp` | signed-in | Settings → Sharing, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |

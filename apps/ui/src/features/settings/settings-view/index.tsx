@@ -191,10 +191,7 @@ function PreferencesPanel( {
 				</div>
 			) : null }
 			<SettingsGroup title={ authLoaded && ! user ? __( 'Application' ) : undefined }>
-				<SettingsRow
-					title={ __( 'Language' ) }
-					description={ __( 'Default language for WordPress Studio.' ) }
-				>
+				<SettingsRow title={ __( 'Language' ) }>
 					<SettingsSelect
 						label={ __( 'Language' ) }
 						value={ data.locale }
@@ -204,56 +201,6 @@ function PreferencesPanel( {
 				</SettingsRow>
 				{ connector.capabilities.localMachine && (
 					<>
-						<SettingsRow
-							title={ __( 'Default code editor' ) }
-							description={ __( 'The default code editor for your sites.' ) }
-						>
-							<SettingsSelect
-								label={ __( 'Default code editor' ) }
-								value={ data.editor }
-								options={ appElements( SUPPORTED_EDITORS, installedApps, data.editor, ( editor ) =>
-									supportedEditorConfig[ editor ].label()
-								) }
-								onChange={ ( editor ) => onChange( { editor } ) }
-							/>
-						</SettingsRow>
-						<SettingsRow
-							title={ __( 'Default browser' ) }
-							description={ __( 'The default browser for your sites.' ) }
-						>
-							<SettingsSelect
-								label={ __( 'Default browser' ) }
-								value={ data.browser }
-								options={ [
-									{ value: UNSET, label: __( 'System' ) },
-									...SUPPORTED_BROWSERS.filter(
-										( browser ) => installedApps?.[ browser ] || browser === data.browser
-									)
-										.map( ( browser ) => ( {
-											value: browser,
-											label: browserConfig[ browser ].name,
-										} ) )
-										.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
-								] }
-								onChange={ ( browser ) => onChange( { browser } ) }
-							/>
-						</SettingsRow>
-						<SettingsRow
-							title={ __( 'Default terminal app' ) }
-							description={ __( 'The default terminal for your sites.' ) }
-						>
-							<SettingsSelect
-								label={ __( 'Default terminal app' ) }
-								value={ data.terminal }
-								options={ appElements(
-									SUPPORTED_TERMINALS,
-									installedApps,
-									data.terminal,
-									( terminal ) => terminalConfig[ terminal ].name()
-								) }
-								onChange={ ( terminal ) => onChange( { terminal } ) }
-							/>
-						</SettingsRow>
 						<DefaultSiteDirectoryRow
 							value={ data.defaultSiteDirectory }
 							onSelect={ onDefaultSiteDirectorySelect }
@@ -272,18 +219,18 @@ function PreferencesPanel( {
 							/>
 						</SettingsRow>
 						<SettingsRow
-							title={ __( 'Improve WordPress Studio for everyone' ) }
+							title={ __( 'Share usage statistics' ) }
 							description={
 								<>
 									{ __(
-										"Share usage statistics to improve WordPress Studio. When you're logged in to WordPress.com, stats are linked to your account."
+										'When you’re signed in to WordPress.com, these statistics are linked to your account.'
 									) }{ ' ' }
 									<LearnMoreLink docsLinksKey="docsTelemetry" />
 								</>
 							}
 						>
 							<SettingsToggle
-								label={ __( 'Improve WordPress Studio for everyone' ) }
+								label={ __( 'Share usage statistics' ) }
 								checked={ data.analyticsEnabled }
 								onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
 							/>
@@ -291,14 +238,68 @@ function PreferencesPanel( {
 					</>
 				) }
 			</SettingsGroup>
-			<SettingsGroup title={ __( 'Interface' ) }>
+			{ connector.capabilities.localMachine && (
+				<SettingsGroup title={ __( 'Default apps' ) }>
+					<SettingsRow settingId="code-editor" title={ __( 'Code editor' ) }>
+						<SettingsSelect
+							label={ __( 'Code editor' ) }
+							value={ data.editor }
+							options={ appElements( SUPPORTED_EDITORS, installedApps, data.editor, ( editor ) =>
+								supportedEditorConfig[ editor ].label()
+							) }
+							onChange={ ( editor ) => onChange( { editor } ) }
+						/>
+					</SettingsRow>
+					<SettingsRow settingId="browser" title={ __( 'Browser' ) }>
+						<SettingsSelect
+							label={ __( 'Browser' ) }
+							value={ data.browser }
+							options={ [
+								{ value: UNSET, label: __( 'System' ) },
+								...SUPPORTED_BROWSERS.filter(
+									( browser ) => installedApps?.[ browser ] || browser === data.browser
+								)
+									.map( ( browser ) => ( {
+										value: browser,
+										label: browserConfig[ browser ].name,
+									} ) )
+									.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
+							] }
+							onChange={ ( browser ) => onChange( { browser } ) }
+						/>
+					</SettingsRow>
+					<SettingsRow settingId="terminal" title={ __( 'Terminal' ) }>
+						<SettingsSelect
+							label={ __( 'Terminal' ) }
+							value={ data.terminal }
+							options={ appElements(
+								SUPPORTED_TERMINALS,
+								installedApps,
+								data.terminal,
+								( terminal ) => terminalConfig[ terminal ].name()
+							) }
+							onChange={ ( terminal ) => onChange( { terminal } ) }
+						/>
+					</SettingsRow>
+				</SettingsGroup>
+			) }
+			<SettingsGroup title={ __( 'Starting and stopping sites' ) }>
+				<SettingsRow title={ __( 'Start the site when you send a message' ) }>
+					<SettingsToggle
+						label={ __( 'Start the site when you send a message' ) }
+						checked={ data.autoStartSiteOnChat }
+						onChange={ ( autoStartSiteOnChat ) => onChange( { autoStartSiteOnChat } ) }
+					/>
+				</SettingsRow>
+				<SettingsRow title={ __( 'Show chat when a site starts' ) }>
+					<SettingsToggle
+						label={ __( 'Show chat when a site starts' ) }
+						checked={ data.openChatOnSiteStart }
+						onChange={ ( openChatOnSiteStart ) => onChange( { openChatOnSiteStart } ) }
+					/>
+				</SettingsRow>
 				{ connector.capabilities.localMachine && (
-					<SettingsRow
-						title={ __( 'When WordPress Studio quits' ) }
-						description={ __(
-							'Choose what happens to running sites when you quit WordPress Studio.'
-						) }
-					>
+					<SettingsRow title={ __( 'When WordPress Studio quits' ) }>
 						<SettingsSelect< QuitSitesBehavior | typeof UNSET >
 							label={ __( 'When WordPress Studio quits' ) }
 							value={ data.quitSitesBehavior }
@@ -307,70 +308,35 @@ function PreferencesPanel( {
 						/>
 					</SettingsRow>
 				) }
+			</SettingsGroup>
+			<SidebarSettings />
+			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
-					title={ __( 'Start site when sending a prompt' ) }
-					description={ __( 'Automatically start stopped sites when you send a chat message.' ) }
+					title={ __( 'Send annotations together' ) }
+					description={ __( 'Finished notes stay in the composer until you send them.' ) }
 				>
 					<SettingsToggle
-						label={ __( 'Start site when sending a prompt' ) }
-						checked={ data.autoStartSiteOnChat }
-						onChange={ ( autoStartSiteOnChat ) => onChange( { autoStartSiteOnChat } ) }
-					/>
-				</SettingsRow>
-				<SettingsRow
-					title={ __( 'Start sites with chat' ) }
-					description={ __( 'Show chat beside the panel when starting a site.' ) }
-				>
-					<SettingsToggle
-						label={ __( 'Start sites with chat' ) }
-						checked={ data.openChatOnSiteStart }
-						onChange={ ( openChatOnSiteStart ) => onChange( { openChatOnSiteStart } ) }
-					/>
-				</SettingsRow>
-				<SettingsRow
-					title={ __( 'Batch notes' ) }
-					description={ __(
-						'Collect annotations and send them together instead of one at a time.'
-					) }
-				>
-					<SettingsToggle
-						label={ __( 'Batch notes' ) }
+						label={ __( 'Send annotations together' ) }
 						checked={ data.batchAnnotations }
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
 
 				<SettingsRow
-					title={ __( 'Hide admin bar' ) }
-					description={ __(
-						'Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.'
-					) }
+					title={ __( 'Hide admin bar by default' ) }
+					description={ __( 'Change this for individual local sites in Browser options.' ) }
 				>
 					<SettingsToggle
-						label={ __( 'Hide admin bar' ) }
+						label={ __( 'Hide admin bar by default' ) }
 						checked={ data.hideFrontendAdminBar }
 						onChange={ ( hideFrontendAdminBar ) => onChange( { hideFrontendAdminBar } ) }
 					/>
-				</SettingsRow>
-				<SidebarSettings />
-				<SettingsRow
-					title={ __( 'Reset interface' ) }
-					description={ __(
-						'Restore default panel widths, theme, colors, and interface settings.'
-					) }
-				>
-					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
-						{ __( 'Reset interface' ) }
-					</Button>
 				</SettingsRow>
 			</SettingsGroup>
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
-				<SettingsRow
-					title={ __( 'Documentation' ) }
-					description={ __( 'Guides for building and managing sites with WordPress Studio.' ) }
-				>
+				<SettingsRow title={ __( 'Documentation' ) }>
 					<Button
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -380,13 +346,22 @@ function PreferencesPanel( {
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				</SettingsRow>
-				<SettingsRow
-					title={ __( 'Report an issue on GitHub' ) }
-					description={ __( 'Report a bug or request a feature.' ) }
-				>
+				<SettingsRow title={ __( 'Report an issue on GitHub' ) }>
 					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
+					</Button>
+				</SettingsRow>
+			</SettingsGroup>
+			<SettingsGroup>
+				<SettingsRow
+					title={ __( 'Reset interface' ) }
+					description={ __(
+						'Restore default panel widths, theme, colors, and interface settings.'
+					) }
+				>
+					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
 			</SettingsGroup>
@@ -515,10 +490,7 @@ export function AppearanceSettings() {
 				</div>
 			) : null }
 			<SettingsGroup>
-				<SettingsRow
-					title={ __( 'Interface theme' ) }
-					description={ __( 'Choose light, dark, or system.' ) }
-				>
+				<SettingsRow title={ __( 'Interface theme' ) }>
 					<SettingsSelect
 						label={ __( 'Interface theme' ) }
 						value={ data.colorScheme }

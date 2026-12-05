@@ -30,18 +30,23 @@ const mocks = vi.hoisted( () => ( {
 
 vi.mock( 'fs' );
 vi.mock( 'os', () => ( { default: { homedir: mocks.homedir }, homedir: mocks.homedir } ) );
-vi.mock( 'path', () => ( {
-	default: {
+vi.mock( 'path', async () => {
+	const { win32 } = await vi.importActual< typeof import('path') >( 'path' );
+	return {
+		default: {
+			join: mocks.pathJoin,
+			resolve: mocks.pathResolve,
+			dirname: mocks.pathDirname,
+			basename: mocks.pathBasename,
+			win32,
+		},
 		join: mocks.pathJoin,
 		resolve: mocks.pathResolve,
 		dirname: mocks.pathDirname,
 		basename: mocks.pathBasename,
-	},
-	join: mocks.pathJoin,
-	resolve: mocks.pathResolve,
-	dirname: mocks.pathDirname,
-	basename: mocks.pathBasename,
-} ) );
+		win32,
+	};
+} );
 vi.mock( 'atomically', () => ( {
 	readFile: mocks.readFile,
 	writeFile: mocks.writeFile,

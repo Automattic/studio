@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import path from 'path';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 
 /**
  * Sets the "hidden" attribute on a directory on Windows using `attrib +H`.
@@ -10,7 +11,7 @@ export async function hideDirectoryOnWindows( dirPath: string ): Promise< void >
 		return;
 	}
 	return new Promise( ( resolve ) => {
-		execFile( 'attrib', [ '+H', dirPath ], () => {
+		execFile( getWindowsSystemExecutable( 'attrib.exe' ), [ '+H', dirPath ], () => {
 			resolve();
 		} );
 	} );
@@ -26,7 +27,7 @@ export async function isDirectoryHiddenOnWindows( dirPath: string ): Promise< bo
 	}
 	const resolvedPath = path.resolve( dirPath );
 	return new Promise( ( resolve ) => {
-		execFile( 'attrib', [ resolvedPath ], ( error, stdout ) => {
+		execFile( getWindowsSystemExecutable( 'attrib.exe' ), [ resolvedPath ], ( error, stdout ) => {
 			if ( error ) {
 				resolve( false );
 				return;

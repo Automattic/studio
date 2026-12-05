@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 
 export interface WindowsProcess {
 	ProcessId: number;
@@ -78,7 +79,7 @@ export async function diagnoseStalledPhp(
 ): Promise< StalledPhpDiagnosis | undefined > {
 	try {
 		const { stdout } = await promisify( execFile )(
-			'powershell.exe',
+			getWindowsSystemExecutable( 'powershell.exe' ),
 			[ '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', SAMPLE_SCRIPT ],
 			{ timeout: 20_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }
 		);

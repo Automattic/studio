@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'fs/promises';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'path';
+import { getWindowsSystemExecutable } from '@studio/common/lib/windows-system-executable';
 import { __ } from '@wordpress/i18n';
 import { StudioCliInstallationManager } from 'src/modules/cli/lib/ipc-handlers';
 import {
@@ -112,7 +113,7 @@ export class WindowsCliInstallationManager implements StudioCliInstallationManag
 	private runPowerShell( script: string ): Promise< string > {
 		return new Promise( ( resolve, reject ) => {
 			const child = spawn(
-				'powershell.exe',
+				getWindowsSystemExecutable( 'powershell.exe' ),
 				[ '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script ],
 				{ windowsHide: true }
 			);

@@ -80,7 +80,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
-	gap: inherit;
+	row-gap: inherit;
+	column-gap: var( --band-gap );
 	margin-inline-start: auto;
 }
 

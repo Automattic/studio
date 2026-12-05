@@ -162,7 +162,7 @@ export function QueuedPrompts( {
 										editingId !== item.id &&
 										( ! busy || steeringAvailable ) ? (
 											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
-												<ReplyIcon className={ styles.steerIcon } />
+												<ReplyIcon data-icon="inline-start" className={ styles.steerIcon } />
 												{ __( 'Steer' ) }
 											</Button>
 										) : null }

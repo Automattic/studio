@@ -231,7 +231,8 @@ describe( 'Conversation tool rows', () => {
 					],
 				} ),
 				agentQuestionEntry( question, [ 'Minimal & Clean', 'Warm & Cozy' ] ),
-			] )
+			] ),
+			{ pendingQuestions: new Set( [ question ] ) }
 		);
 
 		expect( screen.queryByText( 'Ask user' ) ).not.toBeInTheDocument();

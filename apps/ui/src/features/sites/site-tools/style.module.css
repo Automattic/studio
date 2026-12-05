@@ -6,17 +6,6 @@
 	text-align: start;
 }
 
-.launcher > button {
-	padding-inline-end: calc( var( --space-control-inset ) - var( --button-border-width ) );
-}
-
-.shortcut {
-	width: var( --control-size-compact );
-	height: var( --control-size-compact );
-	border-radius: var( --radius-control-compact );
-	margin-inline-start: auto;
-}
-
 .databaseReason {
 	max-width: 260px;
 	margin: var( --space-2 ) var( --space-3 );

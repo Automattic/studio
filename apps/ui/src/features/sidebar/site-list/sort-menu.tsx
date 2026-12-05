@@ -1,4 +1,4 @@
-import { IconButton, Menu } from '@studio/ds';
+import { SidebarIconButton, Menu } from '@studio/ds';
 import { ChatIcon, FilterIcon, GlobeIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
@@ -22,12 +22,7 @@ function SortMenu( {
 		<Menu.Root>
 			<Menu.Trigger
 				render={
-					<IconButton
-						variant="muted-ghost"
-						icon={ icon }
-						label={ label }
-						className={ styles.groupHoverAction }
-					/>
+					<SidebarIconButton icon={ icon } label={ label } className={ styles.groupHoverAction } />
 				}
 			/>
 			<Menu.Popup side="bottom" align="start">

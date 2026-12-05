@@ -47,7 +47,7 @@
 }
 
 .headerSite {
-	font-weight: var( --font-weight-semibold );
+	composes: siteHeaderTitle from '@studio/ds/theme/recipes.module.css';
 }
 
 .headerSiteIcon {

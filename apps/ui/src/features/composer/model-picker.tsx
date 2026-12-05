@@ -245,7 +245,6 @@ export function ModelPicker( {
 					<Button
 						ref={ triggerRef }
 						variant="ghost"
-						shape="round"
 						aria-label={ __( 'Model' ) }
 						aria-description={ modelDetails.join( ' · ' ) }
 						title={ modelDetails.join( ' · ' ) }

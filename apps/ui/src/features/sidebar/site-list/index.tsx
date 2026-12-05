@@ -1,6 +1,6 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
-	IconButton,
+	SidebarIconButton,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
 	SidebarMenu,
@@ -536,8 +536,7 @@ export function SiteList( {
 				<>
 					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
 					{ live ? null : (
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							icon={ <PlusIcon /> }
 							label={ __( 'Add pinned site' ) }
 							onClick={ () => openAddSite( 'create', { pin: true } ) }
@@ -573,8 +572,7 @@ export function SiteList( {
 			action={
 				<>
 					{ canCollapseAll ? (
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							icon={ <CollapseAllIcon /> }
 							label={ __( 'Collapse all' ) }
 							className={ styles.groupHoverAction }
@@ -588,15 +586,13 @@ export function SiteList( {
 						liveSiteSort={ live ? liveSiteSort : undefined }
 					/>
 					{ live ? (
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							icon={ <SearchIcon /> }
 							label={ __( 'Search remote sites' ) }
 							onClick={ () => setCommandPaletteOpen( 'remote-sites' ) }
 						/>
 					) : (
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							icon={ <PlusIcon /> }
 							label={ __( 'Add site' ) }
 							onClick={ () => openAddSite() }
@@ -634,8 +630,7 @@ export function SiteList( {
 								}
 							/>
 							{ ! live && (
-								<IconButton
-									variant="muted-ghost"
+								<SidebarIconButton
 									icon={ <PlusIcon /> }
 									label={ sprintf( __( 'Add site to %s' ), section.name ) }
 									onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
@@ -655,8 +650,7 @@ export function SiteList( {
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
 			action={
 				currentSite && (
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
 						onClick={ () => {

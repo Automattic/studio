@@ -22,7 +22,7 @@
 	"dependencies": {
 		"@earendil-works/pi-agent-core": "1.7.0",
 		"@earendil-works/pi-ai": "1.7.0",
-		"@earendil-works/pi-coding-agent": "1.7.0",
+		"@earendil-works/pi-coding-agent": "1.8.0",
 		"@studio/common": "file:../common",
 		"@studio/ds": "file:../ds",
 		"@studio/providers": "file:../providers",

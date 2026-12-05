@@ -55,7 +55,7 @@
 	},
 	"devDependencies": {
 		"@earendil-works/pi-ai": "1.7.0",
-		"@earendil-works/pi-coding-agent": "1.7.0",
+		"@earendil-works/pi-coding-agent": "1.8.0",
 		"@formatjs/intl-localematcher": "^0.5.4",
 		"@modelcontextprotocol/server": "^2.4.0",
 		"@sentry/node": "^11.16.0",

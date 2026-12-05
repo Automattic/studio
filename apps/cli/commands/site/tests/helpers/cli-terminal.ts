@@ -37,7 +37,6 @@ export function runCliInTerminal(
 		name: 'xterm-256color',
 		cols,
 		rows,
-		cwd: env.root,
 		env: { ...processEnv, TERM: 'xterm-256color' },
 	} );
 	pty.onData( ( data ) => terminal.write( data ) );

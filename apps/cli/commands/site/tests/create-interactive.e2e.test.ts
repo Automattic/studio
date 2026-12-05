@@ -6,7 +6,6 @@
  *
  * Requires the CLI to be built first (`npm run cli:build`).
  */
-import fs from 'fs';
 import path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -37,7 +36,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create wiza
 
 		const answers: Array< [ string, string ] > = [
 			[ 'Site name:', 'Wizard Site' ],
-			[ 'Site path:', path.join( 'sites', 'wizard-site' ) ],
+			[ 'Site path:', path.join( env.sitesDir, 'wizard-site' ) ],
 			[ 'WordPress version:', '' ],
 			[ 'PHP version:', '' ],
 			[ 'Custom domain (leave empty to skip):', '' ],
@@ -55,7 +54,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create wiza
 		expect( readConfigFile( env ).sites ).toEqual( [
 			expect.objectContaining( {
 				name: 'Wizard Site',
-				path: path.join( fs.realpathSync( env.sitesDir ), 'wizard-site' ),
+				path: path.join( env.sitesDir, 'wizard-site' ),
 				adminUsername: 'navigator',
 			} ),
 		] );

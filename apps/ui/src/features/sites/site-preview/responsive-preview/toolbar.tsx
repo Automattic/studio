@@ -26,6 +26,7 @@ function DimensionInput( {
 			className={ styles.dimension }
 			aria-label={ label }
 			inputMode="numeric"
+			size={ 5 }
 			value={ focused ? draft : String( value ) }
 			onFocus={ ( event ) => {
 				setDraft( String( value ) );

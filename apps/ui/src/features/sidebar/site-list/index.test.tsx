@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { rememberVisit } from '@/features/sidebar/last-visited';
+import { deferred } from '@/test/deferred';
 import {
 	createFakeConnector,
 	makeSession,
@@ -204,6 +205,57 @@ describe( 'sidebar site list', () => {
 		await waitFor( () =>
 			expect( queryClient.getQueryData( siteThumbnailQueryKey( 'one' ) ) ).toBeUndefined()
 		);
+	} );
+
+	it( 'keeps the preview visible while the next thumbnail loads', async () => {
+		const { user, connector } = await setup();
+		const nextThumbnail = deferred< string >();
+		connector.getSiteThumbnail.mockImplementation( async ( id ) =>
+			id === 'two' ? nextThumbnail.promise : 'data:image/png;base64,one'
+		);
+		const first = await siteButton( 'My site' );
+		const next = await siteButton( 'Running site' );
+		await user.hover( first );
+		const image = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		const popup = image.closest( '[data-open]' );
+		expect( popup ).toBeVisible();
+		expect( image ).toHaveAttribute( 'src', 'data:image/png;base64,one' );
+
+		await user.hover( next );
+		expect( next.closest( '[data-popup-open]' ) ).not.toBeNull();
+		expect( popup ).toHaveAttribute( 'data-open' );
+		expect( popup ).toContainElement(
+			screen.getByRole( 'status', { name: 'Loading site preview' } )
+		);
+		expect( popup ).toBeVisible();
+		expect( screen.queryByRole( 'img', { name: 'Saved site preview' } ) ).not.toBeInTheDocument();
+		await act( async () => nextThumbnail.resolve( 'data:image/png;base64,two' ) );
+		const updated = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		expect( updated ).toHaveAttribute( 'src', 'data:image/png;base64,two' );
+		expect( popup ).toContainElement( updated );
+	} );
+
+	it( 'keeps the hovered site preview when focus leaves a different row', async () => {
+		const { user, connector } = await setup();
+		connector.getSiteThumbnail.mockImplementation(
+			async ( id ) => `data:image/png;base64,${ id }`
+		);
+		const first = await siteButton( 'My site' );
+		const next = await siteButton( 'Running site' );
+		act( () => first.focus() );
+		await user.hover( first );
+		await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		await user.hover( next );
+		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		expect( preview ).toHaveAttribute( 'src', 'data:image/png;base64,two' );
+		expect( first ).toHaveFocus();
+
+		await act( async () => {
+			screen.getByRole( 'button', { name: 'Site menu' } ).focus();
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+		} );
+		expect( next.closest( '[data-popup-open]' ) ).not.toBeNull();
+		expect( preview ).toBeVisible();
 	} );
 
 	it( 'keeps the site preview visible over both row actions until the menu opens', async () => {

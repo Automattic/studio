@@ -1,13 +1,18 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
-	SidebarIconButton,
+	createThumbnailPreviewHandle,
+	PreviewFrame,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
+	SidebarIconButton,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuLabel,
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
+	Spinner,
+	ThumbnailPreviewCard,
+	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { CollapseAllIcon, SearchIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
@@ -35,6 +40,7 @@ import {
 } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import {
 	LIVE_SITE_PAGE_SIZE,
@@ -75,6 +81,18 @@ import type { AiSessionSummary, SiteDetails } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
+
+function SiteRowThumbnail( { siteId }: { siteId: string } ) {
+	const { data: thumbnail, isPending } = useSiteThumbnail( siteId );
+	if ( isPending ) {
+		return (
+			<PreviewFrame className={ styles.siteThumbnailLoading }>
+				<Spinner aria-label={ __( 'Loading site preview' ) } />
+			</PreviewFrame>
+		);
+	}
+	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
+}
 
 function useSidebarNavigation() {
 	const router = useRouter();
@@ -127,6 +145,7 @@ export function SiteList( {
 } ) {
 	const { live } = useLiveMode();
 	const mainGroupId = live ? 'remote' : 'sites';
+	const [ thumbnailPreview ] = useState( createThumbnailPreviewHandle< string > );
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
 	const canReorderSectionSites = useConnector().capabilities.sidebarSiteReorder;
@@ -294,50 +313,47 @@ export function SiteList( {
 			? getLiveSiteDomain( row.site ) || row.site.name
 			: row.site.name;
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
-		const Section = live ? LiveSiteSection : SiteSection;
-		return (
-			<Section
-				key={ row.site.id }
-				rowLabel={ getRowLabel( row ) }
-				itemProps={ itemProps }
-				row={ row }
-				chats={ chatsBySite.get( row.site.id ) ?? [] }
-				isChatActive={ ! activeChatIsShortcut && row.site.id === activeChatSiteKey }
-				isContextActive={ row.site.id === activeContextSiteKey }
-				activeSessionId={ activeChatIsShortcut ? undefined : activeSessionId }
-				expanded={ sections && revealed.has( row.site.id ) }
-				loadError={ sessionsError }
-				reorderable={ reorderable }
-				onOpen={
-					sections
-						? ( openSite ) => {
-								toggle( row.site.id );
-								scheduleNavigation( openSite );
-						  }
-						: undefined
-				}
-				onReorderChats={ ( ids ) =>
-					saveAsync(
-						{
-							sidebarChatSort: 'manual',
-							sidebarChatOrder: {
-								...chatOrder,
-								[ row.site.id ]: mergeVisibleOrder(
-									[
-										...new Set( [
-											...( chatOrder[ row.site.id ] ?? [] ),
-											...row.chats.map( ( chat ) => chat.id ),
-										] ),
-									],
-									ids
-								),
-							},
+		const sectionProps: Omit< ComponentProps< typeof SiteSection >, 'thumbnailPreview' > = {
+			itemProps,
+			row,
+			chats: chatsBySite.get( row.site.id ) ?? [],
+			isChatActive: ! activeChatIsShortcut && row.site.id === activeChatSiteKey,
+			isContextActive: row.site.id === activeContextSiteKey,
+			activeSessionId: activeChatIsShortcut ? undefined : activeSessionId,
+			expanded: sections && revealed.has( row.site.id ),
+			loadError: sessionsError,
+			reorderable,
+			onOpen: sections
+				? ( openSite ) => {
+						toggle( row.site.id );
+						scheduleNavigation( openSite );
+				  }
+				: undefined,
+			onReorderChats: ( ids ) =>
+				saveAsync(
+					{
+						sidebarChatSort: 'manual',
+						sidebarChatOrder: {
+							...chatOrder,
+							[ row.site.id ]: mergeVisibleOrder(
+								[
+									...new Set( [
+										...( chatOrder[ row.site.id ] ?? [] ),
+										...row.chats.map( ( chat ) => chat.id ),
+									] ),
+								],
+								ids
+							),
 						},
-						__( 'Couldn’t save the chat order' )
-					)
-				}
-				onSiteOpen={ onSiteOpen }
-			/>
+					},
+					__( 'Couldn’t save the chat order' )
+				),
+			onSiteOpen,
+		};
+		return live ? (
+			<LiveSiteSection key={ row.site.id } { ...sectionProps } rowLabel={ getRowLabel( row ) } />
+		) : (
+			<SiteSection key={ row.site.id } { ...sectionProps } thumbnailPreview={ thumbnailPreview } />
 		);
 	};
 
@@ -683,6 +699,11 @@ export function SiteList( {
 
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
+			<ThumbnailPreviewCard
+				handle={ thumbnailPreview }
+				className={ styles.siteThumbnail }
+				renderThumbnail={ ( siteId ) => <SiteRowThumbnail siteId={ siteId } /> }
+			/>
 			<SiteSectionContext.Provider
 				value={
 					customSections && {

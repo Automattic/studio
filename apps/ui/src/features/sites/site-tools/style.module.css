@@ -1,8 +1,8 @@
 .launcher {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-1 );
-	width: min( 100%, 280px );
+	gap: var( --space-row-gap );
+	width: min( 100%, 240px );
 	text-align: start;
 }
 

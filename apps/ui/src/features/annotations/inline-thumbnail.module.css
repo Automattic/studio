@@ -13,13 +13,17 @@
 	position: relative;
 	display: inline-flex;
 	flex: none;
-	width: var( --space-5 );
-	height: var( --space-5 );
+	width: var( --thumbnail-size, var( --space-5 ) );
+	height: var( --thumbnail-size, var( --space-5 ) );
 	padding: 0;
 	overflow: hidden;
 	border: 0;
 	border-radius: max( 0px, calc( var( --radius-md ) - var( --space-1_5 ) ) );
 	background-color: var( --muted );
+}
+
+button.thumbnail {
+	--thumbnail-size: var( --control-size );
 }
 
 .thumbnails:has( > .thumbnail + .thumbnail ) > .thumbnail {

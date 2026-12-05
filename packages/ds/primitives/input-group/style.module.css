@@ -60,14 +60,6 @@
 		padding-inline-start: var( --space-control-gap );
 	}
 
-	.group:has( > [data-align='inline-start'] button ) > input {
-		--input-fade-start: var( --space-3 );
-	}
-
-	.group:has( > [data-align='inline-end'] button ) > input {
-		--input-fade-end: var( --space-3 );
-	}
-
 	.addon {
 		display: flex;
 		gap: var( --space-2 );

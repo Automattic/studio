@@ -36,8 +36,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio auth login', () 
 			env = setupCliEnv();
 			terminal = runCliInTerminal( [ 'auth', 'login' ], env );
 
-			await terminal.waitForText( 'Authentication token:' );
-			await new Promise( ( resolve ) => setTimeout( resolve, 1_000 ) );
+			await terminal.waitForPrompt( 'Authentication token:' );
 			const lines = ( await terminal.screen() ).filter( ( line ) => line.trim() );
 			expect( lines.at( -1 ) ).toContain( 'Authentication token:' );
 

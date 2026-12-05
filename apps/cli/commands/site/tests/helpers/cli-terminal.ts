@@ -17,6 +17,8 @@ export interface CliTerminal {
 	/** The visible lines of the screen, without trailing spaces. */
 	screen(): Promise< string[] >;
 	waitForText( text: string, timeoutMs?: number ): Promise< void >;
+	/** Waits until `text` is on screen and the screen stops changing, as it does at a prompt. */
+	waitForPrompt( text: string, timeoutMs?: number ): Promise< void >;
 	type( text: string ): void;
 	/** Resolves with the exit code. */
 	exited: Promise< number >;
@@ -30,13 +32,13 @@ export function runCliInTerminal(
 ): CliTerminal {
 	const terminal = new Terminal( { cols, rows, allowProposedApi: true } );
 	// The CLI prints plain lines when CI is set, as it does without a terminal.
-	const { CI: _ci, ...processEnv } = getCliProcessEnv( env );
+	const { CI: _ci, ...processEnv } = getCliProcessEnv( env, { offline: true } );
 	const pty = spawn( process.execPath, [ '--import', TERMINAL_STUBS, CLI_MAIN, ...args ], {
 		name: 'xterm-256color',
 		cols,
 		rows,
 		cwd: env.root,
-		env: processEnv,
+		env: { ...processEnv, TERM: 'xterm-256color' },
 	} );
 	pty.onData( ( data ) => terminal.write( data ) );
 
@@ -57,19 +59,26 @@ export function runCliInTerminal(
 		);
 	}
 
-	async function waitForText( text: string, timeoutMs = 15_000 ) {
+	async function waitForScreen( text: string, timeoutMs: number, settleMs: number ) {
 		const deadline = Date.now() + timeoutMs;
+		let last = '';
+		let changedAt = Date.now();
 		for (;;) {
 			const lines = await screen();
-			if ( lines.some( ( line ) => line.includes( text ) ) ) {
+			const snapshot = lines.join( '\n' );
+			if ( snapshot !== last ) {
+				last = snapshot;
+				changedAt = Date.now();
+			}
+			const isShown = snapshot.includes( text );
+			if ( isShown && Date.now() - changedAt >= settleMs ) {
 				return;
 			}
 			if ( hasExited || Date.now() > deadline ) {
-				throw new Error(
-					`"${ text }" did not appear on screen${
-						hasExited ? ' before the CLI exited' : ''
-					}:\n${ lines.join( '\n' ) }`
-				);
+				const problem = isShown
+					? 'kept changing'
+					: `did not appear${ hasExited ? ' before the CLI exited' : '' }`;
+				throw new Error( `"${ text }" ${ problem } on screen:\n${ snapshot }` );
 			}
 			await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
 		}
@@ -77,7 +86,8 @@ export function runCliInTerminal(
 
 	return {
 		screen,
-		waitForText,
+		waitForText: ( text, timeoutMs = 15_000 ) => waitForScreen( text, timeoutMs, 0 ),
+		waitForPrompt: ( text, timeoutMs = 15_000 ) => waitForScreen( text, timeoutMs, 500 ),
 		type: ( text ) => pty.write( text ),
 		exited,
 		kill: () => {

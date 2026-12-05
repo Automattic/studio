@@ -770,7 +770,10 @@ export interface Connector {
 		messageText?: string;
 		codeText?: string;
 		canQuoteSelection?: boolean;
-	} ): Promise< { action: 'quote-selection'; selectionText: string } | undefined >;
+		canSaveImage?: boolean;
+	} ): Promise<
+		{ action: 'quote-selection'; selectionText: string } | { action: 'save-image' } | undefined
+	>;
 
 	openSiteUrl(
 		siteId: string,

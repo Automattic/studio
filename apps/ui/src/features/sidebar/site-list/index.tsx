@@ -313,20 +313,21 @@ export function SiteList( {
 										element.closest< HTMLElement >( '[data-site-section]' )?.dataset.siteSection ||
 										undefined;
 									if ( position ) {
-										const order = siteRows
-											.filter( ( row ) => sectionBySite.get( row.site.id ) === destination )
-											.map( ( row ) => row.site.id );
-										const index = order.findIndex( ( id ) => id === element.dataset.reorderId );
-										if ( index === -1 ) return;
-										order.splice( index + ( position === 'after' ? 1 : 0 ), 0, siteId );
+										const anchorSiteId = element.dataset.reorderId;
+										const list = element.parentElement;
+										if ( ! anchorSiteId || ! list ) return;
+										const order = Array.from(
+											list.querySelectorAll< HTMLElement >( ':scope > [data-reorder-id]' ),
+											( row ) => row.dataset.reorderId!
+										);
 										save(
 											{
 												sidebarSectionChange: {
 													type: 'reorderSite',
-													moveToSection: true,
+													insertion: { anchorSiteId, position },
 													sectionId: destination,
 													siteId,
-													order,
+													order: [ ...order, siteId ],
 												},
 											},
 											__( 'Couldn’t save the site order' )

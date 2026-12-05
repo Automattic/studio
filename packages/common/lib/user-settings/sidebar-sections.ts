@@ -12,7 +12,7 @@ const reorderSite = z.object( {
 	siteId: id,
 	sectionId: id.optional(),
 	order: z.array( id ).min( 2 ),
-	moveToSection: z.literal( true ).optional(),
+	insertion: z.object( { anchorSiteId: id, position: z.enum( [ 'before', 'after' ] ) } ).optional(),
 } );
 
 export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
@@ -99,11 +99,11 @@ export function applySidebarSiteOrder(
 	change: z.infer< typeof reorderSite >,
 	manual: boolean
 ) {
-	const { siteId, sectionId, order, moveToSection } = change;
-	if ( moveToSection && sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) {
+	const { siteId, sectionId, order, insertion } = change;
+	if ( insertion && sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) {
 		throw new Error( 'The destination section no longer exists.' );
 	}
-	const placement = moveToSection ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
+	const placement = insertion ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
 	const sectionBySite = new Map(
 		( placement?.sidebarSections ?? sections ).flatMap( ( section ) =>
 			section.siteIds.map( ( id ) => [ id, section.id ] as const )
@@ -117,23 +117,25 @@ export function applySidebarSiteOrder(
 	const byId = new Map( members.map( ( site ) => [ site.id, site ] ) );
 	if (
 		! byId.has( siteId ) ||
-		order.length !== members.length ||
-		new Set( order ).size !== order.length ||
-		order.some( ( id ) => ! byId.has( id ) )
+		( insertion &&
+			( insertion.anchorSiteId === siteId || ! byId.has( insertion.anchorSiteId ) ) ) ||
+		( ! ( manual && insertion ) &&
+			( order.length !== members.length ||
+				new Set( order ).size !== order.length ||
+				order.some( ( id ) => ! byId.has( id ) ) ) )
 	) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
 
 	// Under manual sorting, a concurrent move of another site keeps its relative position.
 	let orderedIds = order;
-	if ( manual ) {
-		const nextId = order[ order.indexOf( siteId ) + 1 ];
-		orderedIds = members.map( ( site ) => site.id ).filter( ( id ) => id !== siteId );
-		orderedIds.splice(
-			nextId === undefined ? orderedIds.length : orderedIds.indexOf( nextId ),
-			0,
-			siteId
+	if ( manual || insertion ) {
+		const anchorId = insertion?.anchorSiteId ?? order[ order.indexOf( siteId ) + 1 ];
+		orderedIds = ( manual ? members.map( ( site ) => site.id ) : order ).filter(
+			( id ) => id !== siteId
 		);
+		const index = anchorId === undefined ? orderedIds.length : orderedIds.indexOf( anchorId );
+		orderedIds.splice( index + ( insertion?.position === 'after' ? 1 : 0 ), 0, siteId );
 	}
 	let index = 0;
 	sorted.forEach( ( site, slot ) => {

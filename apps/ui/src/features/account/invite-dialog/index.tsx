@@ -13,9 +13,10 @@ import {
 	Skeleton,
 	VisuallyHidden,
 } from '@studio/ds';
-import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
+import { CheckIcon, DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { GiftIcon } from 'lucide-react';
+import { useConnector } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -45,6 +46,7 @@ function InviteDetails( { referral, locale }: { referral: StudioReferral; locale
 					/>
 				</InputGroupAddon>
 			</InputGroup>
+			<InviteShareLinks inviteUrl={ referral.inviteUrl } />
 			<InviteProgress referral={ referral } locale={ locale } />
 			<DialogFooter>
 				<Button variant="accent" onClick={ copy }>
@@ -54,6 +56,47 @@ function InviteDetails( { referral, locale }: { referral: StudioReferral; locale
 			</DialogFooter>
 			<VisuallyHidden role="status">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
 		</>
+	);
+}
+
+function InviteShareLinks( { inviteUrl }: { inviteUrl: string } ) {
+	const { openExternalUrl } = useConnector();
+	const links = [
+		{
+			label: __( 'Share on X' ),
+			href: `https://x.com/intent/tweet?${ new URLSearchParams( {
+				text: __( 'Build WordPress sites locally with WordPress Studio.' ),
+				url: inviteUrl,
+			} ) }`,
+		},
+		{
+			label: __( 'Share on LinkedIn' ),
+			href: `https://www.linkedin.com/sharing/share-offsite/?${ new URLSearchParams( {
+				url: inviteUrl,
+			} ) }`,
+		},
+	];
+
+	return (
+		<div className={ styles.shareLinks }>
+			{ links.map( ( { label, href } ) => (
+				<Button
+					key={ href }
+					render={ <a href={ href } target="_blank" rel="noopener noreferrer" /> }
+					nativeButton={ false }
+					role="link"
+					variant="inline-accent"
+					size="inline"
+					onClick={ ( event ) => {
+						event.preventDefault();
+						void openExternalUrl( href );
+					} }
+				>
+					{ label }
+					<ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
+				</Button>
+			) ) }
+		</div>
 	);
 }
 

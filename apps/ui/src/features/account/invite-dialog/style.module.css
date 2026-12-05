@@ -8,6 +8,12 @@
 	flex-shrink: 0;
 }
 
+.shareLinks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var( --space-2 ) var( --space-4 );
+}
+
 .progress {
 	display: flex;
 	flex-direction: column;

@@ -220,12 +220,12 @@ describe( 'self-hosted theme fonts', () => {
 		expect( await selfHostFonts( resolveSiteFile( themeJson )! ) ).toEqual( [
 			'Studio downloaded the font files of Body from Google Fonts into wp-content/themes/mine/assets/fonts and declared them as their fontFace in theme.json.',
 			'Studio removed settings.typography.fontFamilies.0.google from wp-content/themes/mine/theme.json with the fontFace it declared, as the theme.json schema has no such key for a font family (WP_Theme_JSON::FONT_FAMILY_SCHEMA in wp-includes/class-wp-theme-json.php) and WordPress removes it as it reads the file.',
-			"System Sans in wp-content/themes/mine/theme.json asks first for -apple-system, which Google Fonts does not serve (https://fonts.googleapis.com/css2?family=-apple-system:wght@400;700&display=swap responded with HTTP 400), so the font each visitor sees is whichever their device has. Twenty Twenty-Five ships each family's files in the theme and declares them as its fontFace: put -apple-system's files in wp-content/themes/mine/assets/fonts and declare them, or choose a Google Fonts family, which Studio downloads.",
+			"System Sans in wp-content/themes/mine/theme.json asks first for -apple-system, which Google Fonts does not serve (https://fonts.googleapis.com/css?family=-apple-system:100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i&display=swap responded with HTTP 400), so the font each visitor sees is whichever their device has. Twenty Twenty-Five ships each family's files in the theme and declares them as its fontFace: put -apple-system's files in wp-content/themes/mine/assets/fonts and declare them, or choose a Google Fonts family, which Studio downloads.",
 		] );
 		expect( requested ).toEqual( [
-			'https://fonts.googleapis.com/css2?family=Manrope:wght@400;700&display=swap',
+			'https://fonts.googleapis.com/css?family=Manrope:100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i&display=swap',
 			'https://fonts.gstatic.com/manrope.woff2',
-			'https://fonts.googleapis.com/css2?family=-apple-system:wght@400;700&display=swap',
+			'https://fonts.googleapis.com/css?family=-apple-system:100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i&display=swap',
 		] );
 		const families = JSON.parse( readFileSync( themeJson, 'utf8' ) ).settings.typography
 			.fontFamilies;
@@ -366,13 +366,13 @@ describe( 'self-hosted theme fonts', () => {
 			'Studio downloaded the font files of Fraunces, Gone, Climbs from Google Fonts into wp-content/themes/mine/assets/fonts and declared them as their fontFace in theme.json, in place of the files the fontFace of Fraunces, Gone, Climbs named, which the browser cannot load: WordPress serves a "file:./" source from the theme or its parent (get_theme_file_uri() in wp-includes/link-template.php) and gives the browser any other source as written (WP_Font_Face_Resolver::to_theme_file_uri() in wp-includes/fonts/class-wp-font-face-resolver.php), so the browser was given font files that do not exist.',
 		] );
 		expect( requested ).toContain(
-			'https://fonts.googleapis.com/css2?family=Fraunces:wght@400&display=swap'
+			'https://fonts.googleapis.com/css?family=Fraunces:100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i&display=swap'
 		);
 		expect( requested ).toContain(
-			'https://fonts.googleapis.com/css2?family=Gone:wght@400&display=swap'
+			'https://fonts.googleapis.com/css?family=Gone:100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i&display=swap'
 		);
 		expect( requested ).toContain(
-			'https://fonts.googleapis.com/css2?family=Climbs:wght@400&display=swap'
+			'https://fonts.googleapis.com/css?family=Climbs:100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i&display=swap'
 		);
 		const families = JSON.parse( readFileSync( themeJson, 'utf8' ) ).settings.typography
 			.fontFamilies;

@@ -147,23 +147,13 @@ export interface SelfHostedFonts {
 	failed: { family: string; font: string; error: string }[];
 }
 
-// Every weight a theme.json's styles set, and 400. Styles inherit their font
-// family, so a weight set on its own can still be a weight of any family.
-function weightsOf( styles: unknown ): string[] {
-	const weights = new Set< string >( [ '400' ] );
-	const walk = ( node: unknown ) => {
-		if ( ! node || typeof node !== 'object' ) {
-			return;
-		}
-		const { fontWeight } = node as { fontWeight?: unknown };
-		if ( /^\d{3}$/.test( String( fontWeight ) ) ) {
-			weights.add( String( fontWeight ) );
-		}
-		Object.values( node ).forEach( walk );
-	};
-	walk( styles );
-	return [ ...weights ].sort();
-}
+// Every weight from 100 to 900, upright and italic. Google Fonts' css API,
+// unlike css2, serves those of them a family has and leaves out the rest, so
+// one request names all of a family's files: one per style and subset for a
+// variable font, whose weights share it.
+const ALL_STYLES = [ 100, 200, 300, 400, 500, 600, 700, 800, 900 ]
+	.flatMap( ( weight ) => [ weight, `${ weight }i` ] )
+	.join( ',' );
 
 // Whether a family's fontFace names a file the browser cannot load. WordPress
 // serves a "file:./" source from the theme or its parent: WP_Font_Face_Resolver's
@@ -299,7 +289,7 @@ async function themeDirs( themeDir: string ): Promise< string[] > {
 /**
  * Self-hosts a theme's fonts: each font family preset in its theme.json that
  * declares no font files, or names files the browser cannot load, gets them
- * from Google Fonts, in the weights its styles use, downloaded into
+ * from Google Fonts, in every weight and style the family has, downloaded into
  * assets/fonts and declared as its `fontFace`. Font files a fontFace names by
  * URL are downloaded into assets/fonts too.
  */
@@ -324,10 +314,10 @@ export async function selfHostThemeJsonFonts( themeDir: string ): Promise< SelfH
 		if ( ( family.fontFace?.length && ! missing ) || ! font || ! name ) {
 			continue;
 		}
-		const url = `https://fonts.googleapis.com/css2?family=${ font.replace(
+		const url = `https://fonts.googleapis.com/css?family=${ font.replace(
 			/ /g,
 			'+'
-		) }:wght@${ weightsOf( themeJson.styles ).join( ';' ) }&display=swap`;
+		) }:${ ALL_STYLES }&display=swap`;
 		try {
 			family.fontFace = Object.values(
 				await downloadThemeFonts( url, writeThemeFile( themeDir ) )

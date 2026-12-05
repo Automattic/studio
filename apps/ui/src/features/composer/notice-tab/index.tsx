@@ -93,6 +93,7 @@ export function NoticeTab( {
 	return (
 		<div
 			className={ styles.notice }
+			data-has-queue={ Boolean( children ) || undefined }
 			hidden={ hidden }
 			data-feedback={ notice ? feedback ?? undefined : undefined }
 		>

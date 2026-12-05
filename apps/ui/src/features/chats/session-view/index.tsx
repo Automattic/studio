@@ -144,7 +144,6 @@ function SessionViewContent( {
 		removeQueuedPrompt,
 		queuePauseReason,
 		steeringAvailable,
-		pauseQueue,
 		resumeQueue,
 		updateQueuedPrompt,
 		editingQueuedPromptId,
@@ -191,6 +190,13 @@ function SessionViewContent( {
 		[ pendingQuestions ]
 	);
 	const composerBusy = hasActiveRun || pendingQuestions.length > 0;
+	const resumeQueueAction =
+		! composerBusy && queuedPrompts.length && queuePauseReason
+			? {
+					label: queuePauseReason === 'error' ? __( 'Retry queue' ) : __( 'Resume queue' ),
+					onClick: resumeQueue,
+			  }
+			: undefined;
 	// Which question the user chose to answer in their own words. Derived, so a
 	// stale prompt can't outlive the batch it belongs to.
 	const [ armedFreeFormQuestion, setArmedFreeFormQuestion ] = useState< string | null >( null );
@@ -510,6 +516,7 @@ function SessionViewContent( {
 					</div>
 					<Composer
 						ref={ composerRef }
+						resumeQueueAction={ resumeQueueAction }
 						queue={
 							queuedPrompts.length ? (
 								<QueuedPrompts
@@ -518,8 +525,6 @@ function SessionViewContent( {
 									pauseReason={ queuePauseReason }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }
-									onResume={ resumeQueue }
-									onPause={ pauseQueue }
 									editingId={ editingQueuedPromptId }
 									onEdit={ ( item ) => {
 										if ( ! composerRef.current ) return;

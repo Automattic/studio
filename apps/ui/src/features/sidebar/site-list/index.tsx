@@ -1,11 +1,16 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
-	SidebarIconButton,
+	createThumbnailPreviewHandle,
+	PreviewFrame,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
+	SidebarIconButton,
 	SidebarMenu,
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
+	Spinner,
+	ThumbnailPreviewCard,
+	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
@@ -27,6 +32,7 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
@@ -59,6 +65,18 @@ import type { AiSessionSummary } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
+
+function SiteRowThumbnail( { siteId }: { siteId: string } ) {
+	const { data: thumbnail, isPending } = useSiteThumbnail( siteId );
+	if ( isPending ) {
+		return (
+			<PreviewFrame className={ styles.siteThumbnailLoading }>
+				<Spinner aria-label={ __( 'Loading site preview' ) } />
+			</PreviewFrame>
+		);
+	}
+	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
+}
 
 function useSidebarNavigation() {
 	const router = useRouter();
@@ -109,6 +127,7 @@ export function SiteList( {
 	/** The sidebar groups sites, with their chats, and recent chats. */
 	sections?: boolean;
 } ) {
+	const [ thumbnailPreview ] = useState( createThumbnailPreviewHandle< string > );
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
 	const { data: sites, isLoading: sitesLoading } = useSites();
@@ -227,6 +246,7 @@ export function SiteList( {
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => (
 		<SiteSection
 			key={ row.site.id }
+			thumbnailPreview={ thumbnailPreview }
 			itemProps={ itemProps }
 			row={ row }
 			chats={ chatsBySite.get( row.site.id ) ?? [] }
@@ -541,6 +561,11 @@ export function SiteList( {
 
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
+			<ThumbnailPreviewCard
+				handle={ thumbnailPreview }
+				className={ styles.siteThumbnail }
+				renderThumbnail={ ( siteId ) => <SiteRowThumbnail siteId={ siteId } /> }
+			/>
 			<SiteSectionContext.Provider
 				value={
 					customSections && {

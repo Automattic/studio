@@ -139,7 +139,10 @@ describe( 'WordPress Studio settings', () => {
 
 	it( 'disables interface reset when saved preferences and panel widths match the defaults', async () => {
 		await setup();
-		expect( await screen.findByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled();
+		const interfaceGroup = await screen.findByRole( 'group', { name: 'Interface' } );
+		expect(
+			within( interfaceGroup ).getByRole( 'button', { name: 'Reset interface' } )
+		).toBeDisabled();
 	} );
 
 	it.each( [

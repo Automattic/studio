@@ -332,6 +332,16 @@ function PreferencesPanel( {
 						onChange={ ( hideFrontendAdminBar ) => onChange( { hideFrontendAdminBar } ) }
 					/>
 				</SettingsRow>
+				<SettingsRow
+					title={ __( 'Reset interface' ) }
+					description={ __(
+						'Restore default panel widths, theme, colors, and interface settings.'
+					) }
+				>
+					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+						{ __( 'Reset interface' ) }
+					</Button>
+				</SettingsRow>
 			</SettingsGroup>
 			<StudioCliSection />
 			<WapuuScore />
@@ -350,18 +360,6 @@ function PreferencesPanel( {
 					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
-					</Button>
-				</SettingsRow>
-			</SettingsGroup>
-			<SettingsGroup>
-				<SettingsRow
-					title={ __( 'Reset interface' ) }
-					description={ __(
-						'Restore default panel widths, theme, colors, and interface settings.'
-					) }
-				>
-					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
-						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
 			</SettingsGroup>

@@ -38,12 +38,11 @@ export const HOST_PROFILES = [
 	{ name: 'a zsh login', shell: 'zsh', gateway: false },
 ].filter( ( { shell } ) => spawnSync( 'sh', [ '-c', `command -v ${ shell }` ] ).status === 0 );
 
-// A `php` that logs its arguments and runs the fake WP-CLI with what follows the phar's global
-// flags, which it accepts only before the command, as with `WP_CLI_STRICT_ARGS_MODE`.
+// A `php` that runs the fake WP-CLI with what follows the phar's global flags, which it accepts
+// only before the command, as with `WP_CLI_STRICT_ARGS_MODE`.
 const FAKE_PHP = `#!/bin/sh
 while [ "$1" = -d ]; do shift 2; done
 shift
-printf '%s\\n' "$*" >> "$HOME/php.log"
 while [ "\${1#--}" != "$1" ]; do shift; done
 for arg; do
 	case "$arg" in --allow-root | --skip-plugins | --skip-themes)

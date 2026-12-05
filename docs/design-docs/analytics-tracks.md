@@ -547,6 +547,10 @@ No site names, URLs, paths, or raw error text are ever sent — `failure_reason`
 `unknown` (the connected site wasn't available at emit time — a deep-link connection whose site lookup missed
 never learns the hosting kind, and reporting the placeholder's hardcoded value would invent data).
 
+`blog_id` is the connected site's WordPress.com site ID. Push, pull, connect and disconnect send it
+with `sync_type=wpcom` (a pulled preview included), so these events join WordPress.com's own events
+for the site. A Pressable site, another provider's site, or an unknown one sends none.
+
 `failure_reason` names the step that broke: `size_limit`, `sql_import`, `timeout`, `remote_backup`,
 `remote_import`, `upload`, `network`, `payload_too_large`, `auth`, `not_found`, `local_import`,
 `local_export`, `disk_full`, `storage_write`, `site_fetch`, `unknown`. Classified by

@@ -1,11 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SITES_QUERY_KEY } from './use-sites';
+import {
+	isCancelledError,
+	notifyManager,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from '@tanstack/react-query';
+import { fetchSites, SITES_QUERY_KEY } from './use-sites';
 import { USAGE_NOTICE_QUERY_KEY } from './use-usage-notice';
 import { useConnector } from '@/data/core';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type { PreferenceChangeSource, UserPreferences, WritableUserPreferences } from '@/data/core';
 
 export const USER_PREFERENCES_QUERY_KEY = [ 'user-preferences' ] as const;
+const SIDEBAR_SITE_ORDER_REFRESH_KEY = [ 'sidebar-site-order-refresh' ] as const;
 
 // No staleTime override: preferences can change outside this renderer (the
 // Desktop app and `studio ui` share the same config), so the persisted cache paints instantly
@@ -79,9 +86,39 @@ export function useSaveUserPreferences() {
 			// Reload settings whose committed values are computed by the host.
 			if ( partial.sidebarSectionChange?.type === 'reorderSite' ) {
 				await Promise.all( [
-					queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } ),
-					queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } ),
+					queryClient.cancelQueries( { queryKey: SIDEBAR_SITE_ORDER_REFRESH_KEY } ),
+					queryClient.cancelQueries( { queryKey: SITES_QUERY_KEY } ),
 				] );
+				try {
+					const [ preferences, sites ] = await queryClient.fetchQuery( {
+						queryKey: SIDEBAR_SITE_ORDER_REFRESH_KEY,
+						gcTime: 0,
+						staleTime: 0,
+						meta: { persist: false },
+						queryFn: ( { signal } ) => {
+							signal.throwIfAborted();
+							return Promise.all( [
+								connector.getUserPreferences(),
+								fetchSites( connector, queryClient ),
+							] );
+						},
+					} );
+					// Section membership and site ranks must reach the sidebar in the same render.
+					notifyManager.batch( () => {
+						queryClient.setQueryData( USER_PREFERENCES_QUERY_KEY, preferences );
+						queryClient.setQueryData( SITES_QUERY_KEY, sites );
+					} );
+				} catch ( error ) {
+					if ( ! isCancelledError( error ) ) {
+						await Promise.all( [
+							queryClient.invalidateQueries( {
+								queryKey: USER_PREFERENCES_QUERY_KEY,
+								refetchType: 'none',
+							} ),
+							queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY, refetchType: 'none' } ),
+						] );
+					}
+				}
 				return;
 			}
 			if (

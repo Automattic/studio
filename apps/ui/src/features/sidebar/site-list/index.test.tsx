@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
+import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { rememberVisit } from '@/features/sidebar/last-visited';
 import {
 	createFakeConnector,
@@ -558,8 +559,8 @@ it( 'moves a site onto an empty or populated section header without changing the
 	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'status' );
 } );
 
-it( 'places a site at the insertion line in another section', async () => {
-	const { connector } = await setup( {
+it( 'renders a moved site directly at the insertion line when site ranks load after preferences', async () => {
+	const { connector, queryClient } = await setup( {
 		sites: [
 			mySite,
 			runningSite,
@@ -575,6 +576,21 @@ it( 'places a site at the insertion line in another section', async () => {
 	const group = screen.getByRole( 'group', { name: 'Personal' } );
 	const header = within( group ).getByRole( 'button', { name: 'Personal' } );
 	const blog = within( group ).getByRole( 'button', { name: 'Blog' } );
+	const finishedReadingPreferences = Promise.withResolvers< void >();
+	const releaseSites = Promise.withResolvers< void >();
+	const getPreferences = connector.getUserPreferences.getMockImplementation()!;
+	const getSites = connector.getSites.getMockImplementation()!;
+	connector.getUserPreferences.mockImplementation( async () => {
+		const preferences = await getPreferences();
+		if ( preferences.sidebarSiteSort === 'manual' ) {
+			finishedReadingPreferences.resolve();
+		}
+		return preferences;
+	} );
+	connector.getSites.mockImplementation( async () => {
+		await releaseSites.promise;
+		return getSites();
+	} );
 	const [ anchor ] = stackRows( [ blog ] );
 	vi.mocked( anchor.getBoundingClientRect ).mockReturnValue( new DOMRect( 8, 60, 272, 34 ) );
 	const section = group.closest( '[data-site-section]' );
@@ -594,6 +610,19 @@ it( 'places a site at the insertion line in another section', async () => {
 		expect( anchor ).not.toHaveAttribute( 'data-drop-position' );
 	} finally {
 		restoreRow();
+	}
+	try {
+		await act( async () => {
+			await finishedReadingPreferences.promise;
+		} );
+		expect( queryClient.getQueryData( USER_PREFERENCES_QUERY_KEY ) ).toMatchObject( {
+			sidebarSiteSort: 'status',
+		} );
+		expect(
+			within( group ).queryByRole( 'button', { name: 'Running site' } )
+		).not.toBeInTheDocument();
+	} finally {
+		releaseSites.resolve();
 	}
 	const moved = await within( group ).findByRole( 'button', { name: 'Running site' } );
 	await waitFor( () =>

@@ -24,14 +24,14 @@ The models behind each tier change as newer models come out. For example, WordPr
 
 To change the tier in the desktop app:
 
-1.  Click the model menu in the chat box.
+1.  Click the model menu in the composer.
 2.  Choose **Fast**, **Balanced**, or **Strong**.
 
 In the terminal, run `/model` and choose a tier.
 
 You can switch tiers at any point, even in the middle of a task. WordPress Studio Code uses the selected tier for each new message.
 
-![The WordPress Studio Code model menu open above the chat box, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../../screenshots/images/model-menu.webp)
+![The WordPress Studio Code model menu open above the composer, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../../screenshots/images/model-menu.webp)
 
 ## Unlock Balanced and Strong
 

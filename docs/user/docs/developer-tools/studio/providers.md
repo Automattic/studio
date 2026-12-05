@@ -12,7 +12,7 @@ WordPress.com is both. When you sign in with WordPress.com, you get a one-time f
 
 In the desktop app, open **Settings** from the account menu at the bottom of the sidebar and select **Providers**. You can also press ⌘, (Ctrl+, on Windows and Linux).
 
-Two shortcuts lead to the same page. Choose **Providers** from the account menu, or choose **Connect AI providers** from the **+** menu in the chat box.
+Two shortcuts lead to the same page. Choose **Providers** from the account menu, or choose **Connect AI providers** from the **+** menu in the composer.
 
 The page has three groups. Your defaults are at the top: **Default AI provider**, **Default image provider**, and **Default hosting provider**. Below them are **AI providers**, then **Hosting providers**. A provider you have set up is marked **Connected**.
 
@@ -178,11 +178,11 @@ Local LLM is only offered in the desktop app, and in WordPress Studio UI when yo
 
 **Default AI provider**, at the top of the page, sets which provider a new chat uses.
 
-You can pick a different model for one chat. Open the model menu in the chat box, which lists the models of every provider you have set up. When you use a ChatGPT, Claude, Copilot, or Grok plan, the menu names the plan and links to **Manage usage**. With OpenRouter, it links to **Manage credits**.
+You can pick a different model for one chat. Open the model menu in the composer, which lists the models of every provider you have set up. When you use a ChatGPT, Claude, Copilot, or Grok plan, the menu names the plan and links to **Manage usage**. With OpenRouter, it links to **Manage credits**.
 
 **Thinking**, in the same menu, sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. Less thinking answers faster. A local model starts with your server’s setting. Switching to another model goes back to the default. The Fast, Balanced, and Strong models don’t have this setting.
 
-![The WordPress Studio Code model menu open above the chat box, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../screenshots/images/model-menu.webp)
+![The WordPress Studio Code model menu open above the composer, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../screenshots/images/model-menu.webp)
 
 If you switch a chat to another provider’s model, WordPress Studio starts a new chat, because the new model can’t read the old one’s conversation. It asks **Start a new chat?** first. Your earlier chat stays in the sidebar.
 

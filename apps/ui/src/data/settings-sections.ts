@@ -146,7 +146,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				setting(
 					'navigate',
 					__( 'Default browser' ),
-					__( 'The default browser for your sites.' ),
+					__( 'WordPress Studio opens sites in this browser.' ),
 					'browser'
 				),
 				setting(
@@ -162,58 +162,74 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'The folder where WordPress Studio creates new sites.' ),
 					'default-directory'
 				),
-				setting(
-					'action',
-					__( 'Improve WordPress Studio for everyone' ),
-					__(
-						"Share usage statistics to improve WordPress Studio. When you're logged in to WordPress.com, stats are linked to your account."
+				{
+					...setting(
+						'action',
+						__( 'Share usage statistics' ),
+						__(
+							'When you’re signed in to WordPress.com, these statistics are linked to your account.'
+						),
+						'usage-statistics'
 					),
-					'usage-statistics'
-				),
+					aliases: [ __( 'Improve WordPress Studio for everyone' ) ],
+				},
 				setting(
 					'navigate',
 					__( 'When WordPress Studio quits' ),
 					__( 'Choose what happens to running sites when you quit WordPress Studio.' ),
 					'quit-behavior'
 				),
-				setting(
-					'action',
-					__( 'Start site when sending a prompt' ),
-					__( 'Automatically start stopped sites when you send a chat message.' ),
-					'auto-start-site'
-				),
-				setting(
-					'action',
-					__( 'Start sites with chat' ),
-					__( 'Show chat beside the panel when starting a site.' ),
-					'open-chat-on-site-start'
-				),
-				setting(
-					'action',
-					__( 'Hide admin bar' ),
-					__(
-						'Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.'
+				{
+					...setting(
+						'action',
+						__( 'Start the site when you send a message' ),
+						__( 'Automatically start stopped sites when you send a chat message.' ),
+						'auto-start-site'
 					),
-					'hide-frontend-admin-bar'
-				),
+					aliases: [ __( 'Start site when sending a prompt' ) ],
+				},
+				{
+					...setting(
+						'action',
+						__( 'Show chat when a site starts' ),
+						'',
+						'open-chat-on-site-start'
+					),
+					aliases: [ __( 'Start sites with chat' ) ],
+				},
+				{
+					...setting(
+						'action',
+						__( 'Hide admin bar by default' ),
+						__( 'Change this for individual local sites in Browser options.' ),
+						'hide-frontend-admin-bar'
+					),
+					aliases: [ __( 'Hide admin bar' ) ],
+				},
 				setting(
 					'action',
 					__( 'Show recent chats' ),
 					__( 'Show recent chats in the sidebar.' ),
 					'show-recent-chats'
 				),
-				setting(
-					'action',
-					__( 'Collapse sidebar groups' ),
-					__( 'Opening each site closes all others.' ),
-					'collapse-sidebar-groups'
-				),
-				setting(
-					'action',
-					__( 'Batch notes' ),
-					__( 'Collect annotations and send them together instead of one at a time.' ),
-					'batch-notes'
-				),
+				{
+					...setting(
+						'action',
+						__( 'Keep one site expanded at a time' ),
+						__( 'Opening each site closes all others.' ),
+						'collapse-sidebar-groups'
+					),
+					aliases: [ __( 'Collapse sidebar groups' ) ],
+				},
+				{
+					...setting(
+						'action',
+						__( 'Send annotations together' ),
+						__( 'Finished notes stay in the composer until you send them.' ),
+						'batch-notes'
+					),
+					aliases: [ __( 'Batch notes' ) ],
+				},
 				setting(
 					'action',
 					__( 'Reset interface' ),
@@ -246,12 +262,10 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			label: __( 'Appearance' ),
 			icon: AppearanceIcon,
 			settings: [
-				setting(
-					'navigate',
-					__( 'Interface theme' ),
-					__( 'Choose light, dark, or system.' ),
-					'theme'
-				),
+				{
+					...setting( 'navigate', __( 'Interface theme' ), '', 'theme' ),
+					aliases: [ __( 'Light' ), __( 'Dark' ), __( 'System' ) ],
+				},
 				{
 					...setting(
 						'navigate',

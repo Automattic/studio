@@ -36,11 +36,13 @@ describe( 'InviteDialog', () => {
 			await within( dialog ).findByRole( 'textbox', { name: 'Your invite link' } )
 		).toHaveValue( REFERRAL.inviteUrl );
 		expect( dialog ).toHaveAccessibleDescription( /Earn 50,000 AI credits when a friend joins/ );
-		expect(
-			within( dialog )
-				.getAllByRole( 'listitem' )
-				.map( ( item ) => item.textContent )
-		).toEqual( [ '2 friends joined', '1 reward on its way', '50,000 AI credits earned' ] );
+		const [ friends, rewards, credits ] = within( dialog ).getAllByRole( 'listitem' );
+		expect( within( friends ).getByText( '2' ) ).toBeVisible();
+		expect( within( friends ).getByText( 'Friends joined' ) ).toBeVisible();
+		expect( within( rewards ).getByText( '1' ) ).toBeVisible();
+		expect( within( rewards ).getByText( 'Pending rewards' ) ).toBeVisible();
+		expect( within( credits ).getByText( '50,000' ) ).toBeVisible();
+		expect( within( credits ).getByText( 'AI credits earned' ) ).toBeVisible();
 
 		await user.click( within( dialog ).getByRole( 'button', { name: 'Copy link' } ) );
 		expect( connector.copyText ).toHaveBeenCalledWith( REFERRAL.inviteUrl );

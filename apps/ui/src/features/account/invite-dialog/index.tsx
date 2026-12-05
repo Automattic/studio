@@ -11,7 +11,8 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
+import { Link2Icon, UserRoundIcon } from 'lucide-react';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -19,23 +20,43 @@ import styles from './style.module.css';
 import type { StudioReferral } from '@/data/core';
 import type { RefObject } from 'react';
 
+function InviteIllustration() {
+	return (
+		<div className={ styles.illustration } aria-hidden="true">
+			<div className={ styles.profileStart }>
+				<UserRoundIcon className={ styles.avatar } />
+				<span className={ styles.profileLines } />
+			</div>
+			<div className={ styles.profileEnd }>
+				<UserRoundIcon className={ styles.avatar } />
+				<span className={ styles.profileLines } />
+			</div>
+			<div className={ styles.linkBadge }>
+				<Link2Icon />
+			</div>
+		</div>
+	);
+}
+
 function InviteDetails( { referral, locale }: { referral: StudioReferral; locale?: string } ) {
 	const { copied, copy } = useCopyText( referral.inviteUrl );
 	return (
 		<>
-			<Input
-				readOnly
-				value={ referral.inviteUrl }
-				aria-label={ __( 'Your invite link' ) }
-				onFocus={ ( event ) => event.currentTarget.select() }
-			/>
 			<InviteProgress referral={ referral } locale={ locale } />
-			<DialogFooter>
-				<Button variant="accent" onClick={ copy }>
-					{ copied ? <CheckIcon /> : <DuplicateIcon /> }
-					{ __( 'Copy link' ) }
-				</Button>
-			</DialogFooter>
+			<div className={ styles.inviteLink }>
+				<Input
+					readOnly
+					value={ referral.inviteUrl }
+					aria-label={ __( 'Your invite link' ) }
+					onFocus={ ( event ) => event.currentTarget.select() }
+				/>
+				<DialogFooter>
+					<Button variant="accent" size="xl" className={ styles.copyButton } onClick={ copy }>
+						{ copied ? <CheckIcon /> : <DuplicateIcon /> }
+						{ __( 'Copy link' ) }
+					</Button>
+				</DialogFooter>
+			</div>
 			<VisuallyHidden role="status">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
 		</>
 	);
@@ -45,36 +66,24 @@ function InviteProgress( { referral, locale }: { referral: StudioReferral; local
 	if ( referral.joined === 0 ) {
 		return null;
 	}
-	const items: string[] = [
-		sprintf(
-			/* translators: %d: number of friends who created an account with the invite link. */
-			_n( '%d friend joined', '%d friends joined', referral.joined ),
-			referral.joined
-		),
+
+	const number = new Intl.NumberFormat( locale );
+	const metrics = [
+		{ label: __( 'Friends joined' ), value: referral.joined },
+		{ label: __( 'Pending rewards' ), value: referral.pending },
+		{ label: __( 'AI credits earned' ), value: referral.earned },
 	];
-	if ( referral.pending > 0 ) {
-		items.push(
-			sprintf(
-				/* translators: %d: number of rewards waiting for a purchase's refund window to pass. */
-				_n( '%d reward on its way', '%d rewards on their way', referral.pending ),
-				referral.pending
-			)
-		);
-	}
-	if ( referral.earned > 0 ) {
-		items.push(
-			sprintf(
-				/* translators: %s: AI credits earned from invites (e.g. 50,000). */
-				__( '%s AI credits earned' ),
-				new Intl.NumberFormat( locale ).format( referral.earned )
-			)
-		);
-	}
+
 	return (
-		<ul className={ styles.progress }>
-			{ items.map( ( item ) => (
-				<li key={ item }>{ item }</li>
-			) ) }
+		<ul role="list" className={ styles.progress }>
+			{ metrics
+				.filter( ( { value } ) => value > 0 )
+				.map( ( { label, value } ) => (
+					<li key={ label }>
+						<strong>{ number.format( value ) }</strong>
+						<span>{ label }</span>
+					</li>
+				) ) }
 		</ul>
 	);
 }
@@ -92,11 +101,12 @@ export function InviteDialog( {
 	const referral = useStudioReferral( { enabled: open } );
 	return (
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent layout="compact" finalFocus={ finalFocus }>
-				<DialogHeader>
-					<DialogTitle>{ __( 'Invite a friend' ) }</DialogTitle>
+			<DialogContent className={ styles.dialog } finalFocus={ finalFocus }>
+				<DialogHeader className={ styles.header }>
+					<InviteIllustration />
+					<DialogTitle className={ styles.title }>{ __( 'Invite a friend' ) }</DialogTitle>
 					{ referral.data && (
-						<DialogDescription>
+						<DialogDescription className={ styles.description }>
 							{ sprintf(
 								/* translators: %s: AI credits earned per invite (e.g. 50,000). */
 								__(
@@ -116,7 +126,9 @@ export function InviteDialog( {
 						<Skeleton className={ styles.skeletonField } />
 					</div>
 				) : (
-					<p role="alert">{ __( 'Your invite link couldn’t be loaded.' ) }</p>
+					<p role="alert" className={ styles.error }>
+						{ __( 'Your invite link couldn’t be loaded.' ) }
+					</p>
 				) }
 			</DialogContent>
 		</Dialog>

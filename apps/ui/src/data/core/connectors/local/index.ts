@@ -239,6 +239,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		branchSession?: boolean;
 		agentSteering?: boolean;
 		sidebarSiteReorder?: boolean;
+		sidebarSiteInsert?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
@@ -251,6 +252,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	const capabilities = {
 		messageReplies: ! remote,
 		sidebarSiteReorder: false,
+		sidebarSiteInsert: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
@@ -270,6 +272,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			} >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
+			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;

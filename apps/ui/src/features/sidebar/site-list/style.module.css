@@ -18,12 +18,14 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	display: none;
 }
 
-/* Keep rows and sections available for drop hit-testing while their controls ignore hover. */
-.root:has( [data-reordering] ) :not( [data-reorder-id], [data-reordering] ) {
+/* Keep drop zones available for hit-testing while their controls ignore hover. */
+.root:has( [data-reordering] )
+	:not( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
 	pointer-events: none;
 }
 
-.root:has( [data-reordering] ) :is( [data-reorder-id], [data-reordering] ) {
+.root:has( [data-reordering] )
+	:is( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
 	pointer-events: auto;
 }
 

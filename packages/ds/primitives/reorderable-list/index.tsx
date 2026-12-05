@@ -32,11 +32,16 @@ type DragSource = {
 	previewBounds?: DragPreviewBounds;
 };
 
+type ExternalDropTarget = {
+	element: HTMLElement;
+	position?: 'before' | 'after';
+};
+
 type ActiveDrag = DragSource & {
 	currentX: number;
 	currentY: number;
 	dropIndex: number;
-	externalTarget?: HTMLElement;
+	externalTarget?: ExternalDropTarget;
 	// Dropped: the preview flies into the row's new slot, which stays hidden
 	// until it lands.
 	landing?: boolean;
@@ -158,10 +163,10 @@ export type ReorderableListProps< T > = {
 	getItemLabel?: ( item: T ) => string;
 	/** A drag starts on this item, before the rows are measured for it. */
 	onDragStart?: ( item: T ) => void;
-	/** Resolve a drop outside this list and commit it to the target as a whole. */
+	/** Resolve a drop outside this list. A position displays an insertion marker on the target row. */
 	externalDrop?: {
-		target: ( hit: Element ) => HTMLElement | undefined;
-		commit: ( id: string, target: HTMLElement ) => void;
+		target: ( hit: Element, clientY: number ) => ExternalDropTarget | undefined;
+		commit: ( id: string, target: ExternalDropTarget ) => void;
 	};
 	/** Rows after the reorderable ones, like Show more. */
 	children?: ReactNode;
@@ -228,12 +233,14 @@ export function ReorderableList< T >( {
 		: undefined;
 	const landingId = activeDrag?.landing ? activeDrag.id : undefined;
 	const outsideList = reorderOnDrag && ! bounded && activeDrag?.dropIndex === -1 && ! externalDrop;
-	const externalTarget = activeDrag?.externalTarget;
+	const externalElement = activeDrag?.externalTarget?.element;
+	const externalPosition = activeDrag?.externalTarget?.position;
 	useLayoutEffect( () => {
-		if ( ! externalTarget ) return;
-		externalTarget.setAttribute( 'data-reorder-target', '' );
-		return () => externalTarget.removeAttribute( 'data-reorder-target' );
-	}, [ externalTarget ] );
+		if ( ! externalElement ) return;
+		const attribute = externalPosition ? 'data-drop-position' : 'data-reorder-target';
+		externalElement.setAttribute( attribute, externalPosition ?? '' );
+		return () => externalElement.removeAttribute( attribute );
+	}, [ externalElement, externalPosition ] );
 	const draggingId =
 		activeDrag && ! activeDrag.landing && ! outsideList ? activeDrag.id : undefined;
 
@@ -308,7 +315,8 @@ export function ReorderableList< T >( {
 				previous &&
 				nextDrag &&
 				! nextDrag.landing &&
-				previous.externalTarget === nextDrag.externalTarget &&
+				previous.externalTarget?.element === nextDrag.externalTarget?.element &&
+				previous.externalTarget?.position === nextDrag.externalTarget?.position &&
 				previous.dropIndex === nextDrag.dropIndex
 			) {
 				const preview = previewElementRef.current;
@@ -388,7 +396,7 @@ export function ReorderableList< T >( {
 		const dropIndex = getDropIndex( x, y, id, hit );
 		return {
 			dropIndex,
-			externalTarget: dropIndex === -1 && hit ? externalDrop?.target( hit ) : undefined,
+			externalTarget: dropIndex === -1 && hit ? externalDrop?.target( hit, y ) : undefined,
 		};
 	};
 

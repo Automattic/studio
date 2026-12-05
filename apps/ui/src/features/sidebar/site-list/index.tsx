@@ -122,7 +122,8 @@ export function SiteList( {
 	const chatNavigation = useRouterState( {
 		select: ( state ) => state.location.state.chatNavigation,
 	} );
-	const canReorderSectionSites = useConnector().capabilities.sidebarSiteReorder;
+	const { sidebarSiteReorder: canReorderSectionSites, sidebarSiteInsert } =
+		useConnector().capabilities;
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 	const {
 		customSections,
@@ -274,27 +275,72 @@ export function SiteList( {
 		}
 		return (
 			<SidebarReorderableList
+				className={ styles.siteDropList }
 				items={ groupRows }
 				externalDrop={
 					sections && customSections?.length
 						? {
-								target: ( hit ) => {
-									const target = hit.closest< HTMLElement >( '[data-site-section]' );
+								target: ( hit, y ) => {
+									const section = hit.closest< HTMLElement >( '[data-site-section]' );
 									if (
-										target &&
-										listRef.current?.contains( target ) &&
-										target.dataset.siteSection !== ( sectionId ?? '' )
+										! section ||
+										! listRef.current?.contains( section ) ||
+										section.dataset.siteSection === ( sectionId ?? '' )
 									)
-										return target;
+										return;
+									if ( ! sidebarSiteInsert || hit.closest( `.${ styles.groupHeader }` ) ) {
+										return { element: section };
+									}
+
+									const list = hit.closest( `.${ styles.siteDropList }` );
+									if ( ! list ) return;
+									let row = hit.closest< HTMLElement >( `.${ styles.site }` );
+									if ( ! row ) {
+										const rows = Array.from(
+											list.querySelectorAll< HTMLElement >( ':scope > [data-reorder-id]' )
+										);
+										row =
+											rows.find( ( row ) => y <= row.getBoundingClientRect().bottom ) ??
+											rows.at( -1 ) ??
+											null;
+									}
+									if ( ! row || row.parentElement !== list ) return;
+									const { top, height } = row.getBoundingClientRect();
+									return { element: row, position: y < top + height / 2 ? 'before' : 'after' };
 								},
-								commit: ( siteId, target ) =>
+								commit: ( siteId, { element, position } ) => {
+									const destination =
+										element.closest< HTMLElement >( '[data-site-section]' )?.dataset.siteSection ||
+										undefined;
+									if ( position ) {
+										const order = siteRows
+											.filter( ( row ) => sectionBySite.get( row.site.id ) === destination )
+											.map( ( row ) => row.site.id );
+										const index = order.findIndex( ( id ) => id === element.dataset.reorderId );
+										if ( index === -1 ) return;
+										order.splice( index + ( position === 'after' ? 1 : 0 ), 0, siteId );
+										save(
+											{
+												sidebarSectionChange: {
+													type: 'reorderSite',
+													moveToSection: true,
+													sectionId: destination,
+													siteId,
+													order,
+												},
+											},
+											__( 'Couldn’t save the site order' )
+										);
+										return;
+									}
 									save( {
 										sidebarSectionChange: {
 											type: 'moveSites',
 											siteIds: [ siteId ],
-											sectionId: target.dataset.siteSection || undefined,
+											sectionId: destination,
 										},
-									} ),
+									} );
+								},
 						  }
 						: undefined
 				}

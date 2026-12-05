@@ -12,6 +12,7 @@ const reorderSite = z.object( {
 	siteId: id,
 	sectionId: id.optional(),
 	order: z.array( id ).min( 2 ),
+	moveToSection: z.literal( true ).optional(),
 } );
 
 export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
@@ -98,11 +99,17 @@ export function applySidebarSiteOrder(
 	change: z.infer< typeof reorderSite >,
 	manual: boolean
 ) {
-	const { siteId, sectionId, order } = change;
+	const { siteId, sectionId, order, moveToSection } = change;
+	if ( moveToSection && sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) {
+		throw new Error( 'The destination section no longer exists.' );
+	}
+	const placement = moveToSection ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
 	const sectionBySite = new Map(
-		sections.flatMap( ( section ) => section.siteIds.map( ( id ) => [ id, section.id ] as const ) )
+		( placement?.sidebarSections ?? sections ).flatMap( ( section ) =>
+			section.siteIds.map( ( id ) => [ id, section.id ] as const )
+		)
 	);
-	const pinned = new Set( pins );
+	const pinned = new Set( placement?.sidebarPins ?? pins );
 	const sorted = sortSites( [ ...sites ] );
 	const members = sorted.filter(
 		( site ) => sectionBySite.get( site.id ) === sectionId && ! pinned.has( 'site:' + site.id )
@@ -133,7 +140,7 @@ export function applySidebarSiteOrder(
 		const item = byId.has( site.id ) ? byId.get( orderedIds[ index++ ] )! : site;
 		item.sortOrder = ( slot + 1 ) * 1000;
 	} );
-	return { sidebarSiteSort: 'manual' as const };
+	return { ...placement, sidebarSiteSort: 'manual' as const };
 }
 
 function placeSites(

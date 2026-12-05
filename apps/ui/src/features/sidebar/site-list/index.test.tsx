@@ -525,7 +525,7 @@ it( 'retains pinned, archived, and paginated chats when dragging nested chats', 
 	expect( await chats.findByRole( 'button', { name: 'Prompt of six' } ) ).toBeVisible();
 } );
 
-it( 'moves a site onto an empty section header and onto a populated section row', async () => {
+it( 'moves a site onto an empty or populated section header without changing the sort', async () => {
 	const sections = [
 		{ id: 'clients', name: 'Clients', siteIds: [] },
 		{ id: 'personal', name: 'Personal', siteIds: [ 'three' ] },
@@ -539,7 +539,7 @@ it( 'moves a site onto an empty section header and onto a populated section row'
 	const personal = within( screen.getByRole( 'group', { name: 'Personal' } ) );
 	for ( const [ group, target ] of [
 		[ clients, clients.getByText( 'Clients' ) ],
-		[ personal, personal.getByRole( 'button', { name: 'Blog' } ) ],
+		[ personal, personal.getByRole( 'button', { name: 'Personal' } ) ],
 	] as const ) {
 		const [ row ] = stackRows( [ source ] );
 		const restore = pointAt( target );
@@ -556,6 +556,50 @@ it( 'moves a site onto an empty section header and onto a populated section row'
 	}
 	expect( connector.updateSitesSortOrder ).not.toHaveBeenCalled();
 	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'status' );
+} );
+
+it( 'places a site at the insertion line in another section', async () => {
+	const { connector } = await setup( {
+		sites: [
+			mySite,
+			runningSite,
+			makeSite( { id: 'three', name: 'Blog' } ),
+			makeSite( { id: 'four', name: 'Portfolio' } ),
+		],
+		preferences: {
+			sidebarSiteSort: 'status',
+			sidebarSections: [ { id: 'personal', name: 'Personal', siteIds: [ 'three', 'four' ] } ],
+		},
+	} );
+	const [ source ] = stackRows( [ await siteButton( 'Running site' ) ] );
+	const group = screen.getByRole( 'group', { name: 'Personal' } );
+	const header = within( group ).getByRole( 'button', { name: 'Personal' } );
+	const blog = within( group ).getByRole( 'button', { name: 'Blog' } );
+	const [ anchor ] = stackRows( [ blog ] );
+	vi.mocked( anchor.getBoundingClientRect ).mockReturnValue( new DOMRect( 8, 60, 272, 34 ) );
+	const section = group.closest( '[data-site-section]' );
+	const restoreHeader = pointAt( header );
+	try {
+		drag( source, 45 );
+		expect( section ).toHaveAttribute( 'data-reorder-target' );
+	} finally {
+		restoreHeader();
+	}
+	const restoreRow = pointAt( blog );
+	try {
+		fireEvent( window, pointer( 'pointermove', 85 ) );
+		expect( section ).not.toHaveAttribute( 'data-reorder-target' );
+		expect( anchor ).toHaveAttribute( 'data-drop-position', 'after' );
+		fireEvent( window, pointer( 'pointerup', 85 ) );
+		expect( anchor ).not.toHaveAttribute( 'data-drop-position' );
+	} finally {
+		restoreRow();
+	}
+	const moved = await within( group ).findByRole( 'button', { name: 'Running site' } );
+	await waitFor( () =>
+		expect( anchor.nextElementSibling ).toBe( moved.closest( '[data-reorder-id]' ) )
+	);
+	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' );
 } );
 
 it( 'restores the order within a section when saving a reorder fails', async () => {

@@ -3,9 +3,7 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
 	searchSessionMessages,
-	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -219,6 +217,7 @@ import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -352,7 +351,8 @@ export async function branchAiSession(
 
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
-	siteId?: string
+	siteId?: string,
+	remoteSite?: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -362,13 +362,14 @@ export async function createAiSession(
 
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
+		remoteSite,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
 	// `studio ui` emits the same event from its own session route.
 	await recordTracksEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 		...getAiTracksIdentity( summary.id ),
-		has_site: Boolean( site ),
+		has_site: Boolean( site || remoteSite ),
 	} );
 
 	return summary;
@@ -395,7 +396,6 @@ export async function continueAiSession(
 		visualAnnotations?: unknown;
 	} = {}
 ): Promise< { runId: string } > {
-	await reconcileSessionEnvironment( getSessionsDirectory(), sessionId );
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
@@ -471,14 +471,6 @@ export async function setAiSessionThinking(
 		model,
 		thinking,
 	} );
-}
-
-export async function setAiSessionEnvironment(
-	_event: IpcMainInvokeEvent,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
 }
 
 export async function steerAiAgentRun(

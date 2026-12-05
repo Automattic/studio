@@ -10,8 +10,8 @@ import {
 	WindowControlsCornerContext,
 } from '@/data/host/use-window-controls-inset';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
-import { useSession, useSessionLiveSite, useSessions } from '@/data/queries/use-sessions';
-import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSession, useSessions } from '@/data/queries/use-sessions';
 import {
 	getSiteStopState,
 	useIsSiteStarting,
@@ -39,7 +39,12 @@ import {
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
+import {
+	SidebarLayout,
+	HeaderSidebarToggle,
+	rememberVisit,
+	useSidebarModeFollowsSite,
+} from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -107,24 +112,24 @@ function DashboardLayout() {
 	} );
 	const { sessionId, homeSiteId, newSessionSiteId } = routePreviewContext;
 	const { data: sites } = useSites();
+	const workspaceSites = useWorkspaceSites();
 	const { data: sessionData } = useSession( sessionId );
 	const { data: sessions } = useSessions();
 	const sessionSummary =
 		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
-	const sessionSite = findAiSessionOwnerSite( sites, sessionSummary );
-	// A chat switched to Live previews its remote instead of the local site.
-	const { draft } = useSiteChatDraft( newSessionSiteId );
-	const liveUrl = useSessionLiveSite(
-		newSessionSiteId ? draft : sessionSummary,
-		newSessionSiteId ?? sessionSite?.id
-	)?.url.replace( /\/+$/, '' );
-	const homeSite = homeSiteId ? sites?.find( ( site ) => site.id === homeSiteId ) : undefined;
+	const sessionSite = findAiSessionOwnerSite( workspaceSites, sessionSummary );
+	const homeSite = homeSiteId
+		? workspaceSites?.find( ( site ) => site.id === homeSiteId )
+		: undefined;
 	const newSessionSite = newSessionSiteId
-		? sites?.find( ( site ) => site.id === newSessionSiteId )
+		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
+	useSidebarModeFollowsSite( routeSite?.id );
+	// A live site has no folder or server to manage, so the site's menu and actions leave it out.
+	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
 	// preview-capable so navigation doesn't close and reopen the panel around
 	// the fetch.
@@ -152,10 +157,14 @@ function DashboardLayout() {
 		}
 	}, [ sessionSiteId, sessionId, newSessionSiteId, homeSiteId ] );
 	const lastPreviewSite = lastPreviewSiteId
-		? sites?.find( ( site ) => site.id === lastPreviewSiteId )
+		? workspaceSites?.find( ( site ) => site.id === lastPreviewSiteId )
 		: undefined;
 	const previewSite = routeSite ?? lastPreviewSite;
 	const previewSiteId = previewSite?.id;
+	// A live site previews its own address.
+	const liveUrl = isLiveSiteId( previewSiteId )
+		? previewSite?.url?.replace( /\/+$/, '' )
+		: undefined;
 	const annotations = useSiteAnnotations( previewSiteId );
 	const { setSite: setPreviewSite } = preview;
 	useLayoutEffect( () => {
@@ -166,13 +175,6 @@ function DashboardLayout() {
 	// Look up by the route's site so the path is right even before the
 	// `setPreviewSite` effect lands.
 	const previewPath = pathForSite( preview.pathsBySiteId, previewSiteId );
-
-	// The remote's own path, so neither preview takes the other's page.
-	const [ livePath, setLivePath ] = useState( { url: liveUrl, path: '/' } );
-	const updateLivePath = useCallback(
-		( path: string ) => setLivePath( { url: liveUrl, path } ),
-		[ liveUrl ]
-	);
 	// A site's own page always shows its preview.
 	const startPending = useIsSiteStarting( previewSite?.id );
 	const stopPending = useIsSiteStopping( previewSite?.id );
@@ -469,12 +471,12 @@ function DashboardLayout() {
 				key={ liveUrl ?? 'local' }
 				site={ previewSite }
 				liveUrl={ liveUrl }
-				path={ liveUrl ? ( livePath.url === liveUrl ? livePath.path : '/' ) : previewPath }
+				path={ previewPath }
 				reloadNonce={ preview.reloadNonce }
 				onSendAnnotations={ sendAnnotations }
 				onStartAnnotating={ startAnnotating }
 				onAttachScreenshot={ attachScreenshot }
-				onPathChange={ liveUrl ? updateLivePath : preview.updatePath }
+				onPathChange={ preview.updatePath }
 				collapsed={ collapsed || ! panelExpanded }
 			/>
 		) : null;
@@ -543,7 +545,7 @@ function DashboardLayout() {
 											reserveSiteActions={ ! showPanel || chatHidden }
 										/>
 									</div>
-									<SiteHeaderActions site={ routeSite } />
+									{ routeLocalSite ? <SiteHeaderActions site={ routeLocalSite } /> : null }
 									<div
 										className={ styles.previewTabs }
 										aria-hidden={ ! showPanel || undefined }
@@ -574,7 +576,7 @@ function DashboardLayout() {
 				</PanelSplitFrame>
 			</SiteHeaderActionsProvider>
 			<CommandPalette
-				site={ homeSite ?? newSessionSite ?? sessionSite }
+				site={ routeLocalSite }
 				session={ sessionData?.summary }
 				panelShown={ panelVisible }
 			/>

@@ -800,46 +800,6 @@ describe( 'Composer parity', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
-	it.each( [ 'menu', 'slash' ] )(
-		'changes the target through %s without sending or losing the draft',
-		async ( source ) => {
-			const change = vi.fn();
-			const { input, onSend } = await setup( { environment: 'live', onEnvironmentChange: change } );
-			setComposerText( input, source === 'slash' ? 'Please /local' : 'Keep this draft' );
-			if ( source === 'slash' ) {
-				fireEvent.keyDown( input, { key: 'Enter' } );
-			} else {
-				fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-				fireEvent.click( await screen.findByRole( 'option', { name: /^Work on local site/ } ) );
-			}
-			expect( change ).toHaveBeenCalledWith( 'local' );
-			expect( onSend ).not.toHaveBeenCalled();
-			expect( composerText( input ) ).toBe( source === 'slash' ? 'Please ' : 'Keep this draft' );
-		}
-	);
-
-	it( 'keeps /local in the draft when Enter picks it while the chat is busy', async () => {
-		const change = vi.fn();
-		const { input, onSend } = await setup( {
-			busy: true,
-			environment: 'live',
-			onEnvironmentChange: change,
-		} );
-		setComposerText( input, '/local' );
-		fireEvent.keyDown( input, { key: 'Enter' } );
-		expect( change ).not.toHaveBeenCalled();
-		expect( onSend ).not.toHaveBeenCalled();
-		expect( composerText( input ) ).toBe( '/local' );
-	} );
-
-	it( 'shows only the active Live chip and returns to local', async () => {
-		const change = vi.fn();
-		await setup( { environment: 'live', onEnvironmentChange: change } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Live' } ) );
-		expect( change ).toHaveBeenCalledWith( 'local' );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto-start' } ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'restores text and files after a rejected send', async () => {
 		const onSend = vi.fn().mockRejectedValue( new Error( 'Disconnected' ) );
 		const { input } = await setup( { onSend } );

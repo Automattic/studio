@@ -57,8 +57,6 @@ export function getComposerCommands( {
 	canAutoStart,
 	autoStartOn,
 	canChooseModel,
-	environment,
-	canChangeEnvironment,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
@@ -67,8 +65,6 @@ export function getComposerCommands( {
 	canAutoStart: boolean;
 	autoStartOn: boolean;
 	canChooseModel: boolean;
-	environment: 'local' | 'live';
-	canChangeEnvironment: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
@@ -131,15 +127,6 @@ export function getComposerCommands( {
 			displayName: __( 'Connect AI providers' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
-		...( canChangeEnvironment && environment === 'live'
-			? [
-					{
-						name: 'local',
-						displayName: __( 'Work on local site' ),
-						description: __( 'Switch to your local copy.' ),
-					},
-			  ]
-			: [] ),
 	];
 }
 

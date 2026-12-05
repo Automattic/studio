@@ -131,5 +131,10 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
+		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages.
+		live: ( site ) =>
+			site.syncSupport !== 'deleted' &&
+			site.syncSupport !== 'missing-permissions' &&
+			site.syncSupport !== 'unsupported',
 	},
 };

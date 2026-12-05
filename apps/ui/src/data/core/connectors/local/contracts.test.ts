@@ -159,15 +159,13 @@ describe( 'createLocalConnector server contracts', () => {
 		);
 	} );
 
-	it( 'persists session environments through the local server', async () => {
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-		await expect( connector().setSessionEnvironment( 'chat', 'live' ) ).resolves.toBeUndefined();
+	it( 'creates a chat on a remote site through the local server', async () => {
+		fetchMock.mockResolvedValue( Response.json( { id: 'chat' } ) );
+		const remoteSite = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+		await connector().createSession( undefined, remoteSite );
 		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/sessions/chat/environment',
-			expect.objectContaining( {
-				method: 'POST',
-				body: JSON.stringify( { environment: 'live' } ),
-			} )
+			'http://localhost:8081/api/sessions',
+			expect.objectContaining( { method: 'POST', body: JSON.stringify( { remoteSite } ) } )
 		);
 	} );
 } );

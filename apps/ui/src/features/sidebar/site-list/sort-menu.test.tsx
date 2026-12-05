@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createFakeConnector, makeSite, makeSession } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, makeSession, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
 beforeEach( () => localStorage.clear() );
@@ -121,3 +121,68 @@ it.each( [
 		await waitFor( () => expect( trigger ).toHaveFocus() );
 	}
 );
+
+it( 'sorts live sites and searches the remote site palette by domain', async () => {
+	const connector = createFakeConnector(
+		{
+			sites,
+			user: TEST_USER,
+			preferences: { sidebarMode: 'live', sidebarSiteSort: 'status' },
+		},
+		{
+			listAccountSites: async () =>
+				[
+					{
+						id: 2,
+						name: 'Zeta',
+						url: 'https://alpha.example',
+						createdAt: '2025-01-01',
+						visibility: 'public',
+						syncSupport: 'syncable',
+					},
+					{
+						id: 1,
+						name: 'Eta',
+						url: 'https://eta.example',
+						visibility: 'private',
+						syncSupport: 'syncable',
+					},
+				] as never,
+		}
+	);
+	renderApp( { connector, path: '/sites/a' } );
+	const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	await group.findByRole( 'button', { name: 'Zeta' } );
+	expect(
+		group
+			.getAllByRole( 'button' )
+			.map( ( button ) => button.textContent )
+			.filter( ( label ) => label === 'Eta' || label === 'Zeta' )
+	).toEqual( [ 'Eta', 'Zeta' ] );
+	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+	expect(
+		( await screen.findAllByRole( 'menuitem' ) ).map( ( item ) => item.textContent )
+	).toEqual( [ 'Sort sites by', 'New section' ] );
+	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Sort sites by' } ) );
+	for ( const sort of [ 'Status', 'Newest created' ] ) {
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: sort } ) );
+		await waitFor( () =>
+			expect(
+				group
+					.getAllByRole( 'button' )
+					.map( ( b ) => b.textContent )
+					.filter( ( n ) => n === 'Eta' || n === 'Zeta' )
+			).toEqual( [ 'Zeta', 'Eta' ] )
+		);
+		fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort sites by' } ) );
+	}
+	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Domain' } ) );
+	expect( await group.findByRole( 'button', { name: 'eta.example' } ) ).toBeVisible();
+	expect( group.queryByRole( 'button', { name: 'Eta' } ) ).not.toBeInTheDocument();
+	fireEvent.click( group.getByRole( 'button', { name: 'Search remote sites' } ) );
+	const search = await screen.findByRole( 'combobox', { name: 'Search remote sites' } );
+	fireEvent.change( search, { target: { value: 'alpha.example' } } );
+	expect( await screen.findByRole( 'option', { name: /Zeta/i } ) ).toBeVisible();
+	expect( screen.getAllByRole( 'option' ) ).toHaveLength( 1 );
+} );

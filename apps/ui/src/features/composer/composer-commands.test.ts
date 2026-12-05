@@ -12,8 +12,6 @@ describe( 'getComposerCommands', () => {
 		canAutoStart: false,
 		autoStartOn: false,
 		canChooseModel: false,
-		environment: 'local' as const,
-		canChangeEnvironment: false,
 	};
 
 	it( 'always offers attachments and connecting a provider', () => {
@@ -27,16 +25,6 @@ describe( 'getComposerCommands', () => {
 		expect(
 			names( getComposerCommands( { ...base, canAutoStart: true, autoStartOn: true } ) )
 		).toEqual( [ 'add-files', 'connect-provider' ] );
-	} );
-
-	it( 'offers switching back to the local site from the live one', () => {
-		const local = { ...base, canChangeEnvironment: true };
-		expect( names( getComposerCommands( local ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( names( getComposerCommands( { ...local, environment: 'live' } ) ) ).toEqual( [
-			'add-files',
-			'connect-provider',
-			'local',
-		] );
 	} );
 } );
 

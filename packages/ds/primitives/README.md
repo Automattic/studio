@@ -46,7 +46,9 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ## Button hierarchy
 
-- Use `accent` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `destructive` for a primary action that deletes, discards, or overwrites work.
+- Reserve filled `accent` buttons for actions that create something, send something, or save changes. Examples include creating a site, sending a chat message or annotation, and saving a rename.
+- Review each button by what clicking it does. Use `outline` or `neutral` for **Copy link**, **Continue** when it only advances a step, and **Done** when it only dismisses a dialog. This applies even when the button is the only action in the footer.
+- Use `destructive` for a primary action that deletes, discards, or overwrites work.
 - Use `outline`, the default for `Button`, for supporting actions such as **Cancel** and **Resume**. The header **Publish** menu trigger uses the filled `neutral` variant.
 - Use `ToolbarButton` for labeled toolbar actions and `IconButton` for icon-only actions. Both default to ghost in the header, chat, browser and responsive toolbars. Use `SidebarIconButton` for sidebar actions such as Archive and More. It defaults to `muted-ghost`.
 - For a quiet destructive action, add the `destructive` prop to a quiet `Button` or `IconButton`. Its foreground changes on hover, press and keyboard focus. Use link variants in running text.

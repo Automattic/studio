@@ -37,6 +37,22 @@ function deriveSlug( input: string ): string {
 		.replace( /^-+|-+$/g, '' );
 }
 
+const MAX_THEME_NAME_LENGTH = 100;
+
+// The name goes into the style.css header and the functions.php docblock, so
+// it must not end those comments, open PHP or add header lines.
+function validateThemeName( name: string ): void {
+	if ( name.length > MAX_THEME_NAME_LENGTH ) {
+		throw new Error( `Theme name must be at most ${ MAX_THEME_NAME_LENGTH } characters.` );
+	}
+	if (
+		/[\p{Cc}\p{Zl}\p{Zp}]/u.test( name ) ||
+		[ '*/', '<?', '?>' ].some( ( token ) => name.includes( token ) )
+	) {
+		throw new Error( 'Theme name must be plain text on one line, without "*/", "<?" or "?>".' );
+	}
+}
+
 function renderStyleCss( name: string, slug: string ): string {
 	return `/*
 Theme Name: ${ name }
@@ -417,6 +433,7 @@ export const scaffoldThemeTool = defineTool(
 			if ( ! trimmedName ) {
 				throw new Error( 'Theme name must not be empty.' );
 			}
+			validateThemeName( trimmedName );
 
 			const slug = ( args.slug ?? deriveSlug( trimmedName ) ).trim();
 			if ( ! slug || ! /^[a-z0-9][a-z0-9-]*$/.test( slug ) ) {

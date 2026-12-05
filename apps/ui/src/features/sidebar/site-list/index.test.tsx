@@ -206,6 +206,27 @@ describe( 'sidebar site list', () => {
 		);
 	} );
 
+	it( 'switches directly to the next site in the same open preview', async () => {
+		const { user, connector } = await setup();
+		connector.getSiteThumbnail.mockImplementation(
+			async ( id ) => `data:image/png;base64,${ id }`
+		);
+		const first = await siteButton( 'My site' );
+		const next = await siteButton( 'Running site' );
+		await user.hover( first );
+		const image = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		const popup = image.closest( '[data-open]' );
+		expect( popup ).toBeVisible();
+		expect( image ).toHaveAttribute( 'src', 'data:image/png;base64,one' );
+
+		await user.hover( next );
+		expect( next.closest( '[data-popup-open]' ) ).not.toBeNull();
+		expect( popup ).toHaveAttribute( 'data-open' );
+		const updated = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		expect( updated ).toHaveAttribute( 'src', 'data:image/png;base64,two' );
+		expect( popup ).toContainElement( updated );
+	} );
+
 	it( 'keeps the site preview visible over both row actions until the menu opens', async () => {
 		const { user, connector } = await setup();
 		connector.getSiteThumbnail.mockResolvedValue( 'data:image/png;base64,preview' );

@@ -1,36 +1,104 @@
-import { Button, MarqueeLabel } from '@studio/ds';
+import { Button, IconButton, MarqueeLabel } from '@studio/ds';
+import { CreditBalanceIcon, XIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
 import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
+	tourReason?:
+		| 'offline'
+		| 'provider_error'
+		| 'connect'
+		| 'quota_error'
+		| 'provider_blocked'
+		| 'beta_access'
+		| 'payment_method'
+		| 'credits';
+	tourTitle?: string;
+	tourDescription?: string;
+	remainingCreditFraction?: number;
+	onDismiss?: () => void;
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
 }
 
 export function NoticeTabRow( {
 	message,
+	remainingCreditFraction,
 	action,
+	onDismiss,
 	feedback,
+	quietAction = false,
 	role,
-}: ComposerNotice & { feedback?: SubmitFeedback; role?: 'alert' } ) {
+	tour = false,
+	tourReason,
+	tourTitle,
+	tourDescription,
+}: ComposerNotice & {
+	feedback?: SubmitFeedback;
+	quietAction?: boolean;
+	role?: 'alert' | 'status';
+	tour?: boolean;
+} ) {
+	const openSettings = useOpenSettings();
+	const tourProps = {
+		'data-tour-blocked': tour || undefined,
+		'data-tour-reason': tourReason,
+		'data-tour-title': tourTitle,
+		'data-tour-description': tourDescription ?? message,
+	};
 	return (
 		<div
 			className={ styles.noticeContent }
+			data-tour={ tour && ! action ? 'composer' : undefined }
+			{ ...tourProps }
 			role={ role }
 			data-marquee-row
 			data-feedback={ feedback ?? undefined }
 		>
-			<MarqueeLabel>{ message }</MarqueeLabel>
-			{ action ? (
-				<Button
+			{ remainingCreditFraction !== undefined ? (
+				<IconButton
+					className={ styles.usageButton }
 					shape="round"
-					variant={ feedback ? 'destructive' : 'outline' }
-					aria-label={ action.ariaLabel }
-					onClick={ action.onClick }
-				>
-					{ action.label }
-				</Button>
+					variant="muted-ghost"
+					label={ __( 'View usage' ) }
+					onClick={ () => openSettings( 'usage' ) }
+					icon={
+						<CreditBalanceIcon
+							remainingFraction={ remainingCreditFraction }
+							className={ styles.creditIcon }
+						/>
+					}
+				/>
+			) : null }
+			<MarqueeLabel>{ message }</MarqueeLabel>
+			{ action || onDismiss ? (
+				<div className={ styles.actions }>
+					{ action ? (
+						<Button
+							data-tour={ tour ? 'composer' : undefined }
+							{ ...tourProps }
+							shape={ role ? 'round' : undefined }
+							variant={ feedback ? 'destructive' : quietAction ? 'muted-ghost' : 'outline' }
+							aria-label={ action.ariaLabel }
+							onClick={ action.onClick }
+						>
+							{ action.label }
+						</Button>
+					) : null }
+					{ onDismiss ? (
+						<IconButton
+							className={ styles.dismissButton }
+							shape="round"
+							variant="muted-ghost"
+							label={ __( 'Dismiss credit notice' ) }
+							icon={ <XIcon /> }
+							onClick={ onDismiss }
+						/>
+					) : null }
+				</div>
 			) : null }
 		</div>
 	);
@@ -41,21 +109,31 @@ export function NoticeTab( {
 	notice,
 	feedback,
 	hidden,
+	tour = false,
 	children,
 }: {
 	notice?: ComposerNotice;
 	feedback: SubmitFeedback;
 	hidden?: boolean;
+	tour?: boolean;
 	children?: ReactNode;
 } ) {
 	return (
 		<div
 			className={ styles.notice }
+			data-has-queue={ Boolean( children ) || undefined }
 			hidden={ hidden }
 			data-feedback={ notice ? feedback ?? undefined : undefined }
 		>
 			{ children }
-			{ notice ? <NoticeTabRow { ...notice } role="alert" feedback={ feedback } /> : null }
+			{ notice ? (
+				<NoticeTabRow
+					{ ...notice }
+					role={ notice.onDismiss ? 'status' : 'alert' }
+					feedback={ feedback }
+					tour={ tour }
+				/>
+			) : null }
 		</div>
 	);
 }

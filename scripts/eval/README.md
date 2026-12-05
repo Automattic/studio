@@ -37,7 +37,7 @@ STUDIO_EVAL_HARNESS=claude-code STUDIO_EVAL_MODEL=<shared-model-id> npm run eval
 npm run eval:view
 ```
 
-Do not put shell environment assignments after promptfoo's `exec:` prefix; set them on the eval process as above.
+The Studio eval provider forwards promptfoo cancellation to the case runner. The case owns its daemon: when the runner exits, even after a forced kill, the daemon stops the case's servers and removes the temporary config. This does not affect your regular Studio daemon.
 
 ## How a case is judged
 

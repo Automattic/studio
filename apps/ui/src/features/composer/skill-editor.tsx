@@ -10,6 +10,7 @@ import {
 import { Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Popover } from '@studio/ds';
+import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useId,
 	useImperativeHandle,
@@ -85,6 +86,7 @@ interface Props {
 
 export function SkillEditor( { ref, ...props }: Props ) {
 	const host = useRef< HTMLDivElement >( null );
+	const setScrollElement = useScrollFade< HTMLElement >();
 	const view = useRef< EditorView | null >( null );
 	const latest = useRef( props );
 	const [ widgets, setWidgets ] = useState( () => new Map< HTMLElement, SkillSlashCommand >() );
@@ -155,11 +157,13 @@ export function SkillEditor( { ref, ...props }: Props ) {
 			],
 		} );
 		view.current = editor;
+		setScrollElement( editor.scrollDOM );
 		return () => {
 			view.current = null;
+			setScrollElement( null );
 			editor.destroy();
 		};
-	}, [] );
+	}, [ setScrollElement ] );
 
 	const catalog = JSON.stringify( props.skills );
 	useLayoutEffect( () => {

@@ -109,6 +109,19 @@ function WelcomeFlow() {
 			onContinue={ authUser ? () => void finish( 'authenticated_continue' ) : undefined }
 			busy={ finishing || authLoading }
 			disabled={ savePreferences.isPending }
+			beforeActions={
+				<p className={ styles.legal }>
+					{ createInterpolateElement(
+						__(
+							'By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.'
+						),
+						{
+							tos_link: legalLink( 'a8cTos' ),
+							privacy_link: legalLink( 'a8cPrivacyPolicy' ),
+						}
+					) }
+				</p>
+			}
 			footer={
 				<>
 					<div className={ styles.privacy }>
@@ -125,7 +138,9 @@ function WelcomeFlow() {
 								}
 							/>
 							<FieldLabel htmlFor={ analyticsId } className={ styles.analyticsLabel }>
-								{ __( 'Share anonymous usage statistics' ) }
+								{ __(
+									"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account."
+								) }
 							</FieldLabel>
 						</Field>
 						{ savePreferences.isError && (
@@ -133,17 +148,6 @@ function WelcomeFlow() {
 								{ __( 'Your preference could not be saved. Please try again.' ) }
 							</p>
 						) }
-						<p className={ styles.legal }>
-							{ createInterpolateElement(
-								__(
-									'By continuing, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.'
-								),
-								{
-									tos_link: legalLink( 'a8cTos' ),
-									privacy_link: legalLink( 'a8cPrivacyPolicy' ),
-								}
-							) }
-						</p>
 					</div>
 					{ finishError && (
 						<p role="alert" className={ styles.error }>

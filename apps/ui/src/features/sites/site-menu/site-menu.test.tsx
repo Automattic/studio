@@ -1,3 +1,4 @@
+import { getVisibleToasts } from '@/data/app-messages';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
@@ -458,9 +459,7 @@ describe( 'Remove site confirmation', () => {
 		const { open, connector } = setup();
 		await open();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
-		expect(
-			await screen.findByText( /delete its chats and any shared preview sites/ )
-		).toBeVisible();
+		expect( await screen.findByText( /deletes its chats and shared previews/ ) ).toBeVisible();
 		expect( within( screen.getByRole( 'alertdialog' ) ).getByText( 'Selected' ) ).toBeVisible();
 		fireEvent.click(
 			screen.getByRole( 'checkbox', { name: 'Also move files and database to Trash' } )
@@ -503,15 +502,23 @@ it.each( [ false, true ] )(
 	}
 );
 
-it( 'keeps an unsupported backup explanation beside the picker until acknowledged', async () => {
+it.each( [
+	[ 'backup.txt', 'Can’t import .txt files as backups' ],
+	[ 'backup', 'Choose a supported backup file' ],
+] )( 'reports the problem with %s in one notice', async ( name, title ) => {
 	const { open, connector } = setup();
 	await open();
 	fireEvent.change( screen.getByTestId( 'import-backup-file' ), {
-		target: { files: [ new File( [ 'invalid' ], 'backup.txt', { type: 'text/plain' } ) ] },
+		target: { files: [ new File( [ 'invalid' ], name, { type: 'text/plain' } ) ] },
 	} );
-	const validation = await screen.findByRole( 'alertdialog', { name: 'Unsupported backup file' } );
-	expect( validation ).toHaveTextContent( 'This file type is not supported' );
-	fireEvent.click( within( validation ).getByRole( 'button', { name: 'Done' } ) );
-	await waitFor( () => expect( validation ).not.toBeInTheDocument() );
+	expect( getVisibleToasts() ).toEqual( [
+		expect.objectContaining( {
+			intent: 'error',
+			title,
+		} ),
+	] );
+	expect( getVisibleToasts()[ 0 ].description ).toBeUndefined();
+	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument();
 	expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
 } );

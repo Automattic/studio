@@ -98,7 +98,7 @@
 
 .destinationLoading {
 	display: grid;
-	gap: var( --space-2 );
+	row-gap: 1px;
 }
 
 .destinationLoading > * {
@@ -107,6 +107,7 @@
 
 .publishRows {
 	display: grid;
+	row-gap: 1px;
 	grid-template-columns: minmax( 0, 1fr );
 }
 
@@ -338,12 +339,6 @@
 	overflow-wrap: anywhere;
 	padding: var( --space-2 );
 	font-size: var( --text-xxs );
-	color: var( --muted-foreground );
-}
-
-.publishConfirmationOptions {
-	display: grid;
-	gap: var( --space-2 );
 	color: var( --muted-foreground );
 }
 

@@ -5,14 +5,15 @@ import { getVisibleToasts } from '@/data/app-messages';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { AddAiCreditsButton } from './add-ai-credits-button';
+import { useOpenAiCreditsCheckout } from './use-open-ai-credits-checkout';
 import { useAiCreditsPurchaseResult } from './use-ai-credits-purchase-result';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 
 function Probe() {
 	useStudioAssistantQuota();
 	useAiCreditsPurchaseResult();
-	return <AddAiCreditsButton />;
+	const openCheckout = useOpenAiCreditsCheckout();
+	return <button onClick={ () => openCheckout() }>Add AI credits</button>;
 }
 
 // Each quota fetch answers with the next purchased balance; the last one repeats.

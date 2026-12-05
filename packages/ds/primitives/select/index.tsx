@@ -5,6 +5,7 @@ import { CheckIcon, ChevronDownIcon } from '../../icons';
 import buttonStyles from '../button/style.module.css';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
+import type { ButtonVariant } from '../button';
 import type { ComponentProps, ReactNode } from 'react';
 
 export const Select = BaseSelect.Root;
@@ -26,7 +27,10 @@ export function SelectTrigger( {
 	children,
 	...props
 }: ComponentProps< typeof BaseSelect.Trigger > & {
-	variant?: 'outline' | 'ghost';
+	variant?: Extract<
+		ButtonVariant,
+		'outline' | 'ghost' | 'muted' | 'muted-ghost' | 'neutral' | 'accent' | 'accent-ghost'
+	>;
 	fullWidth?: boolean;
 } ) {
 	return (

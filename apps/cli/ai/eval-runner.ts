@@ -37,10 +37,10 @@ import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
-import { killDaemonAndChildren } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { Logger } from 'cli/logger';
+import { startEvalDaemon } from './eval-daemon';
 import { selectHarness } from './eval-harnesses';
 import { cleanupEvalSites } from './eval-site-cleanup';
 import type { HarnessInput, HarnessTranscript } from './eval-harnesses/types';
@@ -153,7 +153,7 @@ const STUDIO_DOWNLOADS = [ 'server-files', 'php-bin', 'import-runtime', 'mu-plug
 // never enter the turn, and what a case seeds (sites, global instructions,
 // connections) and what its turn changes stay in the case. Ports already given
 // to the user's sites and to other evals' sites stay reserved.
-async function isolateStudioConfig() {
+async function prepareStudioConfig() {
 	const userDir = getConfigDirectory();
 	const { sites, providers, install } = await readConfig();
 	const ports = sites.map( ( site ) => site.port );
@@ -171,17 +171,19 @@ async function isolateStudioConfig() {
 	for ( const port of ports ) {
 		portFinder.addUnavailablePort( port );
 	}
-	const dir = mkdtempSync( path.join( os.tmpdir(), CONFIG_PREFIX ) );
-	for ( const name of STUDIO_DOWNLOADS ) {
-		if ( existsSync( path.join( userDir, name ) ) ) {
-			symlinkSync( path.join( userDir, name ), path.join( dir, name ) );
+	return () => {
+		const dir = getConfigDirectory();
+		for ( const name of STUDIO_DOWNLOADS ) {
+			if ( existsSync( path.join( userDir, name ) ) ) {
+				symlinkSync( path.join( userDir, name ), path.join( dir, name ) );
+			}
 		}
-	}
-	writeFileSync(
-		path.join( dir, 'config.json' ),
-		JSON.stringify( { version: CONFIG_VERSION, providers, install } )
-	);
-	process.env.DEV_CONFIG_DIR = dir;
+		writeFileSync(
+			path.join( dir, 'config.json' ),
+			JSON.stringify( { version: CONFIG_VERSION, providers, install } ),
+			{ mode: 0o600 }
+		);
+	};
 }
 
 // Stopped sites the request is not about, as a user with a few sites has, so
@@ -400,12 +402,14 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 	}
 	const harness = selectHarness( input.harness );
 	const startedAt = Date.now();
-	await isolateStudioConfig();
+	const populateConfig = await prepareStudioConfig();
+	const stopDaemon = await startEvalDaemon();
 	let seeded: SeededFixtures | null = null;
 	let inspections: Inspection[] = [];
 	let outcome: TurnOutcome | { error: string } | null = null;
 	let transcript: HarnessTranscript | undefined;
 	try {
+		populateConfig();
 		await createBystanderSites( sitesRoot );
 		if ( input.seed ) seeded = await seedFixtures( input.seed, sitesRoot );
 		const sitesBeforeTurn = await fingerprintSites();
@@ -444,6 +448,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 		await cleanupEvalSites( sitesRoot, input.seed?.localSite?.id ).catch( ( error ) => {
 			console.warn( '[eval-runner] could not clean up eval sites:', error );
 		} );
+		await stopDaemon();
 		if ( transcript ) transcript.phaseTimingsMs.total_eval_ms = Date.now() - startedAt;
 	}
 }
@@ -451,9 +456,8 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 const RESULT_PREFIX = 'EVAL_RUNNER_RESULT_FILE=';
 
 // Studio tools and the Agent SDK freely print to stdout (pi-tui spinners,
-// daemon status, …). promptfoo's `exec:` provider wraps us in
-// `child_process.exec`, whose default 1 MB stdout buffer long runs overflow.
-// Redirect stdout writes to stderr during the run, serialize the result to a
+// daemon status, …). Keep that output separate from the result: redirect
+// stdout writes to stderr during the run, serialize the result to a
 // tmp file, and emit only `EVAL_RUNNER_RESULT_FILE=<path>` via a raw
 // `fs.writeSync(1, …)` that bypasses the wrapper.
 export async function main( sitesRoot: string ) {
@@ -483,9 +487,6 @@ export async function main( sitesRoot: string ) {
 		emit( { success: false, error: error instanceof Error ? error.message : String( error ) } );
 		exitCode = 1;
 	}
-	// The case's own process manager (eval-runner-entry), with whatever of its
-	// sites a failed case left running.
-	await killDaemonAndChildren().catch( () => undefined );
 	// The Agent SDK keeps internal handles open past conversation end; bail out
 	// rather than leaving promptfoo waiting on its exec child.
 	process.exit( exitCode );

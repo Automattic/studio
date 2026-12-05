@@ -76,7 +76,7 @@ export function useSyncConnectSiteListener(): void {
 			publishTargetQueryKey( studioSiteId ),
 			remotePublishTargetKey( 'wpcom', remote.id )
 		);
-		toast.success( __( 'Your site is ready to publish' ), { description: remote.name } );
+		toast.success( __( 'Your site is ready to publish' ) );
 	};
 
 	const handleConnect = useEffectEvent( async ( event: ConnectSiteEvent ) => {

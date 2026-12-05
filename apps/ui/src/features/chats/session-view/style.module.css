@@ -47,7 +47,7 @@
 }
 
 .headerSite {
-	font-weight: var( --font-weight-semibold );
+	composes: siteHeaderTitle from '@studio/ds/theme/recipes.module.css';
 }
 
 .headerSiteIcon {
@@ -77,10 +77,6 @@
 	overscroll-behavior-y: contain;
 	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
 	z-index: 0;
-}
-
-.scroll:has( [data-chat-transcript] ) {
-	align-content: safe end;
 }
 
 @media ( forced-colors: none ) {

@@ -7,6 +7,7 @@ import {
 	AlertDescription,
 	AlertTitle,
 	Button,
+	DialogClose,
 	CollapsiblePanel,
 	Field,
 	FieldContent,
@@ -529,11 +530,17 @@ export function CreateSiteForm( {
 	const actions = (
 		<>
 			{ advancedTrigger }
+			{ actionsContainer && (
+				<DialogClose render={ <Button /> } disabled={ isSubmitting }>
+					{ __( 'Cancel' ) }
+				</DialogClose>
+			) }
 			<Button
 				variant="accent"
 				type="submit"
 				form={ formId }
 				disabled={ ! canSubmit }
+				loadingMode="replace"
 				loading={ isSubmitting }
 				loadingAnnouncement={ __( 'Adding site' ) }
 				data-testid="create-site-submit"

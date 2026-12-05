@@ -136,6 +136,7 @@ export function SiteChats( {
 				) : null }
 				{ reorderable ? (
 					<SidebarReorderableList
+						reorderOnDrag
 						items={ visibleChats }
 						getItemId={ ( session ) => session.id }
 						getItemLabel={ getSessionTitle }

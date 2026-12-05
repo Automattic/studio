@@ -94,7 +94,7 @@ describe( 'site creation', () => {
 		const submit = within( dialog ).getByRole( 'button', { name: 'Add site' } );
 		await waitFor( () => expect( submit ).toBeEnabled() );
 		fireEvent.click( submit );
-		expect( await screen.findByText( 'Creation failed' ) ).toBeInTheDocument();
+		expect( await screen.findByText( 'Creation failed.' ) ).toBeInTheDocument();
 		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'New site' );
 	} );
 
@@ -268,7 +268,7 @@ describe( 'site creation', () => {
 		await waitFor( () =>
 			expect(
 				screen.getByText(
-					'This folder is already associated with another Studio site. Choose a different local folder.'
+					'Another WordPress Studio site already uses this folder. Choose a different local folder.'
 				)
 			).toBeVisible()
 		);

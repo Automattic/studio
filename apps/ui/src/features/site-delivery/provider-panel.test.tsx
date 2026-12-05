@@ -142,7 +142,7 @@ async function copyLink( user: ReturnType< typeof setup >[ 'user' ], panel?: HTM
 	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 }
 async function confirmPublish() {
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	const publish = within( dialog ).getByRole( 'button', { name: 'Publish changes' } );
 	await waitFor( () => expect( publish ).toBeEnabled() );
 	fireEvent.click( publish );
@@ -486,14 +486,14 @@ it( 'discards an unfinished overwrite confirmation when returning to the chooser
 	await openShare();
 	await selectPreview( user, 'Preview 1' );
 	await user.click( screen.getByRole( 'button', { name: 'Update…' } ) );
-	await screen.findByRole( 'heading', { name: 'Replace preview changes?' } );
+	await screen.findByRole( 'heading', { name: `Replace ${ preview.url }?` } );
 	await user.keyboard( '{Escape}' );
 	await screen.findByRole( 'dialog', { name: 'Preview details' } );
 	await user.keyboard( '{Escape}' );
 	expect( screen.getByRole( 'button', { name: 'Preview 1' } ) ).toHaveFocus();
 	await selectPreview( user, second.name );
 	expect(
-		screen.queryByRole( 'heading', { name: 'Replace preview changes?' } )
+		screen.queryByRole( 'heading', { name: `Replace ${ preview.url }?` } )
 	).not.toBeInTheDocument();
 	await user.click( screen.getByRole( 'button', { name: 'Update' } ) );
 	await waitFor( () =>
@@ -549,7 +549,7 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	await openFirstDestination();
 	await openSiteActions( user );
 	await user.click( screen.getByRole( 'menuitem', { name: 'Disconnect site…' } ) );
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Disconnect site?' } );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Disconnect .+\?$/ } );
 	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
 	const confirm = within( dialog ).getByRole( 'button', { name: 'Disconnect site' } );
 	await user.click( confirm );
@@ -590,7 +590,7 @@ it( 'renders the selected provider capabilities and retains another destination�
 	connector.openExternalUrl.mockClear();
 	await user.click( screen.getByRole( 'button', { name: 'Pull from live site…' } ) );
 	const confirmation = await screen.findByRole( 'alertdialog', {
-		name: 'Update local site from lente.blog?',
+		name: 'Replace content on My site?',
 	} );
 	expect( confirmation ).toHaveTextContent(
 		'This replaces the selected parts of your local site with what’s on lente.blog. Any local changes in those parts will be lost.'
@@ -1434,11 +1434,11 @@ it.each( [ 'selected', 'only', 'with preview' ] )(
 		const showConfirmation = async () => {
 			const menu = await openSiteActions( user );
 			await user.click( within( menu ).getByRole( 'menuitem', { name: 'Disconnect site…' } ) );
-			return screen.findByRole( 'alertdialog', { name: 'Disconnect site?' } );
+			return screen.findByRole( 'alertdialog', { name: /^Disconnect .+\?$/ } );
 		};
 		const cancelled = await showConfirmation();
 		expect( cancelled ).toHaveTextContent(
-			`Remove ${ space.url } from WordPress Studio? The published site and your local WordPress won’t change.`
+			'You can reconnect this site later. Its local and published content will stay as it is.'
 		);
 		await waitFor( () =>
 			expect( within( cancelled ).getByRole( 'button', { name: 'Cancel' } ) ).toHaveFocus()
@@ -1893,7 +1893,7 @@ it( 'connects a site over SSH from its address, then publishes to it', async () 
 
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
 	const confirmation = await screen.findByRole( 'alertdialog', {
-		name: /Publish (again|changes)\?/,
+		name: /^Publish to .+\?$/,
 	} );
 	await user.click( within( confirmation ).getByRole( 'button', { name: /^Publish/ } ) );
 	await screen.findByRole( 'button', { name: 'Updating…' } );
@@ -1910,7 +1910,7 @@ it( 'connects a site over SSH from its address, then publishes to it', async () 
 
 	await user.click( screen.getByRole( 'button', { name: 'Pull from live site…' } ) );
 	const pull = await screen.findByRole( 'alertdialog', {
-		name: 'Update local site from acme.test?',
+		name: 'Replace content on My site?',
 	} );
 	await user.click( within( pull ).getByRole( 'combobox', { name: 'What to replace' } ) );
 	expect(
@@ -2321,7 +2321,7 @@ it( 'publishes everything on the first WordPress.com push and offers selective u
 	expect( screen.queryByLabelText( 'Local changes' ) ).not.toBeInTheDocument();
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
 	const confirmation = await screen.findByRole( 'alertdialog', {
-		name: /Publish (again|changes)\?/,
+		name: /^Publish to .+\?$/,
 	} );
 	expect(
 		within( confirmation ).getByRole( 'button', { name: 'What to publish' } )
@@ -2549,13 +2549,14 @@ it( 'preserves selective publishing on the first push to an existing live site',
 	const warning = /Publishing the database replaces/;
 	expect( screen.queryByText( warning ) ).not.toBeInTheDocument();
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
-	const all = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
-	expect( all ).toHaveTextContent( 'Publish to lente.blog.' );
+	const all = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect( all ).toHaveTextContent( 'Publish to lente.blog?' );
 	const scope = within( all ).getByRole( 'button', { name: 'What to publish' } );
 	expect( scope ).toHaveAccessibleDescription( 'Everything' );
 	expect( within( all ).getByText( warning ) ).toBeVisible();
 	const publish = within( all ).getByRole( 'button', { name: 'Publish changes' } );
 	expect( publish ).toHaveAccessibleDescription( warning );
+	expect( publish ).toHaveAccessibleDescription( /Users aren’t published/ );
 	await user.click( scope );
 	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );
 	await user.keyboard( '{Escape}' );
@@ -2583,7 +2584,7 @@ it( 'can reduce an oversized publish selection in the confirmation', async () =>
 	} );
 	await openFirstDestination();
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
-	const confirmation = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const confirmation = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	const warning = /exceeds the 5 GB publishing limit/;
 	expect( await within( confirmation ).findByText( warning ) ).toBeVisible();
 	expect(
@@ -2625,7 +2626,7 @@ it( 'waits for the exact pull destination requested before connections load', as
 	expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument();
 	await act( async () => resolveConnections( [ live, destination ] ) );
 	const dialog = await screen.findByRole( 'alertdialog', {
-		name: 'Update local site from staging.lente.blog?',
+		name: 'Replace content on My site?',
 	} );
 	expect( dialog ).toHaveTextContent( 'what’s on staging.lente.blog.' );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Replace selected content' } ) );
@@ -2647,7 +2648,7 @@ it( 'chooses a live site before creating a preview when several sites qualify', 
 	await openDestinations();
 	await user.click( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) );
 	await user.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
-	const dialog = await screen.findByRole( 'dialog', { name: 'Live site' } );
+	const dialog = await screen.findByRole( 'dialog', { name: 'Create preview' } );
 	const select = within( dialog ).getByRole( 'combobox', { name: 'Live site' } );
 	expect( select ).toHaveTextContent( 'None' );
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -2685,7 +2686,7 @@ it( 'chooses files in a modal, preserves Database, and discards unfinished edits
 	} );
 	await openFirstDestination();
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
-	const confirmation = () => screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const confirmation = () => screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	await user.click(
 		within( await confirmation() ).getByRole( 'button', { name: 'What to publish' } )
 	);
@@ -2706,7 +2707,7 @@ it( 'chooses files in a modal, preserves Database, and discards unfinished edits
 		readDelay = 0;
 		const view = await screen.findByRole( 'dialog', { name: 'Choose files' } );
 		expect(
-			screen.queryByRole( 'alertdialog', { name: 'Publish changes?' } )
+			screen.queryByRole( 'alertdialog', { name: /^Publish to .+\?$/ } )
 		).not.toBeInTheDocument();
 		expect(
 			within( view ).queryByRole( 'checkbox', { name: 'Content and settings' } )
@@ -2716,7 +2717,7 @@ it( 'chooses files in a modal, preserves Database, and discards unfinished edits
 	};
 	let dialog = await openFiles();
 	await user.click( await within( dialog ).findByRole( 'checkbox', { name: 'theme.json' } ) );
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Done' } ) );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Save' } ) );
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveFocus()
 	);
@@ -2734,7 +2735,7 @@ it( 'chooses files in a modal, preserves Database, and discards unfinished edits
 		await within( dialog ).findByRole( 'checkbox', { name: 'theme.json' } )
 	).not.toBeChecked();
 	await user.click( await within( dialog ).findByRole( 'checkbox', { name: 'style.css' } ) );
-	expect( within( dialog ).getByRole( 'button', { name: 'Done' } ) ).toBeDisabled();
+	expect( within( dialog ).getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 	await user.click( await within( dialog ).findByRole( 'checkbox', { name: 'theme.json' } ) );
 	await user.keyboard( '{Escape}' );
 	await confirmPublish();
@@ -2762,7 +2763,7 @@ it( 'warns before publishing changes newer than the linked preview', async () =>
 	expect( await within( previews ).findByText( preview.url ) ).toBeVisible();
 	await user.click( within( previews ).getByRole( 'button', { name: live.name } ) );
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	expect(
 		await within( dialog ).findByText( /including changes not shown in that preview/ )
 	).toBeVisible();
@@ -2825,7 +2826,7 @@ it( 'uses the shared visibility picker with Spacefast options and saves restrict
 	const restricted = screen.getByRole( 'option', { name: 'Restricted' } );
 	expect( restricted ).toHaveAccessibleDescription( 'Your team and people you give access to' );
 	expect( restricted.querySelector( 'svg' )?.outerHTML ).toBe( padlock );
-	expect( screen.queryByText( 'Visitors see a coming soon page' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Visitors see a coming soon page.' ) ).not.toBeInTheDocument();
 	await user.click( screen.getByRole( 'option', { name: 'Manage on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://my.spacefast.com/studio/lente/access'
@@ -2901,7 +2902,9 @@ it( 'confirms WordPress.com updates even when the published site has no changes'
 	const { user } = setup();
 	await openFirstDestination();
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
-	const confirmation = await screen.findByRole( 'alertdialog', { name: 'Publish again?' } );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: 'Publish to lente.blog again?',
+	} );
 	await user.click( within( confirmation ).getByRole( 'button', { name: 'Cancel' } ) );
 	await waitFor( () => expect( screen.getByRole( 'button', { name: 'Update…' } ) ).toHaveFocus() );
 } );
@@ -3328,6 +3331,10 @@ it.each( [ 'private', 'coming-soon', 'public' ] as const )(
 	async ( visibility ) => {
 		const paid = { ...live, hasPaidPlan: true, planName: 'Business' };
 		const { user, connector } = setup( {
+			runSitesAction: async () => {
+				if ( visibility === 'private' ) throw new Error( 'Lookup failed' );
+				return visibility === 'public' ? 123 : null;
+			},
 			getSnapshots: async () => [],
 			getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ paid ] : [] ),
 			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ paid ] : [] ),
@@ -3340,7 +3347,9 @@ it.each( [ 'private', 'coming-soon', 'public' ] as const )(
 		const panel = await openShare();
 		await user.click( await within( panel ).findByRole( 'button', { name: 'Plan Business' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
-			'https://wordpress.com/plans/my-plan/lente.blog'
+			visibility === 'public'
+				? 'https://wordpress.com/purchases/subscriptions/lente.blog/123'
+				: 'https://wordpress.com/plans/my-plan/lente.blog'
 		);
 		expect(
 			within( panel ).queryByRole( 'button', {
@@ -3569,7 +3578,7 @@ it.each( [
 			expect( pull ).toHaveAttribute( 'data-variant', 'accent' );
 			await user.click( pull! );
 			expect(
-				await screen.findByRole( 'alertdialog', { name: 'Update local site from lente.blog?' } )
+				await screen.findByRole( 'alertdialog', { name: 'Replace content on My site?' } )
 			).toBeVisible();
 		} else {
 			expect( pull ).not.toBeInTheDocument();
@@ -3852,4 +3861,32 @@ it( 'dismisses Publish after a failed transfer while focus remains in its notifi
 	expect( logs ).toHaveFocus();
 	await user.click( document.body );
 	await waitFor( () => expect( panel ).not.toBeInTheDocument() );
+} );
+
+it( 'disconnects a Space using its newly published URL', async () => {
+	const saved = { ...space, url: '' };
+	const { user, connector } = setup( {
+		getSnapshots: async () => [],
+		getRemoteSites: async ( p ) => ( p === 'spacefast' ? [ saved ] : [] ),
+		listAccountSites: async ( p ) => ( p === 'spacefast' ? [ saved ] : [] ),
+		getSiteVisibility: async () => ( {
+			url: 'https://published-now.space.fast',
+			visibility: 'public',
+		} ),
+	} );
+	await openFirstDestination();
+	await screen.findByRole( 'link', { name: 'Open published-now.space.fast' } );
+	await openSiteActions( user );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Disconnect site…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', {
+		name: 'Disconnect published-now.space.fast?',
+	} );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Disconnect site' } ) );
+	await waitFor( () =>
+		expect( connector.disconnectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+			'spacefast',
+			site.id,
+			saved.id
+		)
+	);
 } );

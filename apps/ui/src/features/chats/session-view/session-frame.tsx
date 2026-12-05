@@ -104,7 +104,6 @@ export function SessionFrame( {
 					{ header }
 				</div>
 				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
-					{ /* Observe the transcript and its temporary spacer as one height. */ }
 					<div>
 						<TooltipPortalContainer.Provider value={ scroller }>
 							{ children }

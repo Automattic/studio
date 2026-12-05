@@ -1,3 +1,4 @@
+import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
@@ -14,12 +15,17 @@ vi.mock( '@studio/common/lib/record-tracks-event', async ( importActual ) => {
 	return { ...actual, __recordTracksEvent: vi.fn() };
 } );
 vi.mock( '@studio/common/lib/install' );
+vi.mock( '@studio/common/lib/analytics-environment', async ( importActual ) => ( {
+	...( await importActual< typeof import('@studio/common/lib/analytics-environment') >() ),
+	isTestEnvironment: vi.fn(),
+} ) );
 vi.mock( '@studio/common/lib/auth-token' );
 
 const mockRecord = vi.mocked( __recordTracksEvent );
 const mockIdentify = vi.mocked( identifyTracksEvent );
 const mockOptedOut = vi.mocked( isAnalyticsOptedOut );
 const mockIsA11n = vi.mocked( isAutomatticianFromToken );
+const mockIsTestEnvironment = vi.mocked( isTestEnvironment );
 
 const originalEnv = { ...process.env };
 
@@ -33,6 +39,7 @@ beforeEach( () => {
 	} ) );
 	mockIsA11n.mockResolvedValue( false );
 	mockOptedOut.mockResolvedValue( false );
+	mockIsTestEnvironment.mockReturnValue( false );
 } );
 
 afterEach( () => {
@@ -164,9 +171,27 @@ describe( 'recordTracksEvent', () => {
 				arch: process.arch,
 				app_version: '2.3.4',
 				is_a11n: false,
+				is_test: false,
 				channel: 'studio-cli',
 			} )
 		);
+	} );
+
+	it( 'marks events from a test environment as is_test, whatever the caller passes', async () => {
+		mockIsTestEnvironment.mockReturnValue( true );
+
+		await recordTracksEvent( TRACKS_EVENTS.SITE_START, { is_test: false } );
+
+		expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( { is_test: true } );
+	} );
+
+	it( 'marks events a developer forced from a dev build as is_test', async () => {
+		vi.stubGlobal( '__ENABLE_CLI_TELEMETRY__', false );
+		process.env.STUDIO_FORCE_CLI_TELEMETRY = '1';
+
+		await recordTracksEvent( TRACKS_EVENTS.SITE_START );
+
+		expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( { is_test: true } );
 	} );
 
 	// Every CLI event carries the origin, so a caller can't leave out `channel` by forgetting to add
@@ -258,6 +283,7 @@ describe.each( [
 				platform: process.platform,
 				arch: process.arch,
 				is_a11n: false,
+				is_test: false,
 				app_version: '2.3.4',
 				channel: 'studio-browser',
 				ui_version: 'v2',

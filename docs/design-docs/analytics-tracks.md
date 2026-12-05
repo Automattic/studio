@@ -267,6 +267,7 @@ none fits, and flag it for registration.
 | -------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `channel`                  | Entry platform / application                                          | `studio-ui` (Electron app), `studio-browser` (browser UI served by `studio ui`), `studio-cloud` (UI served by `studio serve` on a Studio Cloud machine), `studio-cli` (bare terminal invocation), `studio-mcp` (an agent app running `studio mcp`)                                                                                                                                                                            |
 | `is_a11n`                  | Automattician flag (shared across products)                           | `true` / `false` (derived from the auth token email domain)                                                                                                                                                                                                                                                                                       |
+| `is_test`                  | Dev or test environment (shared across products)                      | `true` / `false`, never omitted. Set by the environment, never by the person: `true` for a CLI dev build a developer forced to send (`STUDIO_FORCE_CLI_TELEMETRY`), a throwaway config (`DEV_CONFIG_DIR`), the agent evals, and development, test, CI and E2E runs (`isTestEnvironment` in `analytics-environment.ts`) |
 | `platform`                 | OS                                                                    | `darwin`, `win32`, `linux`                                                                                                                                                                                                                                                                                                                        |
 | `arch`                     | CPU architecture                                                      | `arm64`, `x64`, …                                                                                                                                                                                                                                                                                                                                 |
 | `app_version`              | Product version                                                       | e.g. `1.15.0`. Exclude `1.0.0` from queries: no release has it, so those events came from the desktop boot unit test (`apps/studio/src/tests/index.test.ts`), which mocks `app.getVersion()` to `1.0.0` and sends a first launch from a fresh install on every boot. Until November 2026 the senders stopped it only on `CI` or `NODE_ENV=test`, and Vitest sets `NODE_ENV` only when it is unset; they now also refuse any Vitest run and any unpackaged desktop app.                                                                                                                                                                  |
@@ -274,8 +275,8 @@ none fits, and flag it for registration.
 | `mcp_client`               | **Custom (Studio-only):** the agent app, on `channel=studio-mcp`      | The MCP client name from the handshake: `codex-mcp-client` (Codex, in the ChatGPT app or terminal), `claude-code`, …                                                                                                                                                                                                                              |
 | `plugin`, `plugin_version` | **Custom (Studio-only):** the Studio plugin that started `studio mcp` | `wp-studio@studio` and the plugin's version; absent when `studio mcp` was configured by hand, which is how plugin and hand-configured use are told apart                                                                                                                                                                                          |
 
-Common props (`platform`, `arch`, `app_version`, `is_a11n`, and `channel`/`ui_version`) are attached by the
-wrappers — pass only event-specific props. On the desktop the wrapper's `commonProps()` attaches
+Common props (`platform`, `arch`, `app_version`, `is_a11n`, `is_test`, and `channel`/`ui_version`) are attached by the
+wrappers — pass only event-specific props. A caller can't override `is_test`. On the desktop the wrapper's `commonProps()` attaches
 `channel: studio-ui` and `ui_version: v2`; the
 CLI wrapper resolves `channel`/`ui_version` from `STUDIO_TRACKS_ORIGIN`, and on `studio-mcp` adds
 `mcp_client`, `plugin` and `plugin_version` from `STUDIO_MCP_CLIENT`, `STUDIO_PLUGIN_ID` and
@@ -322,8 +323,10 @@ not drift.
 CLI, Desktop Main and `studio ui` send the same values; register them with the events. Only the
 method id is read from the account: never its key or token, email, login or account id.
 
-`is_test` and `agent_version` are not sent: test runs are suppressed at the source rather than
-tagged, and pi is pinned per Studio release so `app_version` already determines it.
+`agent_version` is not sent: pi is pinned per Studio release, so `app_version` already determines it.
+`is_test` is a common prop on every event. Most test runs are still suppressed at the source, so it is
+`false` on nearly every event that reaches Tracks; it marks the ones that get through, such as a
+developer forcing a dev build to send.
 
 **Privacy.** These events never carry prompts, replies, raw error text (`errorMessage` can embed
 filesystem paths and site names), site names or paths, or the instructions content. Nor do they
@@ -334,7 +337,7 @@ can never reach an event prop.
 
 ## Event catalog
 
-Every event also carries the common props `channel`, `ui_version`, `is_a11n`, `platform`, `arch`,
+Every event also carries the common props `channel`, `ui_version`, `is_a11n`, `is_test`, `platform`, `arch`,
 `app_version` (attached by the wrappers; `ui_version` is absent for pure-CLI `channel=studio-cli`
 events). The tables below list the event-specific props, grouped by kind.
 
@@ -740,7 +743,7 @@ reason differs, per above.
 4. **Register the event and all its eventprops** via the Tracks Registration tool. Registration adds
    documentation and CI integrity checks — it does not gate collection or queryability (a validly-named
    event is already queryable in Superset without it). Register every prop the event carries, including the
-   wrapper-attached common props (`channel`, `is_a11n`, `platform`, `arch`, `app_version`, `ui_version`);
+   wrapper-attached common props (`channel`, `is_a11n`, `is_test`, `platform`, `arch`, `app_version`, `ui_version`);
    only the reserved Tracks defaults (timestamp, etc.) come for free.
 5. Add a row to the event catalog above.
 

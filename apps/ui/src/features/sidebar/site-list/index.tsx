@@ -1,10 +1,10 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
 	createThumbnailPreviewHandle,
-	IconButton,
 	PreviewFrame,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
+	SidebarIconButton,
 	SidebarMenu,
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
@@ -433,8 +433,7 @@ export function SiteList( {
 			action={
 				<>
 					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <PlusIcon /> }
 						label={ __( 'Add pinned site' ) }
 						onClick={ () => openAddSite( 'create', { pin: true } ) }
@@ -469,8 +468,7 @@ export function SiteList( {
 			action={
 				<>
 					{ canCollapseAll ? (
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							icon={ <CollapseAllIcon /> }
 							label={ __( 'Collapse all' ) }
 							className={ styles.groupHoverAction }
@@ -478,8 +476,7 @@ export function SiteList( {
 						/>
 					) : null }
 					<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <PlusIcon /> }
 						label={ __( 'Add site' ) }
 						onClick={ () => openAddSite() }
@@ -515,8 +512,7 @@ export function SiteList( {
 									} )
 								}
 							/>
-							<IconButton
-								variant="muted-ghost"
+							<SidebarIconButton
 								icon={ <PlusIcon /> }
 								label={ sprintf( __( 'Add site to %s' ), section.name ) }
 								onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
@@ -535,8 +531,7 @@ export function SiteList( {
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
 			action={
 				currentSite && (
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
 						onClick={ () => {

@@ -1,6 +1,6 @@
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	NotificationDot,
 	SidebarMenuActions,
 	SidebarMenuButton,
@@ -136,6 +136,7 @@ export function SiteSection( {
 						onClick={ handleOpenSite }
 					>
 						<span
+							data-icon="inline-start"
 							role={ site.enableXdebug ? 'img' : undefined }
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>
@@ -175,8 +176,7 @@ export function SiteSection( {
 							<TriangleAlertIcon />
 						</Badge>
 					) : null }
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						size="compact"
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat for %s' ), site.name ) }

@@ -1,4 +1,4 @@
-import { Button, IconButton, Input, Menu } from '@studio/ds';
+import { ToolbarButton, IconButton, Input, Menu } from '@studio/ds';
 import { XIcon, ChevronDownIcon, DeviceRotateIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
@@ -86,7 +86,7 @@ export function ResponsiveToolbar( {
 		>
 			<div className={ styles.responsiveControls }>
 				<Menu.Root>
-					<Menu.Trigger render={ <Button variant="ghost" className={ styles.device } /> }>
+					<Menu.Trigger render={ <ToolbarButton className={ styles.device } /> }>
 						<span>{ settings.preset === 'responsive' ? __( 'Responsive' ) : settings.preset }</span>
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>
@@ -115,7 +115,11 @@ export function ResponsiveToolbar( {
 										{ preset.width } × { preset.height }
 									</span>
 									{ settings.preset !== preset.name && (
-										<span className={ styles.indicatorSpace } aria-hidden="true" />
+										<span
+											className={ styles.indicatorSpace }
+											data-icon="inline-end"
+											aria-hidden="true"
+										/>
 									) }
 								</Menu.RadioItem>
 							) ) }
@@ -151,7 +155,7 @@ export function ResponsiveToolbar( {
 				/>
 				<span className={ styles.divider } aria-hidden="true" />
 				<Menu.Root>
-					<Menu.Trigger render={ <Button variant="ghost" /> }>
+					<Menu.Trigger render={ <ToolbarButton /> }>
 						{ settings.zoom === 'fit' ? __( 'Fit' ) : `${ settings.zoom * 100 }%` }
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>

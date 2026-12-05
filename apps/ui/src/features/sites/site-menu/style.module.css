@@ -7,7 +7,7 @@
 }
 
 .siteName {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	composes: siteHeaderTitle truncate from '@studio/ds/theme/recipes.module.css';
 	min-width: 0;
 }
 

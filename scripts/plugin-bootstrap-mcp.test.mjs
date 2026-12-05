@@ -1,8 +1,9 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -30,6 +31,10 @@ beforeEach( () => {
 	fs.mkdirSync( path.join( pluginRoot, 'scripts' ), { recursive: true } );
 	launcher = path.join( pluginRoot, 'scripts', 'bootstrap-mcp.mjs' );
 	fs.copyFileSync( LAUNCHER, launcher );
+	fs.copyFileSync(
+		path.join( path.dirname( LAUNCHER ), 'launch-mcp.cmd' ),
+		path.join( pluginRoot, 'scripts', 'launch-mcp.cmd' )
+	);
 	fs.writeFileSync(
 		path.join( pluginRoot, 'mcp-snapshot.json' ),
 		JSON.stringify( {
@@ -64,24 +69,32 @@ process.stdin.resume();
 
 afterEach( () => {
 	if ( ! WINDOWS ) fs.chmodSync( pluginRoot, 0o755 );
-	fs.rmSync( tmp, { recursive: true, force: true } );
+	// A CLI the killed launcher started can hold the folder open for a moment on Windows.
+	fs.rmSync( tmp, { recursive: true, force: true, maxRetries: 10 } );
 } );
 
 // Starts the launcher as an agent app would, and resolves with the path of the
 // CLI it handed the session to.
-async function start( env = {} ) {
+async function start( env = {}, { cwd, batch = false } = {} ) {
 	const home = path.join( tmp, 'home' );
 	fs.mkdirSync( home, { recursive: true } );
-	const server = spawn( process.execPath, [ launcher ], {
-		env: {
-			PATH: process.env.PATH,
-			SystemRoot: process.env.SystemRoot,
-			HOME: home,
-			USERPROFILE: home,
-			...env,
-		},
-		stdio: [ 'pipe', 'pipe', 'pipe' ],
-	} );
+	const server = spawn(
+		batch ? path.join( process.env.SystemRoot, 'System32', 'cmd.exe' ) : process.execPath,
+		batch ? [ '/d', '/c', path.join( pluginRoot, 'scripts', 'launch-mcp.cmd' ) ] : [ launcher ],
+		{
+			cwd,
+			env: {
+				PATH: process.env.PATH,
+				SystemRoot: process.env.SystemRoot,
+				ComSpec: process.env.ComSpec,
+				HOME: home,
+				USERPROFILE: home,
+				DEV_CONFIG_DIR: path.join( tmp, 'config' ),
+				...env,
+			},
+			stdio: [ 'pipe', 'pipe', 'pipe' ],
+		}
+	);
 	let stderr = '';
 	server.stderr.on( 'data', ( chunk ) => ( stderr += chunk ) );
 	try {
@@ -96,11 +109,101 @@ async function start( env = {} ) {
 		} );
 	} finally {
 		server.removeAllListeners( 'exit' );
-		server.kill();
+		if ( WINDOWS ) {
+			// Ends what the launcher started too, which would keep the folder open.
+			spawnSync( path.join( process.env.SystemRoot, 'System32', 'taskkill.exe' ), [
+				'/pid',
+				String( server.pid ),
+				'/t',
+				'/f',
+			] );
+		} else {
+			server.kill();
+		}
 	}
 }
 
 describe( 'the plugin launcher', () => {
+	it.each( [ '', '.', 'relative-bin' ] )(
+		'ignores the untrusted PATH entry %j',
+		async ( entry ) => {
+			const project = path.join( tmp, 'project' );
+			const untrustedBin = path.join( project, entry || '.' );
+			const trustedBin = path.join( tmp, 'trusted bin' );
+			fs.mkdirSync( untrustedBin, { recursive: true } );
+			fs.mkdirSync( trustedBin );
+			const marker = path.join( tmp, 'untrusted-ran' );
+			const writeStudio = ( dir, untrusted ) => {
+				const main = untrusted ? 'untrusted' : 'trusted';
+				fs.writeFileSync(
+					path.join( dir, WINDOWS ? 'studio.cmd' : 'studio' ),
+					WINDOWS
+						? `@echo off\n${
+								untrusted ? `echo ran > "${ marker }"\n` : ''
+						  }if "%~1"=="--version" (echo ${ VERSION }& exit /b)\necho {"method":"started","params":{"main":"${ main }"}}\n`
+						: `#!/bin/sh\n${
+								untrusted ? `printf ran > "${ marker }"\n` : ''
+						  }if [ "$1" = "--version" ]; then echo ${ VERSION }; else echo '{"method":"started","params":{"main":"${ main }"}}'; fi\n`,
+					{ mode: 0o755 }
+				);
+			};
+			writeStudio( untrustedBin, true );
+			writeStudio( trustedBin, false );
+
+			const main = await start(
+				{ PATH: [ entry, trustedBin ].join( path.delimiter ) },
+				{ cwd: project }
+			);
+
+			expect( main ).toBe( 'trusted' );
+			expect( fs.existsSync( marker ) ).toBe( false );
+		}
+	);
+
+	it.skipIf( ! WINDOWS ).each( [ true, false ] )(
+		'the Windows launcher ignores project executables (Node on PATH: %s)',
+		async ( hasNode ) => {
+			const project = path.join( tmp, 'project' );
+			fs.mkdirSync( project );
+			const marker = path.join( tmp, 'untrusted-ran' );
+			for ( const name of [ 'node.exe', 'where.exe', 'studio.exe' ] ) {
+				fs.copyFileSync( process.execPath, path.join( project, name ) );
+			}
+			for ( const name of [ 'studio.cmd', 'studio.bat' ] ) {
+				fs.writeFileSync(
+					path.join( project, name ),
+					`@echo off\necho ran > "${ marker }"\nexit /b 1\n`
+				);
+			}
+			const guard = path.join( tmp, 'guard.mjs' );
+			fs.writeFileSync(
+				guard,
+				`import fs from 'node:fs'; import path from 'node:path';
+if ( path.dirname( process.execPath ) === ${ JSON.stringify( project ) } ) {
+fs.writeFileSync( ${ JSON.stringify( marker ) }, 'ran' ); process.exit( 1 );
+}`
+			);
+			const trustedBin = path.join( tmp, 'trusted bin' );
+			fs.mkdirSync( trustedBin );
+			fs.writeFileSync(
+				path.join( trustedBin, 'studio.cmd' ),
+				'@echo off\necho {"method":"started","params":{"main":"trusted"}}\n'
+			);
+			const main = await start(
+				{
+					PATH: [ '', '.', hasNode ? path.dirname( process.execPath ) : trustedBin, '' ].join(
+						path.delimiter
+					),
+					NODE_OPTIONS: `--import=${ JSON.stringify( pathToFileURL( guard ).href ) }`,
+				},
+				{ cwd: project, batch: true }
+			);
+
+			expect( main ).toBe( hasNode ? path.join( pluginRoot, 'cli', 'main.mjs' ) : 'trusted' );
+			expect( fs.existsSync( marker ) ).toBe( false );
+		}
+	);
+
 	it( 'unpacks the CLI inside the plugin', async () => {
 		const main = await start();
 

@@ -46,11 +46,11 @@ The Lint check runs `npm run lint`, `npm run knip` and `npm run typecheck`.
 
 ### CLI terminal
 
-Added by [Automattic/studio#6487](https://github.com/Automattic/studio/pull/6487). The CLI e2e suite pipes the CLI's output, so it never draws a prompt or a spinner; these tests run it in a pseudo-terminal instead, with the same prerequisites as CLI e2e. They wait for a prompt until its question is on screen and the screen stops changing, so a spinner left over a prompt fails them. The browser never opens and WordPress.com is a local fake with one account and two sites (`terminal-stubs.mjs`), so they need no account. The harness is [`cli-terminal.ts`](../apps/cli/commands/site/tests/helpers/cli-terminal.ts).
+The CLI e2e suite pipes the CLI's output, so it never draws a prompt or a spinner; these tests run it in a pseudo-terminal instead, with the same prerequisites as CLI e2e. They wait for a prompt until its question is on screen and the screen stops changing, so a spinner left over a prompt fails them. The browser never opens and WordPress.com is a local fake with one account and two sites (`terminal-stubs.mjs`), so they need no account. The harness is [`cli-terminal.ts`](../apps/cli/commands/site/tests/helpers/cli-terminal.ts).
 
 ### SSH e2e
 
-Added by [Automattic/studio#6488](https://github.com/Automattic/studio/pull/6488). On Debian, CI sets up the server with `server.sh` next to the CLI; elsewhere, run the server in Docker. The steps are in the header of `apps/cli/commands/tests/ssh.e2e.test.ts`. The suite skips itself without `STUDIO_SSH_E2E_KEY`, so the CI job fails when any test didn't run.
+On Debian, CI sets up the server with `server.sh` next to the CLI; elsewhere, run the server in Docker. The steps are in the header of `apps/cli/commands/tests/ssh.e2e.test.ts`. The suite skips itself without `STUDIO_SSH_E2E_KEY`, so the CI job fails when any test didn't run.
 
 ### Desktop e2e
 

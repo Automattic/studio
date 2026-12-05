@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { rememberVisit } from '@/features/sidebar/last-visited';
+import { deferred } from '@/test/deferred';
 import {
 	createFakeConnector,
 	makeSession,
@@ -576,8 +577,8 @@ it( 'renders a moved site directly at the insertion line when site ranks load af
 	const group = screen.getByRole( 'group', { name: 'Personal' } );
 	const header = within( group ).getByRole( 'button', { name: 'Personal' } );
 	const blog = within( group ).getByRole( 'button', { name: 'Blog' } );
-	const finishedReadingPreferences = Promise.withResolvers< void >();
-	const releaseSites = Promise.withResolvers< void >();
+	const finishedReadingPreferences = deferred< void >();
+	const releaseSites = deferred< void >();
 	const getPreferences = connector.getUserPreferences.getMockImplementation()!;
 	const getSites = connector.getSites.getMockImplementation()!;
 	connector.getUserPreferences.mockImplementation( async () => {

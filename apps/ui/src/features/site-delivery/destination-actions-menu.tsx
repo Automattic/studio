@@ -11,6 +11,7 @@ import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
 import type { ComponentProps, ReactNode, Ref } from 'react';
@@ -31,10 +32,18 @@ function PublishMenuItem( {
 	);
 }
 
-function CopyLinkMenuItem( { url }: { url: string } ) {
+function CopyLinkMenuItem( { url, snapshot }: { url: string; snapshot?: Snapshot } ) {
+	const connector = useConnector();
 	const { copy } = useCopyText( url, __( 'Link copied' ) );
 	return (
-		<PublishMenuItem icon={ <DuplicateIcon /> } label={ __( 'Copy link' ) } onClick={ copy } />
+		<PublishMenuItem
+			icon={ <DuplicateIcon /> }
+			label={ __( 'Copy link' ) }
+			onClick={ () => {
+				if ( snapshot ) trackPreviewLink( connector, snapshot, 'copy', 'publish_panel' );
+				copy();
+			} }
+		/>
 	);
 }
 
@@ -83,7 +92,7 @@ export function DestinationActionsMenu( {
 				aria-label={ selected.remote ? label : selected.label }
 				finalFocus={ openingDialog ? false : undefined }
 			>
-				<CopyLinkMenuItem url={ url } />
+				<CopyLinkMenuItem url={ url } snapshot={ selected.snapshot } />
 				{ remote ? (
 					<>
 						{ hostingLinks.map( ( link ) => (

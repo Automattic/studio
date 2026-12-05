@@ -8,6 +8,7 @@ import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePublishPreviewSite } from '@/data/queries/use-preview-site';
 import { useSnapshotUsage, useSnapshots } from '@/data/queries/use-snapshots';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import type { SiteDetails, Snapshot } from '@/data/core';
@@ -25,6 +26,7 @@ function PreviewLink( {
 	return (
 		<Menu.Item
 			onClick={ () => {
+				trackPreviewLink( connector, snapshot, visit ? 'open' : 'copy', 'share_menu' );
 				if ( visit ) {
 					void connector.openExternalUrl( getSnapshotUrl( snapshot ) );
 					return;

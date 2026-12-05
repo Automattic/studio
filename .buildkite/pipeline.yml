@@ -252,6 +252,10 @@ steps:
   - group: SSH E2E Tests
     key: ssh-e2e-tests
     skip: "$SKIP_SSH_E2E"
+    notify:
+      - github_commit_status:
+          context: SSH E2E Tests
+        even-if-skipped: true
     steps:
       - label: SSH E2E Tests on a {{matrix}} server
         key: ssh_e2e_tests

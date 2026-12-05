@@ -6,7 +6,7 @@ import { getConfigPath, readConfig, updateConfig } from '@studio/common/lib/conf
 import { __recordTracksEvent, TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { startLocalServer, type LocalServer } from '@studio/local';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 
 const startAgentRun = vi.hoisted( () => vi.fn() );
 vi.mock( '@studio/agent/node/run-manager', () => ( {
@@ -22,7 +22,7 @@ const wrappedRecord = vi.fn(
 	(
 		event: Parameters< typeof recordTracksEvent >[ 0 ],
 		props?: Parameters< typeof recordTracksEvent >[ 1 ]
-	) => recordTracksEvent( event, { ...getTracksOrigin(), ...props } )
+	) => recordTracksEvent( event, props )
 );
 const site = {
 	id: 'private@example.test',

@@ -6,8 +6,10 @@ import {
 	DesignSystemIcon,
 	GlobeIcon,
 	PaperPlaneIcon,
+	PlayIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
+import recipes from '@studio/ds/theme/recipes.module.css';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
@@ -170,21 +172,27 @@ export function SiteToolLauncher( {
 			role="group"
 			aria-label={ __( 'Project tools' ) }
 		>
-			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => (
-				<Button
-					key={ id }
-					variant="muted"
-					layout="inline"
-					disabled={ busy || disabled }
-					aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
-					onClick={ actions[ action ] }
-					aria-keyshortcuts={ shortcut }
-				>
-					<Icon data-icon="inline-start" />
-					<span>{ label }</span>
-					<Kbd className={ styles.shortcut }>{ shortcut }</Kbd>
-				</Button>
-			) ) }
+			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => {
+				const startsSite = id === 'frontend' && ! live && ! site.running;
+				const ToolIcon = startsSite ? PlayIcon : Icon;
+				return (
+					<Button
+						key={ id }
+						variant="muted"
+						layout="inline"
+						disabled={ busy || disabled }
+						aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
+						onClick={ actions[ action ] }
+						aria-keyshortcuts={ shortcut }
+					>
+						<ToolIcon data-icon="inline-start" />
+						<span className={ recipes.navigationLabel }>
+							{ startsSite ? __( 'Start site' ) : label }
+						</span>
+						<Kbd variant="inset">{ shortcut }</Kbd>
+					</Button>
+				);
+			} ) }
 			{ databaseReason && (
 				<p id={ databaseReasonId } className={ styles.databaseReason }>
 					{ databaseReason }

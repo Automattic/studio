@@ -188,7 +188,7 @@
 					"press": "Escape"
 				},
 				{
-					"wait": 600
+					"waitFor": { "role": "button", "name": "Discard", "exact": true }
 				}
 			]
 		},
@@ -201,7 +201,7 @@
 				{
 					"click": {
 						"role": "button",
-						"name": "Delete annotation",
+						"name": "Discard",
 						"exact": true
 					}
 				},
@@ -231,7 +231,7 @@
 		},
 		{
 			"name": "publish-destination",
-			"description": "Publish panel → Destination open: WordPress.com, Spacefast, and Connect to an existing site",
+			"description": "Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{ "click": { "role": "combobox", "name": "Destination" } },
@@ -338,7 +338,7 @@
 		},
 		{
 			"name": "settings-usage",
-			"description": "Settings → Usage: AI credits remaining, Add credits, and Preview sites",
+			"description": "Settings → Usage with the free allowance balance and Add credits controls",
 			"meta": {
 				"pages": [
 					"preview-sites.md",
@@ -382,7 +382,7 @@
 					}
 				},
 				{
-					"waitFor": { "role": "group", "name": "Usage", "exact": true }
+					"waitFor": { "role": "button", "name": "How AI credits work", "exact": true }
 				}
 			],
 			"capture": {
@@ -515,7 +515,7 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, listing the account’s WordPress.com and Pressable sites",
+			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{

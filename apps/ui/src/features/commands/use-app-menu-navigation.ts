@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { validateSelectedSitePath } from '@studio/common/lib/site-path-validation';
 import { replaceOpenDialogs } from '@studio/ds';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,13 +69,15 @@ export function useAppMenuNavigation() {
 							}
 							const result = validateSelectedSitePath( folder, false );
 							if ( result.error ) {
-								toast.error( result.error );
+								toast.error( __( 'Couldn’t open the folder' ), { description: result.error } );
 								return;
 							}
 							pendingSiteFolderSlot.set( folder );
 							openAddSite();
-						} catch {
-							toast.error( __( 'WordPress Studio could not open the folder. Please try again.' ) );
+						} catch ( error ) {
+							toast.error( __( 'Couldn’t open the folder' ), {
+								description: getErrorMessage( error ),
+							} );
 						} finally {
 							pickingFolder.current = false;
 						}
@@ -141,16 +144,16 @@ export function useAppMenuNavigation() {
 						if ( previewChanged && localChanged === false ) {
 							pullSite( { provider: 'wpcom', siteId: previewSite.id, remoteSiteId } );
 						} else if ( previewChanged ) {
-							toast.info( __( 'This site and its preview both changed' ), {
-								description: __( 'Pulling the preview replaces the changes made here.' ),
+							toast.info( __( 'Your preview has changes' ), {
+								description: __( 'Using the preview will replace any edits on your local site.' ),
 								action: {
-									label: __( 'Pull preview' ),
+									label: __( 'Use preview version' ),
 									onClick: () =>
 										pullSite( { provider: 'wpcom', siteId: previewSite.id, remoteSiteId } ),
 								},
 							} );
 						} else if ( localChanged ) {
-							toast.info( __( "This site has changes its preview doesn't" ), {
+							toast.info( __( 'Your local site has unpublished changes' ), {
 								action: {
 									label: __( 'Update preview' ),
 									onClick: () =>

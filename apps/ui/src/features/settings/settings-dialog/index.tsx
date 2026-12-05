@@ -1,11 +1,7 @@
+import { DiscardChangesDialog } from '@/features/dialogs';
 import { getProvider, type ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
-	AlertDialog,
-	Button,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
 	IconButton,
 	Dialog,
 	DialogContent,
@@ -73,18 +69,29 @@ function ProviderSignIn( {
 	provider,
 	method,
 	onClose,
+	onConnected,
 }: {
 	provider: ProviderId;
 	method: string;
 	onClose: () => void;
+	onConnected?: () => void;
 } ) {
 	const { mutate, cancel, pending, isPending, error, confirmBrowserOpened } = useConnectProvider(
 		provider,
 		{ openBrowser: false, waitForBrowser: true }
 	);
 	const start = useCallback(
-		() => mutate( { method }, { onSuccess: onClose } ),
-		[ method, mutate, onClose ]
+		() =>
+			mutate(
+				{ method },
+				{
+					onSuccess: () => {
+						onClose();
+						onConnected?.();
+					},
+				}
+			),
+		[ method, mutate, onClose, onConnected ]
 	);
 	useEffect( () => {
 		start();
@@ -117,12 +124,14 @@ const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'debugging', 'php' ];
 function StudioSection( {
 	id,
 	onNavigate,
+	onClose,
 	hasSite,
 	spacefast,
 	onCreateSkillInChat,
 }: {
 	id: SettingsSectionId;
 	onNavigate: ( section: SettingsSectionId ) => void;
+	onClose: () => void;
 	hasSite: boolean;
 	spacefast: SpacefastConnectControl;
 	onCreateSkillInChat?: ( draft: SkillDraft ) => void;
@@ -134,7 +143,11 @@ function StudioSection( {
 			return <SharingPanel />;
 		case 'providers':
 			return (
-				<ProvidersPanel onManageCredits={ () => onNavigate( 'usage' ) } spacefast={ spacefast } />
+				<ProvidersPanel
+					onManageCredits={ () => onNavigate( 'usage' ) }
+					onResumeTour={ onClose }
+					spacefast={ spacefast }
+				/>
 			);
 		case 'mcp':
 			return <ExternalAppsPanel />;
@@ -259,6 +272,7 @@ export function SettingsDialog() {
 	const [ providerSignIn, setProviderSignIn ] = useState< {
 		provider: ProviderId;
 		method: string;
+		onConnected?: () => void;
 	} | null >( null );
 	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [] );
 	const providerSignInOpen = !! settings && section === 'providers' && providerSignIn !== null;
@@ -269,7 +283,6 @@ export function SettingsDialog() {
 	if ( showingSpacefast && ! spacefastOpen ) {
 		setShowingSpacefast( false );
 	}
-	const discardCancelRef = useRef< HTMLButtonElement >( null );
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
 	const [ content, setContent ] = useState< HTMLDivElement | null >( null );
 	const pendingExit = useRef< ( () => void ) | null >( null );
@@ -621,13 +634,14 @@ export function SettingsDialog() {
 							{ scope === 'studio' ? (
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
-										value={ ( provider, method ) => {
+										value={ ( provider, method, onConnected ) => {
 											restoreProviderFocus.current = provider;
-											setProviderSignIn( { provider, method } );
+											setProviderSignIn( { provider, method, onConnected } );
 										} }
 									>
 										<StudioSection
 											id={ section }
+											onClose={ close }
 											onNavigate={ go }
 											hasSite={ !! site }
 											onCreateSkillInChat={ createSkillInChat }
@@ -680,33 +694,15 @@ export function SettingsDialog() {
 				</Tabs>
 			</DialogContent>
 
-			<AlertDialog open={ confirmingDiscard } onOpenChange={ setConfirmingDiscard }>
-				<DialogContent
-					layout="confirmation"
-					showCloseButton={ false }
-					initialFocus={ discardCancelRef }
-				>
-					<DialogHeader>
-						<DialogTitle>{ __( 'Discard changes?' ) }</DialogTitle>
-						<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button ref={ discardCancelRef } onClick={ () => setConfirmingDiscard( false ) }>
-							{ __( 'Cancel' ) }
-						</Button>
-						<Button
-							variant="destructive"
-							onClick={ () => {
-								setConfirmingDiscard( false );
-								setDirty( false );
-								closeNow();
-							} }
-						>
-							{ __( 'Discard changes' ) }
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</AlertDialog>
+			<DiscardChangesDialog
+				open={ confirmingDiscard }
+				onOpenChange={ setConfirmingDiscard }
+				onDiscard={ () => {
+					setConfirmingDiscard( false );
+					setDirty( false );
+					closeNow();
+				} }
+			/>
 		</Dialog>
 	);
 

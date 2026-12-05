@@ -1,5 +1,6 @@
 @layer ui {
 	.checkbox {
+		composes: control from '../focus.module.css';
 		position: relative;
 		display: flex;
 		flex-shrink: 0;
@@ -26,13 +27,10 @@
 
 	.checkbox[data-checked],
 	.checkbox[data-indeterminate] {
+		--control-focus-offset: var( --focus-gap );
 		border-color: var( --primary );
 		background-color: var( --primary );
 		color: var( --primary-foreground );
-	}
-
-	.checkbox:focus-visible {
-		box-shadow: inset 0 0 0 1px var( --input-ring );
 	}
 
 	.checkbox[data-disabled] {

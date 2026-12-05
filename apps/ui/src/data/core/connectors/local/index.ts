@@ -1,3 +1,5 @@
+import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
+import { readTourProgress, tourProgressPatch } from '../tour-progress';
 import { stripCliErrorEnvelope } from '@studio/common/lib/error-formatting';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
@@ -9,6 +11,7 @@ import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
+	supportsBlueprintPrefetch,
 	supportsMessageReplies,
 	supportsProviderConnectCancellation,
 	supportsUserSkills,
@@ -25,7 +28,6 @@ import type {
 	InstalledApps,
 	LoadedAiSession,
 	LocalMediaFile,
-	OnboardingHintsState,
 	ProposedSitePath,
 	SelectedSiteFolder,
 	SiteDetails,
@@ -234,20 +236,32 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// Browser served by the local CLI: no native file dialogs, but the server
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
-	let serverCapabilities: { branchSession?: boolean; studioReferral?: boolean } = {};
+	let agentSteering = ! remote;
+	let serverCapabilities: {
+		branchSession?: boolean;
+		agentSteering?: boolean;
+		sidebarSiteReorder?: boolean;
+		sidebarSiteInsert?: boolean;
+		studioReferral?: boolean;
+	} = {};
+	// A Studio Cloud machine on an older Studio has no route for it.
+	let canPrefetchBlueprintPackages = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
 		} );
 
-	const capabilities = {
+	const capabilities: Connector[ 'capabilities' ] = {
 		messageReplies: ! remote,
+		sidebarSiteReorder: false,
+		sidebarSiteInsert: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
 		localMachine: ! remote,
 		loopbackSignIn: ! remote,
+		interactiveTour: ! remote,
 		providerConnectCancellation: ! remote,
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
@@ -259,17 +273,23 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			const server = await api< {
 				version: string | null;
 				capabilities?: typeof serverCapabilities;
+				features?: { walkthroughEnrollment?: boolean };
 			} >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
+			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
+			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
 			if ( remote ) {
 				const { version } = server;
+				agentSteering = serverCapabilities.agentSteering === true;
 				if ( ! isSupportedServerVersion( version ) ) {
 					throw new UnsupportedServerError( version );
 				}
 				capabilities.globalSkills = supportsUserSkills( version );
 				capabilities.skillEditing = supportsUserSkills( version );
 				capabilities.messageReplies = supportsMessageReplies( version );
+				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
 				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
+				capabilities.interactiveTour = server.features?.walkthroughEnrollment === true;
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
 				// preview's frame counts), and reopening it refetches what changed meanwhile. The
@@ -443,6 +463,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				method: 'PATCH',
 				body: JSON.stringify( { completed, analytics } ),
 			} );
+		},
+		async getUsageNoticePending() {
+			return api< boolean >( '/usage-notice' );
+		},
+		async setUsageNoticeSeen() {
+			await api( '/usage-notice/seen', { method: 'PUT' } );
 		},
 
 		// Sites — the local machine's real Studio sites, served by the CLI.
@@ -924,6 +950,19 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { environment } ),
 			} );
 		},
+		get steerAgentRun() {
+			return agentSteering
+				? (
+						runId: string,
+						id: string,
+						payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+				  ) =>
+						api< boolean >( `/runs/${ encodeURIComponent( runId ) }/steer`, {
+							method: 'POST',
+							body: JSON.stringify( { id, payload } ),
+						} )
+				: undefined;
+		},
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );
 		},
@@ -1099,6 +1138,16 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			await api( `/sites/${ encodeURIComponent( siteId ) }/debug-log/open`, { method: 'POST' } );
 		},
 
+		prefetchBlueprintPackages( blueprint ) {
+			if ( ! canPrefetchBlueprintPackages ) {
+				return;
+			}
+			void api< void >( '/blueprints/prefetch', {
+				method: 'POST',
+				body: JSON.stringify( { blueprint } ),
+			} ).catch( () => undefined );
+		},
+
 		// The CLI has no equivalent of the desktop's log file — site server output
 		// goes to `~/.studio/daemon/logs` and the rest to the terminal that ran
 		// `studio ui` — so there is nothing to open here.
@@ -1240,17 +1289,16 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// A browser tab can't receive the wp-studio:// checkout return link.
 			return () => {};
 		},
-		async getOnboardingHints() {
-			return api< OnboardingHintsState >( '/onboarding-hints' );
+		async getTourProgress() {
+			return readTourProgress( await api< OnboardingHints >( '/onboarding-hints' ) );
 		},
-		async setOnboardingHints( partial ) {
-			await api( '/onboarding-hints', { method: 'PATCH', body: JSON.stringify( partial ) } );
+		updateTourProgress( patch ) {
+			return api< void >( '/onboarding-hints', {
+				method: 'PATCH',
+				body: JSON.stringify( tourProgressPatch( patch ) ),
+			} );
 		},
-		onShowGettingStarted() {
-			// No application menu in a browser tab.
-			return () => {};
-		},
-		onShowWhatsNew() {
+		onReplayTour() {
 			// No application menu in a browser tab.
 			return () => {};
 		},

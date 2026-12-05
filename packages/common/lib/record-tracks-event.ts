@@ -57,6 +57,8 @@ export const TRACKS_EVENTS = {
 	CODE_DESIGN_OPTION_PROPOSED: 'studio_code_design_option_proposed',
 	CODE_DESIGN_OPTION_PICKED: 'studio_code_design_option_picked',
 	MCP_SESSION_START: 'studio_mcp_session_start',
+	TOUR_STEP_VIEWED: 'studio_walkthrough_step_viewed',
+	TOUR_ACTION: 'studio_walkthrough_action',
 	ONBOARDING_COMPLETE: 'studio_onboarding_complete',
 	WPCOM_AUTH: 'studio_wpcom_auth',
 	ACCOUNT_PROMPT_VIEWED: 'studio_account_prompt_viewed',
@@ -83,9 +85,10 @@ export function isTracksEventName( value: unknown ): value is TracksEventName {
 	return typeof value === 'string' && TRACKS_EVENT_NAMES.has( value );
 }
 
-// Phase 1 is anonymous-only: `_ut=anon` with an anonymous install UUID. No PII is ever attached.
+// `_ut=anon` with the anonymous install UUID, or `_ut=wpcom:user_id` with the WordPress.com user id.
+// Resolved by `identifyTracksEvent()` in `./install.ts`; nothing else about the account is attached.
 export interface TracksIdentity {
-	type: 'anon';
+	type: 'anon' | 'wpcom:user_id';
 	id: string;
 }
 
@@ -301,13 +304,14 @@ export function __recordTracksEvent(
 	const url = __buildTracksPixelUrl( eventName, identity, props );
 
 	if ( process.env.STUDIO_DEBUG_TRACKS ) {
-		console.info( `Tracks event URL: ${ url }` );
+		console.error( `Tracks event URL: ${ url }` );
 	}
 
 	if ( isAutomatedRun() || process.env.NODE_ENV === 'development' ) {
 		// Log what would actually be sent: the builder drops `undefined` props, so printing the raw
 		// object would show optional props as `undefined` and imply they were part of the request.
-		console.info( `Would have recorded Tracks event: ${ eventName }`, omitUndefined( props ) );
+		// Diagnostics go to stderr: a CLI command's stdout is its output, which callers parse.
+		console.error( `Would have recorded Tracks event: ${ eventName }`, omitUndefined( props ) );
 		return false;
 	}
 

@@ -1,17 +1,20 @@
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	NotificationDot,
 	SidebarMenuActions,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarMenuLabel,
+	SidebarMenuRow,
+	ThumbnailPreviewTrigger,
+	type createThumbnailPreviewHandle,
 } from '@studio/ds';
 import { GlobeIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
@@ -35,6 +38,7 @@ import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 export function SiteSection( {
 	row,
+	thumbnailPreview,
 	chats,
 	isChatActive,
 	isContextActive,
@@ -48,6 +52,7 @@ export function SiteSection( {
 	itemProps,
 }: {
 	row: SiteRow;
+	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	// The site's chats listed under its row, in order.
 	chats: AiSessionSummary[];
 	isChatActive: boolean;
@@ -59,12 +64,17 @@ export function SiteSection( {
 	reorderable: boolean;
 	// Folds or unfolds the chats, then schedules opening another site's workspace.
 	onOpen?: ( openSite?: () => void ) => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const [ openMenu, setOpenMenu ] = useState< 'context' | 'actions' | null >( null );
+	const handleMenuChange = ( menu: 'context' | 'actions', open: boolean ) => {
+		if ( open ) thumbnailPreview.close();
+		setOpenMenu( open ? menu : null );
+	};
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
 	const navigate = useNavigate();
@@ -82,11 +92,12 @@ export function SiteSection( {
 		isContextActive;
 	// Keep the active site visible — e.g. when launch restores a site that
 	// sits below the sidebar's fold. `nearest` no-ops when already visible.
+	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	useEffect( () => {
-		if ( isActive ) {
+		if ( isActive && ! isPreview ) {
 			sectionRef.current?.scrollIntoView?.( { block: 'nearest' } );
 		}
-	}, [ isActive ] );
+	}, [ isActive, isPreview ] );
 	const isStarting = useIsSiteStarting( site.id );
 	const isStopping = useIsSiteStopping( site.id );
 	const operation = useSiteOperation( site );
@@ -109,24 +120,23 @@ export function SiteSection( {
 
 	const actions = useSiteActions( site, { onOpen: onSiteOpen, onStart: handleStartSite } );
 
-	return (
-		<SidebarMenuItem
-			{ ...itemProps }
-			ref={ sectionRef }
-			className={ clsx( styles.site, itemProps?.className ) }
-		>
+	const siteRow = (
+		<SidebarMenuRow>
 			<SiteRowMenu
+				open={ openMenu === 'context' }
+				onOpenChange={ ( open ) => handleMenuChange( 'context', open ) }
 				actions={ actions }
 				trigger={
 					<SidebarMenuButton
 						render={ <div /> }
 						{ ...selectable }
-						active={ highlighted }
+						active={ highlighted && ! isPreview }
 						className={ styles.siteRow }
 						data-needs-input={ needsInput || undefined }
 						onClick={ handleOpenSite }
 					>
 						<span
+							data-icon="inline-start"
 							role={ site.enableXdebug ? 'img' : undefined }
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>
@@ -149,50 +159,79 @@ export function SiteSection( {
 					</SidebarMenuButton>
 				}
 			/>
-			<SidebarMenuActions
-				showOnHover={ ! highlighted && ! needsInput }
-				className={ styles.siteActions }
-				data-reorder-exclude
-			>
-				{ needsInput ? (
-					<Badge
-						className={ styles.needsInputBadge }
-						variant="accent"
-						size="icon"
-						role="status"
-						aria-label={ __( 'WordPress Studio needs an answer.' ) }
-					>
-						<TriangleAlertIcon />
-					</Badge>
-				) : null }
-				<IconButton
-					variant="muted-ghost"
-					size="compact"
-					icon={ <SquarePenIcon /> }
-					label={ sprintf( __( 'New chat for %s' ), site.name ) }
-					onClick={ () => {
-						onSiteOpen?.();
-						const draft = getComposerDraft( `site:${ site.id }` );
-						const hideChat =
-							isChatActive &&
-							! activeSessionId &&
-							!! site.running &&
-							preview?.siteId === site.id &&
-							preview.open &&
-							! preview.chatHidden &&
-							! draft.text &&
-							draft.attachments.length === 0 &&
-							getStagedAnnotations( site.id ).length === 0;
-						runLayoutTransition( () => {
-							preview?.setChatHidden( hideChat, site.id );
-							if ( ! hideChat ) {
-								return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-							}
-						} );
-					} }
+			{ ! isPreview && (
+				<SidebarMenuActions
+					showOnHover={ ! highlighted && ! needsInput }
+					className={ styles.siteActions }
+					data-reorder-exclude
+				>
+					{ needsInput ? (
+						<Badge
+							className={ styles.needsInputBadge }
+							variant="accent"
+							size="icon"
+							role="status"
+							aria-label={ __( 'WordPress Studio needs an answer.' ) }
+						>
+							<TriangleAlertIcon />
+						</Badge>
+					) : null }
+					<SidebarIconButton
+						size="compact"
+						icon={ <SquarePenIcon /> }
+						label={ sprintf( __( 'New chat for %s' ), site.name ) }
+						onClick={ () => {
+							onSiteOpen?.();
+							const draft = getComposerDraft( `site:${ site.id }` );
+							const hideChat =
+								isChatActive &&
+								! activeSessionId &&
+								!! site.running &&
+								preview?.siteId === site.id &&
+								preview.open &&
+								! preview.chatHidden &&
+								! draft.text &&
+								draft.attachments.length === 0 &&
+								getStagedAnnotations( site.id ).length === 0;
+							runLayoutTransition( () => {
+								preview?.setChatHidden( hideChat, site.id );
+								if ( ! hideChat ) {
+									return navigate( {
+										to: '/sites/$siteId/new',
+										params: { siteId: site.id },
+									} );
+								}
+							} );
+						} }
+					/>
+					<SiteStatusButton
+						menuOpen={ openMenu === 'actions' }
+						onMenuOpenChange={ ( open ) => handleMenuChange( 'actions', open ) }
+						actions={ actions }
+						isStarting={ isStarting }
+						isStopping={ isStopping }
+					/>
+				</SidebarMenuActions>
+			) }
+		</SidebarMenuRow>
+	);
+
+	return (
+		<SidebarMenuItem
+			{ ...itemProps }
+			ref={ sectionRef }
+			className={ clsx( styles.site, itemProps?.className ) }
+		>
+			{ isPreview ? (
+				siteRow
+			) : (
+				<ThumbnailPreviewTrigger
+					handle={ thumbnailPreview }
+					payload={ site.id }
+					disabled={ openMenu !== null }
+					render={ siteRow }
 				/>
-				<SiteStatusButton actions={ actions } isStarting={ isStarting } isStopping={ isStopping } />
-			</SidebarMenuActions>
+			) }
 			{ actions.dialogs }
 			<SiteChats
 				site={ site }

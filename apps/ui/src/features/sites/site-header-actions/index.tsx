@@ -17,8 +17,6 @@ interface SiteHeaderContextValue {
 	host: 'chat' | 'panel' | null;
 	layout: SiteHeaderLayout;
 	actionsWidth: number;
-	annotationSpace: HTMLElement | null;
-	attachAnnotationSpace: ( node: HTMLElement | null ) => void;
 	attachBrowserHeader: ( node: HTMLElement | null ) => void;
 	attachActions: ( node: HTMLElement | null ) => void;
 }
@@ -27,8 +25,6 @@ const SiteHeaderContext = createContext< SiteHeaderContextValue >( {
 	host: null,
 	layout: 'inline',
 	actionsWidth: 0,
-	annotationSpace: null,
-	attachAnnotationSpace: () => undefined,
 	attachBrowserHeader: () => undefined,
 	attachActions: () => undefined,
 } );
@@ -43,7 +39,6 @@ export function SiteHeaderActionsProvider( {
 	host: 'chat' | 'panel';
 	children: ReactNode;
 } ) {
-	const [ annotationSpace, attachAnnotationSpace ] = useState< HTMLElement | null >( null );
 	const [ actions, attachActions ] = useState< HTMLElement | null >( null );
 	const [ browserHeader, attachBrowserHeader ] = useState< HTMLElement | null >( null );
 	const { layout, actionsWidth } = useSiteHeaderLayout( actions, browserHeader );
@@ -54,8 +49,6 @@ export function SiteHeaderActionsProvider( {
 				host,
 				layout,
 				actionsWidth,
-				annotationSpace,
-				attachAnnotationSpace,
 				attachBrowserHeader,
 				attachActions,
 			} }
@@ -81,8 +74,10 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 	const stop = useStopSite();
 	const isStarting = useIsSiteStarting( site.id );
 	const isStopping = useIsSiteStopping( site.id );
-	const { starting, stoppingStart, canStopStart, visualRunning, visualBusy, disabled } =
+	const { activity, starting, stoppingStart, canStopStart, visualRunning, visualBusy, disabled } =
 		useSiteLifecycleState( site, isStarting, isStopping );
+	// Publish already shows the spinner while a sync runs.
+	const showBusy = visualBusy && activity?.kind !== 'pending';
 	const publishButton = (
 		<span data-site-header-publish className={ styles.publish }>
 			<PublishButton key={ site.id } site={ site } />
@@ -101,16 +96,18 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 					<IconButton
 						className={ styles.lifecycle }
 						icon={
-							visualBusy ? (
+							showBusy ? (
 								<>
 									<Spinner
 										aria-hidden="true"
 										className={ canStopStart ? styles.startSpinner : undefined }
 									/>
-									{ canStopStart && <SquareIcon className={ styles.cancelStartIcon } /> }
+									{ canStopStart && (
+										<SquareIcon fill="currentColor" className={ styles.cancelStartIcon } />
+									) }
 								</>
 							) : visualRunning ? (
-								<SquareIcon />
+								<SquareIcon fill="currentColor" />
 							) : (
 								<PlayIcon />
 							)
@@ -124,7 +121,7 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 								? __( 'Stop site' )
 								: __( 'Start site' )
 						}
-						aria-busy={ visualBusy || undefined }
+						aria-busy={ showBusy || undefined }
 						tooltipSide="bottom"
 						disabled={ disabled }
 						data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }

@@ -47,3 +47,9 @@ export { StudioIcon } from './studio-icon';
 
 export * from './marker';
 export * from './trace';
+
+export {
+	ReorderableList,
+	type ReorderableItemProps,
+	type ReorderableListProps,
+} from './reorderable-list';

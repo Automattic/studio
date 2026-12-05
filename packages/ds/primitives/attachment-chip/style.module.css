@@ -1,5 +1,6 @@
 @layer ui {
 	.chip {
+		composes: chip from '../focus.module.css';
 		--muted: inherit;
 		--surface: var( --muted );
 
@@ -20,16 +21,44 @@
 		user-select: none;
 	}
 
-	.chip > [data-slot='attachment-remove'] {
+	.chip[data-variant='outline'] {
+		--surface: inherit;
+		--attachment-chip-size: var( --control-size );
+		--attachment-chip-padding: var( --space-control-inline );
+
+		height: var( --attachment-chip-size );
+		gap: 0;
+		border: var( --border-width ) solid var( --border );
+		border-radius: var( --radius-full );
+		background: transparent;
+		color: var( --muted-foreground );
+	}
+
+	.chip[data-variant='outline']:not( :has( > .trigger ) ),
+	.chip[data-variant='outline'] > .trigger[data-slot] {
+		gap: var( --space-1_5 );
+		padding-inline: var( --attachment-chip-padding );
+		color: var( --muted-foreground );
+	}
+
+	.chip:has( > [data-dismiss-variant='inset'] ) > .trigger[data-slot] {
+		padding-inline-end: var( --space-1 );
+	}
+
+	.chip[data-variant='outline'] > [data-dismiss-variant='inset'] {
+		margin-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
+	}
+
+	.chip > [data-dismiss-variant='floating'] {
 		--attachment-remove-inset: var( --space-control-inset );
 	}
 
-	.chip > [data-slot='attachment-remove'] > span {
+	.chip > [data-dismiss-variant='floating'] > span {
 		box-shadow: none;
 		border: var( --hairline-width ) solid var( --popover-border );
 	}
 
-	.chip:has( > [data-slot='attachment-remove'] )::before {
+	.chip:has( > [data-dismiss-variant='floating'] )::before {
 		position: absolute;
 		z-index: 1;
 		inset-block: 0;
@@ -47,16 +76,16 @@
 	}
 
 	@media ( hover: hover ) and ( pointer: fine ) and ( not ( any-pointer: coarse ) ) {
-		.chip:has( > [data-slot='attachment-remove'] )::before {
+		.chip:has( > [data-dismiss-variant='floating'] )::before {
 			opacity: 0;
 			transition: opacity var( --motion-duration-feedback ) ease-out;
 		}
 
-		.chip:has( > [data-slot='attachment-remove'] ):is( :hover, :focus-within )::before {
+		.chip:has( > [data-dismiss-variant='floating'] ):is( :hover, :focus-within )::before {
 			opacity: 1;
 		}
 
-		.chip:has( > [data-slot='attachment-remove'] ):focus-within::before {
+		.chip:has( > [data-dismiss-variant='floating'] ):focus-within::before {
 			transition: none;
 		}
 	}
@@ -84,11 +113,6 @@
 
 	.chip > .trigger[data-slot]:focus-visible {
 		outline: none;
-	}
-
-	.chip:has( > .trigger:focus-visible ) {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: var( --space-0_5 );
 	}
 
 	.chip[data-font='mono'] {

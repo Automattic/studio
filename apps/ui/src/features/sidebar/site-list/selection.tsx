@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { VisuallyHidden, Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -90,7 +90,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const [ deleting, setDeleting ] = useState< string[] | null >( null );
 	const anchor = useRef< string | null >( null );
 	const root = useRef< HTMLDivElement >( null );
-	const navigate = useNavigate();
+	const router = useRouter();
+	const href = useLocation( { select: ( location ) => location.href } );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
@@ -238,8 +239,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 							( site.id === params.siteId ||
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
-					if ( viewingDeleted ) {
-						void navigate( { to: '/' } );
+					if ( viewingDeleted && router.state.location.href === href ) {
+						void router.navigate( { to: '/' } );
 					}
 				} }
 			/>
@@ -261,11 +262,6 @@ function describeSelection( selection: string[] ) {
 	return sprintf( _n( '%d item selected', '%d items selected', count ), count );
 }
 
-function itemsUpdated( count: number ) {
-	/* translators: %d: number of sites and chats updated. */
-	return sprintf( _n( '%d item updated', '%d items updated', count ), count );
-}
-
 /**
  * The right-click menu for a multi-row selection. Its shortcuts act on every
  * selected row: ⌥⌘P pins or unpins, ⇧⌘A archives, ⌘⌫ deletes the sites.
@@ -274,10 +270,12 @@ export function BulkMenu( {
 	onClose,
 	onClick,
 	onPointerDown,
+	sourceSiteId,
 }: {
 	onClose: () => void;
 	onClick?: MouseEventHandler< HTMLElement >;
 	onPointerDown?: PointerEventHandler< HTMLElement >;
+	sourceSiteId?: string;
 } ) {
 	const { selection, clear, deselect, reselect, deleteSites } = useContext( SelectionContext );
 	const params = useParams( { strict: false } ) as { sessionId?: string };
@@ -310,7 +308,6 @@ export function BulkMenu( {
 			pinned ? [ ...pins, ...changed ] : pins.filter( ( pin ) => ! changed.includes( pin ) )
 		);
 		clear();
-		toast.success( itemsUpdated( changed.length ) );
 	};
 
 	// Each chat is updated on its own, so one failure doesn't stop the rest. The
@@ -342,25 +339,25 @@ export function BulkMenu( {
 		if ( errors.length ) {
 			toast.error(
 				sprintf(
-					/* translators: 1: chats updated, 2: chats selected, 3: chats that failed. */
-					__( '%1$d of %2$d items updated. %3$d failed' ),
-					updated.length,
-					chatIds.length,
-					errors.length
+					/* translators: 1: number of chats that failed to update, 2: total selected. */
+					_n( 'Couldn’t update the chat', 'Couldn’t update %1$d of %2$d chats', chatIds.length ),
+					errors.length,
+					chatIds.length
 				),
-				{ description: [ ...new Set( errors ) ].join( '\n' ), action: undo }
+				{
+					description:
+						new Set( errors ).size === 1
+							? errors[ 0 ]
+							: __( 'The affected chats are still selected. Try updating them again.' ),
+					action: undo,
+				}
 			);
-		} else {
-			toast.success(
-				patch.archived
-					? sprintf(
-							/* translators: %d: number of archived chats. */
-							_n( '%d chat archived', '%d chats archived', updated.length ),
-							updated.length
-					  )
-					: itemsUpdated( updated.length ),
-				{ action: undo, durationMs: undo ? 10_000 : undefined }
-			);
+		} else if ( undo ) {
+			toast.success( _n( 'Archived chat', 'Archived chats', updated.length ), {
+				icon: 'archive',
+				action: undo,
+				durationMs: 10_000,
+			} );
 		}
 		const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
 		if ( patch.archived && viewing && updated.includes( viewing.id ) ) {
@@ -427,6 +424,7 @@ export function BulkMenu( {
 			{ siteIds.length > 0 && ! chatIds.length && (
 				<SiteSectionSubmenu
 					siteIds={ siteIds }
+					sourceSiteId={ sourceSiteId }
 					pinned={ ! nonePinned }
 					onChoose={ () => {
 						onClose();

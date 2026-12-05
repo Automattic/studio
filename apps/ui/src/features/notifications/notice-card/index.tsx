@@ -1,22 +1,19 @@
-import { Button, DismissButton, Spinner } from '@studio/ds';
+import { Button, IconButton, Spinner } from '@studio/ds';
 import {
+	ArchiveIcon,
+	MapIcon,
+	DatabaseIcon,
 	ChevronRightIcon,
 	CircleXIcon,
 	CircleInfoIcon,
 	CircleCheckIcon,
 	TriangleAlertIcon,
+	XIcon,
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {
-	noticeToText,
-	runNoticeAction,
-	type NoticeIntent,
-	type Notice,
-	type ToastAction,
-} from '@/data/app-messages';
-import { useCopyText } from '@/data/host/use-copy-text';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { Notice, NoticeIntent } from '@/data/app-messages';
 import styles from './style.module.css';
 
 function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studio' } ) {
@@ -35,48 +32,32 @@ function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studi
 	);
 }
 
-function NoticeActionButton( { action, pending }: { action: ToastAction; pending?: boolean } ) {
-	return (
-		<Button
-			disabled={ pending }
-			aria-busy={ pending || undefined }
-			onClick={ async () => {
-				await runNoticeAction( action );
-			} }
-		>
-			{ action.label }
-		</Button>
-	);
-}
-
-// Keep copy feedback on the button.
-function CopyNoticeButton( { notice }: { notice: Notice } ) {
-	const { copied, copy } = useCopyText( noticeToText( notice ) );
-	return <Button onClick={ copy }>{ copied ? __( 'Copied' ) : __( 'Copy' ) }</Button>;
-}
-
-// One line until clicked; error text can run to a stack trace. Closing
-// animates the height back to one line before the ellipsis returns.
-function NoticeDescription( {
-	notice,
-	titleClipped,
-	expanded,
-	setExpanded,
-}: {
-	notice: Notice;
-	titleClipped: boolean;
-	expanded: boolean;
-	setExpanded: ( expanded: boolean ) => void;
-} ) {
+function NoticeDescription( { notice }: { notice: Notice } ) {
+	const text = notice.description?.trimEnd() ?? '';
+	const descriptionText = /[.!?…。！？]$/u.test( text )
+		? text
+		: sprintf(
+				/* translators: %s: notification detail without terminal punctuation. */
+				__( '%s.' ),
+				text
+		  );
+	const [ expanded, setExpanded ] = useState( false );
 	const ref = useRef< HTMLParagraphElement >( null );
 	const [ clamped, setClamped ] = useState( true );
 	const [ expandable, setExpandable ] = useState( false );
 	useLayoutEffect( () => {
 		const description = ref.current;
-		if ( ! description || ! clamped ) {
+		const summary = description?.parentElement;
+		if ( ! description || ! summary || ! clamped ) {
 			return;
 		}
-		const update = () => setExpandable( description.scrollHeight > description.clientHeight + 1 );
+		const update = () => {
+			// Measure at full width so the disclosure can't cause the overflow it detects.
+			summary.setAttribute( 'data-measuring', '' );
+			const overflows = description.scrollHeight > description.clientHeight + 1;
+			summary.removeAttribute( 'data-measuring' );
+			setExpandable( overflows );
+		};
 		update();
 		const observer = new ResizeObserver( update );
 		observer.observe( description );
@@ -103,14 +84,14 @@ function NoticeDescription( {
 					data-expanded={ expanded || undefined }
 					data-clamped={ clamped || undefined }
 					onTransitionEnd={ ( event ) => {
-						if ( event.propertyName === 'height' && ! expanded ) {
+						if ( event.propertyName === 'max-height' && ! expanded ) {
 							setClamped( true );
 						}
 					} }
 				>
-					{ notice.description }
+					{ descriptionText }
 				</p>
-				{ expandable || titleClipped || ! clamped ? (
+				{ expandable || ! clamped ? (
 					<button
 						type="button"
 						className={ styles.toggle }
@@ -136,38 +117,18 @@ function NoticeDescription( {
 export function NoticeCard( {
 	className,
 	notice,
-	action,
 	onDismiss,
 }: {
 	className?: string;
 	notice: Notice;
-	// In place of the notice's own action button.
-	action?: ReactNode;
 	onDismiss?: () => void;
 } ) {
-	const titleRef = useRef< HTMLParagraphElement >( null );
-	const [ titleClipped, setTitleClipped ] = useState( false );
-	const [ expanded, setExpanded ] = useState( false );
-	useLayoutEffect( () => {
-		const title = titleRef.current;
-		if ( ! title || expanded ) return;
-		const update = () => setTitleClipped( title.scrollWidth > title.clientWidth + 1 );
-		update();
-		const observer = new ResizeObserver( update );
-		observer.observe( title );
-		return () => observer.disconnect();
-	}, [ notice.title, expanded ] );
-	const actionButton =
-		action ??
-		( notice.action ? (
-			<NoticeActionButton action={ notice.action } pending={ notice.actionPending } />
-		) : notice.intent === 'error' ? (
-			<CopyNoticeButton notice={ notice } />
-		) : null );
 	return (
 		<div
 			className={ clsx( styles.card, className ) }
 			role="presentation"
+			data-control-size="compact"
+			data-intent={ notice.intent }
 			onClick={ ( event ) => {
 				const target = event.target;
 				if (
@@ -182,59 +143,47 @@ export function NoticeCard( {
 				event.currentTarget.querySelector< HTMLButtonElement >( '[data-notice-toggle]' )?.click();
 			} }
 		>
-			<div className={ styles.row }>
-				{ notice.processing ? (
-					<span className={ styles.processing } aria-hidden="true">
-						<Spinner />
-					</span>
-				) : (
-					<StatusIcon intent={ notice.intent } source={ notice.source } />
-				) }
-				<div className={ styles.titleSummary }>
-					<p
-						ref={ titleRef }
-						className={ clsx( styles.title, notice.processing && 'studio-shimmer' ) }
-						data-expanded={ expanded || undefined }
-					>
-						{ notice.title }
-					</p>
-					{ titleClipped && ! notice.description ? (
-						<button
-							type="button"
-							className={ styles.toggle }
-							data-notice-toggle=""
-							aria-expanded={ expanded }
-							aria-label={ sprintf(
-								/* translators: %s: notification title. */
-								__( 'View notification: %s' ),
-								notice.title
-							) }
-							onClick={ () => setExpanded( ! expanded ) }
-						>
-							<span className={ styles.chevron } aria-hidden="true">
-								<ChevronRightIcon />
-							</span>
-						</button>
-					) : null }
-				</div>
-				{ actionButton ? (
-					<div className={ styles.trailing } data-pending={ notice.actionPending || undefined }>
-						{ actionButton ? <span className={ styles.action }>{ actionButton }</span> : null }
-					</div>
-				) : null }
+			{ notice.processing ? (
+				<span className={ styles.processing } aria-hidden="true">
+					<Spinner />
+				</span>
+			) : notice.icon ? (
+				<span className={ styles.status } aria-hidden="true">
+					{
+						{ archive: <ArchiveIcon />, database: <DatabaseIcon />, map: <MapIcon /> }[
+							notice.icon
+						]
+					}
+				</span>
+			) : (
+				<StatusIcon intent={ notice.intent } source={ notice.source } />
+			) }
+			<div className={ styles.titleSummary }>
+				<p className={ clsx( styles.title, notice.processing && 'studio-shimmer' ) }>
+					{ notice.title.replace( /(?<!\.)\.$/, '' ) }
+				</p>
 			</div>
-			{ notice.description ? (
-				<NoticeDescription
-					notice={ notice }
-					titleClipped={ titleClipped }
-					expanded={ expanded }
-					setExpanded={ setExpanded }
-				/>
+			{ notice.action ? (
+				<div className={ styles.trailing }>
+					<Button
+						variant="neutral"
+						disabled={ notice.actionPending }
+						aria-busy={ notice.actionPending || undefined }
+						onClick={ notice.action.onClick }
+					>
+						{ notice.action.label }
+					</Button>
+				</div>
+			) : null }
+			{ notice.description && notice.description !== notice.title ? (
+				<NoticeDescription notice={ notice } />
 			) : null }
 
 			{ onDismiss ? (
-				<DismissButton
+				<IconButton
 					className={ styles.close }
+					size="compact"
+					icon={ <XIcon width={ 12 } height={ 12 } /> }
 					label={ __( 'Dismiss' ) }
 					aria-label={ sprintf(
 						/* translators: %s: notification title. */

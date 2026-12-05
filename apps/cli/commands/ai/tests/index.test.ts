@@ -133,6 +133,64 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 		);
 	} );
 
+	it( 'acknowledges a correction only after the runtime consumes and records it', async () => {
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		const adapter = new JsonAdapter();
+		let finish!: () => void;
+		const result = new Promise< void >( ( resolve ) => {
+			finish = resolve;
+		} );
+		const steer = vi.fn().mockResolvedValue( true );
+		vi.mocked( runStudioAgentTurn ).mockReturnValueOnce( {
+			result,
+			interrupt: vi.fn(),
+			hasTool: () => true,
+			steer,
+		} );
+		const prompt = 'Check this image';
+		const command = runCommand( { adapter, initialMessage: prompt } );
+		await vi.waitFor( () => expect( adapter.onSteer ).toBeTypeOf( 'function' ) );
+		const image = {
+			id: 'img',
+			name: 'image.png',
+			size: 1,
+			mimeType: 'image/png' as const,
+			dataBase64: 'eA==',
+		};
+		const delivery = adapter.onSteer!( 'correction-id', { prompt, images: [ image ] } );
+		await vi.waitFor( () => expect( steer ).toHaveBeenCalled() );
+		const { onEvent } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+		const session = await ( createStudioSession as Mock ).mock.results.at( -1 )!.value;
+		onEvent( { type: 'message_start', message: { role: 'user', content: prompt, timestamp: 1 } } );
+		expect( session.appendCustomEntry ).not.toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( { source: 'steer' } )
+		);
+		onEvent( {
+			type: 'message_start',
+			message: {
+				role: 'user',
+				timestamp: 2,
+				content: [
+					{ type: 'text', text: prompt + '\n\n[Image resized to fit model limits]' },
+					{ type: 'image', mimeType: image.mimeType, data: image.dataBase64 },
+				],
+			},
+		} );
+		finish();
+		await command;
+		await expect( delivery ).resolves.toBe( true );
+		expect( session.appendCustomEntry ).toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( {
+				text: prompt,
+				source: 'steer',
+				inputId: 'correction-id',
+			} )
+		);
+		expect( adapter.onSteer ).toBeNull();
+	} );
+
 	it( 'defaults to the wpcom provider on first run when none is configured', async () => {
 		( readSelectedAiProvider as Mock ).mockResolvedValue( undefined );
 		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );

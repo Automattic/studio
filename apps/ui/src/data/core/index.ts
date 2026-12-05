@@ -14,7 +14,7 @@ export type {
 	CreateSiteParams,
 	InstalledApps,
 	LoadedAiSession,
-	OnboardingHintsState,
+	TourProgress,
 	PullSyncOptions,
 	PushSyncOptions,
 	QuitSitesBehavior,

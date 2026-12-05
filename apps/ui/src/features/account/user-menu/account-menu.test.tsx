@@ -37,6 +37,46 @@ async function openLoginDialog() {
 }
 
 describe( 'AccountMenu', () => {
+	it.each( [
+		[ 8, 0, 0, 'Usage 8% left' ],
+		[ 0, 25, 50, 'Usage 50% left' ],
+		[ 8, 25, 50, 'Usage 8% free left' ],
+		[ 0, 0, 0, 'Usage 0% left' ],
+		[ 0, 25, undefined, 'Usage' ],
+		[ 8, undefined, undefined, 'Usage' ],
+	] as const )(
+		'opens Usage for balances %s / %s (top-up %s)',
+		async ( allowanceRemaining, purchasedRemaining, purchasedAtTopUp, name ) => {
+			const { connector, user, history } = setup( TEST_USER );
+			connector.getStudioAssistantQuota.mockResolvedValue( {
+				costCap: 100,
+				costUsage: 0,
+				costResetDate: undefined,
+				emailVerified: true,
+				hasPaymentMethod: true,
+				studioCodeAiHasAccess: true,
+				studioCodeAiAccess: undefined,
+				allowanceRemaining,
+				purchasedRemaining,
+				purchasedAtTopUp,
+			} );
+			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
+			await user.click( await screen.findByRole( 'menuitem', { name } ) );
+			await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );
+		}
+	);
+
+	it.each( [
+		[ 'logged out', null, 'Account' ],
+		[ 'logged in', TEST_USER, TEST_USER.displayName ],
+	] as const )( 'names the account button in a tooltip when %s', async ( _, account, name ) => {
+		const { user } = setup( account );
+		await user.hover( await screen.findByRole( 'button', { name } ) );
+		expect(
+			await screen.findByText( name, { selector: '[data-slot=tooltip-content]' } )
+		).toBeVisible();
+	} );
+
 	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',
 		async ( label ) => {
@@ -251,7 +291,7 @@ describe( 'AccountMenu', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Log out' } ) );
 		expect( await screen.findByText( 'Could not log out' ) ).toBeVisible();
-		expect( screen.getByText( 'Network down' ) ).toBeVisible();
+		expect( screen.getByText( 'Network down.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: TEST_USER.displayName } ) ).toBeVisible();
 	} );
 

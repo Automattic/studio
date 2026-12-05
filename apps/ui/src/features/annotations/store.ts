@@ -23,7 +23,7 @@ export interface SiteAnnotations {
 	active: boolean;
 	notes: PreviewAnnotation[];
 	editingId: string | null;
-	blockedNavigation?: number;
+	confirmingDiscard?: { escapeAt?: number };
 	// A send is on its way to the chat.
 	sending?: boolean;
 	// Images dropped or pasted into a note are still being read.
@@ -92,6 +92,7 @@ export function setAnnotating( siteId: string, active: boolean ) {
 			: {
 					...current,
 					active,
+					confirmingDiscard: active ? current.confirmingDiscard : undefined,
 					notes: active ? current.notes : withoutEmpty( current.notes ),
 					editingId: active
 						? current.editingId ??
@@ -111,7 +112,7 @@ export function discardAnnotations( siteId: string ) {
 		active: false,
 		notes: [],
 		editingId: null,
-		blockedNavigation: undefined,
+		confirmingDiscard: undefined,
 	} ) );
 }
 
@@ -121,27 +122,32 @@ export function setAnnotationsPreparing( siteId: string, preparing: boolean ) {
 	);
 }
 
-function blockDraftNavigation( siteId: string, nextId?: string ) {
+function confirmDraftDiscard( siteId: string, nextId?: string, escapeAt?: number ) {
 	const current = getSiteAnnotations( siteId );
 	const draft =
 		current.notes.find(
 			( note ) => note.id === current.editingId && ! note.staged && hasAnnotationContent( note )
 		) ?? current.notes.find( ( note ) => ! note.staged && hasAnnotationContent( note ) );
-	if ( ! draft || draft.id === nextId || draft.staged || ! hasAnnotationContent( draft ) )
-		return false;
+	if ( ! draft || draft.id === nextId ) return false;
 	update( siteId, ( current ) => ( {
 		...current,
 		editingId: draft.id,
-		blockedNavigation: ( current.blockedNavigation ?? 0 ) + 1,
+		confirmingDiscard: { escapeAt },
 	} ) );
 	return true;
 }
 
+export function cancelAnnotationDiscard( siteId: string ) {
+	update( siteId, ( current ) =>
+		current.confirmingDiscard ? { ...current, confirmingDiscard: undefined } : current
+	);
+}
+
 export function canPickAnnotation( siteId: string ) {
 	const current = getSiteAnnotations( siteId );
-	if ( isAnnotationsBusy( current ) || blockDraftNavigation( siteId ) ) return false;
+	if ( isAnnotationsBusy( current ) || confirmDraftDiscard( siteId ) ) return false;
 	if ( current.notes.filter( hasAnnotationContent ).length >= MAX_VISUAL_ANNOTATIONS ) {
-		toast.info( __( 'Send or delete some annotations before adding more' ), {
+		toast.info( __( 'Send or remove an annotation to add another' ), {
 			id: `annotation-limit-${ siteId }`,
 		} );
 		return false;
@@ -186,17 +192,19 @@ export function pickAnnotation(
 				},
 			],
 			editingId: id,
+			confirmingDiscard: undefined,
 		};
 	} );
 	return id;
 }
 
 export function editAnnotation( siteId: string, id: string ) {
-	if ( blockDraftNavigation( siteId, id ) ) return false;
+	if ( confirmDraftDiscard( siteId, id ) ) return false;
 	update( siteId, ( current ) => ( {
 		...current,
 		notes: withoutEmpty( current.notes, id ),
 		editingId: id,
+		confirmingDiscard: current.editingId === id ? current.confirmingDiscard : undefined,
 	} ) );
 	return true;
 }
@@ -230,18 +238,33 @@ export function changeAnnotation(
 export function closeAnnotationEditor( siteId: string ) {
 	update( siteId, ( current ) =>
 		current.editingId
-			? { ...current, notes: withoutEmpty( current.notes ), editingId: null }
+			? {
+					...current,
+					notes: withoutEmpty( current.notes ),
+					editingId: null,
+					confirmingDiscard: undefined,
+			  }
 			: current
 	);
 }
 
-// Empty selections can be dismissed; unfinished notes must be added or deleted.
 export function escapeAnnotations( siteId: string ) {
 	const current = getSiteAnnotations( siteId );
-	if ( isAnnotationsBusy( current ) || blockDraftNavigation( siteId ) ) {
-		return;
-	}
-	setAnnotating( siteId, false );
+	const now = performance.now();
+	if ( current.confirmingDiscard ) {
+		const { escapeAt } = current.confirmingDiscard;
+		if (
+			escapeAt !== undefined &&
+			now - escapeAt <= 1000 &&
+			current.editingId &&
+			! isAnnotationsBusy( current )
+		) {
+			removeAnnotations( siteId, [ current.editingId ] );
+		} else {
+			cancelAnnotationDiscard( siteId );
+		}
+	} else if ( ! isAnnotationsBusy( current ) && ! confirmDraftDiscard( siteId, undefined, now ) )
+		setAnnotating( siteId, false );
 }
 
 export function stageAnnotations( siteId: string, ids?: string[], batch = false ) {
@@ -261,7 +284,9 @@ export function removeAnnotations( siteId: string, ids: string[] ) {
 	update( siteId, ( current ) => ( {
 		...current,
 		notes: current.notes.filter( ( note ) => ! ids.includes( note.id ) ),
-		editingId: current.editingId && ids.includes( current.editingId ) ? null : current.editingId,
+		...( current.editingId && ids.includes( current.editingId )
+			? { editingId: null, confirmingDiscard: undefined }
+			: {} ),
 	} ) );
 }
 

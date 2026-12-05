@@ -1,11 +1,18 @@
+import {
+	formatCreditPercentage,
+	getAiCreditPools,
+	getStudioCodeAiAccessState,
+} from '@studio/common/lib/studio-assistant-quota';
 import { IconButton, Menu } from '@studio/ds';
 import { SettingsIcon, LoginIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { GiftIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useAuthUser, useLogout } from '@/data/queries/use-auth-user';
 import { getSections } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -17,6 +24,35 @@ import styles from './style.module.css';
 import { SupportMenu } from './support-menu';
 
 const MENU_SECTIONS: string[] = [ 'providers', 'usage' ];
+
+function UsageMenuDetail() {
+	const { data: quota, isError } = useStudioAssistantQuota();
+	const locale = useUserLocale();
+	let detail: string | undefined;
+	if (
+		quota &&
+		! isError &&
+		getStudioCodeAiAccessState( quota ) === 'available' &&
+		quota.allowanceRemaining !== undefined &&
+		quota.purchasedRemaining !== undefined
+	) {
+		const available = getAiCreditPools( quota ).filter( ( pool ) => pool.remaining > 0 );
+		const fraction = available.length ? available[ 0 ].fraction : 0;
+		if ( fraction !== null ) {
+			const percent = formatCreditPercentage( fraction, locale );
+			detail =
+				available.length > 1
+					? sprintf(
+							/* translators: %s: percentage of the free allowance remaining when purchased credits are also available. */ __(
+								'%s free left'
+							),
+							percent
+					  )
+					: sprintf( /* translators: %s: percentage remaining. */ __( '%s left' ), percent );
+		}
+	}
+	return detail ? <span className={ styles.itemDetail }>{ detail }</span> : null;
+}
 
 export function UserMenu() {
 	const { data: user } = useAuthUser();
@@ -44,7 +80,6 @@ export function UserMenu() {
 							<IconButton
 								ref={ trigger }
 								variant="muted-ghost"
-								tooltip={ false }
 								icon={
 									user ? (
 										<Gravatar email={ user.email } className={ styles.avatar } />
@@ -75,7 +110,8 @@ export function UserMenu() {
 						{ sections.map( ( section ) => (
 							<Menu.Item key={ section.id } onClick={ () => openSettingsDialog( section.id ) }>
 								<section.icon />
-								{ section.label }
+								<span className={ styles.itemLabel }>{ section.label }</span>
+								{ section.id === 'usage' && <UsageMenuDetail /> }
 							</Menu.Item>
 						) ) }
 						{ canInvite && (
@@ -88,7 +124,7 @@ export function UserMenu() {
 						<Menu.Item onClick={ openSettings }>
 							<SettingsIcon />
 							<span className={ styles.itemLabel }>{ __( 'Settings' ) }</span>
-							<kbd className={ styles.shortcut }>{ displayShortcut.primary( ',' ) }</kbd>
+							<kbd className={ styles.itemDetail }>{ displayShortcut.primary( ',' ) }</kbd>
 						</Menu.Item>
 						<Menu.Separator />
 						{ user ? (

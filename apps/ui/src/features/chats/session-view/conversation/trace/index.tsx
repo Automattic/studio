@@ -237,14 +237,20 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				duration
 		  );
 	const heading = (
-		<TraceLine status={ status === 'error' ? 'error' : undefined }>
+		<TraceLine
+			className={ styles.activityHeading }
+			status={ status === 'error' ? 'error' : undefined }
+		>
 			<TraceTitle className={ clsx( running && ! waitingOnUser && 'studio-shimmer' ) }>
 				{ working && hasProgress ? progressMessage : label }
 			</TraceTitle>
 		</TraceLine>
 	);
 	return (
-		<Trace className={ styles.activity } data-turn-activity>
+		<Trace
+			className={ clsx( styles.activity, ! isQuickReply && styles.withHeading ) }
+			data-turn-activity
+		>
 			{ isQuickReply ? null : hasContent ? (
 				<TraceTrigger
 					aria-expanded={ expanded }
@@ -266,7 +272,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 						key={ section.key }
 						className={ styles.activityContent }
 						data-first={ first || undefined }
-						data-joined-above={ canJoinBubbles( item, previous ) || undefined }
+						data-joined-above={ canJoinBubbles( previous, item ) || undefined }
 					>
 						{ content }
 					</div>

@@ -14,6 +14,55 @@ describe( 'createLocalConnector Connect contracts', () => {
 		vi.unstubAllGlobals();
 	} );
 
+	it.each( [ false, true ] )( 'detects remote tour support: %s', async ( supported ) => {
+		fetchMock.mockResolvedValue(
+			Response.json( {
+				version: '2.3.1',
+				...( supported ? { features: { walkthroughEnrollment: true } } : {} ),
+			} )
+		);
+		vi.stubGlobal(
+			'EventSource',
+			class {
+				close() {}
+			}
+		);
+		vi.spyOn( window, 'setInterval' ).mockReturnValue( 0 as never );
+		const connector = createLocalConnector( {
+			apiBaseUrl: 'http://localhost:8081',
+			remote: { signIn: vi.fn(), signOut: vi.fn(), getBilling: vi.fn() },
+		} );
+		await connector.init?.();
+		expect( connector.capabilities.interactiveTour ).toBe( supported );
+	} );
+
+	it( 'reads saved tour progress and clears only the requested field', async () => {
+		fetchMock
+			.mockResolvedValueOnce(
+				Response.json( {
+					walkthroughStep: 'create',
+					walkthroughPause: { blueprint: 'substrata' },
+					walkthroughGallery: 'design',
+					annotateHintDismissed: true,
+				} )
+			)
+			.mockResolvedValueOnce( new Response( null, { status: 204 } ) );
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		await expect( connector.getTourProgress() ).resolves.toEqual( {
+			step: 'create',
+			pause: { blueprint: 'substrata' },
+			gallery: 'design',
+		} );
+		await connector.updateTourProgress( { pause: null } );
+		expect( fetchMock ).toHaveBeenLastCalledWith(
+			'http://localhost:8081/api/onboarding-hints',
+			expect.objectContaining( {
+				method: 'PATCH',
+				body: JSON.stringify( { walkthroughPause: null } ),
+			} )
+		);
+	} );
+
 	it( 'uploads a picked Blueprint and reads it back for the preview', async () => {
 		const file = new File( [ 'zip fixture' ], 'blueprint.zip', { type: 'application/zip' } );
 		fetchMock
@@ -143,6 +192,46 @@ describe( 'createLocalConnector Connect contracts', () => {
 			turnId,
 		} );
 	} );
+
+	it.each( [ false, true ] )(
+		'only offers remote steering when the server advertises support: %s',
+		async ( supported ) => {
+			fetchMock.mockResolvedValue(
+				Response.json( { version: '2.5.0', capabilities: { agentSteering: supported } } )
+			);
+			vi.stubGlobal(
+				'EventSource',
+				class extends EventTarget {
+					close() {}
+				}
+			);
+			const connector = createLocalConnector( {
+				apiBaseUrl: 'http://localhost:8081',
+				remote: {
+					signIn: vi.fn(),
+					signOut: vi.fn().mockResolvedValue( undefined ),
+					getBilling: vi.fn(),
+				},
+			} );
+			expect( connector.steerAgentRun ).toBeUndefined();
+			await connector.init?.();
+			if ( ! supported ) {
+				expect( connector.steerAgentRun ).toBeUndefined();
+				return;
+			}
+			fetchMock.mockResolvedValue( Response.json( true ) );
+			await expect(
+				connector.steerAgentRun!( 'run/a', 'input-1', { prompt: 'Shorter' } )
+			).resolves.toBe( true );
+			expect( fetchMock ).toHaveBeenLastCalledWith(
+				'http://localhost:8081/api/runs/run%2Fa/steer',
+				expect.objectContaining( {
+					method: 'POST',
+					body: JSON.stringify( { id: 'input-1', payload: { prompt: 'Shorter' } } ),
+				} )
+			);
+		}
+	);
 
 	it( 'requests the signup-aware login URL', async () => {
 		fetchMock.mockResolvedValue(
@@ -304,6 +393,24 @@ describe( 'createLocalConnector Connect contracts', () => {
 			);
 		}
 	);
+	it.each( [ undefined, false, true ] )(
+		'enables atomic site reordering only when the server advertises it (%s)',
+		async ( sidebarSiteReorder ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce(
+				Response.json( { version: '2.4.0', capabilities: { sidebarSiteReorder } } )
+			);
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			expect( connector.capabilities.sidebarSiteReorder ).toBe( sidebarSiteReorder === true );
+		}
+	);
+
 	it( 'preserves the reply reference on send', async () => {
 		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
 		expect( connector.capabilities.messageReplies ).toBe( true );

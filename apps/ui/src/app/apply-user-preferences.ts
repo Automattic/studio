@@ -1,4 +1,5 @@
-import { getLocaleData, isSupportedLocale } from '@studio/common/lib/locale';
+import { isSupportedLocale } from '@studio/common/lib/locale';
+import { getLocaleData } from '@studio/common/lib/locale-data';
 import { applyTheme, resolveColorScheme } from '@studio/ds/theme';
 import { _x, defaultI18n } from '@wordpress/i18n';
 import { queryClient } from '@/data/core';

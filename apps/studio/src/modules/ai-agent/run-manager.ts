@@ -93,6 +93,14 @@ export function listActiveAgentRuns(): ActiveAgentRun[] {
 	return runManager.listActiveAgentRuns();
 }
 
+export function steerAgentRun(
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return runManager.steerAgentRun( runId, id, payload );
+}
+
 export function interruptAgentRun( runId: string ): void {
 	runManager.interruptAgentRun( runId );
 }

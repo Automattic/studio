@@ -53,23 +53,13 @@ const mark =
 export const anthropicProvider: Provider< AnthropicConfig > = {
 	id: 'anthropic',
 	label: 'Anthropic',
-	description: () => __( 'Use an Anthropic API key or a Claude subscription token.' ),
+	description: () => __( 'Use a Claude subscription token or an Anthropic API key.' ),
 	learnMoreUrl: 'https://platform.claude.com/docs/en/get-api-key',
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${ mark }</svg>`,
 	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 40 40"><rect x="-8" y="-8" width="40" height="40" fill="#D97757"/><g fill="#FAF9F5">${ mark }</g></svg>`,
 	account: {
 		configSchema: anthropicConfigSchema,
 		methods: [
-			{
-				id: 'api-key',
-				label: () => __( 'API key' ),
-				kind: 'form',
-				input: anthropicConnectInput,
-				instructions: () =>
-					__(
-						'Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.'
-					),
-			},
 			{
 				id: 'setup-token',
 				label: () => __( 'Claude subscription' ),
@@ -86,6 +76,16 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 						'   claude setup-token',
 						'   ```',
 					].join( '\n' ),
+			},
+			{
+				id: 'api-key',
+				label: () => __( 'API key' ),
+				kind: 'form',
+				input: anthropicConnectInput,
+				instructions: () =>
+					__(
+						'Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.'
+					),
 			},
 		],
 		describe: ( config ) => {

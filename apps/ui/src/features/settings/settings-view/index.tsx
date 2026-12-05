@@ -26,6 +26,7 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { LearnMoreLink } from '@/features/onboarding';
 import { ConnectionCard } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
@@ -149,9 +150,15 @@ function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
 		! saved.sidebarGroupOrder?.length &&
-		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
-			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
-		)
+		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every( ( [ key, value ] ) => {
+			const current = saved[ key as keyof UserPreferences ] ?? value;
+			if ( Array.isArray( value ) && Array.isArray( current ) ) {
+				return (
+					current.length === value.length && current.every( ( item, i ) => item === value[ i ] )
+				);
+			}
+			return current === value;
+		} )
 	);
 }
 
@@ -252,9 +259,30 @@ function PreferencesPanel( {
 							onSelect={ onDefaultSiteDirectorySelect }
 							onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
 						/>
+						{ data.reprintPull !== undefined && (
+							<SettingsRow
+								title={ __( 'Pull with Reprint' ) }
+								description={ __(
+									'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
+								) }
+							>
+								<SettingsToggle
+									label={ __( 'Pull with Reprint' ) }
+									checked={ data.reprintPull }
+									onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
+								/>
+							</SettingsRow>
+						) }
 						<SettingsRow
 							title={ __( 'Improve WordPress Studio for everyone' ) }
-							description={ __( 'Share anonymous usage statistics to improve WordPress Studio.' ) }
+							description={
+								<>
+									{ __(
+										"Share usage statistics to improve WordPress Studio. When you're logged in to WordPress.com, stats are linked to your account."
+									) }{ ' ' }
+									<LearnMoreLink docsLinksKey="docsTelemetry" />
+								</>
+							}
 						>
 							<SettingsToggle
 								label={ __( 'Improve WordPress Studio for everyone' ) }

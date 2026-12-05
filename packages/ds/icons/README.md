@@ -24,4 +24,8 @@ Code that draws without React, such as the annotation script injected into the s
 
 `ReplyIcon`, `ChecklistIcon` and `FileImageIcon` use [Solar Linear](https://github.com/480-Design/Solar-Icon-Set) artwork by 480 Design, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They preserve Solar's 1.5px stroke.
 
+`DragHandleIcon` uses the supplied six-dot artwork.
+
 The shared interface icons also adapt Solar Linear artwork for a fixed 1.25px stroke. The distributed attribution is in `apps/ui/public/solar-icons-license.txt`.
+
+`MapIcon` uses the supplied [RuneIcon](https://runeicon.com) artwork for the getting-started tour.

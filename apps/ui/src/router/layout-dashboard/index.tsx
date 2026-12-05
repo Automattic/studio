@@ -20,6 +20,7 @@ import {
 	useSites,
 } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { CHAT_WIDTH_RESET_EVENT, NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { PanelCommandContext } from '@/data/use-panel-command';
@@ -38,12 +39,6 @@ import {
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	useOrientationAutostart,
-	useOrientationReplay,
-	useWhatsNewAutostart,
-	useWhatsNewReplay,
-} from '@/features/onboarding';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
@@ -94,7 +89,7 @@ function DashboardLayout() {
 	const navigate = useNavigate();
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
-	const narrow = useMediaQuery( '(max-width: 540px)' );
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const inlineEndControlsInset = useInlineEndControlsInset();
 	const { data: aiSettings } = useAiSettings();
 	const [ providerPromptOpen, setProviderPromptOpen ] = useState( false );
@@ -116,13 +111,6 @@ function DashboardLayout() {
 	const { data: sessions } = useSessions();
 	const sessionSummary =
 		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
-	// Open the orientation guide on first workbench arrival, and let Help ▸
-	// Getting Started replay it.
-	useOrientationAutostart();
-	useOrientationReplay();
-	// Same, for the per-release announcements behind Help ▸ What's New.
-	useWhatsNewAutostart();
-	useWhatsNewReplay();
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
 	const sessionSite = findAiSessionOwnerSite( sites, sessionSummary );
@@ -406,8 +394,10 @@ function DashboardLayout() {
 		},
 		[ setOpen, setChatHidden, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
 	);
-	const changePanelFullscreen = ( fullscreen: boolean ) =>
+	const changePanelFullscreen = ( fullscreen: boolean ) => {
+		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
 		setPanelFullscreen( fullscreen, { instant: true, userInitiated: true } );
+	};
 	const toggleChat = () => {
 		if ( narrow ) {
 			setPanelOpen( ! panelVisible, { instant: true, userInitiated: true } );
@@ -504,7 +494,7 @@ function DashboardLayout() {
 		);
 
 	const content = (
-		<SidebarLayout>
+		<SidebarLayout chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
 				onOpenChange={ setProviderPromptOpen }

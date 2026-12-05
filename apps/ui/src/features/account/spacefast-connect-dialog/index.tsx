@@ -100,7 +100,6 @@ export function ProviderConnectDialog( {
 				className={ styles.dialog }
 				layout="compact"
 				finalFocus={ false }
-				showCloseButton={ ! explicitCancel }
 				motion="none"
 			>
 				<DialogHeader>
@@ -117,7 +116,7 @@ export function ProviderConnectDialog( {
 											'Open the sign-in page in your browser. Make sure the codes match, then approve the connection.'
 									  )
 								: provider === 'openai'
-								? __( 'Sign in to ChatGPT in your browser, then return to Studio.' )
+								? __( 'Sign in to ChatGPT in your browser, then return to WordPress Studio.' )
 								: __( 'Approve the connection in your browser.' ) }
 						</DialogDescription>
 					) : null }
@@ -134,6 +133,12 @@ export function ProviderConnectDialog( {
 						{ explicitCancel ? __( 'Preparing sign-in…' ) : __( 'Getting your sign-in code…' ) }
 					</div>
 				) : null }
+				{ url && ! error && waiting && (
+					<div className={ styles.status } role="status">
+						<Spinner aria-hidden="true" />
+						{ __( 'Waiting for approval…' ) }
+					</div>
+				) }
 				{ url || error || explicitCancel ? (
 					<DialogFooter className={ styles.footer }>
 						{ explicitCancel && (
@@ -142,28 +147,18 @@ export function ProviderConnectDialog( {
 							</Button>
 						) }
 						{ url && ! error ? (
-							<>
-								<div className={ styles.status } role="status">
-									{ waiting && (
-										<>
-											<Spinner aria-hidden="true" />
-											{ __( 'Waiting for approval…' ) }
-										</>
-									) }
-								</div>
-								<Button
-									variant="accent"
-									disabled={ offline }
-									onClick={ () => pending && openSignIn( pending ) }
-								>
-									{ explicitCancel
-										? waiting
-											? __( 'Reopen sign-in page' )
-											: sprintf( __( 'Continue to %s' ), service )
-										: __( 'Open Spacefast' ) }
-									<ExternalLinkIcon data-icon="inline-end" />
-								</Button>
-							</>
+							<Button
+								variant="accent"
+								disabled={ offline }
+								onClick={ () => pending && openSignIn( pending ) }
+							>
+								{ explicitCancel
+									? waiting
+										? __( 'Reopen sign-in page' )
+										: sprintf( __( 'Continue to %s' ), service )
+									: __( 'Open Spacefast' ) }
+								<ExternalLinkIcon data-icon="inline-end" />
+							</Button>
 						) : error ? (
 							<Button variant="accent" disabled={ offline } onClick={ onRetry }>
 								{ __( 'Try again' ) }

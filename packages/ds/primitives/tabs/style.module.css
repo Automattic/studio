@@ -23,15 +23,11 @@
 		flex-direction: column;
 		width: 216px;
 		background-color: var( --chrome );
+		box-shadow: inset calc( -1 * var( --hairline-width ) ) 0 var( --border );
 	}
 
-	.sidebar::after {
-		position: absolute;
-		inset-block: 0;
-		inset-inline-end: 0;
-		width: 1px;
-		background-color: var( --border );
-		content: '';
+	.sidebar:dir( rtl ) {
+		box-shadow: inset var( --hairline-width ) 0 var( --border );
 	}
 
 	.list {
@@ -59,27 +55,24 @@
 		--surface: var( --chrome );
 
 		flex-direction: column;
-		gap: 1px;
+		gap: var( --space-row-gap );
 		width: 100%;
 		min-width: 0;
 		padding: var( --dialog-inset, var( --space-dialog-inset ) );
 	}
 
 	.trigger {
+		composes: tab from '../control.module.css';
+		composes: navigationTab from '../../theme/recipes.module.css';
+		composes: control from '../focus.module.css';
 		position: relative;
 		display: inline-flex;
-		gap: var( --space-1_5 );
-		align-items: center;
 		border-radius: var( --radius-control );
 		color: var( --foreground );
 		font-size: var( --text-sm );
 		white-space: nowrap;
 		cursor: pointer;
 		outline: none;
-	}
-
-	.trigger:focus-visible {
-		box-shadow: inset 0 0 0 2px var( --ring );
 	}
 
 	.trigger:is( :disabled, [data-disabled] ) {
@@ -105,16 +98,6 @@
 			:is( :hover, :focus-visible ):not( :disabled, [data-disabled] )
 		) {
 		color: var( --foreground );
-	}
-
-	[data-variant='sidebar'] > .trigger {
-		height: var( --control-size );
-		padding: var( --space-0_5 ) var( --space-2 );
-		text-align: start;
-	}
-
-	[data-variant='sidebar'] > .trigger:where( :hover, [data-highlighted], [data-active] ) {
-		background-color: var( --hover );
 	}
 
 	.indicator {

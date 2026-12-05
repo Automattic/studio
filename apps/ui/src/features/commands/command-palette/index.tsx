@@ -1,7 +1,6 @@
 import { replaceOpenDialogs } from '@studio/ds';
-import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
@@ -9,7 +8,6 @@ import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
 import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
 import { getSiteCommands } from '@/features/commands/site-commands';
@@ -84,7 +82,6 @@ function SiteCommands( {
 	session?: AiSessionSummary;
 	panelShown?: boolean;
 } ) {
-	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
 	const actions = useSiteActions( site );
@@ -99,20 +96,8 @@ function SiteCommands( {
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
 	const panelCommand = usePanelCommand( site.id );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
-
-	useEffect(
-		() =>
-			connector.onNewChat( () => {
-				replaceOpenDialogs( () => {
-					runLayoutTransition( () => {
-						preview.setChatHidden( false, site.id );
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-					} );
-				} );
-			} ),
-		[ connector, navigate, preview, site.id, runLayoutTransition ]
-	);
+	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );
+	useEffect( () => connector.onNewChat( () => onNewChat() ), [ connector ] );
 
 	const siteCommands = getSiteCommands( {
 		site,
@@ -125,17 +110,13 @@ function SiteCommands( {
 		settingCommands,
 		openSettings,
 		openHeaderPanel,
-		newChat: () =>
-			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} ),
+		newChat: actions.newChat,
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),
 		annotate: ( active ) => setAnnotating( site.id, active ),
 		copyUrl: () =>
 			void connector
 				.copyText( getSiteUrl( site ) )
-				.then( () => toast.success( __( 'Site URL copied' ) ) ),
+				.then( () => toast.success( __( 'Site link copied' ) ) ),
 	} );
 
 	const props = {

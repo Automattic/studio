@@ -1,10 +1,15 @@
 import { useRender } from '@base-ui/react/use-render';
 import { clsx } from 'clsx';
 import { ChevronRightIcon } from '../../icons';
+import { IconButton } from '../button';
 import { Skeleton } from '../skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 import type { ComponentProps, CSSProperties } from 'react';
+
+export function SidebarIconButton( props: ComponentProps< typeof IconButton > ) {
+	return <IconButton variant="muted-ghost" { ...props } />;
+}
 
 /** A titled section of a sidebar, like Pinned or Sites. `open` spaces it for its unfolded rows. */
 export function SidebarGroup( {
@@ -34,10 +39,12 @@ export function SidebarGroupHeader( { className, ...props }: ComponentProps< 'di
 export function SidebarGroupLabel( {
 	expanded,
 	onExpandedChange,
+	reorderable,
 	children,
 }: {
 	expanded?: boolean;
 	onExpandedChange?: ( expanded: boolean ) => void;
+	reorderable?: boolean;
 	children: string;
 } ) {
 	const title = (
@@ -45,14 +52,24 @@ export function SidebarGroupLabel( {
 			{ children }
 		</span>
 	);
+	const keyShortcuts = reorderable ? 'ArrowUp ArrowDown' : undefined;
 	if ( expanded === undefined ) {
-		return <span className={ styles.groupLabel }>{ title }</span>;
+		return (
+			<span
+				className={ styles.groupLabel }
+				tabIndex={ reorderable ? 0 : undefined }
+				aria-keyshortcuts={ keyShortcuts }
+			>
+				{ title }
+			</span>
+		);
 	}
 	return (
 		<button
 			type="button"
 			className={ styles.groupLabel }
 			aria-expanded={ expanded }
+			aria-keyshortcuts={ keyShortcuts }
 			onClick={ () => onExpandedChange?.( ! expanded ) }
 		>
 			{ title }
@@ -73,6 +90,11 @@ export function SidebarMenuItem( { className, ...props }: ComponentProps< 'li' >
 	return (
 		<li data-slot="sidebar-menu-item" className={ clsx( styles.item, className ) } { ...props } />
 	);
+}
+
+/** Groups a site's button and actions separately from its nested menu. */
+export function SidebarMenuRow( { className, ...props }: ComponentProps< 'div' > ) {
+	return <div className={ clsx( styles.item, className ) } { ...props } />;
 }
 
 /**
@@ -149,6 +171,7 @@ export function SidebarMenuActions( {
 	return (
 		<span
 			data-slot="sidebar-menu-actions"
+			data-control-size="compact"
 			data-show-on-hover={ showOnHover || undefined }
 			className={ clsx( styles.actions, className ) }
 			{ ...props }

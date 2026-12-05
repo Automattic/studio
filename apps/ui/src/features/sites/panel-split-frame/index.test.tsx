@@ -171,14 +171,14 @@ describe( 'PanelSplitFrame', () => {
 				expect( getFrameRoot() ).toHaveAttribute( 'data-layout-moving', 'true' );
 
 				if ( input === 'pointer' ) {
-					fireEvent.mouseDown( handle, { button: 0, clientX: 360 } );
-					fireEvent.mouseUp( document, { clientX: 400 } );
+					fireEvent.mouseDown( handle, { button: 0, clientX: 380 } );
+					fireEvent.mouseUp( document, { clientX: 420 } );
 				} else {
 					fireEvent.keyDown( handle, { key: 'ArrowRight' } );
 				}
 
 				expect( getFrameRoot() ).not.toHaveAttribute( 'data-layout-moving' );
-				expect( Number( handle.getAttribute( 'aria-valuenow' ) ) ).toBeLessThan( 640 );
+				expect( Number( handle.getAttribute( 'aria-valuenow' ) ) ).toBeLessThan( 620 );
 			}
 		);
 
@@ -247,11 +247,11 @@ describe( 'PanelSplitFrame', () => {
 		const root = getFrameRoot();
 
 		await waitFor( () => {
-			expect( root ).toHaveStyle( '--panel-frame-content-width: 360px' );
+			expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
 		} );
 		expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toHaveAttribute(
 			'aria-valuenow',
-			'640'
+			'620'
 		);
 		expect( screen.getByLabelText( 'Panel' ) ).toBeVisible();
 	} );
@@ -264,23 +264,23 @@ describe( 'PanelSplitFrame', () => {
 			</PanelSplitFrame>
 		);
 		const { rerender, unmount } = render( frame( 'one' ) );
-		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 360px' );
+		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 380px' );
 		const panel = screen.getByLabelText( 'Panel' );
 		fireEvent.keyDown( screen.getByRole( 'separator' ), { key: 'ArrowRight' } );
-		expect( localStorage.getItem( SITE_WIDTH_KEY ) ).toBe( '376' );
+		expect( localStorage.getItem( SITE_WIDTH_KEY ) ).toBe( '396' );
 		rerender( frame( 'two' ) );
-		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 376px' );
+		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 396px' );
 		expect( screen.getByLabelText( 'Panel' ) ).toBe( panel );
 		fireEvent.keyDown( screen.getByRole( 'separator' ), { key: 'ArrowRight', shiftKey: true } );
-		expect( localStorage.getItem( PANEL_CONTENT_WIDTH_STORAGE_KEY ) ).toBe( '416' );
+		expect( localStorage.getItem( PANEL_CONTENT_WIDTH_STORAGE_KEY ) ).toBe( '436' );
 		rerender( frame( 'one' ) );
-		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 416px' );
+		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 436px' );
 		unmount();
 		render( frame( 'two' ) );
-		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 416px' );
+		expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 436px' );
 		expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toHaveAttribute(
 			'aria-valuenow',
-			'584'
+			'564'
 		);
 	} );
 
@@ -310,18 +310,18 @@ describe( 'PanelSplitFrame', () => {
 
 		const root = getFrameRoot();
 		await waitFor( () => {
-			expect( root ).toHaveStyle( '--panel-frame-content-width: 360px' );
+			expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
 		} );
 
 		frameWidth = 1120;
 		fireEvent( window, new Event( 'resize' ) );
 
-		expect( root ).toHaveStyle( '--panel-frame-content-width: 360px' );
+		expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
 
 		frameWidth = 1300;
 		fireEvent( window, new Event( 'resize' ) );
 
-		expect( root ).toHaveStyle( '--panel-frame-content-width: 360px' );
+		expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
 	} );
 
 	describe( 'window controls corner', () => {
@@ -365,7 +365,7 @@ describe( 'PanelSplitFrame', () => {
 		);
 
 		const root = getFrameRoot();
-		expect( root ).toHaveStyle( '--panel-frame-content-width: 360px' );
+		expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
 		expect( screen.getByLabelText( 'Panel' ) ).toBeVisible();
 	} );
 
@@ -393,7 +393,7 @@ describe( 'PanelSplitFrame', () => {
 				</PanelSplitFrame>
 			);
 			await waitFor( () =>
-				expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 360px' )
+				expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 380px' )
 			);
 			return screen.getByRole( 'separator', { name: 'Resize panel' } );
 		}
@@ -415,18 +415,18 @@ describe( 'PanelSplitFrame', () => {
 		it( 'steps the panel width with arrow keys, using a larger step with Shift', async () => {
 			const handle = await renderOpenAndSettle();
 			fireEvent.keyDown( handle, { key: 'ArrowRight', shiftKey: true } );
-			expect( handle ).toHaveAttribute( 'aria-valuenow', '600' );
+			expect( handle ).toHaveAttribute( 'aria-valuenow', '580' );
 			fireEvent.keyDown( handle, { key: 'ArrowLeft' } );
-			expect( handle ).toHaveAttribute( 'aria-valuenow', '616' );
-			expect( window.localStorage.getItem( SITE_WIDTH_KEY ) ).toBe( '384' );
+			expect( handle ).toHaveAttribute( 'aria-valuenow', '596' );
+			expect( window.localStorage.getItem( SITE_WIDTH_KEY ) ).toBe( '404' );
 		} );
 
 		it( 'persists the dragged width on mouse resize', async () => {
 			const handle = await renderOpenAndSettle();
 			fireEvent.mouseDown( handle, { button: 0, clientX: 500 } );
 			fireEvent.mouseUp( document, { clientX: 560 } );
-			expect( handle ).toHaveAttribute( 'aria-valuenow', '580' );
-			expect( window.localStorage.getItem( SITE_WIDTH_KEY ) ).toBe( '420' );
+			expect( handle ).toHaveAttribute( 'aria-valuenow', '560' );
+			expect( window.localStorage.getItem( SITE_WIDTH_KEY ) ).toBe( '440' );
 		} );
 
 		it( 'cleans up document drag state if the panel closes mid-resize', async () => {
@@ -460,7 +460,7 @@ describe( 'PanelSplitFrame', () => {
 			const handle = await renderOpenAndSettle();
 			fireEvent.mouseDown( handle, { button: 2, clientX: 500 } );
 			fireEvent.mouseUp( document, { clientX: 200 } );
-			expect( handle ).toHaveAttribute( 'aria-valuenow', '640' );
+			expect( handle ).toHaveAttribute( 'aria-valuenow', '620' );
 			expect( window.localStorage.getItem( SITE_WIDTH_KEY ) ).toBeNull();
 		} );
 	} );

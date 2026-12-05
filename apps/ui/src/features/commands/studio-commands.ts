@@ -12,7 +12,6 @@ import {
 	PencilIcon,
 	SidebarIcon,
 	UnpinIcon,
-	SparkleIcon,
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
@@ -103,7 +102,6 @@ export function getAppCommands( {
 	openChat,
 	savePreferences,
 	toggleSidebar,
-	openWhatsNew,
 	openFeedback,
 	collapseAll,
 }: {
@@ -118,7 +116,6 @@ export function getAppCommands( {
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
 	toggleSidebar: () => void;
-	openWhatsNew: () => void;
 	openFeedback: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
@@ -183,14 +180,6 @@ export function getAppCommands( {
 			icon: SidebarIcon,
 			keywords: [ __( 'Toggle sidebar' ) ],
 			run: toggleSidebar,
-		},
-		{
-			id: 'whats-new',
-			group: 'commands',
-			label: __( 'What’s New' ),
-			icon: SparkleIcon,
-			keywords: [ __( 'New features' ) ],
-			run: openWhatsNew,
 		},
 		{
 			id: 'send-feedback',

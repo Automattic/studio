@@ -1,15 +1,16 @@
 /* The chat column. The site preview panel lives in the dashboard layout's
    PanelSplitFrame, which hosts this view in its content column. */
 .root {
-	--column-inline-gutter: var( --space-4 );
+	--column-inline-gutter: var( --space-5 );
 	--column-max-width: 644px;
 	--header-height: var( --band-height );
 	--chat-top-inset: calc( var( --header-height ) + var( --workspace-header-height, 0px ) );
 	--composer-height: 0px;
 	/* The composer sits this far above the panel's bottom edge. */
-	--composer-bottom-gap: var( --column-inline-gutter );
+	--composer-bottom-gap: var( --space-4 );
 
 	position: relative;
+	container-type: inline-size;
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
@@ -46,7 +47,7 @@
 }
 
 .headerSite {
-	font-weight: var( --font-weight-semibold );
+	composes: siteHeaderTitle from '@studio/ds/theme/recipes.module.css';
 }
 
 .headerSiteIcon {
@@ -58,35 +59,42 @@
 }
 
 .scroll {
-	--surface-fade-size: var( --space-5 );
+	--surface-fade-size: var( --space-8 );
 	--chat-bottom-inset: calc( var( --composer-height ) + var( --composer-bottom-gap ) );
+	--chat-fade-height: min( 100%, var( --chat-top-inset ) + var( --surface-fade-size ) );
+	--chat-fade-stops: transparent calc( var( --chat-fade-height ) / 2 ),
+		rgb( from currentColor r g b / var( --surface-fade-low ) )
+			calc( var( --chat-fade-height ) * 0.65 ),
+		rgb( from currentColor r g b / var( --surface-fade-mid ) )
+			calc( var( --chat-fade-height ) * 0.8 ),
+		currentColor var( --chat-fade-height );
 	position: absolute;
 	inset: 0;
-	height: 100%;
-	min-height: 0;
-	overflow-y: auto;
 	overflow-x: hidden;
-	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
-	padding-inline: var( --column-inline-gutter );
-	container-type: inline-size;
-	z-index: 0;
-	/* Reserve scrollbar space symmetrically so the centered column doesn't
-	   shift left when the scrollbar appears — keeping it aligned with the
-	   (non-scrolling) composer. */
+	overflow-y: auto;
 	scrollbar-gutter: stable both-edges;
 	scrollbar-width: thin;
+	overscroll-behavior-y: contain;
+	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
+	z-index: 0;
 }
 
-.scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
-	clip-path: inset( var( --chat-top-inset ) 0 0 );
+@media ( forced-colors: none ) {
+	.scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
+		mask-image: var( --scroll-content-top, linear-gradient( #000, #000 ) ),
+			var( --scroll-content-bottom, linear-gradient( #000, #000 ) );
+		mask-position: top, bottom;
+		mask-size: 100% calc( 50% + 1px );
+		mask-repeat: no-repeat;
+	}
+}
+
+.scroll[data-scroll-top] {
+	--scroll-content-top: linear-gradient( to bottom, var( --chat-fade-stops ) );
 }
 
 .scroll[data-scroll-bottom] {
-	mask-image: linear-gradient(
-		to bottom,
-		#000 calc( 100% - var( --composer-bottom-gap ) - var( --space-1 ) ),
-		transparent
-	);
+	--scroll-content-bottom: linear-gradient( to top, var( --chat-fade-stops ) );
 }
 
 .headerLayer {
@@ -104,6 +112,7 @@
 	bottom: var( --composer-bottom-gap );
 	padding: 0 var( --column-inline-gutter );
 	z-index: 2;
+	pointer-events: none;
 }
 
 /* The conversation and the composer share one reading column. As the preview
@@ -112,7 +121,7 @@
 .column {
 	max-width: min(
 		var( --column-max-width ),
-		var( --content-column-width, 100vw ) - 2 * var( --column-inline-gutter )
+		var( --content-column-width, 100cqi ) - 2 * var( --column-inline-gutter )
 	);
 	margin: 0 auto;
 	transition: max-width var( --content-column-motion, 0s ) var( --motion-ease-layout );
@@ -121,25 +130,18 @@
 .composerColumn {
 	position: relative;
 	isolation: isolate;
+	pointer-events: auto;
 }
 
 .conversationSpacing {
-	padding-inline: var( --space-1_5 );
-	padding-top: var( --space-4 );
-	padding-bottom: var( --space-6 );
-}
-
-@media ( hover: hover ) and ( pointer: fine ) {
-	.conversationSpacing {
-		padding-bottom: calc( var( --control-size-compact ) + var( --space-6 ) );
-	}
+	padding-block: var( --space-4 ) var( --space-8 );
 }
 
 /* Anchors the scroll-to-latest button to the composer column, floating it
    above the composer without contributing to the measured composer height. */
 .scrollToLatestWrap {
 	position: absolute;
-	bottom: calc( 100% + var( --space-4_5 ) );
+	bottom: calc( 100% + var( --space-3 ) );
 	inset-inline: 0;
 	display: flex;
 	justify-content: center;
@@ -149,7 +151,8 @@
 
 .scrollToLatestButton {
 	composes: floatingReveal from '@studio/ds/theme/recipes.module.css';
-	--button-background: var( --chat );
+	--surface: var( --sidebar-surface );
+	--button-background: var( --surface );
 
 	transition: var( --floating-reveal-transition );
 }

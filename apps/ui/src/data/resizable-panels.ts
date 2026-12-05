@@ -22,11 +22,13 @@ export function getDefaultPanelLayout( running = true ): PanelLayout {
 	return { open: running, chatHidden: false };
 }
 
-export const PANEL_CONTENT_DEFAULT_WIDTH = 360;
+export const PANEL_CONTENT_DEFAULT_WIDTH = 380;
 export const PANEL_MIN_WIDTH = 360;
 export const PANEL_COLLAPSE_OVERSHOOT = 64;
 const PANEL_MIN_CONTENT_WIDTH = 360;
 export const PANEL_SPLIT_MIN_WIDTH = PANEL_MIN_WIDTH + PANEL_MIN_CONTENT_WIDTH;
+const NARROW_WORKSPACE_MAX_WIDTH = 540;
+export const NARROW_WORKSPACE_QUERY = `(max-width: ${ NARROW_WORKSPACE_MAX_WIDTH }px)`;
 
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
 	defaultWidth: 240,
@@ -89,6 +91,7 @@ const LEGACY_PANEL_LAYOUT_STORAGE_KEYS = [
 	LEGACY_PANEL_OPEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 ];
+export const CHAT_WIDTH_RESET_EVENT = 'studio-chat-width-reset';
 export const PANEL_WIDTHS_RESET_EVENT = 'studio-panel-widths-reset';
 
 function getPanelWidthStorageKeys(): string[] {
@@ -145,7 +148,7 @@ export function getPanelSplitLayout(
 	preferredContentWidth: number
 ): PanelSplitLayout {
 	const width = Math.max( 0, Math.round( containerWidth ) );
-	if ( width <= 540 ) {
+	if ( width <= NARROW_WORKSPACE_MAX_WIDTH ) {
 		return {
 			contentWidth: width,
 			panelWidth: 0,

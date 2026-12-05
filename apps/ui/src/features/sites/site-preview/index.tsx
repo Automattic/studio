@@ -3,7 +3,6 @@ import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser
 import { TooltipAppearanceProvider, VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
@@ -32,7 +31,6 @@ import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
-import { useSiteHeader } from '@/features/sites/site-header-actions';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
 import { SiteContextMenu } from '@/features/sites/stopped-site-preview';
 import {
@@ -44,7 +42,6 @@ import {
 } from './address-bar';
 import { EMPTY_BROWSER_STATE, type BrowserNavigationState } from './browser-state';
 import { PreviewHeader } from './preview-header';
-import { AnnotateButton } from './preview-header/annotate-button';
 import { AnnotationTools } from './preview-header/annotation-tools';
 import {
 	FrameSurface,
@@ -124,7 +121,6 @@ function SitePreviewContent( {
 }: SitePreviewProps ) {
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
-	const { annotationSpace } = useSiteHeader();
 	const startSite = useStartSite();
 	const operation = useSiteOperation( site );
 	const startPending = useIsSiteStarting( site.id );
@@ -460,6 +456,7 @@ function SitePreviewContent( {
 	const annotate = showAnnotate
 		? {
 				annotationCount: batchNotes.length,
+				pageTools: pageTools && canAnnotate,
 				active: annotations.active,
 				disabled:
 					! canAnnotateSurface ||
@@ -537,18 +534,6 @@ function SitePreviewContent( {
 			style={ themeStyle }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ ! inactive && annotate && annotationSpace
-				? createPortal(
-						<TooltipAppearanceProvider value={ tooltipAppearance }>
-							<AnnotateButton
-								{ ...annotate }
-								annotationCount={ batchNotes.length }
-								pageTools={ pageTools && canAnnotate }
-							/>
-						</TooltipAppearanceProvider>,
-						annotationSpace
-				  )
-				: null }
 			<div className={ styles.chrome } data-preview-theme={ !! themeStyle || undefined }>
 				<TooltipAppearanceProvider value={ tooltipAppearance }>
 					{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
@@ -566,7 +551,14 @@ function SitePreviewContent( {
 				<div
 					ref={ viewportRef }
 					className={ styles.previewViewport }
-					onScrollCapture={ () => setAnnotationAnchor( null ) }
+					onScrollCapture={ ( event ) => {
+						if (
+							event.target instanceof Element &&
+							event.target.closest( '[data-annotation-overlay]' )
+						)
+							return;
+						setAnnotationAnchor( null );
+					} }
 				>
 					{ ! blank &&
 						canPreview &&

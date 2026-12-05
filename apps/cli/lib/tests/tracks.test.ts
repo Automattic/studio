@@ -1,5 +1,5 @@
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
-import { getOrCreateAnalyticsInstallId, isAnalyticsOptedOut } from '@studio/common/lib/install';
+import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
 	__recordTracksEvent,
 	TRACKS_EVENTS,
@@ -17,7 +17,7 @@ vi.mock( '@studio/common/lib/install' );
 vi.mock( '@studio/common/lib/auth-token' );
 
 const mockRecord = vi.mocked( __recordTracksEvent );
-const mockInstallId = vi.mocked( getOrCreateAnalyticsInstallId );
+const mockIdentify = vi.mocked( identifyTracksEvent );
 const mockOptedOut = vi.mocked( isAnalyticsOptedOut );
 const mockIsA11n = vi.mocked( isAutomatticianFromToken );
 
@@ -27,7 +27,10 @@ beforeEach( () => {
 	vi.clearAllMocks();
 	vi.stubGlobal( '__ENABLE_CLI_TELEMETRY__', true );
 	vi.stubGlobal( '__STUDIO_CLI_VERSION__', '2.3.4' );
-	mockInstallId.mockResolvedValue( 'install-uuid' );
+	mockIdentify.mockImplementation( async ( props ) => ( {
+		identity: { type: 'anon', id: 'install-uuid' },
+		props,
+	} ) );
 	mockIsA11n.mockResolvedValue( false );
 	mockOptedOut.mockResolvedValue( false );
 } );
@@ -147,13 +150,11 @@ describe( 'recordTracksEvent', () => {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_START, { channel: 'studio-cli' } );
 
 		expect( mockRecord ).not.toHaveBeenCalled();
-		expect( mockInstallId ).not.toHaveBeenCalled();
+		expect( mockIdentify ).not.toHaveBeenCalled();
 	} );
 
 	it( 'sends with anonymous identity and common props when enabled and opted in', async () => {
-		await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-			channel: 'studio-cli',
-		} );
+		await recordTracksEvent( TRACKS_EVENTS.SITE_START );
 
 		expect( mockRecord ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SITE_START,
@@ -167,6 +168,24 @@ describe( 'recordTracksEvent', () => {
 			} )
 		);
 	} );
+
+	// Every CLI event carries the origin, so a caller can't leave out `channel` by forgetting to add
+	// it, or label an event with an origin it doesn't have.
+	it.each( [
+		[ 'studio-ui:v2', {}, { channel: 'studio-ui', ui_version: 'v2' } ],
+		[ 'studio-mcp', {}, { channel: 'studio-mcp', mcp_client: 'claude-code' } ],
+		[ 'studio-ui:v2', { channel: 'studio-browser' }, { channel: 'studio-ui', ui_version: 'v2' } ],
+	] )(
+		'records the %s origin whatever the caller passes (%o)',
+		async ( origin, props, expected ) => {
+			process.env.STUDIO_TRACKS_ORIGIN = origin;
+			process.env.STUDIO_MCP_CLIENT = 'claude-code';
+
+			await recordTracksEvent( TRACKS_EVENTS.SITE_START, props );
+
+			expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( expected );
+		}
+	);
 } );
 
 it.each( [
@@ -186,7 +205,7 @@ it.each( [
 		await recordTracksEvent( name, { channel } );
 	}
 	expect( mockRecord ).not.toHaveBeenCalled();
-	expect( mockInstallId ).not.toHaveBeenCalled();
+	expect( mockIdentify ).not.toHaveBeenCalled();
 } );
 
 describe.each( [
@@ -216,7 +235,7 @@ describe.each( [
 		process.env.STUDIO_TRACKS_ORIGIN = 'studio-browser:v2';
 		await recordTracksEvent( event, { ...getTracksOrigin(), ...props } );
 		expect( mockRecord ).not.toHaveBeenCalled();
-		expect( mockInstallId ).not.toHaveBeenCalled();
+		expect( mockIdentify ).not.toHaveBeenCalled();
 	} );
 	it( 'does not send when browser telemetry is disabled in the build', async () => {
 		vi.stubGlobal( '__ENABLE_CLI_TELEMETRY__', false );
@@ -225,7 +244,7 @@ describe.each( [
 		process.env.STUDIO_TRACKS_ORIGIN = 'studio-browser:v2';
 		await recordTracksEvent( event, { ...getTracksOrigin(), ...props } );
 		expect( mockRecord ).not.toHaveBeenCalled();
-		expect( mockInstallId ).not.toHaveBeenCalled();
+		expect( mockIdentify ).not.toHaveBeenCalled();
 	} );
 	it( 'sends once with anonymous identity, common props and the original action props', async () => {
 		mockOptedOut.mockResolvedValue( false );
@@ -254,7 +273,7 @@ it( 'keeps workspace layout telemetry silent when opted out', async () => {
 		channel: 'studio-browser',
 	} );
 	expect( mockRecord ).not.toHaveBeenCalled();
-	expect( mockInstallId ).not.toHaveBeenCalled();
+	expect( mockIdentify ).not.toHaveBeenCalled();
 } );
 
 it( 'records workspace layouts from studio-browser with the browser origin', async () => {
@@ -279,4 +298,43 @@ it( 'disables browser workspace telemetry when the telemetry build flag is off',
 		channel: 'studio-browser',
 	} );
 	expect( mockRecord ).not.toHaveBeenCalled();
+} );
+
+it.each( [
+	[ undefined, false ],
+	[ 'studio-cli', false ],
+	[ 'studio-mcp', false ],
+	[ 'studio-ui:v2', true ],
+	[ 'studio-browser:v2', true ],
+	[ 'studio-cloud:v2', true ],
+] )( 'links the account for origin %s: %s', async ( origin, linkAccount ) => {
+	if ( origin ) {
+		process.env.STUDIO_TRACKS_ORIGIN = origin;
+	} else {
+		delete process.env.STUDIO_TRACKS_ORIGIN;
+	}
+
+	await recordTracksEvent( TRACKS_EVENTS.SITE_START );
+
+	expect( mockIdentify ).toHaveBeenCalledWith( expect.any( Object ), { linkAccount } );
+} );
+
+it( 'sends the identity and props the identity resolver returns', async () => {
+	process.env.STUDIO_TRACKS_ORIGIN = 'studio-browser:v2';
+	mockIdentify.mockResolvedValue( {
+		identity: { type: 'wpcom:user_id', id: '12345' },
+		props: { site_id: 'account-scoped' },
+	} );
+
+	await recordTracksEvent( TRACKS_EVENTS.SITE_START, { site_id: 'site-uuid' } );
+
+	expect( mockIdentify ).toHaveBeenCalledWith(
+		expect.objectContaining( { site_id: 'site-uuid', app_version: '2.3.4' } ),
+		{ linkAccount: true }
+	);
+	expect( mockRecord ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.SITE_START,
+		{ type: 'wpcom:user_id', id: '12345' },
+		{ site_id: 'account-scoped' }
+	);
 } );

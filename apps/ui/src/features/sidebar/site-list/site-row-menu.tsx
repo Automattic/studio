@@ -1,16 +1,9 @@
-import { Menu, ThumbnailTooltip, ThumbnailTooltipImage } from '@studio/ds';
-import { __ } from '@wordpress/i18n';
-import { useState, type MouseEvent, type PointerEvent, type ReactElement } from 'react';
-import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
+import { Menu } from '@studio/ds';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { SiteSectionSubmenu } from './custom-sections';
 import { SiteMenuItems, type SiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget } from './selection';
-
-function SiteRowThumbnail( { siteId }: { siteId: string } ) {
-	const { data: thumbnail } = useSiteThumbnail( siteId );
-	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
-}
+import type { MouseEvent, PointerEvent, ReactElement } from 'react';
 
 // Right-click quick actions for a sidebar site row. The row element itself is
 // passed as `trigger` and rendered via the context-menu trigger's render prop,
@@ -19,13 +12,16 @@ function SiteRowThumbnail( { siteId }: { siteId: string } ) {
 export function SiteRowMenu( {
 	actions,
 	trigger,
+	open,
+	onOpenChange,
 }: {
 	actions: SiteActions;
 	trigger: ReactElement;
+	open: boolean;
+	onOpenChange: ( open: boolean ) => void;
 } ) {
 	const { site } = actions;
 	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
-	const [ menuOpen, setMenuOpen ] = useState( false );
 
 	const stopMenuEventPropagation = (
 		event: MouseEvent< HTMLElement > | PointerEvent< HTMLElement >
@@ -34,17 +30,12 @@ export function SiteRowMenu( {
 	};
 
 	return (
-		<Menu.ContextMenuRoot open={ menuOpen } onOpenChange={ setMenuOpen }>
-			<ThumbnailTooltip
-				side="inline-end"
-				disabled={ menuOpen }
-				trigger={ <Menu.ContextMenuTrigger render={ trigger } { ...actions.shortcuts } /> }
-			>
-				<SiteRowThumbnail siteId={ site.id } />
-			</ThumbnailTooltip>
+		<Menu.ContextMenuRoot open={ open } onOpenChange={ onOpenChange }>
+			<Menu.ContextMenuTrigger render={ trigger } { ...actions.shortcuts } />
 			{ bulk ? (
 				<BulkMenu
-					onClose={ () => setMenuOpen( false ) }
+					sourceSiteId={ site.id }
+					onClose={ () => onOpenChange( false ) }
 					onClick={ stopMenuEventPropagation }
 					onPointerDown={ stopMenuEventPropagation }
 				/>
@@ -55,7 +46,7 @@ export function SiteRowMenu( {
 					{ ...actions.shortcuts }
 				>
 					<SiteMenuItems
-						closeMenu={ () => setMenuOpen( false ) }
+						closeMenu={ () => onOpenChange( false ) }
 						actions={ actions }
 						inSidebar
 						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }

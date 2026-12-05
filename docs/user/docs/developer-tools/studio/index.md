@@ -69,14 +69,14 @@ To install WordPress Studio on a 64-bit Debian-based Linux system:
 
 The first time you open WordPress Studio, it walks you through a short setup:
 
-1.  In the **Welcome to WordPress Studio** dialog, choose whether to **Share anonymous usage statistics**.
+1.  In the **Welcome to WordPress Studio** dialog, choose whether to **Share usage statistics**. When you're logged in to WordPress.com, stats are linked to your account.
 2.  Click **Continue with WordPress.com** to log in or create a free account, or click **Not now** to skip it. The dialog lists what a WordPress.com account adds: building with the agent, sharing previews, and publishing. The **Add site** dialog opens next.
 3.  Add your first site. You can create a new site, start from a Blueprint, connect an existing WordPress.com or Pressable site, or import a backup or a Blueprint of your own. See [WordPress Studio sites](https://wordpress.studio/docs/sites/) for each option.
-4.  When the site is ready, a short guide introduces the sidebar, building with WordPress Studio Code, and the live site preview. Click **Next** to step through it and **Let’s go** to finish, or click **Skip** to close it.
+4.  When the site is ready, the interactive tour shows you where to chat, annotate the preview, and publish. Press **Escape** to pause, then choose **Continue** to pick up where you left off.
 
-If you’re upgrading from an earlier version of WordPress Studio, your existing sites carry over, and the same guide opens with **Welcome to WordPress Studio 2.0**. If you’ve already seen the guide, a short **What’s New** guide introduces what changed instead. To see either one again, choose **Help → Getting Started** or **Help → What’s New** in the menu bar (on Windows and Linux, click **Menu** at the top of the sidebar to open it).
+If you already have sites, choose **Take a tour** from the command palette or the desktop **Help** menu to try the tour with an existing site.
 
-![The Welcome to WordPress Studio dialog with the Continue with WordPress.com and Not now buttons and the Share anonymous usage statistics checkbox](../../../screenshots/images/welcome.webp)
+![The Welcome to WordPress Studio dialog with the Terms of Service line above the Continue with WordPress.com and Not now buttons, and the Share usage statistics checkbox](../../../screenshots/images/welcome.webp)
 
 ## Find your way around
 
@@ -90,9 +90,9 @@ When WordPress Studio Code asks a question, a triangle with an exclamation mark 
 
 ![The WordPress Studio window with the Sites sidebar on the left, the WordPress Studio Code chat in the middle under the Site menu button, and the panel on the right with a preview tab, New tab, Publish, Expand panel and Hide panel, and below them Back, Forward, Reload, the address bar, Annotate, and Browser options](../../../screenshots/images/main-window-signed-in.webp)
 
-The header above the chat has the **Site menu** button, which shows the site’s name and opens the site’s actions menu. Above the panel are the preview’s tabs and **New tab** (**+**), followed by **Publish**, **Expand panel**, and **Hide panel**. Each tab has its own **Back**, **Forward**, and **Reload** buttons and address bar, with **Annotate** and **Browser options** (**⋮**) at the end.
+The header above the chat has the **Site menu** button, which shows the site’s name and opens the site’s actions menu. Above the panel are the preview’s tabs and **New tab** (**+**), followed by **Publish**, **Start/Stop site**, **Expand panel**, and **Hide panel**. Each tab has its own **Back**, **Forward**, and **Reload** buttons and address bar, with **Site settings**, **Open this page in your browser**, **Annotate**, and **Browser options** (**⋮**) at the end.
 
-Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette, where you can jump to any site or chat, run a site action, or change a setting. Press ⌘, (Ctrl+, on Windows and Linux), or click **Settings** at the bottom of the sidebar, to open **Settings**, and ⌘B (Ctrl+B) to show or hide the sidebar. The full list of shortcuts is in **Settings → Keyboard**.
+Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette, where you can jump to any site or find chats by title or message content (including archived chats), run a site action, or change a setting. Press ⌘, (Ctrl+, on Windows and Linux), or click **Settings** at the bottom of the sidebar, to open **Settings**, and ⌘B (Ctrl+B) to show or hide the sidebar (or move your pointer to the window edge to peek at a hidden sidebar). The full list of shortcuts is in **Settings → Keyboard**.
 
 ![The WordPress Studio command palette with a Search commands field, Quick actions such as New site, Stop site, New chat, Settings, and Site settings, and Commands such as Use dark mode](../../../screenshots/images/command-palette.webp)
 
@@ -183,7 +183,7 @@ The app may not have picked up the login. Quit WordPress Studio and open it agai
 
 ### What do I do when WordPress Studio can’t update?
 
-If the download fails, the update button changes to **Download update**. Click it to try again. If the update can’t be installed, WordPress Studio shows `Couldn’t update Studio` with the reason. If you installed WordPress Studio from the Microsoft Store, update it from the Store.
+If the download fails, the update button changes to **Download update**. Click it to try again. If the update can’t be installed, WordPress Studio shows `Couldn’t update WordPress Studio` with the reason. If you installed WordPress Studio from the Microsoft Store, update it from the Store.
 
 ## Next steps and feedback
 

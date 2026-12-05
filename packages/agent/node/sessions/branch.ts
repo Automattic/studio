@@ -13,7 +13,10 @@ export async function branchSession( root: string, sessionId: string, entryId: s
 	const source = await loadAiSession( root, sessionId );
 	const boundary = getCompletedTurnBoundary( source.entries, entryId );
 	if ( ! boundary ) throw new Error( 'Choose a completed turn to branch from.' );
-	const manager = SessionManager.open( source.summary.filePath );
+	const manager = SessionManager.open(
+		source.summary.filePath,
+		path.dirname( source.summary.filePath )
+	);
 	const file = manager.createBranchedSession( boundary );
 	if ( ! file ) throw new Error( 'Could not create the branch.' );
 	const sourceStem = source.summary.filePath.slice( 0, -6 );

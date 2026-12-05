@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetPanelLayout, SIDEBAR_PANEL_STORAGE_KEY } from '@/data/resizable-panels';
 import { SessionUIProvider } from '@/data/use-session-ui';
 import { HeaderSidebarToggle } from '@/features/sidebar/sidebar-toggle';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
+import { composerText, setComposerText } from '@/test/composer-input';
+import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp, renderWithProviders } from '@/test/render';
 import styles from './style.module.css';
 import { SidebarLayout } from './index';
@@ -96,7 +97,7 @@ describe( 'resizable sidebar', () => {
 		);
 		await setup( connector );
 		act( () => connector.emit( 'onFullscreenChange', true ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
 		act( () => connector.emit( 'onFullscreenChange', false ) );
 		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
 		act( () => connector.emit( 'onFullscreenChange', true ) );
@@ -254,21 +255,54 @@ describe( 'overlay sidebar', () => {
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 
-	it( 'dismisses a nested menu before the overlay and restores focus to the toggle', async () => {
+	it( 'dismisses the nested menu and its trigger tooltip before the overlay, then restores focus to the toggle', async () => {
 		resize( 800 );
 		const { user } = await setup();
 		fireEvent.click( toggle() );
 		const sidebarFlyout = within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) );
-		await user.click( await sidebarFlyout.findByRole( 'button', { name: 'Test User' } ) );
-		const item = ( await screen.findAllByRole( 'menuitem' ) )[ 0 ];
-		fireEvent.keyDown( item, { key: 'Escape' } );
+		const account = await sidebarFlyout.findByRole( 'button', { name: 'Test User' } );
+		account.focus();
+		await user.keyboard( '{Enter}' );
+		await screen.findByRole( 'menu' );
+		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
+		await waitFor( () => expect( account ).toHaveFocus() );
+		await screen.findByText( 'Test User', { selector: '[data-slot=tooltip-content]' } );
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect(
+				screen.queryByText( 'Test User', { selector: '[data-slot=tooltip-content]' } )
+			).not.toBeInTheDocument()
+		);
 		expect( screen.getByRole( 'button', { name: 'Close sidebar' } ) ).toBeInTheDocument();
-		fireEvent.keyDown( sidebarFlyout.getByRole( 'button', { name: 'Test User' } ), {
-			key: 'Escape',
-		} );
-		expect( screen.queryByRole( 'button', { name: 'Close sidebar' } ) ).not.toBeInTheDocument();
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Close sidebar' } ) ).not.toBeInTheDocument()
+		);
 		await waitFor( () => expect( toggle() ).toHaveFocus() );
+	} );
+
+	it( 'keeps keyboard focus in the new or existing draft after choosing New chat', async () => {
+		resize( 800 );
+		const site = makeSite();
+		const summary = makeSession( { ownerSiteId: site.id, title: 'First chat' } );
+		const { user } = renderApp( {
+			connector: createFakeConnector( { sites: [ site ], sessions: [ { summary, entries: [] } ] } ),
+			path: `/sessions/${ summary.id }`,
+		} );
+		const openFromRecent = async () => {
+			await user.click( await screen.findByRole( 'button', { name: 'Show sidebar' } ) );
+			const sidebar = within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) );
+			await user.click( await sidebar.findByRole( 'button', { name: 'New chat in My site' } ) );
+			await waitFor( () =>
+				expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument()
+			);
+			const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+			await waitFor( () => expect( input ).toHaveFocus() );
+			return input;
+		};
+		setComposerText( await openFromRecent(), 'Keep this draft' );
+		expect( composerText( await openFromRecent() ) ).toBe( 'Keep this draft' );
 	} );
 
 	it( 'focuses its first item on open and stays open after toggling a site', async () => {

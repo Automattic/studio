@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { encodePassword } from '@studio/common/lib/passwords';
-import { getRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import {
 	buildSyncEventProps,
 	classifySyncSelection,
@@ -25,7 +25,9 @@ import {
 	type CliSelectionOptions,
 	pullSelectionFromSyncOptions,
 	clearPullSelection,
+	hasPulledFiles,
 	isFullPull,
+	markFilesPulled,
 	type PullSelection,
 } from 'cli/lib/pull/pull-selection';
 import { getPullSession, type PullSession, updateSiteRecord } from 'cli/lib/pull/pull-session';
@@ -52,7 +54,14 @@ import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import {
+	describePullSelection,
+	describeTransfer,
+	reviewInTerminal,
+	type ReviewTransfer,
+} from 'cli/lib/sync-review';
+import { chooseConnectedSite, connectedSites } from 'cli/lib/sync-site-picker';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
@@ -87,7 +96,17 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const stopListeningForCancel = exitOnCancel();
 
 	try {
-		await runCommand( argv.path, argv.remoteSite, verbose, cliSelectionFromArgs( argv ) );
+		await runCommand(
+			argv.path,
+			argv.remoteSite,
+			verbose,
+			cliSelectionFromArgs( argv ),
+			undefined,
+			{
+				dryRun: argv.dryRun,
+				review: reviewInTerminal,
+			}
+		);
 		// The pulled site's server keeps handles open.
 		process.exit( 0 );
 	} catch ( error ) {
@@ -129,16 +148,6 @@ function getSiteKind( run: PullRun ): 'preview' | 'site' | 'unknown' {
 	return run.preview ? 'preview' : 'site';
 }
 
-/** The connected site this local site was last pulled from, so a repeat `studio pull` needs no site. */
-async function lastPulledFrom( localSiteId: string ): Promise< string | undefined > {
-	const pulled = ( await getRemoteSites( 'wpcom', localSiteId ) )
-		.filter( ( connected ) => connected.lastPullTimestamp )
-		.sort( ( a, b ) =>
-			String( b.lastPullTimestamp ).localeCompare( String( a.lastPullTimestamp ) )
-		);
-	return pulled[ 0 ]?.url;
-}
-
 /** A failure to reach the remote site, with details shown under `--verbose`. */
 class PullError extends LoggerError {
 	technicalDetails: string;
@@ -147,6 +156,12 @@ class PullError extends LoggerError {
 		super( userMessage );
 		this.technicalDetails = technicalDetails;
 	}
+}
+
+interface PullFlags {
+	// Says what the pull would do, then stops before changing anything.
+	dryRun?: boolean;
+	review?: ReviewTransfer;
 }
 
 /** What a pull got to, for the activity and Tracks reports. */
@@ -176,7 +191,8 @@ export async function runCommand(
 	remoteSite?: string,
 	verbose = false,
 	cliSelection?: CliSelectionOptions,
-	onProgress?: ( message: string ) => void
+	onProgress?: ( message: string ) => void,
+	{ dryRun = false, review }: PullFlags = {}
 ): Promise< SyncSite | undefined > {
 	const startedAt = Date.now();
 	const run: PullRun = { localChangesApplied: false, completed: false };
@@ -185,14 +201,31 @@ export async function runCommand(
 	let pullError: unknown;
 
 	try {
-		await pullSite( localPath, remoteSite, verbose, cliSelection, run, ( siteId ) => {
-			stopReportingProgress = reportPullProgress( siteId, () => run.remoteSite?.id );
-		} );
+		await pullSite(
+			localPath,
+			remoteSite,
+			verbose,
+			cliSelection,
+			run,
+			{ dryRun, review },
+			( siteId ) => {
+				if ( ! dryRun ) {
+					stopReportingProgress = reportPullProgress( siteId, () => run.remoteSite?.id );
+				}
+			}
+		);
 	} catch ( error ) {
 		pullError = error;
 	} finally {
 		stopReportingProgress();
 		stopForwardingProgress();
+	}
+
+	if ( dryRun ) {
+		if ( pullError !== undefined ) {
+			throw pullError;
+		}
+		return undefined;
 	}
 
 	if ( run.siteId ) {
@@ -223,7 +256,7 @@ export async function runCommand(
 					hint: { code: findFailureCode( pullError ), phase: run.failurePhase },
 				} ),
 				site_kind: getSiteKind( run ),
-				...getTracksOrigin(),
+				pull_engine: 'reprint',
 			} );
 		} catch {
 			// Best-effort telemetry: never fail the pull over it.
@@ -263,6 +296,7 @@ async function pullSite(
 	verbose: boolean,
 	cliSelection: CliSelectionOptions | undefined,
 	run: PullRun,
+	{ dryRun, review }: PullFlags,
 	onSiteLoaded: ( siteId: string ) => void
 ): Promise< void > {
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
@@ -271,11 +305,33 @@ async function pullSite(
 	run.siteId = site.id;
 	onSiteLoaded( site.id );
 
-	const sourceSite = await resolveSourceSite( remoteSite ?? ( await lastPulledFrom( site.id ) ) );
+	let identifier = remoteSite;
+	let pickedConnected = false;
+	if ( ! identifier ) {
+		const connected = await connectedSites( 'wpcom', site.id );
+		if ( connected.length ) {
+			const chosen = await chooseConnectedSite( 'wpcom', connected );
+			identifier = String( chosen.site.id );
+			pickedConnected = chosen.picked;
+		}
+	}
+	const sourceSite = await resolveSourceSite( identifier );
 	if ( ! sourceSite ) {
 		return;
 	}
 	run.remoteSite = sourceSite.wpComSite;
+	const describePull = ( selection: Parameters< typeof describePullSelection >[ 0 ] ) =>
+		describeTransfer( {
+			direction: 'pull',
+			provider: 'wpcom',
+			localSiteName: site.name,
+			remoteSite: sourceSite.wpComSite,
+			items: describePullSelection( selection ),
+		} );
+	if ( dryRun ) {
+		console.log( describePull( cliSelection ?? {} ) );
+		return;
+	}
 	run.failurePhase = 'remote_backup';
 	run.preview = await findPreview( sourceSite );
 	const environmentMessage = run.preview
@@ -357,7 +413,13 @@ async function pullSite(
 				);
 			},
 		} );
-		if ( ! selection ) {
+		if (
+			! selection ||
+			( review &&
+				! ( await review( describePull( selection ), {
+					picked: pickedConnected || sourceSite.picked,
+				} ) ) )
+		) {
 			console.log( __( 'Cancelled.' ) );
 			return;
 		}
@@ -718,7 +780,7 @@ function runReprintStep( plan: ReprintPullPlan, progressLabel: string, args: str
 export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
 	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, filesArgs } = plan;
 
-	if ( ! selection.skipFiles ) {
+	if ( ! selection.skipFiles && ! hasPulledFiles( metadata ) ) {
 		const pullFiles = () =>
 			runReprintStep( plan, __( 'Pulling files' ), [
 				'pull-files',
@@ -738,6 +800,7 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
+		markFilesPulled( metadata );
 	}
 
 	if ( ! selection.skipDatabase ) {

@@ -151,6 +151,7 @@ describe( 'WordPress Studio settings', () => {
 		{ showRecentChats: false },
 		{ autoStartSiteOnChat: true },
 		{ hideFrontendAdminBar: true },
+		{ previewToolbar: [] },
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
@@ -199,7 +200,10 @@ describe( 'WordPress Studio settings', () => {
 		const reset = vi.fn();
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 		const { connector, settingsParam } = await setup( {
-			preferences: { hideFrontendAdminBar: true },
+			preferences: {
+				hideFrontendAdminBar: true,
+				previewToolbar: [ 'device-toolbar', 'admin-bar' ],
+			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
 		await waitFor( () => expect( reset ).toHaveBeenCalledOnce() );
@@ -210,6 +214,7 @@ describe( 'WordPress Studio settings', () => {
 			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
 			undefined
 		);
+		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'annotate' ] );
 		expect( screen.getByRole( 'switch', { name: 'Hide admin bar' } ) ).not.toBeChecked();
 		expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBeNull();
 		expect( localStorage.getItem( PANEL_CONTENT_WIDTH_STORAGE_KEY ) ).toBeNull();
@@ -602,9 +607,9 @@ describe( 'WordPress Studio settings', () => {
 			'General',
 			'Appearance',
 			'Providers',
+			'Usage',
 			'Agents',
 			'Sharing',
-			'Usage',
 			'Skills',
 			'Instructions',
 			'Keyboard',
@@ -1254,7 +1259,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				name: 'Manage',
 			} )
 		);
-		expect( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) ).toBeChecked();
+		expect(
+			await screen.findByRole( 'menuitemradio', { name: 'Claude subscription' } )
+		).toBeChecked();
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Claude subscription' } ) );
 		expect( await screen.findByText( 'claude setup-token' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();

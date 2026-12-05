@@ -15,6 +15,7 @@ WordPress Studio is an [open source project](https://github.com/Automattic/studi
 You need a hosting plan. A [preview](https://wordpress.studio/docs/preview-sites/) is only for sharing work and gathering early feedback. It expires if it goes without an update for a while, and the preview’s details in the **Publish** panel show when. See [Preview expiration](https://wordpress.studio/docs/preview-sites/#preview-expiration).
 
 - **On WordPress.com or Pressable:** [publish your site](https://wordpress.studio/docs/sync/) from the **Publish** panel. You can also [make a preview your live site](https://wordpress.studio/docs/preview-sites/#make-a-preview-your-live-site) by buying a plan for it on WordPress.com.
+- **Over SSH (Beta) or as a static copy on Spacefast:** connect a server over SSH or publish a static copy to Spacefast from the **Publish** panel. See [Publish and pull your site](https://wordpress.studio/docs/sync/).
 - **On another WordPress host:** [export your site](https://wordpress.studio/docs/import-export/), then import the export on the destination site, for example with the [Manually Restore Your Site from a Jetpack Backup File on WordPress.com](https://developer.wordpress.com/docs/guides/manually-restore-backup/) guide.
 
 ### How can I export a theme I created in WordPress Studio?
@@ -108,7 +109,7 @@ Run this [WordPress Studio CLI](https://wordpress.studio/docs/cli/#installation)
 studio wp media regenerate --yes --only-missing
 ```
 
-This regenerates thumbnails that are missing, for example after you import a site.
+This regenerates thumbnails that are missing, for example after you import a site. Sites pulled from WordPress.com also generate missing image sizes on request automatically as pages load.
 
 ### How can I access WordPress Studio logs?
 
@@ -119,6 +120,10 @@ Choose **Help → Open Application Logs** to open the current log file. When pub
 | macOS | `~/Library/Logs/Studio` |
 | Windows | `%APPDATA%\Studio\logs` |
 | Linux | `~/.config/Studio/logs` |
+
+### What usage data does WordPress Studio collect?
+
+WordPress Studio sends usage events, such as a site starting or a preview being created, to help improve the product. They never include your site names, URLs, file paths, or prompts. When you’re logged in to WordPress.com, they carry your WordPress.com user ID. To turn them off, open **Settings** and turn off **Improve WordPress Studio for everyone** on the **General** page. See [Telemetry in WordPress Studio](https://wordpress.studio/docs/telemetry/).
 
 ### Where do emails sent by my site go?
 
@@ -192,7 +197,7 @@ You can talk with WordPress Studio Code in any language you prefer.
 
 ### Can I use WordPress Studio Code without a WordPress.com account?
 
-Yes, with another AI provider, such as your own Anthropic API key. Connect **Anthropic**, **OpenAI**, **Google Gemini**, **GitHub Copilot**, or **Meta** in **Settings → Providers** in the desktop app, or use `/connect` in the terminal. That provider or plan bills you. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
+Yes, with another AI provider, such as your own Anthropic API key. Connect **Anthropic**, **OpenAI**, **Google Gemini**, **GitHub Copilot**, **Meta**, **xAI**, **OpenRouter**, or **Local LLM** in **Settings → Providers** in the desktop app, or use `/connect` in the terminal. That provider or plan bills you. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 Some features still need a WordPress.com login. These are WordPress.com AI credits, [image generation](https://wordpress.studio/docs/studio-code/image-generation/) with WordPress.com, previews, and publishing to WordPress.com. See [Connect to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom).
 

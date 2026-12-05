@@ -2,9 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getConfigPath } from '@studio/common/lib/config/store';
+import { getConfigPath, updateConfig, readConfig } from '@studio/common/lib/config/store';
 import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
 	readUserPreferences,
 	userPreferencesPatchSchema,
@@ -84,6 +85,21 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 		showRecentChats: false,
 		autoCollapseSites: false,
 	} );
+} );
+
+it( 'keeps concurrent site pins when both clients send an older list', async () => {
+	const context = { sitesRoot: configDir };
+	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
+	const pin = ( key: string ) =>
+		writeUserPreferences(
+			userPreferencesPatchSchema.parse( { sidebarPinToAdd: key, sidebarPins: [ key ] } ),
+			context
+		);
+	await Promise.all( [ pin( 'site:first' ), pin( 'site:second' ) ] );
+	await pin( 'site:first' );
+	const { sidebarPins } = await readUserPreferences( context );
+	expect( sidebarPins[ 0 ] ).toBe( 'chat:existing' );
+	expect( [ ...sidebarPins ].sort() ).toEqual( [ 'chat:existing', 'site:first', 'site:second' ] );
 } );
 
 it( 'places a newly created site without overwriting section edits made during creation', async () => {
@@ -207,6 +223,23 @@ it( 'opens chat on site start by default and persists the opt-out', async () => 
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
 } );
 
+it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
+	expect( usesReprintPull( '123' ) ).toBe( false );
+
+	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', '1' );
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
+	expect( usesReprintPull( '123' ) ).toBe( true );
+	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
+
+	await writeUserPreferences( userPreferencesPatchSchema.parse( { reprintPull: false } ), context );
+
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
+	expect( usesReprintPull( '123' ) ).toBe( false );
+	vi.unstubAllEnvs();
+} );
+
 it( 'saves and clears the browser preference without changing the editor', async () => {
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).browser ).toBeNull();
@@ -239,4 +272,104 @@ it( 'stores and clears the default hosting provider', async () => {
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBe( 'spacefast' );
 	await writeUserPreferences( { defaultHostingProvider: null }, context );
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
+} );
+
+it( 'saves a section’s manual site order and rejects sites outside it', async () => {
+	await updateConfig( ( config ) => {
+		config.sites = [ 'moved', 'pin', 'first', 'second' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		Object.assign( config.preferences, {
+			sidebarSiteSort: 'status',
+			sidebarPins: [ 'site:pin' ],
+			sidebarSections: [
+				{ id: 'clients', name: 'Clients', siteIds: [ 'first', 'second', 'moved' ] },
+			],
+		} );
+	} );
+	const change = {
+		type: 'reorderSite' as const,
+		siteId: 'moved',
+		sectionId: 'clients',
+		order: [ 'second', 'moved', 'first' ],
+	};
+	await writeUserPreferences( { sidebarSectionChange: change }, { sitesRoot: configDir } );
+	const after = await readConfig();
+	expect( after.preferences ).toMatchObject( {
+		sidebarSiteSort: 'manual',
+		sidebarPins: [ 'site:pin' ],
+		sidebarSections: [ { id: 'clients', siteIds: [ 'first', 'second', 'moved' ] } ],
+	} );
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 3000, 2000, 4000, 1000 ] );
+	await expect(
+		writeUserPreferences(
+			{ sidebarSectionChange: { ...change, siteId: 'pin' } },
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	await expect(
+		writeUserPreferences(
+			{
+				sidebarSectionChange: {
+					...change,
+					sectionId: undefined,
+				},
+			},
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	expect( await readConfig() ).toEqual( after );
+} );
+
+it( 'inserts a site beside its anchor after the destination order changes', async () => {
+	const context = { sitesRoot: configDir };
+	await updateConfig( ( config ) => {
+		config.sites = [ 'first', 'second', 'third', 'moved' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		config.preferences.sidebarSiteSort = 'manual';
+		config.preferences.sidebarSections = [
+			{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third' ] },
+			{ id: 'source', name: 'Source', siteIds: [ 'moved' ] },
+		];
+	} );
+	const pendingDrop = userPreferencesPatchSchema.parse( {
+		sidebarSectionChange: {
+			type: 'reorderSite',
+			sectionId: 'destination',
+			siteId: 'moved',
+			order: [ 'first', 'second', 'moved', 'third' ],
+			insertion: { anchorSiteId: 'second', position: 'after' },
+		},
+	} );
+
+	await writeUserPreferences(
+		{
+			sidebarSectionChange: {
+				type: 'reorderSite',
+				sectionId: 'destination',
+				siteId: 'third',
+				order: [ 'third', 'first', 'second' ],
+			},
+		},
+		context
+	);
+	await writeUserPreferences( pendingDrop, context );
+
+	const after = await readConfig();
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 2000, 3000, 1000, 4000 ] );
+	expect( after.preferences.sidebarSections ).toEqual( [
+		{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third', 'moved' ] },
+		{ id: 'source', name: 'Source', siteIds: [] },
+	] );
 } );

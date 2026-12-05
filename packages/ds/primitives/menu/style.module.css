@@ -1,8 +1,4 @@
 @layer ui {
-	.item:not( :has( > [data-icon='inline-end'] ) ) {
-		padding-inline-end: var( --space-3 );
-	}
-
 	.positioner {
 		z-index: var( --z-popover );
 		outline: none;
@@ -38,9 +34,14 @@
 		rotate: 90deg;
 	}
 
-	.radioIndicator {
+	.checkIndicator {
 		display: flex;
+		flex-shrink: 0;
 		margin-inline-start: auto;
+	}
+
+	.checkboxItem[aria-checked='false'] .checkIndicator {
+		visibility: hidden;
 	}
 
 	.shortcut {

@@ -89,7 +89,7 @@ export function useConnectSite() {
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
-	const { setProgress, placeNewSite } = useAddSite();
+	const { isDialogOpen, setProgress, placeNewSite } = useAddSite();
 
 	return async (
 		provider: SitesProviderId,
@@ -149,7 +149,8 @@ export function useConnectSite() {
 				startLocalSite: async ( localSiteId ) => {
 					await startSite.mutateAsync( localSiteId );
 				},
-				openLocalSite: ( localSiteId ) => {
+				openLocalSite: async ( localSiteId ) => {
+					if ( ! isDialogOpen() ) return;
 					requestHeaderPanel( {
 						panel: 'publish',
 						siteId: localSiteId,
@@ -180,14 +181,14 @@ export function useConnectSite() {
 			if ( ! ( error instanceof ConnectSiteLifecycleError && error.connectionPersisted ) ) {
 				throw error;
 			}
-			toast.error(
-				sprintf(
+			toast.error( __( 'Site setup didn’t finish' ), {
+				description: sprintf(
 					/* translators: %s: hosting provider name. */
-					__( 'Setup did not finish. The local site and %s connection were kept' ),
+					__( 'Your local site and its %s connection were kept.' ),
 					label
-				)
-			);
-			if ( error.localSiteId ) {
+				),
+			} );
+			if ( error.localSiteId && isDialogOpen() ) {
 				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
 			}
 		}

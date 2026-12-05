@@ -5,6 +5,7 @@ import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
 import { useSites } from '@/data/queries/use-sites';
 import {
@@ -22,7 +23,7 @@ import {
 	SidebarToggleContext,
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
-import { AppMessageCards, AppToasts } from '@/features/notifications';
+import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
@@ -60,7 +61,6 @@ function SidebarContents( {
 				</Menu.CollisionPaddingContext.Provider>
 			</div>
 			<div className={ styles.sidebarFooter } inert={ ! active }>
-				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
 				<UserMenu />
 			</div>
 		</>
@@ -70,14 +70,21 @@ function SidebarContents( {
 export function SidebarLayout( {
 	children,
 	headerAction,
+	chatOnly = false,
 }: {
 	children: ReactNode;
 	headerAction?: ReactNode;
+	chatOnly?: boolean;
 } ) {
 	const connector = useConnector();
 	const fullscreen = useFullscreen();
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
+	const { data: progress } = useTourProgress();
+	const touringSites =
+		( progress?.step === 'intro' || progress?.step === 'more-sites' ) &&
+		! progress.pause &&
+		! hasOpenDialog;
 	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
 	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
 	const sidebarResize = useResizablePanel( {
@@ -277,7 +284,10 @@ export function SidebarLayout( {
 		setCollapsed,
 		clearHoverTimer,
 	] );
-	const sidebarStyle = { '--sidebar-width': `${ sidebarResize.width }px` } as CSSProperties;
+	const sidebarStyle = {
+		'--sidebar-width': `${ sidebarResize.width }px`,
+		'--docked-sidebar-width': docked ? 'var(--sidebar-width)' : '0px',
+	} as CSSProperties;
 
 	useEffect( () => connector.onToggleSidebar( toggleSidebar ), [ connector, toggleSidebar ] );
 
@@ -342,6 +352,7 @@ export function SidebarLayout( {
 										} }
 									>
 										<Popover.Popup
+											preserveWindowDrag={ touringSites }
 											// Sidebar items own dialogs that must survive the flyout closing.
 											keepMounted={ hasOpenDialog }
 											container={ workspaceRef }
@@ -360,6 +371,14 @@ export function SidebarLayout( {
 											finalFocus={ () => {
 												if ( ! restoreSidebarFlyoutFocus.current ) return false;
 												restoreSidebarFlyoutFocus.current = false;
+												const focused = document.activeElement;
+												if (
+													focused &&
+													workspaceRef.current?.contains( focused ) &&
+													! focused.closest( `.${ styles.sidebarFlyout }` )
+												) {
+													return false;
+												}
 												return findToggle() ?? false;
 											} }
 											aria-label={ __( 'Sidebar' ) }
@@ -436,7 +455,7 @@ export function SidebarLayout( {
 									{ children }
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
-								<AppToasts />
+								<AppToasts topCenter={ chatOnly } />
 							</div>
 						</SidebarHoverContext.Provider>
 					</SidebarToggleContext.Provider>

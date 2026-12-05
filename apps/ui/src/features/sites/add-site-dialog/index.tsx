@@ -1,3 +1,5 @@
+import { pendingTourGallery, Tour } from '@/features/tour';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { inspectBlueprint } from '@studio/blueprints';
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
@@ -112,15 +114,23 @@ export function AddSiteDialog() {
 		sidebarSection?: string;
 		settings?: string;
 	};
+	const { data: tourProgress } = useTourProgress();
 	const [ openedWith, setOpenedWith ] = useState( addSite );
 	const [ chosenView, replaceView ] = useState< View | null >( null );
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
 	const view = chosenView ?? initialView;
 	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
-	const { data: blueprints } = useBlueprints( !! addSite && ! settings && hasSidebar );
+	const tourGallery = useSyncExternalStore(
+		pendingTourGallery.subscribe,
+		pendingTourGallery.getSnapshot
+	);
+	const { data: blueprints, isError: libraryFailed } = useBlueprints(
+		!! addSite && ! settings && ( hasSidebar || !! tourGallery?.blueprint )
+	);
 	const useCases = getUseCases( blueprints ?? [] );
 	const scrollArea = useRef< HTMLDivElement >( null );
 	const scrollPositions = useRef( new Map< View, number >() );
+
 	const [ viewHistory, setViewHistory ] = useState< View[] >( [] );
 	const setView = useCallback(
 		( next: View ) => {
@@ -192,6 +202,18 @@ export function AddSiteDialog() {
 			setIsBlueprintValid( true );
 		}
 	}
+	useEffect( () => {
+		if ( ! addSite || ! tourGallery || progress ) return;
+		if ( tourGallery.blueprint && ! blueprints && ! libraryFailed ) return;
+		pendingTourGallery.clear( tourGallery );
+		const blueprint = blueprints?.find( ( item ) => item.slug === tourGallery.blueprint );
+		if ( blueprint && ( view.name !== 'details' || view.blueprint.slug !== blueprint.slug ) ) {
+			setView( { name: 'details', blueprint } );
+		} else if ( ! blueprint && ( view.name !== 'gallery' || view.useCase ) ) {
+			setView( { name: 'gallery' } );
+		}
+	}, [ addSite, tourGallery, blueprints, libraryFailed, progress, setView, view ] );
+
 	const pendingBlueprint = useSyncExternalStore(
 		pendingBlueprintSlot.subscribe,
 		pendingBlueprintSlot.getSnapshot
@@ -649,6 +671,7 @@ export function AddSiteDialog() {
 		<Dialog
 			replaceable
 			open={ !! addSite && ! settings }
+			disablePointerDismissal={ tourProgress?.step === 'create' && ! tourProgress.pause }
 			onOpenChange={ ( open ) => ! open && close() }
 		>
 			<DialogContent
@@ -669,6 +692,14 @@ export function AddSiteDialog() {
 				{ upload.isLoading ? (
 					<VisuallyHidden role="status">{ __( 'Loading file…' ) }</VisuallyHidden>
 				) : null }
+				<Tour
+					inSiteDialog
+					blueprint={ view.name === 'details' ? view.blueprint.slug : undefined }
+					onContinue={ sites?.length ? close : undefined }
+					createStage={
+						view.name === 'details' ? 'details' : view.name === 'setup' ? 'setup' : 'gallery'
+					}
+				/>
 				{ hasSidebar ? (
 					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
 						<TabsSidebar inert={ progress ? true : undefined }>

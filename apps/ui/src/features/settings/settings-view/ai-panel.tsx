@@ -1,4 +1,4 @@
-import { Button, Input, Menu } from '@studio/ds';
+import { Button, FeaturePopover, Input, Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { ChevronDownIcon, ExternalLinkIcon } from '@studio/ds/icons';
 import {
@@ -10,7 +10,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { getProviderIntent } from '@/data/account-analytics';
 import { useConnector } from '@/data/core';
 import {
@@ -20,6 +20,8 @@ import {
 	useSetAiProvider,
 } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
+import { useTourTracking } from '@/data/tour-analytics';
 import { Markdown } from '@/features/chats';
 import { LearnMoreLink } from '@/features/onboarding';
 import { ProviderLogo } from './provider-logo';
@@ -41,9 +43,11 @@ export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boole
 export function ProviderRow( {
 	provider,
 	methods,
+	onConnected,
 }: {
 	provider: ProviderId;
 	methods: ConnectMethod[];
+	onConnected?: () => void;
 } ) {
 	const openSignIn = useContext( ProviderSignInContext );
 	const settings = useAiSettings();
@@ -75,11 +79,12 @@ export function ProviderRow( {
 			return;
 		}
 		closeForm();
-		openSignIn( provider, method.id );
+		openSignIn( provider, method.id, onConnected );
 	};
 	const save = async () => {
 		await connect.mutateAsync( { method: formMethod!.id, input: values } );
 		closeForm();
+		onConnected?.();
 	};
 
 	let control;
@@ -268,9 +273,11 @@ export function ProviderRow( {
 export function AiProviders( {
 	providers,
 	onManageCredits,
+	onResumeTour,
 }: {
 	providers: AiProviderId[];
 	onManageCredits: () => void;
+	onResumeTour: () => void;
 } ) {
 	const settings = useAiSettings();
 	const { data: user, isLoading: userLoading } = useAuthUser();
@@ -289,16 +296,45 @@ export function AiProviders( {
 	} );
 	const setProvider = useSetAiProvider();
 	const isOffline = useOffline();
-	const [ wpcomRequested, setWpcomRequested ] = useState( false );
+	const [ wpcomRequested, setWpcomRequested ] = useState< 'settings' | 'tour' >();
+
+	const { data: progress } = useTourProgress();
+	const [ connectButton, setConnectButton ] = useState< HTMLButtonElement | null >( null );
+	const [ dismissedJourney, setDismissedJourney ] = useState< string >();
+	const connectRef = useCallback(
+		( button: HTMLButtonElement | null ) => {
+			promptRef( button );
+			setConnectButton( button );
+		},
+		[ promptRef ]
+	);
+	const isTourConnection =
+		progress?.step === 'composer' && ! progress.pause && origin?.intent === 'build';
+	const tourOpen =
+		!! connectButton &&
+		! user &&
+		! userLoading &&
+		! isOffline &&
+		isTourConnection &&
+		dismissedJourney !== origin?.journey_id;
+	const trackTour = useTourTracking( 'wpcom-connect', tourOpen );
+	const dismissTour = () => setDismissedJourney( origin?.journey_id );
 
 	// Connecting WordPress.com finishes once the sign-in lands.
 	const { mutate: selectProvider } = setProvider;
 	useEffect( () => {
 		if ( wpcomRequested && user ) {
-			setWpcomRequested( false );
-			selectProvider( 'wpcom' );
+			setWpcomRequested( undefined );
+			selectProvider( 'wpcom', {
+				onSuccess: () => {
+					if ( wpcomRequested === 'tour' ) {
+						trackTour( 'authenticated', 'resumed' );
+						onResumeTour();
+					}
+				},
+			} );
 		}
-	}, [ wpcomRequested, user, selectProvider ] );
+	}, [ wpcomRequested, user, selectProvider, onResumeTour, trackTour ] );
 
 	return (
 		<SettingsGroup
@@ -329,20 +365,64 @@ export function AiProviders( {
 				<Button
 					className={ styles.externalConnect }
 					disabled={ userLoading || ( ! user && isOffline ) }
-					ref={ promptRef }
+					ref={ connectRef }
 					aria-label={ user ? undefined : __( 'Connect to WordPress.com' ) }
 					onClick={ () => {
 						if ( user ) {
 							onManageCredits();
 							return;
 						}
-						setWpcomRequested( true );
-						login.mutate( undefined, { onError: () => setWpcomRequested( false ) } );
+						if ( isTourConnection ) trackTour( 'connect' );
+						dismissTour();
+						setWpcomRequested( isTourConnection ? 'tour' : 'settings' );
+						login.mutate( undefined, {
+							onError: () => {
+								if ( isTourConnection ) trackTour( 'authentication_failed' );
+								setWpcomRequested( undefined );
+							},
+						} );
 					} }
 				>
 					{ user ? __( 'Manage AI credits' ) : __( 'Connect' ) }
 					{ ! user ? <ExternalLinkIcon data-icon="inline-end" /> : null }
 				</Button>
+				{ tourOpen && connectButton ? (
+					<FeaturePopover.Root
+						open
+						modal={ false }
+						onOpenChange={ ( open, details ) => {
+							if ( ! open && details.reason === 'escape-key' ) {
+								details.event.stopPropagation();
+								trackTour( 'escape' );
+								dismissTour();
+							}
+						} }
+					>
+						<FeaturePopover.Popup
+							anchor={ connectButton }
+							side="right"
+							align="start"
+							sideOffset={ 8 }
+							backdrop={ false }
+							initialFocus={ false }
+							finalFocus={ false }
+							title={ __( 'Connect with WordPress.com' ) }
+							description={ __(
+								'Sign in or create a free account to start making changes to your site through chat.'
+							) }
+							footer={
+								<FeaturePopover.Navigation
+									nextLabel={ __( 'Got it' ) }
+									onNext={ () => {
+										trackTour( 'dismiss' );
+										dismissTour();
+										connectButton.focus();
+									} }
+								/>
+							}
+						/>
+					</FeaturePopover.Root>
+				) : null }
 			</SettingsRow>
 			{ providers
 				.filter( ( id ) => id !== 'wpcom' )
@@ -351,6 +431,7 @@ export function AiProviders( {
 						key={ id }
 						provider={ id }
 						methods={ getProviderConnectMethods( id, loopbackSignIn ) }
+						onConnected={ isTourConnection ? onResumeTour : undefined }
 					/>
 				) ) }
 		</SettingsGroup>

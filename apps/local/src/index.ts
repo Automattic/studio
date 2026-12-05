@@ -157,6 +157,7 @@ import {
 	writeOnboardingCompleted,
 	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import {
@@ -415,6 +416,7 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 }
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
+	await initializeTour();
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
 	const host = options.host ?? '127.0.0.1';
@@ -652,6 +654,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get( '/version', ( _req: Request, res: Response ) => {
 		res.json( {
 			version: options.version ?? null,
+			features: { walkthroughEnrollment: true },
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,

@@ -619,6 +619,9 @@ it( 'renders a moved site directly at the insertion line when site ranks load af
 		expect( queryClient.getQueryData( USER_PREFERENCES_QUERY_KEY ) ).toMatchObject( {
 			sidebarSiteSort: 'status',
 		} );
+		expect( source ).toHaveAttribute( 'data-drag-source', 'hidden' );
+		expect( source ).toHaveAttribute( 'inert' );
+		expect( document.querySelector( '[data-reorder-preview]' ) ).toBeVisible();
 		expect(
 			within( group ).queryByRole( 'button', { name: 'Running site' } )
 		).not.toBeInTheDocument();
@@ -629,7 +632,31 @@ it( 'renders a moved site directly at the insertion line when site ranks load af
 	await waitFor( () =>
 		expect( anchor.nextElementSibling ).toBe( moved.closest( '[data-reorder-id]' ) )
 	);
+	expect( document.querySelector( '[data-reorder-preview]' ) ).not.toBeInTheDocument();
 	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' );
+} );
+
+it( 'restores the source row when a cross-section drop fails', async () => {
+	const { connector } = await setup( {
+		preferences: { sidebarSections: [ { id: 'personal', name: 'Personal', siteIds: [ 'one' ] } ] },
+	} );
+	const failedSave = deferred< void >();
+	connector.setUserPreferences.mockImplementationOnce( () => failedSave.promise );
+	const [ source ] = stackRows( [ await siteButton( 'Running site' ) ] );
+	const target = screen.getByRole( 'button', { name: 'Personal' } );
+	const restore = pointAt( target );
+	try {
+		drag( source, 60 );
+		fireEvent( window, pointer( 'pointerup', 60 ) );
+		expect( source ).toHaveAttribute( 'data-drag-source', 'hidden' );
+		expect( document.querySelector( '[data-reorder-preview]' ) ).toBeVisible();
+	} finally {
+		restore();
+		failedSave.reject( new Error( 'Save failed' ) );
+	}
+	await waitFor( () => expect( source ).not.toHaveAttribute( 'data-drag-source' ) );
+	expect( source ).not.toHaveAttribute( 'inert' );
+	expect( document.querySelector( '[data-reorder-preview]' ) ).not.toBeInTheDocument();
 } );
 
 it( 'restores the order within a section when saving a reorder fails', async () => {

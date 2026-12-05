@@ -8,6 +8,7 @@ import {
 	SidebarMenuSkeleton,
 } from '@studio/ds';
 import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -28,6 +29,8 @@ import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
+import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
+import type { UserPreferences, AiSessionSummary } from '@/data/core';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
@@ -55,7 +58,6 @@ import { SiteSection } from './site-section';
 import { PinnedSortMenu, SitesSortMenu } from './sort-menu';
 import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
-import type { AiSessionSummary } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
@@ -125,6 +127,7 @@ export function SiteList( {
 	const { sidebarSiteReorder: canReorderSectionSites, sidebarSiteInsert } =
 		useConnector().capabilities;
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
+	const queryClient = useQueryClient();
 	const {
 		customSections,
 		groupOrder,
@@ -308,19 +311,20 @@ export function SiteList( {
 									const { top, height } = row.getBoundingClientRect();
 									return { element: row, position: y < top + height / 2 ? 'before' : 'after' };
 								},
-								commit: ( siteId, { element, position } ) => {
+								commit: async ( siteId, { element, position } ) => {
 									const destination =
 										element.closest< HTMLElement >( '[data-site-section]' )?.dataset.siteSection ||
 										undefined;
+									let saved: boolean;
 									if ( position ) {
 										const anchorSiteId = element.dataset.reorderId;
 										const list = element.parentElement;
-										if ( ! anchorSiteId || ! list ) return;
+										if ( ! anchorSiteId || ! list ) return false;
 										const order = Array.from(
 											list.querySelectorAll< HTMLElement >( ':scope > [data-reorder-id]' ),
 											( row ) => row.dataset.reorderId!
 										);
-										save(
+										saved = await saveAsync(
 											{
 												sidebarSectionChange: {
 													type: 'reorderSite',
@@ -332,15 +336,24 @@ export function SiteList( {
 											},
 											__( 'Couldn’t save the site order' )
 										);
-										return;
+									} else {
+										saved = await saveAsync( {
+											sidebarSectionChange: {
+												type: 'moveSites',
+												siteIds: [ siteId ],
+												sectionId: destination,
+											},
+										} );
 									}
-									save( {
-										sidebarSectionChange: {
-											type: 'moveSites',
-											siteIds: [ siteId ],
-											sectionId: destination,
-										},
-									} );
+									if ( ! saved ) return false;
+									const savedSections = queryClient.getQueryData< UserPreferences >(
+										USER_PREFERENCES_QUERY_KEY
+									)?.sidebarSections;
+									if ( ! savedSections ) return false;
+									return (
+										savedSections.find( ( section ) => section.siteIds.includes( siteId ) )?.id ===
+										destination
+									);
 								},
 						  }
 						: undefined

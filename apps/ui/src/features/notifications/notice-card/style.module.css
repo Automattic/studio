@@ -89,20 +89,20 @@
 	line-height: var( --text-xs--line-height );
 }
 
-/* Keep the button over the chevron so expanded text remains selectable. */
+/* Reserve space for the disclosure when the description overflows. */
+.summary:has( .toggle ) {
+	padding-inline-end: calc( var( --control-size-compact ) + var( --space-1 ) );
+}
+
 .toggle {
+	composes: control from '@studio/ds/focus.module.css';
 	position: absolute;
 	inset-block-start: 0;
 	inset-inline-end: 0;
-	width: 40px;
+	width: var( --control-size-compact );
 	height: 1lh;
 	border-radius: var( --radius-sm );
 	cursor: pointer;
-}
-
-.toggle:focus-visible {
-	outline: var( --focus-width ) solid var( --ring );
-	outline-offset: 2px;
 }
 
 .description {
@@ -138,9 +138,8 @@
 	inset-inline-end: 0;
 	display: flex;
 	align-items: center;
-	justify-content: flex-end;
-	width: 40px;
-	background: linear-gradient( to right, transparent, var( --secondary ) 50% );
+	justify-content: center;
+	width: var( --control-size-compact );
 	color: var( --muted-foreground );
 }
 

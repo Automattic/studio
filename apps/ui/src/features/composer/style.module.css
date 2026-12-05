@@ -21,6 +21,8 @@
 
 .commandTray {
 	composes: traySurface;
+	--tray-radius: calc( var( --radius-menu-row ) + var( --command-inset ) );
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
 
@@ -183,19 +185,8 @@
 .skillEditor :global( .cm-line ) {
 	padding: 0;
 }
-.shell:has( .skillEditor :focus-visible ):not( :has( [aria-invalid='true'] ) ) {
-	border-color: var( --ring );
-	outline: var( --focus-border-width ) solid var( --ring );
-	outline-offset: calc( -1 * var( --input-group-border-width ) );
-}
-.shell[data-chat]:has( textarea:focus-visible, .skillEditor :focus-visible ):not(
-		:has( [aria-invalid='true'] )
-	) {
-	outline: var( --focus-width ) solid var( --ring );
-	outline-offset: calc( -1 * var( --focus-width ) );
-}
-
 .skillLabel {
+	composes: inlineAction from '@studio/ds/focus.module.css';
 	display: inline-flex;
 	max-width: 100%;
 	align-items: baseline;
@@ -203,7 +194,6 @@
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var( --accent-text );
 	font: inherit;
 	font-weight: 500;
 	cursor: pointer;
@@ -214,14 +204,6 @@
 	height: 1em;
 	align-self: center;
 	flex-shrink: 0;
-}
-.skillLabel:hover {
-	color: var( --accent-text-hover );
-	text-decoration: underline;
-}
-.skillLabel:focus-visible {
-	outline: var( --focus-border-width ) solid var( --ring );
-	border-radius: var( --radius-xs );
 }
 .skillDetails {
 	padding: var( --space-3 );

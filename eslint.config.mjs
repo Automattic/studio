@@ -25,6 +25,7 @@ const PRIMITIVE_HOOKS = [
 	'--button-hover-color',
 ];
 const CONTROL_METRICS = [
+	'--focus-width',
 	'--control-size',
 	'--control-size-compact',
 	'--control-size-lg',

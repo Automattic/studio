@@ -182,6 +182,7 @@
 	--hairline-width: 0.5px;
 	--focus-border-width: 1px;
 	--focus-width: 2px;
+	--focus-gap: 1px;
 
 	/* The workspace's top band, its controls, and the short column separators
 	   drawn inside it. */

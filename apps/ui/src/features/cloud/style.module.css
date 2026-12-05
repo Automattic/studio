@@ -136,13 +136,6 @@
 	opacity: 0.6;
 }
 
-.primary:focus-visible,
-.secondary:focus-visible,
-.period button:focus-visible {
-	outline: var( --focus-width ) solid var( --ring );
-	outline-offset: 2px;
-}
-
 .checkoutNote {
 	display: flex;
 	flex-wrap: wrap;
@@ -170,7 +163,8 @@
 	border-radius: var( --radius-full );
 }
 
-.period button {
+.periodOption {
+	composes: control from '@studio/ds/focus.module.css';
 	height: 32px;
 	padding: 0 14px;
 	border: 0;

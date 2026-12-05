@@ -26,6 +26,7 @@
 	}
 
 	.thumb {
+		composes: control from '../focus.module.css';
 		width: 20px;
 		height: 20px;
 		border: 2px solid var( --accent-foreground );
@@ -34,11 +35,6 @@
 			0 0 0 1px var( --border ),
 			var( --shadow-raised );
 		outline: none;
-	}
-
-	.thumb[data-focus-visible] {
-		outline: 2px solid var( --ring );
-		outline-offset: 3px;
 	}
 
 	.hueTrack {

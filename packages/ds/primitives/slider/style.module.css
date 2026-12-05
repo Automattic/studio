@@ -31,6 +31,8 @@
 	}
 
 	.thumb {
+		composes: row from '../focus.module.css';
+		--control-focus-offset: var( --focus-gap );
 		position: relative;
 		display: block;
 		flex-shrink: 0;
@@ -54,11 +56,12 @@
 		box-shadow: 0 0 0 3px color-mix( in oklab, var( --ring ) 50%, transparent );
 	}
 
-	.thumb:has( :focus-visible ) {
-		box-shadow: 0 0 0 1px var( --input-ring );
-	}
-
 	.thumb[data-disabled] {
 		pointer-events: none;
+	}
+
+	.thumb:is( :focus-visible, :has( :focus-visible ) ) {
+		box-shadow: 0 0 0 var( --focus-gap ) var( --surface );
+		transition: none;
 	}
 }

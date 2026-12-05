@@ -6,8 +6,8 @@
  * child opens its own database connection and empties the object cache, so it
  * reads the database as it is now. Before each request the worker compares
  * the files WordPress loaded, their folders, the active theme's files and the
- * database file with the boot's, and when any changed, as a write or a theme
- * edit changes them, it exits for a new boot: a request reads the site as a
+ * options WordPress loads as it boots with the boot's, and when any changed,
+ * as a theme edit or a change of the active plugins does, it exits for a new boot: a request reads the site as a
  * new process would. Without pcntl, as on Windows, every request returns
  * undefined and the caller runs WP-CLI itself.
  */
@@ -56,9 +56,19 @@ $studio_stamp = function () {
 			}
 		}
 	}
-	if ( defined( 'DB_PATH' ) ) {
-		foreach ( array( DB_PATH, DB_PATH . '-wal' ) as $db ) {
-			$parts[ $db ] = @filemtime( $db ) . ':' . @filesize( $db );
+	// The options WordPress loads as it boots (wp_load_alloptions()), but for
+	// transients, caches each request rebuilds as it needs them, and the cron
+	// schedule, which a save of a post often changes and which WordPress reads
+	// as it runs cron.
+	global $wpdb;
+	$options = $wpdb->get_results(
+		"SELECT option_name, option_value FROM $wpdb->options WHERE autoload IN ( '" .
+		implode( "', '", esc_sql( wp_autoload_values_to_autoload() ) ) . "' )",
+		ARRAY_N
+	);
+	foreach ( $options as list( $name, $value ) ) {
+		if ( 'cron' !== $name && ! str_starts_with( $name, '_transient_' ) && ! str_starts_with( $name, '_site_transient_' ) ) {
+			$parts[ "option $name" ] = $value;
 		}
 	}
 	return md5( serialize( $parts ) );

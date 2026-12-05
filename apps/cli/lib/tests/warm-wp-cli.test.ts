@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'fs';
+import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,13 +45,26 @@ describe.runIf( WORDPRESS && process.platform !== 'win32' )(
 				Array.from( { length: 4 }, () => warm( 'echo get_option( "blogname" );' ) )
 			);
 			expect( reads.map( ( read ) => read?.stdout ) ).toEqual( Array( 4 ).fill( 'Saved' ) );
+			// A plugin another process activates, which the site then loads.
+			writeFileSync(
+				path.join( site.path, 'wp-content/plugins/studio-warm-test.php' ),
+				'<?php\n/* Plugin Name: Warm Test */\nfunction studio_warm_plugin() { return "loaded"; }\n'
+			);
+			await oneShot( 'plugin', 'activate', 'studio-warm-test' );
+			expect( ( await warm( 'echo studio_warm_plugin();' ) )?.stdout ).toBe( 'loaded' );
 			// What a failure prints, and its exit code, as `wp eval` gives them.
 			const failing = 'fwrite( STDERR, "refused" ); exit( 3 );';
 			expect( await warm( failing ) ).toEqual( await oneShot( 'eval', failing ) );
-			// Loaded once, a read is a fork: far faster than a WP-CLI process.
+			// A saved post leaves the WordPress loaded, past the first, whose save
+			// marks the site no longer fresh; its reads stay a fork, far faster than
+			// a WP-CLI process.
+			const save = 'wp_insert_post( [ "post_title" => "Saved", "post_status" => "publish" ] );';
+			await warm( save );
+			await warm( save );
 			const started = Date.now();
-			await warm( 'echo 1;' );
+			const titles = await warm( 'echo count( get_posts( [ "title" => "Saved" ] ) );' );
 			expect( Date.now() - started ).toBeLessThan( 500 );
+			expect( titles?.stdout ).toBe( '2' );
 		}, 180000 );
 	}
 );

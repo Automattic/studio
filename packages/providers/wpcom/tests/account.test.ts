@@ -63,8 +63,11 @@ describe( 'getSignInUrl', () => {
 		);
 		const authorize = signup ? new URL( url.searchParams.get( 'oauth2_redirect' )! ) : url;
 
-		expect( url.searchParams.get( 'ref' ) ).toBe( 'studio-mcp-library' );
 		expect( authorize.searchParams.get( 'ref' ) ).toBe( 'studio-mcp-library' );
+		// The signup page reads any `ref` as adding a new site, so only the authorize URL carries it.
+		if ( signup ) {
+			expect( url.searchParams.has( 'ref' ) ).toBe( false );
+		}
 	} );
 } );
 

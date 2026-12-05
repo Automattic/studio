@@ -63,9 +63,7 @@ export function getSignInUrl( {
 	signupUrl.searchParams.set( 'oauth2_client_id', CLIENT_ID );
 	signupUrl.searchParams.set( 'oauth2_redirect', url.toString() );
 	signupUrl.searchParams.set( 'locale', locale );
-	if ( ref ) {
-		signupUrl.searchParams.set( 'ref', ref );
-	}
+	// `ref` stays inside the authorize URL: on the signup page it would mark an add-a-new-site flow.
 	return signupUrl.toString();
 }
 

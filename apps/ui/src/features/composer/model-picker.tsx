@@ -219,7 +219,7 @@ export function ModelPicker( {
 				{
 					value: 'connect-provider',
 					label: __( 'Connect AI providers' ),
-					description: __( 'Choose what powers chat in WordPress Studio.' ),
+					description: __( 'Use a subscription or API key.' ),
 					icon: ProvidersIcon,
 				},
 			],

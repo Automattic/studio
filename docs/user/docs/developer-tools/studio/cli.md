@@ -403,7 +403,7 @@ studio push --remote-site ssh:user@example.com:/var/www/html
 studio pull --remote-site ssh:acme-production:/var/www/html
 ```
 
-`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) and [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
+`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. Give them relative to `wp-content`, such as `--options=themes --include-only=themes/my-theme`; a path that isn't there stops the push. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) and [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
 
 Without `--remote-site`, both commands use the local site’s connected website when it has only one. When it has several, they ask which one in a terminal and stop with the list of `--remote-site` values otherwise.
 

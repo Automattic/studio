@@ -21,7 +21,9 @@ export const builder = async ( yargs: StudioArgv ) => {
 		.option( 'include-only', {
 			type: 'string',
 			array: true,
-			description: __( 'Only push these paths from the selection made with --options' ),
+			description: __(
+				'Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme'
+			),
 		} )
 		.option( 'dry-run', {
 			alias: 'preview',

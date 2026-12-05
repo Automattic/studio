@@ -1,5 +1,7 @@
 import { once } from 'events';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
@@ -309,6 +311,27 @@ describe( 'CLI: studio push', () => {
 		expect( getExporter ).toHaveBeenCalledWith(
 			expect.objectContaining( { stripStudioWpConfigConstants: true } )
 		);
+	} );
+
+	it( 'stops before uploading when an --include-only path is not in wp-content', async () => {
+		const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-push-test' ) );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'themes', 'robs-club' ), { recursive: true } );
+		vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, path: sitePath } );
+
+		await expect(
+			runCommand( sitePath, [ 'themes' ], String( remoteSite.id ), undefined, {
+				includeOnly: [ 'robs-club' ],
+			} )
+		).rejects.toThrow( 'robs-club (did you mean themes/robs-club?)' );
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
+
+		await runCommand( sitePath, [ 'themes' ], String( remoteSite.id ), undefined, {
+			includeOnly: [ 'themes/robs-club' ],
+		} );
+		expect( getExporter ).toHaveBeenCalledWith(
+			expect.objectContaining( { specificSelectionPaths: [ 'themes/robs-club' ] } )
+		);
+		fs.rmSync( sitePath, { recursive: true, force: true } );
 	} );
 
 	it( 'explains a database the live site failed to import', async () => {

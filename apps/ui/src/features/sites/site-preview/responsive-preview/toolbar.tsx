@@ -115,7 +115,11 @@ export function ResponsiveToolbar( {
 										{ preset.width } × { preset.height }
 									</span>
 									{ settings.preset !== preset.name && (
-										<span className={ styles.indicatorSpace } aria-hidden="true" />
+										<span
+											className={ styles.indicatorSpace }
+											data-icon="inline-end"
+											aria-hidden="true"
+										/>
 									) }
 								</Menu.RadioItem>
 							) ) }

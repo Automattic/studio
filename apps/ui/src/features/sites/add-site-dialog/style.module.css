@@ -207,4 +207,5 @@
 
 .useCaseHeader {
 	margin-block-start: var( --space-6 );
+	padding-inline-start: calc( var( --space-control-inline ) - var( --control-icon-padding ) );
 }

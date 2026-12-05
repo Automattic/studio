@@ -152,6 +152,8 @@ export const Conversation = memo( function Conversation( {
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
+	shownQuestion,
+	onShowQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
 	onBranch,
@@ -169,6 +171,10 @@ export const Conversation = memo( function Conversation( {
 	// Question whose "Something else" option is armed; its answer arrives from
 	// the composer rather than from an option click.
 	freeFormQuestion: string | null;
+	// Question the open batch shows, after Next or Back; null follows the first
+	// unanswered one.
+	shownQuestion: string | null;
+	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
@@ -285,6 +291,8 @@ export const Conversation = memo( function Conversation( {
 							pendingQuestions={ pendingQuestions }
 							pendingAnswers={ pendingAnswers }
 							freeFormQuestion={ freeFormQuestion }
+							shownQuestion={ shownQuestion }
+							onShowQuestion={ onShowQuestion }
 							onAnswer={ onAnswerQuestion }
 							onChooseFreeForm={ onChooseFreeForm }
 							{ ...joined }

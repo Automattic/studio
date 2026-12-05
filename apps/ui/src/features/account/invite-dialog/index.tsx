@@ -2,6 +2,8 @@ import {
 	Button,
 	Dialog,
 	DialogContent,
+	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	Input,
@@ -10,13 +12,10 @@ import {
 } from '@studio/ds';
 import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
-import { useId } from 'react';
+import { GiftIcon } from 'lucide-react';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { SitePreviewIllustration } from '../account-prompt/site-preview-illustration';
-import promptStyles from '../account-prompt/style.module.css';
 import styles from './style.module.css';
 import type { StudioReferral } from '@/data/core';
 import type { RefObject } from 'react';
@@ -24,21 +23,22 @@ import type { RefObject } from 'react';
 function InviteDetails( { referral, locale }: { referral: StudioReferral; locale?: string } ) {
 	const { copied, copy } = useCopyText( referral.inviteUrl );
 	return (
-		<div className={ clsx( promptStyles.actions, styles.details ) }>
-			<InviteProgress referral={ referral } locale={ locale } />
+		<>
 			<Input
-				className={ styles.inviteLink }
 				readOnly
 				value={ referral.inviteUrl }
 				aria-label={ __( 'Your invite link' ) }
 				onFocus={ ( event ) => event.currentTarget.select() }
 			/>
-			<Button variant="accent" size="xl" onClick={ copy }>
-				{ copied ? <CheckIcon /> : <DuplicateIcon /> }
-				{ __( 'Copy link' ) }
-			</Button>
+			<InviteProgress referral={ referral } locale={ locale } />
+			<DialogFooter>
+				<Button variant="accent" onClick={ copy }>
+					{ copied ? <CheckIcon /> : <DuplicateIcon /> }
+					{ __( 'Copy link' ) }
+				</Button>
+			</DialogFooter>
 			<VisuallyHidden role="status">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
-		</div>
+		</>
 	);
 }
 
@@ -77,57 +77,39 @@ export function InviteDialog( {
 	onOpenChange: ( open: boolean ) => void;
 	finalFocus: RefObject< HTMLButtonElement | null >;
 } ) {
-	const descriptionId = useId();
 	const locale = useUserLocale();
 	const referral = useStudioReferral( { enabled: open } );
-	const title = __( 'Invite a friend' );
-
 	return (
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent
-				className={ promptStyles.dialog }
-				aria-describedby={ referral.data ? descriptionId : undefined }
-				finalFocus={ finalFocus }
-			>
+			<DialogContent layout="compact" finalFocus={ finalFocus }>
 				<DialogHeader>
-					<VisuallyHidden>
-						<DialogTitle>{ title }</DialogTitle>
-					</VisuallyHidden>
-				</DialogHeader>
-				<div className={ clsx( promptStyles.body, promptStyles.flush ) }>
-					<SitePreviewIllustration />
-					<h2 className={ promptStyles.title }>{ title }</h2>
-					{ referral.data ? (
-						<>
-							<p id={ descriptionId } className={ promptStyles.description }>
-								{ sprintf(
-									/* translators: %s: AI credits earned per invite (e.g. 50,000). */
-									__(
-										'Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.'
-									),
-									new Intl.NumberFormat( locale ).format( referral.data.rewardAmount )
-								) }{ ' ' }
-								<span className={ styles.rewardTiming }>
-									{ __( 'Credits arrive after the refund period.' ) }
-								</span>
-							</p>
-							<InviteDetails referral={ referral.data } locale={ locale } />
-						</>
-					) : referral.isPending ? (
-						<div
-							className={ clsx( promptStyles.actions, styles.details ) }
-							role="status"
-							aria-label={ __( 'Loading your invite link' ) }
-						>
-							<Skeleton className={ styles.skeletonText } />
-							<Skeleton className={ styles.skeletonField } />
-						</div>
-					) : (
-						<p role="alert" className={ promptStyles.error }>
-							{ __( 'Your invite link couldn’t be loaded.' ) }
-						</p>
+					<DialogTitle className={ styles.title }>
+						<GiftIcon size={ 16 } aria-hidden="true" />
+						{ __( 'Invite a friend' ) }
+					</DialogTitle>
+					{ referral.data && (
+						<DialogDescription>
+							{ sprintf(
+								/* translators: %s: AI credits earned per invite (e.g. 50,000). */
+								__(
+									'Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.'
+								),
+								new Intl.NumberFormat( locale ).format( referral.data.rewardAmount )
+							) }{ ' ' }
+							{ __( 'Credits arrive after the refund period.' ) }
+						</DialogDescription>
 					) }
-				</div>
+				</DialogHeader>
+				{ referral.data ? (
+					<InviteDetails referral={ referral.data } locale={ locale } />
+				) : referral.isPending ? (
+					<div role="status" aria-label={ __( 'Loading your invite link' ) }>
+						<Skeleton className={ styles.skeletonText } />
+						<Skeleton className={ styles.skeletonField } />
+					</div>
+				) : (
+					<p role="alert">{ __( 'Your invite link couldn’t be loaded.' ) }</p>
+				) }
 			</DialogContent>
 		</Dialog>
 	);

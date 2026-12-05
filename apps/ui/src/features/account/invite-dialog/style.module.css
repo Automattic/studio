@@ -1,5 +1,11 @@
-.rewardTiming {
-	display: block;
+.title {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.title svg {
+	flex-shrink: 0;
 }
 
 .progress {
@@ -33,24 +39,13 @@
 	text-align: end;
 }
 
-.details {
-	inline-size: 100%;
-	max-inline-size: 320px;
-}
-
-.inviteLink {
-	inline-size: 100%;
-}
-
-.skeletonText,
-.skeletonField {
-	inline-size: 100%;
-}
-
 .skeletonText {
+	display: block;
 	block-size: 2.5em;
+	margin-block-end: var( --space-3 );
 }
 
 .skeletonField {
+	display: block;
 	block-size: var( --control-size );
 }

@@ -82,7 +82,7 @@ function getStep(
 			return {
 				title: __( 'Annotate changes' ),
 				description: __(
-					'Click an element, select an area, or draw right on the page. Add a note about what you’d like to change.'
+					'Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.'
 				),
 				action: __( 'Make a change' ),
 				next: 'publish' as const,

@@ -133,6 +133,10 @@ export function AgentQuestion( {
 					) : (
 						<QuestionnaireAnswer>{ pickedLabel }</QuestionnaireAnswer>
 					)
+				) : inactive ? (
+					<QuestionnaireDescription>
+						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
+					</QuestionnaireDescription>
 				) : (
 					<>
 						{ multiSelect ? (
@@ -153,7 +157,6 @@ export function AgentQuestion( {
 												? freeFormActive && selectedLabels.length === 0
 												: selectedLabels.includes( option.label )
 										}
-										disabled={ ! isInteractive }
 										muted={ isOwnFreeForm }
 										wide={ hasImages && ! option.image }
 										media={ option.image ? <QuestionOptionImage path={ option.image } /> : null }
@@ -182,7 +185,7 @@ export function AgentQuestion( {
 								options={ viewable }
 								index={ viewing }
 								onIndexChange={ setViewing }
-								onChoose={ isInteractive && ! multiSelect ? choose : undefined }
+								onChoose={ multiSelect ? undefined : choose }
 							/>
 						) : null }
 					</>

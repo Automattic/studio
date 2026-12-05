@@ -48,7 +48,6 @@
 			background-color: var( --hover );
 		}
 
-
 		&[data-muted] {
 			color: var( --muted-foreground );
 		}

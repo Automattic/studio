@@ -6,14 +6,9 @@
 
 	.popup {
 		composes: menuMotion from '../surface/style.module.css';
-		min-width: 160px;
-	}
-
-	.popup,
-	.popup :where( [role='group'], :has( > [role^='menuitem'] ) ) {
 		display: flex;
 		flex-direction: column;
-		row-gap: 0;
+		min-width: 160px;
 	}
 
 	.boundedPopup {

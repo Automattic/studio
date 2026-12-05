@@ -87,7 +87,7 @@ export function SelectContent( {
 					<BaseSelect.ScrollUpArrow className={ clsx( styles.arrow, styles.arrowUp ) }>
 						<ChevronDownIcon />
 					</BaseSelect.ScrollUpArrow>
-					<BaseSelect.List className={ styles.list }>{ children }</BaseSelect.List>
+					<BaseSelect.List>{ children }</BaseSelect.List>
 					<BaseSelect.ScrollDownArrow className={ styles.arrow }>
 						<ChevronDownIcon />
 					</BaseSelect.ScrollDownArrow>

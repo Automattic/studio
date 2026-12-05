@@ -46,13 +46,6 @@
 		overflow-y: auto;
 	}
 
-	.list,
-	.list [role='group'] {
-		display: flex;
-		flex-direction: column;
-		row-gap: 0;
-	}
-
 	.item {
 		width: 100%;
 		--item-padding-inline-end: var( --space-8 );

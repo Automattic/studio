@@ -44,7 +44,7 @@ Primary, secondary and destructive text resolve locally alongside the interactio
 
 Destructive text follows the same contrast calculation, with chroma reduced near the gamut boundary. The destructive button fill and its foreground stay paired; making a warning label readable must not also change the button fill.
 
-`--section-foreground` targets readable secondary text against the current surface alone. Use it for section labels that do not paint a hover or selected background; sidebar group headers keep this quieter color on hover. Interactive secondary text continues to use `--muted-foreground`, which accounts for the stronger interaction fills.
+`--section-foreground` targets readable secondary text against the current surface alone. Use it for static section labels. Workspace sidebar group headers use `--muted-foreground` at rest, and expandable headers use `--foreground` on hover. Interactive secondary text continues to use `--muted-foreground`, which accounts for the stronger interaction fills.
 
 Placeholders use `--placeholder-foreground`, a quieter foreground checked against the resting surface rather than selected fills. The composer’s custom placeholder and native input/textarea placeholders share it.
 

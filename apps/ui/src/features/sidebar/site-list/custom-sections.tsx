@@ -14,7 +14,7 @@ import {
 	DialogTitle,
 	Field,
 	FieldError,
-	IconButton,
+	SidebarIconButton,
 	Input,
 	Menu,
 } from '@studio/ds';
@@ -118,8 +118,7 @@ export function SectionActions( {
 			<Menu.Root>
 				<Menu.Trigger
 					render={
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Options for %s' ), section.name ) }

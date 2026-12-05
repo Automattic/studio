@@ -137,6 +137,7 @@ export function createIpcConnector(): Connector {
 		capabilities: {
 			messageReplies: true,
 			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,

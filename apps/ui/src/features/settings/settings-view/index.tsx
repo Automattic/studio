@@ -259,18 +259,20 @@ function PreferencesPanel( {
 							onSelect={ onDefaultSiteDirectorySelect }
 							onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
 						/>
-						<SettingsRow
-							title={ __( 'Pull with Reprint' ) }
-							description={ __(
-								'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
-							) }
-						>
-							<SettingsToggle
-								label={ __( 'Pull with Reprint' ) }
-								checked={ data.reprintPull }
-								onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
-							/>
-						</SettingsRow>
+						{ data.reprintPull !== undefined && (
+							<SettingsRow
+								title={ __( 'Pull with Reprint' ) }
+								description={ __(
+									'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
+								) }
+							>
+								<SettingsToggle
+									label={ __( 'Pull with Reprint' ) }
+									checked={ data.reprintPull }
+									onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
+								/>
+							</SettingsRow>
+						) }
 						<SettingsRow
 							title={ __( 'Improve WordPress Studio for everyone' ) }
 							description={

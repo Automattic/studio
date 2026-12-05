@@ -14,7 +14,7 @@ import type { BrowserWindow } from 'electron';
 
 const MAX_BYTES = 1024 * 1024 * 1024;
 // One linked backup is offered at a time, so each link replaces the previous download.
-const DOWNLOAD_DIR = path.join( os.tmpdir(), 'wp-studio-import-site' );
+let previousDownloadDirectory: string | undefined;
 
 export async function downloadBackup( url: string, destination: string ): Promise< void > {
 	if ( ! isAllowedBackupUrl( url ) ) throw new Error( 'Unsupported backup URL' );
@@ -43,10 +43,11 @@ export async function downloadBackup( url: string, destination: string ): Promis
 						callback( size > MAX_BYTES ? new Error( 'Backup exceeds 1 GB' ) : null, chunk );
 					},
 				} );
-				void pipeline( response, limit, fs.createWriteStream( destination, { flags: 'wx' } ) ).then(
-					resolve,
-					reject
-				);
+				void pipeline(
+					response,
+					limit,
+					fs.createWriteStream( destination, { flags: 'wx', mode: 0o600 } )
+				).then( resolve, reject );
 			}
 		);
 		request.on( 'error', reject );
@@ -58,9 +59,10 @@ export async function handleImportSite(
 	target: Extract< StudioAction, { action: 'import-site' } >,
 	window: BrowserWindow
 ): Promise< void > {
+	let downloadDirectory: string | undefined;
 	try {
-		await fs.emptyDir( DOWNLOAD_DIR );
-		const downloadPath = path.join( DOWNLOAD_DIR, 'download' );
+		downloadDirectory = await fs.mkdtemp( path.join( os.tmpdir(), 'wp-studio-import-site-' ) );
+		const downloadPath = path.join( downloadDirectory, 'download' );
 		await downloadBackup( target.url, downloadPath );
 		const magic = Buffer.alloc( 4 );
 		const file = await fs.open( downloadPath, 'r' );
@@ -82,12 +84,15 @@ export async function handleImportSite(
 				.replace( /^\.+/, '' )
 				.slice( 0, 180 ) || 'Imported site';
 		const name = `${ stem }${ extension }`;
-		const backupPath = path.join( DOWNLOAD_DIR, name );
+		const backupPath = path.join( downloadDirectory, name );
 		await fs.rename( downloadPath, backupPath );
 		await sendIpcEventToRenderer( 'add-site', { backup: { path: backupPath, name } } );
+		const previousDirectory = previousDownloadDirectory;
+		previousDownloadDirectory = downloadDirectory;
+		if ( previousDirectory ) await fs.remove( previousDirectory );
 	} catch ( error ) {
 		console.error( 'Failed to import backup link:', error );
-		await fs.remove( DOWNLOAD_DIR );
+		if ( downloadDirectory ) await fs.remove( downloadDirectory );
 		const result = await dialog.showMessageBox( window, {
 			type: 'error',
 			message: __( 'WordPress Studio could not download this backup.' ),

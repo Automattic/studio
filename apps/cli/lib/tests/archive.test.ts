@@ -86,6 +86,19 @@ describe( 'Archive Module', () => {
 	} );
 
 	describe( 'createArchive', () => {
+		it( 'refuses to overwrite a pre-existing archive', async () => {
+			vol.fromJSON( { [ mockArchivePath ]: 'untouched' } );
+			await expect(
+				archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom )
+			).rejects.toMatchObject( { code: 'EEXIST' } );
+			expect( fs.readFileSync( mockArchivePath, 'utf8' ) ).toBe( 'untouched' );
+		} );
+
+		it( 'creates archives readable only by the owner', async () => {
+			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
+			expect( fs.statSync( mockArchivePath ).mode & 0o777 ).toBe( 0o600 );
+		} );
+
 		it( 'should enumerate wp-content following symlinks', async () => {
 			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
 

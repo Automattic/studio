@@ -12,8 +12,7 @@
  * test-fixtures/backups/readme.md for their provenance and structure.
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
- * itself otherwise. Tagged `e2e` so it runs in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * itself otherwise. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';

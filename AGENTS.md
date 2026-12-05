@@ -7,7 +7,7 @@ Use **WordPress Studio** in full every time you name the app in user-facing copy
 ## Essential Commands
 
 **Dev/Build**: `npm start` | `npm run cli:build` | `node apps/cli/dist/cli/main.mjs` | `npm -w @studio/ui run playground` (real `apps/ui` components with sample data and no backend, light and dark: chat transcript, preview animation; see `apps/ui/src/dev/README.md`)
-**Test**: `npm test [-- path/to/test.test.ts]` | `npm run e2e`
+**Test**: `npm test [-- path/to/test.test.ts]` | `npm run e2e` | every kind of test, its prerequisites, what CI runs and where a new test goes: [docs/testing.md](docs/testing.md)
 **Quality**: `npx oxlint --fix <files>` and `npx prettier --write <files>` (lint and format ONLY modified files; stylesheets: `npx eslint --fix <files>`) | `npm run knip` (unused files, exports and dependencies across the repo; runs in CI)
 **IMPORTANT - Post-Change Verification**: After applying code changes, always run the linter and format modified files (`npx oxlint --fix <files>`, `npx prettier --write <files>`), the type checker (`npm run typecheck`) and run relevant tests (`npm test [-- path/to/test]`) before considering the work complete. For any UI/CSS change, also verify the result in **both light and dark** color schemes.
 **Package**: `npm run make` (builds installers for current platform)
@@ -85,7 +85,7 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 **Files**: React components (PascalCase), utils (camelCase), tests (.test.ts/.tsx)
 **Theming / colors (CSS)**: Always use the theme tokens in `packages/ds/theme/tokens.css` (`--foreground`, `--muted-foreground`, `--border`, `--muted`, `--accent`, …) for color; they follow the color scheme and the Appearance settings. Type, radius, motion and shell metrics have tokens there too (`--text-*`, `--font-weight-*`, `--radius-*`, `--motion-*`, `--control-size`). See the `apps/ui` README.
 
-**UI tests** (`apps/ui`): behavior tests render the real providers over the in-memory fake connector (`src/test/`), query by role and don't `vi.mock` app modules; `apps/ui/e2e` stays a small set of critical flows run on every platform. See the Testing section of `apps/ui/README.md`.
+**Tests**: Pick the level and place of a new test with [docs/testing.md](docs/testing.md#where-a-new-test-goes). In `apps/ui`, behavior tests render the real providers over the in-memory fake connector (`src/test/`), query by role and don't `vi.mock` app modules (Testing section of `apps/ui/README.md`).
 **UI primitives** (`packages/ds/primitives/`, imported from `@studio/ds`): Button, IconButton, Dialog, Menu, Select, Field, Tooltip… built on Base UI and styled with the theme tokens. Feature code uses these rather than Base UI directly wherever a primitive exists; `@wordpress/ui`, `@wordpress/components`, `@wordpress/dataviews` and `@wordpress/theme` are not used (lint-enforced). Primitives sit in the `ui` cascade layer, so a feature's CSS module overrides them without specificity tricks; change a button's resting fill with `--button-background`, not `background-color`. Primitives import nothing from app code (`data/`, `features/`, the router; lint-enforced). The primitives README (`packages/ds/primitives/README.md`) says which primitive fits a need and how to restyle one.
 **Settings**: Follow the [settings row guidelines](apps/ui/src/features/settings/README.md) when adding or editing a setting.
 **Composer commands**: Before adding or changing a command tray row, follow the [composer command tray guidelines](apps/ui/src/features/composer/README.md).

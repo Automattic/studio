@@ -397,7 +397,7 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 		expect( lines.map( ( line ) => line.replace( /\d+px\)/g, 'Npx)' ) ) ).toEqual( [
 			expect.stringMatching( /^At 1600px wide, where WordPress's fluid font sizes have grown/ ),
 			'  h3: the browser breaks "Services" across lines, as the word (Npx) is wider than its box (Npx).',
-			'  p "Each scarf takes two or three evenings t…" is 40px, 2.5 times the 16px body text; text this large reads as a heading.',
+			'  p "Each scarf takes two or three evenings t…" is 40px, 2.5 times the 16px body text; text this large reads as a heading. A heading is a core/heading block; a quotation set large is a core/pullquote or core/quote block, whose blockquote holds it.',
 			'1000',
 		] );
 	} );
@@ -408,17 +408,22 @@ describe.runIf( existsSync( chromium.executablePath() ) )( 'the page layout', ()
 			'a paragraph 3 times the body text',
 			'<p style="font-size:48px">Every tattoo starts with a conversation, then a sketch</p>',
 			[
-				'p "Every tattoo starts with a conversation,…" is 48px, 3 times the 16px body text; text this large reads as a heading.',
+				'p "Every tattoo starts with a conversation,…" is 48px, 3 times the 16px body text; text this large reads as a heading. A heading is a core/heading block; a quotation set large is a core/pullquote or core/quote block, whose blockquote holds it.',
 			],
 		],
 		[
 			'a list item 2.5 times the body text',
 			'<ul><li style="font-size:40px">Walk-ins welcome every Saturday at noon</li></ul>',
 			[
-				'li "Walk-ins welcome every Saturday at noon" is 40px, 2.5 times the 16px body text; text this large reads as a heading.',
+				'li "Walk-ins welcome every Saturday at noon" is 40px, 2.5 times the 16px body text; text this large reads as a heading. A heading is a core/heading block; a quotation set large is a core/pullquote or core/quote block, whose blockquote holds it.',
 			],
 		],
 		[ 'a heading', '<h2 style="font-size:48px">Every tattoo starts with a conversation</h2>', [] ],
+		[
+			'a pull quote',
+			'<figure class="wp-block-pullquote"><blockquote><p style="font-size:48px">Every tattoo starts with a conversation</p></blockquote></figure>',
+			[],
+		],
 		[ 'short text', '<p style="font-size:48px">Book a session today</p>', [] ],
 		[
 			'2.25 times the body text, no more',

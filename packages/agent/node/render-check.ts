@@ -216,7 +216,7 @@ export class RenderCheck {
 	private async check( sitePath: string, state: SiteState ): Promise< void > {
 		const renderedFrom = state.fingerprint;
 		await state.writing?.settleFilesUnder( sitePath );
-		const pages = await this.render( sitePath );
+		const pages = await this.render( sitePath, () => state.fingerprint !== renderedFrom );
 		if ( ! pages || state.fingerprint !== renderedFrom ) {
 			return;
 		}
@@ -295,8 +295,12 @@ export class RenderCheck {
 			.join( '\n' );
 	}
 
-	// Each page at each viewport, while the site's server runs.
-	private async render( sitePath: string ): Promise< PageResult[] | undefined > {
+	// Each page at each viewport, while the site's server runs, taking no
+	// page once `stale` says a later change has a render of its own coming.
+	private async render(
+		sitePath: string,
+		stale = () => false
+	): Promise< PageResult[] | undefined > {
 		const site = await this.host.sites.findByFolder( sitePath );
 		if ( ! site || ! ( await this.host.sites.isRunning( site ).catch( () => false ) ) ) {
 			return undefined;
@@ -310,7 +314,7 @@ export class RenderCheck {
 		const next = async (): Promise< void > => {
 			const at = taken++;
 			const job = jobs[ at ];
-			if ( ! job ) {
+			if ( ! job || stale() ) {
 				return;
 			}
 			const inspection = await this.inspect( job.url, job.viewport ).catch(

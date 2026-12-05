@@ -60,6 +60,29 @@ describe( 'RenderCheck', () => {
 		expect( await check.takeReports() ).toBe( '' );
 	} );
 
+	// redo81: renders a later change made stale loaded every page, 40% of a turn's renders.
+	it( 'loads no more pages of a render a later change made stale', async () => {
+		const { site, check, inspect, after } = setup();
+		site.save( 6, 'page', 'menu', '', 1, 'publish', 'Menu' );
+		site.save( 7, 'page', 'visit', '', 1, 'publish', 'Visit' );
+		await check.seen( site.root, { created: true } );
+		let release = () => {};
+		const held = new Promise< void >( ( resolve ) => ( release = resolve ) );
+		const load = inspect.getMockImplementation()!;
+		inspect.mockImplementation( async ( url, viewport ) => {
+			await held;
+			return load( url, viewport );
+		} );
+		appendFileSync( path.join( site.root, 'wp-content/themes/bakery/style.css' ), '\n' );
+		await check.changed( site.root );
+		const report = after();
+		await vi.waitFor( () => expect( inspect ).toHaveBeenCalledTimes( 4 ) );
+		release();
+		await report;
+		// Of the stale render's 8 page loads, the 4 under way when the change came.
+		expect( inspect ).toHaveBeenCalledTimes( 4 + 8 );
+	} );
+
 	// As eval16's dental run 3 asked for text between two sizes and never saw it render at either.
 	it( 'states the size body text renders at, by viewport', async () => {
 		const { site, check, inspect, after } = setup();

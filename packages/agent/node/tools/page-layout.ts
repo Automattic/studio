@@ -1485,6 +1485,8 @@ export async function pageLargeText( page: Page, bodyFontSize = 16 ): Promise< s
 				! box.height ||
 				style.visibility === 'hidden' ||
 				element.parentElement?.closest( 'p, h1, h2, h3, h4, h5, h6, li' ) ||
+				// A quotation set large, as core/pullquote and core/quote render it.
+				element.closest( 'blockquote' ) ||
 				style.clipPath !== 'none' ||
 				style.clip !== 'auto' ||
 				text.length <= 30 ||
@@ -1499,7 +1501,9 @@ export async function pageLargeText( page: Page, bodyFontSize = 16 ): Promise< s
 					shown.length > 40 ? `${ shown.slice( 0, 40 ) }…` : shown
 				}" is ${ px( fontSize ) }, ${
 					Math.round( ( fontSize / bodySize ) * 10 ) / 10
-				} times the ${ px( bodySize ) } body text; text this large reads as a heading.`
+				} times the ${ px(
+					bodySize
+				) } body text; text this large reads as a heading. A heading is a core/heading block; a quotation set large is a core/pullquote or core/quote block, whose blockquote holds it.`
 			);
 		}
 		return [ ...new Set( lines ) ];

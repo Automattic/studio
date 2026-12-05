@@ -199,7 +199,7 @@ describe.runIf( CHROMIUM )( 'inspecting a page', () => {
 		);
 		expect( bodyFontSize ).toBe( 19.2 );
 		expect( problems ).toEqual( [
-			'p "Every loaf is shaped by hand before dawn" is 57.6px, 3 times the 19.2px body text; text this large reads as a heading.',
+			'p "Every loaf is shaped by hand before dawn" is 57.6px, 3 times the 19.2px body text; text this large reads as a heading. A heading is a core/heading block; a quotation set large is a core/pullquote or core/quote block, whose blockquote holds it.',
 		] );
 	}, 60000 );
 

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
@@ -48,6 +49,19 @@ function isStudioAppOrigin(): boolean {
 	return channel === 'studio-ui' || channel === 'studio-browser' || channel === 'studio-cloud';
 }
 
+const scopedProps = new AsyncLocalStorage< TracksProps >();
+
+/**
+ * Adds `props` to every event `run` records, such as the identity of the agent session whose tool
+ * call runs a command, so the command's events say which session they came from.
+ */
+export function withTracksProps< T, P extends Record< keyof P, TracksProps[ string ] > >(
+	props: P | undefined,
+	run: () => T
+): T {
+	return props ? scopedProps.run( { ...scopedProps.getStore(), ...props }, run ) : run();
+}
+
 async function commonProps(): Promise< TracksProps > {
 	return {
 		platform: process.platform,
@@ -95,7 +109,7 @@ export async function recordTracksEvent(
 
 	const identified = await identifyTracksEvent(
 		// Every CLI event carries its origin, and only `STUDIO_TRACKS_ORIGIN` decides it.
-		{ ...( await commonProps() ), ...props, ...getTracksOrigin() },
+		{ ...( await commonProps() ), ...scopedProps.getStore(), ...props, ...getTracksOrigin() },
 		{ linkAccount: isStudioAppOrigin() }
 	);
 	__recordTracksEvent( event, identified.identity, identified.props );

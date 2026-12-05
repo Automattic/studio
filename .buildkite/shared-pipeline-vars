@@ -25,8 +25,10 @@ SKIP_VALIDATION=$(.buildkite/commands/should-skip-job.sh validation || true)
 SKIP_E2E=$(.buildkite/commands/should-skip-job.sh e2e || true)
 SKIP_METRICS=$(.buildkite/commands/should-skip-job.sh metrics || true)
 SKIP_FASTLANE=$(.buildkite/commands/should-skip-job.sh fastlane || true)
-export SKIP_VALIDATION SKIP_E2E SKIP_METRICS SKIP_FASTLANE
+SKIP_SSH_E2E=$(.buildkite/commands/should-skip-job.sh ssh-e2e || true)
+export SKIP_VALIDATION SKIP_E2E SKIP_METRICS SKIP_FASTLANE SKIP_SSH_E2E
 echo "SKIP_VALIDATION=$SKIP_VALIDATION"
 echo "SKIP_E2E=$SKIP_E2E"
 echo "SKIP_METRICS=$SKIP_METRICS"
 echo "SKIP_FASTLANE=$SKIP_FASTLANE"
+echo "SKIP_SSH_E2E=$SKIP_SSH_E2E"

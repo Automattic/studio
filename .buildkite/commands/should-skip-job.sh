@@ -24,6 +24,8 @@ set -eu
 #            Does NOT skip on localization changes since builds should include translation updates.
 #   - fastlane: Inverse of the others — only runs when fastlane/ or Ruby setup files change.
 #               Used for the standalone tests in fastlane/test/. App-only PRs skip it.
+#   - ssh-e2e: Like fastlane, runs only when the SSH sites code, the CLI's push and pull, or the
+#              job's own files change.
 
 # Files that don't affect code quality, tests, or builds
 # These are documentation, configuration, and metadata files
@@ -112,12 +114,24 @@ FASTLANE_PATTERNS=(
   ".buildkite/commands/should-skip-job.sh"
 )
 
+# What the SSH e2e tests exercise, and the job's own files.
+SSH_E2E_PATTERNS=(
+  "packages/providers/ssh/**"
+  "apps/cli/commands/push*"
+  "apps/cli/commands/pull*"
+  "apps/cli/commands/tests/ssh.e2e.test.ts"
+  ".buildkite/pipeline.yml"
+  ".buildkite/shared-pipeline-vars"
+  ".buildkite/commands/run-ssh-e2e-tests.sh"
+  ".buildkite/commands/should-skip-job.sh"
+)
+
 run_job() { echo false; exit 0; }
 # Buildkite rejects the whole pipeline upload if a `skip:` reason is longer than 70 characters.
 skip_job() { echo "${1:0:70}"; exit 0; }
 
 if [[ $# -ne 1 || -z "${1:-}" ]]; then
-  echo "Usage: should-skip-job.sh <validation|e2e|metrics|build|fastlane>" >&2
+  echo "Usage: should-skip-job.sh <validation|e2e|metrics|build|fastlane|ssh-e2e>" >&2
   exit 15
 fi
 
@@ -170,9 +184,17 @@ case "$1" in
     fi
     ;;
 
+  "ssh-e2e")
+    pr_changed_files || run_job
+    relevant=$(pr_changed_files --stdout --any-match "${SSH_E2E_PATTERNS[@]}") || run_job
+    if [[ "$relevant" == false ]]; then
+      skip_job "No SSH sites files changed"
+    fi
+    ;;
+
   *)
     echo "Unknown job type: $1" >&2
-    echo "Valid types: validation, e2e, metrics, build, fastlane" >&2
+    echo "Valid types: validation, e2e, metrics, build, fastlane, ssh-e2e" >&2
     exit 15
     ;;
 esac

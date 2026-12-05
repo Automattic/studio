@@ -1,0 +1,119 @@
+/**
+ * @vitest-environment node
+ *
+ * Real end-to-end tests for SSH sites: the built CLI pulls and pushes a site on a real server, the
+ * one `packages/providers/ssh/tests/server/server.sh` sets up on this computer, port 2222. The
+ * suite skips itself unless STUDIO_SSH_E2E_KEY names the private key the server accepts. CI runs it
+ * once per kind of server (`.buildkite/commands/run-ssh-e2e-tests.sh`). On another computer, run
+ * the server in Docker:
+ *
+ *   ssh-keygen -t ed25519 -N '' -f /tmp/studio-ssh-e2e
+ *   docker build -t studio-ssh-e2e-server packages/providers/ssh/tests/server
+ *   docker run -d -p 127.0.0.1:2222:2222 -v /tmp/studio-ssh-e2e.pub:/key.pub:ro -e KIND=gateway studio-ssh-e2e-server
+ *   STUDIO_SSH_E2E_KEY=/tmp/studio-ssh-e2e npm test -- --project cli --tagsFilter='e2e' ssh.e2e
+ */
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+	cleanupCliEnv,
+	cliE2ePrerequisitesMet,
+	runCli,
+	setupCliEnv,
+	type CliEnv,
+} from '../site/tests/helpers/cli-e2e';
+
+const KEY = process.env.STUDIO_SSH_E2E_KEY;
+const REMOTE_SITE = 'ssh:acme:/var/www/html';
+const TEST = { tags: [ 'e2e' ], timeout: 300_000 };
+
+describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', () => {
+	let env: CliEnv;
+	let sitePath: string;
+
+	// An `ssh` that reaches the server as `acme`, with its own key and known hosts.
+	beforeAll( () => {
+		env = setupCliEnv();
+		sitePath = path.join( env.sitesDir, 'acme' );
+		const bin = path.join( env.root, 'bin' );
+		const config = path.join( env.root, 'ssh_config' );
+		const knownHosts = path.join( env.root, 'known_hosts' );
+		fs.mkdirSync( bin );
+		fs.writeFileSync(
+			config,
+			`Host acme\n\tHostName 127.0.0.1\n\tPort 2222\n\tUser deploy\n\tIdentityFile ${ KEY }\n\tIdentitiesOnly yes\n\tUserKnownHostsFile ${ knownHosts }\n`
+		);
+		fs.writeFileSync( knownHosts, execFileSync( 'ssh-keyscan', [ '-p', '2222', '127.0.0.1' ] ) );
+		fs.writeFileSync(
+			path.join( bin, 'ssh' ),
+			`#!/bin/sh\nexec /usr/bin/ssh -F ${ config } "$@"\n`,
+			{
+				mode: 0o755,
+			}
+		);
+		vi.stubEnv( 'PATH', `${ bin }${ path.delimiter }${ process.env.PATH }` );
+	} );
+
+	afterAll( async () => {
+		await runCli( [ 'site', 'stop', '--all' ], env );
+		cleanupCliEnv( env );
+		vi.unstubAllEnvs();
+	}, 60_000 );
+
+	const onServer = ( command: string ) =>
+		execFileSync( 'ssh', [ 'acme', command ], { encoding: 'utf8' } );
+	const localPosts = async () =>
+		( await runCli( [ 'wp', '--path', sitePath, 'post', 'list', '--field=post_title' ], env ) )
+			.stdout;
+
+	it( 'pulls the site', TEST, async () => {
+		expect(
+			await runCli( [ 'site', 'create', '--name', 'Acme', '--path', sitePath, '--no-start' ], env )
+		).toMatchObject( { code: 0 } );
+		expect(
+			await runCli(
+				[ 'pull', '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', 'all' ],
+				env
+			)
+		).toMatchObject( { code: 0 } );
+		expect( await localPosts() ).toContain( 'Only on production' );
+		expect( fs.existsSync( path.join( sitePath, 'wp-content/uploads/prod/kept.txt' ) ) ).toBe(
+			true
+		);
+	} );
+
+	it( 'pushes a new post, keeping the server’s uploads', TEST, async () => {
+		await runCli(
+			[
+				'wp',
+				'--path',
+				sitePath,
+				'post',
+				'create',
+				'--post_title=From Studio',
+				'--post_status=publish',
+			],
+			env
+		);
+		fs.rmSync( path.join( sitePath, 'wp-content/uploads/prod' ), { recursive: true } );
+		expect(
+			await runCli(
+				[ 'push', '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', 'all' ],
+				env
+			)
+		).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).toContain( 'From Studio' );
+		expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
+	} );
+
+	it( 'says what went wrong with a folder the server doesn’t have', TEST, async () => {
+		const { code, stdout, stderr } = await runCli(
+			[ 'pull', '--path', sitePath, '--remote-site', 'ssh:acme:/var/www/missing' ],
+			env
+		);
+		expect( code ).not.toBe( 0 );
+		expect( stdout + stderr ).toContain( '/var/www/missing' );
+		expect( stdout + stderr ).not.toContain( 'syntax error' );
+	} );
+} );

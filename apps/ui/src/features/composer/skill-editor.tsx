@@ -139,6 +139,7 @@ export function SkillEditor( { ref, ...props }: Props ) {
 			extensions: [
 				tokens,
 				EditorView.lineWrapping,
+				EditorView.contentAttributes.of( { 'data-slot': 'input-group-control' } ),
 				history(),
 				keymap.of( [
 					...historyKeymap,

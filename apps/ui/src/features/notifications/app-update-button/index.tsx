@@ -70,7 +70,6 @@ export function AppUpdateButton( {
 			variant="accent"
 			icon={ <UpdateIcon /> }
 			label={ label }
-			tooltipSideOffset={ 4 }
 			tooltipLabel={
 				status.state === 'ready' && ! install.isPending
 					? status.newVersion

@@ -27,6 +27,7 @@ const PRIMITIVE_HOOKS = [
 const CONTROL_METRICS = [
 	'--band-gap',
 	'--sidebar-action-gap',
+	'--focus-width',
 	'--control-size',
 	'--control-size-compact',
 	'--control-size-lg',

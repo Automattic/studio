@@ -1,5 +1,6 @@
 @layer ui {
 	.switch {
+		composes: control from '../focus.module.css';
 		position: relative;
 		display: inline-flex;
 		flex-shrink: 0;
@@ -22,13 +23,8 @@
 	}
 
 	.switch[data-checked] {
+		--control-focus-offset: var( --focus-gap );
 		background-color: var( --accent );
-	}
-
-	.switch:focus-visible {
-		box-shadow:
-			0 0 0 2px var( --background ),
-			0 0 0 3px var( --input-ring );
 	}
 
 	.switch[data-disabled] {

@@ -60,8 +60,8 @@ function InviteProgress( { referral, locale }: { referral: StudioReferral; local
 				.filter( ( { value } ) => value > 0 )
 				.map( ( { label, value } ) => (
 					<li key={ label }>
-						<strong>{ number.format( value ) }</strong>
 						<span>{ label }</span>
+						<span className={ styles.progressValue }>{ number.format( value ) }</span>
 					</li>
 				) ) }
 		</ul>

@@ -21,6 +21,8 @@
 
 .commandTray {
 	composes: traySurface;
+	--tray-radius: calc( var( --radius-menu-row ) + var( --command-inset ) );
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
 

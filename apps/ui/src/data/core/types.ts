@@ -36,6 +36,7 @@ import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assi
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
+import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
@@ -213,6 +214,7 @@ interface ConnectorCapabilities {
 	messageReplies?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
+	sidebarSiteInsert?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -235,6 +237,8 @@ interface ConnectorCapabilities {
 	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
 	// natively on a machine somewhere else.
 	localMachine: boolean;
+	// The host initializes and saves progress for the interactive tour.
+	interactiveTour?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
 	// machine on an older Studio doesn't.
 	globalSkills: boolean;
@@ -269,6 +273,11 @@ export interface Connector {
 	// first-run welcome screen.
 	getOnboardingCompleted(): Promise< boolean >;
 	setOnboardingCompleted( completed: boolean, analytics?: OnboardingAnalytics ): Promise< void >;
+	// Whether the one-time notice that usage statistics are linked to the WordPress.com account is
+	// due: the person was onboarded before it existed and hasn't dismissed it. Until it is seen,
+	// logged-in events stay anonymous.
+	getUsageNoticePending(): Promise< boolean >;
+	setUsageNoticeSeen(): Promise< void >;
 
 	// Sites
 	getSites(): Promise< SiteDetails[] >;
@@ -835,19 +844,12 @@ export interface Connector {
 	// can't receive a custom scheme.
 	onAiCreditsPurchased( listener: () => void ): () => void;
 
-	// Agentic UI onboarding state. Distinct from getOnboardingCompleted (the
-	// first-run welcome flag). setOnboardingHints shallow-merges
-	// its partial. Persisted to the config file.
-	getOnboardingHints(): Promise< OnboardingHintsState >;
-	setOnboardingHints( partial: Partial< OnboardingHintsState > ): Promise< void >;
+	getTourProgress(): Promise< TourProgress >;
+	updateTourProgress( patch: TourProgress ): Promise< void >;
 
-	// Fires when the user picks Help ▸ Getting Started in the application menu
+	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
-	onShowGettingStarted( listener: () => void ): () => void;
-
-	// Fires when the user picks Help ▸ What's New in the application menu
-	// (desktop only). No-ops where there's no OS menu.
-	onShowWhatsNew( listener: () => void ): () => void;
+	onReplayTour( listener: () => void ): () => void;
 
 	// Auto-updater status.
 	getAppUpdateStatus(): Promise< AppUpdateStatus >;
@@ -876,20 +878,10 @@ export type AppUpdateStatus = (
 	requested?: boolean;
 };
 
-// Persisted first-run onboarding state for the workbench. Separate from the
-// welcome flag (getOnboardingCompleted).
-export interface OnboardingHintsState {
-	// Version of the orientation guide the user finished or explicitly skipped.
-	tourCompletedVersion?: number;
-	// Version of the orientation guide the user closed early (Esc / Skip).
-	tourDismissedVersion?: number;
-	// True when the user reached the agentic workbench by opting in from classic
-	// Studio (vs a fresh install that starts here). Drives the guide's first-page
-	// "Welcome to WordPress Studio 2.0" migrating copy.
-	migratedFromClassic?: boolean;
-	// WHATS_NEW_VERSION of the What's New guide the user last saw.
-	whatsNewSeenVersion?: number;
-	annotateHintDismissed?: boolean;
+export interface TourProgress {
+	step?: OnboardingHints[ 'walkthroughStep' ];
+	pause?: OnboardingHints[ 'walkthroughPause' ];
+	gallery?: OnboardingHints[ 'walkthroughGallery' ];
 }
 
 export type {
@@ -909,7 +901,7 @@ export interface UserPreferences {
 	// `null` clears it back to "ask every time".
 	quitSitesBehavior?: QuitSitesBehavior | null;
 	locale: string | undefined;
-	// Whether the user shares anonymous usage statistics (Tracks). Default true.
+	// Whether the user shares usage statistics (Tracks). Default true.
 	// See `docs/design-docs/analytics-tracks.md`.
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
@@ -963,6 +955,7 @@ export type WritableUserPreferences = Omit<
 	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
 > & {
 	locale: SupportedLocale;
+	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
 };
 

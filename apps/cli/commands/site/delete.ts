@@ -8,7 +8,7 @@ import { arePathsEqual, isWordPressDirectory } from '@studio/common/lib/fs-utils
 import { forgetSiteInSidebar } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import trash from 'trash';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
@@ -471,8 +471,8 @@ async function deleteSite(
 			} else {
 				const warning = sprintf(
 					// translators: %s: the folders that are still on disk, separated by commas
-					__( 'The site files could not be moved to trash. Delete them yourself: %s' ),
-					remainingPaths.join( ', ' )
+					__( 'The site was removed from WordPress Studio. To finish, delete %s.' ),
+					remainingPaths.map( ( remainingPath ) => `“${ remainingPath }”` ).join( ', ' )
 				);
 				warnings.push( warning );
 				logger.reportError( new LoggerError( warning, trashError ), false );

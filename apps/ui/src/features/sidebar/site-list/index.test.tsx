@@ -2,7 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
+import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { rememberVisit } from '@/features/sidebar/last-visited';
+import { deferred } from '@/test/deferred';
 import {
 	createFakeConnector,
 	makeSession,
@@ -11,6 +13,7 @@ import {
 	type FakeConnectorInitialState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import type { UserPreferences } from '@/data/core';
 import type { SyncActivity } from '@/data/sync-activity';
 
 const mySite = makeSite( { id: 'one', name: 'My site', path: '/sites/my-site' } );
@@ -204,6 +207,83 @@ describe( 'sidebar site list', () => {
 		await waitFor( () =>
 			expect( queryClient.getQueryData( siteThumbnailQueryKey( 'one' ) ) ).toBeUndefined()
 		);
+	} );
+
+	it( 'keeps the preview visible while the next thumbnail loads', async () => {
+		const { user, connector } = await setup();
+		const nextThumbnail = deferred< string >();
+		connector.getSiteThumbnail.mockImplementation( async ( id ) =>
+			id === 'two' ? nextThumbnail.promise : 'data:image/png;base64,one'
+		);
+		const first = await siteButton( 'My site' );
+		const next = await siteButton( 'Running site' );
+		await user.hover( first );
+		const image = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		const popup = image.closest( '[data-open]' );
+		expect( popup ).toBeVisible();
+		expect( image ).toHaveAttribute( 'src', 'data:image/png;base64,one' );
+
+		await user.hover( next );
+		expect( next.closest( '[data-popup-open]' ) ).not.toBeNull();
+		expect( popup ).toHaveAttribute( 'data-open' );
+		expect( popup ).toContainElement(
+			screen.getByRole( 'status', { name: 'Loading site preview' } )
+		);
+		expect( popup ).toBeVisible();
+		expect( screen.queryByRole( 'img', { name: 'Saved site preview' } ) ).not.toBeInTheDocument();
+		await act( async () => nextThumbnail.resolve( 'data:image/png;base64,two' ) );
+		const updated = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		expect( updated ).toHaveAttribute( 'src', 'data:image/png;base64,two' );
+		expect( popup ).toContainElement( updated );
+	} );
+
+	it( 'keeps the hovered site preview when focus leaves a different row', async () => {
+		const { user, connector } = await setup();
+		connector.getSiteThumbnail.mockImplementation(
+			async ( id ) => `data:image/png;base64,${ id }`
+		);
+		const first = await siteButton( 'My site' );
+		const next = await siteButton( 'Running site' );
+		act( () => first.focus() );
+		await user.hover( first );
+		await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		await user.hover( next );
+		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+		expect( preview ).toHaveAttribute( 'src', 'data:image/png;base64,two' );
+		expect( first ).toHaveFocus();
+
+		await act( async () => {
+			screen.getByRole( 'button', { name: 'Site menu' } ).focus();
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+		} );
+		expect( next.closest( '[data-popup-open]' ) ).not.toBeNull();
+		expect( preview ).toBeVisible();
+	} );
+
+	it( 'keeps the site preview visible over both row actions until the menu opens', async () => {
+		const { user, connector } = await setup();
+		connector.getSiteThumbnail.mockResolvedValue( 'data:image/png;base64,preview' );
+		await user.hover( await siteButton( 'Running site' ) );
+		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
+
+		const menu = screen.getByRole( 'button', { name: 'Actions for Running site' } );
+		for ( const [ button, label ] of [
+			[
+				screen.getByRole( 'button', { name: 'New chat for Running site' } ),
+				'New chat for Running site',
+			],
+			[ menu, 'Site menu' ],
+		] as const ) {
+			await user.hover( button );
+			expect(
+				await screen.findByText( label, { selector: '[data-slot=tooltip-content]' } )
+			).toBeVisible();
+			expect( preview ).toBeVisible();
+		}
+
+		await user.click( menu );
+		expect( await screen.findByRole( 'menu' ) ).toBeVisible();
+		await waitFor( () => expect( preview ).not.toBeInTheDocument() );
 	} );
 
 	it( 'records external Open in destinations and internal project tools separately', async () => {
@@ -422,7 +502,8 @@ it( 'switches a status-sorted site drag to manual order and retains pinned site 
 		await siteButton( 'My site' ),
 	] );
 	drag( running, 60 );
-	expect( stopped.nextElementSibling ).toBe( running );
+	expect( running.nextElementSibling ).toBe( stopped );
+	expect( stopped ).toHaveAttribute( 'data-drop-position', 'after' );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' ) );
 	expect( connector.state.sites.map( ( { id, sortOrder } ) => [ id, sortOrder ] ) ).toEqual( [
@@ -447,7 +528,8 @@ it( 'switches a type-sorted pin drag to manual order without dropping hidden pin
 		pinned.getByRole( 'button', { name: 'Prompt of old' } ),
 	] );
 	drag( site, 60 );
-	expect( chatRow.nextElementSibling ).toBe( site );
+	expect( site.nextElementSibling ).toBe( chatRow );
+	expect( chatRow ).toHaveAttribute( 'data-drop-position', 'after' );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarPinnedSort ).toBe( 'manual' ) );
 	expect( connector.state.preferences.sidebarPins ).toEqual( [
@@ -497,7 +579,7 @@ it( 'retains pinned, archived, and paginated chats when dragging nested chats', 
 	expect( await chats.findByRole( 'button', { name: 'Prompt of six' } ) ).toBeVisible();
 } );
 
-it( 'moves a site onto an empty section header and onto a populated section row', async () => {
+it( 'moves a site onto an empty or populated section header without changing the sort', async () => {
 	const sections = [
 		{ id: 'clients', name: 'Clients', siteIds: [] },
 		{ id: 'personal', name: 'Personal', siteIds: [ 'three' ] },
@@ -511,7 +593,7 @@ it( 'moves a site onto an empty section header and onto a populated section row'
 	const personal = within( screen.getByRole( 'group', { name: 'Personal' } ) );
 	for ( const [ group, target ] of [
 		[ clients, clients.getByText( 'Clients' ) ],
-		[ personal, personal.getByRole( 'button', { name: 'Blog' } ) ],
+		[ personal, personal.getByRole( 'button', { name: 'Personal' } ) ],
 	] as const ) {
 		const [ row ] = stackRows( [ source ] );
 		const restore = pointAt( target );
@@ -530,6 +612,149 @@ it( 'moves a site onto an empty section header and onto a populated section row'
 	expect( connector.state.preferences.sidebarSiteSort ).toBe( 'status' );
 } );
 
+it.each( [ 'a settings edit', 'a second reorder' ] )(
+	'keeps the drop in place through %s while site ranks load',
+	async ( change ) => {
+		const { connector, queryClient } = await setup( {
+			sites: [
+				mySite,
+				runningSite,
+				makeSite( { id: 'three', name: 'Blog' } ),
+				makeSite( { id: 'four', name: 'Portfolio' } ),
+				makeSite( { id: 'five', name: 'Journal' } ),
+				makeSite( { id: 'six', name: 'Microsite' } ),
+			],
+			preferences: {
+				sidebarSiteSort: 'status',
+				batchAnnotations: true,
+				sidebarSections: [
+					{ id: 'personal', name: 'Personal', siteIds: [ 'three', 'four' ] },
+					{ id: 'work', name: 'Work', siteIds: [ 'five', 'six' ] },
+				],
+			},
+		} );
+		const [ source ] = stackRows( [ await siteButton( 'Running site' ) ] );
+		const group = screen.getByRole( 'group', { name: 'Personal' } );
+		const header = within( group ).getByRole( 'button', { name: 'Personal' } );
+		const blog = within( group ).getByRole( 'button', { name: 'Blog' } );
+		const reads = [ deferred< void >(), deferred< void >() ];
+		let refreshReads = 0;
+		const releaseSites = deferred< void >();
+		const getPreferences = connector.getUserPreferences.getMockImplementation()!;
+		const getSites = connector.getSites.getMockImplementation()!;
+		connector.getUserPreferences.mockImplementation( async () => {
+			const preferences = await getPreferences();
+			if ( preferences.sidebarSiteSort === 'manual' ) {
+				reads[ refreshReads++ ]?.resolve();
+			}
+			return preferences;
+		} );
+		connector.getSites.mockImplementation( async () => {
+			await releaseSites.promise;
+			return getSites();
+		} );
+		const [ anchor ] = stackRows( [ blog ] );
+		vi.mocked( anchor.getBoundingClientRect ).mockReturnValue( new DOMRect( 8, 60, 272, 34 ) );
+		const section = group.closest( '[data-site-section]' );
+		const restoreHeader = pointAt( header );
+		try {
+			drag( source, 45 );
+			expect( section ).toHaveAttribute( 'data-reorder-target' );
+		} finally {
+			restoreHeader();
+		}
+		const restoreRow = pointAt( blog );
+		try {
+			fireEvent( window, pointer( 'pointermove', 85 ) );
+			expect( section ).not.toHaveAttribute( 'data-reorder-target' );
+			expect( anchor ).toHaveAttribute( 'data-drop-position', 'after' );
+			fireEvent( window, pointer( 'pointerup', 85 ) );
+			expect( anchor ).not.toHaveAttribute( 'data-drop-position' );
+		} finally {
+			restoreRow();
+		}
+		const publishedSettings: ( boolean | undefined )[] = [];
+		const unsubscribe = queryClient.getQueryCache().subscribe( ( event ) => {
+			if ( event.type !== 'updated' || event.action.type !== 'success' ) return;
+			if ( event.query.queryKey[ 0 ] !== USER_PREFERENCES_QUERY_KEY[ 0 ] ) return;
+			const updated = event.query.state.data as UserPreferences;
+			if ( updated.sidebarSiteSort === 'manual' )
+				publishedSettings.push( updated.batchAnnotations );
+		} );
+		try {
+			await act( async () => {
+				await reads[ 0 ].promise;
+			} );
+			expect( queryClient.getQueryData( USER_PREFERENCES_QUERY_KEY ) ).toMatchObject( {
+				sidebarSiteSort: 'status',
+			} );
+			if ( change === 'a settings edit' ) {
+				await act( async () => {
+					await connector.setUserPreferences( { batchAnnotations: false } );
+					queryClient.setQueryData< UserPreferences >(
+						USER_PREFERENCES_QUERY_KEY,
+						( current ) => current && { ...current, batchAnnotations: false }
+					);
+				} );
+			} else {
+				const work = within( screen.getByRole( 'group', { name: 'Work' } ) );
+				const [ journal ] = stackRows( [
+					work.getByRole( 'button', { name: 'Journal' } ),
+					work.getByRole( 'button', { name: 'Microsite' } ),
+				] );
+				drag( journal, 60 );
+				fireEvent( window, pointer( 'pointerup', 60 ) );
+				await act( async () => {
+					await reads[ 1 ].promise;
+				} );
+			}
+			expect( source ).toHaveAttribute( 'data-drag-source', 'hidden' );
+			expect( source ).toHaveAttribute( 'inert' );
+			expect( document.querySelector( '[data-reorder-preview]' ) ).toBeVisible();
+			expect(
+				within( group ).queryByRole( 'button', { name: 'Running site' } )
+			).not.toBeInTheDocument();
+		} finally {
+			releaseSites.resolve();
+		}
+		const moved = await within( group ).findByRole( 'button', { name: 'Running site' } );
+		await waitFor( () =>
+			expect( anchor.nextElementSibling ).toBe( moved.closest( '[data-reorder-id]' ) )
+		);
+		unsubscribe();
+		expect( publishedSettings.length ).toBeGreaterThan( 0 );
+		expect( new Set( publishedSettings ) ).toEqual( new Set( [ change === 'a second reorder' ] ) );
+		expect( document.querySelector( '[data-reorder-preview]' ) ).not.toBeInTheDocument();
+		expect( queryClient.getQueryData( USER_PREFERENCES_QUERY_KEY ) ).toMatchObject( {
+			sidebarSiteSort: 'manual',
+			batchAnnotations: change === 'a second reorder',
+		} );
+	}
+);
+
+it( 'restores the source row when a cross-section drop fails', async () => {
+	const { connector } = await setup( {
+		preferences: { sidebarSections: [ { id: 'personal', name: 'Personal', siteIds: [ 'one' ] } ] },
+	} );
+	const failedSave = deferred< void >();
+	connector.setUserPreferences.mockImplementationOnce( () => failedSave.promise );
+	const [ source ] = stackRows( [ await siteButton( 'Running site' ) ] );
+	const target = screen.getByRole( 'button', { name: 'Personal' } );
+	const restore = pointAt( target );
+	try {
+		drag( source, 60 );
+		fireEvent( window, pointer( 'pointerup', 60 ) );
+		expect( source ).toHaveAttribute( 'data-drag-source', 'hidden' );
+		expect( document.querySelector( '[data-reorder-preview]' ) ).toBeVisible();
+	} finally {
+		restore();
+		failedSave.reject( new Error( 'Save failed' ) );
+	}
+	await waitFor( () => expect( source ).not.toHaveAttribute( 'data-drag-source' ) );
+	expect( source ).not.toHaveAttribute( 'inert' );
+	expect( document.querySelector( '[data-reorder-preview]' ) ).not.toBeInTheDocument();
+} );
+
 it( 'restores the order within a section when saving a reorder fails', async () => {
 	const { connector } = await setup( { preferences: { sidebarSiteSort: 'status' } } );
 	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Save failed' ) );
@@ -538,7 +763,8 @@ it( 'restores the order within a section when saving a reorder fails', async () 
 		await siteButton( 'My site' ),
 	] );
 	drag( source, 60 );
-	expect( neighbor.nextElementSibling ).toBe( source );
+	expect( source.nextElementSibling ).toBe( neighbor );
+	expect( neighbor ).toHaveAttribute( 'data-drop-position', 'after' );
 	fireEvent( window, pointer( 'pointerup', 60 ) );
 	await waitFor( () => expect( source.nextElementSibling ).toBe( neighbor ) );
 	expect( connector.setUserPreferences ).toHaveBeenCalledTimes( 1 );

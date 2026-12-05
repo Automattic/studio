@@ -248,7 +248,7 @@ steps:
                 - "$$A8C_CI_TOOLKIT_PLUGIN_DIR:/a8c-ci-toolkit:ro"
 
   # Pulls and pushes over SSH against real servers, one kind per job, set up next to the CLI in
-  # its container. Runs only when the SSH code changes, and on builds outside pull requests.
+  # its container. Runs only when the SSH code changes, and on every scheduled or manual build.
   - group: SSH E2E Tests
     key: ssh-e2e-tests
     skip: "$SKIP_SSH_E2E"
@@ -464,7 +464,8 @@ steps:
 
   - group: ":chart_with_upwards_trend: Performance Metrics"
     if: build.branch == 'trunk' || build.pull_request.base_branch == 'trunk'
-    # No `even-if-skipped` on its status: it only reports on trunk, which never skips it.
+    # No `even-if-skipped` on its status, which only reports on trunk: `notify_skipped_steps` ignores the notify's `if:`,
+    # so it would also report it on PRs.
     skip: "$SKIP_METRICS"
     steps:
       - input: "🚦 Run Performance Metrics?"

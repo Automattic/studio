@@ -1,3 +1,7 @@
+.sendButton:is( :disabled, [data-disabled] ):focus-visible {
+	outline-color: var( --ring );
+}
+
 .stopButton[aria-busy='true'] {
 	animation: stopPulse 1s ease-in-out infinite;
 }

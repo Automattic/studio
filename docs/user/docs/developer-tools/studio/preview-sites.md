@@ -97,7 +97,7 @@ Deleting a preview deletes its copy of your site, and its preview link stops wor
 2.  Click **Publish**, and click the preview if the panel lists several.
 3.  Open the **Preview actions** (**⋯**) menu.
 4.  Choose **Delete preview…**.
-5.  In the **Delete preview?** dialog, click **Delete preview**.
+5.  In the **Delete preview?** dialog, click **Delete**.
 
 ![The Preview actions menu open in Preview details in the WordPress Studio Publish panel, with Copy link and Delete preview….](../../../screenshots/images/preview-actions.webp)
 
@@ -107,21 +107,19 @@ You can also delete any of your previews in **Settings → Sharing**.
 
 **Settings → Sharing** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**. If you don’t have any live previews, the page shows **Share a preview of your site** instead.
 
-To check how many previews you’re using, open **Settings → Sharing** or **Settings → Usage**.
+The **Usage** section shows your active preview count and limit, for example “3 of 10 active preview sites”.
 
 ![The Sharing page of WordPress Studio's Settings, showing Sharing previews on WordPress.com, the number of active preview sites under Usage, and the Share a preview of your site prompt.](../../../screenshots/images/settings-sharing.webp)
 
 ## Delete all previews
 
-To delete all of your previews at once, use the **Usage** page in **Settings**.
-
 1.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-2.  Select the **Usage** page.
-3.  Open the **Preview site actions** (**⋯**) menu.
+2.  Select **Sharing**.
+3.  Under **Usage**, open the **Preview site actions** (**⋯**) menu.
 4.  Click **Delete all preview sites**.
 5.  Confirm.
 
-You can also open **Settings** from the account menu at the bottom of the sidebar, or go straight to the **Usage** page by choosing **Usage** from the account menu. Under **Usage**, WordPress Studio shows how many active previews you have, for example “3 of 10 active preview sites”.
+You can also open **Settings** from the account menu at the bottom of the sidebar.
 
 ## Preview changes to a live site
 
@@ -169,7 +167,7 @@ WordPress Studio can’t create or update a preview when one of these is true:
 
 WordPress.com uses its own copy of the default WordPress themes, such as Twenty Twenty-Five. Changes you make to a default theme’s files, for example `parts/footer.html`, don’t show in a preview.
 
-When the active theme is a default theme with edited files, the notice that the preview is ready warns “Theme file edits won’t show.” The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
+When the active theme is a default theme with edited files, the **Preview ready** or **Preview updated** notification names the theme whose original files the preview uses. The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
 
 ### Why did my preview link change after I updated a preview?
 

@@ -13,7 +13,7 @@ import { useConnector } from '@/data/core';
 import { useAddAiCreditsUrl } from '@/features/credits/use-add-ai-credits-url';
 import { useOpenAiCreditsCheckout } from '@/features/credits/use-open-ai-credits-checkout';
 import styles from './style.module.css';
-import type { MouseEvent } from 'react';
+import { useRef, type MouseEvent } from 'react';
 
 export function AiCreditsDetailsDialog( {
 	open,
@@ -22,6 +22,7 @@ export function AiCreditsDetailsDialog( {
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 } ) {
+	const heading = useRef< HTMLHeadingElement >( null );
 	const connector = useConnector();
 	// The href is only for the browser's own affordances (middle click, copy
 	// link); the click itself goes through the shared entry point so the trip
@@ -42,9 +43,11 @@ export function AiCreditsDetailsDialog( {
 
 	return (
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent layout="compact" showCloseButton={ false } initialFocus={ false }>
+			<DialogContent layout="compact" initialFocus={ heading }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'How AI credits work' ) }</DialogTitle>
+					<DialogTitle ref={ heading } tabIndex={ -1 }>
+						{ __( 'How AI credits work' ) }
+					</DialogTitle>
 				</DialogHeader>
 				<DialogDescription className={ styles.details } render={ <div /> }>
 					<p>
@@ -55,6 +58,16 @@ export function AiCreditsDetailsDialog( {
 					<section className={ styles.section }>
 						<h3>{ __( 'How usage is calculated' ) }</h3>
 						<ul>
+							<li>
+								{ __(
+									'Your free allowance is used first. Its percentage shows how much of that one-time allowance is left.'
+								) }
+							</li>
+							<li>
+								{ __(
+									'For purchased credits, 100% is your balance immediately after your last top-up, including any credits you already had.'
+								) }
+							</li>
 							<li>{ __( 'AI credits are different from tokens.' ) }</li>
 							<li>{ __( 'Different AI models use credits at different rates.' ) }</li>
 							<li>{ __( 'Longer or more complex tasks can use more credits.' ) }</li>

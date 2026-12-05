@@ -80,7 +80,18 @@ export function AiCreditsPurchaseDialog( {
 
 	return (
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent layout="compact" showCloseButton={ false } finalFocus={ finalFocus }>
+			<DialogContent
+				initialFocus={ () =>
+					optionRefs.current[
+						Math.max(
+							0,
+							options.findIndex( ( option ) => option.credits === selected?.credits )
+						)
+					] ?? true
+				}
+				layout="compact"
+				finalFocus={ finalFocus }
+			>
 				<DialogHeader>
 					<DialogTitle>{ __( 'Add AI credits' ) }</DialogTitle>
 					<DialogDescription>

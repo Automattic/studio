@@ -19,7 +19,8 @@ export function useResetInterface() {
 					resetPanelLayout();
 					toast.success( __( 'Interface reset.' ) );
 				},
-				onError: () => toast.error( __( 'Could not reset interface. Please try again.' ) ),
+				onError: ( error ) =>
+					toast.error( __( 'Couldn’t reset interface' ), { description: error.message } ),
 			}
 		);
 	};
@@ -34,7 +35,8 @@ export function useResetAppearance() {
 			{ ...DEFAULT_COLOR_TINT, colorScheme: DEFAULT_COLOR_SCHEME },
 			{
 				onSuccess: () => toast.success( __( 'Appearance reset.' ) ),
-				onError: () => toast.error( __( 'Could not reset appearance. Please try again.' ) ),
+				onError: ( error ) =>
+					toast.error( __( 'Couldn’t reset appearance' ), { description: error.message } ),
 			}
 		);
 	};

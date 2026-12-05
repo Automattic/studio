@@ -74,6 +74,8 @@ describe( 'WP-CLI PHP ini policy', () => {
 			'display_errors=stderr',
 			'-d',
 			'log_errors=0',
+			'-d',
+			'memory_limit=-1',
 		] );
 	} );
 } );

@@ -1,3 +1,4 @@
+import { readTourProgress, tourProgressPatch } from '../tour-progress';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import {
 	getErrorMessage,
@@ -137,12 +138,14 @@ export function createIpcConnector(): Connector {
 		capabilities: {
 			messageReplies: true,
 			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			providerConnectCancellation: true,
 			localMachine: true,
+			interactiveTour: true,
 			globalSkills: true,
 			skillEditing: true,
 		},
@@ -186,6 +189,14 @@ export function createIpcConnector(): Connector {
 			analytics?: OnboardingAnalytics
 		): Promise< void > {
 			await ipcApi.saveOnboarding( completed, analytics );
+		},
+
+		async getUsageNoticePending(): Promise< boolean > {
+			return ipcApi.getUsageNoticePending();
+		},
+
+		async setUsageNoticeSeen(): Promise< void > {
+			await ipcApi.saveUsageNoticeSeen();
 		},
 
 		// Sites
@@ -1063,22 +1074,18 @@ export function createIpcConnector(): Connector {
 			return ipcListener.subscribe( 'ai-credits-purchased', () => listener() );
 		},
 
-		async getOnboardingHints() {
-			return ipcApi.getOnboardingHints();
+		async getTourProgress() {
+			return readTourProgress( await ipcApi.getOnboardingHints() );
 		},
 
-		async setOnboardingHints( partial ) {
-			await ipcApi.saveOnboardingHints( partial );
+		async updateTourProgress( patch ) {
+			await ipcApi.saveOnboardingHints( tourProgressPatch( patch ) );
 		},
 
-		onShowGettingStarted( listener ) {
+		onReplayTour( listener ) {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const ipcListener = ( window as any ).ipcListener;
-			return ipcListener.subscribe( 'show-getting-started', () => listener() );
-		},
-
-		onShowWhatsNew( listener ) {
-			return ipcListener.subscribe( 'show-whats-new', () => listener() );
+			return ipcListener.subscribe( 'replay-tour', () => listener() );
 		},
 
 		async getAppUpdateStatus() {

@@ -1,9 +1,11 @@
 import { isStudioChatImageMimeType } from '@studio/agent/protocol/chat-images';
 import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
+import { getComposerClipboardFiles } from '@studio/agent/protocol/composer-attachments';
 import {
+	AttachmentRemoveButton,
+	Button,
 	DropOverlay,
 	FieldError,
-	AttachmentRemoveButton,
 	IconButton,
 	Textarea,
 	Tooltip,
@@ -11,7 +13,7 @@ import {
 	TooltipTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { PaperclipIcon, ArrowUpIcon, TrashIcon } from '@studio/ds/icons';
+import { ArrowUpIcon, CheckIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -19,22 +21,22 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import {
+	cancelAnnotationDiscard,
 	changeAnnotation,
 	closeAnnotationEditor,
 	escapeAnnotations,
 	getSiteAnnotations,
 	hasAnnotationContent,
 	isAnnotationsBusy,
-	setAnnotationsPreparing,
 	removeAnnotations,
+	setAnnotationsPreparing,
 	stageAnnotations,
 	useSiteAnnotations,
 	type PreviewAnnotation,
+	type SiteAnnotations,
 } from './store';
 import styles from './style.module.css';
-import { ANNOTATION_SHAKE_MS, useAnnotationFeedback } from './use-annotation-feedback';
 import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
-import type { CSSProperties } from 'react';
 
 export interface AnnotationAnchor {
 	left: number;
@@ -55,7 +57,7 @@ const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
-	const { active, notes, editingId, blockedNavigation } = annotations;
+	const { active, notes, editingId, confirmingDiscard } = annotations;
 	const busy = isAnnotationsBusy( annotations );
 	const note = notes.find( ( item ) => item.id === editingId );
 
@@ -70,7 +72,10 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 				return;
 			}
 			event.preventDefault();
-			if ( ! onEscape?.() ) escapeAnnotations( siteId );
+			if ( event.repeat || event.isComposing ) return;
+			if ( getSiteAnnotations( siteId ).confirmingDiscard || ! onEscape?.() ) {
+				escapeAnnotations( siteId );
+			}
 		};
 		document.addEventListener( 'keydown', onKeyDown );
 		return () => document.removeEventListener( 'keydown', onKeyDown );
@@ -85,7 +90,7 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 					note={ note }
 					anchor={ anchor }
 					busy={ busy }
-					blockedNavigation={ blockedNavigation }
+					confirmingDiscard={ confirmingDiscard }
 					onSend={ onSend }
 				/>
 			) : null }
@@ -98,31 +103,38 @@ function NoteEditor( {
 	note,
 	anchor,
 	busy,
-	blockedNavigation,
+	confirmingDiscard,
 	onSend,
 }: {
 	siteId: string;
 	note: PreviewAnnotation;
 	anchor: AnnotationAnchor;
 	busy: boolean;
-	blockedNavigation?: number;
+	confirmingDiscard?: SiteAnnotations[ 'confirmingDiscard' ];
 	onSend: ( noteIds?: string[] ) => void;
 } ) {
-	const editorRef = useRef< HTMLDivElement | null >( null );
 	const [ editorNode, setEditorNode ] = useState< HTMLDivElement | null >( null );
-	const fileInputRef = useRef< HTMLInputElement | null >( null );
 	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
-	const feedback = useAnnotationFeedback( blockedNavigation, true );
+	const shake = useCallback( () => {
+		if ( ! editorNode ) return;
+		editorNode.setAttribute( 'data-feedback', 'shake' );
+		for ( const animation of editorNode.getAnimations?.() ?? [] ) {
+			if ( animation instanceof CSSAnimation ) animation.currentTime = 0;
+		}
+	}, [ editorNode ] );
+	useEffect( () => {
+		if ( confirmingDiscard ) shake();
+	}, [ confirmingDiscard, shake ] );
+	const isConfirmingDiscard = Boolean( confirmingDiscard );
+	useLayoutEffect( () => {
+		textareaRef.current?.focus();
+	}, [ isConfirmingDiscard ] );
 	useLayoutEffect( () => {
 		const textarea = textareaRef.current;
 		if ( ! textarea ) return;
-		textarea.focus();
 		const end = textarea.value.length;
 		textarea.setSelectionRange( end, end );
 	}, [] );
-	useEffect( () => {
-		if ( feedback === 'shake' ) textareaRef.current?.focus();
-	}, [ feedback, blockedNavigation ] );
 	const [ position, setPosition ] = useState< { left: number; top: number; maxHeight?: number } >( {
 		left: EDGE,
 		top: EDGE,
@@ -131,10 +143,9 @@ function NoteEditor( {
 		attachments,
 		addFiles,
 		removeAttachment,
-		pasteHandlers,
 		error: attachmentError,
 		setError: setAttachmentError,
-	} = useComposerAttachments( note.images );
+	} = useComposerAttachments( note.images, shake );
 	// Drawing annotations keep their captured page image first.
 	const visibleAttachments = note.kind === 'drawing' ? attachments.slice( 1 ) : attachments;
 	const addImages = useCallback(
@@ -159,7 +170,7 @@ function NoteEditor( {
 	}, [ attachments, note.id, siteId ] );
 
 	useLayoutEffect( () => {
-		const editor = editorRef.current;
+		const editor = editorNode;
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
 		const measure = () => {
@@ -191,13 +202,13 @@ function NoteEditor( {
 		observer.observe( container );
 		observer.observe( editor );
 		return () => observer.disconnect();
-	}, [ anchor ] );
+	}, [ anchor, editorNode ] );
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
 	const batchNotes = preferences?.batchAnnotations ?? true;
 	const submit = ( sendImmediately = false ) => {
-		if ( ! hasContent || busy ) return;
+		if ( ! hasContent || busy || confirmingDiscard ) return;
 		if ( batchNotes && ! sendImmediately ) stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
 		closeAnnotationEditor( siteId );
@@ -205,22 +216,18 @@ function NoteEditor( {
 
 	return (
 		<div
-			ref={ ( node ) => {
-				editorRef.current = node;
-				setEditorNode( node );
-			} }
+			ref={ setEditorNode }
+			data-annotation-editor
 			role="group"
 			aria-label={ __( 'Annotation' ) }
 			className={ styles.editor }
-			data-feedback={ feedback ?? undefined }
-			style={
-				{ ...position, '--error-shake-duration': `${ ANNOTATION_SHAKE_MS }ms` } as CSSProperties
-			}
+			onAnimationEnd={ ( event ) => {
+				if ( event.target === event.currentTarget ) delete event.currentTarget.dataset.feedback;
+			} }
+			style={ position }
 		>
-			{ feedback && (
-				<VisuallyHidden role="alert">
-					{ __( 'Add or delete this annotation before starting another.' ) }
-				</VisuallyHidden>
+			{ confirmingDiscard && (
+				<VisuallyHidden role="alert">{ __( 'Discard this annotation?' ) }</VisuallyHidden>
 			) }
 			{ isDragging ? <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> : null }
 			{ visibleAttachments.length ? (
@@ -241,78 +248,73 @@ function NoteEditor( {
 					) ) }
 				</ul>
 			) : null }
-			<Textarea
-				className={ styles.input }
-				ref={ textareaRef }
-				rows={ 1 }
-				maxLength={ 10000 }
-				variant="group"
-				aria-label={ __( 'Describe the change' ) }
-				placeholder={ __( 'Describe the change' ) }
-				value={ note.comment }
-				onChange={ ( event ) =>
-					changeAnnotation( siteId, note.id, { comment: event.target.value } )
-				}
-				onPaste={ pasteHandlers.onPaste }
-				onKeyDown={ ( event ) => {
-					if ( isImeComposing( event ) || event.key !== 'Enter' || event.shiftKey ) return;
-					event.preventDefault();
-					submit( isShortcut( event.nativeEvent, 'Enter' ) );
-				} }
-			/>
-			{ attachmentError ? <FieldError role="alert">{ attachmentError }</FieldError> : null }
-			<div className={ styles.toolbar }>
-				<IconButton
-					shape="round"
-					icon={ <PaperclipIcon /> }
-					label={ __( 'Attach image' ) }
-					onClick={ () => fileInputRef.current?.click() }
-				/>
-				<IconButton
-					shape="round"
-					destructive
-					icon={ <TrashIcon /> }
-					label={ __( 'Delete annotation' ) }
-					disabled={ busy }
-					onClick={ () => removeAnnotations( siteId, [ note.id ] ) }
-				/>
-
-				<input
-					ref={ fileInputRef }
-					type="file"
-					accept="image/png,image/jpeg,image/gif,image/webp"
-					multiple
-					hidden
-					onChange={ ( event ) => {
-						if ( event.target.files ) addImages( event.target.files );
-						event.target.value = '';
+			{ attachmentError && <FieldError className={ styles.error }>{ attachmentError }</FieldError> }
+			<div className={ styles.composer }>
+				<Textarea
+					className={ styles.input }
+					ref={ textareaRef }
+					rows={ 1 }
+					maxLength={ 10000 }
+					variant="group"
+					aria-label={ __( 'Describe the change' ) }
+					placeholder={ __( 'Describe the change' ) }
+					value={ note.comment }
+					onChange={ ( event ) =>
+						changeAnnotation( siteId, note.id, { comment: event.target.value } )
+					}
+					onPaste={ ( event ) => {
+						const files = getComposerClipboardFiles( event.clipboardData );
+						if ( files.length ) {
+							event.preventDefault();
+							addImages( files );
+						}
+					} }
+					onKeyDown={ ( event ) => {
+						if ( isImeComposing( event ) || event.key !== 'Enter' || event.shiftKey ) return;
+						event.preventDefault();
+						submit( isShortcut( event.nativeEvent, 'Enter' ) );
 					} }
 				/>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<IconButton
-								variant="accent"
-								icon={ <ArrowUpIcon /> }
-								tooltip={ false }
-								focusableWhenDisabled={ false }
-								shape="round"
-								className={ styles.save }
-								label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
-								disabled={ ! hasContent || busy }
-								onClick={ () => submit() }
-							/>
-						}
-					/>
-					<TooltipShortcutContent
-						shortcuts={ [
-							{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
-							...( batchNotes
-								? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
-								: [] ),
-						] }
-					/>
-				</Tooltip>
+				{ confirmingDiscard ? (
+					<div className={ styles.discardActions }>
+						<Button shape="round" onClick={ () => cancelAnnotationDiscard( siteId ) }>
+							{ __( 'Cancel' ) }
+						</Button>
+						<Button
+							shape="round"
+							variant="destructive"
+							disabled={ busy }
+							onClick={ () => removeAnnotations( siteId, [ note.id ] ) }
+						>
+							{ __( 'Discard' ) }
+						</Button>
+					</div>
+				) : (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<IconButton
+									variant="accent"
+									icon={ batchNotes ? <CheckIcon /> : <ArrowUpIcon /> }
+									tooltip={ false }
+									focusableWhenDisabled={ false }
+									shape="round"
+									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
+									disabled={ ! hasContent || busy }
+									onClick={ () => submit() }
+								/>
+							}
+						/>
+						<TooltipShortcutContent
+							shortcuts={ [
+								{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+								...( batchNotes
+									? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
+									: [] ),
+							] }
+						/>
+					</Tooltip>
+				) }
 			</div>
 		</div>
 	);

@@ -55,21 +55,16 @@
 		box-shadow: var( --shadow-composer );
 		border-color: var( --popover-border );
 		border-radius: var( --radius-composer );
-		background-color: color-mix(
-			in srgb,
-			var( --surface ) var( --surface-alpha, 88% ),
-			transparent
-		);
-		backdrop-filter: blur( 12px );
+		background-color: var( --surface );
 		color: var( --popover-foreground );
 	}
 
 	.group:has( > [data-align='inline-end'] ) > input {
-		padding-inline-end: var( --space-1_5 );
+		padding-inline-end: var( --space-control-gap );
 	}
 
 	.group:has( > [data-align='inline-start'] ) > input {
-		padding-inline-start: var( --space-1_5 );
+		padding-inline-start: var( --space-control-gap );
 	}
 
 	.addon {
@@ -97,17 +92,25 @@
 
 	.addon[data-align='inline-start'] {
 		order: -1;
-		padding-inline-start: var( --space-2 );
+		padding-inline-start: var( --space-control-inline );
 	}
 
 	.addon[data-align='inline-end'] {
 		order: 1;
-		padding-inline-end: var( --space-2 );
+		padding-inline-end: var( --space-control-inline );
+	}
+
+	.group:has( > input ) > .addon[data-align='inline-start']:has( > svg:only-child ) {
+		padding-inline-start: var( --control-icon-padding );
 	}
 
 	.addon[data-align='inline-start']:has( > button ) {
 		padding-inline-start: calc( var( --space-control-inset ) - var( --input-group-border-width ) );
 		padding-block: 0;
+	}
+
+	.group:has( > input ) > .addon[data-align='inline-end']:has( > svg:only-child ) {
+		padding-inline-end: var( --control-icon-padding );
 	}
 
 	.addon[data-align='inline-end']:has( > button ) {

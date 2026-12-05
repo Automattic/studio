@@ -28,8 +28,6 @@
 	.chrome[data-preview-theme] :where( [data-preview-browser-controls] ) {
 		--surface: var( --preview-theme-background );
 		--interaction-chroma: var( --preview-theme-interaction-chroma );
-		--preview-theme-toggle: var( --hover );
-		--preview-theme-toggle-hover: var( --selected );
 
 		background: var( --preview-theme-background );
 		color: var( --foreground );
@@ -41,26 +39,12 @@
 		--foreground: var( --preview-theme-foreground );
 		--muted-foreground: var( --preview-theme-controls-foreground );
 		--ring: var( --preview-theme-foreground );
-		--accent-subtle: var( --preview-theme-toggle );
-		--accent-subtle-hover: var( --preview-theme-toggle-hover );
 		--accent-subtle-foreground: var( --preview-theme-foreground );
 		--accent-subtle-hover-foreground: var( --preview-theme-foreground );
 	}
 
 	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] ) {
 		--surface: var( --preview-theme-popup );
-		--preview-theme-toggle: var( --hover );
-		/* Reverse at the contrast boundary so hover stays visible and legible. */
-		--preview-theme-toggle-hover: light-dark(
-			oklch(
-				from var( --preview-theme-toggle ) calc( l + 0.04 * ( 2 * max( 0, sign( 0.64 - l ) ) - 1 ) )
-					c h
-			),
-			oklch(
-				from var( --preview-theme-toggle ) calc( l + 0.04 * ( 2 * max( 0, sign( 0.5 - l ) ) - 1 ) )
-					c h
-			)
-		);
 	}
 
 	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] [aria-pressed='false'] ) {

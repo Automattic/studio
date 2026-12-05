@@ -538,6 +538,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 					adminEmail: params.adminEmail,
 					skipStart: params.skipStart,
 					flowType: params.flowType,
+					frontend: params.frontend,
 					blueprint: blueprint instanceof File ? await uploadFile( blueprint ) : blueprint,
 				} ),
 			} );
@@ -1105,8 +1106,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		// The server resolves the preference; a 400 means none is configured and
 		// callers route the user to Settings, matching the desktop contract.
-		async openSiteInEditor( siteId ) {
-			await api( `/sites/${ encodeURIComponent( siteId ) }/open-in-editor`, { method: 'POST' } );
+		async openSiteInEditor( siteId, options ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/open-in-editor`, {
+				method: 'POST',
+				body: JSON.stringify( { target: options?.target } ),
+			} );
 		},
 		async openSiteAgentFile( siteId, kind, id, target ) {
 			await api(
@@ -1116,8 +1120,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				{ method: 'POST', body: JSON.stringify( { target } ) }
 			);
 		},
-		async openSiteInTerminal( siteId ) {
-			await api( `/sites/${ encodeURIComponent( siteId ) }/open-in-terminal`, { method: 'POST' } );
+		async openSiteInTerminal( siteId, options ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/open-in-terminal`, {
+				method: 'POST',
+				body: JSON.stringify( { target: options?.target } ),
+			} );
 		},
 
 		// Resolved server-side, so no host path crosses into the browser.
@@ -1175,10 +1182,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		async popupAppMenu() {},
 		showsAppMenuButton: false,
-		async openSiteUrl( siteId, relativeUrl = '', { autoLogin = true } = {} ) {
+		async openSiteUrl( siteId, relativeUrl = '', { autoLogin = true, target } = {} ) {
 			await api( `/sites/${ encodeURIComponent( siteId ) }/open-in-browser`, {
 				method: 'POST',
-				body: JSON.stringify( { relativeUrl, autoLogin } ),
+				body: JSON.stringify( { relativeUrl, autoLogin, target } ),
 			} );
 		},
 		async getGlobalSkills() {

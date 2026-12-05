@@ -10,6 +10,7 @@ import {
 	PROCESS_MANAGER_CONTROL_SOCKET_PATH,
 	PROCESS_MANAGER_EVENTS_SOCKET_PATH,
 } from 'cli/lib/paths';
+import { getProcessLogPaths } from 'cli/lib/process-logs';
 import { prunePmLogs } from 'cli/lib/prune-pm-logs';
 import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { SocketServer } from 'cli/lib/socket';
@@ -58,21 +59,6 @@ type ManagedProcessStopped = ManagedProcessBase & {
 	status: 'stopped';
 };
 type ManagedProcess = ManagedProcessRunning | ManagedProcessStopped;
-
-function formatLogDateTag( date: Date ): string {
-	const year = date.getFullYear();
-	const month = String( date.getMonth() + 1 ).padStart( 2, '0' );
-	const day = String( date.getDate() ).padStart( 2, '0' );
-	return `${ year }${ month }${ day }`;
-}
-
-function getProcessLogPaths( processName: string, date: Date = new Date() ) {
-	const dateTag = formatLogDateTag( date );
-	return {
-		stdoutLogPath: path.join( PROCESS_MANAGER_LOGS_DIR, `${ processName }-out-${ dateTag }.log` ),
-		stderrLogPath: path.join( PROCESS_MANAGER_LOGS_DIR, `${ processName }-error-${ dateTag }.log` ),
-	};
-}
 
 function timestampLogLine( line: string ): string {
 	return `${ new Date().toISOString() } ${ line }\n`;

@@ -6,7 +6,7 @@ import { bindTool, REMOTE_READ } from '@studio/agent/node/tools/define-tool';
 import { createInspectDesignTool } from '@studio/agent/node/tools/inspect-design';
 import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
 import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
-import { createFakeHost } from './fake-host';
+import { createFakeHost, fakeHeadlessSite } from './fake-host';
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
 	getSharedBrowser: vi.fn(),
@@ -67,6 +67,18 @@ describe( 'browser tool URLs', () => {
 			);
 		}
 	);
+
+	it( 'allows a headless site’s frontend app, and no other port on this machine', async () => {
+		const headlessHost = createFakeHost();
+		vi.mocked( headlessHost.sites.all ).mockResolvedValue( [ fakeHeadlessSite ] );
+
+		const allowUrl = await checkPageUrl( 'http://localhost:3000/blog', headlessHost );
+		expect( allowUrl( 'http://localhost:8888/wp-json/wp/v2/posts' ) ).toBe( true );
+		expect( allowUrl( 'http://localhost:3001/' ) ).toBe( false );
+		await expect( checkPageUrl( 'http://localhost:3000/', host ) ).rejects.toThrow(
+			'not a Studio site'
+		);
+	} );
 
 	it( 'opens and fetches only web pages', async () => {
 		await expect( openPage( { url: 'file:///etc/hosts' } ) ).rejects.toThrow( 'http and https' );

@@ -96,6 +96,7 @@ import {
 	trustRootCA,
 } from '@studio/common/lib/root-ca-trust';
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
+import { getFrontendUrl, type FrontendCreateChoice } from '@studio/common/lib/site-frontend';
 import { isSitePreviewPath, readSitePreview } from '@studio/common/lib/site-preview-cache';
 import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { type SkillDetails, type SkillDraft } from '@studio/common/lib/skill-draft';
@@ -220,6 +221,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 } from '@studio/agent/protocol/sessions/types';
+import type { SiteOpenTarget } from '@studio/common/sites/open-target';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
 export {
@@ -672,6 +674,7 @@ export async function createSite(
 		adminEmail?: string;
 		noStart?: boolean;
 		flowType?: TracksSiteCreateFlowType;
+		frontend?: FrontendCreateChoice;
 	} = {}
 ): Promise< SiteDetails > {
 	const {
@@ -688,6 +691,7 @@ export async function createSite(
 		adminEmail,
 		noStart = false,
 		flowType,
+		frontend,
 	} = config;
 
 	const siteId = providedSiteId || crypto.randomUUID();
@@ -718,6 +722,7 @@ export async function createSite(
 			adminEmail,
 			noStart,
 			flowType,
+			frontend,
 		} );
 
 		return site;
@@ -1104,7 +1109,7 @@ export async function openSiteURL(
 	event: IpcMainInvokeEvent,
 	id: string,
 	relativeURL = '',
-	{ autoLogin = true }: { autoLogin?: boolean } = {}
+	{ autoLogin = true, target }: { autoLogin?: boolean; target?: SiteOpenTarget } = {}
 ) {
 	const site = await getSite( id );
 	if ( ! site ) {
@@ -1117,7 +1122,9 @@ export async function openSiteURL(
 	}
 
 	await openSiteInBrowser(
-		getSiteBrowserUrl( site, relativeURL, autoLogin ),
+		target === 'frontend' && site.frontend
+			? getSiteBrowserUrl( { url: getFrontendUrl( site.frontend ) }, relativeURL, false )
+			: getSiteBrowserUrl( site, relativeURL, autoLogin ),
 		shellOpenExternalWrapper
 	);
 }

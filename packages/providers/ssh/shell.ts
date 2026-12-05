@@ -116,19 +116,20 @@ function sshArgs(
 }
 
 /**
- * Runs a script from a line that no SSH gateway changes. Some, such as WP Engine's, split a command
- * as a shell would, dropping its quotes and backslashes, and join the words back with spaces. The
- * script travels as `printf` octal escapes, whose backslash `tr` makes from the range `Z-]`.
+ * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
+ * such as WP Engine's, split a command as a shell would, dropping its quotes and backslashes, and
+ * join the words back with spaces. The script travels as `printf` octal escapes, whose backslash
+ * `tr` makes from the range `Z-]`.
  */
 function oneLine( script: string ): string {
-	const format = Array.from( Buffer.from( `set +f\nunset IFS b\n${ script }` ), ( byte ) => {
+	const format = Array.from( Buffer.from( script ), ( byte ) => {
 		const char = String.fromCharCode( byte );
 		if ( char === '%' ) {
 			return '%%';
 		}
 		return /[\w.,:/+@=-]/.test( char ) ? char : '${b}' + byte.toString( 8 ).padStart( 3, '0' );
 	} ).join( '' );
-	return `set -f;b=$(echo C|LC_ALL=C tr A-D Z-]);IFS=;eval $(printf ${ format })`;
+	return `set -f;b=$(echo C|LC_ALL=C tr A-D Z-]);IFS=;exec sh -c $(printf ${ format })`;
 }
 
 const lastLine = ( text: string ) =>

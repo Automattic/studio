@@ -4,6 +4,7 @@ import {
 	getLocalMediaPath,
 	getMediaAltText,
 	getSafeMediaUrl,
+	isAdminLinkWidget,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -14,13 +15,15 @@ import {
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
-import { IconButton } from '@studio/ds';
-import { DownloadIcon } from '@studio/ds/icons';
+import { Button, IconButton } from '@studio/ds';
+import { DownloadIcon, WordPressIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
+import { UserRoundIcon } from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
@@ -43,12 +46,32 @@ const ChatArtifact = memo( function ChatArtifact( {
 } ) {
 	return (
 		<div className={ styles.mediaArtifacts }>
-			{ widgets.map( ( widget, index ) => (
-				<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
-			) ) }
+			{ widgets.map( ( widget, index ) =>
+				isAdminLinkWidget( widget ) ? (
+					<AdminLinkArtifact key={ `${ widget.type }:${ index }` } widget={ widget } />
+				) : (
+					<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
+				)
+			) }
 		</div>
 	);
 } );
+
+// The agent curated wp-admin and checked it. Opens as the Staff account when
+// there is one, and as wp-admin itself when it's curated for everyone.
+function AdminLinkArtifact( { widget }: { widget: StudioChatArtifactWidgetDraft } ) {
+	const preview = useOptionalSessionPreviewUI();
+	const isStaff = Boolean( widget.widgetProps.user );
+	return (
+		<div className={ styles.adminLinkArtifact }>
+			<span>{ isStaff ? __( 'The staff admin is ready.' ) : __( 'wp-admin is ready.' ) }</span>
+			<Button onClick={ () => preview?.navigate( String( widget.widgetProps.path ) ) }>
+				{ isStaff ? <UserRoundIcon /> : <WordPressIcon /> }
+				{ isStaff ? __( 'Open staff admin' ) : __( 'Open wp-admin' ) }
+			</Button>
+		</div>
+	);
+}
 
 function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft } ) {
 	const localPath = getLocalMediaPath( widget );

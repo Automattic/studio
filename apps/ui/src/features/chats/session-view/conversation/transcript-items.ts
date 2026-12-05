@@ -1,5 +1,6 @@
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
+	isAdminLinkWidget,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -278,7 +279,9 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			if ( ! isStudioChatArtifactData( data ) ) {
 				continue;
 			}
-			const widgets = data.widgets.filter( isRenderableMediaWidget );
+			const widgets = data.widgets.filter(
+				( widget ) => isRenderableMediaWidget( widget ) || isAdminLinkWidget( widget )
+			);
 			if ( widgets.length > 0 ) {
 				items.push( {
 					kind: 'chat-artifact',
@@ -311,6 +314,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	}
 
 	return items;
+}
+
+function isAdminLinkArtifact( item: RenderItem ) {
+	return item.kind === 'chat-artifact' && item.widgets.every( isAdminLinkWidget );
 }
 
 function getTimestamp( entry: SessionEntry | undefined ): number | null {
@@ -364,8 +371,16 @@ export function entriesToTranscriptItems(
 			if ( item.kind === 'progress' ) {
 				return [];
 			}
+			if ( isAdminLinkArtifact( item ) ) {
+				return [];
+			}
 			return [ item.kind === 'tool-use' && running ? { ...item, running } : item ];
 		} );
+		// Offered once, after the agent's closing message, because that's when it's ready.
+		const adminLink = [ ...turnItems ].reverse().find( isAdminLinkArtifact );
+		if ( adminLink && adminLink.kind !== 'progress' ) {
+			visible.push( adminLink );
+		}
 		if (
 			! worked &&
 			! running &&

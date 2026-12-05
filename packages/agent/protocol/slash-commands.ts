@@ -33,6 +33,11 @@ export const getAiSkillCommands = (): SkillSlashCommand[] => [
 		description: __( 'Migrate a site to WordPress.' ),
 	},
 	{
+		name: 'curate-admin',
+		displayName: __( 'Curate Admin' ),
+		description: __( 'Curate wp-admin: menu, post types, settings, dashboard.' ),
+	},
+	{
 		name: 'create-skill',
 		displayName: __( 'Create skill' ),
 		description: __( 'Save steps for a recurring task.' ),

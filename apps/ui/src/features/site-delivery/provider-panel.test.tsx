@@ -2530,7 +2530,7 @@ it.each( [ false, true ] )(
 		);
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: true, num_of_sites: 1, sync_type: 'wpcom' },
+			{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
 			site.id
 		);
 		expect( connector.pushSite ).not.toHaveBeenCalled();

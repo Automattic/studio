@@ -13,6 +13,7 @@ import {
 	classifySyncSelection,
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
+import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { SyncOption } from '@studio/common/types/sync';
@@ -278,6 +279,9 @@ async function runPush(
 	}
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
+	if ( provider === 'wpcom' && pushesDatabase( optionsToSync ) ) {
+		logger.reportWarning( getPushUsersWarning() );
+	}
 
 	const summary = describeTransfer( {
 		direction: 'push',

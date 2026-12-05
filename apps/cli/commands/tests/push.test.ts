@@ -235,14 +235,30 @@ describe( 'CLI: studio push', () => {
 		).resolves.toEqual( remoteSite );
 
 		if ( warning ) {
-			expect( notice ).toHaveBeenCalledExactlyOnceWith(
-				expect.stringContaining( 'Design review' )
-			);
+			expect( notice ).toHaveBeenCalledWith( expect.stringContaining( 'Design review' ) );
 			expect( notice.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
 				vi.mocked( wpcomSites.push ).mock.invocationCallOrder[ 0 ]
 			);
 		} else {
-			expect( notice ).not.toHaveBeenCalled();
+			expect( notice ).not.toHaveBeenCalledWith( expect.stringContaining( 'Design review' ) );
+		}
+	} );
+
+	it.each( [
+		{ options: [ 'all' ], warns: true },
+		{ options: [ 'sqls' ], warns: true },
+		{ options: [ 'uploads' ], warns: false },
+	] as const )( 'says users aren’t published: $options', async ( { options, warns } ) => {
+		const logger = new Logger();
+		const notice = vi.spyOn( logger, 'reportWarning' );
+
+		await runCommand( site.path, [ ...options ], String( remoteSite.id ), logger );
+
+		const users = expect.stringContaining( 'Users aren’t published' );
+		if ( warns ) {
+			expect( notice ).toHaveBeenCalledWith( users );
+		} else {
+			expect( notice ).not.toHaveBeenCalledWith( users );
 		}
 	} );
 

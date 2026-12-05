@@ -195,6 +195,9 @@ async function runPush(
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportSuccess( __( 'Site loaded' ) );
+	if ( syncOptions && includeOnly?.length ) {
+		assertIncludeOnlyPathsExist( site.path, includeOnly );
+	}
 	pushed.siteId = site.id;
 	const reportPhase = ( phase?: PushPhase, progress?: number ) => {
 		if ( phase ) {
@@ -547,6 +550,35 @@ async function resolveRemoteSite(
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to create the %s site' ), label ) );
 	}
+}
+
+// The exporter skips a selected path that isn't there, so a mistyped one would push nothing and
+// still succeed.
+function assertIncludeOnlyPathsExist( sitePath: string, includeOnly: string[] ) {
+	const exists = ( item: string ) => fs.existsSync( path.join( sitePath, 'wp-content', item ) );
+	const missing = includeOnly.filter( ( item ) => ! exists( item ) );
+	if ( ! missing.length ) {
+		return;
+	}
+	const described = missing.map( ( item ) => {
+		const suggestion = [
+			item.replace( /^\/?wp-content\//, '' ),
+			...[ 'themes', 'plugins', 'mu-plugins', 'uploads' ].map( ( dir ) =>
+				path.posix.join( dir, item )
+			),
+		].find( ( candidate ) => candidate !== item && exists( candidate ) );
+		return suggestion ? sprintf( __( '%1$s (did you mean %2$s?)' ), item, suggestion ) : item;
+	} );
+	throw new LoggerError(
+		sprintf(
+			__(
+				'Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.'
+			),
+			described.join( ', ' )
+		),
+		undefined,
+		'local_export'
+	);
 }
 
 async function exportArchive(

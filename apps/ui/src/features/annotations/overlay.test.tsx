@@ -226,6 +226,7 @@ describe( 'AnnotationOverlay', () => {
 			fireEvent.keyDown( input, { key: 'Escape' } );
 			expect( input ).toBeVisible();
 			expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Discard this annotation?' );
+			expect( screen.getByRole( 'textbox' ) ).toHaveFocus();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
 			expect( getSiteAnnotations( SITE ).notes[ 0 ].images ).toEqual( [ image( 'capture' ) ] );

@@ -141,6 +141,7 @@ it( 'hides an unreadable design system and its shortcut in the launcher', async 
 
 it( 'offers the frontend app, with WordPress beside it, only for a headless site', async () => {
 	const { actions } = await setup( true, {
+		running: true,
 		frontend: { path: '/sites/one/frontend', kind: 'static', framework: 'static', port: 3999 },
 	} );
 	expect( screen.getByRole( 'button', { name: 'Frontend app F' } ) ).toHaveAttribute(
@@ -154,8 +155,18 @@ it( 'offers the frontend app, with WordPress beside it, only for a headless site
 	expect( actions.openBrowser ).toHaveBeenCalledOnce();
 } );
 
+it( 'starts a stopped headless site from its frontend app and keeps WordPress beside it', async () => {
+	const { actions } = await setup( true, {
+		frontend: { path: '/sites/one/frontend', kind: 'static', framework: 'static', port: 3999 },
+	} );
+	expect( screen.queryByRole( 'button', { name: 'Frontend app F' } ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'button', { name: 'WordPress B' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Start site F' } ) );
+	expect( actions.openFrontendApp ).toHaveBeenCalledOnce();
+} );
+
 it( 'keeps the frontend app out of a classic site’s tools', async () => {
-	const { actions } = await setup();
+	const { actions } = await setup( true, { running: true } );
 	expect( screen.queryByRole( 'button', { name: 'Frontend app F' } ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toBeVisible();
 	fireEvent.keyDown( document.body, { key: 'f' } );

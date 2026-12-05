@@ -38,7 +38,7 @@ export function SiteAgentFiles( {
 	}
 	const open = ( id: string, target: SiteAgentFileOpenTarget ) =>
 		connector.openSiteAgentFile( site.id, 'instructions', id, target ).catch( ( error: Error ) => {
-			toast.error( error.message );
+			toast.error( __( 'Couldn’t open the instructions file' ), { description: error.message } );
 		} );
 	const title = __( 'Agent instructions' );
 

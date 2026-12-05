@@ -14,6 +14,29 @@
 	-webkit-app-region: no-drag;
 }
 
+body:has( .root [data-reordering] ) .siteThumbnail {
+	display: none;
+}
+
+.siteThumbnailLoading {
+	--preview-frame-shadow: none;
+	display: grid;
+	place-items: center;
+	border-radius: var( --radius-menu-row );
+	color: var( --muted-foreground );
+}
+
+/* Keep drop zones available for hit-testing while their controls ignore hover. */
+.root:has( [data-reordering] )
+	:not( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
+	pointer-events: none;
+}
+
+.root:has( [data-reordering] )
+	:is( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
+	pointer-events: auto;
+}
+
 .dragWrapper {
 	border-radius: var( --radius-control );
 }
@@ -25,7 +48,8 @@
 }
 
 .dragPreview {
-	opacity: 1;
+	--surface: var( --sidebar-surface );
+	opacity: 0.8;
 	border-radius: var( --radius-control );
 }
 
@@ -89,12 +113,12 @@
 .chats {
 	display: flex;
 	flex-direction: column;
-	padding-block-start: 1px;
+	padding-block-start: var( --space-row-gap );
 }
 
 .site:has( + li:not( [data-reorder-preview] ) ) .chats {
-	/* The sidebar menu already adds 1px between rows. */
-	padding-block-end: calc( var( --space-4 ) - 1px );
+	/* The sidebar menu already adds the row gap. */
+	padding-block-end: calc( var( --space-4 ) - var( --space-row-gap ) );
 }
 
 .empty {
@@ -125,18 +149,17 @@
 	display: flex;
 	flex-direction: column;
 	flex-shrink: 0;
+	margin-block-start: var( --group-header-inset, var( --space-3 ) );
 	padding-block: 0;
 }
 
 .group[data-open] {
-	padding-block-end: var( --space-1 );
+	margin-block-end: var( --space-1 );
 }
 
 .groupHeader {
 	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
-	margin-block-start: var( --group-header-inset, var( --space-3 ) );
-	margin-block-end: 1px;
 	position: sticky;
 	top: 0;
 	z-index: 1;
@@ -151,27 +174,30 @@
 	gap: 0;
 }
 
-.sectionList > [data-reorder-target] {
+.sectionList > [data-reorder-target] > .group {
+	position: relative;
 	isolation: isolate;
 }
 
-.sectionList > [data-reorder-target]::before {
+.sectionList > [data-reorder-target] > .group::after {
 	content: '';
 	position: absolute;
-	z-index: -1;
-	inset: var( --group-header-inset, var( --space-3 ) ) 0 0;
+	inset: 0;
+	z-index: 0;
 	pointer-events: none;
 	border-radius: var( --radius-control );
 }
 
-.dragPreview,
 .sectionChoice[data-highlighted],
-.sectionList > [data-reorder-target]::before {
-	background-color: color-mix(
-		in srgb,
-		var( --accent-subtle ) var( --surface-alpha, 45% ),
-		transparent
-	);
+.sectionList > [data-reorder-target] > .group::after {
+	background-color: var( --accent-highlight );
+}
+
+@media ( prefers-reduced-transparency: reduce ) {
+	.sectionList > [data-reorder-target] > .group::after {
+		/* The opaque fill sits behind the rows so their labels stay visible. */
+		z-index: -1;
+	}
 }
 
 .sectionList > li:first-child {
@@ -183,6 +209,7 @@
 }
 
 .groupPanel {
+	margin-block-start: var( --space-row-gap );
 	mask-image: linear-gradient(
 		to bottom,
 		transparent var( --group-clip-top, 0px ),
@@ -217,7 +244,7 @@
 }
 
 .loadingMenu {
-	gap: var( --space-1 );
+	gap: var( --space-row-gap );
 	padding-block-start: var( --space-3 );
 }
 

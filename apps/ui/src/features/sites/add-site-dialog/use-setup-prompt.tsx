@@ -26,6 +26,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAgentRunStore } from '@/data/agent-runs/context';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -36,12 +38,7 @@ import {
 	useComposerAttachments,
 	useFileDrop,
 } from '@/data/use-composer-attachments';
-import {
-	getComposerDraft,
-	pendingPromptSlot,
-	saveComposerDraft,
-	useComposerNotice,
-} from '@/features/composer';
+import { getComposerDraft, saveComposerDraft, useComposerNotice } from '@/features/composer';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 import type { SetupBrief } from './context';
@@ -50,7 +47,9 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const { setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } = useAddSite();
+	const { dispatchSession } = useAgentRunStore();
+	const { isDialogOpen, setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } =
+		useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
 	const brief = useRef< SetupBrief | null >( null );
@@ -80,8 +79,9 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],
 	} );
-	const openSite = ( siteId: string ) =>
-		navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+	const openSite = ( siteId: string ) => {
+		if ( isDialogOpen() ) return navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+	};
 	const startChat = async ( created = createdSite ) => {
 		if ( ! created?.brief ) return;
 		let chatId = created.chatId;
@@ -89,20 +89,34 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		setProgress( __( 'Starting chat…' ) );
 		try {
 			chatId ??= ( await openNewSession( { connector, queryClient }, created.siteId ) ).id;
-			setCreatedSite( { ...created, chatId } );
+			if ( isDialogOpen() ) setCreatedSite( { ...created, chatId } );
 			await connector.setSessionProvider( chatId, provider, model );
-			queryClient.setQueryData(
-				[ ...SESSIONS_QUERY_KEY, chatId ],
-				await connector.getSession( chatId )
-			);
-			pendingPromptSlot.set( {
-				sessionId: chatId,
-				prompt:
-					created.brief.prompt || __( 'Build this site using the attached files as references.' ),
-				attachments: created.brief.attachments,
+			const session = await connector.getSession( chatId );
+			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, chatId ], session );
+			const sessionId = chatId;
+			dispatchSession( sessionId, {
+				type: 'queue_append',
+				prompt: {
+					id: crypto.randomUUID(),
+					prompt:
+						created.brief.prompt || __( 'Build this site using the attached files as references.' ),
+					...created.brief.attachments,
+				},
 			} );
-			await navigate( { to: '/sessions/$sessionId', params: { sessionId: chatId } } );
+			const openChat = () => navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+			if ( isDialogOpen() ) await openChat();
+			else
+				toast.success( __( 'Your site was created' ), {
+					id: session.summary.ownerSitePath
+						? `create-site:${ session.summary.ownerSitePath }`
+						: undefined,
+					action: { label: __( 'Open chat' ), onClick: openChat },
+				} );
 		} catch ( failure ) {
+			if ( ! isDialogOpen() ) {
+				toast.error( __( 'The site was created, but its chat couldn’t start.' ) );
+				return;
+			}
 			setCreatedSite( {
 				...created,
 				chatId,
@@ -224,7 +238,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		},
 		finish: async ( siteId: string ) => {
 			const created = { siteId, brief: brief.current };
-			setCreatedSite( created );
+			if ( isDialogOpen() ) setCreatedSite( created );
 			if ( created.brief ) await startChat( created );
 			else await openSite( siteId );
 		},

@@ -184,10 +184,6 @@
 	}
 }
 
-.sidebarCards {
-	padding-block-end: var( --space-2 );
-}
-
 .sidebarFlyoutAnchor {
 	position: absolute;
 	inset-block-start: var( --sidebar-flyout-top );
@@ -220,7 +216,7 @@
 	width: 240px;
 	max-width: calc( 100vw - 2 * var( --sidebar-flyout-inset ) );
 	border-radius: var( --radius-2xl );
-	overflow: hidden;
+	overflow: visible;
 }
 
 .root[data-mac-title-bar] .sidebarFlyout {
@@ -228,6 +224,8 @@
 }
 
 .sidebarFlyoutContents {
+	border-radius: inherit;
+	overflow: hidden;
 	display: flex;
 	flex-direction: column;
 	height: calc( 100dvh - var( --sidebar-flyout-top ) - var( --sidebar-flyout-inset ) );

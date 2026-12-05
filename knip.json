@@ -41,7 +41,7 @@
 			"entry": [
 				"src/main.local.tsx",
 				"src/main.cloud.tsx",
-				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue}.tsx"
+				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour}.tsx"
 			],
 			"project": "src/**/*.{ts,tsx}"
 		},
@@ -73,5 +73,5 @@
 	"ignoreDependencies": [
 		"@automattic/wp-babel-makepot"
 	],
-	"ignoreBinaries": ["attrib", "apt-get", "Xvfb", "ditto", "dpkg-deb", "pgrep"]
+	"ignoreBinaries": ["attrib", "apt-get", "Xvfb", "ditto", "dpkg-deb", "pgrep", "ssh-keyscan"]
 }

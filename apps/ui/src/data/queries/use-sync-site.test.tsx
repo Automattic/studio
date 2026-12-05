@@ -106,7 +106,7 @@ it.each( [ 'push', 'pull', 'import', 'preview' ] as const )(
 		act( () => publish( { siteId: 'notice-site', activity: { kind: 'pending', direction } } ) );
 		expect( getVisibleToasts().find( ( item ) => item.id === id ) ).toMatchObject( {
 			processing: true,
-			description: 'Ocean',
+			description: undefined,
 		} );
 		act( () => {
 			dismissToast( id );
@@ -231,7 +231,16 @@ describe( 'usePullSite', () => {
 		const queryClient = createTestQueryClient();
 		queryClient.setQueryData( SITES_QUERY_KEY, [ makeSite( { name: 'Demo Site' } ) ] );
 		const { publish } = setup( <Harness />, { queryClient } );
-
+		act( () =>
+			publish( {
+				siteId: 'site-1',
+				activity: { kind: 'pending', direction: 'pull', message: 'Pulling changes…', progress: 5 },
+			} )
+		);
+		expect( latestNotice() ).toMatchObject( {
+			title: '05% · Pulling changes…',
+			description: undefined,
+		} );
 		act( () =>
 			publish( {
 				siteId: 'site-1',
@@ -245,7 +254,7 @@ describe( 'usePullSite', () => {
 		expect( latestNotice() ).toMatchObject( {
 			intent: 'success',
 			title: 'Changes pulled into Demo Site',
-			action: { label: 'View' },
+			action: { label: 'View site' },
 		} );
 	} );
 
@@ -297,8 +306,13 @@ describe( 'usePullSite', () => {
 	} );
 
 	it.each( [
-		[ 'pull', true, 'Pulling didn’t finish', "Couldn't copy the live site." ],
-		[ 'import', false, "Import didn't complete", "Couldn't import this backup." ],
+		[ 'pull', true, 'Pulling didn’t finish', 'Open the Publish panel to try the pull again.' ],
+		[
+			'import',
+			false,
+			"Import didn't complete",
+			'Check that the backup is complete and in a supported format, then try again.',
+		],
 	] as const )(
 		'shows plain language for a failed %s (logs available: %s)',
 		async ( direction, studioLogs, title, copy ) => {
@@ -314,7 +328,11 @@ describe( 'usePullSite', () => {
 				} )
 			);
 
-			expect( screen.getByText( new RegExp( copy ) ) ).toBeVisible();
+			expect(
+				screen.getByText(
+					direction === 'import' ? /Couldn't import this backup/ : /Couldn't copy the live site/
+				)
+			).toBeVisible();
 			expect( screen.queryByText( /CliCommandError/ ) ).not.toBeInTheDocument();
 			expect( latestNotice() ).toMatchObject( {
 				intent: 'error',
@@ -457,7 +475,7 @@ it( 'shows a preview that worked with a warning as a warning', () => {
 	);
 	expect( latestNotice() ).toMatchObject( {
 		intent: 'warning',
-		title: 'Ocean preview is ready',
+		title: 'Preview ready',
 		description: 'Theme edits won’t show.',
 		action: { label: 'Copy link', dismissOnSuccess: false },
 	} );
@@ -480,7 +498,12 @@ it( 'offers restarting after changes were pulled but the site could not restart'
 		} )
 	);
 	const failure = getVisibleToasts().find( ( item ) => item.id === 'pull-restart-site' )!;
-	expect( failure ).toMatchObject( { durationMs: 0, action: { label: 'Start site' } } );
+	expect( failure ).toMatchObject( {
+		title: 'Changes pulled',
+		description: 'The site couldn’t restart.',
+		durationMs: 0,
+		action: { label: 'Start site' },
+	} );
 	await failure.action!.onClick();
 	expect( connector.startSite ).toHaveBeenCalledWith( 'restart-site' );
 } );
@@ -513,7 +536,7 @@ it( 'keeps preview creation progress and completion visible after reopening the 
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close panel' } ) );
 	expect( notice() ).toMatchObject( {
 		title: 'Creating preview link…',
-		description: 'Ocean',
+		description: undefined,
 		processing: true,
 	} );
 	const visible = notice();
@@ -525,14 +548,14 @@ it( 'keeps preview creation progress and completion visible after reopening the 
 		publish( { siteId: 'panel-notice', activity: { kind: 'success', direction: 'preview' } } )
 	);
 	expect( notice() ).toMatchObject( {
-		title: 'Preview link ready',
-		description: 'Ocean',
+		title: 'Preview ready',
+		description: undefined,
 		durationMs: 0,
 		processing: undefined,
 	} );
 } );
 
-it( 'confirms copying before starting the preview notice dismissal timer', async () => {
+it( 'allows repeated copying during and after the confirmation', async () => {
 	// The exact timings below fail when the clock also follows real time.
 	vi.useFakeTimers();
 	const queryClient = createTestQueryClient();
@@ -559,17 +582,24 @@ it( 'confirms copying before starting the preview notice dismissal timer', async
 	} );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://ocean.example.com/?share=secret' );
 	expect( notice() ).toMatchObject( {
-		title: 'Preview link ready',
-		description: 'Ocean',
+		title: 'Preview ready',
+		description: undefined,
 		durationMs: 0,
 		action: { label: 'Copied' },
 	} );
-	await act( () => vi.advanceTimersByTimeAsync( 2000 ) );
-	expect( notice() ).toMatchObject( { durationMs: 4500, action: { label: 'Copy link' } } );
-	await act( () => vi.advanceTimersByTimeAsync( 4499 ) );
-	expect( notice()?.leaving ).toBeUndefined();
-	await act( () => vi.advanceTimersByTimeAsync( 1 ) );
-	expect( notice()?.leaving ).toBe( true );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	await act( async () => {
+		await runNoticeAction( notice()!.action! );
+	} );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	expect( notice()?.action?.label ).toBe( 'Copied' );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	expect( notice() ).toMatchObject( { durationMs: 0, action: { label: 'Copy link' } } );
+	await act( async () => {
+		await runNoticeAction( notice()!.action! );
+	} );
+	expect( connector.copyText ).toHaveBeenCalledTimes( 3 );
+	expect( notice()?.action?.label ).toBe( 'Copied' );
 } );
 
 it.each( [
@@ -608,8 +638,7 @@ it.each( [
 		fireEvent.click( screen.getByRole( 'button', { name: 'Toggle panel' } ) );
 		expect( notice() ).toMatchObject( {
 			title,
-			description:
-				direction === 'push' || direction === 'pull' ? 'Ocean · Transferring files…' : 'Ocean',
+			description: direction === 'push' || direction === 'pull' ? 'Transferring files…' : undefined,
 			processing: true,
 		} );
 		const visible = notice();
@@ -618,8 +647,7 @@ it.each( [
 		act( () => pending( 'Finishing transfer…' ) );
 		expect( notice() ).toMatchObject( {
 			title,
-			description:
-				direction === 'push' || direction === 'pull' ? 'Ocean · Finishing transfer…' : 'Ocean',
+			description: direction === 'push' || direction === 'pull' ? 'Finishing transfer…' : undefined,
 			processing: true,
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Toggle panel' } ) );
@@ -714,6 +742,9 @@ it.each( [ 'preview', 'push' ] as const )(
 		act( () => publish( { siteId, activity: { kind: 'success', direction } } ) );
 		expect(
 			getVisibleToasts().find( ( notice ) => notice.id === `${ direction }-${ siteId }` )
-		).toMatchObject( { title: 'Changes published', description: 'Ocean' } );
+		).toMatchObject( {
+			title: direction === 'preview' ? 'Preview updated' : 'Changes published',
+			description: undefined,
+		} );
 	}
 );

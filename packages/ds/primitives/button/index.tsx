@@ -29,8 +29,8 @@ export type ButtonProps = ComponentProps< typeof BaseButton > & {
 	disabledAppearance?: 'icon' | 'outline';
 	/** Whether an expanded or pressed ARIA state keeps the button highlighted. */
 	highlightOnToggle?: boolean;
-	/** Uses a destructive foreground on hover, press, and keyboard focus. */
-	destructive?: boolean;
+	/** Uses a destructive foreground on interaction, or at rest as well with 'always'. */
+	destructive?: boolean | 'always';
 	/** Disables the button and leads its label with a spinner. */
 	loading?: boolean;
 	/** Replaces the visible label with a centered spinner while preserving its width. */
@@ -85,6 +85,12 @@ export function Button( {
 				children
 			) }
 		</BaseButton>
+	);
+}
+
+export function ToolbarButton( { className, ...props }: ButtonProps ) {
+	return (
+		<Button variant="ghost" className={ clsx( styles.toolbarButton, className ) } { ...props } />
 	);
 }
 

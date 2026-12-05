@@ -59,7 +59,7 @@ WordPress Studio Code doesn’t show a reply’s cost in advance, because it dep
 
 ## Check your balance
 
-<span id="keeping-an-eye-on-your-balance"></span>WordPress Studio Code shows an AI credits meter as you work. It combines what’s left of your free allowance with any credits you bought. When you’re close to running out, WordPress Studio Code tells you.
+<span id="keeping-an-eye-on-your-balance"></span>Open **Settings → Usage** in WordPress Studio to see the percentage and number of credits left in your free allowance and purchased balance. The purchased percentage is measured against your balance immediately after your last top-up.
 
 When both balances are empty, prompts through WordPress.com pause until you add AI credits. You can buy credits inside WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) for purchase and account details.
 

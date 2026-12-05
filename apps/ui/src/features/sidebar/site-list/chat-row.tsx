@@ -1,7 +1,7 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	Menu,
 	NotificationDot,
 	SidebarMenuActions,
@@ -169,8 +169,7 @@ export function ChatRow( {
 									data-reorder-exclude
 								>
 									{ ! actions.archiveBlocked && (
-										<IconButton
-											variant="muted-ghost"
+										<SidebarIconButton
 											size="compact"
 											icon={ <ArchiveIcon /> }
 											label={ __( 'Archive chat' ) }
@@ -180,8 +179,7 @@ export function ChatRow( {
 									<Menu.Root modal={ false }>
 										<Menu.Trigger
 											render={
-												<IconButton
-													variant="muted-ghost"
+												<SidebarIconButton
 													size="compact"
 													icon={
 														actions.archiveBlocked ? (

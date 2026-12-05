@@ -58,7 +58,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		try {
 			await onFolder();
 		} catch ( error ) {
-			toast.error( getErrorMessage( error ) ?? __( 'Unable to open this source.' ) );
+			toast.error( __( 'Couldn’t open the source' ), { description: getErrorMessage( error ) } );
 		} finally {
 			setChoosing( false );
 		}

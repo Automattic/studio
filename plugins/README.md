@@ -75,7 +75,8 @@ replaces that repository's single commit, so cloning it never fetches older copi
 `claude-directory` branch holds the plugin for Anthropic's directory and Grok Build, which downloads
 the CLI from the Studio release instead of carrying it. The `antigravity` branch holds the same
 plugin with Antigravity's manifest alone, for Antigravity's marketplace, which takes plugins up to
-64 MiB: unlike the other branches, it keeps a commit per release. Open issues and pull requests in
+64 MiB: unlike the other branches, it keeps a commit per release. Its README is
+`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. Open issues and pull requests in
 Automattic/studio.
 
 To try your changes, add the marketplace from your checkout (`codex plugin marketplace add ./plugins`,

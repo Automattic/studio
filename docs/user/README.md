@@ -119,7 +119,7 @@ Shots live in `screenshots/shots/*.json`, one file per feature (a *suite*), with
 
 | Suite | Launches with | Shows |
 | --- | --- | --- |
-| `10-first-run.json` | An empty profile | The welcome dialog, Add site, creating a site, the orientation guide |
+| `10-first-run.json` | An empty profile | The welcome dialog, Add site, and the site setup form |
 | `20`–`50` | The scene's sites: "Moire", running and selected, then the blank "Bistro Lune" and "Ada Portfolio" | The workspace, site menu, site settings and app settings |
 | `60-signed-in.json` | Signed in (`"signedIn": true`) | The account menu, Annotate, the Publish panel, the model menu, account settings and providers |
 | `61-signed-in-previews.json` | Signed in, with made-up preview sites (`"previewSites": true`) | The Publish panel’s previews, a preview’s details and actions |

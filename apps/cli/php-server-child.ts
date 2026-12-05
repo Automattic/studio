@@ -65,9 +65,10 @@ let startingPromise: Promise< void > | null = null;
 let startingMessageId: string | null = null;
 let blueprintQueue: Promise< unknown > = Promise.resolve();
 
-// Symlink-aware open_basedir state. PHP's open_basedir cannot be extended at
-// runtime, so when a new symlink appears under the site directory we have to
-// restart the PHP server with an updated allowlist.
+// Symlink-aware open_basedir state. The allowlist is written into each start's
+// prepend file and PHP only lets a running request narrow open_basedir, so when a
+// new symlink appears under the site directory we restart the PHP server with an
+// updated allowlist.
 //
 // Held as two sets so a rescan can replace the scanned half wholesale: static
 // entries are fixed for the life of the server, while symlink targets come and go
@@ -528,7 +529,7 @@ export async function startServer(
 		const phpMyAdminPath = getPhpMyAdminPath();
 
 		// With "all files" access the allowlist stays empty, which disables
-		// open_basedir entirely (see getDefaultPhpArgs).
+		// open_basedir entirely (see writeSiteUrlPrependFile).
 		if ( isFileAccessRestricted( config ) ) {
 			staticOpenBasedirAllowlist.add( config.sitePath );
 			staticOpenBasedirAllowlist.add( ROUTER_PATH );
@@ -630,7 +631,11 @@ async function doStartServer(
 		const phpMyAdminWpEnvPath = await writeNativePhpMyAdminWpEnv( config );
 		const siteUrl = config.absoluteUrl || `http://localhost:${ config.port }`;
 		const siteHost = new URL( siteUrl ).hostname;
-		const autoPrependFile = writeSiteUrlPrependFile( siteUrl, config.autoPrependFile );
+		const autoPrependFile = writeSiteUrlPrependFile(
+			siteUrl,
+			config.autoPrependFile,
+			openBasedirAllowlist
+		);
 		// Created up front so the folder opens from the app before the site sends any email.
 		// The site still starts without it: sendmail.php then reports each email it can't save.
 		const emailDirectory = getSiteEmailDirectory( config.siteId );
@@ -656,8 +661,9 @@ async function doStartServer(
 						STUDIO_NATIVE_PHPMYADMIN_WP_ENV_PATH: phpMyAdminWpEnvPath,
 						STUDIO_PHPMYADMIN_SESSION_PATH: getPhpMyAdminSessionPath( config ),
 						STUDIO_SITE_HOST: siteHost,
+						// router.php refuses a request the prepend didn't jail.
+						STUDIO_OPEN_BASEDIR_REQUIRED: openBasedirAllowlist.length ? '1' : '0',
 					},
-					onlyPathsThatPhpCanAccess: openBasedirAllowlist,
 					disallowRiskyFunctions: isFileAccessRestricted( config ),
 					enableXdebug: config.enableXdebug,
 					autoPrependFile,
@@ -706,8 +712,8 @@ async function doStartServer(
 		phpProxyServer = await startPhpProxyServer( pool, config, stopSignal );
 		stopSignal?.throwIfAborted();
 
-		// Watch for symlinks created after startup. open_basedir cannot be extended
-		// at runtime, so the watcher triggers a debounced restart with an updated
+		// Watch for symlinks created after startup. The allowlist is fixed for the
+		// life of the workers, so the watcher triggers a debounced restart with an updated
 		// allowlist when a new symlink target is discovered. With "all files"
 		// access there is no open_basedir to extend, so no watcher is needed.
 		if ( isFileAccessRestricted( config ) ) {

@@ -1,3 +1,5 @@
+import { useTourProgress } from '@/data/queries/use-tour-progress';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
@@ -13,7 +15,6 @@ import {
 	Tooltip,
 	TooltipTrigger,
 	TooltipContent,
-	AlertDialog,
 	Dialog,
 	Select,
 	SelectContent,
@@ -142,6 +143,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		contentView.kind === 'details' ? contentView.previewSiteId : undefined
 	);
 	const user = useAuthUser();
+	const { data: progress } = useTourProgress();
 	const accounts = useAiSettings();
 	const { data: preferences } = useUserPreferences();
 	const openSettings = useOpenSettings();
@@ -304,10 +306,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ newSiteInput, setNewSiteInput ] = useState( noNewSiteInput );
 	const canCreateHere = canCreate && connectedProviders.includes( emptyDestination );
 	const { NewSiteRows } = getProviderUi( emptyDestination );
-	const runNewSiteAction = useCallback(
+	const runSitesAction = useCallback(
 		( action: string, input?: Record< string, string > ) =>
-			connector.runSitesAction( emptyDestination, action, input ),
-		[ connector, emptyDestination ]
+			connector.runSitesAction( destinationProvider, action, input ),
+		[ connector, destinationProvider ]
 	);
 	const creationPolicy = useQuery( {
 		queryKey: [ 'site-creation-visibility', emptyDestination, newSiteInput ],
@@ -373,12 +375,16 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ previewsBeforeCreation, setPreviewsBeforeCreation ] = useState< Set< number > >();
 	const activePreviewCreation = useRef< Set< number > >( undefined );
 	const [ previewAction, setPreviewAction ] = useState< PreviewManagementAction | null >( null );
-	const [ removeTarget, setRemoveTarget ] = useState< PublishTarget >();
+	const [ removeTarget, setRemoveTarget ] = useState< {
+		target: PublishTarget;
+		hostname?: string;
+	} >();
 	const [ pullPreview, setPullPreview ] = useState< {
 		snapshot: Snapshot;
 		name: string;
 		provider: SitesProviderId;
 	} >();
+	const previewSiteSelect = useRef< HTMLButtonElement >( null );
 	const destinationTrigger = useRef< HTMLButtonElement >( null );
 	const targetActionsTrigger = useRef< HTMLButtonElement >( null );
 	const addDestinationTrigger = useRef< HTMLButtonElement >( null );
@@ -695,8 +701,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				clearPublishSetupError( site.id );
 				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
 				if ( ! snapshot ) {
-					void connector.watchForPublishedSite?.( site.id ).catch( () => {
-						toast.error( __( 'Could not watch for your new site. Please try again.' ) );
+					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
+						toast.error( __( 'Couldn’t watch for your new site' ), {
+							description: getErrorMessage( error ),
+						} );
 					} );
 				}
 				await connector.openExternalUrl( checkoutUrl );
@@ -741,8 +749,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			}
 		} catch ( error ) {
 			if ( sites.newSite === 'create' ) void creationPolicy.refetch();
-			const message =
-				error instanceof Error ? error.message : __( 'Could not publish. Please try again.' );
+			const message = getErrorMessage( error );
 			if ( sites.newSite === 'create' ) {
 				showCreationFeedback();
 				toast.error( __( 'Publishing didn’t finish' ), {
@@ -751,7 +758,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					durationMs: 0,
 				} );
 			} else {
-				setFailure( message );
+				setFailure( message ?? __( 'Could not publish. Please try again.' ) );
 			}
 		} finally {
 			setPreparing( createdSite ? 'confirm' : undefined );
@@ -1135,7 +1142,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 								onDeletePreview={ deletePreview }
 								onDisconnect={ () => {
 									close();
-									setRemoveTarget( selected );
+									setRemoveTarget( { target: selected, hostname } );
 								} }
 							/>
 						) }
@@ -1147,7 +1154,11 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						getOptions={ descriptor.visibility.options }
 						disabled={ disabled || selectedSignedOut }
 						fallback={ remote.visibility }
-						managementLink={ visibilityLink }
+						managementLink={
+							destinationProvider === 'wpcom' && ! visibility.query.isError
+								? undefined
+								: visibilityLink
+						}
 					/>
 				) }
 				{ ( showPreviewAccess || snapshot ) && (
@@ -1173,6 +1184,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				) }
 				{ remote && SiteRows && (
 					<SiteRows
+						key={ remote.id }
+						run={ runSitesAction }
 						site={ remote }
 						disabled={ disabled }
 						openUrl={ ( siteUrl ) => void connector.openExternalUrl( siteUrl ) }
@@ -1184,7 +1197,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						input={ newSiteInput }
 						disabled={ disabled }
 						onChange={ setNewSiteInput }
-						run={ runNewSiteAction }
+						run={ runSitesAction }
 						SelectRow={ SelectRow }
 					/>
 				) }
@@ -1428,13 +1441,14 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					resetClosedOptions();
 				} }
 			>
-				<Tooltip>
+				<Tooltip disabled={ progress?.step === 'share' || progress?.step === 'publish' }>
 					<TooltipTrigger
 						render={
 							<Popover.Trigger
 								render={
 									<Button
 										ref={ trigger }
+										data-tour="publish"
 										className={ styles.publishTrigger }
 										variant="neutral"
 										aria-label={ __( 'Publish…' ) }
@@ -1612,9 +1626,9 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 
 			{ previewLiveSite !== undefined && (
 				<Dialog open onOpenChange={ ( next ) => ! next && setPreviewLiveSite( undefined ) }>
-					<DialogContent layout="compact" finalFocus={ trigger }>
+					<DialogContent initialFocus={ previewSiteSelect } layout="compact" finalFocus={ trigger }>
 						<DialogHeader>
-							<DialogTitle>{ __( 'Live site' ) }</DialogTitle>
+							<DialogTitle>{ __( 'Create preview' ) }</DialogTitle>
 							<DialogDescription>
 								{ __( 'Choose which live site this preview shows changes to.' ) }
 							</DialogDescription>
@@ -1630,7 +1644,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							] }
 							onValueChange={ ( value ) => setPreviewLiveSite( value ?? 'none' ) }
 						>
-							<SelectTrigger aria-label={ __( 'Live site' ) } fullWidth>
+							<SelectTrigger ref={ previewSiteSelect } aria-label={ __( 'Live site' ) } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -1647,6 +1661,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							</SelectContent>
 						</Select>
 						<DialogFooter>
+							<Button onClick={ () => setPreviewLiveSite( undefined ) }>{ __( 'Cancel' ) }</Button>
 							<Button
 								variant="accent"
 								disabled={ ! preview.canCreate }
@@ -1685,7 +1700,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					} }
 				/>
 			) }
-			<AlertDialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
+			<Dialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
 				<DialogContent layout="confirmation" finalFocus={ trigger }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
@@ -1706,7 +1721,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						</Button>
 					</DialogFooter>
 				</DialogContent>
-			</AlertDialog>
+			</Dialog>
 			{ previewAction && (
 				<PreviewManagementDialog
 					action={ previewAction }
@@ -1737,11 +1752,12 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					} }
 				/>
 			) }
-			{ removeTarget?.remote && (
+			{ removeTarget?.target.remote && (
 				<DisconnectSiteDialog
 					siteId={ site.id }
-					provider={ removeTarget.provider }
-					remote={ removeTarget.remote }
+					provider={ removeTarget.target.provider }
+					remote={ removeTarget.target.remote }
+					hostname={ removeTarget.hostname }
 					returnFocus={ trigger }
 					onClose={ () => setRemoveTarget( undefined ) }
 					onDisconnected={ () => {

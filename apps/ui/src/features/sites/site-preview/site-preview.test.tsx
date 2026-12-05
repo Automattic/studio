@@ -1042,11 +1042,11 @@ describe( 'preview address bar', () => {
 				{ site: site( { running: false } ), onPathChange: vi.fn() },
 				connector
 			);
-			expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toBeVisible();
+			expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Database D' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Email log E' } ) ).toBeVisible();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 			expect( screen.queryByRole( 'group', { name: 'Project tools' } ) ).not.toBeInTheDocument();
 			await act( async () => finish() );
@@ -1534,7 +1534,7 @@ describe( 'preview browser menu', () => {
 			await waitFor( () =>
 				expect( getVisibleToasts() ).toContainEqual(
 					expect.objectContaining( {
-						title: 'Could not update the admin bar setting. Please try again.',
+						title: 'Couldn’t save your settings',
 						intent: 'error',
 					} )
 				)
@@ -1738,7 +1738,7 @@ describe( 'headless site preview', () => {
 		const tools = screen.getByRole( 'group', { name: 'Project tools' } );
 		expect( within( tools ).getByRole( 'button', { name: 'WordPress B' } ) ).toBeVisible();
 		expect( within( tools ).getByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
-		await user.click( within( tools ).getByRole( 'button', { name: 'Frontend app F' } ) );
+		await user.click( within( tools ).getByRole( 'button', { name: 'Start site F' } ) );
 		expect( onPathChange ).toHaveBeenLastCalledWith( `${ FRONTEND_URL }/` );
 	} );
 

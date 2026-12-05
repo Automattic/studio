@@ -27,6 +27,7 @@ import type {
 	LoadedAiSession,
 	SiteDetails,
 	SiteEmail,
+	TourProgress,
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
@@ -54,6 +55,7 @@ export interface FakeConnectorState {
 	sessions: LoadedAiSession[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
+	tourProgress: TourProgress;
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
@@ -160,6 +162,7 @@ export function createInMemoryConnector(
 		sessions: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
+		tourProgress: { step: 'ineligible' },
 		emails: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
@@ -215,6 +218,8 @@ export function createInMemoryConnector(
 		setOnboardingCompleted: async ( completed ) => {
 			state.onboardingCompleted = completed;
 		},
+		getUsageNoticePending: async () => false,
+		setUsageNoticeSeen: async () => {},
 		getSites: async () => state.sites,
 		createSite: async ( params ) => {
 			const site = makeSite( {
@@ -413,26 +418,34 @@ export function createInMemoryConnector(
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( { sidebarSectionChange, ...partial } ) => {
+		setUserPreferences: async ( { sidebarSectionChange, sidebarPinToAdd, ...partial } ) => {
 			const preferences = { ...state.preferences, ...partial };
-			state.preferences = sidebarSectionChange
-				? {
-						...preferences,
-						...( sidebarSectionChange.type === 'reorderSite'
-							? applySidebarSiteOrder(
-									state.sites,
-									preferences.sidebarSections ?? [],
-									preferences.sidebarPins ?? [],
-									sidebarSectionChange,
-									preferences.sidebarSiteSort !== 'status'
-							  )
-							: applySidebarSectionChange(
-									preferences.sidebarSections ?? [],
-									preferences.sidebarPins ?? [],
-									sidebarSectionChange
-							  ) ),
-				  }
-				: preferences;
+			if ( sidebarPinToAdd )
+				preferences.sidebarPins = [
+					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
+				];
+			const sections = preferences.sidebarSections ?? [];
+			const pins = preferences.sidebarPins ?? [];
+			if ( sidebarSectionChange?.type === 'reorderSite' ) {
+				const sites = state.sites.map( ( site ) => ( { ...site } ) );
+				Object.assign(
+					preferences,
+					applySidebarSiteOrder(
+						sites,
+						sections,
+						pins,
+						sidebarSectionChange,
+						preferences.sidebarSiteSort !== 'status'
+					)
+				);
+				state.sites = sites;
+			} else if ( sidebarSectionChange ) {
+				Object.assign(
+					preferences,
+					applySidebarSectionChange( sections, pins, sidebarSectionChange )
+				);
+			}
+			state.preferences = preferences;
 		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
@@ -541,13 +554,11 @@ export function createInMemoryConnector(
 		readyForDeeplinks: () => {},
 		onOpenSettings: subscribe( 'onOpenSettings' ),
 		onAiCreditsPurchased: subscribe( 'onAiCreditsPurchased' ),
-		getOnboardingHints: async () => ( {
-			tourDismissedVersion: Number.MAX_SAFE_INTEGER,
-			whatsNewSeenVersion: Number.MAX_SAFE_INTEGER,
-		} ),
-		setOnboardingHints: async () => {},
-		onShowGettingStarted: subscribe( 'onShowGettingStarted' ),
-		onShowWhatsNew: subscribe( 'onShowWhatsNew' ),
+		getTourProgress: async () => state.tourProgress,
+		updateTourProgress: async ( patch ) => {
+			state.tourProgress = { ...state.tourProgress, ...patch };
+		},
+		onReplayTour: subscribe( 'onReplayTour' ),
 		getAppUpdateStatus: async () => ( { state: 'idle', currentVersion: null } ),
 		installAppUpdate: async () => {},
 		checkForAppUpdates: async () => {},
@@ -567,7 +578,9 @@ export function createInMemoryConnector(
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
+			interactiveTour: true,
 			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			globalSkills: true,
 			skillEditing: true,
 			...overrides.capabilities,

@@ -10,7 +10,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach } from 'vitest';
 import { App } from '@/app';
 import { AppProviders } from '@/app/app-providers';
-import { resetAiCreditsNoticeForTests } from '@/data/ai-credits-notice';
 import { resetAppMessagesForTests } from '@/data/app-messages';
 import { createFakeConnector, type FakeConnector } from './fake-connector';
 import type { ReactNode } from 'react';
@@ -41,7 +40,6 @@ afterEach( async () => {
 	queryClients.clear();
 	await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 	resetAppMessagesForTests();
-	resetAiCreditsNoticeForTests();
 } );
 
 interface RenderOptions {

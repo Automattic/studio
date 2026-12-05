@@ -307,7 +307,7 @@ it.each( [ false, true ] )(
 		const pane = screen.getByRole( 'complementary', { name: 'Panel' } );
 		expect(
 			await within( pane ).findByRole( 'button', {
-				name: 'Browser B',
+				name: 'Start site B',
 			} )
 		).toBeVisible();
 	}
@@ -638,7 +638,7 @@ it( 'keeps Admin in the preview picker while the site menu offers it externally'
 
 it( 'starts a stopped project from Browser and uses its first preview tab', async () => {
 	const { connector, user } = await setup( false );
-	await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 	expect( await screen.findByRole( 'button', { name: 'New tab' } ) ).toBeVisible();
 	await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 	await waitFor( () => expect( document.querySelector( 'iframe' ) ).not.toBeNull() );
@@ -748,7 +748,7 @@ it.each( [ false, true ] )(
 			await ready;
 			return start( id );
 		} );
-		await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		const preview = screen.getByRole( 'complementary', { name: 'Panel' } );
 		expect( within( preview ).getByText( 'Loading site preview' ) ).toBeInTheDocument();
@@ -855,7 +855,7 @@ it( 'focuses the centered tools with the primary T shortcut on a stopped site', 
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
 	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toHaveFocus()
+		expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toHaveFocus()
 	);
 } );
 
@@ -1176,9 +1176,7 @@ it( 'selects an existing project tab when reviewing a note on its page', async (
 		setAnnotating( 'one', false );
 	} );
 	fireEvent.click( await screen.findByRole( 'button', { name: '1 annotation' } ) );
-	fireEvent.click(
-		await screen.findByRole( 'button', { name: 'Edit annotation: Fix this title' } )
-	);
+
 	await waitFor( () =>
 		expect( screen.getAllByRole( 'tab' )[ 0 ] ).toHaveAttribute( 'aria-selected', 'true' )
 	);
@@ -1193,7 +1191,7 @@ it( 'selects an existing project tab when reviewing a note on its page', async (
 		setAnnotating( 'one', false );
 	} );
 	fireEvent.click( screen.getByRole( 'button', { name: '1 annotation' } ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Edit annotation: Fix this title' } ) );
+
 	expect( getSiteAnnotations( 'one' ).editingId ).toBe( draft );
 	expect( getSiteAnnotations( 'one' ).active ).toBe( true );
 	expect( getSiteAnnotations( 'one' ).notes ).toHaveLength( 2 );
@@ -1222,9 +1220,7 @@ it( 'reopens a batched design note in its existing tab without scrolling', async
 	} );
 	await newBrowserTab();
 	await user.click( screen.getByRole( 'button', { name: '1 annotation' } ) );
-	await user.click(
-		screen.getByRole( 'button', { name: 'Edit annotation: Give this title more space' } )
-	);
+
 	expect( screen.getByRole( 'tab', { name: 'Design System' } ) ).toHaveAttribute(
 		'aria-selected',
 		'true'

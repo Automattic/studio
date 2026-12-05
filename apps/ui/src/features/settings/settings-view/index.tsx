@@ -26,6 +26,7 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { LearnMoreLink } from '@/features/onboarding';
 import { ConnectionCard } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
@@ -272,7 +273,14 @@ function PreferencesPanel( {
 						</SettingsRow>
 						<SettingsRow
 							title={ __( 'Improve WordPress Studio for everyone' ) }
-							description={ __( 'Share anonymous usage statistics to improve WordPress Studio.' ) }
+							description={
+								<>
+									{ __(
+										"Share usage statistics to improve WordPress Studio. When you're logged in to WordPress.com, stats are linked to your account."
+									) }{ ' ' }
+									<LearnMoreLink docsLinksKey="docsTelemetry" />
+								</>
+							}
 						>
 							<SettingsToggle
 								label={ __( 'Improve WordPress Studio for everyone' ) }

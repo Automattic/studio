@@ -16,6 +16,14 @@
 		background-color: var( --backdrop );
 	}
 
+	.overlay::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: var( --band-height );
+		-webkit-app-region: drag;
+	}
+
 	.overlay:is( [data-starting-style], [data-ending-style] ) {
 		opacity: 0;
 	}
@@ -28,6 +36,7 @@
 
 	.content[data-slot='dialog-content'] {
 		--surface: var( --surface-1 );
+		--surface-shadow: var( --shadow-dialog );
 	}
 
 	.content {
@@ -169,6 +178,7 @@
 	}
 
 	.title {
+		overflow-wrap: anywhere;
 		font-weight: var( --font-weight-medium );
 	}
 
@@ -182,6 +192,10 @@
 	.description {
 		color: var( --muted-foreground );
 		font-size: var( --text-sm );
+	}
+
+	:is( .title, .description ):lang( en ) {
+		text-wrap-style: balance;
 	}
 
 	.description p + p {

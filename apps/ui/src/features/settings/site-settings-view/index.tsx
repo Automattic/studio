@@ -571,7 +571,6 @@ export function SiteSettingsForm( {
 							endAdornment: (
 								<IconButton
 									variant="muted-ghost"
-									size="compact"
 									icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
 									label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
 									aria-pressed={ isPasswordVisible }

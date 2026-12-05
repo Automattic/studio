@@ -2,57 +2,69 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { uploadWpCli, withSsh } from '../shell';
-import { useFakeServer } from './fake-ssh';
+import { HOST_PROFILES, useFakeServer } from './fake-ssh';
 
-describe.skipIf( process.platform === 'win32' )( 'SSH connections', () => {
-	const server = useFakeServer( '' );
-	const site = () => {
-		const folder = path.join( server.dir, 'www' );
-		mkdirSync( folder, { recursive: true } );
-		return { destination: 'deploy@acme.test', path: folder, php: 'php' };
-	};
-	const calls = () =>
-		readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
-			.trim()
-			.split( '\n' )
-			.map( ( call ) => /ControlMaster=\w+|-O exit/.exec( call )?.[ 0 ] ?? 'own' );
+describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
+	'SSH connections to $name',
+	( profile ) => {
+		const server = useFakeServer( '', profile );
+		const site = () => {
+			const folder = path.join( server.dir, 'www' );
+			mkdirSync( folder, { recursive: true } );
+			return { destination: 'deploy@acme.test', path: folder, php: 'php' };
+		};
+		const calls = () =>
+			readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+				.trim()
+				.split( '\n' )
+				.map( ( call ) => /ControlMaster=\w+|-O exit/.exec( call )?.[ 0 ] ?? 'own' );
 
-	it( 'shares one connection between commands, and gives a transfer its own', async () => {
-		await withSsh( site(), async ( ssh ) => {
-			await ssh.run( 'true' );
-			await ssh.transfer( 'true' );
+		it( 'runs a script byte for byte as Studio wrote it', async () => {
+			const ascii = Array.from( { length: 127 }, ( _, index ) => String.fromCharCode( index + 1 ) );
+			const text = `${ ascii.join( '' ) }\n  two  spaces\t%s %% \\n '"\\\n\né 日本 🙂`;
+			await withSsh( site(), ( ssh ) =>
+				ssh.run( `cat > "$HOME/script.txt" <<'STUDIO_END'\n${ text }\nSTUDIO_END` )
+			);
+			expect( readFileSync( path.join( server.dir, 'script.txt' ), 'utf8' ) ).toBe( `${ text }\n` );
 		} );
-		expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
-	} );
 
-	it( 'puts Studio’s WP-CLI on the server once, by its hash, in place of older ones', async () => {
-		const folder = path.join( server.dir, '.studio-sync' );
-		mkdirSync( folder );
-		writeFileSync( path.join( folder, 'wp-cli-0123456789ab.phar' ), 'old' );
-		const name = await withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) );
-		await withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) );
-		expect( name ).toMatch( /^wp-cli-[0-9a-f]{12}\.phar$/ );
-		expect( readdirSync( folder ) ).toEqual( [ name ] );
-		expect( readFileSync( path.join( folder, name ), 'utf8' ) ).toBe( 'phar' );
-		expect( calls().filter( ( call ) => call === 'own' ) ).toHaveLength( 1 );
-	} );
-
-	it( 'reports a command that exits with 255, as PHP does on a fatal error, as its own error', async () => {
-		await expect(
-			withSsh( site(), ( ssh ) =>
-				ssh.run( 'echo "PHP Fatal error:  Allowed memory size exhausted"; exit 255' )
-			)
-		).rejects.toMatchObject( {
-			code: 'ssh_command',
-			message: 'PHP Fatal error:  Allowed memory size exhausted',
+		it( 'shares one connection between commands, and gives a transfer its own', async () => {
+			await withSsh( site(), async ( ssh ) => {
+				await ssh.run( 'true' );
+				await ssh.transfer( 'true' );
+			} );
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
 		} );
-	} );
 
-	it( 'says so when the server has no PHP', async () => {
-		rmSync( path.join( server.dir, 'php' ) );
-		vi.stubEnv( 'PATH', `${ server.dir }${ path.delimiter }/usr/bin${ path.delimiter }/bin` );
-		await expect( withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) ) ).rejects.toMatchObject(
-			{ code: 'ssh_php' }
-		);
-	} );
-} );
+		it( 'puts Studio’s WP-CLI on the server once, by its hash, in place of older ones', async () => {
+			const folder = path.join( server.dir, '.studio-sync' );
+			mkdirSync( folder );
+			writeFileSync( path.join( folder, 'wp-cli-0123456789ab.phar' ), 'old' );
+			const name = await withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) );
+			await withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) );
+			expect( name ).toMatch( /^wp-cli-[0-9a-f]{12}\.phar$/ );
+			expect( readdirSync( folder ) ).toEqual( [ name ] );
+			expect( readFileSync( path.join( folder, name ), 'utf8' ) ).toBe( 'phar' );
+			expect( calls().filter( ( call ) => call === 'own' ) ).toHaveLength( 1 );
+		} );
+
+		it( 'reports a command that exits with 255, as PHP does on a fatal error, as its own error', async () => {
+			await expect(
+				withSsh( site(), ( ssh ) =>
+					ssh.run( 'echo "PHP Fatal error:  Allowed memory size exhausted"; exit 255' )
+				)
+			).rejects.toMatchObject( {
+				code: 'ssh_command',
+				message: 'PHP Fatal error:  Allowed memory size exhausted',
+			} );
+		} );
+
+		it( 'says so when the server has no PHP', async () => {
+			rmSync( path.join( server.dir, 'php' ) );
+			vi.stubEnv( 'PATH', `${ server.dir }${ path.delimiter }/usr/bin${ path.delimiter }/bin` );
+			await expect(
+				withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) )
+			).rejects.toMatchObject( { code: 'ssh_php' } );
+		} );
+	}
+);

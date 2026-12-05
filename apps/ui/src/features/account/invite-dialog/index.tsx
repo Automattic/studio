@@ -106,15 +106,17 @@ export function InviteDialog( {
 					<InviteIllustration />
 					<DialogTitle className={ styles.title }>{ __( 'Invite a friend' ) }</DialogTitle>
 					{ referral.data && (
-						<DialogDescription className={ styles.description }>
+						<DialogDescription>
 							{ sprintf(
 								/* translators: %s: AI credits earned per invite (e.g. 50,000). */
 								__(
-									'Earn %s AI credits when a friend joins with your link and makes their first purchase on WordPress.com.'
+									'Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.'
 								),
 								new Intl.NumberFormat( locale ).format( referral.data.rewardAmount )
 							) }{ ' ' }
-							{ __( 'Credits arrive after the refund period.' ) }
+							<span className={ styles.rewardTiming }>
+								{ __( 'Credits arrive after the refund period.' ) }
+							</span>
 						</DialogDescription>
 					) }
 				</DialogHeader>

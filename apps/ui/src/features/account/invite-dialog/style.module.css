@@ -15,9 +15,8 @@
 	line-height: var( --leading-tight );
 }
 
-.description {
-	justify-self: center;
-	max-inline-size: 36ch;
+.rewardTiming {
+	display: block;
 }
 
 .illustration {

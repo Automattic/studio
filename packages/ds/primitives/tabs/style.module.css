@@ -64,6 +64,7 @@
 	.trigger {
 		composes: tab from '../control.module.css';
 		composes: navigationTab from '../../theme/recipes.module.css';
+		composes: control from '../focus.module.css';
 		position: relative;
 		display: inline-flex;
 		border-radius: var( --radius-control );
@@ -72,10 +73,6 @@
 		white-space: nowrap;
 		cursor: pointer;
 		outline: none;
-	}
-
-	.trigger:focus-visible {
-		box-shadow: inset 0 0 0 2px var( --ring );
 	}
 
 	.trigger:is( :disabled, [data-disabled] ) {

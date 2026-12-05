@@ -9,6 +9,7 @@
 }
 
 .amountOption {
+	composes: control from '@studio/ds/focus.module.css';
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
@@ -33,11 +34,6 @@
 
 .amountOption[data-selected] {
 	box-shadow: inset 0 0 0 0.5px var( --accent-text );
-}
-
-.amountOption:focus-visible {
-	outline: var( --focus-width ) solid var( --ring );
-	outline-offset: 1px;
 }
 
 .optionPrice {

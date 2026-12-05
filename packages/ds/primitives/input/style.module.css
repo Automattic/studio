@@ -1,6 +1,7 @@
 @layer ui {
 	.input {
 		composes: field from '../control.module.css';
+		composes: field from '../focus.module.css';
 		width: 100%;
 		min-width: 0;
 		padding-block: var( --space-1 );
@@ -23,12 +24,6 @@
 		cursor: not-allowed;
 		opacity: 0.5;
 		pointer-events: none;
-	}
-
-	.input:is( [data-variant='default'], [data-variant='ghost'] ):focus-visible {
-		border-color: var( --ring );
-		outline: var( --focus-border-width ) solid var( --ring );
-		outline-offset: calc( -1 * var( --border-width ) );
 	}
 
 	.input[data-variant='ghost'] {

@@ -25,7 +25,6 @@ export function SendButton( {
 			<TooltipTrigger
 				render={
 					<IconButton
-						className={ styles.sendButton }
 						variant={ feedback ? 'destructive' : 'accent' }
 						onClick={ onSend }
 						disabled={ ! canSend }

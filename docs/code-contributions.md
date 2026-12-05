@@ -94,12 +94,12 @@ The project follows a modular architecture with both global and feature-specific
 
 #### Important Entry Points
 
-| File                          | Description                                                                 |
-| ----------------------------- | --------------------------------------------------------------------------- |
-| `apps/cli/index.ts`           | The entry point for the CLI bundle                                          |
-| `scripts/`                    | Scripts for building and testing the app                                    |
-| `apps/studio/src/index.ts`    | The entry point for the main process                                        |
-| `apps/ui/src/main.tsx`        | The entry point for the "renderer," the code running in the Chromium window |
+| File                       | Description                                                                 |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `apps/cli/index.ts`        | The entry point for the CLI bundle                                          |
+| `scripts/`                 | Scripts for building and testing the app                                    |
+| `apps/studio/src/index.ts` | The entry point for the main process                                        |
+| `apps/ui/src/main.tsx`     | The entry point for the "renderer," the code running in the Chromium window |
 
 #### Feature Modules
 
@@ -121,44 +121,7 @@ The CLI relies upon a separate instance of the app to run. When developing the C
 
 ## Testing
 
-### Unit Tests
-
-Automated unit tests can be run with the following command:
-
-```bash
-npm run test
-```
-
-Or to run tests in "watch" mode:
-
-```bash
-npm run test:watch
-```
-
-### End-to-End Tests
-
-Automated end-to-end (E2E) tests are also available. To run them, clean the `out/` directory and build the fresh app binary:
-
-```bash
-npm run make
-```
-
-Then run tests:
-
-```bash
-npm run e2e
-```
-
-### CI: E2E and Performance Tests on Pull Requests
-
-E2E and performance tests run automatically on Buildkite for non-draft PRs. Draft PRs skip these tests to save CI resources (see [`.buildkite/pipeline.yml`](../.buildkite/pipeline.yml)).
-
-When you mark a draft PR as ready for review, Buildkite does **not** automatically re-trigger a build. You need to push a new commit to start the E2E and performance test runs. If your branch is already up to date, an empty commit works:
-
-```bash
-git commit --allow-empty -m "Trigger CI"
-git push
-```
+See [Testing](./testing.md) for every kind of test, how to run it, what CI runs, and where a new test goes.
 
 ## Debugging
 

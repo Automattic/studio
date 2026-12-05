@@ -1,7 +1,6 @@
 import path from 'path';
-import { cliAgentHost } from 'cli/ai/host';
+import { cliAgentHost, runAgentWpCli } from 'cli/ai/host';
 import { resolveWpCliProcess } from 'cli/commands/wp';
-import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -34,14 +33,7 @@ export function liveHost( ...sites: HostSite[] ): StudioAgentHost {
 						? ( site as unknown as ConfigSite )
 						: Promise.reject( new Error( `No site at ${ folder }` ) );
 				} ),
-			wpCli: async ( site, args ) => {
-				await using command = await runWpCliCommand( site as unknown as ConfigSite, args );
-				return {
-					exitCode: await command.response.exitCode,
-					stdout: await command.response.stdoutText,
-					stderr: await command.response.stderrText,
-				};
-			},
+			wpCli: ( site, args ) => runAgentWpCli( site as unknown as ConfigSite, args ),
 		},
 	};
 }

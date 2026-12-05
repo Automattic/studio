@@ -96,7 +96,7 @@ function DefaultSiteDirectoryRow( {
 	onSelect?: () => void;
 	onSave: ( directory: string ) => void;
 } ) {
-	const title = __( 'Default directory' );
+	const title = __( 'Default site folder' );
 	const description = __( 'The folder where WordPress Studio creates new sites.' );
 	const [ draft, setDraft ] = useState< string | null >( null );
 	// Without a native folder picker (the browser), the path is typed in.

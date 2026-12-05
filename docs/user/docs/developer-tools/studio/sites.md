@@ -34,7 +34,7 @@ The left side of the **Add site** dialog lists the other ways to add a site: **N
 
 If the site can’t be created, the error stays on screen until you dismiss it. To go back to an earlier screen of the **Add site** dialog, click **Back** at its top left. WordPress Studio keeps what you entered.
 
-New sites are created in the **Default directory** set in **Settings → General**.
+New sites are created in the **Default site folder** set in **Settings → General**.
 
 ### Use a custom domain and HTTPS
 

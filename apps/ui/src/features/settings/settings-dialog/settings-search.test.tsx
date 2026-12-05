@@ -138,7 +138,9 @@ describe( 'Settings search', () => {
 		fireEvent.change( input, { target: { value: 'coding standards' } } );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Agent instructions' } ) );
 		await waitFor( () => expect( section() ).toBe( 'instructions' ) );
-		fireEvent.change( input, { target: { value: 'directory creates' } } );
+		fireEvent.change( input, { target: { value: 'default directory' } } );
+		expect( screen.getByRole( 'tab', { name: 'Default site folder' } ) ).toBeInTheDocument();
+		fireEvent.change( input, { target: { value: 'folder creates' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
 		await waitFor( () =>

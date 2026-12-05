@@ -619,7 +619,7 @@ describe( 'WordPress Studio settings', () => {
 			'Instructions',
 			'Keyboard',
 		] );
-		const directory = await screen.findByRole( 'textbox', { name: 'Default directory' } );
+		const directory = await screen.findByRole( 'textbox', { name: 'Default site folder' } );
 		fireEvent.change( directory, { target: { value: '/new-sites' } } );
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 		fireEvent.click( within( row( 'default-directory' ) ).getByRole( 'button', { name: 'Save' } ) );
@@ -635,7 +635,7 @@ describe( 'WordPress Studio settings', () => {
 	it( 'keeps a typed directory when saving it fails', async () => {
 		const { connector } = await setup();
 		connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Save failed' ) );
-		const directory = await screen.findByRole( 'textbox', { name: 'Default directory' } );
+		const directory = await screen.findByRole( 'textbox', { name: 'Default site folder' } );
 		fireEvent.change( directory, { target: { value: ' /new-sites ' } } );
 		fireEvent.click( within( row( 'default-directory' ) ).getByRole( 'button', { name: 'Save' } ) );
 		expect( await screen.findByText( ERROR ) ).toBeVisible();
@@ -653,7 +653,7 @@ describe( 'WordPress Studio settings', () => {
 			const directoryRow = within( row( 'default-directory' ) );
 			expect( directoryRow.getByText( '/sites' ) ).toBeVisible();
 			expect(
-				screen.queryByRole( 'textbox', { name: 'Default directory' } )
+				screen.queryByRole( 'textbox', { name: 'Default site folder' } )
 			).not.toBeInTheDocument();
 			expect( directoryRow.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 			fireEvent.click( chooseFolder );

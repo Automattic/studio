@@ -156,12 +156,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					'terminal',
 					TerminalIcon
 				),
-				setting(
-					'navigate',
-					__( 'Default directory' ),
-					__( 'The folder where WordPress Studio creates new sites.' ),
-					'default-directory'
-				),
+				{
+					...setting(
+						'navigate',
+						__( 'Default site folder' ),
+						__( 'The folder where WordPress Studio creates new sites.' ),
+						'default-directory'
+					),
+					aliases: [ __( 'Default directory' ) ],
+				},
 				{
 					...setting(
 						'action',

@@ -7,8 +7,10 @@ import { IconButton, Menu } from '@studio/ds';
 import { SettingsIcon, LoginIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
+import { GiftIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useAuthUser, useLogout } from '@/data/queries/use-auth-user';
@@ -16,6 +18,7 @@ import { getSections } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { AccountPromptDialog } from '@/features/account/account-prompt';
 import { Gravatar } from '@/features/account/gravatar';
+import { InviteDialog } from '@/features/account/invite-dialog';
 import { AppUpdateButton } from '@/features/notifications';
 import styles from './style.module.css';
 import { SupportMenu } from './support-menu';
@@ -57,6 +60,9 @@ export function UserMenu() {
 	const openSettingsDialog = useOpenSettings();
 	const openSettings = () => openSettingsDialog();
 	const [ promptOpen, setPromptOpen ] = useState( false );
+	const [ inviteOpen, setInviteOpen ] = useState( false );
+	const getStudioReferral = useConnector().getStudioReferral;
+	const canInvite = !! user && !! getStudioReferral;
 	if ( user && promptOpen ) {
 		setPromptOpen( false );
 	}
@@ -108,6 +114,12 @@ export function UserMenu() {
 								{ section.id === 'usage' && <UsageMenuDetail /> }
 							</Menu.Item>
 						) ) }
+						{ canInvite && (
+							<Menu.Item onClick={ () => setInviteOpen( true ) }>
+								<GiftIcon />
+								{ __( 'Invite a friend' ) }
+							</Menu.Item>
+						) }
 						<SupportMenu />
 						<Menu.Item onClick={ openSettings }>
 							<SettingsIcon />
@@ -158,6 +170,7 @@ export function UserMenu() {
 				source="settings"
 				analytics={ { placement: 'account_menu', intent: 'account' } }
 			/>
+			<InviteDialog open={ inviteOpen } onOpenChange={ setInviteOpen } finalFocus={ trigger } />
 		</div>
 	);
 }

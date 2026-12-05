@@ -22,7 +22,9 @@ describe.runIf( WORDPRESS )( 'the placeholder content a new site starts without'
 
 	const query = async ( sql: string ) => {
 		const { DatabaseSync } = await import( 'node:sqlite' );
-		const db = new DatabaseSync( path.join( site.path, 'wp-content/database/.ht.sqlite' ) );
+		const db = new DatabaseSync( path.join( site.path, 'wp-content/database/.ht.sqlite' ), {
+			timeout: 5000,
+		} );
 		try {
 			return db.prepare( sql ).all();
 		} finally {

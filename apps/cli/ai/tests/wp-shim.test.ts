@@ -71,4 +71,19 @@ describe.runIf( WORDPRESS && process.platform !== 'win32' )( 'wp in the agent sh
 			status: 1,
 		} );
 	}, 60000 );
+
+	it( 'runs a command with no input on a WordPress kept loaded, as studio wp gives it', async () => {
+		const run = await shell();
+		const commands = [
+			'wp option get blogname',
+			'wp post get 999999 --field=ID',
+			`SMALL=kept wp eval 'echo getenv( "SMALL" );'`,
+		];
+		for ( const command of commands ) {
+			expect( await run( `${ command } < /dev/null` ) ).toEqual( await run( command ) );
+		}
+		// Each answered by a child of the same loaded WordPress.
+		const parent = `wp eval 'echo posix_getppid();' < /dev/null`;
+		expect( ( await run( parent ) ).stdout ).toBe( ( await run( parent ) ).stdout );
+	}, 120000 );
 } );

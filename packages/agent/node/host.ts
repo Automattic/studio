@@ -74,6 +74,17 @@ interface HostSites {
 		argv: string[],
 		env: Record< string, string | undefined >
 	): Promise< WpCliProcess >;
+	/**
+	 * What `studio wp` gives for the arguments after `wp`, given in folder
+	 * `cwd` with environment `env` and no input, run on a WordPress the host
+	 * keeps loaded; undefined where the host runs that command in a process
+	 * of its own.
+	 */
+	wpCliLoaded?(
+		cwd: string,
+		argv: string[],
+		env: Record< string, string | undefined >
+	): Promise< WpCliOutput | undefined >;
 }
 
 // Preview sites: temporary WordPress.com copies of a local site.

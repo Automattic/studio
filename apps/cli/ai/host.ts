@@ -27,12 +27,12 @@ import { listSites } from 'cli/commands/site/list';
 import { runCommand as runStartSiteCommand } from 'cli/commands/site/start';
 import { getSiteStatus } from 'cli/commands/site/status';
 import { Mode as StopMode, runCommand as runStopSiteCommand } from 'cli/commands/site/stop';
-import { resolveWpCliProcess } from 'cli/commands/wp';
+import { resolveWpCliProcess, runLoadedWpCli } from 'cli/commands/wp';
 import { findSiteByFolder, getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { resolvePhpTransformer } from 'cli/lib/import-runtime';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
-import { runWarmEval, type WarmOutput } from 'cli/lib/warm-wp-cli';
+import { runWarmWpCliArgv, type WarmOutput } from 'cli/lib/warm-wp-cli';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
@@ -120,25 +120,18 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 }
 
 /**
- * WP-CLI on a site, for the agent: `wp eval <code>` after options that apply as
- * WordPress loads, on a WordPress loaded once for the site and those options
- * (runWarmEval()); anything else, or where that cannot run, in a WP-CLI
- * process of its own, run inside `around`.
+ * WP-CLI on a site, for the agent: on a WordPress loaded once for the site
+ * (runWarmWpCliArgv()), or, for a command that runs before WordPress loads or
+ * where that cannot run, in a WP-CLI process of its own, run inside `around`.
  */
 export async function runAgentWpCli(
 	site: ConfigSite,
 	args: string[],
 	around: < T >( run: () => Promise< T > ) => Promise< T > = ( run ) => run()
 ): Promise< WarmOutput > {
-	const evalAt = args.length - 2;
-	if (
-		args[ evalAt ] === 'eval' &&
-		args.slice( 0, evalAt ).every( ( arg ) => arg.startsWith( '--exec=' ) )
-	) {
-		const warm = await runWarmEval( site, args.slice( 0, evalAt ), args[ evalAt + 1 ] );
-		if ( warm ) {
-			return warm;
-		}
+	const warm = await runWarmWpCliArgv( site, args );
+	if ( warm ) {
+		return warm;
 	}
 	return around( async () => {
 		await using command = await runWpCliCommand( site, args );
@@ -199,6 +192,7 @@ export const cliAgentHost: StudioAgentHost = {
 				new Logger( { onProgress } )
 			),
 		wpCliProcess: ( cwd, argv, env ) => resolveWpCliProcess( cwd, argv, env ),
+		wpCliLoaded: ( cwd, argv, env ) => runLoadedWpCli( cwd, argv, env ),
 		wpCli: async ( site, args ) =>
 			runAgentWpCli( await getSiteByFolder( site.path ), args, withDaemon ),
 	},

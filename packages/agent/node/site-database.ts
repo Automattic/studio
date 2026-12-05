@@ -39,7 +39,8 @@ async function openDatabase(
 	}
 	try {
 		const { DatabaseSync } = await import( 'node:sqlite' );
-		const db = new DatabaseSync( dbPath, { readOnly: true } );
+		// Waiting out a WordPress that holds the database, as one that closes it does.
+		const db = new DatabaseSync( dbPath, { readOnly: true, timeout: 5000 } );
 		db.function( 'studio_content_hash', { deterministic: true }, ( content ) =>
 			createHash( 'sha256' )
 				.update( String( content ?? '' ) )

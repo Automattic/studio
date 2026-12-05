@@ -11,6 +11,7 @@ import {
 	type WpCliProcess,
 } from 'cli/lib/run-wp-cli-command';
 import { untildify, validatePhpVersion } from 'cli/lib/utils';
+import { runWarmWpCliArgv, type WarmOutput } from 'cli/lib/warm-wp-cli';
 import { getUnsupportedWpCliOptionMessage } from 'cli/lib/wp-cli-options';
 import { GlobalOptions } from 'cli/types';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -61,6 +62,37 @@ export async function resolveWpCliProcess(
 	env: NodeJS.ProcessEnv,
 	findSite: ( folder: string ) => Promise< ConfigSite > = getSiteContainingFolder
 ): Promise< WpCliProcess & { env: NodeJS.ProcessEnv } > {
+	const { site, args, phpVersion } = await resolveWpCliRun( cwd, argv, findSite );
+	const command = await prepareWpCliCommand( site, args, { phpVersion } );
+	return { ...command, env: getPhpChildEnv( undefined, env ) };
+}
+
+/**
+ * `studio wp` for the arguments after `wp`, given in folder `cwd` with
+ * environment `env` and no input, run on a WordPress loaded once for the site (runWarmWpCliArgv());
+ * undefined for a command a WP-CLI process runs, or that does not run.
+ */
+export async function runLoadedWpCli(
+	cwd: string,
+	argv: string[],
+	env: NodeJS.ProcessEnv,
+	findSite: ( folder: string ) => Promise< ConfigSite > = getSiteContainingFolder
+): Promise< WarmOutput | undefined > {
+	const run = await resolveWpCliRun( cwd, argv, findSite ).catch( () => undefined );
+	return (
+		run &&
+		runWarmWpCliArgv( run.site, run.args, {
+			phpVersion: run.phpVersion,
+			env: getPhpChildEnv( undefined, env ),
+		} )
+	);
+}
+
+async function resolveWpCliRun(
+	cwd: string,
+	argv: string[],
+	findSite: ( folder: string ) => Promise< ConfigSite >
+) {
 	const { args, phpVersion } = parseWpCliArgv( argv );
 	// `studio wp`'s site is its global --path (-p) option, as yargs reads it.
 	const { path: sitePath } = yargsParser( argv, {
@@ -70,10 +102,7 @@ export async function resolveWpCliProcess(
 	const site = await findSite(
 		sitePath ? path.resolve( cwd, untildify( String( sitePath ) ) ) : cwd
 	);
-	const command = await prepareWpCliCommand( site, args, {
-		phpVersion: validatePhpVersion( phpVersion ?? site.phpVersion ),
-	} );
-	return { ...command, env: getPhpChildEnv( undefined, env ) };
+	return { site, args, phpVersion: validatePhpVersion( phpVersion ?? site.phpVersion ) };
 }
 
 function parseWpCliArgv( argv: string[] ): { args: string[]; phpVersion?: string } {

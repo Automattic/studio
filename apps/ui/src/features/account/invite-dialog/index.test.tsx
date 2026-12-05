@@ -44,8 +44,10 @@ describe( 'InviteDialog', () => {
 		expect( within( credits ).getByText( '50,000' ) ).toBeVisible();
 		expect( within( credits ).getByText( 'AI credits earned' ) ).toBeVisible();
 
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Copy invite link' } ) );
+		expect( connector.copyText ).toHaveBeenNthCalledWith( 1, REFERRAL.inviteUrl );
 		await user.click( within( dialog ).getByRole( 'button', { name: 'Copy link' } ) );
-		expect( connector.copyText ).toHaveBeenCalledWith( REFERRAL.inviteUrl );
+		expect( connector.copyText ).toHaveBeenNthCalledWith( 2, REFERRAL.inviteUrl );
 		await waitFor( () =>
 			expect( within( dialog ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
 		);

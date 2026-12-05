@@ -6,7 +6,10 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	Input,
+	IconButton,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
 	Skeleton,
 	VisuallyHidden,
 } from '@studio/ds';
@@ -22,18 +25,30 @@ import type { RefObject } from 'react';
 
 function InviteDetails( { referral, locale }: { referral: StudioReferral; locale?: string } ) {
 	const { copied, copy } = useCopyText( referral.inviteUrl );
+	const CopyIcon = copied ? CheckIcon : DuplicateIcon;
 	return (
 		<>
-			<Input
-				readOnly
-				value={ referral.inviteUrl }
-				aria-label={ __( 'Your invite link' ) }
-				onFocus={ ( event ) => event.currentTarget.select() }
-			/>
+			<InputGroup>
+				<InputGroupInput
+					readOnly
+					value={ referral.inviteUrl }
+					aria-label={ __( 'Your invite link' ) }
+					onFocus={ ( event ) => event.currentTarget.select() }
+				/>
+				<InputGroupAddon align="inline-end">
+					<IconButton
+						size="compact"
+						icon={ <CopyIcon /> }
+						label={ __( 'Copy invite link' ) }
+						tooltipLabel={ copied ? __( 'Copied' ) : undefined }
+						onClick={ copy }
+					/>
+				</InputGroupAddon>
+			</InputGroup>
 			<InviteProgress referral={ referral } locale={ locale } />
 			<DialogFooter>
 				<Button variant="accent" onClick={ copy }>
-					{ copied ? <CheckIcon /> : <DuplicateIcon /> }
+					<CopyIcon />
 					{ __( 'Copy link' ) }
 				</Button>
 			</DialogFooter>

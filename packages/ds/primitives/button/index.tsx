@@ -88,6 +88,12 @@ export function Button( {
 	);
 }
 
+export function ToolbarButton( { className, ...props }: ButtonProps ) {
+	return (
+		<Button variant="ghost" className={ clsx( styles.toolbarButton, className ) } { ...props } />
+	);
+}
+
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
 type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {

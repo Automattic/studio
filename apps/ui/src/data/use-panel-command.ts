@@ -16,7 +16,7 @@ export function usePanelCommand( siteId?: string ) {
 	return {
 		name: 'panel',
 		displayName: __( 'Toggle panel' ),
-		description: __( 'Show or hide the panel beside your chat.' ),
+		description: __( 'Show or hide the side panel.' ),
 		icon: PanelRightIcon,
 		run: panel.toggle,
 	};

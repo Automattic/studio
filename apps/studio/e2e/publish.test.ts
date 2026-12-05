@@ -40,6 +40,27 @@ test.describe( 'Publish', () => {
 		await session.cleanup();
 	} );
 
+	test( 'aligns the site icon and label in the header and sidebar', async () => {
+		const page = session.mainWindow;
+		const header = page.getByRole( 'button', { name: 'Site menu', exact: true } );
+		const row = page
+			.locator( '[data-slot="sidebar-menu-button"]:visible' )
+			.filter( { hasText: site.name } )
+			.first();
+		const positions = ( control: HTMLElement ) => {
+			const bounds = control.getBoundingClientRect();
+			return {
+				height: bounds.height,
+				icon: control.querySelector( 'svg' )!.getBoundingClientRect().left - bounds.left,
+				label: control.children[ 1 ].getBoundingClientRect().left - bounds.left,
+			};
+		};
+		await expect( header ).toBeVisible();
+		const reference = await header.evaluate( positions );
+		expect( reference ).toEqual( { height: 32, icon: 8, label: 30 } );
+		expect( await row.evaluate( positions ) ).toEqual( reference );
+	} );
+
 	test( 'copies a preview link and opens its checkout', async () => {
 		const page = session.mainWindow;
 		await session.electronApp.evaluate( ( { ipcMain }, siteId ) => {

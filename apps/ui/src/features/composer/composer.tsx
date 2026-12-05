@@ -79,7 +79,12 @@ import type { ComposerAttachment, ComposerSendAttachments } from '@/data/use-com
  */
 export function ComposerSkeleton() {
 	return (
-		<div className={ styles.root } style={ { visibility: 'hidden' } } inert>
+		<div
+			data-control-shape="round"
+			className={ styles.root }
+			style={ { visibility: 'hidden' } }
+			inert
+		>
 			<div className={ styles.shell }>
 				<textarea className={ styles.input } rows={ 1 } />
 				<div className={ styles.leftActions }>
@@ -607,7 +612,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
-	const addButton = <IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
+	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
 	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
@@ -642,6 +647,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				) : null }
 				<InputGroup
 					ref={ setShellNode }
+					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }
 					className={ styles.shell }
@@ -821,15 +827,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						) : null }
 						{ draftEdit.editing ? (
 							<>
-								<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
+								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>
 									{ __( 'Cancel' ) }
 								</Button>
-								<Button
-									variant="accent"
-									shape="round"
-									disabled={ ! canSend }
-									onClick={ () => void send() }
-								>
+								<Button variant="accent" disabled={ ! canSend } onClick={ () => void send() }>
 									{ __( 'Save' ) }
 								</Button>
 							</>

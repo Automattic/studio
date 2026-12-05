@@ -6,6 +6,7 @@ import styles from './style.module.css';
 export function SidebarReorderableList< T >(
 	props: Pick<
 		ReorderableListProps< T >,
+		| 'className'
 		| 'items'
 		| 'getItemId'
 		| 'getItemLabel'

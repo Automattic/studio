@@ -1,11 +1,16 @@
 import { sortSites } from '@studio/common/lib/sort-sites';
 import {
-	IconButton,
+	createThumbnailPreviewHandle,
+	PreviewFrame,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
+	SidebarIconButton,
 	SidebarMenu,
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
+	Spinner,
+	ThumbnailPreviewCard,
+	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,6 +33,7 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import type { UserPreferences, AiSessionSummary } from '@/data/core';
@@ -61,6 +67,18 @@ import { useRevealedSites } from './use-revealed-sites';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
+
+function SiteRowThumbnail( { siteId }: { siteId: string } ) {
+	const { data: thumbnail, isPending } = useSiteThumbnail( siteId );
+	if ( isPending ) {
+		return (
+			<PreviewFrame className={ styles.siteThumbnailLoading }>
+				<Spinner aria-label={ __( 'Loading site preview' ) } />
+			</PreviewFrame>
+		);
+	}
+	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
+}
 
 function useSidebarNavigation() {
 	const router = useRouter();
@@ -111,6 +129,7 @@ export function SiteList( {
 	/** The sidebar groups sites, with their chats, and recent chats. */
 	sections?: boolean;
 } ) {
+	const [ thumbnailPreview ] = useState( createThumbnailPreviewHandle< string > );
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
 	const { data: sites, isLoading: sitesLoading } = useSites();
@@ -231,6 +250,7 @@ export function SiteList( {
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => (
 		<SiteSection
 			key={ row.site.id }
+			thumbnailPreview={ thumbnailPreview }
 			itemProps={ itemProps }
 			row={ row }
 			chats={ chatsBySite.get( row.site.id ) ?? [] }
@@ -473,8 +493,7 @@ export function SiteList( {
 			action={
 				<>
 					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <PlusIcon /> }
 						label={ __( 'Add pinned site' ) }
 						onClick={ () => openAddSite( 'create', { pin: true } ) }
@@ -509,8 +528,7 @@ export function SiteList( {
 			action={
 				<>
 					{ canCollapseAll ? (
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							icon={ <CollapseAllIcon /> }
 							label={ __( 'Collapse all' ) }
 							className={ styles.groupHoverAction }
@@ -518,8 +536,7 @@ export function SiteList( {
 						/>
 					) : null }
 					<SitesSortMenu siteSort={ siteSort } chatSort={ chatSort } save={ save } />
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <PlusIcon /> }
 						label={ __( 'Add site' ) }
 						onClick={ () => openAddSite() }
@@ -555,8 +572,7 @@ export function SiteList( {
 									} )
 								}
 							/>
-							<IconButton
-								variant="muted-ghost"
+							<SidebarIconButton
 								icon={ <PlusIcon /> }
 								label={ sprintf( __( 'Add site to %s' ), section.name ) }
 								onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
@@ -575,8 +591,7 @@ export function SiteList( {
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
 			action={
 				currentSite && (
-					<IconButton
-						variant="muted-ghost"
+					<SidebarIconButton
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
 						onClick={ () => {
@@ -606,6 +621,11 @@ export function SiteList( {
 
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
+			<ThumbnailPreviewCard
+				handle={ thumbnailPreview }
+				className={ styles.siteThumbnail }
+				renderThumbnail={ ( siteId ) => <SiteRowThumbnail siteId={ siteId } /> }
+			/>
 			<SiteSectionContext.Provider
 				value={
 					customSections && {

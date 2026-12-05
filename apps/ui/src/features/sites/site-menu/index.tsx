@@ -1,6 +1,6 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { Tooltip, TooltipContent, TooltipTrigger, Menu, Button } from '@studio/ds';
+import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
 	ExportIcon,
@@ -372,8 +372,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 						render={
 							<TooltipTrigger
 								render={
-									<Button
-										variant="ghost"
+									<ToolbarButton
 										aria-label={ label }
 										aria-busy={ actions.busy || undefined }
 										className={ styles.trigger }

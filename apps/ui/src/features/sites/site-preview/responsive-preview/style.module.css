@@ -73,13 +73,12 @@
 .dimensions {
 	display: flex;
 	align-items: center;
-	gap: var( --space-0_5 );
+	gap: var( --band-gap );
 	color: var( --muted-foreground );
 }
 
 .dimension {
-	width: 44px;
-	padding: 0 var( --space-1 );
+	width: auto;
 	font-size: var( --text-xxs );
 	font-weight: var( --font-weight-medium );
 	line-height: var( --text-xxs--line-height );

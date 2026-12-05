@@ -1,7 +1,21 @@
 @layer ui {
 	/* A sheet grows with its commands, up to the room above its anchor. */
 	.sheet .list {
+		--radius-command-row: var( --radius-menu-row );
+
 		max-height: calc( var( --available-height ) - 2 * var( --command-inset ) );
+	}
+
+	.sheet .item {
+		font-size: var( --text-sm );
+	}
+
+	.sheet .text {
+		gap: var( --space-4 );
+	}
+
+	.sheet .description {
+		font-size: var( --text-xs );
 	}
 
 	.list {

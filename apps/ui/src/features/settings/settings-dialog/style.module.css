@@ -26,8 +26,6 @@
 
 /* The setting picked from the search results. */
 .content :global( [data-settings-match] ) {
-	--foreground: var( --accent-text );
-	color: var( --accent-text );
 	position: relative;
 	isolation: isolate;
 }
@@ -38,7 +36,7 @@
 	inset-block: var( --space-1 );
 	inset-inline: calc( var( --space-4 ) * -1 );
 	border-radius: var( --radius-lg );
-	background: var( --accent-subtle );
+	border: var( --focus-width ) solid var( --ring );
 	pointer-events: none;
 	content: '';
 }

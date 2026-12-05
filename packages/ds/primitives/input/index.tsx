@@ -27,7 +27,9 @@ export function Input( {
 	return (
 		<span className={ styles.adorned }>
 			{ input }
-			<span className={ styles.adornment }>{ endAdornment }</span>
+			<span className={ styles.adornment } data-control-size="compact">
+				{ endAdornment }
+			</span>
 		</span>
 	);
 }

@@ -670,6 +670,7 @@ describe( 'App initialization', () => {
 				{ id: 'running-site', running: true },
 				{ id: 'stopped-site', running: false },
 			] ),
+			listSitesAtStartup: vi.fn().mockResolvedValue( [] ),
 			stopAllServers: vi.fn().mockResolvedValue( undefined ),
 		} ) );
 		vi.doMock( '@studio/common/sites/metadata', () => ( {
@@ -734,6 +735,7 @@ describe( 'App initialization', () => {
 		let finishStop = () => {};
 		vi.doMock( 'src/lib/sites', () => ( {
 			getSites: vi.fn().mockResolvedValue( [ { id: 'running-site', running: true } ] ),
+			listSitesAtStartup: vi.fn().mockResolvedValue( [] ),
 			stopAllServers: vi.fn( () => new Promise< void >( ( resolve ) => ( finishStop = resolve ) ) ),
 		} ) );
 		vi.doMock( '@studio/common/sites/metadata', () => ( {

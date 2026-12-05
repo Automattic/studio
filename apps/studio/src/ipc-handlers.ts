@@ -177,7 +177,7 @@ import {
 import { getOwnedWebviewContents } from 'src/lib/preview-browser';
 import { getAiInstructionsPath } from 'src/lib/server-files-paths';
 import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
-import { getSite, getSites } from 'src/lib/sites';
+import { getSite, getSitesForWindow } from 'src/lib/sites';
 import {
 	recordTracksEvent,
 	TRACKS_EVENTS,
@@ -642,7 +642,7 @@ function readProcessManagerLogs( siteId: string ): { stdout?: string[]; stderr?:
 }
 
 export async function getSiteDetails( _event: IpcMainInvokeEvent ): Promise< SiteDetails[] > {
-	return getSites();
+	return getSitesForWindow();
 }
 
 export async function setSiteFrontendAdminBar(

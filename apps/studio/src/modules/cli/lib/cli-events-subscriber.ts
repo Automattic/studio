@@ -15,6 +15,7 @@ import { isInErrorRecovery } from 'src/lib/php-error-recovery';
 import { forgetSite, getSites } from 'src/lib/sites';
 import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
+import type { SiteListItem } from '@studio/common/lib/cli-events';
 
 // The last running state of each site, so a site's thumbnail is captured when it starts only.
 // Seeded from the site list when the subscriber starts; a site missing from it is new, so stopped.
@@ -64,11 +65,13 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 
 let subscriber: ReturnType< typeof executeCliCommand > | null = null;
 
-export async function startCliEventsSubscriber(): Promise< void > {
+export async function startCliEventsSubscriber(
+	sites: Promise< SiteListItem[] > = getSites()
+): Promise< void > {
 	if ( subscriber ) {
 		return;
 	}
-	seeded = getSites()
+	seeded = sites
 		.then( ( sites ) => {
 			for ( const site of sites ) {
 				lastRunning.set( site.id, site.running );

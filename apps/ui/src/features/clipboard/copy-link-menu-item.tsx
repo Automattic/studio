@@ -7,9 +7,11 @@ import { useCopyText } from '@/data/host/use-copy-text';
 export function CopyLinkMenuItem( {
 	url,
 	label = __( 'Copy link' ),
+	onCopy,
 }: {
 	url: string;
 	label?: string;
+	onCopy?: () => void;
 } ) {
 	const itemRef = useRef< HTMLDivElement >( null );
 	const { copied, failed, feedbackSequence, copy } = useCopyText( url, {
@@ -21,7 +23,10 @@ export function CopyLinkMenuItem( {
 		<Menu.Item
 			ref={ itemRef }
 			closeOnClick={ false }
-			onClick={ copy }
+			onClick={ () => {
+				onCopy?.();
+				copy();
+			} }
 			aria-label={ label }
 			label={ label }
 		>

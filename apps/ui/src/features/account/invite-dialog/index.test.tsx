@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/render';
 import type { StudioReferral } from '@/data/core';
 
 const REFERRAL: StudioReferral = {
-	inviteUrl: 'https://wordpress.com/studio/invite/abc123/',
+	inviteUrl: 'https://wordpress.studio/invite/abc123',
 	rewardAmount: 50000,
 	joined: 2,
 	pending: 1,

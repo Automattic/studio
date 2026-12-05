@@ -2,11 +2,13 @@ import { sortSites } from '@studio/common/lib/sort-sites';
 import {
 	createThumbnailPreviewHandle,
 	IconButton,
+	PreviewFrame,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
 	SidebarMenu,
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
+	Spinner,
 	ThumbnailPreviewCard,
 	ThumbnailTooltipImage,
 } from '@studio/ds';
@@ -65,7 +67,14 @@ import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/r
 const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
 
 function SiteRowThumbnail( { siteId }: { siteId: string } ) {
-	const { data: thumbnail } = useSiteThumbnail( siteId );
+	const { data: thumbnail, isPending } = useSiteThumbnail( siteId );
+	if ( isPending ) {
+		return (
+			<PreviewFrame className={ styles.siteThumbnailLoading }>
+				<Spinner aria-label={ __( 'Loading site preview' ) } />
+			</PreviewFrame>
+		);
+	}
 	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
 }
 

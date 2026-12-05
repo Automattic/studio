@@ -1,6 +1,6 @@
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { clsx } from 'clsx';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewFrame, PreviewImage } from '../preview-frame';
 import { FloatingSurface } from '../surface';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
@@ -77,13 +77,27 @@ export function ThumbnailPreviewCard< Payload >( {
 	renderThumbnail: ( payload: Payload ) => ReactNode;
 	className?: string;
 } ) {
+	const activeTrigger = useRef< Element >( null );
 	return (
 		<PreviewCard.Root
 			handle={ handle }
 			onOpenChange={ ( open, details ) => {
 				if ( open && details.trigger?.hasAttribute( 'data-thumbnail-preview-disabled' ) ) {
 					details.cancel();
+					return;
 				}
+				// A delayed blur from an earlier trigger can arrive after a hover handoff.
+				if (
+					! open &&
+					details.reason === 'trigger-focus' &&
+					activeTrigger.current &&
+					details.event.target instanceof Node &&
+					! activeTrigger.current.contains( details.event.target )
+				) {
+					details.cancel();
+					return;
+				}
+				activeTrigger.current = open ? details.trigger ?? null : null;
 			} }
 		>
 			{ ( { payload } ) => (

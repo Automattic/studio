@@ -63,6 +63,7 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -1134,6 +1135,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							disabled={ openingCheckout }
 							onClick={ ( event ) => {
 								event.preventDefault();
+								if ( snapshot ) trackPreviewLink( connector, snapshot, 'open', 'publish_panel' );
 								void connector.openExternalUrl( url );
 							} }
 						/>

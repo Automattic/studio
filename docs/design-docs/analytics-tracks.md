@@ -534,8 +534,12 @@ than the button label: `section=studio-sync` is a create, `section=publish-site`
 publish. That means the agentic UI's "Create a new WordPress.com site" button in the publish picker
 reports as a **publish** (it uses the publish parameters), while its onboarding "Create a WordPress.com
 site" button reports as a create. The Share panel adds `entry_point` to its checkout handoff.
-It records `launch` for **Launch on WordPress.com** and `publish` for the primary checkout button.
-The previous domain offer used `get_free_domain`.
+It records `launch` for **Launch on WordPress.com**, `continue` for **Continue on WordPress.com**
+(`publish` until December 2026), and `publish` for **Publish**. The previous domain offer used
+`get_free_domain`. CLI `preview launch`, which the CLI and agents use to open a preview's checkout,
+records the same event with `entry_point=preview_launch`. When checkout is for a preview's site, the
+event carries the preview's `blog_id` (the WordPress.com site that is bought), so a plan purchase can
+be traced back to the preview; checkout for a new site has none.
 
 No site names, URLs, paths, or raw error text are ever sent — `failure_reason` is a fixed bucket enum.
 
@@ -546,7 +550,7 @@ No site names, URLs, paths, or raw error text are ever sent — `failure_reason`
 | `studio_sync_connect`      | Classic site-selection handler + agentic UI (publish picker, deep-link listener, onboarding connect) | `site_id` (opaque local site UUID when resolved), `success` (boolean), `num_of_sites` (live sites connected to this local site **after** this connect, so a first connection reports 1). On failure also `failure_reason`.                                                                                                                                                                                                                                                                                          |
 | `studio_sync_disconnect`   | Classic sync tab + agentic UI disconnect dialog                                                      | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `studio_sync_create_site`  | Classic Create-site button + agentic UI onboarding connect                                           | (none — opens WordPress.com checkout)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `studio_sync_publish_site` | Classic Publish-site button + agentic UI publish picker                                              | `entry_point` in Share (`launch` or `publish`). The classic flow omits it.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `studio_sync_publish_site` | Classic Publish-site button + agentic UI publish picker + CLI `preview launch`                       | `entry_point` (`publish`, `launch` or `continue` in Share; `preview_launch` from the CLI). The classic flow omits it. For a preview's checkout also `blog_id` (the preview's WordPress.com site); the CLI also sends `site_id` and `preview_id`, the app `site_id`.                                                                                                                                                                                                                                                 |
 
 `sync_type` is the kind of live site the sync exchanged data with: the provider it is on (`wpcom`,
 `spacefast`, and any provider added later), `pressable` for a WordPress.com site Pressable hosts, or

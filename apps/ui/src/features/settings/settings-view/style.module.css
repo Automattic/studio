@@ -362,3 +362,38 @@
 	align-items: center;
 	width: 100%;
 }
+
+.creditBalance {
+	gap: var( --space-3 );
+}
+.creditPurchase {
+	display: grid;
+	gap: var( --space-4 );
+}
+.creditPacks {
+	display: grid;
+	grid-template-columns: repeat( auto-fit, minmax( min( 9rem, 100% ), 1fr ) );
+	gap: var( --space-1 );
+}
+.creditPackCard {
+	height: auto;
+	padding-block: var( --space-3 );
+}
+.creditPackLabel {
+	display: grid;
+	justify-items: center;
+	line-height: var( --text-sm--line-height );
+}
+.creditPackQuantity {
+	font-size: var( --text-2xs );
+	font-weight: var( --font-weight-normal );
+	line-height: var( --text-xxs--line-height );
+	color: var( --muted-foreground );
+}
+.creditCheckout {
+	display: grid;
+	gap: var( --space-2 );
+}
+.checkoutNote {
+	text-align: center;
+}

@@ -252,6 +252,8 @@ export function getAiCreditPools( quota: CreditQuota ): AiCreditPool[] {
 	return pools;
 }
 
+export const LOW_CREDIT_FRACTION = 0.1;
+
 export function getAiCreditStatus( quota: CreditQuota ) {
 	if ( quota.allowanceRemaining === undefined || quota.purchasedRemaining === undefined ) {
 		return { state: 'unknown' } as const;
@@ -267,7 +269,7 @@ export function getAiCreditStatus( quota: CreditQuota ) {
 	if ( pool.fraction === null ) {
 		return { state: 'unknown' } as const;
 	}
-	return pool.fraction <= 0.1
+	return pool.fraction <= LOW_CREDIT_FRACTION
 		? ( { state: 'low', pool, fraction: pool.fraction } as const )
 		: ( { state: 'available' } as const );
 }

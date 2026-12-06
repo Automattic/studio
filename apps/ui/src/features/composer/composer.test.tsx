@@ -1222,28 +1222,6 @@ describe( 'Composer model picker', () => {
 		}
 	} );
 
-	it( 'returns focus to the Model button when Add AI credits is cancelled', async () => {
-		const connector = createFakeConnector();
-		connector.getStudioAssistantQuota.mockResolvedValue( {
-			costCap: 1_000_000,
-			studioCodeAiHasAccess: true,
-			hasPaymentMethod: true,
-			allowanceRemaining: 0,
-			purchasedRemaining: 1_000_000,
-		} as StudioAssistantQuota );
-		connector.getStudioAssistantTopUpPricing.mockResolvedValue( {
-			options: [ { credits: 100_000, display: '$10' } ],
-		} as never );
-		await setup( {}, connector );
-
-		const trigger = await modelButton();
-		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Get more credits/ } ) );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Cancel' } ) );
-
-		await waitFor( () => expect( trigger ).toHaveFocus() );
-	} );
-
 	it( 'keeps the picked provider pin in the fresh session cache after a family switch', async () => {
 		const connector = createFakeConnector( {}, { getAiSettings: async () => ANTHROPIC_KEY } );
 		const fresh = makeSession( { id: 'fresh-session' } );
@@ -1301,7 +1279,7 @@ describe( 'low WordPress.com credits', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
 	const label = '8% of your free WordPress.com allowance left.';
 
-	it( 'opens the amount picker from the notice when pricing is available', async () => {
+	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
 		const connector = createFakeConnector(
 			{},
 			{
@@ -1311,21 +1289,22 @@ describe( 'low WordPress.com credits', () => {
 				} ),
 			}
 		);
-		await setup( {}, connector );
+		const { history } = await setup( {}, connector );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Add credits' } ) );
-		expect( await screen.findByRole( 'dialog', { name: 'Add AI credits' } ) ).toBeVisible();
+		await waitFor( () =>
+			expect( history.location.search ).toContain( 'settingsFocus=add-credits' )
+		);
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
-	it( 'offers checkout and keeps sending available', async () => {
+	it( 'keeps sending available when credits run low', async () => {
 		const connector = createFakeConnector(
 			{},
 			{ getStudioAssistantQuota: async () => low, getStudioAssistantTopUpPricing: async () => null }
 		);
 		const { input, onSend } = await setup( {}, connector );
 		expect( await screen.findByText( label ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add credits' } ) );
-		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledOnce() );
+		expect( screen.getByRole( 'button', { name: 'Add credits' } ) ).toBeEnabled();
 		setComposerText( input, 'Keep going' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );

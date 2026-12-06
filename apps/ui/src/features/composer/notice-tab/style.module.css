@@ -52,7 +52,7 @@
 .creditIcon {
 	width: var( --space-6 );
 	height: var( --space-6 );
-	color: var( --muted-foreground );
+	color: var( --destructive-fill );
 }
 
 .actions {

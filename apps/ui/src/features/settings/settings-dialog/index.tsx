@@ -205,7 +205,7 @@ function findRow( root: HTMLElement, target: string ) {
 function focusControl( row: HTMLElement ) {
 	const control =
 		row.querySelector< HTMLElement >(
-			'input:not(:disabled):not([type="hidden"]):not([aria-hidden="true"]), textarea:not(:disabled), [role="switch"]:not([data-disabled]), [role="combobox"]:not(:disabled)'
+			'input:not(:disabled):not([type="hidden"]):not([aria-hidden="true"]):not([type="radio"]:not(:checked)), textarea:not(:disabled), [role="switch"]:not([data-disabled]), [role="combobox"]:not(:disabled)'
 		) ?? row.querySelector< HTMLElement >( '[data-settings-control] button:not(:disabled)' );
 	control?.focus( { preventScroll: true } );
 	if ( control instanceof HTMLInputElement ) {

@@ -19,15 +19,15 @@
 	.track {
 		position: relative;
 		flex-grow: 1;
-		height: 6px;
+		height: var( --meter-track-height );
 		overflow: hidden;
 		border-radius: var( --radius-full );
-		background-color: var( --border );
+		background-color: var( --control-track-background );
 	}
 
 	.indicator {
 		height: 100%;
-		background-color: var( --accent );
+		background-color: var( --meter-fill );
 	}
 
 	.thumb {
@@ -38,9 +38,9 @@
 		flex-shrink: 0;
 		width: 16px;
 		height: 16px;
-		border: 1px solid var( --accent );
+		border: 2px solid var( --accent );
 		border-radius: var( --radius-full );
-		background-color: var( --accent );
+		background-color: var( --surface );
 		outline: none;
 		transition: box-shadow var( --motion-duration-feedback );
 	}

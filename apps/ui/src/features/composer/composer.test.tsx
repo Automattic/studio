@@ -1285,7 +1285,7 @@ describe( 'low WordPress.com credits', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
 	const label = '8% of your free WordPress.com allowance left.';
 
-	it( 'opens the amount picker from the notice when pricing is available', async () => {
+	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
 		const connector = createFakeConnector(
 			{},
 			{
@@ -1295,21 +1295,22 @@ describe( 'low WordPress.com credits', () => {
 				} ),
 			}
 		);
-		await setup( {}, connector );
+		const { history } = await setup( {}, connector );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Add credits' } ) );
-		expect( await screen.findByRole( 'dialog', { name: 'Add AI credits' } ) ).toBeVisible();
+		await waitFor( () =>
+			expect( history.location.search ).toContain( 'settingsFocus=add-credits' )
+		);
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
-	it( 'offers checkout and keeps sending available', async () => {
+	it( 'keeps sending available when credits run low', async () => {
 		const connector = createFakeConnector(
 			{},
 			{ getStudioAssistantQuota: async () => low, getStudioAssistantTopUpPricing: async () => null }
 		);
 		const { input, onSend } = await setup( {}, connector );
 		expect( await screen.findByText( label ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add credits' } ) );
-		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledOnce() );
+		expect( screen.getByRole( 'button', { name: 'Add credits' } ) ).toBeEnabled();
 		setComposerText( input, 'Keep going' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );

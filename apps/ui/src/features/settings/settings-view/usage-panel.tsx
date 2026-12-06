@@ -1,25 +1,30 @@
+import { formatTopUpOptionCreditsLabel } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import {
 	clampQuotaFraction,
 	formatCreditPercentage,
 	formatQuotaPercentage,
 	formatQuotaResetDate,
 	getAiCreditPools,
+	getAiCreditStatus,
+	LOW_CREDIT_FRACTION,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import {
+	RadioButton,
 	Progress,
 	Menu,
 	Field,
+	FieldContent,
 	FieldDescription,
 	FieldTitle,
 	Button,
 	IconButton,
 } from '@studio/ds';
-import { CircleHelpIcon, EllipsisVerticalIcon } from '@studio/ds/icons';
+import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -34,16 +39,14 @@ import {
 import { useStudioAssistantTopUpPricing } from '@/data/queries/use-top-up-pricing';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import {
-	AiCreditsDetailsDialog,
 	AiAccessRequiredNotice,
 	AiBlockedNotice,
 	useOpenAiCreditsCheckout,
 } from '@/features/credits';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import { SigninNotice } from '@/features/settings/agentic-signin-banner';
 import { OfflineNotice } from '@/features/settings/offline-banner';
-import { SettingsHelpLink } from '../settings-help-link';
-import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
+import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 import type { PlanPurchase, SiteLimit } from '@/data/core';
 import type { ReactNode } from 'react';
@@ -63,7 +66,7 @@ function UsageProgressBar( {
 	fraction: number;
 	intent?: 'warning' | 'critical' | 'exhausted';
 } ) {
-	return <Progress value={ fraction * 100 } intent={ intent } aria-hidden="true" />;
+	return <Progress variant="meter" value={ fraction * 100 } intent={ intent } aria-hidden="true" />;
 }
 
 // A meter row: its figure on the left, a secondary figure on the right, the bar below.
@@ -99,74 +102,126 @@ function CreditPurchaseRow() {
 	const openCheckout = useOpenAiCreditsCheckout();
 	const { data: pricing, isLoading } = useStudioAssistantTopUpPricing();
 	const options = pricing?.options ?? [];
-	const [ credits, setCredits ] = useState< string | null >( null );
-	const selected =
-		options.find( ( option ) => String( option.credits ) === credits ) ?? options[ 0 ];
+	const groupId = useId();
+	const packLabelId = useId();
+	const checkoutDescriptionId = useId();
+	const [ credits, setCredits ] = useState( 200_000 );
+	const selected = options.find( ( option ) => option.credits === credits ) ?? options[ 0 ];
 	return (
-		<SettingsRow
-			title={ __( 'Add credits' ) }
-			description={ __( 'Get more WordPress.com AI credits to keep building.' ) }
+		<Field
+			key={ isLoading ? 'loading' : 'ready' }
+			data-settings-row
+			data-setting-id={ isLoading ? undefined : 'add-credits' }
 		>
-			{ options.length ? (
-				<SettingsSelect
-					label={ __( 'AI credits' ) }
-					value={ String( selected.credits ) }
-					options={ options.map( ( option ) => ( {
-						value: String( option.credits ),
-						label: `${ new Intl.NumberFormat( locale ).format( option.credits ) } — ${
-							option.display
-						}`,
-					} ) ) }
-					onChange={ setCredits }
-				/>
-			) : null }
-			<Button
-				variant="neutral"
-				disabled={ isLoading }
-				onClick={ () => openCheckout( selected?.credits ) }
-			>
-				{ __( 'Add credits' ) }
-			</Button>
-		</SettingsRow>
+			<div className={ styles.creditPurchase }>
+				<FieldContent>
+					<FieldTitle id={ packLabelId }>{ __( 'Top up your credits' ) }</FieldTitle>
+					<FieldDescription width="full">
+						<span id={ groupId }>{ __( 'Purchased credits never expire.' ) }</span>{ ' ' }
+						<SettingsHelpLink docsLinksKey="docsAiCredits" />
+					</FieldDescription>
+				</FieldContent>
+				{ options.length > 0 && (
+					<div
+						role="radiogroup"
+						aria-describedby={ groupId }
+						aria-labelledby={ packLabelId }
+						className={ styles.creditPacks }
+					>
+						{ options.map( ( option ) => (
+							<RadioButton
+								key={ option.credits }
+								size="xl"
+								className={ styles.creditPackCard }
+								name={ groupId }
+								checked={ selected.credits === option.credits }
+								onChange={ () => setCredits( option.credits ) }
+								aria-label={ sprintf(
+									__( '%1$s credits for %2$s' ),
+									new Intl.NumberFormat( locale ).format( option.credits ),
+									option.display
+								) }
+							>
+								<span className={ styles.creditPackLabel }>
+									<span>{ option.display }</span>
+									<span className={ styles.creditPackQuantity }>
+										{ formatTopUpOptionCreditsLabel( option, locale ) }
+									</span>
+								</span>
+							</RadioButton>
+						) ) }
+					</div>
+				) }
+				<div className={ styles.creditCheckout } data-control-size="lg" data-settings-control>
+					<Button
+						variant="neutral"
+						aria-describedby={ checkoutDescriptionId }
+						disabled={ isLoading }
+						onClick={ () => openCheckout( selected?.credits ) }
+					>
+						{ __( 'Buy credits' ) }
+					</Button>
+					<FieldDescription
+						id={ checkoutDescriptionId }
+						width="full"
+						className={ styles.checkoutNote }
+					>
+						{ __( 'You’ll complete your purchase on WordPress.com.' ) }
+					</FieldDescription>
+				</div>
+			</div>
+		</Field>
 	);
 }
 
-function AiCreditsHelp() {
-	const [ open, setOpen ] = useState( false );
-	return (
-		<>
-			<IconButton
-				size="compact"
-				variant="muted-ghost"
-				icon={ <CircleHelpIcon /> }
-				label={ __( 'How AI credits work' ) }
-				onClick={ () => setOpen( true ) }
-			/>
-			<AiCreditsDetailsDialog open={ open } onOpenChange={ setOpen } />
-		</>
-	);
-}
-
-function AiCreditsRows() {
+function CreditBalance( {
+	pool,
+	low,
+}: {
+	pool: ReturnType< typeof getAiCreditPools >[ number ];
+	low: boolean;
+} ) {
 	const locale = useUserLocale();
-	// The balance may have changed outside the app (e.g. a credits purchase on
-	// WordPress.com), so opening the panel always fetches a fresh figure.
-	const {
-		data: quota,
-		isLoading,
-		isError,
-		refetch,
-	} = useStudioAssistantQuota( { refetchOnMount: 'always' } );
-	const accessState = quota ? getStudioCodeAiAccessState( quota ) : 'available';
-	// The server includes the per-pool balances only when AI credits are
-	// enabled for the account (STU-2235); their absence — not a 0 — means the
-	// pre-credits design should render.
-	const showsCreditBalances =
-		! isLoading &&
-		! isError &&
-		accessState === 'available' &&
-		!! quota &&
-		( quota.allowanceRemaining !== undefined || quota.purchasedRemaining !== undefined );
+	const remaining = sprintf(
+		/* translators: %s: exact number of AI credits remaining. */
+		__( '%s credits remaining' ),
+		new Intl.NumberFormat( locale ).format( pool.remaining )
+	);
+	return (
+		<Field className={ styles.creditBalance }>
+			<FieldContent>
+				<FieldTitle>
+					{ pool.kind === 'free' ? __( 'Free credits' ) : __( 'Purchased credits' ) }
+				</FieldTitle>
+				<div className={ styles.meterSummary }>
+					<FieldDescription width="full">{ remaining }</FieldDescription>
+					{ pool.fraction !== null && (
+						<FieldDescription width="full">
+							{ sprintf(
+								/* translators: %s: percentage remaining. */
+								__( '%s left' ),
+								formatCreditPercentage( pool.fraction, locale )
+							) }
+						</FieldDescription>
+					) }
+				</div>
+			</FieldContent>
+			{ pool.fraction !== null && (
+				<UsageProgressBar fraction={ pool.fraction } intent={ low ? 'exhausted' : undefined } />
+			) }
+		</Field>
+	);
+}
+
+function AiCreditsRows( {
+	query,
+	accessState,
+}: {
+	query: ReturnType< typeof useStudioAssistantQuota >;
+	accessState: ReturnType< typeof getStudioCodeAiAccessState >;
+} ) {
+	const { data: quota, isLoading, isError, refetch } = query;
+	const locale = useUserLocale();
 
 	if ( isLoading ) {
 		return (
@@ -179,9 +234,7 @@ function AiCreditsRows() {
 		return (
 			<MeterRow label={ __( 'AI usage is currently unavailable.' ) }>
 				<div>
-					<Button variant="ghost" onClick={ () => void refetch() }>
-						{ __( 'Refresh' ) }
-					</Button>
+					<Button onClick={ () => void refetch() }>{ __( 'Refresh' ) }</Button>
 				</div>
 			</MeterRow>
 		);
@@ -197,43 +250,6 @@ function AiCreditsRows() {
 					) }
 				</FieldDescription>
 			</Field>
-		);
-	}
-	if ( quota && showsCreditBalances ) {
-		const credits = new Intl.NumberFormat( locale );
-		return (
-			<>
-				{ getAiCreditPools( quota ).map( ( pool, index ) => (
-					<MeterRow
-						key={ pool.kind }
-						label={
-							<>
-								{ pool.kind === 'free' ? __( 'Free allowance' ) : __( 'Purchased credits' ) }
-								{ index === 0 ? <AiCreditsHelp /> : null }
-							</>
-						}
-						detail={
-							pool.fraction === null
-								? undefined
-								: sprintf(
-										/* translators: %s: percentage remaining. */
-										__( '%s left' ),
-										formatCreditPercentage( pool.fraction, locale )
-								  )
-						}
-					>
-						{ pool.fraction !== null ? <UsageProgressBar fraction={ pool.fraction } /> : null }
-						<FieldDescription width="full">
-							{ sprintf(
-								/* translators: %s: exact number of AI credits remaining. */
-								__( '%s credits remaining' ),
-								credits.format( pool.remaining )
-							) }
-						</FieldDescription>
-					</MeterRow>
-				) ) }
-				{ quota.hasPaymentMethod ? <CreditPurchaseRow /> : null }
-			</>
 		);
 	}
 	if ( quota && quota.costCap > 0 ) {
@@ -259,15 +275,7 @@ function AiCreditsRows() {
 			</MeterRow>
 		);
 	}
-	return (
-		<MeterRow
-			label={ __(
-				'AI credits are currently free while Studio Code is in Alpha. Build, iterate, and experiment, but know that credits will eventually have a cost.'
-			) }
-		>
-			<div className={ styles.aiCreditsTrack } aria-hidden="true" />
-		</MeterRow>
-	);
+	return <MeterRow label={ __( 'Credit balance unavailable.' ) } />;
 }
 
 function PreviewSitesRow( { userId }: { userId: number } ) {
@@ -417,9 +425,7 @@ function PlanUsage() {
 						}
 					>
 						{ plan.renewUrl && ! plan.autoRenew ? (
-							<Button variant="accent" onClick={ open( plan.renewUrl ) }>
-								{ __( 'Renew' ) }
-							</Button>
+							<Button onClick={ open( plan.renewUrl ) }>{ __( 'Renew' ) }</Button>
 						) : null }
 						<Button onClick={ open( plan.manageUrl ) }>{ __( 'Manage' ) }</Button>
 					</SettingsRow>
@@ -433,9 +439,7 @@ function PlanUsage() {
 							title={ formatQuotaResetDate( receipt.date, locale ) }
 							description={ `${ receipt.amount } · ${ receipt.items.join( ', ' ) }` }
 						>
-							<Button variant="ghost" onClick={ open( receipt.url ) }>
-								{ __( 'View' ) }
-							</Button>
+							<Button onClick={ open( receipt.url ) }>{ __( 'View' ) }</Button>
 						</SettingsRow>
 					) ) }
 				</SettingsGroup>
@@ -532,31 +536,69 @@ export function UsagePanel() {
 	// than presenting a stale number as current.
 	const { reason } = useAgenticFeatures();
 	const unavailable = reason !== null;
+	// The balance may have changed outside the app (e.g. a credits purchase on
+	// WordPress.com), so opening the panel always fetches a fresh figure.
+	const query = useStudioAssistantQuota( { enabled: ! unavailable, refetchOnMount: 'always' } );
+	const { data: quota, isLoading, isError } = query;
+	const accessState = quota ? getStudioCodeAiAccessState( quota ) : 'available';
+	// The server includes the per-pool balances only when AI credits are
+	// enabled for the account (STU-2235); their absence — not a 0 — means the
+	// pre-credits design should render.
+	const showsCreditBalances =
+		! isLoading &&
+		! isError &&
+		accessState === 'available' &&
+		!! quota &&
+		( quota.allowanceRemaining !== undefined || quota.purchasedRemaining !== undefined );
+	const creditStatus = quota && getAiCreditStatus( quota );
+	const canAddCredits =
+		quota &&
+		accessState === 'available' &&
+		( ( showsCreditBalances && quota.hasPaymentMethod ) || creditStatus?.state === 'empty' );
 
 	return (
 		<div className={ clsx( styles.preferencesPanel, unavailable && styles.usageDisabled ) }>
 			{ reason === 'offline' ? <OfflineNotice /> : null }
 			{ reason === 'signed-out' ? <SigninNotice source="settings" /> : null }
-			<SettingsGroup title={ __( 'WordPress.com AI credits' ) }>
-				<SettingsRow
-					title={ __( 'WordPress.com AI' ) }
+			{ ( unavailable || ! showsCreditBalances ) && (
+				<SettingsGroup settingId="ai-credits" title={ __( 'WordPress.com AI' ) }>
+					{ unavailable ? (
+						<Field>
+							<UnavailableMeter />
+						</Field>
+					) : (
+						<AiCreditsRows query={ query } accessState={ accessState } />
+					) }
+				</SettingsGroup>
+			) }
+			{ ! unavailable && showsCreditBalances && (
+				<SettingsGroup
+					settingId="ai-credits"
+					title={ __( 'WordPress.com AI credits' ) }
 					description={
-						<>
-							{ __(
-								'Use AI credits to build sites, shape content, and refine your design. A one-time free allowance helps you get started.'
-							) }{ ' ' }
-							<LearnMoreLink docsLinksKey="docsAiCredits" />
-						</>
+						quota.allowanceRemaining !== undefined || ! canAddCredits ? (
+							<>
+								{ quota.allowanceRemaining !== undefined &&
+									__( 'Your free credits are used before any credits you buy.' ) }{ ' ' }
+								{ ! canAddCredits && <SettingsHelpLink docsLinksKey="docsAiCredits" /> }
+							</>
+						) : undefined
 					}
-				/>
-				{ unavailable ? (
-					<Field>
-						<UnavailableMeter />
-					</Field>
-				) : (
-					<AiCreditsRows />
-				) }
-			</SettingsGroup>
+				>
+					{ getAiCreditPools( quota ).map( ( pool ) => (
+						<CreditBalance
+							key={ pool.kind }
+							pool={ pool }
+							low={ pool.fraction !== null && pool.fraction <= LOW_CREDIT_FRACTION }
+						/>
+					) ) }
+				</SettingsGroup>
+			) }
+			{ ! unavailable && canAddCredits ? (
+				<SettingsGroup title={ __( 'Buy credits' ) }>
+					<CreditPurchaseRow />
+				</SettingsGroup>
+			) : null }
 			<PlanUsage />
 			<SiteLimitsUsage />
 		</div>

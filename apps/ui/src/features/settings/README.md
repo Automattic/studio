@@ -13,6 +13,12 @@ Use the shared [settings row and controls](settings-view/rows.tsx) for app and s
 
 Use a settings row for a control, action, or status value such as a balance meter. Put explanatory copy with the item it explains. Avoid standalone rows that contain only introductory text.
 
+## Usage and credits
+
+Send **Add credits** actions to the purchase controls in **Settings → Usage**. A person chooses a pack before **Buy credits** opens WordPress.com checkout. Prefer the $20 pack when offered and use the available prices and currency from the service. Explain where checkout happens beneath the primary action.
+
+Keep balances separate from purchase controls. Pair each balance with its remaining amount and progress bar. Use the same low-credit threshold and destructive color for the balance in Settings and the credit indicator in the composer.
+
 ## Writing a row
 
 Use **composer** when a setting refers to where someone drafts a message or stages annotations.

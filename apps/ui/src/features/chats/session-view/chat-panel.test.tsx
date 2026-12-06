@@ -409,12 +409,15 @@ describe( 'Composer access notices', () => {
 		expect( sendButton() ).toBeEnabled();
 	} );
 
-	it( 'opens credit purchase and rechecks usage when returning to Studio', async () => {
+	it( 'opens Usage before checkout and refreshes the balance on return', async () => {
 		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const alert = await notice();
 		expect( alert ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
 		expect( within( alert ).getByRole( 'button', { name: 'View usage' } ) ).toBeVisible();
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
+		const usage = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		fireEvent.click( await within( usage ).findByRole( 'button', { name: 'Buy credits' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
 		const calls = connector.getStudioAssistantQuota.mock.calls.length;
 		fireEvent( window, new Event( 'visibilitychange' ) );

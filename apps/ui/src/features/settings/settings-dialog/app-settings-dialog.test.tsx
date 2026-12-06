@@ -821,6 +821,49 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		).toBeVisible();
 	} );
 
+	it.each( [ true, false ] )(
+		'focuses the inline credit purchase control with pricing available: %s',
+		async ( priced ) => {
+			const { connector } = await setup( {
+				section: 'usage&settingsFocus=add-credits',
+				overrides: {
+					getStudioAssistantQuota: async () =>
+						( {
+							costCap: 100,
+							costUsage: 100,
+							allowanceRemaining: 0,
+							purchasedRemaining: 0,
+							hasPaymentMethod: false,
+						} ) as never,
+					getStudioAssistantTopUpPricing: async () =>
+						priced
+							? {
+									options: [
+										{ credits: 100000, display: '£7.50' },
+										{ credits: 500000, display: '£37.50' },
+									],
+							  }
+							: null,
+				},
+			} );
+			await screen.findByRole( 'button', { name: 'Buy credits' } );
+			if ( priced ) {
+				const pack = await screen.findByRole( 'radio', { name: '100,000 credits for £7.50' } );
+				await waitFor( () => expect( pack ).toHaveFocus() );
+				fireEvent.click( screen.getByRole( 'radio', { name: '500,000 credits for £37.50' } ) );
+			} else {
+				await waitFor( () =>
+					expect( screen.getByRole( 'button', { name: 'Buy credits' } ) ).toHaveFocus()
+				);
+			}
+			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Buy credits' } ) );
+			expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+				expect.stringContaining( priced ? '-q-500000' : '-q-100000' )
+			);
+		}
+	);
+
 	it( 'opens Providers for a signed-out Usage link and hides Usage from search', async () => {
 		const { connector } = await setup( { section: 'usage', signedIn: false } );
 		const connect = await within( await findProviderRow( 'wpcom-provider' ) ).findByRole(

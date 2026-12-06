@@ -1,4 +1,4 @@
-import { UserIcon } from '@studio/ds/icons';
+import { AvatarIcon } from '@studio/ds/icons';
 import { useEffect, useState } from 'react';
 import styles from './style.module.css';
 
@@ -43,7 +43,7 @@ export function Gravatar( { email, className }: GravatarProps ) {
 
 	return (
 		<span aria-hidden="true" className={ `${ styles.root } ${ className ?? '' }` }>
-			<UserIcon className={ styles.fallback } />
+			<AvatarIcon className={ styles.fallback } />
 			{ url && url !== erroredUrl ? (
 				<img className={ styles.image } src={ url } alt="" onError={ () => setErroredUrl( url ) } />
 			) : null }

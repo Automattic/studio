@@ -10,12 +10,8 @@
 }
 
 .fallback {
-	box-sizing: border-box;
 	width: 100%;
 	height: 100%;
-	padding: 16%;
-	border-radius: inherit;
-	background-color: var( --muted );
 	color: var( --muted-foreground );
 }
 

@@ -25,7 +25,7 @@ export function CopyLinkMenuItem( {
 			closeOnClick={ false }
 			onClick={ () => {
 				onCopy?.();
-				copy();
+				void copy();
 			} }
 			aria-label={ label }
 			label={ label }

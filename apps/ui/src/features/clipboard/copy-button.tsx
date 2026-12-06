@@ -55,7 +55,7 @@ export function CopyButton( {
 							disabled={ disabled }
 							onClick={ () => {
 								onCopy?.();
-								copy();
+								void copy();
 							} }
 						/>
 					}

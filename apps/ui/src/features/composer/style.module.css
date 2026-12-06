@@ -270,7 +270,17 @@
 }
 
 @media ( hover: hover ) {
-	.modelChoice:not( :hover, :focus-within, :has( [data-highlighted] ) ) > .modelPin {
+	.modelChoice > [role='menuitemradio'][aria-checked='true'] {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.modelChoice:is( :hover, :has( .modelPin:focus-visible ) )
+		> [role='menuitemradio']
+		> [data-icon='inline-end'] {
+		visibility: hidden;
+	}
+
+	.modelChoice:not( :hover, :has( .modelPin:focus-visible ) ) > .modelPin {
 		opacity: 0;
 		pointer-events: none;
 	}

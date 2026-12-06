@@ -31,7 +31,7 @@ In the terminal, run `/model` and choose a tier.
 
 You can switch tiers at any point, even in the middle of a task. WordPress Studio Code uses the selected tier for each new message.
 
-![The WordPress Studio Code model menu open above the composer, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../../screenshots/images/model-menu.webp)
+![The WordPress Studio Code model menu open above the composer, with Fast selected and Balanced and Strong grayed out, and Add credits and Connect AI providers listed under Actions.](../../../../screenshots/images/model-menu.webp)
 
 ## Unlock Balanced and Strong
 
@@ -41,7 +41,7 @@ You can switch tiers at any point, even in the middle of a task. WordPress Studi
 Models that need purchased AI credits are hidden — add credits to unlock them.
 ```
 
-To buy credits in the desktop app, choose **Get more credits** from the model menu.
+To buy credits in the desktop app, choose **Add credits** from the model menu.
 
 Once unlocked, Balanced and Strong stay available even after you spend your purchased balance. All three tiers use any remaining free allowance first, then purchased credits.
 

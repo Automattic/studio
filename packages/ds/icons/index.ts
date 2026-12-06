@@ -41,6 +41,7 @@ export * from './folder-icon';
 export * from './folder-open-icon';
 export * from './fullscreen-icon';
 export * from './credit-balance-icon';
+export { CreditIcon } from './credit-icon';
 export * from './gauge-icon';
 export * from './usage-gauge-icon';
 export * from './globe-icon';

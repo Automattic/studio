@@ -166,7 +166,7 @@ describe( 'Chat model picker', () => {
 		);
 		fireEvent.click( trigger );
 		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Get more credits/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /^Add credits/ } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'hides stale balance and purchase action on query failure', async () => {
@@ -186,7 +186,7 @@ describe( 'Chat model picker', () => {
 		);
 		fireEvent.click( trigger );
 		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Get more credits/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /^Add credits/ } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the credit pack in Usage from the model picker', async () => {
@@ -195,7 +195,7 @@ describe( 'Chat model picker', () => {
 			connectorFor( { quota: async () => allowanceQuota } )
 		);
 		fireEvent.click( trigger );
-		const buy = await screen.findByRole( 'option', { name: /^Get more credits/ } );
+		const buy = await screen.findByRole( 'option', { name: /^Add credits/ } );
 		await waitFor( () => expect( buy ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.click( buy );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );

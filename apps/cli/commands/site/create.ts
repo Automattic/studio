@@ -121,6 +121,7 @@ export type CreateCommandOptions = {
 	noStart: boolean;
 	skipBrowser: boolean;
 	skipLogDetails: boolean;
+	json?: boolean;
 	flowType?: TracksSiteCreateFlowType;
 	source?: TracksSiteCreateSource;
 };
@@ -216,7 +217,7 @@ export async function runCommand(
 	const phpVersion = validateSupportedPhpVersion( options.phpVersion );
 	const staticSiteImport = options.blueprint?.staticSiteImport;
 	const importRun = staticSiteImport
-		? new StaticSiteImportRun( sitePath, staticSiteImport, logger )
+		? new StaticSiteImportRun( sitePath, staticSiteImport, logger, options.json )
 		: undefined;
 
 	try {
@@ -508,13 +509,15 @@ export async function runCommand(
 				}
 				throw new LoggerError( message, error );
 			}
-			console.log( '' );
-			console.log( __( 'Site created successfully' ) );
-			console.log( '' );
-			if ( ! options.skipLogDetails ) {
-				logSiteDetails( siteDetails );
+			if ( ! options.json ) {
+				console.log( '' );
+				console.log( __( 'Site created successfully' ) );
+				console.log( '' );
+				if ( ! options.skipLogDetails ) {
+					logSiteDetails( siteDetails );
+				}
+				console.log( __( 'Run "studio start" to start the site.' ) );
 			}
-			console.log( __( 'Run "studio start" to start the site.' ) );
 		}
 
 		logger.reportResult( {
@@ -625,7 +628,7 @@ export async function commandHandler(
 	}
 
 	try {
-		if ( process.stdin.isTTY ) {
+		if ( process.stdin.isTTY && ! argv.json ) {
 			// Static Site Importer titles a `--from` site the user does not name.
 			if ( ! siteName && ! argv.from ) {
 				const defaultName = await generateSiteName();
@@ -751,7 +754,8 @@ export async function commandHandler(
 		adminEmail,
 		noStart: ! argv.start,
 		skipBrowser: !! argv.skipBrowser,
-		skipLogDetails: !! argv.skipLogDetails,
+		skipLogDetails: !! argv.skipLogDetails || !! argv.json,
+		json: argv.json,
 		flowType: parseFlowType( argv.flowType ),
 	};
 
@@ -789,6 +793,7 @@ export async function commandHandler(
 			if ( preparedImport ) {
 				await completeSourceImport( preparedImport, sitePath, {
 					keepSource: !! argv.keepSource,
+					json: argv.json,
 				} );
 			}
 		} finally {

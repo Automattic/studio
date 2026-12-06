@@ -156,13 +156,13 @@ export async function prepareSourceImport(
 export async function completeSourceImport(
 	prepared: PreparedSourceImport,
 	sitePath: string,
-	{ keepSource }: { keepSource: boolean }
+	{ keepSource, json }: { keepSource: boolean; json?: boolean }
 ): Promise< void > {
 	if ( prepared.liberationOutputDir && ! keepSource && ! prepared.capturedPartially ) {
 		await fs.promises
 			.rm( prepared.liberationOutputDir, { recursive: true, force: true } )
 			.catch( () => {} );
-	} else if ( prepared.compareCommand ) {
+	} else if ( prepared.compareCommand && ! json ) {
 		const site = ( await readConfig() ).sites.find( ( candidate ) => candidate.path === sitePath );
 		if ( site ) {
 			console.log(

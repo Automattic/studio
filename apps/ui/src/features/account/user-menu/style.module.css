@@ -8,16 +8,6 @@
 	gap: var( --space-1 );
 }
 
-.avatar {
-	width: 26px;
-	height: 26px;
-}
-
-.avatar > svg {
-	width: 16px;
-	height: 16px;
-}
-
 .updateSlot {
 	display: flex;
 	flex: 1;

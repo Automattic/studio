@@ -34,15 +34,14 @@ function useGravatarUrl( email: string | undefined ): string | undefined {
 
 type GravatarProps = {
 	email: string;
-	className?: string;
 };
 
-export function Gravatar( { email, className }: GravatarProps ) {
+export function Gravatar( { email }: GravatarProps ) {
 	const url = useGravatarUrl( email );
 	const [ erroredUrl, setErroredUrl ] = useState< string >();
 
 	return (
-		<span aria-hidden="true" className={ `${ styles.root } ${ className ?? '' }` }>
+		<span aria-hidden="true" className={ styles.root }>
 			<AvatarIcon className={ styles.fallback } />
 			{ url && url !== erroredUrl ? (
 				<img className={ styles.image } src={ url } alt="" onError={ () => setErroredUrl( url ) } />

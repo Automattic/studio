@@ -83,6 +83,7 @@ it.each( [ 1, 3, 100 ] )(
 				arch: process.arch,
 				app_version: undefined,
 				is_a11n: false,
+				is_test: true,
 				channel: 'studio-ui',
 				ui_version: 'v2',
 				annotation_count: count,

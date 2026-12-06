@@ -88,6 +88,28 @@ export function Button( {
 	);
 }
 
+/** A native radio choice with the outline button's interaction states. */
+export function RadioButton( {
+	children,
+	className,
+	size,
+	...props
+}: Omit< ComponentProps< 'input' >, 'type' | 'size' > & {
+	children: ReactNode;
+	size?: Extract< ButtonProps[ 'size' ], 'xl' >;
+} ) {
+	return (
+		<label
+			className={ clsx( styles.button, styles.radioButton, className ) }
+			data-variant="outline"
+			data-size={ size }
+		>
+			<input type="radio" { ...props } />
+			{ children }
+		</label>
+	);
+}
+
 export function ToolbarButton( { className, ...props }: ButtonProps ) {
 	return (
 		<Button variant="ghost" className={ clsx( styles.toolbarButton, className ) } { ...props } />

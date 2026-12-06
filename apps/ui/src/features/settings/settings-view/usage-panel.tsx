@@ -24,7 +24,7 @@ import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -103,34 +103,42 @@ function CreditPurchaseRow() {
 	const { data: pricing, isLoading } = useStudioAssistantTopUpPricing();
 	const options = pricing?.options ?? [];
 	const groupId = useId();
-	const packLabelId = useId();
+	const packTitle = __( 'Top up your credits' );
+	const selectedPack = useRef< HTMLInputElement >( null );
+	const checkoutButton = useRef< HTMLButtonElement >( null );
 	const checkoutDescriptionId = useId();
 	const [ credits, setCredits ] = useState( 200_000 );
 	const selected = options.find( ( option ) => option.credits === credits ) ?? options[ 0 ];
+	useLayoutEffect( () => {
+		if ( ! isLoading && document.activeElement === checkoutButton.current ) {
+			selectedPack.current?.focus();
+		}
+	}, [ isLoading ] );
+
 	return (
-		<Field
-			key={ isLoading ? 'loading' : 'ready' }
-			data-settings-row
-			data-setting-id={ isLoading ? undefined : 'add-credits' }
+		<SettingsRow
+			stacked
+			settingId="add-credits"
+			title={ packTitle }
+			description={
+				<>
+					<span id={ groupId }>{ __( 'Purchased credits never expire.' ) }</span>{ ' ' }
+					<SettingsHelpLink docsLinksKey="docsAiCredits" />
+				</>
+			}
 		>
 			<div className={ styles.creditPurchase }>
-				<FieldContent>
-					<FieldTitle id={ packLabelId }>{ __( 'Top up your credits' ) }</FieldTitle>
-					<FieldDescription width="full">
-						<span id={ groupId }>{ __( 'Purchased credits never expire.' ) }</span>{ ' ' }
-						<SettingsHelpLink docsLinksKey="docsAiCredits" />
-					</FieldDescription>
-				</FieldContent>
 				{ options.length > 0 && (
 					<div
 						role="radiogroup"
 						aria-describedby={ groupId }
-						aria-labelledby={ packLabelId }
+						aria-label={ packTitle }
 						className={ styles.creditPacks }
 					>
 						{ options.map( ( option ) => (
 							<RadioButton
 								key={ option.credits }
+								ref={ selected.credits === option.credits ? selectedPack : undefined }
 								size="xl"
 								className={ styles.creditPackCard }
 								name={ groupId }
@@ -152,11 +160,12 @@ function CreditPurchaseRow() {
 						) ) }
 					</div>
 				) }
-				<div className={ styles.creditCheckout } data-control-size="lg" data-settings-control>
+				<div className={ styles.creditCheckout } data-control-size="lg">
 					<Button
 						variant="neutral"
 						aria-describedby={ checkoutDescriptionId }
-						disabled={ isLoading }
+						ref={ checkoutButton }
+						loading={ isLoading }
 						onClick={ () => openCheckout( selected?.credits ) }
 					>
 						{ __( 'Buy credits' ) }
@@ -170,7 +179,7 @@ function CreditPurchaseRow() {
 					</FieldDescription>
 				</div>
 			</div>
-		</Field>
+		</SettingsRow>
 	);
 }
 

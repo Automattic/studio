@@ -22,6 +22,7 @@
 	}
 
 	.control:focus-visible,
+	.control:has( > input[type='radio']:focus-visible ),
 	.control[data-focus-visible],
 	.chip:has( > [data-slot='attachment-trigger']:focus-visible ),
 	.field:not( [data-variant='group'] ):focus-visible,

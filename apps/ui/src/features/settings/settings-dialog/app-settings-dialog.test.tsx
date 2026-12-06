@@ -16,6 +16,7 @@ import {
 	SIDEBAR_PANEL_STORAGE_KEY,
 } from '@/data/resizable-panels';
 import { aiSettings, createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
+import { deferred } from '@/test/deferred';
 import { renderApp } from '@/test/render';
 import type { Connector, UserPreferences } from '@/data/core';
 
@@ -815,6 +816,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 	it.each( [ true, false ] )(
 		'focuses the inline credit purchase control with pricing available: %s',
 		async ( priced ) => {
+			const pricing = deferred< void >();
 			const { connector } = await setup( {
 				section: 'usage&settingsFocus=add-credits',
 				overrides: {
@@ -826,18 +828,23 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 							purchasedRemaining: 0,
 							hasPaymentMethod: false,
 						} ) as never,
-					getStudioAssistantTopUpPricing: async () =>
-						priced
+					getStudioAssistantTopUpPricing: async () => {
+						await pricing.promise;
+						return priced
 							? {
 									options: [
 										{ credits: 100000, display: '£7.50' },
 										{ credits: 500000, display: '£37.50' },
 									],
 							  }
-							: null,
+							: null;
+					},
 				},
 			} );
-			await screen.findByRole( 'button', { name: 'Buy credits' } );
+			const buy = await screen.findByRole( 'button', { name: 'Buy credits' } );
+			await waitFor( () => expect( buy ).toHaveFocus() );
+			expect( buy ).toHaveAttribute( 'aria-disabled', 'true' );
+			await act( async () => pricing.resolve() );
 			if ( priced ) {
 				const pack = await screen.findByRole( 'radio', { name: '100,000 credits for £7.50' } );
 				await waitFor( () => expect( pack ).toHaveFocus() );
@@ -847,6 +854,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					expect( screen.getByRole( 'button', { name: 'Buy credits' } ) ).toHaveFocus()
 				);
 			}
+			fireEvent.click( screen.getByRole( 'button', { name: 'Copy link to Top up your credits' } ) );
+			expect( connector.copyText ).toHaveBeenCalledWith(
+				'wp-studio://app/v1/settings?id=add-credits'
+			);
 			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Buy credits' } ) );
 			expect( connector.openExternalUrl ).toHaveBeenCalledWith(

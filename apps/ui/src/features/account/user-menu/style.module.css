@@ -13,6 +13,11 @@
 	height: 26px;
 }
 
+.avatar > svg {
+	width: 16px;
+	height: 16px;
+}
+
 .updateSlot {
 	display: flex;
 	flex: 1;
@@ -57,4 +62,23 @@
 .itemDetail {
 	color: var( --muted-foreground );
 	font: inherit;
+}
+
+.primaryAction {
+	margin: var( --space-0_5 ) var( --space-0_5 ) var( --space-2 );
+	justify-content: center;
+	border-radius: var( --radius-control );
+	background-color: var( --accent );
+	color: var( --accent-foreground );
+	cursor: pointer;
+}
+
+.primaryAction[data-highlighted] {
+	background-color: var( --accent-hover );
+	color: var( --accent-foreground );
+}
+
+.primaryAction:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --focus-gap );
 }

@@ -314,7 +314,7 @@ describe( 'Chat model picker', () => {
 		fireEvent.click( trigger );
 		await screen.findByRole( 'menuitemradio', { name: /^Balanced/ } );
 		expect(
-			screen.queryByRole( 'menuitem', { name: /Get more credits/ } )
+			screen.queryByRole( 'menuitem', { name: /^(Add credits|Get more credits)/ } )
 		).not.toBeInTheDocument();
 	} );
 } );

@@ -1,14 +1,16 @@
 import {
 	formatCreditPercentage,
 	getAiCreditPools,
+	getAiCreditStatus,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import { IconButton, Menu } from '@studio/ds';
-import { LoginIcon, LogoutIcon, SettingsIcon } from '@studio/ds/icons';
+import { CreditIcon, LoginIcon, LogoutIcon, SettingsIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
+import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useAuthUser, useLogout } from '@/data/queries/use-auth-user';
@@ -21,6 +23,25 @@ import styles from './style.module.css';
 import { SupportMenu } from './support-menu';
 
 const MENU_SECTIONS: string[] = [ 'providers', 'usage' ];
+
+function AddCreditsMenuItem() {
+	const { enabled } = useAgenticFeatures();
+	const { data: quota, isError } = useStudioAssistantQuota( { enabled } );
+	const openSettings = useOpenSettings();
+	if ( ! enabled || ! quota || isError || getStudioCodeAiAccessState( quota ) !== 'available' )
+		return null;
+	const { state } = getAiCreditStatus( quota );
+	if ( state !== 'empty' && ! ( state === 'low' && quota.hasPaymentMethod ) ) return null;
+	return (
+		<Menu.Item
+			className={ styles.primaryAction }
+			onClick={ () => openSettings( 'usage', undefined, 'add-credits' ) }
+		>
+			<CreditIcon />
+			{ __( 'Add credits' ) }
+		</Menu.Item>
+	);
+}
 
 function UsageMenuDetail() {
 	const { data: quota, isError } = useStudioAssistantQuota();
@@ -86,7 +107,11 @@ export function UserMenu() {
 						}
 					/>
 					<Menu.Popup side="top" align="start" className={ styles.popup }>
-						<AppUpdateButton placement="menu" />
+						<AppUpdateButton
+							placement="menu"
+							className={ styles.primaryAction }
+							menuFallback={ user && <AddCreditsMenuItem /> }
+						/>
 						{ user && (
 							<>
 								<div className={ styles.account }>

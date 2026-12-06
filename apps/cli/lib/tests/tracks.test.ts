@@ -8,7 +8,7 @@ import {
 	type TracksEventName,
 } from '@studio/common/lib/record-tracks-event';
 import { vi } from 'vitest';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { getTracksOrigin, recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 
 vi.mock( '@studio/common/lib/record-tracks-event', async ( importActual ) => {
 	const actual = await importActual< typeof import('@studio/common/lib/record-tracks-event') >();
@@ -192,6 +192,21 @@ describe( 'recordTracksEvent', () => {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_START );
 
 		expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( { is_test: true } );
+	} );
+
+	it( 'adds the props of the scope the event is recorded in, and only there', async () => {
+		const identity = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' };
+
+		await withTracksProps( identity, async () => {
+			await Promise.resolve();
+			await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, { success: true } );
+		} );
+		await withTracksProps( undefined, () => recordTracksEvent( TRACKS_EVENTS.SITE_START ) );
+		await recordTracksEvent( TRACKS_EVENTS.SITE_START );
+
+		expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( { ...identity, success: true } );
+		expect( mockRecord.mock.calls[ 1 ][ 2 ] ).not.toHaveProperty( 'ai_session_id' );
+		expect( mockRecord.mock.calls[ 2 ][ 2 ] ).not.toHaveProperty( 'ai_session_id' );
 	} );
 
 	// Every CLI event carries the origin, so a caller can't leave out `channel` by forgetting to add

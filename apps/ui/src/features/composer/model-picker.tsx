@@ -224,7 +224,13 @@ export function ModelPicker( {
 				<span>{ modelLabel }</span>
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Menu.Trigger>
-			<Menu.Popup side="top" align="end" container={ anchor } aria-label={ __( 'Choose a model' ) }>
+			<Menu.Popup
+				side="top"
+				align="end"
+				container={ anchor }
+				className={ styles.modelMenu }
+				aria-label={ __( 'Choose a model' ) }
+			>
 				{ modelRows( mainModels ) }
 				{ mainModels.length > 0 && <Menu.Separator /> }
 				{ onThinkingChange &&
@@ -275,7 +281,8 @@ export function ModelPicker( {
 							<InputGroup>
 								<InputGroupInput
 									autoFocus
-									type="search"
+									role="searchbox"
+									enterKeyHint="search"
 									aria-label={ __( 'Search models' ) }
 									placeholder={ __( 'Search' ) }
 									value={ query }

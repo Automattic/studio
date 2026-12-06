@@ -205,6 +205,10 @@
 	overflow-wrap: anywhere;
 }
 
+.modelMenu {
+	min-width: min( 12.5rem, var( --available-width ) );
+}
+
 .modelPopover {
 	width: min( 16rem, calc( 100vw - var( --space-6 ) ) );
 	padding: var( --space-menu-inset );

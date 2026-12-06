@@ -33,7 +33,7 @@
 		},
 		{
 			"name": "account-menu",
-			"description": "Account menu: name, email, AI providers, Usage, Support, Settings, Log out",
+			"description": "Account menu: name, email, Models, Usage, Support, Settings, Log out",
 			"meta": { "pages": [ "index.md" ] },
 			"steps": [
 				{
@@ -434,7 +434,7 @@
 		},
 		{
 			"name": "settings-ai-providers-signed-in",
-			"description": "Settings → Model providers, signed in: WordPress.com connected",
+			"description": "Settings → Models, signed in: WordPress.com connected",
 			"meta": {
 				"pages": [ "studio-code/index.md" ]
 			},
@@ -446,7 +446,7 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Model providers",
+						"name": "Models",
 						"exact": true
 					}
 				},

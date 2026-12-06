@@ -29,7 +29,7 @@ Use **composer** when a setting refers to where someone drafts a message or stag
 - Explain scope when it could be mistaken for a system-wide preference or a change to every site. Name the affected action or sites.
 - When renaming a row, update the [Settings search catalog](../../data/settings-sections.ts) and preserve its setting ID so existing links still work. Use search aliases for familiar terms or option names that no longer appear on screen.
 
-## Model providers
+## Models
 
 - Group connected and available providers separately. Put the default provider first, then sort by name. Put Local LLM last.
 - Use the same Connect action from Settings and the composer. Filter methods by what the current host supports. One method opens directly. Multiple methods open a chooser. Browser sign-in, a masked API key, and a local server address each use their own existing flow.

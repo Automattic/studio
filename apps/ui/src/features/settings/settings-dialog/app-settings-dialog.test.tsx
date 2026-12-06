@@ -613,8 +613,8 @@ describe( 'WordPress Studio settings', () => {
 		).toEqual( [
 			'General',
 			'Appearance',
-			'Model providers',
-			'Hosting providers',
+			'Models',
+			'Hosting',
 			'Usage',
 			'Agents',
 			'Previews',
@@ -880,7 +880,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			}
 		);
 		await waitFor( () => expect( connect ).toBeEnabled() );
-		expect( screen.getByRole( 'tab', { name: 'Model providers', selected: true } ) ).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'Models', selected: true } ) ).toBeVisible();
 		expect( screen.queryByRole( 'tab', { name: 'Usage' } ) ).not.toBeInTheDocument();
 		fireEvent.change( searchBox(), { target: { value: 'balance' } } );
 		expect( screen.getByText( 'No settings found.' ) ).toBeVisible();
@@ -900,9 +900,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		await screen.findByRole( 'tab', { name: 'Usage', selected: true } );
 		connector.state.user = null;
 		act( () => connector.emit( 'onAuthStateChanged' ) );
-		expect(
-			await screen.findByRole( 'tab', { name: 'Model providers', selected: true } )
-		).toBeVisible();
+		expect( await screen.findByRole( 'tab', { name: 'Models', selected: true } ) ).toBeVisible();
 		expect( screen.queryByRole( 'tab', { name: 'Usage' } ) ).not.toBeInTheDocument();
 	} );
 
@@ -934,7 +932,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 
 	it( 'links to provider help once per section', async () => {
 		const { connector } = await setup( { section: 'providers', signedIn: false } );
-		const ai = await screen.findByRole( 'tabpanel', { name: 'Model providers' } );
+		const ai = await screen.findByRole( 'tabpanel', { name: 'Models' } );
 		fireEvent.click(
 			within( within( ai ).getByText( 'Connect a provider to use its models in chat.' ) ).getByRole(
 				'button',
@@ -944,8 +942,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
 			'https://wordpress.studio/docs/studio-code/#ai-providers'
 		);
-		await selectProviderSection( 'Hosting providers' );
-		const hosting = await screen.findByRole( 'tabpanel', { name: 'Hosting providers' } );
+		await selectProviderSection( 'Hosting' );
+		const hosting = await screen.findByRole( 'tabpanel', { name: 'Hosting' } );
 		fireEvent.click(
 			within(
 				within( hosting ).getByText( 'Choose where to publish or share previews.' )
@@ -1016,7 +1014,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				setAiProvider: async ( provider ) => ( { ...settings, provider } ),
 			},
 		} );
-		await selectProviderSection( 'Hosting providers' );
+		await selectProviderSection( 'Hosting' );
 		const connections = await screen.findByRole( 'group', { name: 'Connected' } );
 		const order = () =>
 			Array.from( connections.querySelectorAll( '[data-setting-id]' ), ( row ) =>
@@ -1039,11 +1037,11 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			)
 		);
 		await waitFor( () => expect( order() ).toEqual( [ 'spacefast-provider', 'wpcom-hosting' ] ) );
-		await selectProviderSection( 'Model providers' );
+		await selectProviderSection( 'Models' );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Chat provider' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Anthropic' } ) );
 		await waitFor( () => expect( connector.setAiProvider ).toHaveBeenCalledWith( 'anthropic' ) );
-		await selectProviderSection( 'Hosting providers' );
+		await selectProviderSection( 'Hosting' );
 		expect(
 			screen.getByRole( 'combobox', { name: 'Default hosting provider' } )
 		).toHaveTextContent( 'Spacefast' );
@@ -1059,7 +1057,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 
 	it( 'links to SSH setup and offers SSH as the default hosting provider', async () => {
 		const { connector } = await setup( { section: 'providers' } );
-		await selectProviderSection( 'Hosting providers' );
+		await selectProviderSection( 'Hosting' );
 		const ssh = await findProviderRow( 'ssh-provider' );
 		expect( within( ssh ).getByText( 'Beta' ) ).toBeInTheDocument();
 		fireEvent.click( within( ssh ).getByRole( 'button', { name: 'Learn more about SSH' } ) );
@@ -1091,7 +1089,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		const connection = await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } );
 		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Cancel' } ) );
 		expect( connector.setAiProvider ).not.toHaveBeenCalled();
-		await selectProviderSection( 'Hosting providers' );
+		await selectProviderSection( 'Hosting' );
 		const hosting = screen.getByRole( 'combobox', { name: 'Default hosting provider' } );
 		// SSH needs no account, but only connects sites the user already has: it isn't implied.
 		await waitFor( () => {
@@ -1143,7 +1141,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			signedIn: false,
 			overrides: { authenticate: async () => {} },
 		} );
-		await selectProviderSection( 'Hosting providers' );
+		await selectProviderSection( 'Hosting' );
 		const hosting = await findProviderRow( 'wpcom-hosting' );
 		const login = within( hosting ).getByRole( 'button', { name: 'Connect to WordPress.com' } );
 		await waitFor( () => expect( login ).toBeEnabled() );
@@ -1173,7 +1171,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
 			'https://wordpress.com/domains/'
 		);
-		await selectProviderSection( 'Model providers' );
+		await selectProviderSection( 'Models' );
 		expect( screen.getByRole( 'group', { name: 'Connected' } ) ).toContainElement(
 			providerRow( 'wpcom-provider' )
 		);
@@ -1186,9 +1184,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 	it( 'opens a direct link to a hosting connection and focuses its action', async () => {
 		await setup( { section: 'providers&settingsFocus=spacefast-provider' } );
 		await waitFor( () =>
-			expect(
-				screen.getByRole( 'tab', { name: 'Hosting providers', selected: true } )
-			).toBeVisible()
+			expect( screen.getByRole( 'tab', { name: 'Hosting', selected: true } ) ).toBeVisible()
 		);
 		const row = await findProviderRow( 'spacefast-provider' );
 		await waitFor( () =>
@@ -1338,7 +1334,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 
 		// Nor can a page reach a model server on the user's computer, or use its SSH setup.
 		expect( row( 'local-llm-provider' ) ).toBeNull();
-		await selectProviderSection( 'Hosting providers' );
+		await selectProviderSection( 'Hosting' );
 		expect( row( 'spacefast-provider' ) ).toBeNull();
 		expect( row( 'ssh-provider' ) ).toBeNull();
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
@@ -1518,10 +1514,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect(
 			screen.queryByRole( 'tablist', { name: 'Intelligence sections' } )
 		).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Model providers' } ) );
-		expect(
-			await screen.findByRole( 'tab', { name: 'Model providers', selected: true } )
-		).toBeVisible();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
+		expect( await screen.findByRole( 'tab', { name: 'Models', selected: true } ) ).toBeVisible();
 		expect( screen.queryByText( 'Manual MCP setup' ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Agents' } ) );
 		expect( await screen.findByRole( 'tab', { name: 'Agents', selected: true } ) ).toBeVisible();

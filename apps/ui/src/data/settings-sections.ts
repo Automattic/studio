@@ -298,8 +298,9 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		},
 		{
 			id: 'providers',
-			label: __( 'Model providers' ),
+			label: __( 'Models' ),
 			aliases: [
+				__( 'Model providers' ),
 				__( 'AI providers' ),
 				__( 'Providers' ),
 				__( 'Connect provider' ),
@@ -340,7 +341,8 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		},
 		{
 			id: 'hosting',
-			label: __( 'Hosting providers' ),
+			label: __( 'Hosting' ),
+			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
 			icon: EarthIcon,
 			settings: [
 				{
@@ -691,8 +693,11 @@ export function findSettingId(
 	title: string,
 	scope: SettingsScope = 'studio'
 ): string | undefined {
-	if ( scope === 'studio' && title === __( 'Hosting providers' ) ) return 'hosting-providers';
-	if ( scope === 'studio' && title === __( 'Model providers' ) ) return 'ai-providers';
+	if ( scope === 'studio' ) {
+		if ( title === __( 'Hosting' ) || title === __( 'Hosting providers' ) )
+			return 'hosting-providers';
+		if ( title === __( 'Models' ) || title === __( 'Model providers' ) ) return 'ai-providers';
+	}
 	return getSections( scope )
 		.flatMap( ( section ) => section.settings )
 		.find( ( entry ) => entry.title === title )?.id;

@@ -266,19 +266,20 @@ describe( 'command palette', () => {
 			expect( screen.queryByRole( 'option', { name: 'Usage' } ) !== null ).toBe( signedIn );
 			expect( screen.queryByRole( 'option', { name: /View AI usage/ } ) ).not.toBeInTheDocument();
 			search( 'Providers' );
-			expect( option( 'Model providers' ) ).toBeVisible();
+			expect( option( 'Models' ) ).toBeVisible();
 		}
 	);
 
 	it.each( [
-		[ 'Providers', 'Model providers', 'providers' ],
+		[ 'Providers', 'Models', 'providers' ],
 		[ 'MCP', 'Agents', 'mcp' ],
 		[ 'AI apps', 'Agents', 'mcp' ],
 		[ 'Codex', 'ChatGPT Agents', 'mcp' ],
-		[ 'Spacefast', 'Spacefast Hosting providers', 'hosting' ],
-		[ 'Hosting providers', 'Hosting providers', 'hosting' ],
-		[ 'Connect', 'Model providers', 'providers' ],
-		[ 'Connect provider', 'Model providers', 'providers' ],
+		[ 'Spacefast', 'Spacefast Hosting', 'hosting' ],
+		[ 'Hosting providers', 'Hosting', 'hosting' ],
+		[ 'Model providers', 'Models', 'providers' ],
+		[ 'Connect', 'Models', 'providers' ],
+		[ 'Connect provider', 'Models', 'providers' ],
 		[ 'credits', 'Usage', 'usage' ],
 		[ 'AI credits', 'Usage', 'usage' ],
 		[ 'credit balance', 'Usage', 'usage' ],

@@ -48,10 +48,10 @@ describe( 'Settings search', () => {
 		}
 	);
 
-	it( 'opens Providers without highlighting or focusing the AI providers group', async () => {
+	it( 'opens Models without highlighting or focusing the AI providers group', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'AI providers' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Model providers' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
 		await waitFor( () => expect( section() ).toBe( 'providers' ) );
 		const group = await screen.findByRole( 'group', { name: 'Available' } );
 		expect( group ).not.toHaveAttribute( 'data-settings-match' );

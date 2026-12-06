@@ -103,7 +103,7 @@ export function AiProviders( {
 	return (
 		<>
 			{ settings.isError && (
-				<SettingsGroup title={ __( 'Model providers' ) }>
+				<SettingsGroup title={ __( 'Models' ) }>
 					<SettingsRow title={ __( "Couldn't load providers." ) }>
 						<Button onClick={ () => void settings.refetch() }>{ __( 'Retry' ) }</Button>
 					</SettingsRow>

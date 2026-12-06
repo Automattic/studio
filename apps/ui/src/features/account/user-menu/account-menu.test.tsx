@@ -278,10 +278,10 @@ describe( 'AccountMenu', () => {
 		expect( screen.queryByText( 'Login failed' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens Providers from the account menu', async () => {
+	it( 'opens Models from the account menu', async () => {
 		const { history } = setup( TEST_USER );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Model providers' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Models' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 	} );
 

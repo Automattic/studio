@@ -29,7 +29,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, WordPress Studio and Other agents tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
 | `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
 | `main-window-signed-in.webp` | signed-in | Main window, signed in: the account menu button at the bottom of the sidebar | `index.md` | — |
-| `account-menu.webp` | signed-in | Account menu: name, email, Providers, Usage, Support, Settings, Log out | `index.md` | — |
+| `account-menu.webp` | signed-in | Account menu: name, email, Models, Usage, Support, Settings, Log out | `index.md` | — |
 | `composer-add-menu.webp` | signed-in | Composer + menu, signed in: Add files, the commands, and Skills | `studio-code/index.md` | — |
 | `annotate-note.webp` | signed-in | Annotate: two saved notes on the page, and a third open on the hero photo, being typed | `studio-code/index.md` | — |
 | `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the composer as "2 annotations" | `studio-code/index.md` | — |
@@ -40,7 +40,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `add-ai-credits.webp` | signed-in | Buy credits in Usage settings | `studio-code/ai-credits-guidelines.md` | — |
 | `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
 | `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
-| `settings-ai-providers-signed-in.webp` | signed-in | Settings → Model providers, signed in: WordPress.com connected | `studio-code/index.md` | — |
+| `settings-ai-providers-signed-in.webp` | signed-in | Settings → Models, signed in: WordPress.com connected | `studio-code/index.md` | — |
 | `settings-provider-xai.webp` | signed-in | Connect to xAI dialog | `providers.md` | — |
 | `settings-provider-local-llm.webp` | signed-in | Connect to Local LLM dialog | `providers.md` | — |
 | `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites | `sync.md` | — |
@@ -79,7 +79,7 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | `site-settings-domain` | site-settings | Site settings → Local domain with Use custom domain and Enable HTTPS (not saved) |
 | `site-settings-debug` | site-settings | Site settings → Debug with Xdebug turned on (not saved) |
 | `settings-general` | studio-settings | Settings dialog, App scope → General (language, default code editor, browser and terminal, …) |
-| `settings-ai-providers` | studio-settings | Settings → Model providers (WordPress.com and Anthropic) |
+| `settings-ai-providers` | studio-settings | Settings → Models (WordPress.com and Anthropic) |
 | `settings-keyboard` | studio-settings | Settings → Keyboard (shortcuts) |
 | `annotate-toolbar` | signed-in | Annotate turned on above the site preview, before any note |
 | `blog-settings-appearance` | signed-in-blog | Settings → Appearance, signed in: Theme, Color, Intensity and Contrast over the demo site (the 2026 workspace announcement) |

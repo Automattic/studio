@@ -1,6 +1,6 @@
 # Providers in WordPress Studio
 
-WordPress Studio works with the AI you already have, and with the host where your site will live. Open **Settings** and select **Model providers** or **Hosting providers** in the sidebar.
+WordPress Studio works with the AI you already have, and with the host where your site will live. Open **Settings** and select **Models** or **Hosting** in the sidebar.
 
 There are two kinds of provider. An **AI provider** powers the agent, WordPress Studio Code, which builds and changes your site. A **hosting provider** is where your site goes when you publish it.
 
@@ -12,11 +12,11 @@ WordPress.com is both. When you sign in with WordPress.com, you get a one-time f
 
 In the desktop app, open **Settings** from the account menu at the bottom of the sidebar. You can also press ⌘, (Ctrl+, on Windows and Linux).
 
-To go directly to Model providers, choose **Model providers** from the account menu, or choose **Connect more providers** from the **+** menu in the composer.
+To go directly to Models, choose **Models** from the account menu, or choose **Connect more providers** from the **+** menu in the composer.
 
-Under **Defaults**, choose providers for **Chat provider** and **Image generation provider** in **Model providers**. In **Hosting providers**, choose a provider for **Default hosting provider**. Each tab lists the providers you’ve set up under **Connected** and the other supported options under **Available**. The connected list puts the default provider first when possible. Local LLM appears last.
+Under **Defaults**, choose providers for **Chat provider** and **Image generation provider** in **Models**. In **Hosting**, choose a provider for **Default hosting provider**. Each tab lists the providers you’ve set up under **Connected** and the other supported options under **Available**. The connected list puts the default provider first when possible. Local LLM appears last.
 
-![Model providers in WordPress Studio settings, showing the chat and image generation defaults, pinned models, and the connected WordPress.com account.](../../../screenshots/images/settings-ai-providers-signed-in.webp)
+![Models in WordPress Studio settings, showing the chat and image generation defaults, pinned models, and the connected WordPress.com account.](../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
 WordPress Studio UI, which you start with `studio ui`, has the same page. In the terminal you use commands instead. See [Providers in the terminal](https://wordpress.studio/docs/providers/#providers-in-the-terminal).
 
@@ -182,7 +182,7 @@ For models that support it, **Effort** controls how long the model thinks before
 
 When you choose a different model from another provider in a chat that already has messages, WordPress Studio asks whether to start a new chat. Your earlier chat stays in the sidebar.
 
-The agent can make images for your site with WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI. **Image generation provider**, in **Model providers**, chooses which. On **Auto**, the default, the agent uses the chat’s provider when that one can make images, and the first of the others when it can’t. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
+The agent can make images for your site with WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI. **Image generation provider**, in **Models**, chooses which. On **Auto**, the default, the agent uses the chat’s provider when that one can make images, and the first of the others when it can’t. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
 
 ## Hosting providers
 
@@ -209,7 +209,7 @@ When your Spacefast account belongs to more than one team, the **Publish** panel
 
 ### SSH (Beta)
 
-SSH doesn’t connect a single account in **Hosting providers**. Instead, you connect each site from **Publish** or **Add site → Connect**, using a host from your SSH config or by clicking **Add SSH host…**. WordPress Studio uses your local OpenSSH client and never stores a password.
+SSH doesn’t connect a single account in **Hosting**. Instead, you connect each site from **Publish** or **Add site → Connect**, using a host from your SSH config or by clicking **Add SSH host…**. WordPress Studio uses your local OpenSSH client and never stores a password.
 
 SSH is available in the desktop app, in `studio ui` on the same computer, and in the CLI. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh) for requirements and steps.
 

@@ -13,7 +13,7 @@ async function setup() {
 	const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );
 	connector.startProviderConnect.mockResolvedValue( signIn );
 	renderApp( { connector, path: '/sites/one?settings=providers' } );
-	fireEvent.click( await screen.findByRole( 'tab', { name: 'Hosting providers' } ) );
+	fireEvent.click( await screen.findByRole( 'tab', { name: 'Hosting' } ) );
 	const row = await screen.findByRole( 'group', { name: 'Spacefast' } );
 	const button = within( row ).getByRole( 'button', { name: 'Connect' } );
 	await waitFor( () => expect( button ).toBeEnabled() );
@@ -56,9 +56,7 @@ describe( 'Spacefast connection in Providers', () => {
 		);
 
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
-		expect(
-			await screen.findByRole( 'tab', { name: 'Hosting providers', selected: true } )
-		).toBeVisible();
+		expect( await screen.findByRole( 'tab', { name: 'Hosting', selected: true } ) ).toBeVisible();
 		const returnedRow = await screen.findByRole( 'group', { name: 'Spacefast' } );
 		const returnedButton = within( returnedRow ).getByRole( 'button', { name: 'Connect' } );
 		await waitFor( () => expect( returnedButton ).toHaveFocus() );

@@ -197,7 +197,7 @@ You can talk with WordPress Studio Code in any language you prefer.
 
 ### Can I use WordPress Studio Code without a WordPress.com account?
 
-Yes, with another AI provider, such as your own Anthropic API key. Connect **Anthropic**, **OpenAI**, **Google Gemini**, **GitHub Copilot**, **Meta**, **xAI**, **OpenRouter**, or **Local LLM** in **Settings → Model providers** in the desktop app, or use `/connect` in the terminal. That provider or plan bills you. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
+Yes, with another AI provider, such as your own Anthropic API key. Connect **Anthropic**, **OpenAI**, **Google Gemini**, **GitHub Copilot**, **Meta**, **xAI**, **OpenRouter**, or **Local LLM** in **Settings → Models** in the desktop app, or use `/connect` in the terminal. That provider or plan bills you. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 Some features still need a WordPress.com login. These are WordPress.com AI credits, [image generation](https://wordpress.studio/docs/studio-code/image-generation/) with WordPress.com, previews, and publishing to WordPress.com. See [Connect to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom).
 

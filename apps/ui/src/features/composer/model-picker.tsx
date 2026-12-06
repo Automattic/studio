@@ -269,7 +269,7 @@ export function ModelPicker( {
 				}
 			>
 				<span>{ modelLabel }</span>
-				{ effortLabel && <span className={ styles.modelDetail }>· { effortLabel }</span> }
+				{ effortLabel && <span className={ styles.modelDetail }>{ effortLabel }</span> }
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Menu.Trigger>
 			<Menu.Popup

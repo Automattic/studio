@@ -407,8 +407,19 @@ export function createInMemoryConnector(
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( { sidebarSectionChange, sidebarPinToAdd, ...partial } ) => {
+		setUserPreferences: async ( {
+			sidebarSectionChange,
+			sidebarPinToAdd,
+			pinnedEffortChange,
+			...partial
+		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( pinnedEffortChange ) {
+				preferences.pinnedModelEfforts = { ...preferences.pinnedModelEfforts };
+				if ( pinnedEffortChange.level )
+					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
+				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
+			}
 			if ( sidebarPinToAdd )
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),

@@ -32,6 +32,9 @@ function setProviderSettings(
 ) {
 	queryClient.setQueryData< AiSettings >( AI_SETTINGS_QUERY_KEY, settings );
 	queryClient.removeQueries( { queryKey: [ ...ACCOUNT_SITES_QUERY_KEY, provider ] } );
+	void queryClient.invalidateQueries( {
+		queryKey: [ ...AI_SETTINGS_QUERY_KEY, provider, 'catalog' ],
+	} );
 }
 
 export function useSetAiProvider() {

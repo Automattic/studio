@@ -2,6 +2,7 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { toStoredProviderId, type ProviderId } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { toast } from '@/data/app-messages';
 import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
@@ -58,6 +59,7 @@ export function useModelSwitch( {
 }: ModelSwitchOptions ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
+	const { data: preferences } = useUserPreferences();
 
 	// Cross-family swap state: the picked model (and provider, for a provider
 	// switch) waits here while the confirmation dialog is open; nothing is
@@ -164,17 +166,19 @@ export function useModelSwitch( {
 				pickedProvider ? undefined : pickedModel
 			);
 			if ( pickedProvider ) {
-				// Pin the fresh session to the provider (with a model it
-				// serves) before navigating; on failure the user re-picks
-				// from the new view's dropdown.
-				await connector
-					.setSessionProvider( newSession.id, pickedProvider, pickedModel )
-					.then( () =>
-						primeSessionQueryData( queryClient, newSession, [
-							createSessionContextEntry( pickedProvider, pickedModel ),
-						] )
-					)
-					.catch( () => undefined );
+				await connector.setSessionProvider( newSession.id, pickedProvider, pickedModel );
+				const effort = pinnedModelEffort( preferences, pickedProvider, pickedModel );
+				if ( effort ) {
+					await connector.setSessionThinking( newSession.id, pickedModel, effort );
+					queryClient.setQueryData(
+						[ ...SESSIONS_QUERY_KEY, newSession.id ],
+						await connector.getSession( newSession.id )
+					);
+				} else {
+					primeSessionQueryData( queryClient, newSession, [
+						createSessionContextEntry( pickedProvider, pickedModel ),
+					] );
+				}
 			}
 			saveComposerDraft( newSession.id, { text, attachments, reply } );
 			if ( ! dismissed.current ) {
@@ -197,6 +201,7 @@ export function useModelSwitch( {
 		connector,
 		onSwitchSession,
 		ownerSiteId,
+		preferences,
 		pendingFamilyChange,
 		queryClient,
 		text,

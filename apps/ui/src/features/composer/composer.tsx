@@ -842,7 +842,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onChange={ changeModel }
 								thinking={ thinking }
 								onThinkingChange={ onThinkingChange }
-								onAddCredits={ openAddCredits }
+								onAddCredits={ () => openSettings( 'usage', undefined, 'add-credits' ) }
 							/>
 						) : null }
 						{ draftEdit.editing ? (

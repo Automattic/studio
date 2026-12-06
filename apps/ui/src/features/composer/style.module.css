@@ -139,15 +139,6 @@
 	text-wrap: pretty;
 }
 
-.flyoutChevron {
-	color: var( --muted-foreground );
-	rotate: -90deg;
-}
-
-.flyoutChevron:dir( rtl ) {
-	rotate: 90deg;
-}
-
 .replyContext {
 	max-width: none;
 	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
@@ -212,4 +203,32 @@
 	max-height: var( --available-height );
 	overflow: auto;
 	overflow-wrap: anywhere;
+}
+
+.modelPopover {
+	width: min( 16rem, calc( 100vw - var( --space-6 ) ) );
+	padding: var( --space-menu-inset );
+}
+.modelResults {
+	margin-block-start: var( --space-1 );
+	overflow-y: auto;
+	max-height: min( 22rem, 45vh );
+}
+.modelDetail {
+	color: var( --muted-foreground );
+}
+
+.effortValue {
+	composes: modelDetail;
+	flex: 1;
+	text-align: end;
+}
+
+.catalogRow {
+	display: grid;
+	grid-template-columns: auto minmax( 0, 1fr ) auto var( --space-4 );
+	padding-inline-end: var( --control-icon-padding );
+}
+.catalogRow > .modelDetail {
+	text-align: end;
 }

@@ -113,12 +113,26 @@ export async function connectProvider< Config >(
 	}
 	if ( attemptId ) assertProviderConnectAttempt( id, attemptId );
 	try {
-		const config = await account.connect(
+		let config = await account.connect(
 			method,
 			getConnectMethod( id, method ).kind === 'loopback'
 				? await receiveRedirect( id, input, options.pasteUrl )
 				: input
 		);
+		if (
+			( id === 'anthropic' || id === 'openai' ) &&
+			services.ai?.listModels &&
+			services.ai.selectModels
+		) {
+			const previous = await readProviderConfig( id );
+			if ( previous?.models?.length ) {
+				const catalog = await services.ai.listModels( config );
+				const byId = new Map( catalog.map( ( model ) => [ model.id, model ] ) );
+				const retained = previous.models.flatMap( ( { id } ) => byId.get( id ) ?? [] );
+				const next = retained.length ? retained : catalog.filter( ( model ) => model.recommended );
+				if ( next.length ) config = await services.ai.selectModels( config, next );
+			}
+		}
 		await writeProviderConfig(
 			id,
 			config as ProviderConfigs[ ProviderId ],

@@ -1,7 +1,7 @@
 .root,
 .sidebarFlyout {
 	--studio-sidebar-bg: var( --surface );
-	--surface-fade-size: 14px;
+	--surface-fade-size: var( --sidebar-header-fade-size );
 }
 
 .root {

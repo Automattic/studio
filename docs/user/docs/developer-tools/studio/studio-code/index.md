@@ -17,7 +17,7 @@ WordPress Studio Code creates themes and plugins, edits files, runs WP-CLI comma
 2.  Type your request in the composer at the bottom of the chat, next to the site preview.
 3.  Send the message.
 
-The agent replies in the chat and makes the changes in your site. If you haven’t connected an AI provider yet, the composer shows “Connect a provider to build and edit your site.” Click **Connect** to open **Settings → Providers**.
+The agent replies in the chat and makes the changes in your site. If you haven’t connected an AI provider yet, the composer shows “Connect a provider to build and edit your site.” Click **Connect** to open **Settings → Model providers**.
 
 ![The WordPress Studio window with a site selected: the sidebar, a WordPress Studio Code chat polishing the site’s home page, and the site preview beside it.](../../../../screenshots/images/workspace-chat.webp)
 
@@ -52,7 +52,7 @@ Press ↓ to work in your local WordPress Studio sites, or ↓ and then → to w
 4.  Approve the connection.
 5.  Paste the authorization token into the terminal.
 
-To use another AI provider instead, type `/connect` and choose one. In the desktop app, log in from the [account menu](https://wordpress.studio/docs/#connect-to-wordpresscom) or connect a provider in **Settings → Providers**.
+To use another AI provider instead, type `/connect` and choose one. In the desktop app, log in from the [account menu](https://wordpress.studio/docs/#connect-to-wordpresscom) or connect a provider in **Settings → Model providers**.
 
 ## Describe what you want
 
@@ -168,9 +168,9 @@ With another provider, the model menu lists that provider’s models by name ins
 
 ![The Providers page of WordPress Studio's Settings: Default AI provider, Default image provider, and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI and Anthropic with Connect buttons.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
-Set them up in **Settings → Providers** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
+Set them up in **Settings → Model providers** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
 
-**Default AI provider**, at the top of **Settings → Providers**, sets which connected provider new chats use. The model menu in the composer lists the models of every connected provider, so you can choose another one for a chat. In the terminal, `/provider` switches providers and also changes the **Default AI provider**.
+**New chats**, at the top of **Settings → Model providers**, sets which connected provider new chats use. The model menu in the composer lists the models of every connected provider, so you can choose another one for a chat. In the terminal, `/provider` switches providers and also changes the **New chats**.
 
 ## Start a new chat
 
@@ -219,7 +219,7 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/browser`          | Open the active site in your browser                                                                                                                                                                                                     | Terminal             |
 | `/clear`            | Clear the conversation and start a new session                                                                                                                                                                                           | Terminal             |
 | `/connect`          | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal             |
-| `/connect-provider` | Open **Settings → Providers** to choose what powers chat (shown as **Connect AI providers**)                                                                                                                                             | Desktop              |
+| `/connect-provider` | Open **Settings → Model providers** to choose what powers chat (shown as **Connect AI providers**)                                                                                                                                       | Desktop              |
 | `/create-skill`     | Teach agents a task to do the same way each time (shown as **Create skill**)                                                                                                                                                             | Terminal and desktop |
 | `/credits`          | Show your AI credit balance and buy more AI credits                                                                                                                                                                                      | Terminal             |
 | `/disconnect`       | Disconnect a provider                                                                                                                                                                                                                    | Terminal             |
@@ -288,10 +288,10 @@ AI responses pause until you add more AI credits. Your local sites keep running,
 
 | The composer shows                                                   | What to do                                                                                                                                                        |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| “Connect a provider to build and edit your site.”                    | Click **Connect** to open **Settings → Providers**, and log in with WordPress.com or connect another AI provider.                                                 |
+| “Connect a provider to build and edit your site.”                    | Click **Connect** to open **Settings → Model providers**, and log in with WordPress.com or connect another AI provider.                                           |
 | “Add a payment method to use WordPress.com AI.”                      | Click **Set up** to add one on WordPress.com. WordPress Studio checks again when you come back to the app.                                                        |
 | “Studio Code AI is currently available through limited beta access.” | Click **Learn more**.                                                                                                                                             |
-| “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Providers**.                                                                                                               |
+| “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Model providers**.                                                                                                         |
 | “Add AI credits to send another message.”                            | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
 
 ### Why can’t I choose Balanced or Strong?
@@ -308,7 +308,7 @@ Models from different providers don’t share memory, so switching a chat to ano
 
 ### Why does Annotate ask me to connect an AI provider?
 
-You haven’t connected an AI provider yet, so turning on Annotate or sending notes opens **Put your feedback to work**. Click **Continue with WordPress.com** to log in, or **Choose a different provider** to open **Settings → Providers**.
+You haven’t connected an AI provider yet, so turning on Annotate or sending notes opens **Put your feedback to work**. Click **Continue with WordPress.com** to log in, or **Choose a different provider** to open **Settings → Model providers**.
 
 ## Related
 

@@ -51,11 +51,24 @@ describe( 'Settings search', () => {
 	it( 'opens Providers without highlighting or focusing the AI providers group', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'AI providers' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'AI providers' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Model providers' } ) );
 		await waitFor( () => expect( section() ).toBe( 'providers' ) );
-		const group = await screen.findByRole( 'group', { name: 'AI providers' } );
+		const group = await screen.findByRole( 'group', { name: 'Available' } );
 		expect( group ).not.toHaveAttribute( 'data-settings-match' );
 		expect( group ).not.toHaveAttribute( 'tabindex' );
+	} );
+
+	it( 'opens the category containing each provider search result', async () => {
+		const { input, section } = await renderSearch();
+		for ( const [ title, tab, id ] of [
+			[ 'Default hosting provider', 'hosting', 'default-hosting-provider' ],
+			[ 'Image generation provider', 'providers', 'default-image-provider' ],
+		] ) {
+			fireEvent.change( input, { target: { value: title } } );
+			fireEvent.click( await screen.findByRole( 'tab', { name: title } ) );
+			await waitFor( () => expect( section() ).toBe( tab ) );
+			await waitFor( () => expect( row( id ) ).toHaveAttribute( 'data-settings-match' ) );
+		}
 	} );
 
 	it( 'temporarily highlights the whole field and restarts when selecting it again', async () => {
@@ -112,7 +125,7 @@ describe( 'Settings search', () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'CLI' } } );
 		expect( screen.queryByRole( 'tab', { name: 'WordPress Studio CLI' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'WordPress Studio CLI for terminal' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Enable the CLI in your terminal' } ) );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
 	} );
 
@@ -136,7 +149,7 @@ describe( 'Settings search', () => {
 	it( 'finds controls by description and combines label and description words', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'coding standards' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Agent instructions' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Use custom instructions' } ) );
 		await waitFor( () => expect( section() ).toBe( 'instructions' ) );
 		fireEvent.change( input, { target: { value: 'default directory' } } );
 		expect( screen.getByRole( 'tab', { name: 'Default site folder' } ) ).toBeInTheDocument();

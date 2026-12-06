@@ -21,8 +21,7 @@
 		display: flex;
 		flex: none;
 		flex-direction: column;
-		width: 216px;
-		background-color: var( --chrome );
+		width: clamp( 216px, 26%, 224px );
 		box-shadow: inset calc( -1 * var( --hairline-width ) ) 0 var( --border );
 	}
 
@@ -52,8 +51,6 @@
 	}
 
 	.list[data-variant='sidebar'] {
-		--surface: var( --chrome );
-
 		flex-direction: column;
 		gap: var( --space-row-gap );
 		width: 100%;

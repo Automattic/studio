@@ -1,5 +1,8 @@
-.scopes {
-	margin: var( --dialog-inset ) var( --dialog-inset ) 0;
+.sidebarHeader {
+	justify-content: space-between;
+	display: flex;
+	align-items: center;
+	padding: var( --dialog-inset ) var( --dialog-inset ) 0;
 }
 
 .search {
@@ -33,20 +36,12 @@
 .content :global( [data-settings-match] )::before {
 	position: absolute;
 	z-index: -1;
-	inset-block: var( --space-1 );
+	inset-block: 0;
 	inset-inline: calc( var( --space-4 ) * -1 );
-	border-radius: var( --radius-lg );
+	border-radius: var( --radius-xl );
 	border: var( --focus-width ) solid var( --ring );
 	pointer-events: none;
 	content: '';
-}
-
-.content :global( [data-settings-match]:first-child )::before {
-	inset-block-start: calc( var( --space-3 ) * -1 );
-}
-
-.content :global( [data-settings-match]:last-child )::before {
-	inset-block-end: calc( var( --space-3 ) * -1 );
 }
 
 .content :global( [data-settings-match] ),

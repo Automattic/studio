@@ -63,6 +63,33 @@ it( 'records the analytics toggle while analytics is on', async () => {
 	expect( optedOutWhenRecorded ).toEqual( [ false, false ] );
 } );
 
+it( 'starts with WordPress.com models pinned and keeps a saved selection, including no pins', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).favoriteModels ).toEqual( [
+		'wpcom:fast',
+		'wpcom:balanced',
+		'wpcom:strong',
+	] );
+	for ( const favoriteModels of [ [ 'wpcom:strong', 'wpcom:fast' ], [] ] ) {
+		await writeUserPreferences( { favoriteModels }, context );
+		expect( ( await readUserPreferences( context ) ).favoriteModels ).toEqual( favoriteModels );
+	}
+} );
+
+it( 'saves each pinned effort independently and can restore the server default', async () => {
+	const context = { sitesRoot: configDir };
+	const save = ( key: string, level: 'high' | 'off' | null ) =>
+		writeUserPreferences( { pinnedEffortChange: { key, level } }, context );
+	await Promise.all( [ save( 'anthropic:a', 'high' ), save( 'local:b', 'off' ) ] );
+	expect( ( await readUserPreferences( context ) ).pinnedModelEfforts ).toEqual( {
+		'anthropic:a': 'high',
+		'local:b': 'off',
+	} );
+	await save( 'local:b', null );
+	expect( ( await readUserPreferences( context ) ).pinnedModelEfforts ).toEqual( {
+		'anthropic:a': 'high',
+	} );
+} );
 it( 'keeps the sidebar preferences, which default to recent chats shown and sites folding', async () => {
 	const context = { sitesRoot: configDir, installedApps: {} as never };
 	expect( await readUserPreferences( context ) ).toMatchObject( {

@@ -177,8 +177,8 @@
 	--control-icon-padding: calc( var( --space-2 ) - var( --border-width ) );
 	--space-menu-inset: var( --space-1_5 );
 	--space-command-inset: var( --space-1_5 );
+	--space-fieldset-inset: var( --space-4 );
 	--space-dialog-inset: var( --space-3 );
-	--space-dialog-inset-roomy: var( --space-4 );
 	--space-composer-toolbar-inset: var( --space-1_5 );
 	--space-notice-inset: var( --space-3_5 );
 
@@ -218,9 +218,7 @@
 		rgb( 0 0 0 / calc( 1 - var( --surface-fade-low ) ) ) 75%, #000;
 	--surface-strong-overlay-fade-stops: transparent, rgb( 0 0 0 / 0.35 ) 25%,
 		rgb( 0 0 0 / 0.8 ) 50%, rgb( 0 0 0 / 0.97 ) 75%, #000;
-	--surface-header-fade-stops: transparent 45%,
-		rgb( 0 0 0 / var( --surface-fade-low ) ) 65%,
-		rgb( 0 0 0 / var( --surface-fade-mid ) ) 85%, #000;
+	--sidebar-header-fade-size: 14px;
 	/* Where the band's first control starts on macOS, past the traffic lights. */
 	--traffic-light-space: 92px;
 

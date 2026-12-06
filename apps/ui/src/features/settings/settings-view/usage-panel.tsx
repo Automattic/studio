@@ -42,6 +42,7 @@ import {
 import { LearnMoreLink } from '@/features/onboarding';
 import { SigninNotice } from '@/features/settings/agentic-signin-banner';
 import { OfflineNotice } from '@/features/settings/offline-banner';
+import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { PlanPurchase, SiteLimit } from '@/data/core';
@@ -326,6 +327,7 @@ function PreviewSitesRow( { userId }: { userId: number } ) {
 					<Menu.Trigger
 						render={
 							<IconButton
+								variant="outline"
 								icon={ <EllipsisVerticalIcon /> }
 								label={ __( 'Preview site actions' ) }
 								disabled={ isDisabled }
@@ -357,7 +359,16 @@ export function PreviewSitesUsage() {
 	const unavailable = reason !== null || ! user;
 	return (
 		<div className={ unavailable ? styles.usageDisabled : undefined }>
-			<SettingsGroup title={ __( 'Usage' ) }>
+			<SettingsGroup
+				settingId="preview-sites"
+				title={ __( 'Preview links' ) }
+				description={
+					<>
+						{ __( 'Preview links expire after about a week without an update.' ) }{ ' ' }
+						<SettingsHelpLink url="https://wordpress.studio/docs/preview-sites/" />
+					</>
+				}
+			>
 				{ unavailable ? (
 					<Field>
 						<UnavailableMeter />
@@ -526,7 +537,7 @@ export function UsagePanel() {
 		<div className={ clsx( styles.preferencesPanel, unavailable && styles.usageDisabled ) }>
 			{ reason === 'offline' ? <OfflineNotice /> : null }
 			{ reason === 'signed-out' ? <SigninNotice source="settings" /> : null }
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'WordPress.com AI credits' ) }>
 				<SettingsRow
 					title={ __( 'WordPress.com AI' ) }
 					description={

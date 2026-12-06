@@ -278,7 +278,7 @@
 		text-underline-offset: 2px;
 	}
 
-	.button:is( [data-variant='inline-link'], [data-variant='inline-text'] ):focus-visible {
+	.button[data-variant='inline-link']:focus-visible {
 		color: var( --accent-text );
 	}
 

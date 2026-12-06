@@ -28,4 +28,4 @@ Code that draws without React, such as the annotation script injected into the s
 
 The shared interface icons also adapt Solar Linear artwork for a fixed 1.25px stroke. The distributed attribution is in `apps/ui/public/solar-icons-license.txt`.
 
-`MapIcon` uses the supplied [RuneIcon](https://runeicon.com) map for the getting-started tour. `ModelsIcon` uses the RuneIcon cube for model selection and settings.
+`MapIcon` uses the supplied [RuneIcon](https://runeicon.com) map for the getting-started tour. `ModelsIcon` uses the RuneIcon cube for model selection and settings. `LoginIcon` uses the RuneIcon arrow rotated to point left toward a vertical line.

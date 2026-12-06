@@ -277,7 +277,7 @@ In WordPress Studio, a notice above the composer appears when 10% or less of you
 
 AI responses pause until you add more AI credits. Your local sites keep running, and only the agent is unavailable. You can:
 
-- **Buy more AI credits.** In the desktop app, click **Add credits** in the composer, or choose **Get more credits** from the model menu, and pick an amount in **Add AI credits**. In the terminal, run `/credits`.
+- **Buy more AI credits.** In the desktop app, click **Add credits** in the composer, or choose **Add credits** from the model menu, and pick a pack in **Settings → Usage**. In the terminal, run `/credits`.
 - **Connect another AI provider**, such as your own Anthropic API key or your ChatGPT plan. That provider bills you, and it doesn’t use AI credits. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Troubleshooting

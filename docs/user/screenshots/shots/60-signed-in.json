@@ -311,28 +311,26 @@
 				{
 					"click": {
 						"role": "option",
-						"name": "Get more credits"
+						"name": "Add credits"
 					}
 				},
 				{
 					"waitFor": {
-						"role": "dialog",
-						"name": "Add AI credits"
+						"role": "radio",
+						"name": "200,000 credits for $20"
 					}
 				}
 			],
 			"capture": {
 				"target": {
-					"role": "dialog",
-					"name": "Add AI credits"
+					"role": "group",
+					"name": "Buy credits",
+					"exact": true
 				}
 			},
 			"after": [
 				{
-					"click": {
-						"role": "button",
-						"name": "Cancel"
-					}
+					"press": "Escape"
 				}
 			]
 		},
@@ -382,7 +380,7 @@
 					}
 				},
 				{
-					"waitFor": { "role": "button", "name": "How AI credits work", "exact": true }
+					"waitFor": { "role": "button", "name": "Buy credits", "exact": true }
 				}
 			],
 			"capture": {

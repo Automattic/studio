@@ -10,6 +10,12 @@ Use the shared [settings row and controls](settings-view/rows.tsx) for app and s
 - Give each independent decision its own `SettingsRow`. Use a switch for an on/off preference, a select for one of several named values, an input for a value the person supplies, and a button for an action such as **Reset interface**. Put a dependent control immediately after the setting that enables it.
 - Keep compact controls beside their labels. Use a stacked row when an input needs room to show or edit its value, such as a directory path.
 
+## Usage and credits
+
+Send **Add credits** actions to the purchase controls in **Settings → Usage**. A person chooses a pack before **Buy credits** opens WordPress.com checkout. Prefer the $20 pack when offered and use the available prices and currency from the service. Explain where checkout happens beneath the primary action.
+
+Keep balances separate from purchase controls. Pair each balance with its remaining amount and progress bar. Use the same low-credit threshold and destructive color for the balance in Settings and the credit indicator in the composer.
+
 ## Writing a row
 
 Use **composer** when a setting refers to where someone drafts a message or stages annotations.

@@ -697,7 +697,9 @@ describe( 'Chat target selection', () => {
 			} );
 			renderApp( { connector, path: '/sites/one/new' } );
 			const input = await screen.findByRole( 'combobox', COMPOSER );
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+			const picker = await screen.findByRole( 'button', { name: 'Model' } );
+			expect( picker ).toHaveTextContent( 'High' );
+			fireEvent.click( picker );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Effort.*High/ } ) );
 			expect( await screen.findByRole( 'menuitemradio', { name: 'High' } ) ).toBeChecked();
 			fireEvent.click( screen.getByRole( 'menuitemradio', { name: override ? 'Low' : 'High' } ) );
@@ -722,12 +724,14 @@ describe( 'Chat target selection', () => {
 				data: { model, thinking },
 			} as SessionEntry );
 		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
+		const picker = screen.getByRole( 'button', { name: 'Model' } );
+		expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ );
+		fireEvent.click( picker );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
 		expect( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) ).toBeChecked();
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Off' } ) );
 		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
+			expect( picker ).toHaveAttribute(
 				'aria-description',
 				'Sonnet 5.5 · Anthropic · Thinking: Off'
 			)
@@ -737,11 +741,48 @@ describe( 'Chat target selection', () => {
 			'claude-sonnet-5-5',
 			'off'
 		);
+		expect( picker ).toHaveTextContent( 'Off' );
+		fireEvent.click( picker );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ ) );
+	} );
+
+	it( 'shows an explicit local model effort and leaves its server default unlabeled', async () => {
+		const settings = aiSettings( 'local-llm', [ 'local-llm' ] );
+		settings.accounts[ 'local-llm' ] = {
+			connected: true,
+			method: 'server',
+			models: [ { id: 'local-llm/qwen3', label: 'Qwen3' } ],
+		};
+		const connector = createFakeConnector(
+			{ sites: [ makeSite( { id: 'one' } ) ] },
+			{ getAiSettings: async () => settings }
+		);
+		renderApp( { connector, path: '/sites/one/new' } );
+		const picker = await screen.findByRole( 'button', { name: 'Model' } );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Qwen3$/ ) );
+		fireEvent.click( picker );
+		fireEvent.click(
+			await screen.findByRole( 'menuitem', { name: /Effort.*Your server’s setting/ } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( 'Medium' ) );
 	} );
 
 	it( 'doesn’t offer thinking levels on WordPress.com', async () => {
-		await setupChat();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
+		await setupChat( {
+			entries: [
+				{
+					type: 'custom',
+					customType: 'studio.session_context',
+					data: { model: 'fast', thinking: 'high' },
+				} as SessionEntry,
+			],
+		} );
+		const picker = screen.getByRole( 'button', { name: 'Model' } );
+		expect( picker ).toHaveTextContent( /^Fast$/ );
+		fireEvent.click( picker );
 		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
 		expect( screen.queryByRole( 'menuitem', { name: /^Effort/ } ) ).not.toBeInTheDocument();
 	} );

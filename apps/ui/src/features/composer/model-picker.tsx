@@ -96,23 +96,27 @@ export function ModelPicker( {
 		const account = aiSettings?.accounts[ provider ];
 		return getAiModels( provider, account?.connected ? account : undefined );
 	};
-	const labelOf = ( provider: ProviderId, id: string ) =>
-		(
-			modelsOf( provider ).find( ( item ) => item.id === id ) ?? findAiModel( id )?.model
-		)?.label() ?? id;
-	const modelLabel = labelOf( sessionProvider, model );
+	const activeModel =
+		modelsOf( sessionProvider ).find( ( item ) => item.id === model ) ??
+		findAiModel( model )?.model;
+	const modelLabel = activeModel?.label() ?? model;
+	const supportsThinking = activeModel?.thinking !== false;
 	const local = getProvider( sessionProvider ).ai?.local;
 	const thinkingOptions = getThinkingOptions( local );
 	// A model on the user's own server thinks as the server says until the chat picks a level.
 	const defaultThinking = local ? undefined : DEFAULT_THINKING_LEVEL;
 	const currentThinking = thinking === 'default' ? defaultThinking : thinking;
+	const effortLabel =
+		supportsThinking && currentThinking && currentThinking !== defaultThinking
+			? thinkingOptions[ currentThinking ].label
+			: undefined;
 	const modelDetails = [ modelLabel, getProvider( sessionProvider ).label ];
-	if ( thinking !== 'default' ) {
+	if ( effortLabel ) {
 		modelDetails.push(
 			sprintf(
 				/* translators: %s: a thinking level, such as Off */
 				__( 'Thinking: %s' ),
-				thinkingOptions[ thinking ].label
+				effortLabel
 			)
 		);
 	}
@@ -222,6 +226,7 @@ export function ModelPicker( {
 				}
 			>
 				<span>{ modelLabel }</span>
+				{ effortLabel && <span className={ styles.modelDetail }>· { effortLabel }</span> }
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Menu.Trigger>
 			<Menu.Popup
@@ -233,36 +238,35 @@ export function ModelPicker( {
 			>
 				{ modelRows( mainModels ) }
 				{ mainModels.length > 0 && <Menu.Separator /> }
-				{ onThinkingChange &&
-					modelsOf( sessionProvider ).find( ( item ) => item.id === model )?.thinking !== false && (
-						<Menu.SubmenuRoot>
-							<Menu.SubmenuTrigger>
-								<BrainIcon />
-								{ __( 'Effort' ) }
-								<span className={ styles.effortValue }>
-									{ currentThinking
-										? thinkingOptions[ currentThinking ].label
-										: thinkingOptions.default.description }
-								</span>
-							</Menu.SubmenuTrigger>
-							<Menu.SubmenuPopup container={ anchor?.ownerDocument.body }>
-								<Menu.RadioGroup
-									aria-label={ __( 'Effort' ) }
-									value={ currentThinking ?? '' }
-									onValueChange={ ( picked: ThinkingSetting ) => {
-										onOpenChange( false );
-										onThinkingChange?.( picked );
-									} }
-								>
-									{ THINKING_LEVELS.map( ( id ) => (
-										<Menu.RadioItem key={ id } value={ id }>
-											{ thinkingOptions[ id ].label }
-										</Menu.RadioItem>
-									) ) }
-								</Menu.RadioGroup>
-							</Menu.SubmenuPopup>
-						</Menu.SubmenuRoot>
-					) }
+				{ onThinkingChange && supportsThinking && (
+					<Menu.SubmenuRoot>
+						<Menu.SubmenuTrigger>
+							<BrainIcon />
+							{ __( 'Effort' ) }
+							<span className={ styles.effortValue }>
+								{ currentThinking
+									? thinkingOptions[ currentThinking ].label
+									: thinkingOptions.default.description }
+							</span>
+						</Menu.SubmenuTrigger>
+						<Menu.SubmenuPopup container={ anchor?.ownerDocument.body }>
+							<Menu.RadioGroup
+								aria-label={ __( 'Effort' ) }
+								value={ currentThinking ?? '' }
+								onValueChange={ ( picked: ThinkingSetting ) => {
+									onOpenChange( false );
+									onThinkingChange?.( picked );
+								} }
+							>
+								{ THINKING_LEVELS.map( ( id ) => (
+									<Menu.RadioItem key={ id } value={ id }>
+										{ thinkingOptions[ id ].label }
+									</Menu.RadioItem>
+								) ) }
+							</Menu.RadioGroup>
+						</Menu.SubmenuPopup>
+					</Menu.SubmenuRoot>
+				) }
 				{ otherModels.length > 0 && (
 					<Menu.SubmenuRoot
 						onOpenChange={ ( next ) => {

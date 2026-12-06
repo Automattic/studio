@@ -270,14 +270,8 @@
 }
 
 @media ( hover: hover ) {
-	.modelChoice:not( :hover, :focus-within, :has( [data-highlighted] ) ) {
-		> [role='menuitemradio'] {
-			padding-inline-end: var( --control-icon-padding );
-		}
-
-		> .modelPin {
-			opacity: 0;
-			pointer-events: none;
-		}
+	.modelChoice:not( :hover, :focus-within, :has( [data-highlighted] ) ) > .modelPin {
+		opacity: 0;
+		pointer-events: none;
 	}
 }

@@ -158,8 +158,8 @@ where the sender actually runs — see Testing below for what fires in which bui
   `SnapshotManager` fork in `packages/common/sites/snapshots.ts` and the direct `preview delete --all`
   fork), so the CLI is the sole emitter and each action is counted once whether it originated in a UI or
   standalone — `channel`/`ui_version` resolve from `STUDIO_TRACKS_ORIGIN` exactly as for
-  `studio_site_start`. The **`studio_preview_site_open`** event was the exception: it fired from Classic's
-  Previews list and is no longer emitted.
+  `studio_site_start`. The **`studio_preview_site_open`** event is the exception: the app records it when
+  the owner opens or copies a preview's link (see below).
 - **`studio_site_imported`/`studio_site_exported`** are emitted **only** by the CLI, from the `import`
   and `export` commands (`apps/cli/commands/import.ts`, `apps/cli/commands/export.ts`). The desktop
   Import/Export tab, the agentic UI's import and export buttons, and standalone-CLI runs all funnel there —
@@ -491,7 +491,7 @@ coarse and low-cardinality (the raw error is never sent).
 | `studio_preview_site_update`     | CLI `preview update`                                | `site_id` and `preview_id` (opaque local UUIDs when their records are resolved), `success` (boolean), `time_ms` (update duration). On success also `site_preview_count` (as for create). On failure also `failure_reason` (same vocabulary as create).                                                                                                               |
 | `studio_preview_site_delete`     | CLI `preview delete` (single)                       | (none). Emitted once per **successful** single delete.                                                                                                                                                                                                                                                                                                               |
 | `studio_preview_site_delete_all` | CLI `preview delete --all`                          | `count` (number of the user's preview sites removed). Emitted once per **successful** delete-all (a single bulk server operation, not per site).                                                                                                                                                                                                                     |
-| `studio_preview_site_open`       | Renderer (Classic Previews list, no longer emitted) | (none — opens the preview URL in the OS browser)                                                                                                                                                                                                                                                                                                                     |
+| `studio_preview_site_open`       | Renderer (Share menu, Publish panel, Settings → Sharing) | `action` (`open` or `copy` the preview's link), `entry_point` (`share_menu`, `publish_panel` or `settings`), `blog_id` (WordPress.com previews only), `site_id` (local site). Classic's Previews list sent it with no properties. |
 
 `site_id` and `preview_id` are separate random UUIDs stored on local site and preview records.
 `studio_site_created` reuses the same site `tracksId` as preview create/update, for desktop-initiated

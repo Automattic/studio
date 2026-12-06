@@ -3,7 +3,6 @@ import {
 	getThinkingOptions,
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
-import { getStudioCodeAiAccessState } from '@studio/common/lib/studio-assistant-quota';
 import { Button, InputGroup, InputGroupAddon, InputGroupInput, Menu } from '@studio/ds';
 import {
 	BrainIcon,
@@ -55,7 +54,6 @@ interface ModelPickerProps {
 	// How much the model thinks in this chat; without `onThinkingChange`, the menu doesn't offer it.
 	thinking?: ThinkingSetting;
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
-	onAddCredits: () => void;
 }
 
 export function ModelPicker( {
@@ -70,7 +68,6 @@ export function ModelPicker( {
 	onChange,
 	thinking = 'default',
 	onThinkingChange,
-	onAddCredits,
 }: ModelPickerProps ) {
 	const [ query, setQuery ] = useState( '' );
 	const activeRowRef = useRef< HTMLDivElement >( null );
@@ -88,13 +85,6 @@ export function ModelPicker( {
 	const { data: aiSettings } = useAiSettings();
 	const isWpcom = sessionProvider === 'wpcom';
 
-	const credits = getCreditsLabel( isQuotaError ? null : quota, preferences?.locale );
-	const canPurchaseCredits =
-		isWpcom &&
-		!! quota &&
-		credits.hasCredits &&
-		getStudioCodeAiAccessState( quota ) === 'available' &&
-		quota.hasPaymentMethod;
 	const account = aiSettings?.accounts[ sessionProvider ];
 	const { note, links = [] } = account?.connected ? account : {};
 	// A provider whose plan decides which models it runs offers only those.
@@ -127,7 +117,7 @@ export function ModelPicker( {
 		);
 	}
 	if ( isWpcom ) {
-		modelDetails.push( credits.label );
+		modelDetails.push( getCreditsLabel( isQuotaError ? null : quota, preferences?.locale ) );
 	}
 	if ( note ) {
 		modelDetails.push( note );
@@ -228,6 +218,8 @@ export function ModelPicker( {
 	);
 	const nestConnectProviders =
 		otherModels.length > 0 && models.some( ( item ) => item.provider !== 'wpcom' );
+	const showEffort = supportsThinking && !! onThinkingChange;
+	const hasModelActions = showEffort || otherModels.length > 0 || availableProviders.length > 0;
 	const connectProvidersMenu = availableProviders.length > 0 && (
 		<Menu.SubmenuRoot>
 			<Menu.SubmenuTrigger>
@@ -282,8 +274,8 @@ export function ModelPicker( {
 				aria-label={ __( 'Choose a model' ) }
 			>
 				{ modelRows( mainModels ) }
-				{ mainModels.length > 0 && <Menu.Separator /> }
-				{ onThinkingChange && supportsThinking && (
+				{ mainModels.length > 0 && ( hasModelActions || links.length > 0 ) && <Menu.Separator /> }
+				{ showEffort && (
 					<Menu.SubmenuRoot>
 						<Menu.SubmenuTrigger>
 							<BrainIcon />
@@ -372,14 +364,7 @@ export function ModelPicker( {
 					</Menu.SubmenuRoot>
 				) }
 				{ ! nestConnectProviders && connectProvidersMenu }
-				{ ( canPurchaseCredits || links.length > 0 ) && <Menu.Separator /> }
-				{ canPurchaseCredits && (
-					<Menu.Item onClick={ () => onAddCredits() }>
-						<PlusIcon />
-						{ __( 'Get more credits' ) }
-						<span className={ styles.modelDetail }>{ credits.label }</span>
-					</Menu.Item>
-				) }
+				{ hasModelActions && links.length > 0 && <Menu.Separator /> }
 				{ links.map( ( link ) => (
 					<Menu.Item key={ link.url } onClick={ () => void connector.openExternalUrl( link.url ) }>
 						<ExternalLinkIcon />

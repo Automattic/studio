@@ -36,7 +36,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `publish-setup.webp` | signed-in | Publish panel on a site with nothing published yet: Destination (WordPress.com), Who can view (Anyone with the link), Launch on WordPress.com and Create preview | `sync.md`<br>`preview-sites.md` | — |
 | `publish-destination.webp` | signed-in | Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site | `sync.md` | — |
 | `publish-choose-site.webp` | signed-in | Publish → Destination → Connect to an existing site: Choose an existing site, listing the account’s WordPress.com and Pressable sites | `sync.md` | `2025/01/studio-connect-live-site.png` |
-| `model-menu.webp` | signed-in | Composer model menu with pinned models and the credit balance | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
+| `model-menu.webp` | signed-in | Composer model menu with the active model and Connect providers | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
 | `add-ai-credits.webp` | signed-in | Buy credits in Usage settings | `studio-code/ai-credits-guidelines.md` | — |
 | `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
 | `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |

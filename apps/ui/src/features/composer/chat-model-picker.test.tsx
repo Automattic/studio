@@ -44,8 +44,6 @@ function connectorFor( {
 			getAiSettings: async () =>
 				aiSettings( 'wpcom', anthropic ? [ 'wpcom', 'anthropic' ] : [ 'wpcom' ] ),
 			getStudioAssistantQuota: quota,
-			getStudioAssistantTopUpPricing: async () =>
-				( { options: [ { credits: 100000, display: '$10' } ] } ) as never,
 		}
 	);
 }
@@ -275,7 +273,7 @@ describe( 'Chat model picker', () => {
 		expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'shows legacy allowance without offering credit purchases', async () => {
+	it( 'shows the legacy monthly allowance on the trigger', async () => {
 		const { trigger } = await renderPicker(
 			'fast',
 			connectorFor( {
@@ -292,14 +290,9 @@ describe( 'Chat model picker', () => {
 				'Fast · WordPress.com · 60% of monthly limit left'
 			)
 		);
-		fireEvent.click( trigger );
-		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
-		expect(
-			screen.queryByRole( 'menuitem', { name: /^Get more credits/ } )
-		).not.toBeInTheDocument();
 	} );
 
-	it( 'hides stale balance and purchase action on query failure', async () => {
+	it( 'hides the stale balance on query failure', async () => {
 		const { trigger } = await renderPicker(
 			'fast',
 			connectorFor( {
@@ -314,24 +307,14 @@ describe( 'Chat model picker', () => {
 				'Fast · WordPress.com · AI usage unavailable'
 			)
 		);
-		fireEvent.click( trigger );
-		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
-		expect(
-			screen.queryByRole( 'menuitem', { name: /^Get more credits/ } )
-		).not.toBeInTheDocument();
 	} );
 
-	it( 'opens the credit pack in Usage from the model picker', async () => {
-		const { history, connector, trigger } = await renderPicker(
-			'fast',
-			connectorFor( { quota: async () => allowanceQuota } )
-		);
+	it( 'keeps credit purchases out of the model menu for eligible accounts', async () => {
+		const { trigger } = await renderPicker( 'balanced', connectorFor() );
 		fireEvent.click( trigger );
-		const buy = await screen.findByRole( 'menuitem', { name: /^Get more credits/ } );
-		await waitFor( () => expect( buy ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.click( buy );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );
-		expect( history.location.search ).toContain( 'settingsFocus=add-credits' );
-		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		await screen.findByRole( 'menuitemradio', { name: /^Balanced/ } );
+		expect(
+			screen.queryByRole( 'menuitem', { name: /Get more credits/ } )
+		).not.toBeInTheDocument();
 	} );
 } );

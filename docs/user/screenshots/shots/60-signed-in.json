@@ -264,7 +264,7 @@
 		},
 		{
 			"name": "model-menu",
-			"description": "Composer model menu with pinned models and the credit balance",
+			"description": "Composer model menu with the active model and Connect providers",
 			"meta": {
 				"pages": [
 					"studio-code/index.md",
@@ -311,10 +311,13 @@
 			},
 			"steps": [
 				{
-					"click": {
-						"role": "menuitem",
-						"pattern": "^Get more credits"
-					}
+					"press": "Escape"
+				},
+				{
+					"click": { "role": "button", "name": "{{account.name}}", "exact": true }
+				},
+				{
+					"click": { "role": "menuitem", "pattern": "^Usage" }
 				},
 				{
 					"waitFor": {

@@ -266,7 +266,7 @@ studio code --help                         # Show every option
 
 ### Check your usage
 
-- **Desktop:** the model menu in the composer, and **Settings → Usage**.
+- **Desktop:** open **Settings → Usage**.
 - **Terminal:** the stats line at the end of each turn, and the `/credits` command.
 
 In WordPress Studio, a notice above the composer appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
@@ -277,7 +277,7 @@ In WordPress Studio, a notice above the composer appears when 10% or less of you
 
 AI responses pause until you add more AI credits. Your local sites keep running, and only the agent is unavailable. You can:
 
-- **Buy more AI credits.** In the desktop app, click **Add credits** in the composer, or choose **Get more credits** from the model menu, then choose an amount in **Settings → Usage** and click **Buy credits**. In the terminal, run `/credits`.
+- **Buy more AI credits.** In the desktop app, open **Settings → Usage**, choose an amount, and click **Buy credits**. The **Add credits** shortcut in the composer’s low-credit notice takes you there too. In the terminal, run `/credits`.
 - **Connect another AI provider**, such as your own Anthropic API key or your ChatGPT plan. That provider bills you, and it doesn’t use AI credits. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Troubleshooting
@@ -296,7 +296,7 @@ AI responses pause until you add more AI credits. Your local sites keep running,
 
 ### Why can’t I choose Balanced or Strong?
 
-Balanced and Strong need purchased AI credits. Until your account has bought some, the desktop model menu shows them as **Purchased credits required**, and the terminal’s `/model` command hides them.
+Balanced and Strong need purchased AI credits. They appear in the desktop model menu and the terminal’s `/model` command after your first purchase.
 
 ### Why doesn’t the agent see my image or screenshot?
 

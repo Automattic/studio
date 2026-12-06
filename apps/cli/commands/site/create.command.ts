@@ -83,6 +83,11 @@ export const builder = ( yargs: StudioArgv ) => {
 				return path.resolve( untildify( value ) );
 			},
 		} )
+		.option( 'json', {
+			type: 'boolean',
+			describe: __( 'Print the static site import report as JSON' ),
+			implies: 'from',
+		} )
 		.option( 'keep-source', {
 			type: 'boolean',
 			describe: __(

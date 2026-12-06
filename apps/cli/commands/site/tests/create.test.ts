@@ -1622,6 +1622,75 @@ describe( 'CLI: studio create', () => {
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
+		it.each( [ false, true ] )(
+			'surfaces the importer verdict with JSON mode %s',
+			async ( json ) => {
+				const artifact = createCapturedSiteArtifact();
+				const reportPath = path.resolve( mockSitePath, 'wp-content', 'import-report.json' );
+				vi.spyOn( fs, 'realpathSync' ).mockImplementation( ( file ) =>
+					path.resolve( String( file ) )
+				);
+				vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
+				vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
+				mockReadFileSync( {
+					[ reportPath ]: JSON.stringify( {
+						block_theme_scorecard: {
+							checks: { shared_shell: { status: 'fail' }, content_quality: { status: 'pass' } },
+						},
+						design_system: {
+							metrics: { palette_size: 0, restyle_coverage: 0.75, preset_share: 0.5 },
+						},
+						owner_handoff_evidence: {
+							dimensions: [
+								{ id: 'site_identity_metadata', status: 'pass' },
+								{ id: 'visual_acceptance', status: 'unknown' },
+							],
+						},
+					} ),
+				} );
+				vi.mocked( runWpCliCommand ).mockResolvedValue(
+					mockWpCli( {
+						receipt: JSON.stringify( {
+							schema: 'static-site-importer/import-cli-receipt/v1',
+							status: 'completed',
+							response: {
+								result: {
+									response_artifacts: { artifacts: { import_report: { path: reportPath } } },
+								},
+							},
+						} ),
+					} )
+				);
+				const output = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
+				const parser = registerCommand(
+					yargs( [] ).option( 'path', { type: 'string', default: mockSitePath } )
+				).exitProcess( false );
+				await parser.parseAsync( [
+					'create',
+					'--from',
+					artifact,
+					'--name',
+					'Imported Site',
+					'--skip-browser',
+					...( json ? [ '--json' ] : [] ),
+				] );
+				if ( json ) {
+					expect(
+						JSON.parse( output.mock.calls.map( ( [ line ] ) => line ).join( '\n' ) )
+					).toEqual( {
+						report: {
+							path: reportPath,
+							checks: { shared_shell: 'fail', content_quality: 'pass' },
+							metrics: { palette_size: 0, restyle_coverage: 0.75, preset_share: 0.5 },
+							handoff: { visual_acceptance: 'unknown' },
+						},
+					} );
+				} else {
+					expect( output ).toHaveBeenCalledWith( 'Import report: ' + reportPath );
+					expect( output ).toHaveBeenCalledWith( 'shared_shell: fail' );
+				}
+			}
+		);
 		it( 'accepts a completed SSI receipt with zero fallback blocks', async () => {
 			const blueprint = buildCapturedSiteBlueprint();
 			vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );

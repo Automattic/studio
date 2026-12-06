@@ -118,12 +118,15 @@ export const themeStylesheet: SiteChangeSource = {
 			return {};
 		}
 		const dir = ( theme: string ) => themesDir( sitePath, theme );
-		const stamps = await Promise.all( [
-			stampOf( path.join( dir( stylesheet ), 'style.css' ) ),
+		// What loads style.css is the themes' code; what it says, only whether it holds rules.
+		const [ css, ...stamps ] = await Promise.all( [
+			readFile( path.join( dir( stylesheet ), 'style.css' ), 'utf8' ).catch( () => '' ),
 			stampOf( path.join( dir( stylesheet ), 'functions.php' ) ),
 			stampOf( path.join( dir( template ), 'functions.php' ) ),
 		] );
-		return { [ stylesheet ]: `${ template }|${ stamps.join( '|' ) }` };
+		return {
+			[ stylesheet ]: `${ template }|${ stamps.join( '|' ) }|${ holdsRules( css ) ? 'rules' : '' }`,
+		};
 	},
 	async check( site, before, after, host ) {
 		const [ theme ] = Object.keys( after );

@@ -211,8 +211,9 @@ describe.runIf( WORDPRESS )( 'navigation links to sections of the front page', (
 	}, 120000 );
 } );
 
-describe.runIf( WORDPRESS )( "core's skip link", () => {
-	it( 'is no section link, so the front page alone is rendered', async () => {
+// eval75: two pages rendered on each change, 420s of the checks, on sites with no section link.
+describe.runIf( WORDPRESS )( 'a site whose markup links to no section', () => {
+	it( "renders no page, as core's skip link is none", async () => {
 		const root = mkdtempSync( path.join( os.tmpdir(), 'section-links-' ) );
 		cpSync( WORDPRESS!, root, { recursive: true } );
 		try {
@@ -246,7 +247,7 @@ describe.runIf( WORDPRESS )( "core's skip link", () => {
 			);
 			expect( reports ).toEqual( [] );
 			// Twenty Twenty-Five's front page renders core's skip link to its own main.
-			expect( renders ).toHaveLength( 1 );
+			expect( renders ).toEqual( [] );
 		} finally {
 			rmSync( root, { recursive: true, force: true } );
 		}

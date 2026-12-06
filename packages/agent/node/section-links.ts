@@ -20,7 +20,7 @@ import {
 } from '@studio/agent/node/front-page-render';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { siteMarkup, saveMarkup, placeOf, type MarkupEdit } from '@studio/agent/node/site-markup';
-import { isUpdatableTheme, themesDir } from '@studio/agent/node/themes';
+import { activeThemes, isUpdatableTheme, themesDir } from '@studio/agent/node/themes';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
 
 const escape = ( url: string ) => url.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
@@ -42,6 +42,26 @@ const hrefTo = ( url: string ) =>
 // WP_Query::is_front_page() reads (wp-includes/class-wp-query.php), so a
 // front page chosen after its sections and links were written is checked too.
 const FRONT_PAGE_OPTIONS = [ 'show_on_front', 'page_on_front' ];
+// A link whose href is "#id", as a block's HTML or a navigation link's url holds it.
+const SECTION_LINK = /href="#[^"]|"url":"#[^"]/;
+
+// Whether the markup the site renders from, its posts' and its themes' files,
+// holds a link to a section: none can render without one there.
+const holdsSectionLink = async ( sitePath: string ) => {
+	const themes = await readWordPressSite( sitePath, activeThemes );
+	const markup = [
+		...( await siteMarkup( sitePath, undefined, { holding: '%#%' } ) ),
+		...(
+			await Promise.all(
+				themes.map( ( theme ) =>
+					siteMarkup( sitePath, themesDir( sitePath, theme ), { posts: false } )
+				)
+			)
+		).flat(),
+	];
+	return markup.some( ( { content } ) => SECTION_LINK.test( content ) );
+};
+
 const readVersions = async ( sitePath: string ) => ( {
 	...( await readRenderedVersions( sitePath ) ),
 	...( await readWordPressSite( sitePath, ( site ) =>
@@ -57,6 +77,9 @@ export const sectionLinks: SiteChangeSource = {
 	read: readVersions,
 	async check( site, before, after, host ) {
 		if ( Object.keys( after ).every( ( key ) => before[ key ] === after[ key ] ) ) {
+			return { reports: [] };
+		}
+		if ( ! ( await holdsSectionLink( site.path ) ) ) {
 			return { reports: [] };
 		}
 		let front: RenderedPage;

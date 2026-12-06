@@ -166,10 +166,18 @@ describe.runIf( WORDPRESS )( 'the theme stylesheet, loaded by WordPress', () => 
 		);
 	} );
 
-	it( 'checks nothing while the active theme and its files stay as they are', async () => {
+	// eval75: each style.css edit ran WordPress to ask what loads it, 240s of the checks.
+	it.each( [
+		{ name: 'its files stay as they are', change: async () => {} },
+		{
+			name: 'style.css changes only its rules',
+			change: async () =>
+				writeFileSync( path.join( themes(), 'probe/style.css' ), `${ RULES }p { margin: 0 }\n` ),
+		},
+	] )( 'checks nothing while the active theme and $name', async ( { change } ) => {
 		theme( 'probe', { 'style.css': RULES } );
 		await activate( 'probe' );
-		const { reports } = await settle( async () => {} );
+		const { reports } = await settle( change );
 		expect( reports ).toEqual( [] );
 		expect( existsSync( path.join( themes(), 'probe/functions.php' ) ) ).toBe( false );
 	} );

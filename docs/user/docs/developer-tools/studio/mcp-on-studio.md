@@ -10,14 +10,14 @@ WordPress Studio has a Model Context Protocol (MCP) server, which is a standard 
 
 Each agent has its own setup page, with install steps, a check that it’s connected, and prompts to try.
 
-| Agent                                                          | How it connects                                  | Setup page                                                                             |
-| -------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Claude Code                                                    | WordPress Studio plugin, or the MCP server alone | [Connect Claude Code](https://wordpress.studio/docs/mcp-on-studio/claude-code/)        |
-| Codex, in the ChatGPT app or the Codex CLI                     | WordPress Studio plugin, or the MCP server alone | [Connect Codex](https://wordpress.studio/docs/mcp-on-studio/codex/)                    |
-| Cursor                                                         | WordPress Studio plugin, or the MCP server alone | [Connect Cursor](https://wordpress.studio/docs/mcp-on-studio/cursor/)                  |
-| Grok Build                                                     | WordPress Studio plugin                          | [Connect Grok Build](https://wordpress.studio/docs/mcp-on-studio/grok-build/)          |
-| Google Antigravity                                             | WordPress Studio plugin, from the terminal       | [Connect Google Antigravity](https://wordpress.studio/docs/mcp-on-studio/antigravity/) |
-| Claude Desktop, Visual Studio Code, Windsurf, and other agents | MCP server, with a manual configuration          | [Connect other AI agents](https://wordpress.studio/docs/mcp-on-studio/other-agents/)   |
+| Agent | How it connects | Setup page |
+| --- | --- | --- |
+| Claude Code | WordPress Studio plugin, or the MCP server alone | [Connect Claude Code](https://wordpress.studio/docs/mcp-on-studio/claude-code/) |
+| Codex, in the ChatGPT app or the Codex CLI | WordPress Studio plugin, or the MCP server alone | [Connect Codex](https://wordpress.studio/docs/mcp-on-studio/codex/) |
+| Cursor | WordPress Studio plugin, or the MCP server alone | [Connect Cursor](https://wordpress.studio/docs/mcp-on-studio/cursor/) |
+| Grok Build | WordPress Studio plugin | [Connect Grok Build](https://wordpress.studio/docs/mcp-on-studio/grok-build/) |
+| Google Antigravity | WordPress Studio plugin, from the terminal | [Connect Google Antigravity](https://wordpress.studio/docs/mcp-on-studio/antigravity/) |
+| Claude Desktop, Visual Studio Code, Windsurf, and other agents | MCP server, with a manual configuration | [Connect other AI agents](https://wordpress.studio/docs/mcp-on-studio/other-agents/) |
 
 ## Before you start
 
@@ -59,12 +59,12 @@ Use a manual configuration for an agent the plugin doesn’t cover, such as Clau
 
 ```json
 {
-	"mcpServers": {
-		"wordpress-studio": {
-			"command": "studio",
-			"args": [ "mcp" ]
-		}
-	}
+  "mcpServers": {
+    "wordpress-studio": {
+      "command": "studio",
+      "args": ["mcp"]
+    }
+  }
 }
 ```
 

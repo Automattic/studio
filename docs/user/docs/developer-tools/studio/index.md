@@ -22,9 +22,9 @@ Manage your site from the terminal with [WordPress Studio CLI](https://wordpress
 
 WordPress Studio runs on:
 
-- **macOS:** macOS 13 (Ventura) or later
-- **Windows:** 64-bit Windows
-- **Linux:** 64-bit Debian-based distributions
+-   **macOS:** macOS 13 (Ventura) or later
+-   **Windows:** 64-bit Windows
+-   **Linux:** 64-bit Debian-based distributions
 
 ### Install WordPress Studio for macOS
 
@@ -82,9 +82,9 @@ If you already have sites, choose **Take a tour** from the command palette or th
 
 The WordPress Studio window has three areas:
 
-- **Sidebar** (left): your sites, each with its WordPress Studio Code chats. Pinned sites and chats appear in a **Pinned** section at the top, and your latest chats appear under **Recent**. Click the **+** next to **Sites** to add a site. Once you’ve moved between sites and chats, **Back** and **Forward** buttons at the top of the sidebar take you to the ones you visited before. At the bottom of the sidebar are the account menu, with **Model providers**, **Support**, **Settings**, and **Log in or create account** (or your name, **Usage**, and **Log out** once you’re logged in), and a **Settings** button.
-- **Chat** (middle): WordPress Studio Code for the selected site.
-- **Panel** (right): the selected site’s preview, in tabs.
+-   **Sidebar** (left): your sites, each with its WordPress Studio Code chats. Pinned sites and chats appear in a **Pinned** section at the top, and your latest chats appear under **Recent**. Click the **+** next to **Sites** to add a site. Once you’ve moved between sites and chats, **Back** and **Forward** buttons at the top of the sidebar take you to the ones you visited before. At the bottom of the sidebar are the account menu, with **Model providers**, **Support**, **Settings**, and **Log in or create account** (or your name, **Usage**, and **Log out** once you’re logged in), and a **Settings** button.
+-   **Chat** (middle): WordPress Studio Code for the selected site.
+-   **Panel** (right): the selected site’s preview, in tabs.
 
 When WordPress Studio Code asks a question, a triangle with an exclamation mark appears beside the chat in the sidebar. The chat stays where it is. If the site is collapsed, the badge appears beside the site name. Open the chat and answer the question to continue. The badge clears when the question is resolved.
 
@@ -98,40 +98,40 @@ Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette, where you 
 
 The shortcuts, as listed in **Settings → Keyboard**:
 
-| Action                          | macOS | Windows and Linux |
-| ------------------------------- | ----- | ----------------- |
-| Open command palette            | ⌘K    | Ctrl+K            |
-| Open settings                   | ⌘,    | Ctrl+,            |
-| Add site                        | ⌘N    | Ctrl+N            |
-| Toggle sidebar                  | ⌘B    | Ctrl+B            |
-| Close dialog or menu            | Esc   | Esc               |
-| Back in settings or preview     | ⌘[    | Ctrl+[            |
-| Forward in settings or preview  | ⌘]    | Ctrl+]            |
-| Start or stop active site       | ⌥⌘S   | Alt+Ctrl+S        |
-| Rename site                     | ⌥⌘R   | Alt+Ctrl+R        |
-| Pin or unpin site               | ⌥⌘P   | Alt+Ctrl+P        |
-| Rename chat                     | ⌥⌘R   | Alt+Ctrl+R        |
-| Pin or unpin chat               | ⌥⌘P   | Alt+Ctrl+P        |
-| Archive chat                    | ⇧⌘A   | Shift+Ctrl+A      |
-| Rename the focused site or chat | F2    | F2                |
-| Answer with an option           | 1–9   | 1–9               |
-| Send message                    | ↩    | Enter             |
-| Insert newline                  | ⇧↩   | Shift+Enter       |
-| Stop response                   | Esc   | Esc               |
-| Toggle panel                    | ⇧⌘B   | Shift+Ctrl+B      |
-| Reload                          | ⌘R    | Ctrl+R            |
-| Go back in preview              | ⌘←    | Alt+←             |
-| Go forward in preview           | ⌘→    | Alt+→             |
+| Action | macOS | Windows and Linux |
+| --- | --- | --- |
+| Open command palette | ⌘K | Ctrl+K |
+| Open settings | ⌘, | Ctrl+, |
+| Add site | ⌘N | Ctrl+N |
+| Toggle sidebar | ⌘B | Ctrl+B |
+| Close dialog or menu | Esc | Esc |
+| Back in settings or preview | ⌘[ | Ctrl+[ |
+| Forward in settings or preview | ⌘] | Ctrl+] |
+| Start or stop active site | ⌥⌘S | Alt+Ctrl+S |
+| Rename site | ⌥⌘R | Alt+Ctrl+R |
+| Pin or unpin site | ⌥⌘P | Alt+Ctrl+P |
+| Rename chat | ⌥⌘R | Alt+Ctrl+R |
+| Pin or unpin chat | ⌥⌘P | Alt+Ctrl+P |
+| Archive chat | ⇧⌘A | Shift+Ctrl+A |
+| Rename the focused site or chat | F2 | F2 |
+| Answer with an option | 1–9 | 1–9 |
+| Send message | ↩ | Enter |
+| Insert newline | ⇧↩ | Shift+Enter |
+| Stop response | Esc | Esc |
+| Toggle panel | ⇧⌘B | Shift+Ctrl+B |
+| Reload | ⌘R | Ctrl+R |
+| Go back in preview | ⌘← | Alt+← |
+| Go forward in preview | ⌘→ | Alt+→ |
 
 The menu bar of the desktop app has a few more:
 
-| Menu item                                                                              | macOS | Windows and Linux |
-| -------------------------------------------------------------------------------------- | ----- | ----------------- |
-| File → New chat                                                                        | ⇧⌘N   | Shift+Ctrl+N      |
-| File → Open Folder… (opens a site’s folder, or adds a WordPress folder or a Blueprint) | ⌘O    | Ctrl+O            |
-| View → Chat (only the chat)                                                            | ⌘1    | Ctrl+1            |
-| View → Split view (the chat beside the panel)                                          | ⌘2    | Ctrl+2            |
-| View → Panel (only the panel)                                                          | ⌘3    | Ctrl+3            |
+| Menu item | macOS | Windows and Linux |
+| --- | --- | --- |
+| File → New chat | ⇧⌘N | Shift+Ctrl+N |
+| File → Open Folder… (opens a site’s folder, or adds a WordPress folder or a Blueprint) | ⌘O | Ctrl+O |
+| View → Chat (only the chat) | ⌘1 | Ctrl+1 |
+| View → Split view (the chat beside the panel) | ⌘2 | Ctrl+2 |
+| View → Panel (only the panel) | ⌘3 | Ctrl+3 |
 
 ## Update WordPress Studio
 
@@ -147,9 +147,9 @@ If you installed WordPress Studio from the Microsoft Store, the Store updates it
 
 <span id="app-appearance"></span>To change how the WordPress Studio window looks, open **Settings → Appearance**.
 
-- **Interface theme** switches the app between **Light**, **Dark**, and **System**.
-- **Accent** sets the accent color. **Intensity** adjusts the strength of the tint, and **Contrast** adjusts how clearly app surfaces stand apart.
-- **Reset** under **Reset appearance** restores the default theme, accent, intensity, and contrast.
+-   **Interface theme** switches the app between **Light**, **Dark**, and **System**.
+-   **Accent** sets the accent color. **Intensity** adjusts the strength of the tint, and **Contrast** adjusts how clearly app surfaces stand apart.
+-   **Reset** under **Reset appearance** restores the default theme, accent, intensity, and contrast.
 
 To change the color scheme of the site in the browser preview, open **Browser options → Appearance** in the preview toolbar. See [Browser options](https://wordpress.studio/docs/sites/#browser-options).
 
@@ -169,9 +169,9 @@ Once you’re logged in, the account button at the bottom of the sidebar shows y
 
 You can also log in from other places in WordPress Studio:
 
-- The welcome dialog the first time you open WordPress Studio
-- **Connect** under **Do more with WordPress** in **Settings → General**
-- **Connect to publish** or **Connect to share previews** in the **Publish** panel
+-   The welcome dialog the first time you open WordPress Studio
+-   **Connect** under **Do more with WordPress** in **Settings → General**
+-   **Connect to publish** or **Connect to share previews** in the **Publish** panel
 
 ![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Providers, Usage, Support, Settings, and Log out](../../../screenshots/images/account-menu.webp)
 
@@ -189,17 +189,17 @@ If the download fails, the update button changes to **Download update**. Click i
 
 To learn more about each part of WordPress Studio:
 
-- [WordPress Studio sites](https://wordpress.studio/docs/sites/)
-- [Share a preview of your site](https://wordpress.studio/docs/preview-sites/)
-- [Publish and pull your site](https://wordpress.studio/docs/sync/)
-- [Import and export sites](https://wordpress.studio/docs/import-export/)
-- [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
-- [Providers in WordPress Studio](https://wordpress.studio/docs/providers/)
-- [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/)
-- [WordPress Studio CLI](https://wordpress.studio/docs/cli/)
-- [Frequently asked questions](https://wordpress.studio/docs/frequently-asked-questions/)
+-   [WordPress Studio sites](https://wordpress.studio/docs/sites/)
+-   [Share a preview of your site](https://wordpress.studio/docs/preview-sites/)
+-   [Publish and pull your site](https://wordpress.studio/docs/sync/)
+-   [Import and export sites](https://wordpress.studio/docs/import-export/)
+-   [WordPress Studio Code](https://wordpress.studio/docs/studio-code/)
+-   [Providers in WordPress Studio](https://wordpress.studio/docs/providers/)
+-   [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/)
+-   [WordPress Studio CLI](https://wordpress.studio/docs/cli/)
+-   [Frequently asked questions](https://wordpress.studio/docs/frequently-asked-questions/)
 
 WordPress Studio is an [open source project](https://github.com/Automattic/studio) that welcomes contributions. To get help or report a problem:
 
-- [Contact our Happiness Engineers](https://developer.wordpress.com/contact/) with questions about using WordPress Studio.
-- [Send feedback from inside WordPress Studio](https://wordpress.studio/docs/feedback/), or [open an issue in the repository](https://github.com/Automattic/studio/issues), to report bugs, suggest ideas, or request features.
+-   [Contact our Happiness Engineers](https://developer.wordpress.com/contact/) with questions about using WordPress Studio.
+-   [Send feedback from inside WordPress Studio](https://wordpress.studio/docs/feedback/), or [open an issue in the repository](https://github.com/Automattic/studio/issues), to report bugs, suggest ideas, or request features.

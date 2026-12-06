@@ -51,14 +51,14 @@ Every generated image is saved as a WebP file (`.webp`), on one of three canvas 
 
 The agent asks for a shape that fits the layout slot. WordPress Studio renders it on the nearest canvas, except Google Gemini and xAI, which render the shape’s own ratio. The page’s CSS then crops the image to its slot:
 
-| Shape          | Ratio | Typical use                                               | Canvas    |
-| -------------- | ----- | --------------------------------------------------------- | --------- |
-| landscape      | 16:9  | Cover and banner images, wide feature rows — the default  | 1536×1024 |
-| ultrawide      | 21:9  | Full-bleed backgrounds spanning the viewport edge to edge | 1536×1024 |
-| portrait       | 9:16  | Tall editorial shots, full-height panels                  | 1024×1536 |
-| card-landscape | 4:3   | Product cards, blog thumbnails, feature images in columns | 1536×1024 |
-| card-portrait  | 3:4   | Team headshots, tall product cards, framed insets         | 1024×1536 |
-| square         | 1:1   | Slots that are genuinely square                           | 1024×1024 |
+| Shape | Ratio | Typical use | Canvas |
+| --- | --- | --- | --- |
+| landscape | 16:9 | Cover and banner images, wide feature rows — the default | 1536×1024 |
+| ultrawide | 21:9 | Full-bleed backgrounds spanning the viewport edge to edge | 1536×1024 |
+| portrait | 9:16 | Tall editorial shots, full-height panels | 1024×1536 |
+| card-landscape | 4:3 | Product cards, blog thumbnails, feature images in columns | 1536×1024 |
+| card-portrait | 3:4 | Team headshots, tall product cards, framed insets | 1024×1536 |
+| square | 1:1 | Slots that are genuinely square | 1024×1024 |
 
 Images shown together in one row or grid always share a shape, so grids stay even.
 

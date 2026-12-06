@@ -33,10 +33,10 @@ When a site has more than one preview or website, the **Publish** panel opens on
 
 Click a preview to open **Preview details**:
 
-- Click the preview’s address to open it in your browser, the way visitors see it.
-- **Update…** brings the preview up to date with your local site. See [Update a preview](https://wordpress.studio/docs/preview-sites/#update-a-preview).
-- **Expires** shows when the preview expires.
-- The **Preview actions** (**⋯**) menu has **Copy link** and **Delete preview…**, and **Pull from preview…** when you can [pull from the preview](https://wordpress.studio/docs/preview-sites/#pull-changes-from-a-preview).
+-   Click the preview’s address to open it in your browser, the way visitors see it.
+-   **Update…** brings the preview up to date with your local site. See [Update a preview](https://wordpress.studio/docs/preview-sites/#update-a-preview).
+-   **Expires** shows when the preview expires.
+-   The **Preview actions** (**⋯**) menu has **Copy link** and **Delete preview…**, and **Pull from preview…** when you can [pull from the preview](https://wordpress.studio/docs/preview-sites/#pull-changes-from-a-preview).
 
 ![Preview details in the WordPress Studio Publish panel for the Autumn lookbook preview: its address with a Preview actions menu, Anyone with the link, the Update… button, and Expires Nov 30.](../../../screenshots/images/preview-details.webp)
 

@@ -115,11 +115,11 @@ This regenerates thumbnails that are missing, for example after you import a sit
 
 Choose **Help → Open Application Logs** to open the current log file. When publishing, pulling, importing, or exporting fails, WordPress Studio also offers to open its logs, and may ask you to [contact support](https://developer.wordpress.com/contact/).
 
-| Platform | Logs folder             |
-| -------- | ----------------------- |
-| macOS    | `~/Library/Logs/Studio` |
-| Windows  | `%APPDATA%\Studio\logs` |
-| Linux    | `~/.config/Studio/logs` |
+| Platform | Logs folder |
+| --- | --- |
+| macOS | `~/Library/Logs/Studio` |
+| Windows | `%APPDATA%\Studio\logs` |
+| Linux | `~/.config/Studio/logs` |
 
 ### What usage data does WordPress Studio collect?
 

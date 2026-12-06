@@ -1,6 +1,6 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
-import { getSyncType } from '@studio/common/lib/sync/sync-type';
+import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import { getProvider, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
@@ -118,6 +118,7 @@ export function useConnectSite() {
 								TRACKS_EVENTS.SYNC_CONNECT,
 								{
 									success: false,
+									...getSyncSiteTracksProps( remote, provider ),
 									failure_reason: classifySyncFailure( error, { phase: 'storage_write' } ),
 									num_of_sites: 0,
 								},
@@ -134,7 +135,7 @@ export function useConnectSite() {
 						{
 							success: true,
 							num_of_sites: 1,
-							sync_type: getSyncType( remote, provider ),
+							...getSyncSiteTracksProps( remote, provider ),
 						},
 						localSiteId
 					);

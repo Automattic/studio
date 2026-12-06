@@ -1,6 +1,6 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
-import { getSyncType } from '@studio/common/lib/sync/sync-type';
+import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import { Button, Badge } from '@studio/ds';
 import {
 	getProvider,
@@ -64,7 +64,7 @@ export function ExistingSiteStep( {
 		onSuccess: async ( _, { provider, site } ) => {
 			void connector.trackEvent(
 				TRACKS_EVENTS.SYNC_CONNECT,
-				{ success: true, num_of_sites: 1, sync_type: getSyncType( site, provider ) },
+				{ success: true, num_of_sites: 1, ...getSyncSiteTracksProps( site, provider ) },
 				siteId
 			);
 			await Promise.all( [
@@ -80,7 +80,7 @@ export function ExistingSiteStep( {
 				TRACKS_EVENTS.SYNC_CONNECT,
 				{
 					success: false,
-					sync_type: getSyncType( site, provider ),
+					...getSyncSiteTracksProps( site, provider ),
 					failure_reason: classifySyncFailure( error ),
 				},
 				siteId

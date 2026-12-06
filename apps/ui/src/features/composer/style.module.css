@@ -236,3 +236,48 @@
 .catalogRow > .modelDetail {
 	text-align: end;
 }
+
+.modelChoice {
+	position: relative;
+	border-radius: var( --radius-menu-row );
+}
+
+.modelChoice:is( :hover, :focus-within, :has( [data-highlighted] ) ) {
+	background-color: var( --hover );
+}
+
+.modelChoice > [data-highlighted] {
+	background-color: transparent;
+}
+
+.modelChoice > [role='menuitemradio'] {
+	padding-inline-end: var( --control-size );
+}
+
+.modelPin {
+	composes: control from '@studio/ds/focus.module.css';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	width: var( --control-size );
+	justify-content: center;
+	padding: 0;
+	color: var( --muted-foreground );
+}
+
+.modelPin[data-highlighted] {
+	color: var( --foreground );
+}
+
+@media ( hover: hover ) {
+	.modelChoice:not( :hover, :focus-within, :has( [data-highlighted] ) ) {
+		> [role='menuitemradio'] {
+			padding-inline-end: var( --control-icon-padding );
+		}
+
+		> .modelPin {
+			opacity: 0;
+			pointer-events: none;
+		}
+	}
+}

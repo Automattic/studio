@@ -174,7 +174,7 @@ Open the actions menu (⋮) next to a connected provider. You can replace a key 
 
 **Chat provider**, at the top of the page, sets which provider a new chat uses.
 
-Open the model menu in the composer to choose a model for this chat. Pinned models appear first, followed by the active model if it’s unpinned. A checkmark shows which model this chat uses. **Other models** lets you search the remaining models by name or provider. When a provider offers account links, you can open them from the menu.
+Open the model menu in the composer to choose a model for this chat. Pinned models appear first, followed by the active model if it’s unpinned. A checkmark shows which model this chat uses. **Other models** lets you search the remaining models by name or provider. Hover over a model or reach it with the arrow keys to reveal its pin. Click the outline pin to add the model to the main menu or the filled pin to remove it. When a provider offers account links, you can open them from the menu.
 
 For models that support it, **Effort** controls how long the model thinks before answering. Choose **Off**, **Low**, **Medium**, or **High**. WordPress Studio defaults to **Medium** for hosted models and uses the server’s setting for local models. The composer shows the effort beside the model name when a saved pin or a choice in this chat overrides that default.
 

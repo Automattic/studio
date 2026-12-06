@@ -114,6 +114,62 @@ describe( 'Chat model picker', () => {
 		expect( ( await connector.getUserPreferences() ).pinnedModels ).toEqual( pinnedModels );
 	} );
 
+	it( 'pins and unpins with the keyboard while keeping the same model active', async () => {
+		const connector = connectorFor();
+		const { trigger, user, onModelChange } = await renderPicker( 'balanced', connector );
+		await user.click( trigger );
+		const main = within( await screen.findByRole( 'menu', { name: 'Choose a model' } ) );
+		const other = main.getByRole( 'menuitem', { name: 'Other models' } );
+		other.focus();
+		await user.keyboard( '{ArrowRight}' );
+		const catalog = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+		const search = catalog.getByRole( 'searchbox' );
+		await user.type( search, 'fast' );
+		await user.keyboard( '{ArrowDown}{ArrowDown}' );
+		expect( catalog.getByRole( 'menuitemcheckbox', { name: 'Pin Fast' } ) ).toHaveFocus();
+		await user.keyboard( '{Enter}' );
+		const unpin = await main.findByRole( 'menuitemcheckbox', {
+			name: 'Unpin Fast',
+			checked: true,
+		} );
+		expect( catalog.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).not.toBeInTheDocument();
+		await waitFor( () => expect( search ).toHaveFocus() );
+		await user.keyboard( '{Escape}' );
+		await user.click( unpin );
+		await waitFor( () =>
+			expect( main.queryByRole( 'menuitemradio', { name: 'Fast' } ) ).not.toBeInTheDocument()
+		);
+		const current = main.getByRole( 'menuitemradio', { name: 'Balanced', checked: true } );
+		await waitFor( () => expect( current ).toHaveFocus() );
+		await user.click( main.getByRole( 'menuitemcheckbox', { name: 'Pin Balanced' } ) );
+		await user.click( await main.findByRole( 'menuitemcheckbox', { name: 'Unpin Balanced' } ) );
+		await main.findByRole( 'menuitemcheckbox', { name: 'Pin Balanced' } );
+		expect( current ).toBeChecked();
+		expect( onModelChange ).not.toHaveBeenCalled();
+		expect( ( await connector.getUserPreferences() ).pinnedModels ).toEqual( [] );
+	} );
+
+	it( 'closes the catalog after its last model is pinned and clears its search', async () => {
+		const connector = createFakeConnector(
+			{ preferences: { pinnedModels: [ 'wpcom:fast' ] } },
+			{ getStudioAssistantQuota: async () => paidQuota }
+		);
+		const { trigger, user } = await renderPicker( 'balanced', connector );
+		await user.click( trigger );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		await user.type( await screen.findByRole( 'searchbox' ), 'strong' );
+		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Pin Strong' } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument()
+		);
+		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Unpin Fast' } ) );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		expect( await screen.findByRole( 'searchbox' ) ).toHaveValue( '' );
+		expect( screen.getByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
+	} );
+
 	it( 'switches between providers that offer the same pinned model', async () => {
 		const id = 'claude-sonnet-5-5';
 		const providers = [ 'anthropic', 'github-copilot' ] as const;

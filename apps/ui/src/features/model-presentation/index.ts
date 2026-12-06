@@ -8,3 +8,4 @@ export {
 	getProviderConnectMethods,
 	pendingProviderConnection,
 } from './connect-provider';
+export { useChangePinnedModels } from './use-change-pinned-models';

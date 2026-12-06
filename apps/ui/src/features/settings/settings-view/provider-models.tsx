@@ -1,10 +1,9 @@
-import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import {
 	DEFAULT_THINKING_LEVEL,
 	getThinkingOptions,
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
-import { ModelProviderIcon } from '@/features/model-presentation';
+import { ModelProviderIcon, useChangePinnedModels } from '@/features/model-presentation';
 import { Button, FieldError, IconButton, Menu, Switch, ReorderableList } from '@studio/ds';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { PinIcon, DragHandleIcon } from '@studio/ds/icons';
@@ -28,20 +27,6 @@ import { SettingsGroup, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { ProviderAccount } from '@studio/common/lib/ai-settings';
 
-function usePinnedModels() {
-	const preferences = useUserPreferences();
-	const save = useSaveUserPreferences();
-	return {
-		keys: preferences.data?.pinnedModels ?? [],
-		supported: preferences.data?.pinnedModels !== undefined,
-		ready: ! save.isPending,
-		update: ( pinnedModelChange: PinnedModelChange ) =>
-			save.mutate(
-				{ pinnedModelChange },
-				{ onError: ( error ) => toast.error( errorMessage( error ) ) }
-			),
-	};
-}
 function ModelPinButton( {
 	provider,
 	model,
@@ -55,10 +40,11 @@ function ModelPinButton( {
 	enable?: () => Promise< unknown >;
 	disabled?: boolean;
 } ) {
-	const { keys, supported, ready, update } = usePinnedModels();
-	if ( ! supported ) return null;
+	const { data } = useUserPreferences();
+	const { ready, update } = useChangePinnedModels();
+	if ( ! data?.pinnedModels ) return null;
 	const key = provider + ':' + model;
-	const pinned = keys.includes( key );
+	const pinned = data.pinnedModels.includes( key );
 	return (
 		<IconButton
 			variant={ pinned ? 'ghost' : 'muted-ghost' }
@@ -166,7 +152,8 @@ function PinnedEffort( {
 	);
 }
 export function PinnedModels() {
-	const { keys, ready, update } = usePinnedModels();
+	const { data: preferences } = useUserPreferences();
+	const { ready, update } = useChangePinnedModels();
 	const { data } = useAiSettings();
 	const items = AI_PROVIDER_IDS.flatMap( ( provider ) => {
 		const account = data?.accounts[ provider ];
@@ -180,7 +167,9 @@ export function PinnedModels() {
 			  } ) )
 			: [];
 	} );
-	const visible = keys.flatMap( ( key ) => items.find( ( item ) => item.key === key ) ?? [] );
+	const visible = ( preferences?.pinnedModels ?? [] ).flatMap(
+		( key ) => items.find( ( item ) => item.key === key ) ?? []
+	);
 	if ( ! visible.length ) return null;
 	return (
 		<SettingsGroup title={ __( 'Pinned' ) }>

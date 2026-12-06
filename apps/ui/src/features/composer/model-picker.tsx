@@ -11,6 +11,7 @@ import {
 	ChevronDownIcon,
 	ExternalLinkIcon,
 	PlusIcon,
+	PinIcon,
 } from '@studio/ds/icons';
 import {
 	findAiModel,
@@ -30,6 +31,7 @@ import { useOpenSettings } from '@/data/use-open-settings';
 import {
 	compareProviders,
 	ModelProviderIcon,
+	useChangePinnedModels,
 	ConnectProviderItems,
 	getConnectableAiProviders,
 	pendingProviderConnection,
@@ -70,6 +72,8 @@ export function ModelPicker( {
 	onAddCredits,
 }: ModelPickerProps ) {
 	const [ query, setQuery ] = useState( '' );
+	const activeRowRef = useRef< HTMLDivElement >( null );
+	const searchRef = useRef< HTMLInputElement >( null );
 	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
@@ -79,6 +83,7 @@ export function ModelPicker( {
 		refetch: refetchQuota,
 	} = useStudioAssistantQuota( { refetchOnWindowFocus: 'always' } );
 	const { data: preferences } = useUserPreferences();
+	const { ready: canChangePins, update: changePins } = useChangePinnedModels();
 	const { data: aiSettings } = useAiSettings();
 	const isWpcom = sessionProvider === 'wpcom';
 
@@ -157,6 +162,20 @@ export function ModelPicker( {
 			.toLocaleLowerCase()
 			.includes( filter )
 	);
+	function togglePin( key: string, pinned: boolean, catalog: boolean ) {
+		changePins( { key, pinned }, () => {
+			if ( key === current?.key ) return;
+			const keepSearching = catalog && otherModels.length > 1;
+			if ( catalog && ! keepSearching ) setQuery( '' );
+			requestAnimationFrame( () => {
+				const target = keepSearching ? searchRef.current : activeRowRef.current;
+				const doc = target?.ownerDocument;
+				// Only restore focus if removing the row left the menu without it.
+				if ( doc && doc.activeElement === doc.body ) target?.focus();
+			} );
+		} );
+	}
+
 	const modelRows = ( items: typeof models, catalog = false ) => (
 		<Menu.RadioGroup
 			value={ current?.key ?? '' }
@@ -165,21 +184,45 @@ export function ModelPicker( {
 				if ( item ) onChange( item.provider, item.id as AiModelId );
 			} }
 		>
-			{ items.map( ( item ) => (
-				<Menu.RadioItem
-					data-has-icon
-					className={ catalog ? styles.catalogRow : undefined }
-					key={ item.key }
-					value={ item.key }
-				>
-					<ModelProviderIcon provider={ item.provider } />
-					<span>{ item.label }</span>
-					{ ( catalog ||
-						items.some( ( other ) => other.key !== item.key && other.label === item.label ) ) && (
-						<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
-					) }
-				</Menu.RadioItem>
-			) ) }
+			{ items.map( ( item ) => {
+				const action = (
+					<Menu.RadioItem
+						ref={ ! catalog && item === current ? activeRowRef : undefined }
+						data-has-icon
+						className={ catalog ? styles.catalogRow : undefined }
+						key={ item.key }
+						value={ item.key }
+					>
+						<ModelProviderIcon provider={ item.provider } />
+						<span>{ item.label }</span>
+						{ ( catalog ||
+							items.some( ( other ) => other.key !== item.key && other.label === item.label ) ) && (
+							<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
+						) }
+					</Menu.RadioItem>
+				);
+				if ( ! preferences?.pinnedModels ) return action;
+				const pinned = preferences.pinnedModels.includes( item.key );
+				const pinLabel = sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), item.label );
+				return (
+					<Menu.Group key={ item.key } className={ styles.modelChoice }>
+						{ action }
+						<Menu.CheckboxItem
+							className={ styles.modelPin }
+							aria-label={ pinLabel }
+							aria-description={ getProvider( item.provider ).label }
+							label={ pinLabel }
+							checked={ pinned }
+							showIndicator={ false }
+							closeOnClick={ false }
+							disabled={ ! canChangePins }
+							onCheckedChange={ ( next ) => togglePin( item.key, next, catalog ) }
+						>
+							<PinIcon data-icon="inline-end" fill={ pinned ? 'currentColor' : 'none' } />
+						</Menu.CheckboxItem>
+					</Menu.Group>
+				);
+			} ) }
 		</Menu.RadioGroup>
 	);
 	const nestConnectProviders =
@@ -284,6 +327,7 @@ export function ModelPicker( {
 						>
 							<InputGroup>
 								<InputGroupInput
+									ref={ searchRef }
 									autoFocus
 									role="searchbox"
 									enterKeyHint="search"

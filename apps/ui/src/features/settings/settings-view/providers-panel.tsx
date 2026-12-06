@@ -1,6 +1,19 @@
-import { Button } from '@studio/ds';
+import {
+	compareProviders,
+	ConnectProviderItems,
+	getConnectableAiProviders,
+	getProviderConnectMethods,
+} from '@/features/model-presentation';
+import { SettingsHelpLink } from '../settings-help-link';
+import { getLocalizedLink } from '@studio/common/lib/docs-links';
+import { Button, IconButton, Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { ExternalLinkIcon } from '@studio/ds/icons';
+import {
+	ChevronDownIcon,
+	EllipsisVerticalIcon,
+	ExternalLinkIcon,
+	PlusIcon,
+} from '@studio/ds/icons';
 import { getProvider, getProviderSites } from '@studio/providers';
 import { __, _x } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
@@ -11,13 +24,13 @@ import {
 } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/use-remote-sites';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import { SETTINGS_AI_PROVIDER_IDS } from '@/data/settings-sections';
 import { ProviderBetaBadge } from '@/features/account';
-import { LearnMoreLink } from '@/features/onboarding';
-import { AiProviders, getProviderConnectMethods, ProviderRow } from './ai-panel';
+import { AiProviders, ProviderRow } from './ai-panel';
+import { ProviderGroups } from './provider-groups';
 import { ProviderLogo } from './provider-logo';
-import { connectedBadge, SettingsGroup, SettingsRow, SettingsSelect } from './rows';
+import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import { SpacefastProviderRow, type SpacefastConnectControl } from './spacefast-provider-row';
 import styles from './style.module.css';
 import type { AiProviderId, ProviderId, SitesProviderId } from '@studio/providers';
@@ -26,7 +39,7 @@ const AUTOMATIC = 'automatic';
 
 function DefaultProviderRow< Id extends ProviderId >( {
 	title,
-	description,
+
 	settingId,
 	connected,
 	value,
@@ -34,11 +47,11 @@ function DefaultProviderRow< Id extends ProviderId >( {
 	disabled,
 	error,
 	automatic,
-	implied,
+	selectOnlyProvider = true,
 	onChange,
 }: {
 	title: string;
-	description: string;
+
 	settingId: string;
 	connected: Id[];
 	value: Id | null;
@@ -47,15 +60,11 @@ function DefaultProviderRow< Id extends ProviderId >( {
 	error?: string;
 	// Offers to pick automatically, as a null value.
 	automatic?: boolean;
-	// What's used while none is chosen, when not the only connected provider.
-	implied?: Id | null;
+	selectOnlyProvider?: boolean;
 	onChange: ( value: Id | null ) => void;
 } ) {
-	const onlyProvider = connected.length === 1 && ! automatic ? connected[ 0 ] : undefined;
 	const shown =
-		implied === undefined
-			? onlyProvider ?? value
-			: ( value && connected.includes( value ) ? value : null ) ?? implied;
+		selectOnlyProvider && connected.length === 1 && ! automatic ? connected[ 0 ] : value;
 	const hasProviders = connected.length > 0;
 	const placeholder = hasProviders
 		? __( 'Choose a provider' )
@@ -64,12 +73,7 @@ function DefaultProviderRow< Id extends ProviderId >( {
 		: __( 'No providers' );
 
 	return (
-		<SettingsRow
-			title={ title }
-			description={ description }
-			settingId={ settingId }
-			error={ error }
-		>
+		<SettingsRow title={ title } settingId={ settingId } error={ error }>
 			<SettingsSelect< Id | typeof AUTOMATIC >
 				label={ title }
 				value={ shown ?? ( automatic && hasProviders ? AUTOMATIC : null ) }
@@ -82,20 +86,23 @@ function DefaultProviderRow< Id extends ProviderId >( {
 									value: AUTOMATIC,
 									label: _x(
 										'Auto',
-										'Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com'
+										'Default image provider option, short for automatic: try the current chat provider first'
 									),
 								} as const,
 						  ]
 						: [] ),
-					...connected.map( ( id ) => ( {
-						value: id,
-						label: getProvider( id ).label,
-						icon: (
-							<span className={ styles.providerSelectIcon } aria-hidden="true">
-								<ProviderLogo provider={ id } />
-							</span>
-						),
-					} ) ),
+					...connected
+						.slice()
+						.sort( compareProviders )
+						.map( ( id ) => ( {
+							value: id,
+							label: getProvider( id ).label,
+							icon: (
+								<span className={ styles.providerSelectIcon } aria-hidden="true">
+									<ProviderLogo provider={ id } />
+								</span>
+							),
+						} ) ),
 				] }
 				onChange={ ( next ) => onChange( next === AUTOMATIC ? null : next ) }
 			/>
@@ -103,36 +110,92 @@ function DefaultProviderRow< Id extends ProviderId >( {
 	);
 }
 
-function ProviderDefaults( {
-	aiProviders,
-	hostingProviders,
+function AiDefaults( {
+	providers,
+	onConnect,
 }: {
-	aiProviders: AiProviderId[];
-	hostingProviders: SitesProviderId[];
+	providers: AiProviderId[];
+	onConnect: ( id: AiProviderId ) => void;
 } ) {
 	const settings = useAiSettings();
-	const hosting = useConnectedHostingProviders( hostingProviders );
 	const setAiProvider = useSetAiProvider();
 	const setImageProvider = useSetImageProvider();
-	const preferences = useUserPreferences();
-	const save = useSaveUserPreferences();
-
+	const sorted = providers.slice().sort( compareProviders );
+	const connected = sorted.filter( ( id ) => settings.data?.accounts[ id ].connected );
+	const available = sorted.filter( ( id ) => ! connected.includes( id ) );
+	const current =
+		connected.length === 1
+			? connected[ 0 ]
+			: connected.find( ( id ) => id === settings.data?.provider );
+	const label = ( id: AiProviderId ) => (
+		<>
+			<span className={ styles.providerSelectIcon } data-icon="inline-start">
+				<ProviderLogo provider={ id } />
+			</span>
+			{ getProvider( id ).label }
+		</>
+	);
+	const availableItems = <ConnectProviderItems providers={ available } onConnect={ onConnect } />;
 	return (
-		<SettingsGroup>
-			<DefaultProviderRow
-				title={ __( 'Default AI provider' ) }
-				description={ __( 'For working on sites.' ) }
+		<SettingsGroup title={ __( 'Defaults' ) }>
+			<SettingsRow
+				title={ __( 'Chat provider' ) }
 				settingId="default-provider"
-				connected={ aiProviders.filter( ( id ) => settings.data?.accounts[ id ].connected ) }
-				value={ settings.data?.provider ?? null }
-				loading={ settings.isPending }
-				disabled={ setAiProvider.isPending }
 				error={ setAiProvider.error?.message }
-				onChange={ ( provider ) => provider && setAiProvider.mutate( provider ) }
-			/>
+			>
+				<Menu.Root>
+					<Menu.Trigger
+						render={
+							<Button
+								variant="outline"
+								aria-label={ __( 'Chat provider' ) }
+								disabled={ ! settings.data || setAiProvider.isPending }
+							/>
+						}
+					>
+						{ ! connected.length && <PlusIcon data-icon="inline-start" aria-hidden="true" /> }
+						{ current
+							? label( current )
+							: connected.length
+							? __( 'Choose a provider' )
+							: __( 'Connect provider' ) }
+						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
+					</Menu.Trigger>
+					<Menu.Popup align="end">
+						{ connected.length > 0 ? (
+							<>
+								<Menu.RadioGroup value={ current ?? '' }>
+									{ connected.map( ( id ) => (
+										<Menu.RadioItem
+											key={ id }
+											value={ id }
+											onClick={ () => setAiProvider.mutate( id ) }
+										>
+											{ label( id ) }
+										</Menu.RadioItem>
+									) ) }
+								</Menu.RadioGroup>
+								{ available.length > 0 && (
+									<>
+										<Menu.Separator />
+										<Menu.SubmenuRoot>
+											<Menu.SubmenuTrigger>
+												<PlusIcon data-icon="inline-start" aria-hidden="true" />
+												{ __( 'Connect provider' ) }
+											</Menu.SubmenuTrigger>
+											<Menu.SubmenuPopup>{ availableItems }</Menu.SubmenuPopup>
+										</Menu.SubmenuRoot>
+									</>
+								) }
+							</>
+						) : (
+							availableItems
+						) }
+					</Menu.Popup>
+				</Menu.Root>
+			</SettingsRow>
 			<DefaultProviderRow
-				title={ __( 'Default image provider' ) }
-				description={ __( 'For generating images. Auto uses the AI provider when it can.' ) }
+				title={ __( 'Image generation provider' ) }
 				settingId="default-image-provider"
 				connected={ settings.data?.imageProviders ?? [] }
 				value={ settings.data?.imageProvider ?? null }
@@ -142,22 +205,37 @@ function ProviderDefaults( {
 				automatic
 				onChange={ ( provider ) => setImageProvider.mutate( provider ) }
 			/>
-			<DefaultProviderRow
-				title={ __( 'Default hosting provider' ) }
-				description={ __( 'For publishing sites.' ) }
-				settingId="default-hosting-provider"
-				connected={ hosting.connected }
-				// As Publish: a provider that only connects sites the user has isn't the default.
-				implied={ hosting.connected.find( ( id ) => getProviderSites( id ).newSite ) ?? null }
-				value={ preferences.data?.defaultHostingProvider ?? null }
-				loading={ hosting.isPending }
-				disabled={ ! preferences.data || save.isPending }
-				error={ ( save.error ?? preferences.error )?.message }
-				onChange={ ( defaultHostingProvider ) =>
-					defaultHostingProvider && save.mutate( { defaultHostingProvider } )
+		</SettingsGroup>
+	);
+}
+
+function WordPressComHostingMenu() {
+	const connector = useConnector();
+	return (
+		<Menu.Root>
+			<Menu.Trigger
+				render={
+					<IconButton
+						variant="outline"
+						icon={ <EllipsisVerticalIcon /> }
+						label={ __( 'WordPress.com hosting actions' ) }
+					/>
 				}
 			/>
-		</SettingsGroup>
+			<Menu.Popup side="bottom" align="end">
+				{ [
+					{ label: __( 'Manage sites' ), url: 'https://my.wordpress.com/sites' },
+					{ label: __( 'Find a domain' ), url: 'https://wordpress.com/domains/' },
+				].map( ( { label, url } ) => (
+					<Menu.Item key={ url } onClick={ () => void connector.openExternalUrl( url ) }>
+						{ label }
+						<Menu.Shortcut>
+							<ExternalLinkIcon data-icon="inline-end" />
+						</Menu.Shortcut>
+					</Menu.Item>
+				) ) }
+			</Menu.Popup>
+		</Menu.Root>
 	);
 }
 
@@ -171,64 +249,102 @@ function HostingProviders( {
 	const auth = useAuthUser();
 	const login = useLogin( { source: 'settings' } );
 	const offline = useOffline();
-	const { loopbackSignIn } = useConnector().capabilities;
+	const connector = useConnector();
+	const { loopbackSignIn } = connector.capabilities;
+	const locale = useUserLocale();
 
+	const hosting = useConnectedHostingProviders( providers );
+	const preferences = useUserPreferences();
+	const save = useSaveUserPreferences();
+	const saved = preferences.data?.defaultHostingProvider;
+	const defaultProvider =
+		saved && hosting.connected.includes( saved )
+			? saved
+			: hosting.connected.find( ( id ) => getProviderSites( id ).newSite ) ?? null;
 	return (
-		<SettingsGroup
-			title={ __( 'Hosting providers' ) }
-			settingId="hosting-providers"
-			description={
-				<>
-					{ __( 'Publish your site when it’s ready, or share a preview through WordPress.com.' ) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsHostingProviders" />
-				</>
-			}
-		>
-			{ providers.map( ( id ) =>
-				id === 'wpcom' ? (
-					<SettingsRow
-						key={ id }
-						title={ getProvider( id ).label }
-						settingId="wpcom-hosting"
-						icon={ <ProviderLogo provider={ id } /> }
-						description={ __(
-							'Publish new sites or update existing ones on WordPress.com or Pressable.'
-						) }
-						badge={ auth.data ? connectedBadge() : null }
-						error={ login.error?.message }
-					>
-						{ ! auth.data ? (
-							<Button
-								className={ styles.externalConnect }
-								aria-label={ __( 'Connect to WordPress.com' ) }
-								disabled={ auth.isPending || login.isPending || offline }
-								onClick={ () => login.mutate() }
-							>
-								{ __( 'Connect' ) }
-								<ExternalLinkIcon data-icon="inline-end" />
-							</Button>
-						) : null }
-					</SettingsRow>
-				) : id === 'spacefast' ? (
-					<SpacefastProviderRow key={ id } { ...spacefast } />
-				) : ! getProvider( id ).account ? (
-					<SettingsRow
-						key={ id }
-						title={ getProvider( id ).label }
-						settingId={ `${ id }-provider` }
-						icon={ <ProviderLogo provider={ id } /> }
-						description={ getProviderSites( id ).intro.description() }
-						badge={ <ProviderBetaBadge provider={ id } /> }
-					/>
-				) : (
-					<ProviderRow
-						key={ id }
-						provider={ id }
-						methods={ getProviderConnectMethods( id, loopbackSignIn ) }
-					/>
-				)
-			) }
-		</SettingsGroup>
+		<>
+			<SettingsGroup title={ __( 'Defaults' ) }>
+				<DefaultProviderRow
+					title={ __( 'Default hosting provider' ) }
+					settingId="default-hosting-provider"
+					connected={ hosting.connected }
+					selectOnlyProvider={ false }
+					value={ defaultProvider }
+					loading={ hosting.isPending }
+					disabled={ ! preferences.data || save.isPending }
+					error={ ( save.error ?? preferences.error )?.message }
+					onChange={ ( defaultHostingProvider ) =>
+						defaultHostingProvider && save.mutate( { defaultHostingProvider } )
+					}
+				/>
+			</SettingsGroup>
+			<ProviderGroups
+				firstConnected={ defaultProvider }
+				providers={ providers }
+				availableDescription={
+					<>
+						{ __( 'Choose where to publish or share previews.' ) }{ ' ' }
+						<SettingsHelpLink docsLinksKey="docsHostingProviders" />
+					</>
+				}
+			>
+				{ ( id ) =>
+					id === 'wpcom' ? (
+						<SettingsRow
+							key={ id }
+							title={ getProvider( id ).label }
+							settingId="wpcom-hosting"
+							icon={ <ProviderLogo provider={ id } /> }
+							description={ __( 'Publish to WordPress.com or Pressable.' ) }
+							error={ login.error?.message }
+						>
+							{ auth.data ? (
+								<WordPressComHostingMenu />
+							) : (
+								<Button
+									className={ styles.externalConnect }
+									aria-label={ __( 'Connect to WordPress.com' ) }
+									disabled={ auth.isPending || login.isPending || offline }
+									onClick={ () => login.mutate() }
+								>
+									{ __( 'Connect' ) }
+									<ExternalLinkIcon data-icon="inline-end" />
+								</Button>
+							) }
+						</SettingsRow>
+					) : id === 'spacefast' ? (
+						<SpacefastProviderRow key={ id } { ...spacefast } />
+					) : ! getProvider( id ).account ? (
+						<SettingsRow
+							key={ id }
+							title={ getProvider( id ).label }
+							settingId={ `${ id }-provider` }
+							icon={ <ProviderLogo provider={ id } /> }
+							description={ getProvider( id ).description?.() }
+							badge={ <ProviderBetaBadge provider={ id } /> }
+						>
+							{ id === 'ssh' && (
+								<Button
+									aria-label={ __( 'Learn more about SSH' ) }
+									onClick={ () =>
+										void connector.openExternalUrl( getLocalizedLink( locale, 'docsSyncSsh' ) )
+									}
+								>
+									{ __( 'Learn more' ) }
+									<ExternalLinkIcon data-icon="inline-end" />
+								</Button>
+							) }
+						</SettingsRow>
+					) : (
+						<ProviderRow
+							key={ id }
+							provider={ id }
+							methods={ getProviderConnectMethods( id, loopbackSignIn ) }
+						/>
+					)
+				}
+			</ProviderGroups>
+		</>
 	);
 }
 
@@ -236,15 +352,15 @@ export function ProvidersPanel( {
 	onManageCredits,
 	onResumeTour,
 	spacefast,
+	section,
 }: {
 	onManageCredits: () => void;
 	onResumeTour: () => void;
+	section: 'providers' | 'hosting';
 	spacefast: SpacefastConnectControl;
 } ) {
 	const { loopbackSignIn } = useConnector().capabilities;
-	const aiProviders = SETTINGS_AI_PROVIDER_IDS.filter(
-		( id ) => id === 'wpcom' || getProviderConnectMethods( id, loopbackSignIn ).length > 0
-	);
+	const aiProviders = getConnectableAiProviders( loopbackSignIn );
 	// A provider without an account has nothing to connect here, and is always ready.
 	const hostingProviders = useSitesProviders( 'publish' ).filter(
 		( id ) =>
@@ -253,15 +369,24 @@ export function ProvidersPanel( {
 			getProviderConnectMethods( id, loopbackSignIn ).length > 0
 	);
 
+	const ai = section === 'providers';
 	return (
-		<div className={ styles.preferencesPanel }>
-			<ProviderDefaults aiProviders={ aiProviders } hostingProviders={ hostingProviders } />
-			<AiProviders
-				providers={ aiProviders }
-				onManageCredits={ onManageCredits }
-				onResumeTour={ onResumeTour }
-			/>
-			<HostingProviders providers={ hostingProviders } spacefast={ spacefast } />
+		<div
+			className={ styles.preferencesPanel }
+			data-settings-target={ ai ? 'ai-providers' : 'hosting-providers' }
+		>
+			{ ai ? (
+				<>
+					<AiProviders
+						Defaults={ AiDefaults }
+						providers={ aiProviders }
+						onManageCredits={ onManageCredits }
+						onResumeTour={ onResumeTour }
+					/>
+				</>
+			) : (
+				<HostingProviders providers={ hostingProviders } spacefast={ spacefast } />
+			) }
 		</div>
 	);
 }

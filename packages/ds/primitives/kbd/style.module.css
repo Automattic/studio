@@ -40,7 +40,6 @@
 		height: 24px;
 		padding-inline: var( --space-1_5 );
 		border-radius: var( --radius-xs );
-		background-color: var( --secondary );
 		color: var( --foreground );
 	}
 

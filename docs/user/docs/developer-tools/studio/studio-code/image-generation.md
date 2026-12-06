@@ -8,7 +8,7 @@ When a design needs pictures, such as a cover background, feature or gallery ima
 
 ## Before you start
 
-<span id="requirements"></span>Connect a provider that makes images, in **Settings → Providers** or with `/connect`. See [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers). These providers make images:
+<span id="requirements"></span>Connect a provider that makes images, in **Settings → Model providers** or with `/connect`. See [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers). These providers make images:
 
 - **WordPress.com**, which uses the same AI credit balance as the rest of WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/).
 - **OpenAI** with an API key (not a ChatGPT plan), **Google Gemini**, **Meta**, or **xAI** with a Grok sign-in or an API key. Each one bills that account.
@@ -17,9 +17,9 @@ Anthropic, GitHub Copilot, OpenRouter, and local models don’t make images.
 
 ## Choose which provider makes images
 
-**Default image provider**, in **Settings → Providers**, sets which provider makes images. On **Auto**, the default, WordPress Studio Code uses the chat’s provider when it makes images. Otherwise it uses the first connected provider that does, in the order listed above. If no connected provider makes images, image generation is off.
+**Image generation**, in **Settings → Model providers**, sets which provider makes images. On **Auto**, the default, WordPress Studio Code uses the chat’s provider when it makes images. Otherwise it uses the first connected provider that does, in the order listed above. If no connected provider makes images, image generation is off.
 
-When another agent uses WordPress Studio over [MCP](https://wordpress.studio/docs/mcp-on-studio/), it gets the same image generation, from **Default image provider** or the first connected provider that makes images. Codex is the exception: it makes site images with its own `image_gen` tool, on your Codex plan.
+When another agent uses WordPress Studio over [MCP](https://wordpress.studio/docs/mcp-on-studio/), it gets the same image generation, from **Image generation** or the first connected provider that makes images. Codex is the exception: it makes site images with its own `image_gen` tool, on your Codex plan.
 
 ## Ask for images
 
@@ -93,11 +93,11 @@ WordPress Studio Code only saves images inside your WordPress Studio sites folde
 
 ### Why doesn’t WordPress Studio Code generate images?
 
-No connected provider makes images, for example when you use only Anthropic, GitHub Copilot, OpenRouter, or a local model. Connect WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Providers**.
+No connected provider makes images, for example when you use only Anthropic, GitHub Copilot, OpenRouter, or a local model. Connect WordPress.com, OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Model providers**.
 
 ### Why did the agent use a different provider for images than for the chat?
 
-The chat’s provider doesn’t make images, or **Default image provider** names another provider. Change **Default image provider** in **Settings → Providers**.
+The chat’s provider doesn’t make images, or **Image generation** names another provider. Change **Image generation** in **Settings → Model providers**.
 
 ## Related
 

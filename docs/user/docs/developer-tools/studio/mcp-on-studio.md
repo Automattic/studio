@@ -97,7 +97,7 @@ WordPress Studio installs the plugin with the agent app’s own command, and tha
 
 ### Why can’t my agent generate images through WordPress Studio?
 
-WordPress Studio needs a provider that makes images. Log in to WordPress.com, or connect OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Providers**. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
+WordPress Studio needs a provider that makes images. Log in to WordPress.com, or connect OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Model providers**. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Related
 

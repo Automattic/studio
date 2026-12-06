@@ -70,13 +70,31 @@ describe( 'Chat model picker', () => {
 			connectorFor( { anthropic: true } )
 		);
 		fireEvent.click( trigger );
-		const current = await screen.findByRole( 'option', { name: /Opus 5.5/ } );
-		expect( current ).toHaveAttribute( 'aria-selected', 'true' );
-		expect( current ).toHaveTextContent(
-			'Anthropic · Plan complex builds and solve harder problems'
-		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		expect( current ).toBeChecked();
+		expect( current ).toHaveTextContent( 'Anthropic' );
 	} );
 
+	it( 'shows each model once with pinned models first in saved order', async () => {
+		const connector = connectorFor();
+		const preferences = await connector.getUserPreferences();
+		connector.getUserPreferences.mockResolvedValue( {
+			...preferences,
+			favoriteModels: [ 'wpcom:strong', 'wpcom:fast' ],
+		} );
+		const { trigger, onModelChange } = await renderPicker( 'balanced', connector );
+		fireEvent.click( trigger );
+
+		const rows = await screen.findAllByRole( 'menuitemradio' );
+		expect( rows[ 0 ] ).toHaveTextContent( 'Strong' );
+		expect( rows[ 1 ] ).toHaveTextContent( 'Fast' );
+		expect( screen.queryByRole( 'menuitemradio', { name: /^Balanced/ } ) ).not.toBeInTheDocument();
+		expect( screen.getAllByRole( 'menuitemradio', { name: /^Strong/ } ) ).toHaveLength( 1 );
+		expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'menuitemradio', { name: /^Fast/ } ) );
+		await waitFor( () => expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' ) );
+	} );
 	it( 'offers to manage usage only when Anthropic connects with a Claude subscription', async () => {
 		const connectedWith = ( method: 'api-key' | 'setup-token' ) => {
 			const settings = aiSettings( 'anthropic', [ 'anthropic' ] );
@@ -92,15 +110,17 @@ describe( 'Chat model picker', () => {
 		};
 		const subscription = await renderPicker( 'claude-opus-5-5', connectedWith( 'setup-token' ) );
 		fireEvent.click( subscription.trigger );
-		expect( await screen.findByRole( 'option', { name: /Manage usage/ } ) ).toHaveTextContent(
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		expect( await screen.findByRole( 'menuitem', { name: /Manage usage/ } ) ).toHaveTextContent(
 			'Using Claude plan'
 		);
 		subscription.unmount();
 
 		const apiKey = await renderPicker( 'claude-opus-5-5', connectedWith( 'api-key' ) );
 		fireEvent.click( apiKey.trigger );
-		await screen.findByRole( 'option', { name: /Opus 5.5/ } );
-		expect( screen.queryByRole( 'option', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		expect( screen.queryByRole( 'menuitem', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers only the models the connected account can run', async () => {
@@ -120,31 +140,41 @@ describe( 'Chat model picker', () => {
 			createFakeConnector( {}, { getAiSettings: async () => settings } )
 		);
 		fireEvent.click( trigger );
-		await screen.findByRole( 'option', { name: /Sonnet 5.5/ } );
-		expect( screen.queryByRole( 'option', { name: /Gemini/ } ) ).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		await screen.findByRole( 'menuitemradio', { name: /Sonnet 5.5/ } );
+		expect( screen.queryByRole( 'menuitemradio', { name: /Gemini/ } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'lists the tiers and closes after selection', async () => {
 		const { trigger, onModelChange } = await renderPicker( 'balanced', connectorFor() );
 		fireEvent.click( trigger );
-		expect( await screen.findByRole( 'option', { name: /^Fast/ } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'option', { name: /^Balanced/ } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'option', { name: /^Strong/ } ) ).toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'option', { name: /^Fast/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		expect( await screen.findByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'menuitemradio', { name: /^Balanced/ } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toBeInTheDocument();
+		const search = screen.getByRole( 'searchbox', { name: 'Search models' } );
+		fireEvent.change( search, { target: { value: 'wpcom:fast' } } );
+		expect( screen.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
+		fireEvent.keyDown( search, { key: 'Enter' } );
 		await waitFor( () => expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' ) );
-		await waitFor( () => expect( screen.queryByRole( 'option' ) ).not.toBeInTheDocument() );
+		await waitFor( () => expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument() );
 	} );
 
-	it( 'keeps paid models locked', async () => {
+	it( 'hides unavailable pinned and unpinned models and omits an empty submenu', async () => {
 		const connector = connectorFor( {
 			quota: async () => ( { ...paidQuota, purchasedRemaining: 0, purchasedAtTopUp: 0 } ),
 		} );
-		const { trigger, onModelChange } = await renderPicker( 'fast', connector );
+		connector.getUserPreferences.mockResolvedValue( {
+			...( await connector.getUserPreferences() ),
+			favoriteModels: [ 'wpcom:fast', 'wpcom:strong' ],
+		} );
+		const { trigger } = await renderPicker( 'fast', connector );
 		fireEvent.click( trigger );
-		const strong = await screen.findByRole( 'option', { name: /^Strong/ } );
-		await waitFor( () => expect( strong ).toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.click( strong );
-		expect( onModelChange ).not.toHaveBeenCalled();
+		expect( await screen.findByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'menuitemradio', { name: /Strong|Balanced/ } )
+		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'shows legacy allowance without offering credit purchases', async () => {
@@ -165,8 +195,11 @@ describe( 'Chat model picker', () => {
 			)
 		);
 		fireEvent.click( trigger );
-		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Get more credits/ } ) ).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
+		expect(
+			screen.queryByRole( 'menuitem', { name: /^Get more credits/ } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'hides stale balance and purchase action on query failure', async () => {
@@ -185,8 +218,11 @@ describe( 'Chat model picker', () => {
 			)
 		);
 		fireEvent.click( trigger );
-		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Get more credits/ } ) ).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
+		expect(
+			screen.queryByRole( 'menuitem', { name: /^Get more credits/ } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the credit pack in Usage from the model picker', async () => {
@@ -195,7 +231,8 @@ describe( 'Chat model picker', () => {
 			connectorFor( { quota: async () => allowanceQuota } )
 		);
 		fireEvent.click( trigger );
-		const buy = await screen.findByRole( 'option', { name: /^Get more credits/ } );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		const buy = await screen.findByRole( 'menuitem', { name: /^Get more credits/ } );
 		await waitFor( () => expect( buy ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.click( buy );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );

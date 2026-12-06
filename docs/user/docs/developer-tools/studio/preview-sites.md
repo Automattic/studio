@@ -40,7 +40,7 @@ Click a preview to open **Preview details**:
 
 ![Preview details in the WordPress Studio Publish panel for the Autumn lookbook preview: its address with a Preview actions menu, Anyone with the link, the Update… button, and Expires Nov 30.](../../../screenshots/images/preview-details.webp)
 
-Previews of your sites that you created elsewhere with the same WordPress.com account, for example on another computer, are listed in **Settings → Sharing**.
+Previews of your sites that you created elsewhere with the same WordPress.com account, for example on another computer, are listed in **Settings → Previews**.
 
 ## Update a preview
 
@@ -101,15 +101,15 @@ Deleting a preview deletes its copy of your site, and its preview link stops wor
 
 ![The Preview actions menu open in Preview details in the WordPress Studio Publish panel, with Copy link and Delete preview….](../../../screenshots/images/preview-actions.webp)
 
-You can also delete any of your previews in **Settings → Sharing**.
+You can also delete any of your previews in **Settings → Previews**.
 
 ## Manage all your previews
 
-**Settings → Sharing** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**. If you don’t have any live previews, the page shows **Share a preview of your site** instead.
+**Settings → Previews** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**.
 
 The **Usage** section shows your active preview count and limit, for example “3 of 10 active preview sites”.
 
-![The Sharing page of WordPress Studio's Settings, showing Sharing previews on WordPress.com, the number of active preview sites under Usage, and the Share a preview of your site prompt.](../../../screenshots/images/settings-sharing.webp)
+![The Previews tab in WordPress Studio settings shows the active preview count under Usage.](../../../screenshots/images/settings-sharing.webp)
 
 ## Delete all previews
 
@@ -157,7 +157,7 @@ In the CLI, `studio preview launch <host>` opens the checkout for a preview, and
 
 WordPress Studio can’t create or update a preview when one of these is true:
 
-- **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Sharing** to make room. You can still copy and update your existing previews.
+- **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Previews** to make room. You can still copy and update your existing previews.
 - **Previews aren’t available for your account.**
 - **You’re offline.** Connect to the internet to create or update a preview.
 - **The files WordPress Studio would upload are larger than 2 GB (gigabytes).** Remove media files, plugins, or themes you don’t need, or [exclude them with .deployignore](https://wordpress.studio/docs/deployignore/).
@@ -175,7 +175,7 @@ The preview was created with an earlier version of WordPress Studio, on a `wp.bu
 
 ### Why is a preview missing from the Publish panel?
 
-The preview has probably expired, or it was made on another computer: the **Publish** panel lists only the previews of the selected local site. A preview expires if it goes without an update for a while. See [Preview expiration](https://wordpress.studio/docs/preview-sites/#preview-expiration). To see expired previews, open **Settings → Sharing** and click **Show expired previews (N)**.
+The preview has probably expired, or it was made on another computer: the **Publish** panel lists only the previews of the selected local site. A preview expires if it goes without an update for a while. See [Preview expiration](https://wordpress.studio/docs/preview-sites/#preview-expiration). To see expired previews, open **Settings → Previews** and click **Show expired previews (N)**.
 
 ### Why doesn’t my preview show changes to my live site?
 

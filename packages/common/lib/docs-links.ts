@@ -15,6 +15,9 @@ const DOCS_LINKS = {
 	docsSync: {
 		en: 'https://wordpress.studio/docs/sync/',
 	},
+	docsSyncSsh: {
+		en: 'https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh',
+	},
 	docsSslInStudio: {
 		en: 'https://wordpress.studio/docs/ssl-in-studio/',
 	},

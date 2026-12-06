@@ -39,7 +39,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `model-menu.webp` | signed-in | Composer model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
 | `add-ai-credits.webp` | signed-in | Add AI credits: the four one-time credit amounts | `studio-code/ai-credits-guidelines.md` | — |
 | `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
-| `settings-sharing.webp` | signed-in | Settings → Sharing, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
+| `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
 | `settings-ai-providers-signed-in.webp` | signed-in | Settings → Providers, signed in: WordPress.com connected | `studio-code/index.md` | — |
 | `settings-provider-xai.webp` | signed-in | Settings → Providers → xAI → Connect: Sign in with Grok and API key | `providers.md` | — |
 | `settings-provider-local-llm.webp` | signed-in | Settings → Providers → Local LLM → Connect: Server address, API key, Save and Cancel | `providers.md` | — |

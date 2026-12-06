@@ -281,7 +281,7 @@ describe( 'AccountMenu', () => {
 	it( 'opens Providers from the account menu', async () => {
 		const { history } = setup( TEST_USER );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Providers' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Model providers' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 	} );
 

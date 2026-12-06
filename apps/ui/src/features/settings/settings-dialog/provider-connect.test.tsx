@@ -14,7 +14,7 @@ describe( 'provider sign-in dialogs', () => {
 			code: 'ABCD-EFGH',
 		},
 		{ provider: 'github-copilot', name: 'GitHub Copilot', service: 'GitHub', code: 'GHJK-LMNP' },
-		{ provider: 'openai', name: 'OpenAI', service: 'ChatGPT', method: 'ChatGPT plan' },
+		{ provider: 'openai', name: 'OpenAI', service: 'ChatGPT', method: 'Use ChatGPT' },
 	] )(
 		'connects $name with Settings hidden, then restores focus',
 		async ( { provider, name, service, method, code } ) => {
@@ -41,7 +41,12 @@ describe( 'provider sign-in dialogs', () => {
 			const button = within( row ).getByRole( 'button', { name: 'Connect' } );
 			await waitFor( () => expect( button ).toBeEnabled() );
 			fireEvent.click( button );
-			if ( method ) fireEvent.click( await screen.findByRole( 'menuitemradio', { name: method } ) );
+			if ( method )
+				fireEvent.click(
+					await screen.findByRole( 'button', {
+						name: method,
+					} )
+				);
 			const dialog = await screen.findByRole( 'dialog', { name: `Connect to ${ service }` } );
 			const continueButton = await within( dialog ).findByRole( 'button', {
 				name: `Continue to ${ service }`,
@@ -63,11 +68,15 @@ describe( 'provider sign-in dialogs', () => {
 			await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 			await act( async () => approve() );
 			expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
-			const returned = await screen.findByRole( 'group', { name } );
-			expect( await within( returned ).findByText( 'Connected' ) ).toBeVisible();
+			const returned = await within(
+				await screen.findByRole( 'group', { name: 'Connected' } )
+			).findByRole( 'group', { name } );
+
 			await waitFor( () =>
 				expect(
-					within( returned ).getByRole( 'button', { name: method ? 'Manage' : 'Disconnect' } )
+					within( returned ).getByRole( 'button', {
+						name: name + ' actions',
+					} )
 				).toHaveFocus()
 			);
 		}

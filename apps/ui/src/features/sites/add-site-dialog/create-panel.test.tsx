@@ -383,18 +383,14 @@ describe( 'Add site › blank setup', () => {
 				{ name: 'Connect' }
 			)
 		);
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) );
-		fireEvent.change(
-			within( settings ).getByLabelText( 'Anthropic API key', { selector: 'input' } ),
-			{
-				target: { value: 'sk-test-local' },
-			}
-		);
-		fireEvent.submit( within( settings ).getByRole( 'form', { name: 'Anthropic connection' } ) );
+		const connection = await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } );
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Use an API key' } ) );
+		fireEvent.change( within( connection ).getByLabelText( 'Anthropic API key' ), {
+			target: { value: 'sk-test-local' },
+		} );
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
 		await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalled() );
-		await waitFor( () =>
-			expect( within( settings ).queryByLabelText( 'Anthropic API key' ) ).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( connection ).not.toBeInTheDocument() );
 		fireEvent.click( within( settings ).getByRole( 'button', { name: /Close .*ettings/ } ) );
 		const restored = await screen.findByRole( 'dialog', { name: 'Add site' } );
 		expect( within( restored ).getByLabelText( 'Site name' ) ).toHaveValue( 'Bakery' );
@@ -724,7 +720,9 @@ describe( 'Add site › blank setup', () => {
 			isEmpty: true,
 			isWordPress: false,
 		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Change…' } ) );
+		const changeFolder = screen.getByRole( 'button', { name: 'Change…' } );
+		await waitFor( () => expect( changeFolder ).toBeEnabled() );
+		fireEvent.click( changeFolder );
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute(
 				'title',

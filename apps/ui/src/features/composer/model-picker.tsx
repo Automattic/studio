@@ -4,44 +4,39 @@ import {
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
 import { getStudioCodeAiAccessState } from '@studio/common/lib/studio-assistant-quota';
-import { Badge, Button, Menu, Popover, type Command, type CommandGroup } from '@studio/ds';
+import { Button, InputGroup, InputGroupAddon, InputGroupInput, Menu } from '@studio/ds';
 import {
 	BrainIcon,
+	SearchIcon,
 	ChevronDownIcon,
 	ExternalLinkIcon,
 	PlusIcon,
-	ProvidersIcon,
 } from '@studio/ds/icons';
 import {
 	findAiModel,
 	getAiModels,
 	getProvider,
-	PROVIDER_IDS,
 	THINKING_LEVELS,
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { useId, useRef, useState, type ComponentType, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { ProviderLogo } from '@/features/account';
-import { ComposerTray } from '@/features/composer/composer-tray';
-import { getCreditsLabel, getModelDescription } from '@/features/composer/model-options';
+import {
+	compareProviders,
+	ModelProviderIcon,
+	ConnectProviderItems,
+	getConnectableAiProviders,
+	pendingProviderConnection,
+} from '@/features/model-presentation';
+import { getCreditsLabel } from '@/features/composer/model-options';
 import styles from './style.module.css';
 import type { AiModelId } from '@/data/core';
-
-const PROVIDER_ICONS = Object.fromEntries(
-	PROVIDER_IDS.map( ( id ) => [
-		id,
-		( { className }: { className?: string } ) => (
-			<ProviderLogo provider={ id } className={ className } />
-		),
-	] )
-) as Record< ProviderId, ComponentType< { className?: string } > >;
 
 interface ModelPickerProps {
 	open: boolean;
@@ -57,7 +52,7 @@ interface ModelPickerProps {
 	// How much the model thinks in this chat; without `onThinkingChange`, the menu doesn't offer it.
 	thinking?: ThinkingSetting;
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
-	onAddCredits: ( returnFocus: RefObject< HTMLElement | null > ) => void;
+	onAddCredits: () => void;
 }
 
 export function ModelPicker( {
@@ -74,11 +69,8 @@ export function ModelPicker( {
 	onThinkingChange,
 	onAddCredits,
 }: ModelPickerProps ) {
-	const [ highlight, setHighlight ] = useState< string >();
-	const [ thinkingOpen, setThinkingOpen ] = useState( false );
-	const listId = useId();
-	const listRef = useRef< HTMLDivElement | null >( null );
-	const triggerRef = useRef< HTMLButtonElement | null >( null );
+	const [ query, setQuery ] = useState( '' );
+	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
 	const {
@@ -130,120 +122,94 @@ export function ModelPicker( {
 	if ( note ) {
 		modelDetails.push( note );
 	}
-	const pickCommand = ( value: string ) => {
-		if ( value === 'thinking' ) {
-			setThinkingOpen( true );
-			return;
-		}
-		onOpenChange( false );
-		if ( value === 'get-credits' ) {
-			onAddCredits( triggerRef );
-		} else if ( value === 'connect-provider' ) {
-			openSettings( 'providers', undefined, 'ai-providers' );
-		} else if ( value.startsWith( 'link:' ) ) {
-			void connector.openExternalUrl( value.slice( 'link:'.length ) );
-		} else {
-			const provider = providers.find( ( id ) =>
-				modelsOf( id ).some( ( item ) => item.id === value )
-			);
-			if ( provider ) {
-				onChange( provider, value as AiModelId );
-			}
-		}
-	};
-	const groups: CommandGroup[] = [
-		{
-			label: __( 'Models' ),
-			items: providers.flatMap( ( provider ) =>
-				modelsOf( provider ).map( ( { id, label: modelLabelOf } ): Command => {
-					const { label } = getProvider( provider );
-					const strengths = getModelDescription( id );
-					const description = strengths
-						? sprintf(
-								/* translators: 1: the model's provider, 2: what the model is good at. */
-								__( '%1$s · %2$s' ),
-								label,
-								strengths
-						  )
-						: label;
-					return {
-						value: id,
-						label: modelLabelOf(),
-						description: isModelLocked( id )
-							? `${ description } · ${ __( 'Purchased credits required' ) }`
-							: description,
-						icon: PROVIDER_ICONS[ provider ],
-						disabled: isModelLocked( id ),
-					};
-				} )
-			),
-		},
-		{
-			label: __( 'Thinking' ),
-			items:
-				onThinkingChange &&
-				modelsOf( sessionProvider ).find( ( { id } ) => id === model )?.thinking !== false
-					? [
-							{
-								value: 'thinking',
-								label: __( 'Thinking' ),
-								description: currentThinking
-									? thinkingOptions[ currentThinking ].label
-									: thinkingOptions.default.description,
-								icon: BrainIcon,
-								trailing: <ChevronDownIcon className={ styles.flyoutChevron } />,
-							},
-					  ]
-					: [],
-		},
-		{
-			label: __( 'Actions' ),
-			heading: __( 'Actions' ),
-			items: [
-				...( canPurchaseCredits
-					? [
-							{
-								value: 'get-credits',
-								label: __( 'Get more credits' ),
-								description: credits.label,
-								icon: PlusIcon,
-							},
-					  ]
-					: [] ),
-				...links.map( ( link ) => ( {
-					value: `link:${ link.url }`,
-					label: link.label,
-					description: note,
-					icon: ExternalLinkIcon,
-				} ) ),
-				{
-					value: 'connect-provider',
-					label: __( 'Connect AI providers' ),
-					description: __( 'Use a subscription or API key.' ),
-					icon: ProvidersIcon,
-				},
-			],
-		},
-	];
+	const models = [ ...providers ]
+		.sort( ( a, b ) => compareProviders( a, b, aiSettings?.provider ) )
+		.flatMap( ( provider ) =>
+			modelsOf( provider )
+				.filter( ( item ) => ! isModelLocked( item.id ) )
+				.map( ( item ) => ( {
+					provider,
+					id: item.id,
+					label: item.label(),
+					key: provider + ':' + item.id,
+				} ) )
+		);
+	const current =
+		models.find( ( item ) => item.id === model && item.provider === sessionProvider ) ??
+		models.find( ( item ) => item.id === model );
+	const favorites = ( preferences?.favoriteModels ?? [] ).flatMap( ( key ) => {
+		const item = models.find( ( item ) => item.key === key );
+		return item && aiSettings?.accounts[ item.provider ]?.connected ? [ item ] : [];
+	} );
+	const filter = query.trim().toLocaleLowerCase();
+	const otherModels = models.filter( ( item ) => ! favorites.includes( item ) );
+	const availableProviders = getConnectableAiProviders( connector.capabilities.loopbackSignIn )
+		.filter( ( id ) => aiSettings && ! aiSettings.accounts[ id ].connected )
+		.sort( compareProviders );
+	const filtered = otherModels.filter( ( item ) =>
+		( item.label + ' ' + getProvider( item.provider ).label + ' ' + item.key )
+			.toLocaleLowerCase()
+			.includes( filter )
+	);
+	const modelRows = ( items: typeof models, catalog = false ) => (
+		<Menu.RadioGroup
+			value={ current?.key ?? '' }
+			onValueChange={ ( key: string ) => {
+				const item = models.find( ( item ) => item.key === key );
+				if ( item ) onChange( item.provider, item.id as AiModelId );
+			} }
+		>
+			{ items.map( ( item ) => (
+				<Menu.RadioItem
+					data-has-icon
+					className={ catalog ? styles.catalogRow : undefined }
+					key={ item.key }
+					value={ item.key }
+				>
+					<ModelProviderIcon provider={ item.provider } />
+					<span>{ item.label }</span>
+					{ catalog && (
+						<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
+					) }
+				</Menu.RadioItem>
+			) ) }
+		</Menu.RadioGroup>
+	);
+	const nestConnectProviders =
+		otherModels.length > 0 && models.some( ( item ) => item.provider !== 'wpcom' );
+	const connectProvidersMenu = availableProviders.length > 0 && (
+		<Menu.SubmenuRoot>
+			<Menu.SubmenuTrigger>
+				<PlusIcon />
+				{ __( 'Connect providers' ) }
+			</Menu.SubmenuTrigger>
+			<Menu.SubmenuPopup
+				container={ anchor?.ownerDocument.body }
+				aria-label={ __( 'Connect providers' ) }
+			>
+				<ConnectProviderItems
+					providers={ availableProviders }
+					onConnect={ ( id ) => {
+						pendingProviderConnection.set( id );
+						openSettings( 'providers', undefined, id + '-provider' );
+					} }
+				/>
+			</Menu.SubmenuPopup>
+		</Menu.SubmenuRoot>
+	);
 
 	return (
-		<Popover.Root
+		<Menu.Root
+			modal={ false }
 			open={ open }
 			onOpenChange={ ( next ) => {
 				onOpenChange( next );
-				if ( next ) {
-					setHighlight( model );
-					setThinkingOpen( false );
-					if ( isWpcom ) {
-						void refetchQuota();
-					}
-				}
+				if ( next && isWpcom ) void refetchQuota();
 			} }
 		>
-			<Popover.Trigger
+			<Menu.Trigger
 				render={
 					<Button
-						ref={ triggerRef }
 						variant="ghost"
 						aria-label={ __( 'Model' ) }
 						aria-description={ modelDetails.join( ' · ' ) }
@@ -254,53 +220,114 @@ export function ModelPicker( {
 			>
 				<span>{ modelLabel }</span>
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
-			</Popover.Trigger>
-			<ComposerTray
-				label={ __( 'Choose a model' ) }
-				groups={ groups }
-				highlighted={ highlight }
-				onHighlight={ ( value, source ) => {
-					setHighlight( value );
-					if ( source === 'pointer' ) {
-						setThinkingOpen( value === 'thinking' );
-					}
-				} }
-				onSelect={ pickCommand }
-				listRef={ listRef }
-				id={ listId }
-				anchor={ anchor }
-				initialFocus={ listRef }
-			>
-				<Menu.Root open={ thinkingOpen } onOpenChange={ setThinkingOpen } modal={ false }>
-					<Menu.SubmenuPopup
-						container={ anchor?.ownerDocument.body }
-						anchor={ () => document.getElementById( `${ listId }-thinking` ) }
-						// Beside the row, or above it when the window leaves no room on either side.
-						collisionAvoidance={ { side: 'flip', align: 'shift', fallbackAxisSide: 'start' } }
-						finalFocus={ listRef }
+			</Menu.Trigger>
+			<Menu.Popup side="top" align="end" container={ anchor } aria-label={ __( 'Choose a model' ) }>
+				{ modelRows( favorites ) }
+				{ favorites.length > 0 && <Menu.Separator /> }
+				{ onThinkingChange &&
+					modelsOf( sessionProvider ).find( ( item ) => item.id === model )?.thinking !== false && (
+						<Menu.SubmenuRoot>
+							<Menu.SubmenuTrigger>
+								<BrainIcon />
+								{ __( 'Effort' ) }
+								<span className={ styles.effortValue }>
+									{ currentThinking
+										? thinkingOptions[ currentThinking ].label
+										: thinkingOptions.default.description }
+								</span>
+							</Menu.SubmenuTrigger>
+							<Menu.SubmenuPopup container={ anchor?.ownerDocument.body }>
+								<Menu.RadioGroup
+									aria-label={ __( 'Effort' ) }
+									value={ currentThinking ?? '' }
+									onValueChange={ ( picked: ThinkingSetting ) => {
+										onOpenChange( false );
+										onThinkingChange?.( picked );
+									} }
+								>
+									{ THINKING_LEVELS.map( ( id ) => (
+										<Menu.RadioItem key={ id } value={ id }>
+											{ thinkingOptions[ id ].label }
+										</Menu.RadioItem>
+									) ) }
+								</Menu.RadioGroup>
+							</Menu.SubmenuPopup>
+						</Menu.SubmenuRoot>
+					) }
+				{ otherModels.length > 0 && (
+					<Menu.SubmenuRoot
+						onOpenChange={ ( next ) => {
+							if ( ! next ) setQuery( '' );
+						} }
 					>
-						<Menu.RadioGroup
-							aria-label={ __( 'Thinking' ) }
-							value={ currentThinking ?? '' }
-							onValueChange={ ( picked: ThinkingSetting ) => {
-								onOpenChange( false );
-								onThinkingChange?.( picked );
-							} }
+						<Menu.SubmenuTrigger>
+							<SearchIcon />
+							{ __( 'Other models' ) }
+						</Menu.SubmenuTrigger>
+						<Menu.SubmenuPopup
+							container={ anchor?.ownerDocument.body }
+							className={ styles.modelPopover }
+							aria-label={ __( 'Other models' ) }
 						>
-							{ THINKING_LEVELS.map( ( id ) => (
-								<Menu.RadioItem key={ id } value={ id }>
-									{ thinkingOptions[ id ].label }
-									{ id === defaultThinking ? (
-										<Badge size="xs" variant="muted">
-											{ __( 'Default' ) }
-										</Badge>
-									) : null }
-								</Menu.RadioItem>
-							) ) }
-						</Menu.RadioGroup>
-					</Menu.SubmenuPopup>
-				</Menu.Root>
-			</ComposerTray>
-		</Popover.Root>
+							<InputGroup>
+								<InputGroupInput
+									autoFocus
+									type="search"
+									aria-label={ __( 'Search models' ) }
+									placeholder={ __( 'Search' ) }
+									value={ query }
+									onChange={ ( e ) => setQuery( e.target.value ) }
+									onKeyDown={ ( e ) => {
+										if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
+											const first =
+												catalogRef.current?.querySelector< HTMLElement >(
+													'[role="menuitemradio"]'
+												);
+											e.preventDefault();
+											e.stopPropagation();
+											if ( e.key === 'Enter' ) first?.click();
+											else first?.focus();
+										} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
+									} }
+								/>
+								<InputGroupAddon>
+									<SearchIcon />
+								</InputGroupAddon>
+							</InputGroup>
+							<div ref={ catalogRef } className={ styles.modelResults }>
+								{ modelRows( filtered, true ) }
+								{ ! filtered.length && (
+									<span role="status" className={ styles.modelDetail }>
+										{ __( 'No models found.' ) }
+									</span>
+								) }
+							</div>
+							{ nestConnectProviders && connectProvidersMenu && (
+								<>
+									<Menu.Separator />
+									{ connectProvidersMenu }
+								</>
+							) }
+						</Menu.SubmenuPopup>
+					</Menu.SubmenuRoot>
+				) }
+				{ ! nestConnectProviders && connectProvidersMenu }
+				{ ( canPurchaseCredits || links.length > 0 ) && <Menu.Separator /> }
+				{ canPurchaseCredits && (
+					<Menu.Item onClick={ () => onAddCredits() }>
+						<PlusIcon />
+						{ __( 'Get more credits' ) }
+						<span className={ styles.modelDetail }>{ credits.label }</span>
+					</Menu.Item>
+				) }
+				{ links.map( ( link ) => (
+					<Menu.Item key={ link.url } onClick={ () => void connector.openExternalUrl( link.url ) }>
+						<ExternalLinkIcon />
+						{ link.label }
+						<span className={ styles.modelDetail }>{ note }</span>
+					</Menu.Item>
+				) ) }
+			</Menu.Popup>
+		</Menu.Root>
 	);
 }

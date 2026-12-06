@@ -119,11 +119,51 @@ describe( 'ai settings', () => {
 		} );
 	} );
 
+	it( 'retains saved Anthropic models in order across credential changes and falls back to available recommendations', async () => {
+		const ids = [ 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-5' ];
+		writeProviders( {
+			configs: {
+				anthropic: {
+					method: 'api-key',
+					apiKey: 'old',
+					models: ids.map( ( id ) => ( { id, label: id } ) ),
+				},
+			},
+		} );
+		let available = [ ids[ 2 ], ids[ 0 ] ];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response( JSON.stringify( { data: available.map( ( id ) => ( { id } ) ) } ) )
+			)
+		);
+		await connectProvider( anthropic, 'api-key', { apiKey: 'new-key' } );
+		expect(
+			( await readProviderConfig( 'anthropic' ) )?.models?.map( ( model ) => model.id )
+		).toEqual( [ ids[ 0 ], ids[ 2 ] ] );
+		available = [ 'claude-fable-5-2' ];
+		await connectProvider( anthropic, 'setup-token', { token: 'sk-ant-oat01-new-token' } );
+		expect(
+			( await readProviderConfig( 'anthropic' ) )?.models?.map( ( model ) => model.id )
+		).toEqual( available );
+	} );
+
 	it( 'replaces a ChatGPT sign-in with an OpenAI API key', async () => {
+		const ids = [ 'gpt-6.2-sol', 'gpt-6.1-terra' ];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue( {
+				ok: true,
+				status: 200,
+				json: async () => ( { data: ids.map( ( id ) => ( { id } ) ) } ),
+			} )
+		);
 		writeProviders( {
 			configs: {
 				openai: {
 					method: 'chatgpt',
+					models: ids.map( ( id ) => ( { id, label: id } ) ),
 					clientId: 'oaiapp_1',
 					accessToken: 'access',
 					refreshToken: 'refresh',
@@ -137,7 +177,10 @@ describe( 'ai settings', () => {
 		} );
 
 		expect( settings.accounts.openai ).toMatchObject( { connected: true, method: 'api-key' } );
-		expect( readProviders().configs.openai ).toEqual( {
+		expect(
+			readProviders().configs.openai.models.map( ( model: { id: string } ) => model.id )
+		).toEqual( ids );
+		expect( readProviders().configs.openai ).toMatchObject( {
 			method: 'api-key',
 			apiKey: 'sk-proj-key',
 		} );

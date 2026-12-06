@@ -128,7 +128,7 @@ export function getComposerCommands( {
 			: [] ),
 		{
 			name: 'connect-provider',
-			displayName: __( 'Connect AI providers' ),
+			displayName: __( 'Connect more providers' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
 		...( canChangeEnvironment && environment === 'live'

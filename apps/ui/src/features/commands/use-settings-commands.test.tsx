@@ -69,7 +69,7 @@ it( 'uses direct actions once while keeping CLI and instructions as settings lin
 	}
 	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'settings' );
 	expect( find( 'settings-instructions' ).group ).toBe( 'settings' );
-	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'WordPress Studio CLI for terminal' );
+	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'Enable the CLI in your terminal' );
 	expect( find( 'settings-instructions' ).label ).toBe( 'Instructions' );
 	act( () => find( 'settings-appearance-reset-appearance' ).run() );
 	await waitFor( () =>

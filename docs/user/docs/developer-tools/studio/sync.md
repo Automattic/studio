@@ -29,13 +29,13 @@ In the app, publishing, pulling and [previews](https://wordpress.studio/docs/pre
 
 ### Hosting providers
 
-To publish from WordPress Studio, connect an account under **Hosting providers** in **Settings → Providers**. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) covers that page in full.
+To publish from WordPress Studio, connect an account in **Settings → Hosting providers**. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) covers that page in full.
 
 - **WordPress.com** publishes to a new or existing WordPress.com site, or updates a site you host on Pressable. Click **Connect** to log in with your WordPress.com account.
 - **[Spacefast](https://spacefast.com)** hosts a static copy of your site. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
 - **SSH** _(Beta)_ pushes to and pulls from a WordPress site on any server you reach over SSH with a key and PHP. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
 
-**Default hosting provider** sets which provider **Destination** starts on when you publish a site you haven’t published or shared yet. You can choose another one there.
+**Publishing** sets which provider **Destination** starts on when you publish a site you haven’t published or shared yet. You can choose another one there.
 
 ![The Destination menu open in the WordPress Studio Publish panel, with WordPress.com (The full WordPress, with a domain.), SSH Beta (A WordPress site on your own server.), Spacefast (A static copy of your pages.), and Connect to an existing site (Publish to a site you already have.).](../../../screenshots/images/publish-destination.webp)
 
@@ -183,12 +183,12 @@ A **Pulling changes…** notification shows the pull’s progress. It has a **Ca
 To connect your Spacefast account:
 
 1.  Open **Settings**.
-2.  Select the **Providers** page.
-3.  Under **Hosting providers**, click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
+2.  Select **Hosting providers**.
+3.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
 4.  Click **Open Spacefast**.
 5.  In your browser, check that the code matches the one in WordPress Studio, and approve the connection.
 
-Spacefast shows as **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
+Spacefast appears under **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
 
 To publish a site to Spacefast:
 

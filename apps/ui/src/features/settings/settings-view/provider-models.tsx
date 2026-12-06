@@ -314,7 +314,9 @@ export function ProviderModels( {
 							<Switch
 								aria-label={ model.label }
 								checked={ index >= 0 }
-								disabled={ ! catalog.data || ( index >= 0 && selected.length === 1 ) }
+								disabled={
+									select.isPending || ! catalog.data || ( index >= 0 && selected.length === 1 )
+								}
 								onCheckedChange={ ( checked ) =>
 									save(
 										checked

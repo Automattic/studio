@@ -925,10 +925,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { model } ),
 			} );
 		},
-		async setSessionProvider( sessionId, provider, model ) {
+		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/provider`, {
 				method: 'POST',
-				body: JSON.stringify( { provider, model } ),
+				body: JSON.stringify( { provider, model, thinking } ),
 			} );
 		},
 		async setSessionThinking( sessionId, model, thinking ) {

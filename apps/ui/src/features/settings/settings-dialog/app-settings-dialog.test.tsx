@@ -760,6 +760,55 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
+	it( 'keeps model switches disabled while pinning a model enables it', async () => {
+		const models = [ 'First', 'Second', 'Third' ].map( ( label ) => ( {
+			id: `openrouter/example/${ label.toLowerCase() }` as const,
+			label,
+			supportsImages: true,
+			recommended: true,
+		} ) );
+		const [ first, second, third ] = models;
+		const settings = aiSettings( 'openrouter', [ 'openrouter' ] );
+		settings.accounts.openrouter = { connected: true, method: 'api-key', models: [ first ] };
+		const enabled = deferred< typeof settings >();
+		const { connector } = await setup( {
+			section: 'providers',
+			overrides: {
+				getAiSettings: async () => settings,
+				listProviderModels: async () => models,
+				selectProviderModels: async () => enabled.promise,
+			},
+		} );
+		const group = within( await findProviderRow( 'openrouter-models' ) );
+		const pin = await group.findByRole( 'button', { name: 'Pin Second' } );
+		await waitFor( () => expect( pin ).toBeEnabled() );
+		fireEvent.click( pin );
+		const thirdSwitch = group.getByRole( 'switch', { name: 'Third' } );
+		await waitFor( () => expect( thirdSwitch ).toHaveAttribute( 'aria-disabled', 'true' ) );
+		expect( connector.selectProviderModels ).toHaveBeenCalledWith( 'openrouter', [
+			first,
+			second,
+		] );
+		await act( async () =>
+			enabled.resolve( {
+				...settings,
+				accounts: {
+					...settings.accounts,
+					openrouter: { connected: true, method: 'api-key', models: [ first, second ] },
+				},
+			} )
+		);
+		await waitFor( () => expect( thirdSwitch ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+		fireEvent.click( thirdSwitch );
+		await waitFor( () =>
+			expect( connector.selectProviderModels ).toHaveBeenLastCalledWith( 'openrouter', [
+				first,
+				second,
+				third,
+			] )
+		);
+	} );
+
 	it( 'offers no reset when the catalog recommends no model', async () => {
 		const acme = {
 			id: 'openrouter/acme/model' as const,

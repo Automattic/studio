@@ -41,3 +41,9 @@
 .confirmingDiscard {
 	visibility: hidden;
 }
+
+.content :global( [data-settings-match] ) {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-1 );
+	border-radius: var( --radius-control );
+}

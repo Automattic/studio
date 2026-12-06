@@ -559,7 +559,12 @@ export interface Connector {
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
-	setSessionProvider( sessionId: string, provider: ProviderId, model: AiModelId ): Promise< void >;
+	setSessionProvider(
+		sessionId: string,
+		provider: ProviderId,
+		model: AiModelId,
+		thinking?: ThinkingSetting
+	): Promise< void >;
 	// Set how much `model` thinks in the session, until it switches models.
 	setSessionThinking(
 		sessionId: string,

@@ -355,6 +355,7 @@ export function ModelProviderConnectionRow( {
 											id={ inputId + field.name }
 											name={ field.name }
 											ref={ index === 0 ? input : undefined }
+											autoFocus={ index === 0 }
 											aria-label={ field.title }
 											type={ field.secret ? 'password' : 'text' }
 											autoComplete="off"

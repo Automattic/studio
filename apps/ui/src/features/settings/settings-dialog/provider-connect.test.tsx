@@ -82,6 +82,19 @@ describe( 'provider sign-in dialogs', () => {
 		}
 	);
 
+	it( 'focuses the credential field when a keyboard user chooses a form', async () => {
+		const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );
+		const { user } = renderApp( { connector, path: '/sites/one?settings=providers' } );
+		const row = await screen.findByRole( 'group', { name: 'Anthropic' } );
+		const connect = within( row ).getByRole( 'button', { name: 'Connect' } );
+		await waitFor( () => expect( connect ).toBeEnabled() );
+		await user.click( connect );
+		const apiKey = await screen.findByRole( 'button', { name: 'Use an API key' } );
+		apiKey.focus();
+		await user.keyboard( '{Enter}' );
+		expect( await screen.findByLabelText( 'Anthropic API key' ) ).toHaveFocus();
+	} );
+
 	it( 'cancels a pending attempt and restores the provider row', async () => {
 		const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );
 		connector.startProviderConnect.mockResolvedValue( {

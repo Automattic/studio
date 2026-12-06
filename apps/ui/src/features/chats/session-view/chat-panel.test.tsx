@@ -715,6 +715,52 @@ describe( 'Chat target selection', () => {
 			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 		}
 	);
+	it.each( [ 'high', undefined ] as const )(
+		'applies the new provider effort when two providers share a model ID (%s)',
+		async ( effort ) => {
+			const model = 'claude-sonnet-5-5';
+			const key = `github-copilot:${ model }`;
+			const provider = 'github-copilot';
+			const settings = aiSettings( 'anthropic', [ 'anthropic', provider ] );
+			settings.accounts[ provider ] = {
+				connected: true,
+				method: 'github',
+				models: [ { id: model } ],
+			};
+			const entries = [
+				{ type: 'custom', customType: 'studio.user_prompt', data: { text: 'Hello' } },
+				{ type: 'custom', customType: 'studio.session_context', data: { model, thinking: 'low' } },
+			] as SessionEntry[];
+			const connector = createFakeConnector(
+				{
+					sites: [ makeSite( { id: 'one', running: true } ) ],
+					sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: 'one' } ), entries } ],
+					preferences: {
+						pinnedModels: [ `anthropic:${ model }`, key ],
+						pinnedModelEfforts: effort ? { [ key ]: effort } : {},
+					},
+				},
+				{ getAiSettings: async () => settings }
+			);
+			renderApp( { connector, path: '/sessions/chat' } );
+			const picker = await screen.findByRole( 'button', { name: 'Model' } );
+			expect( picker ).toHaveTextContent( 'Low' );
+			fireEvent.click( picker );
+			fireEvent.click(
+				await screen.findByRole( 'menuitemradio', { name: /Sonnet 5.5 GitHub Copilot/ } )
+			);
+			await waitFor( () =>
+				expect( connector.setSessionProvider ).toHaveBeenCalledWith(
+					'chat',
+					provider,
+					model,
+					effort ?? 'default'
+				)
+			);
+			expect( picker ).toHaveTextContent( effort ? 'High' : /^Sonnet 5\.5$/ );
+		}
+	);
+
 	it( 'sets how much the model thinks in the chat', async () => {
 		const { connector } = await setupChat( { provider: 'anthropic', signedIn: false } );
 		connector.setSessionThinking.mockImplementation( async ( id, model, thinking ) => {

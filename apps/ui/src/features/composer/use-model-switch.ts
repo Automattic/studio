@@ -1,4 +1,5 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { toStoredProviderId, type ProviderId } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -18,14 +19,18 @@ import type { ComposerAttachment } from '@/data/use-composer-attachments';
 
 // Optimistic mirror of the `studio.session_context` entry the backend appends
 // for a provider switch, so the picker updates before the write lands.
-function createSessionContextEntry( provider: ProviderId, model: AiModelId ): SessionEntry {
+function createSessionContextEntry(
+	provider: ProviderId,
+	model: AiModelId,
+	thinking?: ThinkingSetting
+): SessionEntry {
 	return {
 		type: 'custom',
 		id: Math.random().toString( 36 ).slice( 2, 10 ),
 		parentId: null,
 		timestamp: new Date().toISOString(),
 		customType: 'studio.session_context',
-		data: { provider: toStoredProviderId( provider ), model },
+		data: { provider: toStoredProviderId( provider ), model, ...( thinking && { thinking } ) },
 	} as unknown as SessionEntry;
 }
 
@@ -116,11 +121,15 @@ export function useModelSwitch( {
 				setPendingFamilyChange( { model: nextModel, provider: picked } );
 				return;
 			}
-			appendEntryOptimistically( createSessionContextEntry( picked, nextModel ), ( id ) =>
-				connector.setSessionProvider( id, picked, nextModel )
+			// The recorded effort is keyed by model ID, which can be shared by two providers.
+			const thinking =
+				pinnedModelEffort( preferences, picked, nextModel ) ??
+				( model === nextModel ? 'default' : undefined );
+			appendEntryOptimistically( createSessionContextEntry( picked, nextModel, thinking ), ( id ) =>
+				connector.setSessionProvider( id, picked, nextModel, thinking )
 			);
 		},
-		[ appendEntryOptimistically, connector, model, onSwitchSession, sessionHasTurns ]
+		[ appendEntryOptimistically, connector, model, onSwitchSession, preferences, sessionHasTurns ]
 	);
 
 	const changeModel = useCallback(

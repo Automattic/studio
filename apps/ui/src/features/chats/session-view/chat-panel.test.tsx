@@ -612,7 +612,9 @@ describe( 'Chat target selection', () => {
 			return;
 		}
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		if ( connections.hasAnthropicApiKey ) {
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
+		}
 		const connect = await screen.findByRole( 'menuitem', { name: /^Connect providers/ } );
 		expect( !! screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBe(
 			connections.signedIn
@@ -740,7 +742,7 @@ describe( 'Chat target selection', () => {
 	it( 'doesn’t offer thinking levels on WordPress.com', async () => {
 		await setupChat();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		await screen.findByRole( 'menuitem', { name: /^Other models/ } );
+		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
 		expect( screen.queryByRole( 'menuitem', { name: /^Effort/ } ) ).not.toBeInTheDocument();
 	} );
 } );

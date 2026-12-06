@@ -1,9 +1,14 @@
 import { getProvider } from '@studio/providers';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Composer } from '@/features/composer';
-import { aiSettings, createFakeConnector, type FakeConnector } from '@/test/fake-connector';
-import { renderWithProviders } from '@/test/render';
+import {
+	aiSettings,
+	createFakeConnector,
+	makeSite,
+	type FakeConnector,
+} from '@/test/fake-connector';
+import { renderApp, renderWithProviders } from '@/test/render';
 import type { AiModelId } from '@/data/core';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 
@@ -70,31 +75,45 @@ describe( 'Chat model picker', () => {
 			connectorFor( { anthropic: true } )
 		);
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
 		expect( current ).toBeChecked();
-		expect( current ).toHaveTextContent( 'Anthropic' );
 	} );
 
-	it( 'shows each model once with pinned models first in saved order', async () => {
-		const connector = connectorFor();
-		const preferences = await connector.getUserPreferences();
-		connector.getUserPreferences.mockResolvedValue( {
-			...preferences,
-			pinnedModels: [ 'wpcom:strong', 'wpcom:fast' ],
-		} );
-		const { trigger, onModelChange } = await renderPicker( 'balanced', connector );
-		fireEvent.click( trigger );
+	it( 'shows an unpinned model after the saved pins only while it is active', async () => {
+		const pinnedModels = [ 'wpcom:strong', 'wpcom:balanced' ];
+		const connector = createFakeConnector(
+			{ sites: [ makeSite( { id: 'one' } ) ], preferences: { pinnedModels } },
+			{ getStudioAssistantQuota: async () => paidQuota }
+		);
+		const { user } = renderApp( { connector, path: '/sites/one/new' } );
+		const trigger = await screen.findByRole( 'button', { name: 'Model' } );
+		const openOtherModels = async () => {
+			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+			await user.keyboard( '{ArrowRight}' );
+			return within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+		};
+		await user.click( trigger );
+		const other = await openOtherModels();
+		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
+		await user.click( other.getByRole( 'menuitemradio', { name: /^Fast/, checked: false } ) );
 
+		await user.click( trigger );
 		const rows = await screen.findAllByRole( 'menuitemradio' );
-		expect( rows[ 0 ] ).toHaveTextContent( 'Strong' );
-		expect( rows[ 1 ] ).toHaveTextContent( 'Fast' );
-		expect( screen.queryByRole( 'menuitemradio', { name: /^Balanced/ } ) ).not.toBeInTheDocument();
-		expect( screen.getAllByRole( 'menuitemradio', { name: /^Strong/ } ) ).toHaveLength( 1 );
-		expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'menuitemradio', { name: /^Fast/ } ) );
-		await waitFor( () => expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' ) );
+		expect( rows.map( ( row ) => row.textContent ) ).toEqual( [ 'Strong', 'Balanced', 'Fast' ] );
+		expect( screen.getAllByRole( 'menuitemradio', { checked: true } ) ).toEqual( [ rows[ 2 ] ] );
+		expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
+		await user.click( screen.getByRole( 'menuitemradio', { name: 'Balanced' } ) );
+
+		await user.click( trigger );
+		expect( await screen.findByRole( 'menuitemradio', { name: 'Balanced' } ) ).toBeChecked();
+		expect( screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).not.toBeInTheDocument();
+		const reopened = await openOtherModels();
+		expect( reopened.getAllByRole( 'menuitemradio' ) ).toEqual( [
+			reopened.getByRole( 'menuitemradio', { name: /^Fast/, checked: false } ),
+		] );
+		expect( ( await connector.getUserPreferences() ).pinnedModels ).toEqual( pinnedModels );
 	} );
+
 	it( 'switches between providers that offer the same pinned model', async () => {
 		const id = 'claude-sonnet-5-5';
 		const providers = [ 'anthropic', 'github-copilot' ] as const;
@@ -134,7 +153,6 @@ describe( 'Chat model picker', () => {
 		};
 		const subscription = await renderPicker( 'claude-opus-5-5', connectedWith( 'setup-token' ) );
 		fireEvent.click( subscription.trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		expect( await screen.findByRole( 'menuitem', { name: /Manage usage/ } ) ).toHaveTextContent(
 			'Using Claude plan'
 		);
@@ -142,7 +160,6 @@ describe( 'Chat model picker', () => {
 
 		const apiKey = await renderPicker( 'claude-opus-5-5', connectedWith( 'api-key' ) );
 		fireEvent.click( apiKey.trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
 		expect( screen.queryByRole( 'menuitem', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
 	} );
@@ -164,7 +181,6 @@ describe( 'Chat model picker', () => {
 			createFakeConnector( {}, { getAiSettings: async () => settings } )
 		);
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		await screen.findByRole( 'menuitemradio', { name: /Sonnet 5.5/ } );
 		expect( screen.queryByRole( 'menuitemradio', { name: /Gemini/ } ) ).not.toBeInTheDocument();
 	} );
@@ -172,13 +188,15 @@ describe( 'Chat model picker', () => {
 	it( 'lists the tiers and closes after selection', async () => {
 		const { trigger, onModelChange } = await renderPicker( 'balanced', connectorFor() );
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
-		expect( await screen.findByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'menuitemradio', { name: /^Balanced/ } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toBeInTheDocument();
-		const search = screen.getByRole( 'searchbox', { name: 'Search models' } );
+		expect( await screen.findByRole( 'menuitemradio', { name: /^Balanced/ } ) ).toBeChecked();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
+		const other = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+		expect( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
+		expect( other.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toBeVisible();
+		expect( other.queryByRole( 'menuitemradio', { name: /^Balanced/ } ) ).not.toBeInTheDocument();
+		const search = other.getByRole( 'searchbox', { name: 'Search models' } );
 		fireEvent.change( search, { target: { value: 'wpcom:fast' } } );
-		expect( screen.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
+		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
 		fireEvent.keyDown( search, { key: 'Enter' } );
 		await waitFor( () => expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' ) );
 		await waitFor( () => expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument() );
@@ -219,7 +237,6 @@ describe( 'Chat model picker', () => {
 			)
 		);
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
 		expect(
 			screen.queryByRole( 'menuitem', { name: /^Get more credits/ } )
@@ -242,7 +259,6 @@ describe( 'Chat model picker', () => {
 			)
 		);
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
 		expect(
 			screen.queryByRole( 'menuitem', { name: /^Get more credits/ } )
@@ -255,7 +271,6 @@ describe( 'Chat model picker', () => {
 			connectorFor( { quota: async () => allowanceQuota } )
 		);
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		const buy = await screen.findByRole( 'menuitem', { name: /^Get more credits/ } );
 		await waitFor( () => expect( buy ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.click( buy );

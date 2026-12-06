@@ -25,7 +25,7 @@ The models behind each tier change as newer models come out. For example, WordPr
 To change the tier in the desktop app:
 
 1.  Click the model menu in the composer.
-2.  Choose an available tier. If you unpinned it, open **Other models** to find it.
+2.  Choose a pinned tier, or open **Other models** to find another tier. A checkmark shows the current tier in the main menu.
 
 In the terminal, run `/model` and choose a tier.
 

@@ -43,11 +43,11 @@ describe( 'Conversation usage and model picker', () => {
 			expect(
 				screen.queryByRole( 'menuitem', { name: 'Connect providers' } )
 			).not.toBeInTheDocument();
-			await user.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+			await user.keyboard( '{ArrowRight}' );
+			await screen.findByRole( 'searchbox', { name: 'Search models' } );
 			if ( provider === 'wpcom' ) {
-				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toHaveTextContent(
-					'WordPress.com'
-				);
+				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
 				expect(
 					screen.queryByRole( 'menuitemradio', { name: /Balanced|Strong/ } )
 				).not.toBeInTheDocument();

@@ -141,8 +141,10 @@ export function ModelPicker( {
 		const item = models.find( ( item ) => item.key === key );
 		return item && aiSettings?.accounts[ item.provider ]?.connected ? [ item ] : [];
 	} );
+	const mainModels =
+		current && ! pinnedModels.includes( current ) ? [ ...pinnedModels, current ] : pinnedModels;
+	const otherModels = models.filter( ( item ) => ! mainModels.includes( item ) );
 	const filter = query.trim().toLocaleLowerCase();
-	const otherModels = models.filter( ( item ) => ! pinnedModels.includes( item ) );
 	const availableProviders = getConnectableAiProviders( connector.capabilities.loopbackSignIn )
 		.filter( ( id ) => aiSettings && ! aiSettings.accounts[ id ].connected )
 		.sort( compareProviders );
@@ -223,8 +225,8 @@ export function ModelPicker( {
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Menu.Trigger>
 			<Menu.Popup side="top" align="end" container={ anchor } aria-label={ __( 'Choose a model' ) }>
-				{ modelRows( pinnedModels ) }
-				{ pinnedModels.length > 0 && <Menu.Separator /> }
+				{ modelRows( mainModels ) }
+				{ mainModels.length > 0 && <Menu.Separator /> }
 				{ onThinkingChange &&
 					modelsOf( sessionProvider ).find( ( item ) => item.id === model )?.thinking !== false && (
 						<Menu.SubmenuRoot>

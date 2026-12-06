@@ -226,7 +226,7 @@
 
 .catalogRow {
 	display: grid;
-	grid-template-columns: auto minmax( 0, 1fr ) auto var( --space-4 );
+	grid-template-columns: auto minmax( 0, 1fr ) auto;
 	padding-inline-end: var( --control-icon-padding );
 }
 .catalogRow > .modelDetail {

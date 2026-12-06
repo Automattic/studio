@@ -170,7 +170,7 @@ With another provider, the model menu lists that provider’s models by name ins
 
 Set them up in **Settings → Model providers** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
 
-**Chat provider**, at the top of **Settings → Model providers**, sets which connected provider new chats use. The composer’s model menu shows your pinned models first. Open **Other models** to search the rest by name or provider. In the terminal, `/provider` switches providers and also changes **Chat provider**.
+**Chat provider**, at the top of **Settings → Model providers**, sets which connected provider new chats use. The composer’s model menu shows your pinned models first, followed by the active model if it’s unpinned. Open **Other models** to search the rest by name or provider. In the terminal, `/provider` switches providers and also changes **Chat provider**.
 
 ## Start a new chat
 

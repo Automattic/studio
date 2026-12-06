@@ -1159,7 +1159,6 @@ describe( 'Composer model picker', () => {
 			expect( trigger ).toHaveAccessibleDescription( 'Fast · WordPress.com · AI usage unavailable' )
 		);
 		fireEvent.click( trigger );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
 		expect(
 			screen.queryByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } )

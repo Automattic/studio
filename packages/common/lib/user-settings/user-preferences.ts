@@ -1,3 +1,4 @@
+import { pinnedModelChangeSchema, applyPinnedModelChange } from './pinned-models';
 import fs from 'node:fs/promises';
 import {
 	getAiModels,
@@ -66,7 +67,7 @@ export interface UserPreferences extends ColorTint {
 	defaultSiteDirectory: string;
 	defaultHostingProvider: SitesProviderId | null;
 	// Ordered provider:model keys shown in the composer's Favorites group.
-	favoriteModels?: string[];
+	pinnedModels?: string[];
 	pinnedModelEfforts?: Record< string, ThinkingLevel >;
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
@@ -134,7 +135,7 @@ export const userPreferencesPatchSchema = z.object( {
 	pinnedEffortChange: z
 		.object( { key: z.string(), level: z.enum( THINKING_LEVELS ).nullable() } )
 		.optional(),
-	favoriteModels: z.array( z.string() ).optional(),
+	pinnedModelChange: pinnedModelChangeSchema.optional(),
 	sidebarPins: sidebarPinsSchema.nullish(),
 	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
@@ -173,7 +174,6 @@ const STORED_KEYS = [
 	[ 'quitSitesBehavior', 'quitSitesBehavior' ],
 	[ 'defaultSiteDirectory', 'defaultSiteDirectory' ],
 	[ 'defaultHostingProvider', 'defaultHostingProvider' ],
-	[ 'favoriteModels', 'favoriteModels' ],
 	[ 'sidebarPins', 'sidebarPins' ],
 	[ 'previewToolbar', 'previewToolbar' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
@@ -195,6 +195,14 @@ const STORED_KEYS = [
 ] as const satisfies readonly ( readonly [ keyof UserPreferencesPatch, string ] )[];
 
 type Preferences = Record< string, unknown >;
+
+function readPinnedModels( config: Preferences ): string[] {
+	return z
+		.array( z.string() )
+		.default( () => getAiModels( 'wpcom' ).map( ( { id } ) => 'wpcom:' + id ) )
+		.catch( [] )
+		.parse( config.pinnedModels ?? config.favoriteModels );
+}
 
 function getDefaultSiteDirectory( config: Preferences, sitesRoot: string ): string {
 	return nonEmptyString.safeParse( config.defaultSiteDirectory ).data ?? sitesRoot;
@@ -237,11 +245,7 @@ export async function readUserPreferences( {
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
 		pinnedModelEfforts: pinnedModelEffortsSchema.catch( {} ).parse( config.pinnedModelEfforts ),
-		favoriteModels: z
-			.array( z.string() )
-			.default( () => getAiModels( 'wpcom' ).map( ( { id } ) => 'wpcom:' + id ) )
-			.catch( [] )
-			.parse( config.favoriteModels ),
+		pinnedModels: readPinnedModels( config ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
 		previewToolbar: previewToolbarSchema
 			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
@@ -395,6 +399,13 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.pinnedModelChange ) {
+			stored.pinnedModels = applyPinnedModelChange(
+				readPinnedModels( stored ),
+				patch.pinnedModelChange
+			);
+			delete stored.favoriteModels;
 		}
 		if ( patch.pinnedEffortChange ) {
 			const efforts = pinnedModelEffortsSchema.catch( {} ).parse( stored.pinnedModelEfforts );

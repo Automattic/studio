@@ -111,7 +111,7 @@ it( 'opens the provider connection flow when all available models are pinned', a
 	const prefs = await connector.getUserPreferences();
 	connector.getUserPreferences.mockResolvedValue( {
 		...prefs,
-		favoriteModels: [ 'wpcom:fast', 'wpcom:balanced', 'wpcom:strong' ],
+		pinnedModels: [ 'wpcom:fast', 'wpcom:balanced', 'wpcom:strong' ],
 	} );
 	const { user } = renderApp( { connector, path: '/sites/one/new' } );
 	await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );

@@ -1,3 +1,4 @@
+import { applyPinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import { DEFAULT_PREVIEW_TOOLBAR } from '@studio/common/lib/user-settings/preferences';
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
@@ -125,6 +126,7 @@ export function aiSettings(
 export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayName: 'Test User' };
 
 const defaultPreferences = (): UserPreferences => ( {
+	pinnedModels: [],
 	sidebarSections: [],
 	sidebarGroupOrder: [],
 	editor: 'vscode',
@@ -410,10 +412,16 @@ export function createInMemoryConnector(
 		setUserPreferences: async ( {
 			sidebarSectionChange,
 			sidebarPinToAdd,
+			pinnedModelChange,
 			pinnedEffortChange,
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( pinnedModelChange && preferences.pinnedModels )
+				preferences.pinnedModels = applyPinnedModelChange(
+					preferences.pinnedModels,
+					pinnedModelChange
+				);
 			if ( pinnedEffortChange ) {
 				preferences.pinnedModelEfforts = { ...preferences.pinnedModelEfforts };
 				if ( pinnedEffortChange.level )

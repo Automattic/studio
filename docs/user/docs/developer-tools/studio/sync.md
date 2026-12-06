@@ -35,7 +35,7 @@ To publish from WordPress Studio, connect an account in **Settings → Hosting p
 - **[Spacefast](https://spacefast.com)** hosts a static copy of your site. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
 - **SSH** _(Beta)_ pushes to and pulls from a WordPress site on any server you reach over SSH with a key and PHP. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
 
-**Publishing** sets which provider **Destination** starts on when you publish a site you haven’t published or shared yet. You can choose another one there.
+**Default hosting provider** sets which provider **Destination** starts on when you publish a site you haven’t published or shared yet. You can choose another one there.
 
 ![The Destination menu open in the WordPress Studio Publish panel, with WordPress.com (The full WordPress, with a domain.), SSH Beta (A WordPress site on your own server.), Spacefast (A static copy of your pages.), and Connect to an existing site (Publish to a site you already have.).](../../../screenshots/images/publish-destination.webp)
 

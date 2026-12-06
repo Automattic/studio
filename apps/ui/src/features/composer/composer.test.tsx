@@ -1231,6 +1231,7 @@ describe( 'Composer model picker', () => {
 		const connector = createFakeConnector( {}, { getAiSettings: async () => ANTHROPIC_KEY } );
 		const fresh = makeSession( { id: 'fresh-session' } );
 		connector.createSession.mockResolvedValue( fresh );
+		connector.setSessionProvider.mockRejectedValueOnce( new Error( 'temporarily unavailable' ) );
 		const onSwitchSession = vi.fn();
 		const { queryClient } = await setup(
 			{
@@ -1261,7 +1262,12 @@ describe( 'Composer model picker', () => {
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Start new chat' } ) );
 
+		await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledOnce() );
+		const retry = within( dialog ).getByRole( 'button', { name: 'Start new chat' } );
+		await waitFor( () => expect( retry ).toBeEnabled() );
+		fireEvent.click( retry );
 		await waitFor( () => expect( onSwitchSession ).toHaveBeenCalledWith( 'fresh-session' ) );
+		expect( connector.createSession ).toHaveBeenCalledOnce();
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			'fresh-session',
 			'anthropic',

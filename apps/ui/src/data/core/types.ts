@@ -1,3 +1,4 @@
+import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
@@ -915,7 +916,7 @@ export interface UserPreferences {
 	// itself in that case.
 	studioCliExternallyManaged: boolean;
 	// Ordered provider:model keys shown in the composer's Favorites group.
-	favoriteModels?: string[];
+	pinnedModels?: string[];
 	pinnedModelEfforts?: Record< string, Exclude< ThinkingSetting, 'default' > >;
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
@@ -958,9 +959,14 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged' | 'sidebarSections' | 'pinnedModelEfforts'
+	| 'locale'
+	| 'studioCliExternallyManaged'
+	| 'sidebarSections'
+	| 'pinnedModelEfforts'
+	| 'pinnedModels'
 > & {
 	locale: SupportedLocale;
+	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;

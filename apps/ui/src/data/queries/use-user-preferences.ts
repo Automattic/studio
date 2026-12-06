@@ -17,7 +17,7 @@ export function pinnedModelEffort(
 	model: string
 ) {
 	const key = provider + ':' + model;
-	return preferences?.favoriteModels?.includes( key )
+	return preferences?.pinnedModels?.includes( key )
 		? preferences.pinnedModelEfforts?.[ key ]
 		: undefined;
 }
@@ -111,6 +111,7 @@ export function useSaveUserPreferences() {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
+				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
@@ -154,6 +155,7 @@ export function useSaveUserPreferences() {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
+				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {

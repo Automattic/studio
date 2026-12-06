@@ -13,7 +13,7 @@ import {
 	SESSIONS_QUERY_KEY,
 } from '@/data/queries/use-sessions';
 import { saveComposerDraft } from '@/features/composer/draft-store';
-import type { AiModelId, LoadedAiSession, SessionEntry } from '@/data/core';
+import type { AiModelId, AiSessionSummary, LoadedAiSession, SessionEntry } from '@/data/core';
 import type { ComposerAttachment } from '@/data/use-composer-attachments';
 
 // Optimistic mirror of the `studio.session_context` entry the backend appends
@@ -66,7 +66,8 @@ export function useModelSwitch( {
 	// persisted until the user confirms.
 	const [ pendingFamilyChange, setPendingFamilyChange ] = useState< {
 		model: AiModelId;
-		provider?: ProviderId;
+		provider: ProviderId;
+		session?: AiSessionSummary;
 	} | null >( null );
 	const dismissed = useRef( false );
 	const [ familySwitchInFlight, setFamilySwitchInFlight ] = useState( false );
@@ -124,7 +125,7 @@ export function useModelSwitch( {
 
 	const changeModel = useCallback(
 		( provider: ProviderId, picked: AiModelId ) => {
-			if ( picked === model || isModelLocked( picked ) ) {
+			if ( ( picked === model && provider === sessionProvider ) || isModelLocked( picked ) ) {
 				return;
 			}
 			if ( onModelChange ) {
@@ -160,33 +161,34 @@ export function useModelSwitch( {
 		dismissed.current = false;
 		setFamilySwitchInFlight( true );
 		try {
-			const newSession = await openNewSession(
-				{ connector, queryClient },
-				ownerSiteId,
-				pickedProvider ? undefined : pickedModel
-			);
-			if ( pickedProvider ) {
-				await connector.setSessionProvider( newSession.id, pickedProvider, pickedModel );
-				const effort = pinnedModelEffort( preferences, pickedProvider, pickedModel );
-				if ( effort ) {
-					await connector.setSessionThinking( newSession.id, pickedModel, effort );
-					queryClient.setQueryData(
-						[ ...SESSIONS_QUERY_KEY, newSession.id ],
-						await connector.getSession( newSession.id )
-					);
-				} else {
-					primeSessionQueryData( queryClient, newSession, [
-						createSessionContextEntry( pickedProvider, pickedModel ),
-					] );
-				}
+			const session =
+				pendingFamilyChange.session ??
+				( await openNewSession( { connector, queryClient }, ownerSiteId ) );
+			if ( ! pendingFamilyChange.session ) {
+				setPendingFamilyChange( ( current ) =>
+					current === pendingFamilyChange ? { ...current, session } : current
+				);
 			}
-			saveComposerDraft( newSession.id, { text, attachments, reply } );
+			await connector.setSessionProvider( session.id, pickedProvider, pickedModel );
+			const effort = pinnedModelEffort( preferences, pickedProvider, pickedModel );
+			if ( effort ) {
+				await connector.setSessionThinking( session.id, pickedModel, effort );
+				queryClient.setQueryData(
+					[ ...SESSIONS_QUERY_KEY, session.id ],
+					await connector.getSession( session.id )
+				);
+			} else {
+				primeSessionQueryData( queryClient, session, [
+					createSessionContextEntry( pickedProvider, pickedModel ),
+				] );
+			}
+			saveComposerDraft( session.id, { text, attachments, reply } );
 			if ( ! dismissed.current ) {
 				setPendingFamilyChange( null );
-				onSwitchSession( newSession.id );
+				onSwitchSession( session.id );
 			} else {
 				toast.success( __( 'New chat ready' ), {
-					action: { label: __( 'Open chat' ), onClick: () => onSwitchSession( newSession.id ) },
+					action: { label: __( 'Open chat' ), onClick: () => onSwitchSession( session.id ) },
 					durationMs: 0,
 				} );
 			}

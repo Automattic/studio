@@ -65,15 +65,38 @@ it( 'records the analytics toggle while analytics is on', async () => {
 
 it( 'starts with WordPress.com models pinned and keeps a saved selection, including no pins', async () => {
 	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).favoriteModels ).toEqual( [
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [
 		'wpcom:fast',
 		'wpcom:balanced',
 		'wpcom:strong',
 	] );
-	for ( const favoriteModels of [ [ 'wpcom:strong', 'wpcom:fast' ], [] ] ) {
-		await writeUserPreferences( { favoriteModels }, context );
-		expect( ( await readUserPreferences( context ) ).favoriteModels ).toEqual( favoriteModels );
-	}
+	const unpin = ( key: string ) =>
+		writeUserPreferences( { pinnedModelChange: { key, pinned: false } }, context );
+	await Promise.all( [
+		unpin( 'wpcom:balanced' ),
+		writeUserPreferences( { pinnedModelChange: { key: 'local-llm:test', pinned: true } }, context ),
+	] );
+	await writeUserPreferences(
+		{ pinnedModelChange: { order: [ 'wpcom:strong', 'wpcom:balanced', 'wpcom:fast' ] } },
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [
+		'wpcom:strong',
+		'wpcom:fast',
+		'local-llm:test',
+	] );
+	await Promise.all( [ 'wpcom:strong', 'wpcom:fast', 'local-llm:test' ].map( unpin ) );
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [] );
+} );
+
+it( 'keeps pins saved by earlier preview builds when a pin changes', async () => {
+	writePreferences( { favoriteModels: [ 'wpcom:strong' ] } );
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [ 'wpcom:strong' ] );
+	await writeUserPreferences( { pinnedModelChange: { key: 'wpcom:fast', pinned: true } }, context );
+	expect( ( await readConfig() ).preferences ).toEqual( {
+		pinnedModels: [ 'wpcom:strong', 'wpcom:fast' ],
+	} );
 } );
 
 it( 'saves each pinned effort independently and can restore the server default', async () => {

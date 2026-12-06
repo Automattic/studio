@@ -690,7 +690,7 @@ describe( 'Chat target selection', () => {
 			const preferences = await connector.getUserPreferences();
 			connector.getUserPreferences.mockResolvedValue( {
 				...preferences,
-				favoriteModels: [ key ],
+				pinnedModels: [ key ],
 				pinnedModelEfforts: { [ key ]: 'high' },
 			} );
 			renderApp( { connector, path: '/sites/one/new' } );

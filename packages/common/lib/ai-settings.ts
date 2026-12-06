@@ -130,7 +130,11 @@ export async function connectProvider< Config >(
 				const byId = new Map( catalog.map( ( model ) => [ model.id, model ] ) );
 				const retained = previous.models.flatMap( ( { id } ) => byId.get( id ) ?? [] );
 				const next = retained.length ? retained : catalog.filter( ( model ) => model.recommended );
-				if ( next.length ) config = await services.ai.selectModels( config, next );
+				if ( catalog.length )
+					config = await services.ai.selectModels(
+						config,
+						next.length ? next : catalog.slice( 0, 1 )
+					);
 			}
 		}
 		await writeProviderConfig(

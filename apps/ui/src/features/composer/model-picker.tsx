@@ -137,12 +137,12 @@ export function ModelPicker( {
 	const current =
 		models.find( ( item ) => item.id === model && item.provider === sessionProvider ) ??
 		models.find( ( item ) => item.id === model );
-	const favorites = ( preferences?.favoriteModels ?? [] ).flatMap( ( key ) => {
+	const pinnedModels = ( preferences?.pinnedModels ?? [] ).flatMap( ( key ) => {
 		const item = models.find( ( item ) => item.key === key );
 		return item && aiSettings?.accounts[ item.provider ]?.connected ? [ item ] : [];
 	} );
 	const filter = query.trim().toLocaleLowerCase();
-	const otherModels = models.filter( ( item ) => ! favorites.includes( item ) );
+	const otherModels = models.filter( ( item ) => ! pinnedModels.includes( item ) );
 	const availableProviders = getConnectableAiProviders( connector.capabilities.loopbackSignIn )
 		.filter( ( id ) => aiSettings && ! aiSettings.accounts[ id ].connected )
 		.sort( compareProviders );
@@ -168,7 +168,8 @@ export function ModelPicker( {
 				>
 					<ModelProviderIcon provider={ item.provider } />
 					<span>{ item.label }</span>
-					{ catalog && (
+					{ ( catalog ||
+						items.some( ( other ) => other.key !== item.key && other.label === item.label ) ) && (
 						<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
 					) }
 				</Menu.RadioItem>
@@ -222,8 +223,8 @@ export function ModelPicker( {
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Menu.Trigger>
 			<Menu.Popup side="top" align="end" container={ anchor } aria-label={ __( 'Choose a model' ) }>
-				{ modelRows( favorites ) }
-				{ favorites.length > 0 && <Menu.Separator /> }
+				{ modelRows( pinnedModels ) }
+				{ pinnedModels.length > 0 && <Menu.Separator /> }
 				{ onThinkingChange &&
 					modelsOf( sessionProvider ).find( ( item ) => item.id === model )?.thinking !== false && (
 						<Menu.SubmenuRoot>

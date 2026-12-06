@@ -1,3 +1,4 @@
+import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import {
 	DEFAULT_THINKING_LEVEL,
 	getThinkingOptions,
@@ -27,15 +28,16 @@ import { SettingsGroup, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { ProviderAccount } from '@studio/common/lib/ai-settings';
 
-function useFavorites() {
+function usePinnedModels() {
 	const preferences = useUserPreferences();
 	const save = useSaveUserPreferences();
 	return {
-		keys: preferences.data?.favoriteModels ?? [],
-		ready: !! preferences.data && ! save.isPending,
-		update: ( favoriteModels: string[] ) =>
+		keys: preferences.data?.pinnedModels ?? [],
+		supported: preferences.data?.pinnedModels !== undefined,
+		ready: ! save.isPending,
+		update: ( pinnedModelChange: PinnedModelChange ) =>
 			save.mutate(
-				{ favoriteModels },
+				{ pinnedModelChange },
 				{ onError: ( error ) => toast.error( errorMessage( error ) ) }
 			),
 	};
@@ -53,7 +55,8 @@ function ModelPinButton( {
 	enable?: () => Promise< unknown >;
 	disabled?: boolean;
 } ) {
-	const { keys, ready, update } = useFavorites();
+	const { keys, supported, ready, update } = usePinnedModels();
+	if ( ! supported ) return null;
 	const key = provider + ':' + model;
 	const pinned = keys.includes( key );
 	return (
@@ -66,12 +69,12 @@ function ModelPinButton( {
 			icon={ <PinIcon fill={ pinned ? 'currentColor' : 'none' } /> }
 			onClick={ async () => {
 				if ( pinned ) {
-					update( keys.filter( ( item ) => item !== key ) );
+					update( { key, pinned: false } );
 					return;
 				}
 				try {
 					await enable?.();
-					update( [ ...keys, key ] );
+					update( { key, pinned: true } );
 				} catch ( error ) {
 					toast.error( errorMessage( error ) );
 				}
@@ -162,8 +165,8 @@ function PinnedEffort( {
 		/>
 	);
 }
-export function FavoriteModels() {
-	const { keys, ready, update } = useFavorites();
+export function PinnedModels() {
+	const { keys, ready, update } = usePinnedModels();
 	const { data } = useAiSettings();
 	const items = AI_PROVIDER_IDS.flatMap( ( provider ) => {
 		const account = data?.accounts[ provider ];
@@ -189,11 +192,7 @@ export function FavoriteModels() {
 				disabled={ ! ready || visible.length < 2 }
 				handleSelector="[data-model-handle]"
 				reorderOnDrag
-				onReorder={ ( order ) => {
-					const reordered = new Set( order );
-					let index = 0;
-					update( keys.map( ( key ) => ( reordered.has( key ) ? order[ index++ ] : key ) ) );
-				} }
+				onReorder={ ( order ) => update( { order } ) }
 				renderItem={ ( { key, id, provider, label, supportsEffort }, props ) => (
 					<li key={ key } { ...props }>
 						<div data-has-icon className={ styles.pinnedModelRow }>

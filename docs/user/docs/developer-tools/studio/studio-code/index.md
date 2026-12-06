@@ -150,7 +150,7 @@ To switch tiers, including mid-conversation:
 - **Desktop:** click the model button in the composer, which shows the current tier, such as **Fast**. You can also type `/model` and choose **Choose model**.
 - **Terminal:** run `/model`.
 
-With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Thinking** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
+With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Effort** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
 
 ## AI providers
 
@@ -166,11 +166,11 @@ With another provider, the model menu lists that provider’s models by name ins
 - **OpenRouter**, with an OpenRouter sign-in or an API key
 - **Local LLM**, with a model server you run, such as Ollama or LM Studio
 
-![The Providers page of WordPress Studio's Settings: Default AI provider, Default image provider, and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI and Anthropic with Connect buttons.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
+![Model providers in WordPress Studio settings, showing the chat and image generation defaults, pinned models, and the connected WordPress.com account.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
 Set them up in **Settings → Model providers** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
 
-**New chats**, at the top of **Settings → Model providers**, sets which connected provider new chats use. The model menu in the composer lists the models of every connected provider, so you can choose another one for a chat. In the terminal, `/provider` switches providers and also changes the **New chats**.
+**Chat provider**, at the top of **Settings → Model providers**, sets which connected provider new chats use. The composer’s model menu shows your pinned models first. Open **Other models** to search the rest by name or provider. In the terminal, `/provider` switches providers and also changes **Chat provider**.
 
 ## Start a new chat
 
@@ -209,7 +209,7 @@ You can also ask the agent in your own words to report something to the WordPres
 
 In the desktop app, type `/` in the composer to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones: **Add files** and the commands first, then the skills under **Skills**. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the composer; click one to see what the skill does.
 
-![The composer + menu open, listing Add files, Annotate, and Connect AI providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
+![The composer + menu open, listing Add files, Annotate, and Connect more providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
 
 | Command             | Description                                                                                                                                                                                                                              | Available in         |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -219,7 +219,7 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/browser`          | Open the active site in your browser                                                                                                                                                                                                     | Terminal             |
 | `/clear`            | Clear the conversation and start a new session                                                                                                                                                                                           | Terminal             |
 | `/connect`          | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal             |
-| `/connect-provider` | Open **Settings → Model providers** to choose what powers chat (shown as **Connect AI providers**)                                                                                                                                             | Desktop              |
+| `/connect-provider` | Open **Settings → Model providers** to choose what powers chat (shown as **Connect more providers**)                                                                                                                                             | Desktop              |
 | `/create-skill`     | Teach agents a task to do the same way each time (shown as **Create skill**)                                                                                                                                                             | Terminal and desktop |
 | `/credits`          | Show your AI credit balance and buy more AI credits                                                                                                                                                                                      | Terminal             |
 | `/disconnect`       | Disconnect a provider                                                                                                                                                                                                                    | Terminal             |
@@ -238,7 +238,7 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/rank-me-up`       | Run an on-page SEO audit on your site                                                                                                                                                                                                    | Terminal and desktop |
 | `/reply`            | Reply to an earlier message in the conversation                                                                                                                                                                                          | Terminal             |
 | `/start`, `/stop`   | Start or stop the active site (shown as **Start site** and **Stop site**)                                                                                                                                                                | Desktop              |
-| `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Thinking** in the model menu                                                                                         | Terminal             |
+| `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Effort** in the model menu                                                                                         | Terminal             |
 | `/swag`             | Treat yourself to some WordPress swag                                                                                                                                                                                                    | Terminal             |
 | `/taxonomist`       | Optimize your category taxonomy                                                                                                                                                                                                          | Terminal and desktop |
 
@@ -277,7 +277,7 @@ In WordPress Studio, a notice above the composer appears when 10% or less of you
 
 AI responses pause until you add more AI credits. Your local sites keep running, and only the agent is unavailable. You can:
 
-- **Buy more AI credits.** In the desktop app, click **Add credits** in the composer, or choose **Get more credits** from the model menu, and pick an amount in **Add AI credits**. In the terminal, run `/credits`.
+- **Buy more AI credits.** In the desktop app, click **Add credits** in the composer, or choose **Get more credits** from the model menu, then choose an amount in **Settings → Usage** and click **Buy credits**. In the terminal, run `/credits`.
 - **Connect another AI provider**, such as your own Anthropic API key or your ChatGPT plan. That provider bills you, and it doesn’t use AI credits. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Troubleshooting

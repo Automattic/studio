@@ -27,7 +27,7 @@ import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { ProviderBetaBadge } from '@/features/account';
-import { AiProviders, ProviderRow } from './ai-panel';
+import { AiProviders } from './ai-panel';
 import { ProviderGroups } from './provider-groups';
 import { ProviderLogo } from './provider-logo';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
@@ -250,7 +250,6 @@ function HostingProviders( {
 	const login = useLogin( { source: 'settings' } );
 	const offline = useOffline();
 	const connector = useConnector();
-	const { loopbackSignIn } = connector.capabilities;
 	const locale = useUserLocale();
 
 	const hosting = useConnectedHostingProviders( providers );
@@ -314,7 +313,7 @@ function HostingProviders( {
 						</SettingsRow>
 					) : id === 'spacefast' ? (
 						<SpacefastProviderRow key={ id } { ...spacefast } />
-					) : ! getProvider( id ).account ? (
+					) : (
 						<SettingsRow
 							key={ id }
 							title={ getProvider( id ).label }
@@ -335,12 +334,6 @@ function HostingProviders( {
 								</Button>
 							) }
 						</SettingsRow>
-					) : (
-						<ProviderRow
-							key={ id }
-							provider={ id }
-							methods={ getProviderConnectMethods( id, loopbackSignIn ) }
-						/>
 					)
 				}
 			</ProviderGroups>

@@ -23,11 +23,11 @@ Choose one way to install the CLI. If you already have the WordPress Studio app,
 
 1.  <span id="wordpress-studio-app"></span>Open WordPress Studio.
 2.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-3.  On the **General** page, under **WordPress Studio CLI**, turn on **WordPress Studio CLI for terminal**.
+3.  On the **General** page, turn on **Enable the CLI in your terminal**.
 
 No password is needed. WordPress Studio turns this option on the first time you open the app, unless you turned it off before. You can also open **Settings** with the **Settings** button at the bottom of the sidebar.
 
-![The General page of WordPress Studio Settings, scrolled to the WordPress Studio CLI section with the WordPress Studio CLI for terminal option turned off.](../../../screenshots/images/settings-studio-cli.webp)
+![The General page of WordPress Studio Settings, showing the Enable the CLI in your terminal switch.](../../../screenshots/images/settings-studio-cli.webp)
 
 The option isn’t available in the Microsoft Store version of WordPress Studio, because that version can’t add `studio` to your `PATH`. Use the standalone installer or npm instead. If you installed the CLI with the standalone installer, the option is turned on and can’t be changed in the app.
 

@@ -109,10 +109,6 @@
 	column-gap: var( --space-0_5 );
 }
 
-.providerFormToggle[aria-expanded='true'] > svg {
-	transform: rotate( 180deg );
-}
-
 .settingsRow[data-orientation='vertical'] > .settingsControl {
 	flex-direction: column;
 	align-items: stretch;
@@ -263,9 +259,6 @@
 	gap: var( --space-row-gap );
 }
 
-/* A provider's connect form or models, under its row and lined up with the row's text rather
-   than its logo. */
-.connectForm,
 .providerModels {
 	display: flex;
 	flex-direction: column;
@@ -275,7 +268,6 @@
 	);
 }
 
-.connectForm + [data-settings-row],
 .providerModels + [data-settings-row] {
 	margin-block-start: var( --space-4 );
 	border-top: 1px solid var( --border );
@@ -291,12 +283,6 @@
 	color: inherit;
 	font-size: inherit;
 	line-height: inherit;
-}
-
-.keyForm {
-	display: flex;
-	align-items: center;
-	gap: var( --space-1 );
 }
 
 .settingsControl:has( > .sliderControl ) {

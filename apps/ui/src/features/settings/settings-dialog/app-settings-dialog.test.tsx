@@ -706,6 +706,13 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 	} );
 
+	it( 'hides pin controls when the server cannot save pinned models', async () => {
+		await setup( { section: 'ai', preferences: { pinnedModels: undefined } } );
+		const models = await findProviderRow( 'wpcom-models' );
+		expect( within( models ).getByText( 'Fast' ) ).toBeVisible();
+		expect( within( models ).queryByRole( 'button', { name: /pin/i } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'picks the models a provider with a catalog offers', async () => {
 		const sonnet = {
 			id: 'openrouter/anthropic/claude-sonnet-5.5' as const,
@@ -735,16 +742,16 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		} );
 
 		const models = await findProviderRow( 'openrouter-models' );
-		const star = await within( models ).findByRole( 'button', { name: 'Pin Acme: Model' } );
-		fireEvent.click( star );
-		const favorites = await screen.findByRole( 'group', { name: 'Pinned' } );
-		expect( within( favorites ).getByText( acme.label ) ).toBeVisible();
-		await waitFor( () => expect( star ).toHaveAccessibleName( 'Unpin Acme: Model' ) );
-		fireEvent.click( within( favorites ).getByRole( 'button', { name: 'Unpin Acme: Model' } ) );
+		const pin = await within( models ).findByRole( 'button', { name: 'Pin Acme: Model' } );
+		fireEvent.click( pin );
+		const pinnedModels = await screen.findByRole( 'group', { name: 'Pinned' } );
+		expect( within( pinnedModels ).getByText( acme.label ) ).toBeVisible();
+		await waitFor( () => expect( pin ).toHaveAccessibleName( 'Unpin Acme: Model' ) );
+		fireEvent.click( within( pinnedModels ).getByRole( 'button', { name: 'Unpin Acme: Model' } ) );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'group', { name: 'Pinned' } ) ).not.toBeInTheDocument()
 		);
-		expect( star ).toHaveAccessibleName( 'Pin Acme: Model' );
+		expect( pin ).toHaveAccessibleName( 'Pin Acme: Model' );
 		expect( within( models ).getByRole( 'switch', { name: 'Acme: Model' } ) ).toBeChecked();
 		fireEvent.click( await within( models ).findByRole( 'switch', { name: 'Acme: Model' } ) );
 		await waitFor( () =>

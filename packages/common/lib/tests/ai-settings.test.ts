@@ -186,6 +186,26 @@ describe( 'ai settings', () => {
 		} );
 	} );
 
+	it( 'selects an available OpenAI model when the new key has no previous or recommended models', async () => {
+		writeProviders( {
+			configs: {
+				openai: {
+					method: 'api-key',
+					apiKey: 'old',
+					models: [ { id: 'gpt-6.2-sol', label: 'Sol' } ],
+				},
+			},
+		} );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => new Response( JSON.stringify( { data: [ { id: 'gpt-5.3-codex' } ] } ) ) )
+		);
+		await connectProvider( getProviderServices( 'openai' ), 'api-key', { apiKey: 'new' } );
+		expect(
+			( await readProviderConfig( 'openai' ) )?.models?.map( ( model ) => model.id )
+		).toEqual( [ 'gpt-5.3-codex' ] );
+	} );
+
 	it( 'does not store input the provider rejects', async () => {
 		vi.stubGlobal( 'fetch', vi.fn().mockResolvedValue( { ok: false, status: 401 } ) );
 

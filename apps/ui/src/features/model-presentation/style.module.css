@@ -16,8 +16,3 @@
 .tile {
 	composes: logoTileShape from '@studio/ds/theme/recipes.module.css';
 }
-
-.description {
-	display: inline-flex;
-	gap: var( --space-4 );
-}

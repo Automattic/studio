@@ -81,7 +81,7 @@ describe( 'Chat model picker', () => {
 		const preferences = await connector.getUserPreferences();
 		connector.getUserPreferences.mockResolvedValue( {
 			...preferences,
-			favoriteModels: [ 'wpcom:strong', 'wpcom:fast' ],
+			pinnedModels: [ 'wpcom:strong', 'wpcom:fast' ],
 		} );
 		const { trigger, onModelChange } = await renderPicker( 'balanced', connector );
 		fireEvent.click( trigger );
@@ -94,6 +94,30 @@ describe( 'Chat model picker', () => {
 		expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: /^Fast/ } ) );
 		await waitFor( () => expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' ) );
+	} );
+	it( 'switches between providers that offer the same pinned model', async () => {
+		const id = 'claude-sonnet-5-5';
+		const providers = [ 'anthropic', 'github-copilot' ] as const;
+		const settings = aiSettings( 'anthropic', [ ...providers ] );
+		for ( const provider of providers ) {
+			settings.accounts[ provider ] = {
+				connected: true,
+				method: provider === 'anthropic' ? 'api-key' : 'device',
+				models: [ { id, label: 'Sonnet 5.5' } ],
+			};
+		}
+		const connector = createFakeConnector(
+			{ preferences: { pinnedModels: providers.map( ( provider ) => provider + ':' + id ) } },
+			{ getAiSettings: async () => settings }
+		);
+		const { trigger, onModelChange } = await renderPicker( id, connector );
+		fireEvent.click( trigger );
+		const copilot = await screen.findByRole( 'menuitemradio', {
+			name: /Sonnet 5.5 GitHub Copilot/,
+		} );
+		expect( screen.getByRole( 'menuitemradio', { name: /Sonnet 5.5 Anthropic/ } ) ).toBeChecked();
+		fireEvent.click( copilot );
+		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
 	} );
 	it( 'offers to manage usage only when Anthropic connects with a Claude subscription', async () => {
 		const connectedWith = ( method: 'api-key' | 'setup-token' ) => {
@@ -166,7 +190,7 @@ describe( 'Chat model picker', () => {
 		} );
 		connector.getUserPreferences.mockResolvedValue( {
 			...( await connector.getUserPreferences() ),
-			favoriteModels: [ 'wpcom:fast', 'wpcom:strong' ],
+			pinnedModels: [ 'wpcom:fast', 'wpcom:strong' ],
 		} );
 		const { trigger } = await renderPicker( 'fast', connector );
 		fireEvent.click( trigger );

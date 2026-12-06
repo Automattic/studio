@@ -1,3 +1,4 @@
+import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import {
 	getEffectiveSessionProvider,
 	resolveSessionModelForProvider,
@@ -70,6 +71,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const dragging = useFileDrop( busy ? null : dropTarget, attachFiles );
 	const [ retrying, setRetrying ] = useState( false );
 	const { data: settings } = useAiSettings();
+	const { data: preferences } = useUserPreferences();
 	const { data: quota } = useStudioAssistantQuota();
 	const { data: user } = useAuthUser();
 	const provider = getEffectiveSessionProvider( [], settings );
@@ -91,6 +93,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 			chatId ??= ( await openNewSession( { connector, queryClient }, created.siteId ) ).id;
 			if ( isDialogOpen() ) setCreatedSite( { ...created, chatId } );
 			await connector.setSessionProvider( chatId, provider, model );
+			const effort = pinnedModelEffort( preferences, provider, model );
+			if ( effort ) await connector.setSessionThinking( chatId, model, effort );
 			const session = await connector.getSession( chatId );
 			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, chatId ], session );
 			const sessionId = chatId;

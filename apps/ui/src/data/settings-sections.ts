@@ -10,7 +10,7 @@ import {
 	KeyboardIcon,
 	EarthIcon,
 	MapPinIcon,
-	ProvidersIcon,
+	ModelsIcon,
 	ShareIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
@@ -307,7 +307,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				__( 'Connect provider' ),
 				__( 'Connect' ),
 			],
-			icon: ProvidersIcon,
+			icon: ModelsIcon,
 			settings: [
 				{
 					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),

@@ -10,6 +10,7 @@ import {
 	SearchIcon,
 	ChevronDownIcon,
 	ExternalLinkIcon,
+	ModelsIcon,
 	PlusIcon,
 	PinIcon,
 } from '@studio/ds/icons';
@@ -268,6 +269,7 @@ export function ModelPicker( {
 					/>
 				}
 			>
+				<ModelsIcon data-icon="inline-start" />
 				<span>{ modelLabel }</span>
 				{ effortLabel && <span className={ styles.modelDetail }>{ effortLabel }</span> }
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
@@ -317,7 +319,7 @@ export function ModelPicker( {
 						} }
 					>
 						<Menu.SubmenuTrigger>
-							<SearchIcon />
+							<ModelsIcon />
 							{ __( 'Other models' ) }
 						</Menu.SubmenuTrigger>
 						<Menu.SubmenuPopup

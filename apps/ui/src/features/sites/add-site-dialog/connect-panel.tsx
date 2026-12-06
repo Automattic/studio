@@ -22,7 +22,7 @@ import {
 	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
-import { __, _x } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -203,7 +203,14 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 		if ( entry?.group === 'available' ) {
 			onConnect( entry.site );
 		} else if ( entry ) {
-			toast.error( getSiteStatus( entry.site, entry.group ) );
+			toast.error(
+				sprintf(
+					/* translators: %s: the name of the remote site. */
+					__( 'Couldn’t connect %s' ),
+					getRemoteSiteName( entry.site )
+				),
+				{ description: getSiteStatus( entry.site, entry.group ) }
+			);
 		} else {
 			toast.error( __( "This site isn't one of your WordPress.com or Pressable sites." ) );
 		}

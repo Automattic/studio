@@ -39,10 +39,6 @@
 	text-wrap: pretty;
 }
 
-:global( [data-settings-match] ) .rowDescription:not( [data-error] ) {
-	color: var( --accent-text );
-}
-
 .rowLead {
 	display: flex;
 	flex: 1 1 auto;
@@ -135,18 +131,17 @@
 	max-inline-size: 420px;
 }
 
-.pathPickerButton {
-	inline-size: 100%;
+.pathPicker {
+	display: flex;
+	align-items: center;
+	gap: var( --space-3 );
 }
 
 .pathPickerValue {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	min-width: 0;
-}
-
-.pathPickerPlaceholder {
-	composes: pathPickerValue;
-	color: var( --muted-foreground );
+	flex: 1;
+	min-inline-size: 0;
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
 }
 
 .cliToggleTrigger {

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { useQueryClient } from '@tanstack/react-query';
 import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
@@ -14,15 +15,7 @@ import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import {
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-	type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -68,7 +61,6 @@ import {
 import {
 	Composer,
 	ComposerSkeleton,
-	pendingPromptSlot,
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
@@ -152,7 +144,6 @@ function SessionViewContent( {
 		removeQueuedPrompt,
 		queuePauseReason,
 		steeringAvailable,
-		pauseQueue,
 		resumeQueue,
 		updateQueuedPrompt,
 		editingQueuedPromptId,
@@ -199,6 +190,13 @@ function SessionViewContent( {
 		[ pendingQuestions ]
 	);
 	const composerBusy = hasActiveRun || pendingQuestions.length > 0;
+	const resumeQueueAction =
+		! composerBusy && queuedPrompts.length && queuePauseReason
+			? {
+					label: queuePauseReason === 'error' ? __( 'Retry queue' ) : __( 'Resume queue' ),
+					onClick: resumeQueue,
+			  }
+			: undefined;
 	// Which question the user chose to answer in their own words. Derived, so a
 	// stale prompt can't outlive the batch it belongs to.
 	const [ armedFreeFormQuestion, setArmedFreeFormQuestion ] = useState< string | null >( null );
@@ -268,11 +266,11 @@ function SessionViewContent( {
 		},
 		[ answerQuestion ]
 	);
-	// The batch blocks the run until every question has an answer, so a reply
-	// belongs to the one the agent is still waiting on — the armed question when
-	// the user picked one, otherwise the next unanswered in order.
+	// A reply answers the question the batch shows: the one the user moved to
+	// with Next or Back, otherwise the first unanswered in order.
+	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const targetQuestion =
-		freeFormQuestion ??
+		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
 	const answerTargetQuestion = useCallback(
@@ -282,10 +280,12 @@ function SessionViewContent( {
 			}
 			setArmedFreeFormQuestion( null );
 			answerQuestion( targetQuestion, answer );
+			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
+			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
 		},
-		[ answerQuestion, targetQuestion ]
+		[ answerQuestion, targetQuestion, pendingQuestions ]
 	);
-	const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
@@ -373,15 +373,8 @@ function SessionViewContent( {
 		  )
 		: undefined;
 
-	// The create-site flow's brief goes out as if typed here, but only once the
-	// chat is usable — it must not be fired into a gated view.
-	const handedOver = useSyncExternalStore(
-		pendingPromptSlot.subscribe,
-		pendingPromptSlot.getSnapshot
-	);
-	const pendingPrompt = sessionId && handedOver?.sessionId === sessionId ? handedOver : null;
 	// The empty state fades out under the first prompt, then unmounts.
-	const showEmpty = isEmpty && ! pendingPrompt;
+	const showEmpty = isEmpty && ! queuedPrompts.length;
 	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
 	if ( showEmpty && emptySessionId !== draftKey ) {
 		setEmptySessionId( draftKey );
@@ -399,16 +392,6 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
-	useEffect( () => {
-		// Read the slot live rather than the rendered value: StrictMode runs the
-		// effect twice for one render, and the second pass must find it empty.
-		const prompt = pendingPromptSlot.getSnapshot();
-		if ( ! sessionId || ! isChatReady || prompt?.sessionId !== sessionId ) return;
-		pendingPromptSlot.clear( prompt );
-		void sendMessage( prompt.prompt, prompt.attachments ).catch( () => {
-			composerRef.current?.replaceDraft( prompt.prompt, prompt.attachments );
-		} );
-	}, [ isChatReady, pendingPrompt, sendMessage, sessionId ] );
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -430,7 +413,9 @@ function SessionViewContent( {
 					.then( () => removeAnnotations( annotationSiteId, noteIds ) )
 					.catch( () => undefined );
 			} catch ( error ) {
-				toast.error( ( error as Error ).message );
+				toast.error( __( 'Couldn’t send the annotations' ), {
+					description: getErrorMessage( error ),
+				} );
 			}
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
@@ -533,6 +518,7 @@ function SessionViewContent( {
 					</div>
 					<Composer
 						ref={ composerRef }
+						resumeQueueAction={ resumeQueueAction }
 						queue={
 							queuedPrompts.length ? (
 								<QueuedPrompts
@@ -541,8 +527,6 @@ function SessionViewContent( {
 									pauseReason={ queuePauseReason }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }
-									onResume={ resumeQueue }
-									onPause={ pauseQueue }
 									editingId={ editingQueuedPromptId }
 									onEdit={ ( item ) => {
 										if ( ! composerRef.current ) return;
@@ -560,7 +544,9 @@ function SessionViewContent( {
 									onReorder={ reorderQueuedPrompts }
 									onSend={ ( item ) =>
 										void sendQueuedPrompt( item ).catch( ( error ) =>
-											toast.error( String( error ) )
+											toast.error( __( 'Couldn’t send the queued message' ), {
+												description: getErrorMessage( error ),
+											} )
 										)
 									}
 								/>
@@ -662,6 +648,8 @@ function SessionViewContent( {
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
 						freeFormQuestion={ freeFormQuestion }
+						shownQuestion={ targetQuestion }
+						onShowQuestion={ setShownQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
@@ -684,7 +672,9 @@ function SessionViewContent( {
 												switchSession( summary.id );
 											} )
 											.catch( ( error ) =>
-												toast.error( error instanceof Error ? error.message : String( error ) )
+												toast.error( __( 'Couldn’t branch the chat' ), {
+													description: getErrorMessage( error ),
+												} )
 											)
 											.finally( () => setBranching( false ) );
 								  }
@@ -716,7 +706,6 @@ function SessionViewContent( {
 					/>
 				) : null }
 			</div>
-			{ isRunning && <div ref={ spacerRef } aria-hidden="true" /> }
 		</SessionFrame>
 	);
 }

@@ -82,7 +82,7 @@ function ShortcutMenuItem( {
 				closeOnClick={ false }
 				disabled={ pinDisabled }
 			>
-				<PinIcon fill={ shortcut.pinned ? 'currentColor' : 'none' } />
+				<PinIcon data-icon="inline-end" fill={ shortcut.pinned ? 'currentColor' : 'none' } />
 			</Menu.CheckboxItem>
 		</Menu.Group>
 	);

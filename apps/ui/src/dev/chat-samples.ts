@@ -505,6 +505,17 @@ The columns stack naturally on smaller screens.`
 		} ),
 	},
 	{
+		title: 'Image picker left unanswered when the run ended',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Show me some looks.' );
+			t.assistant( 'Here are two looks.', { name: 'present_design_options' } );
+			t.question( 'Which look should I build?', [
+				{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
+				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
+			] );
+		} ),
+	},
+	{
 		title: 'Answered questions, one typed in the composer',
 		entries: transcript( ( t ) => {
 			t.prompt( 'Ask me what to build next.' );

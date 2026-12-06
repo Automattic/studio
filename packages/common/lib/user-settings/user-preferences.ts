@@ -5,6 +5,7 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { isReprintPullAvailable } from '@studio/common/lib/sync/reprint-pull';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	DEFAULT_COLOR_SCHEME,
@@ -77,8 +78,9 @@ export interface UserPreferences extends ColorTint {
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
-	reprintPull: boolean;
+	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
+	// Reprint pull isn't available.
+	reprintPull?: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -119,6 +121,7 @@ export const userPreferencesPatchSchema = z.object( {
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
 	sidebarGroupOrder: z.array( z.string() ).optional(),
@@ -244,7 +247,7 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
-		reprintPull: config.reprintPull !== false,
+		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -356,7 +359,10 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
+	// Older servers use the full list. Here the new pin is appended under the config lock.
+	const entries = STORED_KEYS.filter(
+		( [ key ] ) => key in patch && ! ( key === 'sidebarPins' && patch.sidebarPinToAdd )
+	);
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
@@ -367,6 +373,11 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.sidebarPinToAdd ) {
+			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
+			if ( ! pins.includes( patch.sidebarPinToAdd ) )
+				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
 		if ( patch.sidebarSectionChange ) {
 			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
@@ -388,7 +399,7 @@ export async function writeUserPreferences(
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			// The setting says stats are linked to the account, so turning it back on counts as
 			// having seen the usage notice.
-			if ( patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
+			if ( patch.surface && patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
 				preferences.usageNoticeSeen = true;
 			}
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;
@@ -400,10 +411,36 @@ export async function writeUserPreferences(
 	}
 }
 
-// The orientation guide's progress, shared so finishing the tour in either front
-// end settles both. `.loose()` keeps any field a newer build adds.
+// Tour progress is shared across front ends. `.loose()` preserves fields from newer builds.
 export const onboardingHintsSchema = z
 	.object( {
+		walkthroughStep: z
+			.enum( [
+				'intro',
+				'create',
+				'composer',
+				'annotate',
+				'annotate-tools',
+				'annotation-context',
+				'share',
+				'publish',
+				'more-sites',
+				'try-chat',
+				'completed',
+				'skipped',
+				'ineligible',
+			] )
+			.optional(),
+		walkthroughPause: z
+			.object( {
+				siteId: z.string().optional(),
+				sessionId: z.string().optional(),
+				blueprint: z.string().optional(),
+			} )
+			.loose()
+			.nullish(),
+		walkthroughGallery: z.literal( 'design' ).nullish(),
+		// Saved by older releases and used to recognize returning users.
 		tourCompletedVersion: z.number().optional(),
 		tourDismissedVersion: z.number().optional(),
 		migratedFromClassic: z.boolean().optional(),
@@ -414,8 +451,15 @@ export const onboardingHintsSchema = z
 
 export type OnboardingHints = z.infer< typeof onboardingHintsSchema >;
 
+// A newer build can add a step. Leave it on disk and suppress the unsupported tour here.
+const storedOnboardingHints = onboardingHintsSchema.extend( {
+	walkthroughStep: onboardingHintsSchema.shape.walkthroughStep.catch( 'ineligible' ),
+	walkthroughGallery: onboardingHintsSchema.shape.walkthroughGallery.catch( null ),
+	walkthroughPause: onboardingHintsSchema.shape.walkthroughPause.catch( null ),
+} );
+
 export async function readOnboardingHints(): Promise< OnboardingHints > {
-	return onboardingHintsSchema
+	return storedOnboardingHints
 		.catch( {} )
 		.parse( ( await readConfig() ).preferences.onboardingHints );
 }
@@ -423,7 +467,7 @@ export async function readOnboardingHints(): Promise< OnboardingHints > {
 export async function writeOnboardingHints( patch: OnboardingHints ): Promise< void > {
 	await updateConfig( ( { preferences } ) => {
 		preferences.onboardingHints = {
-			...onboardingHintsSchema.catch( {} ).parse( preferences.onboardingHints ),
+			...preferences.onboardingHints,
 			...patch,
 		};
 	} );

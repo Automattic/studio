@@ -4,6 +4,7 @@ import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/node/page-urls';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
+	browserCheckWarning,
 	captureScreenshotBuffer,
 	saveScreenshotFile,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
@@ -188,6 +189,8 @@ export function createTakeScreenshotTool( {
 							capturedHeight: capture.capturedHeight,
 							offset: capture.offset,
 							clipped: capture.clipped,
+							status: capture.status,
+							browserCheck: capture.browserCheck,
 							mimeType: screenshotFile.mimeType,
 							mediaWidgetPayload: {
 								type: 'media',
@@ -224,8 +227,15 @@ export function createTakeScreenshotTool( {
 					}
 					return `${ label }: captured full page (${ capture.documentHeight }px tall${ shown }).`;
 				};
-				const captureLines = captures.map(
-					( capture ) => `${ describeCapture( capture ) } Saved to ${ capture.path }`
+				const captureLines = captures.map( ( capture ) =>
+					[
+						describeCapture( capture ),
+						capture.status >= 400 && `The page answered HTTP ${ capture.status }.`,
+						capture.browserCheck && browserCheckWarning( capture.browserCheck ),
+						`Saved to ${ capture.path }`,
+					]
+						.filter( Boolean )
+						.join( ' ' )
 				);
 				const textLines =
 					captures.length === 1

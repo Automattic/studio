@@ -231,7 +231,16 @@ describe( 'usePullSite', () => {
 		const queryClient = createTestQueryClient();
 		queryClient.setQueryData( SITES_QUERY_KEY, [ makeSite( { name: 'Demo Site' } ) ] );
 		const { publish } = setup( <Harness />, { queryClient } );
-
+		act( () =>
+			publish( {
+				siteId: 'site-1',
+				activity: { kind: 'pending', direction: 'pull', message: 'Pulling changes…', progress: 5 },
+			} )
+		);
+		expect( latestNotice() ).toMatchObject( {
+			title: '05% · Pulling changes…',
+			description: undefined,
+		} );
 		act( () =>
 			publish( {
 				siteId: 'site-1',
@@ -245,7 +254,7 @@ describe( 'usePullSite', () => {
 		expect( latestNotice() ).toMatchObject( {
 			intent: 'success',
 			title: 'Changes pulled into Demo Site',
-			action: { label: 'View' },
+			action: { label: 'View site' },
 		} );
 	} );
 
@@ -297,8 +306,13 @@ describe( 'usePullSite', () => {
 	} );
 
 	it.each( [
-		[ 'pull', true, 'Pulling didn’t finish', "Couldn't copy the live site." ],
-		[ 'import', false, "Import didn't complete", "Couldn't import this backup." ],
+		[ 'pull', true, 'Pulling didn’t finish', 'Open the Publish panel to try the pull again.' ],
+		[
+			'import',
+			false,
+			"Import didn't complete",
+			'Check that the backup is complete and in a supported format, then try again.',
+		],
 	] as const )(
 		'shows plain language for a failed %s (logs available: %s)',
 		async ( direction, studioLogs, title, copy ) => {
@@ -314,7 +328,11 @@ describe( 'usePullSite', () => {
 				} )
 			);
 
-			expect( screen.getByText( new RegExp( copy ) ) ).toBeVisible();
+			expect(
+				screen.getByText(
+					direction === 'import' ? /Couldn't import this backup/ : /Couldn't copy the live site/
+				)
+			).toBeVisible();
 			expect( screen.queryByText( /CliCommandError/ ) ).not.toBeInTheDocument();
 			expect( latestNotice() ).toMatchObject( {
 				intent: 'error',
@@ -480,7 +498,12 @@ it( 'offers restarting after changes were pulled but the site could not restart'
 		} )
 	);
 	const failure = getVisibleToasts().find( ( item ) => item.id === 'pull-restart-site' )!;
-	expect( failure ).toMatchObject( { durationMs: 0, action: { label: 'Start site' } } );
+	expect( failure ).toMatchObject( {
+		title: 'Changes pulled',
+		description: 'The site couldn’t restart.',
+		durationMs: 0,
+		action: { label: 'Start site' },
+	} );
 	await failure.action!.onClick();
 	expect( connector.startSite ).toHaveBeenCalledWith( 'restart-site' );
 } );

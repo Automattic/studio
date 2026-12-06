@@ -2,12 +2,25 @@
 .notice {
 	composes: traySurface from '../style.module.css';
 
+	--notice-content-inset: var( --space-4 );
+
 	margin-block-end: calc( -1 * var( --radius-composer ) );
 	padding: var( --space-1_5 ) var( --space-2_5 )
-		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --space-4 );
+		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --notice-content-inset );
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
+}
+
+.notice:has( .dismissButton ) {
+	padding-inline-end: var( --composer-chat-action-inset );
+}
+
+.notice[data-has-queue] {
+	--notice-content-inset: var( --composer-chat-action-inset );
+
+	padding: var( --notice-content-inset );
+	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );
 }
 
 .notice[data-feedback] {
@@ -27,4 +40,24 @@
 	margin-block-start: var( --space-2 );
 	padding-block-start: var( --space-2 );
 	border-block-start: var( --border-width ) solid var( --border );
+}
+
+.noticeContent:has( > .usageButton ) {
+	display: grid;
+	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) auto;
+	margin-inline-start: calc( var( --composer-chat-action-inset ) - var( --notice-content-inset ) );
+	gap: var( --space-2 );
+}
+
+.creditIcon {
+	width: var( --space-6 );
+	height: var( --space-6 );
+	color: var( --muted-foreground );
+}
+
+.actions {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: var( --space-2 );
 }

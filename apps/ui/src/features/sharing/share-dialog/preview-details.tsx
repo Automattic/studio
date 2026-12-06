@@ -1,7 +1,8 @@
 import { getSnapshotExpiry } from '@studio/common/lib/snapshots';
 import { Button, Field, FieldLabel, Input } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
 import { useRenameSnapshot } from '@/data/queries/use-snapshots';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import styles from './style.module.css';
@@ -21,6 +22,7 @@ export function previewExpiry(
 
 export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDone: () => void } ) {
 	const id = useId();
+	const form = useRef< HTMLFormElement >( null );
 	const rename = useRenameSnapshot();
 	const [ name, setName ] = useState( snapshot.name ?? '' );
 	const save = () => {
@@ -28,13 +30,23 @@ export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDon
 			onDone();
 			return;
 		}
-		rename.mutate(
-			{ hostname: getSnapshotHostname( snapshot ), name: name.trim() },
-			{ onSuccess: onDone }
-		);
+		void rename
+			.mutateAsync( { hostname: getSnapshotHostname( snapshot ), name: name.trim() } )
+			.then(
+				() => {
+					if ( form.current ) onDone();
+				},
+				( error ) => {
+					if ( ! form.current )
+						toast.error( __( 'Couldn’t rename the preview' ), {
+							description: errorMessage( error ),
+						} );
+				}
+			);
 	};
 	return (
 		<form
+			ref={ form }
 			className={ styles.inlineForm }
 			onSubmit={ ( event ) => {
 				event.preventDefault();

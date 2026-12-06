@@ -161,6 +161,28 @@ describe( 'CLI: studio pull', () => {
 		);
 	} );
 
+	it( 'stops before the backup when the review declines', async () => {
+		const review = vi.fn().mockResolvedValue( false );
+
+		await runCommand(
+			site.path,
+			[ 'themes', 'sqls' ],
+			String( remoteSite.id ),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			{ review }
+		);
+
+		expect( review ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Replaces in the local site: themes, database' ),
+			{ picked: false }
+		);
+		expect( backupRemoteSite ).not.toHaveBeenCalled();
+		expect( getImporter ).not.toHaveBeenCalled();
+	} );
+
 	it.each( [ false, true ] )( 'classifies real paths (interactive: %s)', async ( interactive ) => {
 		vi.mocked( fetchPullTree ).mockResolvedValueOnce( { tree: [], rewindId: 'rewind' } );
 		vi.mocked( selectSyncItemsForPull ).mockResolvedValueOnce( {

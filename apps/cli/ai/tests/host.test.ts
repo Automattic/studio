@@ -85,6 +85,17 @@ describe( 'cliAgentHost', () => {
 		);
 	} );
 
+	it( 'resolves a site by its folder name or path', async () => {
+		await expect( cliAgentHost.sites.resolve( 'my-site' ) ).resolves.toEqual( hostSite );
+		await expect( cliAgentHost.sites.resolve( '/sites/my-site' ) ).resolves.toEqual( hostSite );
+	} );
+
+	it( 'names the available sites when none matches the name or path', async () => {
+		await expect( cliAgentHost.sites.resolve( 'Old Name' ) ).rejects.toThrow(
+			'No Studio site named "Old Name" and no Studio site at that path. Available sites: "My Site"'
+		);
+	} );
+
 	it( 'creates a started site on the latest WordPress without opening a browser', async () => {
 		await cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn() );
 

@@ -2,9 +2,6 @@ import { __ } from '@wordpress/i18n';
 import { useSyncExternalStore } from 'react';
 import type { Connector } from '@/data/core';
 
-// Session-only dismissals for persistent sidebar cards.
-export const DISMISSED_MESSAGES_QUERY_KEY = [ 'dismissed-messages' ] as const;
-
 type ToastIntent = 'success' | 'info' | 'warning' | 'error';
 
 export type ToastAction = {
@@ -20,7 +17,7 @@ type ToastInput = {
 	// user can spam, like "Copied".
 	id?: string;
 	intent?: ToastIntent;
-	icon?: 'archive' | 'database';
+	icon?: 'archive' | 'database' | 'map';
 	title: string;
 	description?: string;
 	action?: ToastAction;
@@ -50,8 +47,11 @@ export type NoticeIntent = ToastIntent;
 
 export type Notice = Pick<
 	ToastMessage,
-	'intent' | 'icon' | 'title' | 'description' | 'action' | 'actionPending' | 'processing'
-> & { source?: 'studio' };
+	'intent' | 'icon' | 'title' | 'description' | 'actionPending' | 'processing'
+> & {
+	source?: 'studio';
+	action?: Pick< ToastAction, 'label' | 'onClick' >;
+};
 
 const DEFAULT_TOAST_TTL_MS = 4_500;
 const MAX_VISIBLE_TOASTS = 3;

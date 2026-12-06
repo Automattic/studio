@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -38,7 +40,6 @@ interface LiveAgentEvents {
 	editQueuedPrompt: ( id: string ) => void;
 	finishEditingQueuedPrompt: ( id: string ) => void;
 	steeringAvailable: boolean;
-	pauseQueue: () => void;
 	resumeQueue: () => void;
 	updateQueuedPrompt: ( prompt: QueuedPrompt ) => void;
 	reorderQueuedPrompts: ( ids: string[] ) => void;
@@ -204,9 +205,6 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			!! state.runId &&
 			! isInterrupting &&
 			! pendingQuestions.length,
-		pauseQueue: () => {
-			if ( sessionId ) dispatchSession( sessionId, { type: 'queue_pause' } );
-		},
 		resumeQueue: () => {
 			if ( ! sessionId ) return;
 			if ( stateStore.getState()[ sessionId ]?.phase !== 'idle' ) {
@@ -218,7 +216,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 					if ( reconciled ) dispatchSession( sessionId, { type: 'queue_resume' } );
 				} )
 				.catch( ( error ) =>
-					toast.error( error instanceof Error ? error.message : String( error ) )
+					toast.error( __( 'Couldn’t resume the message queue' ), {
+						description: getErrorMessage( error ),
+					} )
 				);
 		},
 		updateQueuedPrompt: ( prompt ) => {

@@ -58,7 +58,7 @@
 		},
 		{
 			"name": "composer-add-menu",
-			"description": "Chat box + menu, signed in: Add files, the commands, and Skills",
+			"description": "Composer + menu, signed in: Add files, the commands, and Skills",
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
@@ -188,13 +188,13 @@
 					"press": "Escape"
 				},
 				{
-					"wait": 600
+					"waitFor": { "role": "button", "name": "Discard", "exact": true }
 				}
 			]
 		},
 		{
 			"name": "annotate-staged",
-			"description": "Annotate: two saved notes marked on the page and waiting in the chat box as \"2 annotations\"",
+			"description": "Annotate: two saved notes marked on the page and waiting in the composer as \"2 annotations\"",
 			"desktopOnly": true,
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
@@ -264,7 +264,7 @@
 		},
 		{
 			"name": "model-menu",
-			"description": "Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining",
+			"description": "Composer model menu: Fast, Balanced and Strong, with the AI credits remaining",
 			"meta": {
 				"pages": [
 					"studio-code/index.md",
@@ -338,7 +338,7 @@
 		},
 		{
 			"name": "settings-usage",
-			"description": "Settings → Usage: AI credits remaining, Add credits, and Preview sites",
+			"description": "Settings → Usage with the free allowance balance and Add credits controls",
 			"meta": {
 				"pages": [
 					"preview-sites.md",
@@ -382,7 +382,7 @@
 					}
 				},
 				{
-					"waitFor": { "role": "group", "name": "Usage", "exact": true }
+					"waitFor": { "role": "button", "name": "How AI credits work", "exact": true }
 				}
 			],
 			"capture": {

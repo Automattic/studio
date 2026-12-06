@@ -87,6 +87,21 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	} );
 } );
 
+it( 'keeps concurrent site pins when both clients send an older list', async () => {
+	const context = { sitesRoot: configDir };
+	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
+	const pin = ( key: string ) =>
+		writeUserPreferences(
+			userPreferencesPatchSchema.parse( { sidebarPinToAdd: key, sidebarPins: [ key ] } ),
+			context
+		);
+	await Promise.all( [ pin( 'site:first' ), pin( 'site:second' ) ] );
+	await pin( 'site:first' );
+	const { sidebarPins } = await readUserPreferences( context );
+	expect( sidebarPins[ 0 ] ).toBe( 'chat:existing' );
+	expect( [ ...sidebarPins ].sort() ).toEqual( [ 'chat:existing', 'site:first', 'site:second' ] );
+} );
+
 it( 'places a newly created site without overwriting section edits made during creation', async () => {
 	const context = { sitesRoot: configDir };
 	writePreferences( {
@@ -208,8 +223,12 @@ it( 'opens chat on site start by default and persists the opt-out', async () => 
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
 } );
 
-it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out', async () => {
+it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
 	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
+	expect( usesReprintPull( '123' ) ).toBe( false );
+
+	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', '1' );
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
 	expect( usesReprintPull( '123' ) ).toBe( true );
 	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
@@ -218,6 +237,7 @@ it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out'
 
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
 	expect( usesReprintPull( '123' ) ).toBe( false );
+	vi.unstubAllEnvs();
 } );
 
 it( 'saves and clears the browser preference without changing the editor', async () => {
@@ -304,4 +324,52 @@ it( 'saves a section’s manual site order and rejects sites outside it', async 
 		)
 	).rejects.toThrow();
 	expect( await readConfig() ).toEqual( after );
+} );
+
+it( 'inserts a site beside its anchor after the destination order changes', async () => {
+	const context = { sitesRoot: configDir };
+	await updateConfig( ( config ) => {
+		config.sites = [ 'first', 'second', 'third', 'moved' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		config.preferences.sidebarSiteSort = 'manual';
+		config.preferences.sidebarSections = [
+			{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third' ] },
+			{ id: 'source', name: 'Source', siteIds: [ 'moved' ] },
+		];
+	} );
+	const pendingDrop = userPreferencesPatchSchema.parse( {
+		sidebarSectionChange: {
+			type: 'reorderSite',
+			sectionId: 'destination',
+			siteId: 'moved',
+			order: [ 'first', 'second', 'moved', 'third' ],
+			insertion: { anchorSiteId: 'second', position: 'after' },
+		},
+	} );
+
+	await writeUserPreferences(
+		{
+			sidebarSectionChange: {
+				type: 'reorderSite',
+				sectionId: 'destination',
+				siteId: 'third',
+				order: [ 'third', 'first', 'second' ],
+			},
+		},
+		context
+	);
+	await writeUserPreferences( pendingDrop, context );
+
+	const after = await readConfig();
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 2000, 3000, 1000, 4000 ] );
+	expect( after.preferences.sidebarSections ).toEqual( [
+		{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third', 'moved' ] },
+		{ id: 'source', name: 'Source', siteIds: [] },
+	] );
 } );

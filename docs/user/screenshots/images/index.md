@@ -30,15 +30,15 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
 | `main-window-signed-in.webp` | signed-in | Main window, signed in: the account menu button at the bottom of the sidebar | `index.md` | — |
 | `account-menu.webp` | signed-in | Account menu: name, email, Providers, Usage, Support, Settings, Log out | `index.md` | — |
-| `composer-add-menu.webp` | signed-in | Chat box + menu, signed in: Add files, the commands, and Skills | `studio-code/index.md` | — |
+| `composer-add-menu.webp` | signed-in | Composer + menu, signed in: Add files, the commands, and Skills | `studio-code/index.md` | — |
 | `annotate-note.webp` | signed-in | Annotate: two saved notes on the page, and a third open on the hero photo, being typed | `studio-code/index.md` | — |
-| `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the chat box as "2 annotations" | `studio-code/index.md` | — |
+| `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the composer as "2 annotations" | `studio-code/index.md` | — |
 | `publish-setup.webp` | signed-in | Publish panel on a site with nothing published yet: Destination (WordPress.com), Who can view (Anyone with the link), Launch on WordPress.com and Create preview | `sync.md`<br>`preview-sites.md` | — |
 | `publish-destination.webp` | signed-in | Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site | `sync.md` | — |
 | `publish-choose-site.webp` | signed-in | Publish → Destination → Connect to an existing site: Choose an existing site, listing the account’s WordPress.com and Pressable sites | `sync.md` | `2025/01/studio-connect-live-site.png` |
-| `model-menu.webp` | signed-in | Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
+| `model-menu.webp` | signed-in | Composer model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
 | `add-ai-credits.webp` | signed-in | Add AI credits: the four one-time credit amounts | `studio-code/ai-credits-guidelines.md` | — |
-| `settings-usage.webp` | signed-in | Settings → Usage: AI credits remaining, Add credits, and Preview sites | `studio-code/index.md` | — |
+| `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
 | `settings-sharing.webp` | signed-in | Settings → Sharing, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
 | `settings-ai-providers-signed-in.webp` | signed-in | Settings → Providers, signed in: WordPress.com connected | `studio-code/index.md` | — |
 | `settings-provider-xai.webp` | signed-in | Settings → Providers → xAI → Connect: Sign in with Grok and API key | `providers.md` | — |
@@ -73,7 +73,6 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | --- | --- | --- |
 | `add-site-connect` | first-run | Add site → Connect, signed out: Connect to an existing WordPress |
 | `create-site` | first-run | Add site form for a blank site: Site name, Site folder, and Start from |
-| `orientation-guide` | first-run | Orientation guide, page 1, shown after the first site is created |
 | `main-window-signed-out` | workspace | Main window, signed out: sidebar, Studio Code chat, and the site preview |
 | `site-menu-export` | site-menu | Site menu → Export (Export site / Export database) |
 | `import-overwrite-dialog` | site-menu | Import a backup into an existing site: the overwrite confirmation |

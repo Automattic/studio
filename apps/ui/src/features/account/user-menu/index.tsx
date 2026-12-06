@@ -95,13 +95,7 @@ export function UserMenu() {
 							<IconButton
 								ref={ trigger }
 								variant="muted-ghost"
-								icon={
-									user ? (
-										<Gravatar email={ user.email } className={ styles.avatar } />
-									) : (
-										<LoginIcon />
-									)
-								}
+								icon={ user ? <Gravatar email={ user.email } /> : <LoginIcon /> }
 								label={ user ? user.displayName || user.email : __( 'Account' ) }
 							/>
 						}

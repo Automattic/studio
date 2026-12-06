@@ -9,6 +9,7 @@ import {
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
+	MapPinIcon,
 	ProvidersIcon,
 	ShareIcon,
 	SlidersVerticalIcon,
@@ -343,7 +344,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			id: 'hosting',
 			label: __( 'Hosting' ),
 			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
-			icon: EarthIcon,
+			icon: MapPinIcon,
 			settings: [
 				{
 					...setting(

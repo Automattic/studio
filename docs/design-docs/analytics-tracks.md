@@ -718,7 +718,9 @@ account-prompt presentation.
 **MCP library auth.** The existing copy-token card records visible exposure with `source=mcp`,
 `placement=mcp_library`, `intent=account` and an opaque `journey_id`. Its explicit Log in action
 records `studio_wpcom_auth_started` before returning the authorization URL; the page carries the
-server-generated `auth_attempt_id` in the app-only bridge, never in the browser URL. Token storage
+server-generated `auth_attempt_id` in the app-only bridge, never in the browser URL. The
+authorization URL carries `ref=studio-mcp-library` instead, so WordPress.com can tell a sign-in or
+sign-up from the MCP library apart from other Studio sign-ins. Token storage
 uses the same CLI auth helper. A matching attempt is consumed once; parallel cards match by ID.
 Expired, missing, replayed or restarted context remains unknown. An explicit token retry after an
 observed validation failure starts a fresh attempt, retaining the card's journey. These login-only

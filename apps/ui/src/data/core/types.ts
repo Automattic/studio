@@ -352,6 +352,7 @@ export interface Connector {
 	// in the renderer. Returns an empty string when the underlying file lacks
 	// a real path (synthetic blobs, non-Electron environments).
 	getFilePath( file: File ): Promise< string >;
+	downloadChatImage?( url: string ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
 	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,

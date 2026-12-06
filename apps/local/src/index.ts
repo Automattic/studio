@@ -28,6 +28,8 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
@@ -87,6 +89,7 @@ import {
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -659,6 +662,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				agentSteering: true,
 				branchSession: true,
 				sessionProviderThinking: true,
+				downloadChatImage: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
 			},
@@ -1717,6 +1721,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				rm( upload.directory, { recursive: true, force: true }, () => undefined );
 			}
 			res.status( 204 ).end();
+		} )
+	);
+
+	// Browser drags can supply an image URL whose host restricts cross-origin reads.
+	api.post(
+		'/media/attach-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const image = await downloadImage( req.body?.url, {
+				mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+				maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+			} );
+			if ( image === 'too-large' ) {
+				res.status( 413 ).end();
+				return;
+			}
+			if ( ! image ) {
+				res.status( 422 ).end();
+				return;
+			}
+			res
+				.set( 'Content-Type', image.mimeType )
+				.set( 'Cache-Control', 'no-store' )
+				.send( Buffer.from( image.data ) );
 		} )
 	);
 

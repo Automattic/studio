@@ -240,6 +240,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		branchSession?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
+		downloadChatImage?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
 	} = {};
@@ -250,6 +251,15 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
 		} );
+	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async ( url ) => {
+		const response = await request( '/media/attach-image', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { url } ),
+		} );
+		if ( response.status === 413 ) return 'too-large';
+		return response.ok ? response.blob() : null;
+	};
 
 	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
 		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
@@ -646,6 +656,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// No real filesystem path in a browser, so upload the bytes and hand
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file );
+		},
+		get downloadChatImage() {
+			return ! remote || serverCapabilities.downloadChatImage === true
+				? downloadChatImage
+				: undefined;
 		},
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
 			const response = await request( `/media/read?path=${ encodeURIComponent( filePath ) }` );

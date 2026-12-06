@@ -50,6 +50,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ImageDownload } from '@studio/common/lib/download-image';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -309,6 +310,12 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.getWpVersion( siteId ) ) as string;
 		},
 
+		async downloadChatImage( url ) {
+			const image: ImageDownload = await ipcApi.downloadChatImage( url );
+			return image && image !== 'too-large'
+				? new Blob( [ image.data ], { type: image.mimeType } )
+				: image;
+		},
 		async getFilePath( file ) {
 			// `webUtils.getPathForFile` is a synchronous preload-only API; the
 			// connector wraps it in a Promise to keep the surface uniform and

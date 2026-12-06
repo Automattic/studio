@@ -1,5 +1,8 @@
 import { STUDIO_CHAT_MAX_FILES } from '@studio/agent/protocol/chat-files';
-import { STUDIO_CHAT_MAX_IMAGES } from '@studio/agent/protocol/chat-images';
+import {
+	STUDIO_CHAT_MAX_IMAGES,
+	isStudioChatImageMimeType,
+} from '@studio/agent/protocol/chat-images';
 import {
 	getComposerClipboardFiles,
 	mergeComposerAttachments,
@@ -11,6 +14,11 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import {
+	getDroppedImageName,
+	getDroppedImageSource,
+	readDroppedDataImage,
+} from './browser-image-drop';
 
 export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
@@ -118,23 +126,94 @@ export function useComposerAttachments(
 		[ addFiles ]
 	);
 
+	const addDroppedImage = useCallback(
+		async ( source: string ) => {
+			try {
+				const image = /^data:/i.test( source )
+					? readDroppedDataImage( source )
+					: /^https?:\/\//i.test( source )
+					? await connector.downloadChatImage?.( source )
+					: null;
+				if ( image === 'too-large' ) {
+					setError( __( 'Images must be 5 MB or smaller' ) );
+					return;
+				}
+				if ( ! image?.size || ! isStudioChatImageMimeType( image.type ) ) {
+					setError( __( 'Failed to read the attached image' ) );
+					return;
+				}
+				await addFiles( [
+					new File( [ image ], getDroppedImageName( source, image.type ), { type: image.type } ),
+				] );
+			} catch {
+				setError( __( 'Failed to read the attached image' ) );
+			}
+		},
+		[ addFiles, connector, setError ]
+	);
+
 	return {
 		error,
 		setError,
 		attachments,
 		addFiles,
+		addDroppedImage: connector.downloadChatImage ? addDroppedImage : undefined,
 		removeAttachment,
 		restore,
 		pasteHandlers: { onPaste },
 	};
 }
 
-// Files dragged anywhere over `target`. The depth count keeps the state steady
-// while the pointer crosses child elements; a drop or cancel anywhere resets it.
 export function useFileDrop(
 	target: HTMLElement | null,
 	onFiles: ( files: FileList, transfer: DataTransfer ) => void,
 	canDrop?: ( transfer: DataTransfer ) => boolean
+) {
+	return useAttachmentDrop( target, { onFiles, canDrop } );
+}
+
+export function useComposerDrop(
+	target: HTMLElement | null,
+	{
+		addFiles,
+		addDroppedImage,
+		onDrop,
+	}: Pick< ReturnType< typeof useComposerAttachments >, 'addFiles' | 'addDroppedImage' > & {
+		onDrop?: () => void;
+	}
+) {
+	const onFiles = useCallback(
+		( files: FileList ) => {
+			void addFiles( files );
+			onDrop?.();
+		},
+		[ addFiles, onDrop ]
+	);
+	const onBrowserImage = useCallback(
+		( source: string ) => {
+			void addDroppedImage?.( source );
+			onDrop?.();
+		},
+		[ addDroppedImage, onDrop ]
+	);
+	return useAttachmentDrop( target, {
+		onFiles,
+		onBrowserImage: addDroppedImage ? onBrowserImage : undefined,
+	} );
+}
+
+// The depth count keeps feedback steady while the pointer crosses child elements.
+function useAttachmentDrop(
+	target: HTMLElement | null,
+	{
+		onFiles,
+		canDrop,
+		onBrowserImage,
+	}: {
+		onFiles: ( files: FileList, transfer: DataTransfer ) => void;
+		canDrop?: ( transfer: DataTransfer ) => boolean;
+		onBrowserImage?: ( source: string ) => void;
+	}
 ) {
 	const [ isDragging, setIsDragging ] = useState( false );
 
@@ -156,8 +235,15 @@ export function useFileDrop(
 		};
 		const hasFiles = ( event: DragEvent ) =>
 			Array.from( event.dataTransfer?.types ?? [] ).includes( 'Files' );
+		const hasBrowserImageTypes = ( event: DragEvent ) =>
+			onBrowserImage &&
+			Array.from( event.dataTransfer?.types ?? [] ).some(
+				( type ) => type === 'text/html' || type === 'text/uri-list'
+			);
+		const isAttachmentDrag = ( event: DragEvent ) =>
+			hasFiles( event ) || hasBrowserImageTypes( event );
 		const onDragEnter = ( event: DragEvent ) => {
-			if ( hasFiles( event ) ) {
+			if ( isAttachmentDrag( event ) ) {
 				event.stopPropagation();
 				if ( depth === 0 && event.dataTransfer ) {
 					isAllowed = canDrop?.( event.dataTransfer ) ?? true;
@@ -167,28 +253,43 @@ export function useFileDrop(
 			}
 		};
 		const onDragOver = ( event: DragEvent ) => {
-			if ( hasFiles( event ) ) {
+			if ( isAttachmentDrag( event ) ) {
 				event.stopPropagation();
 				event.preventDefault();
 				if ( ! isAllowed && event.dataTransfer ) event.dataTransfer.dropEffect = 'none';
 			}
 		};
 		const onDragLeave = ( event: DragEvent ) => {
-			if ( hasFiles( event ) ) {
+			if ( isAttachmentDrag( event ) ) {
 				event.stopPropagation();
 				depth = Math.max( 0, depth - 1 );
 				setIsDragging( isAllowed && depth > 0 );
 			}
 		};
-		const onDrop = ( event: DragEvent ) => {
-			if ( ! hasFiles( event ) ) {
+		const onImageDrop = ( event: DragEvent ) => {
+			const transfer = event.dataTransfer;
+			if (
+				! onBrowserImage ||
+				! transfer ||
+				transfer.files?.length ||
+				! hasBrowserImageTypes( event )
+			) {
 				return;
 			}
+			reset();
+			const image = getDroppedImageSource( transfer );
+			if ( ! image ) return;
+			event.preventDefault();
+			event.stopPropagation();
+			onBrowserImage( image );
+		};
+		const onDrop = ( event: DragEvent ) => {
+			if ( ! hasFiles( event ) ) return;
 			event.preventDefault();
 			event.stopPropagation();
 			reset();
 			const transfer = event.dataTransfer;
-			if ( transfer?.files.length && ( canDrop?.( transfer ) ?? true ) ) {
+			if ( transfer?.files?.length && ( canDrop?.( transfer ) ?? true ) ) {
 				onFiles( transfer.files, transfer );
 			}
 		};
@@ -202,10 +303,13 @@ export function useFileDrop(
 		for ( const [ type, listener ] of Object.entries( listeners ) ) {
 			target.addEventListener( type, listener as EventListener );
 		}
+		// Catch browser images before an editor inserts the dragged URL as text.
+		target.addEventListener( 'drop', onImageDrop, true );
 		for ( const [ type, listener ] of Object.entries( windowListeners ) ) {
 			window.addEventListener( type, listener as EventListener );
 		}
 		return () => {
+			target.removeEventListener( 'drop', onImageDrop, true );
 			for ( const [ type, listener ] of Object.entries( listeners ) ) {
 				target.removeEventListener( type, listener as EventListener );
 			}
@@ -213,7 +317,7 @@ export function useFileDrop(
 				window.removeEventListener( type, listener as EventListener );
 			}
 		};
-	}, [ target, onFiles, canDrop ] );
+	}, [ target, onFiles, canDrop, onBrowserImage ] );
 
 	return isDragging;
 }

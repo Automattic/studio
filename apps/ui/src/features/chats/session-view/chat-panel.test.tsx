@@ -963,7 +963,13 @@ describe( 'Chat pane context menu', () => {
 } );
 
 describe( 'Chat attachment drop target', () => {
+	afterEach( () => clearComposerDrafts() );
 	const frame = () => document.querySelector( '[data-chat-transcript]' )!;
+	const browserDrag = ( html: string, url: string ) => ( {
+		types: [ 'text/html', 'text/uri-list' ],
+		files: [],
+		getData: ( type: string ) => ( type === 'text/html' ? html : url ),
+	} );
 
 	it( 'attaches a file once from the chat body and keeps it inside the composer', async () => {
 		const { input } = await setupChat();
@@ -1009,6 +1015,46 @@ describe( 'Chat attachment drop target', () => {
 			} );
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
 		}
+	} );
+
+	it( 'attaches a dragged web image by its source and keeps the editor draft', async () => {
+		const { connector, input } = await setupChat();
+		connector.downloadChatImage.mockResolvedValueOnce(
+			new Blob( [ 'image' ], { type: 'image/png' } )
+		);
+		setComposerText( input, 'Describe this image' );
+		const source = 'https://images.example.com/photo.png';
+		const page = 'https://example.com/gallery';
+		const dataTransfer = browserDrag( `<a href="${ page }"><img src="${ source }"></a>`, page );
+		fireEvent.dragEnter( input, { dataTransfer } );
+		expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
+		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
+		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
+		expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith( source );
+		expect( connector.getFilePath ).not.toHaveBeenCalled();
+		expect( composerText( input ) ).toBe( 'Describe this image' );
+	} );
+
+	it( 'attaches embedded image data directly and leaves ordinary links alone', async () => {
+		const { connector } = await setupChat();
+		const page = 'https://example.com/';
+		const link = browserDrag( `<a href="${ page }">Example</a>`, page );
+		expect( fireEvent.drop( frame(), { dataTransfer: link } ) ).toBe( true );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'data:image/gif;base64,R0lGODlh' ),
+		} );
+		expect( await screen.findByRole( 'listitem', { name: /^image.gif,/ } ) ).toBeVisible();
+		expect( connector.downloadChatImage ).not.toHaveBeenCalled();
+	} );
+
+	it( 'reports an oversized image supplied as a browser URL', async () => {
+		const { connector } = await setupChat();
+		connector.downloadChatImage.mockResolvedValueOnce( 'too-large' );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'https://example.com/photo.webp?size=original' ),
+		} );
+		expect( await screen.findByText( 'Images must be 5 MB or smaller' ) ).toBeVisible();
 	} );
 } );
 

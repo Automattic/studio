@@ -160,6 +160,7 @@
 .skillEditor :global( .cm-scroller ) {
 	font: inherit;
 	max-height: calc( 6lh + 24px );
+	overflow-x: hidden;
 	overflow-y: auto;
 }
 @media ( forced-colors: none ) {

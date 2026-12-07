@@ -98,6 +98,23 @@ export async function deleteHydratedAiSession(
 	return deleted;
 }
 
+// The session a turn in this process is writing to. Deleting its site leaves it until
+// the hold is released, so the turn that asked for the deletion can finish.
+let held: { sessionId: string; deleteFrom?: string } | undefined;
+
+export function holdAiSession( sessionId: string ): () => Promise< void > {
+	const hold: NonNullable< typeof held > = { sessionId };
+	held = hold;
+	return async () => {
+		if ( held === hold ) {
+			held = undefined;
+		}
+		if ( hold.deleteFrom ) {
+			await deleteHydratedAiSession( hold.deleteFrom, sessionId );
+		}
+	};
+}
+
 // Match by id OR path: placements may hold either a stale path (site moved) or
 // a stale id, and sidebar grouping is transitioning from path- to id-keyed —
 // matching both ensures no session is left orphaned by a site deletion.
@@ -112,6 +129,11 @@ export async function deleteAiSessionsForSite(
 				( placement.siteId === site.id || arePathsEqual( placement.sitePath, site.path ) )
 		)
 		.map( ( [ sessionId ] ) => sessionId );
+	const heldIndex = held ? sessionIds.indexOf( held.sessionId ) : -1;
+	if ( held && heldIndex !== -1 ) {
+		sessionIds.splice( heldIndex, 1 );
+		held.deleteFrom = rootDirectory;
+	}
 
 	for ( const sessionId of sessionIds ) {
 		try {

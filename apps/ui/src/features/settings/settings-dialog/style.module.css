@@ -53,6 +53,11 @@
 	outline: none;
 }
 
+.content :global( [data-variant='settings'] > [data-settings-match] ),
+.content :global( [data-variant='settings'] > [data-settings-match] + [data-settings-row] ) {
+	border-top-color: transparent;
+}
+
 .content :global( [data-variant='settings'] > [data-settings-match] )::after {
 	position: absolute;
 	inset-block: 0;

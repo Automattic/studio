@@ -412,14 +412,13 @@ export function SettingsDialog() {
 		}
 	}, [ content, providerSection, settings, connectionOpen ] );
 
-	// Reveals and focuses the setting a link or search result points at.
+	// Reveals the setting a link or search result points at.
 	useEffect( () => {
 		const root = content;
 		if ( ! target || ! root || connectionOpen ) {
 			return;
 		}
 		let row: HTMLElement | undefined;
-		let frame = 0;
 		const reveal = () => {
 			row = findRow( root, target );
 			if ( ! row ) {
@@ -432,7 +431,6 @@ export function SettingsDialog() {
 			}
 			row.scrollIntoView?.( { block: 'center' } );
 			row.setAttribute( 'data-settings-match', '' );
-			frame = requestAnimationFrame( () => row && focusControl( row ) );
 		};
 		const observer = new MutationObserver( reveal );
 		observer.observe( root, { childList: true, subtree: true } );
@@ -446,7 +444,6 @@ export function SettingsDialog() {
 		}, 3000 );
 		return () => {
 			clearTimeout( timeout );
-			cancelAnimationFrame( frame );
 			observer.disconnect();
 			row?.removeAttribute( 'data-settings-match' );
 		};

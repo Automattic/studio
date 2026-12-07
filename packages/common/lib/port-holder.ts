@@ -116,15 +116,6 @@ const INTERPRETERS = /^(node|bun|deno|php|python[\d.]*|ruby|java|electron)$/i;
 
 const STUDIO_SITE_SERVER = 'php-server-child';
 
-// "node server.js" says more than "node".
-function getScriptName( command: string ): string | undefined {
-	const script = command
-		.split( /\s+/ )
-		.slice( 1 )
-		.find( ( argument ) => /^[^-].*\.\w+$/.test( argument ) );
-	return script && path.basename( script );
-}
-
 /**
  * A server's workers share its socket, and closing a worker only makes the server start another:
  * the holder is the topmost process of the same program. Its name is the app it belongs to
@@ -143,10 +134,7 @@ export async function resolvePortHolder(
 		return { pid: holder.pid, name: __( 'Another WordPress Studio site' ) };
 	}
 	if ( INTERPRETERS.test( program ) ) {
-		const script = getScriptName( holder.command );
-		const name =
-			getAppName( holder.command ) ?? ( script ? `${ program } (${ script })` : program );
-		return { pid: holder.pid, name };
+		return { pid: holder.pid, name: getAppName( holder.command ) ?? program };
 	}
 	let appName = getAppName( holder.command );
 	for ( let depth = 0; depth < MAX_ANCESTORS && holder.parent > 1; depth++ ) {

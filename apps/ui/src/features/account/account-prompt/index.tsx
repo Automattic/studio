@@ -29,8 +29,6 @@ import styles from './style.module.css';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 
-export const previewSiteImage = site2;
-
 // Asks a signed-out user to create a WordPress.com account or log in before
 // something that needs one, like publishing or sharing.
 export function AccountPrompt( {
@@ -93,12 +91,7 @@ export function AccountPrompt( {
 			{ illustration === 'annotations' ? (
 				<AnnotationIllustration />
 			) : (
-				<div aria-hidden="true" className={ styles.illustration }>
-					<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
-					<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
-					<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
-					{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
-				</div>
+				<AccountPromptArtwork showStudioIcon={ showStudioIcon } />
 			) }
 			<h2 className={ styles.title }>{ title }</h2>
 			<p id={ descriptionId } className={ styles.description }>
@@ -158,6 +151,17 @@ export function AccountPrompt( {
 	);
 }
 
+export function AccountPromptArtwork( { showStudioIcon }: { showStudioIcon: boolean } ) {
+	return (
+		<div aria-hidden="true" className={ styles.illustration }>
+			<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
+			<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
+			<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
+			{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
+		</div>
+	);
+}
+
 export function AccountPromptDialog( {
 	open,
 	onOpenChange,
@@ -179,7 +183,7 @@ export function AccountPromptDialog( {
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
 			<DialogContent
 				ref={ ref }
-				className={ clsx( styles.dialog, footer && styles.dialogWithFooter ) }
+				className={ styles.dialog }
 				aria-describedby={ descriptionId }
 				finalFocus={ finalFocus }
 				initialFocus={ initialFocus }

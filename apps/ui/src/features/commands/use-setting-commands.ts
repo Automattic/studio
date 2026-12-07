@@ -45,11 +45,11 @@ function useSettingToggles(): SettingToggles {
 			'hideFrontendAdminBar',
 			preferences.hideFrontendAdminBar,
 			preferences.hideFrontendAdminBar
-				? __( 'Show admin bar by default' )
-				: __( 'Hide admin bar by default' ),
+				? __( 'Show WordPress admin bar by default' )
+				: __( 'Hide WordPress admin bar by default' ),
 			preferences.hideFrontendAdminBar
-				? __( 'Admin bar shown by default.' )
-				: __( 'Admin bar hidden by default.' )
+				? __( 'WordPress admin bar shown by default.' )
+				: __( 'WordPress admin bar hidden by default.' )
 		),
 		'show-recent-chats': toggle(
 			'showRecentChats',

@@ -17,6 +17,7 @@ import {
 	supportsUserSkills,
 	UnsupportedServerError,
 } from './server-version';
+import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -140,8 +141,9 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// Server errors carry a user-facing `{ error }` body — surface that
 			// message directly instead of the transport line.
 			let serverError: string | undefined;
+			let payload: unknown;
 			try {
-				const payload: unknown = JSON.parse( text );
+				payload = JSON.parse( text );
 				if ( payload && typeof payload === 'object' && 'error' in payload ) {
 					serverError =
 						typeof payload.error === 'string' ? stripCliErrorEnvelope( payload.error ) : undefined;
@@ -149,9 +151,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			} catch {
 				// Not JSON; fall through to the transport error.
 			}
-			throw new Error(
-				serverError ??
-					`${ init?.method ?? 'GET' } ${ path } failed (${ response.status }): ${ text }`
+			throw Object.assign(
+				new Error(
+					serverError ??
+						`${ init?.method ?? 'GET' } ${ path } failed (${ response.status }): ${ text }`
+				),
+				{ payload }
 			);
 		}
 		if ( response.status === 204 ) {
@@ -238,6 +243,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let agentSteering = ! remote;
 	let serverCapabilities: {
 		branchSession?: boolean;
+		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
@@ -248,6 +254,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
+		} );
+
+	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
+		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
+			method: 'POST',
+			body: JSON.stringify( { model, thinking } ),
 		} );
 
 	const capabilities: Connector[ 'capabilities' ] = {
@@ -474,8 +486,18 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			return api< SiteDetails[] >( '/sites' );
 		},
 		async startSite( id ) {
-			return api< SiteListItem >( `/sites/${ encodeURIComponent( id ) }/start`, {
+			try {
+				return await api< SiteListItem >( `/sites/${ encodeURIComponent( id ) }/start`, {
+					method: 'POST',
+				} );
+			} catch ( error ) {
+				throw toPortConflictError( ( error as { payload?: unknown } ).payload ) ?? error;
+			}
+		},
+		async closePortHolder( port, pid ) {
+			await api( '/port-holders/close', {
 				method: 'POST',
+				body: JSON.stringify( { port, pid } ),
 			} );
 		},
 		async stopSite( id ) {
@@ -925,18 +947,20 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { model } ),
 			} );
 		},
-		async setSessionProvider( sessionId, provider, model ) {
+		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/provider`, {
 				method: 'POST',
-				body: JSON.stringify( { provider, model } ),
+				body: JSON.stringify( {
+					provider,
+					model,
+					thinking: serverCapabilities.sessionProviderThinking ? thinking : undefined,
+				} ),
 			} );
+			if ( thinking !== undefined && ! serverCapabilities.sessionProviderThinking ) {
+				await setSessionThinking( sessionId, model, thinking );
+			}
 		},
-		async setSessionThinking( sessionId, model, thinking ) {
-			await api( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
-				method: 'POST',
-				body: JSON.stringify( { model, thinking } ),
-			} );
-		},
+		setSessionThinking,
 		async setSessionEnvironment( sessionId, environment ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/environment`, {
 				method: 'POST',

@@ -3,6 +3,7 @@ import { createResultNotes } from '@studio/agent/node/result-notes';
 import { createAskUserQuestionTool } from './ask-user-question';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
+import { createConfirmActionTool } from './confirm-action';
 import { bindTool } from './define-tool';
 import { deletePreviewTool } from './delete-preview';
 import { deleteSiteTool } from './delete-site';
@@ -96,7 +97,8 @@ export interface StudioToolsOptions {
 	wpcomRequest?: boolean;
 	// Lets pick_design offer options to pick from. Defaults to false.
 	canAskUser?: boolean;
-	// The chat session the design tools record Tracks events for; absent for the MCP server.
+	// The agent session the tools record Tracks events for: the design tools, and the preview tools
+	// through the host. Absent until an MCP client is known.
 	tracks?: DesignTracksContext;
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
@@ -143,7 +145,7 @@ export function resolveStudioTools(
 				tracks: options.tracks,
 			} );
 		}
-		return [ withChatArtifactEmission( bindTool( tool, host ), host.ui ) ];
+		return [ withChatArtifactEmission( bindTool( tool, host, options.tracks ), host.ui ) ];
 	} );
 }
 
@@ -153,11 +155,14 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		onAskUser,
+		autoMode = false,
 		tracks,
 		userSkills,
 		...options
 	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' > & {
 		onAskUser?: AskUserHandler;
+		// The user's Auto setting, which narrows what confirm_action asks about.
+		autoMode?: boolean;
 		tracks: DesignTracksContext;
 		// The user's own skills, for the active site and for all sites, offered next to Studio's.
 		userSkills?: UserSkill[];
@@ -167,7 +172,12 @@ export function resolveConversationTools(
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
 	return [
 		...resolveStudioTools( host, { ...options, canAskUser: Boolean( onAskUser ), tracks } ),
-		...( onAskUser ? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ] : [] ),
+		...( onAskUser
+			? [
+					bindTool( createAskUserQuestionTool( onAskUser ), host ),
+					bindTool( createConfirmActionTool( onAskUser, { autoMode } ), host ),
+			  ]
+			: [] ),
 		...( onAskUser && host.ui
 			? [ bindTool( createPresentDesignOptionsTool( { onAskUser, tracks } ), host ) ]
 			: [] ),

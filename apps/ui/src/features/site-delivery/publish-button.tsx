@@ -33,7 +33,6 @@ import {
 	PlusIcon,
 	ExternalLinkIcon,
 	ChevronRightIcon,
-	ClockIcon,
 	PlugsConnectedIcon,
 } from '@studio/ds/icons';
 import {
@@ -63,6 +62,7 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -389,7 +389,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const targetActionsTrigger = useRef< HTMLButtonElement >( null );
 	const addDestinationTrigger = useRef< HTMLButtonElement >( null );
 	const connectExistingSiteTrigger = useRef< HTMLButtonElement >( null );
-	const linkedSiteTrigger = useRef< HTMLButtonElement >( null );
 	const pullButton = useRef< HTMLButtonElement >( null );
 	const updateButton = useRef< HTMLButtonElement >( null );
 	const transferOrigin = useRef< 'pull' | 'update' | 'menu' | 'trigger' >( 'menu' );
@@ -430,17 +429,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	};
 	const backFromDetails = () => {
 		if ( view.kind !== 'details' || ! view.returnTo ) return;
-		const parent = view.returnTo;
 		preview.cancelOverwrite();
-		if ( parent.kind !== 'chooser' ) {
-			const target = targets.findTarget( parent.targetKey );
-			if ( target ) targets.select( target );
-		}
-		navigate(
-			parent,
-			'back',
-			parent.kind !== 'chooser' ? () => linkedSiteTrigger.current?.focus() : undefined
-		);
+		navigate( view.returnTo, 'back' );
 	};
 	const backFromPreviewSetup = () => {
 		if ( contentView.kind !== 'setup' || ! contentView.returnTo ) return;
@@ -581,12 +571,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const previewAccessKey = selected?.key ?? emptyDestination;
 	const previewPublicSelected = showPreviewAccess && publicPreviewKey === previewAccessKey;
 	const SiteRows = selected && getProviderUi( selected.provider ).SiteRows;
-	const linkedSite =
-		snapshot?.liveSiteId &&
-		targets.siteTargets.find(
-			( target ) =>
-				target.provider === selected?.provider && target.remote?.id === snapshot.liveSiteId
-		);
 	const openingCheckout = ! remote && preparing === 'checkout';
 	const openingDescription = sprintf(
 		/* translators: %s: hosting provider name. */
@@ -606,7 +590,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		setPullRequest( undefined );
 	};
 	const select = ( target: PublishTarget ) => {
-		if ( contentView.kind !== 'chooser' && contentView.kind !== 'details' ) return;
+		if ( contentView.kind !== 'chooser' ) return;
 		activePreviewCreation.current = undefined;
 		preview.cancelOverwrite();
 		setPullRequest( undefined );
@@ -616,8 +600,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				kind: 'details',
 				targetKey: target.key,
 				previewSiteId: target.snapshot?.atomicSiteId,
-				returnTo:
-					contentView.kind === 'chooser' ? { kind: 'chooser', focusKey: target.key } : contentView,
+				returnTo: { kind: 'chooser', focusKey: target.key },
 			},
 			'forward'
 		);
@@ -678,7 +661,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		}: {
 			visibility?: SiteCreationVisibility;
 			input?: Record< string, string >;
-			entryPoint?: 'publish' | 'launch';
+			// Which button opened checkout: Publish, Launch, or Continue.
+			entryPoint?: 'publish' | 'launch' | 'continue';
 		} = {}
 	) => {
 		const sites = getProviderSites( provider );
@@ -699,7 +683,15 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					return;
 				}
 				clearPublishSetupError( site.id );
-				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
+				void connector.trackEvent(
+					TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+					{
+						entry_point: entryPoint,
+						// Checkout for a preview's site: the preview is the WordPress.com site bought.
+						...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
+					},
+					site.id
+				);
 				if ( ! snapshot ) {
 					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
 						toast.error( __( 'Couldn’t watch for your new site' ), {
@@ -833,7 +825,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			} );
 		} else {
 			close();
-			openSettings( 'providers' );
+			openSettings( 'hosting' );
 		}
 	};
 	const deletePreview = ( snapshot: Snapshot ) => {
@@ -1023,7 +1015,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					disabled={ disabled || connectionUnavailable }
 					loading={ openingCheckout }
 					aria-description={ openingCheckout ? openingDescription : undefined }
-					onClick={ () => void startProvider( publicDestination ) }
+					onClick={ () => void startProvider( publicDestination, { entryPoint: 'continue' } ) }
 				>
 					{ continueLabel }
 					<ExternalLinkIcon data-icon="inline-end" />
@@ -1125,6 +1117,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							disabled={ openingCheckout }
 							onClick={ ( event ) => {
 								event.preventDefault();
+								if ( snapshot ) trackPreviewLink( connector, snapshot, 'open', 'publish_panel' );
 								void connector.openExternalUrl( url );
 							} }
 						/>
@@ -1170,16 +1163,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							setPublicPreviewKey( next ? previewAccessKey : undefined );
 							setFailure( undefined );
 						} }
-					/>
-				) }
-				{ linkedSite && (
-					<DestinationRow
-						ref={ linkedSiteTrigger }
-						icon={ <ClockIcon /> }
-						label={ sprintf( __( 'Changes to %s' ), linkedSite.label ) }
-						trailing={ <ChevronRightIcon data-navigation-chevron /> }
-						disabled={ disabled }
-						onClick={ () => select( linkedSite ) }
 					/>
 				) }
 				{ remote && SiteRows && (
@@ -1705,7 +1688,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>
-							{ __( 'Delete a preview in Sharing settings to create another.' ) }
+							{ __( 'Delete a preview in Previews settings to create another.' ) }
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>

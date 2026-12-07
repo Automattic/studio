@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, PlayIcon } from '@studio/ds/icons';
+import { GlobeIcon, PlusIcon, PlayIcon, UnlockIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -58,7 +58,6 @@ import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { RunButton, SendButton, StartButton } from '@/features/composer/submit-button';
 import type { ResumeQueueAction } from '@/features/composer/submit-button';
-import { useAddCredits } from '@/features/composer/use-add-credits';
 import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
@@ -68,7 +67,6 @@ import { useInlineComposer } from '@/features/composer/use-inline-composer';
 import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
-import { AiCreditsPurchaseDialog } from '@/features/credits';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { AiModelId, SessionEntry, StudioVisualAnnotationSummary } from '@/data/core';
@@ -234,7 +232,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
 	const insertedCursorRef = useRef< number | null >( null );
-	const commandListRef = useRef< HTMLDivElement | null >( null );
 	const pendingCommandRef = useRef< ( () => void ) | undefined >( undefined );
 	const slashListId = useId();
 	const draftEffectInitializedRef = useRef( false );
@@ -248,10 +245,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showModelPicker = ! draftEdit.editing && providers.length > 0;
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
-	const { openAddCredits, purchase, closePurchase } = useAddCredits();
+	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
 	const lowCreditNotice = useLowCreditNotice(
 		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
-		() => openAddCredits()
+		openAddCredits
 	);
 	const blockingComposerNotice: ComposerNotice | undefined =
 		blockingNotice ??
@@ -261,8 +258,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					tourTitle: __( 'Out of credits' ),
 					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
 					message: __( 'You’re out of WordPress.com AI credits.' ),
-					remainingCreditFraction: 0,
-					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
+					creditIndicator: 0,
+					action: { label: __( 'Add credits' ), onClick: openAddCredits },
 			  }
 			: undefined );
 
@@ -271,6 +268,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const autoStartOn = canAutoStart && preferences?.autoStartSiteOnChat === true;
 	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>
 		savePreferences.mutate( { autoStartSiteOnChat } );
+	// An older server doesn't know Auto, so its preferences leave it out.
+	const canAutoMode = ! isField && typeof preferences?.agentAutoMode === 'boolean';
+	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
+	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
 
 	// A chat on the live site doesn't work in the local site's folder.
 	const userSkills = useUserSkillCommands(
@@ -286,6 +287,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
 			autoStartOn,
+			canAutoMode,
+			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
 			environment,
 			canChangeEnvironment: !! onEnvironmentChange,
@@ -293,16 +296,31 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( name === 'auto-start' && ( ! preferences || savePreferences.isPending ) ) ||
+			( ( name === 'auto-start' || name === 'auto' ) &&
+				( ! preferences || savePreferences.isPending ) ) ||
 			( ( name === 'live' || name === 'local' ) && busy ),
 	} );
+
+	const addSearch = sheet.addSearch;
+	const beforeAdd = addSearch ? value.slice( 0, addSearch.start ) : '';
+	const addPrefix = beforeAdd && ! /\s$/.test( beforeAdd ) ? beforeAdd + ' ' : beforeAdd;
+	const addTail = addSearch ? value.slice( addSearch.end ) : '';
+	const addSuffix = addTail && ! /^\s/.test( addTail ) ? ' ' + addTail : addTail;
+	const editorValue = addSearch?.fragment ? addPrefix + addSearch.fragment + addSuffix : value;
+
+	const closeCommandSheet = () => {
+		if ( addSearch?.fragment ) {
+			insertedCursorRef.current = addSearch.start;
+		}
+		sheet.close();
+	};
 
 	// Replaces the `/fragment` before the cursor: a skill lands as `/name`, an
 	// action runs and leaves the draft without its fragment.
 	const runCommand = ( name: string ) => {
-		sheet.close();
-		const start = textareaRef.current?.selectionStart ?? value.length;
-		const end = textareaRef.current?.selectionEnd ?? start;
+		closeCommandSheet();
+		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
+		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
 		const draft = applyCommandToDraft( value, start, end, name, isSkill );
 		if ( ! isSkill ) {
@@ -324,6 +342,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				panelCommand?.run();
 			} else if ( name === 'auto-start' ) {
 				setAutoStart( true );
+			} else if ( name === 'auto' ) {
+				setAutoMode( ! autoModeOn );
 			} else if ( name === 'new' ) {
 				pendingCommandRef.current = onNewChat;
 			}
@@ -356,12 +376,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			textareaRef.current?.setSelectionRange( cursor, cursor );
 			insertedCursorRef.current = null;
 		}
-	}, [ value ] );
+	}, [ editorValue ] );
+
+	useLayoutEffect( () => {
+		if ( addSearch?.fragment === '' ) {
+			textareaRef.current?.setSelectionRange( addSearch.start, addSearch.end );
+			textareaRef.current?.focus();
+		}
+	}, [ addSearch ] );
 
 	const closeSheetOnFocusOut = ( event: FocusEvent< HTMLDivElement > ) => {
 		const next = event.relatedTarget;
-		if ( sheet.open && next && ! event.currentTarget.contains( next ) ) {
-			sheet.close();
+		if ( ( sheet.open || addSearch ) && next && ! event.currentTarget.contains( next ) ) {
+			closeCommandSheet();
 		}
 	};
 
@@ -634,10 +661,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		<Popover.Root
 			open={ sheet.open }
 			onOpenChange={ ( open, details ) => {
-				if ( open ) {
+				if ( details.reason === 'trigger-press' && ( ! addSearch || ! sheet.open ) ) {
+					const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
+					sheet.openAdd( start, addSearch?.end ?? textareaRef.current?.selectionEnd ?? start );
 					setModelOpen( false );
+				} else if ( ! open ) {
+					closeCommandSheet();
 				}
-				sheet.onOpenChange( open, details );
 			} }
 			onOpenChangeComplete={ ( open ) => {
 				const pending = pendingCommandRef.current;
@@ -653,7 +683,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				data-tour={ isField || alertNotice ? undefined : 'composer' }
 				data-tour-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
-				data-tray-open={ trayOpen || undefined }
+				data-tray-open={ sheet.open || undefined }
 			>
 				{ notice || queue ? (
 					<NoticeTab
@@ -717,7 +747,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					) : null }
 					<div className={ styles.inputArea }>
-						{ value.length === 0 ? (
+						{ editorValue.length === 0 ? (
 							<span className={ styles.placeholder } aria-hidden="true">
 								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
 									{ placeholder }
@@ -741,15 +771,34 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										: __( 'Message WordPress Studio' ) ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
-								'aria-expanded': sheet.open && ! sheet.addOpen,
-								'aria-controls': sheet.open && ! sheet.addOpen ? slashListId : undefined,
-								'aria-activedescendant':
-									! sheet.addOpen && sheet.activeCommand
-										? `${ slashListId }-${ sheet.activeCommand.value }`
-										: undefined,
+								'aria-expanded': sheet.open,
+								'aria-controls': sheet.open ? slashListId : undefined,
+								'aria-activedescendant': sheet.activeCommand
+									? `${ slashListId }-${ sheet.activeCommand.value }`
+									: undefined,
 							} }
-							value={ value }
+							value={ editorValue }
+							draftBeforeSearch={ addSearch ? value : undefined }
 							onChange={ ( text, endsInSkill ) => {
+								if ( addSearch ) {
+									const prefix = addSearch.fragment ? addPrefix : beforeAdd;
+									const suffix = addSearch.fragment ? addSuffix : addTail;
+									if ( text.startsWith( prefix ) && text.endsWith( suffix ) ) {
+										const fragment = text.slice( prefix.length, text.length - suffix.length );
+										if ( /^[\w-]+$/.test( fragment ) ) {
+											if ( prefix !== addPrefix || suffix !== addSuffix ) {
+												insertedCursorRef.current = addPrefix.length + fragment.length;
+											}
+											sheet.updateAdd( fragment );
+											return;
+										}
+										if ( ! fragment && addSearch.fragment ) {
+											sheet.updateAdd( '' );
+											return;
+										}
+									}
+									sheet.close();
+								}
 								setValue( text );
 								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
@@ -760,7 +809,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								}
 								if (
 									sheet.open &&
-									! sheet.addOpen &&
 									handleCommandKey(
 										event,
 										sheet.groups,
@@ -774,7 +822,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								if ( event.key === 'Escape' && sheet.open ) {
 									return;
 								}
-								if ( event.key === 'Enter' && sheet.open ) {
+								if ( event.key === 'Escape' && addSearch ) {
+									event.preventDefault();
+									closeCommandSheet();
+									return;
+								}
+								if ( event.key === 'Enter' && ( sheet.open || addSearch ) ) {
 									event.preventDefault();
 									return;
 								}
@@ -806,6 +859,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onRemove={ () => setAutoStart( false ) }
 							/>
 						) : null }
+						{ autoModeOn ? (
+							<ModeChip
+								icon={ UnlockIcon }
+								label={ __( 'Auto' ) }
+								onRemove={ () => setAutoMode( false ) }
+							/>
+						) : null }
 						{ environment === 'live' ? (
 							<ModeChip
 								icon={ GlobeIcon }
@@ -828,8 +888,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							<ModelPicker
 								open={ modelOpen }
 								onOpenChange={ ( open ) => {
-									if ( open && sheet.open ) {
-										sheet.close();
+									if ( open && ( sheet.open || addSearch ) ) {
+										closeCommandSheet();
 									}
 									setModelOpen( open );
 								} }
@@ -842,7 +902,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onChange={ changeModel }
 								thinking={ thinking }
 								onThinkingChange={ onThinkingChange }
-								onAddCredits={ openAddCredits }
 							/>
 						) : null }
 						{ draftEdit.editing ? (
@@ -884,13 +943,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					highlighted={ sheet.highlight }
 					onHighlight={ sheet.setHighlight }
 					onSelect={ runCommand }
-					listRef={ commandListRef }
 					id={ slashListId }
 					anchor={ rootNode }
-					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
-					finalFocus={ () =>
-						modelOpen || pendingCommandRef.current ? false : textareaRef.current?.element ?? null
-					}
+					initialFocus={ false }
+					finalFocus={ () => {
+						const editor = textareaRef.current?.element;
+						return modelOpen || pendingCommandRef.current || editor === document.activeElement
+							? false
+							: editor ?? null;
+					} }
 				/>
 			</div>
 			<FamilySwitchConfirmDialog
@@ -899,13 +960,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onCancel={ cancelFamilyChange }
 				onConfirm={ () => void confirmFamilyChange() }
 			/>
-			{ purchase ? (
-				<AiCreditsPurchaseDialog
-					open
-					onOpenChange={ closePurchase }
-					finalFocus={ purchase.returnFocus }
-				/>
-			) : null }
 		</Popover.Root>
 	);
 } );

@@ -34,7 +34,7 @@ The left side of the **Add site** dialog lists the other ways to add a site: **N
 
 If the site can’t be created, the error stays on screen until you dismiss it. To go back to an earlier screen of the **Add site** dialog, click **Back** at its top left. WordPress Studio keeps what you entered.
 
-New sites are created in the **Default directory** set in **Settings → General**.
+New sites are created in the **Default site folder** set in **Settings → General**.
 
 ### Use a custom domain and HTTPS
 
@@ -66,9 +66,9 @@ In the desktop app, you can also choose **File → Open Folder…** (⌘O, or Ct
 
 ![The WordPress Studio site header with Publish and the Stop site tooltip over the Stop site button.](../../../screenshots/images/site-status-button.webp)
 
-When a site is stopped, WordPress Studio shows a saved image of the site’s home page with a start button over it. Click the image to start the site. The send button in the chat box also becomes **Start site**.
+When a site is stopped, WordPress Studio shows a saved image of the site’s home page with a start button over it. Click the image to start the site. The send button in the composer also becomes **Start site**.
 
-![A stopped site in WordPress Studio, with a saved image of the site and a start button over it, a Start site button next to the site in the sidebar, and Start site in place of the send button in the chat box.](../../../screenshots/images/site-stopped.webp)
+![A stopped site in WordPress Studio, with a saved image of the site and a start button over it, a Start site button next to the site in the sidebar, and Start site in place of the send button in the composer.](../../../screenshots/images/site-stopped.webp)
 
 Other ways to start and stop sites:
 
@@ -80,7 +80,7 @@ Other ways to start and stop sites:
 
 When you quit WordPress Studio while sites are running, WordPress Studio asks what to do with them. To choose a default, open **Settings → General** and set **When WordPress Studio quits** to **Keep sites running**, **Stop, restart on next launch**, or **Stop sites**.
 
-To have WordPress Studio start a stopped site when you send it a WordPress Studio Code message, turn on **Start site when sending a prompt** in **Settings → General**, or click **+** in the chat box and choose **Auto-start**. To choose whether the chat shows beside the panel when you start a site, turn **Start sites with chat** on or off in the same place.
+To have WordPress Studio start a stopped site when you send it a WordPress Studio Code message, turn on **Start the site when you send a message** in **Settings → General**, or click **+** in the composer and choose **Auto-start**. To choose whether the chat shows beside the panel when you start a site, turn **Show chat when a site starts** on or off in the same place.
 
 ## View a site in the preview
 
@@ -118,7 +118,7 @@ To give the preview more room, click **Expand panel** in the header (or choose *
 The **Browser options** (**⋮**) menu at the end of the address bar has:
 
 -   **Stop site**: stops the running local site
--   **Show admin bar** or **Hide admin bar**: shows or hides the WordPress admin bar on the site’s front end, for this site. To hide it on all your local sites by default, turn on **Hide admin bar** in **Settings → General**.
+-   **Show admin bar** or **Hide admin bar**: shows or hides the WordPress admin bar on the site’s front end, for this site. To hide it on all your local sites by default, turn on **Hide admin bar by default** in **Settings → General → Interface**.
 -   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](https://wordpress.studio/docs/sites/#device-toolbar)
 -   **Annotate** / **Stop annotating** and **Take screenshot**: see [Annotate the site preview](https://wordpress.studio/docs/studio-code/#annotate) and [Add files and images](https://wordpress.studio/docs/studio-code/#add-files-and-images)
 
@@ -219,21 +219,19 @@ WordPress Studio keeps the settings for the app and for each site in one **Setti
 
 To open a site’s settings, choose **Settings** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or search for **Site settings** in the command palette.
 
-![The Settings page of a site's settings in WordPress Studio, with Site selected in the App and Site switch, showing Site name, Local path, WordPress version, Automatic updates, and Use custom domain under Local domain.](../../../screenshots/images/site-settings.webp)
+![Site settings in WordPress Studio, showing the site details and local domain controls.](../../../screenshots/images/site-settings.webp)
 
 A site’s settings are grouped into these pages:
 
-**Settings:**
+**General:**
 
 -   **Site name**: Your local site’s name, as shown in WordPress Studio.
--   **Local path**: The folder where the site’s files are stored. You can’t change it here.
--   **WordPress version**: The WordPress release for this site. Turn on **Automatic updates** to keep WordPress updated to the latest released version.
+-   **Site folder**: Choose **Open folder** to see the site’s files.
+-   **WordPress version**: The WordPress release for this site. Choose **Latest (automatic)** to keep WordPress updated, or select a specific release.
 -   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
 -   **WordPress credentials**: The **Username**, **Password**, and **Email** for the admin account, each with a copy button. You can use them to log into WP Admin on your local site and on your preview sites.
 
-**Debug:** **Environment**, **Xdebug**, **Debug log**, **Script debugging**, and **Show errors in browser**. See [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/).
-
-**PHP:** **PHP version** and **File access**. See [PHP runtimes](https://wordpress.studio/docs/php-runtimes/). The number of PHP workers is set with the CLI: see [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
+**Development:** Under **Runtime**, choose the WordPress environment, PHP version, and file access. Under **Debugging**, configure Xdebug, the debug log, script debugging, and browser error display. See [PHP runtimes](https://wordpress.studio/docs/php-runtimes/) and [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/). The number of PHP workers is set with the CLI: see [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
 
 **Skills** and **Instructions:** the agent skills and instruction files installed on this site. See [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/).
 
@@ -259,7 +257,7 @@ Each site in the sidebar can be expanded to show its WordPress Studio Code chats
 -   Hover over a site in the sidebar to see a preview thumbnail, or click its actions (**⋯**) button for site and chat actions.
 -   Drag sites and chats to reorder them, or use the **Sort by** menu next to **Sites** to sort sites by **Status** or **Manual order**, and chats by **Last updated** or **Manual order**.
 -   ⌘-click (Ctrl-click on Windows and Linux) or Shift-click to select several sites or chats and act on them together, for example to pin, mark as read, archive, or delete them.
--   In **Settings → General**, turn on **Collapse sidebar groups** so that opening a site closes all others, or turn off **Show recent chats** to hide the **Recent** section. You can also change these from the command palette.
+-   In **Settings → General → Sidebar**, turn on **Keep one site expanded at a time** to collapse the other sites when you expand one. Turn off **Show recent chats** to hide the **Recent** section. You can also change these from the command palette.
 -   When the sidebar is hidden, move your pointer to the window edge to peek at it temporarily, and WordPress Studio restores your preferred sidebar width after window resizes.
 -   Click **Collapse all** next to **Sites** to close every site’s list of chats.
 

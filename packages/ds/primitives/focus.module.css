@@ -1,0 +1,46 @@
+@layer ui {
+	.inlineAction {
+		color: var( --accent-text );
+		text-decoration: none;
+		text-underline-offset: 2px;
+	}
+
+	.inlineAction:is( :hover, :focus-visible ) {
+		color: var( --accent-text-hover );
+		text-decoration: underline;
+	}
+
+	.inlineAction:focus-visible {
+		outline: none;
+		text-decoration-thickness: var( --focus-width );
+	}
+
+	@media ( forced-colors: active ) {
+		.inlineAction:focus-visible {
+			outline: var( --focus-width ) solid Highlight;
+		}
+	}
+
+	.control:focus-visible,
+	.control:has( > input[type='radio']:focus-visible ),
+	.control[data-focus-visible],
+	.control:has( > input[type='radio']:focus-visible ),
+	.chip:has( > [data-slot='attachment-trigger']:focus-visible ),
+	.field:not( [data-variant='group'] ):focus-visible,
+	.row:is( :focus-visible, :has( :focus-visible ) ),
+	.group:has( [data-slot='input-group-control']:focus-visible ) {
+		outline: var( --focus-width ) solid var( --ring );
+		outline-offset: var( --control-focus-offset, calc( -1 * var( --focus-width ) ) );
+	}
+
+	.group:has( [data-slot='input-group-control']:focus-visible ):not(
+			:has( [aria-invalid='true'] )
+		) {
+		border-color: var( --ring );
+	}
+
+	.field[aria-invalid='true']:focus-visible,
+	.group:has( [aria-invalid='true'] ):has( [data-slot='input-group-control']:focus-visible ) {
+		outline-color: var( --destructive );
+	}
+}

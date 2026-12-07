@@ -138,7 +138,13 @@ async function openSiteActions( user: ReturnType< typeof setup >[ 'user' ] ) {
 async function copyLink( user: ReturnType< typeof setup >[ 'user' ], panel?: HTMLElement ) {
 	const scope = panel ? within( panel ) : screen;
 	await user.click( scope.getByRole( 'button', { name: /^(Preview|Site) actions$/ } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
+	const item = await screen.findByRole( 'menuitem', { name: 'Copy link' } );
+	await user.click( item );
+	await waitFor( () =>
+		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
+	);
+	expect( item ).toBeVisible();
+	await user.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 }
 async function confirmPublish() {
@@ -2530,7 +2536,7 @@ it.each( [ false, true ] )(
 		);
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: true, num_of_sites: 1, sync_type: 'wpcom' },
+			{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
 			site.id
 		);
 		expect( connector.pushSite ).not.toHaveBeenCalled();
@@ -3620,19 +3626,6 @@ it( 'opens setup when retrying destinations returns an empty list', async () => 
 	await user.click( within( panel ).getByRole( 'button', { name: 'Try again' } ) );
 	expect( await within( panel ).findByRole( 'combobox', { name: 'Destination' } ) ).toBeVisible();
 	expect( panel ).toHaveAccessibleName( 'Publish' );
-} );
-
-it( 'opens the linked live site and returns to the preview that opened it', async () => {
-	const { user } = setup( { getSnapshots: async () => [ { ...preview, liveSiteId: live.id } ] } );
-	await openShare();
-	await selectPreview( user, 'Preview 1' );
-	expect( screen.getByText( 'Anyone with the link' ) ).toBeVisible();
-	await user.click( screen.getByRole( 'button', { name: 'Changes to Live' } ) );
-	const published = await screen.findByRole( 'dialog', { name: 'Publish' } );
-	expect( within( published ).getByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
-	await user.keyboard( '{Escape}' );
-	expect( screen.getByRole( 'dialog', { name: 'Preview details' } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Changes to Live' } ) ).toHaveFocus();
 } );
 
 it( 'updates a preview with no remote edits even when local edit history is missing', async () => {

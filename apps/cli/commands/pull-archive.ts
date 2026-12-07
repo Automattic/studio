@@ -1,7 +1,8 @@
 /**
- * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup when the
- * user turned off the Reprint pull in `./pull` (the `reprintPull` preference), and the archive a
- * provider that sends the site writes (`pullArchive`), such as a site over SSH.
+ * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup unless
+ * the Reprint pull in `./pull` is enabled (`STUDIO_ENABLE_PULL_REPRINT` and the `reprintPull`
+ * preference), and the archive a provider that sends the site writes (`pullArchive`), such as a
+ * site over SSH.
  */
 import fs from 'fs';
 import os from 'os';
@@ -395,6 +396,7 @@ export async function runCommand(
 		await recordSyncPullEvent( {
 			...buildSyncEventProps( {
 				startedAt,
+				provider,
 				site: remoteSite,
 				selection: selectionProps,
 				error: pullError,

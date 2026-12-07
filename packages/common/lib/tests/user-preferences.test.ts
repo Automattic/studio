@@ -7,6 +7,7 @@ import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
+	readAgentAutoMode,
 	readUserPreferences,
 	userPreferencesPatchSchema,
 	writeUserPreferences,
@@ -63,6 +64,56 @@ it( 'records the analytics toggle while analytics is on', async () => {
 	expect( optedOutWhenRecorded ).toEqual( [ false, false ] );
 } );
 
+it( 'starts with WordPress.com models pinned and keeps a saved selection, including no pins', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [
+		'wpcom:fast',
+		'wpcom:balanced',
+		'wpcom:strong',
+	] );
+	const unpin = ( key: string ) =>
+		writeUserPreferences( { pinnedModelChange: { key, pinned: false } }, context );
+	await Promise.all( [
+		unpin( 'wpcom:balanced' ),
+		writeUserPreferences( { pinnedModelChange: { key: 'local-llm:test', pinned: true } }, context ),
+	] );
+	await writeUserPreferences(
+		{ pinnedModelChange: { order: [ 'wpcom:strong', 'wpcom:balanced', 'wpcom:fast' ] } },
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [
+		'wpcom:strong',
+		'wpcom:fast',
+		'local-llm:test',
+	] );
+	await Promise.all( [ 'wpcom:strong', 'wpcom:fast', 'local-llm:test' ].map( unpin ) );
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [] );
+} );
+
+it( 'keeps pins saved by earlier preview builds when a pin changes', async () => {
+	writePreferences( { favoriteModels: [ 'wpcom:strong' ] } );
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [ 'wpcom:strong' ] );
+	await writeUserPreferences( { pinnedModelChange: { key: 'wpcom:fast', pinned: true } }, context );
+	expect( ( await readConfig() ).preferences ).toEqual( {
+		pinnedModels: [ 'wpcom:strong', 'wpcom:fast' ],
+	} );
+} );
+
+it( 'saves each pinned effort independently and can restore the server default', async () => {
+	const context = { sitesRoot: configDir };
+	const save = ( key: string, level: 'high' | 'off' | null ) =>
+		writeUserPreferences( { pinnedEffortChange: { key, level } }, context );
+	await Promise.all( [ save( 'anthropic:a', 'high' ), save( 'local:b', 'off' ) ] );
+	expect( ( await readUserPreferences( context ) ).pinnedModelEfforts ).toEqual( {
+		'anthropic:a': 'high',
+		'local:b': 'off',
+	} );
+	await save( 'local:b', null );
+	expect( ( await readUserPreferences( context ) ).pinnedModelEfforts ).toEqual( {
+		'anthropic:a': 'high',
+	} );
+} );
 it( 'keeps the sidebar preferences, which default to recent chats shown and sites folding', async () => {
 	const context = { sitesRoot: configDir, installedApps: {} as never };
 	expect( await readUserPreferences( context ) ).toMatchObject( {
@@ -223,8 +274,12 @@ it( 'opens chat on site start by default and persists the opt-out', async () => 
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
 } );
 
-it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out', async () => {
+it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
 	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
+	expect( usesReprintPull( '123' ) ).toBe( false );
+
+	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', '1' );
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
 	expect( usesReprintPull( '123' ) ).toBe( true );
 	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
@@ -233,6 +288,7 @@ it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out'
 
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
 	expect( usesReprintPull( '123' ) ).toBe( false );
+	vi.unstubAllEnvs();
 } );
 
 it( 'saves and clears the browser preference without changing the editor', async () => {
@@ -258,6 +314,20 @@ it( 'keeps annotation batching on by default and persists it across preference r
 	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( false );
 	await writeUserPreferences( { batchAnnotations: null }, context );
 	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
+} );
+
+it( 'asks before Studio Code’s destructive actions until Auto is turned on, from any front end', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+	expect( await readAgentAutoMode() ).toBe( false );
+
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { agentAutoMode: true } ),
+		context
+	);
+	expect( await readAgentAutoMode() ).toBe( true );
+	await writeUserPreferences( { agentAutoMode: null }, context );
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 } );
 
 it( 'stores and clears the default hosting provider', async () => {

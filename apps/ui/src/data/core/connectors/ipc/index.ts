@@ -19,6 +19,7 @@ import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
+import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -49,7 +50,7 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
-import type { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -337,7 +338,16 @@ export function createIpcConnector(): Connector {
 		},
 
 		async startSite( id ) {
-			return unwrapIpcError( ipcApi.startServer( id ) );
+			const started = await unwrapIpcError< SiteListItem | undefined >( ipcApi.startServer( id ) );
+			const conflict = toPortConflictError( started );
+			if ( conflict ) {
+				throw conflict;
+			}
+			return started;
+		},
+
+		async closePortHolder( port, pid ) {
+			await unwrapIpcError( ipcApi.closePortHolder( port, pid ) );
 		},
 
 		async stopSite( id ) {
@@ -648,8 +658,8 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
-		async setSessionProvider( sessionId, provider, model ) {
-			await ipcApi.setAiSessionProvider( sessionId, provider, model );
+		async setSessionProvider( sessionId, provider, model, thinking ) {
+			await ipcApi.setAiSessionProvider( sessionId, provider, model, thinking );
 		},
 
 		async setSessionThinking( sessionId, model, thinking ) {

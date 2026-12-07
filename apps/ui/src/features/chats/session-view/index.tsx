@@ -40,7 +40,7 @@ import {
 	useStartSite,
 	useStopSite,
 } from '@/data/queries/use-sites';
-import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useSiteSelectionTime } from '@/data/use-open-site';
 import { SessionUIProvider, useOptionalSessionPreviewUI } from '@/data/use-session-ui';
@@ -178,12 +178,14 @@ function SessionViewContent( {
 		[ data?.entries, sessionProvider, quota, authUser?.email, aiSettings ]
 	);
 	const currentModel = ( ! sessionId && draft.model ) || defaultModel;
+	const { data: preferences } = useUserPreferences();
+	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const sendMessage = useCallback(
 		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
 			sessionId
 				? sendSessionMessage( prompt, options )
-				: sendDraft( prompt, options, sessionProvider, currentModel ),
-		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel ]
+				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
+		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
 	);
 	const pendingQuestionTexts = useMemo(
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
@@ -266,11 +268,11 @@ function SessionViewContent( {
 		},
 		[ answerQuestion ]
 	);
-	// The batch blocks the run until every question has an answer, so a reply
-	// belongs to the one the agent is still waiting on — the armed question when
-	// the user picked one, otherwise the next unanswered in order.
+	// A reply answers the question the batch shows: the one the user moved to
+	// with Next or Back, otherwise the first unanswered in order.
+	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const targetQuestion =
-		freeFormQuestion ??
+		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
 	const answerTargetQuestion = useCallback(
@@ -280,8 +282,10 @@ function SessionViewContent( {
 			}
 			setArmedFreeFormQuestion( null );
 			answerQuestion( targetQuestion, answer );
+			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
+			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
 		},
-		[ answerQuestion, targetQuestion ]
+		[ answerQuestion, targetQuestion, pendingQuestions ]
 	);
 	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
@@ -306,7 +310,6 @@ function SessionViewContent( {
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
-	const { data: preferences } = useUserPreferences();
 	const { mutate: startSite } = useStartSite();
 	const { mutate: startSitePreview } = useStartSiteWithChat();
 	const { mutate: stopSite } = useStopSite();
@@ -347,7 +350,7 @@ function SessionViewContent( {
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
 	const thinking = sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
-		: draft.thinking;
+		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
 			if (
@@ -646,6 +649,8 @@ function SessionViewContent( {
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
 						freeFormQuestion={ freeFormQuestion }
+						shownQuestion={ targetQuestion }
+						onShowQuestion={ setShownQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }

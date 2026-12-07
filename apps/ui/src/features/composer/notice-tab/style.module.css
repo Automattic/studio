@@ -43,16 +43,25 @@
 }
 
 .noticeContent:has( > .usageButton ) {
-	display: grid;
-	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) auto;
 	margin-inline-start: calc( var( --composer-chat-action-inset ) - var( --notice-content-inset ) );
 	gap: var( --space-2 );
 }
 
-.creditIcon {
-	width: var( --space-6 );
-	height: var( --space-6 );
-	color: var( --muted-foreground );
+.usageButton {
+	--credit-icon-size: var( --space-4 );
+
+	/* Measure the row gap from the icon while keeping the full button clickable. */
+	margin-inline-end: calc( ( var( --credit-icon-size ) - var( --control-height ) ) / 2 );
+}
+
+.usageButton:has( .creditBalanceIcon ) {
+	--credit-icon-size: var( --space-6 );
+}
+
+.usageButton svg {
+	width: var( --credit-icon-size );
+	height: var( --credit-icon-size );
+	color: var( --destructive-fill );
 }
 
 .actions {

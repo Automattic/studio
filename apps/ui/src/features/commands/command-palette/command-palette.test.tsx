@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetAppMessagesForTests } from '@/data/app-messages';
+import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	createFakeConnector,
@@ -266,25 +266,26 @@ describe( 'command palette', () => {
 			expect( screen.queryByRole( 'option', { name: 'Usage' } ) !== null ).toBe( signedIn );
 			expect( screen.queryByRole( 'option', { name: /View AI usage/ } ) ).not.toBeInTheDocument();
 			search( 'Providers' );
-			expect( option( 'AI providers Providers' ) ).toBeVisible();
+			expect( option( 'Models' ) ).toBeVisible();
 		}
 	);
 
 	it.each( [
-		[ 'Providers', 'Providers', 'providers' ],
+		[ 'Providers', 'Models', 'providers' ],
 		[ 'MCP', 'Agents', 'mcp' ],
 		[ 'AI apps', 'Agents', 'mcp' ],
-		[ 'Codex', 'ChatGPT (Codex) Agents', 'mcp' ],
-		[ 'Spacefast', 'Spacefast Providers', 'providers' ],
-		[ 'Hosting providers', 'Hosting providers Providers', 'providers' ],
-		[ 'Connect', 'AI providers Providers', 'providers' ],
-		[ 'Connect provider', 'AI providers Providers', 'providers' ],
+		[ 'Codex', 'ChatGPT Agents', 'mcp' ],
+		[ 'Spacefast', 'Spacefast Hosting', 'hosting' ],
+		[ 'Hosting providers', 'Hosting', 'hosting' ],
+		[ 'Model providers', 'Models', 'providers' ],
+		[ 'Connect', 'Models', 'providers' ],
+		[ 'Connect provider', 'Models', 'providers' ],
 		[ 'credits', 'Usage', 'usage' ],
 		[ 'AI credits', 'Usage', 'usage' ],
 		[ 'credit balance', 'Usage', 'usage' ],
-		[ 'Sharing', 'Sharing', 'sharing' ],
-		[ 'Previews', 'Sharing', 'sharing' ],
-		[ 'snapshots', 'Sharing', 'sharing' ],
+		[ 'Sharing', 'Previews', 'sharing' ],
+		[ 'Previews', 'Previews', 'sharing' ],
+		[ 'snapshots', 'Previews', 'sharing' ],
 	] )( 'searches for %s and opens its settings tab', async ( query, label, tab ) => {
 		const { history, user } = await renderPalette();
 		await openPalette();
@@ -364,7 +365,10 @@ describe( 'command palette', () => {
 		search( 'PHP version' );
 		await user.click( option( 'PHP version Test site' ) );
 		await waitFor( () =>
-			expect( searchParams( history ) ).toMatchObject( { settings: 'php', settingsSite: 'one' } )
+			expect( searchParams( history ) ).toMatchObject( {
+				settings: 'development',
+				settingsSite: 'one',
+			} )
 		);
 		await revealed( 'PHP version' );
 		await paletteClosed();
@@ -518,8 +522,9 @@ describe( 'command palette', () => {
 	it( 'searches both settings panels and individual controls', async () => {
 		await renderPalette();
 		await openPalette();
+		search( 'Development' );
+		expect( option( 'Development Test site' ) ).toBeVisible();
 		search( 'PHP' );
-		expect( option( 'PHP Test site' ) ).toBeVisible();
 		expect( option( 'PHP version Test site' ) ).toBeVisible();
 	} );
 
@@ -598,9 +603,9 @@ describe( 'command palette', () => {
 	} );
 
 	it.each( [
-		[ 'color', 'Accent Appearance', 'Accent' ],
-		[ 'colour', 'Accent Appearance', 'Accent' ],
-		[ 'tint intensity', 'Intensity Appearance', 'Intensity' ],
+		[ 'color', 'Accent color Appearance', 'Accent color' ],
+		[ 'colour', 'Accent color Appearance', 'Accent color' ],
+		[ 'tint intensity', 'Tint intensity Appearance', 'Tint intensity' ],
 	] )( 'finds appearance controls with %s', async ( query, label, setting ) => {
 		const { history, user } = await renderPalette();
 		await openPalette();
@@ -781,6 +786,25 @@ describe( 'Command palette in the Studio workspace', () => {
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	} );
 
+	it( 'reports a failed site URL copy and lets the command run again', async () => {
+		const { connector } = setup( { sites: [ site( { running: true } ) ] } );
+		connector.copyText.mockRejectedValueOnce( new Error( 'Clipboard unavailable' ) );
+		await screen.findByRole( 'button', { name: 'Site menu' } );
+		await paletteCommand( 'copy site URL', /^Copy site URL/ );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Could not copy' } )
+			)
+		);
+		await paletteCommand( 'copy site URL', /^Copy site URL/ );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Site link copied' } )
+			)
+		);
+		expect( connector.copyText ).toHaveBeenCalledTimes( 2 );
+	} );
+
 	it( 'executes palette site actions once and reuses import confirmation', async () => {
 		const { connector } = setup( {
 			sites: [
@@ -877,10 +901,10 @@ describe( 'Command palette in the Studio workspace', () => {
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		await openPalette();
 		search( 'Intensity' );
-		fireEvent.click( await screen.findByRole( 'option', { name: 'Intensity Appearance' } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Tint intensity Appearance' } ) );
 		await screen.findByRole( 'dialog', { name: 'Settings' } );
 		await waitFor( () =>
-			expect( screen.getByLabelText( 'Intensity', { selector: 'input' } ) ).toHaveFocus()
+			expect( screen.getByLabelText( 'Tint intensity', { selector: 'input' } ) ).toHaveFocus()
 		);
 	} );
 

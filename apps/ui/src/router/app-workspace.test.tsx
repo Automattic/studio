@@ -1657,7 +1657,7 @@ describe( 'Studio workspace', () => {
 
 		it( 'enables through slash selection, preserves the prompt and synchronizes the removable chip with settings', async () => {
 			const { connector, input } = await prepare( false );
-			setComposerText( input, 'Keep this text /auto' );
+			setComposerText( input, 'Keep this text /auto-start' );
 			fireEvent.keyDown( input, { key: 'Enter' } );
 			const chip = await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
 			expect( composerText( input ) ).toBe( 'Keep this text ' );
@@ -1666,7 +1666,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			const setting = await screen.findByRole( 'switch', {
-				name: /Start site when sending a prompt/,
+				name: /Start the site when you send a message/,
 			} );
 			expect( setting ).toBeChecked();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );

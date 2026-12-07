@@ -1,7 +1,3 @@
-.dialog {
-	padding: var( --space-4 );
-}
-
 .title {
 	--app-icon-size: var( --space-8 );
 

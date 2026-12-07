@@ -1029,6 +1029,30 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		);
 	} );
 
+	it( 'says what it would pull on a dry run, before reaching the remote', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Existing-Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { name: 'Existing Site', path: sitePath } ) ] );
+		const reprint = await import( 'cli/lib/pull/reprint-client' );
+		const reprintSpy = vi.spyOn( reprint, 'runReprintCommandUntilComplete' );
+		const logged = vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+
+		await expect(
+			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true }, undefined, {
+				dryRun: true,
+			} )
+		).resolves.toBeUndefined();
+
+		expect( logged.mock.calls.flat().join( '\n' ) ).toContain(
+			'Pull Example (https://example.com) into "Existing Site"\nEnvironment: Production\nReplaces in the local site: files'
+		);
+		const { ensureReprintKey } = await import( 'cli/lib/pull/reprint-key' );
+		expect( ensureReprintKey ).not.toHaveBeenCalled();
+		expect( reprintSpy ).not.toHaveBeenCalled();
+		expect( fs.existsSync( pullsRoot() ) ).toBe( false );
+	} );
+
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		const source = mockWpComPullSource( 'https://example.wpcomstaging.com' );

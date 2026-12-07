@@ -17,7 +17,7 @@ export function useRetryAppUpdate() {
 			toast.processing( __( 'Checking for updates…' ), { id: APP_UPDATE_NOTICE_ID } );
 		},
 		onError: ( error ) =>
-			toast.error( __( 'Couldn’t update Studio' ), {
+			toast.error( __( 'Couldn’t update WordPress Studio' ), {
 				id: APP_UPDATE_NOTICE_ID,
 				description: error.message,
 			} ),
@@ -93,7 +93,7 @@ export function useSyncAppUpdateStatus(): void {
 		if ( status.state === 'ready' ) {
 			if ( processing.current || status.requested ) {
 				processing.current = false;
-				toast.success( __( 'Update ready. Restart Studio to finish' ), {
+				toast.success( __( 'Restart to finish updating' ), {
 					id: APP_UPDATE_NOTICE_ID,
 				} );
 			} else {
@@ -110,7 +110,7 @@ export function useSyncAppUpdateStatus(): void {
 		}
 		if ( status.state !== 'error' ) return;
 		processing.current = false;
-		toast.error( __( 'Couldn’t update Studio' ), {
+		toast.error( __( 'Couldn’t update WordPress Studio' ), {
 			id: APP_UPDATE_NOTICE_ID,
 			description: status.detail ?? undefined,
 			action: { label: __( 'Try again' ), onClick: () => retry(), dismissOnSuccess: false },

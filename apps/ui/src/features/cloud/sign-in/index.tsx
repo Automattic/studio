@@ -1,3 +1,4 @@
+import { Button } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { CloudPage } from '../cloud-page';
 import styles from '../style.module.css';
@@ -5,9 +6,9 @@ import styles from '../style.module.css';
 /** For a visitor who isn't signed in. */
 export function CloudSignIn( { onSignIn }: { onSignIn: () => void } ) {
 	const signIn = (
-		<button type="button" className={ styles.primary } onClick={ onSignIn }>
+		<Button variant="accent" type="button" className={ styles.primary } onClick={ onSignIn }>
 			{ __( 'Sign in with WordPress.com' ) }
-		</button>
+		</Button>
 	);
 	return (
 		<CloudPage action={ null }>

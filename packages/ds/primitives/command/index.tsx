@@ -8,7 +8,7 @@ import type { ComponentProps, ComponentType, KeyboardEvent, ReactNode, Ref } fro
 export interface Command {
 	value: string;
 	label: string;
-	description?: string;
+	description?: ReactNode;
 	excerpt?: string;
 	trailing?: ReactNode;
 	icon: ComponentType< { className?: string } >;

@@ -103,21 +103,29 @@ export async function main() {
 				return path.resolve( untildify( value ) );
 			},
 		} )
-		.middleware( async () => {
+		.middleware( async ( argv ) => {
 			const { runStartupTasks } = await import( '@studio/common/lib/startup-tasks' );
 			const { installBundledDefaultPhp } = await import( 'cli/lib/install-bundled-default-php' );
 			const { moveAiSessionsToStudioDir } = await import(
 				'@studio/agent/node/sessions/root-migration'
 			);
 			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
+			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
+				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
+				await initializeTour();
+			}
 		} )
 		.middleware( async ( argv ) => {
 			if ( __ENABLE_CLI_TELEMETRY__ && ! argv.avoidTelemetry ) {
 				await recordLaunchStats();
 			}
 		} )
-		.middleware( async () => {
-			await setupServerFiles();
+		.middleware( async ( argv ) => {
+			// The events relay runs as long as the app and never reads WordPress files, so unpacking them
+			// there would only leave that process holding the memory it used.
+			if ( argv._[ 0 ] !== '_events' ) {
+				await setupServerFiles();
+			}
 		} )
 		.command( 'auth', __( 'Manage authentication' ), async ( authYargs ) => {
 			const [

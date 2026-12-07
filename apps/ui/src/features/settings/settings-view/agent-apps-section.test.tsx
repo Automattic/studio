@@ -49,7 +49,7 @@ describe( 'Agent apps setting', () => {
 		const { connector, row } = await setup();
 		const grok = await row( 'Grok Build' );
 		const description = grok.getByText( 'A coding agent that runs in your terminal.' );
-		fireEvent.click( grok.getByRole( 'button', { name: 'Install' } ) );
+		fireEvent.click( grok.getByRole( 'button', { name: 'Add to Grok Build' } ) );
 		await waitFor( () => expect( connector.connectAgentApp ).toHaveBeenCalledWith( 'grok-build' ) );
 		expect( await grok.findByText( 'Installed' ) ).toBeVisible();
 		expect( grok.queryByRole( 'button', { name: 'Installed' } ) ).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ describe( 'Agent apps setting', () => {
 				} )
 		);
 		const cursor = await row( 'Cursor' );
-		fireEvent.click( cursor.getByRole( 'button', { name: 'Install' } ) );
+		fireEvent.click( cursor.getByRole( 'button', { name: 'Add to Cursor' } ) );
 		expect( await cursor.findByRole( 'button', { name: 'Installing' } ) ).toBeDisabled();
 		finish();
 		expect( await cursor.findByText( 'Installed' ) ).toBeVisible();
@@ -91,7 +91,7 @@ describe( 'Agent apps setting', () => {
 			new Error( 'Claude Code couldn’t install the WordPress Studio plugin: network down' )
 		);
 		const claude = await row( 'Claude Code' );
-		fireEvent.click( claude.getByRole( 'button', { name: 'Install' } ) );
+		fireEvent.click( claude.getByRole( 'button', { name: 'Add to Claude Code' } ) );
 		expect(
 			await claude.findByText(
 				'Claude Code couldn’t install the WordPress Studio plugin: network down'
@@ -118,7 +118,7 @@ describe( 'Agent apps setting', () => {
 
 	it( 'disables an app that isn’t installed', async () => {
 		const { connector, row } = await setup();
-		const chatgpt = await row( 'ChatGPT (Codex)' );
+		const chatgpt = await row( 'ChatGPT' );
 		expect( chatgpt.getByText( 'OpenAI’s coding agent in the ChatGPT app.' ) ).toBeVisible();
 		const button = chatgpt.getByRole( 'button', { name: 'Not installed' } );
 		expect( button ).toBeDisabled();

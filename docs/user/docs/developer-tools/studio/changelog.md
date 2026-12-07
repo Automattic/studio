@@ -14,13 +14,13 @@ While you can always [view technical release notes on GitHub](https://github.com
     -   Interrupted pulls name the remote site in the resume command, replace the previous selection when you pass a new one, and share a single per-machine key
     -   AI credit and Studio Cloud plan checkouts now open in the Studio-branded checkout
 -   Skills and coding agents
-    -   Create, edit, and organize custom skills for one site, for all sites (`~/.studio/skills`), or linked from other agents (`~/.agents/skills`), and click skill labels right in the chat box
+    -   Create, edit, and organize custom skills for one site, for all sites (`~/.studio/skills`), or linked from other agents (`~/.agents/skills`), and click skill labels right in the composer
     -   `studio mcp` serves your global skills over the MCP Skills extension on MCP SDK 2
     -   Install the WordPress Studio plugin in Google Antigravity
 -   WordPress Studio Code
     -   Reply to earlier messages, quote selected text in the composer, and jump back to the original message from the reply chip
     -   Branch any completed turn into a new chat, with a divider that links back to the original conversation
-    -   Start a new chat from the chat box with `/new`
+    -   Start a new chat from the composer with `/new`
     -   Pick any model your AI provider account runs, including GPT-6.2 Sol and Fable 5.2, and connect browser-based AI providers through focused sign-in dialogs
     -   Generated images are saved as WebP instead of full-size PNGs
     -   Use **Select** and **Draw** annotations on Design System boards backed by Global Styles

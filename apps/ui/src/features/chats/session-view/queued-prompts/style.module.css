@@ -1,23 +1,42 @@
 .root {
 	display: flex;
 	flex-direction: column;
+	gap: var( --space-control-inset );
 	color: var( --muted-foreground );
 }
 .scroll {
 	max-height: min( 240px, 30dvh );
-	margin-inline: calc( -1 * var( --space-4 ) ) calc( -1 * var( --space-2 ) );
-	padding: var( --space-1 );
 	overflow-y: auto;
 	overflow-x: hidden;
 	color: var( --foreground );
 }
 
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-row-gap );
+}
+
 .item {
+	--queue-leading-inset: calc(
+		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
+	);
+	--queue-leading-width: calc(
+		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
+	);
+
 	min-width: 0;
 	border-radius: var( --radius-md );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
 	touch-action: pan-y;
+}
+
+.item:is( :hover, .dragPreview ) {
+	--muted: inherit;
+	--surface: var( --muted );
+
+	background-color: var( --surface );
 }
 
 .row {
@@ -26,18 +45,26 @@
 }
 
 .message {
+	container: queued-message / inline-size;
 	display: flex;
 	flex: 1;
-	gap: var( --space-1_5 );
+	gap: var( --space-control-gap );
 	align-items: center;
 	min-width: 0;
 	min-height: var( --control-size );
 }
 
+.grip,
+.queueIcon {
+	flex: none;
+	justify-content: flex-start;
+	inline-size: var( --queue-leading-width );
+}
+
 .grip {
 	--button-hover-background: transparent;
 
-	flex: none;
+	padding-inline-start: calc( var( --queue-leading-inset ) - var( --border-width ) );
 }
 
 .dragPreview {
@@ -47,9 +74,8 @@
 .queueIcon {
 	display: inline-flex;
 	align-items: center;
-	justify-content: center;
-	width: var( --control-size );
 	height: var( --control-size );
+	padding-inline-start: var( --queue-leading-inset );
 }
 
 .queueIcon svg {
@@ -73,7 +99,7 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 1px;
+	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
 }
 
@@ -97,7 +123,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-1 );
-	margin-inline-start: var( --control-size );
+	margin-inline-start: var( --queue-leading-width );
 }
 
 .details:empty {

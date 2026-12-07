@@ -14,7 +14,7 @@ describe( 'provider sign-in dialogs', () => {
 			code: 'ABCD-EFGH',
 		},
 		{ provider: 'github-copilot', name: 'GitHub Copilot', service: 'GitHub', code: 'GHJK-LMNP' },
-		{ provider: 'openai', name: 'OpenAI', service: 'ChatGPT', method: 'ChatGPT plan' },
+		{ provider: 'openai', name: 'OpenAI', service: 'ChatGPT', method: 'Use ChatGPT' },
 	] )(
 		'connects $name with Settings hidden, then restores focus',
 		async ( { provider, name, service, method, code } ) => {
@@ -41,7 +41,12 @@ describe( 'provider sign-in dialogs', () => {
 			const button = within( row ).getByRole( 'button', { name: 'Connect' } );
 			await waitFor( () => expect( button ).toBeEnabled() );
 			fireEvent.click( button );
-			if ( method ) fireEvent.click( await screen.findByRole( 'menuitemradio', { name: method } ) );
+			if ( method )
+				fireEvent.click(
+					await screen.findByRole( 'button', {
+						name: method,
+					} )
+				);
 			const dialog = await screen.findByRole( 'dialog', { name: `Connect to ${ service }` } );
 			const continueButton = await within( dialog ).findByRole( 'button', {
 				name: `Continue to ${ service }`,
@@ -63,15 +68,32 @@ describe( 'provider sign-in dialogs', () => {
 			await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 			await act( async () => approve() );
 			expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
-			const returned = await screen.findByRole( 'group', { name } );
-			expect( await within( returned ).findByText( 'Connected' ) ).toBeVisible();
+			const returned = await within(
+				await screen.findByRole( 'group', { name: 'Connected' } )
+			).findByRole( 'group', { name } );
+
 			await waitFor( () =>
 				expect(
-					within( returned ).getByRole( 'button', { name: method ? 'Manage' : 'Disconnect' } )
+					within( returned ).getByRole( 'button', {
+						name: name + ' actions',
+					} )
 				).toHaveFocus()
 			);
 		}
 	);
+
+	it( 'focuses the credential field when a keyboard user chooses a form', async () => {
+		const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );
+		const { user } = renderApp( { connector, path: '/sites/one?settings=providers' } );
+		const row = await screen.findByRole( 'group', { name: 'Anthropic' } );
+		const connect = within( row ).getByRole( 'button', { name: 'Connect' } );
+		await waitFor( () => expect( connect ).toBeEnabled() );
+		await user.click( connect );
+		const apiKey = await screen.findByRole( 'button', { name: 'Use an API key' } );
+		apiKey.focus();
+		await user.keyboard( '{Enter}' );
+		expect( await screen.findByLabelText( 'Anthropic API key' ) ).toHaveFocus();
+	} );
 
 	it( 'cancels a pending attempt and restores the provider row', async () => {
 		const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );

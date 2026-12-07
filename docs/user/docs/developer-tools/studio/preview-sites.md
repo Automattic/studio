@@ -40,7 +40,7 @@ Click a preview to open **Preview details**:
 
 ![Preview details in the WordPress Studio Publish panel for the Autumn lookbook preview: its address with a Preview actions menu, Anyone with the link, the Update… button, and Expires Nov 30.](../../../screenshots/images/preview-details.webp)
 
-Previews of your sites that you created elsewhere with the same WordPress.com account, for example on another computer, are listed in **Settings → Sharing**.
+Previews of your sites that you created elsewhere with the same WordPress.com account, for example on another computer, are listed in **Settings → Previews**.
 
 ## Update a preview
 
@@ -73,7 +73,7 @@ Previews are temporary, for short-term feedback and review. A preview expires if
 Expired previews no longer appear in the **Publish** panel. To see them:
 
 1.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-2.  Select the **Sharing** page.
+2.  Select the **Previews** page.
 3.  Click **Show expired previews (N)**, where N is the number of expired previews.
 
 Expired previews are listed under **Expired previews**. To remove one from the list, click **Remove expired preview** next to it. To share the site again, [create a new preview](https://wordpress.studio/docs/preview-sites/#create-a-preview).
@@ -82,7 +82,7 @@ Expired previews are listed under **Expired previews**. To remove one from the l
 
 You can create more than one preview of a WordPress Studio site. Rename previews to tell them apart.
 
-1.  Open **Settings** and select the **Sharing** page.
+1.  Open **Settings** and select the **Previews** page.
 2.  Next to the preview, click **Rename preview**.
 3.  In the **Rename preview** dialog, enter a new name.
 4.  Click **Save**.
@@ -97,31 +97,29 @@ Deleting a preview deletes its copy of your site, and its preview link stops wor
 2.  Click **Publish**, and click the preview if the panel lists several.
 3.  Open the **Preview actions** (**⋯**) menu.
 4.  Choose **Delete preview…**.
-5.  In the **Delete preview?** dialog, click **Delete preview**.
+5.  In the **Delete preview?** dialog, click **Delete**.
 
 ![The Preview actions menu open in Preview details in the WordPress Studio Publish panel, with Copy link and Delete preview….](../../../screenshots/images/preview-actions.webp)
 
-You can also delete any of your previews in **Settings → Sharing**.
+You can also delete any of your previews in **Settings → Previews**.
 
 ## Manage all your previews
 
-**Settings → Sharing** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**. If you don’t have any live previews, the page shows **Share a preview of your site** instead.
+**Settings → Previews** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**.
 
-To check how many previews you’re using, open **Settings → Sharing** or **Settings → Usage**.
+The **Preview links** section shows your active preview count and limit, for example “3 of 10 active preview sites”.
 
-![The Sharing page of WordPress Studio's Settings, showing Sharing previews on WordPress.com, the number of active preview sites under Usage, and the Share a preview of your site prompt.](../../../screenshots/images/settings-sharing.webp)
+![The Previews tab in WordPress Studio settings shows the active preview count under Preview links.](../../../screenshots/images/settings-sharing.webp)
 
 ## Delete all previews
 
-To delete all of your previews at once, use the **Usage** page in **Settings**.
-
 1.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-2.  Select the **Usage** page.
-3.  Open the **Preview site actions** (**⋯**) menu.
+2.  Select **Previews**.
+3.  Under **Preview links**, open the **Preview site actions** (**⋯**) menu.
 4.  Click **Delete all preview sites**.
 5.  Confirm.
 
-You can also open **Settings** from the account menu at the bottom of the sidebar, or go straight to the **Usage** page by choosing **Usage** from the account menu. Under **Usage**, WordPress Studio shows how many active previews you have, for example “3 of 10 active preview sites”.
+You can also open **Settings** from the account menu at the bottom of the sidebar.
 
 ## Preview changes to a live site
 
@@ -159,7 +157,7 @@ In the CLI, `studio preview launch <host>` opens the checkout for a preview, and
 
 WordPress Studio can’t create or update a preview when one of these is true:
 
-- **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Sharing** to make room. You can still copy and update your existing previews.
+- **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Previews** to make room. You can still copy and update your existing previews.
 - **Previews aren’t available for your account.**
 - **You’re offline.** Connect to the internet to create or update a preview.
 - **The files WordPress Studio would upload are larger than 2 GB (gigabytes).** Remove media files, plugins, or themes you don’t need, or [exclude them with .deployignore](https://wordpress.studio/docs/deployignore/).
@@ -169,7 +167,7 @@ WordPress Studio can’t create or update a preview when one of these is true:
 
 WordPress.com uses its own copy of the default WordPress themes, such as Twenty Twenty-Five. Changes you make to a default theme’s files, for example `parts/footer.html`, don’t show in a preview.
 
-When the active theme is a default theme with edited files, the notice that the preview is ready warns “Theme file edits won’t show.” The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
+When the active theme is a default theme with edited files, the **Preview ready** or **Preview updated** notification names the theme whose original files the preview uses. The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
 
 ### Why did my preview link change after I updated a preview?
 
@@ -177,7 +175,7 @@ The preview was created with an earlier version of WordPress Studio, on a `wp.bu
 
 ### Why is a preview missing from the Publish panel?
 
-The preview has probably expired, or it was made on another computer: the **Publish** panel lists only the previews of the selected local site. A preview expires if it goes without an update for a while. See [Preview expiration](https://wordpress.studio/docs/preview-sites/#preview-expiration). To see expired previews, open **Settings → Sharing** and click **Show expired previews (N)**.
+The preview has probably expired, or it was made on another computer: the **Publish** panel lists only the previews of the selected local site. A preview expires if it goes without an update for a while. See [Preview expiration](https://wordpress.studio/docs/preview-sites/#preview-expiration). To see expired previews, open **Settings → Previews** and click **Show expired previews (N)**.
 
 ### Why doesn’t my preview show changes to my live site?
 

@@ -145,7 +145,7 @@ export const runWpCliTool = defineTool(
 		'Examples: "plugin install woocommerce --activate", "option get blogname", "user list". ' +
 		'The command takes literal arguments, not shell syntax — never use shell substitution or shell syntax such as `$(cat file)`, backticks, pipes, redirection, or environment variables to provide post content. ' +
 		'For large post content, write the validated markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
-		'Studio sites use SQLite, not MySQL (the database file is `<site-path>/wp-content/database/.ht.sqlite`): `db query` and the other `db` subcommands do not work, so query WordPress data with object commands such as `post list`, `option get`, or `user list`. ' +
+		'Studio sites store their data in SQLite behind a MySQL emulation layer (the database file is `<site-path>/wp-content/database/.ht.sqlite`), so `db query` takes regular MySQL queries, and `db tables` and `db search` work too. Table names start with the site prefix that `db prefix` prints. `db export` writes a SQLite file, not a MySQL dump: use site_export to get a `.sql` file for a MySQL host. ' +
 		'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS).',
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),

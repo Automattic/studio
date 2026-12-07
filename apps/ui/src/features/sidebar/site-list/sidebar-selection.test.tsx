@@ -1,3 +1,4 @@
+import { deferred } from '@/test/deferred';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getVisibleToasts, runNoticeAction } from '@/data/app-messages';
@@ -252,7 +253,11 @@ describe( 'sidebar selection', () => {
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sessions/a' ) );
 		const left = history.location.pathname;
 		const notice = getVisibleToasts()[ 0 ];
-		expect( notice.action?.label ).toBe( 'Undo' );
+		expect( notice ).toMatchObject( {
+			title: 'Couldn’t update 1 of 2 chats',
+			description: 'Failed b',
+			action: { label: 'Undo' },
+		} );
 		await act( async () => {
 			expect( await runNoticeAction( notice.action! ) ).toBe( true );
 		} );
@@ -260,6 +265,23 @@ describe( 'sidebar selection', () => {
 		expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'b', { archived: false } );
 		expect( selected() ).toEqual( [ 'chat:b', 'site:two' ] );
 		expect( history.location.pathname ).toBe( left );
+	} );
+
+	it( 'keeps chats with different failures selected for retry', async () => {
+		const { connector } = await setup( { path: '/sessions/a' } );
+		connector.updateSessionMetadata.mockImplementation( async ( id ) => {
+			throw new Error( id );
+		} );
+		select( 'b', 'two' );
+		const menu = await bulkMenu();
+		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) );
+		await waitFor( () =>
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				title: 'Couldn’t update 2 of 2 chats',
+				description: 'The affected chats are still selected. Try updating them again.',
+			} )
+		);
+		expect( selected() ).toEqual( expect.arrayContaining( [ 'chat:a', 'chat:b' ] ) );
 	} );
 
 	it( 'undoes a bulk archive without reopening the archived chat', async () => {
@@ -465,4 +487,31 @@ describe( 'sidebar selection', () => {
 			expect( connector.deleteSite ).toHaveBeenNthCalledWith( 2, 'two', files );
 		}
 	);
+} );
+
+it( 'keeps another site’s settings open when a dismissed removal finishes', async () => {
+	const { history, connector } = await setup();
+
+	const gate = deferred< { warnings: string[] } >();
+	connector.deleteSite.mockReturnValueOnce( gate.promise );
+	select( 'one', 'two' );
+	deleteShortcut( await bulkMenu( 'one' ) );
+	const dialog = await screen.findByRole( 'alertdialog' );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Remove sites' } ) );
+	await waitFor( () => expect( connector.deleteSite ).toHaveBeenCalledTimes( 1 ) );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	await act( async () => history.push( '/sites/three/new?settings=general' ) );
+	await screen.findByRole( 'dialog', { name: 'Settings' } );
+	expect( history.location.search ).toContain( 'settings=' );
+	await act( async () => {
+		connector.state.sites = connector.state.sites.filter( ( s ) => s.id !== 'one' );
+		gate.resolve( { warnings: [] } );
+	} );
+	await waitFor( () => expect( connector.deleteSite ).toHaveBeenCalledTimes( 2 ) );
+	await waitFor( () =>
+		expect( connector.state.sites.map( ( site ) => site.id ) ).toEqual( [ 'three' ] )
+	);
+	expect( history.location.pathname ).toBe( '/sites/three/new' );
+	expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
 } );

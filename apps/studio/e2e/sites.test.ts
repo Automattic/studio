@@ -258,7 +258,7 @@ test.describe( 'Site settings', () => {
 		const settings = new SiteSettings( page );
 		await settings.open( siteName );
 		await settings.siteNameInput.fill( newSiteName );
-		await settings.showSection( 'Debug' );
+		await settings.showSection( 'Development' );
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 		await page.getByRole( 'switch', { name: 'Debug log', exact: true } ).click();
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
@@ -276,7 +276,7 @@ test.describe( 'Site settings', () => {
 		siteName = newSiteName;
 
 		await settings.open( siteName );
-		await settings.showSection( 'Debug' );
+		await settings.showSection( 'Development' );
 		await expect( page.getByRole( 'switch', { name: 'Debug log', exact: true } ) ).toBeChecked();
 		await settings.showSection( 'Instructions' );
 		const agentsFile = path.join( ( await session.waitForSite( siteName ) ).path, 'AGENTS.md' );
@@ -296,7 +296,7 @@ test.describe( 'Site settings', () => {
 
 		const settings = new SiteSettings( session.mainWindow );
 		await settings.open( siteName );
-		await settings.showSection( 'PHP' );
+		await settings.showSection( 'Development' );
 		await expect( settings.phpVersionSelect ).toHaveText( DEFAULT_PHP_VERSION );
 
 		await settings.selectPhpVersion( newPhpVersion );

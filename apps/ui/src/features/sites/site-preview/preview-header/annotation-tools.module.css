@@ -13,7 +13,7 @@
 
 .tools {
 	composes: floatingReveal from '@studio/ds/theme/recipes.module.css';
-	composes: floating padded from '@studio/ds/surface.module.css';
+	composes: floating from '@studio/ds/surface.module.css';
 	--floating-reveal-opacity: opacity 0s linear var( --motion-duration-layout );
 	--floating-reveal-duration: var( --motion-duration-layout );
 	--floating-reveal-easing: var( --motion-ease-layout );
@@ -23,6 +23,7 @@
 	gap: var( --space-1 );
 	width: max-content;
 	max-width: 100%;
+	padding: var( --composer-chat-action-inset );
 	border-radius: var( --radius-3xl );
 	transform: translateY( calc( 50% + var( --space-4 ) + var( --space-2 ) ) ) scale( 0 );
 	/* The mask handles the fade; opacity changes only after the toolbar leaves. */

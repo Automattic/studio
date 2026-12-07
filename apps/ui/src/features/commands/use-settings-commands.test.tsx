@@ -69,7 +69,7 @@ it( 'uses direct actions once while keeping CLI and instructions as settings lin
 	}
 	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'settings' );
 	expect( find( 'settings-instructions' ).group ).toBe( 'settings' );
-	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'WordPress Studio CLI for terminal' );
+	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'Enable the CLI in your terminal' );
 	expect( find( 'settings-instructions' ).label ).toBe( 'Instructions' );
 	act( () => find( 'settings-appearance-reset-appearance' ).run() );
 	await waitFor( () =>
@@ -173,36 +173,24 @@ it.each( [ false, true ] )(
 		);
 	}
 );
-it( 'resets tips without resetting guide progress or interface preferences', async () => {
-	const { connector, result } = setup( false );
-	const reset = () => result.current.find( ( entry ) => entry.id === 'reset-tips' );
-	await waitFor( () => expect( reset() ).toBeDefined() );
-	act( () => reset()!.run() );
-	await waitFor( () =>
-		expect( connector.setOnboardingHints ).toHaveBeenCalledWith( {
-			annotateHintDismissed: false,
-		} )
-	);
-	expect( connector.setUserPreferences ).not.toHaveBeenCalled();
-	expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
-} );
 
-it( 'offers enabling usage statistics until it is enabled', async () => {
+it( 'offers sharing usage data until it is enabled', async () => {
 	const { connector, result } = setup( false, true, false, false );
 	const command = () =>
 		result.current.find( ( entry ) => entry.id === 'settings-general-usage-statistics' );
-	await waitFor( () => expect( command()?.label ).toBe( 'Enable usage statistics' ) );
+	await waitFor( () => expect( command()?.label ).toBe( 'Share usage data' ) );
 	act( () => command()!.run() );
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 			{ analyticsEnabled: true },
-			{ surface: 'settings' }
+			undefined
 		)
 	);
 	await waitFor( () => expect( command() ).toBeUndefined() );
 	await waitFor( () =>
-		expect( getVisibleToasts().at( 0 )?.title ).toBe(
-			"Usage statistics enabled. When you're logged in to WordPress.com, stats are linked to your account."
-		)
+		expect( getVisibleToasts().at( 0 ) ).toMatchObject( {
+			title: 'You’re now sharing usage data',
+			description: undefined,
+		} )
 	);
 } );

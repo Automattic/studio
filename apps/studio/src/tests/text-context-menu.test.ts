@@ -32,6 +32,7 @@ const actions = {
 	copyMessage: vi.fn(),
 	copyCode: vi.fn(),
 	quoteSelection: vi.fn(),
+	saveImage: vi.fn(),
 };
 
 function labelsOf( template: ReturnType< typeof buildTextContextMenuTemplate > ) {
@@ -79,6 +80,20 @@ describe( 'buildTextContextMenuTemplate', () => {
 				'Quote in composer',
 			] );
 		}
+	} );
+
+	it( 'offers Save Image As… first on an image in a message', () => {
+		const saveImage = vi.fn();
+		const template = buildTextContextMenuTemplate(
+			makeContext( { messageText: 'My question.', canSaveImage: true } ),
+			{ ...actions, saveImage },
+			makeEnvironment()
+		);
+
+		( template[ 0 ].click as () => void )();
+
+		expect( labelsOf( template ) ).toEqual( [ 'Save Image As…', 'separator', 'Copy All' ] );
+		expect( saveImage ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'runs showDefinitionForSelection when Look Up is chosen', () => {

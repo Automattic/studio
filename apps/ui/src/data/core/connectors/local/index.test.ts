@@ -14,6 +14,91 @@ describe( 'createLocalConnector Connect contracts', () => {
 		vi.unstubAllGlobals();
 	} );
 
+	it.each( [ false, true ] )( 'detects remote tour support: %s', async ( supported ) => {
+		fetchMock.mockResolvedValue(
+			Response.json( {
+				version: '2.3.1',
+				...( supported ? { features: { walkthroughEnrollment: true } } : {} ),
+			} )
+		);
+		vi.stubGlobal(
+			'EventSource',
+			class {
+				close() {}
+			}
+		);
+		vi.spyOn( window, 'setInterval' ).mockReturnValue( 0 as never );
+		const connector = createLocalConnector( {
+			apiBaseUrl: 'http://localhost:8081',
+			remote: { signIn: vi.fn(), signOut: vi.fn(), getBilling: vi.fn() },
+		} );
+		await connector.init?.();
+		expect( connector.capabilities.interactiveTour ).toBe( supported );
+	} );
+
+	it.each( [ true, false ] )(
+		'persists effort when switching providers (combined write supported: %s)',
+		async ( supported ) => {
+			const base = 'http://localhost:8081';
+			const provider = 'github-copilot';
+			const model = 'claude-sonnet-5-5';
+			const thinking = 'default';
+			fetchMock
+				.mockResolvedValueOnce(
+					Response.json( {
+						version: '2.3.1',
+						...( supported && { capabilities: { sessionProviderThinking: true } } ),
+					} )
+				)
+				.mockResolvedValue( new Response( null, { status: 204 } ) );
+			vi.stubGlobal( 'EventSource', class {} );
+			const connector = createLocalConnector( { apiBaseUrl: base } );
+			await connector.init?.();
+			await connector.setSessionProvider( 'one', provider, model, thinking );
+			const writes = fetchMock.mock.calls
+				.slice( 1 )
+				.map( ( [ url, request ] ) => [ url, JSON.parse( request.body ) ] );
+			expect( writes ).toEqual(
+				supported
+					? [ [ base + '/api/sessions/one/provider', { provider, model, thinking } ] ]
+					: [
+							[ base + '/api/sessions/one/provider', { provider, model } ],
+							[ base + '/api/sessions/one/thinking', { model, thinking } ],
+					  ]
+			);
+			fetchMock.mockClear();
+			await connector.setSessionProvider( 'one', provider, model );
+			expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		}
+	);
+
+	it( 'reads saved tour progress and clears only the requested field', async () => {
+		fetchMock
+			.mockResolvedValueOnce(
+				Response.json( {
+					walkthroughStep: 'create',
+					walkthroughPause: { blueprint: 'substrata' },
+					walkthroughGallery: 'design',
+					annotateHintDismissed: true,
+				} )
+			)
+			.mockResolvedValueOnce( new Response( null, { status: 204 } ) );
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		await expect( connector.getTourProgress() ).resolves.toEqual( {
+			step: 'create',
+			pause: { blueprint: 'substrata' },
+			gallery: 'design',
+		} );
+		await connector.updateTourProgress( { pause: null } );
+		expect( fetchMock ).toHaveBeenLastCalledWith(
+			'http://localhost:8081/api/onboarding-hints',
+			expect.objectContaining( {
+				method: 'PATCH',
+				body: JSON.stringify( { walkthroughPause: null } ),
+			} )
+		);
+	} );
+
 	it( 'uploads a picked Blueprint and reads it back for the preview', async () => {
 		const file = new File( [ 'zip fixture' ], 'blueprint.zip', { type: 'application/zip' } );
 		fetchMock

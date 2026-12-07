@@ -175,7 +175,7 @@ export const Item = forwardRef< ElementRef< typeof BaseMenu.Item >, ItemProps >(
 	return (
 		<BaseMenu.Item
 			ref={ ref }
-			className={ clsx( surface.item, styles.item, destructive && styles.destructive, className ) }
+			className={ clsx( surface.item, destructive && styles.destructive, className ) }
 			{ ...props }
 		>
 			{ children }
@@ -192,7 +192,7 @@ export const SubmenuTrigger = forwardRef<
 	return (
 		<BaseMenu.SubmenuTrigger ref={ ref } className={ clsx( surface.item, className ) } { ...props }>
 			{ children }
-			<ChevronDownIcon className={ styles.submenuChevron } />
+			<ChevronDownIcon data-icon="inline-end" className={ styles.submenuChevron } />
 		</BaseMenu.SubmenuTrigger>
 	);
 } );
@@ -221,7 +221,7 @@ export const RadioItem = forwardRef<
 			{ ...props }
 		>
 			{ children }
-			<BaseMenu.RadioItemIndicator className={ styles.checkIndicator }>
+			<BaseMenu.RadioItemIndicator data-icon="inline-end" className={ styles.checkIndicator }>
 				<CheckIcon />
 			</BaseMenu.RadioItemIndicator>
 		</BaseMenu.RadioItem>
@@ -240,7 +240,11 @@ export const CheckboxItem = forwardRef<
 		>
 			{ children }
 			{ showIndicator ? (
-				<BaseMenu.CheckboxItemIndicator keepMounted className={ styles.checkIndicator }>
+				<BaseMenu.CheckboxItemIndicator
+					keepMounted
+					data-icon="inline-end"
+					className={ styles.checkIndicator }
+				>
 					<CheckIcon />
 				</BaseMenu.CheckboxItemIndicator>
 			) : null }

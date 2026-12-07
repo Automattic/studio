@@ -13,6 +13,7 @@ import {
 	classifySyncSelection,
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
+import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { SyncOption } from '@studio/common/types/sync';
@@ -42,12 +43,20 @@ import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activit
 import { fetchSyncableSites, toLoggerError } from 'cli/lib/sync-api';
 import { selectSyncItemsForPush } from 'cli/lib/sync-selector';
 import {
+	chooseConnectedSite,
 	connectedSites,
 	findRemoteSite,
 	findSyncSiteByIdentifier,
 	pickSyncSite,
 	resolveFormConnectedSite,
+	type ResolvedSite,
 } from 'cli/lib/sync-site-picker';
+import {
+	describeSyncOptions,
+	describeTransfer,
+	reviewInTerminal,
+	type ReviewTransfer,
+} from 'cli/lib/sync-review';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -78,7 +87,7 @@ export async function runCommand(
 	syncOptions?: SyncOption[],
 	remoteSiteIdentifier?: string,
 	logger: Logger< LoggerAction > = defaultLogger,
-	{ includeOnly }: PushFlags = {}
+	{ includeOnly, dryRun = false, review }: PushFlags = {}
 ): Promise< RemoteSite | undefined > {
 	const startedAt = Date.now();
 	const { provider, identifier } = parseRemoteSite( remoteSiteIdentifier );
@@ -95,8 +104,14 @@ export async function runCommand(
 	const settled = { direction: 'push' as const, provider };
 
 	try {
-		await runPush( siteFolder, syncOptions, includeOnly, identifier, logger, pushed );
+		await runPush( siteFolder, syncOptions, includeOnly, identifier, logger, pushed, {
+			dryRun,
+			review,
+		} );
 	} catch ( error ) {
+		if ( dryRun ) {
+			throw error;
+		}
 		if ( pushed.siteId ) {
 			await reportSyncActivity( pushed.siteId, {
 				kind: 'error',
@@ -119,6 +134,9 @@ export async function runCommand(
 		throw error;
 	}
 
+	if ( dryRun ) {
+		return undefined;
+	}
 	if ( pushed.siteId ) {
 		await reportSyncActivity( pushed.siteId, {
 			...settled,
@@ -144,7 +162,12 @@ export async function runCommand(
 	return pushed.completed ? pushed.remoteSite : undefined;
 }
 
-type PushFlags = { includeOnly?: string[] };
+type PushFlags = {
+	includeOnly?: string[];
+	// Says what the push would do, then stops before changing anything.
+	dryRun?: boolean;
+	review?: ReviewTransfer;
+};
 type PushOutcome = {
 	provider: SitesProviderId;
 	selection?: SyncSelectionProps;
@@ -185,7 +208,8 @@ async function runPush(
 	includeOnly: string[] | undefined,
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >,
-	pushed: PushOutcome
+	pushed: PushOutcome,
+	{ dryRun, review }: Pick< PushFlags, 'dryRun' | 'review' >
 ): Promise< void > {
 	const { provider } = pushed;
 	const sites = getProviderSites( provider );
@@ -195,10 +219,16 @@ async function runPush(
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportSuccess( __( 'Site loaded' ) );
+	if ( syncOptions && includeOnly?.length ) {
+		assertIncludeOnlyPathsExist( site.path, includeOnly );
+	}
 	pushed.siteId = site.id;
 	const reportPhase = ( phase?: PushPhase, progress?: number ) => {
 		if ( phase ) {
 			pushed.failurePhase = FAILURE_PHASES[ phase ];
+		}
+		if ( dryRun ) {
+			return;
 		}
 		void reportSyncActivity( site.id, {
 			kind: 'pending',
@@ -211,23 +241,15 @@ async function runPush(
 	};
 	reportPhase();
 
-	if ( sites.content !== 'static' ) {
-		logger.reportStart(
-			LoggerAction.INSTALL_SQLITE,
-			__( 'Setting up SQLite integration, if needed…' )
-		);
-		await keepSqliteIntegrationUpdated( siteFolder );
-		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
-	}
-
-	const remoteSite = await forgetRejectedConfig( provider, () =>
+	const resolved = await forgetRejectedConfig( provider, () =>
 		provider === 'wpcom'
 			? resolveWpcomSite( ( config as { token: string } ).token, site.id, identifier, logger )
 			: resolveRemoteSite( provider, config, site, identifier, logger )
 	);
-	if ( ! remoteSite ) {
+	if ( ! resolved ) {
 		return;
 	}
+	const remoteSite = resolved.site;
 	pushed.remoteSite = remoteSite;
 	reportPhase();
 
@@ -257,8 +279,35 @@ async function runPush(
 	}
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
+	if ( provider === 'wpcom' && pushesDatabase( optionsToSync ) ) {
+		logger.reportWarning( getPushUsersWarning() );
+	}
+
+	const summary = describeTransfer( {
+		direction: 'push',
+		provider,
+		localSiteName: site.name,
+		remoteSite,
+		items:
+			sites.content === 'static'
+				? __( 'pages' )
+				: describeSyncOptions( optionsToSync, specificSelectionPaths ),
+	} );
+	if ( dryRun ) {
+		console.log( summary );
+		return;
+	}
+	if ( review && ! ( await review( summary, { picked: resolved.picked } ) ) ) {
+		return;
+	}
 
 	if ( sites.content !== 'static' ) {
+		logger.reportStart(
+			LoggerAction.INSTALL_SQLITE,
+			__( 'Setting up SQLite integration, if needed…' )
+		);
+		await keepSqliteIntegrationUpdated( siteFolder );
+		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 		reportPhase( 'creatingBackup' );
 	}
 	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
@@ -454,7 +503,7 @@ async function resolveWpcomSite(
 	localSiteId: string,
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >
-): Promise< SyncSite | undefined > {
+): Promise< ResolvedSite< SyncSite > | undefined > {
 	logger.reportStart( LoggerAction.FETCH_REMOTE_SITES, __( 'Fetching WordPress.com sites…' ) );
 	const remoteSites = await fetchSyncableSites( token );
 	logger.spinner.stop();
@@ -468,14 +517,17 @@ async function resolveWpcomSite(
 	const connection = ( await getRemoteSites( 'wpcom', localSiteId ) ).find(
 		( connected ) => connected.id === remoteSite.id
 	);
-	return connection?.launchAfterPush ? { ...remoteSite, launchAfterPush: true } : remoteSite;
+	return {
+		site: connection?.launchAfterPush ? { ...remoteSite, launchAfterPush: true } : remoteSite,
+		picked: ! identifier,
+	};
 }
 
 const NEW_SITE = Symbol( 'new-site' );
 
 /**
- * A provider's site to push to: the one `identifier` names (its ID or URL), the one the local
- * site last pushed to, or, in a terminal, one the user picks or creates.
+ * A provider's site to push to: the one `identifier` names (its ID or URL), the local site's
+ * connected one (`chooseConnectedSite`), or, in a terminal, one the user picks or creates.
  */
 async function resolveRemoteSite(
 	provider: SitesProviderId,
@@ -483,14 +535,14 @@ async function resolveRemoteSite(
 	site: { id: string; name: string },
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >
-): Promise< RemoteSite | undefined > {
+): Promise< ResolvedSite< RemoteSite > | undefined > {
 	if ( getProviderSites( provider ).connect ) {
 		return resolveFormConnectedSite( provider, site.id, identifier, logger );
 	}
 	if ( ! identifier ) {
-		const [ last ] = await connectedSites( provider, site.id );
-		if ( last ) {
-			return last;
+		const connected = await connectedSites( provider, site.id );
+		if ( connected.length ) {
+			return chooseConnectedSite( provider, connected );
 		}
 	}
 
@@ -517,7 +569,7 @@ async function resolveRemoteSite(
 		if ( issue ) {
 			throw new LoggerError( issue );
 		}
-		return remoteSite;
+		return { site: remoteSite, picked: false };
 	}
 
 	if ( ! process.stdin.isTTY ) {
@@ -538,15 +590,45 @@ async function resolveRemoteSite(
 		],
 	} );
 	if ( choice !== NEW_SITE ) {
-		return choice;
+		return { site: choice, picked: true };
 	}
 	try {
-		return await forgetRejectedConfig( provider, () =>
+		const created = await forgetRejectedConfig( provider, () =>
 			service.create!( config, { name: site.name } )
 		);
+		return { site: created, picked: true };
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to create the %s site' ), label ) );
 	}
+}
+
+// The exporter skips a selected path that isn't there, so a mistyped one would push nothing and
+// still succeed.
+function assertIncludeOnlyPathsExist( sitePath: string, includeOnly: string[] ) {
+	const exists = ( item: string ) => fs.existsSync( path.join( sitePath, 'wp-content', item ) );
+	const missing = includeOnly.filter( ( item ) => ! exists( item ) );
+	if ( ! missing.length ) {
+		return;
+	}
+	const described = missing.map( ( item ) => {
+		const suggestion = [
+			item.replace( /^\/?wp-content\//, '' ),
+			...[ 'themes', 'plugins', 'mu-plugins', 'uploads' ].map( ( dir ) =>
+				path.posix.join( dir, item )
+			),
+		].find( ( candidate ) => candidate !== item && exists( candidate ) );
+		return suggestion ? sprintf( __( '%1$s (did you mean %2$s?)' ), item, suggestion ) : item;
+	} );
+	throw new LoggerError(
+		sprintf(
+			__(
+				'Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.'
+			),
+			described.join( ', ' )
+		),
+		undefined,
+		'local_export'
+	);
 }
 
 async function exportArchive(
@@ -580,7 +662,7 @@ async function exportArchive(
 		splitDatabaseDumpByTable: true,
 		specificSelectionPaths,
 		ignoreFilter: deployIgnore,
-		stripStudioWpConfigConstants: true,
+		excludeWpConfig: true,
 	} );
 
 	if ( ! exporter ) {
@@ -632,6 +714,8 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	try {
 		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
+			dryRun: argv.dryRun,
+			review: reviewInTerminal,
 		} );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {

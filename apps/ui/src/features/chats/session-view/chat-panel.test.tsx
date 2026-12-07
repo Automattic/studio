@@ -409,12 +409,15 @@ describe( 'Composer access notices', () => {
 		expect( sendButton() ).toBeEnabled();
 	} );
 
-	it( 'opens credit purchase and rechecks usage when returning to Studio', async () => {
+	it( 'opens Usage before checkout and refreshes the balance on return', async () => {
 		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Add AI credits to send another message.' );
-		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		expect( alert ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
+		expect( within( alert ).getByRole( 'button', { name: 'View usage' } ) ).toBeVisible();
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
+		const usage = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		fireEvent.click( await within( usage ).findByRole( 'button', { name: 'Buy credits' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
 		const calls = connector.getStudioAssistantQuota.mock.calls.length;
 		fireEvent( window, new Event( 'visibilitychange' ) );
@@ -542,13 +545,19 @@ describe( 'Composer access notices', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Settings' } );
 		fireEvent.click( anthropicRow( dialog ).getByRole( 'button', { name: 'Connect' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
 		const keyInput = await screen.findByLabelText( 'Anthropic API key', { selector: 'input' } );
 		expect( keyInput ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( keyInput, { target: { value: '  test-key  ' } } );
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Save' } ) );
+		fireEvent.click(
+			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+				name: 'Connect',
+			} )
+		);
 		await waitFor( () =>
-			expect( anthropicRow( dialog ).getByRole( 'button', { name: 'Manage' } ) ).toBeEnabled()
+			expect(
+				anthropicRow( dialog ).getByRole( 'button', { name: 'Anthropic actions' } )
+			).toBeEnabled()
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close settings' } ) );
 		await waitFor( () => expect( sendButton() ).toBeEnabled() );
@@ -595,7 +604,7 @@ describe( 'Chat target selection', () => {
 		if ( ! connections.signedIn && ! connections.hasAnthropicApiKey ) {
 			expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-			await screen.findByRole( 'option', { name: /^Connect AI providers/ } );
+			await screen.findByRole( 'option', { name: /^Connect more providers/ } );
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
 			setComposerText( input, '/model' );
@@ -603,18 +612,23 @@ describe( 'Chat target selection', () => {
 			return;
 		}
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		const connect = await screen.findByRole( 'option', { name: /^Connect AI providers/ } );
-		for ( const name of [ 'Fast', 'Balanced', 'Strong' ] ) {
-			expect( !! screen.queryByRole( 'option', { name: new RegExp( `^${ name }` ) } ) ).toBe(
-				connections.signedIn
-			);
+		if ( connections.hasAnthropicApiKey ) {
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
 		}
+		const connect = await screen.findByRole( 'menuitem', { name: /^Connect providers/ } );
+		expect( !! screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBe(
+			connections.signedIn
+		);
+		expect(
+			screen.queryByRole( 'menuitemradio', { name: /^(Balanced|Strong)/ } )
+		).not.toBeInTheDocument();
 		for ( const name of [ 'Sonnet 5.5', 'Opus 5.5' ] ) {
-			expect( !! screen.queryByRole( 'option', { name: new RegExp( `^${ name }` ) } ) ).toBe(
+			expect( !! screen.queryByRole( 'menuitemradio', { name: new RegExp( `^${ name }` ) } ) ).toBe(
 				connections.hasAnthropicApiKey
 			);
 		}
 		fireEvent.click( connect );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 	} );
 
@@ -652,7 +666,8 @@ describe( 'Chat target selection', () => {
 		} );
 		setComposerText( input, 'Preserve this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Opus 5.5/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Opus 5.5/ } ) );
 		await waitFor( () =>
 			expect( connector.setSessionModel ).toHaveBeenCalledWith( 'chat', 'claude-opus-5-5' )
 		);
@@ -665,6 +680,87 @@ describe( 'Chat target selection', () => {
 		);
 	} );
 
+	it.each( [ false, true ] )(
+		'starts a pinned model with its saved effort or a chat override (override %s)',
+		async ( override ) => {
+			const model = 'claude-sonnet-5-5';
+			const key = 'anthropic:' + model;
+			const connector = createFakeConnector(
+				{ sites: [ makeSite( { id: 'one', running: true } ) ] },
+				{ getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ) }
+			);
+			const preferences = await connector.getUserPreferences();
+			connector.getUserPreferences.mockResolvedValue( {
+				...preferences,
+				pinnedModels: [ key ],
+				pinnedModelEfforts: { [ key ]: 'high' },
+			} );
+			renderApp( { connector, path: '/sites/one/new' } );
+			const input = await screen.findByRole( 'combobox', COMPOSER );
+			const picker = await screen.findByRole( 'button', { name: 'Model' } );
+			expect( picker ).toHaveTextContent( 'High' );
+			fireEvent.click( picker );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Effort.*High/ } ) );
+			expect( await screen.findByRole( 'menuitemradio', { name: 'High' } ) ).toBeChecked();
+			fireEvent.click( screen.getByRole( 'menuitemradio', { name: override ? 'Low' : 'High' } ) );
+			setComposerText( input, 'Hello' );
+			fireEvent.click( sendButton() );
+			await waitFor( () =>
+				expect( connector.setSessionThinking ).toHaveBeenCalledWith(
+					expect.any( String ),
+					model,
+					override ? 'low' : 'high'
+				)
+			);
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		}
+	);
+	it.each( [ 'high', undefined ] as const )(
+		'applies the new provider effort when two providers share a model ID (%s)',
+		async ( effort ) => {
+			const model = 'claude-sonnet-5-5';
+			const key = `github-copilot:${ model }`;
+			const provider = 'github-copilot';
+			const settings = aiSettings( 'anthropic', [ 'anthropic', provider ] );
+			settings.accounts[ provider ] = {
+				connected: true,
+				method: 'github',
+				models: [ { id: model } ],
+			};
+			const entries = [
+				{ type: 'custom', customType: 'studio.user_prompt', data: { text: 'Hello' } },
+				{ type: 'custom', customType: 'studio.session_context', data: { model, thinking: 'low' } },
+			] as SessionEntry[];
+			const connector = createFakeConnector(
+				{
+					sites: [ makeSite( { id: 'one', running: true } ) ],
+					sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: 'one' } ), entries } ],
+					preferences: {
+						pinnedModels: [ `anthropic:${ model }`, key ],
+						pinnedModelEfforts: effort ? { [ key ]: effort } : {},
+					},
+				},
+				{ getAiSettings: async () => settings }
+			);
+			renderApp( { connector, path: '/sessions/chat' } );
+			const picker = await screen.findByRole( 'button', { name: 'Model' } );
+			expect( picker ).toHaveTextContent( 'Low' );
+			fireEvent.click( picker );
+			fireEvent.click(
+				await screen.findByRole( 'menuitemradio', { name: /Sonnet 5.5 GitHub Copilot/ } )
+			);
+			await waitFor( () =>
+				expect( connector.setSessionProvider ).toHaveBeenCalledWith(
+					'chat',
+					provider,
+					model,
+					effort ?? 'default'
+				)
+			);
+			expect( picker ).toHaveTextContent( effort ? 'High' : /^Sonnet 5\.5$/ );
+		}
+	);
+
 	it( 'sets how much the model thinks in the chat', async () => {
 		const { connector } = await setupChat( { provider: 'anthropic', signedIn: false } );
 		connector.setSessionThinking.mockImplementation( async ( id, model, thinking ) => {
@@ -674,12 +770,14 @@ describe( 'Chat target selection', () => {
 				data: { model, thinking },
 			} as SessionEntry );
 		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Thinking/ } ) );
-		expect( await screen.findByRole( 'menuitemradio', { name: 'Medium Default' } ) ).toBeChecked();
+		const picker = screen.getByRole( 'button', { name: 'Model' } );
+		expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ );
+		fireEvent.click( picker );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
+		expect( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) ).toBeChecked();
 		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Off' } ) );
 		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
+			expect( picker ).toHaveAttribute(
 				'aria-description',
 				'Sonnet 5.5 · Anthropic · Thinking: Off'
 			)
@@ -689,13 +787,50 @@ describe( 'Chat target selection', () => {
 			'claude-sonnet-5-5',
 			'off'
 		);
+		expect( picker ).toHaveTextContent( 'Off' );
+		fireEvent.click( picker );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ ) );
+	} );
+
+	it( 'shows an explicit local model effort and leaves its server default unlabeled', async () => {
+		const settings = aiSettings( 'local-llm', [ 'local-llm' ] );
+		settings.accounts[ 'local-llm' ] = {
+			connected: true,
+			method: 'server',
+			models: [ { id: 'local-llm/qwen3', label: 'Qwen3' } ],
+		};
+		const connector = createFakeConnector(
+			{ sites: [ makeSite( { id: 'one' } ) ] },
+			{ getAiSettings: async () => settings }
+		);
+		renderApp( { connector, path: '/sites/one/new' } );
+		const picker = await screen.findByRole( 'button', { name: 'Model' } );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Qwen3$/ ) );
+		fireEvent.click( picker );
+		fireEvent.click(
+			await screen.findByRole( 'menuitem', { name: /Effort.*Your server’s setting/ } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( 'Medium' ) );
 	} );
 
 	it( 'doesn’t offer thinking levels on WordPress.com', async () => {
-		await setupChat();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Thinking/ } ) ).not.toBeInTheDocument();
+		await setupChat( {
+			entries: [
+				{
+					type: 'custom',
+					customType: 'studio.session_context',
+					data: { model: 'fast', thinking: 'high' },
+				} as SessionEntry,
+			],
+		} );
+		const picker = screen.getByRole( 'button', { name: 'Model' } );
+		expect( picker ).toHaveTextContent( /^Fast$/ );
+		fireEvent.click( picker );
+		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
+		expect( screen.queryByRole( 'menuitem', { name: /^Effort/ } ) ).not.toBeInTheDocument();
 	} );
 } );
 

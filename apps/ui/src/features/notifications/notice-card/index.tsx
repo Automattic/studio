@@ -1,6 +1,7 @@
 import { Button, IconButton, Spinner } from '@studio/ds';
 import {
 	ArchiveIcon,
+	MapIcon,
 	DatabaseIcon,
 	ChevronRightIcon,
 	CircleXIcon,
@@ -11,13 +12,8 @@ import {
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {
-	runNoticeAction,
-	type NoticeIntent,
-	type Notice,
-	type ToastAction,
-} from '@/data/app-messages';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { Notice, NoticeIntent } from '@/data/app-messages';
 import styles from './style.module.css';
 
 function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studio' } ) {
@@ -36,21 +32,6 @@ function StatusIcon( { intent, source }: { intent: NoticeIntent; source?: 'studi
 	);
 }
 
-function NoticeActionButton( { action, pending }: { action: ToastAction; pending?: boolean } ) {
-	return (
-		<Button
-			variant="neutral"
-			disabled={ pending }
-			aria-busy={ pending || undefined }
-			onClick={ async () => {
-				await runNoticeAction( action );
-			} }
-		>
-			{ action.label }
-		</Button>
-	);
-}
-
 function NoticeDescription( { notice }: { notice: Notice } ) {
 	const text = notice.description?.trimEnd() ?? '';
 	const descriptionText = /[.!?…。！？]$/u.test( text )
@@ -66,10 +47,17 @@ function NoticeDescription( { notice }: { notice: Notice } ) {
 	const [ expandable, setExpandable ] = useState( false );
 	useLayoutEffect( () => {
 		const description = ref.current;
-		if ( ! description || ! clamped ) {
+		const summary = description?.parentElement;
+		if ( ! description || ! summary || ! clamped ) {
 			return;
 		}
-		const update = () => setExpandable( description.scrollHeight > description.clientHeight + 1 );
+		const update = () => {
+			// Measure at full width so the disclosure can't cause the overflow it detects.
+			summary.setAttribute( 'data-measuring', '' );
+			const overflows = description.scrollHeight > description.clientHeight + 1;
+			summary.removeAttribute( 'data-measuring' );
+			setExpandable( overflows );
+		};
 		update();
 		const observer = new ResizeObserver( update );
 		observer.observe( description );
@@ -129,20 +117,12 @@ function NoticeDescription( { notice }: { notice: Notice } ) {
 export function NoticeCard( {
 	className,
 	notice,
-	action,
 	onDismiss,
 }: {
 	className?: string;
 	notice: Notice;
-	// In place of the notice's own action button.
-	action?: ReactNode;
 	onDismiss?: () => void;
 } ) {
-	const actionButton =
-		action ??
-		( notice.action ? (
-			<NoticeActionButton action={ notice.action } pending={ notice.actionPending } />
-		) : null );
 	return (
 		<div
 			className={ clsx( styles.card, className ) }
@@ -169,7 +149,11 @@ export function NoticeCard( {
 				</span>
 			) : notice.icon ? (
 				<span className={ styles.status } aria-hidden="true">
-					{ notice.icon === 'archive' ? <ArchiveIcon /> : <DatabaseIcon /> }
+					{
+						{ archive: <ArchiveIcon />, database: <DatabaseIcon />, map: <MapIcon /> }[
+							notice.icon
+						]
+					}
 				</span>
 			) : (
 				<StatusIcon intent={ notice.intent } source={ notice.source } />
@@ -179,9 +163,16 @@ export function NoticeCard( {
 					{ notice.title.replace( /(?<!\.)\.$/, '' ) }
 				</p>
 			</div>
-			{ actionButton ? (
-				<div className={ styles.trailing } data-pending={ notice.actionPending || undefined }>
-					{ actionButton ? <span className={ styles.action }>{ actionButton }</span> : null }
+			{ notice.action ? (
+				<div className={ styles.trailing }>
+					<Button
+						variant="neutral"
+						disabled={ notice.actionPending }
+						aria-busy={ notice.actionPending || undefined }
+						onClick={ notice.action.onClick }
+					>
+						{ notice.action.label }
+					</Button>
 				</div>
 			) : null }
 			{ notice.description && notice.description !== notice.title ? (

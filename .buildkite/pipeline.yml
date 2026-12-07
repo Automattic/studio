@@ -247,6 +247,46 @@ steps:
               volumes:
                 - "$$A8C_CI_TOOLKIT_PLUGIN_DIR:/a8c-ci-toolkit:ro"
 
+  # Pulls and pushes over SSH against real servers, one kind per job, set up next to the CLI in
+  # its container. Runs only when the SSH code changes, and on every scheduled or manual build.
+  - group: SSH E2E Tests
+    key: ssh-e2e-tests
+    skip: "$SKIP_SSH_E2E"
+    notify:
+      - github_commit_status:
+          context: SSH E2E Tests
+        even-if-skipped: true
+    steps:
+      - label: SSH E2E Tests on a {{matrix}} server
+        key: ssh_e2e_tests
+        agents:
+          queue: default
+        timeout_in_minutes: 30
+        commands:
+          - *linux_checkout
+          - |
+            export PATH="$$PATH:/a8c-ci-toolkit/bin"
+            bash .buildkite/commands/run-ssh-e2e-tests.sh "{{matrix}}"
+        plugins:
+          - *linux_checkout_plugin
+          - $CI_TOOLKIT_PLUGIN
+          - $DOCKER_PLUGIN:
+              image: "$NODE_DOCKER_IMAGE"
+              propagate-environment: true
+              propagate-aws-auth-tokens: true
+              environment:
+                - CACHE_BUCKET_NAME
+              mount-buildkite-agent: true
+              expand-volume-vars: true
+              volumes:
+                - "$$A8C_CI_TOOLKIT_PLUGIN_DIR:/a8c-ci-toolkit:ro"
+        matrix:
+          - bash
+          - zsh
+          - gateway
+          - no-tools
+          - linked-core
+
   - group: 📦 Build for Mac
     key: dev-mac
     if: build.tag !~ /^v[0-9]+/
@@ -428,7 +468,8 @@ steps:
 
   - group: ":chart_with_upwards_trend: Performance Metrics"
     if: build.branch == 'trunk' || build.pull_request.base_branch == 'trunk'
-    # No `even-if-skipped` on its status: it only reports on trunk, which never skips it.
+    # No `even-if-skipped` on its status, which only reports on trunk: `notify_skipped_steps` ignores the notify's `if:`,
+    # so it would also report it on PRs.
     skip: "$SKIP_METRICS"
     steps:
       - input: "🚦 Run Performance Metrics?"

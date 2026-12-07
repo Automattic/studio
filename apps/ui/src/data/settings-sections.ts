@@ -1,6 +1,5 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
-	BugIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -40,7 +39,7 @@ const STUDIO_SECTIONS = [
 	'instructions',
 	'keyboard',
 ] as const;
-const SITE_SECTIONS = [ 'site', 'debugging', 'php', 'site-skills', 'site-instructions' ] as const;
+const SITE_SECTIONS = [ 'site', 'development', 'site-skills', 'site-instructions' ] as const;
 
 export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
@@ -555,16 +554,30 @@ function getSiteSections(): Section[] {
 			],
 		},
 		{
-			id: 'debugging',
-			label: __( 'Debugging' ),
-			aliases: [ __( 'Debug' ) ],
-			icon: BugIcon,
+			id: 'development',
+			label: __( 'Development' ),
+			aliases: [ __( 'Debugging' ), __( 'Debug' ) ],
+			icon: CodeIcon,
 			settings: [
 				setting(
 					'navigate',
 					__( 'Environment' ),
 					__( 'Sets the value returned by wp_get_environment_type().' ),
 					'environment'
+				),
+				setting(
+					'navigate',
+					__( 'PHP version' ),
+					__( 'The PHP version used to run WordPress on this site.' ),
+					'php-version'
+				),
+				setting(
+					'navigate',
+					__( 'File access' ),
+					__(
+						'Choose whether this site can access only its own folder or other files on your computer.'
+					),
+					'file-access'
 				),
 				setting(
 					'navigate',
@@ -589,27 +602,6 @@ function getSiteSections(): Section[] {
 					__( 'Show errors in browser' ),
 					__( 'Display PHP errors, warnings, and notices.' ),
 					'show-errors'
-				),
-			],
-		},
-		{
-			id: 'php',
-			label: __( 'PHP' ),
-			icon: CodeIcon,
-			settings: [
-				setting(
-					'navigate',
-					__( 'PHP version' ),
-					__( 'The PHP version used to run WordPress on this site.' ),
-					'php-version'
-				),
-				setting(
-					'navigate',
-					__( 'File access' ),
-					__(
-						'Choose whether this site can access only its own folder or other files on your computer.'
-					),
-					'file-access'
 				),
 			],
 		},

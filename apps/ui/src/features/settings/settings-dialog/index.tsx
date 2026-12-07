@@ -121,7 +121,7 @@ function ProviderSignIn( {
 	);
 }
 
-const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'debugging', 'php' ];
+const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'development' ];
 
 function StudioSection( {
 	id,
@@ -219,7 +219,7 @@ function focusControl( row: HTMLElement ) {
 
 /**
  * Studio and site settings in one dialog, opened over the current screen by the
- * `settings` search param (`?settings=php`). `settingsSite` picks a site other
+ * `settings` search param (`?settings=development`). `settingsSite` picks a site other
  * than the current one, and `settingsFocus` a setting, by link id or title.
  */
 export function SettingsDialog() {

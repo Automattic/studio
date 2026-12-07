@@ -231,9 +231,7 @@ A site’s settings are grouped into these pages:
 -   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
 -   **WordPress credentials**: The **Username**, **Password**, and **Email** for the admin account, each with a copy button. You can use them to log into WP Admin on your local site and on your preview sites.
 
-**Debug:** **Environment**, **Xdebug**, **Debug log**, **Script debugging**, and **Show errors in browser**. See [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/).
-
-**PHP:** **PHP version** and **File access**. See [PHP runtimes](https://wordpress.studio/docs/php-runtimes/). The number of PHP workers is set with the CLI: see [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
+**Development:** Under **Runtime**, choose the WordPress environment, PHP version, and file access. Under **Debugging**, configure Xdebug, the debug log, script debugging, and browser error display. See [PHP runtimes](https://wordpress.studio/docs/php-runtimes/) and [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/). The number of PHP workers is set with the CLI: see [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
 
 **Skills** and **Instructions:** the agent skills and instruction files installed on this site. See [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/).
 

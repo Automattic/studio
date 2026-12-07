@@ -328,7 +328,7 @@ describe( 'site settings', () => {
 	it( 'preserves edits across sections and supports subsequent saves', async () => {
 		const { connector, settingsParam } = setup();
 		fireEvent.change( await siteName(), { target: { value: 'Renamed' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Debugging' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Development' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		await waitFor( () =>
 			expect( connector.updateSite ).toHaveBeenCalledWith(
@@ -345,7 +345,7 @@ describe( 'site settings', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument()
 		);
-		expect( settingsParam() ).toBe( 'debugging' );
+		expect( settingsParam() ).toBe( 'development' );
 	} );
 
 	it( 'cancels pending navigation when editing continues', async () => {

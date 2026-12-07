@@ -485,36 +485,9 @@ export function SiteSettingsForm( {
 				</SettingsGroup>
 			</>
 		),
-		php: (
-			<SettingsGroup title={ __( 'Runtime' ) }>
-				{ selectRow(
-					'phpVersion',
-					__( 'PHP version' ),
-					resolvedPhpVersion === data.phpVersion
-						? undefined
-						: sprintf(
-								/* translators: %s: the supported PHP version that runs instead, like 8.2. */
-								__( 'This site will use PHP %s.' ),
-								resolvedPhpVersion
-						  ),
-					phpVersionOptions
-				) }
-				{ selectRow(
-					'fileAccess',
-					__( 'File access' ),
-					<>
-						{ __(
-							'Choose whether this site can access only its own folder or other files on your computer.'
-						) }
-						{ learnMore( 'docsFileAccess' ) }
-					</>,
-					getFileAccessOptions()
-				) }
-			</SettingsGroup>
-		),
-		debugging: (
+		development: (
 			<>
-				<SettingsGroup title={ __( 'Development' ) }>
+				<SettingsGroup title={ __( 'Runtime' ) }>
 					{ selectRow(
 						'environmentType',
 						__( 'Environment' ),
@@ -525,6 +498,29 @@ export function SiteSettingsForm( {
 							{ learnMore( 'docsWpEnvironmentType' ) }
 						</>,
 						getEnvironmentTypeOptions()
+					) }
+					{ selectRow(
+						'phpVersion',
+						__( 'PHP version' ),
+						resolvedPhpVersion === data.phpVersion
+							? undefined
+							: sprintf(
+									/* translators: %s: the supported PHP version that runs instead, like 8.2. */
+									__( 'This site will use PHP %s.' ),
+									resolvedPhpVersion
+							  ),
+						phpVersionOptions
+					) }
+					{ selectRow(
+						'fileAccess',
+						__( 'File access' ),
+						<>
+							{ __(
+								'Choose whether this site can access only its own folder or other files on your computer.'
+							) }
+							{ learnMore( 'docsFileAccess' ) }
+						</>,
+						getFileAccessOptions()
 					) }
 				</SettingsGroup>
 				<SettingsGroup title={ __( 'Debugging' ) }>

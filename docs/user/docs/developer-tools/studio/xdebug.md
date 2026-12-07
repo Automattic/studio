@@ -16,7 +16,7 @@ Turn on Xdebug for a WordPress Studio site to set breakpoints, step through PHP 
 <span id="enabling-xdebug"></span>To turn on Xdebug in the app:
 
 1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
-2.  Select the **Debug** page.
+2.  Select **Development**, then find **Debugging**.
 3.  Turn on **Xdebug**.
 4.  Click **Save** at the top of the dialog. An Xdebug icon replaces the globe icon next to the site in the sidebar. If the site is running, it restarts with Xdebug loaded.
 
@@ -26,7 +26,7 @@ To turn on Xdebug from the terminal, run this from the site’s directory:
 studio config set --xdebug
 ```
 
-To turn it off, turn off **Xdebug** on the **Debug** page and click **Save**, or run `studio config set --no-xdebug`.
+To turn it off, turn off **Xdebug** on the **Development** page and click **Save**, or run `studio config set --no-xdebug`.
 
 ## Set up your editor
 
@@ -60,7 +60,7 @@ To turn it off, turn off **Xdebug** on the **Debug** page and click **Save**, or
 
 <span id="phpstorm-setup"></span>To debug a site in PhpStorm:
 
-1.  Go to **Settings → PHP → Debug**.
+1.  Go to **Site settings → Development → Debugging**.
 2.  Under **Xdebug**, check that **Debug port** is `9003`.
 3.  Turn off **Force break at first line when no path mapping specified**.
 4.  Turn off **Force break at first line when a script is outside the project**.
@@ -72,14 +72,14 @@ Steps 3 and 4 stop PhpStorm from pausing on the first line of every request.
 
 ## Limits
 
-- <span id="important-limitations"></span>**One site at a time.** If another site already has Xdebug on, the **Debug** page shows “Xdebug is enabled on another site:” followed by that site’s name. Turn off Xdebug on that site first.
+- <span id="important-limitations"></span>**One site at a time.** If another site already has Xdebug on, the **Development** page shows “Xdebug is enabled on another site:” followed by that site’s name. Turn off Xdebug on that site first.
 - **Slower pages.** Xdebug slows down every request on the site, because each one starts a debug session. Turn it off when you aren’t debugging.
 
 ## Troubleshooting
 
 ### Why can’t I turn on Xdebug for this site?
 
-Another site has Xdebug on. In the app, the **Debug** page names that site. In the terminal, `studio config set --xdebug` stops with this error:
+Another site has Xdebug on. In the app, the **Development** page names that site. In the terminal, `studio config set --xdebug` stops with this error:
 
 ```text
 Only one site can have Xdebug enabled at a time. Disable Xdebug on "<site name>" first.
@@ -97,7 +97,7 @@ Check each of these:
 
 ### Why are pages slow?
 
-Xdebug is on. Turn it off on the **Debug** page when you aren’t debugging.
+Xdebug is on. Turn it off on the **Development** page when you aren’t debugging.
 
 ## Related
 

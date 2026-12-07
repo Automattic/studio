@@ -11,7 +11,7 @@ A PHP runtime is the program that runs a site’s PHP code. WordPress Studio’s
 To change the PHP version of a site:
 
 1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
-2.  Select the **PHP** page.
+2.  Select **Development**, then find **Runtime**.
 3.  Choose a **PHP version**.
 4.  Click **Save** at the top of the dialog. If the site is running, it restarts on the new version.
 
@@ -57,11 +57,11 @@ Symlinked files and folders inside the site, such as a plugin or theme you’ve 
 To change a site’s file access:
 
 1.  Choose **Settings** from the site menu.
-2.  Select the **PHP** page.
+2.  Select **Development**, then find **Runtime**.
 3.  Set **File access** to **Site directory**.
 4.  Click **Save** at the top of the dialog.
 
-![The PHP page of a site’s settings in WordPress Studio, with the PHP version set to 8.4 and File access set to All files.](../../../screenshots/images/site-settings-php.webp)
+![The Runtime fieldset in site settings in WordPress Studio, with the PHP version set to 8.4 and File access set to All files.](../../../screenshots/images/site-settings-php.webp)
 
 You can also choose the file access when you create a site, under **Advanced**. Existing sites keep their current setting.
 
@@ -100,7 +100,7 @@ The WordPress Studio CLI no longer accepts the `--runtime` option for `studio cr
 
 ### Why are pages slow on Windows?
 
-If the site’s **File access** is **Site directory**, PHP turns off its file path cache. Set **File access** back to **All files** on the site’s **PHP** page if you don’t need the restriction.
+If the site’s **File access** is **Site directory**, PHP turns off its file path cache. Set **File access** back to **All files** on the site’s **Development** page if you don’t need the restriction.
 
 ### Why does a plugin fail to read a file outside the site?
 

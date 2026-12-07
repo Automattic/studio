@@ -759,10 +759,11 @@ describe( 'Chat composer', () => {
 } );
 
 describe( 'Composer parity', () => {
-	it( 'omits local site controls when the chat targets the live site', async () => {
+	it( 'marks a live site chat and omits local site controls', async () => {
 		const onStartSite = vi.fn();
 		const onStopSite = vi.fn();
 		await setup( { environment: 'live', onStartSite, onStopSite } );
+		expect( screen.getByText( 'Live' ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		await screen.findByRole( 'option', { name: 'Add files' } );
 		expect(

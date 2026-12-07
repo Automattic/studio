@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { shareBrowserCookies } from '@studio/agent/node/browser-cookies';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { parseWebUrl } from '@studio/agent/node/page-urls';
 import type { Page, Response } from 'playwright';
@@ -97,6 +98,10 @@ export async function openPage(
 		ignoreHTTPSErrors: !! options.siteCertificate,
 	} );
 	try {
+		// A rendered document has no site to be signed in to.
+		if ( 'url' in target ) {
+			await shareBrowserCookies( page );
+		}
 		if ( options.reducedMotion || options.colorScheme ) {
 			await page.emulateMedia( {
 				...( options.reducedMotion ? { reducedMotion: 'reduce' as const } : {} ),
@@ -181,6 +186,7 @@ export async function fetchText(
 	const browser = await getSharedBrowser();
 	const context = await browser.newContext( { ignoreHTTPSErrors: !! options.siteCertificate } );
 	try {
+		await shareBrowserCookies( context );
 		const response = await context.request.get( url, {
 			failOnStatusCode: false,
 			timeout: 10_000,

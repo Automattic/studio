@@ -1,4 +1,5 @@
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
+import { sitePreviewCookies } from 'src/modules/ai-agent/preview-cookies';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
@@ -27,6 +28,7 @@ const runManager = createAgentRunManager( {
 	surface: 'desktop',
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
+	browserCookies: sitePreviewCookies,
 	emit: ( output ) => {
 		const webContents = runWebContents.get( output.runId );
 		if ( webContents && ! webContents.isDestroyed() ) {

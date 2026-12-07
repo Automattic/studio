@@ -7,6 +7,7 @@
 
 import { randomUUID } from 'crypto';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
+import { shareBrowserCookies } from '@studio/agent/node/browser-cookies';
 import { launchChromiumWithInstall } from '@studio/agent/node/browser-utils';
 import { parseWebUrl } from '@studio/agent/node/page-urls';
 import {
@@ -334,6 +335,7 @@ async function launch(
 		viewport: null,
 		ignoreHTTPSErrors: !! options.siteCertificate,
 	} );
+	await shareBrowserCookies( page );
 	let finish: Session[ 'finish' ] = () => undefined;
 	pending = new Promise( ( resolve ) => {
 		let finished = false;

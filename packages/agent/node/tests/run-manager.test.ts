@@ -231,3 +231,82 @@ describe( 'steering delivery and run ownership', () => {
 		expect( manager.listActiveAgentRuns() ).toEqual( [] );
 	} );
 } );
+
+describe( 'createAgentRunManager browser cookies', () => {
+	const cookie = {
+		name: 'wordpress_logged_in',
+		value: 'token',
+		domain: '.wordpress.com',
+		path: '/',
+		expires: -1,
+		httpOnly: true,
+		secure: true,
+	};
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		mockFork.mockReset();
+	} );
+
+	it( "answers the agent's request with the app's cookies, without passing it to the UI", async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const emit = vi.fn();
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'desktop',
+			emit,
+			browserCookies: { get: async () => [ cookie ], update: vi.fn() },
+		} );
+		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+
+		child.emit( 'message', { type: 'browser-cookies.get', id: 'request-1' } );
+
+		await vi.waitFor( () =>
+			expect( child.send ).toHaveBeenCalledWith( {
+				type: 'browser-cookies',
+				id: 'request-1',
+				cookies: [ cookie ],
+			} )
+		);
+		expect( emit ).not.toHaveBeenCalled();
+	} );
+
+	it( 'answers with no cookies when the app shares none', async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			emit: vi.fn(),
+		} );
+		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+
+		child.emit( 'message', { type: 'browser-cookies.get', id: 'request-1' } );
+
+		await vi.waitFor( () =>
+			expect( child.send ).toHaveBeenCalledWith( {
+				type: 'browser-cookies',
+				id: 'request-1',
+				cookies: [],
+			} )
+		);
+	} );
+
+	it( "hands the cookies the agent's browser changed to the app", () => {
+		const child = createChild();
+		mockFork.mockImplementation( () => child as never );
+		const update = vi.fn().mockResolvedValue( undefined );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'desktop',
+			emit: vi.fn(),
+			browserCookies: { get: async () => [], update },
+		} );
+		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+
+		child.emit( 'message', { type: 'browser-cookies.update', set: [ cookie ], removed: [] } );
+
+		expect( update ).toHaveBeenCalledWith( { set: [ cookie ], removed: [] } );
+	} );
+} );

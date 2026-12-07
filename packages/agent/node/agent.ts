@@ -1,3 +1,4 @@
+import { setBrowserCookieJar } from '@studio/agent/node/browser-cookies';
 import { resolveExternalTools, type ExternalToolsOptions } from '@studio/agent/node/tools';
 import {
 	runStudioAgentTurn,
@@ -29,6 +30,7 @@ export interface StudioAgent {
 }
 
 export function createAgent( { host }: { host: StudioAgentHost } ): StudioAgent {
+	setBrowserCookieJar( host.browserCookies );
 	return {
 		runTurn: ( config ) => runStudioAgentTurn( host, config ),
 		tools: ( options ) => resolveExternalTools( host, options ),

@@ -4,16 +4,14 @@
 		max-height: calc( var( --available-height ) - 2 * var( --popup-inset ) );
 	}
 
-	.sheet .item {
-		font-size: var( --text-sm );
+	.sheet .list,
+	.sheet .list > [role='group'] {
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr );
 	}
 
 	.sheet .text {
 		gap: var( --space-4 );
-	}
-
-	.sheet .description {
-		font-size: var( --text-xs );
 	}
 
 	.list {

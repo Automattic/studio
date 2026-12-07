@@ -18,6 +18,7 @@ import {
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
+	getProviderAccountLabel,
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
@@ -46,6 +47,8 @@ export type SettingsSectionId =
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
 export type SettingsScope = 'studio' | 'site';
+
+export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -327,18 +330,85 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Default image provider' ),
 					],
 				},
+				setting(
+					'navigate',
+					__( 'Available model providers' ),
+					__( 'Connect a provider to use its models in chat.' ),
+					AVAILABLE_MODEL_PROVIDERS
+				),
+				{
+					...setting(
+						'navigate',
+						__( 'ChatGPT' ),
+						__( 'Use your ChatGPT plan.' ),
+						'chatgpt-provider'
+					),
+					loopbackOnly: true,
+				},
+				{
+					...setting(
+						'navigate',
+						__( 'Grok Build' ),
+						__( 'Use your Grok Build subscription.' ),
+						'grok-provider'
+					),
+					loopbackOnly: true,
+				},
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
 					const { label, description, account } = getProvider( id );
 					return {
 						...setting(
 							'navigate',
-							label,
-							description?.() ?? __( 'Start building with free AI credits.' ),
+							id === 'openai' || id === 'xai' ? getProviderAccountLabel( id, 'api-key' ) : label,
+							id === 'openai'
+								? __( 'Use an OpenAI API key.' )
+								: id === 'xai'
+								? __( 'Use an xAI API key.' )
+								: description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
+			],
+		},
+		{
+			id: 'mcp',
+			label: __( 'Agents' ),
+			icon: SparklesIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'Use WordPress Studio with your agents' ),
+						__(
+							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
+						),
+						'external-ai-apps'
+					),
+					aliases: [
+						'MCP',
+						__( 'Agent apps' ),
+						__( 'AI apps' ),
+						__( 'External AI apps' ),
+						__( 'Plugins' ),
+					],
+				},
+				...AGENT_APP_IDS.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						AGENT_APP_NAMES[ id ],
+						getAgentAppDescription( id ),
+						`agent-app-${ id }`
+					),
+					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
+				} ) ),
+				setting(
+					'navigate',
+					__( 'Manual MCP setup' ),
+					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
+					'mcp-server'
+				),
 			],
 		},
 		{
@@ -390,45 +460,6 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Add credits' ),
 					__( 'Get more WordPress.com AI credits to keep building.' ),
 					'add-credits'
-				),
-			],
-		},
-		{
-			id: 'mcp',
-			label: __( 'Agents' ),
-			icon: SparklesIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Use WordPress Studio with your agents' ),
-						__(
-							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
-						),
-						'external-ai-apps'
-					),
-					aliases: [
-						'MCP',
-						__( 'Agent apps' ),
-						__( 'AI apps' ),
-						__( 'External AI apps' ),
-						__( 'Plugins' ),
-					],
-				},
-				...AGENT_APP_IDS.map( ( id ) => ( {
-					...setting(
-						'navigate',
-						AGENT_APP_NAMES[ id ],
-						getAgentAppDescription( id ),
-						`agent-app-${ id }`
-					),
-					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
-				} ) ),
-				setting(
-					'navigate',
-					__( 'Manual MCP setup' ),
-					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
-					'mcp-server'
 				),
 			],
 		},

@@ -9,35 +9,70 @@ import type { ReactNode } from 'react';
 export function ProviderGroups< Id extends ProviderId >( {
 	providers,
 	firstConnected,
+	availableTitle = __( 'Available' ),
+	availableSettingId,
 	availableDescription,
+	connectedDescription,
 	children,
+	optionsFor,
 }: {
 	providers: Id[];
 	firstConnected?: Id | null;
+	availableTitle?: string;
+	availableSettingId?: string;
 	availableDescription: ReactNode;
-	children: ( id: Id ) => ReactNode;
+	connectedDescription?: ReactNode;
+	children: ( id: Id, method?: string ) => ReactNode;
+	optionsFor?: ( id: Id ) => { method?: string; label: string }[];
 } ) {
 	const { data: user } = useAuthUser();
 	const { data: settings } = useAiSettings();
-	const connected: Id[] = [];
-	const available: Id[] = [];
-	for ( const id of providers
-		.slice()
-		.sort( ( a, b ) => compareProviders( a, b, firstConnected ) ) ) {
-		const hasAccount =
-			id === 'wpcom'
-				? !! user
-				: !! getProvider( id ).account && !! settings?.accounts[ id ]?.connected;
-		( hasAccount ? connected : available ).push( id );
-	}
+	const rows = providers.flatMap< { id: Id; method?: string; label: string; connected: boolean } >(
+		( id ) => {
+			const hasAccount =
+				id === 'wpcom'
+					? !! user
+					: !! getProvider( id ).account && !! settings?.accounts[ id ]?.connected;
+			const account = settings?.accounts[ id ];
+			return ( optionsFor?.( id ) ?? [ { label: getProvider( id ).label } ] ).map( ( option ) => ( {
+				...option,
+				id,
+				connected:
+					hasAccount &&
+					( ! option.method ||
+						( account?.connected === true && account.method === option.method ) ),
+			} ) );
+		}
+	);
+	rows.sort( ( a, b ) =>
+		a.id === 'local-llm' ||
+		b.id === 'local-llm' ||
+		a.id === firstConnected ||
+		b.id === firstConnected
+			? compareProviders( a.id, b.id, firstConnected )
+			: a.label.localeCompare( b.label )
+	);
+	const connected = rows.filter( ( row ) => row.connected );
+	const available = rows.filter( ( row ) => ! row.connected );
 	return (
 		<>
 			{ connected.length > 0 && (
-				<SettingsGroup title={ __( 'Connected' ) }>{ connected.map( children ) }</SettingsGroup>
+				<SettingsGroup title={ __( 'Connected' ) } description={ connectedDescription }>
+					{ connected.map( ( { id, method } ) => children( id, method ) ) }
+				</SettingsGroup>
 			) }
-			{ available.length > 0 && (
-				<SettingsGroup title={ __( 'Available' ) } description={ availableDescription }>
-					{ available.map( children ) }
+			{ ( available.length > 0 || availableSettingId ) && (
+				<SettingsGroup
+					title={ availableTitle }
+					settingId={ availableSettingId }
+					showCopyLink={ !! availableSettingId }
+					description={
+						available.length > 0
+							? availableDescription
+							: __( 'All available model providers are connected.' )
+					}
+				>
+					{ available.map( ( { id, method } ) => children( id, method ) ) }
 				</SettingsGroup>
 			) }
 		</>

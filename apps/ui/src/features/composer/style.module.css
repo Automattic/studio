@@ -39,6 +39,8 @@
 }
 
 .traySurface {
+	--tray-inset: var( --space-command-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
 	background-color: var( --surface );
@@ -201,17 +203,16 @@
 	max-width: 100%;
 	align-items: baseline;
 	gap: var( --space-1 );
+	margin-inline-end: var( --space-1 );
 	padding: 0;
 	border: 0;
 	background: transparent;
 	font: inherit;
-	font-weight: 500;
+	font-weight: var( --font-weight-medium );
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }
 .skillLabel svg {
-	width: 1em;
-	height: 1em;
 	align-self: center;
 	flex-shrink: 0;
 }
@@ -228,17 +229,36 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
-.modelPopover {
-	width: min( 16rem, calc( 100vw - var( --space-6 ) ) );
-	padding: var( --space-menu-inset );
+.searchableModelMenu {
+	inline-size: min( 17rem, var( --available-width ) );
+	min-inline-size: 0;
 }
+
 .modelResults {
-	margin-block-start: var( --space-1 );
 	overflow-y: auto;
 	max-height: min( 22rem, 45vh );
 }
+.searchableModelMenu .modelResults {
+	margin-block-start: var( --space-1 );
+}
 .modelDetail {
 	color: var( --muted-foreground );
+}
+
+.modelMenu [data-locked] {
+	color: var( --muted-foreground );
+}
+
+.lockedIcon {
+	margin-inline-start: auto;
+	color: var( --destructive );
+}
+
+.modelEmpty {
+	composes: modelDetail;
+	padding: var( --space-4 ) var( --space-5 );
+	font-size: var( --text-xs );
+	text-align: center;
 }
 
 .effortValue {
@@ -253,6 +273,7 @@
 	padding-inline-end: var( --control-icon-padding );
 }
 .catalogRow > .modelDetail {
+	margin-inline-start: var( --space-2_5 );
 	text-align: end;
 }
 
@@ -289,6 +310,10 @@
 }
 
 @media ( hover: hover ) {
+	.modelPin:hover {
+		outline-color: transparent;
+	}
+
 	.modelChoice > [role='menuitemradio'][aria-checked='true'] {
 		padding-inline-end: var( --control-icon-padding );
 	}

@@ -4,6 +4,8 @@ Use a dialog when someone needs to complete a focused task or confirm a conseque
 
 Use the shared dialog corner radius and content inset for every standard dialog. In multi-panel dialogs, apply the inset within each panel.
 
+Use `layout="compact"` for small forms and focused tasks. The gap between the body and footer matches the dialog inset. A header with a description gets extra space before a separate body control.
+
 ## Actions
 
 When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, sending, or saving. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.

@@ -306,10 +306,10 @@
 
 	/* Layers above the content, bottom to top. Toasts stay readable over a dialog;
 	   a drag in progress covers everything. */
-	--z-dialog: 700;
-	--z-toast: 750;
 	--z-popover: 800;
 	--z-tooltip: 850;
+	--z-dialog: 875;
+	--z-toast: 880;
 	--z-drag: 900;
 }
 

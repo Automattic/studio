@@ -7,6 +7,7 @@ import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
+	readAgentAutoMode,
 	readUserPreferences,
 	userPreferencesPatchSchema,
 	writeUserPreferences,
@@ -347,6 +348,20 @@ it( 'keeps annotation batching on by default and persists it across preference r
 	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( false );
 	await writeUserPreferences( { batchAnnotations: null }, context );
 	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
+} );
+
+it( 'asks before Studio Code’s destructive actions until Auto is turned on, from any front end', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+	expect( await readAgentAutoMode() ).toBe( false );
+
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { agentAutoMode: true } ),
+		context
+	);
+	expect( await readAgentAutoMode() ).toBe( true );
+	await writeUserPreferences( { agentAutoMode: null }, context );
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 } );
 
 it( 'stores and clears the default hosting provider', async () => {

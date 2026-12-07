@@ -800,6 +800,63 @@ describe( 'Composer parity', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
+	it( 'switches to Auto from its command and back to Ask from its chip', async () => {
+		const connector = createFakeConnector();
+		const { onSend } = await setup( {}, connector );
+		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		const option = await screen.findByRole( 'option', {
+			name: /^Turn on Auto \(skip confirmations\) /,
+		} );
+		await waitFor( () => expect( option ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+		fireEvent.click( option );
+		await screen.findByRole( 'button', { name: 'Remove Auto' } );
+		await waitFor( async () =>
+			expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
+		);
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Auto' } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
+		);
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'switches Auto both ways, leaving Auto-start as it is, when /auto is typed and Enter pressed', async () => {
+		const connector = createFakeConnector();
+		const { input, onSend } = await setup( { canAutoStart: true }, connector );
+		setComposerText( input, '/auto' );
+		await screen.findByRole( 'option', { name: /^Auto-start / } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await screen.findByRole( 'button', { name: 'Remove Auto' } );
+
+		setComposerText( input, '/auto' );
+		const off = await screen.findByRole( 'option', {
+			name: /^Turn off Auto \(ask for confirmations\) /,
+		} );
+		await waitFor( () => expect( off ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
+		);
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+		expect( screen.queryByRole( 'button', { name: 'Remove Auto-start' } ) ).not.toBeInTheDocument();
+		expect( ( await connector.getUserPreferences() ).autoStartSiteOnChat ).not.toBe( true );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'offers no Auto command when the server predates it', async () => {
+		await setup( {}, createFakeConnector( { preferences: { agentAutoMode: undefined } } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await screen.findByRole( 'option', { name: 'Add files' } );
+		expect(
+			screen.queryByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'restores text and files after a rejected send', async () => {
 		const onSend = vi.fn().mockRejectedValue( new Error( 'Disconnected' ) );
 		const { input } = await setup( { onSend } );
@@ -1125,7 +1182,7 @@ describe( 'Composer model picker', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it( 'shows separate free and purchased percentages', async () => {
+	it( 'shows only the free allowance percentage while free credits remain', async () => {
 		const connector = createFakeConnector();
 		connector.getStudioAssistantQuota.mockResolvedValue( {
 			costCap: 1_000_000,
@@ -1140,9 +1197,7 @@ describe( 'Composer model picker', () => {
 
 		const trigger = await modelButton();
 		await waitFor( () =>
-			expect( trigger ).toHaveAccessibleDescription(
-				'Fast · WordPress.com · 20% of free allowance left · 20% of purchased credits left'
-			)
+			expect( trigger ).toHaveAccessibleDescription( 'Fast · WordPress.com · 20% free left' )
 		);
 	} );
 
@@ -1248,7 +1303,7 @@ describe( 'Composer model picker', () => {
 
 describe( 'low WordPress.com credits', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
-	const label = '8% of your free WordPress.com allowance left.';
+	const label = '8% free left';
 
 	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
 		const connector = createFakeConnector(
@@ -1304,9 +1359,7 @@ describe( 'low WordPress.com credits', () => {
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
 		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
-		expect(
-			await screen.findByText( '8% of your purchased WordPress.com credits left.' )
-		).toBeVisible();
+		expect( await screen.findByText( '8 credits' ) ).toBeVisible();
 	} );
 
 	it( 'stays quiet in a chat using another provider', async () => {

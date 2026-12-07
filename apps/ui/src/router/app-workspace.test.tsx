@@ -1739,7 +1739,7 @@ describe( 'Studio workspace', () => {
 
 		it( 'enables through slash selection, preserves the prompt and synchronizes the removable chip with settings', async () => {
 			const { connector, input } = await prepare( false );
-			setComposerText( input, 'Keep this text /auto' );
+			setComposerText( input, 'Keep this text /auto-start' );
 			fireEvent.keyDown( input, { key: 'Enter' } );
 			const chip = await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
 			expect( composerText( input ) ).toBe( 'Keep this text ' );

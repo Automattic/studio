@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { PlusIcon, PlayIcon } from '@studio/ds/icons';
+import { PlusIcon, PlayIcon, UnlockIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -257,7 +257,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					tourTitle: __( 'Out of credits' ),
 					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
 					message: __( 'You’re out of WordPress.com AI credits.' ),
-					remainingCreditFraction: 0,
+					creditIndicator: 0,
 					action: { label: __( 'Add credits' ), onClick: openAddCredits },
 			  }
 			: undefined );
@@ -267,6 +267,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const autoStartOn = canAutoStart && preferences?.autoStartSiteOnChat === true;
 	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>
 		savePreferences.mutate( { autoStartSiteOnChat } );
+	// An older server doesn't know Auto, so its preferences leave it out.
+	const canAutoMode = ! isField && typeof preferences?.agentAutoMode === 'boolean';
+	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
+	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
 
 	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
@@ -282,12 +286,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
 			autoStartOn,
+			canAutoMode,
+			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( name === 'auto-start' && ( ! preferences || savePreferences.isPending ) ),
+			( ( name === 'auto-start' || name === 'auto' ) &&
+				( ! preferences || savePreferences.isPending ) ),
 	} );
 
 	// Replaces the `/fragment` before the cursor: a skill lands as `/name`, an
@@ -315,6 +322,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				panelCommand?.run();
 			} else if ( name === 'auto-start' ) {
 				setAutoStart( true );
+			} else if ( name === 'auto' ) {
+				setAutoMode( ! autoModeOn );
 			} else if ( name === 'new' ) {
 				pendingCommandRef.current = onNewChat;
 			}
@@ -795,6 +804,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								icon={ PlayIcon }
 								label={ __( 'Auto-start' ) }
 								onRemove={ () => setAutoStart( false ) }
+							/>
+						) : null }
+						{ autoModeOn ? (
+							<ModeChip
+								icon={ UnlockIcon }
+								label={ __( 'Auto' ) }
+								onRemove={ () => setAutoMode( false ) }
 							/>
 						) : null }
 						<input

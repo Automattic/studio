@@ -41,6 +41,7 @@ const COMMAND_ICONS: IconMap = {
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
 	'auto-start': PlayIcon,
+	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
 	model: ModelsIcon,
@@ -56,6 +57,8 @@ export function getSkillIcon( name: string ) {
 export function getComposerCommands( {
 	canAutoStart,
 	autoStartOn,
+	canAutoMode = false,
+	autoModeOn = false,
 	canChooseModel,
 	panelCommand,
 	siteCommand,
@@ -64,6 +67,8 @@ export function getComposerCommands( {
 }: {
 	canAutoStart: boolean;
 	autoStartOn: boolean;
+	canAutoMode?: boolean;
+	autoModeOn?: boolean;
 	canChooseModel: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
@@ -101,6 +106,24 @@ export function getComposerCommands( {
 						displayName: siteCommand === 'start' ? __( 'Start site' ) : __( 'Stop site' ),
 						description: '',
 					},
+			  ]
+			: [] ),
+		// Before Auto-start, so `/auto` picks it.
+		...( canAutoMode
+			? [
+					autoModeOn
+						? {
+								name: 'auto',
+								displayName: __( 'Turn off Auto (ask for confirmations)' ),
+								description: __( 'Ask before deleting or replacing work you didn’t ask for.' ),
+						  }
+						: {
+								name: 'auto',
+								displayName: __( 'Turn on Auto (skip confirmations)' ),
+								description: __(
+									'Act without asking, unless it could expose secrets or harm your computer.'
+								),
+						  },
 			  ]
 			: [] ),
 		...( canAutoStart && ! autoStartOn

@@ -1,5 +1,5 @@
 import { Button, IconButton, MarqueeLabel } from '@studio/ds';
-import { CreditBalanceIcon, XIcon } from '@studio/ds/icons';
+import { CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
@@ -19,14 +19,14 @@ export interface ComposerNotice {
 		| 'credits';
 	tourTitle?: string;
 	tourDescription?: string;
-	remainingCreditFraction?: number;
+	creditIndicator?: number | 'purchased';
 	onDismiss?: () => void;
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
 }
 
 export function NoticeTabRow( {
 	message,
-	remainingCreditFraction,
+	creditIndicator,
 	action,
 	onDismiss,
 	feedback,
@@ -58,7 +58,7 @@ export function NoticeTabRow( {
 			data-marquee-row
 			data-feedback={ feedback ?? undefined }
 		>
-			{ remainingCreditFraction !== undefined ? (
+			{ creditIndicator !== undefined ? (
 				<IconButton
 					className={ styles.usageButton }
 					shape="round"
@@ -66,10 +66,14 @@ export function NoticeTabRow( {
 					label={ __( 'View usage' ) }
 					onClick={ () => openSettings( 'usage' ) }
 					icon={
-						<CreditBalanceIcon
-							remainingFraction={ remainingCreditFraction }
-							className={ styles.creditIcon }
-						/>
+						creditIndicator === 'purchased' ? (
+							<CreditIcon />
+						) : (
+							<CreditBalanceIcon
+								remainingFraction={ creditIndicator }
+								className={ styles.creditBalanceIcon }
+							/>
+						)
 					}
 				/>
 			) : null }

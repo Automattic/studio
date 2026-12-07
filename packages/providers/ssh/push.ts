@@ -61,20 +61,34 @@ studio_export "$dir/backup.sql" "\${tables#,}"
 if studio_has gzip; then gzip "$dir/backup.sql"; fi`;
 }
 
-// Gives the staging tables the server's URL wherever the local one is, in each way it's written, and
-// the server's own home, site URL and roles option.
+// Gives the staging tables the server's URL wherever a local one is, in each way it's written, and
+// the server's own home, site URL and roles option. The local site may serve from another URL than its
+// database holds (Studio sets it in WP_HOME), so the URL in the archive's meta.json is replaced too.
 const REPLACE_URLS = `global $wpdb;
 $staging = '${ STAGING }';
 $tables = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $staging ) . '%' ) );
-$local = $wpdb->get_var( "SELECT option_value FROM {$staging}options WHERE option_name = 'siteurl'" );
+$meta_file = getenv( 'STUDIO_META' );
+$meta = $meta_file && is_file( $meta_file ) ? json_decode( file_get_contents( $meta_file ), true ) : null;
+$locals = array(
+	$wpdb->get_var( "SELECT option_value FROM {$staging}options WHERE option_name = 'siteurl'" ),
+	is_array( $meta ) && is_string( $meta['siteUrl'] ?? null ) ? $meta['siteUrl'] : '',
+);
+$bares = array();
+foreach ( $locals as $local ) {
+	if ( $local ) {
+		$bares[] = preg_replace( '#^https?://#', '', untrailingslashit( $local ) );
+	}
+}
+$bares = array_unique( $bares );
+// The longer first, so one that starts with another isn't half replaced.
+usort( $bares, function ( $a, $b ) { return strlen( $b ) - strlen( $a ); } );
 $home = get_option( 'home' );
 $ways = array(
 	function ( $url ) { return $url; },
 	function ( $url ) { return str_replace( array( ':', '/' ), array( '%3A', '%2F' ), $url ); },
 	function ( $url ) { return str_replace( '/', '\\\\/', $url ); },
 );
-if ( $local ) {
-	$bare = preg_replace( '#^https?://#', '', untrailingslashit( $local ) );
+foreach ( $bares as $bare ) {
 	foreach ( array( 'http://', 'https://' ) as $scheme ) {
 		foreach ( $ways as $way ) {
 			WP_CLI::run_command(
@@ -135,6 +149,7 @@ content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
 if [ -d "$dir/site/sql" ]; then
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
+	export STUDIO_META="$dir/site/meta.json"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
 	for file in "$dir"/site/sql/*.sql; do
 		sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"

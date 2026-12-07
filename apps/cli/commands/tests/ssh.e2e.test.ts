@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
+	readConfigFile,
 	runCli,
 	setupCliEnv,
 	type CliEnv,
@@ -89,6 +90,23 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
 		expect( onServer( 'acme-posts' ) ).toContain( 'From Studio' );
 		expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
+	} );
+
+	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
+		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
+		const local = `http://localhost:${ site?.port }`;
+		await wp( 'option', 'update', 'siteurl', 'http://stale.test' );
+		await wp(
+			'post',
+			'create',
+			'--post_title=Linked',
+			'--post_status=publish',
+			`--post_content=<a href="${ local }/about/">About</a>`
+		);
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		const content = onServer( 'acme-wp post list --title=Linked --field=post_content' );
+		expect( content ).toContain( 'http://acme.test/about/' );
+		expect( content ).not.toContain( local );
 	} );
 
 	it( 'pushes only the plugins when asked, leaving the database alone', TEST, async () => {

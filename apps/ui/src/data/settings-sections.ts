@@ -191,12 +191,12 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				),
 				{
 					...setting(
-						'action',
+						'navigate',
 						__( 'Start the site when you send a message' ),
 						__( 'Automatically start stopped sites when you send a chat message.' ),
 						'auto-start-site'
 					),
-					aliases: [ __( 'Start site when sending a prompt' ) ],
+					aliases: [ __( 'Auto-start' ), __( 'Start site when sending a prompt' ) ],
 				},
 				{
 					...setting(

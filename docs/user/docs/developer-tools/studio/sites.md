@@ -80,7 +80,7 @@ Other ways to start and stop sites:
 
 When you quit WordPress Studio while sites are running, WordPress Studio asks what to do with them. To choose a default, open **Settings → General** and set **When WordPress Studio quits** to **Keep sites running**, **Stop, restart on next launch**, or **Stop sites**.
 
-To have WordPress Studio start a stopped site when you send it a WordPress Studio Code message, turn on **Start the site when you send a message** in **Settings → General**, or click **+** in the composer and choose **Auto-start**. To choose whether the chat shows beside the panel when you start a site, turn **Show chat when a site starts** on or off in the same place.
+To have WordPress Studio start a stopped site when you send it a WordPress Studio Code message, turn on **Start the site when you send a message** in **Settings → General**. To choose whether the chat shows beside the panel when you start a site, turn **Show chat when a site starts** on or off in the same place.
 
 ## View a site in the preview
 

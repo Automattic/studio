@@ -1,0 +1,36 @@
+.codePanel {
+	position: relative;
+	display: grid;
+	place-items: center;
+	height: auto;
+	padding: var( --space-10 ) var( --space-3 );
+	white-space: normal;
+}
+
+.code {
+	font-family: inherit;
+	font-size: calc( var( --text-2xl ) * 1.2 );
+	font-weight: var( --font-weight-semibold );
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.15em;
+	line-height: var( --leading-tight );
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.codeSkeleton {
+	inline-size: 8em;
+	max-inline-size: 100%;
+	block-size: 1lh;
+}
+
+.copyIcon {
+	position: absolute;
+	inset-block-start: var( --space-3 );
+	inset-inline-end: var( --space-3 );
+	color: var( --muted-foreground );
+}
+
+.continueButton {
+	width: 100%;
+}

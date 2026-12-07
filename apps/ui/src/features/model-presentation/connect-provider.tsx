@@ -1,11 +1,24 @@
 import { Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { getProvider, needsHost, type ProviderId, type AiProviderId } from '@studio/providers';
+import {
+	getProvider,
+	getProviderAccountLabel,
+	needsHost,
+	type ProviderId,
+	type AiProviderId,
+} from '@studio/providers';
 import { SETTINGS_AI_PROVIDER_IDS } from '@/data/settings-sections';
 import { createPendingSlot } from '@/lib/pending-slot';
 import { ModelProviderIcon } from './icon';
+import type { AiSettings } from '@studio/common/lib/ai-settings';
 
-export const pendingProviderConnection = createPendingSlot< AiProviderId >();
+export type ProviderConnectionRequest = {
+	provider: AiProviderId;
+	method?: string;
+	returnFocus: HTMLElement | null;
+};
+
+export const pendingProviderConnection = createPendingSlot< ProviderConnectionRequest >();
 
 export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boolean ) {
 	return (
@@ -20,23 +33,56 @@ export function getConnectableAiProviders( loopbackSignIn: boolean ) {
 		( id ) => id === 'wpcom' || getProviderConnectMethods( id, loopbackSignIn ).length > 0
 	);
 }
+export function getAiProviderOptions(
+	providers: readonly AiProviderId[],
+	loopbackSignIn: boolean
+) {
+	return providers
+		.flatMap< { id: AiProviderId; method?: string; label: string } >( ( id ) =>
+			id === 'openai' || id === 'xai'
+				? getProviderConnectMethods( id, loopbackSignIn ).map( ( { id: method } ) => ( {
+						id,
+						method,
+						label: getProviderAccountLabel( id, method ),
+				  } ) )
+				: [ { id, label: getProviderAccountLabel( id ) } ]
+		)
+		.sort(
+			( a, b ) =>
+				Number( a.id === 'local-llm' ) - Number( b.id === 'local-llm' ) ||
+				a.label.localeCompare( b.label )
+		);
+}
+
+export function getAvailableAiProviderOptions(
+	providers: readonly AiProviderId[],
+	loopbackSignIn: boolean,
+	settings?: AiSettings
+) {
+	if ( ! settings ) return [];
+	return getAiProviderOptions( providers, loopbackSignIn ).filter( ( { id, method } ) => {
+		const account = settings.accounts[ id ];
+		return ! account.connected || ( !! method && account.method !== method );
+	} );
+}
+
 export function ConnectProviderItems( {
-	providers,
+	options,
 	onConnect,
 }: {
-	providers: AiProviderId[];
-	onConnect: ( id: AiProviderId ) => void;
+	options: ReturnType< typeof getAiProviderOptions >;
+	onConnect: ( id: AiProviderId, method?: string ) => void;
 } ) {
 	const offline = useOffline();
-	return providers.map( ( id ) => (
+	return options.map( ( { id, method, label } ) => (
 		<Menu.Item
 			data-has-icon
-			key={ id }
+			key={ method ? id + ':' + method : id }
 			disabled={ offline && id !== 'local-llm' }
-			onClick={ () => onConnect( id ) }
+			onClick={ () => onConnect( id, method ) }
 		>
-			<ModelProviderIcon provider={ id } />
-			{ getProvider( id ).label }
+			<ModelProviderIcon provider={ id } method={ method } />
+			{ label }
 		</Menu.Item>
 	) );
 }

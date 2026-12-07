@@ -5,7 +5,10 @@ export { compareProviders } from './provider-order';
 export {
 	ConnectProviderItems,
 	getConnectableAiProviders,
+	getAiProviderOptions,
+	getAvailableAiProviderOptions,
 	getProviderConnectMethods,
 	pendingProviderConnection,
+	type ProviderConnectionRequest,
 } from './connect-provider';
 export { useChangePinnedModels } from './use-change-pinned-models';

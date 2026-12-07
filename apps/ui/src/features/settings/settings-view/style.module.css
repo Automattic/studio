@@ -119,6 +119,12 @@
 	column-gap: var( --space-0_5 );
 }
 
+.providerSignInActions {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+
 .settingsRow[data-orientation='vertical'] > .settingsControl {
 	flex-direction: column;
 	align-items: stretch;
@@ -347,6 +353,8 @@
 }
 
 .creditPacks {
+	--credit-pack-price-line-height: calc( var( --text-xl ) * var( --leading-snug ) );
+
 	display: grid;
 	grid-template-columns: repeat( auto-fit, minmax( min( 6rem, 100% ), 1fr ) );
 	gap: var( --space-1 );
@@ -361,7 +369,8 @@
 
 .creditPackPlaceholder {
 	min-height: calc(
-		2 * var( --space-3 ) + var( --text-sm--line-height ) + var( --text-xxs--line-height ) + 2px
+		2 * var( --space-3 ) + var( --credit-pack-price-line-height ) + var( --text-xxs--line-height ) +
+			2 * var( --border-width )
 	);
 	border-radius: var( --radius-control );
 }
@@ -369,7 +378,8 @@
 .creditPackLabel {
 	display: grid;
 	justify-items: center;
-	line-height: var( --text-sm--line-height );
+	font-size: var( --text-xl );
+	line-height: var( --credit-pack-price-line-height );
 }
 
 .creditPackQuantity {
@@ -425,7 +435,7 @@
 
 	border-radius: var( --radius-menu-row );
 }
-.pinnedModelItem:hover {
+.pinnedModelItem:hover:has( [data-model-handle] ) {
 	background-color: var( --reorder-preview-background );
 }
 .pinnedModelRow {
@@ -456,6 +466,10 @@
 	outline-offset: calc( -1 * var( --focus-width ) );
 }
 
+.pinnedModelLead:where( div ) {
+	padding-inline-start: var( --pinned-model-grip-inset );
+}
+
 .pinnedModelGrip {
 	display: flex;
 	align-items: center;
@@ -475,7 +489,7 @@
 	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
 }
-.pinnedModelRow > .modelActions > button {
+.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button {
 	--button-hover-background: transparent;
 }
 .pinnedModels[data-reordering] .modelActions {
@@ -523,4 +537,19 @@
 
 .providerSelectIcon {
 	composes: icon from '../../model-presentation/style.module.css';
+}
+
+.modelProviderStatus {
+	display: inline-flex;
+	align-items: center;
+	gap: var( --space-1_5 );
+}
+
+.modelProviderStatus::before {
+	content: '';
+	flex: none;
+	inline-size: var( --space-1_5 );
+	block-size: var( --space-1_5 );
+	border-radius: var( --radius-full );
+	background-color: var( --success );
 }

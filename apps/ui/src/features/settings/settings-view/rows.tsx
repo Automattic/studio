@@ -30,18 +30,30 @@ import type { ComponentProps, ReactNode } from 'react';
 export function SettingsGroup( {
 	title,
 	settingId,
+	showCopyLink = false,
 	description,
 	children,
 }: {
 	title: string;
 	settingId?: string;
+	showCopyLink?: boolean;
 	description?: ReactNode;
 	children: ReactNode;
 } ) {
+	const linkable = useContext( SettingsLinkContext );
+	const linkId = linkable && showCopyLink ? settingId : undefined;
+	const titleId = useId();
 	return (
-		<FieldSet data-settings-target={ settingId }>
+		<FieldSet data-settings-target={ settingId } aria-labelledby={ linkId ? titleId : undefined }>
 			<FieldLegend variant="label" className={ styles.groupLegend }>
-				{ title }
+				{ linkId ? (
+					<span className={ styles.rowTitle }>
+						<span id={ titleId }>{ title }</span>
+						<SettingLinkButton id={ linkId } title={ title } />
+					</span>
+				) : (
+					title
+				) }
 			</FieldLegend>
 			{ description ? (
 				<FieldDescription width="full" className={ styles.groupDescription }>

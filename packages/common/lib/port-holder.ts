@@ -11,7 +11,7 @@ const execFilePromise = promisify( execFile );
 const PROXY_PORTS = [ 80, 443 ];
 
 // `shortName` is the name without the script file, for a button.
-export type PortHolder = { pid: number; name: string; shortName?: string };
+export type PortHolder = { pid: number; name: string; shortName?: string; isStudioSite?: boolean };
 export type PortConflict = { port: number; holder?: PortHolder };
 // What a host answers in place of the started site, so the UI can offer to close the holder.
 export type PortConflictResult = { error: string; portConflict: PortConflict };
@@ -141,7 +141,7 @@ export async function resolvePortHolder(
 	}
 	const program = getProgram( holder.command );
 	if ( holder.command.includes( STUDIO_SITE_SERVER ) ) {
-		return { pid: holder.pid, name: __( 'Another WordPress Studio site' ) };
+		return { pid: holder.pid, name: __( 'Another WordPress Studio site' ), isStudioSite: true };
 	}
 	if ( INTERPRETERS.test( program ) ) {
 		const appName = getAppName( holder.command );

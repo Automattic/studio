@@ -210,10 +210,17 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
+.searchableModelMenu {
+	inline-size: min( 17rem, var( --available-width ) );
+	min-inline-size: 0;
+}
+
 .modelResults {
-	margin-block-start: var( --space-1 );
 	overflow-y: auto;
 	max-height: min( 22rem, 45vh );
+}
+.searchableModelMenu .modelResults {
+	margin-block-start: var( --space-1 );
 }
 .modelDetail {
 	color: var( --muted-foreground );
@@ -247,6 +254,7 @@
 	padding-inline-end: var( --control-icon-padding );
 }
 .catalogRow > .modelDetail {
+	margin-inline-start: var( --space-2_5 );
 	text-align: end;
 }
 

@@ -18,6 +18,7 @@ import {
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
+	getProviderAccountLabel,
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
@@ -46,6 +47,8 @@ export type SettingsSectionId =
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
 export type SettingsScope = 'studio' | 'site';
+
+export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -327,13 +330,38 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Default image provider' ),
 					],
 				},
+				setting(
+					'navigate',
+					__( 'Available model providers' ),
+					__( 'Connect a provider to use its models in chat.' ),
+					AVAILABLE_MODEL_PROVIDERS
+				),
+				{
+					...setting(
+						'navigate',
+						__( 'ChatGPT' ),
+						__( 'Use your ChatGPT plan.' ),
+						'chatgpt-provider'
+					),
+					loopbackOnly: true,
+				},
+				setting(
+					'navigate',
+					__( 'Grok Build' ),
+					__( 'Use your Grok Build subscription.' ),
+					'grok-provider'
+				),
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
 					const { label, description, account } = getProvider( id );
 					return {
 						...setting(
 							'navigate',
-							label,
-							description?.() ?? __( 'Start building with free AI credits.' ),
+							id === 'openai' || id === 'xai' ? getProviderAccountLabel( id, 'api-key' ) : label,
+							id === 'openai'
+								? __( 'Use an OpenAI API key.' )
+								: id === 'xai'
+								? __( 'Use an xAI API key.' )
+								: description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
 						loopbackOnly: account?.methods.every( needsHost ),

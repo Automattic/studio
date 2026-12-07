@@ -95,6 +95,7 @@ describe( 'Chat model picker', () => {
 		await user.click( trigger );
 		const other = await openOtherModels();
 		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
+		expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		await user.click( other.getByRole( 'menuitemradio', { name: /^Fast/, checked: false } ) );
 
 		await user.click( trigger );
@@ -123,9 +124,8 @@ describe( 'Chat model picker', () => {
 		other.focus();
 		await user.keyboard( '{ArrowRight}' );
 		const catalog = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
-		const search = catalog.getByRole( 'searchbox' );
-		await user.type( search, 'fast' );
-		await user.keyboard( '{ArrowDown}{ArrowDown}' );
+		catalog.getByRole( 'menuitemradio', { name: /^Fast/ } ).focus();
+		await user.keyboard( '{ArrowDown}' );
 		expect( catalog.getByRole( 'menuitemcheckbox', { name: 'Pin Fast' } ) ).toHaveFocus();
 		await user.keyboard( '{Enter}' );
 		const unpin = await main.findByRole( 'menuitemcheckbox', {
@@ -133,7 +133,9 @@ describe( 'Chat model picker', () => {
 			checked: true,
 		} );
 		expect( catalog.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).not.toBeInTheDocument();
-		await waitFor( () => expect( search ).toHaveFocus() );
+		await waitFor( () =>
+			expect( catalog.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toHaveFocus()
+		);
 		await user.keyboard( '{Escape}' );
 		await user.click( unpin );
 		await waitFor( () =>
@@ -149,7 +151,7 @@ describe( 'Chat model picker', () => {
 		expect( ( await connector.getUserPreferences() ).pinnedModels ).toEqual( [] );
 	} );
 
-	it( 'keeps model settings available after the last model is pinned and clears search', async () => {
+	it( 'keeps model settings available after the last model is pinned', async () => {
 		const connector = createFakeConnector(
 			{ preferences: { pinnedModels: [ 'wpcom:fast' ] } },
 			{ getStudioAssistantQuota: async () => paidQuota }
@@ -158,15 +160,15 @@ describe( 'Chat model picker', () => {
 		await user.click( trigger );
 		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
 		await user.keyboard( '{ArrowRight}' );
-		await user.type( await screen.findByRole( 'searchbox' ), 'strong' );
 		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Pin Strong' } ) );
-		await waitFor( () => expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument() );
-		expect( screen.getByRole( 'menuitem', { name: 'Manage models…' } ) ).toBeVisible();
+		await waitFor( () =>
+			expect( screen.getByRole( 'menuitem', { name: 'Manage models…' } ) ).toHaveFocus()
+		);
 		await user.keyboard( '{Escape}' );
 		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Unpin Fast' } ) );
 		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
 		await user.keyboard( '{ArrowRight}' );
-		expect( await screen.findByRole( 'searchbox' ) ).toHaveValue( '' );
+		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
 	} );
 
@@ -278,12 +280,42 @@ describe( 'Chat model picker', () => {
 		expect( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
 		expect( other.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toBeVisible();
 		expect( other.queryByRole( 'menuitemradio', { name: /^Balanced/ } ) ).not.toBeInTheDocument();
-		const search = other.getByRole( 'searchbox', { name: 'Search models' } );
-		fireEvent.change( search, { target: { value: 'wpcom:fast' } } );
-		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
-		fireEvent.keyDown( search, { key: 'Enter' } );
+		expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
+		fireEvent.click( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) );
 		await waitFor( () => expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' ) );
 		await waitFor( () => expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument() );
+	} );
+
+	it( 'offers search above five models and clears the filter when a pin makes the list shorter', async () => {
+		const settings = aiSettings( 'wpcom', [ 'wpcom', 'anthropic' ] );
+		settings.accounts.anthropic = {
+			connected: true,
+			method: 'api-key',
+			models: [
+				{ id: 'claude-opus-5-5' },
+				{ id: 'claude-sonnet-5-5' },
+				{ id: 'claude-fable-5-2' },
+				{ id: 'claude-haiku-5-5' },
+			],
+		};
+		const connector = createFakeConnector(
+			{},
+			{
+				getAiSettings: async () => settings,
+				getStudioAssistantQuota: async () => paidQuota,
+			}
+		);
+		const { trigger, user } = await renderPicker( 'balanced', connector );
+		await user.click( trigger );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		const other = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 6 );
+		await user.type( other.getByRole( 'searchbox', { name: 'Search models' } ), 'wpcom:fast' );
+		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
+		await user.click( other.getByRole( 'menuitemcheckbox', { name: 'Pin Fast' } ) );
+		await waitFor( () => expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument() );
+		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 5 );
 	} );
 
 	it( 'lists models that need credits as locked', async () => {

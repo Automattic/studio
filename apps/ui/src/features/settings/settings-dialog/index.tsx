@@ -121,7 +121,7 @@ function ProviderSignIn( {
 	);
 }
 
-const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'debugging', 'php' ];
+const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'development' ];
 
 function StudioSection( {
 	id,
@@ -219,7 +219,7 @@ function focusControl( row: HTMLElement ) {
 
 /**
  * Studio and site settings in one dialog, opened over the current screen by the
- * `settings` search param (`?settings=php`). `settingsSite` picks a site other
+ * `settings` search param (`?settings=development`). `settingsSite` picks a site other
  * than the current one, and `settingsFocus` a setting, by link id or title.
  */
 export function SettingsDialog() {
@@ -239,7 +239,10 @@ export function SettingsDialog() {
 	}
 	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
 	const { localMachine, loopbackSignIn, globalSkills } = connector.capabilities;
-	const focusId = settingsFocus && ( findSettingId( settingsFocus ) ?? settingsFocus );
+	const focusId =
+		settingsFocus === 'automatic-updates'
+			? 'wordpress-version'
+			: settingsFocus && ( findSettingId( settingsFocus ) ?? settingsFocus );
 	const providerTarget =
 		focusId && ( settings === 'providers' || settings === 'ai' )
 			? resolveSettingsLink( focusId )
@@ -683,12 +686,7 @@ export function SettingsDialog() {
 												styles.hidden
 										) }
 									>
-										<SiteSettingsForm
-											key={ site.id }
-											site={ site }
-											section={ formSection }
-											active={ scope === 'site' && SITE_FORM_SECTIONS.includes( section ) }
-										/>
+										<SiteSettingsForm key={ site.id } site={ site } section={ formSection } />
 									</div>
 								</>
 							) : null }

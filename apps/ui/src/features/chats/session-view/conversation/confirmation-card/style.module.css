@@ -7,9 +7,12 @@
 }
 
 .details {
+	display: grid;
+	gap: var( --space-0_5 );
 	margin: 0;
 	padding: 0;
-	list-style: none;
+	padding-inline-start: var( --space-4 );
+	list-style: disc;
 	overflow-wrap: anywhere;
 }
 

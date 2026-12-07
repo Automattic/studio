@@ -74,6 +74,10 @@
 		user-select: none;
 	}
 
+	.addon:has( > button + button ) {
+		column-gap: var( --space-row-gap );
+	}
+
 	[data-variant='composer'] > .addon {
 		color: var( --foreground );
 	}

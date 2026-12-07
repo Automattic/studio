@@ -15,7 +15,10 @@ function setup( enabled = true ) {
 	const connector = createFakeConnector(
 		{ preferences: { editor: null, terminal: null } as never },
 		{
-			getSiteAgentFiles: async () => [ { ...file } ],
+			getSiteAgentFiles: async () => [
+				{ ...file },
+				{ ...file, id: 'CLAUDE.md', displayName: 'CLAUDE.md', enabled: false },
+			],
 			setSiteAgentFileEnabled: async ( _siteId, _kind, _id, value ) => {
 				file.enabled = value;
 			},
@@ -35,7 +38,7 @@ function setup( enabled = true ) {
 describe( 'site instruction rows', () => {
 	it( 'turns instructions off and back on without uninstalling their files', async () => {
 		const connector = setup();
-		fireEvent.click( await screen.findByRole( 'switch', { name: 'Agent instructions' } ) );
+		fireEvent.click( await screen.findByRole( 'switch', { name: 'AGENTS.md' } ) );
 		await waitFor( () =>
 			expect( screen.getByRole( 'switch', { name: 'AGENTS.md' } ) ).not.toBeChecked()
 		);
@@ -45,6 +48,15 @@ describe( 'site instruction rows', () => {
 			'AGENTS.md',
 			false
 		);
+		fireEvent.click( screen.getByRole( 'switch', { name: 'AGENTS.md' } ) );
+		await waitFor( () =>
+			expect( screen.getByRole( 'switch', { name: 'AGENTS.md' } ) ).toBeChecked()
+		);
+		expect( screen.getByRole( 'switch', { name: 'CLAUDE.md' } ) ).not.toBeChecked();
+		expect( connector.setSiteAgentFileEnabled.mock.calls.map( ( call ) => call[ 2 ] ) ).toEqual( [
+			'AGENTS.md',
+			'AGENTS.md',
+		] );
 		expect( connector.removeSiteAgentFile ).not.toHaveBeenCalled();
 	} );
 

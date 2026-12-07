@@ -118,6 +118,10 @@ import {
 	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import {
+	closePortHolder as closePortHolderProcess,
+	type PortConflictResult,
+} from '@studio/common/lib/port-holder';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
@@ -128,6 +132,7 @@ import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
+	PortConflictError,
 	SiteStartRefusedError,
 	startSite,
 	stopSite,
@@ -797,7 +802,7 @@ export async function updateSite(
 export async function startServer(
 	event: IpcMainInvokeEvent,
 	id: string
-): Promise< SiteListItem | undefined > {
+): Promise< SiteListItem | PortConflictResult | undefined > {
 	// Starting only needs the path, which the config file has; the CLI's full details wait for a failure.
 	const site = await readSite( id );
 	if ( ! site ) {
@@ -817,6 +822,9 @@ export async function startServer(
 	} catch ( error ) {
 		// Too many running sites, a WordPress update or another operation on the site: expected, not a
 		// bug, and not the user's PHP either — skip Sentry and the error page
+		if ( error instanceof PortConflictError ) {
+			return error.result;
+		}
 		if ( error instanceof SiteStartRefusedError ) {
 			throw error;
 		}
@@ -886,6 +894,14 @@ export async function startServer(
 
 		throw error;
 	}
+}
+
+export async function closePortHolder(
+	_event: IpcMainInvokeEvent,
+	port: number,
+	pid: number
+): Promise< void > {
+	await closePortHolderProcess( port, pid );
 }
 
 export async function stopServer(

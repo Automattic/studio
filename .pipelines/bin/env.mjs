@@ -14,7 +14,10 @@
  *   web up --agent <name>                   The same for Studio on the web (`apps/ui` over its
  *                                           `static` connector), served by Vite from the sources.
  *   playground up --agent <name>            The same for the `apps/ui` playground.
- *   down <ui|web|playground> --agent <name> [--remove]
+ *   llm up --agent <name>                   Start, or confirm running, the agent's scripted
+ *                                           OpenAI-compatible LLM server, and point its Studio's
+ *                                           Local LLM provider at it (`local-llm/scripted`).
+ *   down <ui|web|playground|llm> --agent <name> [--remove]
  *                                           Stop one of the agent's servers; --remove also deletes
  *                                           its log.
  *   down daemon --agent <name> [--remove]   Stop the agent's daemon and sites (`site stop --all`),
@@ -75,7 +78,7 @@
  *   TMPDIR                      `<home>/tmp`.
  *   STUDIO_BASE_PORT            The first site port of the agent's 20 ports, claimed machine-wide
  *                               from 11000-12999 in `~/.cache/rp-studio/ports`: its servers take
- *                               the first three, its sites the rest and up.
+ *                               the first four, its sites the rest and up.
  *   PATH                        `<home>/bin` first, with `open` and `xdg-open` shims that log to
  *                               `<home>/.rp/open.log` instead of opening anything; BROWSER=none.
  *   NODE_OPTIONS                `--import` of `agent-hooks.mjs`: `trash` deletes instead of moving
@@ -163,6 +166,7 @@ const CACHE = process.env.RP_STUDIO_CACHE || path.join( REAL_HOME, '.cache', 'rp
 const SHARED = path.join( CACHE, 'shared' );
 const CLAIMS = path.join( CACHE, 'ports' );
 const CLI_MAIN = path.join( ROOT, 'apps', 'cli', 'dist', 'cli', 'main.mjs' );
+const SCRIPTED_LLM = path.join( TOOLS, 'scripted-llm.mjs' );
 const OPENSSL_CONF = path.join( TOOLS, 'openssl.cnf' );
 const BUILD_RECORD = path.join( ROOT, 'apps', 'cli', 'dist', '.rp-build.json' );
 const ENV_IDLE = setting( 'RP_ENV_IDLE_MINUTES', 30 ) * 60 * 1000;
@@ -177,8 +181,9 @@ const SERVERS = {
 	ui: { offset: 0, label: 'studio ui' },
 	web: { offset: 1, label: 'Studio on the web' },
 	playground: { offset: 2, label: 'the apps/ui playground' },
+	llm: { offset: 3, label: 'the scripted LLM server' },
 };
-const SITE_PORT_OFFSET = 3;
+const SITE_PORT_OFFSET = 4;
 const LSREGISTER =
 	'/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 // Unix sockets are limited to 104 bytes on macOS, 108 on Linux.
@@ -1406,6 +1411,9 @@ function serverCommand( dirs, name, port ) {
 	if ( name === 'ui' ) {
 		return [ process.execPath, [ CLI_MAIN, 'ui', '--no-open', '--port', String( port ) ] ];
 	}
+	if ( name === 'llm' ) {
+		return [ process.execPath, [ SCRIPTED_LLM, String( port ) ] ];
+	}
 	const script = name === 'web' ? 'dev:static' : 'playground';
 	return [
 		'npm',
@@ -1489,11 +1497,35 @@ async function stopServer( dirs, name ) {
 	fs.rmSync( serverRecord( dirs, name ), { force: true } );
 }
 
+function configureScriptedLlm( dirs, port ) {
+	const file = path.join( dirs.config, 'config.json' );
+	const current = readJson( file );
+	const config = current && typeof current === 'object' ? current : { version: 1 };
+	const providers = config.providers && typeof config.providers === 'object' ? config.providers : {};
+	const configs = providers.configs && typeof providers.configs === 'object' ? providers.configs : {};
+	config.providers = {
+		...providers,
+		selected: 'local-llm',
+		configs: {
+			...configs,
+			'local-llm': {
+				method: 'server',
+				baseUrl: `http://127.0.0.1:${ port }/v1`,
+				models: [ { name: 'scripted', images: false } ],
+			},
+		},
+	};
+	writeJson( file, config );
+	fs.chmodSync( file, 0o600 );
+}
+
 function printServer( agent, name, record ) {
 	process.stdout.write(
 		`${ SERVERS[ name ].label } for ${ agent }: ${ record.url }\n` +
 			( name === 'ui'
 				? `  Sites: ${ layout( homeOf( agent ) ).sites }\n  CLI: node .pipelines/bin/env.mjs studio --agent ${ agent } -- <args>\n`
+				: name === 'llm'
+				? `  Model: local-llm/scripted (configured in this agent's Studio)\n  Queue next reply: POST ${ record.url }_next\n  Inspect requests: GET  ${ record.url }_requests\n`
 				: '' )
 	);
 }
@@ -1506,7 +1538,7 @@ async function up( agent, name ) {
 	}
 	let record = liveServer( dirs, name );
 	if ( ! record ) {
-		if ( name === 'ui' ) {
+		if ( name === 'ui' || name === 'llm' ) {
 			const agentSetup = await agentEnv( agent );
 			record = await startServer( agentSetup, name, await serverPort( agentSetup.base, name ) );
 		} else {
@@ -1522,6 +1554,9 @@ async function up( agent, name ) {
 		if ( ! record ) {
 			fail( `${ SERVERS[ name ].label } did not start; its log is ${ serverLog( dirs, name ) }.` );
 		}
+	}
+	if ( name === 'llm' ) {
+		configureScriptedLlm( dirs, record.port );
 	}
 	await markUsed( dirs );
 	printServer( agent, name, record );
@@ -2990,7 +3025,7 @@ function parse( argv ) {
 }
 
 // The commands that use an agent's Studio, which run as `_use` so the reaper sees them in `ps`.
-const USES = [ 'studio', 'ui', 'web', 'playground', 'test', 'run', 'eval' ];
+const USES = [ 'studio', 'ui', 'web', 'playground', 'llm', 'test', 'run', 'eval' ];
 
 function usage() {
 	const lines = fs.readFileSync( SCRIPT, 'utf8' ).split( '\n' );
@@ -3040,6 +3075,7 @@ async function main() {
 		case 'ui':
 		case 'web':
 		case 'playground':
+		case 'llm':
 			if ( target === 'up' ) {
 				return up( agent, command );
 			}

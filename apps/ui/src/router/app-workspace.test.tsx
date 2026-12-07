@@ -645,9 +645,10 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps a resolved live preview beside chat while the local site is stopped', async () => {
+	it( 'keeps a resolved live preview beside chat when the local site is stopped', async () => {
 		const { connector, refreshSessions, history } = setup( {
 			signedIn: true,
+			sites: [ site( { running: true } ) ],
 			overrides: {
 				getRemoteSites: async () =>
 					[ { id: 123, url: 'https://example.test', name: 'Live site' } ] as never,
@@ -671,6 +672,11 @@ describe( 'Studio workspace', () => {
 		await waitFor( () =>
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ) );
+		await screen.findByRole( 'button', { name: 'Start My site' } );
+		expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' );
+		expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
+		expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' );
 		expect( composer() ).toBeVisible();
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
@@ -1500,24 +1506,27 @@ describe( 'Studio workspace', () => {
 	it.each( [
 		{ path: '/sites/one/new', layout: 'split' },
 		{ path: '/sites/one', layout: 'panel' },
-	] as const )( 'stays on $path when stopping from the sidebar', async ( { path, layout } ) => {
-		const { connector, history } = setup( {
-			signedIn: true,
-			path,
-			sites: [ site( { running: true } ) ],
-		} );
-		await findLayoutControl( layout );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await screen.findByRole( 'button', { name: 'Start My site' } );
-		expect( connector.stopSite ).toHaveBeenCalledWith( 'one' );
-		if ( layout === 'split' ) expect( await findComposer() ).toBeVisible();
-		expect( await findLayoutControl( layout ) ).toBeVisible();
-		expect( localStorage.getItem( LEGACY_PANEL_LAYOUT_STORAGE_KEY ) ).toBeNull();
-		expect( history.location.pathname ).toBe( path );
-		expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
-		expect( connector.createSession ).not.toHaveBeenCalled();
-	} );
+	] as const )(
+		'shows chat on $path when stopping from the sidebar',
+		async ( { path, layout } ) => {
+			const { connector, history } = setup( {
+				signedIn: true,
+				path,
+				sites: [ site( { running: true } ) ],
+			} );
+			await findLayoutControl( layout );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
+			await screen.findByRole( 'button', { name: 'Start My site' } );
+			expect( connector.stopSite ).toHaveBeenCalledWith( 'one' );
+			expect( await findComposer() ).toBeVisible();
+			expect( await findLayoutControl( 'chat' ) ).toBeVisible();
+			expect( localStorage.getItem( LEGACY_PANEL_LAYOUT_STORAGE_KEY ) ).toBeNull();
+			expect( history.location.pathname ).toBe( '/sites/one/new' );
+			expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
+			expect( connector.createSession ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'preserves draft and attachments through external start and stop events', async () => {
 		const { connector } = setup( { signedIn: true } );

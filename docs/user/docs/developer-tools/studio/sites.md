@@ -62,18 +62,17 @@ In the desktop app, you can also choose **File → Open Folder…** (⌘O, or Ct
 
 ## Start and stop a site
 
-<span id="starting-and-stopping-sites"></span>A site needs to be running to show in the site preview. Click **Stop site** beside **Publish** in the site header to stop a running site, or click **Start site** next to its name in the sidebar (or in the site header) to start a stopped one.
+<span id="starting-and-stopping-sites"></span>Click **Stop site** beside **Publish** in the site header to stop the site. Stopping a site hides the panel if it’s showing that site’s local preview. To start a stopped site, click **Start site** in the site header or next to its name in the sidebar.
 
 ![The WordPress Studio site header with Publish and the Stop site tooltip over the Stop site button.](../../../screenshots/images/site-status-button.webp)
 
-When a site is stopped, WordPress Studio shows a saved image of the site’s home page with a start button over it. Click the image to start the site. The send button in the composer also becomes **Start site**.
+If you open the panel for a stopped site, WordPress Studio shows a saved image of the site’s home page when available. Click the start button in the panel to start the site. The send button in the composer also becomes **Start site**.
 
 ![A stopped site in WordPress Studio, with a saved image of the site and a start button over it, a Start site button next to the site in the sidebar, and Start site in place of the send button in the composer.](../../../screenshots/images/site-stopped.webp)
 
 Other ways to start and stop sites:
 
 -   Choose **Start** or **Stop** from the [site menu](https://wordpress.studio/docs/sites/#site-menu). When several sites are running, **Stop** is a submenu with **Stop site**, **Stop other sites**, and **Stop all sites**.
--   Choose **Stop site** from **Browser options** (**⋮**) at the end of the preview address bar.
 -   Press ⌥⌘S (Ctrl+Alt+S on Windows and Linux) to start or stop the active site.
 -   To restart a running site, search for **Restart site** in the command palette.
 -   If you open a stopped site in your browser from the site menu’s **Open in** submenu, or open one of its **Tools**, WordPress Studio starts it first.
@@ -98,7 +97,7 @@ Each one has a single-letter shortcut, shown in the menu (B, A, S, D, and E), wh
 
 ![The New tab menu in WordPress Studio's site preview, open next to the preview tab, with Browser, Admin, Design System, Database, and Email log and their B, A, S, D, and E shortcuts.](../../../screenshots/images/preview-destinations.webp)
 
-Hover over an inactive tab to preview it, and drag tabs to reorder them. Right-click a tab for **New tab**, **Close tab**, **Close other tab(s)**, and **Close all tabs**, or to open its page in your default browser or file manager. Closing the last tab hides the panel and stops the local site.
+Hover over an inactive tab to preview it, and drag tabs to reorder them. Right-click a tab for **New tab**, **Close tab**, **Close other tab(s)**, and **Close all tabs**, or to open its page in your default browser or file manager. Closing the last tab hides the panel and leaves the local site running.
 
 In the address bar, type a path or an address on the site and press Enter. Click the address bar to go back to a page under **Recent pages**, or click **Site settings** (the sliders icon) to jump straight to this site’s settings.
 
@@ -117,7 +116,6 @@ To give the preview more room, click **Expand panel** in the header (or choose *
 
 The **Browser options** (**⋮**) menu at the end of the address bar has:
 
--   **Stop site**: stops the running local site
 -   **Show admin bar** or **Hide admin bar**: shows or hides the WordPress admin bar on the site’s front end, for this site. To hide it on all your local sites by default, turn on **Hide admin bar by default** in **Settings → General → Interface**.
 -   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](https://wordpress.studio/docs/sites/#device-toolbar)
 -   **Annotate** / **Stop annotating** and **Take screenshot**: see [Annotate the site preview](https://wordpress.studio/docs/studio-code/#annotate) and [Add files and images](https://wordpress.studio/docs/studio-code/#add-files-and-images)

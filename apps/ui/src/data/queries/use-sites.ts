@@ -6,7 +6,7 @@ import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels'
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
@@ -19,6 +19,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
+import { PanelCommandContext } from '@/data/use-panel-command';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
@@ -313,6 +314,15 @@ export function useStopSite() {
 			} );
 		},
 	} );
+}
+
+export function useStopSiteAction() {
+	const { mutate } = useStopSite();
+	const panel = useContext( PanelCommandContext );
+	return ( siteId: string ) => {
+		if ( panel?.siteId === siteId && ! panel.isLive ) panel.close();
+		mutate( siteId );
+	};
 }
 
 function latestSiteStop( queryClient: QueryClient, siteId: string ) {

@@ -18,7 +18,6 @@ import {
 	useAgentInstructionsEnabled,
 	useSetAgentInstructionsEnabled,
 } from '@/data/queries/use-agent-instructions';
-import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSites } from '@/data/queries/use-sites';
@@ -26,7 +25,7 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import { ConnectionCard } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
@@ -127,8 +126,8 @@ function DefaultSiteDirectoryRow( {
 	}
 	return (
 		<SettingsRow title={ title } description={ description } stacked>
-			<div className={ styles.pathPicker }>
-				<bdi className={ styles.pathPickerValue }>{ value }</bdi>
+			<div className={ styles.pathForm }>
+				<bdi className={ styles.folderPath }>{ value }</bdi>
 				<Button onClick={ onSelect }>{ __( 'Choose folder…' ) }</Button>
 			</div>
 		</SettingsRow>
@@ -171,7 +170,6 @@ function PreferencesPanel( {
 } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
-	const { data: user, isSuccess: authLoaded } = useAuthUser();
 	return (
 		<div className={ styles.preferencesPanel }>
 			<ConnectionCard />
@@ -180,7 +178,14 @@ function PreferencesPanel( {
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
 				</div>
 			) : null }
-			<SettingsGroup title={ authLoaded && ! user ? __( 'Application' ) : undefined }>
+			<SettingsGroup title={ __( 'System' ) }>
+				{ connector.capabilities.localMachine && (
+					<DefaultSiteDirectoryRow
+						value={ data.defaultSiteDirectory }
+						onSelect={ onDefaultSiteDirectorySelect }
+						onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
+					/>
+				) }
 				<SettingsRow title={ __( 'Language' ) }>
 					<SettingsSelect
 						label={ __( 'Language' ) }
@@ -191,11 +196,6 @@ function PreferencesPanel( {
 				</SettingsRow>
 				{ connector.capabilities.localMachine && (
 					<>
-						<DefaultSiteDirectoryRow
-							value={ data.defaultSiteDirectory }
-							onSelect={ onDefaultSiteDirectorySelect }
-							onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
-						/>
 						{ data.reprintPull !== undefined && (
 							<SettingsRow
 								title={ __( 'Pull with Reprint' ) }
@@ -211,18 +211,18 @@ function PreferencesPanel( {
 							</SettingsRow>
 						) }
 						<SettingsRow
-							title={ __( 'Share usage statistics' ) }
+							title={ __( 'Help improve WordPress Studio' ) }
 							description={
 								<>
 									{ __(
-										'When you’re signed in to WordPress.com, these statistics are linked to your account.'
+										'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
 									) }{ ' ' }
-									<LearnMoreLink docsLinksKey="docsTelemetry" />
+									<SettingsHelpLink docsLinksKey="docsTelemetry" />
 								</>
 							}
 						>
 							<SettingsToggle
-								label={ __( 'Share usage statistics' ) }
+								label={ __( 'Help improve WordPress Studio' ) }
 								checked={ data.analyticsEnabled }
 								onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
 							/>
@@ -305,7 +305,7 @@ function PreferencesPanel( {
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
 					title={ __( 'Send annotations together' ) }
-					description={ __( 'Finished notes stay in the composer until you send them.' ) }
+					description={ __( 'Annotations stay in the composer until you send them.' ) }
 				>
 					<SettingsToggle
 						label={ __( 'Send annotations together' ) }
@@ -315,11 +315,11 @@ function PreferencesPanel( {
 				</SettingsRow>
 
 				<SettingsRow
-					title={ __( 'Hide admin bar by default' ) }
+					title={ __( 'Hide WordPress admin bar by default' ) }
 					description={ __( 'Change this for individual local sites in Browser options.' ) }
 				>
 					<SettingsToggle
-						label={ __( 'Hide admin bar by default' ) }
+						label={ __( 'Hide WordPress admin bar by default' ) }
 						checked={ data.hideFrontendAdminBar }
 						onChange={ ( hideFrontendAdminBar ) => onChange( { hideFrontendAdminBar } ) }
 					/>
@@ -479,7 +479,7 @@ export function AppearanceSettings() {
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
 				</div>
 			) : null }
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Theme' ) }>
 				<SettingsRow title={ __( 'Interface theme' ) }>
 					<SettingsSelect
 						label={ __( 'Interface theme' ) }
@@ -489,13 +489,9 @@ export function AppearanceSettings() {
 					/>
 				</SettingsRow>
 				<ColorTintSettings tint={ tint } onCommit={ savePreferences.mutateAsync } />
-			</SettingsGroup>
-			<SettingsGroup title={ __( 'Reset' ) }>
 				<SettingsRow
 					title={ __( 'Reset appearance' ) }
-					description={ __(
-						'Restore the default interface theme, accent color, intensity, and contrast.'
-					) }
+					description={ __( 'Reset the theme, accent color, intensity, and contrast.' ) }
 				>
 					<Button
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
@@ -514,12 +510,10 @@ export function InstructionsSettings( { onManageSite }: { onManageSite?: () => v
 	const setEnabled = useSetAgentInstructionsEnabled();
 	return (
 		<div className={ styles.preferencesPanel }>
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Across all sites' ) }>
 				<SettingsRow
-					title={ __( 'Agent instructions' ) }
-					description={ __(
-						'Set coding standards, preferred tools, and response style for new chats across all sites.'
-					) }
+					title={ __( 'Use custom instructions' ) }
+					description={ __( 'Apply your guidance to new chats across all sites.' ) }
 					additionalContent={
 						onManageSite ? (
 							<SettingsSectionLink onClick={ onManageSite }>
@@ -530,14 +524,12 @@ export function InstructionsSettings( { onManageSite }: { onManageSite?: () => v
 					error={ setEnabled.error?.message }
 				>
 					<SettingsToggle
-						label={ __( 'Agent instructions' ) }
+						label={ __( 'Use custom instructions' ) }
 						checked={ enabled ?? true }
 						disabled={ enabled === undefined }
 						onChange={ ( value ) => setEnabled.mutate( value ) }
 					/>
 				</SettingsRow>
-			</SettingsGroup>
-			<SettingsGroup title={ __( 'Custom instructions' ) }>
 				<InstructionsEditor />
 			</SettingsGroup>
 		</div>

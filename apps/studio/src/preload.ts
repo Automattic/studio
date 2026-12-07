@@ -214,8 +214,8 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
-	setAiSessionProvider: ( sessionId, provider, model ) =>
-		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model ),
+	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>
+		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model, thinking ),
 	setAiSessionThinking: ( sessionId, model, thinking ) =>
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
 	setAiSessionEnvironment: ( sessionId, environment ) =>

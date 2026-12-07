@@ -59,6 +59,9 @@
 }
 
 .scroll {
+	composes: headerFadeMask from '@studio/ds/theme/recipes.module.css';
+	--header-fade: var( --sidebar-header-fade-size );
+	--header-clip: calc( var( --chat-top-inset ) - var( --header-fade ) );
 	--surface-fade-size: var( --space-8 );
 	--chat-bottom-inset: calc( var( --composer-height ) + var( --composer-bottom-gap ) );
 	--chat-fade-height: min( 100%, var( --chat-top-inset ) + var( --surface-fade-size ) );
@@ -90,7 +93,7 @@
 }
 
 .scroll[data-scroll-top] {
-	--scroll-content-top: linear-gradient( to bottom, var( --chat-fade-stops ) );
+	--scroll-content-top: var( --header-mask );
 }
 
 .scroll[data-scroll-bottom] {

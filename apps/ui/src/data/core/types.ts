@@ -1,3 +1,4 @@
+import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
@@ -562,7 +563,12 @@ export interface Connector {
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
-	setSessionProvider( sessionId: string, provider: ProviderId, model: AiModelId ): Promise< void >;
+	setSessionProvider(
+		sessionId: string,
+		provider: ProviderId,
+		model: AiModelId,
+		thinking?: ThinkingSetting
+	): Promise< void >;
 	// Set how much `model` thinks in the session, until it switches models.
 	setSessionThinking(
 		sessionId: string,
@@ -922,7 +928,10 @@ export interface UserPreferences {
 	// app never installs over or uninstalls — the settings toggle disables
 	// itself in that case.
 	studioCliExternallyManaged: boolean;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, Exclude< ThinkingSetting, 'default' > >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
 	sidebarGroupOrder?: string[];
@@ -944,6 +953,9 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull?: boolean;
+	// Studio Code acts without asking, unless an action could do grave harm
+	// beyond a site. Absent when the server predates Auto.
+	agentAutoMode?: boolean;
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;
@@ -963,9 +975,15 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
+	| 'locale'
+	| 'studioCliExternallyManaged'
+	| 'sidebarSections'
+	| 'pinnedModelEfforts'
+	| 'pinnedModels'
 > & {
 	locale: SupportedLocale;
+	pinnedModelChange: PinnedModelChange;
+	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
 };

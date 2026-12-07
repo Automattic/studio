@@ -379,7 +379,7 @@ describe( 'site settings', () => {
 	it( 'opens the official documentation for each debugging setting', async () => {
 		const { connector } = setup( { section: 'debugging' } );
 		await screen.findByRole( 'switch', { name: 'Xdebug' } );
-		for ( const button of screen.getAllByRole( 'button', { name: 'Learn more…' } ) ) {
+		for ( const button of screen.getAllByRole( 'button', { name: 'Learn more' } ) ) {
 			fireEvent.click( button );
 		}
 		for ( const url of [

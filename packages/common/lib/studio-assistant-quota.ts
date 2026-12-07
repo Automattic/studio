@@ -283,6 +283,14 @@ export function formatCreditPercentage( fraction: number, locale?: string ): str
 	return format.format( fraction );
 }
 
+export function formatFreeAllowanceLeft( fraction: number, locale?: string ): string {
+	return sprintf(
+		/* translators: %s: percentage of the one-time free allowance remaining. */
+		__( '%s free left' ),
+		formatCreditPercentage( fraction, locale )
+	);
+}
+
 /**
  * User-facing copy for an account whose Studio Code AI access was explicitly
  * blocked (access === "blocked", STU-2143/STU-2146). Shared by every surface

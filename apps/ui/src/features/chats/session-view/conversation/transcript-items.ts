@@ -27,6 +27,8 @@ export interface AgentQuestionRenderItem {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	pickedLabel?: string;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 type RenderItem =
@@ -103,7 +105,11 @@ interface PiToolResultLike {
 	isError?: boolean;
 }
 
-const HIDDEN_TOOL_ROWS = new Set( [ 'AskUserQuestion', 'present_design_options' ] );
+const HIDDEN_TOOL_ROWS = new Set( [
+	'AskUserQuestion',
+	'confirm_action',
+	'present_design_options',
+] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
 function isPromptEntry( entry: SessionEntry ): boolean {
@@ -250,6 +256,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				if ( ! data ) {
 					continue;
 				}
+				// A confirmation card stands on its own, never in a batch of questions.
+				if ( questions.length && ( data.confirmation || questions[ 0 ].confirmation ) ) {
+					break;
+				}
 				questions.push( {
 					key: `${ entryIndex }:question`,
 					entryId: entries[ entryIndex ].id,
@@ -257,6 +267,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					options: data.options,
 					multiSelect: data.multiSelect,
 					pickedLabel: data.selectedLabel ?? resolveBatchedAnswerForQuestion( entries, entryIndex ),
+					...( data.confirmation ? { confirmation: data.confirmation } : {} ),
 				} );
 			}
 			entryIndex -= 1;

@@ -209,13 +209,10 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .groupPanel {
+	composes: headerScrollFade from '@studio/ds/theme/recipes.module.css';
+	--header-clip: var( --group-clip-top, 0px );
+	--header-fade: var( --group-fade-size, 0px );
 	margin-block-start: var( --space-row-gap );
-	mask-image: linear-gradient(
-		to bottom,
-		transparent var( --group-clip-top, 0px ),
-		rgb( 0 0 0 / 0.65 ) calc( var( --group-clip-top, 0px ) + var( --group-fade-size, 0px ) * 0.35 ),
-		#000 calc( var( --group-clip-top, 0px ) + var( --group-fade-size, 0px ) )
-	);
 }
 
 .groupHeader:hover .groupHoverAction,

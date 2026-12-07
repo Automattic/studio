@@ -277,7 +277,7 @@ describe( 'Chat composer', () => {
 				fireEvent.keyDown( input, { key: 'Enter' } );
 			} else {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-				await screen.findByRole( 'option', { name: /^Connect AI providers/ } );
+				await screen.findByRole( 'option', { name: /^Connect more providers/ } );
 				expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 				fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
 				fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
@@ -313,7 +313,7 @@ describe( 'Chat composer', () => {
 
 		await user.click( model );
 		await waitFor( () =>
-			expect( screen.getByRole( 'listbox', { name: 'Choose a model' } ) ).toHaveFocus()
+			expect( screen.getByRole( 'menu', { name: 'Choose a model' } ) ).toBeVisible()
 		);
 		expect( screen.queryByRole( 'listbox', { name: 'Commands' } ) ).not.toBeInTheDocument();
 		expect( notice ).not.toBeVisible();
@@ -329,7 +329,7 @@ describe( 'Chat composer', () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Connect AI providers/ } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: /^Connect more providers/ } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( onSend ).not.toHaveBeenCalled();
@@ -800,6 +800,63 @@ describe( 'Composer parity', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
+	it( 'switches to Auto from its command and back to Ask from its chip', async () => {
+		const connector = createFakeConnector();
+		const { onSend } = await setup( {}, connector );
+		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		const option = await screen.findByRole( 'option', {
+			name: /^Turn on Auto \(skip confirmations\) /,
+		} );
+		await waitFor( () => expect( option ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+		fireEvent.click( option );
+		await screen.findByRole( 'button', { name: 'Remove Auto' } );
+		await waitFor( async () =>
+			expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
+		);
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Auto' } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
+		);
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'switches Auto both ways, leaving Auto-start as it is, when /auto is typed and Enter pressed', async () => {
+		const connector = createFakeConnector();
+		const { input, onSend } = await setup( { canAutoStart: true }, connector );
+		setComposerText( input, '/auto' );
+		await screen.findByRole( 'option', { name: /^Auto-start / } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await screen.findByRole( 'button', { name: 'Remove Auto' } );
+
+		setComposerText( input, '/auto' );
+		const off = await screen.findByRole( 'option', {
+			name: /^Turn off Auto \(ask for confirmations\) /,
+		} );
+		await waitFor( () => expect( off ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
+		);
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+		expect( screen.queryByRole( 'button', { name: 'Remove Auto-start' } ) ).not.toBeInTheDocument();
+		expect( ( await connector.getUserPreferences() ).autoStartSiteOnChat ).not.toBe( true );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'offers no Auto command when the server predates it', async () => {
+		await setup( {}, createFakeConnector( { preferences: { agentAutoMode: undefined } } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await screen.findByRole( 'option', { name: 'Add files' } );
+		expect(
+			screen.queryByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } )
+		).not.toBeInTheDocument();
+	} );
+
 	it.each( [ 'menu', 'slash' ] )(
 		'changes the target through %s without sending or losing the draft',
 		async ( source ) => {
@@ -1159,11 +1216,13 @@ describe( 'Composer model picker', () => {
 			expect( trigger ).toHaveAccessibleDescription( 'Fast · WordPress.com · AI usage unavailable' )
 		);
 		fireEvent.click( trigger );
-		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Sonnet 5.5/ } ) ).not.toBeInTheDocument();
+		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
+		expect(
+			screen.queryByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } )
+		).not.toBeInTheDocument();
 	} );
 
-	it( 'shows separate free and purchased percentages', async () => {
+	it( 'shows only the free allowance percentage while free credits remain', async () => {
 		const connector = createFakeConnector();
 		connector.getStudioAssistantQuota.mockResolvedValue( {
 			costCap: 1_000_000,
@@ -1178,9 +1237,7 @@ describe( 'Composer model picker', () => {
 
 		const trigger = await modelButton();
 		await waitFor( () =>
-			expect( trigger ).toHaveAccessibleDescription(
-				'Fast · WordPress.com · 20% of free allowance left · 20% of purchased credits left'
-			)
+			expect( trigger ).toHaveAccessibleDescription( 'Fast · WordPress.com · 20% free left' )
 		);
 	} );
 
@@ -1194,10 +1251,11 @@ describe( 'Composer model picker', () => {
 		await setup( {}, connector );
 
 		fireEvent.click( await modelButton() );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		for ( const tier of [ 'Balanced', 'Strong' ] ) {
 			await waitFor( () =>
 				expect(
-					screen.getByRole( 'option', { name: new RegExp( `^${ tier }` ) } )
+					screen.getByRole( 'menuitemradio', { name: new RegExp( `^${ tier }` ) } )
 				).not.toHaveAttribute( 'aria-disabled' )
 			);
 		}
@@ -1213,10 +1271,11 @@ describe( 'Composer model picker', () => {
 		await setup( {}, connector );
 
 		fireEvent.click( await modelButton() );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
 		for ( const tier of [ 'Balanced', 'Strong' ] ) {
 			await waitFor( () =>
 				expect(
-					screen.getByRole( 'option', { name: new RegExp( `^${ tier }` ) } )
+					screen.getByRole( 'menuitemradio', { name: new RegExp( `^${ tier }` ) } )
 				).not.toHaveAttribute( 'aria-disabled' )
 			);
 		}
@@ -1226,6 +1285,7 @@ describe( 'Composer model picker', () => {
 		const connector = createFakeConnector( {}, { getAiSettings: async () => ANTHROPIC_KEY } );
 		const fresh = makeSession( { id: 'fresh-session' } );
 		connector.createSession.mockResolvedValue( fresh );
+		connector.setSessionProvider.mockRejectedValueOnce( new Error( 'temporarily unavailable' ) );
 		const onSwitchSession = vi.fn();
 		const { queryClient } = await setup(
 			{
@@ -1245,7 +1305,8 @@ describe( 'Composer model picker', () => {
 		);
 
 		fireEvent.click( await modelButton() );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
 		const dialog = await screen.findByRole( 'dialog', {
 			name: 'Start a new chat with Sonnet 5.5?',
 		} );
@@ -1255,7 +1316,12 @@ describe( 'Composer model picker', () => {
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Start new chat' } ) );
 
+		await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledOnce() );
+		const retry = within( dialog ).getByRole( 'button', { name: 'Start new chat' } );
+		await waitFor( () => expect( retry ).toBeEnabled() );
+		fireEvent.click( retry );
 		await waitFor( () => expect( onSwitchSession ).toHaveBeenCalledWith( 'fresh-session' ) );
+		expect( connector.createSession ).toHaveBeenCalledOnce();
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			'fresh-session',
 			'anthropic',
@@ -1277,7 +1343,7 @@ describe( 'Composer model picker', () => {
 
 describe( 'low WordPress.com credits', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
-	const label = '8% of your free WordPress.com allowance left.';
+	const label = '8% free left';
 
 	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
 		const connector = createFakeConnector(
@@ -1333,9 +1399,7 @@ describe( 'low WordPress.com credits', () => {
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
 		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
-		expect(
-			await screen.findByText( '8% of your purchased WordPress.com credits left.' )
-		).toBeVisible();
+		expect( await screen.findByText( '8 credits' ) ).toBeVisible();
 	} );
 
 	it( 'stays quiet in a chat using another provider', async () => {
@@ -1392,7 +1456,8 @@ describe( 'Composer as a form field', () => {
 		} );
 
 		fireEvent.click( await modelButton() );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Fast/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Fast/ } ) );
 		expect( onModelChange ).toHaveBeenCalledWith( 'fast', 'wpcom' );
 		expect( connector.setSessionModel ).not.toHaveBeenCalled();
 	} );
@@ -1750,7 +1815,8 @@ it( 'opens the new provider chat from its notification after dismissal', async (
 	);
 	setComposerText( input, 'Keep working on the footer' );
 	fireEvent.click( await modelButton() );
-	fireEvent.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: /Start a new chat/ } ) );
 	fireEvent.click( dialog.getByRole( 'button', { name: 'Start new chat' } ) );
 	await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );

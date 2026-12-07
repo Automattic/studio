@@ -2,12 +2,12 @@ import {
 	AnnotateIcon,
 	GaugeIcon,
 	MessageSquareTextIcon,
+	ModelsIcon,
 	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
 	ProvidersIcon,
 	SkillsIcon,
-	SlidersHorizontalIcon,
 	SparklesIcon,
 	SquareIcon,
 	SquarePenIcon,
@@ -41,9 +41,10 @@ const COMMAND_ICONS: IconMap = {
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
 	'auto-start': PlayIcon,
+	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
-	model: SlidersHorizontalIcon,
+	model: ModelsIcon,
 	local: PlayIcon,
 	new: SquarePenIcon,
 };
@@ -56,6 +57,8 @@ export function getSkillIcon( name: string ) {
 export function getComposerCommands( {
 	canAutoStart,
 	autoStartOn,
+	canAutoMode = false,
+	autoModeOn = false,
 	canChooseModel,
 	environment,
 	canChangeEnvironment,
@@ -66,6 +69,8 @@ export function getComposerCommands( {
 }: {
 	canAutoStart: boolean;
 	autoStartOn: boolean;
+	canAutoMode?: boolean;
+	autoModeOn?: boolean;
 	canChooseModel: boolean;
 	environment: 'local' | 'live';
 	canChangeEnvironment: boolean;
@@ -107,6 +112,24 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
+		// Before Auto-start, so `/auto` picks it.
+		...( canAutoMode
+			? [
+					autoModeOn
+						? {
+								name: 'auto',
+								displayName: __( 'Turn off Auto (ask for confirmations)' ),
+								description: __( 'Ask before deleting or replacing work you didn’t ask for.' ),
+						  }
+						: {
+								name: 'auto',
+								displayName: __( 'Turn on Auto (skip confirmations)' ),
+								description: __(
+									'Act without asking, unless it could expose secrets or harm your computer.'
+								),
+						  },
+			  ]
+			: [] ),
 		...( canAutoStart && ! autoStartOn
 			? [
 					{
@@ -128,7 +151,7 @@ export function getComposerCommands( {
 			: [] ),
 		{
 			name: 'connect-provider',
-			displayName: __( 'Connect AI providers' ),
+			displayName: __( 'Connect more providers' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
 		...( canChangeEnvironment && environment === 'live'

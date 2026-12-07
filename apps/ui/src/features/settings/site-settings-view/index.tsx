@@ -37,7 +37,7 @@ import { useDebugLogExists } from '@/data/queries/use-debug-log';
 import { useIsSiteBusy, useUpdateSite, useXdebugEnabledSite } from '@/data/queries/use-sites';
 import { useWordPressVersions, useWpVersion } from '@/data/queries/use-wordpress-versions';
 import { CopyButton } from '@/features/chats';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
 import { ConnectionCard } from '@/features/settings/settings-view/account-section';
 import { SettingsGroup, SettingsRow, SettingsToggle } from '@/features/settings/settings-view/rows';
@@ -440,7 +440,7 @@ export function SiteSettingsForm( {
 	const learnMore = ( docsLinksKey: DocsLinkKey ) => (
 		<>
 			{ ' ' }
-			<LearnMoreLink docsLinksKey={ docsLinksKey } />
+			<SettingsHelpLink docsLinksKey={ docsLinksKey } />
 		</>
 	);
 	const selectRow = (
@@ -490,7 +490,7 @@ export function SiteSettingsForm( {
 		site: (
 			<>
 				<ConnectionCard active={ active } />
-				<SettingsGroup>
+				<SettingsGroup title={ __( 'Site details' ) }>
 					{ textRow( 'name', __( 'Site name' ), __( 'Name shown in WordPress Studio.' ) ) }
 					{ connector.capabilities.localMachine && (
 						<>
@@ -617,7 +617,7 @@ export function SiteSettingsForm( {
 			</>
 		),
 		php: (
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Runtime' ) }>
 				{ selectRow(
 					'phpVersion',
 					__( 'PHP version' ),
@@ -645,7 +645,7 @@ export function SiteSettingsForm( {
 		),
 		debugging: (
 			<>
-				<SettingsGroup>
+				<SettingsGroup title={ __( 'Development' ) }>
 					{ selectRow(
 						'environmentType',
 						__( 'Environment' ),

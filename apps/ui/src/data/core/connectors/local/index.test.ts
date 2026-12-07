@@ -36,6 +36,42 @@ describe( 'createLocalConnector Connect contracts', () => {
 		expect( connector.capabilities.interactiveTour ).toBe( supported );
 	} );
 
+	it.each( [ true, false ] )(
+		'persists effort when switching providers (combined write supported: %s)',
+		async ( supported ) => {
+			const base = 'http://localhost:8081';
+			const provider = 'github-copilot';
+			const model = 'claude-sonnet-5-5';
+			const thinking = 'default';
+			fetchMock
+				.mockResolvedValueOnce(
+					Response.json( {
+						version: '2.3.1',
+						...( supported && { capabilities: { sessionProviderThinking: true } } ),
+					} )
+				)
+				.mockResolvedValue( new Response( null, { status: 204 } ) );
+			vi.stubGlobal( 'EventSource', class {} );
+			const connector = createLocalConnector( { apiBaseUrl: base } );
+			await connector.init?.();
+			await connector.setSessionProvider( 'one', provider, model, thinking );
+			const writes = fetchMock.mock.calls
+				.slice( 1 )
+				.map( ( [ url, request ] ) => [ url, JSON.parse( request.body ) ] );
+			expect( writes ).toEqual(
+				supported
+					? [ [ base + '/api/sessions/one/provider', { provider, model, thinking } ] ]
+					: [
+							[ base + '/api/sessions/one/provider', { provider, model } ],
+							[ base + '/api/sessions/one/thinking', { model, thinking } ],
+					  ]
+			);
+			fetchMock.mockClear();
+			await connector.setSessionProvider( 'one', provider, model );
+			expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		}
+	);
+
 	it( 'reads saved tour progress and clears only the requested field', async () => {
 		fetchMock
 			.mockResolvedValueOnce(

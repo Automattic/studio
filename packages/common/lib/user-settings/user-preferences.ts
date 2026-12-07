@@ -1,5 +1,12 @@
+import { pinnedModelChangeSchema, applyPinnedModelChange } from './pinned-models';
 import fs from 'node:fs/promises';
-import { SITES_PROVIDER_IDS, type SitesProviderId } from '@studio/providers';
+import {
+	getAiModels,
+	THINKING_LEVELS,
+	type ThinkingLevel,
+	SITES_PROVIDER_IDS,
+	type SitesProviderId,
+} from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isSupportedLocale } from '@studio/common/lib/locale';
@@ -59,7 +66,10 @@ export interface UserPreferences extends ColorTint {
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
 	defaultHostingProvider: SitesProviderId | null;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, ThinkingLevel >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
 	sidebarSections: SidebarSection[];
 	sidebarGroupOrder: string[];
@@ -81,6 +91,9 @@ export interface UserPreferences extends ColorTint {
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
 	// Reprint pull isn't available.
 	reprintPull?: boolean;
+	// Studio Code acts without asking for confirmation, unless an action could do
+	// grave harm beyond a site. Off is Ask, the default.
+	agentAutoMode: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -109,6 +122,8 @@ const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
+const pinnedModelEffortsSchema = z.record( z.string(), z.enum( THINKING_LEVELS ) );
+
 export const userPreferencesPatchSchema = z.object( {
 	editor: editorSchema.nullish(),
 	browser: z.enum( SUPPORTED_BROWSERS ).nullish(),
@@ -120,6 +135,10 @@ export const userPreferencesPatchSchema = z.object( {
 	analyticsEnabled: z.boolean().nullish(),
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
+	pinnedEffortChange: z
+		.object( { key: z.string(), level: z.enum( THINKING_LEVELS ).nullable() } )
+		.optional(),
+	pinnedModelChange: pinnedModelChangeSchema.optional(),
 	sidebarPins: sidebarPinsSchema.nullish(),
 	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
@@ -136,6 +155,7 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
+	agentAutoMode: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -172,6 +192,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
+	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -179,6 +200,14 @@ const STORED_KEYS = [
 ] as const satisfies readonly ( readonly [ keyof UserPreferencesPatch, string ] )[];
 
 type Preferences = Record< string, unknown >;
+
+function readPinnedModels( config: Preferences ): string[] {
+	return z
+		.array( z.string() )
+		.default( () => getAiModels( 'wpcom' ).map( ( { id } ) => 'wpcom:' + id ) )
+		.catch( [] )
+		.parse( config.pinnedModels ?? config.favoriteModels );
+}
 
 function getDefaultSiteDirectory( config: Preferences, sitesRoot: string ): string {
 	return nonEmptyString.safeParse( config.defaultSiteDirectory ).data ?? sitesRoot;
@@ -220,6 +249,8 @@ export async function readUserPreferences( {
 			.nullable()
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
+		pinnedModelEfforts: pinnedModelEffortsSchema.catch( {} ).parse( config.pinnedModelEfforts ),
+		pinnedModels: readPinnedModels( config ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
 		previewToolbar: previewToolbarSchema
 			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
@@ -248,6 +279,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -288,6 +320,11 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
 	} );
+}
+
+// Whether Studio Code runs in Auto rather than Ask.
+export async function readAgentAutoMode(): Promise< boolean > {
+	return ( await readConfig() ).preferences.agentAutoMode === true;
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {
@@ -373,6 +410,20 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.pinnedModelChange ) {
+			stored.pinnedModels = applyPinnedModelChange(
+				readPinnedModels( stored ),
+				patch.pinnedModelChange
+			);
+			delete stored.favoriteModels;
+		}
+		if ( patch.pinnedEffortChange ) {
+			const efforts = pinnedModelEffortsSchema.catch( {} ).parse( stored.pinnedModelEfforts );
+			const { key, level } = patch.pinnedEffortChange;
+			if ( level ) efforts[ key ] = level;
+			else delete efforts[ key ];
+			stored.pinnedModelEfforts = efforts;
 		}
 		if ( patch.sidebarPinToAdd ) {
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );

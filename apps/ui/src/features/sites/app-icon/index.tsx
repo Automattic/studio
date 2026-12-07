@@ -28,7 +28,7 @@ import terminal from './assets/terminal.png';
 import vivaldi from './assets/vivaldi.png';
 import vscode from './assets/vscode.png';
 import warp from './assets/warp.png';
-import wordpressCom from './assets/wordpress-com.png';
+import { wordpressComIcon as wordpressCom } from '@/features/model-presentation';
 import xai from './assets/xai.svg';
 import zen from './assets/zen.png';
 import styles from './style.module.css';
@@ -61,6 +61,7 @@ const icons: Record< string, string > = {
 	phpmyadmin,
 	safari,
 	spacefast,
+	ssh: terminal,
 	terminal,
 	vivaldi,
 	vscode,

@@ -9,6 +9,7 @@ import {
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
@@ -75,7 +76,14 @@ export function DestinationActionsMenu( {
 				aria-label={ selected.remote ? label : selected.label }
 				finalFocus={ openingDialog ? false : undefined }
 			>
-				<CopyLinkMenuItem url={ url } />
+				<CopyLinkMenuItem
+					url={ url }
+					onCopy={ () => {
+						if ( selected.snapshot ) {
+							trackPreviewLink( connector, selected.snapshot, 'copy', 'publish_panel' );
+						}
+					} }
+				/>
 				{ remote ? (
 					<>
 						{ hostingLinks.map( ( link ) => (

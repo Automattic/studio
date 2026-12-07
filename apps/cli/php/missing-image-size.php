@@ -15,7 +15,7 @@
  */
 function studio_serve_missing_image_size( string $root, string $path ): bool {
 	if (
-		! extension_loaded( 'gd' )
+		! ( extension_loaded( 'imagick' ) || extension_loaded( 'gd' ) )
 		|| ! preg_match( '#^/wp-content/uploads/(.+)-(\d+)x(\d+)\.(jpe?g|png|gif|webp)$#i', $path, $matches )
 	) {
 		return false;
@@ -65,23 +65,84 @@ function studio_find_original_image( string $uploads, string $stem, string $exte
 /**
  * Writes `$original` scaled to cover `$width` × `$height` and cropped to it around the center, as
  * WordPress crops sizes. A proportional size already has the original's shape, so it isn't cut.
- * Never upscales.
+ * Never upscales. Uses Imagick when it's loaded, as WordPress prefers it too, and GD otherwise.
  */
 function studio_make_image_size( string $original, int $width, int $height, string $target ): bool {
 	$size = @getimagesize( $original );
-	if ( ! $size || $width > $size[0] || $height > $size[1] ) {
-		return false;
-	}
-	$source = @imagecreatefromstring( (string) file_get_contents( $original ) );
-	if ( ! $source ) {
+	// A photo stored sideways swaps its sides once turned upright, so only its longer side can rule
+	// a size out before it's loaded.
+	if ( ! $size || max( $width, $height ) > max( $size[0], $size[1] ) ) {
 		return false;
 	}
 
+	$format = match ( strtolower( pathinfo( $target, PATHINFO_EXTENSION ) ) ) {
+		'png' => 'png',
+		'gif' => 'gif',
+		'webp' => 'webp',
+		default => 'jpeg',
+	};
+	$data = ( extension_loaded( 'imagick' ) ? studio_resize_image_with_imagick( $original, $width, $height, $format ) : null )
+		?? ( extension_loaded( 'gd' ) ? studio_resize_image_with_gd( $original, $width, $height, $format ) : null );
+	if ( null === $data ) {
+		return false;
+	}
+
+	if ( ! is_dir( dirname( $target ) ) ) {
+		@mkdir( dirname( $target ), 0777, true );
+	}
+	// Written aside, then renamed, so a worker serving the same size never reads half a file.
+	$temporary = $target . '.' . getmypid() . '.tmp';
+	if ( false !== @file_put_contents( $temporary, $data ) && @rename( $temporary, $target ) ) {
+		return true;
+	}
+	@unlink( $temporary );
+	return false;
+}
+
+/**
+ * `$original` turned upright, resized and cropped with Imagick, encoded as `$format`, or null when
+ * Imagick can't read it or it's smaller than the size.
+ */
+function studio_resize_image_with_imagick( string $original, int $width, int $height, string $format ): ?string {
+	try {
+		$images = new Imagick( $original );
+		// Only an animated GIF has more frames, and GD keeps only the first one too.
+		$images->setFirstIterator();
+		$image = $images->getImage();
+		// Turns a photo stored sideways upright, as the EXIF orientation tag says, and resets the tag.
+		$image->autoOrient();
+		if ( $width > $image->getImageWidth() || $height > $image->getImageHeight() ) {
+			return null;
+		}
+		$image->cropThumbnailImage( $width, $height );
+		$image->setImagePage( 0, 0, 0, 0 );
+		$image->setImageFormat( $format );
+		$image->setImageCompressionQuality( 82 );
+		return $image->getImageBlob();
+	} catch ( Exception $e ) {
+		return null;
+	}
+}
+
+/**
+ * `$original` turned upright, resized and cropped with GD, encoded as `$format`, or null when GD
+ * can't read it or it's smaller than the size.
+ */
+function studio_resize_image_with_gd( string $original, int $width, int $height, string $format ): ?string {
+	$source = @imagecreatefromstring( (string) file_get_contents( $original ) );
+	if ( ! $source ) {
+		return null;
+	}
+	$source = studio_orient_gd_image( $source, $original );
+
 	$source_width  = imagesx( $source );
 	$source_height = imagesy( $source );
-	$scale         = max( $width / $source_width, $height / $source_height );
-	$crop_width    = min( $source_width, (int) round( $width / $scale ) );
-	$crop_height   = min( $source_height, (int) round( $height / $scale ) );
+	if ( $width > $source_width || $height > $source_height ) {
+		return null;
+	}
+	$scale       = max( $width / $source_width, $height / $source_height );
+	$crop_width  = min( $source_width, (int) round( $width / $scale ) );
+	$crop_height = min( $source_height, (int) round( $height / $scale ) );
 
 	$image = imagecreatetruecolor( $width, $height );
 	imagealphablending( $image, false );
@@ -99,20 +160,41 @@ function studio_make_image_size( string $original, int $width, int $height, stri
 		$crop_height
 	);
 
-	if ( ! is_dir( dirname( $target ) ) ) {
-		@mkdir( dirname( $target ), 0777, true );
-	}
-	// Written aside, then renamed, so a worker serving the same size never reads half a file.
-	$temporary = $target . '.' . getmypid() . '.tmp';
-	$written   = match ( strtolower( pathinfo( $target, PATHINFO_EXTENSION ) ) ) {
-		'png' => @imagepng( $image, $temporary ),
-		'gif' => @imagegif( $image, $temporary ),
-		'webp' => @imagewebp( $image, $temporary, 82 ),
-		default => @imagejpeg( $image, $temporary, 82 ),
+	ob_start();
+	$written = match ( $format ) {
+		'png' => @imagepng( $image ),
+		'gif' => @imagegif( $image ),
+		'webp' => @imagewebp( $image, null, 82 ),
+		default => @imagejpeg( $image, null, 82 ),
 	};
-	if ( $written && @rename( $temporary, $target ) ) {
-		return true;
+	$data = (string) ob_get_clean();
+	return $written && '' !== $data ? $data : null;
+}
+
+/**
+ * `$image` turned upright as the EXIF orientation tag of `$original` says. GD ignores the tag, so
+ * a phone photo stored sideways would otherwise stay sideways. Orientations are those of the
+ * TIFF spec: 2 and 4 are mirrored, 3 is upside down, 5 to 8 are on their side.
+ */
+function studio_orient_gd_image( GdImage $image, string $original ): GdImage {
+	$exif        = function_exists( 'exif_read_data' ) ? @exif_read_data( $original ) : false;
+	$orientation = is_array( $exif ) ? (int) ( $exif['Orientation'] ?? 1 ) : 1;
+
+	// `imagerotate()` turns counterclockwise.
+	$angle = array(
+		3 => 180,
+		4 => 180,
+		5 => 270,
+		6 => 270,
+		7 => 90,
+		8 => 90,
+	)[ $orientation ] ?? 0;
+	if ( $angle ) {
+		$rotated = imagerotate( $image, $angle, 0 );
+		$image   = $rotated ? $rotated : $image;
 	}
-	@unlink( $temporary );
-	return false;
+	if ( in_array( $orientation, array( 2, 4, 5, 7 ), true ) ) {
+		imageflip( $image, IMG_FLIP_HORIZONTAL );
+	}
+	return $image;
 }

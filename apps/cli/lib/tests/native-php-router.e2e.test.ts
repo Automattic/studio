@@ -66,6 +66,88 @@ async function request(
 	} );
 }
 
+// The quadrants of a 40×20 photo as stored, and the corners each one shows in once a viewer turns
+// the photo upright as its EXIF orientation says.
+const quadrantColors = {
+	red: [ 255, 0, 0 ],
+	green: [ 0, 255, 0 ],
+	blue: [ 0, 0, 255 ],
+	white: [ 255, 255, 255 ],
+};
+type QuadrantColor = keyof typeof quadrantColors;
+const uprightCorners: Record< number, QuadrantColor[] > = {
+	// Top left, top right, bottom left, bottom right.
+	1: [ 'red', 'green', 'blue', 'white' ],
+	2: [ 'green', 'red', 'white', 'blue' ],
+	3: [ 'white', 'blue', 'green', 'red' ],
+	4: [ 'blue', 'white', 'red', 'green' ],
+	5: [ 'red', 'blue', 'green', 'white' ],
+	6: [ 'blue', 'red', 'white', 'green' ],
+	7: [ 'white', 'green', 'blue', 'red' ],
+	8: [ 'green', 'white', 'red', 'blue' ],
+};
+const orientations = Object.keys( uprightCorners ).map( Number );
+
+/** The size a 40×20 photo with this orientation has once upright. */
+function uprightSize( orientation: number ): [ number, number ] {
+	return orientation >= 5 ? [ 20, 40 ] : [ 40, 20 ];
+}
+
+/** `jpeg` with an EXIF segment holding only the orientation tag, after GD's JFIF segment. */
+function withOrientation( jpeg: Buffer, orientation: number ): Buffer {
+	// A big-endian TIFF header and one IFD entry: tag 0x0112, a SHORT, count 1, the value.
+	const tiff = [ 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1 ];
+	const payload = Buffer.from( [
+		...Buffer.from( 'Exif\0\0', 'latin1' ),
+		...tiff,
+		0,
+		orientation,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+	] );
+	const header = Buffer.alloc( 4 );
+	header.writeUInt16BE( 0xffe1, 0 );
+	header.writeUInt16BE( payload.length + 2, 2 );
+	const jfifEnd = 4 + jpeg.readUInt16BE( 4 );
+	return Buffer.concat( [
+		jpeg.subarray( 0, jfifEnd ),
+		header,
+		payload,
+		jpeg.subarray( jfifEnd ),
+	] );
+}
+
+/** The quadrant color nearest each corner of `image`, in `uprightCorners` order. */
+function cornerColors( image: Buffer ): QuadrantColor[] {
+	const pixels: number[][] = JSON.parse(
+		execFileSync(
+			phpBinaryPath,
+			[
+				'-r',
+				`$image = imagecreatefromstring( stream_get_contents( STDIN ) );
+				$right = imagesx( $image ) - 4;
+				$bottom = imagesy( $image ) - 4;
+				echo json_encode( array_map(
+					fn( $point ) => array_values( imagecolorsforindex( $image, imagecolorat( $image, ...$point ) ) ),
+					[ [ 3, 3 ], [ $right, 3 ], [ 3, $bottom ], [ $right, $bottom ] ]
+				) );`,
+			],
+			{ input: image }
+		).toString()
+	);
+	return pixels.map( ( pixel ) => {
+		const distance = ( color: QuadrantColor ) =>
+			quadrantColors[ color ].reduce( ( sum, value, i ) => sum + ( value - pixel[ i ] ) ** 2, 0 );
+		return ( Object.keys( quadrantColors ) as QuadrantColor[] ).reduce( ( nearest, color ) =>
+			distance( color ) < distance( nearest ) ? color : nearest
+		);
+	} );
+}
+
 describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	beforeAll( async () => {
 		nock.enableNetConnect( '127.0.0.1' );
@@ -100,6 +182,24 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 					file.endsWith( '.png' ) ? 'png' : 'jpeg'
 				}( $image, ${ JSON.stringify( file ) } );`,
 			] );
+		}
+
+		const quadrants = path.join( fixtureDirectory, 'quadrants.jpg' );
+		execFileSync( phpBinaryPath, [
+			'-r',
+			`$image = imagecreatetruecolor( 40, 20 );
+			foreach ( ${ JSON.stringify( Object.values( quadrantColors ) ) } as $i => $rgb ) {
+				$x = ( $i % 2 ) * 20;
+				$y = intdiv( $i, 2 ) * 10;
+				imagefilledrectangle( $image, $x, $y, $x + 19, $y + 9, imagecolorallocate( $image, ...$rgb ) );
+			}
+			imagejpeg( $image, ${ JSON.stringify( quadrants ) }, 100 );`,
+		] );
+		for ( const orientation of orientations ) {
+			fs.writeFileSync(
+				path.join( uploads, `turned-${ orientation }.jpg` ),
+				withOrientation( fs.readFileSync( quadrants ), orientation )
+			);
 		}
 
 		fs.mkdirSync( path.join( root, 'wp-content/plugins' ) );
@@ -241,6 +341,68 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 			expect( await fetchImage( '/wp-content/uploads/2024/05/large-20x10.png' ) ).toMatchObject( {
 				status: 200,
 				type: 'image/png',
+			} );
+		} );
+
+		it.each( orientations )(
+			'turns a photo with EXIF orientation %i upright before resizing it',
+			async ( orientation ) => {
+				const [ width, height ] = uprightSize( orientation );
+				const response = await fetchImage(
+					`/wp-content/uploads/2024/05/turned-${ orientation }-${ width }x${ height }.jpg`
+				);
+
+				expect( response ).toMatchObject( { status: 200, type: 'image/jpeg' } );
+				expect( cornerColors( response.body ) ).toEqual( uprightCorners[ orientation ] );
+			}
+		);
+
+		describe.each( [ 'gd', 'imagick' ] )( 'with %s', ( extension ) => {
+			function resize( orientation: number, width: number, height: number ) {
+				const output = execFileSync( phpBinaryPath, [
+					'-r',
+					`if ( ! extension_loaded( '${ extension }' ) ) { exit( 3 ); }
+					require ${ JSON.stringify(
+						path.resolve( import.meta.dirname, '../../php/missing-image-size.php' )
+					) };
+					$data = studio_resize_image_with_${ extension }(
+						${ JSON.stringify( path.join( root, `wp-content/uploads/2024/05/turned-${ orientation }.jpg` ) ) },
+						${ width }, ${ height }, 'jpeg'
+					);
+					echo null === $data ? '' : base64_encode( $data );`,
+				] ).toString();
+				return output ? Buffer.from( output, 'base64' ) : null;
+			}
+
+			function isLoaded() {
+				try {
+					execFileSync( phpBinaryPath, [
+						'-r',
+						`exit( extension_loaded( '${ extension }' ) ? 0 : 3 );`,
+					] );
+					return true;
+				} catch {
+					return false;
+				}
+			}
+
+			it.for( orientations )( 'turns EXIF orientation %i upright', ( orientation, context ) => {
+				if ( ! isLoaded() ) {
+					context.skip();
+				}
+				const [ width, height ] = uprightSize( orientation );
+				const image = resize( orientation, width, height );
+
+				expect( image ).not.toBeNull();
+				expect( cornerColors( image as Buffer ) ).toEqual( uprightCorners[ orientation ] );
+			} );
+
+			it( 'measures a sideways photo upright when refusing to upscale', ( context ) => {
+				if ( ! isLoaded() ) {
+					context.skip();
+				}
+				// Stored 40×20, so 30×20 would fit as stored, but not once it's turned to 20×40.
+				expect( resize( 6, 30, 20 ) ).toBeNull();
 			} );
 		} );
 

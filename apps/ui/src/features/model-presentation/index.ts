@@ -8,6 +8,7 @@ export {
 	getAiProviderOptions,
 	getAvailableAiProviderOptions,
 	getProviderConnectMethods,
+	getProviderReplacementNotice,
 	pendingProviderConnection,
 	type ProviderConnectionRequest,
 } from './connect-provider';

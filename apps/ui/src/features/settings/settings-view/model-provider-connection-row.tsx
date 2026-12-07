@@ -17,6 +17,7 @@ import {
 	useDisconnectProvider,
 } from '@/data/queries/use-ai-settings';
 import { ProviderLogo } from '@/features/account';
+import { getProviderReplacementNotice } from '@/features/model-presentation';
 import { SettingsHelpLink } from '../settings-help-link';
 import { ProviderSignInContext } from '../settings-dialog/context';
 import { ModelProviderStatus } from './model-provider-status';
@@ -64,6 +65,9 @@ export function ModelProviderConnectionRow( {
 	const offline = useOffline();
 	const account = settings.data?.accounts[ provider ];
 	const connected = account?.connected && ( ! method || account.method === method );
+	const replacement = account?.connected
+		? getProviderReplacementNotice( provider, account.method, method )
+		: undefined;
 	const chatgpt = method === 'chatgpt';
 	const grok = method === 'grok';
 	const title = getProviderAccountLabel( provider, method );
@@ -74,7 +78,7 @@ export function ModelProviderConnectionRow( {
 	const afterConnect = useRef< () => void >( undefined );
 	const show = ( id?: string ) => {
 		const picked = methods.find( ( item ) => item.id === id );
-		if ( chatgpt && picked ) {
+		if ( chatgpt && picked && ! replacement ) {
 			connect.mutate( { method: picked.id }, { onSuccess: afterConnect.current ?? onConnected } );
 			return;
 		}
@@ -104,14 +108,7 @@ export function ModelProviderConnectionRow( {
 			? __( 'Use an OpenAI API key.' )
 			: __( 'Use an xAI API key.' )
 		: descriptor.description?.();
-	if ( method && account?.connected && ! connected )
-		description = chatgpt
-			? __( 'Signing in replaces the connected OpenAI API key.' )
-			: grok
-			? __( 'Signing in replaces the connected xAI API key.' )
-			: provider === 'openai'
-			? __( 'Connecting replaces the connected ChatGPT account.' )
-			: __( 'Connecting replaces the connected Grok Build account.' );
+	description = replacement ?? description;
 	if ( provider === 'anthropic' )
 		description = __( 'Use Claude with your subscription or an API key.' );
 	if ( connected ) {

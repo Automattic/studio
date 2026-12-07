@@ -1,8 +1,9 @@
 import { getProvider, type ProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect } from 'react';
-import { useConnectProvider } from '@/data/queries/use-ai-settings';
+import { useAiSettings, useConnectProvider } from '@/data/queries/use-ai-settings';
 import { ProviderConnectDialog } from '@/features/account';
+import { getProviderReplacementNotice } from '@/features/model-presentation';
 
 export function ProviderSignIn( {
 	provider,
@@ -17,6 +18,11 @@ export function ProviderSignIn( {
 	onClose: () => void;
 	onConnected?: () => void;
 } ) {
+	const { data: settings } = useAiSettings();
+	const account = settings?.accounts[ provider ];
+	const replacement = account?.connected
+		? getProviderReplacementNotice( provider, account.method, method )
+		: undefined;
 	const { mutate, cancel, pending, isPending, error, confirmBrowserOpened } = useConnectProvider(
 		provider,
 		{ openBrowser: false, waitForBrowser: true }
@@ -53,11 +59,11 @@ export function ProviderSignIn( {
 	return (
 		<ProviderConnectDialog
 			open
-			autoOpen={ autoOpen }
+			autoOpen={ autoOpen && ! replacement }
 			explicitCancel={ provider !== 'github-copilot' && method !== 'grok' }
 			provider={ provider }
 			service={ names[ provider ] ?? descriptor.label }
-			purpose={ purpose }
+			purpose={ [ purpose, replacement ].filter( Boolean ).join( ' ' ) || undefined }
 			pending={ pending }
 			isPending={ isPending }
 			error={ error?.message }

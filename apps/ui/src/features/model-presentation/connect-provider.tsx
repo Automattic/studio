@@ -1,5 +1,6 @@
 import { Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
+import { __ } from '@wordpress/i18n';
 import {
 	getProvider,
 	getProviderAccountLabel,
@@ -19,6 +20,26 @@ export type ProviderConnectionRequest = {
 };
 
 export const pendingProviderConnection = createPendingSlot< ProviderConnectionRequest >();
+
+export function getProviderReplacementNotice(
+	provider: ProviderId,
+	currentMethod?: string,
+	nextMethod?: string
+) {
+	if ( ! currentMethod || ! nextMethod || currentMethod === nextMethod ) return undefined;
+	if ( provider === 'openai' ) {
+		if ( nextMethod === 'chatgpt' )
+			return __( 'Signing in replaces the connected OpenAI API key.' );
+		if ( nextMethod === 'api-key' )
+			return __( 'Connecting replaces the connected ChatGPT account.' );
+	}
+	if ( provider === 'xai' ) {
+		if ( nextMethod === 'grok' ) return __( 'Signing in replaces the connected xAI API key.' );
+		if ( nextMethod === 'api-key' )
+			return __( 'Connecting replaces the connected Grok Build account.' );
+	}
+	return undefined;
+}
 
 export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boolean ) {
 	return (

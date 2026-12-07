@@ -1001,7 +1001,7 @@ describe( 'interactive tour', () => {
 					'test-provider-key'
 				);
 				await user.click(
-					within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+					within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 						name: 'Connect',
 					} )
 				);

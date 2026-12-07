@@ -21,8 +21,9 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
-import type { useConnectProvider } from '@/data/queries/use-ai-settings';
+import { useAiSettings, type useConnectProvider } from '@/data/queries/use-ai-settings';
 import { Markdown } from '@/features/chats';
+import { getProviderReplacementNotice } from '@/features/model-presentation';
 import styles from './style.module.css';
 
 export function ModelProviderFormDialog( {
@@ -59,13 +60,14 @@ export function ModelProviderFormDialog( {
 	const method = methods.find( ( item ) => item.id === methodId );
 	const fields = method?.kind === 'form' ? getFormFields( method.input() ) : [];
 	const apiKeyField =
-		method?.id === 'api-key' &&
-		( provider === 'anthropic' ||
-			provider === 'gemini' ||
-			provider === 'meta' ||
-			provider === 'xai' )
+		method?.id === 'api-key' && provider !== 'openrouter' && fields.length === 1
 			? fields[ 0 ]
 			: undefined;
+	const { data: settings } = useAiSettings();
+	const account = settings?.accounts[ provider ];
+	const replacement = account?.connected
+		? getProviderReplacementNotice( provider, account.method, method?.id )
+		: undefined;
 	const purpose = local
 		? __( 'Use models from your local server in chat.' )
 		: sprintf(
@@ -113,12 +115,16 @@ export function ModelProviderFormDialog( {
 					<DialogDescription render={ <div /> }>
 						{ apiKeyField ? (
 							<Markdown>
-								{ [ purpose, apiKeyField.description, method?.instructions?.() ]
+								{ [ purpose, apiKeyField.description, method?.instructions?.(), replacement ]
 									.filter( Boolean )
 									.join( ' ' ) }
 							</Markdown>
 						) : (
-							[ purpose, fields.length === 1 ? fields[ 0 ].description : method?.instructions?.() ]
+							[
+								purpose,
+								fields.length === 1 ? fields[ 0 ].description : method?.instructions?.(),
+								replacement,
+							]
 								.filter( Boolean )
 								.join( ' ' )
 						) }

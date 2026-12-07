@@ -1402,7 +1402,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			target: { value: 'sk-proj-key' },
 		} );
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 				name: 'Connect',
 			} )
 		);
@@ -1412,6 +1412,48 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				apiKey: 'sk-proj-key',
 			} )
 		);
+	} );
+
+	it( 'warns before ChatGPT sign-in replaces a saved OpenAI API key', async () => {
+		const saved = aiSettings( 'wpcom', [ 'openai' ] );
+		saved.accounts.openai = { connected: true, method: 'api-key', summary: 'test' };
+		const { connector } = await setup( {
+			section: 'ai',
+			overrides: { getAiSettings: async () => saved },
+		} );
+		const row = await findProviderRow( 'chatgpt-provider' );
+		fireEvent.click( within( row ).getByRole( 'button', { name: 'Sign in with ChatGPT' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Connect to ChatGPT' } );
+		expect( dialog ).toHaveTextContent( 'Signing in replaces the connected OpenAI API key.' );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		expect( screen.getByRole( 'dialog', { name: 'Settings', hidden: true } ) ).toBeVisible();
+	} );
+
+	it( 'keeps saved sign-in connections manageable on API-key-only hosts', async () => {
+		const saved = aiSettings( 'wpcom', [ 'openai', 'xai' ] );
+		saved.accounts.openai = { connected: true, method: 'chatgpt' };
+		saved.accounts.xai = { connected: true, method: 'grok' };
+		await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => saved,
+				capabilities: {
+					nativeFolderPicker: false,
+					annotatePreview: false,
+					studioLogs: false,
+					loopbackSignIn: false,
+					localMachine: false,
+					globalSkills: true,
+					skillEditing: true,
+				},
+			},
+		} );
+		const chatgpt = await findProviderRow( 'chatgpt-provider' );
+		const grok = await findProviderRow( 'grok-provider' );
+		expect( within( grok ).getByRole( 'button', { name: 'Grok Build actions' } ) ).toBeVisible();
+		fireEvent.click( within( chatgpt ).getByRole( 'button', { name: 'ChatGPT actions' } ) );
+		expect( await screen.findByRole( 'menuitem', { name: 'Disconnect' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'menuitem', { name: /sign in/i } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers only an OpenAI API key where a ChatGPT sign-in can’t come back', async () => {
@@ -1437,7 +1479,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'ChatGPT' } ) ).not.toBeInTheDocument();
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 				name: 'Cancel',
 			} )
 		);

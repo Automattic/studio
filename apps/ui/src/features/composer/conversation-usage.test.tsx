@@ -139,7 +139,7 @@ it.each( [
 	[ 'Meta', 'Meta API key' ],
 	[ 'OpenRouter', 'Connect to OpenRouter' ],
 	[ 'Local LLM', 'Connect to Local LLM' ],
-	[ 'OpenAI API', 'API key' ],
+	[ 'OpenAI API', 'OpenAI API key' ],
 	[ 'Grok Build', 'Connect to Grok Build' ],
 	[ 'xAI API', 'xAI API key' ],
 	[ 'GitHub Copilot', 'Connect to GitHub' ],

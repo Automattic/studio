@@ -3,7 +3,7 @@ import { SettingsHelpLink } from '../settings-help-link';
 import { Button, FeaturePopover } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { ExternalLinkIcon } from '@studio/ds/icons';
-import { type AiProviderId } from '@studio/providers';
+import { getProviderAccountLabel, type AiProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { getProviderIntent } from '@/data/account-analytics';
@@ -126,7 +126,23 @@ export function AiProviders( {
 			<ProviderGroups
 				firstConnected={ settings.data?.provider }
 				providers={ providers }
-				optionsFor={ ( id ) => getAiProviderOptions( [ id ], loopbackSignIn ) }
+				optionsFor={ ( id ) => {
+					const options = getAiProviderOptions( [ id ], loopbackSignIn );
+					const account = settings.data?.accounts[ id ];
+					if (
+						( id === 'openai' || id === 'xai' ) &&
+						account?.connected &&
+						account.method &&
+						! options.some( ( option ) => option.method === account.method )
+					) {
+						options.push( {
+							id,
+							method: account.method,
+							label: getProviderAccountLabel( id, account ),
+						} );
+					}
+					return options;
+				} }
 				connectedDescription={ __(
 					'Manage your provider connections and choose which models to pin.'
 				) }

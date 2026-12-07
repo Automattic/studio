@@ -237,7 +237,9 @@ export function SettingsDialog() {
 	const spacefastOpen = !! settings && section === 'hosting' && showingSpacefast;
 	const connectionOpen = spacefastOpen || providerSignInOpen;
 	const nestedProviderSignIn =
-		providerSignIn?.provider === 'github-copilot' || providerSignIn?.method === 'grok';
+		providerSignIn?.provider === 'github-copilot' ||
+		providerSignIn?.method === 'grok' ||
+		providerSignIn?.method === 'chatgpt';
 	const hideSettings = providerSignInOpen && ! nestedProviderSignIn;
 	if ( showingSpacefast && ! spacefastOpen ) {
 		setShowingSpacefast( false );
@@ -593,7 +595,8 @@ export function SettingsDialog() {
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
 										value={ ( provider, method, onConnected ) => {
-											restoreProviderFocus.current = method === 'grok' ? 'grok' : provider;
+											restoreProviderFocus.current =
+												method === 'grok' || method === 'chatgpt' ? method : provider;
 											setProviderSignIn( { provider, method, onConnected } );
 										} }
 									>

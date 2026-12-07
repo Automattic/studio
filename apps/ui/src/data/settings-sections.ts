@@ -345,12 +345,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					loopbackOnly: true,
 				},
-				setting(
-					'navigate',
-					__( 'Grok Build' ),
-					__( 'Use your Grok Build subscription.' ),
-					'grok-provider'
-				),
+				{
+					...setting(
+						'navigate',
+						__( 'Grok Build' ),
+						__( 'Use your Grok Build subscription.' ),
+						'grok-provider'
+					),
+					loopbackOnly: true,
+				},
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
 					const { label, description, account } = getProvider( id );
 					return {

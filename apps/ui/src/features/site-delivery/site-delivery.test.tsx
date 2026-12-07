@@ -297,7 +297,7 @@ it( 'keeps a single preview upload running when the popover is reopened', async 
 	expect( panel.querySelector( '[data-slot="preview-row-skeleton"]' ) ).not.toBeInTheDocument();
 } );
 
-it( 'opens Sharing settings from the preview limit dialog', async () => {
+it( 'opens Previews settings from the preview limit dialog', async () => {
 	const site = makeSite();
 	const connector = createFakeConnector(
 		{ sites: [ site ], user: TEST_USER },

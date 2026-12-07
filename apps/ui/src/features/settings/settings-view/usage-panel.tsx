@@ -344,6 +344,7 @@ function PreviewSitesRow( { userId }: { userId: number } ) {
 					<Menu.Trigger
 						render={
 							<IconButton
+								variant="outline"
 								icon={ <EllipsisVerticalIcon /> }
 								label={ __( 'Preview site actions' ) }
 								disabled={ isDisabled }
@@ -375,7 +376,16 @@ export function PreviewSitesUsage() {
 	const unavailable = reason !== null || ! user;
 	return (
 		<div className={ unavailable ? styles.usageDisabled : undefined }>
-			<SettingsGroup title={ __( 'Usage' ) }>
+			<SettingsGroup
+				settingId="preview-sites"
+				title={ __( 'Preview links' ) }
+				description={
+					<>
+						{ __( 'Preview links expire after about a week without an update.' ) }{ ' ' }
+						<SettingsHelpLink url="https://wordpress.studio/docs/preview-sites/" />
+					</>
+				}
+			>
 				{ unavailable ? (
 					<Field>
 						<UnavailableMeter />

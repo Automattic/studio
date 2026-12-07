@@ -29,8 +29,6 @@ import styles from './style.module.css';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 
-export const previewSiteImage = site2;
-
 // Asks a signed-out user to create a WordPress.com account or log in before
 // something that needs one, like publishing or sharing.
 export function AccountPrompt( {
@@ -179,7 +177,7 @@ export function AccountPromptDialog( {
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
 			<DialogContent
 				ref={ ref }
-				className={ clsx( styles.dialog, footer && styles.dialogWithFooter ) }
+				className={ styles.dialog }
 				aria-describedby={ descriptionId }
 				finalFocus={ finalFocus }
 				initialFocus={ initialFocus }

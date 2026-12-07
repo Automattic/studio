@@ -11,6 +11,17 @@ import type {
 	WritableUserPreferences,
 } from '@/data/core';
 
+export function pinnedModelEffort(
+	preferences: UserPreferences | undefined,
+	provider: string,
+	model: string
+) {
+	const key = provider + ':' + model;
+	return preferences?.pinnedModels?.includes( key )
+		? preferences.pinnedModelEfforts?.[ key ]
+		: undefined;
+}
+
 export const USER_PREFERENCES_QUERY_KEY = [ 'user-preferences' ] as const;
 const SIDEBAR_SITE_ORDER_REFRESH_KEY = [ 'sidebar-site-order-refresh' ] as const;
 const sidebarSiteOrderRefreshes = new WeakMap< QueryClient, Promise< void > >();
@@ -100,6 +111,8 @@ export function useSaveUserPreferences() {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
+				'pinnedModelChange' in partial ||
+				'pinnedEffortChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return undefined;
@@ -142,6 +155,8 @@ export function useSaveUserPreferences() {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
+				'pinnedModelChange' in partial ||
+				'pinnedEffortChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );

@@ -9,7 +9,7 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
-import { AccountPrompt, previewSiteImage } from '@/features/account';
+import { AccountPrompt } from '@/features/account';
 import { CopyButton } from '@/features/chats';
 import { previewExpiry, RenamePreview, DeletePreviewDialog } from '@/features/sharing';
 
@@ -90,28 +90,7 @@ function PreviewRow( {
 	);
 }
 
-function PreviewsEmptyState() {
-	return (
-		<SettingsGroup>
-			<SettingsRow
-				title={ __( 'Share a preview of your site' ) }
-				description={ __(
-					'Start a site and click Share in the top right. Copy the preview link to share your work with anyone.'
-				) }
-			>
-				<div aria-hidden="true" className={ styles.previewIllustration }>
-					<div className={ styles.previewIllustrationBar }>
-						<span className={ styles.previewIllustrationButton }>{ __( 'Share' ) }</span>
-					</div>
-					<img src={ previewSiteImage } alt="" />
-				</div>
-			</SettingsRow>
-		</SettingsGroup>
-	);
-}
-
 export function SharingPanel() {
-	const connector = useConnector();
 	const user = useAuthUser();
 	const snapshots = useSnapshots( user.data?.id );
 
@@ -147,27 +126,6 @@ export function SharingPanel() {
 	const expired = previews.filter( isSnapshotExpired );
 	return (
 		<div className={ styles.preferencesPanel }>
-			<SettingsGroup>
-				<SettingsRow
-					title={ __( 'Sharing previews on WordPress.com' ) }
-					description={
-						<>
-							{ __(
-								'Share a temporary copy of your local site with anyone. A preview site expires if it goes about a week without an update.'
-							) }{ ' ' }
-							<Button
-								variant="inline-accent"
-								size="inline"
-								onClick={ () =>
-									void connector.openExternalUrl( 'https://wordpress.studio/docs/preview-sites/' )
-								}
-							>
-								{ __( 'Learn more…' ) }
-							</Button>
-						</>
-					}
-				/>
-			</SettingsGroup>
 			<PreviewSitesUsage />
 			{ snapshots.error ? (
 				<div className={ styles.errorMessage }>{ snapshots.error.message }</div>
@@ -184,9 +142,7 @@ export function SharingPanel() {
 						/>
 					) ) }
 				</SettingsGroup>
-			) : (
-				<PreviewsEmptyState />
-			) }
+			) : null }
 			{ expired.length ? (
 				<div>
 					<Button

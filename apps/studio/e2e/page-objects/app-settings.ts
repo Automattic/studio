@@ -55,7 +55,7 @@ export default class AppSettings {
 	}
 
 	get instructionsInput() {
-		return this.page.getByRole( 'textbox', { name: 'WordPress Studio instructions' } );
+		return this.page.getByRole( 'textbox', { name: 'Instructions for new chats' } );
 	}
 
 	async selectColorScheme( name: 'System' | 'Light' | 'Dark' ) {

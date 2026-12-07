@@ -14,9 +14,16 @@ type Props = (
 	| { url: string; docsLinksKey?: never }
 ) & {
 	className?: string;
+	variant?: 'inline-link' | 'outline';
 };
 
-function MoreLink( { docsLinksKey, url, className, label }: Props & { label: string } ) {
+function MoreLink( {
+	docsLinksKey,
+	url,
+	className,
+	label,
+	variant = 'inline-link',
+}: Props & { label: string } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
 
@@ -28,9 +35,10 @@ function MoreLink( { docsLinksKey, url, className, label }: Props & { label: str
 
 	return (
 		<Button
-			variant="inline-link"
-			size="inline"
-			className={ clsx( styles.link, className ) }
+			type="button"
+			variant={ variant }
+			size={ variant === 'inline-link' ? 'inline' : undefined }
+			className={ clsx( variant === 'inline-link' && styles.link, className ) }
 			onClick={ handleClick }
 		>
 			{ label }

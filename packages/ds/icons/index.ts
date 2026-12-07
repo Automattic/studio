@@ -9,6 +9,7 @@ export * from './avatar-icon';
 export * from './book-open-icon';
 export * from './bug-icon';
 export * from './camera-icon';
+export * from './changelog-icon';
 export * from './chat-icon';
 export * from './chat-off-icon';
 export * from './chevron-down-icon';

@@ -10,7 +10,6 @@ import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { usePanelCommand } from '@/data/use-panel-command';
 import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui';
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
@@ -42,7 +41,7 @@ export function CommandPalette( {
 	panelShown?: boolean;
 } ) {
 	const open = useCommandPaletteOpen();
-	const appCommands = useAppCommands();
+	const appCommands = useAppCommands( site?.id );
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -127,7 +126,6 @@ function SiteCommands( {
 	const openHeaderPanel = useOpenHeaderPanel();
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
-	const panelCommand = usePanelCommand( site.id );
 	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );
 	useEffect( () => connector.onNewChat( () => onNewChat() ), [ connector ] );
 
@@ -155,19 +153,9 @@ function SiteCommands( {
 		...palette,
 		commands: [
 			...commands,
-			...siteCommands,
-			...( panelCommand
-				? [
-						{
-							id: panelCommand.name,
-							group: 'commands' as const,
-							label: panelCommand.displayName,
-							keywords: [ __( 'Split view' ), __( 'Layout' ) ],
-							icon: panelCommand.icon,
-							run: panelCommand.run,
-						},
-				  ]
-				: [] ),
+			...siteCommands.map( ( command ) =>
+				command.group === 'commands' ? { ...command, scope: 'site' as const } : command
+			),
 		],
 	};
 	return (

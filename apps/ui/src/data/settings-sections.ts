@@ -1,6 +1,6 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
-	BugIcon,
+	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -19,9 +19,11 @@ import {
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
+	getProviderAccountLabel,
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
+	type ProviderId,
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
@@ -40,13 +42,15 @@ const STUDIO_SECTIONS = [
 	'instructions',
 	'keyboard',
 ] as const;
-const SITE_SECTIONS = [ 'site', 'debugging', 'php', 'site-skills', 'site-instructions' ] as const;
+const SITE_SECTIONS = [ 'site', 'development', 'site-skills', 'site-instructions' ] as const;
 
 export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
 export type SettingsScope = 'studio' | 'site';
+
+export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -76,6 +80,8 @@ type Setting = {
 	title: string;
 	description: string;
 	icon?: SectionIcon;
+	providerLogo?: { provider: ProviderId; method?: string };
+	appIcon?: AgentAppId | ProviderId;
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
@@ -254,13 +260,14 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Documentation' ),
 					__( 'Guides for building and managing sites with WordPress Studio.' ),
 					'documentation',
-					ExternalLinkIcon
+					CircleHelpIcon
 				),
 				setting(
 					'action',
 					__( 'Report an issue on GitHub' ),
 					__( 'Report a bug or request a feature.' ),
-					'report-issue'
+					'report-issue',
+					ExternalLinkIcon
 				),
 			],
 		},
@@ -328,70 +335,49 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Default image provider' ),
 					],
 				},
+				setting(
+					'navigate',
+					__( 'Available model providers' ),
+					__( 'Connect a provider to use its models in chat.' ),
+					AVAILABLE_MODEL_PROVIDERS
+				),
+				{
+					...setting(
+						'navigate',
+						__( 'ChatGPT' ),
+						__( 'Use your ChatGPT plan.' ),
+						'chatgpt-provider'
+					),
+					providerLogo: { provider: 'openai', method: 'chatgpt' },
+					loopbackOnly: true,
+				},
+				{
+					...setting(
+						'navigate',
+						__( 'Grok Build' ),
+						__( 'Use your Grok Build subscription.' ),
+						'grok-provider'
+					),
+					providerLogo: { provider: 'xai', method: 'grok' },
+					loopbackOnly: true,
+				},
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
 					const { label, description, account } = getProvider( id );
 					return {
 						...setting(
 							'navigate',
-							label,
-							description?.() ?? __( 'Start building with free AI credits.' ),
+							id === 'openai' || id === 'xai' ? getProviderAccountLabel( id, 'api-key' ) : label,
+							id === 'openai'
+								? __( 'Use an OpenAI API key.' )
+								: id === 'xai'
+								? __( 'Use an xAI API key.' )
+								: description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
+						providerLogo: { provider: id },
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
-			],
-		},
-		{
-			id: 'hosting',
-			label: __( 'Hosting' ),
-			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
-			icon: MapPinIcon,
-			settings: [
-				{
-					...setting(
-						'navigate',
-						__( 'Default hosting provider' ),
-						'',
-						'default-hosting-provider'
-					),
-					aliases: [ __( 'Publishing' ) ],
-				},
-				...SITES_PROVIDER_IDS.map( ( id ) => {
-					const { label, description } = getProvider( id );
-					return {
-						...setting(
-							'navigate',
-							id === 'wpcom' ? __( 'WordPress.com hosting' ) : label,
-							description?.() ??
-								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
-							hostingSettingId( id )
-						),
-						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
-					};
-				} ),
-			],
-		},
-		{
-			id: 'usage',
-			label: __( 'Usage' ),
-			icon: UsageGaugeIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'WordPress.com AI' ),
-						__( 'Use AI credits to build sites, shape content, and refine your design.' ),
-						'ai-credits'
-					),
-					aliases: [ __( 'Credit balance' ) ],
-				},
-				setting(
-					'navigate',
-					__( 'Add credits' ),
-					__( 'Get more WordPress.com AI credits to keep building.' ),
-					'add-credits'
-				),
 			],
 		},
 		{
@@ -423,6 +409,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						getAgentAppDescription( id ),
 						`agent-app-${ id }`
 					),
+					appIcon: id,
 					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
 				} ) ),
 				setting(
@@ -430,6 +417,60 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Manual MCP setup' ),
 					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
 					'mcp-server'
+				),
+			],
+		},
+		{
+			id: 'hosting',
+			label: __( 'Hosting' ),
+			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
+			icon: MapPinIcon,
+			settings: [
+				{
+					...setting(
+						'navigate',
+						__( 'Default hosting provider' ),
+						'',
+						'default-hosting-provider'
+					),
+					aliases: [ __( 'Publishing' ) ],
+				},
+				...SITES_PROVIDER_IDS.map( ( id ) => {
+					const { label, description } = getProvider( id );
+					return {
+						...setting(
+							'navigate',
+							id === 'wpcom' ? __( 'WordPress.com hosting' ) : label,
+							description?.() ??
+								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
+							hostingSettingId( id )
+						),
+						appIcon: id,
+						providerLogo: { provider: id },
+						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
+					};
+				} ),
+			],
+		},
+		{
+			id: 'usage',
+			label: __( 'Usage' ),
+			icon: UsageGaugeIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'WordPress.com AI' ),
+						__( 'Use AI credits to build sites, shape content, and refine your design.' ),
+						'ai-credits'
+					),
+					aliases: [ __( 'Credit balance' ) ],
+				},
+				setting(
+					'navigate',
+					__( 'Add credits' ),
+					__( 'Get more WordPress.com AI credits to keep building.' ),
+					'add-credits'
 				),
 			],
 		},
@@ -504,7 +545,8 @@ function getSiteSections(): Section[] {
 		{
 			command: 'site-settings',
 			id: 'site',
-			label: __( 'Settings' ),
+			label: __( 'General' ),
+			aliases: [ __( 'Site settings' ) ],
 			icon: SlidersVerticalIcon,
 			settings: [
 				setting(
@@ -513,18 +555,14 @@ function getSiteSections(): Section[] {
 					__( 'Name shown in WordPress Studio.' ),
 					'site-name'
 				),
-				setting(
-					'navigate',
-					__( 'WordPress version' ),
-					__( 'Choose the WordPress release for this site.' ),
-					'wordpress-version'
-				),
-				setting(
-					'navigate',
-					__( 'Automatic updates' ),
-					__( 'Keep WordPress updated to the latest released version.' ),
-					'automatic-updates'
-				),
+				{
+					...setting( 'navigate', __( 'Site folder' ), '', 'site-folder' ),
+					aliases: [ __( 'Local path' ) ],
+				},
+				{
+					...setting( 'navigate', __( 'WordPress version' ), '', 'wordpress-version' ),
+					aliases: [ __( 'Automatic updates' ), __( 'Auto-update' ) ],
+				},
 				setting(
 					'navigate',
 					__( 'Use custom domain' ),
@@ -558,15 +596,30 @@ function getSiteSections(): Section[] {
 			],
 		},
 		{
-			id: 'debugging',
-			label: __( 'Debug' ),
-			icon: BugIcon,
+			id: 'development',
+			label: __( 'Development' ),
+			aliases: [ __( 'Debugging' ), __( 'Debug' ) ],
+			icon: CodeIcon,
 			settings: [
 				setting(
 					'navigate',
 					__( 'Environment' ),
 					__( 'Sets the value returned by wp_get_environment_type().' ),
 					'environment'
+				),
+				setting(
+					'navigate',
+					__( 'PHP version' ),
+					__( 'The PHP version used to run WordPress on this site.' ),
+					'php-version'
+				),
+				setting(
+					'navigate',
+					__( 'File access' ),
+					__(
+						'Choose whether this site can access only its own folder or other files on your computer.'
+					),
+					'file-access'
 				),
 				setting(
 					'navigate',
@@ -595,27 +648,6 @@ function getSiteSections(): Section[] {
 			],
 		},
 		{
-			id: 'php',
-			label: __( 'PHP' ),
-			icon: CodeIcon,
-			settings: [
-				setting(
-					'navigate',
-					__( 'PHP version' ),
-					__( 'The PHP version used to run WordPress on this site.' ),
-					'php-version'
-				),
-				setting(
-					'navigate',
-					__( 'File access' ),
-					__(
-						'Choose whether this site can access only its own folder or other files on your computer.'
-					),
-					'file-access'
-				),
-			],
-		},
-		{
 			id: 'site-skills',
 			label: __( 'Skills' ),
 			icon: SkillsIcon,
@@ -639,6 +671,8 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'browser',
 	'terminal',
 	'default-directory',
+	'site-folder',
+	'wordpress-version',
 	'quit-behavior',
 	'mcp',
 	'custom-domain',

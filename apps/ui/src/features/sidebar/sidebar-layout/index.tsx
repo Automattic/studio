@@ -107,6 +107,7 @@ export function SidebarLayout( {
 	const [ sidebarFlyoutState, setSidebarFlyoutState ] = useState< 'closed' | 'hover' | 'open' >(
 		'closed'
 	);
+	const [ retainFlyout, setRetainFlyout ] = useState( false );
 	const peek = sidebarFlyoutState === 'hover';
 	const sidebarFlyoutOpen = sidebarFlyoutState === 'open';
 	const focusDockedSidebar = useRef( false );
@@ -144,11 +145,15 @@ export function SidebarLayout( {
 		if ( hasOpenDialog ) {
 			pointerOnSidebarEdge.current = false;
 			setDockingFromPeek( false );
-			if ( sidebarFlyoutState !== 'closed' ) restoreSidebarDialogFocus.current = true;
+			if ( sidebarFlyoutState !== 'closed' ) {
+				setRetainFlyout( true );
+				restoreSidebarDialogFocus.current = true;
+			}
 			restoreSidebarFlyoutFocus.current = false;
 			closeSidebarFlyout();
 		} else if ( restoreSidebarDialogFocus.current ) {
 			restoreSidebarDialogFocus.current = false;
+			setRetainFlyout( false );
 			const frame = requestAnimationFrame( () => findToggle()?.focus( { preventScroll: true } ) );
 			return () => cancelAnimationFrame( frame );
 		}
@@ -338,7 +343,7 @@ export function SidebarLayout( {
 									className={ styles.sidebarFlyoutAnchor }
 									aria-hidden
 								/>
-								{ ( ! docked || hasOpenDialog ) && (
+								{ ( ! docked || retainFlyout ) && (
 									<Popover.Root
 										open={ peek || sidebarFlyoutOpen }
 										onOpenChange={ ( next, details ) => {
@@ -363,7 +368,7 @@ export function SidebarLayout( {
 										<Popover.Popup
 											preserveWindowDrag={ touringSites }
 											// Sidebar items own dialogs that must survive the flyout closing.
-											keepMounted={ hasOpenDialog }
+											keepMounted={ hasOpenDialog && ( sidebarFlyoutVisible || retainFlyout ) }
 											container={ workspaceRef }
 											anchor={ sidebarFlyoutAnchor }
 											side="bottom"

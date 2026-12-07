@@ -6,6 +6,7 @@ import {
 	InputGroup,
 	InputGroupAddon,
 	InputGroupInput,
+	Spinner,
 	Dialog,
 	DialogContent,
 	CommandList,
@@ -15,7 +16,7 @@ import {
 import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
@@ -58,50 +59,53 @@ export function PaletteDialog( {
 			void queryClient.cancelQueries( { queryKey: [ 'message-search' ] } );
 		}
 	}, [ open, term, debounced, queryClient ] );
-	const sessionIds = chats.map( ( { session } ) => session.id );
-	const sessionVersions = chats.map( ( { session } ) => [
-		session.id,
-		session.updatedAt,
-		session.eventCount,
-	] );
+	const sessionIds = useMemo( () => chats.map( ( { session } ) => session.id ), [ chats ] );
+	const sessionVersions = useMemo(
+		() => chats.map( ( { session } ) => [ session.id, session.updatedAt, session.eventCount ] ),
+		[ chats ]
+	);
 	const canSearch =
 		connector.capabilities.localMachine && term.length >= 2 && sessionIds.length > 0;
 	const searching = open && canSearch && term === debounced;
-	const {
-		data: results = [],
-		isFetching,
-		isError,
-	} = useQuery( {
-		queryKey: [ 'message-search', debounced, sessionVersions ],
+	const { data: results, isFetching } = useQuery( {
+		queryKey: [ 'message-search', debounced, searching ? sessionVersions : null ],
 		queryFn: ( { signal } ) => connector.searchMessages( debounced, sessionIds, signal ),
 		enabled: searching,
 		retry: false,
 		gcTime: 0,
 		meta: { persist: false },
 	} );
-	const excerpts = new Map(
-		( searching ? results.slice( 0, MESSAGE_SEARCH_RESULT_LIMIT ) : [] ).map(
-			( { sessionId, snippet } ) => [ `chat-${ sessionId }`, snippet ]
-		)
-	);
-	const matches = matchCommands( commands, query ).map( ( command ) => {
-		const excerpt = excerpts.get( command.id );
-		if ( ! excerpt ) return command;
-		excerpts.delete( command.id );
-		return { ...command, excerpt };
-	} );
-	for ( const command of commands ) {
-		const excerpt = excerpts.get( command.id );
-		if ( excerpt ) matches.push( { ...command, excerpt } );
-	}
-	const groups = groupCommands( remoteSites ? matches.slice( 0, remoteLimit ) : matches );
-	if ( remoteSites && matches.length > remoteLimit ) {
-		groups[ 0 ].items.push( {
-			value: MORE_SITES,
-			label: __( 'Show more' ),
-			icon: ChevronDownIcon,
+	const matches = useMemo( () => {
+		const local = matchCommands( commands, query );
+		if ( ! searching || ! results?.length ) return local;
+		const excerpts = new Map(
+			results
+				.slice( 0, MESSAGE_SEARCH_RESULT_LIMIT )
+				.map( ( { sessionId, snippet } ) => [ `chat-${ sessionId }`, snippet ] )
+		);
+		const matches = local.map( ( command ) => {
+			const excerpt = excerpts.get( command.id );
+			if ( ! excerpt ) return command;
+			excerpts.delete( command.id );
+			return { ...command, excerpt };
 		} );
-	}
+		for ( const command of commands ) {
+			const excerpt = excerpts.get( command.id );
+			if ( excerpt ) matches.push( { ...command, excerpt } );
+		}
+		return matches;
+	}, [ commands, query, results, searching ] );
+	const groups = useMemo( () => {
+		const groups = groupCommands( remoteSites ? matches.slice( 0, remoteLimit ) : matches );
+		if ( remoteSites && matches.length > remoteLimit ) {
+			groups[ 0 ].items.push( {
+				value: MORE_SITES,
+				label: __( 'Show more' ),
+				icon: ChevronDownIcon,
+			} );
+		}
+		return groups;
+	}, [ matches, remoteSites, remoteLimit ] );
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
@@ -164,33 +168,29 @@ export function PaletteDialog( {
 					onHighlight={ setHighlight }
 					onSelect={ run }
 					empty={
-						<div className={ styles.empty }>
-							<p role="status" className={ styles.emptyLabel }>
-								{ remoteSites
-									? __( 'No matching sites' )
-									: searching && isError
-									? __( 'Could not search chats.' )
-									: canSearch && ( term !== debounced || isFetching )
-									? __( 'Searching chats…' )
-									: __( 'No commands found.' ) }
-							</p>
-							{ ! remoteSites && (
-								<>
-									{ ' ' }
-									<hr className={ styles.divider } aria-hidden="true" />
-									<p className={ styles.haiku }>
-										{ __( 'From many, one tool.\nFind strength in community\nfor a better web.' ) }
-									</p>
-								</>
-							) }
-						</div>
+						canSearch && ( term !== debounced || isFetching ) ? (
+							<div className={ styles.emptyLabel }>
+								<Spinner aria-label={ __( 'Searching chats…' ) } />
+							</div>
+						) : (
+							<div className={ styles.empty }>
+								<p role="status" className={ styles.emptyLabel }>
+									{ remoteSites ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
+								</p>
+								{ ! remoteSites && (
+									<>
+										<hr className={ styles.divider } aria-hidden="true" />
+										<p className={ styles.haiku }>
+											{ __(
+												'From many, one tool.\nFind strength in community\nfor a better web.'
+											) }
+										</p>
+									</>
+								) }
+							</div>
+						)
 					}
 				/>
-				{ searching && results.length > MESSAGE_SEARCH_RESULT_LIMIT ? (
-					<p className={ styles.moreResults } role="status">
-						{ __( 'More matches found. Refine your search to see them.' ) }
-					</p>
-				) : null }
 			</DialogContent>
 		</Dialog>
 	);

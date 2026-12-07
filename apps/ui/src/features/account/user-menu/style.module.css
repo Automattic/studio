@@ -21,6 +21,10 @@
 }
 
 .account {
+	--gravatar-fallback-color: currentColor;
+	--gravatar-fallback-stroke-width: 0.3;
+	--gravatar-image-size: 18px;
+
 	display: flex;
 	align-items: center;
 	gap: var( --space-1_5 );

@@ -217,6 +217,19 @@ afterEach( () => {
 } );
 
 describe( 'Studio workspace', () => {
+	it.each( [
+		[ 'MacIntel', { metaKey: true } ],
+		[ 'Win32', { ctrlKey: true } ],
+	] as const )(
+		'opens Keyboard settings with the primary slash shortcut on %s',
+		async ( platform, modifier ) => {
+			vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( platform );
+			const { history } = setup( { path: '/sites/one/new' } );
+			fireEvent.keyDown( await findComposer(), { key: '/', code: 'Slash', ...modifier } );
+			await waitFor( () => expect( history.location.search ).toContain( 'settings=keyboard' ) );
+		}
+	);
+
 	it( 'asks for a provider before entering annotations and preserves notes when opening provider settings', async () => {
 		desktopPreview();
 		const { history, connector } = setup( {

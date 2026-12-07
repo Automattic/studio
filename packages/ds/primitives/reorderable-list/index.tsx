@@ -29,6 +29,7 @@ type DragSource = {
 	pointerOffsetY: number;
 	previewLeft: number;
 	previewWidth: number;
+	previewBackground?: string;
 	previewBounds?: DragPreviewBounds;
 };
 
@@ -657,6 +658,11 @@ export function ReorderableList< T >( {
 				event.clientY - previewAnchor( row, headerSelector ).getBoundingClientRect().top,
 			previewLeft: rowRect.left,
 			previewWidth: rowRect.width,
+			// A portaled preview loses the source row's surface tokens.
+			previewBackground: portalPreview
+				? getComputedStyle( row ).getPropertyValue( '--reorder-preview-background' ).trim() ||
+				  undefined
+				: undefined,
 			previewBounds,
 		};
 		const onScroll = () => {
@@ -741,6 +747,7 @@ export function ReorderableList< T >( {
 					className: clsx( styles.dragPreview, previewClassName ),
 					style: {
 						inlineSize: activeDrag.previewWidth,
+						backgroundColor: activeDrag.previewBackground,
 						maxBlockSize: activeDrag.previewBounds?.height,
 						overflow: activeDrag.previewBounds ? 'hidden' : undefined,
 						top: 0,

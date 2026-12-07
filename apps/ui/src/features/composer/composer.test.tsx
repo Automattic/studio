@@ -296,7 +296,7 @@ describe( 'Chat composer', () => {
 	);
 
 	it( 'restores the notice and queue after switching between composer trays', async () => {
-		const { user } = await setup( {
+		const { input, user } = await setup( {
 			notice: { message: 'Connect a provider to continue.' },
 			queue: <section aria-label="Queued messages">Update the heading</section>,
 		} );
@@ -305,9 +305,7 @@ describe( 'Chat composer', () => {
 		const model = await modelButton();
 
 		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await waitFor( () =>
-			expect( screen.getByRole( 'listbox', { name: 'Commands' } ) ).toHaveFocus()
-		);
+		await waitFor( () => expect( input ).toHaveFocus() );
 		expect( notice ).not.toBeVisible();
 		expect( queue ).not.toBeVisible();
 
@@ -645,6 +643,43 @@ describe( 'Chat composer', () => {
 		const files = screen.getByRole( 'option', { name: 'Add files' } );
 		fireEvent.keyDown( picker, { key: 'Home' } );
 		expect( files ).toHaveAttribute( 'aria-selected', 'true' );
+	} );
+
+	it( 'filters the Add tray from the keyboard and inserts a skill into the existing draft', async () => {
+		const { input, user, onSend } = await setup();
+		setComposerText( input, 'Keep this draft' );
+		const add = screen.getByRole( 'button', { name: 'Add' } );
+		await user.click( add );
+		await waitFor( () => expect( input ).toHaveFocus() );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+		expect( screen.queryByRole( 'combobox', { name: 'Search commands' } ) ).not.toBeInTheDocument();
+
+		await user.keyboard( 'zzzz' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( composerText( input ) ).toBe( 'Keep this draft zzzz' );
+		await user.keyboard( '{Backspace}{Backspace}{Backspace}{Backspace}' );
+		expect( await screen.findByRole( 'listbox' ) ).toBeVisible();
+		await user.keyboard( 'zzzz' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+
+		await user.click( add );
+		await waitFor( () => expect( input ).toHaveFocus() );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+		await user.keyboard( 'taxonomist' );
+		const result = screen.getByRole( 'option', { name: /^Taxonomist/ } );
+		expect( screen.getAllByRole( 'option' ) ).toEqual( [ result ] );
+		expect( result ).toHaveAttribute( 'aria-selected', 'true' );
+		await user.keyboard( '{Enter}' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( composerText( input ) ).toBe( 'Keep this draft /taxonomist ' );
+		expect( onSend ).not.toHaveBeenCalled();
+		act( () => {
+			undo( composerEditor( input ) );
+		} );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 	} );
 
 	it( 'reopens autocomplete when the same slash fragment is typed again', async () => {

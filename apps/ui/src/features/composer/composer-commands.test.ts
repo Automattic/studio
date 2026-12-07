@@ -38,9 +38,8 @@ describe( 'getCommandGroups', () => {
 	it( 'lists suggested commands and skills in the add menu', () => {
 		const groups = getCommandGroups( {
 			addOpen: true,
-			commands,
 			skills,
-			matches: [],
+			matches: [ ...commands, ...skills ],
 			isDisabled: () => false,
 		} );
 		expect( groups ).toHaveLength( 1 );
@@ -56,7 +55,6 @@ describe( 'getCommandGroups', () => {
 	it( 'splits slash matches into commands and skills', () => {
 		const [ actions, skillGroup ] = getCommandGroups( {
 			addOpen: false,
-			commands,
 			skills,
 			matches: [ command( 'liberate' ), command( 'model' ) ],
 			searching: true,
@@ -72,9 +70,8 @@ describe( 'getCommandGroups', () => {
 	it( 'keeps utilities out of default suggestions but includes their search matches', () => {
 		const utilities = [ command( 'stop' ), command( 'panel' ), command( 'new' ) ];
 		const options = {
-			commands: [ ...commands, ...utilities ],
 			skills,
-			matches: [ ...commands, ...utilities ],
+			matches: [ ...commands, ...utilities, ...skills ],
 			isDisabled: () => false,
 		};
 		for ( const addOpen of [ true, false ] ) {

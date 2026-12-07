@@ -33,6 +33,12 @@ const BROWSER_CHECK_PATTERN =
 const BROWSER_CHECK_POLL_MS = 500;
 const BROWSER_CHECK_POLLS = 20;
 
+// The address that signs into a Studio site as its administrator, then opens `url`.
+function autoLoginUrl( url: string ): string {
+	const { origin, pathname, search } = new URL( url );
+	return `${ origin }/studio-auto-login?redirect_to=${ encodeURIComponent( pathname + search ) }`;
+}
+
 const statuses = new WeakMap< Page, number >();
 const browserChecks = new WeakMap< Page, string >();
 
@@ -80,8 +86,9 @@ async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; sta
 
 /**
  * Opens a page in the shared browser and resolves once it has loaded. `signIn`
- * opens a site page as the site's administrator; `html` renders a document of
- * its own.
+ * opens a site page as the site's administrator; a Studio site page that sends
+ * the browser to its login form is opened that way too. `html` renders a
+ * document of its own.
  */
 export async function openPage(
 	target: { url: string; signIn?: boolean } | { html: string },
@@ -122,22 +129,29 @@ export async function openPage(
 			// document does not declare a charset.
 			await writeFile( documentFile, `\ufeff${ target.html }` );
 			url = pathToFileURL( documentFile ).href;
-		} else if ( target.signIn ) {
-			const { origin, pathname, search } = new URL( target.url );
-			url = `${ origin }/studio-auto-login?redirect_to=${ encodeURIComponent(
-				pathname + search
-			) }`;
 		} else {
-			url = target.url;
+			url = target.signIn ? autoLoginUrl( target.url ) : target.url;
 		}
-		const response = await page.goto( url, {
-			waitUntil: options.waitUntil ?? 'domcontentloaded',
-			timeout: PAGE_LOAD_TIMEOUT_MS,
-		} );
-		if ( options.waitUntil !== 'networkidle' ) {
-			await page
-				.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
-				.catch( () => {} );
+		const load = async ( address: string ) => {
+			const loaded = await page.goto( address, {
+				waitUntil: options.waitUntil ?? 'domcontentloaded',
+				timeout: PAGE_LOAD_TIMEOUT_MS,
+			} );
+			if ( options.waitUntil !== 'networkidle' ) {
+				await page
+					.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
+					.catch( () => {} );
+			}
+			return loaded;
+		};
+		let response = await load( url );
+		if (
+			'url' in target &&
+			! target.signIn &&
+			options.siteCertificate &&
+			new URL( page.url() ).pathname.endsWith( '/wp-login.php' )
+		) {
+			response = await load( autoLoginUrl( target.url ) );
 		}
 		let status = response?.status() ?? 0;
 		if ( 'url' in target && ! options.siteCertificate ) {

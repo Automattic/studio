@@ -253,6 +253,7 @@ export function createInMemoryConnector(
 			return copy;
 		},
 		startSite: async ( id ) => updateSite( id, { running: true } ),
+		closePortHolder: async () => {},
 		stopSite: async ( id ) => updateSite( id, { running: false } ),
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>

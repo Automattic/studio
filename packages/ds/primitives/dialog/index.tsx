@@ -89,7 +89,7 @@ export function DialogContent( {
 } ) {
 	const role = useContext( DialogRole );
 	return (
-		<BaseDialog.Portal keepMounted={ keepMounted }>
+		<BaseDialog.Portal keepMounted={ keepMounted } className={ styles.portal }>
 			<BaseDialog.Backdrop
 				forceRender={ backdrop === 'dimmed' }
 				data-variant={ backdrop }

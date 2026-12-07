@@ -91,12 +91,7 @@ export function AccountPrompt( {
 			{ illustration === 'annotations' ? (
 				<AnnotationIllustration />
 			) : (
-				<div aria-hidden="true" className={ styles.illustration }>
-					<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
-					<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
-					<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
-					{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
-				</div>
+				<AccountPromptArtwork showStudioIcon={ showStudioIcon } />
 			) }
 			<h2 className={ styles.title }>{ title }</h2>
 			<p id={ descriptionId } className={ styles.description }>
@@ -152,6 +147,17 @@ export function AccountPrompt( {
 					</p>
 				) }
 			</div>
+		</div>
+	);
+}
+
+export function AccountPromptArtwork( { showStudioIcon }: { showStudioIcon: boolean } ) {
+	return (
+		<div aria-hidden="true" className={ styles.illustration }>
+			<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
+			<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
+			<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
+			{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
 		</div>
 	);
 }

@@ -1,14 +1,6 @@
 import {
-	XIcon,
 	AnnotateIcon,
-	CodeIcon,
-	DatabaseIcon,
 	DuplicateIcon,
-	FileArchiveIcon,
-	ExternalLinkIcon,
-	FolderIcon,
-	DownloadIcon,
-	PaperPlaneIcon,
 	SquarePenIcon,
 	PinIcon,
 	PencilIcon,
@@ -18,10 +10,10 @@ import {
 	CircleStopIcon,
 	SquareIcon,
 	PublishIcon,
-	TerminalIcon,
 	UnpinIcon,
-	WordPressIcon,
 } from '@studio/ds/icons';
+import { createElement } from 'react';
+import { getSiteTool } from '@/features/sites';
 import { __, sprintf } from '@wordpress/i18n';
 import { getSettingsCommandAliases } from '@/data/settings-sections';
 import type { SiteDetails } from '@/data/core';
@@ -29,20 +21,10 @@ import type { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { PaletteCommand } from '@/features/commands/studio-commands';
 import type {
-	OpenInDestination,
 	useOpenInDestinations,
 	useSiteActions,
 	useSiteManagementActions,
 } from '@/features/sites';
-
-const OPEN_IN_ICONS: Record< OpenInDestination, PaletteCommand[ 'icon' ] > = {
-	browser: ExternalLinkIcon,
-	'wp-admin': WordPressIcon,
-	files: FolderIcon,
-	editor: CodeIcon,
-	terminal: TerminalIcon,
-	phpmyadmin: DatabaseIcon,
-};
 
 export function getSiteCommands( {
 	site,
@@ -91,7 +73,6 @@ export function getSiteCommands( {
 			group: 'quick',
 			label: __( 'New chat' ),
 			icon: SquarePenIcon,
-			priority: 1,
 			description,
 			aliases: [ __( 'Add chat' ), __( 'Create chat' ) ],
 			run: newChat,
@@ -103,18 +84,19 @@ export function getSiteCommands( {
 						id: 'lifecycle',
 						group: 'quick' as const,
 						label: site.running ? __( 'Stop site' ) : __( 'Start site' ),
-						icon: site.running ? SquareIcon : PlayIcon,
+						icon: site.running ? createElement( SquareIcon, { fill: 'currentColor' } ) : PlayIcon,
+						priority: 1,
 						description,
 						run: actions.toggleRunning,
 					},
 			  ] ),
 		{
 			id: 'site-settings',
-			group: 'quick',
+			group: 'go-to',
+			priority: -1,
 			label: __( 'Site settings' ),
 			aliases: getSettingsCommandAliases( 'site', 'site-settings' ),
 			icon: SlidersVerticalIcon,
-			priority: 2,
 			description,
 			run: () => openSettings( 'site', site.id ),
 		},
@@ -132,9 +114,11 @@ export function getSiteCommands( {
 			: [
 					{
 						id: 'admin',
-						group: 'commands' as const,
+						group: 'go-to' as const,
 						label: __( 'Open WordPress Admin' ),
-						icon: WordPressIcon,
+						icon:
+							destinations.find( ( destination ) => destination.id === 'wp-admin' )?.logo ??
+							getSiteTool( 'admin' ).Icon,
 						description,
 						keywords: keywords[ 'wp-admin' ],
 						run: actions.openAdmin,
@@ -143,9 +127,9 @@ export function getSiteCommands( {
 						? [
 								{
 									id: 'database',
-									group: 'commands' as const,
+									group: 'go-to' as const,
 									label: __( 'Open database' ),
-									icon: DatabaseIcon,
+									icon: getSiteTool( 'database' ).Icon,
 									description,
 									keywords: keywords.phpmyadmin,
 									run: actions.openDatabase,
@@ -154,9 +138,9 @@ export function getSiteCommands( {
 						: [] ),
 					{
 						id: 'email',
-						group: 'commands' as const,
+						group: 'go-to' as const,
 						label: __( 'Open email log' ),
-						icon: PaperPlaneIcon,
+						icon: getSiteTool( 'email' ).Icon,
 						description,
 						keywords: [ __( 'Inbox' ), __( 'Mail' ), 'wp_mail' ],
 						run: actions.openEmail,
@@ -204,13 +188,13 @@ export function getSiteCommands( {
 			.map(
 				( destination ): PaletteCommand => ( {
 					id: `open-${ destination.id }`,
-					group: 'commands',
+					group: 'go-to',
 					label: sprintf(
 						/* translators: %s is the name of the app. E.g. "Open in Cursor" */
 						__( 'Open in %s' ),
 						destination.label
 					),
-					icon: OPEN_IN_ICONS[ destination.id ],
+					icon: destination.logo,
 					description,
 					keywords: keywords[ destination.id ],
 					run: destination.open,
@@ -234,7 +218,7 @@ export function getSiteCommands( {
 						id: 'annotate',
 						group: 'commands' as const,
 						label: annotating ? __( 'Exit annotations' ) : __( 'Annotate' ),
-						icon: annotating ? XIcon : AnnotateIcon,
+						icon: AnnotateIcon,
 						description,
 						run: () => annotate( ! annotating ),
 					},
@@ -282,13 +266,7 @@ export function getSiteCommands( {
 							: action.id === 'import'
 							? __( 'Import backup…' )
 							: action.label,
-					icon: {
-						duplicate: DuplicateIcon,
-						import: DownloadIcon,
-						export: FileArchiveIcon,
-						'export-db': DatabaseIcon,
-						delete: action.icon,
-					}[ action.id ],
+					icon: action.icon,
 					description,
 					keywords: [ __( 'Backup' ) ],
 					run: action.run,

@@ -11,19 +11,11 @@ beforeEach( () => {
 	clearComposerDrafts();
 } );
 
-function setup( {
-	running = true,
-	otherRunning = true,
-	text,
-}: {
-	running?: boolean;
-	otherRunning?: boolean;
-	text: string;
-} ) {
+function setup( { running = true, text }: { running?: boolean; text: string } ) {
 	const connector = createFakeConnector( {
 		sites: [
 			makeSite( { id: 'one', name: 'First', running, port: 8881 } ),
-			makeSite( { id: 'two', name: 'Second', running: otherRunning, port: 8882 } ),
+			makeSite( { id: 'two', name: 'Second', running: true, port: 8882 } ),
 		],
 		sessions: [
 			{
@@ -60,27 +52,19 @@ describe( 'ChatLink', () => {
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
-	it( "opens a link to another site in that site's preview", async () => {
+	it( 'opens a link to another site in the system browser, without switching sites', async () => {
 		const { connector, history } = setup( {
 			text: 'See [the shop](http://localhost:8882/shop/).',
 		} );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
+		const tabCount = ( await screen.findAllByRole( 'tab' ) ).length;
 		fireEvent.click( await screen.findByRole( 'link', { name: 'the shop' } ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
+		await waitFor( () =>
+			expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'http://localhost:8882/shop/' )
+		);
+		expect( history.location.pathname ).toBe( '/sessions/chat' );
+		expect( screen.getAllByRole( 'tab' ) ).toHaveLength( tabCount );
 		expect( connector.startSite ).not.toHaveBeenCalled();
-		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	} );
-
-	it( 'starts a stopped site before opening its link in the preview', async () => {
-		const { connector, history } = setup( {
-			otherRunning: false,
-			text: 'See [the shop](http://localhost:8882/shop/).',
-		} );
-		await screen.findByRole( 'button', { name: 'Site menu' } );
-		fireEvent.click( await screen.findByRole( 'link', { name: 'the shop' } ) );
-		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'two' ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
-		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
 	it( 'opens other links in the system browser', async () => {

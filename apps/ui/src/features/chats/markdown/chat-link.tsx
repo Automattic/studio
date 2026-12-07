@@ -81,21 +81,18 @@ function SiteLink( {
 	);
 }
 
-// Links to a WordPress Studio site open in the preview while it is open;
-// other links open in the system browser.
+// Links to the previewed site open in the preview while it is open; other
+// links, other sites' included, open in the system browser, as they do from
+// inside the preview.
 export function ChatLink( { href, children }: { href?: string; children: ReactNode } ) {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
 	const { data: sites } = useSites();
-	const match =
-		href && preview
-			? sites
-					?.map( ( site ) => ( { site, path: sitePathForUrl( site, href ) } ) )
-					.find( ( { path } ) => path !== null )
-			: undefined;
-	if ( href && match?.path ) {
+	const site = sites?.find( ( site ) => site.id === preview?.siteId );
+	const path = href && site ? sitePathForUrl( site, href ) : null;
+	if ( href && site && path !== null ) {
 		return (
-			<SiteLink site={ match.site } path={ match.path } href={ href }>
+			<SiteLink site={ site } path={ path } href={ href }>
 				{ children }
 			</SiteLink>
 		);

@@ -163,7 +163,7 @@ describe( 'useStartSite', () => {
 		const notice = getVisibleToasts().at( -1 )!;
 		expect( notice ).toMatchObject( {
 			title: 'MAMP is using port 80',
-			action: { label: 'Force close' },
+			action: { label: 'Close MAMP' },
 		} );
 		await act( () => runNoticeAction( notice.action! ) );
 

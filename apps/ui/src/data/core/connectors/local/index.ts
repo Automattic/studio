@@ -245,7 +245,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		branchSession?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
-		downloadChatImage?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
 	} = {};
@@ -672,11 +671,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file );
 		},
-		get downloadChatImage() {
-			return ! remote || serverCapabilities.downloadChatImage === true
-				? downloadChatImage
-				: undefined;
-		},
+		downloadChatImage: remote ? undefined : downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
 			const response = await request( `/media/read?path=${ encodeURIComponent( filePath ) }` );
 			if ( ! response.ok ) {

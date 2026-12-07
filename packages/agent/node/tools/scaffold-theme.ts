@@ -195,7 +195,7 @@ export const scaffoldThemeTool = defineTool(
 					? `Made ${ name }, a child theme of ${ child.parentName }, at wp-content/themes/${ slug }/ (${ written }), and activated it on ${ site.name }. WordPress reads each file it lacks from ${ parent } and merges its theme.json over ${ parent }'s (WP_Theme_JSON_Resolver::get_theme_data() in wp-includes/class-wp-theme-json-resolver.php): add only what changes. A \`file:\` path in its theme.json resolves to its own file, or else the parent's (get_theme_file_uri()).`
 					: `Made ${ name }, a block theme, at wp-content/themes/${ slug }/ (${ written }), and activated it on ${ site.name }. It has a structure and no look yet: its palette, fonts and styles go in theme.json, its header and footer in its parts. WordPress renders any template it lacks, such as archive or 404, with templates/index.html (wp-includes/template.php).`,
 				// What selfHostFonts() in site-file-guards.ts does after each theme.json write.
-				'Studio downloads the files of each Google Fonts family theme.json declares into assets/fonts and declares them as its fontFace.',
+				'A font family goes in settings.typography.fontFamilies as its fontFamily, name and slug. For each Google Fonts family declared there without a fontFace, Studio downloads every weight and style into assets/fonts as theme.json is written and declares them as its fontFace, so the theme gets its font files without fetching or copying any.',
 				...design,
 				...contents,
 			].join( '\n\n' )

@@ -7,3 +7,16 @@ export function isAutomatedRun(): boolean {
 		process.env.VITEST || process.env.CI || process.env.E2E || process.env.NODE_ENV === 'test'
 	);
 }
+
+// Sent as `is_test` on every Tracks event: whether the event comes from a developer's or a test
+// environment rather than from someone using Studio. Environment-based, never user-based (`is_a11n`
+// says who is acting). Each wrapper adds its own dev-build check. `DEV_CONFIG_DIR` points Studio at
+// a throwaway config (`npm run start:test`, E2E and the agent evals).
+export function isTestEnvironment(): boolean {
+	return Boolean(
+		isAutomatedRun() ||
+			process.env.NODE_ENV === 'development' ||
+			process.env.DEV_CONFIG_DIR ||
+			process.env.STUDIO_EVAL_DAEMON === '1'
+	);
+}

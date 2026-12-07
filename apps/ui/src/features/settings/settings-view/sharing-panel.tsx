@@ -4,6 +4,7 @@ import { PencilIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { useConnector } from '@/data/core';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -48,7 +49,10 @@ function PreviewRow( {
 							type="button"
 							className={ styles.previewLink }
 							title={ url }
-							onClick={ () => void connector.openExternalUrl( url ) }
+							onClick={ () => {
+								trackPreviewLink( connector, snapshot, 'open', 'settings' );
+								void connector.openExternalUrl( url );
+							} }
 						>
 							{ getSnapshotHostname( snapshot ) }
 						</button>
@@ -60,7 +64,12 @@ function PreviewRow( {
 			}
 		>
 			<div className={ styles.previewActions }>
-				<CopyButton text={ url } label={ __( 'Copy link' ) } disabled={ expired } />
+				<CopyButton
+					text={ url }
+					label={ __( 'Copy link' ) }
+					disabled={ expired }
+					onCopy={ () => trackPreviewLink( connector, snapshot, 'copy', 'settings' ) }
+				/>
 				{ expired ? null : (
 					<IconButton
 						variant="muted-ghost"

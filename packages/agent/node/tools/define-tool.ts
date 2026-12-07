@@ -4,6 +4,7 @@ import type {
 	AgentToolParams,
 	AgentToolUpdateCallback,
 } from '@earendil-works/pi-agent-core';
+import type { TracksAiIdentity } from '@studio/common/lib/record-tracks-event';
 import type { StudioChatArtifactWidgetDraft } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioToolProgressUpdate } from '@studio/agent/protocol/tool-progress';
 import type { StudioAgentHost } from '@studio/agent/node/host';
@@ -61,6 +62,9 @@ interface ToolContext {
 	onProgress: ( message: string, update?: boolean ) => void;
 	/** Aborted when the turn is stopped, so a tool that waits stops waiting. */
 	signal?: AbortSignal;
+	// The agent session calling the tool, for the Tracks events its change records; absent until
+	// an MCP client is known.
+	tracks?: TracksAiIdentity;
 }
 
 // What a caller of a bound tool passes; the host is already bound.
@@ -117,6 +121,9 @@ export interface StudioToolsOptions {
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
 	imageLink?: ( file: string ) => string;
+	// The agent session the tools record Tracks events for, such as the preview
+	// tools' through the host. Absent until an MCP client is known.
+	tracks?: TracksAiIdentity;
 }
 
 export interface ToolOptions {
@@ -255,18 +262,20 @@ function parseJsonLists( parameters: TObject, args: unknown ): unknown {
 
 export function bindTool< TProps extends TProperties >(
 	{ handler, forHost: _forHost, ...tool }: StudioToolDefinition< TProps >,
-	host: StudioAgentHost
+	host: StudioAgentHost,
+	tracks?: TracksAiIdentity
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
 		prepareArguments: ( args ) =>
 			parseJsonLists( tool.parameters, args ) as AgentToolParams< TObject< TProps > >,
 		rawHandler: ( args, context ) =>
-			handler( args, { host, onProgress: context?.onProgress ?? ( () => {} ) } ),
+			handler( args, { host, tracks, onProgress: context?.onProgress ?? ( () => {} ) } ),
 		execute: async ( _toolCallId, params, signal, onUpdate ) => {
 			const context: ToolContext = {
 				host,
 				signal,
+				tracks,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };
 					onUpdate?.( { content: [], details } );

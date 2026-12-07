@@ -56,7 +56,7 @@ if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
 	studio_core=$(dirname "$(readlink wp-load.php)")
 	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
 fi
-studio_wp() { ${ php } "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
+studio_wp() { ${ php } -d memory_limit=-1 "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
 }
 
 // Windows ships the OpenSSH client, which an app's PATH doesn't always include.
@@ -111,8 +111,25 @@ function sshArgs(
 		destination,
 		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
 		// back as 254.
-		`(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"`,
+		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
 	];
+}
+
+/**
+ * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
+ * such as WP Engine's, split a command as a shell would, dropping its quotes and backslashes, and
+ * join the words back with spaces. The script travels as `printf` octal escapes, whose backslash
+ * `tr` makes from the range `Z-]`.
+ */
+function oneLine( script: string ): string {
+	const format = Array.from( Buffer.from( script ), ( byte ) => {
+		const char = String.fromCharCode( byte );
+		if ( char === '%' ) {
+			return '%%';
+		}
+		return /[\w.,:/+@=-]/.test( char ) ? char : '${b}' + byte.toString( 8 ).padStart( 3, '0' );
+	} ).join( '' );
+	return `set -f;b=$(echo C|LC_ALL=C tr A-D Z-]);IFS=;exec sh -c $(printf ${ format })`;
 }
 
 const lastLine = ( text: string ) =>

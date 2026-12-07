@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests, showToast } from '@/data/app-messages';
-import { AppMessageCards, AppToasts, AppUpdateButton } from '@/features/notifications';
+import { AppToasts, AppUpdateButton } from '@/features/notifications';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 
@@ -40,12 +40,12 @@ describe( 'notification details', () => {
 			...matchMedia( query ),
 			matches: query === '(prefers-reduced-motion: reduce)',
 		} ) );
-		showToast( { title: 'Import failed', description: 'Full error details' } );
+		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const disclosure = await screen.findByRole( 'button', {
 			name: 'View notification: Import failed',
 		} );
-		const description = screen.getByText( 'Full error details' );
+		const description = screen.getByText( 'Full error details.' );
 		fireEvent.click( disclosure );
 		expect( description ).not.toHaveAttribute( 'data-clamped' );
 		fireEvent.click( disclosure );
@@ -64,7 +64,7 @@ describe( 'notification details', () => {
 	it( 'toggles notification details with pointer and keyboard input', async () => {
 		const onAction = vi.fn( () => new Promise< void >( () => {} ) );
 		const title = 'Import needs attention';
-		const description = 'Full details about the import';
+		const description = 'Full details about the import.';
 		showToast( { title, description, action: { label: 'Retry', onClick: onAction } } );
 		const { user } = await setup();
 		const disclosure = await screen.findByRole( 'button', {
@@ -93,7 +93,7 @@ describe( 'notification details', () => {
 	} );
 
 	it( 'toggles a toast when swipe capture redirects the click to its container', async () => {
-		showToast( { title: 'Import failed', description: 'Full error details' } );
+		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
 		const title = screen.getByText( 'Import failed' );
@@ -108,7 +108,7 @@ describe( 'notification details', () => {
 	} );
 
 	it( 'keeps toast details closed after an unfinished swipe returns to its starting point', async () => {
-		showToast( { title: 'Import failed', description: 'Full error details' } );
+		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
 		const disclosure = screen.getByRole( 'button', { name: 'View notification: Import failed' } );
@@ -128,7 +128,7 @@ describe( 'notification details', () => {
 	} );
 
 	it( 'keeps expanded notification text selectable', async () => {
-		const description = 'Select these error details to copy them';
+		const description = 'Select these error details to copy them.';
 		showToast( { title: 'Import failed', description } );
 		const { user } = await setup();
 		const disclosure = await screen.findByRole( 'button', {
@@ -152,9 +152,9 @@ describe( 'notification details', () => {
 
 	it( 'shows fully visible descriptions without disclosure controls', async () => {
 		vi.spyOn( HTMLElement.prototype, 'scrollHeight', 'get' ).mockReturnValue( 20 );
-		showToast( { title: 'Operation failed', description: 'Origin not allowed', intent: 'error' } );
+		showToast( { title: 'Operation failed', description: 'Origin not allowed.', intent: 'error' } );
 		await setup();
-		expect( await screen.findByText( 'Origin not allowed' ) ).toBeVisible();
+		expect( await screen.findByText( 'Origin not allowed.' ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'button', { name: 'View notification: Operation failed' } )
 		).not.toBeInTheDocument();
@@ -169,31 +169,18 @@ describe( 'notification details', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it.each( [ undefined, 'Restart to finish updating.' ] )(
-		'expands the original title without duplicating it (description: %s)',
-		async ( description ) => {
-			vi.spyOn( HTMLElement.prototype, 'scrollWidth', 'get' ).mockReturnValue( 500 );
-			vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 120 );
-			const title = 'A long site name that does not fit on one line';
-			showToast( { title, description } );
-			await setup();
-			expect( screen.queryByText( 'View details' ) ).not.toBeInTheDocument();
-			const disclosure = await screen.findByRole( 'button', {
-				name: `View notification: ${ title }`,
-			} );
-			expect( disclosure ).toHaveAttribute( 'aria-expanded', 'false' );
-			fireEvent.click( disclosure );
-			expect( disclosure ).toHaveAttribute( 'aria-expanded', 'true' );
-			expect( screen.getAllByText( title ) ).toHaveLength( 1 );
-			expect( screen.getByText( title ) ).toHaveAttribute( 'data-expanded', 'true' );
-			fireEvent.click( disclosure );
-			expect( disclosure ).toHaveAttribute( 'aria-expanded', 'false' );
-			expect( screen.getByText( title ) ).not.toHaveAttribute( 'data-expanded' );
-		}
-	);
+	it( 'shows the whole title without a disclosure control', async () => {
+		const title = 'A long site name that does not fit on one line';
+		showToast( { title } );
+		await setup();
+		expect( await screen.findByText( title ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'button', { name: 'View notification: ' + title } )
+		).not.toBeInTheDocument();
+	} );
 
 	it.each( [ false, true ] )(
-		'keeps one error action available when expanded (primary action: %s)',
+		'keeps the supplied error action available when expanded (primary action: %s)',
 		async ( hasAction ) => {
 			const title = 'Could not update';
 			showToast( {
@@ -207,11 +194,10 @@ describe( 'notification details', () => {
 				name: `View notification: ${ title }`,
 			} );
 			fireEvent.click( disclosure );
-			const action = screen.getByRole( 'button', {
-				name: hasAction ? 'Retry' : 'Copy',
-			} );
-			expect( action ).toBeVisible();
-			expect( screen.getAllByRole( 'button', { name: /^(Copy|Retry)$/ } ) ).toHaveLength( 1 );
+			expect( screen.queryAllByRole( 'button', { name: 'Retry' } ) ).toHaveLength(
+				hasAction ? 1 : 0
+			);
+			expect( screen.queryByRole( 'button', { name: 'Copy' } ) ).not.toBeInTheDocument();
 		}
 	);
 } );
@@ -226,20 +212,9 @@ describe( 'sidebar cards', () => {
 			detail: 'The update could not be downloaded.',
 		};
 		connector.getAppUpdateStatus.mockResolvedValue( status );
-		renderWithProviders(
-			<>
-				<aside aria-label="Sidebar notices">
-					<AppMessageCards />
-				</aside>
-				<AppToasts />
-			</>,
-			{ connector }
-		);
-		await screen.findByText( 'Couldn’t update Studio' );
-		expect( screen.getByText( status.detail ) ).toBeVisible();
-		expect(
-			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
-		).toBeEmptyDOMElement();
+		renderWithProviders( <AppToasts />, { connector } );
+		await screen.findByText( 'Couldn’t update WordPress Studio' );
+		expect( screen.getByText( 'The update could not be downloaded.' ) ).toBeVisible();
 		act( () => connector.emit( 'onAppUpdateStatusChanged', { ...status } ) );
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
@@ -258,22 +233,18 @@ describe( 'sidebar cards', () => {
 		} );
 		const { queryClient } = renderWithProviders(
 			<>
-				<aside aria-label="Sidebar notices">
-					<AppMessageCards />
-				</aside>
 				<AppUpdateButton />
 				<AppToasts />
 			</>,
 			{ connector }
 		);
-		await screen.findByText( 'Downloading update' );
-		expect( screen.getByText( 'Updating from 1.0.0 to 1.1.0.' ) ).toBeVisible();
+		await screen.findByText( 'Downloading version 1.1.0' );
 		expect(
-			screen.getByRole( 'complementary', { name: 'Sidebar notices' } )
-		).toBeEmptyDOMElement();
-		expect( screen.getByRole( 'button', { name: 'Dismiss Downloading update' } ) ).toBeVisible();
+			screen.getByRole( 'button', { name: 'Dismiss Downloading version 1.1.0' } )
+		).toBeVisible();
 		expect( getVisibleToasts().find( ( notice ) => notice.id === 'app-update' ) ).toMatchObject( {
 			processing: true,
+			description: undefined,
 			dismissible: true,
 		} );
 		expect( screen.queryByRole( 'button', { name: 'Update available' } ) ).not.toBeInTheDocument();
@@ -285,9 +256,11 @@ describe( 'sidebar cards', () => {
 			} );
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Update available' } ) );
-		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
-		expect( await screen.findByText( 'Update ready' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Dismiss Update ready' } ) ).toBeVisible();
+		expect( screen.queryByText( 'Downloading version 1.1.0' ) ).not.toBeInTheDocument();
+		expect( await screen.findByText( 'Restart to finish updating' ) ).toBeVisible();
+		expect(
+			screen.getByRole( 'button', { name: 'Dismiss Restart to finish updating' } )
+		).toBeVisible();
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
 		);
@@ -304,15 +277,10 @@ describe( 'sidebar cards', () => {
 				currentVersion: '1.0.0',
 			} );
 		} );
-		await screen.findByText( 'Couldn’t update Studio' );
+		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		expect(
-			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update Studio' } )
+			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update WordPress Studio' } )
 		).toBeVisible();
-		expect(
-			within( screen.getByRole( 'complementary', { name: 'Sidebar notices' } ) ).queryByText(
-				'Couldn’t update Studio'
-			)
-		).not.toBeInTheDocument();
 		const retryButtons = await screen.findAllByRole( 'button', { name: 'Try again' } );
 		fireEvent.click( retryButtons[ 0 ] );
 		await waitFor( () => expect( connector.checkForAppUpdates ).toHaveBeenCalledOnce() );
@@ -351,7 +319,7 @@ describe( 'sidebar cards', () => {
 				newVersion: '2.1.0',
 			} )
 		);
-		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Downloading version 2.1.0' ) ).not.toBeInTheDocument();
 		act( () =>
 			connector.emit( 'onAppUpdateStatusChanged', {
 				state: 'error',
@@ -359,7 +327,7 @@ describe( 'sidebar cards', () => {
 				reason: 'generic',
 			} )
 		);
-		expect( await screen.findByText( 'Couldn’t update Studio' ) ).toBeVisible();
+		expect( await screen.findByText( 'Couldn’t update WordPress Studio' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Try again' } ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Download update' } ) ).toBeVisible();
 	} );
@@ -381,11 +349,11 @@ describe( 'sidebar cards', () => {
 				</>,
 				{ connector }
 			);
-			await screen.findByText( 'Downloading update' );
+			await screen.findByText( 'Downloading version 2.1.0' );
 			if ( state === 'ready' ) {
 				act( () => connector.emit( 'onAppUpdateStatusChanged', { ...downloading, state } ) );
 			}
-			const title = state === 'ready' ? 'Update ready' : 'Downloading update';
+			const title = state === 'ready' ? 'Restart to finish updating' : 'Downloading version 2.1.0';
 			for ( let attempt = 0; attempt < 2; attempt++ ) {
 				fireEvent.click( await screen.findByRole( 'button', { name: `Dismiss ${ title }` } ) );
 				await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );
@@ -417,7 +385,7 @@ describe( 'sidebar cards', () => {
 			}
 		);
 		renderWithProviders( <AppToasts />, { connector } );
-		expect( await screen.findByText( 'Updating from 2.0.0.' ) ).toBeVisible();
+		expect( await screen.findByText( 'Downloading update' ) ).toBeVisible();
 		act( () =>
 			connector.emit( 'onAppUpdateStatusChanged', {
 				state: 'downloading',
@@ -425,8 +393,8 @@ describe( 'sidebar cards', () => {
 				newVersion: '2.1.0',
 			} )
 		);
-		expect( await screen.findByText( 'Updating from 2.0.0 to 2.1.0.' ) ).toBeVisible();
-		expect( screen.getAllByText( 'Downloading update' ) ).toHaveLength( 1 );
+		expect( await screen.findByText( 'Downloading version 2.1.0' ) ).toBeVisible();
+		expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument();
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
 		);

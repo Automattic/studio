@@ -28,8 +28,8 @@ A connection is stored like any other, on the local site's record (`packages/com
 	"provider": "ssh",
 	"site": {
 		"id": "deploy@acme.com:/srv/www/acme/current", // the address; `--remote-site ssh:<id>`
-		"name": "Acme",                   // blogname, read when connecting
-		"url": "https://acme.com",        // home, read when connecting
+		"name": "Acme", // blogname, read when connecting
+		"url": "https://acme.com", // home, read when connecting
 		"php": "/opt/plesk/php/8.3/bin/php", // only when not `php`
 		"contentDir": "/srv/www/acme/current/wp-content" // WP_CONTENT_DIR
 	},
@@ -55,16 +55,16 @@ The package's surface entries use no Node APIs; its services may, so `ssh/shell.
 
 ## Files
 
-| File | Contents |
-|---|---|
-| `ssh/address.ts` | Parsing and formatting addresses and hosts, checking the PHP command, and the schema of a host to add. Browser-safe: the connect form validates with it. |
-| `ssh/descriptor.ts` | `SshSite`, and the provider: the connect form's fields (host, WordPress folder, PHP command), `pull`, `selective`, the intro, and the details and admin link shown for a connected site. |
-| `ssh/connect-form.tsx` | The form the apps show (`ssh/ui.tsx`, read through `getProviderUi`): a host from the user's SSH config, or one they add, then the folder and PHP command. |
-| `ssh/ssh-config.ts` | The hosts of the user's SSH config (`Host` lines, following `Include`), described with `ssh -G`, and adding one to `~/.ssh/studio_config`. |
-| `ssh/shell.ts` | `shellQuote`, the run folder on the server (`syncFolder`), `uploadWpCli` and `inSite`, which put Studio's WP-CLI on the server and run it, `runSsh`, which spawns `ssh`, streams stdin or stdout, and turns its failures into messages that say what to fix, and `withSsh`, which shares one connection between the steps of an operation. |
-| `ssh/fallbacks.ts` | The PHP that stands in for `mysqldump`, `mysql`, `tar` and `gzip` on a server without them. |
-| `ssh/sites.ts` | `resolve`, which reads the site with one `wp eval`; `list` returns none, since the connections are the list; and the form's actions, `hosts` and `addHost`. |
-| `ssh/push.ts`, `ssh/pull.ts` | The remote steps, each a POSIX shell script run by one `ssh` call. |
+| File                         | Contents                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ssh/address.ts`             | Parsing and formatting addresses and hosts, checking the PHP command, and the schema of a host to add. Browser-safe: the connect form validates with it.                                                                                                                                                                                   |
+| `ssh/descriptor.ts`          | `SshSite`, and the provider: the connect form's fields (host, WordPress folder, PHP command), `pull`, `selective`, the intro, and the details and admin link shown for a connected site.                                                                                                                                                   |
+| `ssh/connect-form.tsx`       | The form the apps show (`ssh/ui.tsx`, read through `getProviderUi`): a host from the user's SSH config, or one they add, then the folder and PHP command.                                                                                                                                                                                  |
+| `ssh/ssh-config.ts`          | The hosts of the user's SSH config (`Host` lines, following `Include`), described with `ssh -G`, and adding one to `~/.ssh/studio_config`.                                                                                                                                                                                                 |
+| `ssh/shell.ts`               | `shellQuote`, the run folder on the server (`syncFolder`), `uploadWpCli` and `inSite`, which put Studio's WP-CLI on the server and run it, `runSsh`, which spawns `ssh`, streams stdin or stdout, and turns its failures into messages that say what to fix, and `withSsh`, which shares one connection between the steps of an operation. |
+| `ssh/fallbacks.ts`           | The PHP that stands in for `mysqldump`, `mysql`, `tar` and `gzip` on a server without them.                                                                                                                                                                                                                                                |
+| `ssh/sites.ts`               | `resolve`, which reads the site with one `wp eval`; `list` returns none, since the connections are the list; and the form's actions, `hosts` and `addHost`.                                                                                                                                                                                |
+| `ssh/push.ts`, `ssh/pull.ts` | The remote steps, each a POSIX shell script run by one `ssh` call.                                                                                                                                                                                                                                                                         |
 
 ## SSH invocation
 
@@ -84,7 +84,7 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 ## Push
 
-`apps/cli/commands/push.ts` exports the same archive as for WordPress.com. That archive leaves out users, `.deployignore` paths and the SQLite drop-in, and strips Studio's own `wp-config.php` constants. The provider then reports the usual push phases:
+`apps/cli/commands/push.ts` exports the same archive as for WordPress.com. That archive leaves out users, `.deployignore` paths, the SQLite drop-in and `wp-config.php`. The provider then reports the usual push phases:
 
 1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three runs stay. Cancelling is possible only here, as for every push.
 2. **Backing up**: unpacks the archive and exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
@@ -113,7 +113,7 @@ studio pull --path ~/Studio/acme --remote-site 'ssh:deploy@acme.com:/srv/www/acm
 studio push --path ~/Studio/acme --remote-site ssh:acme.com --options plugins,themes
 ```
 
-`--remote-site ssh:<site>` matches a connected site by its address, URL or host, or else connects the address given. In a terminal without a site, push asks for the address with the provider's form.
+`--remote-site ssh:<site>` matches a connected site by its address, URL or host, or else connects the address given. `--remote-site ssh` alone uses the local site's connected SSH site when it has one, asks which one in a terminal when it has several, and asks for the address with the provider's form when it has none.
 
 ## UI
 

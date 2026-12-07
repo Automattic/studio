@@ -1,9 +1,18 @@
+import {
+	formatFreeAllowanceLeft,
+	getAiCreditPools,
+	getAiCreditStatus,
+	getStudioCodeAiAccessState,
+} from '@studio/common/lib/studio-assistant-quota';
 import { IconButton, Menu } from '@studio/ds';
-import { SettingsIcon, LoginIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { CreditIcon, LoginIcon, LogoutIcon, SettingsIcon } from '@studio/ds/icons';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
+import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
+import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useAuthUser, useLogout } from '@/data/queries/use-auth-user';
 import { getSections } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -14,6 +23,45 @@ import styles from './style.module.css';
 import { SupportMenu } from './support-menu';
 
 const MENU_SECTIONS: string[] = [ 'providers', 'usage' ];
+
+function AddCreditsMenuItem() {
+	const { enabled } = useAgenticFeatures();
+	const { data: quota, isError } = useStudioAssistantQuota( { enabled } );
+	const openSettings = useOpenSettings();
+	if ( ! enabled || ! quota || isError || getStudioCodeAiAccessState( quota ) !== 'available' )
+		return null;
+	const { state } = getAiCreditStatus( quota );
+	if ( state !== 'empty' && ! ( state === 'low' && quota.hasPaymentMethod ) ) return null;
+	return (
+		<Menu.Item
+			className={ styles.primaryAction }
+			onClick={ () => openSettings( 'usage', undefined, 'add-credits' ) }
+		>
+			<CreditIcon />
+			{ __( 'Add credits' ) }
+		</Menu.Item>
+	);
+}
+
+function UsageMenuDetail() {
+	const { data: quota, isError } = useStudioAssistantQuota();
+	const locale = useUserLocale();
+	let detail: string | undefined;
+	if ( quota && ! isError && getStudioCodeAiAccessState( quota ) === 'available' ) {
+		const free = getAiCreditPools( quota ).find( ( pool ) => pool.kind === 'free' );
+		if ( free && free.remaining > 0 && free.fraction !== null ) {
+			detail = formatFreeAllowanceLeft( free.fraction, locale );
+		} else if ( free?.remaining === 0 && quota.purchasedRemaining !== undefined ) {
+			const remaining = quota.purchasedRemaining;
+			detail = sprintf(
+				/* translators: %s: number of AI credits remaining. */
+				_n( '%s credit left', '%s credits left', remaining ),
+				new Intl.NumberFormat( locale ).format( remaining )
+			);
+		}
+	}
+	return detail ? <span className={ styles.itemDetail }>{ detail }</span> : null;
+}
 
 export function UserMenu() {
 	const { data: user } = useAuthUser();
@@ -38,20 +86,17 @@ export function UserMenu() {
 							<IconButton
 								ref={ trigger }
 								variant="muted-ghost"
-								tooltip={ false }
-								icon={
-									user ? (
-										<Gravatar email={ user.email } className={ styles.avatar } />
-									) : (
-										<LoginIcon />
-									)
-								}
+								icon={ user ? <Gravatar email={ user.email } /> : <LoginIcon /> }
 								label={ user ? user.displayName || user.email : __( 'Account' ) }
 							/>
 						}
 					/>
 					<Menu.Popup side="top" align="start" className={ styles.popup }>
-						<AppUpdateButton placement="menu" />
+						<AppUpdateButton
+							placement="menu"
+							className={ styles.primaryAction }
+							menuFallback={ user && <AddCreditsMenuItem /> }
+						/>
 						{ user && (
 							<>
 								<div className={ styles.account }>
@@ -69,14 +114,15 @@ export function UserMenu() {
 						{ sections.map( ( section ) => (
 							<Menu.Item key={ section.id } onClick={ () => openSettingsDialog( section.id ) }>
 								<section.icon />
-								{ section.label }
+								<span className={ styles.itemLabel }>{ section.label }</span>
+								{ section.id === 'usage' && <UsageMenuDetail /> }
 							</Menu.Item>
 						) ) }
 						<SupportMenu />
 						<Menu.Item onClick={ openSettings }>
 							<SettingsIcon />
 							<span className={ styles.itemLabel }>{ __( 'Settings' ) }</span>
-							<kbd className={ styles.shortcut }>{ displayShortcut.primary( ',' ) }</kbd>
+							<kbd className={ styles.itemDetail }>{ displayShortcut.primary( ',' ) }</kbd>
 						</Menu.Item>
 						<Menu.Separator />
 						{ user ? (
@@ -90,7 +136,7 @@ export function UserMenu() {
 									} )
 								}
 							>
-								<LoginIcon reverse />
+								<LogoutIcon />
 								{ __( 'Log out' ) }
 							</Menu.Item>
 						) : (

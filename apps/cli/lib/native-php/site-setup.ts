@@ -10,6 +10,7 @@ import {
 import { getSettingsWpConfigConstants } from '@studio/common/lib/wp-config-constants';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { isSqliteIntegrationInstalled } from 'cli/lib/sqlite-integration';
+import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
 import { ensurePhpBinaryAvailable } from '../dependency-management/php-binary';
 import { runPhpCommand } from './php-process';
 import { getFullyResolvedTmpDirPath } from './tmp-dir';
@@ -94,7 +95,37 @@ $transformer->to_file( $wp_config_path );
 	}
 }
 
-function getSiteUrlPrependContent( siteUrl: string, originalAutoPrependFile?: string ): string {
+// Sets open_basedir with ini_set() rather than `-d` on the worker command line:
+// php-src disables the realpath cache whenever open_basedir is set at request
+// startup, which made Site directory sites 3–7× slower on Windows (#6451).
+// A runtime value resets at the end of each request, so every request starts
+// with the cache on and this sets the jail again before any site code runs.
+// Fails closed: a request that can't be jailed gets a 500, never an unjailed run.
+function getOpenBasedirSnippet( openBasedir: string[] ): string {
+	if ( ! openBasedir.length ) {
+		return '';
+	}
+	const escapedOpenBasedir = escapePhpSingleQuotedString( openBasedir.join( path.delimiter ) );
+	return `( static function () {
+	$open_basedir = '${ escapedOpenBasedir }';
+	if ( ini_get( 'open_basedir' ) === $open_basedir ) {
+		return;
+	}
+	if ( false === ini_set( 'open_basedir', $open_basedir ) || ini_get( 'open_basedir' ) !== $open_basedir ) {
+		http_response_code( 500 );
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo 'Studio could not limit this site to its directory, so it did not run the request.';
+		exit;
+	}
+} )();
+`;
+}
+
+function getSiteUrlPrependContent(
+	siteUrl: string,
+	originalAutoPrependFile?: string,
+	openBasedir: string[] = []
+): string {
 	const escapedSiteUrl = escapePhpSingleQuotedString( siteUrl );
 	const chained = originalAutoPrependFile
 		? `require '${ escapePhpSingleQuotedString( originalAutoPrependFile ) }';`
@@ -104,7 +135,7 @@ function getSiteUrlPrependContent( siteUrl: string, originalAutoPrependFile?: st
 	// the local URL even when the DB still holds a remote one. Running pre-boot
 	// means derived URLs (WP_CONTENT_URL, etc.) resolve locally too.
 	return `<?php
-if ( ! defined( 'WP_HOME' ) ) {
+${ getOpenBasedirSnippet( openBasedir ) }if ( ! defined( 'WP_HOME' ) ) {
 	define( 'WP_HOME', '${ escapedSiteUrl }' );
 }
 if ( ! defined( 'WP_SITEURL' ) ) {
@@ -115,19 +146,24 @@ ${ chained }
 }
 
 /**
- * Writes the auto_prepend_file that forces WordPress to serve from the local
- * URL. Returns the path to use as auto_prepend_file. For imported sites it
- * chains to reprint's own runtime.php so that prepend still runs.
+ * Writes the auto_prepend_file that every server request runs first: it jails
+ * the request to `openBasedir` when that is non-empty, and forces WordPress to
+ * serve from the local URL. Returns the path to use as auto_prepend_file. For
+ * imported sites it chains to reprint's own runtime.php, which runs jailed.
  */
 export function writeSiteUrlPrependFile(
 	siteUrl: string,
-	originalAutoPrependFile?: string
+	originalAutoPrependFile?: string,
+	openBasedir: string[] = []
 ): string {
 	const dir = fs.mkdtempSync(
 		path.join( getFullyResolvedTmpDirPath(), 'studio-siteurl-prepend-' )
 	);
 	const prependPath = path.join( dir, 'prepend.php' );
-	fs.writeFileSync( prependPath, getSiteUrlPrependContent( siteUrl, originalAutoPrependFile ) );
+	fs.writeFileSync(
+		prependPath,
+		getSiteUrlPrependContent( siteUrl, originalAutoPrependFile, openBasedir )
+	);
 	return prependPath;
 }
 
@@ -212,6 +248,7 @@ export async function installWordPress(
 
 	await runPhpCommand(
 		[
+			...getWpCliPhpIniArgs(),
 			getWpCliPharPath(),
 			'core',
 			'install',
@@ -234,6 +271,7 @@ export async function installWordPress(
 		try {
 			await runPhpCommand(
 				[
+					...getWpCliPhpIniArgs(),
 					getWpCliPharPath(),
 					'language',
 					'core',
@@ -255,7 +293,15 @@ export async function installWordPress(
 	if ( locale ) {
 		try {
 			await runPhpCommand(
-				[ getWpCliPharPath(), 'option', 'update', 'WPLANG', locale, `--path=${ config.sitePath }` ],
+				[
+					...getWpCliPhpIniArgs(),
+					getWpCliPharPath(),
+					'option',
+					'update',
+					'WPLANG',
+					locale,
+					`--path=${ config.sitePath }`,
+				],
 				{ phpVersion, signal }
 			);
 		} catch ( error ) {

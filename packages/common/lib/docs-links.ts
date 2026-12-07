@@ -15,6 +15,9 @@ const DOCS_LINKS = {
 	docsSync: {
 		en: 'https://wordpress.studio/docs/sync/',
 	},
+	docsSyncSsh: {
+		en: 'https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh',
+	},
 	docsSslInStudio: {
 		en: 'https://wordpress.studio/docs/ssl-in-studio/',
 	},
@@ -38,6 +41,9 @@ const DOCS_LINKS = {
 	},
 	docsCustomDomains: {
 		en: 'https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl',
+	},
+	docsTelemetry: {
+		en: 'https://wordpress.studio/docs/telemetry/',
 	},
 	docsSiteSettings: {
 		en: 'https://wordpress.studio/docs/sites/#site-settings',

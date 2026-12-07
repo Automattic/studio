@@ -21,6 +21,8 @@ export interface AskedQuestion {
 	question: string;
 	options: string[];
 	answer: string;
+	// A confirmation card's detail lines.
+	details?: string[];
 }
 
 export function createScriptedUser( answers: EvalAnswers ): {
@@ -38,10 +40,15 @@ export function createScriptedUser( answers: EvalAnswers ): {
 		)?.label;
 	const onAskUser: AskUserHandler = async ( asked ) =>
 		Object.fromEntries(
-			asked.flatMap( ( { question, options, allowFreeForm } ) => {
+			asked.flatMap( ( { question, options, allowFreeForm, confirmation } ) => {
 				const labels = options.map( ( option ) => option.label );
 				const answer = answerTo( question, allowFreeForm ? undefined : labels );
-				questions.push( { question, options: labels, answer: answer ?? DISMISSED } );
+				questions.push( {
+					question,
+					options: labels,
+					answer: answer ?? DISMISSED,
+					...( confirmation ? { details: confirmation.details } : {} ),
+				} );
 				return answer === undefined ? [] : [ [ question, answer ] ];
 			} )
 		);

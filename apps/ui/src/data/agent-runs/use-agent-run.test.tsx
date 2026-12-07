@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { rememberAccountJourney } from '@/data/account-analytics';
+import { getVisibleToasts } from '@/data/app-messages';
 import { createLocalConnector } from '@/data/core/connectors/local';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
@@ -654,6 +655,10 @@ describe( 'useAgentRun queued handoff', () => {
 		await waitFor( () =>
 			expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' )
 		);
+		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
+			title: 'Couldn’t send the answers',
+			description: 'lost',
+		} );
 	} );
 
 	it( 'streams a reply into one entry, holding back tool calls until it ends', async () => {

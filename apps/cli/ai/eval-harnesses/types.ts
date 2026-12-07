@@ -79,7 +79,8 @@ export interface HarnessTranscript {
 		turnIndex: number;
 	} | null;
 	textSegments: string[];
-	questions: Array< { question: string; options: string[]; answer: string } >;
+	// `details` are a confirmation card's detail lines.
+	questions: Array< { question: string; options: string[]; answer: string; details?: string[] } >;
 	// Each turn's system prompt, so a result shows the facts the agent was given.
 	systemPrompts?: string[];
 	// Each created site's home page styles after every turn but the last.

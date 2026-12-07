@@ -153,8 +153,11 @@ import {
 } from '@studio/common/lib/user-settings/installed-apps';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import {
@@ -412,6 +415,7 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 }
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
+	await initializeTour();
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
 	const host = options.host ?? '127.0.0.1';
@@ -649,7 +653,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get( '/version', ( _req: Request, res: Response ) => {
 		res.json( {
 			version: options.version ?? null,
-			capabilities: { agentSteering: true, branchSession: true, sidebarSiteReorder: true },
+			features: { walkthroughEnrollment: true },
+			capabilities: {
+				agentSteering: true,
+				branchSession: true,
+				sessionProviderThinking: true,
+				sidebarSiteReorder: true,
+				sidebarSiteInsert: true,
+			},
 		} );
 	} );
 
@@ -1845,6 +1856,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.get(
+		'/usage-notice',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readUsageNoticePending() );
+		} )
+	);
+
+	api.put(
+		'/usage-notice/seen',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			await writeUsageNoticeSeen();
+			res.status( 204 ).end();
+		} )
+	);
+
+	api.get(
 		'/onboarding-hints',
 		asyncHandler( async ( _req: Request, res: Response ) => {
 			res.json( await readOnboardingHints() );
@@ -2471,7 +2497,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sessions/:id/provider',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { provider: requested, model } = req.body as { provider?: string; model?: string };
+			const {
+				provider: requested,
+				model,
+				thinking,
+			} = req.body as {
+				provider?: string;
+				model?: string;
+				thinking?: string;
+			};
 			const provider = requested ? normalizeProviderId( requested, AI_PROVIDER_IDS ) : undefined;
 			if ( ! provider ) {
 				res.status( 400 ).json( { error: `Unknown AI provider: ${ requested }` } );
@@ -2481,9 +2515,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: `Model ${ model } is not served by ${ provider }` } );
 				return;
 			}
+			const level = THINKING_SETTINGS.find( ( id ) => id === thinking );
+			if ( thinking !== undefined && ! level ) {
+				res.status( 400 ).json( { error: `Unknown thinking level: ${ thinking }` } );
+				return;
+			}
 			await appendStudioEntry( sessionsRoot, req.params.id, 'studio.session_context', {
 				provider: toStoredProviderId( provider ),
 				model,
+				thinking: level,
 			} );
 			res.sendStatus( 204 );
 		} )

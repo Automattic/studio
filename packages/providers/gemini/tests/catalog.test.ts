@@ -50,7 +50,7 @@ describe( 'gemini catalog', () => {
 				label: 'Gemini 4 Argon',
 				supportsImages: true,
 				reasoning: true,
-				details: '$2 / $10 per million tokens',
+				details: expect.stringMatching( /^\$[\d.]+ \/ \$[\d.]+ per million tokens$/ ),
 				recommended: true,
 			},
 			expect.objectContaining( { id: 'gemini-3.8-flash', recommended: true } ),

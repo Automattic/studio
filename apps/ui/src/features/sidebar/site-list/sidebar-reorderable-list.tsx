@@ -6,12 +6,14 @@ import styles from './style.module.css';
 export function SidebarReorderableList< T >(
 	props: Pick<
 		ReorderableListProps< T >,
+		| 'className'
 		| 'items'
 		| 'getItemId'
 		| 'getItemLabel'
 		| 'renderItem'
 		| 'onReorder'
 		| 'onDragStart'
+		| 'reorderOnDrag'
 		| 'externalDrop'
 		| 'children'
 	>
@@ -19,7 +21,6 @@ export function SidebarReorderableList< T >(
 	return (
 		<ReorderableList
 			{ ...props }
-			reorderOnDrag
 			bounded={ false }
 			portalPreview
 			itemClassName={ styles.dragWrapper }

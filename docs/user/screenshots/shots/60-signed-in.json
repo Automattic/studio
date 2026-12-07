@@ -33,7 +33,7 @@
 		},
 		{
 			"name": "account-menu",
-			"description": "Account menu: name, email, Providers, Usage, Support, Settings, Log out",
+			"description": "Account menu: name, email, Models, Usage, Support, Settings, Log out",
 			"meta": { "pages": [ "index.md" ] },
 			"steps": [
 				{
@@ -58,7 +58,7 @@
 		},
 		{
 			"name": "composer-add-menu",
-			"description": "Chat box + menu, signed in: Add files, the commands, and Skills",
+			"description": "Composer + menu, signed in: Add files, the commands, and Skills",
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
@@ -188,20 +188,20 @@
 					"press": "Escape"
 				},
 				{
-					"wait": 600
+					"waitFor": { "role": "button", "name": "Discard", "exact": true }
 				}
 			]
 		},
 		{
 			"name": "annotate-staged",
-			"description": "Annotate: two saved notes marked on the page and waiting in the chat box as \"2 annotations\"",
+			"description": "Annotate: two saved notes marked on the page and waiting in the composer as \"2 annotations\"",
 			"desktopOnly": true,
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
 					"click": {
 						"role": "button",
-						"name": "Delete annotation",
+						"name": "Discard",
 						"exact": true
 					}
 				},
@@ -264,7 +264,7 @@
 		},
 		{
 			"name": "model-menu",
-			"description": "Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining",
+			"description": "Composer model menu with the active model and Connect providers",
 			"meta": {
 				"pages": [
 					"studio-code/index.md",
@@ -280,7 +280,7 @@
 				},
 				{
 					"waitFor": {
-						"role": "listbox",
+						"role": "menu",
 						"name": "Choose a model"
 					}
 				}
@@ -288,7 +288,7 @@
 			"capture": {
 				"target": [
 					{
-						"role": "dialog",
+						"role": "menu",
 						"name": "Choose a model"
 					},
 					{
@@ -305,40 +305,44 @@
 		},
 		{
 			"name": "add-ai-credits",
-			"description": "Add AI credits: the four one-time credit amounts",
-			"meta": { "pages": [ "studio-code/ai-credits-guidelines.md" ] },
+			"description": "Buy credits in Usage settings",
+			"meta": {
+				"pages": [ "studio-code/ai-credits-guidelines.md" ]
+			},
 			"steps": [
 				{
-					"click": {
-						"role": "option",
-						"name": "Get more credits"
-					}
+					"press": "Escape"
+				},
+				{
+					"click": { "role": "button", "name": "{{account.name}}", "exact": true }
+				},
+				{
+					"click": { "role": "menuitem", "pattern": "^Usage" }
 				},
 				{
 					"waitFor": {
-						"role": "dialog",
-						"name": "Add AI credits"
+						"role": "button",
+						"name": "Buy credits",
+						"exact": true
 					}
 				}
 			],
 			"capture": {
 				"target": {
-					"role": "dialog",
-					"name": "Add AI credits"
+					"role": "group",
+					"name": "Buy credits",
+					"exact": true
 				}
 			},
 			"after": [
 				{
-					"click": {
-						"role": "button",
-						"name": "Cancel"
-					}
+					"press": "Escape"
 				}
 			]
 		},
 		{
 			"name": "settings-usage",
-			"description": "Settings → Usage: AI credits remaining, Add credits, and Preview sites",
+			"description": "Settings → Usage with the free allowance balance and Add credits controls",
 			"meta": {
 				"pages": [
 					"preview-sites.md",
@@ -382,7 +386,11 @@
 					}
 				},
 				{
-					"waitFor": { "role": "group", "name": "Usage", "exact": true }
+					"waitFor": {
+						"role": "button",
+						"name": "Buy credits",
+						"exact": true
+					}
 				}
 			],
 			"capture": {
@@ -395,7 +403,7 @@
 		},
 		{
 			"name": "settings-sharing",
-			"description": "Settings → Sharing, signed in",
+			"description": "Settings → Previews, signed in",
 			"meta": {
 				"pages": [ "preview-sites.md" ],
 				"replaces": [ "2025/01/studio-delete-all-preview-sites.png" ]
@@ -408,14 +416,14 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Sharing",
+						"name": "Previews",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "group",
-						"name": "Sharing previews on WordPress.com"
+						"name": "Preview links"
 					}
 				}
 			],
@@ -429,8 +437,10 @@
 		},
 		{
 			"name": "settings-ai-providers-signed-in",
-			"description": "Settings → Providers, signed in: WordPress.com connected",
-			"meta": { "pages": [ "studio-code/index.md" ] },
+			"description": "Settings → Models, signed in: WordPress.com connected",
+			"meta": {
+				"pages": [ "studio-code/index.md" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -439,15 +449,15 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Providers",
+						"name": "Models",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "group",
-						"name": "WordPress.com",
-						"first": true
+						"name": "WordPress.com models",
+						"exact": true
 					}
 				}
 			],
@@ -461,57 +471,83 @@
 		},
 		{
 			"name": "settings-provider-xai",
-			"description": "Settings → Providers → xAI → Connect: Sign in with Grok and API key",
-			"meta": { "pages": [ "providers.md" ] },
+			"description": "Connect to xAI dialog",
+			"meta": {
+				"pages": [ "providers.md" ]
+			},
 			"steps": [
-				{ "scrollTo": { "css": "[data-setting-id=\"xai-provider\"]" } },
+				{
+					"scrollTo": {
+						"css": "[data-setting-id=\"xai-provider\"]"
+					}
+				},
 				{
 					"click": {
-						"within": { "css": "[data-setting-id=\"xai-provider\"]" },
+						"within": {
+							"css": "[data-setting-id=\"xai-provider\"]"
+						},
 						"role": "button",
 						"name": "Connect"
 					}
 				},
-				{ "waitFor": { "role": "menuitemradio", "name": "Sign in with Grok" } }
+				{
+					"waitFor": {
+						"role": "button",
+						"name": "Sign in with Grok"
+					}
+				}
 			],
 			"capture": {
-				"target": [ { "css": "[data-setting-id=\"xai-provider\"]" }, { "role": "menu" } ],
+				"target": {
+					"role": "dialog",
+					"name": "Connect to xAI",
+					"exact": true
+				},
 				"pad": 32
 			},
 			"after": [
 				{
-					"click": {
-						"within": { "css": "[data-setting-id=\"xai-provider\"]" },
-						"role": "button",
-						"name": "Connect"
-					}
-				},
-				{ "waitFor": { "role": "menu" }, "hidden": true }
+					"press": "Escape"
+				}
 			]
 		},
 		{
 			"name": "settings-provider-local-llm",
-			"description": "Settings → Providers → Local LLM → Connect: Server address, API key, Save and Cancel",
-			"meta": { "pages": [ "providers.md" ] },
+			"description": "Connect to Local LLM dialog",
+			"meta": {
+				"pages": [ "providers.md" ]
+			},
 			"steps": [
 				{
 					"click": {
-						"within": { "css": "[data-setting-id=\"local-llm-provider\"]" },
+						"within": {
+							"css": "[data-setting-id=\"local-llm-provider\"]"
+						},
 						"role": "button",
 						"name": "Connect"
 					}
 				},
-				{ "waitFor": { "role": "textbox", "name": "Server address" } },
-				{ "scrollTo": { "role": "button", "name": "Save", "exact": true }, "offset": 400 }
+				{
+					"waitFor": {
+						"role": "textbox",
+						"name": "Server address"
+					}
+				}
 			],
 			"capture": {
-				"target": [
-					{ "css": "[data-setting-id=\"local-llm-provider\"]" },
-					{ "role": "form", "name": "Local LLM connection" }
-				],
+				"target": {
+					"role": "dialog",
+					"name": "Connect to Local LLM",
+					"exact": true
+				},
 				"pad": 32
 			},
-			"after": [ { "press": "Escape" } ]
+			"after": [
+				{ "press": "Escape" },
+				{ "waitFor": { "role": "dialog", "name": "Connect to Local LLM" }, "hidden": true },
+				{ "press": "Escape" },
+				{ "waitFor": { "role": "dialog", "name": "Settings", "exact": true }, "hidden": true }
+			]
 		},
 		{
 			"name": "add-site-connect-signed-in",

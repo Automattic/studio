@@ -1,0 +1,9 @@
+.link.link {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.link.link:hover {
+	color: var( --foreground );
+}

@@ -1,24 +1,51 @@
-/* Toasts: a deck at the window's bottom right, above dialogs and below menus.
-   Collapsed, the toasts behind the front one shrink and peek out above it;
-   hovering or focusing the deck spreads it into a list. */
-.viewport {
+.notices {
+	--stack-direction: -1;
+	--entry-offset: 150%;
 	position: fixed;
 	inset-block-end: var( --space-3 );
 	inset-inline-end: var( --space-3 );
 	z-index: var( --z-toast );
-	width: min( 320px, calc( 100vw - 24px ) );
+	width: min( 560px, calc( 100vw - 24px ) );
 	pointer-events: none;
 	-webkit-app-region: no-drag;
 }
 
+.notices[data-placement='top-center'] {
+	--stack-direction: 1;
+	--entry-offset: -150%;
+	container: notice-workspace / inline-size;
+	inset-block: var( --band-inset ) auto;
+	inset-inline: var( --docked-sidebar-width, 0px ) 0;
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	width: auto;
+}
+
+.notices[data-placement='top-center'] > * {
+	width: min( 560px, calc( 100% - var( --space-6 ) ) );
+}
+
+@container notice-workspace (max-width: 840px) {
+	/* Keep the centered notice clear of the header controls in compact workspaces. */
+	.viewport {
+		top: var( --band-height );
+		position: relative;
+	}
+}
+
+.viewport {
+	position: relative;
+}
+
 .toast {
-	--gap: 8px;
-	--peek: 12px;
+	--gap: var( --space-1_5 );
+	--peek: var( --space-2 );
 	--height: var( --toast-frontmost-height, var( --toast-height ) );
 	--scale: max( 0, 1 - var( --toast-index ) * 0.1 );
 	--shrink: calc( 1 - var( --scale ) );
 	--offset-y: calc(
-		var( --toast-offset-y ) * -1 - var( --toast-index ) * var( --gap ) +
+		( var( --toast-offset-y ) + var( --toast-index ) * var( --gap ) ) * var( --stack-direction ) +
 			var( --toast-swipe-movement-y )
 	);
 
@@ -26,7 +53,8 @@
 	inset-block-end: 0;
 	inset-inline-end: 0;
 	z-index: calc( 1000 - var( --toast-index ) );
-	width: 100%;
+	width: max-content;
+	max-width: 100%;
 	height: var( --height );
 	border-radius: var( --radius-notice );
 	background-color: var( --secondary );
@@ -38,8 +66,8 @@
 	transform: translateX( var( --toast-swipe-movement-x ) )
 		translateY(
 			calc(
-				var( --toast-swipe-movement-y ) - var( --toast-index ) * var( --peek ) - var( --shrink ) *
-					var( --height )
+				var( --toast-swipe-movement-y ) + var( --stack-direction ) *
+					( var( --toast-index ) * var( --peek ) + var( --shrink ) * var( --height ) )
 			)
 		)
 		scale( var( --scale ) );
@@ -50,6 +78,11 @@
 		transform var( --motion-duration-quick ) var( --motion-ease-enter ),
 		height var( --motion-duration-quick ) var( --motion-ease-enter ),
 		opacity var( --motion-duration-quick ) var( --motion-ease-enter );
+}
+
+.toast[data-expanded] {
+	height: var( --toast-height );
+	transform: translateX( var( --toast-swipe-movement-x ) ) translateY( var( --offset-y ) );
 }
 
 .toast:focus {
@@ -75,19 +108,14 @@
 	transition: none;
 }
 
-.toast[data-expanded] {
-	height: var( --toast-height );
-	transform: translateX( var( --toast-swipe-movement-x ) ) translateY( var( --offset-y ) );
-}
-
 @media ( prefers-reduced-motion: no-preference ) {
 	.toast[data-starting-style],
 	.toast[data-ending-style]:not( [data-swipe-direction] ) {
-		transform: translateY( 150% );
+		transform: translateY( var( --entry-offset ) );
 	}
 
-	.toast[data-ending-style][data-swipe-direction='down'] {
-		transform: translateY( calc( var( --toast-swipe-movement-y ) + 150% ) );
+	.toast[data-ending-style]:is( [data-swipe-direction='down'], [data-swipe-direction='up'] ) {
+		transform: translateY( calc( var( --toast-swipe-movement-y ) + var( --entry-offset ) ) );
 	}
 
 	.toast[data-ending-style][data-swipe-direction='right'] {
@@ -96,24 +124,9 @@
 	}
 }
 
-/* Keep natural content height measurable as text expands, with room for the
-   dismiss button that overhangs the corner. */
 .content {
-	--toast-overhang: var( --space-3 );
-
-	height: auto;
-	margin: calc( var( --toast-overhang ) * -1 );
-	padding: var( --toast-overhang );
 	overflow: clip;
 	transition: opacity var( --motion-duration-feedback ) var( --motion-ease-enter );
-}
-
-.content[data-behind] {
-	opacity: 0;
-}
-
-.content[data-expanded] {
-	opacity: 1;
 }
 
 .toast .card {
@@ -140,12 +153,15 @@
 .viewport[data-overflow] {
 	display: flex;
 	flex-direction: column-reverse;
-	gap: var( --space-3 );
+	align-items: flex-end;
+	gap: var( --space-1_5 );
 	max-height: calc( 100svh - var( --space-6 ) );
 	padding: var( --space-3 );
 	inset-block-end: 0;
 	inset-inline-end: 0;
-	width: min( 344px, 100vw );
+	width: calc( 100% + var( --space-6 ) );
+	margin-inline: calc( -1 * var( --space-3 ) );
+	margin-block-end: calc( -1 * var( --space-3 ) );
 	overflow-y: auto;
 	pointer-events: auto;
 	overscroll-behavior: contain;
@@ -158,10 +174,24 @@
 	transform: none;
 }
 
-.viewport[data-overflow] .content {
-	opacity: 1;
-}
-
 .viewport[data-overflow] .toast::after {
 	display: none;
+}
+
+.notices[data-placement='top-center'] .toast {
+	inset-block: 0 auto;
+	inset-inline: 0;
+	margin-inline: auto;
+	transform-origin: top;
+}
+
+.notices[data-placement='top-center'] .toast::after {
+	inset-block: auto 100%;
+}
+
+.notices[data-placement='top-center'] .viewport[data-overflow] {
+	flex-direction: column;
+	align-items: center;
+	max-height: calc( 100svh - var( --band-height ) - var( --space-6 ) );
+	margin: 0;
 }

@@ -24,7 +24,7 @@
 		"directory": "apps/cli"
 	},
 	"dependencies": {
-		"@earendil-works/pi-tui": "1.7.0",
+		"@earendil-works/pi-tui": "1.8.0",
 		"@inquirer/ansi": "^1.0.2",
 		"@inquirer/core": "^10.3.2",
 		"@inquirer/figures": "^1.0.15",
@@ -54,11 +54,11 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-ai": "1.7.0",
-		"@earendil-works/pi-coding-agent": "1.7.0",
+		"@earendil-works/pi-ai": "1.8.0",
+		"@earendil-works/pi-coding-agent": "1.8.0",
 		"@formatjs/intl-localematcher": "^0.5.4",
 		"@modelcontextprotocol/server": "^2.4.0",
-		"@sentry/node": "^11.7.0",
+		"@sentry/node": "^11.16.0",
 		"@studio/agent": "file:../../packages/agent",
 		"@studio/blueprints": "file:../../packages/blueprints",
 		"@studio/common": "file:../../packages/common",
@@ -78,7 +78,7 @@
 		"cli-table3": "^0.6.5",
 		"date-fns": "^4.1.0",
 		"fs-extra": "^11.3.4",
-		"glob": "^14.0.2",
+		"glob": "^14.0.7",
 		"http-proxy": "^1.18.1",
 		"node-forge": "^1.4.4",
 		"picospinner": "^3.0.0",

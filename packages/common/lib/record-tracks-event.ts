@@ -37,6 +37,8 @@ export const TRACKS_EVENTS = {
 	PREVIEW_SITE_UPDATE: 'studio_preview_site_update',
 	PREVIEW_SITE_DELETE: 'studio_preview_site_delete',
 	PREVIEW_SITE_DELETE_ALL: 'studio_preview_site_delete_all',
+	// Opening or copying a preview's link, which the `action` prop tells apart.
+	PREVIEW_SITE_OPEN: 'studio_preview_site_open',
 	PANEL_OPENED: 'studio_panel_opened',
 	WORKSPACE_LAYOUT_CHANGED: 'studio_workspace_layout_changed',
 	RESPONSIVE_PREVIEW_CHANGED: 'studio_responsive_preview_changed',
@@ -55,6 +57,8 @@ export const TRACKS_EVENTS = {
 	CODE_SESSION_CREATED: 'studio_code_session_created',
 	ANNOTATION_SUBMITTED: 'studio_annotation_submitted',
 	MCP_SESSION_START: 'studio_mcp_session_start',
+	TOUR_STEP_VIEWED: 'studio_walkthrough_step_viewed',
+	TOUR_ACTION: 'studio_walkthrough_action',
 	ONBOARDING_COMPLETE: 'studio_onboarding_complete',
 	WPCOM_AUTH: 'studio_wpcom_auth',
 	ACCOUNT_PROMPT_VIEWED: 'studio_account_prompt_viewed',
@@ -81,9 +85,10 @@ export function isTracksEventName( value: unknown ): value is TracksEventName {
 	return typeof value === 'string' && TRACKS_EVENT_NAMES.has( value );
 }
 
-// Phase 1 is anonymous-only: `_ut=anon` with an anonymous install UUID. No PII is ever attached.
+// `_ut=anon` with the anonymous install UUID, or `_ut=wpcom:user_id` with the WordPress.com user id.
+// Resolved by `identifyTracksEvent()` in `./install.ts`; nothing else about the account is attached.
 export interface TracksIdentity {
-	type: 'anon';
+	type: 'anon' | 'wpcom:user_id';
 	id: string;
 }
 

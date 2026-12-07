@@ -25,8 +25,8 @@ export function SendButton( {
 			<TooltipTrigger
 				render={
 					<IconButton
+						data-composer-send
 						variant={ feedback ? 'destructive' : 'accent' }
-						shape="round"
 						onClick={ onSend }
 						disabled={ ! canSend }
 						label={ label }
@@ -60,7 +60,6 @@ export function StartButton( {
 	return (
 		<IconButton
 			variant="accent"
-			shape="round"
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
 			icon={ <PlayIcon filled /> }
 			loading={ isStarting }
@@ -71,23 +70,28 @@ export function StartButton( {
 	);
 }
 
-export function StopButton( {
+export interface ResumeQueueAction {
+	label: string;
+	onClick: () => void;
+}
+
+export function RunButton( {
 	isInterrupting,
 	onStop,
-	variant = 'accent',
+	resumeQueueAction,
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
-	variant?: 'accent' | 'ghost';
+	resumeQueueAction?: ResumeQueueAction;
 } ) {
+	const stopLabel = isInterrupting ? __( 'Force stop' ) : __( 'Stop response' );
 	return (
 		<IconButton
-			variant={ variant }
-			shape="round"
+			variant="accent"
 			className={ styles.stopButton }
-			onClick={ onStop }
-			label={ isInterrupting ? __( 'Force stop' ) : __( 'Stop response' ) }
-			icon={ <SquareIcon fill="currentColor" /> }
+			onClick={ resumeQueueAction?.onClick ?? onStop }
+			label={ resumeQueueAction?.label ?? stopLabel }
+			icon={ resumeQueueAction ? <PlayIcon filled /> : <SquareIcon fill="currentColor" /> }
 			aria-busy={ isInterrupting }
 		/>
 	);

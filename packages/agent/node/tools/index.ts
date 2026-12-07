@@ -80,7 +80,9 @@ export function resolveStudioTools(
 ): AnyStudioAgentTool[] {
 	return studioToolDefinitions.flatMap( ( definition ) => {
 		const tool = definition.forHost ? definition.forHost( options, host ) : definition;
-		return tool ? [ withChatArtifactEmission( bindTool( tool, host ), host.ui ) ] : [];
+		return tool
+			? [ withChatArtifactEmission( bindTool( tool, host, options.tracks ), host.ui ) ]
+			: [];
 	} );
 }
 

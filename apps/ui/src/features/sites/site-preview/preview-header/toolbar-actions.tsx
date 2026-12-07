@@ -148,7 +148,7 @@ export function ToolbarActions( {
 		mutate(
 			{ previewToolbar: next },
 			{
-				onError: () => toast.error( __( 'Could not save the browser toolbar. Please try again.' ) ),
+				onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 			}
 		);
 	}

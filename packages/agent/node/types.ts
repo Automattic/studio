@@ -5,6 +5,9 @@ export interface AskUserQuestion {
 	options: { label: string; description: string; image?: string }[];
 	multiSelect?: boolean;
 	allowFreeForm?: boolean;
+	// Marks Studio's confirmation card: `question` is its heading, `options` are
+	// approve then decline, and `details` name each target and consequence.
+	confirmation?: { details: string[] };
 }
 
 export type AskUserHandler = (

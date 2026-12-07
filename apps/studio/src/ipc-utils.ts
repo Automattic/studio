@@ -22,8 +22,7 @@ export interface IpcEvents {
 	'site-event': [ SiteEvent ];
 	'snapshot-event': [ SnapshotEvent ];
 	'sync-activity': [ SyncEvent ];
-	'show-whats-new': [ void ];
-	'show-getting-started': [ void ];
+	'replay-tour': [ void ];
 	'sync-connect-site': [
 		{
 			remoteSiteId: number;

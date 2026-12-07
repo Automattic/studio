@@ -86,11 +86,25 @@ describe( 'createConfirmer', () => {
 	const question = 'Push the local site "shop" to shop.com?';
 
 	it( 'runs the call once the user confirms', async () => {
-		const ask = vi.fn().mockResolvedValue( { [ question ]: 'Yes, go ahead' } );
+		const ask = vi.fn().mockResolvedValue( { [ question ]: 'Approve' } );
 		expect(
 			await createConfirmer( ask )( describeDestructiveCall( 'site_push', push ) )
 		).toBeUndefined();
-		expect( ask.mock.calls[ 0 ][ 0 ][ 0 ] ).toMatchObject( { question, allowFreeForm: false } );
+		expect( ask.mock.calls[ 0 ][ 0 ][ 0 ] ).toMatchObject( {
+			question,
+			options: [ { label: 'Approve' }, { label: 'Decline' } ],
+			confirmation: { details: [ "Replaces shop.com's all content with the local site's." ] },
+		} );
+	} );
+
+	it( 'runs the call without asking when the user has Auto on', async () => {
+		const ask = vi.fn();
+		expect(
+			await createConfirmer( ask, { autoMode: true } )(
+				describeDestructiveCall( 'site_push', push )
+			)
+		).toBeUndefined();
+		expect( ask ).not.toHaveBeenCalled();
 	} );
 
 	it( 'reports the answer when the user declines', async () => {
@@ -135,12 +149,6 @@ describe( 'createConfirmer', () => {
 			declined: 'It is a block theme.',
 		};
 		expect( await createConfirmer( ask )( call ) ).toEqual( { text: refusal } );
-		if ( ask ) {
-			expect( ask.mock.calls[ 0 ][ 0 ][ 0 ].options[ 1 ] ).toEqual( {
-				label: 'No',
-				description: 'It is a block theme.',
-			} );
-		}
 	} );
 
 	it( 'does not ask about other calls', async () => {
@@ -164,7 +172,7 @@ describe( 'createConfirmer', () => {
 			maxOpen = Math.max( maxOpen, ++open );
 			await new Promise( ( resolve ) => setTimeout( resolve, 5 ) );
 			open--;
-			return { [ questions[ 0 ].question ]: 'Yes, go ahead' };
+			return { [ questions[ 0 ].question ]: 'Approve' };
 		} );
 		const confirm = createConfirmer( ask );
 		await Promise.all( [

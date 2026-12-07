@@ -2,6 +2,7 @@ import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
+	browserCheckWarning,
 	captureScreenshotBuffer,
 	renderedCapture,
 	saveScreenshotFile,
@@ -175,26 +176,18 @@ export function createTakeScreenshotTool( {
 						// The page as Studio rendered it after the last change, while it serves the same HTML.
 						const rendered =
 							visionEnabled && ! colorScheme && ! args.offset
-								? await renderedCapture(
-										url,
-										VIEWPORTS[ viewportType ],
-										fullPage
-								  )
+								? await renderedCapture( url, VIEWPORTS[ viewportType ], fullPage )
 								: undefined;
 						const capture =
 							rendered ??
-							( await captureScreenshotBuffer(
-								{ url },
-								VIEWPORTS[ viewportType ],
-								{
-									fullPage,
-									format: 'jpeg',
-									offset: args.offset,
-									colorScheme,
-									forModel: visionEnabled,
-									...access.get( url ),
-								}
-							) );
+							( await captureScreenshotBuffer( { url }, VIEWPORTS[ viewportType ], {
+								fullPage,
+								format: 'jpeg',
+								offset: args.offset,
+								colorScheme,
+								forModel: visionEnabled,
+								...access.get( url ),
+							} ) );
 						const screenshotFile = await saveScreenshotFile( context.host, capture.buffer, {
 							viewportType,
 							format: 'jpeg',
@@ -261,7 +254,14 @@ export function createTakeScreenshotTool( {
 					lines.length ? [ `  ${ title }`, ...lines.map( ( line ) => `    ${ line }` ) ] : [];
 				const captureLines = captures.map( ( capture ) =>
 					[
-						`${ describeCapture( capture ) } Saved to ${ capture.path }`,
+						[
+							describeCapture( capture ),
+							capture.status >= 400 && `The page answered HTTP ${ capture.status }.`,
+							capture.browserCheck && browserCheckWarning( capture.browserCheck ),
+							`Saved to ${ capture.path }`,
+						]
+							.filter( Boolean )
+							.join( ' ' ),
 						...( capture.resolvedUrl && capture.resolvedUrl !== new URL( capture.requestedUrl ).href
 							? [
 									`  Requested ${ capture.requestedUrl }; rendered ${ capture.resolvedUrl } after redirect.`,
@@ -301,7 +301,9 @@ export function createTakeScreenshotTool( {
 						...( visionEnabled
 							? captures.map( ( capture ) => ( {
 									type: 'image' as const,
-									data: Buffer.from( capture.modelImage?.buffer ?? capture.buffer ).toString( 'base64' ),
+									data: Buffer.from( capture.modelImage?.buffer ?? capture.buffer ).toString(
+										'base64'
+									),
 									mimeType: capture.mimeType,
 							  } ) )
 							: [] ),

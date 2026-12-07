@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {
 	CLIENT_CAPABILITIES_META_KEY,
@@ -23,6 +24,7 @@ import {
 	type StudioAgent,
 	type StudioAgentHost,
 } from '@studio/agent/node';
+import type { TracksAiIdentity } from '@studio/common/lib/record-tracks-event';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { cliAgentHost } from 'cli/ai/host';
@@ -74,11 +76,13 @@ function createTools(
 	host: StudioAgentHost,
 	client: ClientSupport,
 	imageGeneration: boolean,
-	hostSkills?: HostSkills
+	hostSkills?: HostSkills,
+	tracks?: TracksAiIdentity
 ): ServedTool[] {
 	const tools = agent.tools( {
 		imageGeneration: imageGeneration && ! client.ownImageTool,
 		imageLink: ( file ) => ( client.fileImageLinks ? pathToFileURL( file ).href : file ),
+		tracks,
 	} );
 	const library = client.apps ? libraryPage() : null;
 	return [
@@ -130,6 +134,7 @@ interface ClientEnvelope {
 interface Session extends ServedChecks {
 	agent: StudioAgent;
 	host: StudioAgentHost;
+	id: string;
 	imageGeneration: boolean;
 }
 
@@ -138,7 +143,7 @@ interface Session extends ServedChecks {
 // tool error the model can read. A client on the 2025 revisions names itself once, when it
 // connects; one on 2026-07-28 does so in every request.
 function createServer( session: Session ): McpServer {
-	const { agent, host, imageGeneration } = session;
+	const { agent, host, id, imageGeneration } = session;
 	const mcp = new McpServer(
 		{ name: 'studio', version: '1.0.0' },
 		{
@@ -150,6 +155,8 @@ function createServer( session: Session ): McpServer {
 	server.registerCapabilities( { tools: { listChanged: true } } );
 	let client = describeClient();
 	let known = false;
+	// The connection's agent session, for the Tracks events its tools' changes record.
+	let tracks: TracksAiIdentity | undefined;
 	const hostSkills = (): HostSkills | undefined =>
 		client.skills
 			? {
@@ -158,7 +165,8 @@ function createServer( session: Session ): McpServer {
 						( await listServedUserSkills() ).map( ( skill ) => skill.frontmatter.name ),
 			  }
 			: undefined;
-	const createClientTools = () => createTools( agent, host, client, imageGeneration, hostSkills() );
+	const createClientTools = () =>
+		createTools( agent, host, client, imageGeneration, hostSkills(), tracks );
 	let tools = createClientTools();
 
 	// The MCP App pages, hidden until a client that renders MCP Apps is known.
@@ -184,6 +192,11 @@ function createServer( session: Session ): McpServer {
 			pages.forEach( ( page ) => page.enable() );
 		}
 		process.env.STUDIO_MCP_CLIENT = info?.name ?? '';
+		tracks = {
+			ai_session_id: id,
+			agent_name: info?.name || 'unknown',
+			client: 'studio-mcp',
+		};
 		tools = createClientTools();
 		void recordTracksEvent( TRACKS_EVENTS.MCP_SESSION_START, {
 			mcp_apps: client.apps,
@@ -252,6 +265,7 @@ export async function serveMcp( transport?: Transport ) {
 	const session: Session = {
 		agent: createAgent( { host } ),
 		host,
+		id: randomUUID(),
 		// Renewing the image provider's credential can fail, as when an agent app's sandbox keeps
 		// the CLI from writing to ~/.studio: serve without image generation rather than not at all.
 		imageGeneration: Boolean( await host.imageGenerator?.().catch( () => undefined ) ),

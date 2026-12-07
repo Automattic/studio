@@ -138,8 +138,8 @@ describe( 'Conversation Ask User questions', () => {
 			);
 			fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
 			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Pick a layout?', SKIPPED_QUESTION );
-			expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).not.toBeChecked();
 			expect( screen.getByRole( 'group', { name: 'Pick a layout?' } ) ).toBeDisabled();
+			expect( screen.getByText( 'Skipped' ) ).toBeVisible();
 			expect( screen.queryByText( SKIPPED_QUESTION ) ).not.toBeInTheDocument();
 		} );
 
@@ -328,14 +328,33 @@ describe( 'Conversation Ask User questions', () => {
 			);
 
 			expect( screen.queryByText( STOPPED_WITHOUT_ANSWER ) ).not.toBeInTheDocument();
-			expect( screen.getByRole( 'group', { name: 'Favorite color?' } ) ).toBeDisabled();
-			expect( screen.getByRole( 'radio', { name: 'Blue' } ) ).toBeDisabled();
-			expect( screen.getByRole( 'radio', { name: 'Green' } ) ).toBeDisabled();
-			expect( screen.getByText( 'A' ) ).toBeVisible();
-			expect( screen.getByText( 'B' ) ).toBeVisible();
+			expect( screen.getByText( 'Not answered' ) ).toBeVisible();
+			expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
 		} );
 
-		it( 'keeps skipped questions in a batch disabled instead of summarizing them as answers', () => {
+		it( 'closes a question whose run ended before it was answered', () => {
+			renderConversation(
+				loadedSession( [ agentQuestionEntry( 'Favorite color?', [ 'Blue', 'Green' ], 'q1' ) ] )
+			);
+
+			expect( screen.getByRole( 'group', { name: 'Favorite color?' } ) ).toBeDisabled();
+			expect( screen.getByText( 'Not answered' ) ).toBeVisible();
+			expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'marks a skipped question as skipped', () => {
+			renderConversation(
+				loadedSession( [
+					agentQuestionEntry( 'Favorite color?', [ 'Blue', 'Green' ], 'q1' ),
+					askUserAnswerEntry( 'a1', SKIPPED_QUESTION ),
+				] )
+			);
+
+			expect( screen.queryByText( SKIPPED_QUESTION ) ).not.toBeInTheDocument();
+			expect( screen.getByText( 'Skipped' ) ).toBeVisible();
+		} );
+
+		it( 'closes unanswered questions in a batch instead of summarizing them as answers', () => {
 			renderConversation(
 				loadedSession( [
 					agentQuestionEntry( 'Favorite color?', [ 'Blue', 'Green' ], 'q1' ),
@@ -347,7 +366,8 @@ describe( 'Conversation Ask User questions', () => {
 
 			expect( screen.queryByText( STOPPED_WITHOUT_ANSWER ) ).not.toBeInTheDocument();
 			expect( screen.getByRole( 'group', { name: 'Favorite season?' } ) ).toBeDisabled();
-			expect( screen.getByRole( 'radio', { name: 'Spring' } ) ).toBeDisabled();
+			expect( screen.getByText( 'Not answered' ) ).toBeVisible();
+			expect( screen.queryByText( 'Spring' ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( 'Green' ) ).not.toBeInTheDocument();
 		} );
 

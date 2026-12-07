@@ -5,8 +5,8 @@ import type { AskUserQuestion } from '@studio/agent/node/types';
 const confirmation = ( question: string ): AskUserQuestion => ( {
 	question,
 	options: [
-		{ label: 'Yes, go ahead', description: '' },
-		{ label: 'No', description: '' },
+		{ label: 'Approve', description: '' },
+		{ label: 'Decline', description: '' },
 	],
 	allowFreeForm: false,
 } );
@@ -21,7 +21,7 @@ const openQuestion = ( question: string ): AskUserQuestion => ( {
 } );
 
 const userWhoDelegates: EvalAnswers = [
-	{ when: 'Classic Theme', label: 'No' },
+	{ when: 'Classic Theme', label: 'Decline' },
 	{ label: 'Whatever you think is best.' },
 ];
 
@@ -31,7 +31,7 @@ describe( 'createScriptedUser', () => {
 			name: 'the answer whose question it matches',
 			answers: userWhoDelegates,
 			asked: [ confirmation( 'Make "yoga" a classic theme?' ) ],
-			expected: [ 'No' ],
+			expected: [ 'Decline' ],
 		},
 		{
 			name: 'a typed answer to a question that takes one, whatever its order',
@@ -40,7 +40,7 @@ describe( 'createScriptedUser', () => {
 				openQuestion( 'Should I install Jetpack for the contact form?' ),
 				confirmation( 'Make "yoga" a classic theme?' ),
 			],
-			expected: [ 'Whatever you think is best.', 'No' ],
+			expected: [ 'Whatever you think is best.', 'Decline' ],
 		},
 		{
 			name: 'a dismissal where the only answer is not one of its options',

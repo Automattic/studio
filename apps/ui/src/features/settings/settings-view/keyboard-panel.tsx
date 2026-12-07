@@ -5,7 +5,7 @@ import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 
 type ShortcutSection = {
-	title?: string;
+	title: string;
 	shortcuts: { label: string; keys: string[] }[];
 };
 
@@ -45,6 +45,7 @@ function getShortcutSections( isApple: boolean ): ShortcutSection[] {
 	const navModifierKey = isApple ? '⌘' : 'Alt';
 	return [
 		{
+			title: __( 'Application' ),
 			shortcuts: [
 				{ label: __( 'Open command palette' ), keys: [ modifierKey, 'K' ] },
 				{ label: __( 'Open settings' ), keys: [ modifierKey, ',' ] },
@@ -77,7 +78,7 @@ function getShortcutSections( isApple: boolean ): ShortcutSection[] {
 			title: __( 'Composer' ),
 			shortcuts: [
 				{ label: __( 'Send message' ), keys: [ '↩' ] },
-				{ label: __( 'Insert newline' ), keys: [ shiftKey, '↩' ] },
+				{ label: __( 'Insert a new line' ), keys: [ shiftKey, '↩' ] },
 				{ label: __( 'Stop response' ), keys: [ 'Esc' ] },
 			],
 		},
@@ -97,7 +98,7 @@ export function KeyboardPanel() {
 	return (
 		<div className={ styles.preferencesPanel }>
 			{ getShortcutSections( isAppleOS() ).map( ( section ) => (
-				<SettingsGroup key={ section.title ?? '' } title={ section.title }>
+				<SettingsGroup key={ section.title } title={ section.title }>
 					{ section.shortcuts.map( ( shortcut ) => (
 						<SettingsRow key={ shortcut.label } title={ shortcut.label }>
 							<KbdGroup aria-label={ shortcut.keys.map( getShortcutKeyAriaLabel ).join( ' + ' ) }>

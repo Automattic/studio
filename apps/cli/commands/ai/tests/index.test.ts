@@ -1,4 +1,5 @@
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
+import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
 	createStudioSession,
@@ -68,6 +69,10 @@ vi.mock( '@studio/agent/node/sessions/pi-session', () => ( {
 	listStudioSessionFiles: vi.fn(),
 } ) );
 vi.mock( 'cli/ai/sessions/replay', () => ( { replaySessionHistory: vi.fn() } ) );
+vi.mock( '@studio/agent/node/sessions/manage', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/sessions/manage') >() ),
+	holdAiSession: vi.fn( () => vi.fn() ),
+} ) );
 vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/well-known-paths') >() ),
 	getSessionsDirectory: vi.fn(),
@@ -719,5 +724,33 @@ describe( 'AI runCommand — a chat on a local server', () => {
 			} );
 		}
 		expect( JSON.stringify( calls ) ).not.toMatch( /gemma3|localhost/ );
+	} );
+} );
+
+describe( 'AI runCommand — session hold', () => {
+	beforeEach( () => {
+		vi.clearAllMocks();
+		( createStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [],
+		} );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+	} );
+
+	// Deleting the chat's own site mid-turn must not delete the session the turn writes to.
+	it( 'holds the session for the turn and releases it once a headless turn is over', async () => {
+		let releasedDuringTurn: boolean | undefined;
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => {
+			const release = ( holdAiSession as Mock ).mock.results.at( -1 )!.value as Mock;
+			releasedDuringTurn = release.mock.calls.length > 0;
+			return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
+		} );
+
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete this site' } );
+
+		expect( holdAiSession ).toHaveBeenCalledWith( 'session-id' );
+		expect( releasedDuringTurn ).toBe( false );
+		expect( ( holdAiSession as Mock ).mock.results.at( -1 )!.value ).toHaveBeenCalledOnce();
 	} );
 } );

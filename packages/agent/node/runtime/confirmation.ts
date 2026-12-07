@@ -11,8 +11,9 @@ import type { AskUserHandler, AskUserQuestion } from '@studio/agent/node/types';
 
 export type { Confirmation };
 
-const CONFIRM = 'Yes, go ahead';
-const DECLINE = 'No';
+// Studio's confirmation card: its heading, a line for what the call does, and approve then decline.
+const APPROVE = 'Approve';
+const DECLINE = 'Decline';
 
 function stringArg( params: unknown, key: string ): string {
 	const value = ( params as Record< string, unknown > | undefined )?.[ key ];
@@ -139,10 +140,14 @@ export function declinedResult( declined: Refusal ) {
 // nothing needs confirming). Questions are asked one at a time.
 export type Confirmer = ( call: Confirmation | undefined ) => Promise< Refusal | undefined >;
 
-export function createConfirmer( onAskUser: AskUserHandler | undefined ): Confirmer {
+// With `autoMode`, the user's Auto setting, the user lets Studio act without asking.
+export function createConfirmer(
+	onAskUser: AskUserHandler | undefined,
+	{ autoMode = false }: { autoMode?: boolean } = {}
+): Confirmer {
 	let queue: Promise< unknown > = Promise.resolve();
 	return async ( call ) => {
-		if ( ! call ) {
+		if ( ! call || autoMode ) {
 			return undefined;
 		}
 		const then = call.declined ? ` ${ call.declined }` : '';
@@ -154,10 +159,11 @@ export function createConfirmer( onAskUser: AskUserHandler | undefined ): Confir
 		const question: AskUserQuestion = {
 			question: call.question,
 			options: [
-				{ label: CONFIRM, description: call.consequence },
-				{ label: DECLINE, description: call.declined ?? 'Nothing changes.' },
+				{ label: APPROVE, description: '' },
+				{ label: DECLINE, description: '' },
 			],
 			allowFreeForm: false,
+			confirmation: { details: [ call.consequence ] },
 		};
 		const answer = queue.then( () => onAskUser( [ question ] ) );
 		queue = answer.catch( () => undefined );
@@ -165,7 +171,7 @@ export function createConfirmer( onAskUser: AskUserHandler | undefined ): Confir
 		if ( ! given ) {
 			return { text: `Not run: ${ closedWithoutAnswering( [ call.question ] ) }`, endsTurn: true };
 		}
-		return given === CONFIRM
+		return given === APPROVE
 			? undefined
 			: { text: `Not run: the user answered "${ given }" to: ${ call.question }${ then }` };
 	};

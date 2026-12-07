@@ -269,7 +269,6 @@ function getOpcacheArgs( workerIndex: number | undefined ): string[] {
 }
 
 type DefaultPhpArgsOptions = {
-	openBasedir?: string[];
 	disallowRiskyFunctions?: boolean;
 	enableXdebug?: boolean;
 	autoPrependFile?: string;
@@ -281,7 +280,6 @@ type DefaultPhpArgsOptions = {
 export function getDefaultPhpArgs(
 	phpVersion: SupportedPHPVersion,
 	{
-		openBasedir = [],
 		disallowRiskyFunctions = false,
 		enableXdebug = false,
 		autoPrependFile,
@@ -317,9 +315,10 @@ export function getDefaultPhpArgs(
 		);
 	}
 
-	if ( openBasedir.length ) {
-		args.push( '-d', `open_basedir="${ openBasedir.join( path.delimiter ) }"` );
-	}
+	// open_basedir is deliberately not set here: php-src turns the realpath cache
+	// off for the whole process when open_basedir is set at startup. Site
+	// directory workers set it per request with ini_set() instead, from the
+	// prepend that writeSiteUrlPrependFile generates.
 
 	if ( disallowRiskyFunctions ) {
 		args.push( '-d', `disable_functions=${ PHP_DEFAULT_DISABLED_FUNCTIONS.join( ',' ) }` );

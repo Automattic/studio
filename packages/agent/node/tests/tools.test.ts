@@ -404,7 +404,10 @@ describe( 'Studio AI MCP tools', () => {
 			warnings: [ 'The site files could not be moved to trash.' ],
 		} );
 
-		const result = await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
+		const result = await getTool( 'site_delete' ).rawHandler( {
+			nameOrPath: 'My Site',
+			deleteFiles: true,
+		} as never );
 
 		expect( host.sites.delete ).toHaveBeenCalledWith( mockSite, true, expect.any( Function ) );
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
@@ -613,10 +616,38 @@ describe( 'Studio AI MCP tools', () => {
 			mockSite,
 			'demo.wp.build',
 			true,
-			expect.any( Function )
+			expect.any( Function ),
+			undefined
 		);
 		expect( getTextContent( result ) ).toBe(
 			'Preview site "My Site Preview 1" updated from "My Site": https://demo.wp.build'
+		);
+	} );
+
+	it( 'passes the agent session to the host for the events of a preview change', async () => {
+		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
+		const tool = ( name: string ) =>
+			resolveStudioTools( host, { tracks } ).find( ( candidate ) => candidate.name === name )!;
+
+		await tool( 'preview_create' ).rawHandler( { nameOrPath: 'My Site' } as never );
+		await tool( 'preview_update' ).rawHandler( {
+			nameOrPath: 'My Site',
+			host: 'demo.wp.build',
+		} as never );
+		await tool( 'preview_delete' ).rawHandler( { host: 'demo.wp.build' } as never );
+
+		expect( host.previews.create ).toHaveBeenCalledWith( mockSite, expect.any( Function ), tracks );
+		expect( host.previews.update ).toHaveBeenCalledWith(
+			mockSite,
+			'demo.wp.build',
+			false,
+			expect.any( Function ),
+			tracks
+		);
+		expect( host.previews.delete ).toHaveBeenCalledWith(
+			'demo.wp.build',
+			expect.any( Function ),
+			tracks
 		);
 	} );
 
@@ -629,7 +660,11 @@ describe( 'Studio AI MCP tools', () => {
 			} as never )
 		).rejects.toThrow( 'Failed to delete preview site: Preview site not found.' );
 
-		expect( host.previews.delete ).toHaveBeenCalledWith( 'demo.wp.build', expect.any( Function ) );
+		expect( host.previews.delete ).toHaveBeenCalledWith(
+			'demo.wp.build',
+			expect.any( Function ),
+			undefined
+		);
 	} );
 
 	it.each( [

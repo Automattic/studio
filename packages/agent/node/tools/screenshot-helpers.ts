@@ -2,7 +2,13 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fetchText, openPage, pageHtml, pageStatus } from '@studio/agent/node/pages';
+import {
+	fetchText,
+	openPage,
+	pageBrowserCheck,
+	pageHtml,
+	pageStatus,
+} from '@studio/agent/node/pages';
 import {
 	pageBandGaps,
 	pageBlankButtons,
@@ -71,6 +77,11 @@ function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
 	return { reducedMotion: true, ...( colorScheme ? { colorScheme } : {} ) };
 }
 
+// Worded as evidence: a site's own loading screen can read like a check.
+export function browserCheckWarning( check: string ): string {
+	return `The page looks like a bot-protection check, not the requested page: it still read "${ check }" after waiting for it to clear.`;
+}
+
 export interface ScreenshotCapture {
 	/** The address actually captured, after redirects. */
 	url: string;
@@ -86,6 +97,10 @@ export interface ScreenshotCapture {
 	layout?: string[];
 	/** Where the page's text does not fit, as the browser lays it out. */
 	textFit: TextFit;
+	/** The HTTP status of the page's own response; 0 for a rendered document. */
+	status: number;
+	/** The text of a bot-protection check the page still showed, captured instead of the page. */
+	browserCheck?: string;
 }
 
 /** A JPEG copy that fits {@link MODEL_IMAGE_MAX_EDGE_PX}, or undefined when the capture already does. */
@@ -410,6 +425,8 @@ async function capturePage(
 		clipped: offset + capturedHeight < documentHeight,
 		layout,
 		textFit,
+		status: pageStatus( page ),
+		browserCheck: pageBrowserCheck( page ),
 	};
 }
 

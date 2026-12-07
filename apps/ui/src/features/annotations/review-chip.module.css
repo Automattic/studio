@@ -8,72 +8,10 @@
 	max-height: min( 288px, calc( var( --available-height ) - 2 * var( --space-1_5 ) ) );
 	overflow-y: auto;
 }
-.row {
-	position: relative;
-	display: flex;
-	align-items: center;
-	padding-block: var( --space-1 );
-	border-radius: var( --radius-md );
-}
-.row:hover,
-.row:has( :focus-visible ) {
+.row:is( :hover, :focus-within ) .number {
 	--hover: inherit;
 	--surface: var( --hover );
-
-	background-color: var( --hover );
-}
-.note {
-	--button-hover-background: transparent;
-
-	flex: 1;
-	min-width: 0;
-	min-height: 24px;
-	height: auto;
-	align-items: center;
-	justify-content: flex-start;
-	text-align: start;
-	padding-block: 0;
-	padding-inline-start: var( --space-2 );
-	padding-inline-end: var( --space-8 );
-	border-radius: inherit;
-}
-.note:has( .content img ) {
-	padding-inline-start: var( --space-1_5 );
-}
-.delete {
-	position: absolute;
-	inset-inline-end: var( --space-1 );
-	top: var( --space-1 );
-	border-radius: var( --radius-sm );
-	opacity: 0;
-	pointer-events: none;
-	transition: none;
-}
-.delete svg {
-	width: var( --space-4 );
-	height: var( --space-4 );
-}
-.row:hover .delete,
-.row:has( :focus-visible ) .delete {
-	opacity: 1;
-	pointer-events: auto;
-}
-@media ( hover: none ), ( any-pointer: coarse ) {
-	.delete {
-		opacity: 1;
-		pointer-events: auto;
-	}
 }
 .label {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
-}
-.content {
-	display: flex;
-	flex: 1;
-	min-width: 0;
-	align-items: center;
-	gap: var( --space-1_5 );
-}
-.note .label {
-	min-width: 0;
 }

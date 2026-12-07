@@ -16,7 +16,11 @@ import {
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
-import { loadHydratedAiSession, branchSession } from '@studio/agent/node/sessions/manage';
+import {
+	loadHydratedAiSession,
+	branchSession,
+	holdAiSession,
+} from '@studio/agent/node/sessions/manage';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -589,6 +593,7 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
+					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}
@@ -709,6 +714,7 @@ export async function runCommand( options: {
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
+		const releaseSession = holdAiSession( sessionId );
 		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
 			images,
@@ -830,6 +836,10 @@ export async function runCommand( options: {
 						: {} ),
 				} )
 			);
+			// A terminal chat stays open, so it keeps its session.
+			if ( isJsonMode ) {
+				await releaseSession();
+			}
 			// No `errorMessage`: raw error text can embed paths and site names.
 			await recordChatTracksEvent( TRACKS_EVENTS.CODE_TURN_COMPLETED, () => {
 				const stats = turnStats.getProps( {

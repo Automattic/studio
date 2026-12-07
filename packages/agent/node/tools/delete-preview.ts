@@ -14,7 +14,7 @@ export const deletePreviewTool = defineTool(
 	async ( args, context ) => {
 		const normalizedHost = normalizeHostname( args.host );
 		return failsAs( 'Failed to delete preview site', async () => {
-			await context.host.previews.delete( normalizedHost, context.onProgress );
+			await context.host.previews.delete( normalizedHost, context.onProgress, context.tracks );
 			return textResult( `Preview site "${ normalizedHost }" deleted.` );
 		} );
 	},

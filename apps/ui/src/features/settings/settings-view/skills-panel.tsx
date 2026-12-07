@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useGlobalSkills, useUpdateGlobalSkills } from '@/data/queries/use-global-skills';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import {
 	DeleteSkillDialog,
 	LinkedSkillMark,
@@ -78,7 +78,7 @@ export function SkillsPanel( {
 				<Menu.Item
 					onClick={ () =>
 						void connector.openGlobalSkill( skill.source, skill.id ).catch( ( error: Error ) => {
-							toast.error( error.message );
+							toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
 						} )
 					}
 				>
@@ -93,29 +93,24 @@ export function SkillsPanel( {
 		<DeleteSkillDialog
 			open={ deleteOpen }
 			question={ sprintf(
-				deleting?.linked
-					? /* translators: %s: the skill's name. */
-					  __(
-							'Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?'
-					  )
-					: /* translators: %s: the skill's name. */
-					  __( 'Delete “%s” from all sites?' ),
+				/* translators: %s: the skill’s name. */
+				__( 'Delete “%s” from all sites?' ),
 				deleting?.displayName ?? ''
 			) }
+			description={
+				deleting?.linked
+					? __(
+							'This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.'
+					  )
+					: undefined
+			}
 			pending={ update.isPending }
 			error={ update.error?.message }
-			onConfirm={ () =>
-				deleting &&
-				update.mutate(
-					{ remove: deleting.id },
-					{
-						onSuccess: () => {
-							setDeleteOpen( false );
-							setEditing( null );
-						},
-					}
-				)
-			}
+			onConfirm={ async () => {
+				if ( ! deleting ) return;
+				await update.mutateAsync( { remove: deleting.id } );
+				setEditing( ( current ) => ( current?.id === deleting.id ? null : current ) );
+			} }
 			onClose={ () => setDeleteOpen( false ) }
 			onClosed={ () => {
 				setDeleting( null );
@@ -156,16 +151,14 @@ export function SkillsPanel( {
 						value={ source }
 						onChange={ setSource }
 						options={ [
-							{ value: 'studio', label: __( 'Studio' ), count: fromStudio.length },
-							{ value: 'agents', label: __( 'Global' ), count: fromAgents.length },
+							{ value: 'studio', label: __( 'WordPress Studio' ), count: fromStudio.length },
+							{ value: 'agents', label: __( 'Other agents' ), count: fromAgents.length },
 						] }
 					/>
 				) : null
 			}
 			title={ __( 'Skills for all sites' ) }
-			description={ __(
-				'Skills that work on every site. Agents load one when a request matches its description, or when you type its command.'
-			) }
+			description={ __( 'Agents use these skills in any site’s chat.' ) }
 			link={
 				onManageSite ? (
 					<SettingsSectionLink onClick={ onManageSite }>
@@ -176,7 +169,7 @@ export function SkillsPanel( {
 			note={
 				listed === fromAgents
 					? __(
-							'Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.'
+							'Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.'
 					  )
 					: undefined
 			}
@@ -206,10 +199,8 @@ export function SkillsPanel( {
 				</SkillsEmpty>
 			) : (
 				<SkillsEmpty title={ __( 'No skills for all sites yet' ) }>
-					{ __(
-						'A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.'
-					) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsSkills" />
+					{ __( 'Add a skill here or place its folder in ~/.studio/skills.' ) }{ ' ' }
+					<SettingsHelpLink docsLinksKey="docsSkills" />
 				</SkillsEmpty>
 			) }
 			{ deleteDialog }

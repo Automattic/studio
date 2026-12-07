@@ -27,6 +27,8 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { type UserSkill } from '@studio/common/lib/user-skills';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { type TSchema } from 'typebox';
 import { environmentFacts } from '@studio/agent/node/environment-facts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
@@ -483,7 +485,6 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const confirm = createConfirmer( config.onConfirm ?? config.onAskUser );
 	const [
 		userInstructions,
 		imageGenerationEnabled,
@@ -492,6 +493,7 @@ async function createStudioAgentSession(
 		wpCliServer,
 		localSites,
 		userSkills,
+		autoMode,
 	] = await Promise.all( [
 		readGlobalInstructions(),
 		config.host.imageGenerator?.().then( Boolean ) ?? false,
@@ -504,7 +506,10 @@ async function createStudioAgentSession(
 		readSkillsForAgent(
 			config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
 		),
+		readAgentAutoMode(),
 	] );
+	// With the user's Auto setting on, Studio acts without asking.
+	const confirm = createConfirmer( config.onConfirm ?? config.onAskUser, { autoMode } );
 
 	const {
 		openProblems,
@@ -827,6 +832,7 @@ function buildAgentTools(
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,
 		onSkillLoad: ( skill ) => onSkillLoad( skill.name ),
 	} ) as unknown as AgentToolAny[];

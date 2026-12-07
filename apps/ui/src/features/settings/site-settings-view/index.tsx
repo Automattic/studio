@@ -46,9 +46,11 @@ import {
 	getPhpVersionOptions,
 	getWpVersionOptions,
 	SiteSelect,
+	useOpenInDestinations,
 	validateAdminPassword,
 	validateSiteName,
 } from '@/features/sites';
+import settingsStyles from '../settings-view/style.module.css';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { SiteSettingsSectionId } from '@/features/settings/settings-dialog/context';
@@ -144,6 +146,9 @@ export function SiteSettingsForm( {
 		xdebugEnabledSite && xdebugEnabledSite.id !== site.id ? xdebugEnabledSite.name : undefined;
 
 	const connector = useConnector();
+	const folderAction = useOpenInDestinations( site ).find(
+		( destination ) => destination.id === 'files'
+	);
 	const updateSite = useUpdateSite();
 	const { data: logExists } = useDebugLogExists( site.id );
 	const handleOpenLog = useCallback( () => {
@@ -382,13 +387,18 @@ export function SiteSettingsForm( {
 						<>
 							<SettingsRow title={ __( 'Site folder' ) } stacked>
 								{ ( control ) => (
-									<Input
-										{ ...control }
-										aria-label={ __( 'Site folder' ) }
-										value={ site.path }
-										title={ site.path }
-										readOnly
-									/>
+									<div className={ settingsStyles.pathForm }>
+										<Input
+											{ ...control }
+											aria-label={ __( 'Site folder' ) }
+											value={ site.path }
+											title={ site.path }
+											readOnly
+										/>
+										{ folderAction && (
+											<Button onClick={ folderAction.open }>{ __( 'Open folder' ) }</Button>
+										) }
+									</div>
 								) }
 							</SettingsRow>
 							{ selectRow(

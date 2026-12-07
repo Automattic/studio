@@ -217,10 +217,15 @@ describe( 'site settings', () => {
 		}
 	} );
 
-	it( 'shows the local path read-only without site name or path copy buttons', async () => {
-		setup();
+	it( 'opens the read-only site folder without changing the site', async () => {
+		const { connector } = setup();
 		await siteName();
 		expect( screen.getByRole( 'textbox', { name: 'Site folder' } ) ).toHaveAttribute( 'readonly' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open folder' } ) );
+		await waitFor( () =>
+			expect( connector.openSiteFolder ).toHaveBeenCalledExactlyOnceWith( 'one' )
+		);
+		expect( connector.updateSite ).not.toHaveBeenCalled();
 		expect( screen.queryByRole( 'button', { name: 'Copy local path' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Copy site name' } ) ).not.toBeInTheDocument();
 	} );

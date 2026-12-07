@@ -1,5 +1,5 @@
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
-import { deleteAiSessionsForSite } from '@studio/agent/node/sessions/manage';
+import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
 	createStudioSession,
@@ -11,13 +11,11 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { vi, type Mock } from 'vitest';
-import type { StudioAgentHost } from '@studio/agent/node/host';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
-import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { runCommand } from '../index';
@@ -73,10 +71,7 @@ vi.mock( '@studio/agent/node/sessions/pi-session', () => ( {
 vi.mock( 'cli/ai/sessions/replay', () => ( { replaySessionHistory: vi.fn() } ) );
 vi.mock( '@studio/agent/node/sessions/manage', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/agent/node/sessions/manage') >() ),
-	deleteAiSessionsForSite: vi.fn().mockResolvedValue( [] ),
-} ) );
-vi.mock( 'cli/commands/site/delete', () => ( {
-	runCommand: vi.fn().mockResolvedValue( { warnings: [] } ),
+	holdAiSession: vi.fn( () => vi.fn() ),
 } ) );
 vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/well-known-paths') >() ),
@@ -731,7 +726,7 @@ describe( 'AI runCommand — a chat on a local server', () => {
 	} );
 } );
 
-describe( 'AI runCommand — a chat that deletes its own site', () => {
+describe( 'AI runCommand — session hold', () => {
 	beforeEach( () => {
 		vi.clearAllMocks();
 		( createStudioSession as Mock ).mockResolvedValue( {
@@ -742,35 +737,19 @@ describe( 'AI runCommand — a chat that deletes its own site', () => {
 		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
 	} );
 
-	it( 'keeps its session until the turn is over, then deletes it', async () => {
-		const site = {
-			id: 'site-1',
-			name: 'Site',
-			path: '/sites/one',
-			url: 'http://localhost:8881',
-			phpVersion: '8.4',
-		};
-		const sessionsDeletedDuringTurn: unknown[][] = [];
-		( runStudioAgentTurn as Mock ).mockImplementationOnce( ( host: StudioAgentHost ) => ( {
-			result: host.sites.delete( site, true, vi.fn() ).then( () => {
-				sessionsDeletedDuringTurn.push( ...( deleteAiSessionsForSite as Mock ).mock.calls );
-			} ),
-			interrupt: vi.fn(),
-			hasTool: () => true,
-		} ) );
+	// Deleting the chat's own site mid-turn must not delete the session the turn writes to.
+	it( 'holds the session for the turn and releases it once a headless turn is over', async () => {
+		let releasedDuringTurn: boolean | undefined;
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => {
+			const release = ( holdAiSession as Mock ).mock.results.at( -1 )!.value as Mock;
+			releasedDuringTurn = release.mock.calls.length > 0;
+			return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
+		} );
 
 		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete this site' } );
 
-		expect( runDeleteSiteCommand ).toHaveBeenCalledWith(
-			'/sites/one',
-			true,
-			expect.anything(),
-			'session-id'
-		);
-		expect( sessionsDeletedDuringTurn ).toEqual( [] );
-		expect( deleteAiSessionsForSite ).toHaveBeenCalledWith( undefined, {
-			id: 'site-1',
-			path: '/sites/one',
-		} );
+		expect( holdAiSession ).toHaveBeenCalledWith( 'session-id' );
+		expect( releasedDuringTurn ).toBe( false );
+		expect( ( holdAiSession as Mock ).mock.results.at( -1 )!.value ).toHaveBeenCalledOnce();
 	} );
 } );

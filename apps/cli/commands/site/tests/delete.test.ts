@@ -286,11 +286,10 @@ describe( 'CLI: studio site delete', () => {
 		it( 'should delete the chat sessions associated with the site', async () => {
 			await runCommand( testSiteFolder, false );
 
-			expect( deleteAiSessionsForSite ).toHaveBeenCalledWith(
-				expect.any( String ),
-				{ id: testSite.id, path: testSite.path },
-				undefined
-			);
+			expect( deleteAiSessionsForSite ).toHaveBeenCalledWith( expect.any( String ), {
+				id: testSite.id,
+				path: testSite.path,
+			} );
 		} );
 
 		it( 'should proceed when deleting chat sessions fails', async () => {

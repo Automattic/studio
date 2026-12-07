@@ -4,7 +4,7 @@ import path from 'path';
 import * as sessionMetadata from '@studio/common/lib/session-metadata';
 import { readSessionsMetadata, updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteAiSessionsForSite } from '@studio/agent/node/sessions/manage';
+import { deleteAiSessionsForSite, holdAiSession } from '@studio/agent/node/sessions/manage';
 import { setAiSessionSitePlacement } from '@studio/agent/node/sessions/placement';
 import { createAiSession, listAiSessions } from '@studio/agent/node/sessions/store';
 
@@ -57,23 +57,31 @@ describe( 'deleteAiSessionsForSite', () => {
 		} );
 	} );
 
-	it( 'leaves the chat that is deleting the site until it asks again', async () => {
+	it( 'leaves the session a turn is writing to until the turn releases it', async () => {
 		const running = await createPlacedSession( 'site-1', '/sites/one' );
 		const other = await createPlacedSession( 'site-1', '/sites/one' );
-		const site = { id: 'site-1', path: '/sites/one' };
+		const release = holdAiSession( running.id );
 
-		await expect( deleteAiSessionsForSite( sessionsRoot, site, running.id ) ).resolves.toEqual( [
-			other.id,
-		] );
+		await expect(
+			deleteAiSessionsForSite( sessionsRoot, { id: 'site-1', path: '/sites/one' } )
+		).resolves.toEqual( [ other.id ] );
 		expect( ( await listAiSessions( sessionsRoot ) ).map( ( session ) => session.id ) ).toEqual( [
 			running.id,
 		] );
-		expect( Object.keys( await readSessionsMetadata() ) ).toEqual( [ running.id ] );
 
-		await expect( deleteAiSessionsForSite( sessionsRoot, site ) ).resolves.toEqual( [
+		await release();
+		await expect( listAiSessions( sessionsRoot ) ).resolves.toEqual( [] );
+		await expect( readSessionsMetadata() ).resolves.toEqual( {} );
+	} );
+
+	it( 'keeps a released session whose site was not deleted', async () => {
+		const running = await createPlacedSession( 'site-1', '/sites/one' );
+
+		await holdAiSession( running.id )();
+
+		expect( ( await listAiSessions( sessionsRoot ) ).map( ( session ) => session.id ) ).toEqual( [
 			running.id,
 		] );
-		await expect( listAiSessions( sessionsRoot ) ).resolves.toEqual( [] );
 	} );
 
 	it( 'drops the metadata even when the session file is already gone', async () => {

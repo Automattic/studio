@@ -1752,28 +1752,24 @@ describe( 'Studio workspace', () => {
 			);
 		} );
 
-		it( 'enables through slash selection, preserves the prompt and synchronizes the removable chip with settings', async () => {
+		it( 'opens the auto-start setting from the command palette and saves it from the dialog', async () => {
 			const { connector, input } = await prepare( false );
-			setComposerText( input, 'Keep this text /auto-start' );
-			fireEvent.keyDown( input, { key: 'Enter' } );
-			const chip = await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
-			expect( composerText( input ) ).toBe( 'Keep this text ' );
+			setComposerText( input, 'Keep this text' );
+			await paletteCommand( 'Start the site when you send a message' );
+			const setting = await screen.findByRole( 'switch', {
+				name: 'Start the site when you send a message',
+			} );
+			expect( setting ).not.toBeChecked();
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+			fireEvent.click( setting );
+			await waitFor( () => expect( connector.state.preferences.autoStartSiteOnChat ).toBe( true ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
+			await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep this text' ) );
+			expect(
+				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
+			).not.toBeInTheDocument();
 			expect( connector.startSite ).not.toHaveBeenCalled();
 			expect( connector.continueSession ).not.toHaveBeenCalled();
-			fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
-			const setting = await screen.findByRole( 'switch', {
-				name: /Start the site when you send a message/,
-			} );
-			expect( setting ).toBeChecked();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
-			fireEvent.click( chip );
-			await waitFor( () =>
-				expect(
-					screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-				).not.toBeInTheDocument()
-			);
-			expect( connector.state.preferences.autoStartSiteOnChat ).toBe( false );
 		} );
 
 		it( 'restores a failed prompt even when site startup succeeds', async () => {
@@ -1809,21 +1805,20 @@ describe( 'Studio workspace', () => {
 		} );
 
 		it( 'keeps the preference disabled when saving fails', async () => {
-			const { connector, input } = await prepare( false );
+			const { connector } = await prepare( false );
 			connector.setUserPreferences.mockRejectedValue( new Error( 'Preference failed' ) );
-			setComposerText( input, '/auto-start' );
-			fireEvent.click( await screen.findByRole( 'option', { name: /auto-start/i } ) );
+			await paletteCommand( 'Start the site when you send a message' );
+			const setting = await screen.findByRole( 'switch', {
+				name: 'Start the site when you send a message',
+			} );
+			fireEvent.click( setting );
 			await waitFor( () =>
 				expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 					{ autoStartSiteOnChat: true },
 					undefined
 				)
 			);
-			await waitFor( () =>
-				expect(
-					screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-				).not.toBeInTheDocument()
-			);
+			await waitFor( () => expect( setting ).not.toBeChecked() );
 			expect( connector.startSite ).not.toHaveBeenCalled();
 		} );
 	} );

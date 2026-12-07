@@ -40,7 +40,6 @@ const COMMAND_ICONS: IconMap = {
 	start: PlayIcon,
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
-	'auto-start': PlayIcon,
 	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
@@ -55,8 +54,6 @@ export function getSkillIcon( name: string ) {
 
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
-	canAutoStart,
-	autoStartOn,
 	canAutoMode = false,
 	autoModeOn = false,
 	canChooseModel,
@@ -65,8 +62,6 @@ export function getComposerCommands( {
 	canAnnotate,
 	canStartNewChat,
 }: {
-	canAutoStart: boolean;
-	autoStartOn: boolean;
 	canAutoMode?: boolean;
 	autoModeOn?: boolean;
 	canChooseModel: boolean;
@@ -108,7 +103,6 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		// Before Auto-start, so `/auto` picks it.
 		...( canAutoMode
 			? [
 					autoModeOn
@@ -124,15 +118,6 @@ export function getComposerCommands( {
 									'Act without asking, unless it could expose secrets or harm your computer.'
 								),
 						  },
-			  ]
-			: [] ),
-		...( canAutoStart && ! autoStartOn
-			? [
-					{
-						name: 'auto-start',
-						displayName: __( 'Auto-start' ),
-						description: __( 'Start sites when you send a message.' ),
-					},
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),

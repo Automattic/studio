@@ -191,12 +191,12 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				),
 				{
 					...setting(
-						'action',
+						'navigate',
 						__( 'Start the site when you send a message' ),
 						__( 'Automatically start stopped sites when you send a chat message.' ),
 						'auto-start-site'
 					),
-					aliases: [ __( 'Start site when sending a prompt' ) ],
+					aliases: [ __( 'Auto-start' ), __( 'Start site when sending a prompt' ) ],
 				},
 				{
 					...setting(
@@ -375,6 +375,9 @@ function getStudioSections( signedIn: boolean ): Section[] {
 							`${ id }-provider`
 						),
 						providerLogo: { provider: id },
+						aliases: account?.methods.some( ( method ) => method.id === 'api-key' )
+							? [ __( 'API key' ) ]
+							: undefined,
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
@@ -455,6 +458,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'usage',
 			label: __( 'Usage' ),
+			aliases: [ __( 'AI credits' ) ],
 			icon: UsageGaugeIcon,
 			settings: [
 				{

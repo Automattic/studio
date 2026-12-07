@@ -7,9 +7,7 @@ import path from 'node:path';
 import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
-import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
-import { hasAiSession } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -298,12 +296,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 				for ( const settle of run.pendingSteers.values() ) settle();
 				run.pendingSteers.clear();
 				// Opening the chat in any Studio app clears it. Written before
-				// `run.exited` so the refetch that event triggers sees it. A chat
-				// that deleted its own site is gone by now.
-				if (
-					! run.interrupted &&
-					( await hasAiSession( getSessionsDirectory(), run.sessionId ).catch( () => true ) )
-				) {
+				// `run.exited` so the refetch that event triggers sees it.
+				if ( ! run.interrupted ) {
 					await updateSessionMetadata( run.sessionId, { unread: true } ).catch( captureException );
 				}
 				if ( run.interrupted ) {

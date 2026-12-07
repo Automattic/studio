@@ -193,7 +193,8 @@ export async function runCommand( options: {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
 	// Sites this turn deleted. Their delete left this chat's session alone, since the turn
-	// still writes to it; the turn deletes it once it is over.
+	// still writes to it. A chat run by an app deletes it once the turn is over; a terminal
+	// chat stays open and keeps it.
 	const deletedSites: { id: string; path: string }[] = [];
 	const host: StudioAgentHost = {
 		...cliAgentHost,
@@ -846,12 +847,8 @@ export async function runCommand( options: {
 						: {} ),
 				} )
 			);
-			for ( const deletedSite of deletedSites.splice( 0 ) ) {
-				const deleted = await deleteAiSessionsForSite( getSessionsDirectory(), deletedSite );
-				// A terminal chat goes on in a new session.
-				if ( deleted.includes( sessionId ) && ! isJsonMode ) {
-					session = await agent.sessions.create();
-				}
+			for ( const deletedSite of isJsonMode ? deletedSites : [] ) {
+				await deleteAiSessionsForSite( getSessionsDirectory(), deletedSite );
 			}
 			// No `errorMessage`: raw error text can embed paths and site names.
 			await recordChatTracksEvent( TRACKS_EVENTS.CODE_TURN_COMPLETED, () => {

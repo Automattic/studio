@@ -14,10 +14,11 @@
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-row-gap );
 }
 
 .item {
+	--muted: inherit;
+	--reorder-preview-background: var( --muted );
 	--queue-leading-inset: calc(
 		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
 	);
@@ -26,17 +27,16 @@
 	);
 
 	min-width: 0;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-menu-row );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
 	touch-action: pan-y;
 }
 
 .item:is( :hover, .dragPreview ) {
-	--muted: inherit;
 	--surface: var( --muted );
 
-	background-color: var( --surface );
+	background-color: var( --reorder-preview-background );
 }
 
 .row {
@@ -67,10 +67,6 @@
 	padding-inline-start: calc( var( --queue-leading-inset ) - var( --border-width ) );
 }
 
-.dragPreview {
-	opacity: 1;
-}
-
 .queueIcon {
 	display: inline-flex;
 	align-items: center;
@@ -99,8 +95,11 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
+}
+
+.actions > button {
+	--button-hover-background: transparent;
 }
 
 .list[data-reordering] .actions {

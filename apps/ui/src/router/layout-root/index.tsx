@@ -13,7 +13,7 @@ import { useAiCreditsPurchaseResult } from '@/features/credits';
 import { FeedbackDialog } from '@/features/feedback';
 import { UsageNotice, WelcomeDialog } from '@/features/onboarding';
 import { Tour } from '@/features/tour';
-import { WapuuWorldMount, SettingsDialog } from '@/features/settings';
+import { WapuuWorldMount, SettingsDialog, StandaloneProviderConnection } from '@/features/settings';
 import { AddSiteDialog, isAddSiteSection } from '@/features/sites';
 import type { AiSessionSummary, Connector, SiteDetails } from '@/data/core';
 import type { SettingsSectionId } from '@/data/settings-sections';
@@ -136,6 +136,7 @@ export const rootRoute = createRootRouteWithContext< RouterContext >()( {
 			<WapuuWorldMount />
 			<Outlet />
 			<SettingsDialog />
+			<StandaloneProviderConnection />
 			<AddSiteDialog />
 			<WelcomeDialog />
 			<UsageNotice />

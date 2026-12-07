@@ -63,12 +63,12 @@ it( 'uses direct actions once while keeping CLI and instructions as settings lin
 	for ( const id of [
 		'settings-general-auto-start-site',
 		'settings-appearance-reset-appearance',
-		'settings-general-documentation',
 	] ) {
 		expect( find( id ).group ).toBe( 'commands' );
 	}
-	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'settings' );
-	expect( find( 'settings-instructions' ).group ).toBe( 'settings' );
+	expect( find( 'settings-general-documentation' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-instructions' ).group ).toBe( 'go-to' );
 	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'Enable the CLI in your terminal' );
 	expect( find( 'settings-instructions' ).label ).toBe( 'Instructions' );
 	act( () => find( 'settings-appearance-reset-appearance' ).run() );

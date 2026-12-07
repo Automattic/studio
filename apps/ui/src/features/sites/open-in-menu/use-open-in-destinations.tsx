@@ -22,7 +22,7 @@ import { getFileManager } from './get-file-manager';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
 
-export type OpenInDestination =
+type OpenInDestination =
 	| 'browser'
 	| 'wp-admin'
 	| 'staff-admin'

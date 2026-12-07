@@ -33,6 +33,33 @@ const DOCS_LINKS = {
 	docsAiProviders: {
 		en: 'https://wordpress.studio/docs/studio-code/#ai-providers',
 	},
+	docsWordPressComProvider: {
+		en: 'https://wordpress.studio/docs/providers/#wordpresscom',
+	},
+	docsAnthropicProvider: {
+		en: 'https://wordpress.studio/docs/providers/#anthropic',
+	},
+	docsOpenAiProvider: {
+		en: 'https://wordpress.studio/docs/providers/#openai',
+	},
+	docsGeminiProvider: {
+		en: 'https://wordpress.studio/docs/providers/#google-gemini',
+	},
+	docsGitHubCopilotProvider: {
+		en: 'https://wordpress.studio/docs/providers/#github-copilot',
+	},
+	docsMetaProvider: {
+		en: 'https://wordpress.studio/docs/providers/#meta',
+	},
+	docsXaiProvider: {
+		en: 'https://wordpress.studio/docs/providers/#xai',
+	},
+	docsOpenRouterProvider: {
+		en: 'https://wordpress.studio/docs/providers/#openrouter',
+	},
+	docsLocalLlmProvider: {
+		en: 'https://wordpress.studio/docs/providers/#local-llm',
+	},
 	docsHostingProviders: {
 		en: 'https://wordpress.studio/docs/sync/#hosting-providers',
 	},

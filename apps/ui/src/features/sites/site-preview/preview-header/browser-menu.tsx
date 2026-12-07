@@ -1,4 +1,4 @@
-import { Menu, IconButton } from '@studio/ds';
+import { Menu, IconButton, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { EllipsisVerticalIcon, PinIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import styles from './style.module.css';
@@ -65,22 +65,32 @@ function ShortcutMenuItem( {
 	);
 	if ( ! shortcut?.onPinnedChange ) return action;
 
-	const pinLabel = sprintf( __( 'Pin %s to toolbar' ), shortcut.label );
+	const pinLabel = sprintf(
+		shortcut.pinned ? __( 'Unpin %s from toolbar' ) : __( 'Pin %s to toolbar' ),
+		shortcut.label
+	);
 	return (
 		<Menu.Group className={ styles.shortcutMenuRow }>
 			{ action }
-			<Menu.CheckboxItem
-				className={ styles.shortcutMenuPin }
-				label={ pinLabel }
-				aria-label={ pinLabel }
-				checked={ shortcut.pinned }
-				onCheckedChange={ shortcut.onPinnedChange }
-				showIndicator={ false }
-				closeOnClick={ false }
-				disabled={ pinDisabled }
-			>
-				<PinIcon data-icon="inline-end" fill={ shortcut.pinned ? 'currentColor' : 'none' } />
-			</Menu.CheckboxItem>
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<Menu.CheckboxItem
+							className={ styles.shortcutMenuPin }
+							label={ pinLabel }
+							aria-label={ pinLabel }
+							checked={ shortcut.pinned }
+							onCheckedChange={ shortcut.onPinnedChange }
+							showIndicator={ false }
+							closeOnClick={ false }
+							disabled={ pinDisabled }
+						/>
+					}
+				>
+					<PinIcon data-icon="inline-end" fill={ shortcut.pinned ? 'currentColor' : 'none' } />
+				</TooltipTrigger>
+				<TooltipContent>{ pinLabel }</TooltipContent>
+			</Tooltip>
 		</Menu.Group>
 	);
 }

@@ -319,6 +319,7 @@ describe( 'ai settings', () => {
 		expect( settings.accounts.wpcom ).toEqual( {
 			connected: true,
 			method: 'sign-in',
+			models: [ { id: 'fast' }, { id: 'balanced' }, { id: 'strong' } ],
 			summary: 'me@example.com',
 		} );
 		expect( readProviders().configs.wpcom ).toEqual( {

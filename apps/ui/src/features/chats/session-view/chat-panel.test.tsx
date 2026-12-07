@@ -612,9 +612,7 @@ describe( 'Chat target selection', () => {
 			return;
 		}
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		if ( connections.hasAnthropicApiKey ) {
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
-		}
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
 		const connect = await screen.findByRole( 'menuitem', { name: /^Connect providers/ } );
 		expect( !! screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBe(
 			connections.signedIn

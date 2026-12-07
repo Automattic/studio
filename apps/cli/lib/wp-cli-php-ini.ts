@@ -28,10 +28,11 @@ function getOpcacheRoot(): string {
 	return path.join( getConfigDirectory(), 'opcache' );
 }
 
-// One site's directory under one CLI version's, so deleting a site can remove it.
-function getSiteOpcacheDirectory( root: string, siteId: string ): string {
+// One site's directory under one CLI version's, so deleting a site can remove it. Undefined
+// for an ID that isn't a single path segment.
+function getSiteOpcacheDirectory( root: string, siteId: string ): string | undefined {
 	if ( ! siteId || siteId !== path.basename( siteId ) || siteId === '.' || siteId === '..' ) {
-		throw new Error( `Invalid site ID: ${ siteId }` );
+		return undefined;
 	}
 	return path.join( root, siteId );
 }
@@ -54,6 +55,9 @@ export function getWpCliOpcacheArgs( siteId: string ): string[] {
 	const root = getOpcacheRoot();
 	const versionDirectory = path.join( root, version );
 	const directory = getSiteOpcacheDirectory( versionDirectory, siteId );
+	if ( ! directory ) {
+		return [];
+	}
 	try {
 		const createdVersion = ! fs.existsSync( versionDirectory );
 		fs.mkdirSync( directory, { recursive: true } );
@@ -91,10 +95,10 @@ export function deleteSiteOpcache( siteId: string ): void {
 		return;
 	}
 	for ( const version of fs.readdirSync( root ) ) {
-		fs.rmSync( getSiteOpcacheDirectory( path.join( root, version ), siteId ), {
-			recursive: true,
-			force: true,
-		} );
+		const directory = getSiteOpcacheDirectory( path.join( root, version ), siteId );
+		if ( directory ) {
+			fs.rmSync( directory, { recursive: true, force: true } );
+		}
 	}
 }
 

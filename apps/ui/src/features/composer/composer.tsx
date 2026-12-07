@@ -5,19 +5,15 @@ import {
 	AttachmentChip,
 	AttachmentChipTrigger,
 	AttachmentRemoveButton,
-	Badge,
 	DropOverlay,
 	Button,
 	handleCommandKey,
 	InputGroup,
 	Popover,
 	IconButton,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, PlayIcon, UnlockIcon } from '@studio/ds/icons';
+import { PlusIcon, PlayIcon, UnlockIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -803,15 +799,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
-						{ environment === 'live' ? (
-							<Tooltip>
-								<TooltipTrigger render={ <Badge variant="muted" /> }>
-									<GlobeIcon />
-									{ __( 'Live' ) }
-								</TooltipTrigger>
-								<TooltipContent>{ __( 'Changes go to the live site right away.' ) }</TooltipContent>
-							</Tooltip>
-						) : null }
 						{ autoStartOn ? (
 							<ModeChip
 								icon={ PlayIcon }

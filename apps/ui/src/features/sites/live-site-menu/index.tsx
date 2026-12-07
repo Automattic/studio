@@ -1,4 +1,4 @@
-import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { Badge, Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import {
 	ChevronDownIcon,
 	ExternalLinkIcon,
@@ -81,31 +81,39 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const label = __( 'Site menu' );
 	return (
-		<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
+		<>
+			<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
+				<Tooltip>
+					<Menu.Trigger
+						render={
+							<TooltipTrigger
+								render={
+									<Button variant="ghost" aria-label={ label } className={ styles.trigger } />
+								}
+							/>
+						}
+					>
+						<GlobeIcon data-icon="inline-start" />
+						<span className={ styles.siteName }>{ site.name }</span>
+						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
+					</Menu.Trigger>
+					<TooltipContent side="bottom">{ label }</TooltipContent>
+				</Tooltip>
+				<Menu.Popup side="bottom" align="start">
+					<Menu.Item onClick={ actions.newChat }>
+						<SquarePenIcon />
+						{ __( 'New chat' ) }
+					</Menu.Item>
+					<Menu.Separator />
+					<LiveSiteMenuItems actions={ actions } />
+				</Menu.Popup>
+			</Menu.Root>
 			<Tooltip>
-				<Menu.Trigger
-					render={
-						<TooltipTrigger
-							render={
-								<Button variant="ghost" aria-label={ label } className={ styles.trigger } />
-							}
-						/>
-					}
-				>
-					<GlobeIcon data-icon="inline-start" />
-					<span className={ styles.siteName }>{ site.name }</span>
-					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
-				</Menu.Trigger>
-				<TooltipContent side="bottom">{ label }</TooltipContent>
+				<TooltipTrigger render={ <Badge variant="muted" /> }>{ __( 'Live' ) }</TooltipTrigger>
+				<TooltipContent side="bottom">
+					{ __( 'Changes go to the live site right away.' ) }
+				</TooltipContent>
 			</Tooltip>
-			<Menu.Popup side="bottom" align="start">
-				<Menu.Item onClick={ actions.newChat }>
-					<SquarePenIcon />
-					{ __( 'New chat' ) }
-				</Menu.Item>
-				<Menu.Separator />
-				<LiveSiteMenuItems actions={ actions } />
-			</Menu.Popup>
-		</Menu.Root>
+		</>
 	);
 }

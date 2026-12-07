@@ -669,6 +669,8 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
+		const header = document.querySelector< HTMLElement >( '[data-site-header]' )!;
+		expect( within( header ).getByText( 'Live' ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		const tabs = within( screen.getByRole( 'tablist', { name: 'Preview tabs' } ) );

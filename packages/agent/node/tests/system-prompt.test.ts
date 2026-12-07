@@ -66,6 +66,29 @@ describe( 'buildSystemPrompt', () => {
 		expect( buildSystemPrompt( {} ) ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 
+	it( 'asks before big live-site changes only when the user can confirm them', () => {
+		const live = {
+			name: 'Live',
+			path: '',
+			running: false,
+			remote: true,
+			url: 'https://example.wordpress.com',
+			wpcomSiteId: 123,
+		};
+		const rule = 'This site is live. Call confirm_action';
+
+		expect( buildSystemPrompt( { activeSite: live, confirmBigLiveChanges: true } ) ).toContain(
+			rule
+		);
+		expect( buildSystemPrompt( { activeSite: live } ) ).not.toContain( rule );
+		expect(
+			buildSystemPrompt( {
+				activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
+				confirmBigLiveChanges: true,
+			} )
+		).not.toContain( rule );
+	} );
+
 	it( 'lists the remote-site skill with what it covers, for sites the user names', () => {
 		const runbook = loadSkills().find( ( skill ) => skill.name === 'edit-manage-remote-site' );
 

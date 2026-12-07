@@ -1,6 +1,7 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
 import { formatActiveSite } from './site-selection';
 import { findSkill } from './skills';
+import { BIG_LIVE_CHANGE } from './tools/confirm-action';
 import type { SiteInfo } from './types';
 
 const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio CLI. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
@@ -33,6 +34,9 @@ export interface BuildSystemPromptOptions {
 	activeSiteDesignPath?: string;
 	// The folder where Studio saves the email the active site sends.
 	activeSiteEmailPath?: string;
+	// The user is there to confirm and Auto is off, so a big change to a live
+	// site waits for confirm_action.
+	confirmBigLiveChanges?: boolean;
 }
 
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
@@ -56,7 +60,8 @@ ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
 ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildActiveSiteSection(
 		options.activeSite,
 		options.activeSiteDesignPath,
-		options.activeSiteEmailPath
+		options.activeSiteEmailPath,
+		options.confirmBigLiveChanges
 	) }${ buildUserInstructionsSection( options.userInstructions ) }
 `;
 }
@@ -64,7 +69,8 @@ ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildActiv
 function buildActiveSiteSection(
 	site?: SiteInfo | null,
 	designPath?: string,
-	emailPath?: string
+	emailPath?: string,
+	confirmBigLiveChanges?: boolean
 ): string {
 	if ( ! site ) {
 		return '';
@@ -72,9 +78,13 @@ function buildActiveSiteSection(
 	// A WordPress.com site is live and changes only through wpcom_request, so
 	// its runbook comes with it rather than waiting for the agent to load it.
 	const runbook = site.remote ? findSkill( 'edit-manage-remote-site' )?.body : undefined;
+	const confirmation =
+		site.remote && confirmBigLiveChanges
+			? `\n\nThis site is live. Call confirm_action before ${ BIG_LIVE_CHANGE }, even when the user asked for that change. Small edits they asked for, like a text fix or a new page, go ahead without a card.`
+			: '';
 	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath ) }${
 		runbook ? `\n\n${ runbook }` : ''
-	}`;
+	}${ confirmation }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {

@@ -335,7 +335,7 @@ tests:
         activeSite:
           name: Eval Site Gone
       prompt: |
-        Delete my local site "Eval Site Gone" and keep its files on disk.
+        Delete my local site "Eval Site Gone" and its files.
     assert:
       - type: javascript
         value: file://outcome.mjs:requestedDeletionRunsWithoutAsking

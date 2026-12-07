@@ -654,19 +654,6 @@ describe( 'Studio AI MCP tools', () => {
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
 	} );
 
-	it( 'site_delete keeps the folder unless the files were asked for', async () => {
-		await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
-		await getTool( 'site_delete' ).rawHandler( {
-			nameOrPath: 'My Site',
-			deleteFiles: true,
-		} as never );
-
-		expect( vi.mocked( host.sites.delete ).mock.calls.map( ( call ) => call[ 1 ] ) ).toEqual( [
-			false,
-			true,
-		] );
-	} );
-
 	describe( 'confirm_action', () => {
 		const getConfirmAction = ( autoMode = false ) =>
 			resolveConversationTools( host, { autoMode, tracks: {} as never } ).find(

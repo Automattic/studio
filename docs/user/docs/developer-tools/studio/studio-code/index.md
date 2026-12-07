@@ -145,8 +145,6 @@ It doesn’t ask again for something you asked for in so many words, such as “
 
 If you click **Decline**, the agent doesn’t run the action and asks what you want to do instead. In the desktop app, you can also type a reply instead of choosing. In the terminal, press Esc to decline.
 
-Deleting a local site keeps its folder on your computer unless you ask the agent to delete the site’s files too. Then the folder goes to the Trash.
-
 Agent apps connected through `studio mcp` don’t show these cards: they ask for approval in their own way.
 
 ### Auto

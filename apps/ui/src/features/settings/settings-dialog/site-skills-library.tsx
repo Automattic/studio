@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteAgentFiles, useUpdateSiteAgentFiles } from '@/data/queries/use-site-agent-files';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsLoadState, SettingsSectionLink } from '@/features/settings/settings-view/rows';
 import {
 	DeleteSkillDialog,
@@ -56,7 +56,7 @@ export function SiteSkillsLibrary( {
 	const skills = files.filter( ( file ) => file.installed && ! file.globalSource );
 	const shown = skills.filter( ( skill ) => matchesSkillSearch( skill, query ) );
 	const report = ( error: Error ) => {
-		toast.error( error.message );
+		toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
 	};
 
 	const actionsFor = ( skill: SiteAgentFile, canEdit: boolean ) => (
@@ -103,18 +103,11 @@ export function SiteSkillsLibrary( {
 			) }
 			pending={ update.isPending }
 			error={ update.error?.message }
-			onConfirm={ () =>
-				deleting &&
-				update.mutate(
-					{ remove: deleting.id },
-					{
-						onSuccess: () => {
-							setDeleteOpen( false );
-							setEditing( null );
-						},
-					}
-				)
-			}
+			onConfirm={ async () => {
+				if ( ! deleting ) return;
+				await update.mutateAsync( { remove: deleting.id } );
+				setEditing( ( current ) => ( current?.id === deleting.id ? null : current ) );
+			} }
 			onClose={ () => setDeleteOpen( false ) }
 			onClosed={ () => {
 				setDeleting( null );
@@ -180,7 +173,7 @@ export function SiteSkillsLibrary( {
 					{ __(
 						'A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.'
 					) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsSkills" />
+					<SettingsHelpLink docsLinksKey="docsSkills" />
 				</SkillsEmpty>
 			) }
 			{ deleteDialog }

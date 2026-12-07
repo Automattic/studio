@@ -17,7 +17,14 @@ import {
 	getClosestSupportedPhpVersion,
 	RecommendedPHPVersion,
 } from '@studio/common/types/php-versions';
-import { Button, IconButton, Input } from '@studio/ds';
+import {
+	Button,
+	IconButton,
+	Input,
+	InputGroup,
+	InputGroupInput,
+	InputGroupAddon,
+} from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { EyeIcon, EyeOffIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
@@ -29,7 +36,7 @@ import { useDebugLogExists } from '@/data/queries/use-debug-log';
 import { useIsSiteBusy, useUpdateSite, useXdebugEnabledSite } from '@/data/queries/use-sites';
 import { useWordPressVersions, useWpVersion } from '@/data/queries/use-wordpress-versions';
 import { CopyButton } from '@/features/chats';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
 import { ConnectionCard } from '@/features/settings/settings-view/account-section';
 import { SettingsGroup, SettingsRow, SettingsToggle } from '@/features/settings/settings-view/rows';
@@ -289,23 +296,37 @@ export function SiteSettingsForm( {
 		title: string,
 		description?: string,
 		{ action, ...props }: ComponentProps< typeof Input > & { action?: ReactNode } = {}
-	) => (
-		<SettingsRow title={ title } description={ description } error={ errors[ key ] }>
-			{ ( control ) => (
-				<div className={ styles.field }>
-					<Input
-						{ ...control }
-						aria-label={ title }
-						value={ data[ key ] }
-						disabled={ disabled }
-						onChange={ ( event ) => handleChange( { [ key ]: event.target.value } ) }
-						{ ...props }
-					/>
-					{ action }
-				</div>
-			) }
-		</SettingsRow>
-	);
+	) => {
+		const FieldInput = action ? InputGroupInput : Input;
+		return (
+			<SettingsRow title={ title } description={ description } error={ errors[ key ] }>
+				{ ( control ) => {
+					const input = (
+						<FieldInput
+							{ ...control }
+							aria-label={ title }
+							value={ data[ key ] }
+							disabled={ disabled }
+							onChange={ ( event ) => handleChange( { [ key ]: event.target.value } ) }
+							{ ...props }
+						/>
+					);
+					return (
+						<div className={ styles.field }>
+							{ action ? (
+								<InputGroup>
+									{ input }
+									<InputGroupAddon align="inline-end">{ action }</InputGroupAddon>
+								</InputGroup>
+							) : (
+								input
+							) }
+						</div>
+					);
+				} }
+			</SettingsRow>
+		);
+	};
 	const toggleRow = (
 		key: ToggleKey,
 		title: string,
@@ -324,7 +345,7 @@ export function SiteSettingsForm( {
 	const learnMore = ( docsLinksKey: DocsLinkKey ) => (
 		<>
 			{ ' ' }
-			<LearnMoreLink docsLinksKey={ docsLinksKey } />
+			<SettingsHelpLink docsLinksKey={ docsLinksKey } />
 		</>
 	);
 	const selectRow = (
@@ -374,7 +395,7 @@ export function SiteSettingsForm( {
 		site: (
 			<>
 				<ConnectionCard active={ active } />
-				<SettingsGroup>
+				<SettingsGroup title={ __( 'Site details' ) }>
 					{ textRow( 'name', __( 'Site name' ), __( 'Name shown in WordPress Studio.' ) ) }
 					{ connector.capabilities.localMachine && (
 						<>
@@ -472,17 +493,18 @@ export function SiteSettingsForm( {
 						__( 'The password used to log in to WordPress Admin.' ),
 						{
 							type: isPasswordVisible ? 'text' : 'password',
-							endAdornment: (
-								<IconButton
-									variant="muted-ghost"
-									size="compact"
-									icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
-									label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
-									aria-pressed={ isPasswordVisible }
-									onClick={ () => setIsPasswordVisible( ( visible ) => ! visible ) }
-								/>
+							action: (
+								<>
+									<IconButton
+										variant="muted-ghost"
+										icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
+										label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
+										aria-pressed={ isPasswordVisible }
+										onClick={ () => setIsPasswordVisible( ( visible ) => ! visible ) }
+									/>
+									{ copyButton( 'adminPassword', __( 'Copy admin password' ) ) }
+								</>
 							),
-							action: copyButton( 'adminPassword', __( 'Copy admin password' ) ),
 						}
 					) }
 					{ textRow(
@@ -499,7 +521,7 @@ export function SiteSettingsForm( {
 			</>
 		),
 		php: (
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Runtime' ) }>
 				{ selectRow(
 					'phpVersion',
 					__( 'PHP version' ),
@@ -527,7 +549,7 @@ export function SiteSettingsForm( {
 		),
 		debugging: (
 			<>
-				<SettingsGroup>
+				<SettingsGroup title={ __( 'Development' ) }>
 					{ selectRow(
 						'environmentType',
 						__( 'Environment' ),

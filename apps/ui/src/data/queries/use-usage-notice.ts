@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 
-const USAGE_NOTICE_QUERY_KEY = [ 'usage-notice' ] as const;
+export const USAGE_NOTICE_QUERY_KEY = [ 'usage-notice' ] as const;
 
 // Whether the one-time notice that usage statistics are linked to the WordPress.com account is due.
 export function useUsageNoticePending() {

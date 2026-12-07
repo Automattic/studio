@@ -1,3 +1,5 @@
+import { useTourProgress } from '@/data/queries/use-tour-progress';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
@@ -13,7 +15,6 @@ import {
 	Tooltip,
 	TooltipTrigger,
 	TooltipContent,
-	AlertDialog,
 	Dialog,
 	Select,
 	SelectContent,
@@ -61,6 +62,7 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -141,6 +143,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		contentView.kind === 'details' ? contentView.previewSiteId : undefined
 	);
 	const user = useAuthUser();
+	const { data: progress } = useTourProgress();
 	const accounts = useAiSettings();
 	const { data: preferences } = useUserPreferences();
 	const openSettings = useOpenSettings();
@@ -372,12 +375,16 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ previewsBeforeCreation, setPreviewsBeforeCreation ] = useState< Set< number > >();
 	const activePreviewCreation = useRef< Set< number > >( undefined );
 	const [ previewAction, setPreviewAction ] = useState< PreviewManagementAction | null >( null );
-	const [ removeTarget, setRemoveTarget ] = useState< PublishTarget >();
+	const [ removeTarget, setRemoveTarget ] = useState< {
+		target: PublishTarget;
+		hostname?: string;
+	} >();
 	const [ pullPreview, setPullPreview ] = useState< {
 		snapshot: Snapshot;
 		name: string;
 		provider: SitesProviderId;
 	} >();
+	const previewSiteSelect = useRef< HTMLButtonElement >( null );
 	const destinationTrigger = useRef< HTMLButtonElement >( null );
 	const targetActionsTrigger = useRef< HTMLButtonElement >( null );
 	const addDestinationTrigger = useRef< HTMLButtonElement >( null );
@@ -654,7 +661,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		}: {
 			visibility?: SiteCreationVisibility;
 			input?: Record< string, string >;
-			entryPoint?: 'publish' | 'launch';
+			// Which button opened checkout: Publish, Launch, or Continue.
+			entryPoint?: 'publish' | 'launch' | 'continue';
 		} = {}
 	) => {
 		const sites = getProviderSites( provider );
@@ -675,10 +683,20 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					return;
 				}
 				clearPublishSetupError( site.id );
-				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
+				void connector.trackEvent(
+					TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+					{
+						entry_point: entryPoint,
+						// Checkout for a preview's site: the preview is the WordPress.com site bought.
+						...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
+					},
+					site.id
+				);
 				if ( ! snapshot ) {
-					void connector.watchForPublishedSite?.( site.id ).catch( () => {
-						toast.error( __( 'Could not watch for your new site. Please try again.' ) );
+					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
+						toast.error( __( 'Couldn’t watch for your new site' ), {
+							description: getErrorMessage( error ),
+						} );
 					} );
 				}
 				await connector.openExternalUrl( checkoutUrl );
@@ -723,8 +741,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			}
 		} catch ( error ) {
 			if ( sites.newSite === 'create' ) void creationPolicy.refetch();
-			const message =
-				error instanceof Error ? error.message : __( 'Could not publish. Please try again.' );
+			const message = getErrorMessage( error );
 			if ( sites.newSite === 'create' ) {
 				showCreationFeedback();
 				toast.error( __( 'Publishing didn’t finish' ), {
@@ -733,7 +750,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					durationMs: 0,
 				} );
 			} else {
-				setFailure( message );
+				setFailure( message ?? __( 'Could not publish. Please try again.' ) );
 			}
 		} finally {
 			setPreparing( createdSite ? 'confirm' : undefined );
@@ -808,7 +825,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			} );
 		} else {
 			close();
-			openSettings( 'providers' );
+			openSettings( 'hosting' );
 		}
 	};
 	const deletePreview = ( snapshot: Snapshot ) => {
@@ -998,7 +1015,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					disabled={ disabled || connectionUnavailable }
 					loading={ openingCheckout }
 					aria-description={ openingCheckout ? openingDescription : undefined }
-					onClick={ () => void startProvider( publicDestination ) }
+					onClick={ () => void startProvider( publicDestination, { entryPoint: 'continue' } ) }
 				>
 					{ continueLabel }
 					<ExternalLinkIcon data-icon="inline-end" />
@@ -1100,6 +1117,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							disabled={ openingCheckout }
 							onClick={ ( event ) => {
 								event.preventDefault();
+								if ( snapshot ) trackPreviewLink( connector, snapshot, 'open', 'publish_panel' );
 								void connector.openExternalUrl( url );
 							} }
 						/>
@@ -1117,7 +1135,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 								onDeletePreview={ deletePreview }
 								onDisconnect={ () => {
 									close();
-									setRemoveTarget( selected );
+									setRemoveTarget( { target: selected, hostname } );
 								} }
 							/>
 						) }
@@ -1406,13 +1424,14 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					resetClosedOptions();
 				} }
 			>
-				<Tooltip>
+				<Tooltip disabled={ progress?.step === 'share' || progress?.step === 'publish' }>
 					<TooltipTrigger
 						render={
 							<Popover.Trigger
 								render={
 									<Button
 										ref={ trigger }
+										data-tour="publish"
 										className={ styles.publishTrigger }
 										variant="neutral"
 										aria-label={ __( 'Publish…' ) }
@@ -1590,9 +1609,9 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 
 			{ previewLiveSite !== undefined && (
 				<Dialog open onOpenChange={ ( next ) => ! next && setPreviewLiveSite( undefined ) }>
-					<DialogContent layout="compact" finalFocus={ trigger }>
+					<DialogContent initialFocus={ previewSiteSelect } layout="compact" finalFocus={ trigger }>
 						<DialogHeader>
-							<DialogTitle>{ __( 'Live site' ) }</DialogTitle>
+							<DialogTitle>{ __( 'Create preview' ) }</DialogTitle>
 							<DialogDescription>
 								{ __( 'Choose which live site this preview shows changes to.' ) }
 							</DialogDescription>
@@ -1608,7 +1627,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							] }
 							onValueChange={ ( value ) => setPreviewLiveSite( value ?? 'none' ) }
 						>
-							<SelectTrigger aria-label={ __( 'Live site' ) } fullWidth>
+							<SelectTrigger ref={ previewSiteSelect } aria-label={ __( 'Live site' ) } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -1625,6 +1644,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							</SelectContent>
 						</Select>
 						<DialogFooter>
+							<Button onClick={ () => setPreviewLiveSite( undefined ) }>{ __( 'Cancel' ) }</Button>
 							<Button
 								variant="accent"
 								disabled={ ! preview.canCreate }
@@ -1663,12 +1683,12 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					} }
 				/>
 			) }
-			<AlertDialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
+			<Dialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
 				<DialogContent layout="confirmation" finalFocus={ trigger }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>
-							{ __( 'Delete a preview in Sharing settings to create another.' ) }
+							{ __( 'Delete a preview in Previews settings to create another.' ) }
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
@@ -1684,7 +1704,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						</Button>
 					</DialogFooter>
 				</DialogContent>
-			</AlertDialog>
+			</Dialog>
 			{ previewAction && (
 				<PreviewManagementDialog
 					action={ previewAction }
@@ -1715,11 +1735,12 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					} }
 				/>
 			) }
-			{ removeTarget?.remote && (
+			{ removeTarget?.target.remote && (
 				<DisconnectSiteDialog
 					siteId={ site.id }
-					provider={ removeTarget.provider }
-					remote={ removeTarget.remote }
+					provider={ removeTarget.target.provider }
+					remote={ removeTarget.target.remote }
+					hostname={ removeTarget.hostname }
 					returnFocus={ trigger }
 					onClose={ () => setRemoveTarget( undefined ) }
 					onDisconnected={ () => {

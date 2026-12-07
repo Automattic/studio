@@ -166,3 +166,22 @@ describe( 'FeedbackDialog', () => {
 		);
 	} );
 } );
+
+it( 'restores the feedback draft when returning with browser Forward', async () => {
+	const { dialog, history, user } = await openFeedback();
+	await user.type(
+		within( dialog ).getByRole( 'textbox', { name: 'Message' } ),
+		'My unsent feedback'
+	);
+	await act( async () => history.back() );
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	await act( async () => history.forward() );
+	const reopened = await screen.findByRole( 'dialog', { name: 'Send feedback' } );
+	expect( within( reopened ).getByRole( 'textbox', { name: 'Message' } ) ).toHaveValue(
+		'My unsent feedback'
+	);
+	fireEvent.click( within( reopened ).getByRole( 'button', { name: 'Cancel' } ) );
+	const discard = await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } );
+	fireEvent.click( within( discard ).getByRole( 'button', { name: 'Discard changes' } ) );
+	await waitFor( () => expect( reopened ).not.toBeInTheDocument() );
+} );

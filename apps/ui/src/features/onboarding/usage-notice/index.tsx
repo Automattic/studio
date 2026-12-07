@@ -1,5 +1,5 @@
 import {
-	AlertDialog,
+	Dialog,
 	Button,
 	DialogContent,
 	DialogDescription,
@@ -9,15 +9,13 @@ import {
 } from '@studio/ds';
 import { useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useRef } from 'react';
 import { useSetUsageNoticeSeen, useUsageNoticePending } from '@/data/queries/use-usage-notice';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { LearnMoreLink } from '../learn-more';
-import { useOnboardingGuide } from '../onboarding-guide/use-onboarding-guide';
 
 /**
  * Tells people onboarded before usage statistics were linked to the WordPress.com account that
- * they now are. Shown once, after any other root dialog or guide closes. Until it is dismissed,
+ * they now are. Shown once, after Settings or Add site closes. Until it is dismissed,
  * logged-in events stay anonymous; new users see the same at onboarding and never get it.
  */
 export function UsageNotice() {
@@ -25,13 +23,11 @@ export function UsageNotice() {
 		settings?: string;
 		addSite?: string;
 	};
-	const { isOpen: guideOpen } = useOnboardingGuide();
 	const { data: pending } = useUsageNoticePending();
 	const markSeen = useSetUsageNoticeSeen();
 	const openSettings = useOpenSettings();
-	const gotIt = useRef< HTMLButtonElement >( null );
 
-	if ( ! pending || settings || addSite || guideOpen ) {
+	if ( ! pending || settings || addSite ) {
 		return null;
 	}
 
@@ -42,18 +38,18 @@ export function UsageNotice() {
 	};
 
 	return (
-		<AlertDialog
+		<Dialog
 			open
 			onOpenChange={ ( open ) => {
 				if ( ! open ) dismiss();
 			} }
 		>
-			<DialogContent layout="confirmation" showCloseButton={ false } initialFocus={ gotIt }>
+			<DialogContent layout="confirmation">
 				<DialogHeader>
-					<DialogTitle>{ __( 'Usage statistics are changing' ) }</DialogTitle>
+					<DialogTitle>{ __( 'Usage data and your account' ) }</DialogTitle>
 					<DialogDescription>
 						{ __(
-							"When you're logged in to WordPress.com, stats are now linked to your account. This helps us improve WordPress Studio. You can turn this off at any time in Settings."
+							"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General."
 						) }{ ' ' }
 						<LearnMoreLink docsLinksKey="docsTelemetry" />
 					</DialogDescription>
@@ -62,11 +58,11 @@ export function UsageNotice() {
 					<Button variant="outline" onClick={ openUsageSettings }>
 						{ __( 'Open Settings' ) }
 					</Button>
-					<Button ref={ gotIt } variant="accent" onClick={ dismiss }>
+					<Button variant="accent" onClick={ dismiss }>
 						{ __( 'Got it' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>
-		</AlertDialog>
+		</Dialog>
 	);
 }

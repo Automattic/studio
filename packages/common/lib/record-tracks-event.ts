@@ -37,6 +37,8 @@ export const TRACKS_EVENTS = {
 	PREVIEW_SITE_UPDATE: 'studio_preview_site_update',
 	PREVIEW_SITE_DELETE: 'studio_preview_site_delete',
 	PREVIEW_SITE_DELETE_ALL: 'studio_preview_site_delete_all',
+	// Opening or copying a preview's link, which the `action` prop tells apart.
+	PREVIEW_SITE_OPEN: 'studio_preview_site_open',
 	PANEL_OPENED: 'studio_panel_opened',
 	WORKSPACE_LAYOUT_CHANGED: 'studio_workspace_layout_changed',
 	RESPONSIVE_PREVIEW_CHANGED: 'studio_responsive_preview_changed',
@@ -57,6 +59,8 @@ export const TRACKS_EVENTS = {
 	CODE_DESIGN_OPTION_PROPOSED: 'studio_code_design_option_proposed',
 	CODE_DESIGN_OPTION_PICKED: 'studio_code_design_option_picked',
 	MCP_SESSION_START: 'studio_mcp_session_start',
+	TOUR_STEP_VIEWED: 'studio_walkthrough_step_viewed',
+	TOUR_ACTION: 'studio_walkthrough_action',
 	ONBOARDING_COMPLETE: 'studio_onboarding_complete',
 	WPCOM_AUTH: 'studio_wpcom_auth',
 	ACCOUNT_PROMPT_VIEWED: 'studio_account_prompt_viewed',

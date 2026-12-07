@@ -23,6 +23,13 @@
 		height: 12px;
 	}
 
+	.kbd[data-variant='inset'] {
+		min-width: var( --control-size-compact );
+		height: var( --control-size-compact );
+		border-radius: var( --radius-control-compact );
+		margin-inline-start: auto;
+	}
+
 	.kbd[data-variant='outline'] {
 		border: 1px solid var( --border );
 		background-color: transparent;
@@ -33,7 +40,6 @@
 		height: 24px;
 		padding-inline: var( --space-1_5 );
 		border-radius: var( --radius-xs );
-		background-color: var( --secondary );
 		color: var( --foreground );
 	}
 

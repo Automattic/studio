@@ -29,6 +29,7 @@ const JOIN_ID_PROPS = [
 	'ai_session_id',
 	'journey_id',
 	'auth_attempt_id',
+	'attempt_id',
 	'turn_id',
 	'draw_id',
 ];

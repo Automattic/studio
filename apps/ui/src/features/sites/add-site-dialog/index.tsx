@@ -1,3 +1,6 @@
+import { pendingTourGallery, Tour } from '@/features/tour';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { inspectBlueprint } from '@studio/blueprints';
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
 import { isSupportedBackupFilename } from '@studio/common/lib/backup-files';
@@ -15,6 +18,7 @@ import {
 	PanelHeader,
 	Spinner,
 	SidebarGroupHeader,
+	SidebarGroupLabel,
 	Tabs,
 	TabsList,
 	TabsSidebar,
@@ -28,6 +32,7 @@ import { __ } from '@wordpress/i18n';
 import {
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useId,
 	useMemo,
 	useRef,
@@ -38,12 +43,11 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
-import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
 import { saveComposerDraft } from '@/features/composer';
-import { BlueprintErrorDialog } from '@/features/sites/blueprint-error-dialog';
 import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { SiteFileUpload } from '@/features/sites/blueprint-upload';
 import { isBlueprintFile } from '@/features/sites/blueprint-upload/load-blueprint-file';
@@ -102,7 +106,7 @@ export function AddSiteDialog() {
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );
 	const createSite = useCreateSite();
-	const addingBlueprint = useRef( false );
+	const addingBlueprint = useRef< symbol | null >( null );
 	const navigate = useNavigate();
 	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
@@ -110,15 +114,23 @@ export function AddSiteDialog() {
 		sidebarSection?: string;
 		settings?: string;
 	};
+	const { data: tourProgress } = useTourProgress();
 	const [ openedWith, setOpenedWith ] = useState( addSite );
 	const [ chosenView, replaceView ] = useState< View | null >( null );
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
 	const view = chosenView ?? initialView;
 	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
-	const { data: blueprints } = useBlueprints( !! addSite && ! settings && hasSidebar );
+	const tourGallery = useSyncExternalStore(
+		pendingTourGallery.subscribe,
+		pendingTourGallery.getSnapshot
+	);
+	const { data: blueprints, isError: libraryFailed } = useBlueprints(
+		!! addSite && ! settings && ( hasSidebar || !! tourGallery?.blueprint )
+	);
 	const useCases = getUseCases( blueprints ?? [] );
 	const scrollArea = useRef< HTMLDivElement >( null );
 	const scrollPositions = useRef( new Map< View, number >() );
+
 	const [ viewHistory, setViewHistory ] = useState< View[] >( [] );
 	const setView = useCallback(
 		( next: View ) => {
@@ -135,9 +147,24 @@ export function AddSiteDialog() {
 		} );
 		return () => cancelAnimationFrame( frame );
 	}, [ view ] );
-	const [ progress, setProgress ] = useState< string | null >( null );
+	const visit = useMemo( () => Symbol( addSite ), [ addSite ] );
+	const activeVisit = useRef< symbol | null >( null );
+	useLayoutEffect( () => {
+		activeVisit.current = visit;
+		return () => {
+			activeVisit.current = null;
+		};
+	}, [ visit ] );
+	const isDialogOpen = useCallback( () => activeVisit.current === visit, [ visit ] );
+	const [ progress, setVisitProgress ] = useState< string | null >( null );
+	const setProgress = useCallback(
+		( message: string | null ) => {
+			if ( isDialogOpen() ) setVisitProgress( message );
+		},
+		[ isDialogOpen ]
+	);
 	const [ createdSite, setCreatedSite ] = useState< CreatedSetupSite >();
-	const [ followedSite, followSite ] = useState< string >();
+	const [ followedSite, setFollowedSite ] = useState< string >();
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
 	const [ formActions, setFormActions ] = useState< HTMLElement | null >( null );
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
@@ -167,14 +194,26 @@ export function AddSiteDialog() {
 		if ( addSite ) {
 			replaceView( null );
 			setViewHistory( [] );
-			setProgress( null );
+			setVisitProgress( null );
 			setCreatedSite( undefined );
-			followSite( undefined );
+			setFollowedSite( undefined );
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
 			setIsBlueprintValid( true );
 		}
 	}
+	useEffect( () => {
+		if ( ! addSite || ! tourGallery || progress ) return;
+		if ( tourGallery.blueprint && ! blueprints && ! libraryFailed ) return;
+		pendingTourGallery.clear( tourGallery );
+		const blueprint = blueprints?.find( ( item ) => item.slug === tourGallery.blueprint );
+		if ( blueprint && ( view.name !== 'details' || view.blueprint.slug !== blueprint.slug ) ) {
+			setView( { name: 'details', blueprint } );
+		} else if ( ! blueprint && ( view.name !== 'gallery' || view.useCase ) ) {
+			setView( { name: 'gallery' } );
+		}
+	}, [ addSite, tourGallery, blueprints, libraryFailed, progress, setView, view ] );
+
 	const pendingBlueprint = useSyncExternalStore(
 		pendingBlueprintSlot.subscribe,
 		pendingBlueprintSlot.getSnapshot
@@ -330,7 +369,7 @@ export function AddSiteDialog() {
 				const path = await connector.getFilePath( file );
 				await handleFolder( path, true );
 			} )().catch( ( error ) =>
-				toast.error( error instanceof Error ? error.message : __( 'Unable to open this folder.' ) )
+				toast.error( __( 'Couldn’t open the folder' ), { description: getErrorMessage( error ) } )
 			);
 		},
 		[ connector, handleFolder, handleSiteFile, progress ]
@@ -341,10 +380,10 @@ export function AddSiteDialog() {
 		canDropSiteFiles
 	);
 
-	const { pins, customSections, save } = useSidebarPreferences();
+	const { customSections, pinSite, save } = useSidebarPreferences();
 	const placeNewSite = ( siteId: string ) => {
 		if ( pin ) {
-			save( { sidebarPins: [ ...new Set( [ ...pins, sitePinKey( siteId ) ] ) ] } );
+			pinSite( siteId );
 		} else if ( sidebarSection && customSections ) {
 			save( {
 				sidebarSectionChange: { type: 'moveSites', siteIds: [ siteId ], sectionId: sidebarSection },
@@ -353,14 +392,15 @@ export function AddSiteDialog() {
 	};
 	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );
 	const addBlueprint = async ( blueprint: SelectedBlueprint ) => {
-		if ( addingBlueprint.current ) return;
+		if ( addingBlueprint.current === visit ) return;
 		const { name: baseName, ...defaults } = mapBlueprintToFormValues( blueprint );
 		if ( ! sites || inspectBlueprint( blueprint.blueprint ).multisite || defaults.customDomain ) {
 			selectBlueprint( blueprint );
 			return;
 		}
-		addingBlueprint.current = true;
+		addingBlueprint.current = visit;
 		setProgress( __( 'Creating site…' ) );
+		let creating = false;
 		try {
 			const name = await connector.generateNumberedSiteName(
 				baseName?.trim() || blueprint.title,
@@ -368,9 +408,11 @@ export function AddSiteDialog() {
 			);
 			const { path, error } = await generateProposedPath( name );
 			if ( error ) {
-				selectBlueprint( blueprint );
+				if ( isDialogOpen() ) selectBlueprint( blueprint );
+				else toast.error( __( 'Couldn’t add the Blueprint' ), { description: error } );
 				return;
 			}
+			creating = true;
 			const site = await createSite.mutateAsync( {
 				...defaults,
 				name,
@@ -378,17 +420,25 @@ export function AddSiteDialog() {
 				blueprint: blueprint.source,
 			} );
 			placeNewSite( site.id );
-			void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-		} catch {
-			selectBlueprint( blueprint );
+			if ( isDialogOpen() )
+				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+		} catch ( error ) {
+			if ( isDialogOpen() ) selectBlueprint( blueprint );
+			else if ( ! creating )
+				toast.error( __( 'Couldn’t add the Blueprint' ), {
+					description: getErrorMessage( error ),
+				} );
 		} finally {
-			addingBlueprint.current = false;
+			if ( addingBlueprint.current === visit ) addingBlueprint.current = null;
 			setProgress( null );
 		}
 	};
 	const context = {
+		isDialogOpen,
 		setProgress,
-		followSite,
+		followSite: ( siteId: string | undefined ) => {
+			if ( isDialogOpen() ) setFollowedSite( siteId );
+		},
 		actions,
 		formActions,
 		isBlueprintValid,
@@ -410,7 +460,7 @@ export function AddSiteDialog() {
 	};
 
 	const close = () => {
-		if ( progress ) return;
+		activeVisit.current = null;
 		void navigate( {
 			to: '.',
 			state: true,
@@ -555,7 +605,6 @@ export function AddSiteDialog() {
 							<div ref={ setActions } className={ styles.actions } />
 						</>
 					}
-					disabled={ !! progress }
 					onClose={ close }
 					closeLabel={ __( 'Close Add site' ) }
 				/>
@@ -622,6 +671,7 @@ export function AddSiteDialog() {
 		<Dialog
 			replaceable
 			open={ !! addSite && ! settings }
+			disablePointerDismissal={ tourProgress?.step === 'create' && ! tourProgress.pause }
 			onOpenChange={ ( open ) => ! open && close() }
 		>
 			<DialogContent
@@ -633,7 +683,6 @@ export function AddSiteDialog() {
 				finalFocus={ getFinalFocus }
 			>
 				<DialogTitle render={ <VisuallyHidden /> }>{ __( 'Add site' ) }</DialogTitle>
-				<BlueprintErrorDialog error={ upload.error } onDismiss={ upload.dismissError } />
 				{ ( isDragging || upload.isLoading ) && ! progress ? (
 					<DropOverlay>
 						{ upload.isLoading ? <Spinner aria-hidden="true" /> : null }
@@ -643,6 +692,14 @@ export function AddSiteDialog() {
 				{ upload.isLoading ? (
 					<VisuallyHidden role="status">{ __( 'Loading file…' ) }</VisuallyHidden>
 				) : null }
+				<Tour
+					inSiteDialog
+					blueprint={ view.name === 'details' ? view.blueprint.slug : undefined }
+					onContinue={ sites?.length ? close : undefined }
+					createStage={
+						view.name === 'details' ? 'details' : view.name === 'setup' ? 'setup' : 'gallery'
+					}
+				/>
 				{ hasSidebar ? (
 					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
 						<TabsSidebar inert={ progress ? true : undefined }>
@@ -662,7 +719,7 @@ export function AddSiteDialog() {
 									role="heading"
 									aria-level={ 2 }
 								>
-									<span className={ styles.useCaseHeading }>{ __( 'Blueprints' ) }</span>
+									<SidebarGroupLabel>{ __( 'Blueprints' ) }</SidebarGroupLabel>
 								</SidebarGroupHeader>
 								{ useCases.map( ( { slug, name } ) => (
 									<TabsTrigger key={ slug } value={ `category:${ slug }` }>

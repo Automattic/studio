@@ -471,7 +471,7 @@ async function deleteSite(
 			} else {
 				const warning = sprintf(
 					// translators: %s: the folders that are still on disk, separated by commas
-					__( 'Studio removed the site, but couldn’t trash its files. To finish, delete %s.' ),
+					__( 'The site was removed from WordPress Studio. To finish, delete %s.' ),
 					remainingPaths.map( ( remainingPath ) => `“${ remainingPath }”` ).join( ', ' )
 				);
 				warnings.push( warning );

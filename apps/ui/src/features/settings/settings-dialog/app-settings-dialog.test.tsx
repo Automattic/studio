@@ -1345,9 +1345,12 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 	] as const )( 'connects %s using its API key', async ( id, label, choose ) => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockResolvedValue( aiSettings( 'wpcom', [ id ] ) );
-		fireEvent.click(
-			within( await findProviderRow( id + '-provider' ) ).getByRole( 'button', { name: 'Connect' } )
-		);
+		const row = within( await findProviderRow( id + '-provider' ) );
+		fireEvent.click( row.getByRole( 'button', { name: 'Learn more' } ) );
+		const helpUrl = connector.openExternalUrl.mock.calls.at( -1 )?.[ 0 ];
+		expect( helpUrl ).toBeTruthy();
+		connector.openExternalUrl.mockClear();
+		fireEvent.click( row.getByRole( 'button', { name: 'Connect' } ) );
 		if ( choose )
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
 		const dialog = await screen.findByRole( 'dialog', {
@@ -1358,6 +1361,11 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				expect.stringContaining( 'then paste it below.' )
 			);
 		}
+		const help = within( dialog ).getByRole( 'button', { name: 'Learn more' } );
+		expect( help ).toHaveAttribute( 'data-variant', 'outline' );
+		fireEvent.click( help );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith( helpUrl );
+		expect( dialog ).toBeVisible();
 		const input = within( dialog ).getByLabelText( label );
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: 'test-key' } } );

@@ -24,6 +24,8 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useAiSettings, type useConnectProvider } from '@/data/queries/use-ai-settings';
 import { Markdown } from '@/features/chats';
 import { getProviderReplacementNotice } from '@/features/model-presentation';
+import { LearnMoreLink } from '@/features/onboarding';
+import { providerDocs } from './provider-docs';
 import styles from './style.module.css';
 
 export function ModelProviderFormDialog( {
@@ -238,6 +240,14 @@ export function ModelProviderFormDialog( {
 							);
 						} ) }
 						<DialogFooter>
+							{ method.id === 'api-key' && (
+								<LearnMoreLink
+									docsLinksKey={ providerDocs[ provider ] }
+									label={ __( 'Learn more' ) }
+									variant="outline"
+									className={ styles.providerHelpAction }
+								/>
+							) }
 							<DialogClose render={ <Button /> } disabled={ connect.isPending }>
 								{ __( 'Cancel' ) }
 							</DialogClose>

@@ -398,6 +398,10 @@
 	text-align: center;
 }
 
+.providerHelpAction {
+	margin-inline-end: auto;
+}
+
 .providerDialogForm {
 	display: contents;
 }

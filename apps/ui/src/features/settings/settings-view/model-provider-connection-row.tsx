@@ -25,19 +25,7 @@ import { ProviderModels, ResetModelsMenuItem } from './provider-models';
 import { SettingsRow } from './rows';
 import { ModelProviderFormDialog } from './model-provider-form-dialog';
 import styles from './style.module.css';
-import type { DocsLinkKey } from '@studio/common/lib/docs-links';
-
-const providerDocs: Record< AiProviderId, DocsLinkKey > = {
-	wpcom: 'docsWordPressComProvider',
-	anthropic: 'docsAnthropicProvider',
-	openai: 'docsOpenAiProvider',
-	gemini: 'docsGeminiProvider',
-	'github-copilot': 'docsGitHubCopilotProvider',
-	meta: 'docsMetaProvider',
-	xai: 'docsXaiProvider',
-	openrouter: 'docsOpenRouterProvider',
-	'local-llm': 'docsLocalLlmProvider',
-};
+import { providerDocs } from './provider-docs';
 
 export function ModelProviderConnectionRow( {
 	provider,

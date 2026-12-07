@@ -17,7 +17,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
-import { disconnectFromDaemon } from 'cli/lib/daemon-client';
+import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { wpcomPreviews } from 'cli/lib/preview-sites';
 import { canUseExistingCore } from 'cli/lib/pull/local-core';
 import {
@@ -40,6 +40,16 @@ import {
 import { savePulledSiteStartOptions, startPulledSite } from 'cli/lib/pull/pulled-site-server';
 import { getPushSizeWarning } from 'cli/lib/pull/push-size-warning';
 import {
+	cloneSiteWpContent,
+	copyTree,
+	discardRawWpContent,
+	handWpContentToReprint,
+	rawWpContentDirectory,
+	repairWpContent,
+	replaceSiteWpContent,
+	takeWpContentFromReprint,
+} from 'cli/lib/pull/wp-content-handoff';
+import {
 	type ReprintProcessResult,
 	runReprintCommandUntilComplete,
 } from 'cli/lib/pull/reprint-client';
@@ -53,10 +63,15 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
-import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
+import {
+	exitOnCancel,
+	isCancellingSync,
+	onCancel,
+	reportSyncActivity,
+} from 'cli/lib/sync-activity';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
-import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { SyncSelectionProps } from '@studio/common/lib/sync/build-sync-event-props';
 import type { SyncFailurePhase } from '@studio/common/lib/sync/classify-sync-failure';
@@ -367,6 +382,16 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
+			const contentDir = reprintMetadata.sourceSite.contentDirectory;
+			// A pull that stopped while wp-content was moving is finished or undone. Reprint keeps the
+			// wp-content a stopped pull left in raw/, to continue from, unless this pull leaves files
+			// alone: it would then outlive the pull and later replace a database pulled into the site.
+			if ( repairWpContent( studioMetadata, contentDir ) ) {
+				logger.reportSuccess( __( 'Restored wp-content from an interrupted pull' ) );
+			}
+			if ( selection.skipFiles ) {
+				discardRawWpContent( studioMetadata, contentDir );
+			}
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
 			const plan = planReprintPull(
 				studioMetadata,
@@ -395,18 +420,64 @@ async function pullSite(
 			};
 
 			// A first pull downloads into Reprint's own folder, which the site doesn't run from yet,
-			// so the download can be cancelled. A re-pull's site already runs from that folder.
+			// so the download can be cancelled. A re-pull first moves the site's wp-content there.
 			if ( isRepull ) {
 				await startChangingSite( __( 'Pulling site…' ) );
 			} else {
 				logger.reportStart( LoggerAction.DOWNLOAD_FILES, __( 'Pulling site…' ) );
 			}
-			await downloadReprintPull( plan );
-			run.failurePhase = 'local_import';
-			if ( ! isRepull ) {
-				await startChangingSite( __( 'Setting up the pulled site…' ) );
+			// A server running while wp-content moves keeps PHP's cached paths (and the Jetpack
+			// autoloader's), and on Windows its open handles would block the rename. So a site that
+			// is running stops around each move. A re-pull starts it again right away; a first pull
+			// starts it at the end, with the pulled runtime. Only `wasRunning` is consulted: no
+			// further daemon round trip.
+			let siteRunning = wasRunning;
+			const withSiteStopped = async ( move: () => void ) => {
+				if ( ! siteRunning ) {
+					move();
+					return;
+				}
+				try {
+					await connectToDaemon();
+					await stopWordPressServer( site.id );
+				} finally {
+					await disconnectFromDaemon();
+				}
+				siteRunning = false;
+				try {
+					move();
+				} finally {
+					if ( isRepull ) {
+						await startPulledSite( site, logger, savePulledSiteStartOptions( studioMetadata ), {
+							restart: false,
+						} );
+						siteRunning = true;
+						// Starting reports its own steps, which would make the pull cancellable again.
+						logger.reportStart( LoggerAction.UPDATE_SITE, __( 'Pulling site…' ) );
+					}
+				}
+			};
+			// A pull that fails leaves Reprint's wp-content in raw/ for the next one to continue from,
+			// and the site serving its copy.
+			const cleanUpCopies = async () => {
+				repairWpContent( studioMetadata, contentDir );
+			};
+			const dropCancelCleanup = onCancel( cleanUpCopies );
+			try {
+				await downloadReprintPull( plan, withSiteStopped );
+				run.failurePhase = 'local_import';
+				if ( ! isRepull ) {
+					await startChangingSite( __( 'Setting up the pulled site…' ) );
+				}
+				await applyReprintPull( plan, withSiteStopped );
+			} catch ( error ) {
+				if ( ! isCancellingSync() ) {
+					await cleanUpCopies().catch( () => undefined );
+				}
+				throw error;
+			} finally {
+				dropCancelCleanup();
 			}
-			await applyReprintPull( plan );
 
 			// The site keeps its own wp-config.php, so point it at the pulled tables. A site created
 			// without starting has none yet; the database settings are unused, as the site runs on SQLite.
@@ -638,9 +709,18 @@ interface ReprintPullPlan {
 	verbose: boolean;
 	isFirstPull: boolean;
 	selection: PullSelection;
+	contentDir: string | null;
+	// Where pull-db writes: Reprint's wp-content, which then replaces the site's, or the site's own
+	// when no files are pulled.
 	sqlitePath: string;
 	pullsCore: boolean;
 	filesArgs: string[];
+	// Whether the site's wp-content moves into raw/ before Reprint runs, leaving a copy in the
+	// site. A first pull downloads into an empty raw/ and merges the site's local content in
+	// instead.
+	handsIn: boolean;
+	// Whether Reprint's wp-content moves back to the site afterwards.
+	handsBack: boolean;
 }
 
 /**
@@ -648,6 +728,9 @@ interface ReprintPullPlan {
  * `downloadReprintPull` fetches the selected files and database into Reprint's own folder, and
  * `applyReprintPull` sets the site up from them. Each step is a separate Reprint command, so a
  * selection can skip the database.
+ *
+ * The site's wp-content is never a link into that folder: it moves there while Reprint runs, with
+ * a copy serving the site, and moves back afterwards (`wp-content-handoff.ts`).
  */
 export function planReprintPull(
 	metadata: PullSession,
@@ -657,38 +740,15 @@ export function planReprintPull(
 	selection: PullSelection = {},
 	reprintMetadata: ReprintMetadata = emptyReprintMetadata
 ): ReprintPullPlan {
-	// The database lives in the pulled wp-content, or in the local one when
-	// the remote's location is unknown and the database isn't pulled.
 	const contentDir = reprintMetadata.sourceSite.contentDirectory;
-	let importedSqlitePath: string;
-	if ( contentDir ) {
-		importedSqlitePath = path.join(
-			metadata.rawDirectory,
-			...contentDir.split( '/' ).filter( Boolean ),
-			'database',
-			'.ht.sqlite'
-		);
-	} else if ( selection.skipDatabase ) {
-		importedSqlitePath = path.join( metadata.sitePath, 'wp-content', 'database', '.ht.sqlite' );
-	} else {
-		importedSqlitePath = path.join( metadata.rawDirectory, 'wp-content', 'database', '.ht.sqlite' );
-	}
+	const handsBack = ! selection.skipFiles;
+	const handsIn = handsBack && ( ! isFirstPull || !! selection.databaseOnly );
+	const sqlitePath = handsBack
+		? path.join( rawWpContentDirectory( metadata, contentDir ), 'database', '.ht.sqlite' )
+		: siteSqlitePath( metadata );
 
-	let sqlitePath = importedSqlitePath;
-	if ( selection.skipDatabase ) {
-		const existingSqlitePath = [
-			importedSqlitePath,
-			path.join( metadata.sitePath, 'wp-content', 'database', '.ht.sqlite' ),
-			path.join( metadata.rawDirectory, 'wp-content', 'database', '.ht.sqlite' ),
-		].find( ( candidate ) => fs.existsSync( candidate ) );
-		if ( existingSqlitePath ) {
-			sqlitePath = existingSqlitePath;
-		}
-	}
-
-	// A database-only first pull still pulls core even when the site could use its own. Without
-	// any pulled files, flat-docroot couldn't set the site up the way it does after other first
-	// pulls, with wp-content linked to the pulled copy.
+	// A database-only first pull still pulls core even when the site could use its own, as it
+	// does on trunk.
 	const pullsCore =
 		!! selection.databaseOnly ||
 		! canUseExistingCore( metadata.sitePath, reprintMetadata.sourceSite.wordpressVersion );
@@ -700,10 +760,17 @@ export function planReprintPull(
 		verbose,
 		isFirstPull,
 		selection,
+		contentDir,
 		sqlitePath,
 		pullsCore,
 		filesArgs,
+		handsIn,
+		handsBack,
 	};
+}
+
+function siteSqlitePath( metadata: PullSession ): string {
+	return path.join( metadata.sitePath, 'wp-content', 'database', '.ht.sqlite' );
 }
 
 function runReprintStep( plan: ReprintPullPlan, progressLabel: string, args: string[] ) {
@@ -713,12 +780,32 @@ function runReprintStep( plan: ReprintPullPlan, progressLabel: string, args: str
 	} );
 }
 
+/** Runs a step that moves the site's files, so the caller can stop a running server around it. */
+type SiteFilesMove = ( move: () => void ) => Promise< void >;
+
+const moveDirectly: SiteFilesMove = async ( move ) => move();
+
 /**
- * Fetches the selected files and database into Reprint's own folder. A first pull's site doesn't
- * run from that folder yet; a re-pull's does, so its download changes the site.
+ * Fetches the selected files and database into Reprint's own folder. On a re-pull the site's
+ * wp-content moves there first, and the site serves a copy until `applyReprintPull`.
  */
-export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
+export async function downloadReprintPull(
+	plan: ReprintPullPlan,
+	moving: SiteFilesMove = moveDirectly
+): Promise< void > {
 	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, filesArgs } = plan;
+
+	if ( plan.handsIn && cloneSiteWpContent( metadata, plan.contentDir ) ) {
+		await moving( () => {
+			if ( handWpContentToReprint( metadata, plan.contentDir ) === 'copied' ) {
+				logger.reportWarning(
+					__(
+						"The site and Studio's pull folder are on different disks, so wp-content was copied rather than moved, and all of it is downloaded again."
+					)
+				);
+			}
+		} );
+	}
 
 	if ( ! selection.skipFiles && ! hasPulledFiles( metadata ) ) {
 		const pullFiles = () =>
@@ -737,7 +824,7 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 			] );
 		// A mirror deletes the files a previous pull brought in that the remote no longer has, the
 		// local database among them.
-		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
+		await ( selection.skipDatabase && fs.existsSync( sqlitePath )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
 		markFilesPulled( metadata );
@@ -759,51 +846,100 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 }
 
 /** Sets the site up from what `downloadReprintPull` fetched. */
-export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void > {
-	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, pullsCore } = plan;
+export async function applyReprintPull(
+	plan: ReprintPullPlan,
+	moving: SiteFilesMove = moveDirectly
+): Promise< void > {
+	const { metadata, apiUrl, isFirstPull, pullsCore, contentDir } = plan;
+	const coreStaging = path.join( metadata.technicalSiteDirectory, 'core-staging' );
 
-	// A pull without files leaves the layout as it is: the pulled tree has nothing new to link, and
-	// it may hold no core, or older core than the site's. A first pull always has files.
-	if ( ! selection.skipFiles ) {
-		// Keeps the plugins, themes and uploads only the blank install has, which
-		// flat-docroot would otherwise replace. Later pulls have nothing to merge.
-		if ( isFirstPull ) {
+	if ( plan.handsBack ) {
+		// Brings the plugins, themes and uploads only the site had into Reprint's wp-content. It
+		// moves what it merges, so it works on a copy: the site doesn't change until the end.
+		const siteWpContent = path.join( metadata.sitePath, 'wp-content' );
+		if ( isFirstPull && ! plan.handsIn && fs.existsSync( siteWpContent ) ) {
+			const mergeSource = path.join( metadata.technicalSiteDirectory, 'merge-from' );
+			fs.rmSync( mergeSource, { recursive: true, force: true } );
+			copyTree( siteWpContent, mergeSource );
 			await runReprintStep( plan, __( 'Merging local content' ), [
 				'merge-wp-content',
 				apiUrl,
-				`--from=${ path.join( metadata.sitePath, 'wp-content' ) }`,
+				`--from=${ mergeSource }`,
+				`--state-dir=${ metadata.stateDirectory }`,
+				`--fs-root=${ metadata.rawDirectory }`,
+			] );
+			// What lost the merge, as trunk's flat-docroot --force drops it.
+			fs.rmSync( mergeSource, { recursive: true, force: true } );
+		}
+
+		// flat-docroot assembles core in a staging folder, never in the site, where it would link
+		// wp-content into raw/. Only its core copies are used.
+		fs.rmSync( coreStaging, { recursive: true, force: true } );
+		if ( pullsCore ) {
+			await runReprintStep( plan, __( 'Preparing WordPress core' ), [
+				'flat-docroot',
+				apiUrl,
+				`--flatten-to=${ coreStaging }`,
+				'--core-files=copy',
+				'--force',
 				`--state-dir=${ metadata.stateDirectory }`,
 				`--fs-root=${ metadata.rawDirectory }`,
 			] );
 		}
 
-		// `--force` replaces the blank install's wp-content on a first pull. Without it, a later pull
-		// never replaces the site's own files next to core.
-		await runReprintStep( plan, __( 'Flattening layout' ), [
-			'flat-docroot',
-			apiUrl,
-			`--flatten-to=${ metadata.sitePath }`,
-			`--core-files=${ pullsCore ? 'copy' : 'use-existing' }`,
-			...( isFirstPull ? [ '--force' ] : [] ),
-			`--state-dir=${ metadata.stateDirectory }`,
-			`--fs-root=${ metadata.rawDirectory }`,
-		] );
+		const replacesWpContent = takeWpContentFromReprint( metadata, contentDir );
+		if ( pullsCore || replacesWpContent ) {
+			await moving( () => {
+				if ( pullsCore && fs.existsSync( coreStaging ) ) {
+					placeCore( coreStaging, metadata.sitePath );
+				}
+				if ( replacesWpContent ) {
+					replaceSiteWpContent( metadata );
+				}
+			} );
+		}
+		fs.rmSync( coreStaging, { recursive: true, force: true } );
 	}
 
-	// Last, so it picks up the database credentials pull-db stored. The SQLite
-	// target is passed explicitly for pulls that skipped the database.
+	// Last, so it picks up the database credentials pull-db stored. It runs against the site's own
+	// wp-content, which holds the database now.
 	await runReprintStep( plan, __( 'Preparing runtime' ), [
 		'apply-runtime',
 		apiUrl,
 		'--runtime=nginx-fpm',
 		'--target-engine=sqlite',
-		`--target-sqlite-path=${ sqlitePath }`,
+		`--target-sqlite-path=${ siteSqlitePath( metadata ) }`,
 		`--output-dir=${ metadata.runtimeDirectory }`,
 		`--flat-document-root=${ metadata.sitePath }`,
 		`--state-dir=${ metadata.stateDirectory }`,
 	] );
 
 	logger.reportSuccess( __( 'Site pulled' ) );
+}
+
+/**
+ * Moves the core flat-docroot copied into `staging` into the site. Its links (wp-content and
+ * anything else it links into raw/) are left behind. wp-includes goes last, so a move that stopped
+ * partway still reports the previous version (see `canUseExistingCore`).
+ */
+function placeCore( staging: string, sitePath: string ): void {
+	const entries = fs
+		.readdirSync( staging, { withFileTypes: true } )
+		.filter( ( entry ) => ! entry.isSymbolicLink() && entry.name !== 'wp-content' )
+		.map( ( entry ) => entry.name )
+		.sort( ( a, b ) => Number( a === 'wp-includes' ) - Number( b === 'wp-includes' ) );
+	for ( const name of entries ) {
+		const target = path.join( sitePath, name );
+		fs.rmSync( target, { recursive: true, force: true } );
+		try {
+			fs.renameSync( path.join( staging, name ), target );
+		} catch ( error ) {
+			if ( ( error as NodeJS.ErrnoException ).code !== 'EXDEV' ) {
+				throw error;
+			}
+			copyTree( path.join( staging, name ), target );
+		}
+	}
 }
 
 /** Reprint's selector for the WordPress core the remote runs, and only that version. */

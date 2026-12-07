@@ -141,10 +141,35 @@ describe( 'CLI: studio pull single pull phase', () => {
 		const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
 		fs.mkdirSync( stateDirectory, { recursive: true } );
 		fs.mkdirSync( rawDirectory, { recursive: true } );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'plugins', 'local-only' ), {
+			recursive: true,
+		} );
+		const rawWpContent = path.join( rawDirectory, 'srv', 'htdocs', 'wp-content' );
+		const coreStaging = path.join( technicalSiteDirectory, 'core-staging' );
 
 		const reprint = vi
 			.spyOn( reprintClient, 'runReprintCommandUntilComplete' )
-			.mockResolvedValue( { stdout: '{"ok":true}', stderr: '', exitCode: 0 } );
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'pull-files' ) {
+					fs.mkdirSync( path.join( rawWpContent, 'plugins', 'pulled' ), { recursive: true } );
+				}
+				if ( args[ 0 ] === 'merge-wp-content' ) {
+					// The merge moves the local-only plugin out of the copy it is given.
+					const from = ( args as string[] )
+						.find( ( arg ) => arg.startsWith( '--from=' ) )!
+						.slice( '--from='.length );
+					fs.renameSync(
+						path.join( from, 'plugins', 'local-only' ),
+						path.join( rawWpContent, 'plugins', 'local-only' )
+					);
+				}
+				if ( args[ 0 ] === 'flat-docroot' ) {
+					fs.mkdirSync( path.join( coreStaging, 'wp-includes' ), { recursive: true } );
+					fs.writeFileSync( path.join( coreStaging, 'wp-includes', 'version.php' ), 'pulled' );
+					fs.symlinkSync( rawWpContent, path.join( coreStaging, 'wp-content' ) );
+				}
+				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+			} );
 
 		const metadata = {
 			version: 1,
@@ -221,44 +246,35 @@ describe( 'CLI: studio pull single pull phase', () => {
 			`--state-dir=${ stateDirectory }`,
 			`--fs-root=${ rawDirectory }`,
 		] );
-		// The merge runs on a first pull (this call passed isFirstPull=true)
-		// and names the local wp-content directory itself. It comes after
-		// pull-files, whose local index Reprint reads as the record of a
-		// finished file pull, and before the flatten which would delete what
-		// only the blank install has.
+		// The merge runs on a first pull (this call passed isFirstPull=true), on a copy of the
+		// site's wp-content, since it moves what it merges. It comes after pull-files, whose local
+		// index Reprint reads as the record of a finished file pull.
 		expect( mergeArgs ).toEqual( [
 			'merge-wp-content',
 			'https://example.com/?reprint-api-jetpack',
-			`--from=${ path.join( sitePath, 'wp-content' ) }`,
+			`--from=${ path.join( technicalSiteDirectory, 'merge-from' ) }`,
 			`--state-dir=${ stateDirectory }`,
 			`--fs-root=${ rawDirectory }`,
 		] );
-		// The remote URL selects Reprint's pull state; core is copied into the
-		// site; --force only on a first pull, so the blank install is replaced
-		// but a live site never is.
+		// flat-docroot assembles core in a staging folder, never in the site, where it would
+		// link wp-content into raw/.
 		expect( flattenArgs ).toEqual( [
 			'flat-docroot',
 			'https://example.com/?reprint-api-jetpack',
-			`--flatten-to=${ sitePath }`,
+			`--flatten-to=${ coreStaging }`,
 			'--core-files=copy',
 			'--force',
 			`--state-dir=${ stateDirectory }`,
 			`--fs-root=${ rawDirectory }`,
 		] );
-		// The remote URL selects Reprint's pull state; --flat-document-root replaces --fs-root.
+		// The remote URL selects Reprint's pull state; --flat-document-root replaces --fs-root. It
+		// runs once the site has its wp-content back, with the database in it.
 		expect( runtimeArgs ).toEqual( [
 			'apply-runtime',
 			'https://example.com/?reprint-api-jetpack',
 			'--runtime=nginx-fpm',
 			'--target-engine=sqlite',
-			`--target-sqlite-path=${ path.join(
-				rawDirectory,
-				'srv',
-				'htdocs',
-				'wp-content',
-				'database',
-				'.ht.sqlite'
-			) }`,
+			`--target-sqlite-path=${ path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ) }`,
 			`--output-dir=${ runtimeDirectory }`,
 			`--flat-document-root=${ sitePath }`,
 			`--state-dir=${ stateDirectory }`,
@@ -270,6 +286,21 @@ describe( 'CLI: studio pull single pull phase', () => {
 				verboseCommands: false,
 			} );
 		}
+
+		// The site's wp-content is a real directory holding the pulled and the merged plugin, with
+		// the pulled core next to it; raw/ keeps no wp-content and the staging folders are gone.
+		const siteWpContent = path.join( sitePath, 'wp-content' );
+		expect( fs.lstatSync( siteWpContent ).isDirectory() ).toBe( true );
+		expect( fs.readdirSync( path.join( siteWpContent, 'plugins' ) ).sort() ).toEqual( [
+			'local-only',
+			'pulled',
+		] );
+		expect( fs.readFileSync( path.join( sitePath, 'wp-includes', 'version.php' ), 'utf8' ) ).toBe(
+			'pulled'
+		);
+		expect( fs.existsSync( rawWpContent ) ).toBe( false );
+		expect( fs.existsSync( coreStaging ) ).toBe( false );
+		expect( fs.existsSync( path.join( technicalSiteDirectory, 'merge-from' ) ) ).toBe( false );
 
 		// No Studio-owned progress file is written: resume is by derivation
 		// (reprint's own `.import-state.json` + the site's `status`), so the
@@ -332,16 +363,85 @@ describe( 'CLI: studio pull single pull phase', () => {
 		);
 
 		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
-		// A delta re-pull neither merges nor forces: the site's wp-content is
-		// already a symlink into the fs-root, and a live site must not be
-		// replaced.
+		// A delta re-pull doesn't merge. flat-docroot only assembles core, in a staging folder.
 		expect( commands ).toEqual( [ 'pull-files', 'flat-docroot', 'apply-runtime' ] );
 		const flattenArgs = reprint.mock.calls[ 1 ][ 0 ] as string[];
-		expect( flattenArgs ).not.toContain( '--force' );
+		expect( flattenArgs ).toContain(
+			`--flatten-to=${ path.join( technicalSiteDirectory, 'core-staging' ) }`
+		);
+		// Reprint's wp-content, the kept database in it, becomes the site's own.
+		const siteSqlitePath = path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' );
 		const runtimeArgs = reprint.mock.calls[ 2 ][ 0 ] as string[];
 		expect( runtimeArgs ).toContain( '--target-engine=sqlite' );
-		expect( runtimeArgs ).toContain( `--target-sqlite-path=${ legacySqlitePath }` );
-		expect( fs.readFileSync( legacySqlitePath, 'utf8' ) ).toBe( 'local database' );
+		expect( runtimeArgs ).toContain( `--target-sqlite-path=${ siteSqlitePath }` );
+		expect( fs.readFileSync( siteSqlitePath, 'utf8' ) ).toBe( 'local database' );
+		expect( fs.existsSync( path.dirname( legacySqlitePath ) ) ).toBe( false );
+
+		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
+
+	it( 'hands the site’s own wp-content to Reprint during a re-pull and takes it back', async () => {
+		const technicalSiteDirectory = fs.realpathSync(
+			fs.mkdtempSync( path.join( os.tmpdir(), 'studio-import-pull-handoff-' ) )
+		);
+		const stateDirectory = path.join( technicalSiteDirectory, 'state' );
+		const rawDirectory = path.join( technicalSiteDirectory, 'raw' );
+		const sitePath = path.join( technicalSiteDirectory, 'site' );
+		const rawWpContent = path.join( rawDirectory, 'srv', 'htdocs', 'wp-content' );
+		const siteWpContent = path.join( sitePath, 'wp-content' );
+		fs.mkdirSync( stateDirectory, { recursive: true } );
+		const sitePlugin = path.join( siteWpContent, 'plugins', 'mine', 'mine.php' );
+		fs.mkdirSync( path.dirname( sitePlugin ), { recursive: true } );
+		fs.writeFileSync( sitePlugin, '<?php' );
+		const pluginInode = fs.statSync( sitePlugin ).ino;
+
+		let duringPull: { rawInode: number; siteIsDirectory: boolean } | undefined;
+		const reprint = vi
+			.spyOn( reprintClient, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'pull-files' ) {
+					duringPull = {
+						rawInode: fs.statSync( path.join( rawWpContent, 'plugins', 'mine', 'mine.php' ) ).ino,
+						siteIsDirectory: fs.lstatSync( siteWpContent ).isDirectory(),
+					};
+					fs.mkdirSync( path.join( rawWpContent, 'plugins', 'pulled' ) );
+				}
+				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+			} );
+
+		await runFullPull(
+			{
+				sitePath,
+				technicalSiteDirectory,
+				rawDirectory,
+				stateDirectory,
+				runtimeDirectory: path.join( technicalSiteDirectory, 'runtime' ),
+				runtimeBlueprintPath: path.join( technicalSiteDirectory, 'runtime', 'blueprint.json' ),
+				localUrl: 'http://localhost:8881',
+			} as never,
+			'https://example.com/?reprint-api-jetpack',
+			false,
+			false,
+			{ skipDatabase: true },
+			{
+				...emptyReprintMetadata,
+				sourceSite: {
+					...emptyReprintMetadata.sourceSite,
+					contentDirectory: '/srv/htdocs/wp-content',
+				},
+			}
+		);
+
+		expect( reprint ).toHaveBeenCalled();
+		// Reprint works on the site's own files, so their ctimes match its records, while the site
+		// serves a copy.
+		expect( duringPull ).toEqual( { rawInode: pluginInode, siteIsDirectory: true } );
+		// Afterwards the site has Reprint's wp-content, the same files, and raw/ has none.
+		expect( fs.lstatSync( siteWpContent ).isDirectory() ).toBe( true );
+		expect( fs.statSync( sitePlugin ).ino ).toBe( pluginInode );
+		expect( fs.existsSync( path.join( siteWpContent, 'plugins', 'pulled' ) ) ).toBe( true );
+		expect( fs.existsSync( rawWpContent ) ).toBe( false );
+		expect( fs.readdirSync( sitePath ) ).toEqual( [ 'wp-content' ] );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
@@ -431,10 +531,11 @@ describe( 'CLI: studio pull single pull phase', () => {
 		expect( calls[ 0 ] ).toContain( '--include=:wp-core:' );
 		// The mirror keeps the files the user added since the last pull.
 		expect( calls[ 0 ] ).toContain( '--on-fs-root-nonempty=preserve-local' );
-		// Copying core replaces both a site's own core files and links to an older pulled core, so
-		// a repeat pull needs no --force.
+		// Core is assembled in a staging folder Studio owns, so --force never touches the site.
 		expect( calls[ 2 ] ).toContain( '--core-files=copy' );
-		expect( calls[ 2 ] ).not.toContain( '--force' );
+		expect( calls[ 2 ] ).toContain(
+			`--flatten-to=${ path.join( technicalSiteDirectory, 'core-staging' ) }`
+		);
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
@@ -497,9 +598,8 @@ describe( 'CLI: studio pull single pull phase', () => {
 
 			expect( calls[ 0 ] ).toContain( '--include=:wp-content:' );
 			expect( calls[ 0 ] ).not.toContain( '--include=:wp-core:' );
-			const flatten = calls.find( ( args ) => args[ 0 ] === 'flat-docroot' );
-			expect( flatten ).toContain( '--core-files=use-existing' );
-			expect( flatten ).toContain( '--force' );
+			// With no core to place, flat-docroot has nothing to do.
+			expect( calls.find( ( args ) => args[ 0 ] === 'flat-docroot' ) ).toBeUndefined();
 		} );
 
 		it( 'pulls and copies core when the site runs another version', async () => {
@@ -537,23 +637,26 @@ describe( 'CLI: studio pull single pull phase', () => {
 			);
 		} );
 
-		it( 'still copies core in a database-only first pull, so the site gets the pulled layout', async () => {
+		it( "still copies core in a database-only first pull, keeping the site's wp-content", async () => {
 			writeOwnCore( remoteVersion );
+			fs.mkdirSync( path.join( sitePath, 'wp-content', 'plugins', 'local' ), { recursive: true } );
 
 			const calls = await pull( true, { databaseOnly: true } );
 
+			// The site's wp-content is copied in rather than merged.
 			expect( calls.map( ( args ) => args[ 0 ] ) ).toEqual( [
 				'pull-files',
 				'pull-db',
-				'merge-wp-content',
 				'flat-docroot',
 				'apply-runtime',
 			] );
 			expect( calls[ 0 ].filter( ( arg ) => arg.startsWith( '--only=' ) ) ).toEqual( [
 				'--only=:wp-core:',
 			] );
-			expect( calls[ 3 ] ).toContain( '--core-files=copy' );
-			expect( calls[ 3 ] ).toContain( '--force' );
+			expect( calls[ 2 ] ).toContain( '--core-files=copy' );
+			expect( fs.existsSync( path.join( sitePath, 'wp-content', 'plugins', 'local' ) ) ).toBe(
+				true
+			);
 		} );
 
 		it( 'leaves the layout alone on a database-only pull', async () => {
@@ -786,19 +889,21 @@ describe( 'CLI: studio pull single pull phase', () => {
 		// the live site.
 		await runFullPull( metadata, 'https://example.com/?reprint-api-jetpack', false, false );
 
-		// With no content dir from preflight, the database target stays in
-		// the raw scratch directory so flat-docroot can link it later.
+		// With no content dir from preflight, the database target is Reprint's wp-content in the
+		// raw scratch directory, which then replaces the site's.
 		const dbArgs = reprint.mock.calls[ 1 ][ 0 ] as string[];
 		expect( dbArgs[ 0 ] ).toBe( 'pull-db' );
 		expect( dbArgs ).toContain(
 			`--target-sqlite-path=${ path.join( rawDirectory, 'wp-content', 'database', '.ht.sqlite' ) }`
 		);
-		// A delta re-pull (isFirstPull=false) skips the merge and leaves the
-		// flatten unforced, so it can never overwrite the live site.
+		// A delta re-pull (isFirstPull=false) skips the merge, and flat-docroot never writes into
+		// the live site.
 		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
 		expect( commands ).not.toContain( 'merge-wp-content' );
 		const flattenArgs = reprint.mock.calls[ 2 ][ 0 ] as string[];
-		expect( flattenArgs ).not.toContain( '--force' );
+		expect( flattenArgs ).toContain(
+			`--flatten-to=${ path.join( technicalSiteDirectory, 'core-staging' ) }`
+		);
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
@@ -871,6 +976,7 @@ describe( 'CLI: studio pull single pull phase', () => {
 				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
 			} );
 
+		fs.mkdirSync( path.join( technicalSiteDirectory, 'site', 'wp-content' ), { recursive: true } );
 		const metadata = {
 			sitePath: path.join( technicalSiteDirectory, 'site' ),
 			technicalSiteDirectory,
@@ -1495,8 +1601,11 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 					statusDuringMerge = readSeededConfig( fakeHome ).sites[ 0 ].status;
 					actionDuringMerge = currentAction();
 					// Keeping the unselected local plugin and the kept database is
-					// Reprint's job now, through the merge this asks for.
-					expect( args ).toContain( `--from=${ path.join( sitePath, 'wp-content' ) }` );
+					// Reprint's job now, through the merge this asks for, on a copy of the site's
+					// wp-content.
+					expect( args ).toContain(
+						`--from=${ path.join( technicalSiteDirectory, 'merge-from' ) }`
+					);
 					return { stdout: '{"moved":2}', stderr: '', exitCode: 0 };
 				}
 				if ( args[ 0 ] === 'flat-docroot' ) {
@@ -1525,6 +1634,14 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		const config = readSeededConfig( fakeHome );
 		expect( config.sites[ 0 ].operation ).toBeUndefined();
 		expect( config.sites[ 0 ].status ).toBe( 'pull-failed' );
+		// The failed pull never touched the site's wp-content.
+		expect( fs.lstatSync( path.join( sitePath, 'wp-content' ) ).isDirectory() ).toBe( true );
+		expect(
+			fs.readFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'utf8' )
+		).toBe( 'local-db' );
+		expect(
+			fs.existsSync( path.join( sitePath, 'wp-content', 'plugins', 'local-plugin', 'plugin.php' ) )
+		).toBe( true );
 
 		// No pull-db: the database was skipped. CLI selections do not need a
 		// remote tree lookup.

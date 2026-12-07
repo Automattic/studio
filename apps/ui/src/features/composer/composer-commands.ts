@@ -127,13 +127,13 @@ export function getComposerCommands( {
 						? {
 								name: 'auto',
 								displayName: __( 'Turn off Auto (ask for confirmations)' ),
-								description: __( 'Ask before destructive actions again.' ),
+								description: __( 'Ask before deleting or replacing work you didn’t ask for.' ),
 						  }
 						: {
 								name: 'auto',
 								displayName: __( 'Turn on Auto (skip confirmations)' ),
 								description: __(
-									'Run destructive actions without asking first, except deleting a site.'
+									'Act without asking, unless it could expose secrets or harm your computer.'
 								),
 						  },
 			  ]

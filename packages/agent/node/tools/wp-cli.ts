@@ -1,6 +1,4 @@
-import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { confirmAction } from './confirm-action';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
 
@@ -141,62 +139,6 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 	return `Unsupported WP-CLI option "${ unsupportedOption }": use ASCII hyphens, for example "--porcelain", not a typographic dash.`;
 }
 
-// What a command that asks before it runs deletes or rewrites: database resets,
-// permanent deletes, and search-replace without `--dry-run`. Nothing for every
-// other command.
-function describeDestructiveCommand( args: string[] ): string | undefined {
-	const [ group, command, ...rest ] = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
-	const has = ( flag: string ) =>
-		args.some( ( arg ) => arg === flag || arg.startsWith( `${ flag }=` ) );
-	switch ( `${ group } ${ command }` ) {
-		case 'db reset':
-			return __( 'Deletes every table in the site’s database: its content, users and settings.' );
-		case 'db drop':
-			return __( 'Deletes the site’s database.' );
-		case 'site empty':
-			return has( '--uploads' )
-				? __( 'Deletes all of the site’s posts, pages, comments and terms, and its uploads.' )
-				: __( 'Deletes all of the site’s posts, pages, comments and terms.' );
-		case 'post delete':
-			return has( '--force' )
-				? __( 'Permanently deletes the posts it names, skipping the trash.' )
-				: undefined;
-		case 'comment delete':
-			return has( '--force' )
-				? __( 'Permanently deletes the comments it names, skipping the trash.' )
-				: undefined;
-		case 'user delete':
-			return has( '--reassign' )
-				? __( 'Deletes the users it names and gives their content to another user.' )
-				: __( 'Deletes the users it names and their content.' );
-		case 'term delete':
-			return __( 'Deletes the terms it names.' );
-		case 'menu delete':
-			return __( 'Deletes the menus it names.' );
-		case 'plugin delete':
-			return __( 'Deletes the files of the plugins it names.' );
-		case 'plugin uninstall':
-			return has( '--skip-delete' )
-				? __(
-						'Runs the uninstall routine of the plugins it names, which removes the data they keep.'
-				  )
-				: __(
-						'Runs the uninstall routine of the plugins it names, which removes the data they keep, and deletes their files.'
-				  );
-		case 'theme delete':
-			return __( 'Deletes the files of the themes it names.' );
-	}
-	if ( group === 'search-replace' && ! has( '--dry-run' ) ) {
-		return sprintf(
-			/* translators: 1: text to find, 2: text that replaces it */
-			__( 'Replaces “%1$s” with “%2$s” throughout the site’s database.' ),
-			command,
-			rest[ 0 ] ?? ''
-		);
-	}
-	return undefined;
-}
-
 export const runWpCliTool = defineTool(
 	'wp_cli',
 	'Runs a WP-CLI command on a specific WordPress site. The site must be running (site_start if needed). ' +
@@ -224,19 +166,6 @@ export const runWpCliTool = defineTool(
 			const unsupportedPostContentMessage = getUnsupportedWpCliPostContentMessage( wpCliArgs );
 			if ( unsupportedPostContentMessage ) {
 				throw new Error( unsupportedPostContentMessage );
-			}
-
-			const consequence = describeDestructiveCommand( wpCliArgs );
-			if ( consequence ) {
-				const command = `wp ${ args.command.trim() }`;
-				const refusal = await confirmAction( context.host, () => ( {
-					/* translators: 1: WP-CLI command, 2: site name */
-					heading: sprintf( __( 'Run “%1$s” on “%2$s”' ), command, site.name ),
-					details: [ consequence ],
-				} ) );
-				if ( refusal ) {
-					return refusal;
-				}
 			}
 
 			const { exitCode, stdout, stderr } = await context.host.sites.wpCli( site, wpCliArgs );

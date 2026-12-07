@@ -12,6 +12,7 @@ describe( 'resolveExternalTools', () => {
 		const names = resolveExternalTools( createFakeHost() ).map( ( tool ) => tool.name );
 		expect( names[ 0 ] ).toBe( 'studio_instructions' );
 		expect( names ).toContain( 'present_design_options' );
+		expect( names ).not.toContain( 'confirm_action' );
 	} );
 
 	it( 'runs destructive tools without asking, and deletes a site with only its name keeping its folder', async () => {

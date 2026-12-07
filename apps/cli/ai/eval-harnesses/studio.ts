@@ -146,7 +146,7 @@ export async function runStudioConversation(
 		...cliAgentHost,
 		sendFeedback: async () => ( { feedbackId: 0 } ),
 		// A case without scripted answers has nobody to answer a card.
-		confirm: async ( card: AskUserQuestion ) => ( input.answers ? answerNext( card ) : undefined ),
+		...( input.answers ? { confirm: async ( card: AskUserQuestion ) => answerNext( card ) } : {} ),
 	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
 	const host = ctx.seededRemoteSites

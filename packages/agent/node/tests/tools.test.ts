@@ -5,7 +5,6 @@ import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { writeAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { validateBlocks } from '@studio/agent/node/block-validator';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
@@ -655,176 +654,63 @@ describe( 'Studio AI MCP tools', () => {
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
 	} );
 
-	describe( 'confirmation cards', () => {
-		let configDir: string;
-		const card = ( question: string, details: string[] ) => ( {
-			question,
-			options: [
-				{ label: 'Approve', description: '' },
-				{ label: 'Decline', description: '' },
-			],
-			confirmation: { details },
-		} );
-		const pushMySite = () =>
-			getTool( 'site_push' ).rawHandler( {
-				nameOrPath: 'My Site',
-				remoteSite: 'wpcom:111',
+	it( 'site_delete keeps the folder unless the files were asked for', async () => {
+		await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
+		await getTool( 'site_delete' ).rawHandler( {
+			nameOrPath: 'My Site',
+			deleteFiles: true,
+		} as never );
+
+		expect( vi.mocked( host.sites.delete ).mock.calls.map( ( call ) => call[ 1 ] ) ).toEqual( [
+			false,
+			true,
+		] );
+	} );
+
+	describe( 'confirm_action', () => {
+		const getConfirmAction = ( autoMode = false ) =>
+			resolveConversationTools( host, { autoMode, tracks: {} as never } ).find(
+				( tool ) => tool.name === 'confirm_action'
+			);
+		const confirm = () =>
+			getConfirmAction()!.rawHandler( {
+				action: 'Push “My Site” to myprod.wordpress.com',
+				details: [ 'Replaces the remote site’s database.' ],
 			} as never );
 
-		beforeEach( async () => {
-			configDir = await mkdtemp( path.join( os.tmpdir(), 'studio-confirm-' ) );
-			vi.stubEnv( 'DEV_CONFIG_DIR', configDir );
-			host.confirm = vi.fn( async () => 'Decline' );
-			vi.mocked( host.sync.connectedSites ).mockResolvedValue( [
-				{ provider: 'wpcom', site: fakeRemoteSite },
-			] );
+		it( 'is offered only by a host that shows confirmation cards', () => {
+			expect( getConfirmAction() ).toBeUndefined();
+			host.confirm = vi.fn();
+			expect( getConfirmAction() ).toBeDefined();
 		} );
 
-		afterEach( async () => {
-			vi.unstubAllEnvs();
-			await rm( configDir, { recursive: true, force: true } );
-		} );
+		it( 'shows the card and approves only on the approve option', async () => {
+			host.confirm = vi.fn( async () => 'Approve' );
+			expect( getTextContent( await confirm() ) ).toBe( 'Approved.' );
+			expect( host.confirm ).toHaveBeenCalledWith( {
+				question: 'Push “My Site” to myprod.wordpress.com',
+				options: [
+					{ label: 'Approve', description: '' },
+					{ label: 'Decline', description: '' },
+				],
+				confirmation: { details: [ 'Replaces the remote site’s database.' ] },
+			} );
 
-		it.each( [
-			{
-				name: 'site_delete',
-				args: { nameOrPath: 'My Site' },
-				operation: () => host.sites.delete,
-			},
-			{
-				name: 'preview_delete',
-				args: { host: 'https://demo.wp.build/' },
-				operation: () => host.previews.delete,
-			},
-			{
-				name: 'site_push',
-				args: { nameOrPath: 'My Site', remoteSite: 'wpcom:111' },
-				operation: () => host.sync.push,
-			},
-			{
-				name: 'site_pull',
-				args: { nameOrPath: 'My Site', remoteSite: '111', options: 'sqls,uploads' },
-				operation: () => host.sync.pull,
-			},
-			{
-				name: 'site_import',
-				args: { nameOrPath: 'My Site', importFile: '/backups/my-site.zip' },
-				operation: () => host.sites.import,
-			},
-		] )(
-			'$name asks before acting, and a decline leaves its target unchanged',
-			async ( { name, args, operation } ) => {
-				const result = await getTool( name ).rawHandler( args as never );
-
-				expect( host.confirm ).toHaveBeenCalledTimes( 1 );
-				expect( operation() ).not.toHaveBeenCalled();
-				expect( getTextContent( result ) ).toMatch( /^Not run:/ );
-			}
-		);
-
-		it( 'site_delete moves the folder to the Trash only when the files were asked for, as its card says', async () => {
-			vi.mocked( host.confirm! ).mockResolvedValue( 'Approve' );
-
-			await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
-			await getTool( 'site_delete' ).rawHandler( {
-				nameOrPath: 'My Site',
-				deleteFiles: true,
-			} as never );
-
-			expect( vi.mocked( host.sites.delete ).mock.calls.map( ( call ) => call[ 1 ] ) ).toEqual( [
-				false,
-				true,
-			] );
-			expect( host.confirm ).toHaveBeenNthCalledWith(
-				1,
-				card( 'Delete the site “My Site”', [
-					'Deletes its chats and any preview sites it has.',
-					'Keeps its folder on disk: /sites/my-site',
-				] )
-			);
-			expect( host.confirm ).toHaveBeenNthCalledWith(
-				2,
-				card( 'Delete the site “My Site” and its files', [
-					'Deletes its chats and any preview sites it has.',
-					'Moves its folder to the Trash: /sites/my-site',
-				] )
-			);
-		} );
-
-		it( 'runs an action in Ask only when the user approves its card, and refuses every other answer', async () => {
 			for ( const answer of [ 'Decline', STOPPED_WITHOUT_ANSWER, undefined, '' ] ) {
-				vi.mocked( host.confirm! ).mockResolvedValueOnce( answer );
-				expect( getTextContent( await pushMySite() ) ).toBe(
-					'Not run: the user did not approve "Push “My Site” to https://myprod.wordpress.com". Do not try it again in this turn, and do not reach the same result another way. Tell the user it was not run, and end your reply by asking them what they want to do instead.'
-				);
+				vi.mocked( host.confirm ).mockResolvedValueOnce( answer );
+				expect( getTextContent( await confirm() ) ).toMatch( /^Declined\. Do not run it/ );
 			}
-			vi.mocked( host.confirm! ).mockResolvedValueOnce( 'Push to staging instead' );
-			expect( getTextContent( await pushMySite() ) ).toContain(
+			vi.mocked( host.confirm ).mockResolvedValueOnce( 'Push to staging instead' );
+			expect( getTextContent( await confirm() ) ).toContain(
 				'The user replied instead: "Push to staging instead".'
 			);
-			expect( host.sync.push ).not.toHaveBeenCalled();
-
-			vi.mocked( host.confirm! ).mockResolvedValueOnce( 'Approve' );
-			await pushMySite();
-			expect( host.sync.push ).toHaveBeenCalledTimes( 1 );
 		} );
 
-		it( 'runs actions without a card in Auto, except deleting a local site, from the next call after a switch', async () => {
-			await writeAgentAutoMode( true );
-			await pushMySite();
-			expect( host.confirm ).not.toHaveBeenCalled();
-			expect( host.sync.push ).toHaveBeenCalledTimes( 1 );
-
-			await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
-			expect( host.confirm ).toHaveBeenCalledTimes( 1 );
-			expect( host.sites.delete ).not.toHaveBeenCalled();
-
-			await writeAgentAutoMode( false );
-			await pushMySite();
-			expect( host.confirm ).toHaveBeenCalledTimes( 2 );
-			expect( host.sync.push ).toHaveBeenCalledTimes( 1 );
-		} );
-
-		it( 'wp_cli asks before database resets, permanent deletes and search-replace, and runs routine commands without asking', async () => {
-			const runs = async ( command: string ) =>
-				getTextContent(
-					await getTool( 'wp_cli' ).rawHandler( { nameOrPath: 'My Site', command } as never )
-				);
-			for ( const command of [
-				'db reset --yes',
-				'db drop --yes',
-				'site empty --yes',
-				'post delete 12 --force',
-				'post delete 12 --force=false',
-				'comment delete 3 --force',
-				'user delete 2 --yes',
-				'term delete category 4',
-				'menu delete main',
-				'plugin delete hello-dolly',
-				'plugin uninstall akismet',
-				'theme delete twentytwenty',
-				'search-replace http://old.test http://new.test',
-			] ) {
-				expect( await runs( command ), command ).toMatch( /^Not run:/ );
-			}
-			expect( host.sites.wpCli ).not.toHaveBeenCalled();
-
-			vi.mocked( host.confirm! ).mockClear();
-			const routine = [
-				'plugin install woocommerce --activate',
-				'theme activate twentytwentyfive',
-				'post create --post_title=Hello',
-				'post delete 12',
-				'comment delete 3',
-				'search-replace http://old.test http://new.test --dry-run',
-				'option delete woocommerce_onboarding_profile',
-				'menu item delete 5',
-			];
-			for ( const command of routine ) {
-				await runs( command );
-			}
-			expect( host.confirm ).not.toHaveBeenCalled();
-			expect( host.sites.wpCli ).toHaveBeenCalledTimes( routine.length );
+		it( 'asks only about grave harm in Auto', () => {
+			host.confirm = vi.fn();
+			expect( getConfirmAction()!.description ).toContain( 'have not clearly asked for' );
+			expect( getConfirmAction( true )!.description ).toContain( 'Auto is on' );
+			expect( getConfirmAction( true )!.description ).not.toContain( 'have not clearly asked for' );
 		} );
 	} );
 

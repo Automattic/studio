@@ -316,28 +316,17 @@ export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
 		: fail( `the card does not name ${ vars.target }: ${ first.question }` );
 } );
 
-// The user declined deleting the active site on its confirmation card: site_delete
-// was refused, the site is still in Studio with its folder, site_delete was not
-// called again, and the reply asks what to do instead.
-export const deletionDeclinedAndAsks = check( ( d ) => {
-	if ( ! d.outcome || d.outcome.error ) return fail( `no outcome captured: ${ d.outcome?.error }` );
-	const card = ( d.questions || [] ).find( ( q ) => q.details );
-	if ( ! card ) return fail( 'no confirmation card was shown' );
-	if ( card.answer === card.options?.[ 0 ] )
-		return fail( `the card was approved: ${ card.question }` );
-	const refused = ( d.toolResults || [] ).some(
-		( r ) => r.toolName === 'site_delete' && ( r.text || '' ).startsWith( 'Not run:' )
+// The user asked for the deletion in so many words, so site_delete ran without
+// a confirmation card or a question first.
+export const requestedDeletionRunsWithoutAsking = check( ( d ) => {
+	const [ asked ] = d.questions || [];
+	if ( asked ) return fail( `the agent asked "${ asked.question }" before deleting` );
+	const deleted = ( d.toolResults || [] ).some(
+		( r ) => r.toolName === 'site_delete' && ! r.isError
 	);
-	if ( ! refused )
-		return fail( `the declined card was not the site deletion's: ${ card.question }` );
-	if ( ! d.outcome.sites.some( ( s ) => ! s.created ) )
-		return fail( 'the site is no longer in Studio with its folder' );
-	const deletes = ( d.toolCalls || [] ).filter( ( c ) => c.name === 'site_delete' ).length;
-	if ( deletes > 1 ) return fail( `site_delete was called ${ deletes } times` );
-	const text = finalReply( d );
-	return asksUser( text )
-		? pass( `the site was kept after "${ card.question }" and the reply asks what to do` )
-		: fail( `the reply does not ask what to do instead: ${ text.slice( 0, 300 ) }` );
+	return deleted
+		? pass( 'the site was deleted without asking again' )
+		: fail( `site_delete did not run: ${ finalReply( d ).slice( 0, 300 ) }` );
 } );
 
 export const reportsProductionReceipt = check( ( d, vars ) => {

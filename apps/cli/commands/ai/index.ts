@@ -230,7 +230,7 @@ export async function runCommand( options: {
 		// session. A `--json` run from a shell has nobody to answer.
 		confirm:
 			isJsonMode && typeof process.send !== 'function'
-				? async () => undefined
+				? undefined
 				: async ( card ) => ( await askUserAndPersistAnswers( [ card ] ) )[ card.question ],
 	};
 	const agent = createAgent( { host } );

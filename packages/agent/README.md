@@ -62,7 +62,7 @@ Some capabilities only some hosts have. Each is an optional member, and a host h
 - `selectSite`: the conversation follows a site the agent creates.
 - `imageGenerator`: image generation through a connected provider that offers it. `generate_images` and the imagery prompt sections are offered when it resolves to one.
 - `sendFeedback`: `send_feedback` and the feedback skill.
-- `confirm`: Studio's confirmation card. Without it, the destructive tools run without asking, as they do for `studio mcp`, whose agent app asks its own user.
+- `confirm`: Studio's confirmation card, which the agent shows with `confirm_action` when it judges an action needs the user's approval. `studio mcp` has none: its agent app asks its own user.
 
 There are no separate flags: a flag could say yes while the member is missing, or the other way round. Gate a tool, and any mention of it in the prompt, on the member itself (`if ( ! host.ui )` in `resolveStudioTools`), which also narrows its type for the code that calls it. A new capability is a new optional member here, documented with the tools it turns on.
 
@@ -83,8 +83,6 @@ export const startSiteTool = defineTool(
 	{ promptSnippet: 'Start a stopped site', annotations: LOCAL_CHANGE }
 );
 ```
-
-A tool that can delete or overwrite the user's work calls `confirmAction` (`node/tools/confirm-action.ts`) with its card right before it changes anything, and returns the refusal it gets back. The helper applies the user's Ask or Auto setting and asks through `host.confirm`.
 
 A definition runs once bound to a host: `agent.tools()` returns bound tools, and `bindTool( definition, host )` binds one an app defines itself, as `studio mcp` does for its WordPress library tools.
 

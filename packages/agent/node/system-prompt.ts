@@ -134,8 +134,7 @@ const buildExternalIntro = (
 				.join( ', ' ) }.`
 		: ''
 }
-- Whenever these instructions or a runbook say to ask the user and wait, end your turn right after asking: the answer arrives as the user's next message. Never sleep or poll for it.
-- Studio doesn't confirm actions for you, so ask the user first: before site_push, confirming the remote site even when the local site has only one; before site_pull, which overwrites the local site; and before destructive changes to a live site, such as deleting posts or deactivating plugins.`;
+- Whenever these instructions or a runbook say to ask the user and wait, end your turn right after asking: the answer arrives as the user's next message. Never sleep or poll for it.`;
 
 const WORKING_CADENCE = `## Working cadence
 

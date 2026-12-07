@@ -287,22 +287,22 @@ describe( 'AI runCommand — confirmation cards', () => {
 		vi.restoreAllMocks();
 	} );
 
-	it( 'refuses a card without asking or pausing when `--json` runs from a shell', async () => {
+	it( 'offers no card when `--json` runs from a shell, where nobody can answer', async () => {
 		process.send = undefined;
+		let confirm: unknown = 'unset';
+		vi.mocked( runStudioAgentTurn ).mockImplementationOnce( ( host ) => {
+			confirm = host.confirm;
+			return {
+				result: Promise.resolve( undefined ),
+				interrupt: vi.fn(),
+				hasTool: () => true,
+				steer: vi.fn(),
+			};
+		} );
 
-		await expect( runTurnAskingToConfirm() ).resolves.toBeUndefined();
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete My Site' } );
 
-		const events: Array< { type: string; status?: string } > = stdoutSpy.mock.calls.map(
-			( [ line ]: unknown[] ) => JSON.parse( String( line ) )
-		);
-		expect( events.map( ( event ) => event.type ) ).not.toContain( 'question.asked' );
-		expect(
-			events.filter( ( event ) => event.type === 'turn.completed' ).map( ( event ) => event.status )
-		).not.toContain( 'paused' );
-		expect( session.appendCustomEntry ).not.toHaveBeenCalledWith(
-			'studio.agent_question',
-			expect.anything()
-		);
+		expect( confirm ).toBeUndefined();
 	} );
 
 	it( 'asks the app that forked it with the card, saves the card in the session, and returns the answer', async () => {

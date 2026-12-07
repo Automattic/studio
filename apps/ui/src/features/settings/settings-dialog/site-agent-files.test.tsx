@@ -78,7 +78,7 @@ describe( 'site instruction rows', () => {
 
 	it( 'links to the instructions documentation', async () => {
 		const connector = setup();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Learn more…' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Learn more' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 			'https://wordpress.studio/docs/cli/'
 		);

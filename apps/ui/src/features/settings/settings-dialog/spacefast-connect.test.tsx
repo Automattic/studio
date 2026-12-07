@@ -13,6 +13,7 @@ async function setup() {
 	const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );
 	connector.startProviderConnect.mockResolvedValue( signIn );
 	renderApp( { connector, path: '/sites/one?settings=providers' } );
+	fireEvent.click( await screen.findByRole( 'tab', { name: 'Hosting' } ) );
 	const row = await screen.findByRole( 'group', { name: 'Spacefast' } );
 	const button = within( row ).getByRole( 'button', { name: 'Connect' } );
 	await waitFor( () => expect( button ).toBeEnabled() );
@@ -39,7 +40,7 @@ describe( 'Spacefast connection in Providers', () => {
 		const dialog = await findDialog();
 		expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
-		expect( row ).toHaveTextContent( 'Publish a static copy of your sites to a Spacefast Space.' );
+		expect( row ).toHaveTextContent( 'Publish a static copy of your WordPress site.' );
 		expect( row ).not.toHaveTextContent( signIn.code );
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Copy code' } ) );
@@ -55,7 +56,7 @@ describe( 'Spacefast connection in Providers', () => {
 		);
 
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
-		expect( await screen.findByRole( 'tab', { name: 'Providers', selected: true } ) ).toBeVisible();
+		expect( await screen.findByRole( 'tab', { name: 'Hosting', selected: true } ) ).toBeVisible();
 		const returnedRow = await screen.findByRole( 'group', { name: 'Spacefast' } );
 		const returnedButton = within( returnedRow ).getByRole( 'button', { name: 'Connect' } );
 		await waitFor( () => expect( returnedButton ).toHaveFocus() );
@@ -69,8 +70,10 @@ describe( 'Spacefast connection in Providers', () => {
 		expect( within( reopenedDialog ).getByText( 'Waiting for approval…' ) ).toBeVisible();
 		expect( connector.startProviderConnect ).toHaveBeenCalledTimes( 1 );
 		await act( async () => approve() );
-		const connectedRow = await screen.findByRole( 'group', { name: 'Spacefast' } );
-		expect( await within( connectedRow ).findByText( 'Connected' ) ).toBeVisible();
+		const connectedRow = await within(
+			await screen.findByRole( 'group', { name: 'Connected' } )
+		).findByRole( 'group', { name: 'Spacefast' } );
+
 		await waitFor( () =>
 			expect( within( connectedRow ).getByRole( 'button', { name: 'Disconnect' } ) ).toHaveFocus()
 		);

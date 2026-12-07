@@ -5,12 +5,13 @@ import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import type { AuthUser } from '@/data/core';
+import type { AppUpdateStatus, AuthUser } from '@/data/core';
 
 beforeEach( () => localStorage.clear() );
 
-function setup( user: AuthUser | null = null ) {
+function setup( user: AuthUser | null = null, updateStatus?: AppUpdateStatus ) {
 	const connector = createFakeConnector( { user } );
+	if ( updateStatus ) connector.getAppUpdateStatus.mockResolvedValue( updateStatus );
 	const view = renderWithProviders(
 		<>
 			<UserMenu />
@@ -38,12 +39,14 @@ async function openLoginDialog() {
 
 describe( 'AccountMenu', () => {
 	it.each( [
-		[ 8, 0, 0, 'Usage 8% left' ],
-		[ 0, 25, 50, 'Usage 50% left' ],
+		[ 8, 0, 0, 'Usage 8% free left' ],
+		[ 0, 25, 50, 'Usage 25 credits left' ],
 		[ 8, 25, 50, 'Usage 8% free left' ],
-		[ 0, 0, 0, 'Usage 0% left' ],
-		[ 0, 25, undefined, 'Usage' ],
-		[ 8, undefined, undefined, 'Usage' ],
+		[ 0, 0, 0, 'Usage 0 credits left' ],
+		[ 0, 25, undefined, 'Usage 25 credits left' ],
+		[ 0, 1, 50, 'Usage 1 credit left' ],
+		[ 8, undefined, undefined, 'Usage 8% free left' ],
+		[ 0, undefined, undefined, 'Usage' ],
 	] as const )(
 		'opens Usage for balances %s / %s (top-up %s)',
 		async ( allowanceRemaining, purchasedRemaining, purchasedAtTopUp, name ) => {
@@ -63,6 +66,48 @@ describe( 'AccountMenu', () => {
 			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 			await user.click( await screen.findByRole( 'menuitem', { name } ) );
 			await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );
+		}
+	);
+
+	it.each( [
+		[ 'idle', 10, true, 'Add credits' ],
+		[ 'idle', 0, false, 'Add credits' ],
+		[ 'ready', 0, true, 'Restart to update' ],
+		[ 'idle', 11, true, null ],
+		[ 'idle', 10, false, null ],
+	] as const )(
+		'chooses one action for update %s and balance %s (payment method %s)',
+		async ( state, balance, hasPaymentMethod, action ) => {
+			const { connector, user, history } = setup( TEST_USER, {
+				state,
+				currentVersion: null,
+				newVersion: null,
+			} );
+			connector.getStudioAssistantQuota.mockResolvedValue( {
+				costCap: 100,
+				costUsage: 100 - balance,
+				costResetDate: undefined,
+				emailVerified: true,
+				hasPaymentMethod,
+				studioCodeAiHasAccess: true,
+				studioCodeAiAccess: undefined,
+				allowanceRemaining: balance,
+				purchasedRemaining: 0,
+				purchasedAtTopUp: undefined,
+			} );
+			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
+			await screen.findByRole( 'menuitem', {
+				name: balance ? `Usage ${ balance }% free left` : 'Usage 0 credits left',
+			} );
+			const actions = screen.queryAllByRole( 'menuitem', {
+				name: /Add credits|Restart to update/,
+			} );
+			expect( actions ).toHaveLength( action ? 1 : 0 );
+			if ( action ) expect( actions[ 0 ] ).toHaveAccessibleName( action );
+			if ( action === 'Add credits' ) {
+				await user.click( actions[ 0 ] );
+				await waitFor( () => expect( history.location.search ).toContain( 'add-credits' ) );
+			}
 		}
 	);
 
@@ -278,10 +323,10 @@ describe( 'AccountMenu', () => {
 		expect( screen.queryByText( 'Login failed' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens Providers from the account menu', async () => {
+	it( 'opens Models from the account menu', async () => {
 		const { history } = setup( TEST_USER );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Providers' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Models' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 	} );
 

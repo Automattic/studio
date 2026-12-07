@@ -3,7 +3,12 @@ import path from 'node:path';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
-import { getSnapshotLink, isSnapshotExpired, isWpcomPreview } from '@studio/common/lib/snapshots';
+import {
+	getPreviewBlogId,
+	getSnapshotLink,
+	isSnapshotExpired,
+	isWpcomPreview,
+} from '@studio/common/lib/snapshots';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { Snapshot } from '@studio/common/types/snapshot';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -68,12 +73,14 @@ export async function runCommand(
 	let preview: Snapshot | undefined;
 	let step: LoggerAction | undefined;
 	let archiveBytes: number | undefined;
+	let blogId: number | undefined;
 
 	try {
 		const token = await requireAuthToken();
 		const snapshots = await getSnapshotsFromConfig( token.id );
 		const snapshotToUpdate = await getSnapshotToUpdate( snapshots, host, siteFolder, overwrite );
 		preview = snapshotToUpdate;
+		blogId = getPreviewBlogId( snapshotToUpdate );
 		const site = await getSiteByFolder( siteFolder );
 		siteId = site.id;
 
@@ -113,6 +120,8 @@ export async function runCommand(
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
 		} );
+		// A preview that moved to WordPress.com is a new site there.
+		blogId = Number( built.id );
 		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
 		let snapshot: Snapshot;
 		if ( moving ) {
@@ -138,6 +147,7 @@ export async function runCommand(
 		reportLaunchUrl( built.launchUrl, logger );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.UPDATED, data: { snapshotUrl: snapshot.url } } );
 		await recordPreviewUpdateEvent( siteFolder, preview, {
+			blog_id: blogId,
 			success: true,
 			time_ms: Date.now() - startedAt,
 			archive_bytes: archiveBytes,
@@ -157,6 +167,7 @@ export async function runCommand(
 			} );
 		}
 		await recordPreviewUpdateEvent( siteFolder, preview, {
+			blog_id: blogId,
 			success: false,
 			failure_reason: classifyPreviewFailure( error, step ),
 			time_ms: Date.now() - startedAt,
@@ -174,6 +185,8 @@ async function recordPreviewUpdateEvent(
 	siteFolder: string,
 	snapshot: Snapshot | undefined,
 	props: {
+		// The preview's WordPress.com site.
+		blog_id: number | undefined;
 		success: boolean;
 		failure_reason?: string;
 		time_ms: number;

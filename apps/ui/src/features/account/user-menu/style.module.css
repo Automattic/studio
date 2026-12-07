@@ -8,11 +8,6 @@
 	gap: var( --space-1 );
 }
 
-.avatar {
-	width: 26px;
-	height: 26px;
-}
-
 .updateSlot {
 	display: flex;
 	flex: 1;
@@ -29,7 +24,7 @@
 	display: flex;
 	align-items: center;
 	gap: var( --space-1_5 );
-	padding: var( --space-2 ) var( --space-1_5 );
+	padding: var( --space-2 );
 }
 
 .accountText {
@@ -57,4 +52,23 @@
 .itemDetail {
 	color: var( --muted-foreground );
 	font: inherit;
+}
+
+.primaryAction {
+	margin: var( --space-0_5 ) var( --space-0_5 ) var( --space-2 );
+	justify-content: center;
+	border-radius: var( --radius-control );
+	background-color: var( --accent );
+	color: var( --accent-foreground );
+	cursor: pointer;
+}
+
+.primaryAction[data-highlighted] {
+	background-color: var( --accent-hover );
+	color: var( --accent-foreground );
+}
+
+.primaryAction:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --focus-gap );
 }

@@ -25,24 +25,24 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `delete-site-dialog.webp` | site-menu | Delete confirmation, with Also move files and database to Trash | `sites.md` | `2025/01/delete-site-dialog.png` |
 | `site-settings.webp` | site-settings | Settings dialog, Site scope → Settings (site name, WordPress version, local domain, credentials) | `sites.md` | `2025/01/site-settings.png` |
 | `site-settings-php.webp` | site-settings | Site settings → PHP (PHP version, File access) | `php-runtimes.md` | `2025/01/site-settings-php.png` |
-| `settings-studio-cli.webp` | studio-settings | Settings → General → Studio CLI for terminal | `cli.md` | `2025/05/app-settings-account.png` |
-| `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, Studio and Global tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
+| `settings-studio-cli.webp` | studio-settings | Settings → General → Enable the CLI in your terminal | `cli.md` | `2025/05/app-settings-account.png` |
+| `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, WordPress Studio and Other agents tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
 | `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
 | `main-window-signed-in.webp` | signed-in | Main window, signed in: the account menu button at the bottom of the sidebar | `index.md` | — |
-| `account-menu.webp` | signed-in | Account menu: name, email, Providers, Usage, Support, Settings, Log out | `index.md` | — |
+| `account-menu.webp` | signed-in | Account menu: name, email, Models, Usage, Support, Settings, Log out | `index.md` | — |
 | `composer-add-menu.webp` | signed-in | Composer + menu, signed in: Add files, the commands, and Skills | `studio-code/index.md` | — |
 | `annotate-note.webp` | signed-in | Annotate: two saved notes on the page, and a third open on the hero photo, being typed | `studio-code/index.md` | — |
 | `annotate-staged.webp` | signed-in | Annotate: two saved notes marked on the page and waiting in the composer as "2 annotations" | `studio-code/index.md` | — |
 | `publish-setup.webp` | signed-in | Publish panel on a site with nothing published yet: Destination (WordPress.com), Who can view (Anyone with the link), Launch on WordPress.com and Create preview | `sync.md`<br>`preview-sites.md` | — |
 | `publish-destination.webp` | signed-in | Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site | `sync.md` | — |
 | `publish-choose-site.webp` | signed-in | Publish → Destination → Connect to an existing site: Choose an existing site, listing the account’s WordPress.com and Pressable sites | `sync.md` | `2025/01/studio-connect-live-site.png` |
-| `model-menu.webp` | signed-in | Composer model menu: Fast, Balanced and Strong, with the AI credits remaining | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
-| `add-ai-credits.webp` | signed-in | Add AI credits: the four one-time credit amounts | `studio-code/ai-credits-guidelines.md` | — |
+| `model-menu.webp` | signed-in | Composer model menu with the active model and Connect providers | `studio-code/choosing-an-ai-model-tier-in-studio-code.md` | — |
+| `add-ai-credits.webp` | signed-in | Buy credits in Usage settings | `studio-code/ai-credits-guidelines.md` | — |
 | `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
-| `settings-sharing.webp` | signed-in | Settings → Sharing, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
-| `settings-ai-providers-signed-in.webp` | signed-in | Settings → Providers, signed in: WordPress.com connected | `studio-code/index.md` | — |
-| `settings-provider-xai.webp` | signed-in | Settings → Providers → xAI → Connect: Sign in with Grok and API key | `providers.md` | — |
-| `settings-provider-local-llm.webp` | signed-in | Settings → Providers → Local LLM → Connect: Server address, API key, Save and Cancel | `providers.md` | — |
+| `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
+| `settings-ai-providers-signed-in.webp` | signed-in | Settings → Models, signed in: WordPress.com connected | `studio-code/index.md` | — |
+| `settings-provider-xai.webp` | signed-in | Connect to xAI dialog | `providers.md` | — |
+| `settings-provider-local-llm.webp` | signed-in | Connect to Local LLM dialog | `providers.md` | — |
 | `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites | `sync.md` | — |
 | `send-feedback.webp` | signed-in | Send feedback dialog, opened from the account menu → Support: Topic, Area, Message, Cancel and Send | `feedback/index.md` | — |
 | `publish-chooser.webp` | signed-in-previews | Publish panel on a site with two previews: Choose a site, listing the previews, then Publish somewhere else and Connect to an existing site | `preview-sites.md` | `2025/01/studio-new-site-preview-link.png` |
@@ -79,7 +79,7 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | `site-settings-domain` | site-settings | Site settings → Local domain with Use custom domain and Enable HTTPS (not saved) |
 | `site-settings-debug` | site-settings | Site settings → Debug with Xdebug turned on (not saved) |
 | `settings-general` | studio-settings | Settings dialog, App scope → General (language, default code editor, browser and terminal, …) |
-| `settings-ai-providers` | studio-settings | Settings → Providers (WordPress.com and Anthropic) |
+| `settings-ai-providers` | studio-settings | Settings → Models (WordPress.com and Anthropic) |
 | `settings-keyboard` | studio-settings | Settings → Keyboard (shortcuts) |
 | `annotate-toolbar` | signed-in | Annotate turned on above the site preview, before any note |
 | `blog-settings-appearance` | signed-in-blog | Settings → Appearance, signed in: Theme, Color, Intensity and Contrast over the demo site (the 2026 workspace announcement) |

@@ -38,8 +38,11 @@ function MoreLink( { docsLinksKey, url, className, label }: Props & { label: str
 	);
 }
 
-export function LearnMoreLink( props: Props ) {
-	return <MoreLink { ...props } label={ __( 'Learn more…' ) } />;
+export function LearnMoreLink( {
+	label = __( 'Learn more…' ),
+	...props
+}: Props & { label?: string } ) {
+	return <MoreLink { ...props } label={ label } />;
 }
 
 export function LearnHowLink( props: Props ) {

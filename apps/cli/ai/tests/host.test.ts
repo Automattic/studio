@@ -18,6 +18,7 @@ import {
 } from 'cli/lib/frontend/server';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
+import { withTracksProps } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
@@ -46,6 +47,10 @@ vi.mock( 'cli/lib/frontend/server', () => ( {
 	readFrontendLogTail: vi.fn(),
 	startFrontendServer: vi.fn(),
 	stopFrontendServer: vi.fn(),
+} ) );
+vi.mock( 'cli/lib/tracks', async ( importActual ) => ( {
+	...( await importActual< typeof import('cli/lib/tracks') >() ),
+	withTracksProps: vi.fn(),
 } ) );
 const wpcomReq = vi.hoisted( () => ( { get: vi.fn() } ) );
 vi.mock( '@studio/common/lib/wpcom-factory', () => ( { default: () => ( { req: wpcomReq } ) } ) );
@@ -85,6 +90,7 @@ beforeEach( () => {
 	vi.resetAllMocks();
 	vi.mocked( readConfig ).mockResolvedValue( { sites: [ site ] } as never );
 	vi.mocked( getSiteByFolder ).mockResolvedValue( site );
+	vi.mocked( withTracksProps ).mockImplementation( ( _props, run ) => run() );
 } );
 
 describe( 'cliAgentHost', () => {
@@ -143,6 +149,26 @@ describe( 'cliAgentHost', () => {
 			'demo.wordpress.com',
 			expect.any( Logger )
 		);
+	} );
+
+	it( "records each preview command's events for the agent session that ran it", async () => {
+		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
+		const scopes: unknown[] = [];
+		vi.mocked( withTracksProps ).mockImplementation( ( props, run ) => {
+			scopes.push( props );
+			return run();
+		} );
+		vi.mocked( runCreatePreviewCommand ).mockResolvedValue( preview );
+		vi.mocked( runUpdatePreviewCommand ).mockResolvedValue( preview );
+
+		await cliAgentHost.previews.create( hostSite, vi.fn(), tracks );
+		await cliAgentHost.previews.update( hostSite, 'demo.wp.build', false, vi.fn(), tracks );
+		await cliAgentHost.previews.delete( 'demo.wp.build', vi.fn(), tracks );
+
+		expect( scopes ).toEqual( [ tracks, tracks, tracks ] );
+		expect( runCreatePreviewCommand ).toHaveBeenCalledOnce();
+		expect( runUpdatePreviewCommand ).toHaveBeenCalledOnce();
+		expect( runDeletePreviewCommand ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'returns the preview a command saved, and forwards its progress', async () => {

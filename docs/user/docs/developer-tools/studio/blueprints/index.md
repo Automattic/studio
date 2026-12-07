@@ -33,7 +33,7 @@ WordPress Studio Blueprints use the same format as [WordPress Playground](https:
 ![The Business category of the Blueprints library in WordPress Studio's Add site dialog, showing the University Website, Non-profit Organization, and Quick Start Blueprints.](../../../../screenshots/images/blueprints-library.webp)
 
 3.  Click a Blueprint to see a larger preview. To try it first, click **Preview in browser**. To go back to the library, click **Blueprints** at the top of the dialog.
-4.  Click **Add site**. WordPress Studio creates the site with the Blueprint’s settings and opens it. It names the site after the Blueprint, adding a number if you already have a site with that name, and puts it in your **Default directory**.
+4.  Click **Add site**. WordPress Studio creates the site with the Blueprint’s settings and opens it. It names the site after the Blueprint, adding a number if you already have a site with that name, and puts it in your **Default site folder**.
 
 ![A larger preview of the University Website Blueprint in WordPress Studio's Add site dialog, with Preview in browser and Add site buttons at the top.](../../../../screenshots/images/blueprint-details.webp)
 

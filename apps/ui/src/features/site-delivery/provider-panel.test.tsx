@@ -138,7 +138,13 @@ async function openSiteActions( user: ReturnType< typeof setup >[ 'user' ] ) {
 async function copyLink( user: ReturnType< typeof setup >[ 'user' ], panel?: HTMLElement ) {
 	const scope = panel ? within( panel ) : screen;
 	await user.click( scope.getByRole( 'button', { name: /^(Preview|Site) actions$/ } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
+	const item = await screen.findByRole( 'menuitem', { name: 'Copy link' } );
+	await user.click( item );
+	await waitFor( () =>
+		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
+	);
+	expect( item ).toBeVisible();
+	await user.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 }
 async function confirmPublish() {
@@ -2530,7 +2536,7 @@ it.each( [ false, true ] )(
 		);
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: true, num_of_sites: 1, sync_type: 'wpcom' },
+			{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
 			site.id
 		);
 		expect( connector.pushSite ).not.toHaveBeenCalled();
@@ -2556,6 +2562,7 @@ it( 'preserves selective publishing on the first push to an existing live site',
 	expect( within( all ).getByText( warning ) ).toBeVisible();
 	const publish = within( all ).getByRole( 'button', { name: 'Publish changes' } );
 	expect( publish ).toHaveAccessibleDescription( warning );
+	expect( publish ).toHaveAccessibleDescription( /Users aren’t published/ );
 	await user.click( scope );
 	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );
 	await user.keyboard( '{Escape}' );

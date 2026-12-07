@@ -4,7 +4,7 @@ Use a dialog when someone needs to complete a focused task or confirm a conseque
 
 ## Actions
 
-Give each dialog step one primary button. Use **accent** for ordinary primary actions, including **Save**, **Continue**, and **Done**. Use **destructive** only on the primary action when it deletes, discards, or overwrites work.
+When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, sending, or saving. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
 
 | Title                         | Primary action | Why                                                          |
 | ----------------------------- | -------------- | ------------------------------------------------------------ |

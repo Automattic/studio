@@ -58,14 +58,14 @@ describe( 'Usage notice', () => {
 		fireEvent.click( within( notice ).getByRole( 'button', { name: 'Open Settings' } ) );
 
 		const toggle = await screen.findByRole( 'switch', {
-			name: 'Improve WordPress Studio for everyone',
+			name: 'Share usage statistics',
 		} );
 		await waitFor( () => expect( toggle ).toHaveFocus() );
 		expect( history.location.search ).toContain( 'settings=general' );
 		expect( connector.setUsageNoticeSeen ).toHaveBeenCalledTimes( 1 );
 		expect( screen.queryByRole( 'dialog', { name: TITLE } ) ).not.toBeInTheDocument();
 
-		const description = screen.getByText( /usage statistics to improve WordPress Studio/ );
+		const description = screen.getByText( /these statistics are linked to your account/ );
 		fireEvent.click( within( description ).getByRole( 'button', { name: 'Learn more…' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 			'https://wordpress.studio/docs/telemetry/'

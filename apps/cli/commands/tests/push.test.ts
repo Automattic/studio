@@ -235,14 +235,30 @@ describe( 'CLI: studio push', () => {
 		).resolves.toEqual( remoteSite );
 
 		if ( warning ) {
-			expect( notice ).toHaveBeenCalledExactlyOnceWith(
-				expect.stringContaining( 'Design review' )
-			);
+			expect( notice ).toHaveBeenCalledWith( expect.stringContaining( 'Design review' ) );
 			expect( notice.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
 				vi.mocked( wpcomSites.push ).mock.invocationCallOrder[ 0 ]
 			);
 		} else {
-			expect( notice ).not.toHaveBeenCalled();
+			expect( notice ).not.toHaveBeenCalledWith( expect.stringContaining( 'Design review' ) );
+		}
+	} );
+
+	it.each( [
+		{ options: [ 'all' ], warns: true },
+		{ options: [ 'sqls' ], warns: true },
+		{ options: [ 'uploads' ], warns: false },
+	] as const )( 'says users aren’t published: $options', async ( { options, warns } ) => {
+		const logger = new Logger();
+		const notice = vi.spyOn( logger, 'reportWarning' );
+
+		await runCommand( site.path, [ ...options ], String( remoteSite.id ), logger );
+
+		const users = expect.stringContaining( 'Users aren’t published' );
+		if ( warns ) {
+			expect( notice ).toHaveBeenCalledWith( users );
+		} else {
+			expect( notice ).not.toHaveBeenCalledWith( users );
 		}
 	} );
 
@@ -430,9 +446,8 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 		);
 	} );
 
-	it( 'publishes the export to the site last published to, and reports and records it as that provider’s', async () => {
+	it( 'publishes the export to the only connected site, and reports and records it as that provider’s', async () => {
 		vi.mocked( getRemoteSites ).mockResolvedValue( [
-			{ ...space, localSiteId: site.id, lastPushTimestamp: null, lastPullTimestamp: null },
 			{
 				...space,
 				id: 'spc_2',
@@ -482,6 +497,58 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			TRACKS_EVENTS.SYNC_PUSH,
 			expect.objectContaining( { success: true, sync_type: 'spacefast' } )
 		);
+	} );
+
+	it( 'asks which site when several are connected and there is no terminal to pick one in', async () => {
+		vi.mocked( getRemoteSites ).mockResolvedValue(
+			[ 'spc_1', 'spc_2' ].map( ( id ) => ( {
+				...space,
+				id,
+				localSiteId: site.id,
+				lastPushTimestamp: null,
+				lastPullTimestamp: null,
+			} ) )
+		);
+
+		await expect( runCommand( site.path, undefined, 'spacefast' ) ).rejects.toThrow(
+			'Choose one with `--remote-site`: spacefast:spc_1 (https://my-site.space.fast), spacefast:spc_2'
+		);
+		expect( spacefastSites.push ).not.toHaveBeenCalled();
+	} );
+
+	it( 'says what it would publish without publishing on a dry run', async () => {
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ space ] );
+		const log = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
+
+		await expect(
+			runCommand( site.path, undefined, 'spacefast:my-site', undefined, { dryRun: true } )
+		).resolves.toBeUndefined();
+
+		expect( log ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Push "My Site" to My Site (https://my-site.space.fast)' )
+		);
+		expect( exportStaticContent ).not.toHaveBeenCalled();
+		expect( spacefastSites.push ).not.toHaveBeenCalled();
+		expect( reportSyncActivity ).not.toHaveBeenCalled();
+		expect( recordTracksEvent ).not.toHaveBeenCalled();
+	} );
+
+	it( 'stops when the review declines, and says the site was named rather than picked', async () => {
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ space ] );
+		const review = vi.fn().mockResolvedValue( false );
+
+		await expect(
+			runCommand( site.path, undefined, 'spacefast:my-site', undefined, { review } )
+		).resolves.toBeUndefined();
+
+		expect( review ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Replaces on the remote site: pages' ),
+			{
+				picked: false,
+			}
+		);
+		expect( exportStaticContent ).not.toHaveBeenCalled();
+		expect( spacefastSites.push ).not.toHaveBeenCalled();
 	} );
 
 	it( 'asks for a site when there is no terminal to pick one in', async () => {

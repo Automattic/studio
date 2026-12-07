@@ -776,7 +776,10 @@ export interface Connector {
 		messageText?: string;
 		codeText?: string;
 		canQuoteSelection?: boolean;
-	} ): Promise< { action: 'quote-selection'; selectionText: string } | undefined >;
+		canSaveImage?: boolean;
+	} ): Promise<
+		{ action: 'quote-selection'; selectionText: string } | { action: 'save-image' } | undefined
+	>;
 
 	// `target: 'frontend'` opens a headless site's frontend app instead of
 	// WordPress; it never signs in.

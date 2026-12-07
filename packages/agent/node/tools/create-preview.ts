@@ -14,7 +14,11 @@ export const createPreviewTool = defineTool(
 	async ( args, context ) => {
 		return runPreviewCommand( async () => {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			const preview = await context.host.previews.create( site, context.onProgress );
+			const preview = await context.host.previews.create(
+				site,
+				context.onProgress,
+				context.tracks
+			);
 			return `Preview site "${ preview.name }" created from "${ site.name }": ${ getSnapshotLink(
 				preview
 			) }`;

@@ -29,6 +29,8 @@ export interface TextContextMenuContext {
 	codeText?: string;
 	// Whether the selection belongs to an agent reply that can be quoted.
 	canQuoteSelection?: boolean;
+	// Whether the click landed on an image the renderer can save.
+	canSaveImage?: boolean;
 }
 
 export interface TextContextMenuActions {
@@ -36,6 +38,7 @@ export interface TextContextMenuActions {
 	copyMessage: ( text: string ) => void;
 	copyCode: ( text: string ) => void;
 	quoteSelection: () => void;
+	saveImage: () => void;
 }
 
 export interface TextContextMenuEnvironment {
@@ -45,6 +48,7 @@ export interface TextContextMenuEnvironment {
 
 export type TextContextMenuResult =
 	| { action: 'quote-selection'; selectionText: string }
+	| { action: 'save-image' }
 	| undefined;
 
 function toLookUpLabel( selection: string ): string {
@@ -64,9 +68,9 @@ export function hasTextClipboardFormat(): Promise< boolean > {
 }
 
 /**
- * Native actions for selections, editable fields, messages, and code blocks.
- * Look Up is macOS-only because Windows and Linux expose no system dictionary
- * to apps.
+ * Native actions for selections, editable fields, messages, code blocks and
+ * images. Look Up is macOS-only because Windows and Linux expose no system
+ * dictionary to apps.
  */
 export function buildTextContextMenuTemplate(
 	context: TextContextMenuContext,
@@ -80,6 +84,10 @@ export function buildTextContextMenuTemplate(
 	// Built as sections and joined with separators, so an inapplicable section
 	// can't leave a stray divider behind.
 	const sections: MenuItemConstructorOptions[][] = [];
+
+	if ( context.canSaveImage ) {
+		sections.push( [ { label: __( 'Save Image As…' ), click: actions.saveImage } ] );
+	}
 
 	if ( environment.platform === 'darwin' && selection ) {
 		sections.push( [ { label: toLookUpLabel( selection ), click: actions.lookUpSelection } ] );
@@ -131,6 +139,9 @@ export async function showTextContextMenu(
 			copyCode: ( text ) => void clipboard.writeText( text ),
 			quoteSelection: () => {
 				result = { action: 'quote-selection', selectionText: context.selectionText.trim() };
+			},
+			saveImage: () => {
+				result = { action: 'save-image' };
 			},
 		},
 		{

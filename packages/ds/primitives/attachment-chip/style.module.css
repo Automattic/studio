@@ -1,5 +1,6 @@
 @layer ui {
 	.chip {
+		composes: chip from '../focus.module.css';
 		--muted: inherit;
 		--surface: var( --muted );
 
@@ -112,16 +113,6 @@
 
 	.chip > .trigger[data-slot]:focus-visible {
 		outline: none;
-	}
-
-	.chip:has( > .trigger:focus-visible ) {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: var( --space-0_5 );
-	}
-
-	.chip[data-variant='outline']:has( > .trigger:focus-visible ) {
-		border-color: transparent;
-		outline-offset: calc( -1 * var( --focus-width ) );
 	}
 
 	.chip[data-font='mono'] {

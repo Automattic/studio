@@ -113,7 +113,8 @@ async function copyPreviewLink( actions: ReturnType< typeof userEvent.setup > ) 
 	await screen.findByRole( 'group', { name: /^Preview: / } );
 	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
 	await actions.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
-	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
+	expect( screen.getByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
+	await actions.keyboard( '{Escape}' );
 }
 
 it( 'routes external publishing requests to the replacement panel', async () => {
@@ -1161,9 +1162,11 @@ it( 'keeps preview access factual before and after an explicit launch handoff', 
 	const launch = screen.getByRole( 'button', { name: 'Launch on WordPress.com' } );
 	await actions.click( launch );
 	expect( launch ).toHaveAttribute( 'aria-busy', 'true' );
-	expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.SYNC_PUBLISH_SITE, {
-		entry_point: 'launch',
-	} );
+	expect( connector.trackEvent ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+		{ entry_point: 'launch', blog_id: 123 },
+		connector.state.sites[ 0 ].id
+	);
 	await waitFor( () =>
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 			'https://wordpress.com/setup/launch-site?siteId=123'
@@ -1177,6 +1180,41 @@ it( 'keeps preview access factual before and after an explicit launch handoff', 
 		'Anyone with the link'
 	);
 	expect( screen.getByRole( 'button', { name: 'Update' } ) ).toBeVisible();
+} );
+
+it( "records Continue opening checkout for a preview's site", async () => {
+	const connector = setup( {
+		getPreviewStatus: async () => ( {
+			localSiteId: null,
+			localChanged: false,
+			previewChanged: false,
+		} ),
+	} );
+	connector.getSnapshots.mockResolvedValue( [
+		{
+			atomicSiteId: 123,
+			localSiteId: connector.state.sites[ 0 ].id,
+			userId: TEST_USER.id,
+			date: Date.now(),
+			url: 'domain.example.com',
+			launchUrl: 'https://wordpress.com/setup/launch-site?siteId=123',
+		},
+	] );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
+	await choosePreviewAccess( actions, 'Everyone' );
+	await actions.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
+	expect( connector.trackEvent ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+		{ entry_point: 'continue', blog_id: 123 },
+		connector.state.sites[ 0 ].id
+	);
+	await waitFor( () =>
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			'https://wordpress.com/setup/launch-site?siteId=123'
+		)
+	);
 } );
 
 it.each( [ false, true ] )(
@@ -1297,9 +1335,11 @@ it( 'opens WordPress.com checkout from launch without creating a preview', async
 		'accent'
 	);
 	await actions.click( launch );
-	expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.SYNC_PUBLISH_SITE, {
-		entry_point: 'launch',
-	} );
+	expect( connector.trackEvent ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+		{ entry_point: 'launch' },
+		connector.state.sites[ 0 ].id
+	);
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		buildPublishCheckoutUrl( connector.state.sites[ 0 ] )
 	);
@@ -1325,9 +1365,11 @@ it( 'opens checkout at the preview limit without creating a preview', async () =
 	const checkout = screen.getByRole( 'button', { name: 'Continue on WordPress.com' } );
 	expect( checkout ).toHaveAttribute( 'data-variant', 'accent' );
 	await actions.click( checkout );
-	expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.SYNC_PUBLISH_SITE, {
-		entry_point: 'publish',
-	} );
+	expect( connector.trackEvent ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+		{ entry_point: 'continue' },
+		connector.state.sites[ 0 ].id
+	);
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) ).toBeEnabled()
 	);
@@ -1484,9 +1526,16 @@ it( 'opens and copies a preview from its preview row', async () => {
 	expect( within( panel ).getByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
 	expect( within( panel ).queryByText( /^Last updated/ ) ).not.toBeInTheDocument();
 	const row = screen.getByRole( 'group', { name: 'Preview: Preview 1' } );
-	await copyPreviewLink( actions );
+	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
+	const copyItem = await screen.findByRole( 'menuitem', { name: 'Copy link' } );
+	copyItem.focus();
+	await actions.keyboard( '{Enter}' );
+	expect( within( copyItem ).getByRole( 'status' ) ).toHaveTextContent( /^$/ );
 	await act( async () => finishCopy() );
-	expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( true );
+	expect( copyItem ).toHaveFocus();
+	expect( within( copyItem ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' );
+	await actions.keyboard( '{Escape}' );
+	expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( false );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://copy.example.com/?share=test' );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	const openPreview = within( row ).getByRole( 'link', { name: /^Open preview:/ } );
@@ -1505,9 +1554,6 @@ it( 'opens and copies a preview from its preview row', async () => {
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://copy.example.com/?share=test'
 	);
-	expect( getVisibleToasts().find( ( item ) => item.id === 'clipboard-success' ) ).toMatchObject( {
-		title: 'Link copied',
-	} );
 
 	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 } );

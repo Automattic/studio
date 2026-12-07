@@ -131,18 +131,17 @@
 	max-inline-size: 420px;
 }
 
-.pathPickerButton {
-	inline-size: 100%;
+.pathPicker {
+	display: flex;
+	align-items: center;
+	gap: var( --space-3 );
 }
 
 .pathPickerValue {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	min-width: 0;
-}
-
-.pathPickerPlaceholder {
-	composes: pathPickerValue;
-	color: var( --muted-foreground );
+	flex: 1;
+	min-inline-size: 0;
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
 }
 
 .cliToggleTrigger {
@@ -362,4 +361,41 @@
 	display: flex;
 	align-items: center;
 	width: 100%;
+}
+
+.creditBalance {
+	gap: var( --space-3 );
+}
+.creditPurchase {
+	display: grid;
+	gap: var( --space-4 );
+}
+.creditPacks {
+	display: grid;
+	grid-template-columns: repeat( auto-fit, minmax( min( 6rem, 100% ), 1fr ) );
+	gap: var( --space-1 );
+}
+.creditPackCard {
+	height: auto;
+	padding-inline: var( --space-1 );
+	white-space: normal;
+	padding-block: var( --space-3 );
+}
+.creditPackLabel {
+	display: grid;
+	justify-items: center;
+	line-height: var( --text-sm--line-height );
+}
+.creditPackQuantity {
+	font-size: var( --text-2xs );
+	font-weight: var( --font-weight-normal );
+	line-height: var( --text-xxs--line-height );
+	color: var( --muted-foreground );
+}
+.creditCheckout {
+	display: grid;
+	gap: var( --space-2 );
+}
+.checkoutNote {
+	text-align: center;
 }

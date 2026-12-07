@@ -166,7 +166,7 @@ describe( 'Chat model picker', () => {
 		);
 		fireEvent.click( trigger );
 		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Get more credits/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /^Add credits/ } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'hides stale balance and purchase action on query failure', async () => {
@@ -186,25 +186,20 @@ describe( 'Chat model picker', () => {
 		);
 		fireEvent.click( trigger );
 		await screen.findByRole( 'option', { name: /^Fast/ } );
-		expect( screen.queryByRole( 'option', { name: /^Get more credits/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /^Add credits/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens the existing purchase dialog from the model picker and continues to desktop checkout', async () => {
-		const { connector, trigger } = await renderPicker(
+	it( 'opens the credit pack in Usage from the model picker', async () => {
+		const { history, connector, trigger } = await renderPicker(
 			'fast',
 			connectorFor( { quota: async () => allowanceQuota } )
 		);
 		fireEvent.click( trigger );
-		const buy = await screen.findByRole( 'option', { name: /^Get more credits/ } );
+		const buy = await screen.findByRole( 'option', { name: /^Add credits/ } );
 		await waitFor( () => expect( buy ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.click( buy );
-		expect( await screen.findByRole( 'heading', { name: 'Add AI credits' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'option', { name: /^Fast/ } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: /^Continue/ } ) );
-		await waitFor( () =>
-			expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-				expect.stringContaining( 'studioReturnTo=ai-credits-purchased' )
-			)
-		);
+		await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );
+		expect( history.location.search ).toContain( 'settingsFocus=add-credits' );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 } );

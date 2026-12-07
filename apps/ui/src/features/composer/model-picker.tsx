@@ -9,7 +9,7 @@ import {
 	BrainIcon,
 	ChevronDownIcon,
 	ExternalLinkIcon,
-	PlusIcon,
+	CreditIcon,
 	ProvidersIcon,
 } from '@studio/ds/icons';
 import {
@@ -204,9 +204,9 @@ export function ModelPicker( {
 					? [
 							{
 								value: 'get-credits',
-								label: __( 'Get more credits' ),
+								label: __( 'Add credits' ),
 								description: credits.label,
-								icon: PlusIcon,
+								icon: CreditIcon,
 							},
 					  ]
 					: [] ),

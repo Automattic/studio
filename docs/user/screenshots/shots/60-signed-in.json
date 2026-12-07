@@ -58,7 +58,7 @@
 		},
 		{
 			"name": "composer-add-menu",
-			"description": "Chat box + menu, signed in: Add files, the commands, and Skills",
+			"description": "Composer + menu, signed in: Add files, the commands, and Skills",
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
@@ -194,7 +194,7 @@
 		},
 		{
 			"name": "annotate-staged",
-			"description": "Annotate: two saved notes marked on the page and waiting in the chat box as \"2 annotations\"",
+			"description": "Annotate: two saved notes marked on the page and waiting in the composer as \"2 annotations\"",
 			"desktopOnly": true,
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
@@ -264,7 +264,7 @@
 		},
 		{
 			"name": "model-menu",
-			"description": "Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining",
+			"description": "Composer model menu: Fast, Balanced and Strong, with the AI credits remaining",
 			"meta": {
 				"pages": [
 					"studio-code/index.md",
@@ -311,28 +311,26 @@
 				{
 					"click": {
 						"role": "option",
-						"name": "Get more credits"
+						"name": "Add credits"
 					}
 				},
 				{
 					"waitFor": {
-						"role": "dialog",
-						"name": "Add AI credits"
+						"role": "radio",
+						"name": "200,000 credits for $20"
 					}
 				}
 			],
 			"capture": {
 				"target": {
-					"role": "dialog",
-					"name": "Add AI credits"
+					"role": "group",
+					"name": "Buy credits",
+					"exact": true
 				}
 			},
 			"after": [
 				{
-					"click": {
-						"role": "button",
-						"name": "Cancel"
-					}
+					"press": "Escape"
 				}
 			]
 		},
@@ -382,7 +380,7 @@
 					}
 				},
 				{
-					"waitFor": { "role": "button", "name": "How AI credits work", "exact": true }
+					"waitFor": { "role": "button", "name": "Buy credits", "exact": true }
 				}
 			],
 			"capture": {

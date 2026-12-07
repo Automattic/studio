@@ -10,7 +10,10 @@ import { bindTool, type AnyStudioAgentTool } from '@studio/agent/node/tools/defi
 import { createFakeHost, fakeHeadlessSite, fakeSite } from './fake-host';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
-vi.mock( '@studio/agent/node/pages', () => ( { openPage: vi.fn() } ) );
+vi.mock( '@studio/agent/node/pages', async ( importActual ) => ( {
+	...( await importActual< typeof import('@studio/agent/node/pages') >() ),
+	openPage: vi.fn(),
+} ) );
 vi.mock( '@studio/agent/node/performance-audit', () => ( { auditPerformance: vi.fn() } ) );
 vi.mock( '@studio/agent/node/seo-audit', () => ( { auditSeo: vi.fn() } ) );
 

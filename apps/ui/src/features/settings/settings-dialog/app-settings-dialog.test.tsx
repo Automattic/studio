@@ -16,6 +16,7 @@ import {
 	SIDEBAR_PANEL_STORAGE_KEY,
 } from '@/data/resizable-panels';
 import { aiSettings, createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
+import { deferred } from '@/test/deferred';
 import { renderApp } from '@/test/render';
 import type { Connector, UserPreferences } from '@/data/core';
 
@@ -104,7 +105,7 @@ describe( 'WordPress Studio settings', () => {
 		'saves the startup chat setting from %s',
 		async ( value ) => {
 			const { connector } = await setup( { preferences: { openChatOnSiteStart: value } } );
-			const toggle = await screen.findByRole( 'switch', { name: 'Start sites with chat' } );
+			const toggle = await screen.findByRole( 'switch', { name: 'Show chat when a site starts' } );
 			if ( value ?? true ) expect( toggle ).toBeChecked();
 			else expect( toggle ).not.toBeChecked();
 			fireEvent.click( toggle );
@@ -139,7 +140,10 @@ describe( 'WordPress Studio settings', () => {
 
 	it( 'disables interface reset when saved preferences and panel widths match the defaults', async () => {
 		await setup();
-		expect( await screen.findByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled();
+		const interfaceGroup = await screen.findByRole( 'group', { name: 'Interface' } );
+		expect(
+			within( interfaceGroup ).getByRole( 'button', { name: 'Reset interface' } )
+		).toBeDisabled();
 	} );
 
 	it.each( [
@@ -215,7 +219,7 @@ describe( 'WordPress Studio settings', () => {
 			undefined
 		);
 		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'annotate' ] );
-		expect( screen.getByRole( 'switch', { name: 'Hide admin bar' } ) ).not.toBeChecked();
+		expect( screen.getByRole( 'switch', { name: 'Hide admin bar by default' } ) ).not.toBeChecked();
 		expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBeNull();
 		expect( localStorage.getItem( PANEL_CONTENT_WIDTH_STORAGE_KEY ) ).toBeNull();
 		expect( localStorage.getItem( SIDEBAR_COLLAPSED_STORAGE_KEY ) ).not.toBe( 'true' );
@@ -410,7 +414,7 @@ describe( 'WordPress Studio settings', () => {
 
 	it( 'offers Default, the installed editors and a saved editor that is gone', async () => {
 		const { connector } = await setup( { preferences: { editor: 'cursor' } } );
-		fireEvent.click( await screen.findByRole( 'combobox', { name: 'Default code editor' } ) );
+		fireEvent.click( await screen.findByRole( 'combobox', { name: 'Code editor' } ) );
 		const options = await screen.findAllByRole( 'option' );
 		expect( options.map( ( option ) => option.textContent ) ).toEqual( [
 			'System',
@@ -426,7 +430,7 @@ describe( 'WordPress Studio settings', () => {
 
 	it( 'enables annotation batching from interface settings', async () => {
 		const { connector } = await setup( { preferences: { batchAnnotations: false } } );
-		fireEvent.click( await screen.findByRole( 'switch', { name: 'Batch notes' } ) );
+		fireEvent.click( await screen.findByRole( 'switch', { name: 'Send annotations together' } ) );
 		await waitFor( () =>
 			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 				{ batchAnnotations: true },
@@ -580,7 +584,9 @@ describe( 'WordPress Studio settings', () => {
 		'saves the sidebar expansion preference from %s',
 		async ( value ) => {
 			const { connector } = await setup( { preferences: { autoCollapseSites: value } } );
-			const toggle = await screen.findByRole( 'switch', { name: 'Collapse sidebar groups' } );
+			const toggle = await within(
+				await screen.findByRole( 'group', { name: 'Sidebar' } )
+			).findByRole( 'switch', { name: 'Keep one site expanded at a time' } );
 			if ( value ?? true ) {
 				expect( toggle ).toBeChecked();
 			} else {
@@ -614,7 +620,7 @@ describe( 'WordPress Studio settings', () => {
 			'Instructions',
 			'Keyboard',
 		] );
-		const directory = await screen.findByRole( 'textbox', { name: 'Default directory' } );
+		const directory = await screen.findByRole( 'textbox', { name: 'Default site folder' } );
 		fireEvent.change( directory, { target: { value: '/new-sites' } } );
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 		fireEvent.click( within( row( 'default-directory' ) ).getByRole( 'button', { name: 'Save' } ) );
@@ -630,7 +636,7 @@ describe( 'WordPress Studio settings', () => {
 	it( 'keeps a typed directory when saving it fails', async () => {
 		const { connector } = await setup();
 		connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Save failed' ) );
-		const directory = await screen.findByRole( 'textbox', { name: 'Default directory' } );
+		const directory = await screen.findByRole( 'textbox', { name: 'Default site folder' } );
 		fireEvent.change( directory, { target: { value: ' /new-sites ' } } );
 		fireEvent.click( within( row( 'default-directory' ) ).getByRole( 'button', { name: 'Save' } ) );
 		expect( await screen.findByText( ERROR ) ).toBeVisible();
@@ -644,16 +650,14 @@ describe( 'WordPress Studio settings', () => {
 				nativeFolderPicker: true,
 				overrides: { selectDefaultSiteDirectory: async () => selected },
 			} );
-			const choose_ = await screen.findByRole( 'button', {
-				name: 'Default directory: /sites. Choose a different folder.',
-			} );
+			const chooseFolder = await screen.findByRole( 'button', { name: 'Choose folder…' } );
+			const directoryRow = within( row( 'default-directory' ) );
+			expect( directoryRow.getByText( '/sites' ) ).toBeVisible();
 			expect(
-				screen.queryByRole( 'textbox', { name: 'Default directory' } )
+				screen.queryByRole( 'textbox', { name: 'Default site folder' } )
 			).not.toBeInTheDocument();
-			expect(
-				within( row( 'default-directory' ) ).queryByRole( 'button', { name: 'Save' } )
-			).not.toBeInTheDocument();
-			fireEvent.click( choose_ );
+			expect( directoryRow.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
+			fireEvent.click( chooseFolder );
 			await waitFor( () =>
 				expect( connector.selectDefaultSiteDirectory ).toHaveBeenCalledWith( '/sites' )
 			);
@@ -664,8 +668,10 @@ describe( 'WordPress Studio settings', () => {
 						undefined
 					)
 				);
+				expect( await directoryRow.findByText( selected ) ).toBeVisible();
 			} else {
 				expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+				expect( directoryRow.getByText( '/sites' ) ).toBeVisible();
 			}
 		}
 	);
@@ -806,6 +812,59 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			)
 		).toBeVisible();
 	} );
+
+	it.each( [ true, false ] )(
+		'focuses the inline credit purchase control with pricing available: %s',
+		async ( priced ) => {
+			const pricing = deferred< void >();
+			const { connector } = await setup( {
+				section: 'usage&settingsFocus=add-credits',
+				overrides: {
+					getStudioAssistantQuota: async () =>
+						( {
+							costCap: 100,
+							costUsage: 100,
+							allowanceRemaining: 0,
+							purchasedRemaining: 0,
+							hasPaymentMethod: false,
+						} ) as never,
+					getStudioAssistantTopUpPricing: async () => {
+						await pricing.promise;
+						return priced
+							? {
+									options: [
+										{ credits: 100000, display: '£7.50' },
+										{ credits: 500000, display: '£37.50' },
+									],
+							  }
+							: null;
+					},
+				},
+			} );
+			const buy = await screen.findByRole( 'button', { name: 'Buy credits' } );
+			await waitFor( () => expect( buy ).toHaveFocus() );
+			expect( buy ).toHaveAttribute( 'aria-disabled', 'true' );
+			await act( async () => pricing.resolve() );
+			if ( priced ) {
+				const pack = await screen.findByRole( 'radio', { name: '100,000 credits for £7.50' } );
+				await waitFor( () => expect( pack ).toHaveFocus() );
+				fireEvent.click( screen.getByRole( 'radio', { name: '500,000 credits for £37.50' } ) );
+			} else {
+				await waitFor( () =>
+					expect( screen.getByRole( 'button', { name: 'Buy credits' } ) ).toHaveFocus()
+				);
+			}
+			fireEvent.click( screen.getByRole( 'button', { name: 'Copy link to Top up your credits' } ) );
+			expect( connector.copyText ).toHaveBeenCalledWith(
+				'wp-studio://app/v1/settings?id=add-credits'
+			);
+			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Buy credits' } ) );
+			expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+				expect.stringContaining( priced ? '-q-500000' : '-q-100000' )
+			);
+		}
+	);
 
 	it( 'opens Providers for a signed-out Usage link and hides Usage from search', async () => {
 		const { connector } = await setup( { section: 'usage', signedIn: false } );
@@ -1367,7 +1426,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		'persists the Batch notes interface setting from %s',
 		async ( value ) => {
 			const { connector } = await setup( { preferences: { batchAnnotations: value } } );
-			const control = await screen.findByRole( 'switch', { name: 'Batch notes' } );
+			const control = await screen.findByRole( 'switch', { name: 'Send annotations together' } );
 			if ( value ?? true ) expect( control ).toBeChecked();
 			else expect( control ).not.toBeChecked();
 			fireEvent.click( control );

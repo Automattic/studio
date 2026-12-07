@@ -18,7 +18,14 @@ import {
 	getClosestSupportedPhpVersion,
 	RecommendedPHPVersion,
 } from '@studio/common/types/php-versions';
-import { Button, IconButton, Input } from '@studio/ds';
+import {
+	Button,
+	IconButton,
+	Input,
+	InputGroup,
+	InputGroupInput,
+	InputGroupAddon,
+} from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { EyeIcon, EyeOffIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
@@ -384,23 +391,37 @@ export function SiteSettingsForm( {
 		title: string,
 		description?: string,
 		{ action, ...props }: ComponentProps< typeof Input > & { action?: ReactNode } = {}
-	) => (
-		<SettingsRow title={ title } description={ description } error={ errors[ key ] }>
-			{ ( control ) => (
-				<div className={ styles.field }>
-					<Input
-						{ ...control }
-						aria-label={ title }
-						value={ data[ key ] }
-						disabled={ disabled }
-						onChange={ ( event ) => handleChange( { [ key ]: event.target.value } ) }
-						{ ...props }
-					/>
-					{ action }
-				</div>
-			) }
-		</SettingsRow>
-	);
+	) => {
+		const FieldInput = action ? InputGroupInput : Input;
+		return (
+			<SettingsRow title={ title } description={ description } error={ errors[ key ] }>
+				{ ( control ) => {
+					const input = (
+						<FieldInput
+							{ ...control }
+							aria-label={ title }
+							value={ data[ key ] }
+							disabled={ disabled }
+							onChange={ ( event ) => handleChange( { [ key ]: event.target.value } ) }
+							{ ...props }
+						/>
+					);
+					return (
+						<div className={ styles.field }>
+							{ action ? (
+								<InputGroup>
+									{ input }
+									<InputGroupAddon align="inline-end">{ action }</InputGroupAddon>
+								</InputGroup>
+							) : (
+								input
+							) }
+						</div>
+					);
+				} }
+			</SettingsRow>
+		);
+	};
 	const toggleRow = (
 		key: ToggleKey,
 		title: string,
@@ -568,16 +589,18 @@ export function SiteSettingsForm( {
 						__( 'The password used to log in to WordPress Admin.' ),
 						{
 							type: isPasswordVisible ? 'text' : 'password',
-							endAdornment: (
-								<IconButton
-									variant="muted-ghost"
-									icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
-									label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
-									aria-pressed={ isPasswordVisible }
-									onClick={ () => setIsPasswordVisible( ( visible ) => ! visible ) }
-								/>
+							action: (
+								<>
+									<IconButton
+										variant="muted-ghost"
+										icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
+										label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
+										aria-pressed={ isPasswordVisible }
+										onClick={ () => setIsPasswordVisible( ( visible ) => ! visible ) }
+									/>
+									{ copyButton( 'adminPassword', __( 'Copy admin password' ) ) }
+								</>
 							),
-							action: copyButton( 'adminPassword', __( 'Copy admin password' ) ),
 						}
 					) }
 					{ textRow(

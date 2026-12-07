@@ -223,8 +223,12 @@ it( 'opens chat on site start by default and persists the opt-out', async () => 
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
 } );
 
-it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out', async () => {
+it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
 	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
+	expect( usesReprintPull( '123' ) ).toBe( false );
+
+	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', '1' );
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
 	expect( usesReprintPull( '123' ) ).toBe( true );
 	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
@@ -233,6 +237,7 @@ it( 'pulls WordPress.com sites with Reprint by default and persists the opt-out'
 
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
 	expect( usesReprintPull( '123' ) ).toBe( false );
+	vi.unstubAllEnvs();
 } );
 
 it( 'saves and clears the browser preference without changing the editor', async () => {

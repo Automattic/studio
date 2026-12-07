@@ -16,15 +16,13 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Switch,
-	VisuallyHidden,
-	IconButton,
 } from '@studio/ds';
-import { CheckIcon, ChevronRightIcon, LinkIcon } from '@studio/ds/icons';
+import { CheckIcon, ChevronRightIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
 import { createContext, useContext, useId } from 'react';
-import { useCopyText } from '@/data/host/use-copy-text';
+import { CopyButton } from '@/features/clipboard';
 import { findSettingId } from '@/data/settings-sections';
 import { SettingsLinkContext } from '@/features/settings/settings-dialog/context';
 import styles from './style.module.css';
@@ -170,25 +168,17 @@ export function SettingsRow( {
 
 // Copies a wp-studio:// link that opens Settings on this setting.
 function SettingLinkButton( { id, title }: { id: string; title: string } ) {
-	const { copied, copy } = useCopyText( buildSettingsLink( id ) );
 	return (
-		<IconButton
-			variant="inline-text"
+		<CopyButton
+			appLink={ buildSettingsLink( id ) }
 			size="compact"
-			tooltip={ false }
-			icon={ copied ? <CheckIcon /> : <LinkIcon /> }
 			className={ styles.linkButton }
-			data-settings-link
-			data-copied={ copied || undefined }
 			label={ sprintf(
 				/* translators: %s: a setting's name. */
 				__( 'Copy link to %s' ),
 				title
 			) }
-			onClick={ copy }
-		>
-			<VisuallyHidden aria-live="polite">{ copied ? __( 'Copied' ) : '' }</VisuallyHidden>
-		</IconButton>
+		/>
 	);
 }
 

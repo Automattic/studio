@@ -2,8 +2,9 @@
  * @vitest-environment node
  *
  * `studio push` and `studio pull` in a real terminal: signing in from inside the command, the
- * WordPress.com site pickers and the picker of what to push. Both are cancelled before anything is
- * sent. WordPress.com is a local stub with two sites (see terminal-stubs.mjs).
+ * WordPress.com site pickers, the picker of what to push and the question before overwriting a
+ * site. Each is cancelled before anything is sent. WordPress.com is a local stub with two sites
+ * (see terminal-stubs.mjs).
  *
  * Requires the CLI to be built first (`npm run cli:build`).
  */
@@ -63,6 +64,13 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 		return ( await terminal!.screen() ).find( ( line ) => line.includes( text ) ) ?? '';
 	}
 
+	async function signIn( cliEnv: CliEnv ) {
+		terminal = runCliInTerminal( [ 'auth', 'login' ], cliEnv );
+		await terminal.waitForPrompt( 'Authentication token:' );
+		terminal.type( 'e2e-token\r' );
+		expect( await terminal.exited ).toBe( 0 );
+	}
+
 	it(
 		'signs in, picks a site and the items to push',
 		{ tags: [ 'e2e' ], timeout: 120_000 },
@@ -108,10 +116,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 		async () => {
 			env = setupCliEnv();
 			const sitePath = await createSite( env );
-			terminal = runCliInTerminal( [ 'auth', 'login' ], env );
-			await terminal.waitForPrompt( 'Authentication token:' );
-			terminal.type( 'e2e-token\r' );
-			expect( await terminal.exited ).toBe( 0 );
+			await signIn( env );
 
 			terminal = runCliInTerminal( [ 'pull', '--path', sitePath ], env );
 			await terminal.waitForPrompt( 'Select a site to pull from' );
@@ -120,6 +125,29 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 
 			terminal.type( ESCAPE );
 			expect( await terminal.exited ).toBe( 0 );
+		}
+	);
+
+	it(
+		'asks before pushing to the site the command names, and stops on the default answer',
+		{ tags: [ 'e2e' ], timeout: 120_000 },
+		async () => {
+			env = setupCliEnv();
+			const sitePath = await createSite( env );
+			await signIn( env );
+
+			terminal = runCliInTerminal(
+				[ 'push', '--path', sitePath, '--remote-site', '102', '--options', 'all' ],
+				env
+			);
+			await terminal.waitForPrompt( 'Continue? (y/N)' );
+			expect( await lineWith( 'Push "Sync Site" to E2E Blog' ) ).not.toBe( '' );
+			expect( await lineWith( 'Environment: Production' ) ).not.toBe( '' );
+			expect( await lineWith( 'Replaces on the remote site: files and database' ) ).not.toBe( '' );
+
+			terminal.type( '\r' );
+			expect( await terminal.exited ).toBe( 0 );
+			expect( await lineWith( 'Successfully pushed' ) ).toBe( '' );
 		}
 	);
 } );

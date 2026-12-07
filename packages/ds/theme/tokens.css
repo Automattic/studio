@@ -186,11 +186,16 @@
 	--hairline-width: 0.5px;
 	--focus-border-width: 1px;
 	--focus-width: 2px;
+	--focus-gap: 1px;
 
 	/* The workspace's top band, its controls, and the short column separators
 	   drawn inside it. */
 	--band-height: calc( var( --control-size ) + 2 * var( --band-inset ) );
 	--band-tab-width: 160px;
+	--meter-track-height: 6px;
+	--progress-track-height: var( --space-2 );
+	--control-track-background: var( --surface-4 );
+	--meter-fill: var( --accent );
 	--control-size: var( --space-8 );
 	--control-size-lg: 36px;
 	--control-size-xl: 44px;

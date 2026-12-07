@@ -94,7 +94,8 @@ export interface StudioToolsOptions {
 	wpcomRequest?: boolean;
 	// Lets pick_design offer options to pick from. Defaults to false.
 	canAskUser?: boolean;
-	// The chat session the design tools record Tracks events for; absent for the MCP server.
+	// The agent session the tools record Tracks events for: the design tools, and the preview tools
+	// through the host. Absent until an MCP client is known.
 	tracks?: DesignTracksContext;
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
@@ -138,7 +139,7 @@ export function resolveStudioTools(
 				tracks: options.tracks,
 			} );
 		}
-		return [ withChatArtifactEmission( bindTool( tool, host ), host.ui ) ];
+		return [ withChatArtifactEmission( bindTool( tool, host, options.tracks ), host.ui ) ];
 	} );
 }
 

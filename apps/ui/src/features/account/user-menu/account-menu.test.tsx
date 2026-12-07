@@ -5,12 +5,13 @@ import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import type { AuthUser } from '@/data/core';
+import type { AppUpdateStatus, AuthUser } from '@/data/core';
 
 beforeEach( () => localStorage.clear() );
 
-function setup( user: AuthUser | null = null ) {
+function setup( user: AuthUser | null = null, updateStatus?: AppUpdateStatus ) {
 	const connector = createFakeConnector( { user } );
+	if ( updateStatus ) connector.getAppUpdateStatus.mockResolvedValue( updateStatus );
 	const view = renderWithProviders(
 		<>
 			<UserMenu />
@@ -65,6 +66,57 @@ describe( 'AccountMenu', () => {
 			await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );
 		}
 	);
+
+	it.each( [
+		[ 'idle', 10, true, 'Add credits' ],
+		[ 'idle', 0, false, 'Add credits' ],
+		[ 'ready', 0, true, 'Restart to update' ],
+		[ 'idle', 11, true, null ],
+		[ 'idle', 10, false, null ],
+	] as const )(
+		'chooses one action for update %s and balance %s (payment method %s)',
+		async ( state, balance, hasPaymentMethod, action ) => {
+			const { connector, user, history } = setup( TEST_USER, {
+				state,
+				currentVersion: null,
+				newVersion: null,
+			} );
+			connector.getStudioAssistantQuota.mockResolvedValue( {
+				costCap: 100,
+				costUsage: 100 - balance,
+				costResetDate: undefined,
+				emailVerified: true,
+				hasPaymentMethod,
+				studioCodeAiHasAccess: true,
+				studioCodeAiAccess: undefined,
+				allowanceRemaining: balance,
+				purchasedRemaining: 0,
+				purchasedAtTopUp: undefined,
+			} );
+			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
+			await screen.findByRole( 'menuitem', { name: `Usage ${ balance }% left` } );
+			const actions = screen.queryAllByRole( 'menuitem', {
+				name: /Add credits|Restart to update/,
+			} );
+			expect( actions ).toHaveLength( action ? 1 : 0 );
+			if ( action ) expect( actions[ 0 ] ).toHaveAccessibleName( action );
+			if ( action === 'Add credits' ) {
+				await user.click( actions[ 0 ] );
+				await waitFor( () => expect( history.location.search ).toContain( 'add-credits' ) );
+			}
+		}
+	);
+
+	it.each( [
+		[ 'logged out', null, 'Account' ],
+		[ 'logged in', TEST_USER, TEST_USER.displayName ],
+	] as const )( 'names the account button in a tooltip when %s', async ( _, account, name ) => {
+		const { user } = setup( account );
+		await user.hover( await screen.findByRole( 'button', { name } ) );
+		expect(
+			await screen.findByText( name, { selector: '[data-slot=tooltip-content]' } )
+		).toBeVisible();
+	} );
 
 	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',

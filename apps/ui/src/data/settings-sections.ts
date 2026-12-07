@@ -375,6 +375,9 @@ function getStudioSections( signedIn: boolean ): Section[] {
 							`${ id }-provider`
 						),
 						providerLogo: { provider: id },
+						aliases: account?.methods.some( ( method ) => method.id === 'api-key' )
+							? [ __( 'API key' ) ]
+							: undefined,
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
@@ -455,6 +458,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'usage',
 			label: __( 'Usage' ),
+			aliases: [ __( 'AI credits' ) ],
 			icon: UsageGaugeIcon,
 			settings: [
 				{

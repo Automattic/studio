@@ -10,7 +10,6 @@ import {
 	readAgentAutoMode,
 	readUserPreferences,
 	userPreferencesPatchSchema,
-	writeAgentAutoMode,
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 
@@ -259,11 +258,6 @@ it( 'asks before Studio Code’s destructive actions until Auto is turned on, fr
 	expect( await readAgentAutoMode() ).toBe( true );
 	await writeUserPreferences( { agentAutoMode: null }, context );
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
-
-	await writeAgentAutoMode( true );
-	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( true );
-	await writeAgentAutoMode( false );
-	expect( await readAgentAutoMode() ).toBe( false );
 } );
 
 it( 'stores and clears the default hosting provider', async () => {

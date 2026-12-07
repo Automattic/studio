@@ -4,7 +4,6 @@ import path from 'path';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
-import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { validateBlocks } from '@studio/agent/node/block-validator';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
@@ -655,48 +654,50 @@ describe( 'Studio AI MCP tools', () => {
 	} );
 
 	describe( 'confirm_action', () => {
-		const getConfirmAction = ( autoMode = false ) =>
-			resolveConversationTools( host, { autoMode, tracks: {} as never } ).find(
-				( tool ) => tool.name === 'confirm_action'
-			);
+		const onAskUser = vi.fn();
+		const getConfirmAction = ( { autoMode = false, canAsk = true } = {} ) =>
+			resolveConversationTools( host, {
+				onAskUser: canAsk ? onAskUser : undefined,
+				autoMode,
+				tracks: {} as never,
+			} ).find( ( tool ) => tool.name === 'confirm_action' );
+		const action = 'Push “My Site” to myprod.wordpress.com';
 		const confirm = () =>
 			getConfirmAction()!.rawHandler( {
-				action: 'Push “My Site” to myprod.wordpress.com',
+				action,
 				details: [ 'Replaces the remote site’s database.' ],
 			} as never );
 
-		it( 'is offered only by a host that shows confirmation cards', () => {
-			expect( getConfirmAction() ).toBeUndefined();
-			host.confirm = vi.fn();
+		it( 'is offered only when the user can be asked', () => {
+			expect( getConfirmAction( { canAsk: false } ) ).toBeUndefined();
 			expect( getConfirmAction() ).toBeDefined();
 		} );
 
 		it( 'shows the card and approves only on the approve option', async () => {
-			host.confirm = vi.fn( async () => 'Approve' );
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
 			expect( getTextContent( await confirm() ) ).toBe( 'Approved.' );
-			expect( host.confirm ).toHaveBeenCalledWith( {
-				question: 'Push “My Site” to myprod.wordpress.com',
-				options: [
-					{ label: 'Approve', description: '' },
-					{ label: 'Decline', description: '' },
-				],
-				confirmation: { details: [ 'Replaces the remote site’s database.' ] },
-			} );
+			expect( onAskUser ).toHaveBeenCalledWith( [
+				{
+					question: action,
+					options: [
+						{ label: 'Approve', description: '' },
+						{ label: 'Decline', description: '' },
+					],
+					confirmation: { details: [ 'Replaces the remote site’s database.' ] },
+				},
+			] );
 
-			for ( const answer of [ 'Decline', STOPPED_WITHOUT_ANSWER, undefined, '' ] ) {
-				vi.mocked( host.confirm ).mockResolvedValueOnce( answer );
-				expect( getTextContent( await confirm() ) ).toMatch( /^Declined\. Do not run it/ );
-			}
-			vi.mocked( host.confirm ).mockResolvedValueOnce( 'Push to staging instead' );
-			expect( getTextContent( await confirm() ) ).toContain(
-				'The user replied instead: "Push to staging instead".'
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Push to staging instead' } );
+			expect( getTextContent( await confirm() ) ).toMatch(
+				/^Not approved\. The user answered: "Push to staging instead"\. Do not run it/
 			);
+			onAskUser.mockResolvedValueOnce( {} );
+			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
 		} );
 
 		it( 'asks only about grave harm in Auto', () => {
-			host.confirm = vi.fn();
 			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
-			expect( getConfirmAction( true )!.description ).toContain( 'Auto is on' );
+			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );
 		} );
 	} );
 

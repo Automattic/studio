@@ -479,10 +479,7 @@ The columns stack naturally on smaller screens.`
 		pendingQuestions: [ 'Push “Bistro” to https://bistro.wordpress.com' ],
 		entries: transcript( ( t ) => {
 			t.prompt( 'Publish my site.' );
-			t.assistant( 'Publishing Bistro to its WordPress.com site.', {
-				name: 'site_push',
-				args: { nameOrPath: 'Bistro', remoteSite: 'wpcom:111' },
-			} );
+			t.assistant( 'Bistro has one connected site. I’ll confirm it before publishing.' );
 			t.question(
 				'Push “Bistro” to https://bistro.wordpress.com',
 				[
@@ -498,60 +495,6 @@ The columns stack naturally on smaller screens.`
 					},
 				}
 			);
-		} ),
-	},
-	{
-		title: 'Answered confirmation cards',
-		entries: transcript( ( t ) => {
-			t.prompt( 'Delete the old test site, push Bistro’s uploads, and reset its database.' );
-			t.question(
-				'Push “Bistro” to https://bistro.wordpress.com (uploads)',
-				[
-					{ label: 'Approve', description: '' },
-					{ label: 'Decline', description: '' },
-				],
-				{
-					confirmation: {
-						details: [ 'Overwrites files in the remote site’s wp-content with the local site’s.' ],
-					},
-				}
-			);
-			t.prompt( 'Wait until I finish editing the photos.', { source: 'ask_user' } );
-			t.question(
-				'Delete the site “Old test”',
-				[
-					{ label: 'Approve', description: '' },
-					{ label: 'Decline', description: '' },
-				],
-				{
-					selectedLabel: 'Approve',
-					confirmation: {
-						details: [
-							'Deletes its chats and any preview sites it has.',
-							'Keeps its folder on disk: /Users/me/Studio/old-test',
-						],
-					},
-				}
-			);
-			t.question(
-				'Run “wp db reset --yes” on “Bistro”',
-				[
-					{ label: 'Approve', description: '' },
-					{ label: 'Decline', description: '' },
-				],
-				{
-					selectedLabel: 'Decline',
-					confirmation: {
-						details: [
-							'Deletes every table in the site’s database: its content, users and settings.',
-						],
-					},
-				}
-			);
-			t.assistant(
-				'I deleted **Old test** and kept its folder. I didn’t push the uploads or reset Bistro’s database. What would you like to do instead?'
-			);
-			t.closed();
 		} ),
 	},
 	{

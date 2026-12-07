@@ -74,16 +74,7 @@ export function getSlashCommandMatches(
 	if ( matches.length === 0 ) {
 		return { open: false, matches: [] };
 	}
-	// A fragment that is exactly a name puts that entry first, so `/auto` picks
-	// Auto rather than Auto-start, which comes before it.
-	const isExact = ( command: SkillSlashCommand ) => command.name.toLowerCase() === query;
-	return {
-		open: true,
-		matches: [
-			...matches.filter( isExact ),
-			...matches.filter( ( command ) => ! isExact( command ) ),
-		],
-	};
+	return { open: true, matches };
 }
 
 export function buildSkillInvocationPrompt( name: string ): string {

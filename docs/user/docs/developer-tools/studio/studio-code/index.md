@@ -156,9 +156,7 @@ To let the agent act without asking, turn on **Auto**:
 
 With Auto on, the agent still asks before something that could do serious harm beyond a site, such as exposing passwords or keys, or changing files outside your sites in a way that could break your computer.
 
-Auto is one setting for the desktop app, the `studio ui` browser app, and the terminal, and it stays on until you turn it off. A switch made in one of them shows in the desktop app and the browser app when their window comes back to the front, and applies to a terminal chat that’s already open when its next response starts.
-
-When `studio code --json` runs from a shell, nobody can answer a card, so the agent acts without one.
+Auto is one setting for the desktop app, the `studio ui` browser app, and the terminal, and it stays on until you turn it off. A switch made in one of them applies to the others from their next response.
 
 ## Choose a model tier
 

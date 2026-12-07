@@ -112,15 +112,7 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		...( canAutoStart && ! autoStartOn
-			? [
-					{
-						name: 'auto-start',
-						displayName: __( 'Auto-start' ),
-						description: __( 'Start stopped sites when you send a chat message.' ),
-					},
-			  ]
-			: [] ),
+		// Before Auto-start, so `/auto` picks it.
 		...( canAutoMode
 			? [
 					autoModeOn
@@ -136,6 +128,15 @@ export function getComposerCommands( {
 									'Act without asking, unless it could expose secrets or harm your computer.'
 								),
 						  },
+			  ]
+			: [] ),
+		...( canAutoStart && ! autoStartOn
+			? [
+					{
+						name: 'auto-start',
+						displayName: __( 'Auto-start' ),
+						description: __( 'Start stopped sites when you send a chat message.' ),
+					},
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),

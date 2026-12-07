@@ -1,8 +1,8 @@
-import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool';
 import { textResult } from './utils';
+import type { AskUserHandler } from '@studio/agent/node/types';
 
 const WHEN_TO_ASK =
 	'Call it right before you delete or overwrite anything the user did not name themselves, whatever it is and wherever it lives. ' +
@@ -18,11 +18,10 @@ const WHEN_TO_ASK_IN_AUTO =
 // Studio's confirmation card, shown when the agent judges an action needs the
 // user's approval. `autoMode` is the user's Auto setting, which narrows that
 // judgment to what could do grave harm.
-export function createConfirmActionTool( {
-	autoMode,
-}: {
-	autoMode: boolean;
-} ): StudioToolDefinition {
+export function createConfirmActionTool(
+	onAskUser: AskUserHandler,
+	{ autoMode }: { autoMode: boolean }
+): StudioToolDefinition {
 	return defineTool(
 		'confirm_action',
 		'Shows the user a confirmation card for an action and waits for their answer. ' +
@@ -39,29 +38,25 @@ export function createConfirmActionTool( {
 					'Each target in full and each consequence, one per line, in the user’s language: what is deleted, replaced or exposed.',
 			} ),
 		},
-		async ( args, { host } ) => {
-			if ( ! host.confirm ) {
-				throw new Error( 'Nobody can answer a confirmation card here.' );
-			}
+		async ( args ) => {
 			const approve = __( 'Approve' );
-			const decline = __( 'Decline' );
-			const answer = await host.confirm( {
-				question: args.action,
-				options: [
-					{ label: approve, description: '' },
-					{ label: decline, description: '' },
-				],
-				confirmation: { details: args.details },
-			} );
-			if ( answer === approve ) {
-				return textResult( 'Approved.' );
-			}
-			const reply =
-				answer?.trim() && answer !== decline && answer !== STOPPED_WITHOUT_ANSWER
-					? ` The user replied instead: "${ answer.trim() }".`
-					: '';
+			const answers = await onAskUser( [
+				{
+					question: args.action,
+					options: [
+						{ label: approve, description: '' },
+						{ label: __( 'Decline' ), description: '' },
+					],
+					confirmation: { details: args.details },
+				},
+			] );
+			const answer = answers[ args.action ];
 			return textResult(
-				`Declined.${ reply } Do not run it, and do not reach the same result another way. Tell the user it was not run, and end your reply by asking them what they want to do instead.`
+				answer === approve
+					? 'Approved.'
+					: `Not approved. The user answered: "${
+							answer ?? ''
+					  }". Do not run it, and do not reach the same result another way. Tell the user it was not run, and end your reply by asking them what they want to do instead.`
 			);
 		},
 		{

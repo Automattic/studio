@@ -298,16 +298,6 @@ export async function readAgentAutoMode(): Promise< boolean > {
 	return ( await readConfig() ).preferences.agentAutoMode === true;
 }
 
-export async function writeAgentAutoMode( on: boolean ): Promise< void > {
-	await updateConfig( ( { preferences } ) => {
-		if ( on ) {
-			preferences.agentAutoMode = true;
-		} else {
-			delete preferences.agentAutoMode;
-		}
-	} );
-}
-
 async function ensureWritableDirectory( directory: string ): Promise< void > {
 	if ( ! ( await fs.stat( directory ) ).isDirectory() ) {
 		throw new Error( 'Selected path is not a directory.' );

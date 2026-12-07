@@ -1002,32 +1002,6 @@ describe( 'AiChatUI confirmation cards', () => {
 		ui.setAutoMode( false );
 		expect( prompt() ).not.toContain( 'Auto' );
 	} );
-
-	it( 'shows Auto switched outside the chat when the next turn starts', async () => {
-		vi.mocked( readConfig ).mockResolvedValue( { preferences: {} } as never );
-		const ui = new AiChatUI();
-		const prompt = () =>
-			stripAnsi(
-				( ui as unknown as { editor: { render: ( width: number ) => string[] } } ).editor
-					.render( 120 )
-					.join( '\n' )
-			);
-		try {
-			ui.start();
-			await vi.waitFor( () => expect( readConfig ).toHaveBeenCalled() );
-			expect( prompt() ).not.toContain( 'Auto' );
-
-			vi.mocked( readConfig ).mockResolvedValue( {
-				preferences: { agentAutoMode: true },
-			} as never );
-			ui.beginAgentTurn();
-
-			await vi.waitFor( () => expect( prompt() ).toMatch( /Auto\s*$/ ) );
-		} finally {
-			ui.endAgentTurn();
-			ui.stop();
-		}
-	} );
 } );
 
 describe( 'terminal message queue', () => {

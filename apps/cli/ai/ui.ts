@@ -1154,7 +1154,10 @@ export class AiChatUI implements AiOutputAdapter {
 
 	start(): void {
 		this.tui.start();
-		this.showAutoMode();
+		readAgentAutoMode().then(
+			( on ) => this.setAutoMode( on ),
+			() => {}
+		);
 		void refineStudioTheme( this.tui ).then( ( changed ) => {
 			if ( changed ) {
 				this.tui.requestRender( true );
@@ -1653,7 +1656,6 @@ export class AiChatUI implements AiOutputAdapter {
 	 * Begin an agent turn, keeping the editor available for course corrections.
 	 */
 	beginAgentTurn(): void {
-		this.showAutoMode();
 		this.showEditor();
 		this._inAgentTurn = true;
 		this.updateHints();
@@ -1906,15 +1908,6 @@ export class AiChatUI implements AiOutputAdapter {
 	setAutoMode( on: boolean ): void {
 		this.editor.autoMode = on;
 		this.tui.requestRender();
-	}
-
-	// Reads the mode, which another surface can switch, when the chat starts and
-	// when a turn starts.
-	private showAutoMode(): void {
-		readAgentAutoMode().then(
-			( on ) => this.setAutoMode( on ),
-			() => {}
-		);
 	}
 
 	private busyTimer: ReturnType< typeof setInterval > | null = null;

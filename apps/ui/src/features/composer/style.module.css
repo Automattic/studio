@@ -238,6 +238,7 @@
 	padding-inline-end: var( --control-icon-padding );
 }
 .catalogRow > .modelDetail {
+	margin-inline-start: var( --space-2_5 );
 	text-align: end;
 }
 

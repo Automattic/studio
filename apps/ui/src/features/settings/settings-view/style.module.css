@@ -425,7 +425,7 @@
 
 	border-radius: var( --radius-menu-row );
 }
-.pinnedModelItem:hover {
+.pinnedModelItem:hover:has( [data-model-handle] ) {
 	background-color: var( --reorder-preview-background );
 }
 .pinnedModelRow {
@@ -456,6 +456,10 @@
 	outline-offset: calc( -1 * var( --focus-width ) );
 }
 
+.pinnedModelLead:where( div ) {
+	padding-inline-start: var( --pinned-model-grip-inset );
+}
+
 .pinnedModelGrip {
 	display: flex;
 	align-items: center;
@@ -475,7 +479,7 @@
 	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
 }
-.pinnedModelRow > .modelActions > button {
+.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button {
 	--button-hover-background: transparent;
 }
 .pinnedModels[data-reordering] .modelActions {

@@ -7,6 +7,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
+import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import trash from 'trash';
 import { vi } from 'vitest';
 import { cleanupEvalSites } from 'cli/ai/eval-site-cleanup';
@@ -291,6 +292,19 @@ describe( 'CLI: studio site delete', () => {
 				path: testSite.path,
 			} );
 		} );
+
+		it.each( [ true, false ] )(
+			'removes the site’s checkpoints when deleting it (files deleted too: %s)',
+			async ( deleteFiles ) => {
+				const store = path.join( getCheckpointsDirectory(), testSite.id );
+				await mkdir( store, { recursive: true } );
+				await writeFile( path.join( store, 'checkpoints.sqlite' ), 'store' );
+
+				await runCommand( testSiteFolder, deleteFiles );
+
+				await expect( stat( store ) ).rejects.toThrow( 'ENOENT' );
+			}
+		);
 
 		it( 'should proceed when deleting chat sessions fails', async () => {
 			vi.mocked( deleteAiSessionsForSite ).mockRejectedValue( new Error( 'delete failed' ) );

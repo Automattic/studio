@@ -45,6 +45,17 @@ const api: IpcApi = {
 	getSiteDetails: () => ipcRendererInvoke( 'getSiteDetails' ),
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
+	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
+	restoreCheckpoint: ( siteId, checkpointId ) =>
+		ipcRendererInvoke( 'restoreCheckpoint', siteId, checkpointId ),
+	deleteCheckpoint: ( siteId, checkpointId ) =>
+		ipcRendererInvoke( 'deleteCheckpoint', siteId, checkpointId ),
+	deleteAllCheckpoints: ( siteId ) => ipcRendererInvoke( 'deleteAllCheckpoints', siteId ),
+	getCheckpointStorage: () => ipcRendererInvoke( 'getCheckpointStorage' ),
+	clearAllCheckpoints: () => ipcRendererInvoke( 'clearAllCheckpoints' ),
+	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
+		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin } ),
 	openURL: ( url ) => ipcRendererSend( 'openURL', url ),

@@ -29,6 +29,8 @@ export const SITE_OPERATIONS = [
 	'duplicate',
 	'import',
 	'export',
+	// Restoring a checkpoint stops the site and rewrites its files and database.
+	'restore',
 ] as const;
 
 export type SiteOperationKind = ( typeof SITE_OPERATIONS )[ number ];

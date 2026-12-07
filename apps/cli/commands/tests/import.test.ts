@@ -28,6 +28,8 @@ vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSitePhpVersion: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client' );
+// The site folder isn't real here; `import.e2e.test.ts` covers the "Before import" checkpoint.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/sqlite-integration', () => ( {
 	keepSqliteIntegrationUpdated: vi.fn(),
 } ) );

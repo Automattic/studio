@@ -64,6 +64,7 @@ const SettingsRowContext = createContext< ControlProps >( {} );
 /** A setting: its name and description on the left, its control on the right. */
 export function SettingsRow( {
 	title,
+	clampTitle = false,
 	titleAction,
 	showCopyLink = true,
 	settingId,
@@ -77,6 +78,8 @@ export function SettingsRow( {
 	children,
 }: {
 	title: string;
+	// Cuts a long title, like a chat prompt, to two lines, with all of it in a tooltip.
+	clampTitle?: boolean;
 	titleAction?: ReactNode;
 	showCopyLink?: boolean;
 	settingId?: string;
@@ -108,7 +111,15 @@ export function SettingsRow( {
 		'aria-invalid': error ? true : undefined,
 	};
 	const content = typeof children === 'function' ? children( control ) : children;
-	const fieldTitle = <FieldTitle id={ `${ rowId }-title` }>{ title }</FieldTitle>;
+	const fieldTitle = (
+		<FieldTitle
+			id={ `${ rowId }-title` }
+			className={ clampTitle ? styles.clampedTitle : undefined }
+			title={ clampTitle ? title : undefined }
+		>
+			{ title }
+		</FieldTitle>
+	);
 	const fieldContent = (
 		<FieldContent>
 			{ linkId || badge || titleAction ? (

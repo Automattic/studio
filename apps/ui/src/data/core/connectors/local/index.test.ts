@@ -447,6 +447,48 @@ describe( 'createLocalConnector Connect contracts', () => {
 		}
 	);
 
+	it.each( [ undefined, true ] )(
+		'offers checkpoints only when the server reports them (%s)',
+		async ( checkpoints ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce(
+				Response.json( { version: '2.4.0', capabilities: { checkpoints } } )
+			);
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			expect( connector.capabilities.checkpoints ).toBe( checkpoints === true );
+		}
+	);
+
+	it( 'reaches a site’s checkpoints through the server’s routes', async () => {
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
+
+		await connector.restoreCheckpoint( 'site 1', 'a1b2' );
+		await connector.deleteCheckpoint( 'site 1', 'a1b2' );
+		await connector.deleteAllCheckpoints( 'site 1' );
+		await connector.setSiteCheckpointsEnabled( 'site 1', null );
+		await connector.clearAllCheckpoints();
+		fetchMock.mockResolvedValueOnce( Response.json( { bytes: 2048 } ) );
+		expect( await connector.getCheckpointStorage() ).toBe( 2048 );
+
+		expect(
+			fetchMock.mock.calls.map( ( [ url, init ] ) => [ String( url ), init?.method ?? 'GET' ] )
+		).toEqual( [
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2/restore', 'POST' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2', 'DELETE' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints', 'DELETE' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints-enabled', 'PATCH' ],
+			[ 'http://localhost:8081/api/checkpoints', 'DELETE' ],
+			[ 'http://localhost:8081/api/checkpoints/storage', 'GET' ],
+		] );
+	} );
+
 	it( 'preserves the reply reference on send', async () => {
 		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
 		expect( connector.capabilities.messageReplies ).toBe( true );

@@ -9,6 +9,7 @@ export type {
 	AppUpdateStatus,
 	AuthUser,
 	BlueprintSource,
+	Checkpoint,
 	ColorScheme,
 	Connector,
 	CreateSiteParams,

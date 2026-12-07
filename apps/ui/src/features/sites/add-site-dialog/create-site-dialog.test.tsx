@@ -252,10 +252,12 @@ describe( 'Add site flow', () => {
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
 		expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
-		expect( connector.pullSite.mock.calls[ 0 ].slice( 0, 3 ) ).toEqual( [
+		// The site was just created for the pull, so there's nothing to save a checkpoint of.
+		expect( connector.pullSite.mock.calls[ 0 ] ).toEqual( [
 			'ssh',
 			site.id,
 			sshSite.id,
+			{ skipCheckpoint: true },
 		] );
 	} );
 

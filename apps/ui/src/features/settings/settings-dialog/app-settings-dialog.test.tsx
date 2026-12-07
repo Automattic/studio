@@ -33,12 +33,14 @@ async function setup( {
 	preferences = {},
 	overrides = {},
 	nativeFolderPicker = false,
+	checkpoints = true,
 }: {
 	section?: string;
 	signedIn?: boolean;
 	preferences?: Partial< UserPreferences >;
 	overrides?: Partial< Connector >;
 	nativeFolderPicker?: boolean;
+	checkpoints?: boolean;
 } = {} ) {
 	let connection = aiSettings( 'wpcom', signedIn ? [ 'wpcom', 'anthropic' ] : [ 'anthropic' ] );
 	const connector = createFakeConnector(
@@ -75,7 +77,7 @@ async function setup( {
 			...overrides,
 		}
 	);
-	connector.capabilities = { ...connector.capabilities, nativeFolderPicker };
+	connector.capabilities = { ...connector.capabilities, nativeFolderPicker, checkpoints };
 	const view = renderApp( { connector, path: `/sites/one?settings=${ section }` } );
 	await screen.findByRole( 'dialog', { name: 'Settings' } );
 	const settingsParam = () => new URLSearchParams( view.history.location.search ).get( 'settings' );
@@ -931,8 +933,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		}
 	);
 
-	it( 'opens Providers for a signed-out Usage link and hides Usage from search', async () => {
-		const { connector } = await setup( { section: 'usage', signedIn: false } );
+	// Usage holds checkpoints for everyone where the host has them.
+	it( 'opens Providers for a signed-out Usage link and hides Usage from search without checkpoints', async () => {
+		const { connector } = await setup( { section: 'usage', signedIn: false, checkpoints: false } );
 		const connect = await within( await findProviderRow( 'wpcom-provider' ) ).findByRole(
 			'button',
 			{
@@ -955,8 +958,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'returns to Providers when WordPress.com disconnects while viewing Usage', async () => {
-		const { connector } = await setup( { section: 'usage' } );
+	it( 'returns to Providers when WordPress.com disconnects while viewing Usage without checkpoints', async () => {
+		const { connector } = await setup( { section: 'usage', checkpoints: false } );
 		await screen.findByRole( 'tab', { name: 'Usage', selected: true } );
 		connector.state.user = null;
 		act( () => connector.emit( 'onAuthStateChanged' ) );

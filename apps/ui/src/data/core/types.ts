@@ -39,6 +39,7 @@ import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-se
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
 import type {
+	CheckpointRetention,
 	PreviewToolbarAction,
 	SidebarPinnedSort,
 	SidebarSiteSort,
@@ -53,6 +54,7 @@ import type {
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
+import type { Checkpoint } from '@studio/common/sites/checkpoints';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
@@ -90,6 +92,7 @@ export type { StudioCustomEntry } from '@studio/agent/protocol/sessions/entry-ty
 export type { AiModelId } from '@studio/providers';
 export type { Snapshot } from '@studio/common/types/snapshot';
 export type { SnapshotUsage } from '@studio/common/lib/snapshots';
+export type { Checkpoint } from '@studio/common/sites/checkpoints';
 export type { PreviewStatus } from '@studio/common/sites/snapshots';
 export type { PullSyncOptions, PushSyncOptions, SyncSite } from '@studio/common/types/sync';
 export type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
@@ -187,6 +190,8 @@ export interface SiteDetails {
 	// "Stop, restart on next launch" behavior; the renderer starts them on boot.
 	autoStart?: boolean;
 	hideFrontendAdminBar?: boolean;
+	// Automatic checkpoints on or off for the site; absent follows the app's setting.
+	checkpointsEnabled?: boolean;
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
@@ -246,6 +251,9 @@ interface ConnectorCapabilities {
 	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
 	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
+	// The host saves, lists and restores sites' checkpoints. A Studio Cloud machine on a Studio
+	// older than checkpoints doesn't.
+	checkpoints?: boolean;
 }
 
 export interface Connector {
@@ -306,6 +314,22 @@ export interface Connector {
 	// Persists the sidebar's manual site order (each site's `sortOrder`).
 	updateSitesSortOrder( updates: { siteId: string; sortOrder: number }[] ): Promise< void >;
 	setSiteFrontendAdminBar( siteId: string, hidden: boolean | null ): Promise< void >;
+
+	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
+	// The site's checkpoints, newest first.
+	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// Saves a manual checkpoint now, named `name` when given.
+	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
+	// Saves the site's current state as a "Before restore" checkpoint, then restores this one.
+	restoreCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
+	deleteCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
+	deleteAllCheckpoints( siteId: string ): Promise< void >;
+	// The bytes every site's checkpoints use together.
+	getCheckpointStorage(): Promise< number >;
+	// Deletes every checkpoint of every site.
+	clearAllCheckpoints(): Promise< void >;
+	// Null follows the app's setting.
+	setSiteCheckpointsEnabled( siteId: string, enabled: boolean | null ): Promise< void >;
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
@@ -364,10 +388,11 @@ export interface Connector {
 	// Imports a backup into an already-created site and starts the usable site.
 	// `backupPath` comes from `getFilePath` for the currently selected file.
 	// Its progress and result arrive as sync activity (`onSyncActivity`).
+	// `skipCheckpoint` imports into a site just created for it, which has nothing to keep.
 	importSiteFromBackup(
 		siteId: string,
 		backupPath: string,
-		options?: { suppressTracksEvent?: boolean }
+		options?: { suppressTracksEvent?: boolean; skipCheckpoint?: boolean }
 	): Promise< void >;
 
 	// Preview snapshots (WordPress.com hosted previews of local sites)
@@ -473,11 +498,12 @@ export interface Connector {
 		options?: PushSyncOptions
 	): Promise< void >;
 	// Pulls a connected remote site into the local one, for a provider with `sites.pull`.
+	// `skipCheckpoint` pulls into a site just created for it, which has nothing to keep.
 	pullSite(
 		provider: SitesProviderId,
 		siteId: string,
 		remoteSiteId: string | number,
-		options?: PullSyncOptions
+		options?: PullSyncOptions & { skipCheckpoint?: boolean }
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
@@ -951,6 +977,12 @@ export interface UserPreferences {
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
+	// Automatic checkpoints for the sites that use the app's setting, and how long they're kept.
+	// Absent when the server predates checkpoints.
+	checkpointsEnabled?: boolean;
+	checkpointRetention?: CheckpointRetention;
+	// The site whose checkpoints first passed the storage cap, and whether the app has said so.
+	checkpointCapNotice?: { siteName: string; shown: boolean };
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;

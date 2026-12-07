@@ -176,7 +176,20 @@ import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/site
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
 import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
-import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
+import {
+	clearAllCheckpoints,
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from '@studio/common/sites/checkpoints';
+import {
+	setSiteCheckpointsEnabled,
+	setSiteFrontendAdminBar,
+	updateSiteMetadata,
+} from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility,
@@ -206,7 +219,7 @@ import {
 	publishPreviewSite,
 	renamePreviewSite,
 } from '@studio/common/sites/snapshots';
-import { createSyncRunner } from '@studio/common/sites/sync';
+import { createSyncRunner, type PullSiteOptions } from '@studio/common/sites/sync';
 import { siteVisibilitySchema } from '@studio/common/types/site-visibility';
 import {
 	AI_PROVIDER_IDS,
@@ -247,7 +260,7 @@ import type {
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SkillDraft } from '@studio/common/lib/skill-draft';
 import type { UserPreferencesContext } from '@studio/common/lib/user-settings/user-preferences';
-import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
+import type { PushSyncOptions } from '@studio/common/types/sync';
 import type { Request, RequestHandler, Response } from 'express';
 
 const wpcomSites = getProviderServices( 'wpcom' ).sites!;
@@ -369,6 +382,7 @@ function toSiteDetails( site: SiteListItem ) {
 		sortOrder: site.sortOrder,
 		autoStart: site.autoStart,
 		hideFrontendAdminBar: site.hideFrontendAdminBar,
+		checkpointsEnabled: site.checkpointsEnabled,
 	};
 }
 
@@ -659,6 +673,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,
+				checkpoints: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
@@ -1073,6 +1088,79 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			await setSiteFrontendAdminBar( req.params.id, parsed.data.hidden );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Checkpoints ---------------------------------------------------------
+	// Single checkpoints go through `studio checkpoint`; a site's or every site's as whole folders.
+	api.get(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getCheckpoints( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { name: z.string().optional() } ).safeParse( req.body ?? {} );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'name must be a string' } );
+				return;
+			}
+			res.json( await createCheckpoint( execute, req.params.id, parsed.data.name ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await restoreCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints/:checkpointId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteAllCheckpoints( req.params.id );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.patch(
+		'/sites/:id/checkpoints-enabled',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { enabled: z.boolean().nullable() } ).safeParse( req.body );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'enabled must be a boolean or null' } );
+				return;
+			}
+			await setSiteCheckpointsEnabled( req.params.id, parsed.data.enabled );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/checkpoints/storage',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( { bytes: await getCheckpointStorage() } );
+		} )
+	);
+
+	api.delete(
+		'/checkpoints',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			await clearAllCheckpoints();
 			res.sendStatus( 204 );
 		} )
 	);
@@ -1727,6 +1815,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 							upload.path,
 							'--start-server',
 							...( req.body?.suppressTracksEvent === true ? [ '--suppress-tracks-event' ] : [] ),
+							...( req.body?.skipCheckpoint === true ? [ '--no-checkpoint' ] : [] ),
 						],
 						{ output: 'capture' }
 					);
@@ -2341,7 +2430,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( ! provider ) {
 				return;
 			}
-			const { options } = req.body as { options?: PushSyncOptions & PullSyncOptions };
+			const { options } = req.body as { options?: PushSyncOptions & PullSiteOptions };
 			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );

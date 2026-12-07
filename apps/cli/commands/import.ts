@@ -14,6 +14,7 @@ import { getImportStatusMessage } from '@studio/common/lib/import-progress';
 import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import {
 	clearSiteLatestCliPid,
 	getSiteByFolder,
@@ -277,15 +278,27 @@ export function handleImportEvents(
 	// that error carries the failure `code` for analytics — a wrap here would discard it.
 }
 
+/**
+ * Imports the backup into the site, first saving a "Before import" checkpoint of it unless
+ * `skipCheckpoint` is set or the site gets no automatic checkpoints.
+ */
 export async function runCommand(
 	siteFolder: string,
 	importFile: string,
 	alwaysStartServer = false,
 	suppressTracksEvent = false,
-	logger: Logger< LoggerAction > = defaultLogger
+	logger: Logger< LoggerAction > = defaultLogger,
+	{ skipCheckpoint = false }: { skipCheckpoint?: boolean } = {}
 ): Promise< void > {
 	return withSiteOperation( siteFolder, 'import', () =>
-		importBackup( siteFolder, importFile, alwaysStartServer, suppressTracksEvent, logger )
+		importBackup(
+			siteFolder,
+			importFile,
+			alwaysStartServer,
+			suppressTracksEvent,
+			logger,
+			skipCheckpoint
+		)
 	);
 }
 
@@ -294,7 +307,8 @@ async function importBackup(
 	importFile: string,
 	alwaysStartServer: boolean,
 	suppressTracksEvent: boolean,
-	logger: Logger< LoggerAction >
+	logger: Logger< LoggerAction >,
+	skipCheckpoint: boolean
 ): Promise< void > {
 	const startedAt = Date.now();
 	let site: ConfigSite | undefined;
@@ -322,6 +336,12 @@ async function importBackup(
 		}
 		// A backup unpacks to about twice its archive.
 		await assertStorageAvailable( () => fs.statSync( importFile ).size * 2, siteFolder );
+
+		if ( ! skipCheckpoint && ( await hasAutomaticCheckpoints( site ) ) ) {
+			logger.reportStart( LoggerAction.SAVE_CHECKPOINT, __( 'Saving a checkpoint of the site…' ) );
+			await saveCheckpointBefore( site, 'import' );
+			logger.reportSuccess( __( 'Checkpoint saved' ) );
+		}
 
 		wasServerRunning = !! ( await isServerRunning( site.id ) );
 
@@ -458,7 +478,14 @@ async function recordSiteImportEvent( props: {
 }
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	try {
-		await runCommand( argv.path, argv.importFile, argv.startServer, argv.suppressTracksEvent );
+		await runCommand(
+			argv.path,
+			argv.importFile,
+			argv.startServer,
+			argv.suppressTracksEvent,
+			defaultLogger,
+			{ skipCheckpoint: ! argv.checkpoint }
+		);
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );

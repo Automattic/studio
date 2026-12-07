@@ -10,7 +10,7 @@ export default class SiteSettings {
 		await expect( this.siteNameInput ).toBeVisible();
 	}
 
-	async showSection( name: 'General' | 'Development' | 'Instructions' ) {
+	async showSection( name: 'General' | 'Development' | 'Instructions' | 'Checkpoints' ) {
 		await this.page
 			.getByRole( 'tablist', { name: 'Settings sections' } )
 			.getByRole( 'tab', { name } )

@@ -2,6 +2,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import { SYNC_PUSH_SIZE_LIMIT_BYTES } from '@studio/common/lib/sync/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { getImporter } from 'cli/lib/import-export/import/import-manager';
 import { withSiteOperation } from 'cli/lib/site-operations';
@@ -25,6 +26,8 @@ vi.mock( '@studio/common/lib/auth-token', async ( importActual ) => ( {
 	readAuthToken: vi.fn(),
 } ) );
 vi.mock( '@studio/common/lib/remote-sites' );
+// The site folder isn't real here; the store has its own tests.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/cli-config/sites', async ( importActual ) => ( {
 	...( await importActual< typeof import('cli/lib/cli-config/sites') >() ),
 	getSiteByFolder: vi.fn(),
@@ -247,4 +250,74 @@ describe( 'CLI: studio pull', () => {
 			] );
 		}
 	);
+
+	it.each( [
+		[
+			'saves a "Before pull" checkpoint under the operation before stopping the site',
+			true,
+			false,
+			[ 'hold import', 'checkpoint', 'stop', 'import', 'start', 'release' ],
+		],
+		[
+			'saves none with --no-checkpoint',
+			true,
+			true,
+			[ 'hold import', 'stop', 'import', 'start', 'release' ],
+		],
+		[
+			'saves none while checkpoints are off',
+			false,
+			false,
+			[ 'hold import', 'stop', 'import', 'start', 'release' ],
+		],
+	] )( '%s', async ( _case, enabled, skipCheckpoint, expected ) => {
+		vi.mocked( hasAutomaticCheckpoints ).mockResolvedValue( enabled );
+		vi.mocked( saveCheckpointBefore ).mockImplementation(
+			async () => void steps.push( 'checkpoint' )
+		);
+
+		await runCommand(
+			site.path,
+			[ 'all' ],
+			String( remoteSite.id ),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			{ skipCheckpoint }
+		);
+
+		expect( steps ).toEqual( expected );
+		if ( steps.includes( 'checkpoint' ) ) {
+			expect( saveCheckpointBefore ).toHaveBeenCalledWith( site, 'pull' );
+		}
+	} );
+
+	it( 'leaves the site unchanged when its checkpoint can’t be saved', async () => {
+		vi.mocked( hasAutomaticCheckpoints ).mockResolvedValue( true );
+		vi.mocked( saveCheckpointBefore ).mockRejectedValue( new Error( 'disk full' ) );
+
+		await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).rejects.toThrow(
+			'disk full'
+		);
+
+		expect( steps ).toEqual( [ 'hold import', 'release' ] );
+	} );
+
+	it( 'saves no checkpoint on a dry run', async () => {
+		vi.mocked( hasAutomaticCheckpoints ).mockResolvedValue( true );
+
+		await runCommand(
+			site.path,
+			[ 'all' ],
+			String( remoteSite.id ),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			{ dryRun: true }
+		);
+
+		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
+	} );
 } );

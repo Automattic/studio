@@ -254,12 +254,15 @@ describe( 'command palette', () => {
 	} );
 
 	it.each( [ false, true ] )(
-		'offers the Usage section only when signed in to WordPress.com: %s',
+		'offers the Usage section only when signed in to WordPress.com, on a host without checkpoints: %s',
 		async ( signedIn ) => {
-			const connector = createFakeConnector( {
-				sites: [ testSite ],
-				user: signedIn ? TEST_USER : null,
-			} );
+			const connector = createFakeConnector(
+				{
+					sites: [ testSite ],
+					user: signedIn ? TEST_USER : null,
+				},
+				{ capabilities: { checkpoints: false } }
+			);
 			await renderPalette( { connector } );
 			await openPalette();
 			search( 'Usage' );

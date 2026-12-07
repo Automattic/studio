@@ -23,6 +23,11 @@ export const DEFAULT_PREVIEW_TOOLBAR: readonly PreviewToolbarAction[] = [ 'annot
 export const QUIT_SITES_BEHAVIORS = [ 'stop', 'stop-and-auto-start', 'leave-running' ] as const;
 export type QuitSitesBehavior = ( typeof QUIT_SITES_BEHAVIORS )[ number ];
 
+// How long automatic checkpoints are kept, in days, or forever. Manual ones are always kept.
+export const CHECKPOINT_RETENTIONS = [ '7', '30', '90', 'forever' ] as const;
+export type CheckpointRetention = ( typeof CHECKPOINT_RETENTIONS )[ number ];
+export const DEFAULT_CHECKPOINT_RETENTION: CheckpointRetention = '30';
+
 export const DEFAULT_ACCENT_COLOR = '#3858e9';
 export const DEFAULT_TINT_INTENSITY = 0;
 export const DEFAULT_CONTRAST = 0;

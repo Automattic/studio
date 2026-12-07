@@ -43,7 +43,7 @@ import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
-import { Logger, LoggerError } from 'cli/logger';
+import { Logger, LoggerError, type ProgressCallback } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -112,6 +112,53 @@ async function resolveSite( nameOrPath: string ): Promise< ConfigSite > {
 	);
 }
 
+/**
+ * Imports a backup into the site, saving a "Before import" checkpoint first unless
+ * `skipCheckpoint` is set.
+ */
+export function importIntoSite(
+	site: HostSite,
+	file: string,
+	onProgress?: ProgressCallback,
+	{ skipCheckpoint = false } = {}
+): Promise< void > {
+	return runImportCommand( site.path, file, false, false, new Logger( { onProgress } ), {
+		skipCheckpoint,
+	} );
+}
+
+/**
+ * Pulls a remote site into the site, saving a "Before pull" checkpoint first unless
+ * `skipCheckpoint` is set.
+ */
+export async function pullIntoSite(
+	site: HostSite,
+	options: string,
+	remoteSite: string | undefined,
+	onProgress?: ProgressCallback,
+	{ skipCheckpoint = false } = {}
+) {
+	return usesReprintPull( remoteSite )
+		? runPullCommand(
+				site.path,
+				remoteSite,
+				false,
+				pullSelectionFromSyncOptions( parseSyncOptions( options ) ),
+				onProgress,
+				{ skipCheckpoint }
+		  )
+		: runArchivePullCommand(
+				site.path,
+				parseSyncOptions( options ),
+				remoteSite,
+				undefined,
+				new Logger( { onProgress } ),
+				undefined,
+				undefined,
+				{ skipCheckpoint }
+		  );
+}
+
 async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 	await connectToDaemon();
 	try {
@@ -156,8 +203,7 @@ export const cliAgentHost: StudioAgentHost = {
 		delete: ( site, deleteFiles, onProgress ) =>
 			runDeleteSiteCommand( site.path, deleteFiles, new Logger( { onProgress } ) ),
 		isRunning: ( site ) => withDaemon( async () => Boolean( await isServerRunning( site.id ) ) ),
-		import: ( site, file, onProgress ) =>
-			runImportCommand( site.path, file, false, false, new Logger( { onProgress } ) ),
+		import: ( site, file, onProgress ) => importIntoSite( site, file, onProgress ),
 		export: ( site, file, mode, onProgress ) =>
 			runExportCommand(
 				site.path,
@@ -217,22 +263,8 @@ export const cliAgentHost: StudioAgentHost = {
 				remoteSite,
 				new Logger( { onProgress } )
 			),
-		pull: async ( site, options, remoteSite, onProgress ) =>
-			usesReprintPull( remoteSite )
-				? runPullCommand(
-						site.path,
-						remoteSite,
-						false,
-						pullSelectionFromSyncOptions( parseSyncOptions( options ) ),
-						onProgress
-				  )
-				: runArchivePullCommand(
-						site.path,
-						parseSyncOptions( options ),
-						remoteSite,
-						undefined,
-						new Logger( { onProgress } )
-				  ),
+		pull: ( site, options, remoteSite, onProgress ) =>
+			pullIntoSite( site, options, remoteSite, onProgress ),
 	},
 	wpcom: {
 		token: async () => ( await readAuthToken() )?.accessToken,

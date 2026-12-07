@@ -330,6 +330,38 @@ it( 'asks before Studio Code’s destructive actions until Auto is turned on, fr
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 } );
 
+it( 'keeps checkpoints on for 30 days until changed, and records the storage-cap notice', async () => {
+	const context = { sitesRoot: configDir };
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		checkpointsEnabled: true,
+		checkpointRetention: '30',
+		checkpointCapNotice: undefined,
+	} );
+
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( {
+			checkpointsEnabled: false,
+			checkpointRetention: 'forever',
+			checkpointCapNotice: { siteName: 'My Site', shown: true },
+		} ),
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		checkpointsEnabled: false,
+		checkpointRetention: 'forever',
+		checkpointCapNotice: { siteName: 'My Site', shown: true },
+	} );
+
+	await writeUserPreferences( { checkpointsEnabled: null, checkpointRetention: null }, context );
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		checkpointsEnabled: true,
+		checkpointRetention: '30',
+	} );
+	expect( userPreferencesPatchSchema.safeParse( { checkpointRetention: '14' } ).success ).toBe(
+		false
+	);
+} );
+
 it( 'stores and clears the default hosting provider', async () => {
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();

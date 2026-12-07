@@ -658,7 +658,8 @@ describe( 'Add site › blank setup', () => {
 			expect( connector.importSiteFromBackup ).toHaveBeenCalledWith(
 				expect.any( String ),
 				'/imports/' + name,
-				{ suppressTracksEvent: true }
+				// The site was just created for it, so there's nothing to save a checkpoint of.
+				{ suppressTracksEvent: true, skipCheckpoint: true }
 			)
 		);
 		expect( connector.getFilePath ).not.toHaveBeenCalled();

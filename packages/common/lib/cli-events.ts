@@ -49,6 +49,8 @@ export const siteDetailsSchema = z.object( {
 	sortOrder: z.number().optional(),
 	autoStart: z.boolean().optional(),
 	hideFrontendAdminBar: z.boolean().optional(),
+	// Automatic checkpoints on or off for the site; absent follows the app's setting.
+	checkpointsEnabled: z.boolean().optional(),
 } );
 
 export type SiteDetails = z.infer< typeof siteDetailsSchema >;

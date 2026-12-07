@@ -15,6 +15,7 @@ import { formatRemoteEnvironment } from '@studio/common/lib/sync/remote-environm
 import { PullCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
+import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -105,6 +106,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			{
 				dryRun: argv.dryRun,
 				review: reviewInTerminal,
+				skipCheckpoint: ! argv.checkpoint,
 			}
 		);
 		// The pulled site's server keeps handles open.
@@ -162,6 +164,8 @@ interface PullFlags {
 	// Says what the pull would do, then stops before changing anything.
 	dryRun?: boolean;
 	review?: ReviewTransfer;
+	// Pulls without saving a "Before pull" checkpoint of the site first.
+	skipCheckpoint?: boolean;
 }
 
 /** What a pull got to, for the activity and Tracks reports. */
@@ -192,7 +196,7 @@ export async function runCommand(
 	verbose = false,
 	cliSelection?: CliSelectionOptions,
 	onProgress?: ( message: string ) => void,
-	{ dryRun = false, review }: PullFlags = {}
+	{ dryRun = false, review, skipCheckpoint = false }: PullFlags = {}
 ): Promise< SyncSite | undefined > {
 	const startedAt = Date.now();
 	const run: PullRun = { localChangesApplied: false, completed: false };
@@ -207,7 +211,7 @@ export async function runCommand(
 			verbose,
 			cliSelection,
 			run,
-			{ dryRun, review },
+			{ dryRun, review, skipCheckpoint },
 			( siteId ) => {
 				if ( ! dryRun ) {
 					stopReportingProgress = reportPullProgress( siteId, () => run.remoteSite?.id );
@@ -296,7 +300,7 @@ async function pullSite(
 	verbose: boolean,
 	cliSelection: CliSelectionOptions | undefined,
 	run: PullRun,
-	{ dryRun, review }: PullFlags,
+	{ dryRun, review, skipCheckpoint }: PullFlags,
 	onSiteLoaded: ( siteId: string ) => void
 ): Promise< void > {
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
@@ -427,6 +431,14 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
+			if ( ! skipCheckpoint && ( await hasAutomaticCheckpoints( site ) ) ) {
+				logger.reportStart(
+					LoggerAction.SAVE_CHECKPOINT,
+					__( 'Saving a checkpoint of the site…' )
+				);
+				await saveCheckpointBefore( site, 'pull' );
+				logger.reportSuccess( __( 'Checkpoint saved' ) );
+			}
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
 			const plan = planReprintPull(
 				studioMetadata,

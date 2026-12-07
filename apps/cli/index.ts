@@ -218,6 +218,36 @@ export async function main() {
 	registerSiteDeleteCommand( studioArgv );
 	registerSiteStatusCommand( studioArgv );
 
+	const checkpointCommandBuilder = async ( checkpointYargs: StudioArgv ) => {
+		const [
+			{ registerCommand: registerCheckpointCreateCommand },
+			{ registerCommand: registerCheckpointListCommand },
+			{ registerCommand: registerCheckpointRestoreCommand },
+			{ registerCommand: registerCheckpointDeleteCommand },
+			{ registerCommand: registerCheckpointPruneCommand },
+		] = await Promise.all( [
+			import( 'cli/commands/checkpoint/create' ),
+			import( 'cli/commands/checkpoint/list' ),
+			import( 'cli/commands/checkpoint/restore' ),
+			import( 'cli/commands/checkpoint/delete' ),
+			import( 'cli/commands/checkpoint/prune' ),
+		] );
+
+		registerCheckpointCreateCommand( checkpointYargs );
+		registerCheckpointListCommand( checkpointYargs );
+		registerCheckpointRestoreCommand( checkpointYargs );
+		registerCheckpointDeleteCommand( checkpointYargs );
+		registerCheckpointPruneCommand( checkpointYargs );
+		checkpointYargs
+			.version( false )
+			.demandCommand( 1, __( 'You must provide a valid checkpoint command' ) );
+	};
+	studioArgv.command(
+		'checkpoint',
+		__( 'Save and restore checkpoints of a site’s files and database' ),
+		checkpointCommandBuilder
+	);
+
 	studioArgv.command( {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
@@ -352,6 +382,11 @@ export async function main() {
 			registerSiteStopCommand( sitesYargs );
 			registerSiteDeleteCommand( sitesYargs );
 			registerSiteSetCommand( sitesYargs );
+			sitesYargs.command(
+				'checkpoint',
+				__( 'Save and restore checkpoints of a site’s files and database' ),
+				checkpointCommandBuilder
+			);
 
 			sitesYargs.version( false ).demandCommand( 1, __( 'You must provide a valid command' ) );
 		} )

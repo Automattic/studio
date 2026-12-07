@@ -174,6 +174,8 @@ Pulling replaces the parts of your local site you choose with the same parts of 
 
 ![The Update local site from moirejournal.wpcomstaging.com? dialog in WordPress Studio with What to replace set to Choose files…, a file tree with themes and Content and settings checked, and Cancel and Replace selected content buttons.](../../../screenshots/images/pull-choose-files.webp)
 
+Before the pull changes your local site, WordPress Studio saves a **Before pull** checkpoint of it, so you can restore the site as it was. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
 A **Pulling changes…** notification shows the pull’s progress. It has a **Cancel** button until the pull starts changing your local site, so you can cancel from anywhere in the app. When you pull again into a site you pulled before, WordPress Studio keeps files you added locally. Once the pull is done, any missing thumbnail or image sizes are generated on request as pages load. The notification says **Changes pulled into** your site; if WordPress Studio couldn’t restart the site after the pull, click **Start site**.
 
 ## Publish a static copy to Spacefast

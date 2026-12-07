@@ -24,6 +24,7 @@ describe( 'import connector contracts', () => {
 			showErrorModal: false,
 			showNotification: false,
 			suppressTracksEvent: true,
+			skipCheckpoint: false,
 		} );
 	} );
 

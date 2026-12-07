@@ -25,6 +25,7 @@ import type {
 	AiSessionSummary,
 	AppGlobals,
 	AuthUser,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LoadedAiSession,
@@ -243,6 +244,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let agentSteering = ! remote;
 	let serverCapabilities: {
 		branchSession?: boolean;
+		checkpoints?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		sidebarSiteReorder?: boolean;
@@ -276,6 +278,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
 		skillEditing: ! remote,
+		// The server says in `init()`.
+		checkpoints: false,
 	};
 
 	return {
@@ -288,6 +292,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
+			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -638,6 +643,47 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { hidden } ),
 			} );
 		},
+
+		async getCheckpoints( siteId ) {
+			return api< Checkpoint[] >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints` );
+		},
+		async createCheckpoint( siteId, name ) {
+			return api< Checkpoint >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, {
+				method: 'POST',
+				body: JSON.stringify( { name } ),
+			} );
+		},
+		async restoreCheckpoint( siteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/checkpoints/${ encodeURIComponent(
+					checkpointId
+				) }/restore`,
+				{ method: 'POST' }
+			);
+		},
+		async deleteCheckpoint( siteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/checkpoints/${ encodeURIComponent(
+					checkpointId
+				) }`,
+				{ method: 'DELETE' }
+			);
+		},
+		async deleteAllCheckpoints( siteId ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, { method: 'DELETE' } );
+		},
+		async getCheckpointStorage() {
+			return ( await api< { bytes: number } >( '/checkpoints/storage' ) ).bytes;
+		},
+		async clearAllCheckpoints() {
+			await api( '/checkpoints', { method: 'DELETE' } );
+		},
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints-enabled`, {
+				method: 'PATCH',
+				body: JSON.stringify( { enabled } ),
+			} );
+		},
 		// Export downloads the archive in the browser (no native Save-As dialog).
 		async exportFullSite( siteId, options ): Promise< string | null > {
 			options?.onStarted?.();
@@ -689,6 +735,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( {
 					path: backupPath,
 					suppressTracksEvent: options?.suppressTracksEvent,
+					skipCheckpoint: options?.skipCheckpoint,
 				} ),
 			} );
 		},

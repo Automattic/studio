@@ -129,6 +129,7 @@ export function useSettingCommands(
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,
+		checkpoints: connector.capabilities.checkpoints,
 		toggles,
 		actions: {
 			'reset-appearance': {

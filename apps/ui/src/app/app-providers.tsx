@@ -12,6 +12,7 @@ import { useColorScheme } from '@/data/host/use-color-scheme';
 import { PreviewTabsProvider } from '@/data/preview-tabs';
 import { useSyncAppUpdateStatus } from '@/data/queries/use-app-update';
 import { useAuthChangeToasts, useSyncAuthUserWithEvents } from '@/data/queries/use-auth-user';
+import { useCheckpointCapNotice } from '@/data/queries/use-checkpoints';
 import { useSyncSessionsWithEvents } from '@/data/queries/use-sessions';
 import { useAutoStartSites, useSyncSitesWithEvents } from '@/data/queries/use-sites';
 import { useSyncSnapshotsWithEvents } from '@/data/queries/use-snapshots';
@@ -37,6 +38,7 @@ function SiteEventsBridge() {
 	useAutoStartSites();
 	useSyncAppUpdateStatus();
 	useAuthChangeToasts();
+	useCheckpointCapNotice();
 	return null;
 }
 

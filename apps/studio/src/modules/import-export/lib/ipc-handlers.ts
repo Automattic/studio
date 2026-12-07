@@ -109,6 +109,8 @@ type ImportOptions = {
 	showErrorModal?: boolean;
 	showNotification?: boolean;
 	suppressTracksEvent?: boolean;
+	// Imports without saving a "Before import" checkpoint, into a site just created for it.
+	skipCheckpoint?: boolean;
 };
 
 export async function importSite(
@@ -128,6 +130,7 @@ export async function importSite(
 		showErrorModal = true,
 		showNotification = true,
 		suppressTracksEvent = false,
+		skipCheckpoint = false,
 	} = options;
 
 	const args = [ 'import', '--path', site.path, importArchivePath ];
@@ -138,6 +141,10 @@ export async function importSite(
 
 	if ( suppressTracksEvent ) {
 		args.push( '--suppress-tracks-event' );
+	}
+
+	if ( skipCheckpoint ) {
+		args.push( '--no-checkpoint' );
 	}
 
 	const eventEmitter = executeImportCliCommand( site.id, args );

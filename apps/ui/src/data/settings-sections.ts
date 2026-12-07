@@ -3,6 +3,7 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
+	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
 	SparklesIcon,
@@ -39,7 +40,13 @@ const STUDIO_SECTIONS = [
 	'instructions',
 	'keyboard',
 ] as const;
-const SITE_SECTIONS = [ 'site', 'development', 'site-skills', 'site-instructions' ] as const;
+const SITE_SECTIONS = [
+	'site',
+	'development',
+	'site-skills',
+	'site-instructions',
+	'site-checkpoints',
+] as const;
 
 export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
@@ -118,7 +125,14 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-function getStudioSections( signedIn: boolean ): Section[] {
+// The checkpoint settings in Usage, which need no WordPress.com account.
+const CHECKPOINT_SETTING_IDS = new Set( [
+	'checkpoints-enabled',
+	'checkpoint-retention',
+	'checkpoint-storage',
+] );
+
+function getStudioSections( signedIn: boolean, checkpoints = true ): Section[] {
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -391,6 +405,25 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Get more WordPress.com AI credits to keep building.' ),
 					'add-credits'
 				),
+				{
+					...setting(
+						'navigate',
+						__( 'Save checkpoints automatically' ),
+						__( 'Save each site before a chat message, a pull or an import, so you can go back.' ),
+						'checkpoints-enabled'
+					),
+					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
+				},
+				setting( 'navigate', __( 'Keep checkpoints for' ), '', 'checkpoint-retention' ),
+				{
+					...setting(
+						'navigate',
+						__( 'Checkpoint storage' ),
+						__( 'The disk space every site’s checkpoints use together.' ),
+						'checkpoint-storage'
+					),
+					aliases: [ __( 'Clear all checkpoints' ) ],
+				},
 			],
 		},
 		{
@@ -495,11 +528,22 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			aliases: [ __( 'Keyboard shortcuts' ) ],
 		},
 	];
-	return sections.filter( ( section ) => signedIn || section.id !== 'usage' );
+	return sections
+		.map( ( section ) =>
+			section.id === 'usage'
+				? {
+						...section,
+						settings: section.settings.filter( ( entry ) =>
+							CHECKPOINT_SETTING_IDS.has( entry.id ?? '' ) ? checkpoints : signedIn
+						),
+				  }
+				: section
+		)
+		.filter( ( section ) => section.id !== 'usage' || section.settings.length );
 }
 
-function getSiteSections(): Section[] {
-	return [
+function getSiteSections( checkpoints = true ): Section[] {
+	const sections: Section[] = [
 		{
 			command: 'site-settings',
 			id: 'site',
@@ -619,7 +663,23 @@ function getSiteSections(): Section[] {
 				setting( 'section', __( 'Instructions on this site' ), '', 'site-agent-instructions' ),
 			],
 		},
+		{
+			id: 'site-checkpoints',
+			label: __( 'Checkpoints' ),
+			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
+			icon: ClockIcon,
+			settings: [
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__( 'Before each chat message, pull and import on this site.' ),
+					'site-checkpoints-enabled'
+				),
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
+			],
+		},
 	];
+	return sections.filter( ( section ) => checkpoints || section.id !== 'site-checkpoints' );
 }
 
 // Sections and settings for the apps, folders and network of the computer the app runs on, which
@@ -644,6 +704,8 @@ export interface SectionCapabilities {
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
+	// The host saves and restores sites' checkpoints.
+	checkpoints?: boolean;
 }
 
 export function getSections(
@@ -653,9 +715,13 @@ export function getSections(
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
+		checkpoints = true,
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	const sections =
+		scope === 'studio'
+			? getStudioSections( signedIn, checkpoints )
+			: getSiteSections( checkpoints );
 	if ( localMachine && loopbackSignIn && globalSkills ) {
 		return sections;
 	}

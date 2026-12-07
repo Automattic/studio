@@ -94,6 +94,9 @@ export interface StudioUserPromptData {
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 }
 
 export interface StudioMessageEditedData {

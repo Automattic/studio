@@ -218,6 +218,10 @@ To take a completed conversation in a new direction without losing the original 
 - **Desktop:** hover over a completed reply and click **Branch in new chat**. The new chat shows a **Branched from** divider; click the original chat’s name there to jump back.
 - **Terminal:** run `/branch` and pick a completed turn to branch from.
 
+### Undo the changes made for a message
+
+WordPress Studio saves a checkpoint of a local site when you send a message in its chat, before the agent changes anything. To return the site to how it was before a message, hover over the message and click **Restore to before this**. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
 ## Send feedback from a chat
 
 The agent can send your feedback about WordPress Studio to the WordPress Studio team. This can be a bug, a feature request, or general feedback. Sending feedback needs a WordPress.com login.

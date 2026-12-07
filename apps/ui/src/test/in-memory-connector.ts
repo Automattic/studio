@@ -23,6 +23,7 @@ import type {
 	AgentAppId,
 	AiSessionSummary,
 	AuthUser,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LoadedAiSession,
@@ -60,6 +61,8 @@ export interface FakeConnectorState {
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
+	// Each site's checkpoints, newest first.
+	checkpoints: Record< string, Checkpoint[] >;
 }
 
 export type FakeConnectorInitialState = Partial< Omit< FakeConnectorState, 'preferences' > > & {
@@ -93,6 +96,16 @@ export function makeSession( overrides: Partial< AiSessionSummary > = {} ): AiSe
 		activeEnvironment: 'local',
 		eventCount: 0,
 		firstPrompt: overrides.title,
+		...overrides,
+	};
+}
+
+export function makeCheckpoint( overrides: Partial< Checkpoint > = {} ): Checkpoint {
+	return {
+		id: 'checkpoint-1',
+		createdAt: '2026-01-01T00:00:00.000Z',
+		origin: { kind: 'manual' },
+		frees: 1024,
 		...overrides,
 	};
 }
@@ -167,6 +180,7 @@ export function createInMemoryConnector(
 		onboardingCompleted: true,
 		tourProgress: { step: 'ineligible' },
 		emails: {},
+		checkpoints: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
 	};
@@ -256,6 +270,38 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
+		createCheckpoint: async ( siteId, name ) => {
+			const checkpoint = makeCheckpoint( {
+				id: `checkpoint-${ nextId++ }`,
+				origin: { kind: 'manual', ...( name ? { name } : {} ) },
+			} );
+			state.checkpoints[ siteId ] = [ checkpoint, ...( state.checkpoints[ siteId ] ?? [] ) ];
+			return checkpoint;
+		},
+		restoreCheckpoint: async ( siteId ) => {
+			state.checkpoints[ siteId ] = [
+				makeCheckpoint( { id: `checkpoint-${ nextId++ }`, origin: { kind: 'restore' } } ),
+				...( state.checkpoints[ siteId ] ?? [] ),
+			];
+		},
+		deleteCheckpoint: async ( siteId, checkpointId ) => {
+			state.checkpoints[ siteId ] = ( state.checkpoints[ siteId ] ?? [] ).filter(
+				( checkpoint ) => checkpoint.id !== checkpointId
+			);
+		},
+		deleteAllCheckpoints: async ( siteId ) => {
+			delete state.checkpoints[ siteId ];
+		},
+		getCheckpointStorage: async () =>
+			Object.values( state.checkpoints )
+				.flat()
+				.reduce( ( total, checkpoint ) => total + checkpoint.frees, 0 ),
+		clearAllCheckpoints: async () => {
+			state.checkpoints = {};
+		},
+		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
+			updateSite( siteId, { checkpointsEnabled: enabled ?? undefined } ),
 		updateSitesSortOrder: async ( updates ) => {
 			for ( const { siteId, sortOrder } of updates ) {
 				updateSite( siteId, { sortOrder } );
@@ -593,6 +639,7 @@ export function createInMemoryConnector(
 			sidebarSiteInsert: true,
 			globalSkills: true,
 			skillEditing: true,
+			checkpoints: true,
 			...overrides.capabilities,
 		},
 		state,

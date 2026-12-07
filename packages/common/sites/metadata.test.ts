@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getConfigPath, readConfig } from '@studio/common/lib/config/store';
-import { updateSiteMetadata } from './metadata';
+import { setSiteCheckpointsEnabled, updateSiteMetadata } from './metadata';
 
 const site = ( id: string, fields: object ) => ( {
 	id,
@@ -45,5 +45,18 @@ describe( 'site metadata', () => {
 			site( 'a', { sortOrder: 2, autoStart: false, futureField: 'kept' } ),
 			site( 'b', { sortOrder: 1 } ),
 		] );
+	} );
+
+	it( 'turns checkpoints on or off for a site, and back to the app’s setting', async () => {
+		const checkpointsEnabled = async () =>
+			( await readConfig() ).sites.find( ( { id } ) => id === 'a' )?.checkpointsEnabled;
+		expect( await checkpointsEnabled() ).toBeUndefined();
+
+		await setSiteCheckpointsEnabled( 'a', false );
+		expect( await checkpointsEnabled() ).toBe( false );
+		await setSiteCheckpointsEnabled( 'a', true );
+		expect( await checkpointsEnabled() ).toBe( true );
+		await setSiteCheckpointsEnabled( 'a', null );
+		expect( await checkpointsEnabled() ).toBeUndefined();
 	} );
 } );

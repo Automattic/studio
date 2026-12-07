@@ -2,7 +2,10 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
+import { runCommand as runImportCommand } from 'cli/commands/import';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
+import { runCommand as runPullCommand } from 'cli/commands/pull';
+import { runCommand as runArchivePullCommand } from 'cli/commands/pull-archive';
 import {
 	Mode as PreviewDeleteMode,
 	runCommand as runDeletePreviewCommand,
@@ -29,6 +32,9 @@ vi.mock( import( 'cli/commands/preview/delete' ), async ( importActual ) => ( {
 } ) );
 vi.mock( 'cli/commands/preview/update', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/site/create', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/import', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/pull', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/pull-archive', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
 	getSiteByFolder: vi.fn(),
@@ -221,5 +227,26 @@ describe( 'cliAgentHost', () => {
 			{ path: '/sites/123/pages/67', method: 'DELETE' },
 			{ force: true, apiNamespace: 'wp/v2' }
 		);
+	} );
+
+	// `studio mcp` runs its agent on this host, outside any Studio Code prompt's checkpoint.
+	it( 'saves a "Before import" and a "Before pull" checkpoint', async () => {
+		await cliAgentHost.sites.import( hostSite, '/backups/site.zip', vi.fn() );
+		await cliAgentHost.sync.pull( hostSite, 'all', undefined, vi.fn() );
+
+		expect( runImportCommand ).toHaveBeenCalledWith(
+			hostSite.path,
+			'/backups/site.zip',
+			false,
+			false,
+			expect.anything(),
+			{ skipCheckpoint: false }
+		);
+		const pulls = [
+			...vi.mocked( runPullCommand ).mock.calls,
+			...vi.mocked( runArchivePullCommand ).mock.calls,
+		];
+		expect( pulls ).toHaveLength( 1 );
+		expect( pulls[ 0 ].at( -1 ) ).toEqual( { skipCheckpoint: false } );
 	} );
 } );

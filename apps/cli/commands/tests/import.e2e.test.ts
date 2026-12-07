@@ -226,6 +226,70 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 	);
 
 	it(
+		'saves a "Before import" checkpoint of the site first, none with --no-checkpoint, and stops when it can’t save one',
+		{ tags: [ 'e2e' ], timeout: 300_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+			const cliEnv = env;
+			const sitePath = await createStoppedSite(
+				cliEnv,
+				'Checkpoint Import E2E Site',
+				'import-checkpoint'
+			);
+			const backup = path.join( FIXTURES_DIR, 'local-backup.zip' );
+			const marker = path.join( sitePath, 'wp-content', 'marker.txt' );
+			const importedTheme = path.join( sitePath, 'wp-content', 'themes', 'mypet-theme' );
+			fs.writeFileSync( marker, 'the user’s own file' );
+			const checkpoints = async () => {
+				const result = await runCli(
+					[ 'checkpoint', 'list', '--path', sitePath, '--format', 'json' ],
+					cliEnv
+				);
+				expect( result.code, result.stderr ).toBe( 0 );
+				return JSON.parse( result.stdout ) as Array< { id: string; origin: { kind: string } } >;
+			};
+
+			// A store that can't be written stops the import before it changes the site.
+			const siteId = String(
+				readConfigFile( cliEnv ).sites.find( ( entry ) => entry.path === sitePath )?.id
+			);
+			const store = path.join( cliEnv.configDir, 'checkpoints', siteId );
+			fs.mkdirSync( path.dirname( store ), { recursive: true } );
+			fs.writeFileSync( store, '' );
+			const refused = await runCli( [ 'import', backup, '--path', sitePath ], cliEnv );
+			expect( refused.code ).not.toBe( 0 );
+			expect( refused.stderr ).toContain( 'Couldn’t save a checkpoint of the site' );
+			expect( fs.existsSync( importedTheme ) ).toBe( false );
+			fs.rmSync( store );
+
+			const imported = await runCli( [ 'import', backup, '--path', sitePath ], cliEnv );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+			const [ beforeImport ] = await checkpoints();
+			expect( beforeImport.origin ).toEqual( { kind: 'import' } );
+			const restored = await runCli(
+				[ 'checkpoint', 'restore', beforeImport.id, '--path', sitePath ],
+				cliEnv
+			);
+			expect( restored.code, restored.stderr ).toBe( 0 );
+			expect( fs.readFileSync( marker, 'utf8' ) ).toBe( 'the user’s own file' );
+			expect( fs.existsSync( importedTheme ) ).toBe( false );
+			expect(
+				( await wpLines( cliEnv, sitePath, 'option', 'get', 'blogname' ) ).at( -1 )
+			).not.toBe( FIXTURE_BLOGNAME );
+
+			const count = ( await checkpoints() ).length;
+			const unsaved = await runCli(
+				[ 'import', backup, '--path', sitePath, '--no-checkpoint' ],
+				cliEnv
+			);
+			expect( unsaved.code, unsaved.stderr ).toBe( 0 );
+			expect( await checkpoints() ).toHaveLength( count );
+		}
+	);
+
+	it(
 		'imports a backup into a running site and restores it to running',
 		{ tags: [ 'e2e' ], timeout: 300_000 },
 		async () => {

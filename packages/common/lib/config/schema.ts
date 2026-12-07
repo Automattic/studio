@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { siteDetailsSchema } from '@studio/common/lib/cli-events';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
+import { CHECKPOINT_RETENTIONS } from '@studio/common/lib/user-settings/preferences';
 import { snapshotSchema } from '@studio/common/types/snapshot';
 
 /**
@@ -80,6 +81,11 @@ const preferencesSchema = z.looseObject( {
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
 	usageNoticeSeen: optional( z.boolean() ),
 	onboardingHints: optional( z.record( z.string(), z.unknown() ) ),
+	// False when the user switched automatic checkpoints off for every site.
+	checkpointsEnabled: optional( z.boolean() ),
+	checkpointRetention: optional( z.enum( CHECKPOINT_RETENTIONS ) ),
+	// The site whose checkpoints first passed the storage cap, until the app has said so.
+	checkpointCapNotice: optional( z.object( { siteName: z.string(), shown: z.boolean() } ) ),
 } );
 
 export const siteConnectionSchema = z.looseObject( {

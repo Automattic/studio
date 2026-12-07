@@ -159,6 +159,7 @@ The site menu groups its items:
 -   **Pin** or **Unpin**: keeps the site in the **Pinned** section at the top of the sidebar
 -   **Rename**
 -   **Duplicate**: a notice shows the progress while WordPress Studio copies the site
+-   **Save checkpoint…**: saves a [checkpoint](https://wordpress.studio/docs/sites/#checkpoints) of the site now, with an optional name
 -   **Settings**: opens the site’s [settings](https://wordpress.studio/docs/sites/#site-settings)
 -   **Share**: **Create preview**, and **Copy links** and **Visit previews** once the site has previews. See [Preview sites](https://wordpress.studio/docs/preview-sites/)
 -   **Publish**: see [WordPress Studio Sync](https://wordpress.studio/docs/sync/)
@@ -235,6 +236,8 @@ A site’s settings are grouped into these pages:
 
 **Skills** and **Instructions:** the agent skills and instruction files installed on this site. See [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/).
 
+**Checkpoints:** the site’s checkpoints, and whether it saves them automatically. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
 ### Edit a site
 
 To change a site’s settings:
@@ -247,7 +250,48 @@ You can change the site’s name, PHP and WordPress versions, admin credentials,
 
 Before you change the PHP or WordPress version, check that your plugins and themes support it.
 
-You can’t start, stop, or edit a site while a publish, pull, import, or export is running on it.
+You can’t start, stop, or edit a site while a publish, pull, import, export, or checkpoint restore is running on it.
+
+## Checkpoints
+
+A checkpoint saves a site’s files and database together, so you can return the site to how it was. WordPress Studio saves one automatically:
+
+-   At the start of each message you send in a [WordPress Studio Code](https://wordpress.studio/docs/studio-code/) chat on the site, before the agent changes anything. This includes chats in the terminal.
+-   Before a pull or an import replaces the site. See [Publish and pull your site](https://wordpress.studio/docs/sync/) and [Import and export sites](https://wordpress.studio/docs/import-export/).
+-   Before every restore, so you can undo the restore.
+
+To save one yourself, choose **Save checkpoint…** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or click **Save checkpoint…** on the **Checkpoints** page of the site’s settings. You can give it a name, such as “Before redesign”.
+
+If WordPress Studio can’t save the checkpoint for a chat message, the agent still answers it, and the message shows **No checkpoint was saved for this message.** If it can’t save the checkpoint before a pull or an import, the pull or import doesn’t start.
+
+### Restore a checkpoint
+
+-   In a chat, hover over a message you sent and click **Restore to before this**. This returns the site to how it was when you sent the message, undoing what the agent did in answer to it. It isn’t available while the agent is working.
+-   On the **Checkpoints** page of the site’s settings, click **Restore** next to a checkpoint.
+
+WordPress Studio asks you to confirm. A restore undoes every change made to the site since the checkpoint, including changes you made in the Site Editor or WP Admin. Before it restores, WordPress Studio saves the site as it is as a **Before restore** checkpoint: restore that one to undo the restore. A running site stops during the restore and starts again after it. Chats keep all their messages.
+
+### Manage checkpoints
+
+The **Checkpoints** page of a site’s settings lists its checkpoints, newest first, with when each was saved and where it came from: the message and its chat, the name you gave it, or **Before pull**, **Before import**, or **Before restore**. A site’s checkpoints share whatever didn’t change between them, so each one shows how much space deleting it frees rather than its size. Click **Delete checkpoint** (the trash icon) to delete one, or **Delete all** to delete them all, including the ones you saved yourself.
+
+Checkpoints are kept in WordPress Studio’s settings folder (`~/.studio/checkpoints/`), not in the site’s files, so they aren’t exported, published, or shared with the site. Archiving or deleting a chat keeps its checkpoints. Deleting the site deletes them.
+
+### Checkpoint settings
+
+In **Settings → Usage**, under **Checkpoints**, whether or not you’re logged in to WordPress.com:
+
+-   **Save checkpoints automatically**: on by default, for every site that uses the app setting.
+-   **Keep checkpoints for**: **7 days**, **30 days** (the default), **90 days**, or **Forever**. Older automatic checkpoints are deleted. Checkpoints you saved yourself are kept until you delete them.
+-   **Checkpoint storage**: how much space every site’s checkpoints use. **Clear all** deletes every checkpoint of every site.
+
+On a site’s **Checkpoints** page, **Save checkpoints automatically** is **Use app setting**, **On**, or **Off**. Turn it off for a site with very large uploads, where every checkpoint takes time and space. The site keeps its checkpoints, and you can still save and restore them.
+
+When a site’s checkpoints use more than 5 GB, WordPress Studio deletes its oldest automatic checkpoints until they fit, and tells you the first time it does.
+
+Checkpoints aren’t available for sites that use an external MySQL server.
+
+To save, list, restore, and delete checkpoints in the terminal, see [Save and restore checkpoints](https://wordpress.studio/docs/cli/#save-and-restore-checkpoints).
 
 ## Organize the sidebar
 
@@ -263,7 +307,7 @@ Each site in the sidebar can be expanded to show its WordPress Studio Code chats
 
 ## Delete a site
 
-Deleting a site removes it from WordPress Studio, along with its WordPress Studio Code chats and any previews you shared. To keep a copy of the site, [export it](https://wordpress.studio/docs/import-export/) first.
+Deleting a site removes it from WordPress Studio, along with its WordPress Studio Code chats, its checkpoints, and any previews you shared. To keep a copy of the site, [export it](https://wordpress.studio/docs/import-export/) first.
 
 1.  Choose **Delete** from the [site menu](https://wordpress.studio/docs/sites/#site-menu). WordPress Studio asks you to confirm.
 2.  (Optional) To also delete the site’s files from your computer, select **Also move files and database to Trash**.
@@ -283,7 +327,7 @@ The folder must be empty, or contain an existing WordPress site. If it has other
 
 ### Why are site actions turned off?
 
-A publish, pull, import, or export is running on the site. Wait for it to finish.
+A publish, pull, import, export, or checkpoint restore is running on the site. Wait for it to finish.
 
 ### Why is phpMyAdmin unavailable for my site?
 

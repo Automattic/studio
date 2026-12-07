@@ -29,6 +29,7 @@ import {
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
+import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
@@ -165,7 +166,11 @@ export async function runCommand(
 	logger: Logger< LoggerAction > = defaultLogger,
 	confirmLargeBackup?: () => Promise< boolean >,
 	specificSelectionPaths?: string[],
-	{ dryRun = false, review }: { dryRun?: boolean; review?: ReviewTransfer } = {}
+	{
+		dryRun = false,
+		review,
+		skipCheckpoint = false,
+	}: { dryRun?: boolean; review?: ReviewTransfer; skipCheckpoint?: boolean } = {}
 ): Promise< PulledSite | undefined > {
 	const { provider, identifier } = parseRemoteSite( siteIdentifier );
 	let pullError: unknown;
@@ -291,6 +296,14 @@ export async function runCommand(
 			failurePhase = 'local_import';
 
 			await withSiteOperation( site.path, 'import', async () => {
+				if ( ! skipCheckpoint && ( await hasAutomaticCheckpoints( site ) ) ) {
+					logger.reportStart(
+						LoggerAction.SAVE_CHECKPOINT,
+						__( 'Saving a checkpoint of the site…' )
+					);
+					await saveCheckpointBefore( site, 'pull' );
+					logger.reportSuccess( __( 'Checkpoint saved' ) );
+				}
 				const wasServerRunning = !! ( await isServerRunning( site.id ) );
 				let imported = false;
 				try {
@@ -486,7 +499,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 						} )
 				: undefined,
 			argv.only,
-			{ dryRun: argv.dryRun, review: reviewInTerminal }
+			{ dryRun: argv.dryRun, review: reviewInTerminal, skipCheckpoint: ! argv.checkpoint }
 		);
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {

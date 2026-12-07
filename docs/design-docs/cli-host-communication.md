@@ -6,7 +6,7 @@ This document describes how the Studio CLI and the apps built on it (the desktop
 
 ## Context
 
-The CLI runs every site operation: creating, starting and stopping sites, importing and exporting, pushing and pulling, and publishing previews. Several things can start those operations at the same time: a button in the desktop app or the browser UI, the agent, or a user typing a command in a terminal. Every app has to show the same site state whoever started the work, and operations must not trip over each other on the same site.
+The CLI runs every site operation: creating, starting and stopping sites, importing and exporting, pushing and pulling, publishing previews, and saving and restoring checkpoints. Several things can start those operations at the same time: a button in the desktop app or the browser UI, the agent, or a user typing a command in a terminal. Every app has to show the same site state whoever started the work, and operations must not trip over each other on the same site.
 
 ## Principles
 

@@ -1,5 +1,9 @@
 import { formatTopUpOptionCreditsLabel } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import {
+	DEFAULT_CHECKPOINT_RETENTION,
+	type CheckpointRetention,
+} from '@studio/common/lib/user-settings/preferences';
+import {
 	clampQuotaFraction,
 	formatCreditPercentage,
 	formatQuotaPercentage,
@@ -30,6 +34,7 @@ import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useBilling } from '@/data/queries/use-billing';
+import { useCheckpointStorage } from '@/data/queries/use-checkpoints';
 import { useSiteLimits } from '@/data/queries/use-site-limits';
 import {
 	useDeleteAllSnapshots,
@@ -38,6 +43,8 @@ import {
 } from '@/data/queries/use-snapshots';
 import { useStudioAssistantTopUpPricing } from '@/data/queries/use-top-up-pricing';
 import { useUserLocale } from '@/data/queries/use-user-locale';
+import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
+import { ClearAllCheckpointsDialog, formatCheckpointSize } from '@/features/checkpoints';
 import {
 	AiAccessRequiredNotice,
 	AiBlockedNotice,
@@ -46,7 +53,7 @@ import {
 import { SettingsHelpLink } from '../settings-help-link';
 import { SigninNotice } from '@/features/settings/agentic-signin-banner';
 import { OfflineNotice } from '@/features/settings/offline-banner';
-import { SettingsGroup, SettingsRow } from './rows';
+import { SettingsGroup, SettingsRow, SettingsSelect, SettingsToggle } from './rows';
 import styles from './style.module.css';
 import type { PlanPurchase, SiteLimit } from '@/data/core';
 import type { ReactNode } from 'react';
@@ -537,11 +544,85 @@ function SiteLimitsUsage() {
 	);
 }
 
+// The app's checkpoint settings, and the space every site's checkpoints use.
+function CheckpointsUsage() {
+	const locale = useUserLocale();
+	const { data: preferences } = useUserPreferences();
+	const savePreferences = useSaveUserPreferences();
+	const storage = useCheckpointStorage();
+	const [ clearing, setClearing ] = useState( false );
+	const size = formatCheckpointSize( storage.data ?? 0, locale );
+	return (
+		<SettingsGroup
+			title={ __( 'Checkpoints' ) }
+			description={ __(
+				'A checkpoint saves a site’s files and database, so you can restore them later.'
+			) }
+		>
+			<SettingsRow
+				settingId="checkpoints-enabled"
+				title={ __( 'Save checkpoints automatically' ) }
+				description={ __(
+					'Before each chat message, pull and import. Change it for a site in its settings.'
+				) }
+			>
+				<SettingsToggle
+					label={ __( 'Save checkpoints automatically' ) }
+					checked={ preferences?.checkpointsEnabled ?? true }
+					disabled={ ! preferences }
+					onChange={ ( checkpointsEnabled ) => savePreferences.mutate( { checkpointsEnabled } ) }
+				/>
+			</SettingsRow>
+			<SettingsRow
+				settingId="checkpoint-retention"
+				title={ __( 'Keep checkpoints for' ) }
+				description={ __( 'Checkpoints you save yourself are kept until you delete them.' ) }
+			>
+				<SettingsSelect< CheckpointRetention >
+					label={ __( 'Keep checkpoints for' ) }
+					value={ preferences?.checkpointRetention ?? DEFAULT_CHECKPOINT_RETENTION }
+					disabled={ ! preferences }
+					options={ [
+						{ value: '7', label: __( '7 days' ) },
+						{ value: '30', label: __( '30 days' ) },
+						{ value: '90', label: __( '90 days' ) },
+						{ value: 'forever', label: __( 'Forever' ) },
+					] }
+					onChange={ ( checkpointRetention ) => savePreferences.mutate( { checkpointRetention } ) }
+				/>
+			</SettingsRow>
+			<SettingsRow
+				settingId="checkpoint-storage"
+				title={ __( 'Checkpoint storage' ) }
+				description={
+					storage.isSuccess
+						? sprintf(
+								/* translators: %s: disk space, e.g. 1.2 GB */
+								__( 'Every site’s checkpoints use %s.' ),
+								size
+						  )
+						: undefined
+				}
+			>
+				<Button disabled={ ! storage.data } onClick={ () => setClearing( true ) }>
+					{ __( 'Clear all' ) }
+				</Button>
+			</SettingsRow>
+			<ClearAllCheckpointsDialog
+				open={ clearing }
+				size={ size }
+				onClose={ () => setClearing( false ) }
+			/>
+		</SettingsGroup>
+	);
+}
+
 export function UsagePanel() {
 	// Same signed-out/offline split the rest of the app banners use. Either way
 	// the figures can't be read or refreshed, so the meters go disabled rather
 	// than presenting a stale number as current.
 	const { reason } = useAgenticFeatures();
+	const { capabilities } = useConnector();
 	const unavailable = reason !== null;
 	// The balance may have changed outside the app (e.g. a credits purchase on
 	// WordPress.com), so opening the panel always fetches a fresh figure.
@@ -564,46 +645,52 @@ export function UsagePanel() {
 		( ( showsCreditBalances && quota.hasPaymentMethod ) || creditStatus?.state === 'empty' );
 
 	return (
-		<div className={ clsx( styles.preferencesPanel, unavailable && styles.usageDisabled ) }>
-			{ reason === 'offline' ? <OfflineNotice /> : null }
-			{ reason === 'signed-out' ? <SigninNotice source="settings" /> : null }
-			{ ( unavailable || ! showsCreditBalances ) && (
-				<SettingsGroup settingId="ai-credits" title={ __( 'WordPress.com AI' ) }>
-					{ unavailable ? (
-						<Field>
-							<UnavailableMeter />
-						</Field>
-					) : (
-						<AiCreditsRows query={ query } accessState={ accessState } />
-					) }
-				</SettingsGroup>
-			) }
-			{ ! unavailable && showsCreditBalances && (
-				<SettingsGroup
-					settingId="ai-credits"
-					title={ __( 'WordPress.com AI credits' ) }
-					description={
-						quota.allowanceRemaining !== undefined || ! canAddCredits ? (
-							<>
-								{ quota.allowanceRemaining !== undefined &&
-									__( 'Your one-time free allowance is used before any credits you buy.' ) }{ ' ' }
-								{ ! canAddCredits && <SettingsHelpLink docsLinksKey="docsAiCredits" /> }
-							</>
-						) : undefined
-					}
-				>
-					{ getAiCreditPools( quota ).map( ( pool ) => (
-						<CreditBalance key={ pool.kind } pool={ pool } />
-					) ) }
-				</SettingsGroup>
-			) }
-			{ ! unavailable && canAddCredits ? (
-				<SettingsGroup title={ __( 'Buy credits' ) }>
-					<CreditPurchaseRow />
-				</SettingsGroup>
-			) : null }
-			<PlanUsage />
-			<SiteLimitsUsage />
+		<div className={ styles.preferencesPanel }>
+			<div className={ clsx( styles.preferencesPanel, unavailable && styles.usageDisabled ) }>
+				{ reason === 'offline' ? <OfflineNotice /> : null }
+				{ reason === 'signed-out' ? <SigninNotice source="settings" /> : null }
+				{ ( unavailable || ! showsCreditBalances ) && (
+					<SettingsGroup settingId="ai-credits" title={ __( 'WordPress.com AI' ) }>
+						{ unavailable ? (
+							<Field>
+								<UnavailableMeter />
+							</Field>
+						) : (
+							<AiCreditsRows query={ query } accessState={ accessState } />
+						) }
+					</SettingsGroup>
+				) }
+				{ ! unavailable && showsCreditBalances && (
+					<SettingsGroup
+						settingId="ai-credits"
+						title={ __( 'WordPress.com AI credits' ) }
+						description={
+							quota.allowanceRemaining !== undefined || ! canAddCredits ? (
+								<>
+									{ quota.allowanceRemaining !== undefined &&
+										__(
+											'Your one-time free allowance is used before any credits you buy.'
+										) }{ ' ' }
+									{ ! canAddCredits && <SettingsHelpLink docsLinksKey="docsAiCredits" /> }
+								</>
+							) : undefined
+						}
+					>
+						{ getAiCreditPools( quota ).map( ( pool ) => (
+							<CreditBalance key={ pool.kind } pool={ pool } />
+						) ) }
+					</SettingsGroup>
+				) }
+				{ ! unavailable && canAddCredits ? (
+					<SettingsGroup title={ __( 'Buy credits' ) }>
+						<CreditPurchaseRow />
+					</SettingsGroup>
+				) : null }
+				<PlanUsage />
+				<SiteLimitsUsage />
+			</div>
+			{ /* Needs no WordPress.com account, so it stays usable when signed out or offline. */ }
+			{ capabilities.checkpoints ? <CheckpointsUsage /> : null }
 		</div>
 	);
 }

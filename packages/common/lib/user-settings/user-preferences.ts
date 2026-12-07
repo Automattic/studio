@@ -15,6 +15,8 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { isReprintPullAvailable } from '@studio/common/lib/sync/reprint-pull';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
+	CHECKPOINT_RETENTIONS,
+	DEFAULT_CHECKPOINT_RETENTION,
 	DEFAULT_COLOR_SCHEME,
 	DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
 	DEFAULT_PREVIEW_TOOLBAR,
@@ -40,6 +42,7 @@ import {
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
+	CheckpointRetention,
 	ColorScheme,
 	ColorTint,
 	PreviewToolbarAction,
@@ -94,7 +97,14 @@ export interface UserPreferences extends ColorTint {
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
+	// Automatic checkpoints for the sites that use the app's setting.
+	checkpointsEnabled: boolean;
+	checkpointRetention: CheckpointRetention;
+	// The site whose checkpoints first passed the storage cap, and whether the app has said so.
+	checkpointCapNotice?: CheckpointCapNotice;
 }
+
+export type CheckpointCapNotice = z.infer< typeof checkpointCapNoticeSchema >;
 
 // Passed in, so this stays a pure reader over the config files.
 export interface UserPreferencesContext {
@@ -119,6 +129,7 @@ const previewToolbarSchema = z
 	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
+const checkpointCapNoticeSchema = z.object( { siteName: z.string(), shown: z.boolean() } );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
@@ -156,6 +167,9 @@ export const userPreferencesPatchSchema = z.object( {
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
 	agentAutoMode: z.boolean().nullish(),
+	checkpointsEnabled: z.boolean().nullish(),
+	checkpointRetention: z.enum( CHECKPOINT_RETENTIONS ).nullish(),
+	checkpointCapNotice: checkpointCapNoticeSchema.nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -193,6 +207,9 @@ const STORED_KEYS = [
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
+	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
+	[ 'checkpointRetention', 'checkpointRetention' ],
+	[ 'checkpointCapNotice', 'checkpointCapNotice' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -284,6 +301,15 @@ export async function readUserPreferences( {
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
 			.parse( config.hideFrontendAdminBar ),
+		checkpointsEnabled: config.checkpointsEnabled !== false,
+		checkpointRetention: z
+			.enum( CHECKPOINT_RETENTIONS )
+			.catch( DEFAULT_CHECKPOINT_RETENTION )
+			.parse( config.checkpointRetention ),
+		checkpointCapNotice: checkpointCapNoticeSchema
+			.optional()
+			.catch( undefined )
+			.parse( config.checkpointCapNotice ),
 		...getColorTint( config ),
 	};
 }

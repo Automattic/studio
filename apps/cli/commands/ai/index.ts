@@ -10,6 +10,7 @@ import {
 	createAgent,
 	createTurnStatsTracker,
 	resolveResumeSessionContext,
+	type HostSite,
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
@@ -48,7 +49,9 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -75,12 +78,13 @@ import {
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
-import { cliAgentHost } from 'cli/ai/host';
+import { cliAgentHost, importIntoSite, pullIntoSite } from 'cli/ai/host';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
+import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
 import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
@@ -90,12 +94,15 @@ import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
-import type {
-	StudioCustomEntryDataMap,
-	StudioCustomEntryType,
+import {
+	isStudioCustomEntryOfType,
+	type StudioCustomEntryDataMap,
+	type StudioCustomEntryType,
+	type StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
@@ -125,6 +132,21 @@ async function recordChatTracksEvent(
 	} catch {
 		// A lost analytics event must never break the chat.
 	}
+}
+
+// The chat's first typed prompt, which names the chat until the user gives it a title.
+function getFirstPrompt(
+	entries: ReturnType< SessionManager[ 'getEntries' ] >
+): string | undefined {
+	for ( const entry of entries ) {
+		if (
+			isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
+			entry.data?.source === 'prompt'
+		) {
+			return entry.data.text;
+		}
+	}
+	return undefined;
 }
 
 function isPromptAbortError( error: unknown ): boolean {
@@ -191,8 +213,31 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	// The sites the agent pulls or imports into without a checkpoint of their own in the current
+	// turn: the one its prompt's checkpoint holds, and those it created, which hold nothing of the
+	// user's. Any other site gets its own, as through `studio mcp`.
+	const turnSites: { checkpointedId?: string; createdPaths: string[] } = { createdPaths: [] };
+	const skipsCheckpoint = ( site: HostSite ) =>
+		site.id === turnSites.checkpointedId ||
+		turnSites.createdPaths.some( ( createdPath ) => arePathsEqual( createdPath, site.path ) );
 	const host: StudioAgentHost = {
 		...cliAgentHost,
+		sites: {
+			...cliAgentHost.sites,
+			create: async ( name, sitePath, onProgress ) => {
+				await cliAgentHost.sites.create( name, sitePath, onProgress );
+				turnSites.createdPaths.push( sitePath );
+			},
+			import: ( site, file, onProgress ) =>
+				importIntoSite( site, file, onProgress, { skipCheckpoint: skipsCheckpoint( site ) } ),
+		},
+		sync: {
+			...cliAgentHost.sync,
+			pull: ( site, options, remoteSite, onProgress ) =>
+				pullIntoSite( site, options, remoteSite, onProgress, {
+					skipCheckpoint: skipsCheckpoint( site ),
+				} ),
+		},
 		// Persist images next to the session file (`<session>.screenshots/`)
 		// so artifacts in the transcript keep rendering after OS temp cleanup;
 		// `deleteAiSession` removes the sidecar together with the session.
@@ -629,12 +674,15 @@ export async function runCommand( options: {
 		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
 		ui.beginAgentTurn( sessionId );
+		turnSites.checkpointedId = undefined;
+		turnSites.createdPaths = [];
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
+		let siteData: ConfigSite | undefined;
 		// The stored running flag can be absent or stale — the session event log
 		// carries no running state, replay hardcodes false, and the site can be
 		// started/stopped mid-session — so ask the daemon before every turn.
@@ -642,9 +690,7 @@ export async function runCommand( options: {
 		// newer site can't redirect the turn; the registry record also refreshes
 		// a moved site's current name/path. Old events only carry the path.
 		if ( site && ! site.remote ) {
-			const siteData = site.id
-				? await findSiteById( site.id )
-				: await findSiteByFolder( site.path );
+			siteData = site.id ? await findSiteById( site.id ) : await findSiteByFolder( site.path );
 			if ( siteData ) {
 				site.id = siteData.id;
 				site.name = siteData.name;
@@ -663,6 +709,37 @@ export async function runCommand( options: {
 		// its file tools (images travel separately as multimodal content blocks).
 		if ( files.length > 0 ) {
 			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
+		}
+
+		// Before the agent changes anything, so restoring it undoes the whole turn. A turn whose
+		// checkpoint fails still runs, noting why.
+		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
+		let checkpointError: string | undefined;
+		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+			try {
+				const chatTitle =
+					( await readSessionMetadata( sessionId ) )?.title?.trim() ||
+					getFirstPrompt( sm.getEntries() ) ||
+					displayMessage;
+				const saved = await saveCheckpoint( siteData, {
+					kind: 'prompt',
+					prompt: displayMessage,
+					chatTitle,
+				} );
+				checkpoint = { siteId: siteData.id, id: saved.id };
+				turnSites.checkpointedId = siteData.id;
+			} catch ( error ) {
+				checkpointError = getErrorMessage( error );
+				if ( ! isJsonMode ) {
+					ui.showInfo(
+						sprintf(
+							/* translators: %s: why the checkpoint couldn't be saved */
+							__( 'No checkpoint was saved for this prompt: %s' ),
+							checkpointError
+						)
+					);
+				}
+			}
 		}
 
 		await persistSessionContext();
@@ -694,6 +771,8 @@ export async function runCommand( options: {
 				sitePath: site?.path,
 				attachments: buildChatAttachmentSummaries( images, files ),
 				visualAnnotations,
+				...( checkpoint ? { checkpoint } : {} ),
+				...( checkpointError ? { checkpointError } : {} ),
 			} )
 		);
 

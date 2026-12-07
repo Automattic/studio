@@ -42,6 +42,8 @@ vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
 } ) );
+// The sites here aren't real WordPress folders; the store has its own tests.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/pull/reprint-key', () => ( {
 	ensureReprintKey: vi.fn(),
 	reprintKeyArgs: () => [ '--private-key-path=/machine/reprint-key.pem' ],
@@ -1051,6 +1053,8 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( ensureReprintKey ).not.toHaveBeenCalled();
 		expect( reprintSpy ).not.toHaveBeenCalled();
 		expect( fs.existsSync( pullsRoot() ) ).toBe( false );
+		const { saveCheckpointBefore } = await import( 'cli/lib/checkpoints' );
+		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
 	} );
 
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {
@@ -1576,5 +1580,114 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 			':wp-content:/plugins/jetpack',
 		] );
 		expect( sidecar.skipDatabase ).toBe( true );
+	} );
+} );
+
+describe( 'CLI: studio pull "Before pull" checkpoint', () => {
+	let fakeHome: string;
+	let sitePath: string;
+	const steps: string[] = [];
+
+	afterEach( () => {
+		vi.restoreAllMocks();
+		vi.resetModules();
+		fs.rmSync( fakeHome, { recursive: true, force: true } );
+	} );
+
+	// Loads the pull with a site whose first pull stops after its download.
+	async function loadPull( enabled: boolean ) {
+		fakeHome = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-pull-checkpoint-' ) );
+		vi.resetModules();
+		vi.doMock( 'os', async () => {
+			const actual = await vi.importActual< typeof import('os') >( 'os' );
+			return {
+				...actual,
+				default: { ...actual, homedir: () => fakeHome },
+				homedir: () => fakeHome,
+			};
+		} );
+		const { runCommand } = await import( '../pull' );
+		mockWpComPullSource();
+		sitePath = path.join( fakeHome, 'Studio', 'Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { id: 'site-id', path: sitePath } ) ] );
+		fs.mkdirSync( path.join( fakeHome, '.studio', 'pulls', 'site-id', 'state' ), {
+			recursive: true,
+		} );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'database' ), { recursive: true } );
+		fs.writeFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'local-db' );
+		steps.length = 0;
+		const checkpoints = await import( 'cli/lib/checkpoints' );
+		vi.mocked( checkpoints.hasAutomaticCheckpoints ).mockResolvedValue( enabled );
+		const reprint = await import( 'cli/lib/pull/reprint-client' );
+		vi.spyOn( reprint, 'runReprintCommandUntilComplete' ).mockImplementation( async ( args ) => {
+			steps.push( args[ 0 ] );
+			if ( args[ 0 ] === 'preflight' ) {
+				return {
+					stdout: JSON.stringify( { data: { ok: true, database: { wp: {} }, php: {} } } ),
+					stderr: '',
+					exitCode: 0,
+				};
+			}
+			if ( args[ 0 ] === 'pull-metadata' ) {
+				return { stdout: JSON.stringify( emptyReprintMetadata ), stderr: '', exitCode: 0 };
+			}
+			throw new Error( 'stop after the download' );
+		} );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+		return { runCommand, checkpoints };
+	}
+
+	it( 'saves it under the pull’s operation before downloading into the site', async () => {
+		const { runCommand, checkpoints } = await loadPull( true );
+		vi.mocked( checkpoints.saveCheckpointBefore ).mockImplementation( async () => {
+			const { operation } = readSeededConfig( fakeHome ).sites[ 0 ] as {
+				operation?: { kind: string };
+			};
+			steps.push( `checkpoint while holding ${ operation?.kind }` );
+		} );
+
+		await expect(
+			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true } )
+		).rejects.toThrow( 'stop after the download' );
+
+		expect( steps ).toEqual( [
+			'preflight',
+			'pull-metadata',
+			'checkpoint while holding import',
+			'pull-files',
+		] );
+		expect( checkpoints.saveCheckpointBefore ).toHaveBeenCalledWith(
+			expect.objectContaining( { id: 'site-id' } ),
+			'pull'
+		);
+	} );
+
+	it( 'stops before changing the site when it can’t be saved', async () => {
+		const { runCommand, checkpoints } = await loadPull( true );
+		vi.mocked( checkpoints.saveCheckpointBefore ).mockRejectedValue( new Error( 'disk full' ) );
+
+		await expect(
+			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true } )
+		).rejects.toThrow( 'disk full' );
+
+		expect( steps ).toEqual( [ 'preflight', 'pull-metadata' ] );
+		expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'ready' );
+	} );
+
+	it.each( [
+		[ 'with --no-checkpoint', true, true ],
+		[ 'while checkpoints are off', false, false ],
+	] )( 'saves none %s', async ( _case, enabled, skipCheckpoint ) => {
+		const { runCommand, checkpoints } = await loadPull( enabled );
+
+		await expect(
+			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true }, undefined, {
+				skipCheckpoint,
+			} )
+		).rejects.toThrow( 'stop after the download' );
+
+		expect( checkpoints.saveCheckpointBefore ).not.toHaveBeenCalled();
+		expect( steps ).toContain( 'pull-files' );
 	} );
 } );

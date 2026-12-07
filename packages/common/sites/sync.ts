@@ -11,6 +11,9 @@ import type { SitesProviderId } from '@studio/providers';
 // A connected site on a provider, as push and pull name it.
 export type RemoteSiteRef = { provider: SitesProviderId; id: string | number };
 
+// `skipCheckpoint` pulls without saving a "Before pull" checkpoint, into a site just created for it.
+export type PullSiteOptions = PullSyncOptions & { skipCheckpoint?: boolean };
+
 // WordPress.com sites go by their id; others by the provider's name and the site's id.
 function remoteSiteArg( { provider, id }: RemoteSiteRef ): string {
 	return provider === 'wpcom' ? String( id ) : `${ provider }:${ id }`;
@@ -90,7 +93,7 @@ export function pullSite(
 	executeCliCommand: ExecuteCliCommand,
 	siteFolder: string,
 	remote: RemoteSiteRef,
-	options?: PullSyncOptions,
+	options?: PullSiteOptions,
 	signal?: AbortSignal
 ): Promise< void > {
 	return runSyncCommand(
@@ -110,6 +113,7 @@ export function pullSite(
 				: [] ),
 			// The same picks as paths, for the Reprint pull.
 			...( options?.onlyPaths ?? [] ).flatMap( ( onlyPath ) => [ '--only', onlyPath ] ),
+			...( options?.skipCheckpoint ? [ '--no-checkpoint' ] : [] ),
 		],
 		signal
 	);
@@ -162,7 +166,7 @@ export function createSyncRunner( execute: ExecuteCliCommand ) {
 			siteId: string,
 			sitePath: string,
 			remote: RemoteSiteRef,
-			options?: PullSyncOptions
+			options?: PullSiteOptions
 		): Promise< SyncResult > =>
 			run( siteId, remote.id, ( signal ) =>
 				pullSite( execute, sitePath, remote, options, signal )

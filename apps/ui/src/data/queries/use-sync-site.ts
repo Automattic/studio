@@ -447,9 +447,12 @@ export const usePushSite = () =>
 		connector.pushSite( provider, siteId, remoteSiteId, options )
 	);
 
+// `skipCheckpoint` pulls into a site just created for it, which has nothing to keep.
 export const usePullSite = () =>
-	useSync< PullSyncOptions >( 'pull', ( connector, { provider, siteId, remoteSiteId, options } ) =>
-		connector.pullSite( provider, siteId, remoteSiteId, options )
+	useSync< PullSyncOptions & { skipCheckpoint?: boolean } >(
+		'pull',
+		( connector, { provider, siteId, remoteSiteId, options } ) =>
+			connector.pullSite( provider, siteId, remoteSiteId, options )
 	);
 
 type DisconnectVariables = {

@@ -103,6 +103,8 @@ Commands:
   studio stop                        Stop site(s)
   studio delete [sites..]            Delete site
   studio status                      Get status of site
+  studio checkpoint                  Save and restore checkpoints of a site’s files and
+                                     database
   studio push                        Push your local site to a WordPress.com site, or
                                      publish it to Spacefast
   studio pull                        Pull a WordPress.com or Pressable site to your local
@@ -428,6 +430,8 @@ studio export /path/to/database.sql --mode db
 
 Exports can be `.zip` or `.tar.gz`. Database-only exports can also be `.sql`. Use `--mode content` to export only the site content.
 
+Before `studio import` or `studio pull` changes the site, it saves a **Before import** or **Before pull** [checkpoint](#save-and-restore-checkpoints) of it, unless checkpoints are turned off for the site. If the checkpoint can’t be saved, the command stops without changing the site.
+
 ### Export static HTML
 
 `studio export-static` exports the site as static HTML files you can host anywhere. If the site is stopped, WordPress Studio starts it for the export, then stops it.
@@ -441,6 +445,28 @@ studio export-static /path/to/folder --base-url https://example.com
 ```
 
 Without `--base-url`, links are root-relative. If the folder isn’t empty, add `--overwrite` to replace its contents.
+
+## Save and restore checkpoints
+
+Use `studio checkpoint` to save a site’s files and database as a checkpoint, and to return the site to one. These are the checkpoints the app lists in the site’s settings. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
+```bash
+# Save a checkpoint of the site in the current directory, with an optional name
+studio checkpoint create --name "Before redesign"
+
+# List the site's checkpoints, newest first, as a table or as JSON
+studio checkpoint list
+studio checkpoint list --format json
+
+# Restore the site to a checkpoint, or delete one, by its ID from the list
+studio checkpoint restore <id>
+studio checkpoint delete <id>
+
+# Delete the automatic checkpoints older than the app's setting, or past the 5 GB limit, now
+studio checkpoint prune
+```
+
+`studio checkpoint list` shows each checkpoint’s ID, date, origin, and how much space deleting it frees. `studio checkpoint restore` first saves the site as it is as a **Before restore** checkpoint, then rewrites the site’s files and database. A running site stops during the restore and starts again after it. In a terminal, `restore` and `delete` ask you to confirm; run from a script, they don’t.
 
 ## Run WP-CLI commands
 

@@ -492,7 +492,13 @@ export function SiteList( {
 			}
 			action={
 				<>
-					<PinnedSortMenu pinnedSort={ pinnedSort } save={ save } />
+					<PinnedSortMenu
+						pinnedSort={ pinnedSort }
+						save={ save }
+						onCreateSection={
+							customSections ? () => setEditor( { afterGroupId: 'pinned' } ) : undefined
+						}
+					/>
 					<SidebarIconButton
 						icon={ <PlusIcon /> }
 						label={ __( 'Add pinned site' ) }

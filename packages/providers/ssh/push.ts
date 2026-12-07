@@ -61,18 +61,17 @@ studio_export "$dir/backup.sql" "\${tables#,}"
 if studio_has gzip; then gzip "$dir/backup.sql"; fi`;
 }
 
-// Gives the staging tables the server's URL wherever a local one is, in each way it's written, and
-// the server's own home, site URL and roles option. The local site may serve from another URL than its
-// database holds (Studio sets it in WP_HOME), so the URL in the archive's meta.json is replaced too.
-const REPLACE_URLS = `global $wpdb;
+// Each way a local URL of the pushed site is written, mapped to the server's URL in the same way. The
+// local site may serve from another URL than its database holds (Studio sets it in WP_HOME), so both
+// are replaced: the one in the archive's meta.json, and the staged database's own.
+const URL_PAIRS = `global $wpdb;
 $staging = '${ STAGING }';
-$tables = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $staging ) . '%' ) );
 $meta_file = getenv( 'STUDIO_META' );
 $meta = $meta_file && is_file( $meta_file ) ? json_decode( file_get_contents( $meta_file ), true ) : null;
-$locals = array(
-	$wpdb->get_var( "SELECT option_value FROM {$staging}options WHERE option_name = 'siteurl'" ),
-	is_array( $meta ) && is_string( $meta['siteUrl'] ?? null ) ? $meta['siteUrl'] : '',
-);
+$locals = array( is_array( $meta ) && is_string( $meta['siteUrl'] ?? null ) ? $meta['siteUrl'] : '' );
+if ( getenv( 'STUDIO_SOURCE_PREFIX' ) ) {
+	$locals[] = $wpdb->get_var( "SELECT option_value FROM {$staging}options WHERE option_name = 'siteurl'" );
+}
 $bares = array();
 foreach ( $locals as $local ) {
 	if ( $local ) {
@@ -88,15 +87,24 @@ $ways = array(
 	function ( $url ) { return str_replace( array( ':', '/' ), array( '%3A', '%2F' ), $url ); },
 	function ( $url ) { return str_replace( '/', '\\\\/', $url ); },
 );
+$pairs = array();
 foreach ( $bares as $bare ) {
 	foreach ( array( 'http://', 'https://' ) as $scheme ) {
 		foreach ( $ways as $way ) {
-			WP_CLI::run_command(
-				array_merge( array( 'search-replace', $way( $scheme . $bare ), $way( $home ) ), $tables ),
-				array( 'all-tables' => true, 'skip-columns' => 'guid' )
-			);
+			$pairs[ $way( $scheme . $bare ) ] = $way( $home );
 		}
 	}
+}`;
+
+// Gives the staging tables the server's URL wherever a local one is, and the server's own home, site
+// URL and roles option.
+const REPLACE_URLS = `${ URL_PAIRS }
+$tables = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $staging ) . '%' ) );
+foreach ( $pairs as $from => $to ) {
+	WP_CLI::run_command(
+		array_merge( array( 'search-replace', $from, $to ), $tables ),
+		array( 'all-tables' => true, 'skip-columns' => 'guid' )
+	);
 }
 // The server keeps its own address, search engine visibility and Jetpack connection.
 foreach ( array( 'home', 'siteurl', 'blog_public', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
@@ -111,6 +119,28 @@ $wpdb->update(
 	array( 'option_name' => $wpdb->prefix . 'user_roles' ),
 	array( 'option_name' => getenv( 'STUDIO_SOURCE_PREFIX' ) . 'user_roles' )
 );`;
+
+// Gives the pushed themes and plugins the server's URL wherever a local one is: a block theme's
+// template parts and patterns can hold absolute links, which the database's search-replace never sees.
+const REPLACE_FILE_URLS = `${ URL_PAIRS }
+$root = getenv( 'STUDIO_PUSHED_CONTENT' );
+$types = array( 'php', 'html', 'htm', 'json', 'css', 'js', 'svg', 'xml', 'txt' );
+foreach ( $pairs ? array( 'themes', 'plugins', 'mu-plugins' ) : array() as $folder ) {
+	if ( ! is_dir( "$root/$folder" ) ) {
+		continue;
+	}
+	$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( "$root/$folder", FilesystemIterator::SKIP_DOTS ) );
+	foreach ( $files as $file ) {
+		if ( $file->isLink() || ! $file->isFile() || ! in_array( strtolower( $file->getExtension() ), $types, true ) ) {
+			continue;
+		}
+		$text = file_get_contents( $file->getPathname() );
+		$replaced = strtr( $text, $pairs );
+		if ( $replaced !== $text ) {
+			file_put_contents( $file->getPathname(), $replaced );
+		}
+	}
+}`;
 
 // Drops staging tables a push that failed left behind.
 const DROP_STAGING = `global $wpdb;
@@ -147,9 +177,9 @@ function applyScript( site: SshConnection, wpCli: string, dir: string ): string 
 	return `${ prelude( site, wpCli, dir ) }
 content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
+export STUDIO_META="$dir/site/meta.json"
 if [ -d "$dir/site/sql" ]; then
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
-	export STUDIO_META="$dir/site/meta.json"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
 	for file in "$dir"/site/sql/*.sql; do
 		sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"
@@ -159,6 +189,8 @@ fi
 if [ -d "$dir/site/wp-content" ]; then
 	# The server's caching drop-ins belong to its host.
 	rm -f "$dir/site/wp-content/advanced-cache.php" "$dir/site/wp-content/object-cache.php"
+	export STUDIO_PUSHED_CONTENT="$dir/site/wp-content"
+	studio_wp eval ${ shellQuote( REPLACE_FILE_URLS ) }
 	for item in "$dir"/site/wp-content/plugins/* "$dir"/site/wp-content/themes/*; do
 		[ -e "$item" ] || continue
 		rel=\${item#"$dir/site/wp-content/"}

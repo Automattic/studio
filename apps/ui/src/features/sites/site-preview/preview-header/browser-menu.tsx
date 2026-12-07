@@ -1,10 +1,8 @@
 import { Menu, IconButton, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { EllipsisVerticalIcon, PinIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import themeStyles from '../preview-theme.module.css';
 import styles from './style.module.css';
 import type { PreviewColorScheme } from '../preview-surface/webview';
-import type { PreviewThemeStyle } from '../preview-theme';
 import type { AnnotateButton } from './annotate-button';
 import type { ComponentProps, Ref } from 'react';
 import type { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
@@ -38,7 +36,6 @@ export interface BrowserMenuItemsProps {
 	screenshot?: PreviewScreenshotActions;
 	disabled?: boolean;
 	annotation?: ComponentProps< typeof AnnotateButton >;
-	themeStyle?: PreviewThemeStyle;
 }
 
 type BrowserMenuShortcut = {
@@ -110,7 +107,6 @@ function BrowserMenuItems( {
 	screenshot,
 	disabled,
 	annotation,
-	themeStyle,
 	shortcuts,
 	pinDisabled,
 }: BrowserMenuItemsProps & BrowserMenuOptions ) {
@@ -172,11 +168,7 @@ function BrowserMenuItems( {
 					<Menu.Separator />
 					<Menu.SubmenuRoot>
 						<Menu.SubmenuTrigger disabled={ disabled }>{ __( 'Appearance' ) }</Menu.SubmenuTrigger>
-						<Menu.SubmenuPopup
-							className={ themeStyle ? themeStyles.popup : undefined }
-							style={ themeStyle }
-							data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
-						>
+						<Menu.SubmenuPopup>
 							<Menu.RadioGroup
 								value={ actions.colorScheme }
 								onValueChange={ ( value ) =>
@@ -204,7 +196,6 @@ function BrowserMenuItems( {
 export function BrowserMenu( {
 	onClose,
 	triggerRef,
-	themeStyle,
 	...props
 }: BrowserMenuItemsProps &
 	BrowserMenuOptions & {
@@ -229,14 +220,8 @@ export function BrowserMenu( {
 					/>
 				}
 			/>
-			<Menu.Popup
-				side="bottom"
-				align="end"
-				className={ themeStyle ? themeStyles.popup : undefined }
-				style={ themeStyle }
-				data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
-			>
-				<BrowserMenuItems { ...props } themeStyle={ themeStyle } />
+			<Menu.Popup side="bottom" align="end">
+				<BrowserMenuItems { ...props } />
 			</Menu.Popup>
 		</Menu.Root>
 	);

@@ -17,7 +17,10 @@
 .fallback {
 	width: 16px;
 	height: 16px;
-	color: var( --muted-foreground );
+	color: var( --gravatar-fallback-color, var( --muted-foreground ) );
+	stroke: currentColor;
+	stroke-width: var( --gravatar-fallback-stroke-width, 0 );
+	stroke-linejoin: round;
 }
 
 .image {

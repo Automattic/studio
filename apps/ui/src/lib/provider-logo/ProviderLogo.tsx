@@ -2,10 +2,12 @@ import { LogoTile } from '@studio/ds';
 import { SparklesIcon } from '@studio/ds/icons';
 import { getProvider, type ProviderId } from '@studio/providers';
 import { clsx } from 'clsx';
+import { memo } from 'react';
 import grokLogo from '@/lib/icons/grok.svg?raw';
 import styles from './style.module.css';
 
-export function ProviderLogo( {
+// Keep the SVG DOM stable when a toast re-renders to measure its content.
+export const ProviderLogo = memo( function ProviderLogo( {
 	provider,
 	method,
 	className,
@@ -25,4 +27,4 @@ export function ProviderLogo( {
 			{ icon ? <span dangerouslySetInnerHTML={ { __html: icon } } /> : <SparklesIcon /> }
 		</LogoTile>
 	);
-}
+} );

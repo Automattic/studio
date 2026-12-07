@@ -9,9 +9,11 @@ import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metada
 import nock from 'nock';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
+import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-binary';
 
 const routerPath = path.resolve( import.meta.dirname, '../../php/router.php' );
-const phpBinaryPath = getPhpBinaryPath( resolveSupportedPhpVersion( DEFAULT_PHP_VERSION ) );
+const phpVersion = resolveSupportedPhpVersion( DEFAULT_PHP_VERSION );
+const phpBinaryPath = getPhpBinaryPath( phpVersion );
 const assetContents = 'asset bytes with a literal plus';
 
 let root: string;
@@ -150,6 +152,9 @@ function cornerColors( image: Buffer ): QuadrantColor[] {
 
 describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	beforeAll( async () => {
+		// On Windows, GD and the other extensions load only through the php.ini Studio writes next to
+		// the binary, so this file mustn't depend on another test having written it first.
+		await ensurePhpBinaryAvailable( phpVersion );
 		nock.enableNetConnect( '127.0.0.1' );
 		fixtureDirectory = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-php-router-' ) );
 		root = path.join( fixtureDirectory, 'site' );

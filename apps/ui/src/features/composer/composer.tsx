@@ -249,17 +249,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			  }
 			: undefined );
 
-	const { data: preferences, refetch: refetchPreferences } = useUserPreferences();
-	// Auto switched in another window or the terminal shows once Studio is back in
-	// front, which a desktop window reports only as focus.
-	useEffect( () => {
-		if ( isField ) {
-			return;
-		}
-		const recheck = () => void refetchPreferences();
-		window.addEventListener( 'focus', recheck );
-		return () => window.removeEventListener( 'focus', recheck );
-	}, [ isField, refetchPreferences ] );
+	const { data: preferences } = useUserPreferences();
 	const savePreferences = useSaveUserPreferences();
 	const autoStartOn = canAutoStart && preferences?.autoStartSiteOnChat === true;
 	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>

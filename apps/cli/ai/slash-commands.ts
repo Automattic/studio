@@ -22,7 +22,7 @@ import {
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import {
 	readAgentAutoMode,
-	writeAgentAutoMode,
+	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	AI_PROVIDER_IDS,
@@ -46,6 +46,7 @@ import { runCommand as runPushCommand } from 'cli/commands/push';
 import { openBrowser } from 'cli/lib/browser';
 import { getAppLocale } from 'cli/lib/i18n';
 import { isProviderConnected } from 'cli/lib/providers';
+import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotLink, getSnapshotsFromConfig, isSnapshotExpired } from 'cli/lib/snapshots';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 import { recordTracksEvent } from 'cli/lib/tracks';
@@ -186,7 +187,7 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 		description: __( 'Switch between Ask and Auto for actions that delete or replace your work' ),
 		handler: async ( _prompt, ctx ) => {
 			const on = ! ( await readAgentAutoMode() );
-			await writeAgentAutoMode( on );
+			await writeUserPreferences( { agentAutoMode: on }, { sitesRoot: STUDIO_SITES_ROOT } );
 			ctx.ui.setAutoMode( on );
 			ctx.ui.showInfo(
 				on

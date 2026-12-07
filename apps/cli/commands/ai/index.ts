@@ -226,12 +226,6 @@ export async function runCommand( options: {
 							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
 				  }
 				: undefined,
-		// Asks through the question path, which saves the card and its answer in the
-		// session. A `--json` run from a shell has nobody to answer.
-		confirm:
-			isJsonMode && typeof process.send !== 'function'
-				? undefined
-				: async ( card ) => ( await askUserAndPersistAnswers( [ card ] ) )[ card.question ],
 	};
 	const agent = createAgent( { host } );
 	const resumeContext = resolveResumeSessionContext( options.resumeSession );

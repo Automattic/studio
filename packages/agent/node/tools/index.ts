@@ -162,8 +162,12 @@ export function resolveConversationTools(
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
 	return [
 		...resolveStudioTools( host, { ...options, canAskUser: Boolean( onAskUser ), tracks } ),
-		...( onAskUser ? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ] : [] ),
-		...( host.confirm ? [ bindTool( createConfirmActionTool( { autoMode } ), host ) ] : [] ),
+		...( onAskUser
+			? [
+					bindTool( createAskUserQuestionTool( onAskUser ), host ),
+					bindTool( createConfirmActionTool( onAskUser, { autoMode } ), host ),
+			  ]
+			: [] ),
 		...( onAskUser && host.ui
 			? [ bindTool( createPresentDesignOptionsTool( { onAskUser, tracks } ), host ) ]
 			: [] ),

@@ -57,6 +57,8 @@ export type DeleteCommandOptions = {
 	format?: 'text' | 'json';
 	logger?: Logger< LoggerAction >;
 	throwOnFailure?: boolean;
+	// The chat whose agent is running this delete: its session outlives the turn.
+	keepSessionId?: string;
 };
 
 type ResolvedSite = {
@@ -199,13 +201,15 @@ function finishWithFailures(
 export async function runCommand(
 	siteFolder: string,
 	deleteFiles: boolean = true,
-	logger: Logger< LoggerAction > = defaultLogger
+	logger: Logger< LoggerAction > = defaultLogger,
+	keepSessionId?: string
 ): Promise< { warnings: string[] } > {
 	const result = await runDeleteCommand( {
 		identities: [ siteFolder ],
 		deleteFiles,
 		logger,
 		throwOnFailure: true,
+		keepSessionId,
 	} );
 	return { warnings: getWarnings( result ) };
 }
@@ -224,6 +228,7 @@ export async function runDeleteCommand(
 		format = 'text',
 		logger = defaultLogger,
 		throwOnFailure = false,
+		keepSessionId,
 	} = options;
 
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Resolving sites…' ) );
@@ -329,7 +334,13 @@ export async function runDeleteCommand(
 
 					for ( const item of resolved ) {
 						try {
-							const warnings = await deleteSite( item.site, item.filePaths, deleteFiles, logger );
+							const warnings = await deleteSite(
+								item.site,
+								item.filePaths,
+								deleteFiles,
+								logger,
+								keepSessionId
+							);
 							outcomes.push( outcomeForSite( item, 'deleted', undefined, warnings ) );
 						} catch ( error ) {
 							const message = error instanceof Error ? error.message : String( error );
@@ -385,7 +396,8 @@ async function deleteSite(
 	site: ConfigSite,
 	filePaths: string[],
 	deleteFiles: boolean,
-	logger: Logger< LoggerAction >
+	logger: Logger< LoggerAction >,
+	keepSessionId?: string
 ): Promise< string[] > {
 	const warnings: string[] = [];
 	const runningProcess = await isServerRunning( site.id );
@@ -427,10 +439,11 @@ async function deleteSite(
 	} );
 
 	try {
-		await deleteAiSessionsForSite( getSessionsDirectory(), {
-			id: site.id,
-			path: site.path,
-		} );
+		await deleteAiSessionsForSite(
+			getSessionsDirectory(),
+			{ id: site.id, path: site.path },
+			keepSessionId
+		);
 	} catch ( error ) {
 		logger.reportError(
 			new LoggerError( __( 'Failed to delete chat sessions. Proceeding anyway…' ), error ),

@@ -57,6 +57,25 @@ describe( 'deleteAiSessionsForSite', () => {
 		} );
 	} );
 
+	it( 'leaves the chat that is deleting the site until it asks again', async () => {
+		const running = await createPlacedSession( 'site-1', '/sites/one' );
+		const other = await createPlacedSession( 'site-1', '/sites/one' );
+		const site = { id: 'site-1', path: '/sites/one' };
+
+		await expect( deleteAiSessionsForSite( sessionsRoot, site, running.id ) ).resolves.toEqual( [
+			other.id,
+		] );
+		expect( ( await listAiSessions( sessionsRoot ) ).map( ( session ) => session.id ) ).toEqual( [
+			running.id,
+		] );
+		expect( Object.keys( await readSessionsMetadata() ) ).toEqual( [ running.id ] );
+
+		await expect( deleteAiSessionsForSite( sessionsRoot, site ) ).resolves.toEqual( [
+			running.id,
+		] );
+		await expect( listAiSessions( sessionsRoot ) ).resolves.toEqual( [] );
+	} );
+
 	it( 'drops the metadata even when the session file is already gone', async () => {
 		await setAiSessionSitePlacement( 'ghost-session', {
 			siteId: 'site-1',

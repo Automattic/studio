@@ -188,6 +188,11 @@ export async function listAiSessions( rootDirectory: string ): Promise< AiSessio
 	return sessions.sort( ( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt ) );
 }
 
+export async function hasAiSession( rootDirectory: string, sessionId: string ): Promise< boolean > {
+	const sessions = await findSessionsByIdOrPrefix( rootDirectory, sessionId );
+	return sessions.some( ( session ) => session.id === sessionId );
+}
+
 export async function loadAiSession(
 	rootDirectory: string,
 	sessionIdOrPrefix: string

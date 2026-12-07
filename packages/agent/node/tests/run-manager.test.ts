@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
+import { hasAiSession } from '@studio/agent/node/sessions/store';
 
 vi.mock( 'node:child_process', () => {
 	const forkMock = vi.fn();
@@ -20,6 +21,10 @@ vi.mock( '@studio/agent/node/sessions/placement', () => ( {
 vi.mock( '@studio/common/lib/error-reporting', () => ( { captureException: vi.fn() } ) );
 vi.mock( '@studio/common/lib/session-metadata', () => ( {
 	updateSessionMetadata: vi.fn().mockResolvedValue( undefined ),
+} ) );
+
+vi.mock( '@studio/agent/node/sessions/store', () => ( {
+	hasAiSession: vi.fn().mockResolvedValue( true ),
 } ) );
 
 const mockFork = vi.mocked( fork );
@@ -131,6 +136,28 @@ describe( 'createAgentRunManager active runs', () => {
 			)
 		);
 		expect( updateSessionMetadata ).toHaveBeenCalledWith( 'session-1', { unread: true } );
+	} );
+
+	it( 'leaves no unread mark for a chat that deleted its own site', async () => {
+		vi.mocked( hasAiSession ).mockResolvedValueOnce( false );
+		const child = createChild();
+		mockFork.mockImplementation( () => child as never );
+		const emit = vi.fn();
+		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
+		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+
+		child.emit( 'exit', 0 );
+
+		await vi.waitFor( () =>
+			expect( emit ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					event: expect.objectContaining( {
+						event: expect.objectContaining( { type: 'run.exited' } ),
+					} ),
+				} )
+			)
+		);
+		expect( updateSessionMetadata ).not.toHaveBeenCalled();
 	} );
 } );
 

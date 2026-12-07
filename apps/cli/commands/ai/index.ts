@@ -13,7 +13,11 @@ import {
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
-import { loadHydratedAiSession, branchSession } from '@studio/agent/node/sessions/manage';
+import {
+	loadHydratedAiSession,
+	branchSession,
+	deleteAiSessionsForSite,
+} from '@studio/agent/node/sessions/manage';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -77,6 +81,7 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
+import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
 import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
@@ -187,8 +192,24 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	// Sites this turn deleted. Their delete left this chat's session alone, since the turn
+	// still writes to it; the turn deletes it once it is over.
+	const deletedSites: { id: string; path: string }[] = [];
 	const host: StudioAgentHost = {
 		...cliAgentHost,
+		sites: {
+			...cliAgentHost.sites,
+			delete: async ( site, deleteFiles, onProgress ) => {
+				const result = await runDeleteSiteCommand(
+					site.path,
+					deleteFiles,
+					new Logger( { onProgress } ),
+					( await ensureSession() ).getSessionId()
+				);
+				deletedSites.push( { id: site.id, path: site.path } );
+				return result;
+			},
+		},
 		// Persist images next to the session file (`<session>.screenshots/`)
 		// so artifacts in the transcript keep rendering after OS temp cleanup;
 		// `deleteAiSession` removes the sidecar together with the session.
@@ -825,6 +846,13 @@ export async function runCommand( options: {
 						: {} ),
 				} )
 			);
+			for ( const deletedSite of deletedSites.splice( 0 ) ) {
+				const deleted = await deleteAiSessionsForSite( getSessionsDirectory(), deletedSite );
+				// A terminal chat goes on in a new session.
+				if ( deleted.includes( sessionId ) && ! isJsonMode ) {
+					session = await agent.sessions.create();
+				}
+			}
 			// No `errorMessage`: raw error text can embed paths and site names.
 			await recordChatTracksEvent( TRACKS_EVENTS.CODE_TURN_COMPLETED, () => {
 				const stats = turnStats.getProps( {

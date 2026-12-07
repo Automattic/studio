@@ -1,4 +1,5 @@
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
+import { deleteAiSessionsForSite } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
 	createStudioSession,
@@ -10,11 +11,13 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { vi, type Mock } from 'vitest';
+import type { StudioAgentHost } from '@studio/agent/node/host';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
+import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { runCommand } from '../index';
@@ -68,6 +71,13 @@ vi.mock( '@studio/agent/node/sessions/pi-session', () => ( {
 	listStudioSessionFiles: vi.fn(),
 } ) );
 vi.mock( 'cli/ai/sessions/replay', () => ( { replaySessionHistory: vi.fn() } ) );
+vi.mock( '@studio/agent/node/sessions/manage', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/sessions/manage') >() ),
+	deleteAiSessionsForSite: vi.fn().mockResolvedValue( [] ),
+} ) );
+vi.mock( 'cli/commands/site/delete', () => ( {
+	runCommand: vi.fn().mockResolvedValue( { warnings: [] } ),
+} ) );
 vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/well-known-paths') >() ),
 	getSessionsDirectory: vi.fn(),
@@ -718,5 +728,49 @@ describe( 'AI runCommand — a chat on a local server', () => {
 			} );
 		}
 		expect( JSON.stringify( calls ) ).not.toMatch( /gemma3|localhost/ );
+	} );
+} );
+
+describe( 'AI runCommand — a chat that deletes its own site', () => {
+	beforeEach( () => {
+		vi.clearAllMocks();
+		( createStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [],
+		} );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+	} );
+
+	it( 'keeps its session until the turn is over, then deletes it', async () => {
+		const site = {
+			id: 'site-1',
+			name: 'Site',
+			path: '/sites/one',
+			url: 'http://localhost:8881',
+			phpVersion: '8.4',
+		};
+		const sessionsDeletedDuringTurn: unknown[][] = [];
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( ( host: StudioAgentHost ) => ( {
+			result: host.sites.delete( site, true, vi.fn() ).then( () => {
+				sessionsDeletedDuringTurn.push( ...( deleteAiSessionsForSite as Mock ).mock.calls );
+			} ),
+			interrupt: vi.fn(),
+			hasTool: () => true,
+		} ) );
+
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete this site' } );
+
+		expect( runDeleteSiteCommand ).toHaveBeenCalledWith(
+			'/sites/one',
+			true,
+			expect.anything(),
+			'session-id'
+		);
+		expect( sessionsDeletedDuringTurn ).toEqual( [] );
+		expect( deleteAiSessionsForSite ).toHaveBeenCalledWith( undefined, {
+			id: 'site-1',
+			path: '/sites/one',
+		} );
 	} );
 } );

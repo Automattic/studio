@@ -309,7 +309,7 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	} );
 
 	describe( 'missing image sizes', () => {
-		const cache = () => path.join( root, 'wp-content/cache/studio-image-sizes/2024/05' );
+		const cache = () => path.join( root, 'wp-content/cache/studio-image-sizes-v2/2024/05' );
 
 		async function fetchImage( requestPath: string ) {
 			const response = await fetch( `${ baseUrl }${ requestPath }` );
@@ -362,6 +362,20 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 			}
 		);
 
+		it( 'makes again a size an earlier WordPress Studio cached sideways', async () => {
+			const earlier = path.join( root, 'wp-content/cache/studio-image-sizes/2024/05' );
+			fs.mkdirSync( earlier, { recursive: true } );
+			fs.copyFileSync(
+				path.join( root, 'wp-content/uploads/2024/05/turned-1.jpg' ),
+				path.join( earlier, 'turned-6-10x20.jpg' )
+			);
+
+			const response = await fetchImage( '/wp-content/uploads/2024/05/turned-6-10x20.jpg' );
+
+			expect( response.status ).toBe( 200 );
+			expect( cornerColors( response.body ) ).toEqual( uprightCorners[ 6 ] );
+		} );
+
 		describe.each( [ 'gd', 'imagick' ] )( 'with %s', ( extension ) => {
 			function resize( orientation: number, width: number, height: number ) {
 				const output = execFileSync( phpBinaryPath, [
@@ -391,12 +405,25 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 				}
 			}
 
-			it.for( orientations )( 'turns EXIF orientation %i upright', ( orientation, context ) => {
+			// A square keeps the middle of the upright photo, so its corners are still one quadrant each.
+			const sizes: Record< string, ( orientation: number ) => [ number, number ] > = {
+				'at full size': uprightSize,
+				'at half size': ( orientation ) => {
+					const [ width, height ] = uprightSize( orientation );
+					return [ width / 2, height / 2 ];
+				},
+				'cropped to a square': () => [ 20, 20 ],
+			};
+
+			it.for(
+				orientations.flatMap( ( orientation ) =>
+					Object.keys( sizes ).map( ( size ) => [ orientation, size ] as const )
+				)
+			)( 'turns EXIF orientation %i upright %s', ( [ orientation, size ], context ) => {
 				if ( ! isLoaded() ) {
 					context.skip();
 				}
-				const [ width, height ] = uprightSize( orientation );
-				const image = resize( orientation, width, height );
+				const image = resize( orientation, ...sizes[ size ]( orientation ) );
 
 				expect( image ).not.toBeNull();
 				expect( cornerColors( image as Buffer ) ).toEqual( uprightCorners[ orientation ] );

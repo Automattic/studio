@@ -31,7 +31,9 @@ function studio_serve_missing_image_size( string $root, string $path ): bool {
 	}
 
 	// Named after the original's real folder, so the request path can't point the write elsewhere.
-	$cached = $root . '/wp-content/cache/studio-image-sizes'
+	// The folder's version changes whenever sizes would come out differently, so sizes an earlier
+	// Studio made, such as sideways ones, aren't served again.
+	$cached = $root . '/wp-content/cache/studio-image-sizes-v2'
 		. str_replace( DIRECTORY_SEPARATOR, '/', substr( dirname( $original ), strlen( $uploads ) ) )
 		. '/' . basename( $path );
 	if (
@@ -110,17 +112,33 @@ function studio_make_image_size( string $original, int $width, int $height, stri
  */
 function studio_resize_image_with_imagick( string $original, int $width, int $height, string $format ): ?string {
 	try {
-		$images = new Imagick( $original );
-		// Only an animated GIF has more frames, and GD keeps only the first one too.
-		$images->setFirstIterator();
-		$image = $images->getImage();
+		$image = new Imagick();
+		// libjpeg then decodes a large JPEG at a fraction of its size that still covers the size
+		// either way up, rather than all of it at four bytes a channel. It can scale up as well, so
+		// a small original gets no hint, or it would pass the size check below.
+		$hint = 2 * max( $width, $height );
+		$size = @getimagesize( $original );
+		if ( $size && $hint < min( $size[0], $size[1] ) ) {
+			$image->setOption( 'jpeg:size', "{$hint}x{$hint}" );
+		}
+		// Only the first frame of an animated GIF, as WordPress and GD take, rather than all of them.
+		$image->readImage( $original . '[0]' );
 		// Turns a photo stored sideways upright, as the EXIF orientation tag says, and resets the tag.
 		$image->autoOrient();
 		if ( $width > $image->getImageWidth() || $height > $image->getImageHeight() ) {
 			return null;
 		}
+
+		// Cropping strips every profile, and without its color profile a wide-gamut phone photo
+		// looks washed out. WordPress keeps it too.
+		$profiles = $image->getImageProfiles( 'icc', true );
 		$image->cropThumbnailImage( $width, $height );
 		$image->setImagePage( 0, 0, 0, 0 );
+		if ( isset( $profiles['icc'] ) ) {
+			$image->profileImage( 'icc', $profiles['icc'] );
+		}
+		// Leaves out the creation dates and software name Imagick writes into a PNG, as WordPress does.
+		$image->setOption( 'png:exclude-chunk', 'all' );
 		$image->setImageFormat( $format );
 		$image->setImageCompressionQuality( 82 );
 		return $image->getImageBlob();
@@ -138,7 +156,14 @@ function studio_resize_image_with_gd( string $original, int $width, int $height,
 	if ( ! $source ) {
 		return null;
 	}
-	$source = studio_orient_gd_image( $source, $original );
+
+	// A photo on its side is cropped as stored, to the size on its side too, and only the small
+	// result is turned upright: turning the whole original first would need a second copy of it
+	// in memory.
+	$orientation = studio_read_exif_orientation( $original );
+	if ( $orientation >= 5 ) {
+		list( $width, $height ) = array( $height, $width );
+	}
 
 	$source_width  = imagesx( $source );
 	$source_height = imagesy( $source );
@@ -164,6 +189,8 @@ function studio_resize_image_with_gd( string $original, int $width, int $height,
 		$crop_width,
 		$crop_height
 	);
+	unset( $source );
+	$image = studio_orient_gd_image( $image, $orientation );
 
 	ob_start();
 	$written = match ( $format ) {
@@ -177,14 +204,23 @@ function studio_resize_image_with_gd( string $original, int $width, int $height,
 }
 
 /**
- * `$image` turned upright as the EXIF orientation tag of `$original` says. GD ignores the tag, so
- * a phone photo stored sideways would otherwise stay sideways. Orientations are those of the
- * TIFF spec: 2 and 4 are mirrored, 3 is upside down, 5 to 8 are on their side.
+ * The EXIF orientation of `$original`, from 1 to 8 as in the TIFF spec: 2 and 4 are mirrored, 3 is
+ * upside down, 5 to 8 are on their side. 1, upright, when it has none.
  */
-function studio_orient_gd_image( GdImage $image, string $original ): GdImage {
+function studio_read_exif_orientation( string $original ): int {
 	$exif        = function_exists( 'exif_read_data' ) ? @exif_read_data( $original ) : false;
 	$orientation = is_array( $exif ) ? (int) ( $exif['Orientation'] ?? 1 ) : 1;
+	if ( $orientation < 1 || $orientation > 8 ) {
+		return 1;
+	}
+	return $orientation;
+}
 
+/**
+ * `$image` turned upright from EXIF orientation `$orientation`. GD ignores the tag, so a phone
+ * photo stored sideways would otherwise stay sideways.
+ */
+function studio_orient_gd_image( GdImage $image, int $orientation ): GdImage {
 	// `imagerotate()` turns counterclockwise.
 	$angle = array(
 		3 => 180,
@@ -196,7 +232,11 @@ function studio_orient_gd_image( GdImage $image, string $original ): GdImage {
 	)[ $orientation ] ?? 0;
 	if ( $angle ) {
 		$rotated = imagerotate( $image, $angle, 0 );
-		$image   = $rotated ? $rotated : $image;
+		if ( $rotated ) {
+			imagealphablending( $rotated, false );
+			imagesavealpha( $rotated, true );
+			$image = $rotated;
+		}
 	}
 	if ( in_array( $orientation, array( 2, 4, 5, 7 ), true ) ) {
 		imageflip( $image, IMG_FLIP_HORIZONTAL );

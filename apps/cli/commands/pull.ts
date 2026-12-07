@@ -414,6 +414,9 @@ async function pullSite(
 				);
 			},
 		} );
+		if ( selection ) {
+			assertRemoteContentDirectoryKnown( selection, reprintMetadata );
+		}
 		if (
 			! selection ||
 			( review &&
@@ -718,22 +721,17 @@ export function planReprintPull(
 	selection: PullSelection = {},
 	reprintMetadata: ReprintMetadata = emptyReprintMetadata
 ): ReprintPullPlan {
-	// The database lives in the pulled wp-content, or in the local one when
-	// the remote's location is unknown and the database isn't pulled.
+	assertRemoteContentDirectoryKnown( selection, reprintMetadata );
+
+	// The database lives in the pulled wp-content. Only pulls that select no files beyond core and
+	// the picked paths run without knowing where that is.
 	const contentDir = reprintMetadata.sourceSite.contentDirectory;
-	let importedSqlitePath: string;
-	if ( contentDir ) {
-		importedSqlitePath = path.join(
-			metadata.rawDirectory,
-			...contentDir.split( '/' ).filter( Boolean ),
-			'database',
-			'.ht.sqlite'
-		);
-	} else if ( selection.skipDatabase ) {
-		importedSqlitePath = path.join( metadata.sitePath, 'wp-content', 'database', '.ht.sqlite' );
-	} else {
-		importedSqlitePath = path.join( metadata.rawDirectory, 'wp-content', 'database', '.ht.sqlite' );
-	}
+	const importedSqlitePath = path.join(
+		metadata.rawDirectory,
+		...( contentDir ? contentDir.split( '/' ).filter( Boolean ) : [ 'wp-content' ] ),
+		'database',
+		'.ht.sqlite'
+	);
 
 	let sqlitePath = importedSqlitePath;
 	if ( selection.skipDatabase ) {
@@ -753,7 +751,7 @@ export function planReprintPull(
 	const pullsCore =
 		!! selection.databaseOnly ||
 		! canUseExistingCore( metadata.sitePath, reprintMetadata.sourceSite.wordpressVersion );
-	const filesArgs = filesSelectionArgs( selection, contentDir, pullsCore );
+	const filesArgs = filesSelectionArgs( selection, pullsCore );
 
 	return {
 		metadata,
@@ -876,24 +874,37 @@ const WP_CORE = ':wp-core:';
 
 /**
  * The `pull-files` arguments that select what to pull. A full pull never takes the remote's
- * wp-config.php, so the site keeps its own, unless the remote's wp-content location is unknown:
- * then it takes everything.
+ * wp-config.php, so the site keeps its own.
  */
-function filesSelectionArgs(
-	selection: PullSelection,
-	contentDir: string | null,
-	pullsCore: boolean
-): string[] {
+function filesSelectionArgs( selection: PullSelection, pullsCore: boolean ): string[] {
 	const core = pullsCore ? [ WP_CORE ] : [];
 	if ( selection.databaseOnly || selection.fileOnlyPaths?.length ) {
 		return [ ...core, ...( selection.fileOnlyPaths ?? [] ) ].map(
 			( onlyPath ) => `--only=${ onlyPath }`
 		);
 	}
-	if ( ! contentDir ) {
-		return [];
-	}
 	return [ ':wp-content:', ...core ].map( ( selector ) => `--include=${ selector }` );
+}
+
+/**
+ * Refuses a pull that selects every file when Reprint's preflight didn't report the remote's
+ * wp-content directory. Reprint reports it only once it has loaded WordPress and its database on
+ * the remote. Without it the pull can't be limited to wp-content and core, and would take every
+ * file on the remote, its wp-config.php with the production credentials among them.
+ */
+function assertRemoteContentDirectoryKnown(
+	selection: PullSelection,
+	reprintMetadata: ReprintMetadata
+): void {
+	const selectsEveryFile =
+		! selection.skipFiles && ! selection.databaseOnly && ! selection.fileOnlyPaths?.length;
+	if ( selectsEveryFile && ! reprintMetadata.sourceSite.contentDirectory ) {
+		throw new LoggerError(
+			__(
+				"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again."
+			)
+		);
+	}
 }
 
 /**

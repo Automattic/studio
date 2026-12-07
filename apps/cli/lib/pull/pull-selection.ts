@@ -237,7 +237,7 @@ async function chooseSelection( params: {
 			if ( ! contentDir ) {
 				throw new LoggerError(
 					__(
-						'Could not determine the remote wp-content path from preflight state, so --only cannot be used for this site. Run a full pull, or try again.'
+						"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again."
 					)
 				);
 			}

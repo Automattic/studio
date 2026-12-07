@@ -1,5 +1,5 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect } from 'react';
 import { toast } from '@/data/app-messages';
@@ -92,12 +92,15 @@ export function useSyncSnapshotsWithEvents(): void {
 	}, [ connector, queryClient ] );
 }
 
-export function useDeleteSnapshot() {
+export function useDeleteSnapshot( hostname: string ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	return useMutation( {
-		mutationFn: ( { hostname }: { hostname: string } ) => connector.deleteSnapshot( hostname ),
-		onSuccess: async ( _result, { hostname } ) => {
+	const mutationKey = [ 'delete-snapshot', hostname ];
+	const pending = useIsMutating( { mutationKey, exact: true } ) > 0;
+	const remove = useMutation( {
+		mutationKey,
+		mutationFn: () => connector.deleteSnapshot( hostname ),
+		onSuccess: async () => {
 			await queryClient.invalidateQueries( { queryKey: [ 'remote-sites' ] } );
 			await queryClient.cancelQueries( { queryKey: SNAPSHOTS_QUERY_KEY } );
 			queryClient.setQueryData< Snapshot[] >(
@@ -109,6 +112,7 @@ export function useDeleteSnapshot() {
 		},
 		onError: () => toast.error( __( "Couldn't delete the preview site" ) ),
 	} );
+	return { ...remove, isPending: pending };
 }
 
 export function useRenameSnapshot() {
@@ -127,6 +131,5 @@ export function useRenameSnapshot() {
 					)
 			);
 		},
-		onError: () => toast.error( __( "Couldn't rename the preview site" ) ),
 	} );
 }

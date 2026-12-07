@@ -18,6 +18,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { useState, type ReactNode, type Ref } from 'react';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
 import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
@@ -133,6 +134,10 @@ export function AgentQuestion( {
 					) : (
 						<QuestionnaireAnswer>{ pickedLabel }</QuestionnaireAnswer>
 					)
+				) : inactive ? (
+					<QuestionnaireDescription>
+						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
+					</QuestionnaireDescription>
 				) : (
 					<>
 						{ multiSelect ? (
@@ -153,7 +158,6 @@ export function AgentQuestion( {
 												? freeFormActive && selectedLabels.length === 0
 												: selectedLabels.includes( option.label )
 										}
-										disabled={ ! isInteractive }
 										muted={ isOwnFreeForm }
 										wide={ hasImages && ! option.image }
 										media={ option.image ? <QuestionOptionImage path={ option.image } /> : null }
@@ -182,7 +186,7 @@ export function AgentQuestion( {
 								options={ viewable }
 								index={ viewing }
 								onIndexChange={ setViewing }
-								onChoose={ isInteractive && ! multiSelect ? choose : undefined }
+								onChoose={ multiSelect ? undefined : choose }
 							/>
 						) : null }
 					</>
@@ -219,7 +223,11 @@ function QuestionOptionImage( { path }: { path: string } ) {
 	}
 	return (
 		<span className={ styles.questionOptionImage }>
-			<img src={ localFileQuery.data } alt="" />
+			<img
+				src={ localFileQuery.data }
+				alt=""
+				{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: getImageFilename( localFileQuery.data, path ) } }
+			/>
 		</span>
 	);
 }

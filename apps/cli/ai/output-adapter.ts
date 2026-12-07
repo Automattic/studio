@@ -207,6 +207,7 @@ export class JsonAdapter implements AiOutputAdapter {
 				question: q.question,
 				options: q.options,
 				multiSelect: q.multiSelect,
+				...( q.confirmation ? { confirmation: q.confirmation } : {} ),
 			} ) ),
 		} );
 

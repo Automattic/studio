@@ -2,8 +2,9 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { dismissToast, getVisibleToasts } from '@/data/app-messages';
+import { dismissToast, getVisibleToasts, runNoticeAction } from '@/data/app-messages';
 import { ConnectorProvider } from '@/data/core';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { updateResponsivePreview, useResponsivePreview } from '@/data/responsive-preview';
 import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { createTestQueryClient } from '@/test/render';
@@ -147,6 +148,47 @@ describe( 'useCreateSite', () => {
 } );
 
 describe( 'useStartSite', () => {
+	it( 'offers to close the app that holds a custom domain port, then starts the site', async () => {
+		const site = makeSite( { id: 'port-site', running: false } );
+		const connector = createFakeConnector( { sites: [ site ] } );
+		connector.startSite.mockRejectedValueOnce(
+			new PortConflictError( 'node (server.js) is using port 80', {
+				port: 80,
+				holder: { pid: 4321, name: 'node (server.js)', shortName: 'node' },
+			} )
+		);
+		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
+
+		await expect( result.current.mutateAsync( site.id ) ).rejects.toThrow();
+		const notice = getVisibleToasts().at( -1 )!;
+		expect( notice ).toMatchObject( {
+			title: 'node (server.js) is using port 80',
+			action: { label: 'Close node' },
+		} );
+		await act( () => runNoticeAction( notice.action! ) );
+
+		expect( connector.closePortHolder ).toHaveBeenCalledWith( 80, 4321 );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledTimes( 2 ) );
+		await waitFor( () => expect( getVisibleToasts() ).toHaveLength( 0 ) );
+	} );
+
+	it( 'explains a port conflict without an action when the holder is unknown', async () => {
+		const site = makeSite( { id: 'hidden-holder', running: false } );
+		const connector = createFakeConnector( { sites: [ site ] } );
+		connector.startSite.mockRejectedValue(
+			new PortConflictError( 'Another app is using port 443', { port: 443 } )
+		);
+		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
+
+		await expect( result.current.mutateAsync( site.id ) ).rejects.toThrow();
+
+		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
+			title: 'Failed to start site',
+			description: 'Another app is using port 443',
+		} );
+		dismissToast( `start-${ site.id }` );
+	} );
+
 	it( 'shares one busy notice across start and stop attempts', async () => {
 		const site = makeSite( { id: 'busy-site', operation: { kind: 'import', pid: 1234 } } );
 		const connector = createFakeConnector( { sites: [ site ] } );
@@ -161,13 +203,13 @@ describe( 'useStartSite', () => {
 		await waitFor( () => expect( result.current.sites.data ).toHaveLength( 1 ) );
 		await expect( result.current.start.mutateAsync( site.id ) ).rejects.toThrow();
 		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
-			title: 'Importing',
+			title: `${ site.name }: Importing`,
 			description: 'Try starting the site again when this finishes.',
 		} );
 		await expect( result.current.stop.mutateAsync( site.id ) ).rejects.toThrow();
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
-			title: 'Importing',
+			title: `${ site.name }: Importing`,
 			description: 'Try stopping the site again when this finishes.',
 			intent: 'info',
 		} );

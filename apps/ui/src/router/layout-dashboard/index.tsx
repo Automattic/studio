@@ -39,12 +39,6 @@ import {
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	useOrientationAutostart,
-	useOrientationReplay,
-	useWhatsNewAutostart,
-	useWhatsNewReplay,
-} from '@/features/onboarding';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
@@ -117,13 +111,6 @@ function DashboardLayout() {
 	const { data: sessions } = useSessions();
 	const sessionSummary =
 		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
-	// Open the orientation guide on first workbench arrival, and let Help ▸
-	// Getting Started replay it.
-	useOrientationAutostart();
-	useOrientationReplay();
-	// Same, for the per-release announcements behind Help ▸ What's New.
-	useWhatsNewAutostart();
-	useWhatsNewReplay();
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
 	const sessionSite = findAiSessionOwnerSite( sites, sessionSummary );
@@ -507,7 +494,7 @@ function DashboardLayout() {
 		);
 
 	const content = (
-		<SidebarLayout>
+		<SidebarLayout chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
 				onOpenChange={ setProviderPromptOpen }

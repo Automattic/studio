@@ -41,7 +41,7 @@ describe( 'annotation control', () => {
 		await user.click( button );
 		expect( button ).toHaveAttribute( 'aria-pressed', 'true' );
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-		expect( connector.setOnboardingHints ).not.toHaveBeenCalled();
+		expect( connector.updateTourProgress ).not.toHaveBeenCalled();
 		await user.unhover( button );
 		await user.hover( button );
 		const exitLabel = await screen.findByText( 'Stop annotating' );

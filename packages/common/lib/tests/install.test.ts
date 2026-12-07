@@ -122,9 +122,23 @@ it( 'gives logged-in events their own join ids, so they never join the anonymous
 	expect( JSON.stringify( first ) ).not.toContain( key );
 } );
 
+it( 'keeps tour activity before sign-in separate from the signed-in attempt', async () => {
+	await setUp( { loggedIn: false } );
+	const props = { attempt_id: 'tour-uuid' };
+	const before = await identifyTracksEvent( props, linked );
+	await setUp();
+	const after = await identifyTracksEvent( props, linked );
+	const later = await identifyTracksEvent( props, linked );
+	expect( before.identity.type ).toBe( 'anon' );
+	expect( before.props.attempt_id ).toBe( props.attempt_id );
+	expect( after.identity.type ).toBe( 'wpcom:user_id' );
+	expect( after.props.attempt_id ).not.toBe( before.props.attempt_id );
+	expect( later.props.attempt_id ).toBe( after.props.attempt_id );
+} );
+
 it( 'gives each account its own join ids, so two accounts on one computer never join', async () => {
 	await setUp();
-	const props = { site_id: 'site-uuid' };
+	const props = { site_id: 'site-uuid', attempt_id: 'tour-uuid' };
 
 	const first = await identifyTracksEvent( props, linked );
 	await updateConfig( ( { providers } ) => {
@@ -139,4 +153,5 @@ it( 'gives each account its own join ids, so two accounts on one computer never 
 	expect( other.identity ).toEqual( { type: 'wpcom:user_id', id: '456' } );
 	expect( other.props.site_id ).not.toBe( first.props.site_id );
 	expect( other.props.site_id ).not.toBe( props.site_id );
+	expect( other.props.attempt_id ).not.toBe( first.props.attempt_id );
 } );

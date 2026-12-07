@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { app } from 'electron';
+import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
@@ -37,11 +38,16 @@ vi.mock( '@studio/common/lib/install', () => ( {
 	isAnalyticsOptedOut: vi.fn(),
 } ) );
 vi.mock( '@studio/common/lib/auth-token', () => ( { isAutomatticianFromToken: vi.fn() } ) );
+vi.mock( '@studio/common/lib/analytics-environment', async ( importActual ) => ( {
+	...( await importActual< typeof import('@studio/common/lib/analytics-environment') >() ),
+	isTestEnvironment: vi.fn(),
+} ) );
 
 const mockRecord = vi.mocked( __recordTracksEvent );
 const mockIdentify = vi.mocked( identifyTracksEvent );
 const mockOptedOut = vi.mocked( isAnalyticsOptedOut );
 const mockIsA11n = vi.mocked( isAutomatticianFromToken );
+const mockIsTestEnvironment = vi.mocked( isTestEnvironment );
 
 const originalEnv = { ...process.env };
 
@@ -52,6 +58,7 @@ beforeEach( () => {
 		props,
 	} ) );
 	mockIsA11n.mockResolvedValue( false );
+	mockIsTestEnvironment.mockReturnValue( false );
 	vi.mocked( app.getVersion ).mockReturnValue( '9.9.9' );
 	electronApp.isPackaged = true;
 	// Cleared so the "sends when opted in" assertions don't depend on the suite running in a dev build.
@@ -106,11 +113,21 @@ it( 'attaches channel and ui_version from commonProps without a call-site opt-in
 			arch: process.arch,
 			app_version: '9.9.9',
 			is_a11n: true,
+			is_test: false,
 			channel: 'studio-ui',
 			ui_version: 'v2',
 			is_first_launch: true,
 		} )
 	);
+} );
+
+it( 'marks events from a test environment as is_test, whatever the caller passes', async () => {
+	mockOptedOut.mockResolvedValue( false );
+	mockIsTestEnvironment.mockReturnValue( true );
+
+	await recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, { is_test: false } );
+
+	expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( { is_test: true } );
 } );
 
 it.each( [
@@ -179,6 +196,7 @@ describe.each( [
 				platform: process.platform,
 				arch: process.arch,
 				is_a11n: false,
+				is_test: false,
 				app_version: '9.9.9',
 				channel: 'studio-ui',
 				ui_version: 'v2',

@@ -27,3 +27,5 @@ Code that draws without React, such as the annotation script injected into the s
 `DragHandleIcon` uses the supplied six-dot artwork.
 
 The shared interface icons also adapt Solar Linear artwork for a fixed 1.25px stroke. The distributed attribution is in `apps/ui/public/solar-icons-license.txt`.
+
+`MapIcon` and `ExportIcon` use supplied [RuneIcon](https://runeicon.com) artwork. `DownloadIcon` and `UpdateIcon` share the export glyph. `ModelsIcon` uses the RuneIcon cube for model selection and settings. `LoginIcon` and `LogoutIcon` use the same RuneIcon arrow. Log in points toward its label and log out points away in both reading directions.

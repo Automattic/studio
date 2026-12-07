@@ -49,7 +49,7 @@ it( "confirms before pulling from the link's remote site", async () => {
 	await screen.findByRole( 'button', { name: 'First site' } );
 	act( () => connector.emit( 'onPullSite', { remoteSiteId: 42 } ) );
 	const dialog = await screen.findByRole( 'alertdialog', {
-		name: 'Update local site from remote-42.example.com?',
+		name: 'Replace content on First site?',
 	} );
 	expect( history.location.pathname ).toBe( '/sites/one/new' );
 	expect( connector.pullSite ).not.toHaveBeenCalled();

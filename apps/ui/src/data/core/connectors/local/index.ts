@@ -1,3 +1,5 @@
+import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
+import { readTourProgress, tourProgressPatch } from '../tour-progress';
 import { stripCliErrorEnvelope } from '@studio/common/lib/error-formatting';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
@@ -15,6 +17,7 @@ import {
 	supportsUserSkills,
 	UnsupportedServerError,
 } from './server-version';
+import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -26,7 +29,6 @@ import type {
 	InstalledApps,
 	LoadedAiSession,
 	LocalMediaFile,
-	OnboardingHintsState,
 	ProposedSitePath,
 	SelectedSiteFolder,
 	SiteDetails,
@@ -139,8 +141,9 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// Server errors carry a user-facing `{ error }` body — surface that
 			// message directly instead of the transport line.
 			let serverError: string | undefined;
+			let payload: unknown;
 			try {
-				const payload: unknown = JSON.parse( text );
+				payload = JSON.parse( text );
 				if ( payload && typeof payload === 'object' && 'error' in payload ) {
 					serverError =
 						typeof payload.error === 'string' ? stripCliErrorEnvelope( payload.error ) : undefined;
@@ -148,9 +151,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			} catch {
 				// Not JSON; fall through to the transport error.
 			}
-			throw new Error(
-				serverError ??
-					`${ init?.method ?? 'GET' } ${ path } failed (${ response.status }): ${ text }`
+			throw Object.assign(
+				new Error(
+					serverError ??
+						`${ init?.method ?? 'GET' } ${ path } failed (${ response.status }): ${ text }`
+				),
+				{ payload }
 			);
 		}
 		if ( response.status === 204 ) {
@@ -237,8 +243,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let agentSteering = ! remote;
 	let serverCapabilities: {
 		branchSession?: boolean;
+		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		sidebarSiteReorder?: boolean;
+		sidebarSiteInsert?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
@@ -248,14 +256,22 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			body: JSON.stringify( { entryId } ),
 		} );
 
-	const capabilities = {
+	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
+		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
+			method: 'POST',
+			body: JSON.stringify( { model, thinking } ),
+		} );
+
+	const capabilities: Connector[ 'capabilities' ] = {
 		messageReplies: ! remote,
 		sidebarSiteReorder: false,
+		sidebarSiteInsert: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
 		localMachine: ! remote,
 		loopbackSignIn: ! remote,
+		interactiveTour: ! remote,
 		providerConnectCancellation: ! remote,
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
@@ -267,9 +283,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			const server = await api< {
 				version: string | null;
 				capabilities?: typeof serverCapabilities;
+				features?: { walkthroughEnrollment?: boolean };
 			} >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
+			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -281,6 +299,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities.messageReplies = supportsMessageReplies( version );
 				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
 				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
+				capabilities.interactiveTour = server.features?.walkthroughEnrollment === true;
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
 				// preview's frame counts), and reopening it refetches what changed meanwhile. The
@@ -467,8 +486,18 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			return api< SiteDetails[] >( '/sites' );
 		},
 		async startSite( id ) {
-			return api< SiteListItem >( `/sites/${ encodeURIComponent( id ) }/start`, {
+			try {
+				return await api< SiteListItem >( `/sites/${ encodeURIComponent( id ) }/start`, {
+					method: 'POST',
+				} );
+			} catch ( error ) {
+				throw toPortConflictError( ( error as { payload?: unknown } ).payload ) ?? error;
+			}
+		},
+		async closePortHolder( port, pid ) {
+			await api( '/port-holders/close', {
 				method: 'POST',
+				body: JSON.stringify( { port, pid } ),
 			} );
 		},
 		async stopSite( id ) {
@@ -918,18 +947,20 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { model } ),
 			} );
 		},
-		async setSessionProvider( sessionId, provider, model ) {
+		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/provider`, {
 				method: 'POST',
-				body: JSON.stringify( { provider, model } ),
+				body: JSON.stringify( {
+					provider,
+					model,
+					thinking: serverCapabilities.sessionProviderThinking ? thinking : undefined,
+				} ),
 			} );
+			if ( thinking !== undefined && ! serverCapabilities.sessionProviderThinking ) {
+				await setSessionThinking( sessionId, model, thinking );
+			}
 		},
-		async setSessionThinking( sessionId, model, thinking ) {
-			await api( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
-				method: 'POST',
-				body: JSON.stringify( { model, thinking } ),
-			} );
-		},
+		setSessionThinking,
 		async setSessionEnvironment( sessionId, environment ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/environment`, {
 				method: 'POST',
@@ -1275,17 +1306,16 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// A browser tab can't receive the wp-studio:// checkout return link.
 			return () => {};
 		},
-		async getOnboardingHints() {
-			return api< OnboardingHintsState >( '/onboarding-hints' );
+		async getTourProgress() {
+			return readTourProgress( await api< OnboardingHints >( '/onboarding-hints' ) );
 		},
-		async setOnboardingHints( partial ) {
-			await api( '/onboarding-hints', { method: 'PATCH', body: JSON.stringify( partial ) } );
+		updateTourProgress( patch ) {
+			return api< void >( '/onboarding-hints', {
+				method: 'PATCH',
+				body: JSON.stringify( tourProgressPatch( patch ) ),
+			} );
 		},
-		onShowGettingStarted() {
-			// No application menu in a browser tab.
-			return () => {};
-		},
-		onShowWhatsNew() {
+		onReplayTour() {
 			// No application menu in a browser tab.
 			return () => {};
 		},

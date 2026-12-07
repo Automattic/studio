@@ -1,5 +1,6 @@
 @layer ui {
 	.chip {
+		composes: chip from '../focus.module.css';
 		--muted: inherit;
 		--surface: var( --muted );
 
@@ -22,8 +23,8 @@
 
 	.chip[data-variant='outline'] {
 		--surface: inherit;
-		--attachment-chip-size: var( --control-size-lg );
-		--attachment-chip-padding: var( --space-3_5 );
+		--attachment-chip-size: var( --control-size );
+		--attachment-chip-padding: var( --space-control-inline );
 
 		height: var( --attachment-chip-size );
 		gap: 0;
@@ -31,10 +32,6 @@
 		border-radius: var( --radius-full );
 		background: transparent;
 		color: var( --muted-foreground );
-	}
-
-	.chip[data-variant='outline']:has( > svg, > .trigger > svg, > .trigger img ) {
-		--attachment-chip-padding: var( --space-2_5 ) var( --space-3_5 );
 	}
 
 	.chip[data-variant='outline']:not( :has( > .trigger ) ),
@@ -49,10 +46,7 @@
 	}
 
 	.chip[data-variant='outline'] > [data-dismiss-variant='inset'] {
-		--button-size: calc(
-			var( --attachment-chip-size ) - 2 * ( var( --border-width ) + var( --space-1 ) )
-		);
-		margin-inline-end: var( --space-1 );
+		margin-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
 	}
 
 	.chip > [data-dismiss-variant='floating'] {
@@ -119,11 +113,6 @@
 
 	.chip > .trigger[data-slot]:focus-visible {
 		outline: none;
-	}
-
-	.chip:has( > .trigger:focus-visible ) {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: var( --space-0_5 );
 	}
 
 	.chip[data-font='mono'] {

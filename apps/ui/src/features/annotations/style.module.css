@@ -17,7 +17,7 @@
 	max-width: calc( 100% - 16px );
 	max-height: calc( 100% - 16px );
 	overflow-y: auto;
-	border-radius: calc( var( --control-size ) / 2 + var( --space-composer-toolbar-inset ) );
+	border-radius: calc( var( --control-size ) / 2 + var( --composer-chat-action-inset ) );
 	pointer-events: auto;
 }
 
@@ -26,7 +26,7 @@
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: var( --space-2 );
-	padding: var( --space-2 ) var( --space-2 ) var( --space-0_5 );
+	padding: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
 }
 
 .error {
@@ -37,7 +37,8 @@
 	min-width: 0;
 	min-height: var( --control-size );
 	max-height: calc( var( --control-size ) + 5lh );
-	padding: calc( ( var( --control-size ) - 1lh ) / 2 ) var( --space-control-inline );
+	padding: calc( ( var( --control-size ) - 1lh ) / 2 )
+		calc( var( --composer-input-inset ) - var( --composer-chat-action-inset ) );
 	overflow-y: auto;
 }
 
@@ -46,7 +47,10 @@
 	position: relative;
 	width: 48px;
 	height: 48px;
-	border-radius: var( --radius-xl );
+	border-radius: calc(
+		var( --control-size ) / 2 + var( --composer-chat-action-inset ) -
+			var( --composer-attachment-inset )
+	);
 	background-color: var( --muted );
 }
 
@@ -61,7 +65,7 @@
 	display: flex;
 	align-items: flex-end;
 	gap: var( --space-1 );
-	padding: var( --space-composer-toolbar-inset );
+	padding: var( --composer-chat-action-inset );
 }
 
 .composer:has( .discardActions ) {
@@ -76,7 +80,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
-	gap: inherit;
+	row-gap: inherit;
+	column-gap: var( --band-gap );
 	margin-inline-start: auto;
 }
 

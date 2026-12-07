@@ -474,6 +474,30 @@ The columns stack naturally on smaller screens.`
 		} ),
 	},
 	{
+		title: 'Pending confirmation card',
+		running: true,
+		pendingQuestions: [ 'Push “Bistro” to https://bistro.wordpress.com' ],
+		entries: transcript( ( t ) => {
+			t.prompt( 'Publish my site.' );
+			t.assistant( 'Bistro has one connected site. I’ll confirm it before publishing.' );
+			t.question(
+				'Push “Bistro” to https://bistro.wordpress.com',
+				[
+					{ label: 'Approve', description: '' },
+					{ label: 'Decline', description: '' },
+				],
+				{
+					confirmation: {
+						details: [
+							'Replaces the remote site’s database with the local site’s.',
+							'Overwrites files in the remote site’s wp-content with the local site’s.',
+						],
+					},
+				}
+			);
+		} ),
+	},
+	{
 		title: 'Skipped question',
 		entries: transcript( ( t ) => {
 			t.question(
@@ -501,6 +525,17 @@ The columns stack naturally on smaller screens.`
 				{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
 				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
 				{ label: 'Plain', description: 'No image for this one.' },
+			] );
+		} ),
+	},
+	{
+		title: 'Image picker left unanswered when the run ended',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Show me some looks.' );
+			t.assistant( 'Here are two looks.', { name: 'present_design_options' } );
+			t.question( 'Which look should I build?', [
+				{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
+				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
 			] );
 		} ),
 	},

@@ -294,34 +294,77 @@ it( 'makes room for the lifted queue row and keeps it inside the queue', async (
 	);
 } );
 
-it( 'pauses the queue without stopping the response and explains a failed delivery', async () => {
+it( 'uses the Stop button to resume a held queue after adding a draft', async () => {
 	const { connector, input } = await setupQueue();
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
 	setComposerText( input, 'Next change' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Pause queue' } ) );
-	expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
-	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
-	expect( connector.steerAgentRun ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume queue' } ) );
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
-	expect( connector.continueSession ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Pause queue' } ) );
+	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
+	expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
+	const stop = await screen.findByRole( 'button', { name: 'Stop response' } );
+	await userEvent.click( stop );
+	await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledOnce() );
+	expect( screen.getByRole( 'button', { name: 'Force stop' } ) ).toBe( stop );
+	expect( screen.queryByRole( 'button', { name: 'Resume queue' } ) ).not.toBeInTheDocument();
+
+	emitRun( connector, { type: 'run.interrupted', timestamp: new Date().toISOString() } );
 	emitRun( connector, {
 		type: 'run.exited',
 		timestamp: new Date().toISOString(),
 		status: 'success',
 		code: 0,
 	} );
+	const resume = screen.getByRole( 'button', { name: 'Resume queue' } );
+	expect( resume ).toBe( stop );
+	expect( resume ).toHaveFocus();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
+
+	setComposerText( input, 'Check mobile spacing too' );
+	expect( screen.queryByRole( 'button', { name: 'Resume queue' } ) ).not.toBeInTheDocument();
+	expect( within( queue ).queryByText( 'Check mobile spacing too' ) ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add to queue' } ) );
+	expect( within( queue ).getAllByRole( 'listitem' )[ 1 ] ).toHaveTextContent(
+		'Check mobile spacing too'
+	);
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Resume queue' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			'queue-chat',
+			'Next change',
+			expect.anything()
+		)
+	);
+	expect( within( queue ).getByText( 'Check mobile spacing too' ) ).toBeVisible();
+} );
+
+it( 'explains a failed delivery and retries from the composer', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	setComposerText( input, 'Next change' );
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	await screen.findByRole( 'region', { name: 'Queued messages' } );
 	connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume queue' } ) );
+	emitRun( connector, {
+		type: 'run.exited',
+		timestamp: new Date().toISOString(),
+		status: 'success',
+		code: 0,
+	} );
 	expect( await screen.findByText( 'Waiting after an error' ) ).toBeVisible();
-	const failedQueue = screen.getByRole( 'region', { name: 'Queued messages' } );
-	expect( within( failedQueue ).getByText( 'Next change' ) ).toBeVisible();
-	fireEvent.click( within( failedQueue ).getByRole( 'button', { name: 'Retry queue' } ) );
+	const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
+	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
+	expect(
+		within( queue ).queryByRole( 'button', { name: 'Retry queue' } )
+	).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+	expect( connector.continueSession ).toHaveBeenLastCalledWith(
+		'queue-chat',
+		'Next change',
+		expect.anything()
+	);
 } );
 
 it( 'does not carry an empty queue’s Stop state into later messages', async () => {
@@ -340,7 +383,7 @@ it( 'does not carry an empty queue’s Stop state into later messages', async ()
 	setComposerText( input, 'A fresh follow-up' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'A fresh follow-up' ) ).toBeVisible();
 	emitRun( connector, {
 		type: 'run.exited',
 		timestamp: new Date().toISOString(),
@@ -368,7 +411,7 @@ it( 'keeps the message readable and in place while an explicitly chosen Steer is
 	expect( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).toHaveTextContent(
 		'Make the heading shorter'
 	);
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Check mobile afterwards' ) ).toBeVisible();
 } );
 
 it( 'edits a queued message in the composer, holds delivery until save, and restores the draft', async () => {

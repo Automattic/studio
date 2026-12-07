@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openPage } from '@studio/agent/node/pages';
+import { openPage, pageBrowserCheck, pageStatus } from '@studio/agent/node/pages';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { Page } from 'playwright';
 
@@ -54,6 +54,11 @@ export function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
 	return { reducedMotion: true, ...( colorScheme ? { colorScheme } : {} ) };
 }
 
+// Worded as evidence: a site's own loading screen can read like a check.
+export function browserCheckWarning( check: string ): string {
+	return `The page looks like a bot-protection check, not the requested page: it still read "${ check }" after waiting for it to clear.`;
+}
+
 export interface ScreenshotCapture {
 	buffer: Uint8Array;
 	modelImage?: { buffer: Uint8Array; width: number; height: number };
@@ -63,6 +68,10 @@ export interface ScreenshotCapture {
 	capturedHeight: number;
 	offset: number;
 	clipped: boolean;
+	/** The HTTP status of the page's own response; 0 for a rendered document. */
+	status: number;
+	/** The text of a bot-protection check the page still showed, captured instead of the page. */
+	browserCheck?: string;
 }
 
 /** A JPEG copy that fits {@link MODEL_IMAGE_MAX_EDGE_PX}, or undefined when the capture already does. */
@@ -138,6 +147,7 @@ export async function captureScreenshotBuffer(
 		siteCertificate: options.siteCertificate,
 	} );
 
+	const pageResult = { status: pageStatus( page ), browserCheck: pageBrowserCheck( page ) };
 	try {
 		// For full-page captures, scroll through the entire document so
 		// lazy-loaded images can begin loading. For viewport captures we keep
@@ -233,6 +243,7 @@ export async function captureScreenshotBuffer(
 				capturedHeight: viewport.height,
 				offset: 0,
 				clipped: false,
+				...pageResult,
 			};
 		}
 
@@ -267,6 +278,7 @@ export async function captureScreenshotBuffer(
 			capturedHeight,
 			offset,
 			clipped: offset + capturedHeight < documentHeight,
+			...pageResult,
 		};
 	} finally {
 		await page.close();

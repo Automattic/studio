@@ -18,7 +18,7 @@ export function ConnectionCard( { active = true }: { active?: boolean } ) {
 		return null;
 	}
 	return (
-		<SettingsGroup>
+		<SettingsGroup title={ __( 'WordPress.com account' ) }>
 			<SettingsRow
 				title={ __( 'Do more with WordPress' ) }
 				description={ __(

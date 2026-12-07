@@ -29,7 +29,7 @@
 
 :root[data-native-sidebar] {
 	--window-background: transparent;
-	--sidebar-background: color-mix( in oklab, var( --sidebar-surface ) 90%, transparent );
+	--sidebar-background: color-mix( in oklab, var( --sidebar-surface ) 80%, transparent );
 }
 
 body {

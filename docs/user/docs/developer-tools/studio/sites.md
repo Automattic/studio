@@ -219,15 +219,15 @@ WordPress Studio keeps the settings for the app and for each site in one **Setti
 
 To open a site’s settings, choose **Settings** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or search for **Site settings** in the command palette.
 
-![The Settings page of a site's settings in WordPress Studio, with Site selected in the App and Site switch, showing Site name, Local path, WordPress version, Automatic updates, and Use custom domain under Local domain.](../../../screenshots/images/site-settings.webp)
+![Site settings in WordPress Studio, showing the site details and local domain controls.](../../../screenshots/images/site-settings.webp)
 
 A site’s settings are grouped into these pages:
 
-**Settings:**
+**General:**
 
 -   **Site name**: Your local site’s name, as shown in WordPress Studio.
--   **Local path**: The folder where the site’s files are stored. You can’t change it here.
--   **WordPress version**: The WordPress release for this site. Turn on **Automatic updates** to keep WordPress updated to the latest released version.
+-   **Site folder**: Choose **Open folder** to see the site’s files.
+-   **WordPress version**: The WordPress release for this site. Choose **Latest (automatic)** to keep WordPress updated, or select a specific release.
 -   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
 -   **WordPress credentials**: The **Username**, **Password**, and **Email** for the admin account, each with a copy button. You can use them to log into WP Admin on your local site and on your preview sites.
 

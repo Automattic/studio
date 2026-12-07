@@ -66,7 +66,7 @@ WordPress Studio’s phpMyAdmin supports SQLite only, so **Tools → Database** 
 Choose them when you create the site, under **Advanced** on the form where you name it. To change them later:
 
 1.  Choose **Settings** from the site menu.
-2.  Change the **WordPress version** on the **Settings** page, or the **PHP version** on the **PHP** page.
+2.  Change the **WordPress version** under **General**, or the **PHP version** under **Development → Runtime**.
 3.  Click **Save** at the top of the dialog.
 
 See [Edit a site](https://wordpress.studio/docs/sites/#edit-a-site).

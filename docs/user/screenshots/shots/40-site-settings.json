@@ -1,7 +1,7 @@
 {
 	"$schema": "../../../../tools/capture-harness/schemas/script.schema.json",
 	"name": "site-settings",
-	"description": "The Settings dialog, Site scope: Settings, Debug and PHP",
+	"description": "The Settings dialog, Site scope: General and Development",
 	"scene": "moire",
 	"look": "docs",
 	"capture": {
@@ -14,7 +14,7 @@
 	"shots": [
 		{
 			"name": "site-settings",
-			"description": "Settings dialog, Site scope → Settings (site name, WordPress version, local domain, credentials)",
+			"description": "Settings dialog, Site scope → General (site name, WordPress version, local domain, credentials)",
 			"meta": { "pages": [ "sites.md" ], "replaces": [ "2025/01/site-settings.png" ] },
 			"steps": [
 				{
@@ -30,7 +30,7 @@
 				{
 					"waitFor": {
 						"role": "tabpanel",
-						"name": "Settings",
+						"name": "General",
 						"exact": true
 					}
 				}
@@ -45,7 +45,7 @@
 					"toggle": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Settings",
+							"name": "General",
 							"exact": true
 						},
 						"name": "Use custom domain"
@@ -56,7 +56,7 @@
 					"toggle": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Settings",
+							"name": "General",
 							"exact": true
 						},
 						"name": "Enable HTTPS"
@@ -67,7 +67,7 @@
 					"scrollTo": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Settings",
+							"name": "General",
 							"exact": true
 						},
 						"text": "Local domain",

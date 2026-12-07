@@ -60,7 +60,7 @@ To turn it off, turn off **Xdebug** on the **Development** page and click **Save
 
 <span id="phpstorm-setup"></span>To debug a site in PhpStorm:
 
-1.  Go to **Site settings → Development → Debugging**.
+1.  In PhpStorm, go to **Settings → PHP → Debug**.
 2.  Under **Xdebug**, check that **Debug port** is `9003`.
 3.  Turn off **Force break at first line when no path mapping specified**.
 4.  Turn off **Force break at first line when a script is outside the project**.

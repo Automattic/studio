@@ -114,6 +114,39 @@ describe( 'site settings', () => {
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'releases a confirmed edit and preserves independent edits on later refreshes', async () => {
+		const { connector } = setup();
+		const name = await siteName();
+		const refreshName = ( value: string ) => {
+			connector.state.sites = [ { ...site, name: value, path: '/sites/' + value } ];
+			connector.emit( 'onSiteEvent', {
+				event: SITE_EVENTS.UPDATED,
+				siteId: site.id,
+				running: true,
+			} );
+		};
+		fireEvent.change( name, { target: { value: 'First rename' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeVisible();
+		const email = screen.getByRole( 'textbox', { name: 'Email' } );
+		fireEvent.change( email, { target: { value: 'new@example.com' } } );
+		refreshName( 'First rename' );
+		await waitFor( () =>
+			expect( screen.getByRole( 'textbox', { name: 'Site folder' } ) ).toHaveValue(
+				'/sites/First rename'
+			)
+		);
+		refreshName( 'Second rename' );
+		await waitFor( () => expect( name ).toHaveValue( 'Second rename' ) );
+		expect( email ).toHaveValue( 'new@example.com' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () =>
+			expect( connector.updateSite ).toHaveBeenCalledWith(
+				expect.objectContaining( { name: 'Second rename', adminEmail: 'new@example.com' } ),
+				undefined
+			)
+		);
+	} );
+
 	it( 'navigates from sidebar search to PHP version and saves the change', async () => {
 		const { connector } = setup();
 		await siteName();

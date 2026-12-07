@@ -111,6 +111,17 @@ function initialFormData( site: SiteDetails, installedWpVersion?: string ): Form
 	};
 }
 
+function pendingEdits( edits: Partial< FormData >, initial: FormData ) {
+	let pending = edits;
+	for ( const key of Object.keys( edits ) as Array< keyof FormData > ) {
+		if ( edits[ key ] === initial[ key ] ) {
+			if ( pending === edits ) pending = { ...edits };
+			delete pending[ key ];
+		}
+	}
+	return pending;
+}
+
 const FORM_ID = 'site-settings-form';
 const AUTO_UPDATE_SELECT_VALUE = 'auto-update';
 
@@ -168,6 +179,9 @@ export function SiteSettingsForm( {
 		[ site, installedWpVersion ]
 	);
 	const [ edits, setEdits ] = useState< Partial< FormData > >( {} );
+	useEffect( () => {
+		setEdits( ( previous ) => pendingEdits( previous, initial ) );
+	}, [ initial ] );
 	const data = useMemo( () => ( { ...initial, ...edits } ), [ initial, edits ] );
 	useEffect( () => {
 		setSubmitError( null );
@@ -205,10 +219,7 @@ export function SiteSettingsForm( {
 			if ( update.useCustomDomain && ! ( next.customDomain ?? initial.customDomain ) ) {
 				next.customDomain = generateCustomDomainFromSiteName( next.name ?? initial.name );
 			}
-			for ( const key of Object.keys( next ) as Array< keyof FormData > ) {
-				if ( next[ key ] === initial[ key ] ) delete next[ key ];
-			}
-			return next;
+			return pendingEdits( next, initial );
 		} );
 	};
 	const isUnchanged = useMemo(

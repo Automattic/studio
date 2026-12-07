@@ -67,7 +67,8 @@ async function readProcess( pid: number ): Promise< ProcessInfo | undefined > {
 }
 
 // "nginx: worker process" and "nginx: master process" are one server.
-const getProgram = ( command: string ) => path.basename( command.split( /\s/ )[ 0 ] );
+const getProgram = ( command: string ) =>
+	path.basename( command.split( /\s/ )[ 0 ] ).replace( /:$/, '' );
 
 const getAppName = ( command: string ) => /([^/]+)\.app\//.exec( command )?.[ 1 ];
 
@@ -100,7 +101,7 @@ export async function resolvePortHolder(
 	if ( ! holder ) {
 		return undefined;
 	}
-	const program = getProgram( holder.command ).replace( /:$/, '' );
+	const program = getProgram( holder.command );
 	if ( holder.command.includes( STUDIO_SITE_SERVER ) ) {
 		return { pid: holder.pid, name: __( 'Another WordPress Studio site' ) };
 	}
@@ -113,7 +114,7 @@ export async function resolvePortHolder(
 	let appName = getAppName( holder.command );
 	for ( let depth = 0; depth < MAX_ANCESTORS && holder.parent > 1; depth++ ) {
 		const parent = await read( holder.parent );
-		if ( ! parent || getProgram( parent.command ).replace( /:$/, '' ) !== program ) {
+		if ( ! parent || getProgram( parent.command ) !== program ) {
 			break;
 		}
 		holder = parent;
@@ -242,35 +243,21 @@ export function getConflictPort( errorMessage: string ): number | undefined {
 }
 
 export function getPortConflictMessage( { port, holder }: PortConflict ): string {
+	const name = holder?.name ?? __( 'Another app' );
 	if ( ! PROXY_PORTS.includes( port ) ) {
-		return holder
-			? sprintf(
-					/* translators: 1: app name, 2: port number */
-					__( '%1$s is using port %2$d, which this site needs. Quit it and try again' ),
-					holder.name,
-					port
-			  )
-			: sprintf(
-					/* translators: %d: port number */
-					__( 'Another app is using port %d, which this site needs. Quit that app and try again' ),
-					port
-			  );
-	}
-	if ( holder ) {
+		/* translators: 1: app name, 2: port number */
 		return sprintf(
-			/* translators: 1: app name, 2: port number, 80 or 443 */
-			__(
-				'%1$s is using port %2$d, which Studio needs for custom domains. Quit %1$s and try again, or turn off the custom domain to use localhost'
-			),
-			holder.name,
+			__( '%1$s is using port %2$d, which this site needs. Quit it and try again' ),
+			name,
 			port
 		);
 	}
 	return sprintf(
-		/* translators: %d: port number, 80 or 443 */
+		/* translators: 1: app name, 2: port number, 80 or 443 */
 		__(
-			'Another app is using port %d, which Studio needs for custom domains. Quit that app and try again, or turn off the custom domain to use localhost'
+			'%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost'
 		),
+		name,
 		port
 	);
 }

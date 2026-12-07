@@ -113,7 +113,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
-import { closePortHolder, type PortConflictResult } from '@studio/common/lib/port-holder';
+import { closePortHolder } from '@studio/common/lib/port-holder';
 import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
@@ -1140,11 +1140,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				if ( ! ( error instanceof PortConflictError ) ) {
 					throw error;
 				}
-				const conflict: PortConflictResult = {
-					error: error.message,
-					portConflict: error.conflict,
-				};
-				res.status( 409 ).json( conflict );
+				res.status( 409 ).json( error.result );
 			}
 		} )
 	);

@@ -17,7 +17,7 @@ import {
 	supportsUserSkills,
 	UnsupportedServerError,
 } from './server-version';
-import { isPortConflictResult, PortConflictError } from '@/data/core/port-conflict';
+import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -136,21 +136,14 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				...init?.headers,
 			},
 		} );
-		return readResponse< T >( response, init?.method ?? 'GET', path );
-	}
-
-	async function readResponse< T >(
-		response: Response,
-		method: string,
-		path: string
-	): Promise< T > {
 		if ( ! response.ok ) {
 			const text = await response.text().catch( () => '' );
 			// Server errors carry a user-facing `{ error }` body — surface that
 			// message directly instead of the transport line.
 			let serverError: string | undefined;
+			let payload: unknown;
 			try {
-				const payload: unknown = JSON.parse( text );
+				payload = JSON.parse( text );
 				if ( payload && typeof payload === 'object' && 'error' in payload ) {
 					serverError =
 						typeof payload.error === 'string' ? stripCliErrorEnvelope( payload.error ) : undefined;
@@ -158,8 +151,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			} catch {
 				// Not JSON; fall through to the transport error.
 			}
-			throw new Error(
-				serverError ?? `${ method } ${ path } failed (${ response.status }): ${ text }`
+			throw Object.assign(
+				new Error(
+					serverError ??
+						`${ init?.method ?? 'GET' } ${ path } failed (${ response.status }): ${ text }`
+				),
+				{ payload }
 			);
 		}
 		if ( response.status === 204 ) {
@@ -489,18 +486,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			return api< SiteDetails[] >( '/sites' );
 		},
 		async startSite( id ) {
-			const path = `/sites/${ encodeURIComponent( id ) }/start`;
-			const response = await request( path, { method: 'POST' } );
-			if ( response.status === 409 ) {
-				const conflict: unknown = await response
-					.clone()
-					.json()
-					.catch( () => undefined );
-				if ( isPortConflictResult( conflict ) ) {
-					throw new PortConflictError( conflict );
-				}
+			try {
+				return await api< SiteListItem >( `/sites/${ encodeURIComponent( id ) }/start`, {
+					method: 'POST',
+				} );
+			} catch ( error ) {
+				throw toPortConflictError( ( error as { payload?: unknown } ).payload ) ?? error;
 			}
-			return readResponse< SiteListItem >( response, 'POST', path );
 		},
 		async closePortHolder( port, pid ) {
 			await api( '/port-holders/close', {

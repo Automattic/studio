@@ -817,9 +817,8 @@ export async function startServer(
 	} catch ( error ) {
 		// Too many running sites, a WordPress update or another operation on the site: expected, not a
 		// bug, and not the user's PHP either — skip Sentry and the error page
-		// Errors lose their fields over IPC, so the conflict goes back as a result.
 		if ( error instanceof PortConflictError ) {
-			return { error: error.message, portConflict: error.conflict };
+			return error.result;
 		}
 		if ( error instanceof SiteStartRefusedError ) {
 			throw error;

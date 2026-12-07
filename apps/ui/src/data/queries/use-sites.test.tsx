@@ -152,9 +152,9 @@ describe( 'useStartSite', () => {
 		const site = makeSite( { id: 'port-site', running: false } );
 		const connector = createFakeConnector( { sites: [ site ] } );
 		connector.startSite.mockRejectedValueOnce(
-			new PortConflictError( {
-				error: 'MAMP is using port 80',
-				portConflict: { port: 80, holder: { pid: 4321, name: 'MAMP' } },
+			new PortConflictError( 'MAMP is using port 80', {
+				port: 80,
+				holder: { pid: 4321, name: 'MAMP' },
 			} )
 		);
 		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
@@ -176,10 +176,7 @@ describe( 'useStartSite', () => {
 		const site = makeSite( { id: 'hidden-holder', running: false } );
 		const connector = createFakeConnector( { sites: [ site ] } );
 		connector.startSite.mockRejectedValue(
-			new PortConflictError( {
-				error: 'Another app is using port 443',
-				portConflict: { port: 443 },
-			} )
+			new PortConflictError( 'Another app is using port 443', { port: 443 } )
 		);
 		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
 

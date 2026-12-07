@@ -15,6 +15,7 @@ import {
 	findPortConflict,
 	getPortConflictMessage,
 	type PortConflict,
+	type PortConflictResult,
 } from '@studio/common/lib/port-holder';
 import { SITE_BUSY_ERROR_CODE } from '@studio/common/lib/site-operation';
 
@@ -47,6 +48,11 @@ export class SiteStartRefusedError extends Error {}
 export class PortConflictError extends SiteStartRefusedError {
 	constructor( readonly conflict: PortConflict ) {
 		super( getPortConflictMessage( conflict ) );
+	}
+
+	// Errors lose their fields on the way to the UI, so hosts answer with this.
+	get result(): PortConflictResult {
+		return { error: this.message, portConflict: this.conflict };
 	}
 }
 

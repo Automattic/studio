@@ -236,8 +236,7 @@ export function useStartSite() {
 			)
 				return;
 			const holder = error instanceof PortConflictError ? error.conflict.holder : undefined;
-			const closePortHolder = connector.closePortHolder?.bind( connector );
-			if ( holder && closePortHolder ) {
+			if ( holder && connector.closePortHolder ) {
 				const { port } = ( error as PortConflictError ).conflict;
 				/* translators: 1: app name, 2: port number. */
 				toast.error( sprintf( __( '%1$s is using port %2$d' ), holder.name, port ), {
@@ -247,7 +246,7 @@ export function useStartSite() {
 					action: {
 						label: __( 'Force close' ),
 						onClick: async () => {
-							await closePortHolder( port, holder.pid );
+							await connector.closePortHolder?.( port, holder.pid );
 							retry.current?.( id );
 						},
 					},

@@ -14,12 +14,16 @@ import {
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { IconButton } from '@studio/ds';
+import { DownloadIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
@@ -55,9 +59,24 @@ function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft
 	const src = localPath ? localFileQuery.data ?? null : safeUrl;
 
 	if ( src ) {
+		const filename = src.startsWith( 'data:' ) ? getImageFilename( src, localPath ) : null;
 		return (
 			<div className={ styles.mediaArtifactImage }>
-				<img src={ src } alt={ getMediaAltText( widget, __( 'Image' ) ) } />
+				<img
+					src={ src }
+					alt={ getMediaAltText( widget, __( 'Image' ) ) }
+					{ ...( filename ? { [ SAVE_IMAGE_ATTRIBUTE ]: filename } : {} ) }
+				/>
+				{ filename ? (
+					<IconButton
+						className={ styles.saveImage }
+						variant="outline"
+						size="compact"
+						icon={ <DownloadIcon /> }
+						label={ __( 'Save image' ) }
+						onClick={ () => saveImage( src, filename ) }
+					/>
+				) : null }
 			</div>
 		);
 	}
@@ -134,6 +153,8 @@ export const Conversation = memo( function Conversation( {
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
+	shownQuestion,
+	onShowQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
 	onBranch,
@@ -151,6 +172,10 @@ export const Conversation = memo( function Conversation( {
 	// Question whose "Something else" option is armed; its answer arrives from
 	// the composer rather than from an option click.
 	freeFormQuestion: string | null;
+	// Question the open batch shows, after Next or Back; null follows the first
+	// unanswered one.
+	shownQuestion: string | null;
+	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
@@ -259,19 +284,38 @@ export const Conversation = memo( function Conversation( {
 							isRunning={ item.running ?? false }
 						/>
 					);
-				case 'agent-question-batch':
-					return (
+				case 'agent-question-batch': {
+					const [ card ] = item.questions;
+					return card.confirmation ? (
+						<ConfirmationCard
+							key={ item.key }
+							question={ card }
+							// An answered card stays read-only when a later card with the same
+							// heading waits: answers travel keyed by the heading.
+							isWaiting={
+								! card.pickedLabel &&
+								pendingQuestions.has( card.question ) &&
+								! pendingAnswers[ card.question ]
+							}
+							pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+							onAnswer={ onAnswerQuestion }
+							{ ...joined }
+						/>
+					) : (
 						<AgentQuestionBatch
 							key={ item.key }
 							questions={ item.questions }
 							pendingQuestions={ pendingQuestions }
 							pendingAnswers={ pendingAnswers }
 							freeFormQuestion={ freeFormQuestion }
+							shownQuestion={ shownQuestion }
+							onShowQuestion={ onShowQuestion }
 							onAnswer={ onAnswerQuestion }
 							onChooseFreeForm={ onChooseFreeForm }
 							{ ...joined }
 						/>
 					);
+				}
 				case 'chat-artifact':
 					return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
 				case 'activity':

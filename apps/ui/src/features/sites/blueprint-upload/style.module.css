@@ -22,21 +22,11 @@
 	background-color: var( --muted );
 }
 
-.zone:has( .choose:focus-visible ) {
-	outline-color: var( --ring );
-	outline-style: solid;
-}
-
 .choose::after {
 	position: absolute;
 	inset: 0;
 	border-radius: var( --radius-lg );
 	content: '';
-}
-
-.choose:focus-visible {
-	outline: none;
-	box-shadow: none;
 }
 
 .choose:is( :disabled, [data-disabled] )::after {

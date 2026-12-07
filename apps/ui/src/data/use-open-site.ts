@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { useNavigate } from '@tanstack/react-router';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useConnector } from '@/data/core';
 import { resumeChat } from '@/data/last-visited';
 import { useSessions } from '@/data/queries/use-sessions';
@@ -53,18 +53,30 @@ export function useOpenSite( { animateSelection = true } = {} ) {
 	};
 }
 
+export function useRevealSiteChat() {
+	const preview = useOptionalSessionPreviewUI();
+	const setOpen = preview?.setOpen;
+	const setChatHidden = preview?.setChatHidden;
+	return useCallback(
+		( siteId: string ) => {
+			if ( window.matchMedia( NARROW_WORKSPACE_QUERY ).matches ) {
+				setOpen?.( false, { siteId } );
+			} else {
+				setChatHidden?.( false, siteId );
+			}
+		},
+		[ setOpen, setChatHidden ]
+	);
+}
+
 export function useOpenNewChat() {
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const revealChat = useRevealSiteChat();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition();
 
 	return ( siteId: string ) =>
 		runLayoutTransition( () => {
-			if ( window.matchMedia( NARROW_WORKSPACE_QUERY ).matches ) {
-				preview?.setOpen( false, { siteId } );
-			} else {
-				preview?.setChatHidden( false, siteId );
-			}
+			revealChat( siteId );
 			return navigate( { to: '/sites/$siteId/new', params: { siteId } } );
 		}, siteId );
 }

@@ -16,7 +16,6 @@ import { useSidebarOpen, useToggleSidebar } from '@/data/use-sidebar-collapsed';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getAppCommands, getPaletteChats } from '@/features/commands/studio-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
-import { useOpenWhatsNew } from '@/features/onboarding';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
 
@@ -43,7 +42,6 @@ export function useAppCommands() {
 	const savePreferences = useSaveUserPreferences();
 	const collapseAll = useCollapseAll();
 	const settingCommands = useSettingCommands( 'studio' );
-	const openWhatsNew = useOpenWhatsNew();
 	const openFeedback = useOpenFeedback();
 
 	const chats = getPaletteChats( sessions, sites );
@@ -71,7 +69,6 @@ export function useAppCommands() {
 				onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 			} ),
 		toggleSidebar: () => setPendingSidebarToggle( true ),
-		openWhatsNew,
 		openFeedback,
 		collapseAll,
 	} );

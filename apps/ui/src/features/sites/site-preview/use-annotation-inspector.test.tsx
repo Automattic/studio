@@ -229,7 +229,7 @@ describe( 'annotation inspector navigation', () => {
 		expect( getSiteAnnotations( site.id ).notes ).toMatchObject( [
 			{ comment: 'Keep this draft' },
 		] );
-		expect( getSiteAnnotations( site.id ).confirmingDiscard ).toBe( true );
+		expect( getSiteAnnotations( site.id ).confirmingDiscard ).toBeTruthy();
 	} );
 
 	it( 'discards a capture completed after its page navigates', async () => {

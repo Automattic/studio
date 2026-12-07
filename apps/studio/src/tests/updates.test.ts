@@ -351,7 +351,7 @@ describe( 'update status emissions', () => {
 								state: 'error',
 								currentVersion: '1.8.2',
 								reason: 'generic',
-								detail: 'Check your internet connection and try again.',
+								detail: 'Check your internet connection.',
 						  }
 						: { state: 'idle', currentVersion: '1.8.2' }
 				);

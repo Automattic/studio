@@ -102,10 +102,18 @@ test.describe( 'Import backup formats', () => {
 		// Import into the site while it's stopped (afterEach stops everything): a
 		// running site spawns WP-CLI processes (theme details, site icon) that race
 		// the database import. The import starts the server itself on completion.
-		await new Sidebar( session.mainWindow ).importBackup(
+		await new Sidebar( session.mainWindow ).selectImportFile(
 			existingSiteName,
 			path.join( BACKUP_FIXTURES_DIR, 'local-backup.zip' )
 		);
+		const dialog = session.mainWindow.getByRole( 'alertdialog', {
+			name: `Overwrite ${ existingSiteName }?`,
+			exact: true,
+		} );
+		await expect( dialog ).toHaveAccessibleDescription(
+			'This backup will replace the site’s files and database.'
+		);
+		await dialog.getByRole( 'button', { name: 'Overwrite', exact: true } ).click();
 		await waitForImport();
 
 		await assertImportedSiteContent( page, existingSiteName );

@@ -40,30 +40,30 @@ describe( 'Conversation usage and model picker', () => {
 			const { user } = renderApp( { connector, path: '/sites/one/new' } );
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+			expect(
+				screen.queryByRole( 'menuitem', { name: 'Connect providers' } )
+			).not.toBeInTheDocument();
+			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+			await user.keyboard( '{ArrowRight}' );
+			await screen.findByRole( 'searchbox', { name: 'Search models' } );
 			if ( provider === 'wpcom' ) {
-				expect( await screen.findByRole( 'option', { name: /Fast/ } ) ).toHaveTextContent(
-					'Quick fixes and questions'
-				);
-				expect( screen.getByRole( 'option', { name: /Balanced/ } ) ).toHaveAttribute(
-					'aria-disabled',
-					'true'
-				);
-				expect( screen.getByRole( 'option', { name: /Strong/ } ) ).toHaveTextContent(
-					'Purchased credits required'
-				);
+				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
+				expect(
+					screen.queryByRole( 'menuitemradio', { name: /Balanced|Strong/ } )
+				).not.toBeInTheDocument();
 			}
-			expect( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) ).toBeVisible();
-			expect( screen.getByRole( 'option', { name: /^Connect AI providers/ } ) ).toBeVisible();
+			expect( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) ).toBeVisible();
+			expect( screen.getByRole( 'menuitem', { name: /^Connect providers/ } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
 					'aria-description',
-					expect.stringContaining( 'AI credits: 600 remaining' )
+					expect.stringContaining( '60% free left' )
 				);
 			} else {
 				expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 					'aria-description',
-					expect.stringContaining( 'AI credits:' )
+					expect.stringContaining( 'free left' )
 				);
 			}
 			expect( screen.queryByRole( 'combobox', { name: 'AI provider' } ) ).not.toBeInTheDocument();
@@ -75,7 +75,9 @@ describe( 'Conversation usage and model picker', () => {
 		const { user } = renderApp( { connector, path: '/sites/one/new' } );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
-		await user.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
+		( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		await user.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( connector.setSessionProvider ).not.toHaveBeenCalled();
 		await waitFor( () =>
@@ -83,7 +85,7 @@ describe( 'Conversation usage and model picker', () => {
 		);
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 			'aria-description',
-			expect.stringContaining( 'AI credits:' )
+			expect.stringContaining( 'free left' )
 		);
 		await user.type(
 			screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ),
@@ -99,4 +101,25 @@ describe( 'Conversation usage and model picker', () => {
 		);
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
+} );
+
+it( 'opens the provider connection flow when all available models are pinned', async () => {
+	const connector = createFakeConnector(
+		{ sites: [ site ] },
+		{ getAiSettings: async () => aiSettings( 'wpcom', [ 'wpcom' ] ) }
+	);
+	const prefs = await connector.getUserPreferences();
+	connector.getUserPreferences.mockResolvedValue( {
+		...prefs,
+		pinnedModels: [ 'wpcom:fast', 'wpcom:balanced', 'wpcom:strong' ],
+	} );
+	const { user } = renderApp( { connector, path: '/sites/one/new' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+	expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
+	( await screen.findByRole( 'menuitem', { name: 'Connect providers' } ) ).focus();
+	await user.keyboard( '{ArrowRight}' );
+	const provider = await screen.findByRole( 'menuitem', { name: 'Anthropic' } );
+	expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();
+	await user.click( provider );
+	expect( await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } ) ).toBeVisible();
 } );

@@ -1,8 +1,9 @@
 import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
-import { openPage } from '@studio/agent/node/pages';
+import { openPage, pageBrowserCheck } from '@studio/agent/node/pages';
 import { defineTool, REMOTE_READ } from './define-tool';
 import {
+	browserCheckWarning,
 	screenshotPageOptions,
 	SCREENSHOT_COLOR_SCHEME_DESCRIPTION,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
@@ -136,6 +137,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 						siteCertificate: await isStudioSiteUrl( args.url, context.host ),
 					}
 				);
+				const browserCheck = pageBrowserCheck( page );
 				await page.evaluate(
 					() => new Promise< void >( ( resolve ) => requestAnimationFrame( () => resolve() ) )
 				);
@@ -259,6 +261,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 							viewport,
 							viewportWidth: INSPECT_VIEWPORTS[ viewport ].width,
 							...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
+							...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
 							selectors: report,
 							...( hover ? { hover } : {} ),
 						},

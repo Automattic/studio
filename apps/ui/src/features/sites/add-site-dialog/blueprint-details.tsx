@@ -64,6 +64,7 @@ export function BlueprintDetails( {
 							</Button>
 							<Button
 								ref={ createButton }
+								data-tour="create-blueprint"
 								variant="accent"
 								loading={ busy }
 								loadingAnnouncement={ __( 'Adding site' ) }

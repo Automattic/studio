@@ -40,7 +40,9 @@ export const anthropicSetupTokenInput = () =>
 			)
 			.meta( {
 				title: __( 'Claude subscription token' ),
-				description: __( 'Paste the token it prints. Usage counts against your Claude plan.' ),
+				description: __(
+					'The OAuth token is valid for one year. Usage counts toward your Claude subscription.'
+				),
 				examples: [ `${ SETUP_TOKEN_PREFIX }…` ],
 				writeOnly: true,
 			} ),
@@ -53,7 +55,7 @@ const mark =
 export const anthropicProvider: Provider< AnthropicConfig > = {
 	id: 'anthropic',
 	label: 'Anthropic',
-	description: () => __( 'Use a Claude subscription token or an Anthropic API key.' ),
+	description: () => __( 'Use a Claude token or an API key.' ),
 	learnMoreUrl: 'https://platform.claude.com/docs/en/get-api-key',
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${ mark }</svg>`,
 	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 40 40"><rect x="-8" y="-8" width="40" height="40" fill="#D97757"/><g fill="#FAF9F5">${ mark }</g></svg>`,
@@ -75,6 +77,8 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 						'   ```sh',
 						'   claude setup-token',
 						'   ```',
+						'',
+						__( '[Learn more](https://wordpress.studio/docs/providers/#anthropic)' ),
 					].join( '\n' ),
 			},
 			{

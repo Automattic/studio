@@ -1,10 +1,18 @@
+import { pinnedModelChangeSchema, applyPinnedModelChange } from './pinned-models';
 import fs from 'node:fs/promises';
-import { SITES_PROVIDER_IDS, type SitesProviderId } from '@studio/providers';
+import {
+	getAiModels,
+	THINKING_LEVELS,
+	type ThinkingLevel,
+	SITES_PROVIDER_IDS,
+	type SitesProviderId,
+} from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { isReprintPullAvailable } from '@studio/common/lib/sync/reprint-pull';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	DEFAULT_COLOR_SCHEME,
@@ -58,7 +66,10 @@ export interface UserPreferences extends ColorTint {
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
 	defaultHostingProvider: SitesProviderId | null;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, ThinkingLevel >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
 	sidebarSections: SidebarSection[];
 	sidebarGroupOrder: string[];
@@ -77,8 +88,12 @@ export interface UserPreferences extends ColorTint {
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
-	reprintPull: boolean;
+	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
+	// Reprint pull isn't available.
+	reprintPull?: boolean;
+	// Studio Code acts without asking for confirmation, unless an action could do
+	// grave harm beyond a site. Off is Ask, the default.
+	agentAutoMode: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -107,6 +122,8 @@ const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
+const pinnedModelEffortsSchema = z.record( z.string(), z.enum( THINKING_LEVELS ) );
+
 export const userPreferencesPatchSchema = z.object( {
 	editor: editorSchema.nullish(),
 	browser: z.enum( SUPPORTED_BROWSERS ).nullish(),
@@ -118,7 +135,12 @@ export const userPreferencesPatchSchema = z.object( {
 	analyticsEnabled: z.boolean().nullish(),
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
+	pinnedEffortChange: z
+		.object( { key: z.string(), level: z.enum( THINKING_LEVELS ).nullable() } )
+		.optional(),
+	pinnedModelChange: pinnedModelChangeSchema.optional(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
 	sidebarGroupOrder: z.array( z.string() ).optional(),
@@ -133,6 +155,7 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
+	agentAutoMode: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -169,6 +192,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
+	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -176,6 +200,14 @@ const STORED_KEYS = [
 ] as const satisfies readonly ( readonly [ keyof UserPreferencesPatch, string ] )[];
 
 type Preferences = Record< string, unknown >;
+
+function readPinnedModels( config: Preferences ): string[] {
+	return z
+		.array( z.string() )
+		.default( () => getAiModels( 'wpcom' ).map( ( { id } ) => 'wpcom:' + id ) )
+		.catch( [] )
+		.parse( config.pinnedModels ?? config.favoriteModels );
+}
 
 function getDefaultSiteDirectory( config: Preferences, sitesRoot: string ): string {
 	return nonEmptyString.safeParse( config.defaultSiteDirectory ).data ?? sitesRoot;
@@ -217,6 +249,8 @@ export async function readUserPreferences( {
 			.nullable()
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
+		pinnedModelEfforts: pinnedModelEffortsSchema.catch( {} ).parse( config.pinnedModelEfforts ),
+		pinnedModels: readPinnedModels( config ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
 		previewToolbar: previewToolbarSchema
 			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
@@ -244,7 +278,8 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
-		reprintPull: config.reprintPull !== false,
+		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -285,6 +320,11 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
 	} );
+}
+
+// Whether Studio Code runs in Auto rather than Ask.
+export async function readAgentAutoMode(): Promise< boolean > {
+	return ( await readConfig() ).preferences.agentAutoMode === true;
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {
@@ -356,7 +396,10 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
+	// Older servers use the full list. Here the new pin is appended under the config lock.
+	const entries = STORED_KEYS.filter(
+		( [ key ] ) => key in patch && ! ( key === 'sidebarPins' && patch.sidebarPinToAdd )
+	);
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
@@ -367,6 +410,25 @@ export async function writeUserPreferences(
 			} else {
 				stored[ storedKey ] = value;
 			}
+		}
+		if ( patch.pinnedModelChange ) {
+			stored.pinnedModels = applyPinnedModelChange(
+				readPinnedModels( stored ),
+				patch.pinnedModelChange
+			);
+			delete stored.favoriteModels;
+		}
+		if ( patch.pinnedEffortChange ) {
+			const efforts = pinnedModelEffortsSchema.catch( {} ).parse( stored.pinnedModelEfforts );
+			const { key, level } = patch.pinnedEffortChange;
+			if ( level ) efforts[ key ] = level;
+			else delete efforts[ key ];
+			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.sidebarPinToAdd ) {
+			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
+			if ( ! pins.includes( patch.sidebarPinToAdd ) )
+				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
 		if ( patch.sidebarSectionChange ) {
 			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
@@ -388,7 +450,7 @@ export async function writeUserPreferences(
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			// The setting says stats are linked to the account, so turning it back on counts as
 			// having seen the usage notice.
-			if ( patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
+			if ( patch.surface && patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
 				preferences.usageNoticeSeen = true;
 			}
 			preferences.analyticsOptOut = ! patch.analyticsEnabled;
@@ -400,10 +462,36 @@ export async function writeUserPreferences(
 	}
 }
 
-// The orientation guide's progress, shared so finishing the tour in either front
-// end settles both. `.loose()` keeps any field a newer build adds.
+// Tour progress is shared across front ends. `.loose()` preserves fields from newer builds.
 export const onboardingHintsSchema = z
 	.object( {
+		walkthroughStep: z
+			.enum( [
+				'intro',
+				'create',
+				'composer',
+				'annotate',
+				'annotate-tools',
+				'annotation-context',
+				'share',
+				'publish',
+				'more-sites',
+				'try-chat',
+				'completed',
+				'skipped',
+				'ineligible',
+			] )
+			.optional(),
+		walkthroughPause: z
+			.object( {
+				siteId: z.string().optional(),
+				sessionId: z.string().optional(),
+				blueprint: z.string().optional(),
+			} )
+			.loose()
+			.nullish(),
+		walkthroughGallery: z.literal( 'design' ).nullish(),
+		// Saved by older releases and used to recognize returning users.
 		tourCompletedVersion: z.number().optional(),
 		tourDismissedVersion: z.number().optional(),
 		migratedFromClassic: z.boolean().optional(),
@@ -414,8 +502,15 @@ export const onboardingHintsSchema = z
 
 export type OnboardingHints = z.infer< typeof onboardingHintsSchema >;
 
+// A newer build can add a step. Leave it on disk and suppress the unsupported tour here.
+const storedOnboardingHints = onboardingHintsSchema.extend( {
+	walkthroughStep: onboardingHintsSchema.shape.walkthroughStep.catch( 'ineligible' ),
+	walkthroughGallery: onboardingHintsSchema.shape.walkthroughGallery.catch( null ),
+	walkthroughPause: onboardingHintsSchema.shape.walkthroughPause.catch( null ),
+} );
+
 export async function readOnboardingHints(): Promise< OnboardingHints > {
-	return onboardingHintsSchema
+	return storedOnboardingHints
 		.catch( {} )
 		.parse( ( await readConfig() ).preferences.onboardingHints );
 }
@@ -423,7 +518,7 @@ export async function readOnboardingHints(): Promise< OnboardingHints > {
 export async function writeOnboardingHints( patch: OnboardingHints ): Promise< void > {
 	await updateConfig( ( { preferences } ) => {
 		preferences.onboardingHints = {
-			...onboardingHintsSchema.catch( {} ).parse( preferences.onboardingHints ),
+			...preferences.onboardingHints,
 			...patch,
 		};
 	} );

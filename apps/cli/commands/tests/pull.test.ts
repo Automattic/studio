@@ -5,6 +5,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as reprintClient from 'cli/lib/pull/reprint-client';
 import { emptyReprintMetadata } from 'cli/lib/pull/reprint-metadata';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 import { applyReprintPull, downloadReprintPull, planReprintPull } from '../pull';
 import type { SyncSite } from '@studio/common/types/sync';
@@ -42,6 +43,7 @@ vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
 } ) );
+vi.mock( 'cli/lib/sqlite-integration' );
 vi.mock( 'cli/lib/pull/reprint-key', () => ( {
 	ensureReprintKey: vi.fn(),
 	reprintKeyArgs: () => [ '--private-key-path=/machine/reprint-key.pem' ],
@@ -191,6 +193,12 @@ describe( 'CLI: studio pull single pull phase', () => {
 		const [ filesArgs, dbArgs, mergeArgs, flattenArgs, runtimeArgs ] = reprint.mock.calls.map(
 			( call ) => call[ 0 ] as string[]
 		);
+		// The merge kept the remote's db.php, so the SQLite drop-in goes back on the flattened site
+		// before it starts.
+		expect( keepSqliteIntegrationUpdated ).toHaveBeenCalledExactlyOnceWith( sitePath );
+		const [ sqliteSetupOrder ] = vi.mocked( keepSqliteIntegrationUpdated ).mock.invocationCallOrder;
+		expect( sqliteSetupOrder ).toBeGreaterThan( reprint.mock.invocationCallOrder[ 3 ] );
+		expect( sqliteSetupOrder ).toBeLessThan( reprint.mock.invocationCallOrder[ 4 ] );
 		// wp-content and only the WordPress core the remote runs.
 		expect( filesArgs ).toEqual( [
 			'pull-files',
@@ -562,6 +570,7 @@ describe( 'CLI: studio pull single pull phase', () => {
 			const calls = await pull( false, { skipFiles: true } );
 
 			expect( calls.map( ( args ) => args[ 0 ] ) ).toEqual( [ 'pull-db', 'apply-runtime' ] );
+			expect( keepSqliteIntegrationUpdated ).not.toHaveBeenCalled();
 		} );
 	} );
 

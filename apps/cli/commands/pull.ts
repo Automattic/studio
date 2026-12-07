@@ -50,6 +50,7 @@ import {
 	type ReprintMetadata,
 } from 'cli/lib/pull/reprint-metadata';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
@@ -848,6 +849,10 @@ export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void >
 			`--state-dir=${ metadata.stateDirectory }`,
 			`--fs-root=${ metadata.rawDirectory }`,
 		] );
+
+		// The merge keeps the remote's wp-content/db.php, such as Query Monitor's, over the blank
+		// install's, and the pulled site starts without the check `studio site start` runs.
+		await keepSqliteIntegrationUpdated( metadata.sitePath );
 	}
 
 	// Last, so it picks up the database credentials pull-db stored. The SQLite

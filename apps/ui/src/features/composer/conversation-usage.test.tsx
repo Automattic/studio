@@ -77,9 +77,11 @@ describe( 'Conversation usage and model picker', () => {
 			await screen.findByRole( 'searchbox', { name: 'Search models' } );
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
-				expect(
-					screen.queryByRole( 'menuitemradio', { name: /Balanced|Strong/ } )
-				).not.toBeInTheDocument();
+				for ( const name of [ /^Balanced/, /^Strong/ ] ) {
+					expect( screen.getByRole( 'menuitemradio', { name } ) ).toHaveAccessibleDescription(
+						'Needs credits'
+					);
+				}
 			}
 			expect( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) ).toBeVisible();
 			expect( screen.getByRole( 'menuitem', { name: /^Connect providers/ } ) ).toBeVisible();

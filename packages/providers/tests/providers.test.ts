@@ -94,7 +94,7 @@ describe( 'models', () => {
 		const account = { connected: true, ...getProvider( 'wpcom' ).account!.describe( selected ) };
 		expect( account.models ).toEqual( [ { id: 'strong' } ] );
 		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: true } ) ).toBe( 'strong' );
-		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: false } ) ).toBe( 'fast' );
+		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: false } ) ).toBe( 'strong' );
 		expect( servesAiModel( 'wpcom', 'balanced' ) ).toBe( true );
 		await expect( services.selectModels!( config, [] ) ).rejects.toThrow(
 			'Pick at least one model.'

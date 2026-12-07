@@ -1,9 +1,10 @@
 import {
+	canUsePaidAiModels,
 	getStudioCodeAiAccessState,
 	STUDIO_ASSISTANT_QUOTA_OFFLINE,
 } from '@studio/common/lib/studio-assistant-quota';
 import { useOffline } from '@studio/ds/hooks';
-import { getProvider, type ProviderId } from '@studio/providers';
+import { getAiModels, getProvider, type ProviderId } from '@studio/providers';
 import { useEffect, useState } from 'react';
 import { useAiSettings } from './use-ai-settings';
 import { useStudioAssistantQuota } from './use-assistant-quota';
@@ -49,6 +50,14 @@ export function useChatAvailability( provider: ProviderId ) {
 		const access = getStudioCodeAiAccessState( quota.data );
 		if ( access === 'blocked' || access === 'not-enabled' ) return access;
 		if ( ! quota.data.hasPaymentMethod ) return 'payment-required';
+		// Every model the account has turned on is a paid one it can't run.
+		const account = settings.data?.accounts.wpcom;
+		const enabled = getAiModels( 'wpcom', account?.connected ? account : undefined );
+		if (
+			enabled.every( ( model ) => model.requiresPaidAiCredits ) &&
+			! canUsePaidAiModels( quota.data, user.email )
+		)
+			return 'no-usable-model';
 	};
 	return {
 		reason: reason(),

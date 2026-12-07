@@ -22,6 +22,7 @@ import {
 	PlusIcon,
 	PinIcon,
 	SettingsIcon,
+	TriangleAlertIcon,
 	XIcon,
 } from '@studio/ds/icons';
 import {
@@ -88,6 +89,8 @@ export function ModelPicker( {
 	const manageModelsRef = useRef< HTMLDivElement >( null );
 	const pinFocus = useRef< { key: string; pinned: boolean; catalog: boolean } | null >( null );
 	const searchRef = useRef< HTMLInputElement >( null );
+	// Settings takes the focus when a locked model opens it, so the menu doesn't hand it back.
+	const leavingForSettings = useRef( false );
 	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
@@ -141,14 +144,14 @@ export function ModelPicker( {
 	const models = [ ...providers ]
 		.sort( ( a, b ) => compareProviders( a, b, aiSettings?.provider ) )
 		.flatMap( ( provider ) =>
-			modelsOf( provider )
-				.filter( ( item ) => ! isModelLocked( item.id ) )
-				.map( ( item ) => ( {
-					provider,
-					id: item.id,
-					label: item.label(),
-					key: provider + ':' + item.id,
-				} ) )
+			modelsOf( provider ).map( ( item ) => ( {
+				provider,
+				id: item.id,
+				label: item.label(),
+				key: provider + ':' + item.id,
+				// A paid model the account has no credits for: listed, and it leads to buying them.
+				locked: isModelLocked( item.id ),
+			} ) )
 		);
 	const current = models.find( ( item ) => item.id === model && item.provider === sessionProvider );
 	const pinnedModels = ( preferences?.pinnedModels ?? [] ).flatMap( ( key ) => {
@@ -194,26 +197,49 @@ export function ModelPicker( {
 			value={ current?.key ?? '' }
 			onValueChange={ ( key: string ) => {
 				const item = models.find( ( item ) => item.key === key );
-				if ( item ) onChange( item.provider, item.id as AiModelId );
+				if ( item?.locked ) {
+					leavingForSettings.current = true;
+					openSettings( 'usage', undefined, 'add-credits' );
+				} else if ( item ) {
+					onChange( item.provider, item.id as AiModelId );
+				}
 			} }
 		>
 			{ items.map( ( item ) => {
-				const action = (
+				const row = (
 					<Menu.RadioItem
 						ref={ ! catalog && item === current ? activeRowRef : undefined }
 						data-has-icon
 						className={ catalog ? styles.catalogRow : undefined }
+						data-locked={ item.locked || undefined }
+						aria-description={ item.locked ? __( 'Needs credits' ) : undefined }
 						key={ item.key }
 						value={ item.key }
 					>
 						<ModelProviderIcon provider={ item.provider } />
 						<span>{ item.label }</span>
-						{ ( catalog ||
-							items.some( ( other ) => other.key !== item.key && other.label === item.label ) ) && (
-							<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
+						{ item.locked ? (
+							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
+						) : (
+							( catalog ||
+								items.some(
+									( other ) => other.key !== item.key && other.label === item.label
+								) ) && (
+								<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
+							)
 						) }
 					</Menu.RadioItem>
 				);
+				// A locked model can't be used, so its row explains why in place of the pin.
+				if ( item.locked ) {
+					return (
+						<Tooltip key={ item.key }>
+							<TooltipTrigger render={ row } />
+							<TooltipContent side="inline-end">{ __( 'Needs credits' ) }</TooltipContent>
+						</Tooltip>
+					);
+				}
+				const action = row;
 				if ( ! preferences?.pinnedModels ) return action;
 				const pinned = preferences.pinnedModels.includes( item.key );
 				const pinLabel = sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), item.label );
@@ -283,6 +309,7 @@ export function ModelPicker( {
 			open={ open }
 			onOpenChange={ ( next ) => {
 				if ( ! next ) pinFocus.current = null;
+				if ( next ) leavingForSettings.current = false;
 				onOpenChange( next );
 				if ( next && isWpcom ) void refetchQuota();
 			} }
@@ -308,6 +335,7 @@ export function ModelPicker( {
 				container={ anchor?.ownerDocument.body }
 				className={ styles.modelMenu }
 				aria-label={ __( 'Choose a model' ) }
+				finalFocus={ () => ! leavingForSettings.current }
 			>
 				{ modelRows( mainModels ) }
 				{ mainModels.length > 0 && <Menu.Separator /> }

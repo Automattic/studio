@@ -219,6 +219,15 @@
 	color: var( --muted-foreground );
 }
 
+.modelMenu [data-locked] {
+	color: var( --muted-foreground );
+}
+
+.lockedIcon {
+	margin-inline-start: auto;
+	color: var( --destructive );
+}
+
 .modelEmpty {
 	composes: modelDetail;
 	padding: var( --space-4 ) var( --space-5 );

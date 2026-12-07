@@ -295,6 +295,39 @@ describe( 'site preview', () => {
 		}
 	);
 
+	it( 'reuses a recent homepage capture for navigation and refreshes it on reload', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ captureSitePreview: async () => 'data:image/png;base64,home' }
+		);
+		const { update } = await renderPreview( 'browser', {}, connector );
+		vi.useFakeTimers();
+		const viewport = page()!.closest( 'div[class*="previewViewport"]' )!;
+		Object.defineProperties( viewport, {
+			clientWidth: { value: 800 },
+			clientHeight: { value: 600 },
+		} );
+		const finishCapture = async () => {
+			await act( async () => finishLoading( 'browser' ) );
+			await act( async () => vi.advanceTimersByTimeAsync( 1000 ) );
+		};
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { path: '/about' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { reloadNonce: 1 } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 2 );
+
+		await act( async () => vi.advanceTimersByTimeAsync( 15_000 ) );
+		update( { path: '/contact' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 3 );
+	} );
+
 	it.each( [ 'browser', 'desktop' ] as const )(
 		'keeps the %s page visible during loading, navigation, and reloads',
 		async ( runtime ) => {

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import sudo from '@vscode/sudo-prompt';
@@ -37,20 +38,56 @@ export function parseNetstatListener( output: string, port: number ): number | u
 	return undefined;
 }
 
-export function parseSsListener( output: string ): number | undefined {
-	return Number( /\bpid=(\d+)/.exec( output )?.[ 1 ] ) || undefined;
+/** The inodes of the sockets that listen on `port`, from `/proc/net/tcp` and `tcp6`. */
+export function parseProcNetListeners( table: string, port: number ): string[] {
+	return table
+		.split( '\n' )
+		.map( ( line ) => line.trim().split( /\s+/ ) )
+		.filter(
+			( [ , local, , state ] ) => state === '0A' && parseInt( local.split( ':' )[ 1 ], 16 ) === port
+		)
+		.map( ( fields ) => fields[ 9 ] );
+}
+
+// Linux needs no tool for this: a container or a small install can lack both `lsof` and `ss`.
+async function findLinuxListenerPid( port: number ): Promise< number | undefined > {
+	const tables = await Promise.all(
+		[ '/proc/net/tcp', '/proc/net/tcp6' ].map( ( file ) =>
+			readFile( file, 'utf8' ).catch( () => '' )
+		)
+	);
+	const sockets = tables
+		.flatMap( ( table ) => parseProcNetListeners( table, port ) )
+		.map( ( inode ) => `socket:[${ inode }]` );
+	if ( ! sockets.length ) {
+		return undefined;
+	}
+	const pids = ( await readdir( '/proc' ) )
+		.map( Number )
+		.filter( Boolean )
+		.sort( ( a, b ) => a - b );
+	for ( const pid of pids ) {
+		// Another user's process doesn't let us read its files.
+		const files = await readdir( `/proc/${ pid }/fd` ).catch( () => [] );
+		for ( const file of files ) {
+			const target = await readlink( `/proc/${ pid }/fd/${ file }` ).catch( () => '' );
+			if ( sockets.includes( target ) ) {
+				return pid;
+			}
+		}
+	}
+	return undefined;
 }
 
 async function findListenerPid( port: number ): Promise< number | undefined > {
 	if ( process.platform === 'win32' ) {
 		return parseNetstatListener( await run( 'netstat', [ '-ano', '-p', 'TCP' ] ), port );
 	}
-	const lsof = await run( 'lsof', [ '-nP', `-iTCP:${ port }`, '-sTCP:LISTEN', '-t' ] );
-	const pid = Number( lsof.split( '\n' )[ 0 ] ) || undefined;
-	if ( pid || process.platform !== 'linux' ) {
-		return pid;
+	if ( process.platform === 'linux' ) {
+		return findLinuxListenerPid( port );
 	}
-	return parseSsListener( await run( 'ss', [ '-Hltnp', `sport = :${ port }` ] ) );
+	const lsof = await run( 'lsof', [ '-nP', `-iTCP:${ port }`, '-sTCP:LISTEN', '-t' ] );
+	return Number( lsof.split( '\n' )[ 0 ] ) || undefined;
 }
 
 type ProcessInfo = { pid: number; parent: number; command: string };
@@ -84,7 +121,7 @@ function getScriptName( command: string ): string | undefined {
 	const script = command
 		.split( /\s+/ )
 		.slice( 1 )
-		.find( ( argument ) => ! argument.startsWith( '-' ) );
+		.find( ( argument ) => /^[^-].*\.\w+$/.test( argument ) );
 	return script && path.basename( script );
 }
 

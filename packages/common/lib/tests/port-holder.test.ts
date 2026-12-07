@@ -10,7 +10,7 @@ import {
 	getPortConflictMessage,
 	parseNetstatListener,
 	parsePsLine,
-	parseSsListener,
+	parseProcNetListeners,
 	resolvePortHolder,
 } from '@studio/common/lib/port-holder';
 
@@ -140,13 +140,16 @@ describe( 'parsers', () => {
 		expect( parseNetstatListener( output, 443 ) ).toBeUndefined();
 	} );
 
-	it( 'reads the listener from ss output', () => {
-		expect(
-			parseSsListener(
-				'LISTEN 0 511 *:80 *:* users:(("nginx",pid=987,fd=6),("nginx",pid=988,fd=6))'
-			)
-		).toBe( 987 );
-		expect( parseSsListener( '' ) ).toBeUndefined();
+	it( 'reads the listening sockets from the Linux socket table', () => {
+		const table = [
+			'  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode',
+			'   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 41234 1 0000 100 0 0 10 0',
+			'   1: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 55555 1 0000 100 0 0 10 0',
+			'   2: 0100007F:C350 0100007F:0050 01 00000000:00000000 00:00000000 00000000  1000        0 66666 1 0000 100 0 0 10 0',
+		].join( '\n' );
+
+		expect( parseProcNetListeners( table, 80 ) ).toEqual( [ '41234' ] );
+		expect( parseProcNetListeners( table, 443 ) ).toEqual( [] );
 	} );
 } );
 

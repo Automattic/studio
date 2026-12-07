@@ -91,6 +91,9 @@ export interface UserPreferences extends ColorTint {
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
 	// Reprint pull isn't available.
 	reprintPull?: boolean;
+	// Studio Code acts without asking for confirmation, unless an action could do
+	// grave harm beyond a site. Off is Ask, the default.
+	agentAutoMode: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -152,6 +155,7 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
+	agentAutoMode: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -188,6 +192,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
+	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -274,6 +279,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -314,6 +320,11 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
 	} );
+}
+
+// Whether Studio Code runs in Auto rather than Ask.
+export async function readAgentAutoMode(): Promise< boolean > {
+	return ( await readConfig() ).preferences.agentAutoMode === true;
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {

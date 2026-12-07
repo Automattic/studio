@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aiSettings, createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -16,6 +16,35 @@ beforeEach( () => {
 } );
 
 describe( 'Conversation usage and model picker', () => {
+	it.each( [ { providers: [ 'wpcom' ] }, { providers: [ 'wpcom', 'anthropic' ] } ] as const )(
+		'opens Models settings from Other models with $providers connected',
+		async ( { providers } ) => {
+			const connector = createFakeConnector(
+				{ sites: [ site ] },
+				{
+					getAiSettings: async () => aiSettings( 'wpcom', [ ...providers ] ),
+				}
+			);
+			const { user } = renderApp( { connector, path: '/sites/one/new' } );
+			await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+			const main = within( await screen.findByRole( 'menu', { name: 'Choose a model' } ) );
+			expect( main.queryByRole( 'menuitem', { name: 'Manage models…' } ) ).not.toBeInTheDocument();
+			expect(
+				main.queryByRole( 'menuitem', { name: 'Connect providers' } )
+			).not.toBeInTheDocument();
+			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+			await user.keyboard( '{ArrowRight}' );
+			const catalog = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+			const manageModels = catalog.getByRole( 'menuitem', { name: 'Manage models…' } );
+			expect( catalog.getAllByRole( 'menuitem' ).slice( -2 ) ).toEqual( [
+				catalog.getByRole( 'menuitem', { name: 'Connect providers' } ),
+				manageModels,
+			] );
+			await user.click( manageModels );
+			expect( await screen.findByRole( 'tabpanel', { name: 'Models' } ) ).toBeVisible();
+		}
+	);
+
 	it.each( [ 'wpcom', 'anthropic' ] as const )(
 		'shows credits for the effective provider with a saved key: %s',
 		async ( provider ) => {
@@ -115,8 +144,11 @@ it( 'opens the provider connection flow when all available models are pinned', a
 	} );
 	const { user } = renderApp( { connector, path: '/sites/one/new' } );
 	await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
-	expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
-	( await screen.findByRole( 'menuitem', { name: 'Connect providers' } ) ).focus();
+	( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+	await user.keyboard( '{ArrowRight}' );
+	const catalog = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+	expect( catalog.getByRole( 'menuitem', { name: 'Manage models…' } ) ).toBeVisible();
+	catalog.getByRole( 'menuitem', { name: 'Connect providers' } ).focus();
 	await user.keyboard( '{ArrowRight}' );
 	const provider = await screen.findByRole( 'menuitem', { name: 'Anthropic' } );
 	expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();

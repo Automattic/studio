@@ -6,7 +6,7 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	Spinner,
+	FieldError,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { CheckIcon, DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
@@ -16,16 +16,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
-import { ProviderLogo } from '@/features/account/provider-logo';
-import styles from './style.module.css';
 import type { PendingConnect, ProviderId } from '@studio/providers';
-import type { ReactNode } from 'react';
 
 function SignInCode( { code }: { code: string } ) {
 	const { copied, copy } = useCopyText( code );
 	return (
-		<div className={ styles.codeRow }>
-			<code className={ styles.code }>{ code }</code>
+		<div>
+			<code>{ code }</code>{ ' ' }
 			<Button onClick={ copy }>
 				{ copied ? <CheckIcon /> : <DuplicateIcon /> }
 				<span aria-live="polite">{ copied ? __( 'Copied' ) : __( 'Copy code' ) }</span>
@@ -44,7 +41,6 @@ export function ProviderConnectDialog( {
 	pending,
 	isPending,
 	error,
-	icon,
 	onRetry,
 	onClose,
 }: {
@@ -57,7 +53,6 @@ export function ProviderConnectDialog( {
 	pending: PendingConnect | null;
 	isPending: boolean;
 	error?: string;
-	icon?: ReactNode;
 	onRetry: () => void;
 	onClose: () => void;
 } ) {
@@ -96,12 +91,9 @@ export function ProviderConnectDialog( {
 
 	return (
 		<Dialog open={ open } onOpenChange={ ( isOpen ) => ! isOpen && onClose() }>
-			<DialogContent layout="compact" finalFocus={ false } motion="none">
+			<DialogContent finalFocus={ false }>
 				<DialogHeader>
-					<DialogTitle className={ styles.title }>
-						{ icon ?? <ProviderLogo provider={ provider } /> }
-						{ sprintf( __( 'Connect to %s' ), service ) }
-					</DialogTitle>
+					<DialogTitle>{ sprintf( __( 'Connect to %s' ), service ) }</DialogTitle>
 					{ url ? (
 						<DialogDescription>
 							{ code
@@ -117,25 +109,17 @@ export function ProviderConnectDialog( {
 					) : null }
 				</DialogHeader>
 				{ error ? (
-					<p className={ styles.error } role="alert">
-						{ error }
-					</p>
+					<FieldError>{ error }</FieldError>
 				) : code ? (
 					<SignInCode key={ code } code={ code } />
 				) : isPending && ! url ? (
-					<div className={ styles.status } role="status">
-						<Spinner aria-hidden="true" />
+					<div role="status">
 						{ explicitCancel ? __( 'Preparing sign-in…' ) : __( 'Getting your sign-in code…' ) }
 					</div>
 				) : null }
-				{ url && ! error && waiting && (
-					<div className={ styles.status } role="status">
-						<Spinner aria-hidden="true" />
-						{ __( 'Waiting for approval…' ) }
-					</div>
-				) }
+				{ url && ! error && waiting && <div role="status">{ __( 'Waiting for approval…' ) }</div> }
 				{ url || error || explicitCancel ? (
-					<DialogFooter className={ styles.footer }>
+					<DialogFooter>
 						{ explicitCancel && (
 							<Button variant="outline" onClick={ onClose }>
 								{ __( 'Cancel' ) }
@@ -143,7 +127,7 @@ export function ProviderConnectDialog( {
 						) }
 						{ url && ! error ? (
 							<Button
-								variant="accent"
+								variant="neutral"
 								disabled={ offline }
 								onClick={ () => pending && openSignIn( pending ) }
 							>
@@ -155,7 +139,7 @@ export function ProviderConnectDialog( {
 								<ExternalLinkIcon data-icon="inline-end" />
 							</Button>
 						) : error ? (
-							<Button variant="accent" disabled={ offline } onClick={ onRetry }>
+							<Button variant="neutral" disabled={ offline } onClick={ onRetry }>
 								{ __( 'Try again' ) }
 							</Button>
 						) : null }

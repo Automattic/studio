@@ -9,11 +9,13 @@ import type { ReactNode } from 'react';
 export function ProviderGroups< Id extends ProviderId >( {
 	providers,
 	firstConnected,
+	availableTitle = __( 'Available' ),
 	availableDescription,
 	children,
 }: {
 	providers: Id[];
 	firstConnected?: Id | null;
+	availableTitle?: string;
 	availableDescription: ReactNode;
 	children: ( id: Id ) => ReactNode;
 } ) {
@@ -36,7 +38,7 @@ export function ProviderGroups< Id extends ProviderId >( {
 				<SettingsGroup title={ __( 'Connected' ) }>{ connected.map( children ) }</SettingsGroup>
 			) }
 			{ available.length > 0 && (
-				<SettingsGroup title={ __( 'Available' ) } description={ availableDescription }>
+				<SettingsGroup title={ availableTitle } description={ availableDescription }>
 					{ available.map( children ) }
 				</SettingsGroup>
 			) }

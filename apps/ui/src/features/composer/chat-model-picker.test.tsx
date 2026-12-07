@@ -101,7 +101,7 @@ describe( 'Chat model picker', () => {
 		const rows = await screen.findAllByRole( 'menuitemradio' );
 		expect( rows.map( ( row ) => row.textContent ) ).toEqual( [ 'Strong', 'Balanced', 'Fast' ] );
 		expect( screen.getAllByRole( 'menuitemradio', { checked: true } ) ).toEqual( [ rows[ 2 ] ] );
-		expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'menuitem', { name: 'Other models' } ) ).toBeVisible();
 		await user.click( screen.getByRole( 'menuitemradio', { name: 'Balanced' } ) );
 
 		await user.click( trigger );
@@ -149,7 +149,7 @@ describe( 'Chat model picker', () => {
 		expect( ( await connector.getUserPreferences() ).pinnedModels ).toEqual( [] );
 	} );
 
-	it( 'closes the catalog after its last model is pinned and clears its search', async () => {
+	it( 'keeps model settings available after the last model is pinned and clears search', async () => {
 		const connector = createFakeConnector(
 			{ preferences: { pinnedModels: [ 'wpcom:fast' ] } },
 			{ getStudioAssistantQuota: async () => paidQuota }
@@ -160,9 +160,9 @@ describe( 'Chat model picker', () => {
 		await user.keyboard( '{ArrowRight}' );
 		await user.type( await screen.findByRole( 'searchbox' ), 'strong' );
 		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Pin Strong' } ) );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument() );
+		expect( screen.getByRole( 'menuitem', { name: 'Manage models…' } ) ).toBeVisible();
+		await user.keyboard( '{Escape}' );
 		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Unpin Fast' } ) );
 		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
 		await user.keyboard( '{ArrowRight}' );
@@ -216,7 +216,7 @@ describe( 'Chat model picker', () => {
 		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
 	} );
 
-	it( 'offers to manage usage only when Anthropic connects with a Claude subscription', async () => {
+	it( 'identifies the Claude subscription in the model button details', async () => {
 		const connectedWith = ( method: 'api-key' | 'setup-token' ) => {
 			const settings = aiSettings( 'anthropic', [ 'anthropic' ] );
 			settings.accounts.anthropic = {
@@ -231,15 +231,21 @@ describe( 'Chat model picker', () => {
 		};
 		const subscription = await renderPicker( 'claude-opus-5-5', connectedWith( 'setup-token' ) );
 		fireEvent.click( subscription.trigger );
-		expect( await screen.findByRole( 'menuitem', { name: /Manage usage/ } ) ).toHaveTextContent(
-			'Using Claude plan'
+		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		expect( subscription.trigger ).toHaveAttribute(
+			'aria-description',
+			expect.stringContaining( 'Using Claude plan' )
 		);
+		expect( screen.queryByRole( 'menuitem', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
 		subscription.unmount();
 
 		const apiKey = await renderPicker( 'claude-opus-5-5', connectedWith( 'api-key' ) );
 		fireEvent.click( apiKey.trigger );
 		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
-		expect( screen.queryByRole( 'menuitem', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
+		expect( apiKey.trigger ).not.toHaveAttribute(
+			'aria-description',
+			expect.stringContaining( 'Using Claude plan' )
+		);
 	} );
 
 	it( 'offers only the models the connected account can run', async () => {
@@ -280,7 +286,7 @@ describe( 'Chat model picker', () => {
 		await waitFor( () => expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument() );
 	} );
 
-	it( 'hides unavailable pinned and unpinned models and omits an empty submenu', async () => {
+	it( 'hides unavailable pinned and unpinned models', async () => {
 		const connector = connectorFor( {
 			quota: async () => ( { ...paidQuota, purchasedRemaining: 0, purchasedAtTopUp: 0 } ),
 		} );
@@ -294,7 +300,6 @@ describe( 'Chat model picker', () => {
 		expect(
 			screen.queryByRole( 'menuitemradio', { name: /Strong|Balanced/ } )
 		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'menuitem', { name: 'Other models' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'shows the legacy monthly allowance on the trigger', async () => {

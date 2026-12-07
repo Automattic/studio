@@ -615,9 +615,9 @@ describe( 'WordPress Studio settings', () => {
 			'General',
 			'Appearance',
 			'Models',
+			'Agents',
 			'Hosting',
 			'Usage',
-			'Agents',
 			'Previews',
 			'Skills',
 			'Instructions',
@@ -1014,6 +1014,38 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
+	it( 'turns WordPress.com tiers off without disabling the last enabled tier', async () => {
+		const catalog = [
+			{ id: 'fast', label: 'Fast', supportsImages: false, recommended: true },
+			{ id: 'balanced', label: 'Balanced', supportsImages: true, recommended: true },
+		] as const;
+		const settings = aiSettings( 'wpcom', [ 'wpcom' ] );
+		settings.accounts.wpcom = { connected: true, method: 'sign-in', models: [ ...catalog ] };
+		const { connector, user } = await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => settings,
+				listProviderModels: async () => [ ...catalog ],
+				selectProviderModels: async ( _, models ) => ( {
+					...settings,
+					accounts: { ...settings.accounts, wpcom: { connected: true, method: 'sign-in', models } },
+				} ),
+			},
+		} );
+		const models = within( await screen.findByRole( 'group', { name: 'WordPress.com models' } ) );
+		const balanced = models.getByRole( 'switch', { name: 'Balanced' } );
+		await waitFor( () => expect( balanced ).toBeEnabled() );
+		await user.click( balanced );
+		expect( connector.selectProviderModels ).toHaveBeenCalledWith( 'wpcom', [ catalog[ 0 ] ] );
+		await waitFor( () =>
+			expect( models.getByRole( 'switch', { name: 'Fast' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			)
+		);
+		expect( balanced ).not.toBeChecked();
+	} );
+
 	it( 'waits for completed WordPress.com OAuth before selecting its provider', async () => {
 		const { connector } = await setup( {
 			section: 'ai',
@@ -1039,7 +1071,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		act( () => connector.emit( 'onAuthStateChanged' ) );
 		await waitFor( () => expect( connector.setAiProvider ).toHaveBeenCalledWith( 'wpcom' ) );
 		const manage = await within( providerRow( 'wpcom-provider' ) ).findByRole( 'button', {
-			name: 'Manage AI credits',
+			name: 'View usage',
 		} );
 		fireEvent.click( manage );
 		expect( await screen.findByRole( 'tab', { name: 'Usage', selected: true } ) ).toBeVisible();

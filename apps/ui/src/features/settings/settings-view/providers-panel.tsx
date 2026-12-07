@@ -320,7 +320,7 @@ function HostingProviders( {
 							settingId={ `${ id }-provider` }
 							icon={ <ProviderLogo provider={ id } /> }
 							description={ getProvider( id ).description?.() }
-							badge={ <ProviderBetaBadge provider={ id } /> }
+							badge={ <ProviderBetaBadge provider={ id } className={ styles.providerBetaBadge } /> }
 						>
 							{ id === 'ssh' && (
 								<Button

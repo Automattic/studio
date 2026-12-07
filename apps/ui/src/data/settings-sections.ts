@@ -342,6 +342,45 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			],
 		},
 		{
+			id: 'mcp',
+			label: __( 'Agents' ),
+			icon: SparklesIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'Use WordPress Studio with your agents' ),
+						__(
+							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
+						),
+						'external-ai-apps'
+					),
+					aliases: [
+						'MCP',
+						__( 'Agent apps' ),
+						__( 'AI apps' ),
+						__( 'External AI apps' ),
+						__( 'Plugins' ),
+					],
+				},
+				...AGENT_APP_IDS.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						AGENT_APP_NAMES[ id ],
+						getAgentAppDescription( id ),
+						`agent-app-${ id }`
+					),
+					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
+				} ) ),
+				setting(
+					'navigate',
+					__( 'Manual MCP setup' ),
+					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
+					'mcp-server'
+				),
+			],
+		},
+		{
 			id: 'hosting',
 			label: __( 'Hosting' ),
 			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
@@ -390,45 +429,6 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Add credits' ),
 					__( 'Get more WordPress.com AI credits to keep building.' ),
 					'add-credits'
-				),
-			],
-		},
-		{
-			id: 'mcp',
-			label: __( 'Agents' ),
-			icon: SparklesIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Use WordPress Studio with your agents' ),
-						__(
-							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
-						),
-						'external-ai-apps'
-					),
-					aliases: [
-						'MCP',
-						__( 'Agent apps' ),
-						__( 'AI apps' ),
-						__( 'External AI apps' ),
-						__( 'Plugins' ),
-					],
-				},
-				...AGENT_APP_IDS.map( ( id ) => ( {
-					...setting(
-						'navigate',
-						AGENT_APP_NAMES[ id ],
-						getAgentAppDescription( id ),
-						`agent-app-${ id }`
-					),
-					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
-				} ) ),
-				setting(
-					'navigate',
-					__( 'Manual MCP setup' ),
-					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
-					'mcp-server'
 				),
 			],
 		},

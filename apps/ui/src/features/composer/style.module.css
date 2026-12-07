@@ -14,6 +14,8 @@
 }
 
 .traySurface {
+	--tray-inset: var( --space-command-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
 	background-color: var( --surface );
@@ -21,7 +23,6 @@
 
 .commandTray {
 	composes: traySurface;
-	--tray-radius: calc( var( --radius-menu-row ) + var( --command-inset ) );
 	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
@@ -183,17 +184,16 @@
 	max-width: 100%;
 	align-items: baseline;
 	gap: var( --space-1 );
+	margin-inline-end: var( --space-1 );
 	padding: 0;
 	border: 0;
 	background: transparent;
 	font: inherit;
-	font-weight: 500;
+	font-weight: var( --font-weight-medium );
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }
 .skillLabel svg {
-	width: 1em;
-	height: 1em;
 	align-self: center;
 	flex-shrink: 0;
 }
@@ -210,10 +210,6 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
-.modelPopover {
-	width: min( 16rem, calc( 100vw - var( --space-6 ) ) );
-	padding: var( --space-menu-inset );
-}
 .modelResults {
 	margin-block-start: var( --space-1 );
 	overflow-y: auto;
@@ -221,6 +217,13 @@
 }
 .modelDetail {
 	color: var( --muted-foreground );
+}
+
+.modelEmpty {
+	composes: modelDetail;
+	padding: var( --space-4 ) var( --space-5 );
+	font-size: var( --text-xs );
+	text-align: center;
 }
 
 .effortValue {
@@ -271,6 +274,10 @@
 }
 
 @media ( hover: hover ) {
+	.modelPin:hover {
+		outline-color: transparent;
+	}
+
 	.modelChoice > [role='menuitemradio'][aria-checked='true'] {
 		padding-inline-end: var( --control-icon-padding );
 	}

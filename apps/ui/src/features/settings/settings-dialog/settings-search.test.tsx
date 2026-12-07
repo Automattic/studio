@@ -55,7 +55,7 @@ describe( 'Settings search', () => {
 			fireEvent.change( input, { target: { value: query } } );
 			fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
 			await waitFor( () => expect( section() ).toBe( 'providers' ) );
-			const group = await screen.findByRole( 'group', { name: 'Available' } );
+			const group = await screen.findByRole( 'group', { name: 'Available model providers' } );
 			expect( group ).not.toHaveAttribute( 'data-settings-match' );
 			expect( group ).not.toHaveAttribute( 'tabindex' );
 		}

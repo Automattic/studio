@@ -55,7 +55,6 @@ import {
 	SkillsPanel,
 	UsagePanel,
 } from '@/features/settings/settings-view';
-import { ProviderLogo } from '@/features/settings/settings-view/provider-logo';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
@@ -108,7 +107,6 @@ function ProviderSignIn( {
 		<ProviderConnectDialog
 			open
 			explicitCancel
-			icon={ <ProviderLogo provider={ provider } /> }
 			provider={ provider }
 			service={ names[ provider ] ?? getProvider( provider ).label }
 			pending={ pending }
@@ -715,7 +713,6 @@ export function SettingsDialog() {
 			) }
 			<SpacefastConnectDialog
 				open={ spacefastOpen }
-				icon={ <ProviderLogo provider="spacefast" /> }
 				pending={ spacefast.pending }
 				isPending={ spacefast.isPending }
 				error={ spacefast.error?.message }

@@ -122,14 +122,14 @@ describe( 'AccountMenu', () => {
 		).toBeVisible();
 	} );
 
-	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
+	it.each( [ 'Docs', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',
 		async ( label ) => {
 			const { user, connector, history } = setup( TEST_USER );
 			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 			await user.click( await screen.findByRole( 'menuitem', { name: 'Support' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
-			if ( label === 'Help Center' ) {
+			if ( label === 'Docs' ) {
 				expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 					'https://wordpress.studio/docs/'
 				);
@@ -142,6 +142,15 @@ describe( 'AccountMenu', () => {
 			}
 		}
 	);
+
+	it( 'opens the changelog from the account menu', async () => {
+		const { connector, user } = setup();
+		await user.click( await screen.findByRole( 'button', { name: 'Account' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Changelog' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.studio/changelog/'
+		);
+	} );
 
 	it.each( [ 'retry', 'background' ] )(
 		'clears account errors after %s recovery',

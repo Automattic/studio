@@ -5,11 +5,19 @@ import {
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import { IconButton, Menu } from '@studio/ds';
-import { CreditIcon, LoginIcon, LogoutIcon, SettingsIcon } from '@studio/ds/icons';
+import {
+	ChangelogIcon,
+	CreditIcon,
+	ExternalLinkIcon,
+	LoginIcon,
+	LogoutIcon,
+	SettingsIcon,
+} from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -64,6 +72,7 @@ function UsageMenuDetail() {
 }
 
 export function UserMenu() {
+	const connector = useConnector();
 	const { data: user } = useAuthUser();
 	const logout = useLogout();
 	const openSettingsDialog = useOpenSettings();
@@ -119,6 +128,15 @@ export function UserMenu() {
 							</Menu.Item>
 						) ) }
 						<SupportMenu />
+						<Menu.Item
+							onClick={ () =>
+								void connector.openExternalUrl( 'https://wordpress.studio/changelog/' )
+							}
+						>
+							<ChangelogIcon />
+							<span className={ styles.itemLabel }>{ __( 'Changelog' ) }</span>
+							<ExternalLinkIcon className={ styles.itemDetail } data-icon="inline-end" />
+						</Menu.Item>
 						<Menu.Item onClick={ openSettings }>
 							<SettingsIcon />
 							<span className={ styles.itemLabel }>{ __( 'Settings' ) }</span>

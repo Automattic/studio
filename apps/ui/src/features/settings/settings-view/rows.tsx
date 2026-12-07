@@ -18,14 +18,13 @@ import {
 } from '@studio/ds';
 import { ChevronRightIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
 
 import { createContext, useContext, useId } from 'react';
 import { CopyButton } from '@/features/clipboard';
 import { findSettingId } from '@/data/settings-sections';
 import { SettingsLinkContext } from '@/features/settings/settings-dialog/context';
 import styles from './style.module.css';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 /** A card of setting rows, with an optional heading above it. */
 export function SettingsGroup( {
@@ -41,7 +40,7 @@ export function SettingsGroup( {
 } ) {
 	return (
 		<FieldSet data-settings-target={ settingId }>
-			<FieldLegend variant="label" className={ clsx( description && styles.groupLegend ) }>
+			<FieldLegend variant="label" className={ styles.groupLegend }>
 				{ title }
 			</FieldLegend>
 			{ description ? (
@@ -213,6 +212,7 @@ export function SettingsSelect< TValue extends string >( {
 	label,
 	value,
 	options,
+	variant,
 	placeholder,
 	disabled,
 	onChange,
@@ -220,6 +220,7 @@ export function SettingsSelect< TValue extends string >( {
 	label: string;
 	value: TValue | null;
 	options: Array< { value: TValue; label: string; icon?: ReactNode } >;
+	variant?: ComponentProps< typeof SelectTrigger >[ 'variant' ];
 	placeholder?: string;
 	disabled?: boolean;
 	onChange: ( value: TValue ) => void;
@@ -237,7 +238,7 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger aria-label={ label } { ...control }>
+			<SelectTrigger aria-label={ label } variant={ variant } { ...control }>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }

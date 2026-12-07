@@ -165,6 +165,10 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 		: null;
 	return getDefaultAiModel( DEFAULT_PROVIDER_ID, {
 		canUsePaidModels: canUsePaidAiModels( quota, token?.email ),
+		account: describeAccount(
+			DEFAULT_PROVIDER_ID,
+			await readProviderConfig( DEFAULT_PROVIDER_ID )
+		),
 	} );
 }
 

@@ -18,7 +18,7 @@ import { useTourTracking } from '@/data/tour-analytics';
 import { ProviderLogo } from '@/features/account';
 import { ModelProviderConnectionRow } from './model-provider-connection-row';
 import { ProviderGroups } from './provider-groups';
-import { PinnedModels, FixedProviderModels } from './provider-models';
+import { PinnedModels, FixedProviderModels, ProviderModels } from './provider-models';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 
@@ -126,6 +126,7 @@ export function AiProviders( {
 			<ProviderGroups
 				firstConnected={ settings.data?.provider }
 				providers={ providers }
+				availableTitle={ __( 'Available model providers' ) }
 				availableDescription={
 					<>
 						{ __( 'Connect a provider to use its models in chat.' ) }{ ' ' }
@@ -142,7 +143,11 @@ export function AiProviders( {
 								title={ __( 'WordPress.com' ) }
 								settingId="wpcom-provider"
 								icon={ <ProviderLogo provider="wpcom" /> }
-								description={ user ? undefined : __( 'Sign in for free starter AI credits.' ) }
+								description={
+									user
+										? __( 'Models for quick edits, everyday work, and complex tasks.' )
+										: __( 'Sign in for free starter AI credits.' )
+								}
 								error={ login.error?.message }
 							>
 								<Button
@@ -166,7 +171,7 @@ export function AiProviders( {
 										} );
 									} }
 								>
-									{ user ? __( 'Manage AI credits' ) : __( 'Connect' ) }
+									{ user ? __( 'View usage' ) : __( 'Connect' ) }
 									{ ! user ? <ExternalLinkIcon data-icon="inline-end" /> : null }
 								</Button>
 								{ tourOpen && connectButton ? (
@@ -207,9 +212,12 @@ export function AiProviders( {
 									</FeaturePopover.Root>
 								) : null }
 							</SettingsRow>
-							{ settings.data?.accounts.wpcom.connected && (
-								<FixedProviderModels provider="wpcom" account={ settings.data.accounts.wpcom } />
-							) }
+							{ settings.data?.accounts.wpcom.connected &&
+								( settings.data.accounts.wpcom.models ? (
+									<ProviderModels provider="wpcom" account={ settings.data.accounts.wpcom } />
+								) : (
+									<FixedProviderModels provider="wpcom" account={ settings.data.accounts.wpcom } />
+								) ) }
 						</Fragment>
 					) : (
 						<ModelProviderConnectionRow

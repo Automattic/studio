@@ -271,7 +271,7 @@ export function SettingsDialog() {
 	const [ history, setHistory ] = useState( { entries: [] as SettingsSectionId[], index: -1 } );
 	const [ query, setQuery ] = useState( '' );
 	// The setting to reveal, by link id or title.
-	const [ target, setTarget ] = useState< string | null >( null );
+	const [ target, setTarget ] = useState< { id: string; focus: boolean } | null >( null );
 	const [ dirty, setDirty ] = useState( false );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
@@ -311,7 +311,7 @@ export function SettingsDialog() {
 	useEffect( () => {
 		if ( settingsFocus || linkedSection ) {
 			setQuery( '' );
-			setTarget( focusId ?? null );
+			setTarget( focusId ? { id: focusId, focus: true } : null );
 			void navigate( {
 				to: '.',
 				state: true,
@@ -419,8 +419,9 @@ export function SettingsDialog() {
 			return;
 		}
 		let row: HTMLElement | undefined;
+		let frame = 0;
 		const reveal = () => {
-			row = findRow( root, target );
+			row = findRow( root, target.id );
 			if ( ! row ) {
 				return;
 			}
@@ -431,6 +432,7 @@ export function SettingsDialog() {
 			}
 			row.scrollIntoView?.( { block: 'center' } );
 			row.setAttribute( 'data-settings-match', '' );
+			if ( target.focus ) frame = requestAnimationFrame( () => row && focusControl( row ) );
 		};
 		const observer = new MutationObserver( reveal );
 		observer.observe( root, { childList: true, subtree: true } );
@@ -444,6 +446,7 @@ export function SettingsDialog() {
 		}, 3000 );
 		return () => {
 			clearTimeout( timeout );
+			cancelAnimationFrame( frame );
 			observer.disconnect();
 			row?.removeAttribute( 'data-settings-match' );
 		};
@@ -475,7 +478,7 @@ export function SettingsDialog() {
 	const open = ( result: SearchResult ) => {
 		go( result.section.id );
 		if ( result.setting ) {
-			setTarget( result.setting.id ?? result.setting.title );
+			setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
 		}
 	};
 	const sections = getSections( scope, { signedIn, localMachine, loopbackSignIn, globalSkills } );

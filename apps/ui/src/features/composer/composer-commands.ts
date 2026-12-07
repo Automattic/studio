@@ -169,14 +169,12 @@ export function getComposerCommands( {
 // The add menu offers common actions; a `/fragment` also finds utility commands.
 export function getCommandGroups( {
 	addOpen,
-	commands,
 	skills,
 	matches,
 	searching = false,
 	isDisabled,
 }: {
 	addOpen: boolean;
-	commands: SkillSlashCommand[];
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
@@ -195,12 +193,13 @@ export function getCommandGroups( {
 			disabled: isDisabled( command.name ),
 		};
 	};
-	const actions = ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
+	const actions = matches
+		.filter( ( command ) => ! isSkill( command ) )
 		.filter(
 			( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
 		)
 		.map( toCommand );
-	const skillItems = ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand );
+	const skillItems = matches.filter( isSkill ).map( toCommand );
 	if ( addOpen ) {
 		return [ { label: __( 'Commands' ), items: [ ...actions, ...skillItems ] } ];
 	}

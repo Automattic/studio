@@ -8,8 +8,8 @@ Use previews to share work with clients or team members and gather early feedbac
 
 ## Before you start
 
--   A local site in WordPress Studio.
--   A WordPress.com account. Previews are hosted on WordPress.com, so you need a WordPress.com account even if your live site is somewhere else.
+- A local site in WordPress Studio.
+- A WordPress.com account. Previews are hosted on WordPress.com, so you need a WordPress.com account even if your live site is somewhere else.
 
 ## Create a preview
 
@@ -157,11 +157,11 @@ In the CLI, `studio preview launch <host>` opens the checkout for a preview, and
 
 WordPress Studio can’t create or update a preview when one of these is true:
 
--   **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Previews** to make room. You can still copy and update your existing previews.
--   **Previews aren’t available for your account.**
--   **You’re offline.** Connect to the internet to create or update a preview.
--   **The files WordPress Studio would upload are larger than 2 GB (gigabytes).** Remove media files, plugins, or themes you don’t need, or [exclude them with .deployignore](https://wordpress.studio/docs/deployignore/).
--   **Another operation is running on the site.** Wait for it to finish, then create or update the preview.
+- **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Previews** to make room. You can still copy and update your existing previews.
+- **Previews aren’t available for your account.**
+- **You’re offline.** Connect to the internet to create or update a preview.
+- **The files WordPress Studio would upload are larger than 2 GB (gigabytes).** Remove media files, plugins, or themes you don’t need, or [exclude them with .deployignore](https://wordpress.studio/docs/deployignore/).
+- **Another operation is running on the site.** Wait for it to finish, then create or update the preview.
 
 ### Why don’t my theme file edits show in the preview?
 
@@ -181,9 +181,9 @@ The preview has probably expired, or it was made on another computer: the **Publ
 
 Check these:
 
--   **The live site isn’t a production WordPress.com site on a paid plan.** Staging sites and Pressable sites can’t be used for previews of changes.
--   **The local site isn’t connected to the live site.** [Connect it](https://wordpress.studio/docs/sync/) first.
--   **The preview was created with Live site set to None, or for another live site.** Updating a preview keeps the live site it already shows. Create a new preview and choose the live site under **Live site**.
+- **The live site isn’t a production WordPress.com site on a paid plan.** Staging sites and Pressable sites can’t be used for previews of changes.
+- **The local site isn’t connected to the live site.** [Connect it](https://wordpress.studio/docs/sync/) first.
+- **The preview was created with Live site set to None, or for another live site.** Updating a preview keeps the live site it already shows. Create a new preview and choose the live site under **Live site**.
 
 ### Why does WordPress Studio warn me before I publish a previewed site?
 
@@ -191,6 +191,6 @@ The local site has changed since the preview was last updated, so publishing wou
 
 ## Related
 
--   [Exclude files from a preview with .deployignore](https://wordpress.studio/docs/deployignore/)
--   [Publish](https://wordpress.studio/docs/sync/)
--   [Import/Export](https://wordpress.studio/docs/import-export/)
+- [Exclude files from a preview with .deployignore](https://wordpress.studio/docs/deployignore/)
+- [Publish](https://wordpress.studio/docs/sync/)
+- [Import/Export](https://wordpress.studio/docs/import-export/)

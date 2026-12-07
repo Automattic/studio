@@ -17,22 +17,19 @@ const cookie = ( name: string, value: string ): BrowserCookie => ( {
 	secure: false,
 } );
 
-function fakeContext( initial: BrowserCookie[] = [] ) {
-	let jar = [ ...initial ];
-	const pageHandlers: Array< () => void > = [];
+function fakeContext() {
+	let jar: BrowserCookie[] = [];
+	const onLoad: Array< () => void > = [];
 	const context = {
-		addCookies: vi.fn( async ( cookies: BrowserCookie[] ) => {
-			jar.push( ...cookies );
-		} ),
-		cookies: vi.fn( async () => jar ),
-		pages: () => [],
-		on: ( _event: string, watch: ( page: unknown ) => void ) =>
-			watch( { on: ( _: string, handler: () => void ) => pageHandlers.push( handler ) } ),
+		addCookies: vi.fn( async ( cookies: BrowserCookie[] ) => void jar.push( ...cookies ) ),
+		cookies: async () => jar,
+		pages: () => [ { on: ( _: string, handler: () => void ) => onLoad.push( handler ) } ],
+		on: vi.fn(),
 	};
 	return {
 		context: context as unknown as BrowserContext,
 		setCookies: ( next: BrowserCookie[] ) => ( jar = next ),
-		load: () => pageHandlers.forEach( ( handler ) => handler() ),
+		load: () => onLoad.forEach( ( handler ) => handler() ),
 	};
 }
 
@@ -51,14 +48,18 @@ describe( 'diffCookies', () => {
 describe( 'shareBrowserCookies', () => {
 	afterEach( () => setBrowserCookieJar( undefined ) );
 
-	it( "starts the context with the app's cookies and sends back what a page changes", async () => {
+	it( "starts with the app's cookies and sends back only what a page changes", async () => {
 		const update = vi.fn();
 		setBrowserCookieJar( { get: async () => [ cookie( 'session', 'app' ) ], update } );
 		const { context, setCookies, load } = fakeContext();
 
 		await shareBrowserCookies( context );
-
 		expect( context.addCookies ).toHaveBeenCalledWith( [ cookie( 'session', 'app' ) ] );
+
+		load();
+		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+		expect( update ).not.toHaveBeenCalled();
+
 		setCookies( [ cookie( 'session', 'agent' ) ] );
 		load();
 		await vi.waitFor( () =>
@@ -67,18 +68,6 @@ describe( 'shareBrowserCookies', () => {
 				removed: [],
 			} )
 		);
-	} );
-
-	it( 'does not send back the cookies it was given', async () => {
-		const update = vi.fn();
-		setBrowserCookieJar( { get: async () => [ cookie( 'session', 'app' ) ], update } );
-		const { context, load } = fakeContext();
-
-		await shareBrowserCookies( context );
-		load();
-		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
-
-		expect( update ).not.toHaveBeenCalled();
 	} );
 
 	it( 'leaves the context alone when no app shares cookies', async () => {

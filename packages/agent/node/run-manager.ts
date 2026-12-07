@@ -17,11 +17,7 @@ import {
 	setAiSessionSitePlacement,
 	type AiSessionPlacementUpdatedEvent,
 } from '@studio/agent/node/sessions/placement';
-import {
-	isBrowserCookiesChildMessage,
-	type BrowserCookie,
-	type BrowserCookiesParentMessage,
-} from '@studio/agent/protocol/browser-cookies';
+import type { BrowserCookieJar, CookieChanges } from '@studio/agent/node/browser-cookies';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type {
@@ -77,10 +73,7 @@ export interface AgentRunManagerConfig {
 	getTracksOrigin?: () => string;
 	// The cookies of the browser the app shows sites in, which the agent's
 	// browser shares. Without it the agent's browser starts with none.
-	browserCookies?: {
-		get(): Promise< BrowserCookie[] >;
-		update( changes: { set: BrowserCookie[]; removed: BrowserCookie[] } ): Promise< void >;
-	};
+	browserCookies?: BrowserCookieJar;
 }
 
 export interface StartAgentRunOptions {
@@ -276,23 +269,17 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 
 		child.on( 'message', ( message ) => {
-			if ( isBrowserCookiesChildMessage( message ) ) {
-				if ( message.type === 'browser-cookies.get' ) {
-					void ( browserCookies?.get() ?? Promise.resolve( [] ) )
-						.catch( () => [] )
-						.then( ( cookies ) => {
-							const reply: BrowserCookiesParentMessage = {
-								type: 'browser-cookies',
-								id: message.id,
-								cookies,
-							};
-							if ( child.connected ) child.send( reply );
-						} );
-				} else {
-					void browserCookies
-						?.update( { set: message.set, removed: message.removed } )
-						.catch( captureException );
-				}
+			const { type } = ( message ?? {} ) as { type?: string };
+			if ( type === 'browser-cookies.get' ) {
+				void ( browserCookies?.get() ?? Promise.resolve( [] ) )
+					.catch( () => [] )
+					.then(
+						( cookies ) => child.connected && child.send( { type: 'browser-cookies', cookies } )
+					);
+				return;
+			}
+			if ( type === 'browser-cookies.update' ) {
+				browserCookies?.update( message as CookieChanges );
 				return;
 			}
 			// The CLI's `Logger` also writes to this IPC channel with a different

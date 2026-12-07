@@ -98,10 +98,7 @@ export async function openPage(
 		ignoreHTTPSErrors: !! options.siteCertificate,
 	} );
 	try {
-		// A rendered document has no site to be signed in to.
-		if ( 'url' in target ) {
-			await shareBrowserCookies( page );
-		}
+		await shareBrowserCookies( page );
 		if ( options.reducedMotion || options.colorScheme ) {
 			await page.emulateMedia( {
 				...( options.reducedMotion ? { reducedMotion: 'reduce' as const } : {} ),

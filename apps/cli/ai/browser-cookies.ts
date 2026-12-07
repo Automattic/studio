@@ -1,43 +1,27 @@
-import { randomUUID } from 'node:crypto';
 import type { BrowserCookieJar } from '@studio/agent/node';
-import type {
-	BrowserCookiesChildMessage,
-	BrowserCookiesParentMessage,
-} from '@studio/agent/protocol/browser-cookies';
+import type { BrowserCookie } from '@studio/agent/protocol/browser-cookies';
 
-// An app that does not answer, such as one older than this CLI, leaves the
-// agent's browser without cookies rather than stuck.
+// The agent asks once per process. A parent that doesn't answer leaves its
+// browser without cookies rather than stuck.
 const REPLY_TIMEOUT_MS = 3000;
 
-function send( message: BrowserCookiesChildMessage ): void {
-	process.send?.( message );
-}
-
-/**
- * The cookies of the app that forked this process, asked for over the Node
- * IPC channel.
- */
+// The cookies of the app that forked this process, over the Node IPC channel.
 export function createIpcBrowserCookieJar(): BrowserCookieJar {
 	return {
 		get: () =>
-			new Promise( ( resolve ) => {
-				const id = randomUUID();
-				const finish = ( cookies: BrowserCookiesParentMessage[ 'cookies' ] ) => {
+			new Promise< BrowserCookie[] >( ( resolve ) => {
+				const finish = ( cookies: BrowserCookie[] ) => {
 					clearTimeout( timer );
 					process.off( 'message', onMessage );
 					resolve( cookies );
 				};
-				const onMessage = ( message: unknown ) => {
-					const reply = message as Partial< BrowserCookiesParentMessage > | null;
-					if ( reply?.type === 'browser-cookies' && reply.id === id ) {
-						finish( Array.isArray( reply.cookies ) ? reply.cookies : [] );
-					}
+				const onMessage = ( message: { type?: string; cookies?: BrowserCookie[] } ) => {
+					if ( message?.type === 'browser-cookies' ) finish( message.cookies ?? [] );
 				};
-				const timer = setTimeout( () => finish( [] ), REPLY_TIMEOUT_MS );
-				timer.unref();
+				const timer = setTimeout( () => finish( [] ), REPLY_TIMEOUT_MS ).unref();
 				process.on( 'message', onMessage );
-				send( { type: 'browser-cookies.get', id } );
+				process.send?.( { type: 'browser-cookies.get' } );
 			} ),
-		update: ( { set, removed } ) => send( { type: 'browser-cookies.update', set, removed } ),
+		update: ( changes ) => process.send?.( { type: 'browser-cookies.update', ...changes } ),
 	};
 }

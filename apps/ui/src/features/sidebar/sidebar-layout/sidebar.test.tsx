@@ -258,20 +258,30 @@ describe( 'overlay sidebar', () => {
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 
-	it( 'dismisses a nested menu before the overlay and restores focus to the toggle', async () => {
+	it( 'dismisses the nested menu and its trigger tooltip before the overlay, then restores focus to the toggle', async () => {
 		resize( 800 );
 		const { user } = await setup();
 		fireEvent.click( toggle() );
 		const sidebarFlyout = within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) );
-		await user.click( await sidebarFlyout.findByRole( 'button', { name: 'Test User' } ) );
-		const item = ( await screen.findAllByRole( 'menuitem' ) )[ 0 ];
-		fireEvent.keyDown( item, { key: 'Escape' } );
+		const account = await sidebarFlyout.findByRole( 'button', { name: 'Test User' } );
+		account.focus();
+		await user.keyboard( '{Enter}' );
+		await screen.findByRole( 'menu' );
+		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
+		await waitFor( () => expect( account ).toHaveFocus() );
+		await screen.findByText( 'Test User', { selector: '[data-slot=tooltip-content]' } );
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect(
+				screen.queryByText( 'Test User', { selector: '[data-slot=tooltip-content]' } )
+			).not.toBeInTheDocument()
+		);
 		expect( screen.getByRole( 'button', { name: 'Close sidebar' } ) ).toBeInTheDocument();
-		fireEvent.keyDown( sidebarFlyout.getByRole( 'button', { name: 'Test User' } ), {
-			key: 'Escape',
-		} );
-		expect( screen.queryByRole( 'button', { name: 'Close sidebar' } ) ).not.toBeInTheDocument();
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Close sidebar' } ) ).not.toBeInTheDocument()
+		);
 		await waitFor( () => expect( toggle() ).toHaveFocus() );
 	} );
 

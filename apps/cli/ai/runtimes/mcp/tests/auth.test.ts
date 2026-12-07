@@ -72,6 +72,9 @@ it( 'joins visible prompt, explicit login and token outcome, keeping the logged-
 	const attemptId = start._meta?.authAttemptId;
 	expect( attemptId ).toMatch( uuid );
 	expect( String( start._meta?.url ) ).toContain( 'copy-oauth-token' );
+	expect( new URL( String( start._meta?.url ) ).searchParams.get( 'ref' ) ).toBe(
+		'studio-mcp-library'
+	);
 	expect( await call( 'wpcom_login', { token: 'private-token', attemptId } ) ).toMatchObject( {
 		isError: false,
 	} );

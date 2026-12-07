@@ -18,7 +18,7 @@ export DOCKER_PLUGIN="docker#$DOCKER_PLUGIN_VERSION"
 export NODE_DOCKER_IMAGE="node:${NODE_VERSION}-bookworm"
 export RUBY_DOCKER_IMAGE="ruby:${RUBY_VERSION}-bookworm"
 
-# Resolve the push once for all four jobs. The last commit alone can omit earlier changes in the same push.
+# Resolve the push once for all the job types. The last commit alone can omit earlier changes in the same push.
 CI_TRUNK_PUSH_BASE=''
 if [ "${BUILDKITE_SOURCE:-}" = webhook ] && [ "${BUILDKITE_GITHUB_EVENT:-}" = push ] &&
    [ "${BUILDKITE_PULL_REQUEST:-}" = false ] && [ "${BUILDKITE_BRANCH:-}" = trunk ] &&
@@ -34,8 +34,10 @@ SKIP_VALIDATION=$(.buildkite/commands/should-skip-job.sh validation || true)
 SKIP_E2E=$(.buildkite/commands/should-skip-job.sh e2e || true)
 SKIP_METRICS=$(.buildkite/commands/should-skip-job.sh metrics || true)
 SKIP_FASTLANE=$(.buildkite/commands/should-skip-job.sh fastlane || true)
-export SKIP_VALIDATION SKIP_E2E SKIP_METRICS SKIP_FASTLANE
+SKIP_SSH_E2E=$(.buildkite/commands/should-skip-job.sh ssh-e2e || true)
+export SKIP_VALIDATION SKIP_E2E SKIP_METRICS SKIP_FASTLANE SKIP_SSH_E2E
 echo "SKIP_VALIDATION=$SKIP_VALIDATION"
 echo "SKIP_E2E=$SKIP_E2E"
 echo "SKIP_METRICS=$SKIP_METRICS"
 echo "SKIP_FASTLANE=$SKIP_FASTLANE"
+echo "SKIP_SSH_E2E=$SKIP_SSH_E2E"

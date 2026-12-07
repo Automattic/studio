@@ -238,6 +238,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let agentSteering = ! remote;
 	let serverCapabilities: {
 		branchSession?: boolean;
+		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
@@ -249,6 +250,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
+		} );
+
+	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
+		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
+			method: 'POST',
+			body: JSON.stringify( { model, thinking } ),
 		} );
 
 	const capabilities: Connector[ 'capabilities' ] = {
@@ -928,18 +935,20 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { model } ),
 			} );
 		},
-		async setSessionProvider( sessionId, provider, model ) {
+		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/provider`, {
 				method: 'POST',
-				body: JSON.stringify( { provider, model } ),
+				body: JSON.stringify( {
+					provider,
+					model,
+					thinking: serverCapabilities.sessionProviderThinking ? thinking : undefined,
+				} ),
 			} );
+			if ( thinking !== undefined && ! serverCapabilities.sessionProviderThinking ) {
+				await setSessionThinking( sessionId, model, thinking );
+			}
 		},
-		async setSessionThinking( sessionId, model, thinking ) {
-			await api( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
-				method: 'POST',
-				body: JSON.stringify( { model, thinking } ),
-			} );
-		},
+		setSessionThinking,
 		get steerAgentRun() {
 			return agentSteering
 				? (

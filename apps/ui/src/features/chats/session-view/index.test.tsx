@@ -8,7 +8,7 @@ import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import { isScrolledAwayFromLatest, useAnchoredScroll } from './use-anchored-scroll';
-import type { SessionEntry } from '@/data/core';
+import type { AgentRunEvent, SessionEntry } from '@/data/core';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 
 const SITE = makeSite( { id: 'site-1', name: 'Demo' } );
@@ -385,6 +385,58 @@ describe( 'SessionView stopped site', () => {
 
 		await waitFor( () =>
 			expect( screen.queryByRole( 'img', { name: 'Saved site preview' } ) ).not.toBeInTheDocument()
+		);
+	} );
+} );
+
+describe( 'SessionView questions', () => {
+	it( 'answers the question on screen with what the composer sends, then moves on', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const options = ( ...labels: string[] ) =>
+			labels.map( ( label ) => ( { label, description: '' } ) );
+		act( () => {
+			for ( const event of [
+				{ type: 'run.started', timestamp: new Date().toISOString() },
+				{
+					type: 'question.asked',
+					timestamp: new Date().toISOString(),
+					questions: [
+						{ question: 'Install Jetpack?', options: options( 'Yes', 'No' ) },
+						{ question: 'Activate dark mode?', options: options( 'Yes', 'No' ) },
+						{ question: 'Pick a layout?', options: options( 'Grid', 'List' ) },
+					],
+				},
+			] as AgentRunEvent[ 'event' ][] ) {
+				connector.emit( 'onAgentEvent', {
+					sessionId: 'chat',
+					runId: 'test-run',
+					event,
+				} );
+			}
+		} );
+		const typeAnswer = ( text: string ) => {
+			setComposerText( screen.getByRole( 'combobox', { name: 'Answer WordPress Studio' } ), text );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		};
+
+		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
+		typeAnswer( 'Only at night' );
+		expect( screen.getByRole( 'group', { name: 'Pick a layout?' } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		typeAnswer( 'Later' );
+		expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'test-run', {
+				'Install Jetpack?': 'Later',
+				'Activate dark mode?': 'Only at night',
+				'Pick a layout?': 'Grid',
+			} )
 		);
 	} );
 } );

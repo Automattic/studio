@@ -2,12 +2,12 @@ import {
 	AnnotateIcon,
 	GaugeIcon,
 	MessageSquareTextIcon,
+	ModelsIcon,
 	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
 	ProvidersIcon,
 	SkillsIcon,
-	SlidersHorizontalIcon,
 	SparklesIcon,
 	SquareIcon,
 	SquarePenIcon,
@@ -43,7 +43,7 @@ const COMMAND_ICONS: IconMap = {
 	'auto-start': PlayIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
-	model: SlidersHorizontalIcon,
+	model: ModelsIcon,
 	local: PlayIcon,
 	new: SquarePenIcon,
 };
@@ -124,7 +124,7 @@ export function getComposerCommands( {
 			: [] ),
 		{
 			name: 'connect-provider',
-			displayName: __( 'Connect AI providers' ),
+			displayName: __( 'Connect more providers' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
 	];

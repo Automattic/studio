@@ -6,6 +6,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -114,6 +115,7 @@ function SiteCommands( {
 } ) {
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
+	const { copy: copySiteUrl } = useCopyText( getSiteUrl( site ) );
 	const actions = useSiteActions( site );
 	const destinations = useOpenInDestinations( site );
 	const manage = useSiteManagementActions( site, {
@@ -143,10 +145,10 @@ function SiteCommands( {
 		newChat: actions.newChat,
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),
 		annotate: ( active ) => setAnnotating( site.id, active ),
-		copyUrl: () =>
-			void connector
-				.copyText( getSiteUrl( site ) )
-				.then( () => toast.success( __( 'Site link copied' ) ) ),
+		copyUrl: async () => {
+			if ( await copySiteUrl() )
+				toast.success( __( 'Site link copied' ), { id: 'clipboard-success' } );
+		},
 	} );
 
 	const props = {

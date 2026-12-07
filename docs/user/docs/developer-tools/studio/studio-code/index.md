@@ -14,10 +14,10 @@ WordPress Studio Code creates themes and plugins, edits files, runs WP-CLI comma
 ## Start a chat in the desktop app
 
 1.  <span id="wordpress-studio-code-in-wordpress-studio-desktop"></span>In the sidebar, select a site, or [add a new site](https://wordpress.studio/docs/sites/).
-2.  Type your request in the chat box at the bottom of the chat, next to the site preview.
+2.  Type your request in the composer at the bottom of the chat, next to the site preview.
 3.  Send the message.
 
-The agent replies in the chat and makes the changes in your site. If you haven’t connected an AI provider yet, the chat box shows “Connect a provider to build and edit your site.” Click **Connect** to open **Settings → Providers**.
+The agent replies in the chat and makes the changes in your site. If you haven’t connected an AI provider yet, the composer shows “Connect a provider to build and edit your site.” Click **Connect** to open **Settings → Models**.
 
 ![The WordPress Studio window with a site selected: the sidebar, a WordPress Studio Code chat polishing the site’s home page, and the site preview beside it.](../../../../screenshots/images/workspace-chat.webp)
 
@@ -52,7 +52,7 @@ Press ↓ to work in your local WordPress Studio sites, or ↓ and then → to w
 4.  Approve the connection.
 5.  Paste the authorization token into the terminal.
 
-To use another AI provider instead, type `/connect` and choose one. In the desktop app, log in from the [account menu](https://wordpress.studio/docs/#connect-to-wordpresscom) or connect a provider in **Settings → Providers**.
+To use another AI provider instead, type `/connect` and choose one. In the desktop app, log in from the [account menu](https://wordpress.studio/docs/#connect-to-wordpresscom) or connect a provider in **Settings → Models**.
 
 ## Describe what you want
 
@@ -82,7 +82,7 @@ The agent can also make images for your site. See [Image generation in WordPress
 
 ### Add files and images
 
-- <span id="uploads"></span>**Desktop:** drag files into the chat, paste them, or click **+** in the chat box and choose **Add files**. To attach a screenshot of the site preview, choose **Take screenshot** from **Browser options** above the preview.
+- <span id="uploads"></span>**Desktop:** drag files into the chat, paste them, or click **+** in the composer and choose **Add files**. To attach a screenshot of the site preview, choose **Take screenshot** from **Browser options** above the preview.
 - **Terminal:** drag files into the chat, or point to a local file or folder.
 
 The Fast tier reads text only. To send an image, choose Balanced or Strong, or another provider’s model, first.
@@ -94,29 +94,29 @@ The Fast tier reads text only. To send an image, choose Balanced or Strong, or a
 1.  Choose **Annotate** from **Browser options**, or click it in the address bar if it’s pinned. The annotation tools appear at the bottom of the preview: **Select** (V), **Draw** (D), and **Discard annotations** (the trash can).
 2.  With **Select**, click an element in the preview (or a token on the Design System board), or drag to select an area. With **Draw**, sketch on the page or Design System board. A numbered marker appears, with a note box.
 3.  Type your note in **Describe the change**.
-4.  Click the checkmark or press Enter to add the note to the batch. The chat box shows the collected notes as one attachment, such as “2 annotations”.
+4.  Click the checkmark or press Enter to add the note to the batch. The composer shows the collected notes as one attachment, such as “2 annotations”.
 5.  Add more notes the same way.
-6.  Send the message from the chat box.
+6.  Send the message from the composer.
 
 The agent gets your message and every note, each with the element or area it points at. A selected area or a drawing also comes with a screenshot of that part of the page, including the drawing.
 
-You can also turn on Annotate from the chat box’s **+** menu, or press ⇧⌘. (Ctrl+Shift+. on Windows and Linux). To add a reference image, paste or drop a PNG, JPEG, GIF, or WebP image into the note. Use Shift+Enter to start a new line.
+You can also turn on Annotate from the composer’s **+** menu, or press ⇧⌘. (Ctrl+Shift+. on Windows and Linux). To add a reference image, paste or drop a PNG, JPEG, GIF, or WebP image into the note. Use Shift+Enter to start a new line.
 
-![Two numbered markers on the wordmark and tagline. An open note on the photo reads “Swap in the wool close-up” with a checkmark on the right. The chat box shows 2 annotations.](../../../../screenshots/images/annotate-note.webp)
+![Two numbered markers on the wordmark and tagline. An open note on the photo reads “Swap in the wool close-up” with a checkmark on the right. The composer shows 2 annotations.](../../../../screenshots/images/annotate-note.webp)
 
-![The WordPress Studio window with Annotate turned on above the site preview: two notes marked 1 and 2 on the page wait in the chat box as 2 annotations, ready to send with a message.](../../../../screenshots/images/annotate-staged.webp)
+![The WordPress Studio window with Annotate turned on above the site preview: two notes marked 1 and 2 on the page wait in the composer as 2 annotations, ready to send with a message.](../../../../screenshots/images/annotate-staged.webp)
 
 ### Edit, send, or discard notes
 
-- **Edit a note:** click its marker, or the note in the chat box’s list of annotations.
-- **Delete a batched note:** open the list of annotations in the chat box and click the trash can beside the note.
+- **Edit a note:** click its marker, or the note in the composer’s list of annotations.
+- **Delete a batched note:** open the list of annotations in the composer and click the trash can beside the note.
 - **Send one note right away:** press ⌘Enter (Ctrl+Enter on Windows and Linux) in the note.
-- **Send every note as soon as you finish it:** turn off **Batch notes** in **Settings → General**. Click the send arrow or press Enter to send the note.
-- **Discard an unfinished note:** press Esc, then choose **Discard** or press Esc again within one second. Choose **Cancel** to keep editing. Your other notes stay in the chat box.
+- **Send every note as soon as you finish it:** turn off **Send annotations together** in **Settings → General → Interface**. Click the send arrow or press Enter to send the note.
+- **Discard an unfinished note:** press Esc, then choose **Discard** or press Esc again within one second. Choose **Cancel** to keep editing. Your other notes stay in the composer.
 - **Leave annotation mode:** press Esc after adding a note. To leave with a note still in progress, click **Annotate** again. You can continue the note when you turn Annotate back on.
 - **Delete every note and leave annotation mode:** click **Discard annotations**.
 
-If the agent is still replying, a note you send waits in the queue until the reply ends. Notes staged in the chat box also wait, because they point at the page as it is now.
+If the agent is still replying, a note you send waits in the queue until the reply ends. Notes staged in the composer also wait, because they point at the page as it is now.
 
 ### Annotate limits
 
@@ -129,7 +129,7 @@ If the agent is still replying, a note you send waits in the queue until the rep
 
 <span id="working-with-wordpresscom-sites"></span>One agent handles both your local sites and your WordPress.com sites, so a single chat can, for example, copy a live post into a local site. When the active site is a WordPress.com site, the agent works on the live site and only makes a local copy if you ask.
 
-When a chat for a local site that’s [connected to a WordPress.com site](https://wordpress.studio/docs/sync/) works on the live site, a **Live** chip appears in the chat box. To switch back, click **+** and choose **Work on local site**, or remove the chip. The agent never pulls a live site over a local one without your confirmation.
+When a chat for a local site that’s [connected to a WordPress.com site](https://wordpress.studio/docs/sync/) works on the live site, a **Live** chip appears in the composer. To switch back, click **+** and choose **Work on local site**, or remove the chip. The agent never pulls a live site over a local one without your confirmation.
 
 When the agent edits a block theme’s template, template part, or styles that you’ve customized in the WordPress Site Editor, it makes the change in your customized copy too, keeps your other edits, and tells you.
 
@@ -147,10 +147,10 @@ New chats start on Fast. Once your account has purchased AI credits, new chats s
 
 To switch tiers, including mid-conversation:
 
-- **Desktop:** click the model button in the chat box, which shows the current tier, such as **Fast**. You can also type `/model` and choose **Choose model**.
+- **Desktop:** click the model button in the composer, which shows the current tier, such as **Fast**. You can also type `/model` and choose **Choose model**.
 - **Terminal:** run `/model`.
 
-With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Thinking** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
+With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Effort** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
 
 ## AI providers
 
@@ -166,15 +166,15 @@ With another provider, the model menu lists that provider’s models by name ins
 - **OpenRouter**, with an OpenRouter sign-in or an API key
 - **Local LLM**, with a model server you run, such as Ollama or LM Studio
 
-![The Providers page of WordPress Studio's Settings: Default AI provider, Default image provider, and Default hosting provider at the top, then AI providers, with WordPress.com marked Connected and a Manage AI credits button, and OpenAI and Anthropic with Connect buttons.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
+![Models in WordPress Studio settings, showing the chat and image generation defaults, pinned models, and the connected WordPress.com account.](../../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
-Set them up in **Settings → Providers** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
+Set them up in **Settings → Models** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
 
-**Default AI provider**, at the top of **Settings → Providers**, sets which connected provider new chats use. The model menu in the chat box lists the models of every connected provider, so you can choose another one for a chat. In the terminal, `/provider` switches providers and also changes the **Default AI provider**.
+**Chat provider**, at the top of **Settings → Models**, sets which connected provider new chats use. The composer’s model menu shows your pinned models first, followed by the active model if it’s unpinned. Open **Other models** to search the rest by name or provider. In the terminal, `/provider` switches providers and also changes **Chat provider**.
 
 ## Start a new chat
 
-- <span id="new-conversations"></span>**Desktop:** hover over the site in the sidebar and click **New chat** (the pencil icon). You can also choose **New chat** from the site menu or the command palette, type `/new` in the chat box, or press ⇧⌘N (Ctrl+Shift+N on Windows and Linux).
+- <span id="new-conversations"></span>**Desktop:** hover over the site in the sidebar and click **New chat** (the pencil icon). You can also choose **New chat** from the site menu or the command palette, type `/new` in the composer, or press ⇧⌘N (Ctrl+Shift+N on Windows and Linux).
 - **Terminal:** run `/clear`.
 
 In the desktop app, each site’s chats are listed under the site in the sidebar, and your latest chats also appear under **Recent**. When you switch to another site and back, WordPress Studio reopens the chat you last had open there. Hover over a chat in the sidebar to open its menu and **Pin**, **Rename**, **Mark as unread**, or **Archive** it (or right-click it). Archiving removes the chat from the sidebar; click **Undo** in the notification to bring it back. To find any chat later—including archived chats—press ⌘K (Ctrl+K on Windows and Linux) and search by chat title or message content.
@@ -183,7 +183,7 @@ In the desktop app, each site’s chats are listed under the site in the sidebar
 
 To reply to a specific part of a conversation:
 
-- **Desktop:** hover over any message and click **Reply**, or select text in an assistant reply, right-click, and choose **Quote in composer**. Click the reply chip in the chat box or above a sent message to jump back to the original message.
+- **Desktop:** hover over any message and click **Reply**, or select text in an assistant reply, right-click, and choose **Quote in composer**. Click the reply chip in the composer or above a sent message to jump back to the original message.
 - **Terminal:** run `/reply` (or `/reply <search text>`) to pick a message to reply to.
 
 ### Branch a conversation
@@ -207,9 +207,9 @@ You can also ask the agent in your own words to report something to the WordPres
 
 ## Slash commands
 
-In the desktop app, type `/` in the chat box to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones: **Add files** and the commands first, then the skills under **Skills**. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the chat box; click one to see what the skill does.
+In the desktop app, type `/` in the composer to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones: **Add files** and the commands first, then the skills under **Skills**. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the composer; click one to see what the skill does.
 
-![The chat box + menu open, listing Add files, Annotate, and Connect AI providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
+![The composer + menu open, listing Add files, Annotate, and Connect more providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
 
 | Command             | Description                                                                                                                                                                                                                              | Available in         |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -219,7 +219,7 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | `/browser`          | Open the active site in your browser                                                                                                                                                                                                     | Terminal             |
 | `/clear`            | Clear the conversation and start a new session                                                                                                                                                                                           | Terminal             |
 | `/connect`          | Connect a provider: choose one from the list, or name it, such as `/connect anthropic`, `/connect openai`, `/connect gemini`, `/connect github-copilot`, `/connect meta`, `/connect xai`, `/connect openrouter`, or `/connect local-llm` | Terminal             |
-| `/connect-provider` | Open **Settings → Providers** to choose what powers chat (shown as **Connect AI providers**)                                                                                                                                             | Desktop              |
+| `/connect-provider` | Open **Settings → Models** to choose what powers chat (shown as **Connect more providers**)                                                                                                                                             | Desktop              |
 | `/create-skill`     | Teach agents a task to do the same way each time (shown as **Create skill**)                                                                                                                                                             | Terminal and desktop |
 | `/credits`          | Show your AI credit balance and buy more AI credits                                                                                                                                                                                      | Terminal             |
 | `/disconnect`       | Disconnect a provider                                                                                                                                                                                                                    | Terminal             |
@@ -238,7 +238,7 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | `/rank-me-up`       | Run an on-page SEO audit on your site                                                                                                                                                                                                    | Terminal and desktop |
 | `/reply`            | Reply to an earlier message in the conversation                                                                                                                                                                                          | Terminal             |
 | `/start`, `/stop`   | Start or stop the active site (shown as **Start site** and **Stop site**)                                                                                                                                                                | Desktop              |
-| `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Thinking** in the model menu                                                                                         | Terminal             |
+| `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Effort** in the model menu                                                                                         | Terminal             |
 | `/swag`             | Treat yourself to some WordPress swag                                                                                                                                                                                                    | Terminal             |
 | `/taxonomist`       | Optimize your category taxonomy                                                                                                                                                                                                          | Terminal and desktop |
 
@@ -266,10 +266,10 @@ studio code --help                         # Show every option
 
 ### Check your usage
 
-- **Desktop:** the model menu in the chat box, and **Settings → Usage**.
+- **Desktop:** open **Settings → Usage**.
 - **Terminal:** the stats line at the end of each turn, and the `/credits` command.
 
-In WordPress Studio, a notice above the chat box appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
+In WordPress Studio, a notice above the composer appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
 
 ![WordPress Studio Settings → Usage showing the percentage and number of free credits left, a top-up amount selector, and the Add credits button.](../../../../screenshots/images/settings-usage.webp)
 
@@ -277,26 +277,26 @@ In WordPress Studio, a notice above the chat box appears when 10% or less of you
 
 AI responses pause until you add more AI credits. Your local sites keep running, and only the agent is unavailable. You can:
 
-- **Buy more AI credits.** In the desktop app, click **Add credits** in the chat box, or choose **Get more credits** from the model menu, and pick an amount in **Add AI credits**. In the terminal, run `/credits`.
+- **Buy more AI credits.** In the desktop app, open **Settings → Usage**, choose an amount, and click **Buy credits**. The **Add credits** shortcut in the composer’s low-credit notice takes you there too. In the terminal, run `/credits`.
 - **Connect another AI provider**, such as your own Anthropic API key or your ChatGPT plan. That provider bills you, and it doesn’t use AI credits. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Troubleshooting
 
 ### Why can’t I send a message?
 
-<span id="when-the-chat-box-cant-send"></span>In the desktop app, when a WordPress.com chat can’t send yet, the chat box says why and offers the next step. You can still read the chat while the notice shows.
+<span id="when-the-chat-box-cant-send"></span>In the desktop app, when a WordPress.com chat can’t send yet, the composer says why and offers the next step. You can still read the chat while the notice shows.
 
-| The chat box shows                                                   | What to do                                                                                                                                                        |
+| The composer shows                                                   | What to do                                                                                                                                                        |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| “Connect a provider to build and edit your site.”                    | Click **Connect** to open **Settings → Providers**, and log in with WordPress.com or connect another AI provider.                                                 |
+| “Connect a provider to build and edit your site.”                    | Click **Connect** to open **Settings → Models**, and log in with WordPress.com or connect another AI provider.                                                 |
 | “Add a payment method to use WordPress.com AI.”                      | Click **Set up** to add one on WordPress.com. WordPress Studio checks again when you come back to the app.                                                        |
 | “Studio Code AI is currently available through limited beta access.” | Click **Learn more**.                                                                                                                                             |
-| “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Providers**.                                                                                                               |
+| “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Models**.                                                                                                               |
 | “Add AI credits to send another message.”                            | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
 
 ### Why can’t I choose Balanced or Strong?
 
-Balanced and Strong need purchased AI credits. Until your account has bought some, the desktop model menu shows them as **Purchased credits required**, and the terminal’s `/model` command hides them.
+Balanced and Strong need purchased AI credits. They appear in the desktop model menu and the terminal’s `/model` command after your first purchase.
 
 ### Why doesn’t the agent see my image or screenshot?
 
@@ -308,7 +308,7 @@ Models from different providers don’t share memory, so switching a chat to ano
 
 ### Why does Annotate ask me to connect an AI provider?
 
-You haven’t connected an AI provider yet, so turning on Annotate or sending notes opens **Put your feedback to work**. Click **Continue with WordPress.com** to log in, or **Choose a different provider** to open **Settings → Providers**.
+You haven’t connected an AI provider yet, so turning on Annotate or sending notes opens **Put your feedback to work**. Click **Continue with WordPress.com** to log in, or **Choose a different provider** to open **Settings → Models**.
 
 ## Related
 

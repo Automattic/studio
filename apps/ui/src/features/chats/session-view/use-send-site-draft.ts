@@ -11,6 +11,7 @@ import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import type { SendMessageOptions } from '@/data/agent-runs/store';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import type { AiModelId, LoadedAiSession, SiteDetails } from '@/data/core';
+import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { ProviderId } from '@studio/providers';
 
 // A live site's chat works on it directly; a local site's is placed under it.
@@ -20,17 +21,20 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 	const queryClient = useQueryClient();
 	const router = useRouter();
 	const { startRun } = useAgentRunStore();
-	const { draft, update } = useSiteChatDraft( siteId );
+	const { update } = useSiteChatDraft( siteId );
 	return useCallback(
 		async (
 			prompt: string,
 			options: SendMessageOptions | undefined,
 			provider: ProviderId,
-			model: AiModelId
+			model: AiModelId,
+			defaultThinking?: ThinkingSetting
 		) => {
 			if ( ! siteId ) return;
 			const pathname = router.state.location.pathname;
-			update( { pendingPrompt: options?.displayMessage ?? prompt } );
+			const draft = update( { pendingPrompt: options?.displayMessage ?? prompt } );
+			if ( ! draft ) return;
+			const thinking = draft.thinking ?? defaultThinking;
 			try {
 				let session: LoadedAiSession;
 				try {
@@ -47,8 +51,8 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 						).id;
 					update( { sessionId } );
 					await connector.setSessionProvider( sessionId, provider, model );
-					if ( draft.thinking ) {
-						await connector.setSessionThinking( sessionId, model, draft.thinking );
+					if ( thinking ) {
+						await connector.setSessionThinking( sessionId, model, thinking );
 					}
 					session = await connector.getSession( sessionId );
 					queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], session );
@@ -61,21 +65,11 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 				if ( router.state.location.pathname === pathname ) {
 					await router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 				}
-				update( { sessionId: undefined } );
+				update( { sessionId: undefined, thinking: undefined } );
 			} finally {
 				update( { pendingPrompt: undefined } );
 			}
 		},
-		[
-			connector,
-			draft.sessionId,
-			draft.thinking,
-			queryClient,
-			router,
-			site,
-			siteId,
-			startRun,
-			update,
-		]
+		[ connector, queryClient, router, site, siteId, startRun, update ]
 	);
 }

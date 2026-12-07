@@ -56,7 +56,7 @@ You can create a skill from **Settings → Skills** (**Add skill**) or directly 
 3.  **Instructions**: the steps the agent follows (up to 20,000 characters), saved as `SKILL.md`.
 4.  Click **Create skill** (or **Save changes** when editing). Existing skills also list `SKILL.md` and up to 49 companion files under **Files**.
 
-In the WordPress Studio Code chat box, type `/` or `$` to pick a skill. Accepted skills appear as clickable labels that open the skill’s name and description.
+In the WordPress Studio Code composer, type `/` or `$` to pick a skill. Accepted skills appear as clickable labels that open the skill’s name and description.
 
 ## Where skills are stored
 

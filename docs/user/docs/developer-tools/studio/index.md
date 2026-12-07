@@ -82,7 +82,7 @@ If you already have sites, choose **Take a tour** from the command palette or th
 
 The WordPress Studio window has three areas:
 
--   **Sidebar** (left): your sites, each with its WordPress Studio Code chats. Pinned sites and chats appear in a **Pinned** section at the top, and your latest chats appear under **Recent**. Click the **+** next to **Sites** to add a site. Once you’ve moved between sites and chats, **Back** and **Forward** buttons at the top of the sidebar take you to the ones you visited before. At the bottom of the sidebar are the account menu, with **Providers**, **Support**, **Settings**, and **Log in or create account** (or your name, **Usage**, and **Log out** once you’re logged in), and a **Settings** button.
+-   **Sidebar** (left): your sites, each with its WordPress Studio Code chats. Pinned sites and chats appear in a **Pinned** section at the top, and your latest chats appear under **Recent**. Click the **+** next to **Sites** to add a site. Once you’ve moved between sites and chats, **Back** and **Forward** buttons at the top of the sidebar take you to the ones you visited before. At the bottom of the sidebar are the account menu, with **Models**, **Support**, **Settings**, and **Log in or create account** (or your name, **Usage**, and **Log out** once you’re logged in), and a **Settings** button.
 -   **Chat** (middle): WordPress Studio Code for the selected site.
 -   **Panel** (right): the selected site’s preview, in tabs.
 
@@ -173,7 +173,7 @@ You can also log in from other places in WordPress Studio:
 -   **Connect** under **Do more with WordPress** in **Settings → General**
 -   **Connect to publish** or **Connect to share previews** in the **Publish** panel
 
-![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Providers, Usage, Support, Settings, and Log out](../../../screenshots/images/account-menu.webp)
+![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Models, Usage, Support, Settings, and Log out](../../../screenshots/images/account-menu.webp)
 
 ## Troubleshooting
 

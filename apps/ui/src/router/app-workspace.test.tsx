@@ -1748,7 +1748,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			const setting = await screen.findByRole( 'switch', {
-				name: /Start site when sending a prompt/,
+				name: /Start the site when you send a message/,
 			} );
 			expect( setting ).toBeChecked();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );

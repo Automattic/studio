@@ -18,6 +18,7 @@
 
 	.groupLabel {
 		composes: navigationLabel from '../../theme/recipes.module.css';
+		composes: control from '../focus.module.css';
 		min-width: 0;
 		display: inline-flex;
 		flex: 1;
@@ -44,11 +45,6 @@
 
 	.groupLabel[aria-expanded]:hover {
 		color: var( --foreground );
-	}
-
-	.groupLabel:focus-visible {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: -2px;
 	}
 
 	.groupLabel > svg {
@@ -86,6 +82,7 @@
 	.button {
 		composes: buttonBase sidebarRow from '../control.module.css';
 		composes: navigationLabel from '../../theme/recipes.module.css';
+		composes: row from '../focus.module.css';
 		position: relative;
 		display: flex;
 	}

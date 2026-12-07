@@ -78,6 +78,12 @@ export class E2ESession {
 				: {
 						onboardingCompleted: true,
 						usageNoticeSeen: true,
+						// The metrics job runs these helpers against a baseline build from before the tour,
+						// whose orientation guide and What's New dialog would cover the sidebar.
+						onboardingHints: {
+							tourDismissedVersion: 2,
+							whatsNewSeenVersion: Number.MAX_SAFE_INTEGER,
+						},
 				  } ),
 			...appData,
 		};

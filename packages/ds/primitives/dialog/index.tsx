@@ -1,8 +1,7 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { createContext, useContext, useEffect, useImperativeHandle, useRef } from 'react';
-import { useScrollFade } from '../../hooks';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { XIcon } from '../../icons';
 import { IconButton } from '../button';
 import surfaceStyles from '../surface/style.module.css';
@@ -92,6 +91,7 @@ export function DialogContent( {
 	return (
 		<BaseDialog.Portal keepMounted={ keepMounted }>
 			<BaseDialog.Backdrop
+				forceRender={ backdrop === 'dimmed' }
 				data-variant={ backdrop }
 				data-motion={ motion }
 				className={ styles.overlay }
@@ -167,8 +167,8 @@ export function PanelHeader( {
 } ) {
 	return (
 		<div data-slot="panel-header" className={ clsx( styles.panelHeader, className ) } { ...props }>
-			{ leading && <div>{ leading }</div> }
 			<div className={ styles.panelTitle }>
+				{ leading }
 				<h1>{ title }</h1>
 			</div>
 			{ actions && <div className={ styles.panelActions }>{ actions }</div> }
@@ -192,37 +192,10 @@ export function DialogPanel( {
 	return (
 		<div data-slot="dialog-panel" className={ clsx( styles.panel, className ) } { ...props }>
 			{ header }
-			<DialogScrollArea ref={ scrollRef } className={ styles.panelScroll }>
+			<div data-slot="dialog-scroll-area" ref={ scrollRef } className={ styles.panelScroll }>
 				<div className={ styles.panelBody }>{ children }</div>
-			</DialogScrollArea>
+			</div>
 			{ footer }
-		</div>
-	);
-}
-
-/** A scroll container that fades only its overflowing edges. */
-function DialogScrollArea( {
-	className,
-	onScroll,
-	ref,
-	children,
-	...props
-}: ComponentProps< 'div' > ) {
-	const element = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >();
-	useImperativeHandle( ref, () => element.current!, [] );
-	return (
-		<div
-			{ ...props }
-			ref={ ( node ) => {
-				element.current = node;
-				setFadeElement( node );
-			} }
-			data-slot="dialog-scroll-area"
-			className={ clsx( styles.scrollArea, className ) }
-			onScroll={ onScroll }
-		>
-			{ children }
 		</div>
 	);
 }

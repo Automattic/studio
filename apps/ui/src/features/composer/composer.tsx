@@ -56,8 +56,8 @@ import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
-import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
-import { useAddCredits } from '@/features/composer/use-add-credits';
+import { RunButton, SendButton, StartButton } from '@/features/composer/submit-button';
+import type { ResumeQueueAction } from '@/features/composer/submit-button';
 import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
@@ -67,7 +67,6 @@ import { useInlineComposer } from '@/features/composer/use-inline-composer';
 import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
-import { AiCreditsPurchaseDialog } from '@/features/credits';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { AiModelId, SessionEntry, StudioVisualAnnotationSummary } from '@/data/core';
@@ -149,6 +148,7 @@ interface ComposerProps {
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
 	queue?: ReactNode;
+	resumeQueueAction?: ResumeQueueAction;
 }
 
 function shouldShellFocusTextarea( target: EventTarget ) {
@@ -197,6 +197,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		onThinkingChange,
 		notice: blockingNotice,
 		queue,
+		resumeQueueAction,
 	},
 	ref
 ) {
@@ -243,10 +244,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showModelPicker = ! draftEdit.editing && providers.length > 0;
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
-	const { openAddCredits, purchase, closePurchase } = useAddCredits();
+	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
 	const lowCreditNotice = useLowCreditNotice(
 		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
-		() => openAddCredits()
+		openAddCredits
 	);
 	const blockingComposerNotice: ComposerNotice | undefined =
 		blockingNotice ??
@@ -257,7 +258,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
 					message: __( 'You’re out of WordPress.com AI credits.' ),
 					remainingCreditFraction: 0,
-					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
+					action: { label: __( 'Add credits' ), onClick: openAddCredits },
 			  }
 			: undefined );
 
@@ -608,7 +609,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		: placeholderOverride ??
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
-	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
+	const sendLabel = queueMessage
+		? __( 'Queue message' )
+		: resumeQueueAction
+		? __( 'Add to queue' )
+		: answerQuestion
+		? __( 'Send answer' )
+		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
 	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
@@ -818,7 +825,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onChange={ changeModel }
 								thinking={ thinking }
 								onThinkingChange={ onThinkingChange }
-								onAddCredits={ openAddCredits }
 							/>
 						) : null }
 						{ draftEdit.editing ? (
@@ -830,8 +836,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									{ __( 'Save' ) }
 								</Button>
 							</>
-						) : isField ? null : busy && ! hasContent ? (
-							<StopButton isInterrupting={ isInterrupting } onStop={ () => void onInterrupt() } />
+						) : isField ? null : ! hasContent && ( busy || ( resumeQueueAction && ! sending ) ) ? (
+							<RunButton
+								isInterrupting={ isInterrupting }
+								onStop={ () => void onInterrupt() }
+								resumeQueueAction={ resumeQueueAction }
+							/>
 						) : showStart ? (
 							<StartButton
 								disabled={ siteActionDisabled }
@@ -840,7 +850,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						) : (
 							<SendButton
-								label={ queueMessage ? __( 'Queue message' ) : sendLabel }
+								label={ sendLabel }
 								tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
 								canSend={ canSend }
 								steeringAvailable={ canSteerDraft }
@@ -871,13 +881,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onCancel={ cancelFamilyChange }
 				onConfirm={ () => void confirmFamilyChange() }
 			/>
-			{ purchase ? (
-				<AiCreditsPurchaseDialog
-					open
-					onOpenChange={ closePurchase }
-					finalFocus={ purchase.returnFocus }
-				/>
-			) : null }
 		</Popover.Root>
 	);
 } );

@@ -63,6 +63,7 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -678,7 +679,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		}: {
 			visibility?: SiteCreationVisibility;
 			input?: Record< string, string >;
-			entryPoint?: 'publish' | 'launch';
+			// Which button opened checkout: Publish, Launch, or Continue.
+			entryPoint?: 'publish' | 'launch' | 'continue';
 		} = {}
 	) => {
 		const sites = getProviderSites( provider );
@@ -699,7 +701,15 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					return;
 				}
 				clearPublishSetupError( site.id );
-				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
+				void connector.trackEvent(
+					TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+					{
+						entry_point: entryPoint,
+						// Checkout for a preview's site: the preview is the WordPress.com site bought.
+						...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
+					},
+					site.id
+				);
 				if ( ! snapshot ) {
 					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
 						toast.error( __( 'Couldn’t watch for your new site' ), {
@@ -833,7 +843,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			} );
 		} else {
 			close();
-			openSettings( 'providers' );
+			openSettings( 'hosting' );
 		}
 	};
 	const deletePreview = ( snapshot: Snapshot ) => {
@@ -1023,7 +1033,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					disabled={ disabled || connectionUnavailable }
 					loading={ openingCheckout }
 					aria-description={ openingCheckout ? openingDescription : undefined }
-					onClick={ () => void startProvider( publicDestination ) }
+					onClick={ () => void startProvider( publicDestination, { entryPoint: 'continue' } ) }
 				>
 					{ continueLabel }
 					<ExternalLinkIcon data-icon="inline-end" />
@@ -1125,6 +1135,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							disabled={ openingCheckout }
 							onClick={ ( event ) => {
 								event.preventDefault();
+								if ( snapshot ) trackPreviewLink( connector, snapshot, 'open', 'publish_panel' );
 								void connector.openExternalUrl( url );
 							} }
 						/>
@@ -1705,7 +1716,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>
-							{ __( 'Delete a preview in Sharing settings to create another.' ) }
+							{ __( 'Delete a preview in Previews settings to create another.' ) }
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>

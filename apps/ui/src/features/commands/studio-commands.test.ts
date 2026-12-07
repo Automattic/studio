@@ -195,7 +195,7 @@ describe( 'getSettingCommands', () => {
 		expect( byLabel( 'Turn off “Show recent chats”' ).run ).toBe( toggle.run );
 		byLabel( 'Default terminal app' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'terminal' );
-		byLabel( 'WordPress Studio CLI for terminal' ).run();
+		byLabel( 'Enable the CLI in your terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'studio-cli' );
 		byLabel( 'Instructions' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'instructions', undefined, 'agent-instructions' );
@@ -240,8 +240,8 @@ describe( 'getSettingCommands', () => {
 
 	it.each( [
 		[ 'shortcuts', 'settings-keyboard' ],
-		[ 'connect', 'settings-providers-ai-providers' ],
-		[ 'connect provider', 'settings-providers-ai-providers' ],
+		[ 'connect', 'settings-providers' ],
+		[ 'connect provider', 'settings-providers' ],
 		[ 'credit balance', 'settings-usage' ],
 		[ 'snapshots', 'settings-sharing' ],
 	] )( 'finds “%s” first by another name for a setting', ( query, id ) => {

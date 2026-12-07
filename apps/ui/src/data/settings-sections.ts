@@ -504,7 +504,8 @@ function getSiteSections(): Section[] {
 		{
 			command: 'site-settings',
 			id: 'site',
-			label: __( 'Settings' ),
+			label: __( 'General' ),
+			aliases: [ __( 'Site settings' ) ],
 			icon: SlidersVerticalIcon,
 			settings: [
 				setting(
@@ -513,18 +514,14 @@ function getSiteSections(): Section[] {
 					__( 'Name shown in WordPress Studio.' ),
 					'site-name'
 				),
-				setting(
-					'navigate',
-					__( 'WordPress version' ),
-					__( 'Choose the WordPress release for this site.' ),
-					'wordpress-version'
-				),
-				setting(
-					'navigate',
-					__( 'Automatic updates' ),
-					__( 'Keep WordPress updated to the latest released version.' ),
-					'automatic-updates'
-				),
+				{
+					...setting( 'navigate', __( 'Site folder' ), '', 'site-folder' ),
+					aliases: [ __( 'Local path' ) ],
+				},
+				{
+					...setting( 'navigate', __( 'WordPress version' ), '', 'wordpress-version' ),
+					aliases: [ __( 'Automatic updates' ), __( 'Auto-update' ) ],
+				},
 				setting(
 					'navigate',
 					__( 'Use custom domain' ),
@@ -559,7 +556,8 @@ function getSiteSections(): Section[] {
 		},
 		{
 			id: 'debugging',
-			label: __( 'Debug' ),
+			label: __( 'Debugging' ),
+			aliases: [ __( 'Debug' ) ],
 			icon: BugIcon,
 			settings: [
 				setting(
@@ -639,6 +637,8 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'browser',
 	'terminal',
 	'default-directory',
+	'site-folder',
+	'wordpress-version',
 	'quit-behavior',
 	'mcp',
 	'custom-domain',

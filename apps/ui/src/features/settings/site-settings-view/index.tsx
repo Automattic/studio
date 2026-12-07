@@ -38,7 +38,6 @@ import { useWordPressVersions, useWpVersion } from '@/data/queries/use-wordpress
 import { CopyButton } from '@/features/chats';
 import { SettingsHelpLink } from '../settings-help-link';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
-import { ConnectionCard } from '@/features/settings/settings-view/account-section';
 import { SettingsGroup, SettingsRow, SettingsToggle } from '@/features/settings/settings-view/rows';
 import {
 	CertificateTrustNotice,
@@ -130,11 +129,9 @@ type ToggleKey =
 export function SiteSettingsForm( {
 	site,
 	section,
-	active = true,
 }: {
 	site: SiteDetails;
 	section: SiteSettingsSectionId;
-	active?: boolean;
 } ) {
 	const dialog = useSettingsDialog();
 	const allDomains = useExistingCustomDomains();
@@ -161,27 +158,12 @@ export function SiteSettingsForm( {
 	const [ submitError, setSubmitError ] = useState< string | null >( null );
 	const [ isPasswordVisible, setIsPasswordVisible ] = useState( false );
 
-	const [ data, setData ] = useState< FormData >( () =>
-		initialFormData( site, installedWpVersion )
+	const initial = useMemo(
+		() => initialFormData( site, installedWpVersion ),
+		[ site, installedWpVersion ]
 	);
-	// Re-seed the form when the underlying site changes — e.g. after a save,
-	// or after another window edits it — or when the installed WordPress
-	// version loads. React Query returns a new `site` reference on every
-	// refetch, so object identity is enough.
-	//
-	// Skipped while a save is in flight: editing a site restarts it, and those
-	// restart events refresh `site` before the edit has landed on disk, which
-	// would momentarily seed the form with pre-save values.
-	const isSaving = updateSite.isPending;
-	useEffect( () => {
-		if ( isSaving ) {
-			return;
-		}
-		setData( initialFormData( site, installedWpVersion ) );
-	}, [ site, installedWpVersion, isSaving ] );
-
-	// Kept out of the effect above so a failed save's error survives the
-	// save finishing; it clears once the site itself changes.
+	const [ edits, setEdits ] = useState< Partial< FormData > >( {} );
+	const data = useMemo( () => ( { ...initial, ...edits } ), [ initial, edits ] );
 	useEffect( () => {
 		setSubmitError( null );
 	}, [ site ] );
@@ -212,22 +194,18 @@ export function SiteSettingsForm( {
 	};
 	const isValid = ! Object.values( errors ).some( Boolean );
 
-	const handleChange = useCallback( ( update: Partial< FormData > ) => {
-		setData( ( prev ) => {
-			const next: FormData = { ...prev, ...update };
-			// When the user toggles custom domain on for the first time, seed
-			// the input with a default derived from the current site name.
-			if ( ! prev.useCustomDomain && next.useCustomDomain && ! next.customDomain ) {
-				next.customDomain = generateCustomDomainFromSiteName( next.name );
+	const handleChange = ( update: Partial< FormData > ) => {
+		setEdits( ( previous ) => {
+			const next = { ...previous, ...update };
+			if ( update.useCustomDomain && ! ( next.customDomain ?? initial.customDomain ) ) {
+				next.customDomain = generateCustomDomainFromSiteName( next.name ?? initial.name );
+			}
+			for ( const key of Object.keys( next ) as Array< keyof FormData > ) {
+				if ( next[ key ] === initial[ key ] ) delete next[ key ];
 			}
 			return next;
 		} );
-	}, [] );
-
-	const initial = useMemo(
-		() => initialFormData( site, installedWpVersion ),
-		[ site, installedWpVersion ]
-	);
+	};
 	const isUnchanged = useMemo(
 		() =>
 			( Object.keys( initial ) as Array< keyof FormData > ).every(
@@ -283,7 +261,10 @@ export function SiteSettingsForm( {
 				wpVersion: wpVersionChanged ? wpPinned || DEFAULT_WORDPRESS_VERSION : undefined,
 			},
 			{
-				onSuccess: dialog.settle,
+				onSuccess: () => {
+					setEdits( {} );
+					dialog.settle();
+				},
 				onError: ( error ) => {
 					setSubmitError( ( error as Error ).message ?? __( 'Unable to save changes.' ) );
 				},
@@ -368,6 +349,7 @@ export function SiteSettingsForm( {
 							? options.map( ( option ) => ( {
 									...option,
 									value: option.value === '' ? AUTO_UPDATE_SELECT_VALUE : option.value,
+									label: option.value === '' ? __( 'Latest (automatic)' ) : option.label,
 							  } ) )
 							: options
 					}
@@ -394,49 +376,35 @@ export function SiteSettingsForm( {
 	const sections: Record< SiteSettingsSectionId, ReactNode > = {
 		site: (
 			<>
-				<ConnectionCard active={ active } />
 				<SettingsGroup title={ __( 'Site details' ) }>
 					{ textRow( 'name', __( 'Site name' ), __( 'Name shown in WordPress Studio.' ) ) }
 					{ connector.capabilities.localMachine && (
 						<>
-							<SettingsRow
-								title={ __( 'Local path' ) }
-								description={ __( 'Where this site’s files are stored.' ) }
-							>
+							<SettingsRow title={ __( 'Site folder' ) } stacked>
 								{ ( control ) => (
-									<div className={ styles.field }>
-										<Input
-											{ ...control }
-											aria-label={ __( 'Local path' ) }
-											value={ site.path }
-											title={ site.path }
-											readOnly
-										/>
-									</div>
+									<Input
+										{ ...control }
+										aria-label={ __( 'Site folder' ) }
+										value={ site.path }
+										title={ site.path }
+										readOnly
+									/>
 								) }
 							</SettingsRow>
 							{ selectRow(
 								'wpVersion',
 								__( 'WordPress version' ),
-								__( 'Choose the WordPress release for this site.' ),
+								data.wpVersion === '' && installedWpVersion && /^\d/.test( installedWpVersion )
+									? sprintf(
+											/* translators: %s: installed WordPress version. */ __(
+												'Currently using WordPress %s.'
+											),
+											installedWpVersion
+									  )
+									: undefined,
 								wpVersionOptions,
 								isOffline
 							) }
-							<SettingsRow
-								title={ __( 'Automatic updates' ) }
-								description={ __( 'Keep WordPress updated to the latest released version.' ) }
-							>
-								<SettingsToggle
-									label={ __( 'Automatic updates' ) }
-									checked={ data.wpVersion === '' }
-									disabled={ disabled || isOffline }
-									onChange={ ( automatic ) =>
-										handleChange( {
-											wpVersion: automatic ? '' : currentWpVersion ?? DEFAULT_WORDPRESS_VERSION,
-										} )
-									}
-								/>
-							</SettingsRow>
 						</>
 					) }
 				</SettingsGroup>
@@ -481,42 +449,29 @@ export function SiteSettingsForm( {
 						</>
 					}
 				>
-					{ textRow(
-						'adminUsername',
-						__( 'Username' ),
-						__( 'The username used to log in to WordPress Admin.' ),
-						{ action: copyButton( 'adminUsername', __( 'Copy admin username' ) ) }
-					) }
-					{ textRow(
-						'adminPassword',
-						__( 'Password' ),
-						__( 'The password used to log in to WordPress Admin.' ),
-						{
-							type: isPasswordVisible ? 'text' : 'password',
-							action: (
-								<>
-									<IconButton
-										variant="muted-ghost"
-										icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
-										label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
-										aria-pressed={ isPasswordVisible }
-										onClick={ () => setIsPasswordVisible( ( visible ) => ! visible ) }
-									/>
-									{ copyButton( 'adminPassword', __( 'Copy admin password' ) ) }
-								</>
-							),
-						}
-					) }
-					{ textRow(
-						'adminEmail',
-						__( 'Email' ),
-						__( 'The email address used to log in to WordPress Admin.' ),
-						{
-							type: 'email',
-							className: styles.emailInput,
-							action: copyButton( 'adminEmail', __( 'Copy admin email' ) ),
-						}
-					) }
+					{ textRow( 'adminUsername', __( 'Username' ), undefined, {
+						action: copyButton( 'adminUsername', __( 'Copy admin username' ) ),
+					} ) }
+					{ textRow( 'adminPassword', __( 'Password' ), undefined, {
+						type: isPasswordVisible ? 'text' : 'password',
+						action: (
+							<>
+								<IconButton
+									variant="muted-ghost"
+									icon={ isPasswordVisible ? <EyeOffIcon /> : <EyeIcon /> }
+									label={ isPasswordVisible ? __( 'Hide password' ) : __( 'Show password' ) }
+									aria-pressed={ isPasswordVisible }
+									onClick={ () => setIsPasswordVisible( ( visible ) => ! visible ) }
+								/>
+								{ copyButton( 'adminPassword', __( 'Copy admin password' ) ) }
+							</>
+						),
+					} ) }
+					{ textRow( 'adminEmail', __( 'Email' ), undefined, {
+						type: 'email',
+						className: styles.emailInput,
+						action: copyButton( 'adminEmail', __( 'Copy admin email' ) ),
+					} ) }
 				</SettingsGroup>
 			</>
 		),
@@ -526,10 +481,10 @@ export function SiteSettingsForm( {
 					'phpVersion',
 					__( 'PHP version' ),
 					resolvedPhpVersion === data.phpVersion
-						? __( 'The PHP version used to run WordPress on this site.' )
+						? undefined
 						: sprintf(
 								/* translators: %s: the supported PHP version that runs instead, like 8.2. */
-								__( 'Native PHP will use %s' ),
+								__( 'This site will use PHP %s.' ),
 								resolvedPhpVersion
 						  ),
 					phpVersionOptions
@@ -555,7 +510,7 @@ export function SiteSettingsForm( {
 						__( 'Environment' ),
 						<>
 							{ __(
-								'Tells WordPress, themes, and plugins whether this site is used for local work, development, staging, or production. They may adjust features such as caching or debugging based on this value.'
+								'Themes and plugins can use the environment to adjust caching and debugging.'
 							) }
 							{ learnMore( 'docsWpEnvironmentType' ) }
 						</>,
@@ -584,18 +539,18 @@ export function SiteSettingsForm( {
 								  }
 								: {}
 						) }
-					{ toggleRow(
-						'enableDebugLog',
-						__( 'Debug log' ),
-						<>
-							{ __( 'Write PHP errors to wp-content/debug.log.' ) }
-							{ logExists ? (
-								<span className={ styles.debugLogAction }>
-									<Button onClick={ handleOpenLog }>{ __( 'Open log file' ) }</Button>
-								</span>
-							) : null }
-						</>
-					) }
+					<SettingsRow
+						title={ __( 'Debug log' ) }
+						description={ __( 'Write PHP errors to wp-content/debug.log.' ) }
+					>
+						{ logExists && <Button onClick={ handleOpenLog }>{ __( 'Open log file' ) }</Button> }
+						<SettingsToggle
+							label={ __( 'Debug log' ) }
+							checked={ data.enableDebugLog }
+							disabled={ disabled }
+							onChange={ ( enableDebugLog ) => handleChange( { enableDebugLog } ) }
+						/>
+					</SettingsRow>
 					{ toggleRow(
 						'enableScriptDebug',
 						__( 'Script debugging' ),
@@ -636,7 +591,7 @@ export function SiteSettingsForm( {
 							<Button
 								disabled={ updateSite.isPending }
 								onClick={ () => {
-									setData( initial );
+									setEdits( {} );
 									dialog.settle();
 								} }
 							>

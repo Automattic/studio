@@ -239,7 +239,10 @@ export function SettingsDialog() {
 	}
 	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
 	const { localMachine, loopbackSignIn, globalSkills } = connector.capabilities;
-	const focusId = settingsFocus && ( findSettingId( settingsFocus ) ?? settingsFocus );
+	const focusId =
+		settingsFocus === 'automatic-updates'
+			? 'wordpress-version'
+			: settingsFocus && ( findSettingId( settingsFocus ) ?? settingsFocus );
 	const providerTarget =
 		focusId && ( settings === 'providers' || settings === 'ai' )
 			? resolveSettingsLink( focusId )
@@ -683,12 +686,7 @@ export function SettingsDialog() {
 												styles.hidden
 										) }
 									>
-										<SiteSettingsForm
-											key={ site.id }
-											site={ site }
-											section={ formSection }
-											active={ scope === 'site' && SITE_FORM_SECTIONS.includes( section ) }
-										/>
+										<SiteSettingsForm key={ site.id } site={ site } section={ formSection } />
 									</div>
 								</>
 							) : null }

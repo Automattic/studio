@@ -76,9 +76,6 @@
 		"%s رصيدًا متبقيًا",
 		"%s رصيد متبقٍّ"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"لم يقبل %s مفتاح SSH الخاص بك. يتصل Studio دون مطالبات تفاعلية: يجب أن يعمل `ssh %s` في الطرفية دون طلب كلمة مرور، مع تحميل المفتاح المحمي بعبارة مرور في ssh-agent."
-	],
 	"%s free credit left": [
 		"%s أرصدة مجانية متبقية",
 		"رصيد مجاني واحد متبقٍّ",
@@ -89,9 +86,6 @@
 	],
 	"%s free left": [
 		"يتبقى %s من الحصة المجانية"
-	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"يستغرق تحديث %s وقتًا أطول من المتوقع، لكن قد لا يزال التحديث قيد التشغيل. تحقق من الموقع الفعلي قبل الدفع مرة أخرى."
 	],
 	"%s left": [
 		"يتبقى %s"
@@ -110,9 +104,6 @@
 		"%s رصيدًا مُشترًى متبقيًا",
 		"%s رصيد مُشترى متبقٍّ"
 	],
-	"%s sites can’t be pulled.": [
-		"لا يمكن سحب مواقع %s."
-	],
 	"%s · Live site": [
 		"%s · الموقع الفعلي"
 	],
@@ -125,26 +116,11 @@
 	"/queue manage": [
 		"/queue للإدارة"
 	],
-	"A WordPress site on your own server.": [
-		"موقع ووردبريس على خادمك الخاص."
-	],
 	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
 		"موقع ووردبريس فارغ، جاهز ليصبح أي شيء يخطر ببالك. ألديك موقع بالفعل؟ اربطه أو استورد نسخة احتياطية."
 	],
-	"A host from your SSH config.": [
-		"مضيف من إعدادات SSH لديك."
-	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"مفتاح خاص. اتركه فارغًا لاستخدام وكيل SSH أو ملف الإعدادات لديك."
-	],
 	"A section with this name already exists.": [
 		"يوجد قسم بهذا الاسم بالفعل."
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"المهارة هي مجلد يحتوي على ملف SKILL.md في .agents/skills داخل مجلد الموقع. يحمّلها الوكلاء عندما يطابق الطلب وصفها."
-	],
-	"A skill named “%s” already exists.": [
-		"توجد بالفعل مهارة باسم \"%s\"."
 	],
 	"AI apps": [
 		"تطبيقات الذكاء الاصطناعي"
@@ -185,9 +161,6 @@
 	"Add SSH host…": [
 		"إضافة مضيف SSH…"
 	],
-	"Add a description so agents know when to use it.": [
-		"أضِف وصفًا ليعرف الوكلاء متى يستخدمونها."
-	],
 	"Add a domain": [
 		"إضافة نطاق"
 	],
@@ -226,9 +199,6 @@
 	],
 	"Agents": [
 		"الوكلاء"
-	],
-	"Agents read this only when the instructions point to it.": [
-		"يقرأ الوكلاء هذا الملف فقط عندما تشير إليه التعليمات."
 	],
 	"Agents use these skills in any site’s chat.": [
 		"يستخدم الوكلاء هذه المهارات في دردشة أي موقع."
@@ -304,9 +274,6 @@
 	"Asking for permission to use ports 80 and 443 for custom domains…": [
 		"جارٍ طلب الإذن باستخدام المنفذين 80 و443 للنطاقات المخصصة…"
 	],
-	"Attachment": [
-		"مرفق"
-	],
 	"Audit performance": [
 		"تدقيق الأداء"
 	],
@@ -324,9 +291,6 @@
 	],
 	"Available model providers": [
 		"مزوِّدو النماذج المتاحون"
-	],
-	"Back to skills": [
-		"العودة إلى المهارات"
 	],
 	"Balanced": [
 		"متوازن"
@@ -348,21 +312,6 @@
 	],
 	"Blueprint took too long to load": [
 		"استغرق تحميل المخطط وقتًا طويلًا جدًّا"
-	],
-	"Branch from a completed turn": [
-		"التفريع من دور مكتمل"
-	],
-	"Branch in new chat": [
-		"تفريع في دردشة جديدة"
-	],
-	"Branched conversation · using the same site": [
-		"محادثة متفرعة · تستخدم نفس الموقع"
-	],
-	"Branched from": [
-		"متفرعة من"
-	],
-	"Branched from chat %s": [
-		"متفرعة من الدردشة %s"
 	],
 	"Browse Blueprints": [
 		"تصفح المخططات"
@@ -427,23 +376,14 @@
 	"Check your internet connection.": [
 		"تحقّق من اتصالك بالإنترنت."
 	],
-	"Checking the host": [
-		"جارٍ التحقق من المضيف"
-	],
 	"Checking…": [
 		"جارٍ التحقق…"
 	],
 	"Choose a Blueprint, WordPress backup, or XML export": [
 		"اختر مخططًا، أو نسخة احتياطية لووردبريس، أو ملف تصدير XML"
 	],
-	"Choose a host": [
-		"اختر مضيفًا"
-	],
 	"Choose a site": [
 		"اختيار موقع"
-	],
-	"Choose a site with `--remote-site %s:<site>`.": [
-		"اختر موقعًا باستخدام `--remote-site %s:<site>`."
 	],
 	"Choose a supported backup file": [
 		"اختر ملف نسخة احتياطية مدعومًا"
@@ -493,14 +433,6 @@
 	"Close and retry": [
 		"إغلاق وإعادة المحاولة"
 	],
-	"Close other tab": [
-		"إغلاق علامات التبويب الأخرى",
-		"إغلاق علامة التبويب الأخرى",
-		"إغلاق علامتي التبويب الأخريين",
-		"إغلاق علامات التبويب الأخرى",
-		"إغلاق علامات التبويب الأخرى",
-		"إغلاق علامات التبويب الأخرى"
-	],
 	"Close tab": [
 		"إغلاق علامة التبويب"
 	],
@@ -546,9 +478,6 @@
 	"Connecting replaces the connected Grok Build account.": [
 		"الربط يستبدل حساب Grok Build المرتبط."
 	],
-	"Connecting to the %s site…": [
-		"جارٍ الاتصال بموقع %s…"
-	],
 	"Continue on GitHub": [
 		"المتابعة على GitHub"
 	],
@@ -567,26 +496,11 @@
 	"Copy links": [
 		"نسخ الروابط"
 	],
-	"Could not connect to %1$s over SSH: %2$s": [
-		"تعذَّر الاتصال بالخادم %1$s عبر SSH: %2$s"
-	],
-	"Could not connect to the %s site": [
-		"تعذَّر الاتصال بموقع %s"
-	],
 	"Could not continue the tour. Please try again.": [
 		"تعذَّرت متابعة الجولة. يُرجى المحاولة مرة أخرى."
 	],
-	"Could not open %s": [
-		"تعذَّر فتح %s"
-	],
 	"Could not open WordPress.com sign-in": [
 		"تعذَّر فتح صفحة تسجيل الدخول إلى WordPress.com"
-	],
-	"Could not read the WordPress site in %s.": [
-		"تعذَّرت قراءة موقع ووردبريس في %s."
-	],
-	"Could not search chats.": [
-		"تعذَّر البحث في الدردشات."
 	],
 	"Could not start the tour. Please try again.": [
 		"تعذَّر بدء الجولة. يُرجى المحاولة مرة أخرى."
@@ -711,9 +625,6 @@
 	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
 		"أنشئ حسابًا أو سجّل الدخول لربط مواقعك على WordPress.com أو Pressable."
 	],
-	"Create in chat instead": [
-		"الإنشاء في الدردشة بدلًا من ذلك"
-	],
 	"Create section": [
 		"إنشاء قسم"
 	],
@@ -798,12 +709,6 @@
 	"Delete theme": [
 		"حذف القالب"
 	],
-	"Delete “%1$s” from %2$s?": [
-		"حذف \"%1$s\" من %2$s؟"
-	],
-	"Delete “%s” from all sites?": [
-		"حذف \"%s\" من كل المواقع؟"
-	],
 	"Delivery not confirmed": [
 		"لم يتم تأكيد التسليم"
 	],
@@ -870,24 +775,6 @@
 	"Enable the CLI in your terminal": [
 		"تفعيل واجهة سطر الأوامر (CLI) في نافذتك الطرفية"
 	],
-	"Enter a host from your SSH config, or user@server.": [
-		"أدخِل مضيفًا من إعدادات SSH لديك، أو user@server."
-	],
-	"Enter a port number.": [
-		"أدخِل رقم المنفذ."
-	],
-	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
-		"أدخِل الأمر الذي يشغّل PHP، مثل php أو /opt/plesk/php/8.3/bin/php."
-	],
-	"Enter the folder WordPress is in, such as /var/www/html.": [
-		"أدخِل المجلد الذي يوجد فيه ووردبريس، مثل /var/www/html."
-	],
-	"Enter the path to a private key file.": [
-		"أدخِل المسار إلى ملف مفتاح خاص."
-	],
-	"Enter the user and server, such as deploy@example.com.": [
-		"أدخِل اسم المستخدم والخادم، مثل deploy@example.com."
-	],
 	"Esc": [
 		"Esc"
 	],
@@ -920,9 +807,6 @@
 	],
 	"Failed to find the preview site’s launch link": [
 		"فشل العثور على رابط إطلاق موقع المعاينة"
-	],
-	"Failed to load your Spacefast teams": [
-		"فشل تحميل فرق Spacefast الخاصة بك"
 	],
 	"Failed to save connected site": [
 		"فشل حفظ الموقع المرتبط"
@@ -957,9 +841,6 @@
 	"Finish activating hosting on WordPress.com before pulling.": [
 		"أكمل تفعيل الاستضافة على WordPress.com قبل السحب."
 	],
-	"Finish queued messages before branching.": [
-		"أنهِ الرسائل المنتظرة في الصف قبل التفريع."
-	],
 	"Flush cache": [
 		"مسح ذاكرة التخزين المؤقت"
 	],
@@ -989,9 +870,6 @@
 	],
 	"Give it a moment, then try again.": [
 		"انتظر لحظة، ثم حاول مرة أخرى."
-	],
-	"Give the skill a name with letters or numbers.": [
-		"أعطِ المهارة اسمًا يحتوي على أحرف أو أرقام."
 	],
 	"Google Gemini API key": [
 		"مفتاح واجهة برمجة التطبيقات (API) لدى Google Gemini"
@@ -1046,9 +924,6 @@
 	],
 	"Hosts": [
 		"المستضيفون"
-	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"كيفية تشغيل PHP على الخادم، عندما لا يكون php."
 	],
 	"Hue": [
 		"درجة اللون"
@@ -1110,23 +985,11 @@
 	"Latest (automatic)": [
 		"الأحدث (تلقائي)"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"نسِّق منشور عرض موسمي باستخدام نمط المعرض."
-	],
-	"Learn about %s": [
-		"تعرّف على %s"
-	],
 	"Learn more about SSH": [
 		"تعرّف على المزيد حول SSH"
 	],
-	"Leave empty for 22.": [
-		"اتركه فارغًا لاستخدام 22."
-	],
 	"Less than %s": [
 		"أقل من %s"
-	],
-	"Linked from ~/.agents/skills": [
-		"مرتبطة من ~/.agents/skills"
 	],
 	"Loading AI credit balance…": [
 		"جارٍ تحميل رصيد الذكاء الاصطناعي…"
@@ -1148,9 +1011,6 @@
 	],
 	"Log in or create account": [
 		"تسجيل الدخول أو إنشاء حساب"
-	],
-	"Lookbook post": [
-		"منشور عرض موسمي"
 	],
 	"Low": [
 		"منخفض"
@@ -1227,12 +1087,6 @@
 	"Monthly": [
 		"شهريًا"
 	],
-	"More chat actions": [
-		"المزيد من إجراءات الدردشة"
-	],
-	"More matches found. Refine your search to see them.": [
-		"تم العثور على المزيد من النتائج المطابقة. ضيّق نطاق بحثك لعرضها."
-	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"انقل WordPress Studio إلى مجلد التطبيقات لتفعيل التحديثات التلقائية."
 	],
@@ -1269,9 +1123,6 @@
 	"No WordPress.com AI credits left": [
 		"لم تتبقَّ أرصدة ذكاء اصطناعي من WordPress.com"
 	],
-	"No completed turns to branch from yet.": [
-		"لا توجد أدوار مكتملة للتفريع منها بعد."
-	],
 	"No files are available to choose.": [
 		"لا توجد ملفات متاحة للاختيار."
 	],
@@ -1287,17 +1138,8 @@
 	"No recipient": [
 		"لا يوجد مستلم"
 	],
-	"No skills for all sites yet": [
-		"لا توجد مهارات لكل المواقع بعد"
-	],
 	"No skills found": [
 		"لم يتم العثور على مهارات"
-	],
-	"No skills found on this computer": [
-		"لم يتم العثور على مهارات على هذا الحاسوب"
-	],
-	"No skills on this site yet": [
-		"لا توجد مهارات على هذا الموقع بعد"
 	],
 	"Not answered": [
 		"لم تتم الإجابة"
@@ -1356,9 +1198,6 @@
 	"Open the sidebar to find your sites and start your next idea.": [
 		"افتح الشريط الجانبي للعثور على مواقعك وبدء فكرتك التالية."
 	],
-	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
-		"افتح صفحة تسجيل الدخول في متصفحك. تأكد من تطابق الرمزين، ثم وافق على الاتصال."
-	],
 	"OpenAI API": [
 		"OpenAI API"
 	],
@@ -1385,9 +1224,6 @@
 	],
 	"PHP command": [
 		"أمر PHP"
-	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"لم يتم العثور على PHP على %s. ثبّته، أو عيّن الأمر الذي يشغّله عند ربط الموقع."
 	],
 	"Paste API key": [
 		"الصق مفتاح واجهة برمجة التطبيقات (API)"
@@ -1427,9 +1263,6 @@
 	],
 	"Port": [
 		"المنفذ"
-	],
-	"Powerful": [
-		"قوي"
 	],
 	"Present design options": [
 		"عرض خيارات التصميم"
@@ -1472,9 +1305,6 @@
 	],
 	"Publish a static copy of your WordPress site.": [
 		"انشر نسخة ثابتة من موقعك على ووردبريس."
-	],
-	"Publish over SSH": [
-		"النشر عبر SSH"
 	],
 	"Publish to %s again?": [
 		"هل تريد النشر على %s مرة أخرى؟"
@@ -1557,9 +1387,6 @@
 	"Remote environment: %s": [
 		"البيئة البعيدة: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"عنوان URL للموقع البعيد أو معرّفه، أو `<provider>[:<site>]` لموقع على مزود آخر، مثل `spacefast` لنشر نسخة ثابتة إلى Spacefast، أو `ssh:<user@host:/path>` لموقع ووردبريس على خادم تصل إليه عبر SSH"
-	],
 	"Remove %s?": [
 		"هل تريد إزالة %s؟"
 	],
@@ -1623,18 +1450,6 @@
 	"Reply": [
 		"رد"
 	],
-	"Reply to a message": [
-		"الرد على رسالة"
-	],
-	"Reply to an earlier message": [
-		"الرد على رسالة سابقة"
-	],
-	"Replying to: %s": [
-		"ردًا على: %s"
-	],
-	"Requires internet connection.": [
-		"يتطلب اتصالًا بالإنترنت."
-	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"إعادة تعيين القالب، ولون التمييز، والكثافة، والتباين."
 	],
@@ -1692,26 +1507,11 @@
 	"Save steps for a recurring task.": [
 		"احفظ خطوات مهمة متكررة."
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"محفوظة في مجلد %s. تعمل على هذا الموقع فقط."
-	],
-	"Saving the %s connection…": [
-		"جارٍ حفظ اتصال %s…"
-	],
-	"Say when agents should use the skill.": [
-		"حدّد متى يجب على الوكلاء استخدام المهارة."
-	],
 	"Screenshot": [
 		"لقطة شاشة"
 	],
 	"Screenshots are available in the desktop app.": [
 		"تتوفر لقطات الشاشة في تطبيق سطح المكتب."
-	],
-	"Search skills": [
-		"البحث في المهارات"
-	],
-	"Searching chats…": [
-		"جارٍ البحث في الدردشات…"
 	],
 	"Section": [
 		"قسم"
@@ -1791,9 +1591,6 @@
 	"Show fewer": [
 		"عرض أقل"
 	],
-	"Show in site": [
-		"عرض في الموقع"
-	],
 	"Show or hide the side panel.": [
 		"إظهار اللوحة الجانبية أو إخفاؤها."
 	],
@@ -1872,9 +1669,6 @@
 	"Skill library": [
 		"مكتبة المهارات"
 	],
-	"Skills for all sites": [
-		"مهارات لكل المواقع"
-	],
 	"Skills for this site": [
 		"مهارات لهذا الموقع"
 	],
@@ -1883,9 +1677,6 @@
 	],
 	"Skills list": [
 		"قائمة المهارات"
-	],
-	"Skills your other agents save in ~/.agents/skills show here.": [
-		"تظهر هنا المهارات التي تحفظها وكلاؤك الأخرى في ~/.agents/skills."
 	],
 	"Skip tour": [
 		"تخطي الجولة"
@@ -1956,36 +1747,6 @@
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
-	"Studio already has a skill named “%s”.": [
-		"يمتلك Studio بالفعل مهارة باسم \"%s\"."
-	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"لا يستطيع Studio الدفع إلى شبكة مواقع متعددة أو السحب منها بعد."
-	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"يتحقق Studio من المضيف، ثم يحفظه في إعدادات SSH لديك، ليعمل من الطرفية أيضًا."
-	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"لا يعرف Studio كيفية الوصول إلى هذا الموقع. اربطه مجددًا."
-	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"لدى Studio مهارة خاصة به باسم \"%s\". استخدم اسمًا آخر."
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"فقد Studio تتبّع التحديث إلى %s، لكن قد لا يزال التحديث قيد التشغيل. تحقق من الموقع الفعلي قبل الدفع مرة أخرى."
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"يحتاج Studio إلى عميل OpenSSH. أضِفه في الإعدادات ← النظام ← الميزات الاختيارية، ثم حاول مرة أخرى."
-	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"يحتاج Studio إلى الأمر ssh. ثبّت عميل OpenSSH، ثم حاول مرة أخرى."
-	],
-	"Studio pushes a site over SSH as an archive.": [
-		"يدفع Studio الموقع عبر SSH كأرشيف."
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"يشغّل Studio أداة WP-CLI على الخادم باستخدام PHP، لكن %2$s لا يحتوي على الأمر %1$s. ثبّت PHP هناك، أو عيّن الأمر الذي يشغّله عند ربط الموقع."
-	],
 	"Studio was updated, and the site \"%s\" could not be started again.": [
 		"تم تحديث Studio، وتعذَّر تشغيل الموقع \"%s\" مجددًا."
 	],
@@ -2046,12 +1807,6 @@
 	"The SSH connection to %s closed unexpectedly.": [
 		"أُغلق اتصال SSH بـ %s بشكل غير متوقع."
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"تغيّر مفتاح مضيف SSH للخادم %1$s. إذا أُعيد إعداد الخادم، فأزِل مفتاحه القديم باستخدام `ssh-keygen -R '%1$s'`، ثم اربط الموقع مجددًا."
-	],
-	"The SSH user and server.": [
-		"مستخدم SSH والخادم."
-	],
 	"The Spacefast sign-in expired. Try again.": [
 		"انتهت صلاحية تسجيل الدخول إلى Spacefast. حاول مرة أخرى."
 	],
@@ -2061,32 +1816,14 @@
 	"The command on the server failed.": [
 		"فشل تنفيذ الأمر على الخادم."
 	],
-	"The description is too long.": [
-		"الوصف طويل جدًا."
-	],
 	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
 		"ستستبدل الملفات وقاعدة البيانات من %s موقعك المحلي. ستُفقد أي تغييرات محلية."
-	],
-	"The folder with wp-config.php on the server.": [
-		"المجلد الذي يحتوي على wp-config.php على الخادم."
 	],
 	"The importer did not write a receipt.": [
 		"لم تكتب أداة الاستيراد إيصالًا."
 	],
-	"The instructions are too long.": [
-		"التعليمات طويلة جدًا."
-	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"تتم مزامنة الموقع الفعلي مع موقع التشغيل المرحلي الخاص به. انتظر حتى تنتهي المزامنة ثم حاول مرة أخرى."
-	],
 	"The models you turned on need credits.": [
 		"النماذج التي فعّلتها تحتاج إلى أرصدة."
-	],
-	"The name is too long.": [
-		"الاسم طويل جدًا."
-	],
-	"The name, the description and the instructions.": [
-		"الاسم والوصف والتعليمات."
 	],
 	"The preview link is invalid.": [
 		"رابط المعاينة غير صالح."
@@ -2118,9 +1855,6 @@
 	"Themes and plugins can use the environment to adjust caching and debugging.": [
 		"يمكن للقوالب والإضافات استخدام البيئة لضبط التخزين المؤقت وتصحيح الأخطاء."
 	],
-	"There’s no SSH key at %s.": [
-		"لا يوجد مفتاح SSH في %s."
-	],
 	"These skills are available only on this site.": [
 		"هذه المهارات متاحة على هذا الموقع فقط."
 	],
@@ -2139,20 +1873,11 @@
 	"This backup will replace the site’s files and database.": [
 		"ستستبدل هذه النسخة الاحتياطية ملفات الموقع وقاعدة بياناته."
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"لا يعرف هذا الحاسوب مفتاح مضيف SSH الخاص بالخادم %s بعد. اربط الموقع مجددًا."
-	],
 	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
 		"تستخدم هذه المعاينة ملفات القالب الأصلية لـ %s. لمعاينة تعديلاتك، استخدم محرر الموقع أو قالبًا فرعيًّا."
 	],
 	"This removes the expired preview from your list.": [
 		"يزيل هذا المعاينة المنتهية الصلاحية من قائمتك."
-	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"سيؤدي هذا إلى إزالة مجلد المهارة وجميع ملفاتها. لا يمكنك التراجع عن هذا الإجراء."
-	],
-	"This sign-in is no longer active.": [
-		"لم يعد تسجيل الدخول هذا نشطًا."
 	],
 	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
 		"هذا الموقع مرتبط بعدة مواقع. اختر أحدها باستخدام `--remote-site`: %s"
@@ -2204,9 +1929,6 @@
 	],
 	"Turn on Auto (skip confirmations)": [
 		"تشغيل الوضع «تلقائي» (تخطي التأكيدات)"
-	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"عنوان URL أو معرّف WordPress.com للموقع البعيد للسحب منه، أو `ssh:<address>` لموقع على خادم تصل إليه عبر SSH"
 	],
 	"Unpin %s": [
 		"إلغاء تثبيت %s"
@@ -2295,9 +2017,6 @@
 	"Use custom instructions": [
 		"استخدام تعليمات مخصصة"
 	],
-	"Use letters, numbers, dots, dashes and underscores.": [
-		"استخدم أحرفًا وأرقامًا ونقاطًا وشرطات وشرطات سفلية."
-	],
 	"Use models from your local server in chat.": [
 		"استخدم نماذج من خادمك المحلي في الدردشة."
 	],
@@ -2355,20 +2074,8 @@
 	"Waiting after an error": [
 		"في الانتظار بعد حدوث خطأ"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"في انتظار انتهاء تحديث آخر للموقع الفعلي…"
-	],
-	"When should agents use it?": [
-		"متى يجب على الوكلاء استخدامها؟"
-	],
 	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
 		"عند تسجيل دخولك إلى WordPress.com، سيربط WordPress Studio بيانات الاستخدام الجديدة بحسابك. يمكنك إيقاف المشاركة في أي وقت من الإعدادات ← عام."
-	],
-	"Where skills are kept": [
-		"مكان حفظ المهارات"
-	],
-	"Where the site is hosted": [
-		"مكان استضافة الموقع"
 	],
 	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
 		"لا يمكن لـ WordPress Studio إغلاق %s. أنهِه بنفسك وحاول مرة أخرى."
@@ -2399,9 +2106,6 @@
 	],
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"سيستعيد WordPress Studio هذه النسخة الاحتياطية في مجلد فارغ."
-	],
-	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
-		"نسخة WP-CLI الخاصة بـ WordPress Studio مفقودة. ثبّت WordPress Studio مجددًا."
 	],
 	"WordPress admin bar hidden by default.": [
 		"شريط مشرف ووردبريس مخفي افتراضيًّا."
@@ -2442,17 +2146,8 @@
 	"Work with your WordPress": [
 		"اعمل مع ووردبريس الخاص بك"
 	],
-	"Works on every site.": [
-		"تعمل على كل موقع."
-	],
 	"Write": [
 		"كتابة"
-	],
-	"Write the instructions the agent must follow.": [
-		"اكتب التعليمات التي يجب على الوكيل اتباعها."
-	],
-	"Write the steps the agent must follow.": [
-		"اكتب الخطوات التي يجب على الوكيل اتباعها."
 	],
 	"You": [
 		"أنت"
@@ -2479,9 +2174,6 @@
 	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"لا يمكن استخدام خطة ChatGPT الخاصة بك في WordPress Studio."
-	],
-	"Your SSH config already has a host named %s.": [
-		"تحتوي إعدادات SSH لديك بالفعل على مضيف باسم %s."
 	],
 	"Your WordPress is public.": [
 		"موقعك على ووردبريس عام."

@@ -44,9 +44,6 @@
 	"%s (optional)": [
 		"%s (任意)"
 	],
-	"%s (optional):": [
-		"%s (任意):"
-	],
 	"%s KB": [
 		"%s KB"
 	],
@@ -62,17 +59,11 @@
 	"%s credit remaining": [
 		"残り%sクレジット"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s が SSH 鍵を受け付けませんでした。Studio はプロンプトなしで接続します。パスフレーズで保護された鍵を ssh-agent に読み込んだ状態で、ターミナルで `ssh %s` がパスワード入力なしで動作する必要があります。"
-	],
 	"%s free credit left": [
 		"無料クレジット 残り%s"
 	],
 	"%s free left": [
 		"無料枠 残り%s"
-	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"%s の更新に予想以上の時間がかかっていますが、更新はまだ実行中の可能性があります。再度プッシュする前にライブサイトを確認してください。"
 	],
 	"%s isn’t installed on this computer.": [
 		"%s はこのコンピューターにインストールされていません。"
@@ -92,9 +83,6 @@
 	"%s purchased credit left": [
 		"購入済みクレジット 残り%s"
 	],
-	"%s sites can’t be pulled.": [
-		"%s のサイトはプルできません。"
-	],
 	"%s · Live site": [
 		"%s · ライブサイト"
 	],
@@ -110,29 +98,14 @@
 	"6 GB of storage": [
 		"6 GB のストレージ"
 	],
-	"A WordPress site on your own server.": [
-		"ご自身のサーバー上の WordPress サイト。"
-	],
 	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
 		"空の WordPress サイトです。思い描くどんなサイトにもできます。すでにサイトをお持ちの場合は、連携するかバックアップをインポートしましょう。"
 	],
 	"A coding agent that runs in your terminal.": [
 		"ターミナルで動作するコーディングエージェント。"
 	],
-	"A host from your SSH config.": [
-		"SSH 設定のホスト。"
-	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"秘密鍵。SSH エージェントまたは設定を使用する場合は空のままにします。"
-	],
 	"A section with this name already exists.": [
 		"この名前のセクションはすでに存在します。"
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"スキルは、サイトのフォルダー内の .agents/skills に SKILL.md ファイルを含むフォルダーです。リクエストが説明に一致すると、エージェントが読み込みます。"
-	],
-	"A skill named “%s” already exists.": [
-		"「%s」という名前のスキルはすでに存在します。"
 	],
 	"A static copy of your pages.": [
 		"ページの静的コピー。"
@@ -185,9 +158,6 @@
 	"Add SSH host…": [
 		"SSH ホストを追加…"
 	],
-	"Add a description so agents know when to use it.": [
-		"エージェントがいつ使用すればよいか分かるように説明を追加してください。"
-	],
 	"Add a domain": [
 		"ドメインを追加"
 	],
@@ -223,9 +193,6 @@
 	],
 	"Agents": [
 		"エージェント"
-	],
-	"Agents read this only when the instructions point to it.": [
-		"エージェントは手順で参照されている場合のみこれを読み込みます。"
 	],
 	"Agents use these skills in any site’s chat.": [
 		"エージェントは、どのサイトのチャットでもこれらのスキルを使用します。"
@@ -317,9 +284,6 @@
 	"Back to Blueprints": [
 		"ブループリントに戻る"
 	],
-	"Back to skills": [
-		"スキル一覧に戻る"
-	],
 	"Batch changes": [
 		"変更をまとめて送信"
 	],
@@ -352,9 +316,6 @@
 	],
 	"Branch in new chat": [
 		"新しいチャットに分岐"
-	],
-	"Branched conversation · using the same site": [
-		"分岐した会話 · 同じサイトを使用"
 	],
 	"Branched from": [
 		"分岐元"
@@ -431,9 +392,6 @@
 	"Checking access…": [
 		"アクセスを確認中…"
 	],
-	"Checking the host": [
-		"ホストを確認中"
-	],
 	"Choose a Blueprint or backup": [
 		"ブループリントまたはバックアップを選択"
 	],
@@ -448,9 +406,6 @@
 	],
 	"Choose a site": [
 		"サイトを選択"
-	],
-	"Choose a site with `--remote-site %s:<site>`.": [
-		"`--remote-site %s:<site>` でサイトを選択してください。"
 	],
 	"Choose a supported backup file": [
 		"サポートされているバックアップファイルを選択してください"
@@ -560,9 +515,6 @@
 	"Connecting replaces the connected Grok Build account.": [
 		"連携すると、連携済みの Grok Build アカウントが置き換えられます。"
 	],
-	"Connecting to the %s site…": [
-		"%s サイトに接続中…"
-	],
 	"Continue on %s": [
 		"%s で続行"
 	],
@@ -601,9 +553,6 @@
 	],
 	"Could not open WordPress.com sign-in": [
 		"WordPress.com のログイン画面を開けませんでした"
-	],
-	"Could not read the WordPress site in %s.": [
-		"%s の WordPress サイトを読み込めませんでした。"
 	],
 	"Could not read the table prefix from wp-config.php": [
 		"wp-config.php からテーブル接頭辞を読み取れませんでした"
@@ -848,9 +797,6 @@
 	"Delete user": [
 		"ユーザーを削除"
 	],
-	"Delete “%1$s” from %2$s?": [
-		"%2$s から「%1$s」を削除しますか ?"
-	],
 	"Delete “%s” from all sites?": [
 		"すべてのサイトから「%s」を削除しますか ?"
 	],
@@ -944,23 +890,11 @@
 	"Enter a folder name other than “.” or “..”.": [
 		"「.」または「..」以外のフォルダー名を入力してください。"
 	],
-	"Enter a host from your SSH config, or user@server.": [
-		"SSH 設定のホスト、または user@server を入力してください。"
-	],
 	"Enter a port number.": [
 		"ポート番号を入力してください。"
 	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"php や /opt/plesk/php/8.3/bin/php など、PHP を実行するコマンドを入力してください。"
-	],
-	"Enter the folder WordPress is in, such as /var/www/html.": [
-		"/var/www/html など、WordPress があるフォルダーを入力してください。"
-	],
-	"Enter the path to a private key file.": [
-		"秘密鍵ファイルのパスを入力してください。"
-	],
-	"Enter the user and server, such as deploy@example.com.": [
-		"deploy@example.com のようにユーザー名とサーバーを入力してください。"
 	],
 	"Esc": [
 		"Esc"
@@ -991,9 +925,6 @@
 	],
 	"Failed to check the preview site": [
 		"プレビューサイトを確認できませんでした"
-	],
-	"Failed to download the site": [
-		"サイトのダウンロードに失敗しました"
 	],
 	"Failed to find existing preview site in config": [
 		"設定内に既存のプレビューサイトが見つかりませんでした"
@@ -1028,9 +959,6 @@
 	"Find what slows a page down.": [
 		"ページを遅くしている原因を見つけます。"
 	],
-	"Finish queued messages before branching.": [
-		"分岐する前にキュー内のメッセージを完了してください。"
-	],
 	"Flush cache": [
 		"キャッシュをフラッシュ"
 	],
@@ -1063,9 +991,6 @@
 	],
 	"Give it a moment, then try again.": [
 		"しばらくしてから、もう一度お試しください。"
-	],
-	"Give the skill a name with letters or numbers.": [
-		"スキル名には英字または数字を含めてください。"
 	],
 	"Google Gemini API key": [
 		"Google Gemini API キー"
@@ -1117,9 +1042,6 @@
 	],
 	"Hosts": [
 		"ホスト"
-	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"サーバー上で php 以外で PHP を実行する方法。"
 	],
 	"Hue": [
 		"色相"
@@ -1190,29 +1112,17 @@
 	"Latest (automatic)": [
 		"最新 (自動)"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"ギャラリーパターンを使って季節のルックブック投稿をレイアウトします。"
-	],
-	"Learn about %s": [
-		"%s について詳しく見る"
-	],
 	"Learn more about SSH": [
 		"SSH の詳細"
 	],
 	"Leave a note…": [
 		"メモを残す…"
 	],
-	"Leave empty for 22.": [
-		"22 の場合は空のままにします。"
-	],
 	"Less than %s": [
 		"%s未満"
 	],
 	"Lightweight": [
 		"軽量"
-	],
-	"Linked from ~/.agents/skills": [
-		"~/.agents/skills からリンク"
 	],
 	"List %s": [
 		"%sを一覧表示"
@@ -1328,9 +1238,6 @@
 	"More chat actions": [
 		"その他のチャット操作"
 	],
-	"More matches found. Refine your search to see them.": [
-		"さらに一致する結果があります。絞り込んで表示してください。"
-	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"自動更新を有効にするには、WordPress Studio を「アプリケーション」フォルダーに移動してください。"
 	],
@@ -1361,14 +1268,8 @@
 	"New site \"%s\"": [
 		"新しいサイト「%s」"
 	],
-	"New skill": [
-		"新規スキル"
-	],
 	"No WordPress.com AI credits left": [
 		"WordPress.com AI クレジットが残っていません"
-	],
-	"No completed turns to branch from yet.": [
-		"分岐元となる完了したターンがまだありません。"
 	],
 	"No files are available to choose.": [
 		"選択できるファイルがありません。"
@@ -1379,14 +1280,8 @@
 	"No queued messages. Use /queue followed by a message.": [
 		"キューにメッセージはありません。/queue に続けてメッセージを入力してください。"
 	],
-	"No skills for all sites yet": [
-		"すべてのサイト用のスキルはまだありません"
-	],
 	"No skills found": [
 		"スキルが見つかりません"
-	],
-	"No skills found on this computer": [
-		"このコンピューターでスキルが見つかりませんでした"
 	],
 	"No skills on this site yet": [
 		"このサイトにはまだスキルがありません"
@@ -1451,9 +1346,6 @@
 	"Open the sidebar to find your sites and start your next idea.": [
 		"サイドバーを開いて、サイトを確認したり、次のアイデアを始めたりしましょう。"
 	],
-	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
-		"ブラウザーでログインページを開きます。コードが一致していることを確認し、接続を承認してください。"
-	],
 	"OpenAI API": [
 		"OpenAI API"
 	],
@@ -1493,9 +1385,6 @@
 	"PHP command": [
 		"PHP コマンド"
 	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"%s で PHP が見つかりませんでした。インストールするか、サイトの接続時に PHP を実行するコマンドを設定してください。"
-	],
 	"Paid plan": [
 		"有料プラン"
 	],
@@ -1516,9 +1405,6 @@
 	],
 	"Performance audit": [
 		"パフォーマンス監査"
-	],
-	"Pick at least one model.": [
-		"モデルを1つ以上選択してください。"
 	],
 	"Pick design": [
 		"デザインを選択"
@@ -1549,9 +1435,6 @@
 	],
 	"Posts, pages, and settings": [
 		"投稿、固定ページ、設定"
-	],
-	"Powerful": [
-		"高性能"
 	],
 	"Preparing sign-in…": [
 		"ログインを準備中…"
@@ -1676,9 +1559,6 @@
 	"Remote environment: %s": [
 		"リモート環境: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"リモートサイトの URL または ID、あるいは他のプロバイダーのサイトを示す `<provider>[:<site>]` (静的コピーを Spacefast に公開する場合は `spacefast`、SSH 経由で接続するサーバー上の WordPress サイトの場合は `ssh:<user@host:/path>`)"
-	],
 	"Remove %s?": [
 		"%s を削除しますか ?"
 	],
@@ -1738,9 +1618,6 @@
 	],
 	"Reply to a message": [
 		"メッセージに返信"
-	],
-	"Reply to an earlier message": [
-		"以前のメッセージに返信"
 	],
 	"Replying to: %s": [
 		"返信先: %s"
@@ -1808,12 +1685,6 @@
 	"Save steps for a recurring task.": [
 		"繰り返し行うタスクの手順を保存します。"
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"%s のフォルダーに保存されています。このサイトでのみ機能します。"
-	],
-	"Saving the %s connection…": [
-		"%s 連携を保存中…"
-	],
 	"Say when agents should use the skill.": [
 		"エージェントがスキルを使用するタイミングを指定してください。"
 	],
@@ -1828,9 +1699,6 @@
 	],
 	"Search skills": [
 		"スキルを検索"
-	],
-	"Searching chats…": [
-		"チャットを検索中…"
 	],
 	"Section": [
 		"セクション"
@@ -1910,9 +1778,6 @@
 	"Show fewer": [
 		"表示を減らす"
 	],
-	"Show in site": [
-		"サイトで表示"
-	],
 	"Show or hide the side panel.": [
 		"サイドパネルを表示または非表示にします。"
 	],
@@ -1979,9 +1844,6 @@
 	"Site setup didn’t finish": [
 		"サイトのセットアップが完了しませんでした"
 	],
-	"Site start cancelled": [
-		"サイトの起動がキャンセルされました"
-	],
 	"Skill": [
 		"スキル"
 	],
@@ -2002,9 +1864,6 @@
 	],
 	"Skills list": [
 		"スキル一覧"
-	],
-	"Skills your other agents save in ~/.agents/skills show here.": [
-		"他のエージェントが ~/.agents/skills に保存したスキルがここに表示されます。"
 	],
 	"Skip tour": [
 		"ツアーをスキップ"
@@ -2072,33 +1931,6 @@
 	"Studio already has a skill named “%s”.": [
 		"Studio にはすでに「%s」という名前のスキルがあります。"
 	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio はまだマルチサイトネットワークへのプッシュやプルに対応していません。"
-	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio はホストを確認してから SSH 設定に保存するため、ターミナルからも使用できます。"
-	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"Studio はこのサイトへの接続方法を認識できません。再度接続してください。"
-	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"Studio には「%s」という組み込みスキルがあります。別の名前を使用してください。"
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio は %s への更新の追跡を見失いましたが、更新はまだ実行中の可能性があります。再度プッシュする前にライブサイトを確認してください。"
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio には OpenSSH クライアントが必要です。「設定」→「システム」→「オプション機能」から追加して、もう一度お試しください。"
-	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"Studio には ssh コマンドが必要です。OpenSSH クライアントをインストールして、もう一度お試しください。"
-	],
-	"Studio pushes a site over SSH as an archive.": [
-		"Studio はサイトをアーカイブとして SSH 経由でプッシュします。"
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio はサーバー上で PHP を使って WP-CLI を実行しますが、%2$s には %1$s コマンドがありません。そこに PHP をインストールするか、サイトの接続時に PHP を実行するコマンドを設定してください。"
-	],
 	"Switch ChatGPT account…": [
 		"ChatGPT アカウントを切り替え…"
 	],
@@ -2153,17 +1985,8 @@
 	"The SSH connection to %s closed unexpectedly.": [
 		"%s への SSH 接続が予期せず切断されました。"
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"%1$s の SSH ホスト鍵が変更されました。サーバーを再構築した場合は、`ssh-keygen -R '%1$s'` で古い鍵を削除してから、サイトを再度接続してください。"
-	],
-	"The SSH user and server.": [
-		"SSH ユーザー名とサーバー。"
-	],
 	"The affected chats are still selected. Try updating them again.": [
 		"対象のチャットは選択されたままです。もう一度更新をお試しください。"
-	],
-	"The command on the server failed.": [
-		"サーバー上のコマンドが失敗しました。"
 	],
 	"The description is too long.": [
 		"説明が長すぎます。"
@@ -2171,26 +1994,17 @@
 	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
 		"%s のファイルとデータベースでローカルサイトが上書きされます。ローカルでの変更はすべて失われます。"
 	],
-	"The folder with wp-config.php on the server.": [
-		"サーバー上で wp-config.php があるフォルダー。"
-	],
 	"The importer did not write a receipt.": [
 		"インポーターが受領記録を書き込みませんでした。"
 	],
 	"The instructions are too long.": [
 		"手順が長すぎます。"
 	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"ライブサイトがステージングサイトと同期しています。完了するまで待ってからもう一度お試しください。"
-	],
 	"The models you turned on need credits.": [
 		"オンにしたモデルにはクレジットが必要です。"
 	],
 	"The name is too long.": [
 		"名前が長すぎます。"
-	],
-	"The name, the description and the instructions.": [
-		"名前、説明、および手順。"
 	],
 	"The output directory %s is not empty.": [
 		"出力ディレクトリ %s は空ではありません。"
@@ -2225,9 +2039,6 @@
 	"Then add this configuration to your app.": [
 		"次に、この設定をアプリに追加します。"
 	],
-	"There’s no SSH key at %s.": [
-		"%s に SSH 鍵が見つかりません。"
-	],
 	"These skills are available only on this site.": [
 		"これらのスキルはこのサイトでのみ利用できます。"
 	],
@@ -2246,17 +2057,11 @@
 	"This backup will replace the site’s files and database.": [
 		"このバックアップで、サイトのファイルとデータベースが置き換えられます。"
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"このコンピューターはまだ %s の SSH ホスト鍵を認識していません。サイトを再度接続してください。"
-	],
 	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
 		"このプレビューでは、%s の元のテーマファイルが使用されます。編集内容をプレビューするには、サイトエディターまたは子テーマを使用してください。"
 	],
 	"This removes the expired preview from your list.": [
 		"期限切れのプレビューが一覧から削除されます。"
-	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"これにより、スキルのフォルダーとすべてのファイルが削除されます。この操作は元に戻せません。"
 	],
 	"This sign-in is no longer active.": [
 		"このログインは有効ではなくなりました。"
@@ -2311,9 +2116,6 @@
 	],
 	"Turn on Auto (skip confirmations)": [
 		"「自動」をオンにする (確認をスキップ)"
-	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"プル元のリモートサイトの URL または WordPress.com ID。SSH 経由で接続するサーバー上のサイトの場合は `ssh:<address>`"
 	],
 	"Unable to open this folder.": [
 		"このフォルダーを開けません。"
@@ -2405,9 +2207,6 @@
 	"Use custom instructions": [
 		"カスタム手順を使用"
 	],
-	"Use letters, numbers, dots, dashes and underscores.": [
-		"英字、数字、ドット、ダッシュ、アンダースコアを使用してください。"
-	],
 	"Use models from your local server in chat.": [
 		"ローカルサーバーのモデルをチャットで使用します。"
 	],
@@ -2468,23 +2267,11 @@
 	"Waiting for %s": [
 		"%s 待機中"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"ライブサイトへの別の更新が完了するのを待っています…"
-	],
 	"What would you like to open?": [
 		"何を開きますか ?"
 	],
-	"When should agents use it?": [
-		"エージェントはいつ使用しますか ?"
-	],
 	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
 		"WordPress.com にログインしている場合、WordPress Studio は新しい利用データをアカウントに関連付けます。共有は「設定 → 全般」でいつでもオフにできます。"
-	],
-	"Where skills are kept": [
-		"スキルの保存場所"
-	],
-	"Where the site is hosted": [
-		"サイトのホスト先"
 	],
 	"WordPress Studio CLI for terminal": [
 		"ターミナル用 WordPress Studio CLI"
@@ -2506,9 +2293,6 @@
 	],
 	"WordPress Studio team": [
 		"WordPress Studio チーム"
-	],
-	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
-		"WordPress Studio に同梱されている WP-CLI が見つかりません。WordPress Studio を再インストールしてください。"
 	],
 	"WordPress admin bar hidden by default.": [
 		"WordPress 管理バーはデフォルトで非表示になっています。"
@@ -2555,12 +2339,6 @@
 	"Workspace navigation": [
 		"ワークスペースのナビゲーション"
 	],
-	"Write the instructions the agent must follow.": [
-		"エージェントが従うべき手順を記述してください。"
-	],
-	"Write the steps the agent must follow.": [
-		"エージェントが従うべき手順を記述してください。"
-	],
 	"You": [
 		"あなた"
 	],
@@ -2575,9 +2353,6 @@
 	],
 	"You got %s free AI credit": [
 		"無料の AI クレジットを%s獲得しました"
-	],
-	"Your SSH config already has a host named %s.": [
-		"SSH 設定にはすでに %s という名前のホストが存在します。"
 	],
 	"Your WordPress is public.": [
 		"WordPress サイトは公開されています。"

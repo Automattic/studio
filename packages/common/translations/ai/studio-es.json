@@ -68,9 +68,6 @@
 		"%s crédito restante",
 		"%s créditos restantes"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s no aceptó tu clave SSH. Studio se conecta sin pedir confirmación: `ssh %s` debe funcionar en una terminal sin pedir contraseña, con una clave protegida por frase de paso cargada en ssh-agent."
-	],
 	"%s free credit left": [
 		"Queda %s crédito gratuito",
 		"Quedan %s créditos gratuitos"
@@ -80,9 +77,6 @@
 	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"%s ya no está instalado. Elige otro navegador en Ajustes."
-	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"%s está tardando más de lo esperado en actualizarse, pero es posible que la actualización siga ejecutándose. Comprueba el sitio activo antes de volver a hacer push."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s no está instalado en este ordenador."
@@ -127,20 +121,8 @@
 	"A coding agent that runs in your terminal.": [
 		"Un agente de programación que se ejecuta en tu terminal."
 	],
-	"A host from your SSH config.": [
-		"Un host de tu configuración SSH."
-	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"Una clave privada. Déjalo vacío para usar tu agente o configuración SSH."
-	],
 	"A section with this name already exists.": [
 		"Ya existe una sección con este nombre."
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"Una habilidad es una carpeta con un archivo SKILL.md en .agents/skills, dentro de la carpeta del sitio. Los agentes la cargan cuando una petición coincide con su descripción."
-	],
-	"A skill named “%s” already exists.": [
-		"Ya existe una habilidad llamada «%s»."
 	],
 	"A static copy of your pages.": [
 		"Una copia estática de tus páginas."
@@ -225,9 +207,6 @@
 	],
 	"Agents": [
 		"Agentes"
-	],
-	"Agents read this only when the instructions point to it.": [
-		"Los agentes solo leen esto cuando las instrucciones apuntan a ello."
 	],
 	"Agents use these skills in any site’s chat.": [
 		"Los agentes usan estas habilidades en el chat de cualquier sitio."
@@ -329,9 +308,6 @@
 	"Back to email list": [
 		"Volver a la lista de correos electrónicos"
 	],
-	"Back to skills": [
-		"Volver a habilidades"
-	],
 	"Backup timed out — no progress detected": [
 		"Se ha agotado el tiempo de espera de la copia de seguridad: no se ha detectado ningún progreso"
 	],
@@ -383,20 +359,11 @@
 	"Blueprints, backups, and WordPress exports": [
 		"Modelos, copias de seguridad y exportaciones de WordPress"
 	],
-	"Branch from a completed turn": [
-		"Ramificar desde un turno completado"
-	],
-	"Branch in new chat": [
-		"Ramificar en un nuevo chat"
-	],
 	"Branched conversation · using the same site": [
 		"Conversación ramificada · usando el mismo sitio"
 	],
 	"Branched from": [
 		"Ramificado desde"
-	],
-	"Branched from chat %s": [
-		"Ramificado del chat %s"
 	],
 	"Browse Blueprints": [
 		"Explorar modelos"
@@ -530,10 +497,6 @@
 	"Close and retry": [
 		"Cerrar y reintentar"
 	],
-	"Close other tab": [
-		"Cerrar la otra pestaña",
-		"Cerrar otras pestañas"
-	],
 	"Color picker": [
 		"Selector de color"
 	],
@@ -621,12 +584,6 @@
 	"Could not clear browsing data": [
 		"No se han podido borrar los datos de navegación"
 	],
-	"Could not connect to %1$s over SSH: %2$s": [
-		"No se ha podido conectar con %1$s por SSH: %2$s"
-	],
-	"Could not connect to the %s site": [
-		"No se ha podido conectar con el sitio de %s"
-	],
 	"Could not continue the tour. Please try again.": [
 		"No se ha podido continuar la visita guiada. Inténtalo de nuevo."
 	],
@@ -644,9 +601,6 @@
 	],
 	"Could not read the table prefix from wp-config.php": [
 		"No se ha podido leer el prefijo de las tablas de wp-config.php"
-	],
-	"Could not search chats.": [
-		"No se han podido buscar los chats."
 	],
 	"Could not start the tour. Please try again.": [
 		"No se ha podido iniciar la visita guiada. Inténtalo de nuevo."
@@ -792,9 +746,6 @@
 	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
 		"Crea una cuenta o inicia sesión para conectar tus sitios de WordPress.com o Pressable."
 	],
-	"Create in chat instead": [
-		"Crear en el chat"
-	],
 	"Create section": [
 		"Crear sección"
 	],
@@ -896,12 +847,6 @@
 	],
 	"Delete theme": [
 		"Eliminar tema"
-	],
-	"Delete “%1$s” from %2$s?": [
-		"¿Eliminar «%1$s» de %2$s?"
-	],
-	"Delete “%s” from all sites?": [
-		"¿Eliminar «%s» de todos los sitios?"
 	],
 	"Delivery not confirmed": [
 		"Entrega no confirmada"
@@ -1035,9 +980,6 @@
 	"Failed to find the preview site’s launch link": [
 		"No se ha podido encontrar el enlace de lanzamiento del sitio de vista previa"
 	],
-	"Failed to load your Spacefast teams": [
-		"No se han podido cargar tus equipos de Spacefast"
-	],
 	"Failed to publish to Spacefast": [
 		"No se ha podido publicar en Spacefast"
 	],
@@ -1067,9 +1009,6 @@
 	],
 	"Find what slows a page down.": [
 		"Descubre qué ralentiza una página."
-	],
-	"Finish queued messages before branching.": [
-		"Finaliza los mensajes en cola antes de ramificar."
 	],
 	"Flush cache": [
 		"Vaciar caché"
@@ -1109,9 +1048,6 @@
 	],
 	"Give it a moment, then try again.": [
 		"Espera un momento e inténtalo de nuevo."
-	],
-	"Give the skill a name with letters or numbers.": [
-		"Ponle a la habilidad un nombre con letras o números."
 	],
 	"Google Gemini API key": [
 		"Clave de API de Google Gemini"
@@ -1154,9 +1090,6 @@
 	],
 	"How much should the model think?": [
 		"¿Cuánto debe razonar el modelo?"
-	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"Cómo ejecutar PHP en el servidor, cuando no es php."
 	],
 	"Hue": [
 		"Tono"
@@ -1242,9 +1175,6 @@
 	"Latest (automatic)": [
 		"Última versión (automática)"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"Diseña una entrada de lookbook de temporada con el patrón de galería."
-	],
 	"Learn about %s": [
 		"Más información sobre %s"
 	],
@@ -1268,9 +1198,6 @@
 	],
 	"Lightweight": [
 		"Ligero"
-	],
-	"Linked from ~/.agents/skills": [
-		"Enlazada desde ~/.agents/skills"
 	],
 	"Load skill": [
 		"Cargar habilidad"
@@ -1386,12 +1313,6 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
-	"More chat actions": [
-		"Más acciones del chat"
-	],
-	"More matches found. Refine your search to see them.": [
-		"Se han encontrado más coincidencias. Afina tu búsqueda para verlas."
-	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Mueve WordPress Studio a la carpeta Aplicaciones para activar las actualizaciones automáticas."
 	],
@@ -1428,9 +1349,6 @@
 	"No WordPress.com AI credits left": [
 		"No quedan créditos de IA de WordPress.com"
 	],
-	"No completed turns to branch from yet.": [
-		"Aún no hay turnos completados desde los que ramificar."
-	],
 	"No files are available to choose.": [
 		"No hay archivos disponibles para elegir."
 	],
@@ -1446,14 +1364,8 @@
 	"No recipient": [
 		"Sin destinatario"
 	],
-	"No skills for all sites yet": [
-		"Aún no hay habilidades para todos los sitios"
-	],
 	"No skills found": [
 		"No se han encontrado habilidades"
-	],
-	"No skills found on this computer": [
-		"No se han encontrado habilidades en este ordenador"
 	],
 	"No skills on this site yet": [
 		"Aún no hay habilidades en este sitio"
@@ -1497,12 +1409,6 @@
 	"Open keyboard shortcuts": [
 		"Abrir atajos de teclado"
 	],
-	"Open link in browser": [
-		"Abrir enlace en el navegador"
-	],
-	"Open link in new tab": [
-		"Abrir enlace en una nueva pestaña"
-	],
 	"Open on GitHub": [
 		"Abrir en GitHub"
 	],
@@ -1520,9 +1426,6 @@
 	],
 	"Open the sidebar to find your sites and start your next idea.": [
 		"Abre la barra lateral para encontrar tus sitios y empezar tu próxima idea."
-	],
-	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
-		"Abre la página de inicio de sesión en tu navegador. Asegúrate de que los códigos coincidan y, después, aprueba la conexión."
 	],
 	"OpenAI API": [
 		"API de OpenAI"
@@ -1562,12 +1465,6 @@
 	],
 	"Overwrite": [
 		"Reemplazar"
-	],
-	"PHP command": [
-		"Comando de PHP"
-	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"No se ha encontrado PHP en %s. Instálalo o indica el comando que lo ejecuta al conectar el sitio."
 	],
 	"Paid plan": [
 		"Plan de pago"
@@ -1671,9 +1568,6 @@
 	"Publish options could not be loaded.": [
 		"No se han podido cargar las opciones de publicación."
 	],
-	"Publish over SSH": [
-		"Publicar por SSH"
-	],
 	"Publish somewhere else": [
 		"Publicar en otro lugar"
 	],
@@ -1752,17 +1646,11 @@
 	"Remote environment: %s": [
 		"Entorno remoto: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"URL o ID del sitio remoto, o `<provider>[:<site>]` para un sitio en otro proveedor, como `spacefast` para publicar una copia estática en Spacefast, o `ssh:<user@host:/path>` para un sitio de WordPress en un servidor al que accedas por SSH"
-	],
 	"Remove %s?": [
 		"¿Eliminar %s?"
 	],
 	"Remove expired preview?": [
 		"¿Eliminar la vista previa caducada?"
-	],
-	"Remove reply": [
-		"Quitar respuesta"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"Al eliminar estos sitios se eliminan sus chats y sus vistas previas compartidas."
@@ -1908,15 +1796,6 @@
 	"Save steps for a recurring task.": [
 		"Guarda los pasos de una tarea recurrente."
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"Guardada en la carpeta de %s. Solo funciona en este sitio."
-	],
-	"Saving the %s connection…": [
-		"Guardando la conexión con %s…"
-	],
-	"Say when agents should use the skill.": [
-		"Indica cuándo deberían usar los agentes esta habilidad."
-	],
 	"Screenshot": [
 		"Captura de pantalla"
 	],
@@ -1928,9 +1807,6 @@
 	],
 	"Search skills": [
 		"Buscar habilidades"
-	],
-	"Searching chats…": [
-		"Buscando chats…"
 	],
 	"Section": [
 		"Sección"
@@ -2190,35 +2066,8 @@
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
-	"Studio already has a skill named “%s”.": [
-		"Studio ya tiene una habilidad llamada «%s»."
-	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio aún no puede hacer push ni pull de una red multisitio."
-	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio comprueba el host y luego lo guarda en tu configuración SSH para que también funcione desde tu terminal."
-	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"Studio no sabe cómo acceder a este sitio. Vuelve a conectarlo."
-	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"Studio tiene su propia habilidad llamada «%s». Usa otro nombre."
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio perdió la pista de la actualización en %s, pero es posible que siga ejecutándose. Comprueba el sitio activo antes de volver a hacer push."
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio necesita el cliente OpenSSH. Añádelo en Configuración → Sistema → Características opcionales y vuelve a intentarlo."
-	],
 	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
 		"Studio necesita el comando ssh. Instala un cliente OpenSSH y vuelve a intentarlo."
-	],
-	"Studio pushes a site over SSH as an archive.": [
-		"Studio hace push de los sitios por SSH como un archivo comprimido."
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio ejecuta WP-CLI en el servidor con PHP, pero %2$s no tiene el comando %1$s. Instala PHP allí o indica el comando que lo ejecuta al conectar el sitio."
 	],
 	"Supported files: %s.": [
 		"Archivos compatibles: %s."
@@ -2283,9 +2132,6 @@
 	"The SSH connection to %s closed unexpectedly.": [
 		"La conexión SSH con %s se ha cerrado inesperadamente."
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"La clave de host SSH de %1$s ha cambiado. Si se ha vuelto a configurar el servidor, elimina su clave anterior con `ssh-keygen -R '%1$s'` y vuelve a conectar el sitio."
-	],
 	"The SSH user and server.": [
 		"El usuario y el servidor SSH."
 	],
@@ -2318,9 +2164,6 @@
 	],
 	"The models you turned on need credits.": [
 		"Los modelos que has activado necesitan créditos."
-	],
-	"The name is too long.": [
-		"El nombre es demasiado largo."
 	],
 	"The name, the description and the instructions.": [
 		"El nombre, la descripción y las instrucciones."
@@ -2382,9 +2225,6 @@
 	"This backup will replace the site’s files and database.": [
 		"Esta copia de seguridad reemplazará los archivos y la base de datos del sitio."
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"Este ordenador aún no conoce la clave de host SSH de %s. Vuelve a conectar el sitio."
-	],
 	"This destination cannot create a site from this panel yet.": [
 		"Este destino aún no puede crear un sitio desde este panel."
 	],
@@ -2396,9 +2236,6 @@
 	],
 	"This removes the expired preview from your list.": [
 		"Esto elimina la vista previa caducada de tu lista."
-	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"Esto elimina la carpeta de la habilidad y todos sus archivos. Esta acción no se puede deshacer."
 	],
 	"This sign-in is no longer active.": [
 		"Este inicio de sesión ya no está activo."
@@ -2456,9 +2293,6 @@
 	],
 	"Turn on Auto (skip confirmations)": [
 		"Activar Auto (omitir confirmaciones)"
-	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"URL o ID de WordPress.com del sitio remoto del que hacer pull, o `ssh:<address>` para un sitio en un servidor al que accedas por SSH"
 	],
 	"Unexpected response from server while checking backup status": [
 		"Respuesta inesperada del servidor al comprobar el estado de la copia de seguridad"
@@ -2568,9 +2402,6 @@
 	"Use custom instructions": [
 		"Usar instrucciones personalizadas"
 	],
-	"Use letters, numbers, dots, dashes and underscores.": [
-		"Usa letras, números, puntos, guiones y guiones bajos."
-	],
 	"Use models from your local server in chat.": [
 		"Usa modelos de tu servidor local en el chat."
 	],
@@ -2634,9 +2465,6 @@
 	"Waiting after an error": [
 		"En espera tras un error"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"Esperando a que termine otra actualización en el sitio activo…"
-	],
 	"What to replace": [
 		"Qué reemplazar"
 	],
@@ -2648,9 +2476,6 @@
 	],
 	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
 		"Cuando has iniciado sesión en WordPress.com, WordPress Studio vincula los nuevos datos de uso a tu cuenta. Puedes desactivar el uso compartido en cualquier momento en Ajustes → General."
-	],
-	"Where skills are kept": [
-		"Dónde se guardan las habilidades"
 	],
 	"Where the site is hosted": [
 		"Dónde está alojado el sitio"

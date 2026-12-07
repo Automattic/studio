@@ -72,9 +72,6 @@
 		"Осталось %s кредита",
 		"Осталось %s кредитов"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s не принял ваш SSH-ключ. Studio подключается без запросов ввода: команда `ssh %s` должна работать в терминале без запроса пароля, а ключ с парольной фразой должен быть загружен в ssh-agent."
-	],
 	"%s free credit left": [
 		"Остался %s бесплатный кредит",
 		"Осталось %s бесплатных кредита",
@@ -85,9 +82,6 @@
 	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"%s больше не установлен. Выберите другой браузер в настройках."
-	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"Обновление %s занимает больше времени, чем ожидалось, но всё ещё может выполняться. Проверьте рабочий сайт, прежде чем снова отправлять изменения."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s не установлен на этом компьютере."
@@ -106,9 +100,6 @@
 		"Осталось %s купленных кредита",
 		"Осталось %s купленных кредитов"
 	],
-	"%s sites can’t be pulled.": [
-		"Сайты %s нельзя получить."
-	],
 	"%s · Local changes": [
 		"%s · Локальные изменения"
 	],
@@ -118,20 +109,11 @@
 	"/queue manage": [
 		"/queue управление"
 	],
-	"A WordPress site on your own server.": [
-		"Сайт WordPress на вашем собственном сервере."
-	],
 	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
 		"Пустой сайт WordPress, готовый стать всем, что вы задумали. Уже есть сайт? Подключите его или импортируйте резервную копию."
 	],
 	"A code editor with a built-in AI agent.": [
 		"Редактор кода со встроенным ИИ-агентом."
-	],
-	"A host from your SSH config.": [
-		"Хост из вашей конфигурации SSH."
-	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"Закрытый ключ. Оставьте пустым, чтобы использовать SSH-агент или конфигурацию SSH."
 	],
 	"A section with this name already exists.": [
 		"Раздел с таким названием уже существует."
@@ -175,12 +157,6 @@
 	"Add AI credits, or turn on another model in Settings.": [
 		"Добавьте ИИ-кредиты или включите другую модель в настройках."
 	],
-	"Add SSH host": [
-		"Добавить хост SSH"
-	],
-	"Add SSH host…": [
-		"Добавить хост SSH…"
-	],
 	"Add a description so agents know when to use it.": [
 		"Добавьте описание, чтобы агенты знали, когда его использовать."
 	],
@@ -219,9 +195,6 @@
 	],
 	"Agents": [
 		"Агенты"
-	],
-	"Agents read this only when the instructions point to it.": [
-		"Агенты читают этот файл, только если на него ссылаются инструкции."
 	],
 	"Agents use these skills in any site’s chat.": [
 		"Агенты используют эти навыки в чате любого сайта."
@@ -351,17 +324,11 @@
 	"Blueprint took too long to load": [
 		"Загрузка Blueprint заняла слишком много времени"
 	],
-	"Branch from a completed turn": [
-		"Ответвить от завершённого шага"
-	],
 	"Branch in new chat": [
 		"Ответвить в новый чат"
 	],
 	"Branched conversation · using the same site": [
 		"Ответвлённый разговор · используется тот же сайт"
-	],
-	"Branched from": [
-		"Ответвлено от"
 	],
 	"Branched from chat %s": [
 		"Ответвлено от чата %s"
@@ -462,9 +429,6 @@
 	"Choose a site source": [
 		"Выберите источник сайта"
 	],
-	"Choose a site with `--remote-site %s:<site>`.": [
-		"Выберите сайт с помощью `--remote-site %s:<site>`."
-	],
 	"Choose a supported backup file": [
 		"Выберите файл резервной копии в поддерживаемом формате"
 	],
@@ -497,9 +461,6 @@
 	],
 	"Clear browsing data": [
 		"Очистить данные браузера"
-	],
-	"Clear reply": [
-		"Сбросить ответ"
 	],
 	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
 		"Щёлкните в любом месте, выделите область или рисуйте прямо на странице. Добавьте заметку о том, что вы хотите изменить."
@@ -869,9 +830,6 @@
 	"Delete user": [
 		"Удалить пользователя"
 	],
-	"Delete “%1$s” from %2$s?": [
-		"Удалить «%1$s» с сайта %2$s?"
-	],
 	"Delete “%s” from all sites?": [
 		"Удалить «%s» со всех сайтов?"
 	],
@@ -974,17 +932,11 @@
 	"Enable the CLI in your terminal": [
 		"Включить CLI в терминале"
 	],
-	"Enter a host from your SSH config, or user@server.": [
-		"Введите хост из конфигурации SSH или user@server."
-	],
 	"Enter a port number.": [
 		"Введите номер порта."
 	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"Введите команду для запуска PHP, например php или /opt/plesk/php/8.3/bin/php."
-	],
-	"Enter the folder WordPress is in, such as /var/www/html.": [
-		"Введите папку, в которой находится WordPress, например /var/www/html."
 	],
 	"Enter the folder’s full path.": [
 		"Введите полный путь к папке."
@@ -1034,9 +986,6 @@
 	"Failed to initiate backup": [
 		"Не удалось запустить резервное копирование"
 	],
-	"Failed to load your Spacefast teams": [
-		"Не удалось загрузить ваши команды Spacefast"
-	],
 	"Failed to save connected site": [
 		"Не удалось сохранить подключённый сайт"
 	],
@@ -1072,9 +1021,6 @@
 	],
 	"Finish activating hosting on WordPress.com before publishing.": [
 		"Перед публикацией завершите активацию хостинга на WordPress.com."
-	],
-	"Finish queued messages before branching.": [
-		"Дождитесь завершения сообщений в очереди перед ответвлением."
 	],
 	"Flush cache": [
 		"Очистить кеш"
@@ -1114,9 +1060,6 @@
 	],
 	"Give it a moment, then try again.": [
 		"Подождите немного и повторите попытку."
-	],
-	"Give the skill a name with letters or numbers.": [
-		"Укажите в названии навыка буквы или цифры."
 	],
 	"Google Gemini API key": [
 		"Ключ API Google Gemini"
@@ -1174,9 +1117,6 @@
 	],
 	"How do you want to connect %s?": [
 		"Как вы хотите подключить %s?"
-	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"Способ запуска PHP на сервере, если используется не php."
 	],
 	"Hue": [
 		"Оттенок"
@@ -1262,9 +1202,6 @@
 	"Launch on %s": [
 		"Запустить на %s"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"Сверстайте сезонную запись-лукбук с помощью паттерна галереи."
-	],
 	"Learn about %s": [
 		"Подробнее о %s"
 	],
@@ -1273,9 +1210,6 @@
 	],
 	"Leave a note…": [
 		"Оставьте заметку…"
-	],
-	"Leave empty for 22.": [
-		"Оставьте пустым для порта 22."
 	],
 	"Less than %s": [
 		"Менее %s"
@@ -1303,9 +1237,6 @@
 	],
 	"Local changes": [
 		"Локальные изменения"
-	],
-	"Lookbook post": [
-		"Lookbook post"
 	],
 	"Low": [
 		"Низкий"
@@ -1394,12 +1325,6 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
-	"More chat actions": [
-		"Дополнительные действия с чатом"
-	],
-	"More matches found. Refine your search to see them.": [
-		"Найдено больше совпадений. Уточните запрос, чтобы увидеть их."
-	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Переместите WordPress Studio в папку «Приложения», чтобы включить автоматические обновления."
 	],
@@ -1439,9 +1364,6 @@
 	"No WordPress.com AI credits left": [
 		"ИИ-кредиты WordPress.com закончились"
 	],
-	"No completed turns to branch from yet.": [
-		"Пока нет завершённых шагов для ответвления."
-	],
 	"No models found.": [
 		"Модели не найдены."
 	],
@@ -1459,9 +1381,6 @@
 	],
 	"No skills found": [
 		"Навыки не найдены"
-	],
-	"No skills found on this computer": [
-		"На этом компьютере не найдено навыков"
 	],
 	"No skills on this site yet": [
 		"На этом сайте пока нет навыков"
@@ -1523,9 +1442,6 @@
 	"Open the sidebar to find your sites and start your next idea.": [
 		"Откройте боковую панель, чтобы найти свои сайты и взяться за следующую идею."
 	],
-	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
-		"Откройте страницу входа в браузере. Убедитесь, что коды совпадают, затем одобрите подключение."
-	],
 	"OpenAI API": [
 		"OpenAI API"
 	],
@@ -1570,9 +1486,6 @@
 	],
 	"PHP command": [
 		"Команда PHP"
-	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"PHP не найден на %s. Установите его или укажите команду запуска при подключении сайта."
 	],
 	"Paid plan": [
 		"Платный тарифный план"
@@ -1625,9 +1538,6 @@
 	"Posts, pages, and settings": [
 		"Записи, страницы и настройки"
 	],
-	"Powerful": [
-		"Мощная"
-	],
 	"Preview browser controls": [
 		"Элементы управления браузером предварительного просмотра"
 	],
@@ -1675,9 +1585,6 @@
 	],
 	"Publish options could not be loaded.": [
 		"Не удалось загрузить параметры публикации."
-	],
-	"Publish over SSH": [
-		"Публикация по SSH"
 	],
 	"Publish somewhere else": [
 		"Опубликовать в другом месте"
@@ -1748,9 +1655,6 @@
 	"Reconnect to send your first prompt.": [
 		"Подключитесь снова, чтобы отправить первый запрос."
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"URL-адрес или ИД удалённого сайта, либо `<provider>[:<site>]` для сайта другого провайдера (например, `spacefast` для публикации статической копии в Spacefast) или `ssh:<user@host:/path>` для сайта WordPress на сервере, доступном по SSH"
-	],
 	"Remove %s?": [
 		"Удалить %s?"
 	],
@@ -1759,9 +1663,6 @@
 	],
 	"Remove expired preview?": [
 		"Удалить просроченный предварительный просмотр?"
-	],
-	"Remove reply": [
-		"Убрать ответ"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"При удалении этих сайтов будут удалены их чаты и опубликованные предварительные просмотры."
@@ -1825,9 +1726,6 @@
 	],
 	"Report an issue on GitHub": [
 		"Сообщить о проблеме на GitHub"
-	],
-	"Requires internet connection.": [
-		"Требуется подключение к интернету."
 	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"Сбросить тему, акцентный цвет, интенсивность и контрастность."
@@ -1895,14 +1793,8 @@
 	"Save steps for a recurring task.": [
 		"Сохраните шаги для повторяющейся задачи."
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"Сохранено в папке сайта %s. Работает только на этом сайте."
-	],
 	"Saving the %s connection…": [
 		"Сохранение подключения %s…"
-	],
-	"Say when agents should use the skill.": [
-		"Укажите, когда агентам следует использовать навык."
 	],
 	"Screenshot": [
 		"Снимок экрана"
@@ -1912,9 +1804,6 @@
 	],
 	"Search skills": [
 		"Поиск навыков"
-	],
-	"Searching chats…": [
-		"Поиск по чатам…"
 	],
 	"Section": [
 		"Раздел"
@@ -1996,9 +1885,6 @@
 	],
 	"Show fewer": [
 		"Показать меньше"
-	],
-	"Show in site": [
-		"Показать в сайте"
 	],
 	"Show or hide the side panel.": [
 		"Показать или скрыть боковую панель."
@@ -2165,35 +2051,11 @@
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
-	"Studio already has a skill named “%s”.": [
-		"В Studio уже есть навык с названием «%s»."
-	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio пока не умеет отправлять или получать сеть мультисайта."
-	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio проверит хост, а затем сохранит его в вашей конфигурации SSH, чтобы он работал и из терминала."
-	],
 	"Studio doesn’t know how to reach this site. Connect it again.": [
 		"Studio не знает, как подключиться к этому сайту. Подключите его снова."
 	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"У Studio есть собственный навык с названием «%s». Используйте другое название."
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio потерял связь с обновлением %s, но обновление всё ещё может выполняться. Проверьте рабочий сайт, прежде чем снова отправлять изменения."
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio требуется клиент OpenSSH. Добавьте его в разделе «Параметры» → «Система» → «Дополнительные компоненты», затем повторите попытку."
-	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"Studio требуется команда ssh. Установите клиент OpenSSH, затем повторите попытку."
-	],
 	"Studio pushes a site over SSH as an archive.": [
 		"Studio отправляет сайт по SSH в виде архива."
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio запускает WP-CLI на сервере с помощью PHP, но на %2$s отсутствует команда %1$s. Установите там PHP или укажите команду запуска при подключении сайта."
 	],
 	"Swing Time": [
 		"Swing Time"
@@ -2261,17 +2123,11 @@
 	"The SSH connection to %s closed unexpectedly.": [
 		"SSH-подключение к %s неожиданно закрылось."
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"Ключ SSH-хоста %1$s изменился. Если сервер был настроен заново, удалите его старый ключ командой `ssh-keygen -R '%1$s'`, затем подключите сайт снова."
-	],
 	"The SSH user and server.": [
 		"Пользователь и сервер SSH."
 	],
 	"The affected chats are still selected. Try updating them again.": [
 		"Затронутые чаты по-прежнему выбраны. Попробуйте обновить их ещё раз."
-	],
-	"The command on the server failed.": [
-		"Команда на сервере завершилась с ошибкой."
 	],
 	"The database failed to import on the live site. Review your database and try again.": [
 		"Не удалось импортировать базу данных на рабочий сайт. Проверьте базу данных и повторите попытку."
@@ -2290,9 +2146,6 @@
 	],
 	"The instructions are too long.": [
 		"Инструкции слишком длинные."
-	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"Рабочий сайт синхронизируется со своим тестовым сайтом. Дождитесь завершения синхронизации и повторите попытку."
 	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"Локальный сервер по адресу %s не отвечает. Запустите его, а затем отправьте сообщение ещё раз."
@@ -2336,9 +2189,6 @@
 	"Themes and plugins can use the environment to adjust caching and debugging.": [
 		"Темы и плагины могут использовать тип среды для настройки кеширования и отладки."
 	],
-	"There’s no SSH key at %s.": [
-		"По пути %s нет SSH-ключа."
-	],
 	"These skills are available only on this site.": [
 		"Эти навыки доступны только на этом сайте."
 	],
@@ -2354,20 +2204,11 @@
 	"This backup will replace the site’s files and database.": [
 		"Эта резервная копия заменит файлы и базу данных сайта."
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"Этому компьютеру ещё неизвестен ключ SSH-хоста %s. Подключите сайт снова."
-	],
 	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
 		"Для %s в этом предварительном просмотре используются исходные файлы темы. Чтобы увидеть свои правки, используйте редактор сайта или дочернюю тему."
 	],
 	"This removes the expired preview from your list.": [
 		"Просроченный предварительный просмотр будет удалён из вашего списка."
-	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"Это удалит папку навыка и все его файлы. Отменить это действие нельзя."
-	],
-	"This sign-in is no longer active.": [
-		"Этот вход больше не активен."
 	],
 	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
 		"Этот сайт подключён к нескольким сайтам. Выберите один с помощью `--remote-site`: %s"
@@ -2416,9 +2257,6 @@
 	],
 	"Turn on Auto (skip confirmations)": [
 		"Включить режим «Авто» (без подтверждений)"
-	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"URL-адрес или ИД удалённого сайта для получения данных либо `ssh:<address>` для сайта на сервере, доступном по SSH"
 	],
 	"Unpin %s": [
 		"Открепить %s"
@@ -2507,9 +2345,6 @@
 	"Use custom instructions": [
 		"Использовать пользовательские инструкции"
 	],
-	"Use letters, numbers, dots, dashes and underscores.": [
-		"Используйте буквы, цифры, точки, дефисы и подчёркивания."
-	],
 	"Use models from your local server in chat.": [
 		"Используйте в чате модели со своего локального сервера."
 	],
@@ -2588,9 +2423,6 @@
 	"Where skills are kept": [
 		"Где хранятся навыки"
 	],
-	"Where the site is hosted": [
-		"Где размещён сайт"
-	],
 	"Who can view": [
 		"Кто может просматривать"
 	],
@@ -2623,9 +2455,6 @@
 	],
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio восстановит эту резервную копию в пустую папку."
-	],
-	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
-		"Отсутствует копия WP-CLI, входящая в WordPress Studio. Переустановите WordPress Studio."
 	],
 	"WordPress admin bar hidden by default.": [
 		"Панель инструментов WordPress скрыта по умолчанию."
@@ -2666,9 +2495,6 @@
 	"Write the instructions the agent must follow.": [
 		"Напишите инструкции, которым должен следовать агент."
 	],
-	"Write the steps the agent must follow.": [
-		"Напишите шаги, которым должен следовать агент."
-	],
 	"You": [
 		"Вы"
 	],
@@ -2691,9 +2517,6 @@
 	],
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Ваш тарифный план Grok или X нельзя использовать в WordPress Studio."
-	],
-	"Your SSH config already has a host named %s.": [
-		"В вашей конфигурации SSH уже есть хост с именем %s."
 	],
 	"Your WordPress is public.": [
 		"Ваш WordPress общедоступен."

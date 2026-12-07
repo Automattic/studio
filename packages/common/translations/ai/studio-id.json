@@ -87,18 +87,12 @@
 		"%s kredit tersisa",
 		"%s kredit tersisa"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s tidak menerima kunci SSH Anda. Studio terhubung tanpa perintah interaktif: `ssh %s` harus dapat berjalan di terminal tanpa meminta kata sandi, dengan kunci berfrasa sandi dimuat di ssh-agent."
-	],
 	"%s free credit left": [
 		"%s kredit gratis tersisa",
 		"%s kredit gratis tersisa"
 	],
 	"%s free left": [
 		"%s gratis tersisa"
-	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"%s memerlukan waktu lebih lama dari yang diharapkan untuk diperbarui, tetapi pembaruan mungkin masih berjalan. Periksa situs aktif sebelum mendorong lagi."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s tidak terinstal di komputer ini."
@@ -115,9 +109,6 @@
 	"%s purchased credit left": [
 		"%s kredit yang dibeli tersisa",
 		"%s kredit yang dibeli tersisa"
-	],
-	"%s sites can’t be pulled.": [
-		"Situs %s tidak dapat ditarik."
 	],
 	"%s · Live site": [
 		"%s · Situs aktif"
@@ -149,17 +140,8 @@
 	"A host from your SSH config.": [
 		"Host dari konfigurasi SSH Anda."
 	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"Kunci pribadi. Biarkan kosong untuk menggunakan agen atau konfigurasi SSH Anda."
-	],
 	"A section with this name already exists.": [
 		"Bagian dengan nama ini sudah ada."
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"Keterampilan adalah folder berisi file SKILL.md di .agents/skills, dalam folder situs. Agen memuatnya saat permintaan cocok dengan deskripsinya."
-	],
-	"A skill named “%s” already exists.": [
-		"Keterampilan bernama “%s” sudah ada."
 	],
 	"A static copy of your pages.": [
 		"Salinan statis halaman Anda."
@@ -203,15 +185,6 @@
 	"Add AI credits, or turn on another model in Settings.": [
 		"Tambahkan kredit AI, atau aktifkan model lain di Pengaturan."
 	],
-	"Add SSH host": [
-		"Tambah host SSH"
-	],
-	"Add SSH host…": [
-		"Tambah host SSH…"
-	],
-	"Add a description so agents know when to use it.": [
-		"Tambahkan deskripsi agar agen tahu kapan menggunakannya."
-	],
 	"Add a new site": [
 		"Tambahkan situs baru"
 	],
@@ -226,9 +199,6 @@
 	],
 	"Add site to %s": [
 		"Tambahkan situs ke %s"
-	],
-	"Add skill": [
-		"Tambah keterampilan"
 	],
 	"Add to %s": [
 		"Tambahkan ke %s"
@@ -247,9 +217,6 @@
 	],
 	"Agents": [
 		"Agen"
-	],
-	"Agents read this only when the instructions point to it.": [
-		"Agen hanya membaca ini jika instruksi mengarahkannya ke sini."
 	],
 	"Agents use these skills in any site’s chat.": [
 		"Agen menggunakan keterampilan ini di obrolan situs mana pun."
@@ -399,17 +366,8 @@
 	"Blueprint took too long to load": [
 		"Rancangan terlalu lama dimuat"
 	],
-	"Branch from a completed turn": [
-		"Cabangkan dari giliran yang selesai"
-	],
-	"Branch in new chat": [
-		"Cabangkan di obrolan baru"
-	],
 	"Branched conversation · using the same site": [
 		"Percakapan bercabang · menggunakan situs yang sama"
-	],
-	"Branched from": [
-		"Dicabangkan dari"
 	],
 	"Branched from chat %s": [
 		"Dicabangkan dari obrolan %s"
@@ -431,9 +389,6 @@
 	],
 	"Cc": [
 		"Cc"
-	],
-	"Change defaults…": [
-		"Ubah default…"
 	],
 	"Change this for individual local sites in Browser options.": [
 		"Ubah pengaturan ini untuk tiap-tiap situs lokal di Pilihan browser."
@@ -488,9 +443,6 @@
 	],
 	"Choose a folder containing an existing WordPress site.": [
 		"Pilih folder yang berisi situs WordPress yang sudah ada."
-	],
-	"Choose a host": [
-		"Pilih host"
 	],
 	"Choose a provider": [
 		"Pilih penyedia"
@@ -628,9 +580,6 @@
 	"Connecting to WordPress.com": [
 		"Menghubungkan ke WordPress.com"
 	],
-	"Connecting to the %s site…": [
-		"Menghubungkan ke situs %s…"
-	],
 	"Continue on %s": [
 		"Lanjutkan di %s"
 	],
@@ -661,14 +610,8 @@
 	"Could not check Spacefast team access": [
 		"Tidak dapat memeriksa akses tim Spacefast"
 	],
-	"Could not connect to %1$s over SSH: %2$s": [
-		"Tidak dapat terhubung ke %1$s melalui SSH: %2$s"
-	],
 	"Could not connect to WordPress.com": [
 		"Tidak dapat terhubung ke WordPress.com"
-	],
-	"Could not connect to the %s site": [
-		"Tidak dapat terhubung ke situs %s"
 	],
 	"Could not continue the tour. Please try again.": [
 		"Tidak dapat melanjutkan tur. Silakan coba lagi."
@@ -835,9 +778,6 @@
 	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
 		"Buat akun atau login untuk menghubungkan situs WordPress.com atau Pressable Anda."
 	],
-	"Create in chat instead": [
-		"Buat di obrolan saja"
-	],
 	"Create section": [
 		"Buat bagian"
 	],
@@ -943,9 +883,6 @@
 	"Delete “%1$s” from %2$s?": [
 		"Hapus “%1$s” dari %2$s?"
 	],
-	"Delete “%s” from all sites?": [
-		"Hapus “%s” dari semua situs?"
-	],
 	"Delivery not confirmed": [
 		"Pengiriman belum dikonfirmasi"
 	],
@@ -990,9 +927,6 @@
 	],
 	"Download update": [
 		"Unduh pembaruan"
-	],
-	"Downloading site…": [
-		"Mengunduh situs…"
 	],
 	"Downloading version %s": [
 		"Mengunduh versi %s"
@@ -1044,9 +978,6 @@
 	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"Masukkan perintah yang menjalankan PHP, seperti php atau /opt/plesk/php/8.3/bin/php."
-	],
-	"Enter the folder WordPress is in, such as /var/www/html.": [
-		"Masukkan folder tempat WordPress berada, seperti /var/www/html."
 	],
 	"Enter the folder’s full path.": [
 		"Masukkan jalur lengkap folder."
@@ -1150,9 +1081,6 @@
 	"Finish activating hosting on WordPress.com before publishing.": [
 		"Selesaikan aktivasi hosting di WordPress.com sebelum menerbitkan."
 	],
-	"Finish queued messages before branching.": [
-		"Selesaikan pesan dalam antrean sebelum membuat cabang."
-	],
 	"For this chat.": [
 		"Untuk obrolan ini."
 	],
@@ -1191,9 +1119,6 @@
 	],
 	"Give it a moment, then try again.": [
 		"Tunggu sebentar, lalu coba lagi."
-	],
-	"Give the skill a name with letters or numbers.": [
-		"Beri nama keterampilan menggunakan huruf atau angka."
 	],
 	"Google Gemini API key": [
 		"Kunci API Google Gemini"
@@ -1260,9 +1185,6 @@
 	],
 	"Hosts": [
 		"Host"
-	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"Cara menjalankan PHP di server, jika bukan php."
 	],
 	"Image annotation": [
 		"Anotasi gambar"
@@ -1345,26 +1267,14 @@
 	"Launch on %s": [
 		"Luncurkan di %s"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"Susun tata letak pos lookbook musiman dengan pola galeri."
-	],
-	"Learn about %s": [
-		"Pelajari tentang %s"
-	],
 	"Learn more about SSH": [
 		"Baca selengkapnya tentang SSH"
-	],
-	"Leave empty for 22.": [
-		"Biarkan kosong untuk 22."
 	],
 	"Less than %s": [
 		"Kurang dari %s"
 	],
 	"Lightweight": [
 		"Ringan"
-	],
-	"Linked from ~/.agents/skills": [
-		"Ditautkan dari ~/.agents/skills"
 	],
 	"Load skill": [
 		"Muat keterampilan"
@@ -1386,9 +1296,6 @@
 	],
 	"Log in to WordPress.com to sync sites.": [
 		"Login ke WordPress.com untuk menyinkronkan situs."
-	],
-	"Lookbook post": [
-		"Pos lookbook"
 	],
 	"Low": [
 		"Rendah"
@@ -1489,9 +1396,6 @@
 	"More chat actions": [
 		"Tindakan obrolan lainnya"
 	],
-	"More matches found. Refine your search to see them.": [
-		"Lebih banyak hasil cocok ditemukan. Persempit pencarian Anda untuk melihatnya."
-	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Pindahkan WordPress Studio ke folder Aplikasi untuk mengaktifkan pembaruan otomatis."
 	],
@@ -1530,9 +1434,6 @@
 	],
 	"No WordPress.com AI credits left": [
 		"Kredit AI WordPress.com sudah habis"
-	],
-	"No completed turns to branch from yet.": [
-		"Belum ada giliran selesai untuk dicabangkan."
 	],
 	"No design system is available for this theme.": [
 		"Tidak ada sistem desain yang tersedia untuk tema ini."
@@ -1675,9 +1576,6 @@
 	"PHP command": [
 		"Perintah PHP"
 	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"PHP tidak ditemukan di %s. Instal PHP, atau atur perintah yang menjalankannya saat Anda menghubungkan situs."
-	],
 	"Paid plan": [
 		"Paket berbayar"
 	],
@@ -1735,9 +1633,6 @@
 	"Posts, pages, and settings": [
 		"Pos, halaman, dan pengaturan"
 	],
-	"Powerful": [
-		"Bertenaga"
-	],
 	"Present design options": [
 		"Tampilkan pilihan desain"
 	],
@@ -1776,9 +1671,6 @@
 	],
 	"Publish a static copy of your WordPress site.": [
 		"Publikasikan salinan statis situs WordPress Anda."
-	],
-	"Publish over SSH": [
-		"Terbitkan melalui SSH"
 	],
 	"Publish to %s again?": [
 		"Publikasikan ke %s lagi?"
@@ -1864,9 +1756,6 @@
 	"Remote environment: %s": [
 		"Lingkungan jarak jauh: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"URL atau ID situs jarak jauh, atau `<provider>[:<site>]` untuk situs di penyedia lain, seperti `spacefast` untuk menerbitkan salinan statis ke Spacefast, atau `ssh:<user@host:/path>` untuk situs WordPress di server yang Anda akses melalui SSH"
-	],
 	"Remove %s?": [
 		"Hapus %s?"
 	],
@@ -1936,9 +1825,6 @@
 	"Replying to: %s": [
 		"Membalas: %s"
 	],
-	"Requires internet connection.": [
-		"Memerlukan koneksi internet."
-	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"Atur ulang tema, warna aksen, intensitas, dan kontras."
 	],
@@ -2002,15 +1888,6 @@
 	"Save steps for a recurring task.": [
 		"Simpan langkah-langkah untuk tugas berulang."
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"Disimpan di folder %s. Hanya berfungsi di situs ini."
-	],
-	"Saving the %s connection…": [
-		"Menyimpan koneksi %s…"
-	],
-	"Say when agents should use the skill.": [
-		"Jelaskan kapan agen harus menggunakan keterampilan ini."
-	],
 	"Screenshot": [
 		"Tangkapan layar"
 	],
@@ -2022,9 +1899,6 @@
 	],
 	"Search skills": [
 		"Cari keterampilan"
-	],
-	"Searching chats…": [
-		"Mencari obrolan…"
 	],
 	"Section": [
 		"Bagian"
@@ -2183,9 +2057,6 @@
 	"Site sources": [
 		"Sumber situs"
 	],
-	"Site start cancelled": [
-		"Mulai situs dibatalkan"
-	],
 	"Sites could not be loaded. Check your internet connection and try again.": [
 		"Situs tidak dapat dimuat. Periksa koneksi internet Anda dan coba lagi."
 	],
@@ -2212,9 +2083,6 @@
 	],
 	"Skills list": [
 		"Daftar keterampilan"
-	],
-	"Skills your other agents save in ~/.agents/skills show here.": [
-		"Keterampilan yang disimpan agen lain Anda di ~/.agents/skills ditampilkan di sini."
 	],
 	"Skip tour": [
 		"Lewati tur"
@@ -2315,36 +2183,6 @@
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
-	"Studio already has a skill named “%s”.": [
-		"Studio sudah memiliki keterampilan bernama “%s”."
-	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio belum dapat mendorong ke atau menarik dari jaringan multisitus."
-	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio memeriksa host, lalu menyimpannya ke konfigurasi SSH Anda agar berfungsi dari terminal juga."
-	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"Studio tidak mengetahui cara mengakses situs ini. Hubungkan kembali."
-	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"Studio memiliki keterampilan sendiri bernama “%s”. Gunakan nama lain."
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio kehilangan pelacakan pembaruan untuk %s, tetapi pembaruan mungkin masih berjalan. Periksa situs aktif sebelum mendorong lagi."
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio memerlukan klien OpenSSH. Tambahkan di Pengaturan → Sistem → Fitur opsional, lalu coba lagi."
-	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"Studio memerlukan perintah ssh. Instal klien OpenSSH, lalu coba lagi."
-	],
-	"Studio pushes a site over SSH as an archive.": [
-		"Studio mendorong situs melalui SSH sebagai arsip."
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio menjalankan WP-CLI di server dengan PHP, tetapi %2$s tidak memiliki perintah %1$s. Instal PHP di sana, atau atur perintah yang menjalankannya saat Anda menghubungkan situs."
-	],
 	"Supported files: %s.": [
 		"File yang didukung: %s."
 	],
@@ -2417,26 +2255,17 @@
 	"The SSH connection to %s closed unexpectedly.": [
 		"Koneksi SSH ke %s tertutup secara tidak terduga."
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"Kunci host SSH untuk %1$s telah berubah. Jika server disiapkan ulang, hapus kunci lamanya dengan `ssh-keygen -R '%1$s'`, lalu hubungkan situs kembali."
-	],
 	"The SSH user and server.": [
 		"Pengguna dan server SSH."
 	],
 	"The affected chats are still selected. Try updating them again.": [
 		"Obrolan yang terdampak masih dipilih. Coba perbarui lagi."
 	],
-	"The command on the server failed.": [
-		"Perintah di server gagal."
-	],
 	"The description is too long.": [
 		"Deskripsi terlalu panjang."
 	],
 	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
 		"File dan basis data dari %s akan menimpa situs lokal Anda. Semua perubahan lokal akan hilang."
-	],
-	"The folder with wp-config.php on the server.": [
-		"Folder berisi wp-config.php di server."
 	],
 	"The full WordPress, with a domain.": [
 		"WordPress lengkap, dengan domain."
@@ -2446,9 +2275,6 @@
 	],
 	"The instructions are too long.": [
 		"Instruksi terlalu panjang."
-	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"Situs aktif sedang disinkronkan dengan situs staging-nya. Tunggu hingga selesai lalu coba lagi."
 	],
 	"The models you turned on need credits.": [
 		"Model yang Anda aktifkan memerlukan kredit."
@@ -2534,9 +2360,6 @@
 	"This backup will replace the site’s files and database.": [
 		"Cadangan ini akan mengganti file dan basis data situs."
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"Komputer ini belum mengenali kunci host SSH untuk %s. Hubungkan situs kembali."
-	],
 	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
 		"Pratinjau ini menggunakan file tema asli untuk %s. Untuk melihat pratinjau editan Anda, gunakan Editor Situs atau tema turunan."
 	],
@@ -2545,12 +2368,6 @@
 	],
 	"This removes the expired preview from your list.": [
 		"Tindakan ini menghapus pratinjau yang kedaluwarsa dari daftar Anda."
-	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"Tindakan ini menghapus folder keterampilan beserta semua filenya. Anda tidak dapat mengurungkannya."
-	],
-	"This sign-in is no longer active.": [
-		"Login ini tidak lagi aktif."
 	],
 	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
 		"Situs ini terhubung ke beberapa situs. Pilih salah satu dengan `--remote-site`: %s"
@@ -2605,9 +2422,6 @@
 	],
 	"Turn on Auto (skip confirmations)": [
 		"Aktifkan Otomatis (lewati konfirmasi)"
-	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"URL atau ID WordPress.com dari situs jarak jauh untuk ditarik, atau `ssh:<address>` untuk situs di server yang Anda akses melalui SSH"
 	],
 	"Unable to open this folder.": [
 		"Tidak dapat membuka folder ini."
@@ -2801,9 +2615,6 @@
 	"Waiting for %s": [
 		"Menunggu selama %s"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"Menunggu pembaruan lain pada situs aktif selesai…"
-	],
 	"Waiting for approval…": [
 		"Menunggu persetujuan…"
 	],
@@ -2818,12 +2629,6 @@
 	],
 	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
 		"Saat Anda login ke WordPress.com, WordPress Studio akan menautkan data penggunaan baru ke akun Anda. Anda dapat menonaktifkan fitur berbagi kapan saja di Pengaturan → Umum."
-	],
-	"Where skills are kept": [
-		"Tempat penyimpanan keterampilan"
-	],
-	"Where the site is hosted": [
-		"Tempat situs dihosting"
 	],
 	"Who can view": [
 		"Siapa yang dapat melihat"
@@ -2867,9 +2672,6 @@
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio akan memulihkan cadangan ini ke folder kosong."
 	],
-	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
-		"Salinan WP-CLI milik WordPress Studio tidak ditemukan. Instal ulang WordPress Studio."
-	],
 	"WordPress admin bar hidden by default.": [
 		"Bilah admin WordPress disembunyikan secara default."
 	],
@@ -2906,14 +2708,8 @@
 	"Work with your WordPress": [
 		"Bekerja dengan WordPress Anda"
 	],
-	"Works on every site.": [
-		"Berfungsi di setiap situs."
-	],
 	"Write": [
 		"Tulis"
-	],
-	"Write the instructions the agent must follow.": [
-		"Tulis instruksi yang harus diikuti agen."
 	],
 	"Write the steps the agent must follow.": [
 		"Tulis langkah-langkah yang harus diikuti agen."
@@ -2948,9 +2744,6 @@
 	],
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Paket Grok atau X Anda tidak dapat digunakan di WordPress Studio."
-	],
-	"Your SSH config already has a host named %s.": [
-		"Konfigurasi SSH Anda sudah memiliki host bernama %s."
 	],
 	"Your Studio, in the cloud.": [
 		"Studio Anda, di cloud."

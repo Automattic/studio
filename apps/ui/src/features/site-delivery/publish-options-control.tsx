@@ -136,6 +136,7 @@ export function PublishFilesDialog( {
 					</p>
 				) }
 				<DialogFooter>
+					<Button onClick={ onClose }>{ __( 'Cancel' ) }</Button>
 					<Button
 						variant="accent"
 						disabled={ draft.loadingFiles || !! draft.error || draft.blocked }
@@ -144,7 +145,7 @@ export function PublishFilesDialog( {
 							onClose();
 						} }
 					>
-						{ __( 'Done' ) }
+						{ __( 'Save' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

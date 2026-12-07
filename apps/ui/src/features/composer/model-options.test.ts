@@ -5,9 +5,6 @@ import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-q
 describe( 'getCreditsLabel', () => {
 	it( 'says when no credits remain', () => {
 		const quota = { allowanceRemaining: 0, purchasedRemaining: 0 } as StudioAssistantQuota;
-		expect( getCreditsLabel( quota ) ).toEqual( {
-			hasCredits: true,
-			label: 'No AI credits remaining',
-		} );
+		expect( getCreditsLabel( quota ) ).toBe( 'No WordPress.com AI credits left' );
 	} );
 } );

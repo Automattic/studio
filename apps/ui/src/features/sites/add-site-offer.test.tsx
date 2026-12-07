@@ -268,7 +268,7 @@ describe( 'site creation', () => {
 		await waitFor( () =>
 			expect(
 				screen.getByText(
-					'This folder is already associated with another Studio site. Choose a different local folder.'
+					'Another WordPress Studio site already uses this folder. Choose a different local folder.'
 				)
 			).toBeVisible()
 		);

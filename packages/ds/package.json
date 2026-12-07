@@ -6,6 +6,7 @@
 	"description": "Studio's UI primitives, theme, icons and generic React hooks",
 	"exports": {
 		".": "./primitives/index.ts",
+		"./focus.module.css": "./primitives/focus.module.css",
 		"./surface.module.css": "./primitives/surface/style.module.css",
 		"./theme": "./theme/index.ts",
 		"./theme/tokens.css": "./theme/tokens.css",

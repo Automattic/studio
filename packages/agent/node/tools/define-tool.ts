@@ -1,6 +1,7 @@
 import { Type, type Static, type TObject, type TProperties } from 'typebox';
 import type { AgentTool, AgentToolUpdateCallback } from '@earendil-works/pi-agent-core';
 import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { TracksAiIdentity } from '@studio/common/lib/record-tracks-event';
 import type { StudioChatArtifactWidgetDraft } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioToolProgressUpdate } from '@studio/agent/protocol/tool-progress';
 
@@ -46,6 +47,9 @@ export interface StudioToolResultDetails {
 interface ToolContext {
 	host: StudioAgentHost;
 	onProgress: ( message: string, update?: boolean ) => void;
+	// The agent session calling the tool, for the Tracks events its change records; absent until
+	// an MCP client is known.
+	tracks?: TracksAiIdentity;
 }
 
 // What a caller of a bound tool passes; the host is already bound.
@@ -168,15 +172,17 @@ export function defineTool< TProps extends TProperties >(
 
 export function bindTool< TProps extends TProperties >(
 	{ handler, ...tool }: StudioToolDefinition< TProps >,
-	host: StudioAgentHost
+	host: StudioAgentHost,
+	tracks?: TracksAiIdentity
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
 		rawHandler: ( args, context ) =>
-			handler( args, { host, onProgress: context?.onProgress ?? ( () => {} ) } ),
+			handler( args, { host, tracks, onProgress: context?.onProgress ?? ( () => {} ) } ),
 		execute: async ( _toolCallId, params, _signal, onUpdate ) => {
 			const context: ToolContext = {
 				host,
+				tracks,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };
 					onUpdate?.( { content: [], details } );

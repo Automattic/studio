@@ -56,17 +56,17 @@ import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
-import { SendButton, StartButton, StopButton } from '@/features/composer/submit-button';
-import { useAddCredits } from '@/features/composer/use-add-credits';
+import { RunButton, SendButton, StartButton } from '@/features/composer/submit-button';
+import type { ResumeQueueAction } from '@/features/composer/submit-button';
 import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
 import { useDraftAttachments } from '@/features/composer/use-draft-attachments';
 import { useInlineComposer } from '@/features/composer/use-inline-composer';
+import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
-import { AiCreditsPurchaseDialog } from '@/features/credits';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { AiModelId, SessionEntry, StudioVisualAnnotationSummary } from '@/data/core';
@@ -78,7 +78,12 @@ import type { ComposerAttachment, ComposerSendAttachments } from '@/data/use-com
  */
 export function ComposerSkeleton() {
 	return (
-		<div className={ styles.root } style={ { visibility: 'hidden' } } inert>
+		<div
+			data-control-shape="round"
+			className={ styles.root }
+			style={ { visibility: 'hidden' } }
+			inert
+		>
 			<div className={ styles.shell }>
 				<textarea className={ styles.input } rows={ 1 } />
 				<div className={ styles.leftActions }>
@@ -144,6 +149,7 @@ interface ComposerProps {
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
 	queue?: ReactNode;
+	resumeQueueAction?: ResumeQueueAction;
 }
 
 function shouldShellFocusTextarea( target: EventTarget ) {
@@ -193,6 +199,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		onThinkingChange,
 		notice: blockingNotice,
 		queue,
+		resumeQueueAction,
 	},
 	ref
 ) {
@@ -239,13 +246,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showModelPicker = ! draftEdit.editing && providers.length > 0;
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
-	const { openAddCredits, purchase, closePurchase } = useAddCredits();
-	const blockingComposerNotice =
+	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
+	const lowCreditNotice = useLowCreditNotice(
+		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
+		openAddCredits
+	);
+	const blockingComposerNotice: ComposerNotice | undefined =
 		blockingNotice ??
 		( isOutOfCredits
 			? {
-					message: __( 'Add AI credits to send another message.' ),
-					action: { label: __( 'Add credits' ), onClick: () => openAddCredits() },
+					tourReason: 'credits',
+					tourTitle: __( 'Out of credits' ),
+					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
+					message: __( 'You’re out of WordPress.com AI credits.' ),
+					creditIndicator: 0,
+					action: { label: __( 'Add credits' ), onClick: openAddCredits },
 			  }
 			: undefined );
 
@@ -392,11 +407,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		validationError.notes === stagedNotes
 			? validationError.message
 			: null;
-	const notice =
+	const alertNotice =
 		blockingComposerNotice ??
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
 			: undefined );
+	const notice = alertNotice ?? lowCreditNotice;
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -609,10 +625,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		: placeholderOverride ??
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
-	const sendLabel = answerQuestion ? __( 'Send answer' ) : __( 'Send message' );
-	const addButton = (
-		<IconButton shape="round" label={ __( 'Add' ) } icon={ <PlusIcon /> } tooltip={ false } />
-	);
+	const sendLabel = queueMessage
+		? __( 'Queue message' )
+		: resumeQueueAction
+		? __( 'Add to queue' )
+		: answerQuestion
+		? __( 'Send answer' )
+		: __( 'Send message' );
+	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
 	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
@@ -637,16 +657,24 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			<div
 				className={ styles.root }
 				ref={ setRootNode }
+				data-tour={ isField || alertNotice ? undefined : 'composer' }
+				data-tour-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ trayOpen || undefined }
 			>
 				{ notice || queue ? (
-					<NoticeTab notice={ notice } feedback={ submitFeedback } hidden={ trayOpen }>
+					<NoticeTab
+						notice={ notice }
+						feedback={ submitFeedback }
+						hidden={ trayOpen }
+						tour={ ! isField && !! alertNotice }
+					>
 						{ queue }
 					</NoticeTab>
 				) : null }
 				<InputGroup
 					ref={ setShellNode }
+					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }
 					className={ styles.shell }
@@ -828,25 +856,23 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onChange={ changeModel }
 								thinking={ thinking }
 								onThinkingChange={ onThinkingChange }
-								onAddCredits={ openAddCredits }
 							/>
 						) : null }
 						{ draftEdit.editing ? (
 							<>
-								<Button variant="ghost" shape="round" onClick={ () => finishDraftEdit( false ) }>
+								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>
 									{ __( 'Cancel' ) }
 								</Button>
-								<Button
-									variant="accent"
-									shape="round"
-									disabled={ ! canSend }
-									onClick={ () => void send() }
-								>
+								<Button variant="accent" disabled={ ! canSend } onClick={ () => void send() }>
 									{ __( 'Save' ) }
 								</Button>
 							</>
-						) : isField ? null : busy && ! hasContent ? (
-							<StopButton isInterrupting={ isInterrupting } onStop={ () => void onInterrupt() } />
+						) : isField ? null : ! hasContent && ( busy || ( resumeQueueAction && ! sending ) ) ? (
+							<RunButton
+								isInterrupting={ isInterrupting }
+								onStop={ () => void onInterrupt() }
+								resumeQueueAction={ resumeQueueAction }
+							/>
 						) : showStart ? (
 							<StartButton
 								disabled={ siteActionDisabled }
@@ -855,7 +881,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						) : (
 							<SendButton
-								label={ queueMessage ? __( 'Queue message' ) : sendLabel }
+								label={ sendLabel }
 								tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
 								canSend={ canSend }
 								steeringAvailable={ canSteerDraft }
@@ -881,19 +907,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				/>
 			</div>
 			<FamilySwitchConfirmDialog
-				currentModel={ model }
 				pendingModel={ pendingModel }
 				inFlight={ familySwitchInFlight }
 				onCancel={ cancelFamilyChange }
 				onConfirm={ () => void confirmFamilyChange() }
 			/>
-			{ purchase ? (
-				<AiCreditsPurchaseDialog
-					open
-					onOpenChange={ closePurchase }
-					finalFocus={ purchase.returnFocus }
-				/>
-			) : null }
 		</Popover.Root>
 	);
 } );

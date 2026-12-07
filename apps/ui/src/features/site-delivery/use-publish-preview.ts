@@ -133,7 +133,9 @@ export function usePublishPreview(
 			return new URL( /^https?:\/\//.test( result.url ) ? result.url : `https://${ result.url }` )
 				.hostname;
 		} catch {
-			toast.error( __( 'Could not open the new preview. Please try again.' ) );
+			toast.error( __( 'Couldn’t open the new preview' ), {
+				description: __( 'The preview link is invalid.' ),
+			} );
 		}
 	};
 	const upload = async ( snapshot: Snapshot ) => {

@@ -13,8 +13,7 @@
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
  * itself otherwise. The install cases download from wordpress.org, so they need
- * a network connection. Tagged `e2e` so they run in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * a network connection. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';

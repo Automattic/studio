@@ -263,6 +263,7 @@ describe( 'Preview Create Command', () => {
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
 			expect.objectContaining( {
+				blog_id: mockAtomicSiteId,
 				success: true,
 				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
@@ -284,6 +285,8 @@ describe( 'Preview Create Command', () => {
 			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 		} );
 		expect( props ).not.toHaveProperty( 'preview_id' );
+		// No WordPress.com site exists yet.
+		expect( props?.blog_id ).toBeUndefined();
 	} );
 
 	it( 'keeps preview context when a failure follows saving the preview', async () => {
@@ -298,6 +301,7 @@ describe( 'Preview Create Command', () => {
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
 			expect.objectContaining( {
+				blog_id: mockAtomicSiteId,
 				success: false,
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
 			} )

@@ -159,6 +159,11 @@ export async function archiveSiteContent(
 		output.on( 'close', () => {
 			resolve( archiveBuilder );
 		} );
+		// Without a listener, a failed write (missing folder, no permission, full disk) is thrown
+		// as an uncaught exception and the promise never settles.
+		output.on( 'error', ( error: Error ) => {
+			reject( new LoggerError( __( 'Failed to create archive' ), error ) );
+		} );
 		archiveBuilder.on( 'error', ( error: Error ) => {
 			reject( new LoggerError( __( 'Failed to create archive' ), error ) );
 		} );

@@ -1,5 +1,5 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
 	loadedSession,
@@ -75,9 +75,11 @@ describe( 'Conversation copy buttons', () => {
 		expect( buttons ).toHaveLength( 2 );
 		fireEvent.click( buttons[ 0 ] );
 		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'One more thing' ) );
-		expect(
-			await screen.findByText( 'Copied', { selector: '[role="status"]' } )
-		).toBeInTheDocument();
+		await waitFor( () =>
+			expect( within( buttons[ 0 ].parentElement! ).getByRole( 'status' ) ).toHaveTextContent(
+				'Copied'
+			)
+		);
 		expect( screen.queryByRole( 'tooltip' ) ).not.toBeInTheDocument();
 		fireEvent.click( buttons[ 1 ] );
 		await waitFor( () =>
@@ -231,7 +233,8 @@ describe( 'Conversation tool rows', () => {
 					],
 				} ),
 				agentQuestionEntry( question, [ 'Minimal & Clean', 'Warm & Cozy' ] ),
-			] )
+			] ),
+			{ pendingQuestions: new Set( [ question ] ) }
 		);
 
 		expect( screen.queryByText( 'Ask user' ) ).not.toBeInTheDocument();

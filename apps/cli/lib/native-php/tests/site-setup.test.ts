@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
+import { ensureWpConfig, writeSiteUrlPrependFile } from 'cli/lib/native-php/site-setup';
 
 const runPhpCommand = vi.hoisted( () => vi.fn() );
 const isSqliteIntegrationInstalled = vi.hoisted( () => vi.fn() );
@@ -86,5 +88,33 @@ describe( 'ensureWpConfig', () => {
 
 		expect( constants.WP_DEBUG ).toBe( true );
 		expect( constants.WP_DEBUG_LOG ).toBe( true );
+	} );
+} );
+
+describe( 'writeSiteUrlPrependFile', () => {
+	function readPrepend( ...args: Parameters< typeof writeSiteUrlPrependFile > ): string {
+		const prependPath = writeSiteUrlPrependFile( ...args );
+		const contents = fs.readFileSync( prependPath, 'utf8' );
+		fs.rmSync( path.dirname( prependPath ), { recursive: true } );
+		return contents;
+	}
+
+	// A pulled site's runtime.php is site-provided code, so it must run jailed.
+	it( 'sets open_basedir before chaining to the original prepend', () => {
+		const contents = readPrepend( 'http://localhost:8881', "/pulls/it's/runtime.php", [
+			'/sites/my-site',
+			"/pulls/it's",
+		] );
+
+		const jail = contents.indexOf( "ini_set( 'open_basedir', $open_basedir )" );
+		expect( jail ).toBeGreaterThan( -1 );
+		expect( jail ).toBeLessThan( contents.indexOf( 'runtime.php' ) );
+		expect( contents ).toContain(
+			`$open_basedir = '/sites/my-site${ path.delimiter }/pulls/it\\'s';`
+		);
+	} );
+
+	it( 'leaves open_basedir alone for All files sites', () => {
+		expect( readPrepend( 'http://localhost:8881' ) ).not.toContain( 'open_basedir' );
 	} );
 } );

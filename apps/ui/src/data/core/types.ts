@@ -1,3 +1,4 @@
+import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
@@ -36,6 +37,7 @@ import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assi
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
+import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
@@ -213,6 +215,7 @@ interface ConnectorCapabilities {
 	messageReplies?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
+	sidebarSiteInsert?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -235,6 +238,8 @@ interface ConnectorCapabilities {
 	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
 	// natively on a machine somewhere else.
 	localMachine: boolean;
+	// The host initializes and saves progress for the interactive tour.
+	interactiveTour?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
 	// machine on an older Studio doesn't.
 	globalSkills: boolean;
@@ -554,7 +559,12 @@ export interface Connector {
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
-	setSessionProvider( sessionId: string, provider: ProviderId, model: AiModelId ): Promise< void >;
+	setSessionProvider(
+		sessionId: string,
+		provider: ProviderId,
+		model: AiModelId,
+		thinking?: ThinkingSetting
+	): Promise< void >;
 	// Set how much `model` thinks in the session, until it switches models.
 	setSessionThinking(
 		sessionId: string,
@@ -766,7 +776,10 @@ export interface Connector {
 		messageText?: string;
 		codeText?: string;
 		canQuoteSelection?: boolean;
-	} ): Promise< { action: 'quote-selection'; selectionText: string } | undefined >;
+		canSaveImage?: boolean;
+	} ): Promise<
+		{ action: 'quote-selection'; selectionText: string } | { action: 'save-image' } | undefined
+	>;
 
 	openSiteUrl(
 		siteId: string,
@@ -840,19 +853,12 @@ export interface Connector {
 	// can't receive a custom scheme.
 	onAiCreditsPurchased( listener: () => void ): () => void;
 
-	// Agentic UI onboarding state. Distinct from getOnboardingCompleted (the
-	// first-run welcome flag). setOnboardingHints shallow-merges
-	// its partial. Persisted to the config file.
-	getOnboardingHints(): Promise< OnboardingHintsState >;
-	setOnboardingHints( partial: Partial< OnboardingHintsState > ): Promise< void >;
+	getTourProgress(): Promise< TourProgress >;
+	updateTourProgress( patch: TourProgress ): Promise< void >;
 
-	// Fires when the user picks Help ▸ Getting Started in the application menu
+	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
-	onShowGettingStarted( listener: () => void ): () => void;
-
-	// Fires when the user picks Help ▸ What's New in the application menu
-	// (desktop only). No-ops where there's no OS menu.
-	onShowWhatsNew( listener: () => void ): () => void;
+	onReplayTour( listener: () => void ): () => void;
 
 	// Auto-updater status.
 	getAppUpdateStatus(): Promise< AppUpdateStatus >;
@@ -881,20 +887,10 @@ export type AppUpdateStatus = (
 	requested?: boolean;
 };
 
-// Persisted first-run onboarding state for the workbench. Separate from the
-// welcome flag (getOnboardingCompleted).
-export interface OnboardingHintsState {
-	// Version of the orientation guide the user finished or explicitly skipped.
-	tourCompletedVersion?: number;
-	// Version of the orientation guide the user closed early (Esc / Skip).
-	tourDismissedVersion?: number;
-	// True when the user reached the agentic workbench by opting in from classic
-	// Studio (vs a fresh install that starts here). Drives the guide's first-page
-	// "Welcome to WordPress Studio 2.0" migrating copy.
-	migratedFromClassic?: boolean;
-	// WHATS_NEW_VERSION of the What's New guide the user last saw.
-	whatsNewSeenVersion?: number;
-	annotateHintDismissed?: boolean;
+export interface TourProgress {
+	step?: OnboardingHints[ 'walkthroughStep' ];
+	pause?: OnboardingHints[ 'walkthroughPause' ];
+	gallery?: OnboardingHints[ 'walkthroughGallery' ];
 }
 
 export type {
@@ -924,7 +920,10 @@ export interface UserPreferences {
 	// app never installs over or uninstalls — the settings toggle disables
 	// itself in that case.
 	studioCliExternallyManaged: boolean;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, Exclude< ThinkingSetting, 'default' > >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
 	sidebarGroupOrder?: string[];
@@ -968,9 +967,16 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
+	| 'locale'
+	| 'studioCliExternallyManaged'
+	| 'sidebarSections'
+	| 'pinnedModelEfforts'
+	| 'pinnedModels'
 > & {
 	locale: SupportedLocale;
+	pinnedModelChange: PinnedModelChange;
+	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
+	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
 };
 

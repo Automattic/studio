@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { VisuallyHidden, Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -90,7 +90,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const [ deleting, setDeleting ] = useState< string[] | null >( null );
 	const anchor = useRef< string | null >( null );
 	const root = useRef< HTMLDivElement >( null );
-	const navigate = useNavigate();
+	const router = useRouter();
+	const href = useLocation( { select: ( location ) => location.href } );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
@@ -238,8 +239,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 							( site.id === params.siteId ||
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
-					if ( viewingDeleted ) {
-						void navigate( { to: '/' } );
+					if ( viewingDeleted && router.state.location.href === href ) {
+						void router.navigate( { to: '/' } );
 					}
 				} }
 			/>
@@ -338,13 +339,18 @@ export function BulkMenu( {
 		if ( errors.length ) {
 			toast.error(
 				sprintf(
-					/* translators: 1: chats updated, 2: chats selected, 3: chats that failed. */
-					__( '%1$d of %2$d items updated. %3$d failed' ),
-					updated.length,
-					chatIds.length,
-					errors.length
+					/* translators: 1: number of chats that failed to update, 2: total selected. */
+					_n( 'Couldn’t update the chat', 'Couldn’t update %1$d of %2$d chats', chatIds.length ),
+					errors.length,
+					chatIds.length
 				),
-				{ description: [ ...new Set( errors ) ].join( '\n' ), action: undo }
+				{
+					description:
+						new Set( errors ).size === 1
+							? errors[ 0 ]
+							: __( 'The affected chats are still selected. Try updating them again.' ),
+					action: undo,
+				}
 			);
 		} else if ( undo ) {
 			toast.success( _n( 'Archived chat', 'Archived chats', updated.length ), {

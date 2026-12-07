@@ -1,5 +1,4 @@
 .root {
-	--composer-input-inset: var( --space-3_5 );
 	--composer-tray-surface: var( --muted );
 
 	display: flex;
@@ -22,6 +21,8 @@
 
 .commandTray {
 	composes: traySurface;
+	--tray-radius: calc( var( --radius-menu-row ) + var( --command-inset ) );
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
 
@@ -40,8 +41,9 @@
 }
 
 .shell[data-chat] {
-	--action-inset: var( --space-2 );
+	--action-inset: var( --composer-chat-action-inset );
 	border-width: 0;
+	box-shadow: none;
 }
 
 /* Keep the hairline out of the toolbar's 8px inset at every display scale. */
@@ -115,6 +117,7 @@
 .rightActions {
 	display: flex;
 	align-self: end;
+	gap: var( --band-gap );
 	align-items: center;
 	padding-block: var( --action-inset );
 }
@@ -129,21 +132,11 @@
 }
 
 .rightActions {
-	gap: var( --space-1 );
 	padding-inline-end: var( --action-inset );
 }
 
 .dialogDescription {
 	text-wrap: pretty;
-}
-
-.flyoutChevron {
-	color: var( --muted-foreground );
-	rotate: -90deg;
-}
-
-.flyoutChevron:dir( rtl ) {
-	rotate: 90deg;
 }
 
 .replyContext {
@@ -169,6 +162,11 @@
 	max-height: calc( 6lh + 24px );
 	overflow-y: auto;
 }
+@media ( forced-colors: none ) {
+	.skillEditor :global( .cm-scroller[data-scroll-bottom] ) {
+		mask-image: linear-gradient( to top, transparent, black var( --scroll-fade-bottom ) );
+	}
+}
 .skillEditor :global( .cm-content ) {
 	min-width: 0;
 	padding: var( --composer-input-inset );
@@ -178,12 +176,8 @@
 .skillEditor :global( .cm-line ) {
 	padding: 0;
 }
-.shell:has( .skillEditor :focus-visible ):not( :has( [aria-invalid='true'] ) ) {
-	border-color: var( --ring );
-	outline: var( --focus-border-width ) solid var( --ring );
-	outline-offset: calc( -1 * var( --input-group-border-width ) );
-}
 .skillLabel {
+	composes: inlineAction from '@studio/ds/focus.module.css';
 	display: inline-flex;
 	max-width: 100%;
 	align-items: baseline;
@@ -191,7 +185,6 @@
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var( --accent-text );
 	font: inherit;
 	font-weight: 500;
 	cursor: pointer;
@@ -203,14 +196,6 @@
 	align-self: center;
 	flex-shrink: 0;
 }
-.skillLabel:hover {
-	color: var( --accent-text-hover );
-	text-decoration: underline;
-}
-.skillLabel:focus-visible {
-	outline: var( --focus-border-width ) solid var( --ring );
-	border-radius: var( --radius-xs );
-}
 .skillDetails {
 	padding: var( --space-3 );
 	width: max-content;
@@ -218,4 +203,85 @@
 	max-height: var( --available-height );
 	overflow: auto;
 	overflow-wrap: anywhere;
+}
+
+.modelMenu {
+	min-width: min( 12.5rem, var( --available-width ) );
+}
+
+.modelPopover {
+	width: min( 16rem, calc( 100vw - var( --space-6 ) ) );
+	padding: var( --space-menu-inset );
+}
+.modelResults {
+	margin-block-start: var( --space-1 );
+	overflow-y: auto;
+	max-height: min( 22rem, 45vh );
+}
+.modelDetail {
+	color: var( --muted-foreground );
+}
+
+.effortValue {
+	composes: modelDetail;
+	flex: 1;
+	text-align: end;
+}
+
+.catalogRow {
+	display: grid;
+	grid-template-columns: auto minmax( 0, 1fr ) auto;
+	padding-inline-end: var( --control-icon-padding );
+}
+.catalogRow > .modelDetail {
+	text-align: end;
+}
+
+.modelChoice {
+	position: relative;
+	border-radius: var( --radius-menu-row );
+}
+
+.modelChoice:is( :hover, :focus-within, :has( [data-highlighted] ) ) {
+	background-color: var( --hover );
+}
+
+.modelChoice > [data-highlighted] {
+	background-color: transparent;
+}
+
+.modelChoice > [role='menuitemradio'] {
+	padding-inline-end: var( --control-size );
+}
+
+.modelPin {
+	composes: control from '@studio/ds/focus.module.css';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	width: var( --control-size );
+	justify-content: center;
+	padding: 0;
+	color: var( --muted-foreground );
+}
+
+.modelPin[data-highlighted] {
+	color: var( --foreground );
+}
+
+@media ( hover: hover ) {
+	.modelChoice > [role='menuitemradio'][aria-checked='true'] {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.modelChoice:is( :hover, :has( .modelPin:focus-visible ) )
+		> [role='menuitemradio']
+		> [data-icon='inline-end'] {
+		visibility: hidden;
+	}
+
+	.modelChoice:not( :hover, :has( .modelPin:focus-visible ) ) > .modelPin {
+		opacity: 0;
+		pointer-events: none;
+	}
 }

@@ -6,7 +6,6 @@ export {
 	type ComposerDraft,
 } from './draft-store';
 export { composerSubmission, toComposerDraftAttachments } from './composer-submission';
-export { pendingPromptSlot } from './pending-prompt';
 export { pendingComposerFilesSlot } from './pending-files';
 export { pendingComposerDraftSlot } from './pending-draft';
 export { useComposerNotice } from './use-composer-notice';

@@ -1,7 +1,7 @@
+import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-quota';
 import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pendingPromptSlot } from '@/features/composer';
 import {
 	aiSettings,
 	createFakeConnector,
@@ -15,8 +15,6 @@ import type { Blueprint } from '@wp-playground/blueprints';
 afterEach( () => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
-	const pending = pendingPromptSlot.getSnapshot();
-	if ( pending ) pendingPromptSlot.clear( pending );
 } );
 
 async function setup(
@@ -191,7 +189,15 @@ describe( 'Add site › blank setup', () => {
 	} );
 
 	it( 'creates the site before handing its initial brief to the chat exactly once', async () => {
-		const { connector, dialog } = await setup();
+		const { connector, dialog } = await setup(
+			{
+				preferences: {
+					pinnedModels: [ 'anthropic:claude-sonnet-5-5' ],
+					pinnedModelEfforts: { 'anthropic:claude-sonnet-5-5': 'high' },
+				},
+			},
+			{ getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ) }
+		);
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Instructions' } ), {
 			target: { value: 'Build a bakery site' },
 		} );
@@ -211,10 +217,50 @@ describe( 'Add site › blank setup', () => {
 		);
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			expect.any( String ),
-			'wpcom',
-			expect.any( String )
+			'anthropic',
+			'claude-sonnet-5-5'
 		);
-		expect( pendingPromptSlot.getSnapshot() ).toBeNull();
+		expect( connector.setSessionThinking ).toHaveBeenCalledWith(
+			expect.any( String ),
+			'claude-sonnet-5-5',
+			'high'
+		);
+		expect( connector.setSessionThinking.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
+			connector.continueSession.mock.invocationCallOrder[ 0 ]
+		);
+	} );
+
+	it( 'sends the setup brief once after a payment method is added', async () => {
+		let hasPaymentMethod = false;
+		const { connector, dialog, history } = await setup(
+			{},
+			{
+				getStudioAssistantQuota: async () =>
+					studioAssistantQuotaSchema.parse( {
+						cost_usage: 0,
+						cost_cap: 100,
+						has_payment_method: hasPaymentMethod,
+					} ),
+			}
+		);
+		fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ), {
+			target: { value: 'Build a portfolio' },
+		} );
+		await createSite( dialog );
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		expect(
+			await screen.findByText( 'Add a payment method to use WordPress.com AI.' )
+		).toBeVisible();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		hasPaymentMethod = true;
+		fireEvent.focus( window, { relatedTarget: document.body } );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+				expect.any( String ),
+				'Build a portfolio',
+				expect.anything()
+			)
+		);
 	} );
 
 	it( 'keeps the initial brief pending if its provider disconnects before adding the site', async () => {
@@ -222,6 +268,7 @@ describe( 'Add site › blank setup', () => {
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Instructions' } ), {
 			target: { value: 'Build my portfolio' },
 		} );
+		const signedInUser = connector.state.user;
 		act( () => {
 			connector.state.user = null;
 			connector.emit( 'onAuthStateChanged' );
@@ -237,7 +284,17 @@ describe( 'Add site › blank setup', () => {
 			await screen.findByText( 'Connect a provider to build and edit your site.' )
 		).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( pendingPromptSlot.getSnapshot()?.prompt ).toBe( 'Build my portfolio' );
+		act( () => {
+			connector.state.user = signedInUser;
+			connector.emit( 'onAuthStateChanged' );
+		} );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+				expect.any( String ),
+				'Build my portfolio',
+				expect.anything()
+			)
+		);
 	} );
 
 	it( 'hides AI without a connected provider and adds the site without a chat', async () => {
@@ -342,18 +399,14 @@ describe( 'Add site › blank setup', () => {
 				{ name: 'Connect' }
 			)
 		);
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) );
-		fireEvent.change(
-			within( settings ).getByLabelText( 'Anthropic API key', { selector: 'input' } ),
-			{
-				target: { value: 'sk-test-local' },
-			}
-		);
-		fireEvent.submit( within( settings ).getByRole( 'form', { name: 'Anthropic connection' } ) );
+		const connection = await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } );
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Use an API key' } ) );
+		fireEvent.change( within( connection ).getByLabelText( 'Anthropic API key' ), {
+			target: { value: 'sk-test-local' },
+		} );
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
 		await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalled() );
-		await waitFor( () =>
-			expect( within( settings ).queryByLabelText( 'Anthropic API key' ) ).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( connection ).not.toBeInTheDocument() );
 		fireEvent.click( within( settings ).getByRole( 'button', { name: /Close .*ettings/ } ) );
 		const restored = await screen.findByRole( 'dialog', { name: 'Add site' } );
 		expect( within( restored ).getByLabelText( 'Site name' ) ).toHaveValue( 'Bakery' );
@@ -466,7 +519,7 @@ describe( 'Add site › blank setup', () => {
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps creation feedback in the footer button and locks dismissal while pending', async () => {
+	it( 'keeps creation feedback in the footer button and allows dismissal while pending', async () => {
 		const { connector, dialog } = await setup();
 		connector.createSite.mockReturnValueOnce( new Promise( () => {} ) );
 		const button = within( dialog ).getByRole< HTMLButtonElement >( 'button', {
@@ -476,12 +529,11 @@ describe( 'Add site › blank setup', () => {
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
 		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( within( button ).getByRole( 'status', { name: 'Adding site' } ) ).toBeInTheDocument();
-		expect( within( dialog ).getByRole( 'button', { name: 'Close Add site' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'true'
-		);
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Close Add site' } )
+		).not.toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.keyDown( document.activeElement!, { key: 'Escape', code: 'Escape' } );
-		expect( dialog ).toBeInTheDocument();
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
 	} );
 
 	it( 'identifies an uploaded Blueprint by its filename without extra details', async () => {
@@ -684,7 +736,9 @@ describe( 'Add site › blank setup', () => {
 			isEmpty: true,
 			isWordPress: false,
 		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Change…' } ) );
+		const changeFolder = screen.getByRole( 'button', { name: 'Change…' } );
+		await waitFor( () => expect( changeFolder ).toBeEnabled() );
+		fireEvent.click( changeFolder );
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute(
 				'title',

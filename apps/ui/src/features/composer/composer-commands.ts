@@ -2,12 +2,12 @@ import {
 	AnnotateIcon,
 	GaugeIcon,
 	MessageSquareTextIcon,
+	ModelsIcon,
 	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
 	ProvidersIcon,
 	SkillsIcon,
-	SlidersHorizontalIcon,
 	SparklesIcon,
 	SquareIcon,
 	SquarePenIcon,
@@ -44,7 +44,7 @@ const COMMAND_ICONS: IconMap = {
 	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
-	model: SlidersHorizontalIcon,
+	model: ModelsIcon,
 	local: PlayIcon,
 	new: SquarePenIcon,
 };
@@ -99,7 +99,7 @@ export function getComposerCommands( {
 					{
 						name: 'annotate',
 						displayName: __( 'Annotate' ),
-						description: __( 'Point or draw to suggest a change.' ),
+						description: __( 'Point out a change on the preview.' ),
 					},
 			  ]
 			: [] ),
@@ -108,7 +108,7 @@ export function getComposerCommands( {
 					{
 						name: siteCommand,
 						displayName: siteCommand === 'start' ? __( 'Start site' ) : __( 'Stop site' ),
-						description: siteCommand === 'start' ? __( 'Start this site.' ) : '',
+						description: '',
 					},
 			  ]
 			: [] ),
@@ -135,7 +135,7 @@ export function getComposerCommands( {
 					{
 						name: 'auto-start',
 						displayName: __( 'Auto-start' ),
-						description: __( 'Start stopped sites when you send a chat message.' ),
+						description: __( 'Start sites when you send a message.' ),
 					},
 			  ]
 			: [] ),
@@ -145,21 +145,21 @@ export function getComposerCommands( {
 					{
 						name: 'model',
 						displayName: __( 'Choose model' ),
-						description: __( 'Select a model for this chat.' ),
+						description: __( 'For this chat.' ),
 					},
 			  ]
 			: [] ),
 		{
 			name: 'connect-provider',
-			displayName: __( 'Connect AI providers' ),
-			description: __( 'Choose what powers chat in WordPress Studio.' ),
+			displayName: __( 'Connect more providers' ),
+			description: __( 'Use a subscription or API key.' ),
 		},
 		...( canChangeEnvironment && environment === 'live'
 			? [
 					{
 						name: 'local',
 						displayName: __( 'Work on local site' ),
-						description: __( 'Work on the local site on your computer.' ),
+						description: __( 'Switch to your local copy.' ),
 					},
 			  ]
 			: [] ),
@@ -195,20 +195,18 @@ export function getCommandGroups( {
 			disabled: isDisabled( command.name ),
 		};
 	};
+	const actions = ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
+		.filter(
+			( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
+		)
+		.map( toCommand );
+	const skillItems = ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand );
+	if ( addOpen ) {
+		return [ { label: __( 'Commands' ), items: [ ...actions, ...skillItems ] } ];
+	}
 	return [
-		{
-			label: __( 'Commands' ),
-			items: ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
-				.filter(
-					( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
-				)
-				.map( toCommand ),
-		},
-		{
-			label: __( 'Skills' ),
-			heading: addOpen ? __( 'Skills' ) : undefined,
-			items: ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand ),
-		},
+		{ label: __( 'Commands' ), items: actions },
+		{ label: __( 'Skills' ), items: skillItems },
 	];
 }
 

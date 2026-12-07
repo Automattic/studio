@@ -139,7 +139,9 @@ it( 'finds the Publish command for sharing and previews', () => {
 			matchCommands( commands, query ).filter( ( command ) => command.id === 'publish' )
 		).toHaveLength( 1 );
 	}
-	commands.find( ( command ) => command.id === 'publish' )!.run();
+	const publish = commands.find( ( command ) => command.id === 'publish' )!;
+	expect( publish.group ).toBe( 'commands' );
+	publish.run();
 	expect( openHeaderPanel ).toHaveBeenCalledExactlyOnceWith( {
 		panel: 'publish',
 		siteId: 'one',
@@ -270,13 +272,13 @@ describe( 'command search', () => {
 			{
 				...base,
 				id: 'prose',
-				group: 'settings',
+				group: 'go-to',
 				label: 'Choose editor',
 				keywords: [ 'Default IDE application' ],
 			},
-			{ ...base, id: 'keyword', group: 'settings', label: 'Code editor', keywords: [ 'IDE' ] },
-			{ ...base, id: 'words', group: 'settings', label: 'Choose IDE' },
-			{ ...base, id: 'exact', group: 'settings', label: 'IDE' },
+			{ ...base, id: 'keyword', group: 'go-to', label: 'Code editor', keywords: [ 'IDE' ] },
+			{ ...base, id: 'words', group: 'go-to', label: 'Choose IDE' },
+			{ ...base, id: 'exact', group: 'go-to', label: 'IDE' },
 		];
 		expect( ids( 'IDE', entries ).slice( 0, 2 ) ).toEqual( [ 'exact', 'words' ] );
 		expect( ids( 'IDE code', entries ) ).toEqual( [ 'keyword' ] );

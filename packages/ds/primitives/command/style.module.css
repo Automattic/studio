@@ -74,6 +74,16 @@
 		border-radius: var( --radius-command-row );
 	}
 
+	span.icon {
+		display: grid;
+		place-items: center;
+	}
+
+	span.icon > :is( svg, img ) {
+		width: 100%;
+		height: 100%;
+	}
+
 	.icon {
 		flex: none;
 		width: 14px;

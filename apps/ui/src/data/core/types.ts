@@ -297,8 +297,11 @@ export interface Connector {
 	// site id internally so callers stay simple.
 	copySite( sourceSiteId: string ): Promise< SiteDetails >;
 	// Resolve with the site as it is once the command finishes, or nothing when
-	// the caller has to read the list for it.
+	// the caller has to read the list for it. Rejects with a `PortConflictError`
+	// when another app holds a port the site's custom domain needs.
 	startSite( id: string ): Promise< SiteListItem | void >;
+	// Closes the app a `PortConflictError` named. Absent where the server can't.
+	closePortHolder?( port: number, pid: number ): Promise< void >;
 	stopSite( id: string ): Promise< SiteListItem | void >;
 	// Persists edits from the site-settings screen via the CLI-backed main
 	// process handler. `wpVersion` is only forwarded when the user explicitly

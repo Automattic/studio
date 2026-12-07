@@ -63,7 +63,7 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ### Inset and larger actions
 
-- Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
+- Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`, with 2px between their click targets. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
 - Give independent actions separate click targets, as with a tab and its close button. A keyboard shortcut displayed inside a preview tool button uses `<Kbd variant="inset">` and shares the button’s target.
 - Set `data-control-size="compact"` once on a compact group or use `<IconButton size="compact">` for one inset action. The responsive preview toolbar uses the compact group for its pickers, dimension fields, rotate button and close button.
 - The Publish footer uses `data-control-size="lg"` for 36px buttons. Use `<Button size="xl">` for prominent 44px actions such as **Create account** and **Start here**.

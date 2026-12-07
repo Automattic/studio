@@ -50,7 +50,8 @@ start)
 	echo '<?php // Plugin Name: Prod only' > "$site/wp-content/plugins/prod-only/prod-only.php"
 	chown -R deploy "$site"
 	printf '#!/bin/sh\nexec wp --path=%s post list --field=post_title\n' "$core" > /usr/local/bin/acme-posts
-	chmod +x /usr/local/bin/acme-posts
+	printf '#!/bin/sh\nexec wp --path=%s "$@"\n' "$core" > /usr/local/bin/acme-wp
+	chmod +x /usr/local/bin/acme-posts /usr/local/bin/acme-wp
 	su deploy -s /bin/sh -c "set -e
 		printf '%s\n' \"define( 'WP_CONTENT_DIR', '$site/wp-content' );\" |
 			wp --path=$core config create --config-file=$site/wp-config.php --dbname=wp --dbuser=wp \

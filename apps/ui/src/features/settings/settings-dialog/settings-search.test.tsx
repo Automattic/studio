@@ -100,10 +100,10 @@ describe( 'Settings search', () => {
 		[ 'keyboard', 'wapuu' ],
 		[ 'keyboard', 'free WordPress.com account' ],
 		[ 'keyboard', 'Log out' ],
-		[ 'php', 'WordPress credentials' ],
-		[ 'php', 'AGENTS.md' ],
-		[ 'php', 'CLAUDE.md' ],
-		[ 'php', 'STUDIO.md' ],
+		[ 'development', 'WordPress credentials' ],
+		[ 'development', 'AGENTS.md' ],
+		[ 'development', 'CLAUDE.md' ],
+		[ 'development', 'STUDIO.md' ],
 	] )( 'excludes the %s section or group title %s', async ( start, query ) => {
 		const { input, section } = await renderSearch( start );
 		fireEvent.change( input, { target: { value: query } } );
@@ -188,11 +188,11 @@ describe( 'Settings search', () => {
 		const { input, section } = await renderSearch( 'site' );
 		fireEvent.change( input, { target: { value: 'PHP version' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
-		await waitFor( () => expect( section() ).toBe( 'php' ) );
+		await waitFor( () => expect( section() ).toBe( 'development' ) );
 		fireEvent.change( input, { target: { value: 'no-match' } } );
 		expect( screen.getByText( 'No settings found.' ) ).toHaveAttribute( 'role', 'status' );
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		expect( input ).toHaveValue( '' );
-		expect( screen.getByRole( 'tab', { name: 'PHP' } ) ).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'Development' } ) ).toBeVisible();
 	} );
 } );

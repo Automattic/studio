@@ -1,3 +1,4 @@
+import { findPortConflict, getPortConflictMessage } from '@studio/common/lib/port-holder';
 import { updateManagedInstructionFiles } from '@studio/common/lib/agent-skills';
 import { checkMaintenanceFile } from '@studio/common/lib/maintenance-file';
 import { getFrontendUrl, isHeadlessSite } from '@studio/common/lib/site-frontend';
@@ -158,7 +159,11 @@ async function startSite(
 			logger.reportSuccess( __( 'WordPress server started' ) );
 		} catch ( error ) {
 			signal.throwIfAborted();
-			throw new LoggerError( __( 'Failed to start WordPress server' ), error );
+			const conflict = await findPortConflict( String( error ) );
+			throw new LoggerError(
+				conflict ? getPortConflictMessage( conflict ) : __( 'Failed to start WordPress server' ),
+				error
+			);
 		}
 
 		await startFrontendIfHeadless( site, logger, signal );

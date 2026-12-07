@@ -25,11 +25,6 @@
 	text-align: right;
 }
 
-.debugLogAction {
-	display: flex;
-	margin-block-start: var( --space-1 );
-}
-
 .busy {
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );

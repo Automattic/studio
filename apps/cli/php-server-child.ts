@@ -122,7 +122,8 @@ export function shouldUsePrimaryWorker( req: http.IncomingMessage ): boolean {
 }
 
 const SERVER_READY_TIMEOUT_MS = 30_000;
-const SERVER_READY_POLL_INTERVAL_MS = 50;
+// A refused connection fails at once, and the site's start waits on this.
+const SERVER_READY_POLL_INTERVAL_MS = 10;
 
 // Resolves to whether the server answered with a redirect to the WordPress installer.
 async function waitForPhpServerReady( url: string, signal?: AbortSignal ): Promise< boolean > {

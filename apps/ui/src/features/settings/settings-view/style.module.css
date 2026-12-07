@@ -94,9 +94,10 @@
 }
 
 .settingsControl {
+	--settings-control-gap: var( --space-2 );
 	display: flex;
 	align-items: center;
-	gap: var( --space-2 ) var( --space-1 );
+	gap: var( --space-2 ) var( --settings-control-gap );
 }
 
 @media ( width >= 640px ) {
@@ -256,7 +257,7 @@
 
 .pathForm {
 	display: flex;
-	gap: var( --space-row-gap );
+	gap: var( --settings-control-gap );
 }
 
 .providerModels {

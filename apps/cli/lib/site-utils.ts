@@ -1,6 +1,6 @@
 import { PROXY_PROCESS_NAME } from '@studio/common/constants';
 import { readConfig } from '@studio/common/lib/config/store';
-import { getProxyPortConflictMessage } from '@studio/common/lib/domains';
+import { findPortConflict, getPortConflictMessage } from '@studio/common/lib/port-holder';
 import { decodePassword } from '@studio/common/lib/passwords';
 import { getFrontendUrl, isHeadlessSite } from '@studio/common/lib/site-frontend';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
@@ -77,8 +77,9 @@ async function startProxyIfNeeded( logger: Logger< LoggerAction > ): Promise< vo
 		try {
 			await launchProxyGrantingPorts( logger );
 		} catch ( error ) {
+			const conflict = await findPortConflict( String( error ) );
 			throw new LoggerError(
-				getProxyPortConflictMessage( String( error ) ) ?? __( 'Failed to start HTTP proxy server' ),
+				conflict ? getPortConflictMessage( conflict ) : __( 'Failed to start HTTP proxy server' ),
 				error
 			);
 		}

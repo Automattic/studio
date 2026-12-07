@@ -70,7 +70,7 @@
 	--accent-subtle: oklch( from #dfe7ff l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) );
 	--accent-subtle-hover: oklch( from #d3deff l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) );
 
-	--accent-highlight-opacity: var( --surface-alpha, 45% );
+	--accent-highlight-opacity: var( --surface-alpha, 70% );
 	--accent-highlight: color-mix( in srgb, var( --accent-subtle ) var( --accent-highlight-opacity ), transparent );
 	--accent-highlight-hover: color-mix( in srgb, var( --accent-subtle-hover ) var( --accent-highlight-opacity ), transparent );
 	--accent-subtle-foreground: var( --accent-subtle-foreground-fill, var( --accent-text-base ) );
@@ -312,6 +312,7 @@
 /* prettier-ignore */
 [data-color-scheme='dark'] {
 	color-scheme: dark;
+	--accent-highlight-opacity: var( --surface-alpha, 55% );
 	--background: var( --surface-0 );
 	--surface-offset: 8%;
 	--border-step: calc( 0.07 + var( --contrast, 0 ) * 0.0003 );

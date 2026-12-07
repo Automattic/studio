@@ -365,7 +365,10 @@ describe( 'command palette', () => {
 		search( 'PHP version' );
 		await user.click( option( 'PHP version Test site' ) );
 		await waitFor( () =>
-			expect( searchParams( history ) ).toMatchObject( { settings: 'php', settingsSite: 'one' } )
+			expect( searchParams( history ) ).toMatchObject( {
+				settings: 'development',
+				settingsSite: 'one',
+			} )
 		);
 		await revealed( 'PHP version' );
 		await paletteClosed();
@@ -519,8 +522,9 @@ describe( 'command palette', () => {
 	it( 'searches both settings panels and individual controls', async () => {
 		await renderPalette();
 		await openPalette();
+		search( 'Development' );
+		expect( option( 'Development Test site' ) ).toBeVisible();
 		search( 'PHP' );
-		expect( option( 'PHP Test site' ) ).toBeVisible();
 		expect( option( 'PHP version Test site' ) ).toBeVisible();
 	} );
 

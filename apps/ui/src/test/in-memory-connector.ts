@@ -140,6 +140,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
 	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
+	agentAutoMode: false,
 } );
 
 const installedApps = () =>

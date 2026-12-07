@@ -63,8 +63,8 @@ describe( 'Usage settings', () => {
 				purchasedRemaining: 150000,
 				purchasedAtTopUp: 500000,
 			},
-			[ '64% left', '960,000 credits remaining', '30% left', '150,000 credits remaining' ],
-			[ /monthly limit/, /in Alpha/ ],
+			[ '64% left', '960,000 credits remaining', '150,000 credits remaining' ],
+			[ /monthly limit/, /in Alpha/, /30% left/ ],
 		],
 		[
 			'the allowance welcome for a never-bought account',
@@ -73,7 +73,7 @@ describe( 'Usage settings', () => {
 			[],
 		],
 		[
-			'empty meters for exhausted pools',
+			'exhausted free and purchased balances',
 			{
 				...BALANCES,
 				costUsage: 25,
@@ -81,7 +81,7 @@ describe( 'Usage settings', () => {
 				allowanceRemaining: 0,
 				purchasedAtTopUp: 500000,
 			},
-			[ 'Free credits', 'Purchased credits' ],
+			[ 'Free allowance', 'Purchased credits' ],
 			[],
 		],
 		[
@@ -140,12 +140,14 @@ describe( 'Usage settings', () => {
 
 	it( 'groups credit balances under their provider', async () => {
 		setup( { quota: { ...BALANCES, purchasedRemaining: 500, purchasedAtTopUp: 1000 } } );
-		await screen.findByText( 'Free credits' );
+		await screen.findByText( 'Free allowance' );
 		const purchased = screen.getByRole( 'group', { name: 'WordPress.com AI credits' } );
 		expect( screen.getByText( '960,000 credits remaining' ) ).toBeVisible();
-		expect( within( purchased ).getByText( '50% left' ) ).toBeVisible();
+		expect( within( purchased ).getByText( '500 credits remaining' ) ).toBeVisible();
 		expect(
-			within( purchased ).getByText( /Your free credits are used before any credits you buy/ )
+			within( purchased ).getByText(
+				/Your one-time free allowance is used before any credits you buy/
+			)
 		).toBeVisible();
 	} );
 

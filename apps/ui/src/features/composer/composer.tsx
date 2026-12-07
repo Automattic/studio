@@ -259,7 +259,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					tourTitle: __( 'Out of credits' ),
 					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
 					message: __( 'You’re out of WordPress.com AI credits.' ),
-					remainingCreditFraction: 0,
+					creditIndicator: 0,
 					action: { label: __( 'Add credits' ), onClick: openAddCredits },
 			  }
 			: undefined );

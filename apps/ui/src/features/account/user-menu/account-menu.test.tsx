@@ -39,12 +39,14 @@ async function openLoginDialog() {
 
 describe( 'AccountMenu', () => {
 	it.each( [
-		[ 8, 0, 0, 'Usage 8% left' ],
-		[ 0, 25, 50, 'Usage 50% left' ],
+		[ 8, 0, 0, 'Usage 8% free left' ],
+		[ 0, 25, 50, 'Usage 25 credits left' ],
 		[ 8, 25, 50, 'Usage 8% free left' ],
-		[ 0, 0, 0, 'Usage 0% left' ],
-		[ 0, 25, undefined, 'Usage' ],
-		[ 8, undefined, undefined, 'Usage' ],
+		[ 0, 0, 0, 'Usage 0 credits left' ],
+		[ 0, 25, undefined, 'Usage 25 credits left' ],
+		[ 0, 1, 50, 'Usage 1 credit left' ],
+		[ 8, undefined, undefined, 'Usage 8% free left' ],
+		[ 0, undefined, undefined, 'Usage' ],
 	] as const )(
 		'opens Usage for balances %s / %s (top-up %s)',
 		async ( allowanceRemaining, purchasedRemaining, purchasedAtTopUp, name ) => {
@@ -94,7 +96,9 @@ describe( 'AccountMenu', () => {
 				purchasedAtTopUp: undefined,
 			} );
 			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-			await screen.findByRole( 'menuitem', { name: `Usage ${ balance }% left` } );
+			await screen.findByRole( 'menuitem', {
+				name: balance ? `Usage ${ balance }% free left` : 'Usage 0 credits left',
+			} );
 			const actions = screen.queryAllByRole( 'menuitem', {
 				name: /Add credits|Restart to update/,
 			} );

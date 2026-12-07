@@ -183,40 +183,38 @@ function CreditPurchaseRow() {
 	);
 }
 
-function CreditBalance( {
-	pool,
-	low,
-}: {
-	pool: ReturnType< typeof getAiCreditPools >[ number ];
-	low: boolean;
-} ) {
+function CreditBalance( { pool }: { pool: ReturnType< typeof getAiCreditPools >[ number ] } ) {
 	const locale = useUserLocale();
+	const freeFraction = pool.kind === 'free' ? pool.fraction : null;
 	const remaining = sprintf(
 		/* translators: %s: exact number of AI credits remaining. */
-		__( '%s credits remaining' ),
+		_n( '%s credit remaining', '%s credits remaining', pool.remaining ),
 		new Intl.NumberFormat( locale ).format( pool.remaining )
 	);
 	return (
 		<Field className={ styles.creditBalance }>
 			<FieldContent>
 				<FieldTitle>
-					{ pool.kind === 'free' ? __( 'Free credits' ) : __( 'Purchased credits' ) }
+					{ pool.kind === 'free' ? __( 'Free allowance' ) : __( 'Purchased credits' ) }
 				</FieldTitle>
 				<div className={ styles.meterSummary }>
 					<FieldDescription width="full">{ remaining }</FieldDescription>
-					{ pool.fraction !== null && (
+					{ freeFraction !== null && (
 						<FieldDescription width="full">
 							{ sprintf(
 								/* translators: %s: percentage remaining. */
 								__( '%s left' ),
-								formatCreditPercentage( pool.fraction, locale )
+								formatCreditPercentage( freeFraction, locale )
 							) }
 						</FieldDescription>
 					) }
 				</div>
 			</FieldContent>
-			{ pool.fraction !== null && (
-				<UsageProgressBar fraction={ pool.fraction } intent={ low ? 'exhausted' : undefined } />
+			{ freeFraction !== null && (
+				<UsageProgressBar
+					fraction={ freeFraction }
+					intent={ freeFraction <= LOW_CREDIT_FRACTION ? 'exhausted' : undefined }
+				/>
 			) }
 		</Field>
 	);
@@ -588,18 +586,14 @@ export function UsagePanel() {
 						quota.allowanceRemaining !== undefined || ! canAddCredits ? (
 							<>
 								{ quota.allowanceRemaining !== undefined &&
-									__( 'Your free credits are used before any credits you buy.' ) }{ ' ' }
+									__( 'Your one-time free allowance is used before any credits you buy.' ) }{ ' ' }
 								{ ! canAddCredits && <SettingsHelpLink docsLinksKey="docsAiCredits" /> }
 							</>
 						) : undefined
 					}
 				>
 					{ getAiCreditPools( quota ).map( ( pool ) => (
-						<CreditBalance
-							key={ pool.kind }
-							pool={ pool }
-							low={ pool.fraction !== null && pool.fraction <= LOW_CREDIT_FRACTION }
-						/>
+						<CreditBalance key={ pool.kind } pool={ pool } />
 					) ) }
 				</SettingsGroup>
 			) }

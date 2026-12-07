@@ -12,9 +12,9 @@ WordPress.com is both. When you sign in with WordPress.com, you get a one-time f
 
 In the desktop app, open **Settings** from the account menu at the bottom of the sidebar. You can also press ⌘, (Ctrl+, on Windows and Linux).
 
-To open Models, choose **Manage models** from the account menu or the composer’s model picker. To connect from the composer, open the model picker and choose **Other models → Connect providers**. Once you finish, the provider’s models appear in the picker.
+To open Models, choose **Manage models** from the account menu, or **Other models → Manage models…** from the composer’s model picker. To connect from the composer, open the model picker and choose **Other models → Connect providers**. Once you finish, the provider’s models appear in the picker.
 
-Under **Defaults**, choose providers for **Chat provider** and **Image generation provider** in **Models**. In **Hosting**, choose a provider for **Default hosting provider**. Each tab lists the providers you’ve set up under **Connected** and the other supported options under **Available**. The connected list puts the default provider first when possible. Local LLM appears last.
+Under **Defaults**, choose providers for **Chat provider** and **Image generation provider** in **Models**. In **Hosting**, choose a provider for **Default hosting provider**. Each tab lists the providers you’ve set up under **Connected** and the other supported options under **Available model providers** in **Models**, or **Available** in **Hosting**. The connected list puts the default provider first when possible. Local LLM appears last.
 
 ![Models in WordPress Studio settings, showing the chat and image generation defaults, pinned models, and the connected WordPress.com account.](../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
@@ -80,9 +80,9 @@ To use a Claude subscription, such as Pro or Max:
 1.  Install [Claude Code](https://code.claude.com/docs/en/setup) if you don’t have it yet.
 2.  Run `claude setup-token` in a terminal and sign in with your Claude account. It prints a token that starts with `sk-ant-oat01-`.
 3.  In WordPress Studio, click **Connect** next to **Anthropic** and choose **Use a Claude subscription**.
-4.  Paste the token in **Claude subscription token** and click **Connect**.
+4.  Paste the token in **Claude subscription token** and click **Connect**. If the token wrapped onto two lines in your terminal, paste it as it is: WordPress Studio removes the spaces and line breaks.
 
-Your use counts against your Claude plan.
+Your use counts against your Claude plan. The token is valid for one year.
 
 To use an API key:
 
@@ -253,7 +253,7 @@ You install agent plugins on the **Agents** page of Settings, or from the termin
 
 ### Why can’t I choose Fast, Balanced, or Strong?
 
-These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. Until then, the model menu marks them **Needs credits**, and choosing one opens **Settings → Usage**. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
 
 ### Why doesn’t the agent make images?
 

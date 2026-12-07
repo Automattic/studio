@@ -58,12 +58,12 @@ describe( 'Conversation usage and model picker', () => {
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
 					'aria-description',
-					expect.stringContaining( '60% of free allowance left' )
+					expect.stringContaining( '60% free left' )
 				);
 			} else {
 				expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 					'aria-description',
-					expect.stringContaining( 'free allowance left' )
+					expect.stringContaining( 'free left' )
 				);
 			}
 			expect( screen.queryByRole( 'combobox', { name: 'AI provider' } ) ).not.toBeInTheDocument();
@@ -83,7 +83,7 @@ describe( 'Conversation usage and model picker', () => {
 		);
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 			'aria-description',
-			expect.stringContaining( 'free allowance left' )
+			expect.stringContaining( 'free left' )
 		);
 		await user.type(
 			screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ),

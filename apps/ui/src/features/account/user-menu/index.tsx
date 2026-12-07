@@ -1,12 +1,12 @@
 import {
-	formatCreditPercentage,
+	formatFreeAllowanceLeft,
 	getAiCreditPools,
 	getAiCreditStatus,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import { IconButton, Menu } from '@studio/ds';
 import { CreditIcon, SettingsIcon, LoginIcon } from '@studio/ds/icons';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
@@ -47,26 +47,17 @@ function UsageMenuDetail() {
 	const { data: quota, isError } = useStudioAssistantQuota();
 	const locale = useUserLocale();
 	let detail: string | undefined;
-	if (
-		quota &&
-		! isError &&
-		getStudioCodeAiAccessState( quota ) === 'available' &&
-		quota.allowanceRemaining !== undefined &&
-		quota.purchasedRemaining !== undefined
-	) {
-		const available = getAiCreditPools( quota ).filter( ( pool ) => pool.remaining > 0 );
-		const fraction = available.length ? available[ 0 ].fraction : 0;
-		if ( fraction !== null ) {
-			const percent = formatCreditPercentage( fraction, locale );
-			detail =
-				available.length > 1
-					? sprintf(
-							/* translators: %s: percentage of the free allowance remaining when purchased credits are also available. */ __(
-								'%s free left'
-							),
-							percent
-					  )
-					: sprintf( /* translators: %s: percentage remaining. */ __( '%s left' ), percent );
+	if ( quota && ! isError && getStudioCodeAiAccessState( quota ) === 'available' ) {
+		const free = getAiCreditPools( quota ).find( ( pool ) => pool.kind === 'free' );
+		if ( free && free.remaining > 0 && free.fraction !== null ) {
+			detail = formatFreeAllowanceLeft( free.fraction, locale );
+		} else if ( free?.remaining === 0 && quota.purchasedRemaining !== undefined ) {
+			const remaining = quota.purchasedRemaining;
+			detail = sprintf(
+				/* translators: %s: number of AI credits remaining. */
+				_n( '%s credit left', '%s credits left', remaining ),
+				new Intl.NumberFormat( locale ).format( remaining )
+			);
 		}
 	}
 	return detail ? <span className={ styles.itemDetail }>{ detail }</span> : null;

@@ -14,7 +14,7 @@ Use the shared [settings row and controls](settings-view/rows.tsx) for app and s
 
 Send **Add credits** actions to the purchase controls in **Settings → Usage**. A person chooses a pack before **Buy credits** opens WordPress.com checkout. Prefer the $20 pack when offered and use the available prices and currency from the service. Explain where checkout happens beneath the primary action.
 
-Keep balances separate from purchase controls. Pair each balance with its remaining amount and progress bar. Use the same low-credit threshold and destructive color for the balance in Settings and the credit indicator in the composer.
+Keep balances separate from purchase controls. Show the one-time free allowance with its remaining amount, percentage, and progress bar. Show purchased credits as the number remaining.
 
 ## Writing a row
 

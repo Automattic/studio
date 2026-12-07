@@ -1163,7 +1163,7 @@ describe( 'Composer model picker', () => {
 		expect( screen.queryByRole( 'option', { name: /^Sonnet 5.5/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'shows separate free and purchased percentages', async () => {
+	it( 'shows only the free allowance percentage while free credits remain', async () => {
 		const connector = createFakeConnector();
 		connector.getStudioAssistantQuota.mockResolvedValue( {
 			costCap: 1_000_000,
@@ -1178,9 +1178,7 @@ describe( 'Composer model picker', () => {
 
 		const trigger = await modelButton();
 		await waitFor( () =>
-			expect( trigger ).toHaveAccessibleDescription(
-				'Fast · WordPress.com · 20% of free allowance left · 20% of purchased credits left'
-			)
+			expect( trigger ).toHaveAccessibleDescription( 'Fast · WordPress.com · 20% free left' )
 		);
 	} );
 
@@ -1277,7 +1275,7 @@ describe( 'Composer model picker', () => {
 
 describe( 'low WordPress.com credits', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
-	const label = '8% of your free WordPress.com allowance left.';
+	const label = '8% free left';
 
 	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
 		const connector = createFakeConnector(
@@ -1333,9 +1331,7 @@ describe( 'low WordPress.com credits', () => {
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
 		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
-		expect(
-			await screen.findByText( '8% of your purchased WordPress.com credits left.' )
-		).toBeVisible();
+		expect( await screen.findByText( '8 credits' ) ).toBeVisible();
 	} );
 
 	it( 'stays quiet in a chat using another provider', async () => {

@@ -39,7 +39,7 @@ To install the plugin from the app:
 
 Apps WordPress Studio doesn’t find on your computer show **Not installed**. A plugin installed from the app updates itself when WordPress Studio updates. When a newer plugin is waiting, the button shows **Update**. If an install or update fails, the button shows **Retry**, with the error below the app’s name. The **Agents** page doesn’t list Google Antigravity; install its plugin from the terminal, as below.
 
-![The Agents page of WordPress Studio's Settings, with Use WordPress Studio with your agents at the top, Claude Code with an Install button, and ChatGPT (Codex), Cursor, and Grok Build marked Not installed.](../../../screenshots/images/settings-mcp.webp)
+![The Agents tab in WordPress Studio Settings shows the available agent apps and their installation status.](../../../screenshots/images/settings-mcp.webp)
 
 <span id="claude-code"></span><span id="codex"></span>To install the plugin from the terminal instead, follow your agent’s setup page: [Claude Code](https://wordpress.studio/docs/mcp-on-studio/claude-code/#install-the-plugin-from-the-terminal), [Codex](https://wordpress.studio/docs/mcp-on-studio/codex/#install-the-plugin-from-the-terminal), [Cursor](https://wordpress.studio/docs/mcp-on-studio/cursor/#install-the-plugin-from-the-terminal), or [Grok Build](https://wordpress.studio/docs/mcp-on-studio/grok-build/#install-the-plugin-from-the-terminal).
 
@@ -97,7 +97,7 @@ WordPress Studio installs the plugin with the agent app’s own command, and tha
 
 ### Why can’t my agent generate images through WordPress Studio?
 
-WordPress Studio needs a provider that makes images. Log in to WordPress.com, or connect OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Providers**. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
+WordPress Studio needs a provider that makes images. Log in to WordPress.com, or connect OpenAI with an API key, Google Gemini, Meta, or xAI in **Settings → Models**. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Related
 

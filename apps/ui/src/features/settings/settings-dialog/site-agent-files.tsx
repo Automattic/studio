@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteAgentFiles, useUpdateSiteAgentFiles } from '@/data/queries/use-site-agent-files';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import {
 	SettingsGroup,
 	SettingsLoadState,
@@ -45,7 +45,7 @@ export function SiteAgentFiles( {
 	return (
 		<div className={ styles.sections }>
 			{ update.error ? <p className={ styles.error }>{ update.error.message }</p> : null }
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Site instructions' ) }>
 				<SettingsRow
 					settingId="site-agent-instructions"
 					title={ title }
@@ -80,7 +80,7 @@ export function SiteAgentFiles( {
 						{ __(
 							'Instruction files guide AI agents working with this site. Changes here apply only to this site.'
 						) }{ ' ' }
-						<LearnMoreLink docsLinksKey="docsCli" />
+						<SettingsHelpLink docsLinksKey="docsCli" />
 					</>
 				}
 			>

@@ -126,31 +126,23 @@ it( 'keeps Settings and the open Publish dialog in sync when a preview changes o
 		await within( publish ).findByRole( 'button', { name: 'Create preview' } )
 	).toBeVisible();
 	expect(
-		within( screen.getByTestId( 'settings-previews' ) ).getByText( 'Share a preview of your site' )
-	).toBeInTheDocument();
+		within( screen.getByTestId( 'settings-previews' ) ).queryByRole( 'group', {
+			name: 'Live previews',
+		} )
+	).not.toBeInTheDocument();
 } );
 
-it( 'keeps the introduction above a sharing fieldset without empty usage or list controls', async () => {
+it( 'shows preview help without a share prompt when there are no previews', async () => {
 	setup( false, [] );
-	const guide = await screen.findByText( 'Share a preview of your site' );
-	expect( guide ).toBeVisible();
-	const introduction = screen.getByText( 'Sharing previews on WordPress.com' );
-	expect( introduction ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Learn more…' } ) ).toBeVisible();
-	expect(
-		introduction.compareDocumentPosition( guide ) & Node.DOCUMENT_POSITION_FOLLOWING
-	).toBeTruthy();
-	expect(
-		screen.getByText(
-			'Start a site and click Share in the top right. Copy the preview link to share your work with anyone.'
-		)
-	).toBeVisible();
+	expect( await screen.findByRole( 'group', { name: 'Preview links' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Learn more' } ) ).toBeVisible();
+	expect( screen.queryByText( 'Share a preview of your site' ) ).not.toBeInTheDocument();
 	expect( screen.queryByText( /preview sites used/ ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Delete all' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'group', { name: 'Live previews' } ) ).not.toBeInTheDocument();
 } );
 
-it( 'keeps expired previews accessible alongside the sharing guide', async () => {
+it( 'keeps expired previews accessible when there are no live previews', async () => {
 	setup( false, [
 		{
 			atomicSiteId: 1,
@@ -161,7 +153,7 @@ it( 'keeps expired previews accessible alongside the sharing guide', async () =>
 			date: Date.now() - 8 * DAY_MS,
 		},
 	] );
-	expect( await screen.findByText( 'Share a preview of your site' ) ).toBeVisible();
+	await screen.findByRole( 'button', { name: 'Show expired previews (1)' } );
 	expect( screen.queryByText( /preview sites used/ ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'group', { name: 'Live previews' } ) ).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Show expired previews (1)' } ) );

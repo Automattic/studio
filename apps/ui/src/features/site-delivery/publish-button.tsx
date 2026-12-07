@@ -843,7 +843,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			} );
 		} else {
 			close();
-			openSettings( 'providers' );
+			openSettings( 'hosting' );
 		}
 	};
 	const deletePreview = ( snapshot: Snapshot ) => {
@@ -1716,7 +1716,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>
-							{ __( 'Delete a preview in Sharing settings to create another.' ) }
+							{ __( 'Delete a preview in Previews settings to create another.' ) }
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>

@@ -96,12 +96,7 @@ export function ProviderConnectDialog( {
 
 	return (
 		<Dialog open={ open } onOpenChange={ ( isOpen ) => ! isOpen && onClose() }>
-			<DialogContent
-				className={ styles.dialog }
-				layout="compact"
-				finalFocus={ false }
-				motion="none"
-			>
+			<DialogContent layout="compact" finalFocus={ false } motion="none">
 				<DialogHeader>
 					<DialogTitle className={ styles.title }>
 						{ icon ?? <ProviderLogo provider={ provider } /> }

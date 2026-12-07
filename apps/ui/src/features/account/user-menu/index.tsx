@@ -5,7 +5,7 @@ import {
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import { IconButton, Menu } from '@studio/ds';
-import { CreditIcon, SettingsIcon, LoginIcon } from '@studio/ds/icons';
+import { CreditIcon, LoginIcon, LogoutIcon, SettingsIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
@@ -136,7 +136,7 @@ export function UserMenu() {
 									} )
 								}
 							>
-								<LoginIcon reverse />
+								<LogoutIcon />
 								{ __( 'Log out' ) }
 							</Menu.Item>
 						) : (

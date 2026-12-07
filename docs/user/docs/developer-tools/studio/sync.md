@@ -29,7 +29,7 @@ In the app, publishing, pulling and [previews](https://wordpress.studio/docs/pre
 
 ### Hosting providers
 
-To publish from WordPress Studio, connect an account under **Hosting providers** in **Settings → Providers**. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) covers that page in full.
+To publish from WordPress Studio, connect an account in **Settings → Hosting**. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) covers that page in full.
 
 - **WordPress.com** publishes to a new or existing WordPress.com site, or updates a site you host on Pressable. Click **Connect** to log in with your WordPress.com account.
 - **[Spacefast](https://spacefast.com)** hosts a static copy of your site. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
@@ -183,12 +183,12 @@ A **Pulling changes…** notification shows the pull’s progress. It has a **Ca
 To connect your Spacefast account:
 
 1.  Open **Settings**.
-2.  Select the **Providers** page.
-3.  Under **Hosting providers**, click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
+2.  Select **Hosting**.
+3.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
 4.  Click **Open Spacefast**.
 5.  In your browser, check that the code matches the one in WordPress Studio, and approve the connection.
 
-Spacefast shows as **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
+Spacefast appears under **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
 
 To publish a site to Spacefast:
 

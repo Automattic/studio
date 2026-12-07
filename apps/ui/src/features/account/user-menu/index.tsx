@@ -30,7 +30,7 @@ import { AppUpdateButton } from '@/features/notifications';
 import styles from './style.module.css';
 import { SupportMenu } from './support-menu';
 
-const MENU_SECTIONS: string[] = [ 'providers', 'usage' ];
+const MENU_SECTIONS = [ 'usage', 'providers' ] as const;
 
 function AddCreditsMenuItem() {
 	const { enabled } = useAgenticFeatures();
@@ -82,8 +82,9 @@ export function UserMenu() {
 		setPromptOpen( false );
 	}
 	const trigger = useRef< HTMLButtonElement >( null );
-	const sections = getSections( 'studio', { signedIn: !! user } ).filter( ( section ) =>
-		MENU_SECTIONS.includes( section.id )
+	const settingsSections = getSections( 'studio', { signedIn: !! user } );
+	const sections = MENU_SECTIONS.flatMap( ( id ) =>
+		settingsSections.filter( ( section ) => section.id === id )
 	);
 
 	return (
@@ -123,7 +124,9 @@ export function UserMenu() {
 						{ sections.map( ( section ) => (
 							<Menu.Item key={ section.id } onClick={ () => openSettingsDialog( section.id ) }>
 								<section.icon />
-								<span className={ styles.itemLabel }>{ section.label }</span>
+								<span className={ styles.itemLabel }>
+									{ section.id === 'providers' ? __( 'Manage models' ) : section.label }
+								</span>
 								{ section.id === 'usage' && <UsageMenuDetail /> }
 							</Menu.Item>
 						) ) }

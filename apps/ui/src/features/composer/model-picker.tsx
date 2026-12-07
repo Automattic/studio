@@ -28,12 +28,15 @@ import {
 	findAiModel,
 	getAiModels,
 	getProvider,
+	getProviderAccountLabel,
 	THINKING_LEVELS,
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
+import { useLogin } from '@/data/queries/use-auth-user';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -45,6 +48,7 @@ import {
 	useChangePinnedModels,
 	ConnectProviderItems,
 	getConnectableAiProviders,
+	getAvailableAiProviderOptions,
 	pendingProviderConnection,
 } from '@/features/model-presentation';
 import { getCreditsLabel } from '@/features/composer/model-options';
@@ -69,6 +73,7 @@ interface ModelPickerProps {
 
 // Leave 4px of overlap across the parent popup’s 6px inset and 1px border.
 const MODEL_SUBMENU_OFFSET = 3;
+const MODEL_SEARCH_THRESHOLD = 5;
 
 export function ModelPicker( {
 	open,
@@ -84,12 +89,14 @@ export function ModelPicker( {
 	onThinkingChange,
 }: ModelPickerProps ) {
 	const [ query, setQuery ] = useState( '' );
+	const triggerRef = useRef< HTMLButtonElement >( null );
 	const activeRowRef = useRef< HTMLDivElement >( null );
 	const manageModelsRef = useRef< HTMLDivElement >( null );
 	const pinFocus = useRef< { key: string; pinned: boolean; catalog: boolean } | null >( null );
 	const searchRef = useRef< HTMLInputElement >( null );
 	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
+	const login = useLogin( { source: 'assistant_tab' } );
 	const connector = useConnector();
 	const {
 		data: quota,
@@ -122,7 +129,7 @@ export function ModelPicker( {
 		supportsThinking && currentThinking && currentThinking !== defaultThinking
 			? thinkingOptions[ currentThinking ].label
 			: undefined;
-	const modelDetails = [ modelLabel, getProvider( sessionProvider ).label ];
+	const modelDetails = [ modelLabel, getProviderAccountLabel( sessionProvider, account ) ];
 	if ( effortLabel ) {
 		modelDetails.push(
 			sprintf(
@@ -138,6 +145,10 @@ export function ModelPicker( {
 	if ( note ) {
 		modelDetails.push( note );
 	}
+	const providerMethod = ( provider: ProviderId ) => {
+		const providerAccount = aiSettings?.accounts[ provider ];
+		return providerAccount?.connected ? providerAccount.method : undefined;
+	};
 	const models = [ ...providers ]
 		.sort( ( a, b ) => compareProviders( a, b, aiSettings?.provider ) )
 		.flatMap( ( provider ) =>
@@ -147,6 +158,7 @@ export function ModelPicker( {
 					provider,
 					id: item.id,
 					label: item.label(),
+					method: providerMethod( provider ),
 					key: provider + ':' + item.id,
 				} ) )
 		);
@@ -158,12 +170,23 @@ export function ModelPicker( {
 	const mainModels =
 		current && ! pinnedModels.includes( current ) ? [ ...pinnedModels, current ] : pinnedModels;
 	const otherModels = models.filter( ( item ) => ! mainModels.includes( item ) );
-	const filter = query.trim().toLocaleLowerCase();
-	const availableProviders = getConnectableAiProviders( connector.capabilities.loopbackSignIn )
-		.filter( ( id ) => aiSettings && ! aiSettings.accounts[ id ].connected )
-		.sort( compareProviders );
+	const showSearch = otherModels.length > MODEL_SEARCH_THRESHOLD;
+	if ( ! showSearch && query ) setQuery( '' );
+	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
+	const { loopbackSignIn } = connector.capabilities;
+	const availableProviders = getAvailableAiProviderOptions(
+		getConnectableAiProviders( loopbackSignIn ),
+		loopbackSignIn,
+		aiSettings
+	);
 	const filtered = otherModels.filter( ( item ) =>
-		( item.label + ' ' + getProvider( item.provider ).label + ' ' + item.key )
+		(
+			item.label +
+			' ' +
+			getProviderAccountLabel( item.provider, aiSettings?.accounts[ item.provider ] ) +
+			' ' +
+			item.key
+		)
 			.toLocaleLowerCase()
 			.includes( filter )
 	);
@@ -174,7 +197,9 @@ export function ModelPicker( {
 		pinFocus.current = null;
 		const frame = requestAnimationFrame( () => {
 			const target = pending.catalog
-				? searchRef.current ?? manageModelsRef.current
+				? searchRef.current ??
+				  catalogRef.current?.querySelector< HTMLElement >( '[role="menuitemradio"]' ) ??
+				  manageModelsRef.current
 				: activeRowRef.current;
 			const doc = target?.ownerDocument;
 			if ( doc && doc.activeElement === doc.body ) target?.focus();
@@ -184,9 +209,7 @@ export function ModelPicker( {
 
 	function togglePin( key: string, pinned: boolean, catalog: boolean ) {
 		pinFocus.current = key === current?.key ? null : { key, pinned, catalog };
-		changePins( { key, pinned }, () => {
-			if ( catalog && otherModels.length === 1 ) setQuery( '' );
-		} );
+		changePins( { key, pinned } );
 	}
 
 	const modelRows = ( items: typeof models, catalog = false ) => (
@@ -206,11 +229,13 @@ export function ModelPicker( {
 						key={ item.key }
 						value={ item.key }
 					>
-						<ModelProviderIcon provider={ item.provider } />
+						<ModelProviderIcon provider={ item.provider } method={ item.method } />
 						<span>{ item.label }</span>
 						{ ( catalog ||
 							items.some( ( other ) => other.key !== item.key && other.label === item.label ) ) && (
-							<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
+							<span className={ styles.modelDetail }>
+								{ getProviderAccountLabel( item.provider, aiSettings?.accounts[ item.provider ] ) }
+							</span>
 						) }
 					</Menu.RadioItem>
 				);
@@ -226,7 +251,10 @@ export function ModelPicker( {
 									<Menu.CheckboxItem
 										className={ styles.modelPin }
 										aria-label={ pinLabel }
-										aria-description={ getProvider( item.provider ).label }
+										aria-description={ getProviderAccountLabel(
+											item.provider,
+											aiSettings?.accounts[ item.provider ]
+										) }
 										label={ pinLabel }
 										checked={ pinned }
 										showIndicator={ false }
@@ -261,10 +289,23 @@ export function ModelPicker( {
 						aria-label={ __( 'Connect providers' ) }
 					>
 						<ConnectProviderItems
-							providers={ availableProviders }
-							onConnect={ ( id ) => {
-								pendingProviderConnection.set( id );
-								openSettings( 'providers', undefined, id + '-provider' );
+							options={ availableProviders }
+							onConnect={ ( provider, method ) => {
+								if ( provider === 'wpcom' ) {
+									if ( ! login.isPending )
+										login.mutate( undefined, {
+											onError: ( error ) =>
+												toast.error( __( 'Could not open WordPress.com sign-in' ), {
+													description: errorMessage( error ),
+												} ),
+										} );
+									return;
+								}
+								pendingProviderConnection.set( {
+									provider,
+									method,
+									returnFocus: triggerRef.current,
+								} );
 							} }
 						/>
 					</Menu.SubmenuPopup>
@@ -291,6 +332,7 @@ export function ModelPicker( {
 				render={
 					<Button
 						variant="ghost"
+						ref={ triggerRef }
 						aria-label={ __( 'Model' ) }
 						aria-description={ modelDetails.join( ' · ' ) }
 						title={ modelDetails.join( ' · ' ) }
@@ -307,6 +349,9 @@ export function ModelPicker( {
 				align="start"
 				container={ anchor?.ownerDocument.body }
 				className={ styles.modelMenu }
+				finalFocus={ () =>
+					pendingProviderConnection.getSnapshot()?.returnFocus !== triggerRef.current
+				}
 				aria-label={ __( 'Choose a model' ) }
 			>
 				{ modelRows( mainModels ) }
@@ -358,49 +403,52 @@ export function ModelPicker( {
 						alignOffset={ -3 }
 						container={ anchor?.ownerDocument.body }
 						aria-label={ __( 'Other models' ) }
+						className={ showSearch ? styles.searchableModelMenu : undefined }
 					>
 						{ otherModels.length > 0 && (
 							<>
-								<InputGroup>
-									<InputGroupInput
-										ref={ searchRef }
-										autoFocus
-										role="searchbox"
-										enterKeyHint="search"
-										aria-label={ __( 'Search models' ) }
-										placeholder={ __( 'Search' ) }
-										value={ query }
-										onChange={ ( e ) => setQuery( e.target.value ) }
-										onKeyDown={ ( e ) => {
-											if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
-												const first =
-													catalogRef.current?.querySelector< HTMLElement >(
-														'[role="menuitemradio"]'
-													);
-												e.preventDefault();
-												e.stopPropagation();
-												if ( e.key === 'Enter' ) first?.click();
-												else first?.focus();
-											} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
-										} }
-									/>
-									<InputGroupAddon>
-										<SearchIcon />
-									</InputGroupAddon>
-									{ query && (
-										<InputGroupAddon align="inline-end">
-											<IconButton
-												size="compact"
-												icon={ <XIcon /> }
-												label={ __( 'Clear search' ) }
-												onClick={ () => {
-													setQuery( '' );
-													searchRef.current?.focus();
-												} }
-											/>
+								{ showSearch && (
+									<InputGroup>
+										<InputGroupInput
+											ref={ searchRef }
+											autoFocus
+											role="searchbox"
+											enterKeyHint="search"
+											aria-label={ __( 'Search models' ) }
+											placeholder={ __( 'Search' ) }
+											value={ query }
+											onChange={ ( e ) => setQuery( e.target.value ) }
+											onKeyDown={ ( e ) => {
+												if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
+													const first =
+														catalogRef.current?.querySelector< HTMLElement >(
+															'[role="menuitemradio"]'
+														);
+													e.preventDefault();
+													e.stopPropagation();
+													if ( e.key === 'Enter' ) first?.click();
+													else first?.focus();
+												} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
+											} }
+										/>
+										<InputGroupAddon>
+											<SearchIcon />
 										</InputGroupAddon>
-									) }
-								</InputGroup>
+										{ query && (
+											<InputGroupAddon align="inline-end">
+												<IconButton
+													size="compact"
+													icon={ <XIcon /> }
+													label={ __( 'Clear search' ) }
+													onClick={ () => {
+														setQuery( '' );
+														searchRef.current?.focus();
+													} }
+												/>
+											</InputGroupAddon>
+										) }
+									</InputGroup>
+								) }
 								<div ref={ catalogRef } className={ styles.modelResults }>
 									{ modelRows( filtered, true ) }
 									{ ! filtered.length && (

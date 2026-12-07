@@ -332,11 +332,15 @@ describe( 'AccountMenu', () => {
 		expect( screen.queryByText( 'Login failed' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens Models from the account menu', async () => {
+	it( 'opens the top-level Models panel from below Usage in the account menu', async () => {
 		const { history } = setup( TEST_USER );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Models' } ) );
+		const usage = await screen.findByRole( 'menuitem', { name: /^Usage/ } );
+		const connect = screen.getByRole( 'menuitem', { name: 'Manage models' } );
+		expect( usage.nextElementSibling ).toBe( connect );
+		fireEvent.click( connect );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+		expect( new URLSearchParams( history.location.search ).has( 'settingsFocus' ) ).toBe( false );
 	} );
 
 	it( 'reports a failed logout in a toast', async () => {

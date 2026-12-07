@@ -11,6 +11,7 @@ import {
 	getAiModels,
 	THINKING_LEVELS,
 	getProvider,
+	getProviderAccountLabel,
 	AI_PROVIDER_IDS,
 	type CatalogModel,
 	type ProviderId,
@@ -110,7 +111,10 @@ export function FixedProviderModels( {
 			className={ styles.providerModels }
 			data-setting-id={ provider + '-models' }
 			role="group"
-			aria-label={ sprintf( __( '%s models' ), getProvider( provider ).label ) }
+			aria-label={ sprintf(
+				__( '%s models' ),
+				getProviderAccountLabel( provider, account.method )
+			) }
 		>
 			<div>
 				{ getAiModels( provider, account ).map( ( model ) => (
@@ -172,6 +176,8 @@ export function PinnedModels() {
 					supportsEffort: model.thinking !== false,
 					provider,
 					label: model.label(),
+					providerLabel: getProviderAccountLabel( provider, account.method ),
+					providerMethod: account.method,
 			  } ) )
 			: [];
 	} );
@@ -182,7 +188,10 @@ export function PinnedModels() {
 	const reorderable = ready && visible.length > 1;
 	const ModelLead = visible.length > 1 ? 'button' : 'div';
 	return (
-		<SettingsGroup title={ __( 'Pinned' ) }>
+		<SettingsGroup
+			title={ __( 'Pinned' ) }
+			description={ __( 'Reorder the models you want quick access to in the composer.' ) }
+		>
 			<ReorderableList
 				className={ styles.pinnedModels }
 				items={ visible }
@@ -195,7 +204,10 @@ export function PinnedModels() {
 				reorderOnDrag
 				portalPreview
 				onReorder={ ( order ) => update( { order } ) }
-				renderItem={ ( { key, id, provider, label, supportsEffort }, props ) => (
+				renderItem={ (
+					{ key, id, provider, label, providerLabel, providerMethod, supportsEffort },
+					props
+				) => (
 					<li key={ key } { ...props }>
 						<div className={ styles.pinnedModelRow }>
 							<ModelLead
@@ -210,19 +222,21 @@ export function PinnedModels() {
 										: undefined
 								}
 								aria-keyshortcuts={ reorderable ? 'ArrowUp ArrowDown' : undefined }
-								title={ label + ' · ' + getProvider( provider ).label }
+								title={ label + ' · ' + providerLabel }
 							>
 								{ visible.length > 1 && (
 									<span className={ styles.pinnedModelGrip }>
 										<DragHandleIcon />
 									</span>
 								) }
-								<ModelProviderIcon provider={ provider } className={ styles.pinnedModelIcon } />
+								<ModelProviderIcon
+									provider={ provider }
+									method={ providerMethod }
+									className={ styles.pinnedModelIcon }
+								/>
 								<span className={ styles.modelLabel }>
 									{ label }
-									<span className={ styles.modelProviderName }>
-										{ getProvider( provider ).label }
-									</span>
+									<span className={ styles.modelProviderName }>{ providerLabel }</span>
 								</span>
 							</ModelLead>
 							<div className={ styles.modelActions }>
@@ -317,7 +331,10 @@ export function ProviderModels( {
 			className={ styles.providerModels }
 			data-setting-id={ provider + '-models' }
 			role="group"
-			aria-label={ sprintf( __( '%s models' ), getProvider( provider ).label ) }
+			aria-label={ sprintf(
+				__( '%s models' ),
+				getProviderAccountLabel( provider, account.method )
+			) }
 		>
 			<div>
 				{ visible.map( ( model ) => {
@@ -370,6 +387,7 @@ export function ProviderModels( {
 						<Button
 							variant="inline-text"
 							size="inline"
+							highlightOnToggle={ false }
 							aria-expanded={ expanded }
 							onClick={ () => setExpanded( ! expanded ) }
 						>

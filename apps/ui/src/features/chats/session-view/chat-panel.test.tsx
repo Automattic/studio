@@ -550,7 +550,7 @@ describe( 'Composer access notices', () => {
 		expect( keyInput ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( keyInput, { target: { value: '  test-key  ' } } );
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
 				name: 'Connect',
 			} )
 		);
@@ -626,7 +626,7 @@ describe( 'Chat target selection', () => {
 			);
 		}
 		fireEvent.click( connect );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI API' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 	} );
 

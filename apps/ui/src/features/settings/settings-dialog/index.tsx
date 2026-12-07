@@ -1,5 +1,5 @@
 import { DiscardChangesDialog } from '@/features/dialogs';
-import { getProvider, type ProviderId } from '@studio/providers';
+import type { ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	IconButton,
@@ -31,7 +31,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useConnectProvider, useSpacefastConnection } from '@/data/queries/use-ai-settings';
+import { useSpacefastConnection } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useSites } from '@/data/queries/use-sites';
@@ -42,7 +42,7 @@ import {
 	resolveSettingsLink,
 	searchSettings,
 } from '@/data/settings-sections';
-import { ProviderConnectDialog, SpacefastConnectDialog } from '@/features/account';
+import { SpacefastConnectDialog } from '@/features/account';
 import { pendingComposerDraftSlot } from '@/features/composer';
 import {
 	ProvidersPanel,
@@ -57,6 +57,7 @@ import {
 } from '@/features/settings/settings-view';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
+import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
 import { SiteSkillsLibrary } from './site-skills-library';
@@ -65,59 +66,6 @@ import type { SiteSettingsSectionId } from './context';
 import type { SkillDraft } from '@/data/core';
 import type { SearchResult, SettingsScope, SettingsSectionId } from '@/data/settings-sections';
 import type { SpacefastConnectControl } from '@/features/settings/settings-view/spacefast-provider-row';
-
-function ProviderSignIn( {
-	provider,
-	method,
-	onClose,
-	onConnected,
-}: {
-	provider: ProviderId;
-	method: string;
-	onClose: () => void;
-	onConnected?: () => void;
-} ) {
-	const { mutate, cancel, pending, isPending, error, confirmBrowserOpened } = useConnectProvider(
-		provider,
-		{ openBrowser: false, waitForBrowser: true }
-	);
-	const start = useCallback(
-		() =>
-			mutate(
-				{ method },
-				{
-					onSuccess: () => {
-						onClose();
-						onConnected?.();
-					},
-				}
-			),
-		[ method, mutate, onClose, onConnected ]
-	);
-	useEffect( () => {
-		start();
-		return cancel;
-	}, [ start, cancel ] );
-	const names: Partial< Record< ProviderId, string > > = {
-		openai: 'ChatGPT',
-		xai: 'Grok',
-		'github-copilot': 'GitHub',
-	};
-	return (
-		<ProviderConnectDialog
-			open
-			explicitCancel
-			provider={ provider }
-			service={ names[ provider ] ?? getProvider( provider ).label }
-			pending={ pending }
-			isPending={ isPending }
-			error={ error?.message }
-			onRetry={ start }
-			onClose={ onClose }
-			onBrowserOpened={ confirmBrowserOpened }
-		/>
-	);
-}
 
 const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'development' ];
 
@@ -275,7 +223,7 @@ export function SettingsDialog() {
 	const [ dirty, setDirty ] = useState( false );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
-	const restoreProviderFocus = useRef< ProviderId | null >( null );
+	const restoreProviderFocus = useRef< string | null >( null );
 	const [ providerSignIn, setProviderSignIn ] = useState< {
 		provider: ProviderId;
 		method: string;
@@ -288,6 +236,9 @@ export function SettingsDialog() {
 	const spacefast = useSpacefastConnection( () => setShowingSpacefast( false ) );
 	const spacefastOpen = !! settings && section === 'hosting' && showingSpacefast;
 	const connectionOpen = spacefastOpen || providerSignInOpen;
+	const nestedProviderSignIn =
+		providerSignIn?.provider === 'github-copilot' || providerSignIn?.method === 'grok';
+	const hideSettings = providerSignInOpen && ! nestedProviderSignIn;
 	if ( showingSpacefast && ! spacefastOpen ) {
 		setShowingSpacefast( false );
 	}
@@ -484,17 +435,20 @@ export function SettingsDialog() {
 	const sections = getSections( scope, { signedIn, localMachine, loopbackSignIn, globalSkills } );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
 
+	const providerSignInDialog = providerSignInOpen && providerSignIn && (
+		<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
+	);
 	const settingsDialog = (
 		<Dialog
 			replaceable
-			open={ !! settings && ! connectionOpen }
+			open={ !! settings && ! hideSettings }
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 		>
 			<DialogContent
 				className={ confirmingDiscard ? styles.confirmingDiscard : undefined }
 				layout="settings"
-				finalFocus={ connectionOpen ? false : undefined }
-				motion={ connectionOpen ? 'none' : 'default' }
+				finalFocus={ hideSettings ? false : undefined }
+				motion={ hideSettings ? 'none' : 'default' }
 				onInputCapture={ () => {
 					pendingExit.current = null;
 				} }
@@ -639,7 +593,7 @@ export function SettingsDialog() {
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
 										value={ ( provider, method, onConnected ) => {
-											restoreProviderFocus.current = provider;
+											restoreProviderFocus.current = method === 'grok' ? 'grok' : provider;
 											setProviderSignIn( { provider, method, onConnected } );
 										} }
 									>
@@ -691,6 +645,15 @@ export function SettingsDialog() {
 						</SettingsDialogContext.Provider>
 					</DialogPanel>
 				</Tabs>
+				{ nestedProviderSignIn && providerSignInDialog }
+				<SpacefastConnectDialog
+					open={ spacefastOpen }
+					pending={ spacefast.pending }
+					isPending={ spacefast.isPending }
+					error={ spacefast.error?.message }
+					onRetry={ spacefast.start }
+					onClose={ () => setShowingSpacefast( false ) }
+				/>
 			</DialogContent>
 
 			<DiscardChangesDialog
@@ -708,17 +671,7 @@ export function SettingsDialog() {
 	return (
 		<>
 			{ settingsDialog }
-			{ providerSignInOpen && providerSignIn && (
-				<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
-			) }
-			<SpacefastConnectDialog
-				open={ spacefastOpen }
-				pending={ spacefast.pending }
-				isPending={ spacefast.isPending }
-				error={ spacefast.error?.message }
-				onRetry={ spacefast.start }
-				onClose={ () => setShowingSpacefast( false ) }
-			/>
+			{ ! nestedProviderSignIn && providerSignInDialog }
 		</>
 	);
 }

@@ -74,7 +74,7 @@ describe( 'Conversation usage and model picker', () => {
 			).not.toBeInTheDocument();
 			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
 			await user.keyboard( '{ArrowRight}' );
-			await screen.findByRole( 'searchbox', { name: 'Search models' } );
+			await screen.findByRole( 'menu', { name: 'Other models' } );
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
 				expect(
@@ -132,11 +132,27 @@ describe( 'Conversation usage and model picker', () => {
 	} );
 } );
 
-it( 'opens the provider connection flow when all available models are pinned', async () => {
+it.each( [
+	[ 'Anthropic', 'Connect to Anthropic' ],
+	[ 'ChatGPT', 'Connect to ChatGPT' ],
+	[ 'Google Gemini', 'Google Gemini API key' ],
+	[ 'Meta', 'Meta API key' ],
+	[ 'OpenRouter', 'Connect to OpenRouter' ],
+	[ 'Local LLM', 'Connect to Local LLM' ],
+	[ 'OpenAI API', 'API key' ],
+	[ 'Grok Build', 'Connect to Grok Build' ],
+	[ 'xAI API', 'xAI API key' ],
+	[ 'GitHub Copilot', 'Connect to GitHub' ],
+] )( 'connects %s from the composer without opening Settings', async ( providerName, title ) => {
 	const connector = createFakeConnector(
 		{ sites: [ site ] },
 		{ getAiSettings: async () => aiSettings( 'wpcom', [ 'wpcom' ] ) }
 	);
+	if ( providerName === 'Anthropic' ) {
+		connector.connectProvider.mockResolvedValue( aiSettings( 'wpcom', [ 'wpcom', 'anthropic' ] ) );
+	} else {
+		connector.connectProvider.mockImplementation( () => new Promise( () => {} ) );
+	}
 	const prefs = await connector.getUserPreferences();
 	connector.getUserPreferences.mockResolvedValue( {
 		...prefs,
@@ -150,8 +166,44 @@ it( 'opens the provider connection flow when all available models are pinned', a
 	expect( catalog.getByRole( 'menuitem', { name: 'Manage models…' } ) ).toBeVisible();
 	catalog.getByRole( 'menuitem', { name: 'Connect providers' } ).focus();
 	await user.keyboard( '{ArrowRight}' );
-	const provider = await screen.findByRole( 'menuitem', { name: 'Anthropic' } );
+	const provider = await screen.findByRole( 'menuitem', { name: providerName } );
 	expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();
 	await user.click( provider );
-	expect( await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } ) ).toBeVisible();
+	const dialog = await screen.findByRole( 'dialog', { name: title } );
+	expect( dialog ).toBeVisible();
+	expect(
+		screen.queryByRole( 'dialog', { name: 'Settings', hidden: true } )
+	).not.toBeInTheDocument();
+	if ( providerName === 'ChatGPT' ) {
+		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
+	}
+	if ( providerName === 'OpenAI API' || providerName === 'xAI API' ) {
+		const input = within( dialog ).getByLabelText( providerName + ' key', { selector: 'input' } );
+		expect( input ).toBeEnabled();
+	}
+	if ( providerName === 'Anthropic' ) {
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Use an API key' } ) );
+		const input = await screen.findByLabelText( 'Anthropic API key', { selector: 'input' } );
+		expect( input ).toHaveFocus();
+		await user.type( input, 'test-key' );
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
+		await waitFor( () =>
+			expect( connector.connectProvider ).toHaveBeenCalledWith( 'anthropic', 'api-key', {
+				apiKey: 'test-key',
+			} )
+		);
+	} else {
+		await user.keyboard( '{Escape}' );
+	}
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
+	const modelButton = screen.getByRole( 'button', { name: 'Model' } );
+	await waitFor( () => expect( modelButton ).toHaveFocus() );
+	expect( modelButton ).toHaveTextContent( 'Fast' );
+	if ( providerName === 'Anthropic' ) {
+		await user.click( modelButton );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		expect( await screen.findByRole( 'menuitemradio', { name: /Sonnet/ } ) ).toBeVisible();
+	}
 } );

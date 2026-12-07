@@ -114,7 +114,16 @@
 		transition: none;
 	}
 
-	.content:is( [data-layout='compact'], [data-layout='confirmation'] ) .footer {
+	.content[data-layout='compact'] {
+		row-gap: var( --dialog-inset );
+	}
+
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form )
+		> .header:has( > .description ):has( + :not( .footer, [hidden] ) ) {
+		margin-block-end: var( --space-2 );
+	}
+
+	.content[data-layout='confirmation'] .footer {
 		margin-block-start: var( --space-2 );
 	}
 

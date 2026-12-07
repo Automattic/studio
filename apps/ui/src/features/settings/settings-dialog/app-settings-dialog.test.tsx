@@ -1299,12 +1299,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 	it( 'signs in to ChatGPT in the browser', async () => {
 		const { connector } = await setup( { section: 'ai' } );
 		fireEvent.click(
-			await within( await findProviderRow( 'openai-provider' ) ).findByRole( 'button', {
-				name: 'Connect',
+			await within( await findProviderRow( 'chatgpt-provider' ) ).findByRole( 'button', {
+				name: 'Sign in with ChatGPT',
 			} )
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Use ChatGPT' } ) );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } ) );
 		await waitFor( () =>
 			expect( connector.connectProvider ).toHaveBeenCalledWith( 'openai', 'chatgpt', {
 				state: 'state-1',
@@ -1317,15 +1315,23 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		[ 'gemini', 'Gemini API key', false ],
 		[ 'meta', 'Meta API key', false ],
 		[ 'openrouter', 'OpenRouter API key', true ],
-		[ 'xai', 'xAI API key', true ],
+		[ 'xai', 'xAI API key', false ],
 	] as const )( 'connects %s using its API key', async ( id, label, choose ) => {
 		const { connector } = await setup( { section: 'ai' } );
+		connector.connectProvider.mockResolvedValue( aiSettings( 'wpcom', [ id ] ) );
 		fireEvent.click(
 			within( await findProviderRow( id + '-provider' ) ).getByRole( 'button', { name: 'Connect' } )
 		);
 		if ( choose )
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'API key' } );
+		const dialog = await screen.findByRole( 'dialog', {
+			name: id === 'gemini' ? 'Google Gemini API key' : id === 'openrouter' ? 'API key' : label,
+		} );
+		if ( id !== 'openrouter' ) {
+			expect( dialog ).toHaveAccessibleDescription(
+				expect.stringContaining( 'then paste it below.' )
+			);
+		}
 		const input = within( dialog ).getByLabelText( label );
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: 'test-key' } } );
@@ -1335,22 +1341,37 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				apiKey: 'test-key',
 			} )
 		);
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( {
+					id: `provider-connected-${ id }`,
+					intent: 'success',
+					durationMs: 0,
+				} )
+			)
+		);
 	} );
 	it.each( [
 		[ 'github-copilot', 'github', undefined ],
-		[ 'xai', 'grok', 'Sign in with Grok' ],
+		[ 'xai', 'grok', undefined ],
 		[ 'openrouter', 'sign-in', 'Sign in with OpenRouter' ],
 	] as const )( 'starts the registered browser sign-in for %s', async ( id, method, choice ) => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockImplementation( () => new Promise( () => {} ) );
 		fireEvent.click(
-			within( await findProviderRow( id + '-provider' ) ).getByRole( 'button', { name: 'Connect' } )
+			within(
+				await findProviderRow( id === 'xai' ? 'grok-provider' : id + '-provider' )
+			).getByRole( 'button', { name: id === 'xai' ? 'Sign in with Grok Build' : 'Connect' } )
 		);
 		if ( choice ) fireEvent.click( await screen.findByRole( 'button', { name: choice } ) );
 		await waitFor( () =>
 			expect( connector.startProviderConnect ).toHaveBeenCalledWith( id, method )
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: /^Continue to / } ) );
+		const continueButton = await screen.findByRole( 'button', {
+			name: id === 'github-copilot' ? 'Continue on GitHub' : /^Continue to /,
+		} );
+		await waitFor( () => expect( continueButton ).toBeEnabled() );
+		fireEvent.click( continueButton );
 		await waitFor( () =>
 			expect(
 				connector.connectProvider.mock.calls.some(
@@ -1359,25 +1380,24 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			).toBe( true )
 		);
 	} );
-	it( 'returns to Providers to connect with an API key after cancelling ChatGPT sign-in', async () => {
+	it( 'keeps Settings open during ChatGPT sign-in and lets you cancel to use an API key', async () => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockImplementation( async ( _provider, method ) =>
 			method === 'chatgpt' ? new Promise( () => {} ) : aiSettings( 'wpcom', [ 'openai' ] )
 		);
-		const connect = async () =>
-			fireEvent.click(
-				await within( await findProviderRow( 'openai-provider' ) ).findByRole( 'button', {
-					name: 'Connect',
-				} )
-			);
-		await connect();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Use ChatGPT' } ) );
-		await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } );
-		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
-		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
-		await connect();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		const chatgpt = await findProviderRow( 'chatgpt-provider' );
+		fireEvent.click( within( chatgpt ).getByRole( 'button', { name: 'Sign in with ChatGPT' } ) );
+		await within( chatgpt ).findByRole( 'button', { name: 'Retry' } );
+		expect( screen.getByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Connect to ChatGPT' } )
+		).not.toBeInTheDocument();
+		fireEvent.click( within( chatgpt ).getByRole( 'button', { name: 'Cancel' } ) );
+		fireEvent.click(
+			within( await findProviderRow( 'openai-provider' ) ).getByRole( 'button', {
+				name: 'Connect',
+			} )
+		);
 		fireEvent.change( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ), {
 			target: { value: 'sk-proj-key' },
 		} );
@@ -1415,7 +1435,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			} )
 		);
 		expect( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'button', { name: 'Use ChatGPT' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'group', { name: 'ChatGPT' } ) ).not.toBeInTheDocument();
 		fireEvent.click(
 			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
 				name: 'Cancel',
@@ -1459,11 +1479,16 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.queryByLabelText( 'Anthropic API key' ) ).not.toBeInTheDocument();
 		fireEvent.click( connect );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		expect(
+			screen.getByRole( 'dialog', { name: 'Anthropic API key' } )
+		).toHaveAccessibleDescription(
+			expect.stringMatching( /Create a key in the Claude Console\s*, then paste it below./ )
+		);
 		const input = await screen.findByLabelText( 'Anthropic API key', { selector: 'input' } );
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: '  personal-key  ' } } );
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
 				name: 'Connect',
 			} )
 		);
@@ -1533,11 +1558,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				address: 'localhost:11434',
 			} )
 		);
-		expect(
-			await within( await findProviderRow( 'local-llm-provider' ) ).findByText(
-				'http://localhost:11434'
-			)
-		).toBeVisible();
+		const connectedRow = within( await findProviderRow( 'local-llm-provider' ) );
+		expect( await connectedRow.findByText( 'Connected' ) ).toBeVisible();
+		expect( connectedRow.getByText( /http:\/\/localhost:11434/ ) ).toBeVisible();
 	} );
 
 	it( 'connects with the method the user picks', async () => {
@@ -1586,7 +1609,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: '  test-key  ' } } );
 		const save = () =>
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
 				name: 'Save',
 			} );
 		fireEvent.click( save() );

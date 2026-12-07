@@ -292,7 +292,7 @@ describe( 'site settings', () => {
 	it( 'opens an existing log inline even when logging is disabled', async () => {
 		const { connector } = setup( { logExists: true, section: 'debugging' } );
 		expect( await screen.findByRole( 'switch', { name: 'Debug log' } ) ).not.toBeChecked();
-		const link = await screen.findByRole( 'button', { name: 'Open log file' } );
+		const link = await screen.findByRole( 'button', { name: 'Open logs' } );
 		expect( link.closest( '[data-settings-row]' ) ).toHaveTextContent(
 			'Write PHP errors to wp-content/debug.log.'
 		);
@@ -306,7 +306,7 @@ describe( 'site settings', () => {
 			expect( screen.getByText( 'Write PHP errors to wp-content/debug.log.' ) ).toBeInTheDocument()
 		);
 		await waitFor( () => expect( connector.siteDebugLogExists ).toHaveBeenCalled() );
-		expect( screen.queryByRole( 'button', { name: 'Open log file' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Open logs' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the official documentation for each debugging setting', async () => {

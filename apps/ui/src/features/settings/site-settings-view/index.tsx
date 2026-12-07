@@ -553,7 +553,7 @@ export function SiteSettingsForm( {
 						title={ __( 'Debug log' ) }
 						description={ __( 'Write PHP errors to wp-content/debug.log.' ) }
 					>
-						{ logExists && <Button onClick={ handleOpenLog }>{ __( 'Open log file' ) }</Button> }
+						{ logExists && <Button onClick={ handleOpenLog }>{ __( 'Open logs' ) }</Button> }
 						<SettingsToggle
 							label={ __( 'Debug log' ) }
 							checked={ data.enableDebugLog }

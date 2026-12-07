@@ -1302,7 +1302,7 @@ it.each( [ 'last used', 'saved default' ] )(
 				screen.getByRole( 'combobox', { name: 'Who can view' } )
 			).toHaveAccessibleDescription( 'Restricted' )
 		);
-		expect( screen.queryByText( 'A static copy of your pages.' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'A one-way static copy of your pages.' ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeVisible();
 		const destination = screen.getByRole( 'combobox', { name: 'Destination' } );
 		destination.focus();
@@ -1531,7 +1531,7 @@ it( 'shows WordPress.com publishing controls before connecting and returns after
 		await screen.findByRole( 'option', { name: 'WordPress.com' } )
 	).toHaveAccessibleDescription( 'The full WordPress, with a domain.' );
 	expect( screen.getByRole( 'option', { name: 'Spacefast' } ) ).toHaveAccessibleDescription(
-		'A static copy of your pages.'
+		'A one-way static copy of your pages.'
 	);
 	expect( screen.getByRole( 'option', { name: 'Spacefast' } ) ).toHaveAttribute(
 		'aria-selected',
@@ -1716,7 +1716,7 @@ it( 'offers WordPress.com directly when Spacefast is the only connected destinat
 	} );
 	await openFirstDestination();
 	expect( await screen.findByText( 'Spacefast' ) ).toBeVisible();
-	expect( screen.queryByText( 'A static copy of your pages.' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'A one-way static copy of your pages.' ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'combobox', { name: 'Destination' } ) ).toBeVisible();
 	expect( screen.queryByText( 'WordPress.com' ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Create preview' } ) ).not.toBeInTheDocument();
@@ -2484,7 +2484,7 @@ it( 'offers existing sites in Destination and returns keyboard focus there', asy
 	expect( wordpress ).toHaveAccessibleName( 'WordPress.com' );
 	expect( wordpress ).toHaveAccessibleDescription( 'The full WordPress, with a domain.' );
 	expect( spacefast ).toHaveAccessibleName( 'Spacefast' );
-	expect( spacefast ).toHaveAccessibleDescription( 'A static copy of your pages.' );
+	expect( spacefast ).toHaveAccessibleDescription( 'A one-way static copy of your pages.' );
 	expect( choices.getAllByRole( 'option' ) ).toHaveLength( 4 );
 	expect( choices.getAllByRole( 'option' )[ 3 ] ).toHaveAccessibleName(
 		'Connect to an existing site'
@@ -3086,6 +3086,12 @@ it( 'finds and connects a Space from a WordPress.com preview', async () => {
 	expect( wpcomRow ).toHaveAccessibleDescription( 'WordPress.com' );
 	expect( spacefastRow ).toHaveAccessibleDescription( 'Spacefast' );
 	expect( spacefastRow ).toContainHTML( getProvider( 'spacefast' ).logo! );
+	expect(
+		dialog.getByText(
+			'Spacefast sites can’t be pulled into Studio. Publishing to one replaces what’s there with your local site.'
+		)
+	).toBeVisible();
+	expect( dialog.queryByText( /^WordPress\.com sites can’t be pulled/ ) ).not.toBeInTheDocument();
 	expect( dialog.queryByRole( 'button', { name: /Already connected/ } ) ).not.toBeInTheDocument();
 	await user.type( dialog.getByRole( 'searchbox', { name: 'Search sites' } ), 'Spacefast' );
 	expect( wpcomRow ).not.toBeInTheDocument();

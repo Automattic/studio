@@ -2,6 +2,7 @@ import { composerText, setComposerText } from '@/test/composer-input';
 import { ADD_PAYMENT_METHOD_URL } from '@studio/common/lib/studio-assistant-quota';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import { createModelChangeEntry } from '@/data/queries/use-sessions';
 import {
 	changeAnnotation,
@@ -1017,11 +1018,10 @@ describe( 'Chat attachment drop target', () => {
 		}
 	} );
 
-	it( 'attaches a dragged web image by its source and keeps the editor draft', async () => {
-		const { connector, input } = await setupChat();
-		connector.downloadChatImage.mockResolvedValueOnce(
-			new Blob( [ 'image' ], { type: 'image/png' } )
-		);
+	it( 'waits for a dragged web image before sending the draft with its attachment', async () => {
+		const { connector, input } = await setupChat( { provider: 'anthropic', running: true } );
+		const download = deferred< Blob >();
+		connector.downloadChatImage.mockReturnValueOnce( download.promise );
 		setComposerText( input, 'Describe this image' );
 		const source = 'https://images.example.com/photo.png';
 		const page = 'https://example.com/gallery';
@@ -1029,11 +1029,27 @@ describe( 'Chat attachment drop target', () => {
 		fireEvent.dragEnter( input, { dataTransfer } );
 		expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
 		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
+		const send = screen.getByRole( 'button', { name: 'Send message' } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+
+		download.resolve( new Blob( [ 'image' ], { type: 'image/png' } ) );
 		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
+		expect( send ).not.toHaveAttribute( 'aria-disabled', 'true' );
 		expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
 		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith( source );
 		expect( connector.getFilePath ).not.toHaveBeenCalled();
 		expect( composerText( input ) ).toBe( 'Describe this image' );
+		fireEvent.click( send );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.continueSession.mock.calls[ 0 ].slice( 1, 3 ) ).toEqual( [
+			'Describe this image',
+			expect.objectContaining( {
+				images: [ expect.objectContaining( { mimeType: 'image/png' } ) ],
+			} ),
+		] );
 	} );
 
 	it( 'attaches embedded image data directly and leaves ordinary links alone', async () => {

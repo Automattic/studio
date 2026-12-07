@@ -28,6 +28,7 @@ export function useComposerAttachments(
 	onError?: () => void
 ) {
 	const connector = useConnector();
+	const [ pendingDroppedImages, setPendingDroppedImages ] = useState( 0 );
 	const [ error, setErrorMessage ] = useState< string | null >( null );
 	const setError = useCallback(
 		( message: string | null ) => {
@@ -128,6 +129,7 @@ export function useComposerAttachments(
 
 	const addDroppedImage = useCallback(
 		async ( source: string ) => {
+			setPendingDroppedImages( ( count ) => count + 1 );
 			try {
 				const image = /^data:/i.test( source )
 					? readDroppedDataImage( source )
@@ -147,6 +149,8 @@ export function useComposerAttachments(
 				] );
 			} catch {
 				setError( __( 'Failed to read the attached image' ) );
+			} finally {
+				setPendingDroppedImages( ( count ) => count - 1 );
 			}
 		},
 		[ addFiles, connector, setError ]
@@ -157,6 +161,7 @@ export function useComposerAttachments(
 		setError,
 		attachments,
 		addFiles,
+		pendingDroppedImages,
 		addDroppedImage: connector.downloadChatImage ? addDroppedImage : undefined,
 		removeAttachment,
 		restore,

@@ -39,7 +39,13 @@ import {
 	useComposerAttachments,
 	useComposerDrop,
 } from '@/data/use-composer-attachments';
-import { getComposerDraft, saveComposerDraft, useComposerNotice } from '@/features/composer';
+import {
+	ComposerAttachmentChip,
+	getComposerDraft,
+	PendingImageAttachments,
+	saveComposerDraft,
+	useComposerNotice,
+} from '@/features/composer';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 import type { SetupBrief } from './context';
@@ -60,6 +66,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const {
 		attachments,
 		addFiles,
+		pendingDroppedImages,
 		removeAttachment,
 		pasteHandlers,
 		error: attachmentError,
@@ -162,23 +169,33 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
-				{ attachments.length > 0 && (
+				{ ( attachments.length > 0 || pendingDroppedImages > 0 ) && (
 					<ul className={ styles.briefAttachments } aria-label={ __( 'Attachments' ) }>
-						{ attachments.map( ( attachment ) => (
-							<AttachmentChip
-								render={ <li /> }
-								key={ attachment.id }
-								aria-label={ attachment.name }
-							>
-								<PaperclipIcon aria-hidden="true" />
-								<span className={ styles.briefAttachmentName }>{ attachment.name }</span>
-								<AttachmentRemoveButton
-									label={ __( 'Remove attachment' ) }
+						{ attachments.map( ( attachment ) =>
+							attachment.kind === 'image' ? (
+								<ComposerAttachmentChip
+									key={ attachment.id }
+									attachment={ attachment }
 									disabled={ busy }
-									onClick={ () => removeAttachment( attachment.id ) }
+									onRemove={ () => removeAttachment( attachment.id ) }
 								/>
-							</AttachmentChip>
-						) ) }
+							) : (
+								<AttachmentChip
+									render={ <li /> }
+									key={ attachment.id }
+									aria-label={ attachment.name }
+								>
+									<PaperclipIcon aria-hidden="true" />
+									<span className={ styles.briefAttachmentName }>{ attachment.name }</span>
+									<AttachmentRemoveButton
+										label={ __( 'Remove attachment' ) }
+										disabled={ busy }
+										onClick={ () => removeAttachment( attachment.id ) }
+									/>
+								</AttachmentChip>
+							)
+						) }
+						<PendingImageAttachments count={ pendingDroppedImages } />
 					</ul>
 				) }
 				<InputGroupTextarea
@@ -231,6 +248,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	return {
 		field,
 		recovery,
+		isAttachingImage: enabled && pendingDroppedImages > 0,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();

@@ -383,6 +383,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		pendingDroppedImages,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
@@ -392,6 +393,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
+	const isAttachingImage = pendingDroppedImages > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
@@ -492,6 +494,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
 				sending ||
+				isAttachingImage ||
 				( ! trimmed &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
@@ -577,6 +580,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			value,
 			draftKey,
 			sending,
+			isAttachingImage,
 			attachments,
 			blockingNotice,
 			isOutOfCredits,
@@ -617,8 +621,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
-	const canSend = hasContent && ! sending;
+	const showStart =
+		! draftEdit.editing &&
+		! busy &&
+		! sending &&
+		! isAttachingImage &&
+		! hasContent &&
+		!! onStartSite;
+	const canSend = hasContent && ! sending && ! isAttachingImage;
 	const queueMessage = busy && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
@@ -634,7 +644,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
-	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
+	const canUseInline =
+		! isField && ! reply && ! shownAttachments.length && ! isAttachingImage && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
@@ -715,9 +726,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ shownAttachments.length ? (
+					{ shownAttachments.length || isAttachingImage ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
+							pendingDroppedImages={ pendingDroppedImages }
 							annotationsAttachment={ annotationsAttachment }
 							annotationSiteId={ annotationSiteId }
 							onRemove={ removeShownAttachment }

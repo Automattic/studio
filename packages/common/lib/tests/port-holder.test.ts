@@ -187,13 +187,17 @@ describe( 'resolvePortHolder', () => {
 		} );
 	} );
 
-	it( 'names a script by its interpreter, and leaves the script that started it alone', async () => {
+	it( 'names a script by its file, and leaves the script that started it alone', async () => {
 		const read = processes( [
 			'70 60 node --inspect /srv/app/server.js',
 			'60 1 node /srv/app/supervisor.js',
 		] );
 
-		expect( await resolvePortHolder( 70, read ) ).toEqual( { pid: 70, name: 'node' } );
+		expect( await resolvePortHolder( 70, read ) ).toEqual( {
+			pid: 70,
+			name: 'node (server.js)',
+			shortName: 'node',
+		} );
 	} );
 
 	it( 'keeps the listener when its parent is another program', async () => {

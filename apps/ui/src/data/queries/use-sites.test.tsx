@@ -152,9 +152,9 @@ describe( 'useStartSite', () => {
 		const site = makeSite( { id: 'port-site', running: false } );
 		const connector = createFakeConnector( { sites: [ site ] } );
 		connector.startSite.mockRejectedValueOnce(
-			new PortConflictError( 'MAMP is using port 80', {
+			new PortConflictError( 'node (server.js) is using port 80', {
 				port: 80,
-				holder: { pid: 4321, name: 'MAMP' },
+				holder: { pid: 4321, name: 'node (server.js)', shortName: 'node' },
 			} )
 		);
 		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
@@ -162,8 +162,8 @@ describe( 'useStartSite', () => {
 		await expect( result.current.mutateAsync( site.id ) ).rejects.toThrow();
 		const notice = getVisibleToasts().at( -1 )!;
 		expect( notice ).toMatchObject( {
-			title: 'MAMP is using port 80',
-			action: { label: 'Close MAMP' },
+			title: 'node (server.js) is using port 80',
+			action: { label: 'Close node' },
 		} );
 		await act( () => runNoticeAction( notice.action! ) );
 

@@ -245,7 +245,7 @@ export function useStartSite() {
 					durationMs: 0,
 					action: {
 						/* translators: %s: app name. */
-						label: sprintf( __( 'Close %s' ), holder.name ),
+						label: sprintf( __( 'Close %s' ), holder.shortName ?? holder.name ),
 						onClick: async () => {
 							await connector.closePortHolder?.( port, holder.pid );
 							retry.current?.( id );

@@ -96,7 +96,7 @@ To open something in a new tab, click **New tab** (**+**) next to the tabs and c
 -   **Database**: phpMyAdmin (see [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/))
 -   **Email log**: the emails the site has sent (see [Site email](https://wordpress.studio/docs/sites/#site-email))
 
-Each one has a single-letter shortcut, shown in the menu (B, A, S, D, and E), which works when a new tab is open. The same list (except **Admin**, which is a top-level **WordPress admin** item) is in the site menu, under **Tools**.
+Each one has a single-letter shortcut, shown in the menu (B, A, S, D, and E), which works when a new tab is open. While the site is stopped, **Browser** reads **Start site**. The same list (except **Admin**, which is a top-level **WordPress admin** item) is in the site menu, under **Tools**.
 
 ![The New tab menu in WordPress Studio's site preview, open next to the preview tab, with Browser, Admin, Design System, Database, and Email log and their B, A, S, D, and E shortcuts.](../../../screenshots/images/preview-destinations.webp)
 
@@ -284,7 +284,7 @@ Sections are headings of your own in the sidebar, below **Sites**, that hold the
 -   **Add a new site to a section:** click **Add site to** followed by the section’s name (**+**) beside its heading.
 -   **Rename or delete a section:** hover over the heading, open its options (**⋮**) menu, and choose **Rename** or **Delete section**. Deleting a section keeps its sites and moves them back to **Sites**.
 
-Click a section’s heading to collapse or expand it.
+Click a section’s heading to collapse or expand it. Drag a heading to move that section up or down the sidebar. **Pinned**, **Sites**, and **Recent** move the same way. **Reset interface** in **Settings → General** puts the sections back in their default order.
 
 ## Delete a site
 
@@ -308,7 +308,7 @@ The folder must be empty, or contain an existing WordPress site. If it has other
 
 ### What do I do when another app is using a port my site needs?
 
-A site can’t start while another app holds its port, or port 80 or 443 for a site with a custom domain. WordPress Studio names the app in the notification, for example **Herd is using port 80**. Click **Close and retry** to have WordPress Studio close that app and start the site again. If the app runs as an administrator, your computer asks for your password first. Save your work in that app before you click: WordPress Studio asks it to quit, then force closes it after two seconds.
+A site can’t start while another app holds its port, or port 80 or 443 for a site with a custom domain. WordPress Studio names the app in the notification, for example **Herd is using port 80**. Click **Close and retry** to have WordPress Studio close that app and start the site again. If the app runs as an administrator, your computer asks for your password first. Save your work in that app before you click: WordPress Studio asks it to quit, then force closes it after two seconds. On Windows, it force closes the app right away.
 
 If WordPress Studio can’t close the app, or the app takes the port again, quit it yourself and start the site again. When the port is held by a site from another copy of WordPress Studio, the notification says **Another site is blocking startup**, and **Try again** stops only that site. When your computer doesn’t reveal which app holds the port, WordPress Studio shows **Failed to start site** with the port number, and no button to close the app. For ports 80 and 443, you can also turn off the site’s custom domain to use `localhost`.
 

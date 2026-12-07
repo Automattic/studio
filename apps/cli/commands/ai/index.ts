@@ -75,7 +75,6 @@ import {
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
-import { createIpcBrowserCookieJar } from 'cli/ai/browser-cookies';
 import { cliAgentHost } from 'cli/ai/host';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
@@ -219,8 +218,6 @@ export async function runCommand( options: {
 						);
 				  }
 				: undefined,
-		// Forked by a Studio app, whose browser the agent's shares cookies with.
-		browserCookies: typeof process.send === 'function' ? createIpcBrowserCookieJar() : undefined,
 		// Forked by a Studio app, which shows the conversation.
 		ui:
 			typeof process.send === 'function'

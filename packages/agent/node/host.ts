@@ -1,5 +1,4 @@
 import type { SiteInfo } from './types';
-import type { BrowserCookieJar } from '@studio/agent/node/browser-cookies';
 import type { ImageGenerator } from '@studio/agent/node/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -181,8 +180,4 @@ export interface StudioAgentHost {
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
-	// The cookies of the browser the app shows sites in. The agent's browser
-	// starts with them and sends back the ones it changes, so it is signed in
-	// wherever the user is.
-	browserCookies?: BrowserCookieJar;
 }

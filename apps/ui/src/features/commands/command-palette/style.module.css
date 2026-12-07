@@ -1,5 +1,5 @@
 .popup {
-	composes: commandGeometry from '@studio/ds/surface.module.css';
+	composes: commandPopup from '@studio/ds/surface.module.css';
 	--surface: var( --popover );
 	top: 25dvh;
 	display: flex;
@@ -7,6 +7,7 @@
 	gap: 0;
 	max-width: 400px;
 	max-height: calc( 75dvh - var( --space-4 ) );
+	overflow: hidden;
 	scale: 1;
 	translate: -50% 0;
 }

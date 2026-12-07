@@ -20,59 +20,6 @@
 	padding-block-start: var( --empty-header-inset );
 }
 
-.chrome {
-	flex: 0 0 auto;
-}
-
-@media ( forced-colors: none ) {
-	.chrome[data-preview-theme] :where( [data-preview-browser-controls] ) {
-		--surface: var( --preview-theme-background );
-		--interaction-chroma: var( --preview-theme-interaction-chroma );
-
-		background: var( --preview-theme-background );
-		color: var( --foreground );
-		border-top: 0;
-	}
-
-	.chrome[data-preview-theme]
-		:where( [data-preview-browser-controls], [data-preview-browser-controls] * ) {
-		--foreground: var( --preview-theme-foreground );
-		--muted-foreground: var( --preview-theme-controls-foreground );
-		--ring: var( --preview-theme-foreground );
-		--accent-subtle-foreground: var( --preview-theme-foreground );
-		--accent-subtle-hover-foreground: var( --preview-theme-foreground );
-	}
-
-	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] ) {
-		--surface: var( --preview-theme-popup );
-	}
-
-	.chrome[data-preview-theme] :where( [data-preview-toolbar-shortcuts] [aria-pressed='false'] ) {
-		--surface: var( --preview-theme-background );
-	}
-
-	.chrome[data-preview-theme]
-		:where( [data-disabled-appearance='icon']:is( :disabled, [data-disabled] ) )
-		svg {
-		opacity: 0.5;
-	}
-
-	.chrome[data-preview-theme] :where( [data-preview-browser-controls] input )::selection {
-		background: var( --selected );
-		color: var( --preview-theme-foreground );
-	}
-
-	.root[data-browser-bar]
-		.chrome[data-preview-theme]:not( :has( [data-preview-device-controls] ) )
-		+ .body {
-		border-block-start-color: var( --preview-theme-divider );
-	}
-
-	.chrome[data-preview-theme] [data-recent-open] {
-		--popover: var( --preview-theme-popup );
-	}
-}
-
 .body {
 	flex: 1;
 	min-height: 0;

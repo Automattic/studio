@@ -15,7 +15,6 @@ import { useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { toast } from '@/data/app-messages';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import themeStyles from '../preview-theme.module.css';
 import { AnnotateButton } from './annotate-button';
 import { BrowserMenu } from './browser-menu';
 import styles from './style.module.css';
@@ -34,7 +33,6 @@ export function ToolbarActions( {
 	screenshot,
 	actions,
 	disabled,
-	themeStyle,
 }: BrowserMenuItemsProps & { canPreview: boolean; compact: boolean } ) {
 	const preferences = useUserPreferences().data;
 	const { mutate, isPending, variables } = useSaveUserPreferences();
@@ -338,7 +336,6 @@ export function ToolbarActions( {
 					onClose={ close }
 					shortcuts={ menuShortcuts }
 					pinDisabled={ isPending }
-					themeStyle={ themeStyle }
 					actions={ actions }
 					adminBar={ adminBar }
 					responsive={ responsive }
@@ -361,12 +358,7 @@ export function ToolbarActions( {
 			} }
 		>
 			<Menu.ContextMenuTrigger render={ actionsBar } />
-			<Menu.ContextPopup
-				aria-label={ __( 'Customize toolbar' ) }
-				className={ themeStyle ? themeStyles.popup : undefined }
-				style={ themeStyle }
-				data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
-			>
+			<Menu.ContextPopup aria-label={ __( 'Customize toolbar' ) }>
 				{ customizeToolbar }
 			</Menu.ContextPopup>
 		</Menu.ContextMenuRoot>

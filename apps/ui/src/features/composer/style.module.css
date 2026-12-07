@@ -5,25 +5,43 @@
 	flex-direction: column;
 }
 
-/* Continue the tray behind the composer's rounded top corners. */
+/* Continue the tray surface behind the composer's rounded top corners. */
 .root[data-tray-open] {
-	background: linear-gradient(
-		var( --composer-tray-surface ) var( --radius-composer ),
-		transparent var( --radius-composer )
-	);
+	--surface: var( --popover );
+
+	position: relative;
+}
+
+.root[data-tray-open]::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: var( --radius-composer );
+	border-inline: var( --hairline-width ) solid var( --popover-border );
+	background-color: var( --surface );
+	pointer-events: none;
+}
+
+.commandTray {
+	position: relative;
+	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
+	box-shadow: none;
+}
+
+.commandTray::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: var( --hairline-width ) solid var( --popover-border );
+	border-block-end: 0;
+	border-radius: inherit;
+	pointer-events: none;
 }
 
 .traySurface {
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
 	background-color: var( --surface );
-}
-
-.commandTray {
-	composes: traySurface;
-	--tray-radius: calc( var( --radius-menu-row ) + var( --command-inset ) );
-	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
-	box-shadow: none;
 }
 
 .shell {

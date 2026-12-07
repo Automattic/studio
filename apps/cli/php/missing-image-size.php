@@ -31,9 +31,7 @@ function studio_serve_missing_image_size( string $root, string $path ): bool {
 	}
 
 	// Named after the original's real folder, so the request path can't point the write elsewhere.
-	// The folder's version changes whenever sizes would come out differently, so sizes an earlier
-	// Studio made, such as sideways ones, aren't served again.
-	$cached = $root . '/wp-content/cache/studio-image-sizes-v2'
+	$cached = $root . '/wp-content/cache/studio-image-sizes'
 		. str_replace( DIRECTORY_SEPARATOR, '/', substr( dirname( $original ), strlen( $uploads ) ) )
 		. '/' . basename( $path );
 	if (

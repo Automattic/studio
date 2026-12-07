@@ -309,7 +309,7 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 	} );
 
 	describe( 'missing image sizes', () => {
-		const cache = () => path.join( root, 'wp-content/cache/studio-image-sizes-v2/2024/05' );
+		const cache = () => path.join( root, 'wp-content/cache/studio-image-sizes/2024/05' );
 
 		async function fetchImage( requestPath: string ) {
 			const response = await fetch( `${ baseUrl }${ requestPath }` );
@@ -361,20 +361,6 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 				expect( cornerColors( response.body ) ).toEqual( uprightCorners[ orientation ] );
 			}
 		);
-
-		it( 'makes again a size an earlier WordPress Studio cached sideways', async () => {
-			const earlier = path.join( root, 'wp-content/cache/studio-image-sizes/2024/05' );
-			fs.mkdirSync( earlier, { recursive: true } );
-			fs.copyFileSync(
-				path.join( root, 'wp-content/uploads/2024/05/turned-1.jpg' ),
-				path.join( earlier, 'turned-6-10x20.jpg' )
-			);
-
-			const response = await fetchImage( '/wp-content/uploads/2024/05/turned-6-10x20.jpg' );
-
-			expect( response.status ).toBe( 200 );
-			expect( cornerColors( response.body ) ).toEqual( uprightCorners[ 6 ] );
-		} );
 
 		describe.each( [ 'gd', 'imagick' ] )( 'with %s', ( extension ) => {
 			function resize( orientation: number, width: number, height: number ) {

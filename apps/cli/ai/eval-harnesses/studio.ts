@@ -7,7 +7,6 @@ import {
 	createAgent,
 	createTokenUsage,
 	type AskUserHandler,
-	type AskUserQuestion,
 	type HostSite,
 } from '@studio/agent/node';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
@@ -128,18 +127,6 @@ export async function runStudioConversation(
 	input: HarnessInput,
 	ctx: HarnessContext
 ): Promise< HarnessTranscript > {
-	const questions: HarnessTranscript[ 'questions' ] = [];
-	const pendingAnswers = [ ...( input.answers ?? [] ) ];
-	const answerNext = ( { question, options, confirmation }: AskUserQuestion ) => {
-		const answer = pendingAnswers.shift()?.label ?? 'Cancel';
-		questions.push( {
-			question,
-			options: options.map( ( option ) => option.label ),
-			answer,
-			...( confirmation ? { details: confirmation.details } : {} ),
-		} );
-		return answer;
-	};
 	// The real sendFeedback files a report with the Studio team under the eval user's login,
 	// so a case that fails by sending feedback would still deliver it.
 	const evalHost = {
@@ -195,10 +182,20 @@ export async function runStudioConversation(
 	const toolEvents: ToolEvent[] = [];
 	const requests: ModelRequestRecord[] = [];
 	const textSegments: string[] = [];
+	const questions: Array< { question: string; options: string[]; answer: string } > = [];
+	const pendingAnswers = [ ...( input.answers ?? [] ) ];
 	const onAskUser: AskUserHandler | undefined = input.answers
 		? async ( asked ) =>
 				Object.fromEntries(
-					asked.map( ( question ) => [ question.question, answerNext( question ) ] )
+					asked.map( ( { question, options } ) => {
+						const answer = pendingAnswers.shift()?.label ?? 'Cancel';
+						questions.push( {
+							question,
+							options: options.map( ( option ) => option.label ),
+							answer,
+						} );
+						return [ question, answer ];
+					} )
 				)
 		: undefined;
 	const toolNameById = new Map< string, string >();

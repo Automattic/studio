@@ -9,7 +9,8 @@ export const pullSiteTool = defineTool(
 	'Pulls a remote site to a local WordPress site: a WordPress.com site, which requires the user to be signed in to WordPress.com, or a WordPress site on a server Studio reaches over SSH. ' +
 		'Copies the remote site into the local one, which can take several minutes ' +
 		'depending on site size. ' +
-		'Make sure a local site exists first (create one with site_create if needed); a running local site is stopped during the pull and restarted afterward.',
+		'Make sure a local site exists first (create one with site_create if needed); a running local site is stopped during the pull and restarted afterward. ' +
+		'Never call it without explicit user confirmation: it overwrites the local site.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		remoteSite: Type.String( {

@@ -349,7 +349,6 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		wpcom_request: __( 'WordPress.com API' ),
 		send_feedback: __( 'Send feedback' ),
 		AskUserQuestion: __( 'Ask user' ),
-		confirm_action: __( 'Ask for approval' ),
 		Read: __( 'Read' ),
 		Write: __( 'Write' ),
 		Edit: __( 'Edit' ),
@@ -438,8 +437,6 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			return typeof input.host === 'string' ? input.host : '';
 		case 'AskUserQuestion':
 			return getAskUserDetail( input );
-		case 'confirm_action':
-			return typeof input.action === 'string' ? input.action : '';
 		case 'wpcom_request': {
 			const method = typeof input.method === 'string' ? input.method : '';
 			const path = typeof input.path === 'string' ? input.path : '';

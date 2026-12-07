@@ -68,8 +68,7 @@ export interface HarnessTranscript {
 		turnIndex: number;
 	} | null;
 	textSegments: string[];
-	// `details` are a confirmation card's detail lines.
-	questions: Array< { question: string; options: string[]; answer: string; details?: string[] } >;
+	questions: Array< { question: string; options: string[]; answer: string } >;
 	phaseTimingsMs: Record< string, number >;
 	unsupported?: string[];
 }

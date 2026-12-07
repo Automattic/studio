@@ -123,7 +123,7 @@ function studioRenderDefinition( name: string ): ToolDefinition {
 		},
 		renderCall: renderStudioCall( name ) as ToolDefinition[ 'renderCall' ],
 		renderResult:
-			name === 'AskUserQuestion' || name === 'confirm_action'
+			name === 'AskUserQuestion'
 				? () => new Text( '', 0, 0 )
 				: ( renderStudioResult( name ) as unknown as ToolDefinition[ 'renderResult' ] ),
 	};

@@ -648,61 +648,10 @@ describe( 'Studio AI MCP tools', () => {
 			warnings: [ 'The site files could not be moved to trash.' ],
 		} );
 
-		const result = await getTool( 'site_delete' ).rawHandler( {
-			nameOrPath: 'My Site',
-			deleteFiles: true,
-		} as never );
+		const result = await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
 
 		expect( host.sites.delete ).toHaveBeenCalledWith( mockSite, true, expect.any( Function ) );
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
-	} );
-
-	describe( 'confirm_action', () => {
-		const onAskUser = vi.fn();
-		const getConfirmAction = ( { autoMode = false, canAsk = true } = {} ) =>
-			resolveConversationTools( host, {
-				onAskUser: canAsk ? onAskUser : undefined,
-				autoMode,
-				tracks: {} as never,
-			} ).find( ( tool ) => tool.name === 'confirm_action' );
-		const action = 'Push “My Site” to myprod.wordpress.com';
-		const confirm = () =>
-			getConfirmAction()!.rawHandler( {
-				action,
-				details: [ 'Replaces the remote site’s database.' ],
-			} as never );
-
-		it( 'is offered only when the user can be asked', () => {
-			expect( getConfirmAction( { canAsk: false } ) ).toBeUndefined();
-			expect( getConfirmAction() ).toBeDefined();
-		} );
-
-		it( 'shows the card and approves only on the approve option', async () => {
-			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
-			expect( getTextContent( await confirm() ) ).toBe( 'Approved.' );
-			expect( onAskUser ).toHaveBeenCalledWith( [
-				{
-					question: action,
-					options: [
-						{ label: 'Approve', description: '' },
-						{ label: 'Decline', description: '' },
-					],
-					confirmation: { details: [ 'Replaces the remote site’s database.' ] },
-				},
-			] );
-
-			onAskUser.mockResolvedValueOnce( { [ action ]: 'Push to staging instead' } );
-			expect( getTextContent( await confirm() ) ).toMatch(
-				/^Not approved\. The user answered: "Push to staging instead"\. Do not run it/
-			);
-			onAskUser.mockResolvedValueOnce( {} );
-			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
-		} );
-
-		it( 'asks only about grave harm in Auto', () => {
-			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
-			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );
-		} );
 	} );
 
 	it( 'lists previews as JSON for a resolved local site', async () => {

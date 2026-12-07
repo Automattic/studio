@@ -41,8 +41,6 @@ export interface StudioAgentQuestionData {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
-	// Studio's confirmation card: `options` are approve then decline.
-	confirmation?: { details: string[] };
 }
 
 export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';

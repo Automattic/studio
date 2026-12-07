@@ -45,7 +45,6 @@ import {
 	formatUsageCapNotice,
 	getTotalRemainingAiCredits,
 } from '@studio/common/lib/studio-assistant-quota';
-import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
@@ -115,8 +114,6 @@ class PromptEditor implements Component, Focusable {
 	busyMessage: string | null = null;
 	hints: string[] = [];
 	statusMessage: string | null = null;
-	// Studio Code acts without asking.
-	autoMode = false;
 	showBottomBar = true;
 
 	get focused(): boolean {
@@ -233,9 +230,6 @@ class PromptEditor implements Component, Focusable {
 				  activeHints.map( ( h ) => theme.fg( 'muted', h ) ).join( theme.fg( 'muted', ' · ' ) )
 				: '';
 		const rightSegments: string[] = [];
-		if ( this.autoMode ) {
-			rightSegments.push( theme.fg( 'warning', __( 'Auto' ) ) );
-		}
 		if ( this.statusMessage ) {
 			rightSegments.push( theme.fg( 'muted', this.statusMessage ) );
 		}
@@ -315,8 +309,6 @@ export class AiChatUI implements AiOutputAdapter {
 	private optionPickerInput: Input | null = null;
 	private optionPickerItems: SelectItem[] = [];
 	private optionPickerQuestion = '';
-	// A confirmation card's detail lines, shown under its heading.
-	private optionPickerCardDetails: string[] | null = null;
 	private optionPickerChecked: Set< string > | null = null;
 	private static readonly OPTION_PICKER_THEME: SelectListTheme = {
 		selectedPrefix: ( text: string ) => theme.fg( 'accent', text ),
@@ -1078,11 +1070,9 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( this.optionPickerChecked ) {
 			lines.push( '', theme.fg( 'muted', __( 'space to toggle · enter to confirm' ) ) );
 		}
-		const title = this.optionPickerCardDetails
-			? theme.fg( 'warning', theme.bold( `⚠ ${ this.optionPickerQuestion }` ) ) +
-			  this.optionPickerCardDetails.map( ( line ) => `\n  ${ line }` ).join( '' )
-			: theme.bold( this.optionPickerQuestion );
-		const question = this.optionPickerQuestion ? '\n' + title + '\n' : '';
+		const question = this.optionPickerQuestion
+			? '\n' + theme.bold( this.optionPickerQuestion ) + '\n'
+			: '';
 		this.optionPickerContainer.addChild( new Text( question + lines.join( '\n' ), 1, 0 ) );
 		this.tui.requestRender();
 	}
@@ -1139,7 +1129,6 @@ export class AiChatUI implements AiOutputAdapter {
 		this.optionPickerItemCount = 0;
 		this.optionPickerItems = [];
 		this.optionPickerQuestion = '';
-		this.optionPickerCardDetails = null;
 		this.optionPickerChecked = null;
 		this.deactivateOptionPickerOther();
 		this.tui.requestRender();
@@ -1154,10 +1143,6 @@ export class AiChatUI implements AiOutputAdapter {
 
 	start(): void {
 		this.tui.start();
-		readAgentAutoMode().then(
-			( on ) => this.setAutoMode( on ),
-			() => {}
-		);
 		void refineStudioTheme( this.tui ).then( ( changed ) => {
 			if ( changed ) {
 				this.tui.requestRender( true );
@@ -1904,12 +1889,6 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.requestRender();
 	}
 
-	// Shows Auto in the prompt area while it is on.
-	setAutoMode( on: boolean ): void {
-		this.editor.autoMode = on;
-		this.tui.requestRender();
-	}
-
 	private busyTimer: ReturnType< typeof setInterval > | null = null;
 	private busyFrameIndex = 0;
 	private static readonly BUSY_FRAMES = [ '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' ];
@@ -2029,7 +2008,6 @@ export class AiChatUI implements AiOutputAdapter {
 			if ( q.options.length > 0 ) {
 				this.hideEditor();
 				this.optionPickerQuestion = q.question;
-				this.optionPickerCardDetails = q.confirmation?.details ?? null;
 				// Use SelectList for option-based questions.
 				// When allowFreeForm is true, append an "Other" option with inline input.
 				const selectItems: SelectItem[] = q.options.map( ( opt, i ) => ( {
@@ -2081,13 +2059,11 @@ export class AiChatUI implements AiOutputAdapter {
 
 				this.showEditor();
 
-				// Escape declines a confirmation card, whose options are approve then decline.
-				const answer = selected || ( q.confirmation ? q.options[ 1 ].label : '' );
-				if ( ! answer ) {
+				if ( ! selected ) {
 					return answers;
 				}
-				answers[ q.question ] = answer;
-				this.echoAnsweredQuestion( q.question, answer );
+				answers[ q.question ] = selected;
+				this.echoAnsweredQuestion( q.question, selected );
 			} else {
 				this.messages.addChild( new Text( '\n' + theme.bold( q.question ), 1, 0 ) );
 				this.tui.requestRender();

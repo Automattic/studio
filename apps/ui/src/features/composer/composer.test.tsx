@@ -800,63 +800,6 @@ describe( 'Composer parity', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
-	it( 'switches to Auto from its command and back to Ask from its chip', async () => {
-		const connector = createFakeConnector();
-		const { onSend } = await setup( {}, connector );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
-
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		const option = await screen.findByRole( 'option', {
-			name: /^Turn on Auto \(skip confirmations\) /,
-		} );
-		await waitFor( () => expect( option ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.click( option );
-		await screen.findByRole( 'button', { name: 'Remove Auto' } );
-		await waitFor( async () =>
-			expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
-		);
-
-		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Auto' } ) );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
-		);
-		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-		expect( onSend ).not.toHaveBeenCalled();
-	} );
-
-	it( 'switches Auto both ways, leaving Auto-start as it is, when /auto is typed and Enter pressed', async () => {
-		const connector = createFakeConnector();
-		const { input, onSend } = await setup( { canAutoStart: true }, connector );
-		setComposerText( input, '/auto' );
-		await screen.findByRole( 'option', { name: /^Auto-start / } );
-		fireEvent.keyDown( input, { key: 'Enter' } );
-		await screen.findByRole( 'button', { name: 'Remove Auto' } );
-
-		setComposerText( input, '/auto' );
-		const off = await screen.findByRole( 'option', {
-			name: /^Turn off Auto \(ask for confirmations\) /,
-		} );
-		await waitFor( () => expect( off ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.keyDown( input, { key: 'Enter' } );
-
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
-		);
-		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto-start' } ) ).not.toBeInTheDocument();
-		expect( ( await connector.getUserPreferences() ).autoStartSiteOnChat ).not.toBe( true );
-		expect( onSend ).not.toHaveBeenCalled();
-	} );
-
-	it( 'offers no Auto command when the server predates it', async () => {
-		await setup( {}, createFakeConnector( { preferences: { agentAutoMode: undefined } } ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect(
-			screen.queryByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } )
-		).not.toBeInTheDocument();
-	} );
-
 	it.each( [ 'menu', 'slash' ] )(
 		'changes the target through %s without sending or losing the draft',
 		async ( source ) => {

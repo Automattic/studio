@@ -948,9 +948,6 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull?: boolean;
-	// Studio Code acts without asking, unless an action could do grave harm
-	// beyond a site. Absent when the server predates Auto.
-	agentAutoMode?: boolean;
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;

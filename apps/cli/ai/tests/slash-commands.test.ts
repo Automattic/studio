@@ -1,9 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth-token';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
-import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_CHAT_SLASH_COMMANDS, type SlashCommandContext } from 'cli/ai/slash-commands';
 
@@ -59,33 +55,6 @@ function buildModelCtx(
 	};
 	return { ctx, persistMock };
 }
-
-describe( '/auto slash command', () => {
-	it( 'switches between Ask and Auto for every chat, and shows which is on', async () => {
-		const configDir = await mkdtemp( path.join( os.tmpdir(), 'studio-auto-' ) );
-		vi.stubEnv( 'DEV_CONFIG_DIR', configDir );
-		const ui = { setAutoMode: vi.fn(), showInfo: vi.fn() };
-		const auto = () =>
-			AI_CHAT_SLASH_COMMANDS.find( ( command ) => command.name === 'auto' )!.handler!( '/auto', {
-				ui,
-			} as never );
-
-		try {
-			await auto();
-			expect( await readAgentAutoMode() ).toBe( true );
-			expect( ui.setAutoMode ).toHaveBeenLastCalledWith( true );
-			expect( ui.showInfo ).toHaveBeenLastCalledWith( expect.stringMatching( /^Auto is on/ ) );
-
-			await auto();
-			expect( await readAgentAutoMode() ).toBe( false );
-			expect( ui.setAutoMode ).toHaveBeenLastCalledWith( false );
-			expect( ui.showInfo ).toHaveBeenLastCalledWith( expect.stringMatching( /^Ask is on/ ) );
-		} finally {
-			vi.unstubAllEnvs();
-			await rm( configDir, { recursive: true, force: true } );
-		}
-	} );
-} );
 
 describe( '/model slash command', () => {
 	const setAccount = ( {

@@ -588,7 +588,6 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
-					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}

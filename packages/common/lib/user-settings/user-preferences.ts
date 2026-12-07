@@ -79,8 +79,8 @@ export interface UserPreferences extends ColorTint {
 	batchAnnotations: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull: boolean;
-	// Studio Code runs destructive actions without asking for confirmation, except
-	// deleting a local site. Off is Ask, the default.
+	// Studio Code acts without asking for confirmation, unless an action could do
+	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
 }
 

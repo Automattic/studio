@@ -166,9 +166,8 @@ export interface StudioAgentHost {
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
-	// Asks the user, with Studio's confirmation card, to approve an action a
-	// destructive tool is about to run, resolving to their answer: the label of the
-	// option they picked, or what they wrote instead. Resolves to nothing when
-	// nobody can answer. Without it, the tools run without asking.
+	// Asks the user, with Studio's confirmation card, to approve an action,
+	// resolving to their answer: the label of the option they picked, or what
+	// they wrote instead. confirm_action is offered when a host has it.
 	confirm?( card: AskUserQuestion ): Promise< string | undefined >;
 }

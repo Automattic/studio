@@ -183,7 +183,7 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 	{ name: 'queue', description: __( 'Queue a message or manage queued work' ) },
 	{
 		name: 'auto',
-		description: __( 'Switch between Ask and Auto for destructive actions' ),
+		description: __( 'Switch between Ask and Auto for actions that delete or replace your work' ),
 		handler: async ( _prompt, ctx ) => {
 			const on = ! ( await readAgentAutoMode() );
 			await writeAgentAutoMode( on );
@@ -191,9 +191,11 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 			ctx.ui.showInfo(
 				on
 					? __(
-							'Auto is on: destructive actions run without asking, except deleting a site. Run /auto again to switch back to Ask.'
+							'Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.'
 					  )
-					: __( 'Ask is on: Studio Code asks before destructive actions.' )
+					: __(
+							'Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.'
+					  )
 			);
 			return 'continue';
 		},

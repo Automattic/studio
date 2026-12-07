@@ -115,7 +115,7 @@ class PromptEditor implements Component, Focusable {
 	busyMessage: string | null = null;
 	hints: string[] = [];
 	statusMessage: string | null = null;
-	// Studio Code runs destructive actions without asking.
+	// Studio Code acts without asking.
 	autoMode = false;
 	showBottomBar = true;
 

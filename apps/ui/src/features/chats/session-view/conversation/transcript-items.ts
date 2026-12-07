@@ -105,7 +105,11 @@ interface PiToolResultLike {
 	isError?: boolean;
 }
 
-const HIDDEN_TOOL_ROWS = new Set( [ 'AskUserQuestion', 'present_design_options' ] );
+const HIDDEN_TOOL_ROWS = new Set( [
+	'AskUserQuestion',
+	'confirm_action',
+	'present_design_options',
+] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
 function isPromptEntry( entry: SessionEntry ): boolean {

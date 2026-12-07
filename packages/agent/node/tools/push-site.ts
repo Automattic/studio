@@ -1,10 +1,6 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
-import { getProviderSites, parseRemoteSite } from '@studio/providers';
-import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { confirmAction } from './confirm-action';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { describeSyncOptions, findConnectedSite } from './sync-card';
 import { textResult } from './utils';
 
 export const pushSiteTool = defineTool(
@@ -13,7 +9,7 @@ export const pushSiteTool = defineTool(
 		'Exports the local site, uploads it, and applies it on the remote site. ' +
 		'This can take several minutes depending on site size. ' +
 		'Resolve the target first with site_connected_remote_sites: ' +
-		'with exactly one attached site, push to it; ' +
+		'with exactly one attached site, that is the target; ' +
 		"with several, ask which one (one option per site: label = site name, description = provider and URL) and pass the chosen site's `remoteSite`; " +
 		'with none, ask in plain text for the URL or ID of the WordPress.com site to push to, without AskUserQuestion, and wait for the reply.',
 	{
@@ -32,41 +28,9 @@ export const pushSiteTool = defineTool(
 	async ( args, context ) => {
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			const options = args.options ?? 'all';
-			const refusal = await confirmAction( context.host, async () => {
-				const connected = await findConnectedSite( context.host, site, args.remoteSite );
-				const remoteUrl = connected?.site.url ?? args.remoteSite;
-				const isStatic =
-					getProviderSites( parseRemoteSite( args.remoteSite ).provider ).content === 'static';
-				const synced = isStatic ? undefined : describeSyncOptions( options );
-				const launches =
-					connected && 'launchAfterPush' in connected.site && connected.site.launchAfterPush;
-				return {
-					heading: synced?.selection
-						? /* translators: 1: local site name, 2: remote site URL, 3: sync options, such as "sqls, uploads" */
-						  sprintf( __( 'Push “%1$s” to %2$s (%3$s)' ), site.name, remoteUrl, synced.selection )
-						: /* translators: 1: local site name, 2: remote site URL */
-						  sprintf( __( 'Push “%1$s” to %2$s' ), site.name, remoteUrl ),
-					details: [
-						...( isStatic
-							? [ __( 'Replaces the whole remote site with a static copy of the local site.' ) ]
-							: [] ),
-						...( synced?.database
-							? [ __( 'Replaces the remote site’s database with the local site’s.' ) ]
-							: [] ),
-						...( synced?.files
-							? [ __( 'Overwrites files in the remote site’s wp-content with the local site’s.' ) ]
-							: [] ),
-						...( launches ? [ __( 'Launches the remote site, so it becomes public.' ) ] : [] ),
-					],
-				};
-			} );
-			if ( refusal ) {
-				return refusal;
-			}
 			const remoteSite = await context.host.sync.push(
 				site,
-				options,
+				args.options ?? 'all',
 				args.remoteSite,
 				context.onProgress
 			);

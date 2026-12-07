@@ -1,10 +1,7 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { getProvider, getProviderSites, parseRemoteSite } from '@studio/providers';
-import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { confirmAction } from './confirm-action';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { describeSyncOptions, findConnectedSite } from './sync-card';
 import { textResult } from './utils';
 
 export const pullSiteTool = defineTool(
@@ -35,35 +32,9 @@ export const pullSiteTool = defineTool(
 				);
 			}
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			const options = args.options ?? 'all';
-			const refusal = await confirmAction( context.host, async () => {
-				const remoteUrl =
-					( await findConnectedSite( context.host, site, args.remoteSite ) )?.site.url ??
-					args.remoteSite;
-				const { database, files, selection } = describeSyncOptions( options );
-				return {
-					heading: selection
-						? /* translators: 1: remote site URL, 2: local site name, 3: sync options, such as "sqls, uploads" */
-						  sprintf( __( 'Pull %1$s into “%2$s” (%3$s)' ), remoteUrl, site.name, selection )
-						: /* translators: 1: remote site URL, 2: local site name */
-						  sprintf( __( 'Pull %1$s into “%2$s”' ), remoteUrl, site.name ),
-					details: [
-						...( database
-							? [ __( 'Replaces the local site’s database with the remote site’s.' ) ]
-							: [] ),
-						...( files
-							? [ __( 'Overwrites files in the local site’s wp-content with the remote site’s.' ) ]
-							: [] ),
-						__( 'A running local site stops during the pull and restarts afterward.' ),
-					],
-				};
-			} );
-			if ( refusal ) {
-				return refusal;
-			}
 			const remoteSite = await context.host.sync.pull(
 				site,
-				options,
+				args.options ?? 'all',
 				identifier,
 				context.onProgress
 			);

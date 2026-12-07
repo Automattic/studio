@@ -109,15 +109,6 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).not.toContain( '## Working cadence' );
 	} );
 
-	it( 'tells external agents, and only them, to confirm pushes, pulls and destructive live-site changes', () => {
-		const external = buildSystemPrompt( { external: true } );
-		expect( external ).toContain( "Studio doesn't confirm actions for you, so ask the user first" );
-		for ( const action of [ 'before site_push', 'before site_pull', 'deactivating plugins' ] ) {
-			expect( external ).toContain( action );
-		}
-		expect( buildSystemPrompt() ).not.toContain( "Studio doesn't confirm actions" );
-	} );
-
 	it( 'describes the screenshot and inspect tools for models without vision', () => {
 		const withVision = buildSystemPrompt( { tools: toolsFor( { visionEnabled: true } ) } );
 		expect( withVision ).toContain( 'Pair with take_screenshot' );

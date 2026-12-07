@@ -12,20 +12,7 @@ describe( 'resolveExternalTools', () => {
 		const names = resolveExternalTools( createFakeHost() ).map( ( tool ) => tool.name );
 		expect( names[ 0 ] ).toBe( 'studio_instructions' );
 		expect( names ).toContain( 'present_design_options' );
-	} );
-
-	it( 'runs destructive tools without asking, and deletes a site with only its name keeping its folder', async () => {
-		const host = createFakeHost();
-		const tools = resolveExternalTools( host );
-		const run = ( name: string, args: Record< string, unknown > ) =>
-			tools.find( ( tool ) => tool.name === name )!.rawHandler( args as never );
-
-		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'wpcom:111' } );
-		const result = await run( 'site_delete', { nameOrPath: 'My Site' } );
-
-		expect( host.sync.push ).toHaveBeenCalled();
-		expect( host.sites.delete ).toHaveBeenCalledWith( fakeSite, false, expect.any( Function ) );
-		expect( result.content[ 0 ] ).toEqual( { type: 'text', text: 'Site "My Site" deleted.' } );
+		expect( names ).not.toContain( 'confirm_action' );
 	} );
 
 	it( 'adds the declared settings of the core blocks a result shows, from the site the call names, once', async () => {

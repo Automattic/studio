@@ -184,6 +184,7 @@ describe( 'resolvePortHolder', () => {
 		expect( await resolvePortHolder( 4939, read ) ).toEqual( {
 			pid: 4939,
 			name: 'Another WordPress Studio site',
+			isStudioSite: true,
 		} );
 	} );
 

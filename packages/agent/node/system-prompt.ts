@@ -34,9 +34,8 @@ export interface BuildSystemPromptOptions {
 	activeSiteDesignPath?: string;
 	// The folder where Studio saves the email the active site sends.
 	activeSiteEmailPath?: string;
-	// The user is there to confirm and Auto is off, so a big change to a live
-	// site waits for confirm_action.
-	confirmBigLiveChanges?: boolean;
+	// The user's Auto setting.
+	autoMode?: boolean;
 }
 
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
@@ -61,7 +60,7 @@ ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildActiv
 		options.activeSite,
 		options.activeSiteDesignPath,
 		options.activeSiteEmailPath,
-		options.confirmBigLiveChanges
+		! options.autoMode && !! options.tools?.some( ( tool ) => tool.name === 'confirm_action' )
 	) }${ buildUserInstructionsSection( options.userInstructions ) }
 `;
 }

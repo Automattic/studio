@@ -75,16 +75,18 @@ describe( 'buildSystemPrompt', () => {
 			url: 'https://example.wordpress.com',
 			wpcomSiteId: 123,
 		};
+		const tools = [ { name: 'confirm_action' } ];
 		const rule = 'This site is live. Call confirm_action';
 
-		expect( buildSystemPrompt( { activeSite: live, confirmBigLiveChanges: true } ) ).toContain(
+		expect( buildSystemPrompt( { activeSite: live, tools } ) ).toContain( rule );
+		expect( buildSystemPrompt( { activeSite: live } ) ).not.toContain( rule );
+		expect( buildSystemPrompt( { activeSite: live, tools, autoMode: true } ) ).not.toContain(
 			rule
 		);
-		expect( buildSystemPrompt( { activeSite: live } ) ).not.toContain( rule );
 		expect(
 			buildSystemPrompt( {
 				activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
-				confirmBigLiveChanges: true,
+				tools,
 			} )
 		).not.toContain( rule );
 	} );

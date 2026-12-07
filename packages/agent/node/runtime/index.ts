@@ -384,7 +384,7 @@ async function createStudioAgentSession(
 		activeSiteEmailPath: config.activeSite?.id
 			? getSiteEmailDirectory( config.activeSite.id )
 			: undefined,
-		confirmBigLiveChanges: !! config.onAskUser && ! autoMode,
+		autoMode,
 	} );
 
 	const pendingWork = getPendingWork( config.session );

@@ -1,6 +1,9 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import net from 'node:net';
 import { describe, expect, it } from 'vitest';
 import {
+	closePortHolder,
 	findPortHolder,
 	findPortConflict,
 	getAdminCloseCommand,
@@ -37,6 +40,35 @@ describe( 'findPortHolder', () => {
 		await new Promise( ( resolve ) => server.close( resolve ) );
 
 		expect( await findPortHolder( port ) ).toBeUndefined();
+	} );
+} );
+
+describe( 'closePortHolder', () => {
+	const startServer = async () => {
+		const child = spawn( process.execPath, [
+			'-e',
+			"const s = require( 'net' ).createServer(); s.listen( 0, '127.0.0.1', () => console.log( s.address().port ) )",
+		] );
+		const [ output ] = ( await once( child.stdout, 'data' ) ) as [ Buffer ];
+		return { child, port: Number( output.toString() ) };
+	};
+
+	it( 'closes the process that holds the port', async () => {
+		const { child, port } = await startServer();
+		const closed = once( child, 'exit' );
+
+		await closePortHolder( port, child.pid! );
+		await closed;
+
+		expect( await findPortHolder( port ) ).toBeUndefined();
+	} );
+
+	it( 'leaves a process that is not the one asked for', async () => {
+		const { child, port } = await startServer();
+
+		await expect( closePortHolder( port, process.pid ) ).rejects.toThrow( 'is now using port' );
+		expect( child.exitCode ).toBeNull();
+		child.kill();
 	} );
 } );
 

@@ -651,7 +651,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				data-tour={ isField || alertNotice ? undefined : 'composer' }
 				data-tour-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
-				data-tray-open={ trayOpen || undefined }
+				data-tray-open={ sheet.open || undefined }
 			>
 				{ notice || queue ? (
 					<NoticeTab

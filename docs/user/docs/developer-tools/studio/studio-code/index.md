@@ -135,9 +135,9 @@ When the agent edits a block theme’s template, template part, or styles that y
 
 ## Approve actions before they run
 
-<span id="confirmations"></span>When the agent is about to delete or replace your work and you haven’t clearly asked for that, it shows a confirmation card in the chat. The card names the action, what it acts on, and what it deletes or replaces. The agent decides when to ask, for example:
+<span id="confirmations"></span>When the agent is about to delete or replace something you didn’t name yourself, it shows a confirmation card in the chat. The card names the action, what it acts on, and what it deletes or replaces. The agent decides when to ask, for example:
 
-- A cleanup it decided on itself, such as deleting a site, content, or a plugin you didn’t mention
+- An open-ended request, such as “clean up” or “free up space”, where it picks what to delete, on a site or elsewhere on your computer
 - Publishing (pushing) or pulling when you didn’t name the remote site
 - A change to a live site that goes beyond what you asked for
 

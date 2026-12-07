@@ -695,9 +695,8 @@ describe( 'Studio AI MCP tools', () => {
 
 		it( 'asks only about grave harm in Auto', () => {
 			host.confirm = vi.fn();
-			expect( getConfirmAction()!.description ).toContain( 'have not clearly asked for' );
+			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
 			expect( getConfirmAction( true )!.description ).toContain( 'Auto is on' );
-			expect( getConfirmAction( true )!.description ).not.toContain( 'have not clearly asked for' );
 		} );
 	} );
 

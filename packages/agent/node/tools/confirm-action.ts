@@ -5,10 +5,10 @@ import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool'
 import { textResult } from './utils';
 
 const WHEN_TO_ASK =
-	'Call it right before an action that deletes or overwrites the user’s work and that they have not clearly asked for: ' +
-	'something you decided on yourself, or a change to a live site that goes beyond their request. ' +
+	'Call it right before you delete or overwrite anything the user did not name themselves, whatever it is and wherever it lives. ' +
+	'What matters is who chose the target: when the request is open-ended ("clean up", "free up space", "start over") or you picked what goes, ask, and list on the card exactly what will go. ' +
 	'Always call it before site_push or site_pull when the user did not name the remote site, even when the local site has only one, and name that site on the card. ' +
-	'Do not call it for an action the user asked for in so many words, for the routine steps of a site build, or once they told you not to ask.';
+	'Do not call it when the user named the exact thing to delete or replace, for files and content you created in this conversation, for the routine steps of a site build, or once they told you not to ask.';
 
 const WHEN_TO_ASK_IN_AUTO =
 	'Auto is on: the user lets you act without confirmation, so deleting, overwriting, pushing and pulling sites and their content run without a card. ' +

@@ -355,10 +355,10 @@
 /* prettier-ignore */
 @layer base {
 	* {
-		--muted: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) ) ) calc( c * var( --interaction-chroma, 1 ) ) h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) ) ) calc( c * var( --interaction-chroma, 1 ) ) h ) );
+		--muted: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) ) ) c h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) ) ) c h ) );
 		--hover: var( --muted );
-		--hover-subtle: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) * 0.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) * 0.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ) );
-		--selected: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) * 1.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) * 1.5 ) ) calc( c * var( --interaction-chroma, 1 ) ) h ) );
+		--hover-subtle: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) * 0.5 ) ) c h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) * 0.5 ) ) c h ) );
+		--selected: light-dark( oklch( from var( --surface ) min( l, max( 0.6, l + var( --surface-step ) * 1.5 ) ) c h ), oklch( from var( --surface ) max( l, min( 0.54, l + var( --surface-step ) * 1.5 ) ) c h ) );
 		--text-surface: var( --selected );
 		--text-lightness: light-dark( oklch( from var( --text-surface ) pow( max( 0, ( pow( l, 3 ) + 0.05 ) / 5.2 - 0.05 ), 0.333333 ) 0 h ), oklch( from var( --text-surface ) pow( max( 0, ( pow( l, 3 ) + 0.05 ) * 5.2 - 0.05 ), 0.333333 ) 0 h ) );
 		--foreground: light-dark( oklch( from var( --text-lightness ) min( l, 0.34 - var( --contrast, 0 ) * 0.001 ) 0 h ), oklch( from var( --text-lightness ) max( l, 0.86 + var( --contrast, 0 ) * 0.001 ) 0 h ) );

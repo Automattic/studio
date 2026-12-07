@@ -12,6 +12,7 @@ import {
 	setAnnotating,
 } from '@/features/annotations';
 import { clearComposerDrafts } from '@/features/composer';
+import { pendingProviderConnection } from '@/features/model-presentation';
 import {
 	aiSettings,
 	createFakeConnector,
@@ -611,6 +612,11 @@ describe( 'Composer access notices', () => {
 } );
 
 describe( 'Chat target selection', () => {
+	afterEach( () => {
+		const request = pendingProviderConnection.getSnapshot();
+		if ( request ) pendingProviderConnection.clear( request );
+	} );
+
 	it( 'hides the auto-start chip while the site runs and restores it when stopped', async () => {
 		const { connector } = await setupChat();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
@@ -646,7 +652,8 @@ describe( 'Chat target selection', () => {
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 			return;
 		}
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
+		const modelButton = screen.getByRole( 'button', { name: 'Model' } );
+		fireEvent.click( modelButton );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
 		const connect = await screen.findByRole( 'menuitem', { name: /^Connect providers/ } );
 		expect( !! screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBe(
@@ -664,7 +671,13 @@ describe( 'Chat target selection', () => {
 		}
 		fireEvent.click( connect );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI API' } ) );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'OpenAI API key' } );
+		expect( dialog ).toBeVisible();
+		expect( history.location.pathname ).toBe( '/sessions/chat' );
+		expect( history.location.search ).toBe( '' );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		await waitFor( () => expect( modelButton ).toHaveFocus() );
 	} );
 
 	it( 'shows setup before sending and keeps signed-out drafts editable', async () => {

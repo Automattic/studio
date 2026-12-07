@@ -81,8 +81,13 @@ function studio_make_image_size( string $original, int $width, int $height, stri
 		'webp' => 'webp',
 		default => 'jpeg',
 	};
-	$data = ( extension_loaded( 'imagick' ) ? studio_resize_image_with_imagick( $original, $width, $height, $format ) : null )
-		?? ( extension_loaded( 'gd' ) ? studio_resize_image_with_gd( $original, $width, $height, $format ) : null );
+	$data = null;
+	if ( extension_loaded( 'imagick' ) ) {
+		$data = studio_resize_image_with_imagick( $original, $width, $height, $format );
+	}
+	if ( null === $data && extension_loaded( 'gd' ) ) {
+		$data = studio_resize_image_with_gd( $original, $width, $height, $format );
+	}
 	if ( null === $data ) {
 		return false;
 	}

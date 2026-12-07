@@ -113,15 +113,8 @@ it.each( [
 	{ database: true, redirect: '/wp-login.php', check: false, install: false },
 	{ database: false, redirect: undefined, check: true, install: true },
 	{ database: true, blueprint: true, redirect: undefined, check: true, install: true },
-	{
-		database: true,
-		imported: true,
-		redirect: '/wp-admin/install.php',
-		check: false,
-		install: false,
-	},
 ] )(
-	'starts with $database database, $redirect redirect, blueprint=$blueprint, imported=$imported',
+	'starts with $database database, $redirect redirect, blueprint=$blueprint',
 	async ( scenario ) => {
 		const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-start-test-' ) );
 		vi.stubGlobal(
@@ -154,7 +147,6 @@ it.each( [
 							port: 0,
 							fileAccess: 'all-files',
 							...( scenario.blueprint ? { blueprint: { contents: {}, uri: 'test' } } : {} ),
-							...( scenario.imported ? { autoPrependFile: '/tmp/imported.php' } : {} ),
 						},
 					},
 				} );

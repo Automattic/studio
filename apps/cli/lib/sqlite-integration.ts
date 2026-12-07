@@ -32,19 +32,3 @@ export async function isSqliteIntegrationInstalled( sitePath: string ) {
 	return provider.isSqliteInstalled( sitePath );
 }
 
-/**
- * Installs the SQLite integration for imported (reprint-pulled) sites when it's
- * missing. Pulls and `studio site start` install it through
- * keepSqliteIntegrationUpdated, but a site pulled by an older Studio and not
- * started since can still run on runtime.php alone, with no drop-in or mu-plugin in
- * wp-content. Tools that need the integration there (e.g. `wp sqlite export`)
- * call this first. No-op for regular sites.
- */
-export async function ensureSqliteIntegrationForImportedSite( site: {
-	path: string;
-	runtimeBlueprintPath?: string;
-} ) {
-	if ( site.runtimeBlueprintPath && ! ( await provider.isSqliteInstalled( site.path ) ) ) {
-		await provider.installSqliteIntegration( site.path );
-	}
-}

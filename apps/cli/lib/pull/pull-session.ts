@@ -14,8 +14,6 @@ export interface PullSession {
 	technicalSiteDirectory: string;
 	rawDirectory: string;
 	stateDirectory: string;
-	runtimeDirectory: string;
-	runtimeBlueprintPath: string;
 }
 
 /**
@@ -41,8 +39,6 @@ export function getPullSession( site: ConfigSite ): PullSession {
 		technicalSiteDirectory,
 		rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 		stateDirectory: path.join( technicalSiteDirectory, 'state' ),
-		runtimeDirectory: path.join( technicalSiteDirectory, 'runtime' ),
-		runtimeBlueprintPath: path.join( technicalSiteDirectory, 'runtime', 'blueprint.json' ),
 	};
 }
 

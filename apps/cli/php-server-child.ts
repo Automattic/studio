@@ -51,6 +51,10 @@ import { getSiteDatabasePath } from './lib/sqlite-collations';
 import { SymlinkWatcher, collectSymlinkAllowlistEntries } from './lib/symlinks';
 
 const ROUTER_PATH = path.resolve( import.meta.dirname, 'php', 'router.php' );
+// Files router.php requires itself, which open_basedir must allow like the router.
+const ROUTER_HELPER_PATHS = [
+	path.resolve( import.meta.dirname, 'php', 'missing-image-size.php' ),
+];
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
 const PHP_WORKER_IDLE_TIMEOUT_MS = 60_000;
@@ -539,6 +543,7 @@ export async function startServer(
 		if ( isFileAccessRestricted( config ) ) {
 			staticOpenBasedirAllowlist.add( config.sitePath );
 			staticOpenBasedirAllowlist.add( ROUTER_PATH );
+			ROUTER_HELPER_PATHS.forEach( ( entry ) => staticOpenBasedirAllowlist.add( entry ) );
 			if ( phpMyAdminPath ) {
 				staticOpenBasedirAllowlist.add( phpMyAdminPath );
 			}

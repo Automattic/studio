@@ -1,5 +1,6 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -18,9 +19,11 @@ import {
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
+	getProviderAccountLabel,
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
+	type ProviderId,
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
@@ -46,6 +49,8 @@ export type SettingsSectionId =
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
 export type SettingsScope = 'studio' | 'site';
+
+export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -75,6 +80,8 @@ type Setting = {
 	title: string;
 	description: string;
 	icon?: SectionIcon;
+	providerLogo?: { provider: ProviderId; method?: string };
+	appIcon?: AgentAppId | ProviderId;
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
@@ -253,13 +260,14 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Documentation' ),
 					__( 'Guides for building and managing sites with WordPress Studio.' ),
 					'documentation',
-					ExternalLinkIcon
+					CircleHelpIcon
 				),
 				setting(
 					'action',
 					__( 'Report an issue on GitHub' ),
 					__( 'Report a bug or request a feature.' ),
-					'report-issue'
+					'report-issue',
+					ExternalLinkIcon
 				),
 			],
 		},
@@ -327,70 +335,49 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Default image provider' ),
 					],
 				},
+				setting(
+					'navigate',
+					__( 'Available model providers' ),
+					__( 'Connect a provider to use its models in chat.' ),
+					AVAILABLE_MODEL_PROVIDERS
+				),
+				{
+					...setting(
+						'navigate',
+						__( 'ChatGPT' ),
+						__( 'Use your ChatGPT plan.' ),
+						'chatgpt-provider'
+					),
+					providerLogo: { provider: 'openai', method: 'chatgpt' },
+					loopbackOnly: true,
+				},
+				{
+					...setting(
+						'navigate',
+						__( 'Grok Build' ),
+						__( 'Use your Grok Build subscription.' ),
+						'grok-provider'
+					),
+					providerLogo: { provider: 'xai', method: 'grok' },
+					loopbackOnly: true,
+				},
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
 					const { label, description, account } = getProvider( id );
 					return {
 						...setting(
 							'navigate',
-							label,
-							description?.() ?? __( 'Start building with free AI credits.' ),
+							id === 'openai' || id === 'xai' ? getProviderAccountLabel( id, 'api-key' ) : label,
+							id === 'openai'
+								? __( 'Use an OpenAI API key.' )
+								: id === 'xai'
+								? __( 'Use an xAI API key.' )
+								: description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
+						providerLogo: { provider: id },
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
-			],
-		},
-		{
-			id: 'hosting',
-			label: __( 'Hosting' ),
-			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
-			icon: MapPinIcon,
-			settings: [
-				{
-					...setting(
-						'navigate',
-						__( 'Default hosting provider' ),
-						'',
-						'default-hosting-provider'
-					),
-					aliases: [ __( 'Publishing' ) ],
-				},
-				...SITES_PROVIDER_IDS.map( ( id ) => {
-					const { label, description } = getProvider( id );
-					return {
-						...setting(
-							'navigate',
-							id === 'wpcom' ? __( 'WordPress.com hosting' ) : label,
-							description?.() ??
-								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
-							hostingSettingId( id )
-						),
-						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
-					};
-				} ),
-			],
-		},
-		{
-			id: 'usage',
-			label: __( 'Usage' ),
-			icon: UsageGaugeIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'WordPress.com AI' ),
-						__( 'Use AI credits to build sites, shape content, and refine your design.' ),
-						'ai-credits'
-					),
-					aliases: [ __( 'Credit balance' ) ],
-				},
-				setting(
-					'navigate',
-					__( 'Add credits' ),
-					__( 'Get more WordPress.com AI credits to keep building.' ),
-					'add-credits'
-				),
 			],
 		},
 		{
@@ -422,6 +409,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						getAgentAppDescription( id ),
 						`agent-app-${ id }`
 					),
+					appIcon: id,
 					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
 				} ) ),
 				setting(
@@ -429,6 +417,60 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Manual MCP setup' ),
 					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
 					'mcp-server'
+				),
+			],
+		},
+		{
+			id: 'hosting',
+			label: __( 'Hosting' ),
+			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
+			icon: MapPinIcon,
+			settings: [
+				{
+					...setting(
+						'navigate',
+						__( 'Default hosting provider' ),
+						'',
+						'default-hosting-provider'
+					),
+					aliases: [ __( 'Publishing' ) ],
+				},
+				...SITES_PROVIDER_IDS.map( ( id ) => {
+					const { label, description } = getProvider( id );
+					return {
+						...setting(
+							'navigate',
+							id === 'wpcom' ? __( 'WordPress.com hosting' ) : label,
+							description?.() ??
+								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
+							hostingSettingId( id )
+						),
+						appIcon: id,
+						providerLogo: { provider: id },
+						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
+					};
+				} ),
+			],
+		},
+		{
+			id: 'usage',
+			label: __( 'Usage' ),
+			icon: UsageGaugeIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'WordPress.com AI' ),
+						__( 'Use AI credits to build sites, shape content, and refine your design.' ),
+						'ai-credits'
+					),
+					aliases: [ __( 'Credit balance' ) ],
+				},
+				setting(
+					'navigate',
+					__( 'Add credits' ),
+					__( 'Get more WordPress.com AI credits to keep building.' ),
+					'add-credits'
 				),
 			],
 		},

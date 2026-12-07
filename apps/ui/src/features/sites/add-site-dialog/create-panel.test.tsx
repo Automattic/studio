@@ -730,6 +730,9 @@ describe( 'Add site › blank setup', () => {
 		const { connector } = await setup();
 		await uploadBlueprint( { steps: [] } );
 		await screen.findByRole( 'button', { name: 'Remove Blueprint' } );
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', '/sites/Network' )
+		);
 		connector.selectSiteFolder.mockResolvedValue( {
 			name: 'Destination',
 			path: '/projects/destination',

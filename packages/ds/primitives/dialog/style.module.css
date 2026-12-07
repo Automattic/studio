@@ -1,4 +1,10 @@
 @layer ui {
+	/* Base UI mounts child floating surfaces in the nearest portal. */
+	.portal {
+		position: relative;
+		z-index: var( --z-dialog );
+	}
+
 	.content[hidden],
 	.overlay[hidden] {
 		display: none;
@@ -8,7 +14,7 @@
 		position: fixed;
 		inset: 0;
 		isolation: isolate;
-		z-index: var( --z-dialog );
+		z-index: 0;
 		transition: opacity var( --motion-duration-surface ) var( --motion-ease-enter );
 	}
 
@@ -50,7 +56,7 @@
 		position: fixed;
 		top: 50%;
 		left: 50%;
-		z-index: var( --z-dialog );
+		z-index: 0;
 		display: grid;
 		gap: var( --space-4 );
 		width: calc( 100% - 2rem );
@@ -108,7 +114,16 @@
 		transition: none;
 	}
 
-	.content:is( [data-layout='compact'], [data-layout='confirmation'] ) .footer {
+	.content[data-layout='compact'] {
+		row-gap: var( --dialog-inset );
+	}
+
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form )
+		> .header:has( > .description ):has( + :not( .footer, [hidden] ) ) {
+		margin-block-end: var( --space-2 );
+	}
+
+	.content[data-layout='confirmation'] .footer {
 		margin-block-start: var( --space-2 );
 	}
 
@@ -169,12 +184,11 @@
 
 	.title {
 		overflow-wrap: anywhere;
-		font-weight: var( --font-weight-medium );
+		font-weight: 500;
 	}
 
 	[data-layout='settings'] .title {
 		overflow: hidden;
-		font-weight: var( --font-weight-medium );
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -229,7 +243,7 @@
 	.panelTitle h1 {
 		min-width: 0;
 		font-size: var( --text-sm );
-		font-weight: var( --font-weight-medium );
+		font-weight: 500;
 		line-height: var( --text-sm--line-height );
 	}
 

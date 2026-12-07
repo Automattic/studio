@@ -973,6 +973,10 @@ describe( 'interactive tour', () => {
 			const { connector } = setup( { step: 'composer' }, { signedIn: false } );
 			connector.connectProvider.mockImplementation( async () => {
 				const connected = aiSettings( 'openai', [ 'openai' ] );
+				connected.accounts.openai = {
+					connected: true,
+					method: method === 'API key' ? 'api-key' : 'chatgpt',
+				};
 				connector.getAiSettings.mockResolvedValue( connected );
 				return connected;
 			} );
@@ -983,13 +987,12 @@ describe( 'interactive tour', () => {
 				name: 'Connect with WordPress.com',
 			} );
 			await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
-			const provider = screen
-				.getByText( 'OpenAI', { exact: true } )
-				.closest< HTMLElement >( '[data-setting-id]' )!;
-			await user.click( within( provider ).getByRole( 'button', { name: 'Connect' } ) );
+			const provider = screen.getByRole( 'group', {
+				name: method === 'API key' ? 'OpenAI API' : 'ChatGPT',
+			} );
 			await user.click(
-				await screen.findByRole( 'button', {
-					name: method === 'API key' ? 'Use an API key' : 'Use ChatGPT',
+				within( provider ).getByRole( 'button', {
+					name: method === 'API key' ? 'Connect' : 'Sign in with ChatGPT',
 				} )
 			);
 			if ( method === 'API key' ) {
@@ -998,12 +1001,10 @@ describe( 'interactive tour', () => {
 					'test-provider-key'
 				);
 				await user.click(
-					within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+					within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 						name: 'Connect',
 					} )
 				);
-			} else {
-				await user.click( await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } ) );
 			}
 			await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 			expect(

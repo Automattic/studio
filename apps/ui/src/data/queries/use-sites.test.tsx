@@ -148,13 +148,24 @@ describe( 'useCreateSite', () => {
 } );
 
 describe( 'useStartSite', () => {
-	it( 'offers to close the app that holds a custom domain port, then starts the site', async () => {
+	it.each( [
+		{
+			holder: { pid: 4321, name: 'node (server.js)', shortName: 'node' },
+			title: 'node (server.js) is using port 80',
+			label: 'Close and retry',
+		},
+		{
+			holder: { pid: 4321, name: 'Another WordPress Studio site', isStudioSite: true },
+			title: 'Another site is blocking startup',
+			label: 'Try again',
+		},
+	] )( 'offers recovery for $title', async ( { holder, title, label } ) => {
 		const site = makeSite( { id: 'port-site', running: false } );
 		const connector = createFakeConnector( { sites: [ site ] } );
 		connector.startSite.mockRejectedValueOnce(
 			new PortConflictError( 'node (server.js) is using port 80', {
 				port: 80,
-				holder: { pid: 4321, name: 'node (server.js)', shortName: 'node' },
+				holder,
 			} )
 		);
 		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
@@ -162,9 +173,10 @@ describe( 'useStartSite', () => {
 		await expect( result.current.mutateAsync( site.id ) ).rejects.toThrow();
 		const notice = getVisibleToasts().at( -1 )!;
 		expect( notice ).toMatchObject( {
-			title: 'node (server.js) is using port 80',
-			action: { label: 'Close node' },
+			title,
+			action: { label },
 		} );
+		expect( notice.description ).toBeUndefined();
 		await act( () => runNoticeAction( notice.action! ) );
 
 		expect( connector.closePortHolder ).toHaveBeenCalledWith( 80, 4321 );
@@ -466,7 +478,6 @@ describe( 'export notices', () => {
 				id,
 				title: success,
 				intent: 'success',
-				description: undefined,
 				icon: method === 'exportDatabase' ? 'database' : undefined,
 			} );
 			expect( getVisibleToasts()[ 0 ].leaving ).not.toBe( true );
@@ -505,7 +516,6 @@ describe( 'export notices', () => {
 			} );
 			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
 				title,
-				description: undefined,
 				intent: 'error',
 			} );
 		}

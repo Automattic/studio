@@ -1798,7 +1798,7 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 	dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 ) );
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Open Spacefast' } ) );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 );
 	expect( connector.startProviderConnect ).toHaveBeenCalledTimes( 1 );
 	await act( async () => approve() );

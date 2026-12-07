@@ -13,6 +13,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ProviderLogo } from '@/lib/provider-logo';
 import type { Notice, NoticeIntent } from '@/data/app-messages';
 import styles from './style.module.css';
 
@@ -147,6 +148,8 @@ export function NoticeCard( {
 				<span className={ styles.processing } aria-hidden="true">
 					<Spinner />
 				</span>
+			) : typeof notice.icon === 'object' ? (
+				<ProviderLogo { ...notice.icon } className={ styles.providerLogo } />
 			) : notice.icon ? (
 				<span className={ styles.status } aria-hidden="true">
 					{

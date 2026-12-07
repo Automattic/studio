@@ -256,3 +256,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 .sectionForm {
 	display: contents;
 }
+
+.chatActions > button {
+	--button-hover-background: transparent;
+}

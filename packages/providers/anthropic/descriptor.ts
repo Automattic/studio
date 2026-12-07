@@ -40,7 +40,9 @@ export const anthropicSetupTokenInput = () =>
 			)
 			.meta( {
 				title: __( 'Claude subscription token' ),
-				description: __( 'Paste the token it prints. Usage counts against your Claude plan.' ),
+				description: __(
+					'The OAuth token is valid for one year. Usage counts toward your Claude subscription.'
+				),
 				examples: [ `${ SETUP_TOKEN_PREFIX }…` ],
 				writeOnly: true,
 			} ),
@@ -75,6 +77,8 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 						'   ```sh',
 						'   claude setup-token',
 						'   ```',
+						'',
+						__( '[Learn more](https://wordpress.studio/docs/providers/#anthropic)' ),
 					].join( '\n' ),
 			},
 			{

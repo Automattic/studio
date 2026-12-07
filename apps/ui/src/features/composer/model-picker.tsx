@@ -134,9 +134,7 @@ export function ModelPicker( {
 					key: provider + ':' + item.id,
 				} ) )
 		);
-	const current =
-		models.find( ( item ) => item.id === model && item.provider === sessionProvider ) ??
-		models.find( ( item ) => item.id === model );
+	const current = models.find( ( item ) => item.id === model && item.provider === sessionProvider );
 	const pinnedModels = ( preferences?.pinnedModels ?? [] ).flatMap( ( key ) => {
 		const item = models.find( ( item ) => item.key === key );
 		return item && aiSettings?.accounts[ item.provider ]?.connected ? [ item ] : [];

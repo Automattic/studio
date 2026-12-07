@@ -42,7 +42,9 @@ function connectorFor( {
 		{},
 		{
 			getAiSettings: async () =>
-				aiSettings( 'wpcom', anthropic ? [ 'wpcom', 'anthropic' ] : [ 'wpcom' ] ),
+				anthropic
+					? aiSettings( 'anthropic', [ 'anthropic', 'wpcom' ] )
+					: aiSettings( 'wpcom', [ 'wpcom' ] ),
 			getStudioAssistantQuota: quota,
 		}
 	);
@@ -192,6 +194,28 @@ describe( 'Chat model picker', () => {
 		fireEvent.click( copilot );
 		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
 	} );
+
+	it( 'leaves another provider’s copy unchecked when the chat model was disabled', async () => {
+		const id = 'claude-sonnet-5-5';
+		const settings = aiSettings( 'anthropic', [ 'anthropic', 'github-copilot' ] );
+		settings.accounts.anthropic = {
+			connected: true,
+			method: 'api-key',
+			models: [ { id: 'claude-opus-5-5' } ],
+		};
+		const connector = createFakeConnector(
+			{ preferences: { pinnedModels: [ 'github-copilot:' + id ] } },
+			{ getAiSettings: async () => settings }
+		);
+		const { trigger, onModelChange } = await renderPicker( id, connector );
+		expect( trigger ).toHaveAttribute( 'aria-description', expect.stringContaining( 'Anthropic' ) );
+		fireEvent.click( trigger );
+		const copilot = await screen.findByRole( 'menuitemradio', { name: 'Sonnet 5.5' } );
+		expect( copilot ).not.toBeChecked();
+		fireEvent.click( copilot );
+		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
+	} );
+
 	it( 'offers to manage usage only when Anthropic connects with a Claude subscription', async () => {
 		const connectedWith = ( method: 'api-key' | 'setup-token' ) => {
 			const settings = aiSettings( 'anthropic', [ 'anthropic' ] );

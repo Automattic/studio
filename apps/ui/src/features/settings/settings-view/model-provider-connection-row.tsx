@@ -1,6 +1,5 @@
 import {
 	Button,
-	CodeBlock,
 	Dialog,
 	DialogClose,
 	DialogContent,
@@ -33,14 +32,12 @@ import {
 	useDisconnectProvider,
 } from '@/data/queries/use-ai-settings';
 import { ProviderLogo } from '@/features/account';
-import { CopyButton, Markdown } from '@/features/chats';
+import { Markdown } from '@/features/chats';
 import { ProviderSignInContext } from '../settings-dialog/context';
-import { SettingsHelpLink } from '../settings-help-link';
 import { ProviderModels, ResetModelsMenuItem } from './provider-models';
 import { SettingsRow } from './rows';
 import styles from './style.module.css';
 
-const setupCommand = 'claude setup-token';
 export function ModelProviderConnectionRow( {
 	provider,
 	methods,
@@ -247,26 +244,13 @@ export function ModelProviderConnectionRow( {
 								: sprintf( __( 'Connect to %s' ), descriptor.label ) }
 						</DialogTitle>
 						<DialogDescription render={ <div /> }>
-							{ ! method ? (
-								provider === 'anthropic' ? (
-									__( 'Choose how you want to use Claude.' )
-								) : (
-									sprintf( __( 'Choose how to connect your %s account.' ), descriptor.label )
-								)
-							) : method.id !== 'setup-token' ? (
-								fields.length === 1 ? (
-									fields[ 0 ].description
-								) : (
-									method.instructions?.()
-								)
-							) : (
-								<>
-									{ __(
-										'Run this command in your terminal to get an OAuth token for your Claude subscription. The token is valid for one year.'
-									) }{ ' ' }
-									<SettingsHelpLink url="https://wordpress.studio/docs/providers/#anthropic" />
-								</>
-							) }
+							{ ! method
+								? provider === 'anthropic'
+									? __( 'Choose how you want to use Claude.' )
+									: sprintf( __( 'Choose how to connect your %s account.' ), descriptor.label )
+								: fields.length === 1
+								? fields[ 0 ].description
+								: method.instructions?.() }
 						</DialogDescription>
 					</DialogHeader>
 					{ ! method ? (
@@ -322,17 +306,7 @@ export function ModelProviderConnectionRow( {
 						>
 							{ fields.length === 1 && (
 								<div className={ styles.connectInstructions } id={ inputId }>
-									{ method.id !== 'setup-token' ? (
-										<Markdown>{ method.instructions?.() ?? '' }</Markdown>
-									) : (
-										<CodeBlock code={ setupCommand } language="sh">
-											<CopyButton
-												text={ setupCommand }
-												label={ __( 'Copy' ) }
-												className={ styles.codeBlockCopyButton }
-											/>
-										</CodeBlock>
-									) }
+									<Markdown>{ method.instructions?.() ?? '' }</Markdown>
 								</div>
 							) }
 							{ fields.map( ( field, index ) => {

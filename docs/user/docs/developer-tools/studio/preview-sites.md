@@ -8,8 +8,8 @@ Use previews to share work with clients or team members and gather early feedbac
 
 ## Before you start
 
-- A local site in WordPress Studio.
-- A WordPress.com account. Previews are hosted on WordPress.com, so you need a WordPress.com account even if your live site is somewhere else.
+-   A local site in WordPress Studio.
+-   A WordPress.com account. Previews are hosted on WordPress.com, so you need a WordPress.com account even if your live site is somewhere else.
 
 ## Create a preview
 
@@ -73,7 +73,7 @@ Previews are temporary, for short-term feedback and review. A preview expires if
 Expired previews no longer appear in the **Publish** panel. To see them:
 
 1.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-2.  Select the **Sharing** page.
+2.  Select the **Previews** page.
 3.  Click **Show expired previews (N)**, where N is the number of expired previews.
 
 Expired previews are listed under **Expired previews**. To remove one from the list, click **Remove expired preview** next to it. To share the site again, [create a new preview](https://wordpress.studio/docs/preview-sites/#create-a-preview).
@@ -82,7 +82,7 @@ Expired previews are listed under **Expired previews**. To remove one from the l
 
 You can create more than one preview of a WordPress Studio site. Rename previews to tell them apart.
 
-1.  Open **Settings** and select the **Sharing** page.
+1.  Open **Settings** and select the **Previews** page.
 2.  Next to the preview, click **Rename preview**.
 3.  In the **Rename preview** dialog, enter a new name.
 4.  Click **Save**.
@@ -107,15 +107,15 @@ You can also delete any of your previews in **Settings → Previews**.
 
 **Settings → Previews** lists the live previews of all your sites under **Live previews**, and how many of your previews you’ve used. For each preview, you can click its address to open it and see when it expires. You can also **Copy link**, **Rename preview**, or **Delete preview**.
 
-The **Usage** section shows your active preview count and limit, for example “3 of 10 active preview sites”.
+The **Preview links** section shows your active preview count and limit, for example “3 of 10 active preview sites”.
 
-![The Previews tab in WordPress Studio settings shows the active preview count under Usage.](../../../screenshots/images/settings-sharing.webp)
+![The Previews tab in WordPress Studio settings shows the active preview count under Preview links.](../../../screenshots/images/settings-sharing.webp)
 
 ## Delete all previews
 
 1.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-2.  Select **Sharing**.
-3.  Under **Usage**, open the **Preview site actions** (**⋯**) menu.
+2.  Select **Previews**.
+3.  Under **Preview links**, open the **Preview site actions** (**⋯**) menu.
 4.  Click **Delete all preview sites**.
 5.  Confirm.
 
@@ -157,11 +157,11 @@ In the CLI, `studio preview launch <host>` opens the checkout for a preview, and
 
 WordPress Studio can’t create or update a preview when one of these is true:
 
-- **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Previews** to make room. You can still copy and update your existing previews.
-- **Previews aren’t available for your account.**
-- **You’re offline.** Connect to the internet to create or update a preview.
-- **The files WordPress Studio would upload are larger than 2 GB (gigabytes).** Remove media files, plugins, or themes you don’t need, or [exclude them with .deployignore](https://wordpress.studio/docs/deployignore/).
-- **Another operation is running on the site.** Wait for it to finish, then create or update the preview.
+-   **You’ve used all the previews available on your account.** WordPress Studio shows **Preview limit reached**. Click **Open settings** and delete a preview in **Settings → Previews** to make room. You can still copy and update your existing previews.
+-   **Previews aren’t available for your account.**
+-   **You’re offline.** Connect to the internet to create or update a preview.
+-   **The files WordPress Studio would upload are larger than 2 GB (gigabytes).** Remove media files, plugins, or themes you don’t need, or [exclude them with .deployignore](https://wordpress.studio/docs/deployignore/).
+-   **Another operation is running on the site.** Wait for it to finish, then create or update the preview.
 
 ### Why don’t my theme file edits show in the preview?
 
@@ -181,9 +181,9 @@ The preview has probably expired, or it was made on another computer: the **Publ
 
 Check these:
 
-- **The live site isn’t a production WordPress.com site on a paid plan.** Staging sites and Pressable sites can’t be used for previews of changes.
-- **The local site isn’t connected to the live site.** [Connect it](https://wordpress.studio/docs/sync/) first.
-- **The preview was created with Live site set to None, or for another live site.** Updating a preview keeps the live site it already shows. Create a new preview and choose the live site under **Live site**.
+-   **The live site isn’t a production WordPress.com site on a paid plan.** Staging sites and Pressable sites can’t be used for previews of changes.
+-   **The local site isn’t connected to the live site.** [Connect it](https://wordpress.studio/docs/sync/) first.
+-   **The preview was created with Live site set to None, or for another live site.** Updating a preview keeps the live site it already shows. Create a new preview and choose the live site under **Live site**.
 
 ### Why does WordPress Studio warn me before I publish a previewed site?
 
@@ -191,6 +191,6 @@ The local site has changed since the preview was last updated, so publishing wou
 
 ## Related
 
-- [Exclude files from a preview with .deployignore](https://wordpress.studio/docs/deployignore/)
-- [Publish](https://wordpress.studio/docs/sync/)
-- [Import/Export](https://wordpress.studio/docs/import-export/)
+-   [Exclude files from a preview with .deployignore](https://wordpress.studio/docs/deployignore/)
+-   [Publish](https://wordpress.studio/docs/sync/)
+-   [Import/Export](https://wordpress.studio/docs/import-export/)

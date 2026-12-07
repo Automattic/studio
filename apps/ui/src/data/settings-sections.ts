@@ -301,6 +301,8 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			id: 'providers',
 			label: __( 'Models' ),
 			aliases: [
+				__( 'Pinned models' ),
+				__( 'Effort' ),
 				__( 'Model providers' ),
 				__( 'AI providers' ),
 				__( 'Providers' ),

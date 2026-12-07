@@ -1519,7 +1519,11 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.getByRole( 'dialog', { name: 'Claude subscription' } ) ).toHaveTextContent(
 			'claude setup-token'
 		);
-		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeVisible();
+		expect( screen.getByRole( 'link', { name: 'Claude Code' } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Copy' } ) );
+		await waitFor( () =>
+			expect( connector.copyText ).toHaveBeenCalledWith( 'claude setup-token' )
+		);
 		// A token that wrapped in the terminal comes with a line break and the indent.
 		fireEvent.paste(
 			await screen.findByLabelText( 'Claude subscription token', { selector: 'input' } ),

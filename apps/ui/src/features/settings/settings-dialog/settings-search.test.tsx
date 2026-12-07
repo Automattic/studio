@@ -48,15 +48,18 @@ describe( 'Settings search', () => {
 		}
 	);
 
-	it( 'opens Models without highlighting or focusing the AI providers group', async () => {
-		const { input, section } = await renderSearch();
-		fireEvent.change( input, { target: { value: 'AI providers' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
-		await waitFor( () => expect( section() ).toBe( 'providers' ) );
-		const group = await screen.findByRole( 'group', { name: 'Available' } );
-		expect( group ).not.toHaveAttribute( 'data-settings-match' );
-		expect( group ).not.toHaveAttribute( 'tabindex' );
-	} );
+	it.each( [ 'AI providers', 'Pinned', 'Pinned models', 'Effort' ] )(
+		'opens Models from the search term %s',
+		async ( query ) => {
+			const { input, section } = await renderSearch();
+			fireEvent.change( input, { target: { value: query } } );
+			fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
+			await waitFor( () => expect( section() ).toBe( 'providers' ) );
+			const group = await screen.findByRole( 'group', { name: 'Available' } );
+			expect( group ).not.toHaveAttribute( 'data-settings-match' );
+			expect( group ).not.toHaveAttribute( 'tabindex' );
+		}
+	);
 
 	it( 'opens the category containing each provider search result', async () => {
 		const { input, section } = await renderSearch();

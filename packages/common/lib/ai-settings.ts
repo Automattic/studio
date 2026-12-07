@@ -119,22 +119,24 @@ export async function connectProvider< Config >(
 				? await receiveRedirect( id, input, options.pasteUrl )
 				: input
 		);
-		if (
-			( id === 'anthropic' || id === 'openai' ) &&
-			services.ai?.listModels &&
-			services.ai.selectModels
-		) {
-			const previous = await readProviderConfig( id );
-			if ( previous?.models?.length ) {
+		if ( services.ai?.listModels && services.ai.selectModels ) {
+			const previous = describeAccount( id, await readProviderConfig( id ) );
+			if ( previous.connected && previous.models?.length ) {
 				const catalog = await services.ai.listModels( config );
 				const byId = new Map( catalog.map( ( model ) => [ model.id, model ] ) );
 				const retained = previous.models.flatMap( ( { id } ) => byId.get( id ) ?? [] );
-				const next = retained.length ? retained : catalog.filter( ( model ) => model.recommended );
-				if ( catalog.length )
-					config = await services.ai.selectModels(
-						config,
-						next.length ? next : catalog.slice( 0, 1 )
-					);
+				if ( retained.length ) {
+					config = await services.ai.selectModels( config, retained );
+				} else if ( catalog.length ) {
+					const fresh = describeAccount( id, config );
+					if ( ! fresh.connected || ! fresh.models?.length ) {
+						const recommended = catalog.filter( ( model ) => model.recommended );
+						config = await services.ai.selectModels(
+							config,
+							recommended.length ? recommended : catalog.slice( 0, 1 )
+						);
+					}
+				}
 			}
 		}
 		await writeProviderConfig(

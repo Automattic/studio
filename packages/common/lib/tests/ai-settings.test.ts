@@ -149,6 +149,57 @@ describe( 'ai settings', () => {
 		).toEqual( available );
 	} );
 
+	it( 'keeps a selected Gemini model when the replacement key can still use it', async () => {
+		const id = 'gemini-3.1-flash-lite';
+		writeProviders( {
+			configs: { gemini: { method: 'api-key', apiKey: 'old', models: [ { id, label: id } ] } },
+		} );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () =>
+				Response.json( {
+					models: [ { name: 'models/gemini-3.8-flash' }, { name: 'models/' + id } ],
+				} )
+			)
+		);
+		await connectProvider( getProviderServices( 'gemini' ), 'api-key', { apiKey: 'new-key' } );
+		expect( await readProviderConfig( 'gemini' ) ).toMatchObject( {
+			apiKey: 'new-key',
+			models: [ { id, label: 'Gemini 3.1 Flash Lite' } ],
+		} );
+	} );
+
+	it( 'matches a saved OpenRouter slug to its catalog ID and refreshes its metadata', async () => {
+		const slug = 'example/chat';
+		writeProviders( {
+			configs: {
+				openrouter: {
+					method: 'api-key',
+					apiKey: 'old',
+					models: [
+						{ slug, label: 'Old name', images: false, reasoning: false, contextWindow: 8192 },
+					],
+				},
+			},
+		} );
+		const available = [ 'another/chat', slug ].map( ( id ) => ( {
+			id,
+			name: id,
+			supported_parameters: [ 'tools' ],
+			context_length: 32000,
+			architecture: { output_modalities: [ 'text' ] },
+		} ) );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => Response.json( { data: available } ) )
+		);
+		await connectProvider( getProviderServices( 'openrouter' ), 'api-key', { apiKey: 'new-key' } );
+		expect( await readProviderConfig( 'openrouter' ) ).toMatchObject( {
+			apiKey: 'new-key',
+			models: [ { slug, label: slug, contextWindow: 32000 } ],
+		} );
+	} );
+
 	it( 'replaces a ChatGPT sign-in with an OpenAI API key', async () => {
 		const ids = [ 'gpt-6.2-sol', 'gpt-6.1-terra' ];
 		vi.stubGlobal(

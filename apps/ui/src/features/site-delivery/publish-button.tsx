@@ -33,7 +33,6 @@ import {
 	PlusIcon,
 	ExternalLinkIcon,
 	ChevronRightIcon,
-	ClockIcon,
 	PlugsConnectedIcon,
 } from '@studio/ds/icons';
 import {
@@ -390,7 +389,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const targetActionsTrigger = useRef< HTMLButtonElement >( null );
 	const addDestinationTrigger = useRef< HTMLButtonElement >( null );
 	const connectExistingSiteTrigger = useRef< HTMLButtonElement >( null );
-	const linkedSiteTrigger = useRef< HTMLButtonElement >( null );
 	const pullButton = useRef< HTMLButtonElement >( null );
 	const updateButton = useRef< HTMLButtonElement >( null );
 	const transferOrigin = useRef< 'pull' | 'update' | 'menu' | 'trigger' >( 'menu' );
@@ -431,17 +429,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	};
 	const backFromDetails = () => {
 		if ( view.kind !== 'details' || ! view.returnTo ) return;
-		const parent = view.returnTo;
 		preview.cancelOverwrite();
-		if ( parent.kind !== 'chooser' ) {
-			const target = targets.findTarget( parent.targetKey );
-			if ( target ) targets.select( target );
-		}
-		navigate(
-			parent,
-			'back',
-			parent.kind !== 'chooser' ? () => linkedSiteTrigger.current?.focus() : undefined
-		);
+		navigate( view.returnTo, 'back' );
 	};
 	const backFromPreviewSetup = () => {
 		if ( contentView.kind !== 'setup' || ! contentView.returnTo ) return;
@@ -582,12 +571,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const previewAccessKey = selected?.key ?? emptyDestination;
 	const previewPublicSelected = showPreviewAccess && publicPreviewKey === previewAccessKey;
 	const SiteRows = selected && getProviderUi( selected.provider ).SiteRows;
-	const linkedSite =
-		snapshot?.liveSiteId &&
-		targets.siteTargets.find(
-			( target ) =>
-				target.provider === selected?.provider && target.remote?.id === snapshot.liveSiteId
-		);
 	const openingCheckout = ! remote && preparing === 'checkout';
 	const openingDescription = sprintf(
 		/* translators: %s: hosting provider name. */
@@ -607,7 +590,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		setPullRequest( undefined );
 	};
 	const select = ( target: PublishTarget ) => {
-		if ( contentView.kind !== 'chooser' && contentView.kind !== 'details' ) return;
+		if ( contentView.kind !== 'chooser' ) return;
 		activePreviewCreation.current = undefined;
 		preview.cancelOverwrite();
 		setPullRequest( undefined );
@@ -617,8 +600,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				kind: 'details',
 				targetKey: target.key,
 				previewSiteId: target.snapshot?.atomicSiteId,
-				returnTo:
-					contentView.kind === 'chooser' ? { kind: 'chooser', focusKey: target.key } : contentView,
+				returnTo: { kind: 'chooser', focusKey: target.key },
 			},
 			'forward'
 		);
@@ -1181,16 +1163,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							setPublicPreviewKey( next ? previewAccessKey : undefined );
 							setFailure( undefined );
 						} }
-					/>
-				) }
-				{ linkedSite && (
-					<DestinationRow
-						ref={ linkedSiteTrigger }
-						icon={ <ClockIcon /> }
-						label={ sprintf( __( 'Changes to %s' ), linkedSite.label ) }
-						trailing={ <ChevronRightIcon data-navigation-chevron /> }
-						disabled={ disabled }
-						onClick={ () => select( linkedSite ) }
 					/>
 				) }
 				{ remote && SiteRows && (

@@ -158,8 +158,12 @@ where the sender actually runs — see Testing below for what fires in which bui
   `SnapshotManager` fork in `packages/common/sites/snapshots.ts` and the direct `preview delete --all`
   fork), so the CLI is the sole emitter and each action is counted once whether it originated in a UI or
   standalone — `channel`/`ui_version` resolve from `STUDIO_TRACKS_ORIGIN` exactly as for
-  `studio_site_start`. The **`studio_preview_site_open`** event was the exception: it fired from Classic's
-  Previews list and is no longer emitted.
+  `studio_site_start`. When an agent's `preview_create`/`preview_update`/`preview_delete` tool runs the
+  command (Studio Code, or an agent app through `studio mcp`), its events also carry the session's
+  `ai_session_id`, `agent_name` and `client`, the same identity as the design events below
+  (`withTracksProps` in `apps/cli/lib/tracks.ts`); a command run any other way has none. The
+  **`studio_preview_site_open`** event is the exception: the app records it when the owner opens or
+  copies a preview's link (see below).
 - **`studio_site_imported`/`studio_site_exported`** are emitted **only** by the CLI, from the `import`
   and `export` commands (`apps/cli/commands/import.ts`, `apps/cli/commands/export.ts`). The desktop
   Import/Export tab, the agentic UI's import and export buttons, and standalone-CLI runs all funnel there —
@@ -267,6 +271,7 @@ none fits, and flag it for registration.
 | -------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `channel`                  | Entry platform / application                                          | `studio-ui` (Electron app), `studio-browser` (browser UI served by `studio ui`), `studio-cloud` (UI served by `studio serve` on a Studio Cloud machine), `studio-cli` (bare terminal invocation), `studio-mcp` (an agent app running `studio mcp`)                                                                                                                                                                                                                     |
 | `is_a11n`                  | Automattician flag (shared across products)                           | `true` / `false` (derived from the auth token email domain)                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `is_test`                  | Dev or test environment (shared across products)                      | `true` / `false`, never omitted. Set by the environment, never by the person: `true` for a CLI dev build a developer forced to send (`STUDIO_FORCE_CLI_TELEMETRY`), a throwaway config (`DEV_CONFIG_DIR`), the agent evals, and development, test, CI and E2E runs (`isTestEnvironment` in `analytics-environment.ts`)                                                                                                                                                 |
 | `platform`                 | OS                                                                    | `darwin`, `win32`, `linux`                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `arch`                     | CPU architecture                                                      | `arm64`, `x64`, …                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `app_version`              | Product version                                                       | e.g. `1.15.0`. Exclude `1.0.0` from queries: no release has it, so those events came from the desktop boot unit test (`apps/studio/src/tests/index.test.ts`), which mocks `app.getVersion()` to `1.0.0` and sends a first launch from a fresh install on every boot. Until November 2026 the senders stopped it only on `CI` or `NODE_ENV=test`, and Vitest sets `NODE_ENV` only when it is unset; they now also refuse any Vitest run and any unpackaged desktop app. |
@@ -274,8 +279,8 @@ none fits, and flag it for registration.
 | `mcp_client`               | **Custom (Studio-only):** the agent app, on `channel=studio-mcp`      | The MCP client name from the handshake: `codex-mcp-client` (Codex, in the ChatGPT app or terminal), `claude-code`, …                                                                                                                                                                                                                                                                                                                                                   |
 | `plugin`, `plugin_version` | **Custom (Studio-only):** the Studio plugin that started `studio mcp` | `wp-studio@studio` and the plugin's version; absent when `studio mcp` was configured by hand, which is how plugin and hand-configured use are told apart                                                                                                                                                                                                                                                                                                               |
 
-Common props (`platform`, `arch`, `app_version`, `is_a11n`, and `channel`/`ui_version`) are attached by the
-wrappers — pass only event-specific props. On the desktop the wrapper's `commonProps()` attaches
+Common props (`platform`, `arch`, `app_version`, `is_a11n`, `is_test`, and `channel`/`ui_version`) are attached by the
+wrappers — pass only event-specific props. A caller can't override `is_test`. On the desktop the wrapper's `commonProps()` attaches
 `channel: studio-ui` and `ui_version: v2`; the
 CLI wrapper resolves `channel`/`ui_version` from `STUDIO_TRACKS_ORIGIN`, and on `studio-mcp` adds
 `mcp_client`, `plugin` and `plugin_version` from `STUDIO_MCP_CLIENT`, `STUDIO_PLUGIN_ID` and
@@ -322,8 +327,10 @@ not drift.
 CLI, Desktop Main and `studio ui` send the same values; register them with the events. Only the
 method id is read from the account: never its key or token, email, login or account id.
 
-`is_test` and `agent_version` are not sent: test runs are suppressed at the source rather than
-tagged, and pi is pinned per Studio release so `app_version` already determines it.
+`agent_version` is not sent: pi is pinned per Studio release, so `app_version` already determines it.
+`is_test` is a common prop on every event. Most test runs are still suppressed at the source, so it is
+`false` on nearly every event that reaches Tracks; it marks the ones that get through, such as a
+developer forcing a dev build to send.
 
 **Privacy.** These events never carry prompts, replies, raw error text (`errorMessage` can embed
 filesystem paths and site names), site names or paths, or the instructions content. Nor do they
@@ -334,7 +341,7 @@ can never reach an event prop.
 
 ## Event catalog
 
-Every event also carries the common props `channel`, `ui_version`, `is_a11n`, `platform`, `arch`,
+Every event also carries the common props `channel`, `ui_version`, `is_a11n`, `is_test`, `platform`, `arch`,
 `app_version` (attached by the wrappers; `ui_version` is absent for pure-CLI `channel=studio-cli`
 events). The tables below list the event-specific props, grouped by kind.
 
@@ -485,13 +492,16 @@ standalone-CLI usage is counted too; filter by `channel`). **Open** fires from t
 user clicks a preview's URL to visit it. No site names, paths, or URLs are ever sent. `failure_reason` is
 coarse and low-cardinality (the raw error is never sent).
 
-| Event                            | Emitted from                                        | Event-specific props                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `studio_preview_site_create`     | CLI `preview create`                                | `site_id` and `preview_id` (opaque local UUIDs when their records are resolved), `success` (boolean), `time_ms` (creation duration). On success also `site_preview_count` (the user's unexpired previews of this local site, this one included). On failure also `failure_reason` (`auth_required`/`size_limit`/`expired`/`not_found`/`timeout`/`upload`/`unknown`). |
-| `studio_preview_site_update`     | CLI `preview update`                                | `site_id` and `preview_id` (opaque local UUIDs when their records are resolved), `success` (boolean), `time_ms` (update duration). On success also `site_preview_count` (as for create). On failure also `failure_reason` (same vocabulary as create).                                                                                                               |
-| `studio_preview_site_delete`     | CLI `preview delete` (single)                       | (none). Emitted once per **successful** single delete.                                                                                                                                                                                                                                                                                                               |
-| `studio_preview_site_delete_all` | CLI `preview delete --all`                          | `count` (number of the user's preview sites removed). Emitted once per **successful** delete-all (a single bulk server operation, not per site).                                                                                                                                                                                                                     |
-| `studio_preview_site_open`       | Renderer (Classic Previews list, no longer emitted) | (none — opens the preview URL in the OS browser)                                                                                                                                                                                                                                                                                                                     |
+| Event                            | Emitted from                                             | Event-specific props                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio_preview_site_create`     | CLI `preview create`                                     | `blog_id` (the preview's WordPress.com site, once it was built), `site_id` and `preview_id` (opaque local UUIDs when their records are resolved), `success` (boolean), `time_ms` (creation duration). On success also `site_preview_count` (the user's unexpired previews of this local site, this one included). On failure also `failure_reason` (`auth_required`/`size_limit`/`expired`/`not_found`/`timeout`/`upload`/`unknown`). |
+| `studio_preview_site_update`     | CLI `preview update`                                     | `blog_id` (the preview's WordPress.com site; for a Jurassic Ninja preview, the site it moved to, so absent when it failed before moving), `site_id` and `preview_id` (opaque local UUIDs when their records are resolved), `success` (boolean), `time_ms` (update duration). On success also `site_preview_count` (as for create). On failure also `failure_reason` (same vocabulary as create).                                      |
+| `studio_preview_site_delete`     | CLI `preview delete` (single)                            | `blog_id`, `site_id` and `preview_id` (as for update; absent when the preview wasn't found), `success` (boolean). On failure also `failure_reason` (`auth_required`/`not_found`/`validate`/`delete`/`unknown`, plus the create vocabulary for coded errors). Emitted once per single delete, successful or failed.                                                                                                                    |
+| `studio_preview_site_delete_all` | CLI `preview delete --all`                               | `count` (number of the user's preview sites removed). Emitted once per **successful** delete-all (a single bulk server operation, not per site), so it carries no `blog_id`.                                                                                                                                                                                                                                                          |
+| `studio_preview_site_open`       | Renderer (Share menu, Publish panel, Settings → Sharing) | `action` (`open` or `copy` the preview's link), `entry_point` (`share_menu`, `publish_panel` or `settings`), `blog_id` (WordPress.com previews only), `site_id` (local site). Classic's Previews list sent it with no properties.                                                                                                                                                                                                     |
+
+`blog_id` is the preview's WordPress.com site ID, so Studio's events join the server's
+`wpcom_preview_site_*` events. A Jurassic Ninja preview has no WordPress.com site, so it sends none.
 
 `site_id` and `preview_id` are separate random UUIDs stored on local site and preview records.
 `studio_site_created` reuses the same site `tracksId` as preview create/update, for desktop-initiated
@@ -528,8 +538,12 @@ than the button label: `section=studio-sync` is a create, `section=publish-site`
 publish. That means the agentic UI's "Create a new WordPress.com site" button in the publish picker
 reports as a **publish** (it uses the publish parameters), while its onboarding "Create a WordPress.com
 site" button reports as a create. The Share panel adds `entry_point` to its checkout handoff.
-It records `launch` for **Launch on WordPress.com** and `publish` for the primary checkout button.
-The previous domain offer used `get_free_domain`.
+It records `launch` for **Launch on WordPress.com**, `continue` for **Continue on WordPress.com**
+(`publish` until December 2026), and `publish` for **Publish**. The previous domain offer used
+`get_free_domain`. CLI `preview launch`, which the CLI and agents use to open a preview's checkout,
+records the same event with `entry_point=preview_launch`. When checkout is for a preview's site, the
+event carries the preview's `blog_id` (the WordPress.com site that is bought), so a plan purchase can
+be traced back to the preview; checkout for a new site has none.
 
 No site names, URLs, paths, or raw error text are ever sent — `failure_reason` is a fixed bucket enum.
 
@@ -540,12 +554,16 @@ No site names, URLs, paths, or raw error text are ever sent — `failure_reason`
 | `studio_sync_connect`      | Classic site-selection handler + agentic UI (publish picker, deep-link listener, onboarding connect) | `site_id` (opaque local site UUID when resolved), `success` (boolean), `num_of_sites` (live sites connected to this local site **after** this connect, so a first connection reports 1). On failure also `failure_reason`.                                                                                                                                                                                                                                                                                          |
 | `studio_sync_disconnect`   | Classic sync tab + agentic UI disconnect dialog                                                      | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `studio_sync_create_site`  | Classic Create-site button + agentic UI onboarding connect                                           | (none — opens WordPress.com checkout)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `studio_sync_publish_site` | Classic Publish-site button + agentic UI publish picker                                              | `entry_point` in Share (`launch` or `publish`). The classic flow omits it.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `studio_sync_publish_site` | Classic Publish-site button + agentic UI publish picker + CLI `preview launch`                       | `entry_point` (`publish`, `launch` or `continue` in Share; `preview_launch` from the CLI). The classic flow omits it. For a preview's checkout also `blog_id` (the preview's WordPress.com site); the CLI also sends `site_id` and `preview_id`, the app `site_id`.                                                                                                                                                                                                                                                 |
 
 `sync_type` is the kind of live site the sync exchanged data with: the provider it is on (`wpcom`,
 `spacefast`, and any provider added later), `pressable` for a WordPress.com site Pressable hosts, or
 `unknown` (the connected site wasn't available at emit time — a deep-link connection whose site lookup missed
 never learns the hosting kind, and reporting the placeholder's hardcoded value would invent data).
+
+`blog_id` is the connected site's WordPress.com site ID. Push, pull, connect and disconnect send it
+with `sync_type=wpcom` (a pulled preview included), so these events join WordPress.com's own events
+for the site. A Pressable site, another provider's site, or an unknown one sends none.
 
 `failure_reason` names the step that broke: `size_limit`, `sql_import`, `timeout`, `remote_backup`,
 `remote_import`, `upload`, `network`, `payload_too_large`, `auth`, `not_found`, `local_import`,
@@ -704,7 +722,9 @@ account-prompt presentation.
 **MCP library auth.** The existing copy-token card records visible exposure with `source=mcp`,
 `placement=mcp_library`, `intent=account` and an opaque `journey_id`. Its explicit Log in action
 records `studio_wpcom_auth_started` before returning the authorization URL; the page carries the
-server-generated `auth_attempt_id` in the app-only bridge, never in the browser URL. Token storage
+server-generated `auth_attempt_id` in the app-only bridge, never in the browser URL. The
+authorization URL carries `ref=studio-mcp-library` instead, so WordPress.com can tell a sign-in or
+sign-up from the MCP library apart from other Studio sign-ins. Token storage
 uses the same CLI auth helper. A matching attempt is consumed once; parallel cards match by ID.
 Expired, missing, replayed or restarted context remains unknown. An explicit token retry after an
 observed validation failure starts a fresh attempt, retaining the card's journey. These login-only
@@ -740,7 +760,7 @@ reason differs, per above.
 4. **Register the event and all its eventprops** via the Tracks Registration tool. Registration adds
    documentation and CI integrity checks — it does not gate collection or queryability (a validly-named
    event is already queryable in Superset without it). Register every prop the event carries, including the
-   wrapper-attached common props (`channel`, `is_a11n`, `platform`, `arch`, `app_version`, `ui_version`);
+   wrapper-attached common props (`channel`, `is_a11n`, `is_test`, `platform`, `arch`, `app_version`, `ui_version`);
    only the reserved Tracks defaults (timestamp, etc.) come for free.
 5. Add a row to the event catalog above.
 

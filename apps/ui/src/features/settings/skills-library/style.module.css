@@ -30,7 +30,7 @@
 
 .note {
 	margin: 0;
-	padding-inline: var( --space-5 );
+	padding-inline: var( --space-fieldset-inset );
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );
 	line-height: var( --text-xxs--line-height );
@@ -77,7 +77,7 @@
 
 .error {
 	margin: 0;
-	padding-inline: var( --space-5 );
+	padding-inline: var( --space-fieldset-inset );
 }
 
 .editor {

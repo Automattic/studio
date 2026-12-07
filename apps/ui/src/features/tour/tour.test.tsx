@@ -669,7 +669,7 @@ describe( 'interactive tour', () => {
 		);
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		expect(
-			within( screen.getByRole( 'group', { name: 'AI providers' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
 				name: 'Connect to WordPress.com',
 			} )
 		).toHaveFocus();
@@ -717,7 +717,7 @@ describe( 'interactive tour', () => {
 		const providerTip = await screen.findByRole( 'dialog', { name: 'Connect with WordPress.com' } );
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		await user.click(
-			within( screen.getByRole( 'group', { name: 'AI providers' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
 				name: 'Connect to WordPress.com',
 			} )
 		);
@@ -747,9 +747,7 @@ describe( 'interactive tour', () => {
 		const low = { ...availableQuota, allowanceRemaining: 8, purchasedRemaining: 0 };
 		connector.getStudioAssistantQuota.mockResolvedValue( low );
 		const { queryClient, user } = renderApp( { connector, path: '/sites/site-1/new' } );
-		expect(
-			await screen.findByText( '8% of your free WordPress.com allowance left.' )
-		).toBeVisible();
+		expect( await screen.findByText( '8% free left' ) ).toBeVisible();
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
@@ -989,15 +987,19 @@ describe( 'interactive tour', () => {
 				.getByText( 'OpenAI', { exact: true } )
 				.closest< HTMLElement >( '[data-setting-id]' )!;
 			await user.click( within( provider ).getByRole( 'button', { name: 'Connect' } ) );
-			await user.click( await screen.findByRole( 'menuitemradio', { name: method } ) );
+			await user.click(
+				await screen.findByRole( 'button', {
+					name: method === 'API key' ? 'Use an API key' : 'Use ChatGPT',
+				} )
+			);
 			if ( method === 'API key' ) {
 				await user.type(
 					await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ),
 					'test-provider-key'
 				);
 				await user.click(
-					within( screen.getByRole( 'form', { name: 'OpenAI connection' } ) ).getByRole( 'button', {
-						name: 'Save',
+					within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+						name: 'Connect',
 					} )
 				);
 			} else {

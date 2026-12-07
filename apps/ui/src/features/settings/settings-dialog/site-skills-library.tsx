@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteAgentFiles, useUpdateSiteAgentFiles } from '@/data/queries/use-site-agent-files';
-import { LearnMoreLink } from '@/features/onboarding';
+import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsLoadState, SettingsSectionLink } from '@/features/settings/settings-view/rows';
 import {
 	DeleteSkillDialog,
@@ -173,7 +173,7 @@ export function SiteSkillsLibrary( {
 					{ __(
 						'A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.'
 					) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsSkills" />
+					<SettingsHelpLink docsLinksKey="docsSkills" />
 				</SkillsEmpty>
 			) }
 			{ deleteDialog }

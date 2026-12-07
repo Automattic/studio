@@ -440,7 +440,8 @@ export async function setAiSessionProvider(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
 	requested: string,
-	model: string
+	model: string,
+	thinking?: ThinkingSetting
 ): Promise< void > {
 	const provider = normalizeProviderId( requested );
 	if ( ! provider ) {
@@ -449,9 +450,13 @@ export async function setAiSessionProvider(
 	if ( ! servesAiModel( provider, model ) ) {
 		throw new Error( `Model ${ model } is not served by provider ${ provider }` );
 	}
+	if ( thinking !== undefined && ! THINKING_SETTINGS.includes( thinking ) ) {
+		throw new Error( `Unknown thinking level: ${ thinking }` );
+	}
 	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
 		provider: toStoredProviderId( provider ),
 		model,
+		thinking,
 	} );
 }
 

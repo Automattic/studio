@@ -106,6 +106,26 @@ describe( 'opcache file cache', () => {
 		expect( argv.join( ' ' ) ).not.toContain( 'opcache' );
 	} );
 
+	it( "removes an older version's directory only once it's gone a week unused", async () => {
+		vi.stubGlobal( '__STUDIO_CLI_VERSION__', '2.5.0' );
+		const root = path.join( process.env.DEV_CONFIG_DIR!, 'opcache' );
+		const weekAgo = new Date( Date.now() - 8 * 24 * 60 * 60 * 1000 );
+		for ( const version of [ '2.3.0', '2.4.0', '9.0.0' ] ) {
+			fs.mkdirSync( path.join( root, version ), { recursive: true } );
+			fs.utimesSync( path.join( root, version ), weekAgo, weekAgo );
+		}
+		fs.utimesSync( path.join( root, '2.4.0' ), new Date(), new Date() );
+
+		using command = await runWpCliCommand( site, [ 'option', 'get', 'home' ] );
+		void command;
+		vi.unstubAllGlobals();
+
+		expect( fs.readdirSync( root ) ).toEqual(
+			expect.arrayContaining( [ '2.4.0', '2.5.0', '9.0.0' ] )
+		);
+		expect( fs.readdirSync( root ) ).not.toContain( '2.3.0' );
+	} );
+
 	it( "is removed with the site, leaving other sites' caches", async () => {
 		using first = await runWpCliCommand( site, [ 'option', 'get', 'home' ] );
 		using second = await runWpCliCommand( { ...site, id: 'site-2' }, [ 'option', 'get', 'home' ] );

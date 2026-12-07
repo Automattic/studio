@@ -47,6 +47,24 @@ function isWritableDirectory( directory: string ): boolean {
 	}
 }
 
+const UNUSED_VERSION_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function removeUnusedOlderVersions( root: string, version: string, now: number ): void {
+	for ( const entry of fs.readdirSync( root ) ) {
+		if ( ! semver.valid( entry ) || ! semver.lt( entry, version ) ) {
+			continue;
+		}
+		const entryPath = path.join( root, entry );
+		try {
+			if ( now - fs.statSync( entryPath ).mtimeMs > UNUSED_VERSION_AGE_MS ) {
+				fs.rmSync( entryPath, { recursive: true, force: true } );
+			}
+		} catch {
+			// Another call may be removing it too.
+		}
+	}
+}
+
 /**
  * Lets one-shot WP-CLI processes reuse the code PHP compiled in earlier calls. This is PHP's
  * own opcache, kept in files and checked against each script's timestamp, not a cache of
@@ -56,9 +74,10 @@ function isWritableDirectory( directory: string ): boolean {
  *
  * Each site gets its own directory, which `site delete` removes: sites share no scripts,
  * since each has its own copy of WordPress. PHP keeps each build's files apart by its system
- * id. The first call of a new CLI version removes the directories of older versions. A newer
- * version's directory stays: a Studio app and a terminal CLI of different versions can run
- * side by side.
+ * id. Each call marks its CLI version's directory as in use, and an older version's directory
+ * goes once no call has used it for a week. A directory still in use stays: a Studio app and a
+ * terminal CLI of different versions can run side by side, and PHP refuses to start if its
+ * directory disappears between this check and its startup.
  */
 export function getWpCliOpcacheArgs( siteId: string ): string[] {
 	const version = typeof __STUDIO_CLI_VERSION__ === 'string' ? __STUDIO_CLI_VERSION__ : 'dev';
@@ -69,17 +88,14 @@ export function getWpCliOpcacheArgs( siteId: string ): string[] {
 		return [];
 	}
 	try {
-		const createdVersion = ! fs.existsSync( versionDirectory );
 		fs.mkdirSync( directory, { recursive: true } );
-		if ( createdVersion && semver.valid( version ) ) {
-			for ( const entry of fs.readdirSync( root ) ) {
-				if ( semver.valid( entry ) && semver.lt( entry, version ) ) {
-					fs.rmSync( path.join( root, entry ), { recursive: true, force: true } );
-				}
-			}
+		const now = new Date();
+		fs.utimesSync( versionDirectory, now, now );
+		if ( semver.valid( version ) ) {
+			removeUnusedOlderVersions( root, version, now.getTime() );
 		}
 	} catch {
-		// Removing another version's directory can fail while it's in use; that's fine.
+		// Without the directory, the checks below run WP-CLI without the cache.
 	}
 	// PHP refuses to start with file_cache_only and a directory it can't read and write.
 	const phpDirectory = isWritableDirectory( directory )

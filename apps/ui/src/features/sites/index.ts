@@ -4,10 +4,7 @@ export { createSelectedBlueprint } from './blueprint-selection';
 export { DeleteSiteDialog } from './delete-site-dialog';
 export { getFileManager } from './open-in-menu/get-file-manager';
 export { getSiteUrl } from './get-site-url';
-export {
-	type OpenInDestination,
-	useOpenInDestinations,
-} from './open-in-menu/use-open-in-destinations';
+export { useOpenInDestinations } from './open-in-menu/use-open-in-destinations';
 export { pendingBackupSlot } from './pending-backup';
 export { pendingBlueprintSlot } from './pending-blueprint';
 export { pendingRemoteSiteSlot } from './pending-remote-site';

@@ -1,5 +1,6 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -22,6 +23,7 @@ import {
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
+	type ProviderId,
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
@@ -78,6 +80,8 @@ type Setting = {
 	title: string;
 	description: string;
 	icon?: SectionIcon;
+	providerLogo?: { provider: ProviderId; method?: string };
+	appIcon?: AgentAppId | ProviderId;
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
@@ -256,13 +260,14 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Documentation' ),
 					__( 'Guides for building and managing sites with WordPress Studio.' ),
 					'documentation',
-					ExternalLinkIcon
+					CircleHelpIcon
 				),
 				setting(
 					'action',
 					__( 'Report an issue on GitHub' ),
 					__( 'Report a bug or request a feature.' ),
-					'report-issue'
+					'report-issue',
+					ExternalLinkIcon
 				),
 			],
 		},
@@ -343,6 +348,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Use your ChatGPT plan.' ),
 						'chatgpt-provider'
 					),
+					providerLogo: { provider: 'openai', method: 'chatgpt' },
 					loopbackOnly: true,
 				},
 				{
@@ -352,6 +358,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Use your Grok Build subscription.' ),
 						'grok-provider'
 					),
+					providerLogo: { provider: 'xai', method: 'grok' },
 					loopbackOnly: true,
 				},
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
@@ -367,6 +374,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 								: description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
+						providerLogo: { provider: id },
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
@@ -401,6 +409,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						getAgentAppDescription( id ),
 						`agent-app-${ id }`
 					),
+					appIcon: id,
 					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
 				} ) ),
 				setting(
@@ -436,6 +445,8 @@ function getStudioSections( signedIn: boolean ): Section[] {
 								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
 							hostingSettingId( id )
 						),
+						appIcon: id,
+						providerLogo: { provider: id },
 						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
 					};
 				} ),

@@ -137,12 +137,14 @@ export function useSettingCommands(
 			},
 			'reset-interface': { run: resetInterface.reset },
 			documentation: {
+				group: 'go-to',
 				label: __( 'Open documentation' ),
 				run: () => {
 					void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) );
 				},
 			},
 			'report-issue': {
+				group: 'go-to',
 				run: () => {
 					void connector.openExternalUrl( REPORT_ISSUE_URL );
 				},

@@ -92,7 +92,8 @@ const environment = (
 - Studio runs the user's local WordPress sites on this computer. Each one is a complete WordPress install in its own folder: WordPress core (\`wp-includes/\`, \`wp-admin/\`) and every installed theme and plugin (\`wp-content/\`) are on disk.${ hostEnvironment(
 	remoteHosts
 ) }
-- The active site is the one the user has open in Studio.${ facts
+- The active site is the one the user has open in Studio.
+- A theme's fonts come from its theme.json: for each Google Fonts family in \`settings.typography.fontFamilies\` declared without a \`fontFace\`, Studio downloads every weight and style into the theme's \`assets/fonts\` as theme.json is written, and declares them as its \`fontFace\`.${ facts
 	.map( ( fact ) => `\n- ${ fact }` )
 	.join( '' ) }`;
 
@@ -121,9 +122,9 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 		: environment( remoteHosts, options.environmentFacts );
 	return `${ identity }
 
-${ environmentSection }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
-		options.userInstructions
-	) }
+${ environmentSection }${ buildUserSkillsSection(
+		options.userSkills
+	) }${ buildUserInstructionsSection( options.userInstructions ) }
 `;
 }
 

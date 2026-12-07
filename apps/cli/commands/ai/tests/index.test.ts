@@ -6,7 +6,11 @@ import {
 	listStudioSessionFiles,
 	openStudioSession,
 } from '@studio/agent/node/sessions/pi-session';
-import { persistSelectedAiProvider, readSelectedAiProvider } from '@studio/common/lib/ai-settings';
+import {
+	persistSelectedAiProvider,
+	readSelectedAiProvider,
+	describeAccount,
+} from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
@@ -288,6 +292,31 @@ describe( 'AI runCommand — resume by id restores session model', () => {
 
 		expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'strong', expect.anything() );
+	} );
+
+	it( 'leaves a recorded model the account has turned off', async () => {
+		( describeAccount as Mock ).mockReturnValue( {
+			connected: true,
+			models: [ { id: 'balanced' } ],
+		} );
+		( listStudioSessionFiles as Mock ).mockResolvedValue( [ '/sessions/session-1.jsonl' ] );
+		( openStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'resume-id-123',
+			getEntries: () => [ { type: 'model_change', id: 'e1', parentId: null, modelId: 'strong' } ],
+		} );
+
+		try {
+			await runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: 'hello',
+				resumeSessionId: 'resume-id-123',
+			} );
+		} finally {
+			( describeAccount as Mock ).mockReturnValue( { connected: false } );
+		}
+
+		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'balanced', expect.anything() );
 	} );
 } );
 

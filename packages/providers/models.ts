@@ -92,7 +92,7 @@ export function getDefaultAiModel(
 	if ( ai.paidDefaultModel && options?.canUsePaidModels === false && offered?.length ) {
 		return (
 			getAiModels( provider, options.account ).find( ( item ) => ! item.requiresPaidAiCredits )
-				?.id ?? ai.defaultModel
+				?.id ?? offered[ 0 ].id
 		);
 	}
 	return ! offered?.length || offered.some( ( { id } ) => id === model ) ? model : offered[ 0 ].id;

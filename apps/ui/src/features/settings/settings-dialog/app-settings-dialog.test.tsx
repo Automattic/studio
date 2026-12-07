@@ -1046,6 +1046,32 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( balanced ).not.toBeChecked();
 	} );
 
+	it( 'marks the WordPress.com tiers the account has no credits for', async () => {
+		const catalog = [
+			{ id: 'fast', label: 'Fast', supportsImages: false, recommended: true },
+			{ id: 'balanced', label: 'Balanced', supportsImages: true, recommended: true },
+		] as const;
+		const settings = aiSettings( 'wpcom', [ 'wpcom' ] );
+		settings.accounts.wpcom = { connected: true, method: 'sign-in', models: [ ...catalog ] };
+		await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => settings,
+				listProviderModels: async () => [ ...catalog ],
+				getStudioAssistantQuota: async () =>
+					( { costCap: 100, costUsage: 0, purchasedRemaining: 0 } ) as never,
+			},
+		} );
+		const models = within( await screen.findByRole( 'group', { name: 'WordPress.com models' } ) );
+		await waitFor( () =>
+			expect( models.getByRole( 'switch', { name: 'Balanced' } ) ).toBeEnabled()
+		);
+		expect( models.getAllByRole( 'img', { name: 'Needs credits' } ) ).toHaveLength( 1 );
+		expect( models.getByText( 'Balanced' ) ).toContainElement(
+			models.getByRole( 'img', { name: 'Needs credits' } )
+		);
+	} );
+
 	it( 'waits for completed WordPress.com OAuth before selecting its provider', async () => {
 		const { connector } = await setup( {
 			section: 'ai',

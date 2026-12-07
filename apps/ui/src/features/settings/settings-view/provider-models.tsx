@@ -4,9 +4,19 @@ import {
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
 import { ModelProviderIcon, useChangePinnedModels } from '@/features/model-presentation';
-import { Button, FieldError, IconButton, Menu, Switch, ReorderableList } from '@studio/ds';
+import {
+	Button,
+	FieldError,
+	IconButton,
+	Menu,
+	Switch,
+	ReorderableList,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import { PinIcon, DragHandleIcon, UnpinIcon } from '@studio/ds/icons';
+import { PinIcon, DragHandleIcon, TriangleAlertIcon, UnpinIcon } from '@studio/ds/icons';
 import {
 	getAiModels,
 	THINKING_LEVELS,
@@ -17,7 +27,10 @@ import {
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
+import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { useState, type ReactNode } from 'react';
+import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useAuthUser } from '@/data/queries/use-auth-user';
 import {
 	useAiSettings,
 	useProviderCatalog,
@@ -80,11 +93,14 @@ function ModelRow( {
 	id,
 	label,
 	description,
+	needsCredits,
 	children,
 }: {
 	id: string;
 	label: string;
 	description?: string;
+	// A paid model the account has no credits for.
+	needsCredits?: boolean;
 	children: ReactNode;
 } ) {
 	return (
@@ -94,6 +110,22 @@ function ModelRow( {
 				title={ [ description, id ].filter( Boolean ).join( ' · ' ) }
 			>
 				{ label }
+				{ needsCredits && (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<span
+									role="img"
+									aria-label={ __( 'Needs credits' ) }
+									className={ styles.modelNeedsCredits }
+								/>
+							}
+						>
+							<TriangleAlertIcon />
+						</TooltipTrigger>
+						<TooltipContent>{ __( 'Needs credits' ) }</TooltipContent>
+					</Tooltip>
+				) }
 			</span>
 			{ children }
 		</div>
@@ -307,6 +339,10 @@ export function ProviderModels( {
 		);
 	const enabled = new Set( selected.map( ( model ) => model.id ) );
 	const available = models.filter( ( model ) => ! enabled.has( model.id ) );
+	const { data: quota } = useStudioAssistantQuota();
+	const { data: authUser } = useAuthUser();
+	// Until the quota loads, nothing is known to be out of reach.
+	const canUsePaidTiers = ! quota || canUsePaidAiModels( quota, authUser?.email );
 
 	const choices = [
 		...selected,
@@ -344,6 +380,11 @@ export function ProviderModels( {
 							key={ model.id }
 							id={ model.id }
 							label={ model.label }
+							needsCredits={
+								! canUsePaidTiers &&
+								!! getProvider( provider ).ai?.models.find( ( { id } ) => id === model.id )
+									?.requiresPaidAiCredits
+							}
 							description={
 								provider !== 'wpcom'
 									? [

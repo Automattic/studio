@@ -517,6 +517,15 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.modelLabel:has( .modelNeedsCredits ) {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+.modelNeedsCredits {
+	display: flex;
+	color: var( --destructive );
+}
 .modelProviderName {
 	margin-inline-start: var( --space-2 );
 	color: var( --muted-foreground );

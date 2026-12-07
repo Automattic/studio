@@ -33,6 +33,7 @@ import {
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import {
+	offersSessionModel,
 	readRecordedSessionModel,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
@@ -153,6 +154,15 @@ async function readDefaultModel( provider: AiProviderId ): Promise< AiModelId > 
 	} );
 }
 
+// Whether a chat on the provider can run the model, among those its account offers.
+async function offersModel( provider: AiProviderId, model: string ): Promise< boolean > {
+	return offersSessionModel(
+		provider,
+		model,
+		describeAccount( provider, await readProviderConfig( provider ) )
+	);
+}
+
 async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	const token = await readAuthToken();
 	const quota = token
@@ -248,10 +258,10 @@ export async function runCommand( options: {
 	) {
 		currentProvider = DEFAULT_PROVIDER_ID;
 	}
-	// The recorded model only sticks when the provider still serves it — old
-	// wpcom sessions snap to the provider default instead.
+	// The recorded model only sticks when the provider still serves it and the
+	// account still has it turned on — otherwise it snaps to the provider default.
 	const recordedModel =
-		resumeContext.model && servesAiModel( currentProvider, resumeContext.model )
+		resumeContext.model && ( await offersModel( currentProvider, resumeContext.model ) )
 			? resumeContext.model
 			: undefined;
 	let currentModel: AiModelId = recordedModel ?? ( await readDefaultModel( currentProvider ) );
@@ -311,9 +321,9 @@ export async function runCommand( options: {
 						session = sm;
 						match = file;
 						// Adopt the recorded model only when the provider still
-						// serves it; otherwise keep the (quota-based) default.
+						// offers it; otherwise keep the (quota-based) default.
 						const sessionModel = readRecordedSessionModel( sm.getEntries() );
-						if ( sessionModel && servesAiModel( currentProvider, sessionModel ) ) {
+						if ( sessionModel && ( await offersModel( currentProvider, sessionModel ) ) ) {
 							quotaDefaultApplicable = false;
 							currentModel = sessionModel;
 							ui.currentModel = currentModel;

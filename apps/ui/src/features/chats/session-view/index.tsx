@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
 import {
 	getEffectiveSessionProvider,
+	offersSessionModel,
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
@@ -177,7 +178,13 @@ function SessionViewContent( {
 			} ),
 		[ data?.entries, sessionProvider, quota, authUser?.email, aiSettings ]
 	);
-	const currentModel = ( ! sessionId && draft.model ) || defaultModel;
+	const draftModel =
+		! sessionId &&
+		draft.model &&
+		offersSessionModel( sessionProvider, draft.model, aiSettings?.accounts[ sessionProvider ] )
+			? draft.model
+			: undefined;
+	const currentModel = draftModel || defaultModel;
 	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const sendMessage = useCallback(

@@ -318,7 +318,7 @@ describe( 'Chat model picker', () => {
 		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 5 );
 	} );
 
-	it( 'hides unavailable pinned and unpinned models', async () => {
+	it( 'lists models that need credits as locked', async () => {
 		const connector = connectorFor( {
 			quota: async () => ( { ...paidQuota, purchasedRemaining: 0, purchasedAtTopUp: 0 } ),
 		} );
@@ -330,8 +330,11 @@ describe( 'Chat model picker', () => {
 		fireEvent.click( trigger );
 		expect( await screen.findByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
 		expect(
-			screen.queryByRole( 'menuitemradio', { name: /Strong|Balanced/ } )
-		).not.toBeInTheDocument();
+			screen.getByRole( 'menuitemradio', { name: /^Fast/ } )
+		).not.toHaveAccessibleDescription( 'Needs credits' );
+		expect( screen.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toHaveAccessibleDescription(
+			'Needs credits'
+		);
 	} );
 
 	it( 'shows the legacy monthly allowance on the trigger', async () => {

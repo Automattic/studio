@@ -37,6 +37,16 @@ function getSiteOpcacheDirectory( root: string, siteId: string ): string | undef
 	return path.join( root, siteId );
 }
 
+// The check PHP makes of opcache.file_cache before it accepts it.
+function isWritableDirectory( directory: string ): boolean {
+	try {
+		fs.accessSync( directory, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK );
+		return fs.statSync( directory ).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Lets one-shot WP-CLI processes reuse the code PHP compiled in earlier calls. This is PHP's
  * own opcache, kept in files and checked against each script's timestamp, not a cache of
@@ -71,8 +81,10 @@ export function getWpCliOpcacheArgs( siteId: string ): string[] {
 	} catch {
 		// Removing another version's directory can fail while it's in use; that's fine.
 	}
-	// PHP refuses to start with file_cache_only and a directory it can't open.
-	const phpDirectory = fs.existsSync( directory ) ? getPhpReadablePath( directory ) : undefined;
+	// PHP refuses to start with file_cache_only and a directory it can't read and write.
+	const phpDirectory = isWritableDirectory( directory )
+		? getPhpReadablePath( directory )
+		: undefined;
 	if ( ! phpDirectory ) {
 		return [];
 	}

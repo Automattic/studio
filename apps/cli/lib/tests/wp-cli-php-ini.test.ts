@@ -87,19 +87,36 @@ describe( 'opcache file cache', () => {
 		);
 	} );
 
+	it( "is off when the site's cache path isn't a directory PHP can write to", async () => {
+		using first = await runWpCliCommand( site, [ 'option', 'get', 'home' ] );
+		void first;
+		const [ , firstArgv ] = spawnMock.mock.calls.at( -1 ) as [ string, string[] ];
+		const directory = firstArgv
+			.find( ( arg ) => arg.startsWith( 'opcache.file_cache=' ) )!
+			.slice( 'opcache.file_cache='.length )
+			.replace( /"/g, '' );
+		fs.rmSync( directory, { recursive: true } );
+		fs.writeFileSync( directory, '' );
+
+		using second = await runWpCliCommand( site, [ 'option', 'get', 'home' ] );
+		void second;
+		fs.rmSync( directory );
+
+		const [ , argv ] = spawnMock.mock.calls.at( -1 ) as [ string, string[] ];
+		expect( argv.join( ' ' ) ).not.toContain( 'opcache' );
+	} );
+
 	it( "is removed with the site, leaving other sites' caches", async () => {
 		using first = await runWpCliCommand( site, [ 'option', 'get', 'home' ] );
 		using second = await runWpCliCommand( { ...site, id: 'site-2' }, [ 'option', 'get', 'home' ] );
 		void first;
 		void second;
-		const directories = spawnMock.mock.calls
-			.slice( -2 )
-			.map( ( [ , argv ] ) =>
-				( argv as string[] )
-					.find( ( arg ) => arg.startsWith( 'opcache.file_cache=' ) )!
-					.slice( 'opcache.file_cache='.length )
-					.replace( /"/g, '' )
-			);
+		const directories = spawnMock.mock.calls.slice( -2 ).map( ( [ , argv ] ) =>
+			( argv as string[] )
+				.find( ( arg ) => arg.startsWith( 'opcache.file_cache=' ) )!
+				.slice( 'opcache.file_cache='.length )
+				.replace( /"/g, '' )
+		);
 
 		deleteSiteOpcache( site.id );
 

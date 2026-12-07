@@ -10,8 +10,13 @@ import {
 	runCliCommand,
 	type ExecuteCliCommand,
 } from '@studio/common/lib/cli-process';
-import { getProxyPortConflictMessage } from '@studio/common/lib/domains';
 import { checkMaintenanceFile } from '@studio/common/lib/maintenance-file';
+import {
+	findPortConflict,
+	getPortConflictMessage,
+	type PortConflict,
+	type PortConflictResult,
+} from '@studio/common/lib/port-holder';
 import { SITE_BUSY_ERROR_CODE } from '@studio/common/lib/site-operation';
 
 // Start / stop / delete a local site via the Studio CLI's one-shot `site`
@@ -38,6 +43,18 @@ async function runSiteCommand< T >(
 
 /** The site can't start for an expected reason that its message explains to the user. */
 export class SiteStartRefusedError extends Error {}
+
+/** Another app holds a port the site or its custom domain needs. */
+export class PortConflictError extends SiteStartRefusedError {
+	constructor( readonly conflict: PortConflict ) {
+		super( getPortConflictMessage( conflict ) );
+	}
+
+	// Errors lose their fields on the way to the UI, so hosts answer with this.
+	get result(): PortConflictResult {
+		return { error: this.message, portConflict: this.conflict };
+	}
+}
 
 /** Start a local site's server via the Studio CLI. Resolves when it's already running. */
 export async function startSite(
@@ -74,9 +91,9 @@ export async function startSite(
 				)
 			);
 		}
-		const proxyPortConflict = lastErrorMessage && getProxyPortConflictMessage( lastErrorMessage );
-		if ( proxyPortConflict ) {
-			throw new SiteStartRefusedError( proxyPortConflict );
+		const portConflict = lastErrorMessage && ( await findPortConflict( lastErrorMessage ) );
+		if ( portConflict ) {
+			throw new PortConflictError( portConflict );
 		}
 		throw lastErrorMessage ? new Error( lastErrorMessage ) : error;
 	}

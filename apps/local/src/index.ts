@@ -113,6 +113,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
+import { closePortHolder, type PortConflictResult } from '@studio/common/lib/port-holder';
 import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
@@ -173,7 +174,7 @@ import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefet
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
-import { deleteSite, startSite, stopSite } from '@studio/common/sites/lifecycle';
+import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
 import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
@@ -1133,7 +1134,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json( await startSite( execute, site.path ) );
+			try {
+				res.json( await startSite( execute, site.path ) );
+			} catch ( error ) {
+				if ( ! ( error instanceof PortConflictError ) ) {
+					throw error;
+				}
+				const conflict: PortConflictResult = {
+					error: error.message,
+					portConflict: error.conflict,
+				};
+				res.status( 409 ).json( conflict );
+			}
+		} )
+	);
+
+	api.post(
+		'/port-holders/close',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { port, pid } = req.body ?? {};
+			if ( ! Number.isInteger( port ) || ! Number.isInteger( pid ) ) {
+				res.status( 400 ).json( { error: 'port and pid are required' } );
+				return;
+			}
+			await closePortHolder( port, pid );
+			res.status( 204 ).end();
 		} )
 	);
 

@@ -19,6 +19,7 @@ import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
+import { isPortConflictResult, PortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -49,7 +50,8 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
-import type { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { PortConflictResult } from '@studio/common/lib/port-holder';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -337,7 +339,17 @@ export function createIpcConnector(): Connector {
 		},
 
 		async startSite( id ) {
-			return unwrapIpcError( ipcApi.startServer( id ) );
+			const started = await unwrapIpcError< SiteListItem | PortConflictResult | undefined >(
+				ipcApi.startServer( id )
+			);
+			if ( isPortConflictResult( started ) ) {
+				throw new PortConflictError( started );
+			}
+			return started;
+		},
+
+		async closePortHolder( port, pid ) {
+			await unwrapIpcError( ipcApi.closePortHolder( port, pid ) );
 		},
 
 		async stopSite( id ) {

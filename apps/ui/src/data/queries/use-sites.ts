@@ -9,6 +9,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef } from 'react';
 import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
@@ -206,7 +207,8 @@ export const useExportDatabase = () => useExportSite( true );
 export function useStartSite() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	return useMutation( {
+	const retry = useRef< ( id: string ) => void >( undefined );
+	const mutation = useMutation( {
 		mutationKey: START_SITE_MUTATION_KEY,
 		// Returns false when the start was skipped, so nothing keyed off success
 		// claims a site came up.
@@ -233,6 +235,25 @@ export function useStartSite() {
 				showBusyNotice( queryClient, id, __( 'Try starting the site again when this finishes.' ) )
 			)
 				return;
+			const holder = error instanceof PortConflictError ? error.conflict.holder : undefined;
+			const closePortHolder = connector.closePortHolder?.bind( connector );
+			if ( holder && closePortHolder ) {
+				const { port } = ( error as PortConflictError ).conflict;
+				/* translators: 1: app name, 2: port number. */
+				toast.error( sprintf( __( '%1$s is using port %2$d' ), holder.name, port ), {
+					id: `start-${ id }`,
+					description: __( 'This site needs that port to start.' ),
+					durationMs: 0,
+					action: {
+						label: __( 'Force close' ),
+						onClick: async () => {
+							await closePortHolder( port, holder.pid );
+							retry.current?.( id );
+						},
+					},
+				} );
+				return;
+			}
 			toast.error( __( 'Failed to start site' ), {
 				id: `start-${ id }`,
 				description: getErrorMessage( error ),
@@ -240,6 +261,10 @@ export function useStartSite() {
 			} );
 		},
 	} );
+	useEffect( () => {
+		retry.current = mutation.mutate;
+	} );
+	return mutation;
 }
 
 // A click can arrive before the start command has claimed the site. Wait for

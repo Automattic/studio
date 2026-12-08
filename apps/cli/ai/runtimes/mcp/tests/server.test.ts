@@ -10,6 +10,7 @@ import {
 	type JSONRPCMessage,
 } from '@modelcontextprotocol/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
 import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
@@ -27,7 +28,13 @@ vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
 
 interface Listing {
-	tools: { name: string; description: string; outputSchema?: object; _meta?: unknown }[];
+	tools: {
+		name: string;
+		title?: string;
+		description: string;
+		outputSchema?: object;
+		_meta?: unknown;
+	}[];
 	resources: { uri: string }[];
 	skills: { frontmatter: { name: string } }[];
 }
@@ -137,6 +144,29 @@ afterEach( async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	await fs.rm( directory, { recursive: true, force: true } );
+} );
+
+it( 'gives the tools that people act on a title for agent apps to show', async () => {
+	const client = await connect( 'new', 'some-agent' );
+	const titles = new Map( ( await client.tools() ).map( ( tool ) => [ tool.name, tool.title ] ) );
+
+	expect( titles.get( 'site_create' ) ).toBe( 'Create a site' );
+	expect( titles.get( 'site_connected_remote_sites' ) ).toBe( 'List connected remote sites' );
+	// The agent's own steps keep their names.
+	expect( titles.get( 'studio_instructions' ) ).toBeUndefined();
+	await client.close();
+} );
+
+it( "gives the titles in the user's language", async () => {
+	setLocaleData( { 'Create a site': [ 'Créer un site' ] } );
+	try {
+		const client = await connect( 'new', 'some-agent' );
+		const tools = await client.tools();
+		expect( tools.find( ( tool ) => tool.name === 'site_create' )?.title ).toBe( 'Créer un site' );
+		await client.close();
+	} finally {
+		resetLocaleData();
+	}
 } );
 
 it( 'lets a client keep what a build of Studio fixes, and not the tools', async () => {

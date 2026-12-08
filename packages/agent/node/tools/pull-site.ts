@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { getProvider, getProviderSites, parseRemoteSite } from '@studio/providers';
 import { Type } from 'typebox';
@@ -36,7 +37,8 @@ export const pullSiteTool = defineTool(
 				site,
 				args.options ?? 'all',
 				identifier,
-				context.onProgress
+				context.onProgress,
+				context.signal
 			);
 			return textResult(
 				remoteSite
@@ -55,6 +57,7 @@ export const pullSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Pull a WordPress.com site to a local site. Requires authentication. Specify the remote site URL or ID and sync options.',
+		title: () => __( 'Pull a site' ),
 		annotations: REMOTE_OVERWRITE,
 	}
 );

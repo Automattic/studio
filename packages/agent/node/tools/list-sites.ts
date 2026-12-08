@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_READ } from './define-tool';
 import { dataResult } from './utils';
@@ -39,6 +40,7 @@ export const listSitesTool = defineTool(
 	},
 	{
 		promptSnippet: 'List local and WordPress.com sites with their status',
+		title: () => __( 'List sites' ),
 		outputSchema: Type.Object( {
 			local: Type.Array(
 				Type.Object( {

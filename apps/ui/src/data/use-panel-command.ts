@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react';
 
 export const PanelCommandContext = createContext< {
 	siteId?: string;
+	isLive: boolean;
+	close: () => void;
 	toggle: () => void;
 	chatHidden: boolean;
 	toggleChat?: () => void;

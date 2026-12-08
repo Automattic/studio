@@ -103,8 +103,12 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 	openWorldHint: true,
 };
 
-export interface ToolOptions extends ToolPromptOptions {
+export interface ToolOptions< TProps extends TProperties = TProperties > extends ToolPromptOptions {
 	annotations: ToolAnnotations;
+	// The question to ask the user before the tool runs, in their language, for a runtime that
+	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
+	// confirm_action instead.
+	confirmation?( args: Static< TObject< TProps > >, host: StudioAgentHost ): Promise< string >;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
 	settlesPendingWork?: boolean;
@@ -112,7 +116,7 @@ export interface ToolOptions extends ToolPromptOptions {
 
 // A tool as defined: everything but the host it runs against.
 export interface StudioToolDefinition< TProps extends TProperties = TProperties >
-	extends ToolOptions {
+	extends ToolOptions< TProps > {
 	name: string;
 	description: string;
 	label: string;
@@ -125,7 +129,7 @@ export interface StudioToolDefinition< TProps extends TProperties = TProperties 
 export type StudioAgentTool< TProps extends TProperties = TProperties > = AgentTool<
 	TObject< TProps >
 > &
-	ToolOptions & {
+	ToolOptions< TProps > & {
 		rawHandler: (
 			args: Static< TObject< TProps > >,
 			context?: CallContext
@@ -151,6 +155,7 @@ export interface AnyStudioAgentTool {
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
 	annotations: ToolAnnotations;
+	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
 }
 
 export function defineTool< TProps extends TProperties >(
@@ -158,7 +163,7 @@ export function defineTool< TProps extends TProperties >(
 	description: string,
 	properties: TProps,
 	handler: ToolHandler< TProps >,
-	options: ToolOptions
+	options: ToolOptions< TProps >
 ): StudioToolDefinition< TProps > {
 	return {
 		name,
@@ -168,6 +173,7 @@ export function defineTool< TProps extends TProperties >(
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
 		annotations: options.annotations,
+		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		handler,
 	};
 }

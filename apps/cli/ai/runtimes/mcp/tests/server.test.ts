@@ -113,9 +113,14 @@ afterEach( async () => {
 	await fs.rm( directory, { recursive: true, force: true } );
 } );
 
-it( 'lets a client keep the MCP App pages for a time, and no other answer', async () => {
+it( 'lets a client keep what a build of Studio fixes, and not the tools', async () => {
 	const client = await connect( 'new', 'some-agent', APPS );
 	const fresh = { ttlMs: 0, cacheScope: 'private' };
+
+	expect( await client.request( 'server/discover' ) ).toMatchObject( {
+		ttlMs: 600_000,
+		cacheScope: 'private',
+	} );
 
 	// The tools change when the client asks for the skills.
 	expect( await client.request( 'tools/list' ) ).toMatchObject( fresh );

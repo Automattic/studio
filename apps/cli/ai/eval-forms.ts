@@ -25,7 +25,7 @@ const VISITOR: Record< string, string > = {
 // data-format, as yy-mm-dd, its script checks), and a number within the
 // field's min and max. A form whose script or browser checks the field
 // otherwise refuses the visit before anything is sent.
-export async function visitorValue( field: Locator ): Promise< string | undefined > {
+async function visitorValue( field: Locator ): Promise< string | undefined > {
 	return field.evaluate( ( element: HTMLInputElement, visitor: Record< string, string > ) => {
 		const type = ( element.getAttribute( 'type' ) || 'text' ).toLowerCase();
 		const day = new Date( Date.now() + 30 * 24 * 60 * 60 * 1000 );
@@ -60,7 +60,7 @@ export async function visitorValue( field: Locator ): Promise< string | undefine
 
 // The fields a visitor sees and fills, leaving out a spam trap a form hides
 // from them: off the page, clipped to nothing, or hidden from assistive tech.
-export async function seenFields( form: Locator, selector: string ) {
+async function seenFields( form: Locator, selector: string ) {
 	const fields = await form.locator( selector ).all();
 	const seen = await Promise.all(
 		fields.map( ( field ) =>

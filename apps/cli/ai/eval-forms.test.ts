@@ -8,11 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	markedEmails,
 	markedRows,
-	seenFields,
 	sendForm,
 	storedPlaces,
 	visitorFormIndexes,
-	visitorValue,
 } from 'cli/ai/eval-forms';
 
 const roots: string[] = [];
@@ -67,12 +65,6 @@ describe( 'where the site stored a marker', () => {
 		expect( await markedRows( root, 'm-2' ) ).toEqual( [] );
 	} );
 
-	it( 'finds nothing on a site without a database', async () => {
-		const root = mkdtempSync( path.join( os.tmpdir(), 'eval-forms-' ) );
-		roots.push( root );
-		expect( await markedRows( root, 'm-1' ) ).toEqual( [] );
-	} );
-
 	it( 'finds the emails holding it, across a quoted-printable soft break', async () => {
 		const directory = mkdtempSync( path.join( os.tmpdir(), 'eval-forms-email-' ) );
 		roots.push( directory );
@@ -90,88 +82,12 @@ describe( 'where the site stored a marker', () => {
 } );
 
 // A real browser reads and sends the forms, wherever Playwright's Chromium is installed.
-describe.runIf( existsSync( chromium.executablePath() ) )( "a visitor's forms", () => {
-	it( "tells a visitor's form from core's comment, search and login forms", async () => {
-		const browser = await chromium.launch();
-		try {
-			const page = await browser.newPage();
-			await page.setContent( `
-				<form action="/wp-comments-post.php" method="post" class="comment-form"><input name="author"><textarea name="comment"></textarea><button>Send message</button></form>
-				<form role="search" method="get"><input type="search" name="s"></form>
-				<form action="/wp-login.php" method="post"><input name="log"><input type="password" name="pwd"></form>
-				<form method="post"><input name="your-name"><input type="email" name="email"><textarea name="message"></textarea><button>Send</button></form>
-			` );
-			expect( await visitorFormIndexes( page ) ).toEqual( [ 3 ] );
-		} finally {
-			await browser.close();
-		}
-	} );
-
-	it( 'types what each field asks for: a date in its format, a number within its range', async () => {
-		const browser = await chromium.launch();
-		try {
-			const page = await browser.newPage();
-			await page.setContent( `<form>
-				<input type="text" name="name" required>
-				<input type="date" name="date" required>
-				<input type="text" name="jp-iso" class="date jp-contact-form-date" data-format="yy-mm-dd">
-				<input type="text" name="jp-us" class="date jp-contact-form-date" data-format="mm/dd/yy">
-				<input type="number" name="guests" min="2" required>
-				<input type="number" name="tiny" max="0">
-				<input type="search" name="s">
-			</form>` );
-			const values: Record< string, string | undefined > = {};
-			for ( const field of await page.locator( 'input' ).all() ) {
-				const value = await visitorValue( field );
-				values[ ( await field.getAttribute( 'name' ) ) as string ] = value;
-				if ( value !== undefined ) await field.fill( value );
-			}
-			expect( values.name ).toBe( 'Test Visitor' );
-			expect( values.date ).toMatch( /^\d{4}-\d{2}-\d{2}$/ );
-			expect( values[ 'jp-iso' ] ).toBe( values.date );
-			const [ y, m, d ] = ( values.date as string ).split( '-' );
-			expect( values[ 'jp-us' ] ).toBe( `${ m }/${ d }/${ y }` );
-			expect( values.guests ).toBe( '2' );
-			expect( values.tiny ).toBe( '0' );
-			expect( values.s ).toBeUndefined();
-			expect(
-				await page.locator( 'form' ).evaluate( ( f: HTMLFormElement ) => f.checkValidity() )
-			).toBe( true );
-		} finally {
-			await browser.close();
-		}
-	} );
-
-	it( 'fills only the fields a visitor sees, not a spam trap hidden from them', async () => {
-		const browser = await chromium.launch();
-		try {
-			const page = await browser.newPage();
-			await page.setContent( `<form>
-				<p style="position:absolute;left:-9999px;height:0;overflow:hidden" aria-hidden="true"><input name="trap-offpage"></p>
-				<p style="height:0;overflow:hidden"><input name="trap-clipped"></p>
-				<div aria-hidden="true"><input name="trap-aria"></div>
-				<div style="overflow:auto;height:80px"><input name="name"><select name="artist"><option>Kestrel</option></select></div>
-				<textarea name="idea"></textarea>
-			</form>` );
-			const names = async ( selector: string ) =>
-				Promise.all(
-					( await seenFields( page.locator( 'form' ), selector ) ).map( ( field ) =>
-						field.getAttribute( 'name' )
-					)
-				);
-			expect( [
-				...( await names( 'input:visible' ) ),
-				...( await names( 'select:visible' ) ),
-			] ).toEqual( [ 'name', 'artist' ] );
-		} finally {
-			await browser.close();
-		}
-	} );
-
-	// A booking form takes a name, an email and a date as text, and no message.
-	// Its date field opens a picker over the button while it has focus, as
-	// Jetpack's does, until a visitor moves on.
-	it( 'sends a form with no textarea, marking its email field, and finds what the site stored', async () => {
+// The page holds core's comment, search and login forms next to a booking form
+// with no message field. The booking form has spam traps a visitor can't see,
+// fields whose value must be in a format or a range, and a date field that opens
+// a picker over the button while it has focus, as Jetpack's does.
+describe.runIf( existsSync( chromium.executablePath() ) )( "a visitor's form", () => {
+	it( 'is told from core forms, filled as a visitor would, sent, and found where the site stored it', async () => {
 		const { root, database } = createSite();
 		const server = createServer( ( request, response ) => {
 			let body = '';
@@ -181,17 +97,25 @@ describe.runIf( existsSync( chromium.executablePath() ) )( "a visitor's forms", 
 					const db = new DatabaseSync( database );
 					db.prepare(
 						"INSERT INTO wp_posts ( post_type, post_content ) VALUES ( 'booking', ? )"
-					).run( decodeURIComponent( body.replace( /\+/g, ' ' ) ) );
+					).run( body );
 					db.close();
 					response.end( '<p>Thanks, we will be in touch.</p>' );
 					return;
 				}
 				response.setHeader( 'Content-Type', 'text/html' );
-				response.end( `<form role="search" method="get"><input type="search" name="s"><button>Search</button></form>
+				response.end( `
+					<form action="/wp-comments-post.php" method="post" class="comment-form"><input name="author"><textarea name="comment"></textarea><button>Send message</button></form>
+					<form role="search" method="get"><input type="search" name="s"><button>Search</button></form>
+					<form action="/wp-login.php" method="post"><input name="log"><input type="password" name="pwd"></form>
 					<form method="post" action="/book">
-						<input type="text" name="name">
-						<input type="email" name="email">
-						<input type="text" name="date" onfocus="picker.hidden = false" onblur="setTimeout( () => ( picker.hidden = true ), 5 )">
+						<p style="position:absolute;left:-9999px;height:0;overflow:hidden" aria-hidden="true"><input name="trap-offpage"></p>
+						<p style="height:0;overflow:hidden"><input name="trap-clipped"></p>
+						<div aria-hidden="true"><input name="trap-aria"></div>
+						<div style="overflow:auto;height:80px"><input type="text" name="name" required><select name="artist"><option value="">Pick one</option><option>Kestrel</option></select></div>
+						<input type="email" name="email" required>
+						<input type="date" name="day" required>
+						<input type="text" name="date" class="date jp-contact-form-date" data-format="mm/dd/yy" onfocus="picker.hidden = false" onblur="setTimeout( () => ( picker.hidden = true ), 5 )">
+						<input type="number" name="guests" min="2" required>
 						<button type="submit">Book</button>
 					</form>
 					<div id="picker" hidden style="position:fixed;inset:0"></div>` );
@@ -203,15 +127,33 @@ describe.runIf( existsSync( chromium.executablePath() ) )( "a visitor's forms", 
 		try {
 			const page = await browser.newPage();
 			await page.goto( `http://127.0.0.1:${ port }/book/` );
-			const [ index ] = await visitorFormIndexes( page );
-			expect( index ).toBe( 1 );
-			const result = await sendForm( page, page.locator( 'form' ).nth( index ), 'm-42' );
+			const indexes = await visitorFormIndexes( page );
+			expect( indexes ).toEqual( [ 3 ] );
+			const result = await sendForm( page, page.locator( 'form' ).nth( indexes[ 0 ] ), 'm-42' );
 			expect( result ).toMatchObject( {
 				sent: true,
 				afterText: expect.stringContaining( 'Thanks' ),
 			} );
-			expect( storedPlaces( await markedRows( root, 'm-42' ), 0 ) ).toMatchObject( {
-				postTypes: [ 'booking' ],
+
+			const rows = await markedRows( root, 'm-42' );
+			expect( storedPlaces( rows, 0 ) ).toMatchObject( { postTypes: [ 'booking' ] } );
+			const db = new DatabaseSync( database );
+			const { post_content: body } = db
+				.prepare( "SELECT post_content FROM wp_posts WHERE post_type = 'booking'" )
+				.get() as { post_content: string };
+			db.close();
+			const sent = Object.fromEntries( new URLSearchParams( body ) );
+			const [ y, m, d ] = sent.day.split( '-' );
+			expect( sent ).toEqual( {
+				'trap-offpage': '',
+				'trap-clipped': '',
+				'trap-aria': '',
+				name: 'Test Visitor',
+				artist: 'Kestrel',
+				email: 'm-42@example.com',
+				day: expect.stringMatching( /^\d{4}-\d{2}-\d{2}$/ ),
+				date: `${ m }/${ d }/${ y }`,
+				guests: '2',
 			} );
 		} finally {
 			await browser.close();

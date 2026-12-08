@@ -145,6 +145,22 @@ interface ClientEnvelope {
 	[ CLIENT_CAPABILITIES_META_KEY ]?: ClientCapabilities;
 }
 
+// Sends a tool's progress messages to a client that asked for them with a progress token.
+function progressReporter( context: ServerContext ): ( ( message: string ) => void ) | undefined {
+	const progressToken = context.mcpReq._meta?.progressToken;
+	if ( progressToken === undefined ) {
+		return undefined;
+	}
+	let progress = 0;
+	return ( message ) =>
+		void context.mcpReq
+			.notify( {
+				method: 'notifications/progress',
+				params: { progressToken, progress: ++progress, message },
+			} )
+			.catch( () => undefined );
+}
+
 interface Session {
 	agent: StudioAgent;
 	host: StudioAgentHost;
@@ -264,7 +280,10 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				isError: true,
 			};
 		}
-		return runServedTool( tool, args, context.mcpReq.signal );
+		return runServedTool( tool, args, {
+			onProgress: progressReporter( context ),
+			signal: context.mcpReq.signal,
+		} );
 	} );
 
 	return mcp;

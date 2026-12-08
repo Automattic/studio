@@ -33,8 +33,11 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	const connection = await serveMcp( serverSide );
 	const answers = new Map< number, ( message: { result?: unknown; error?: unknown } ) => void >();
 	const notices: string[] = [];
+	const progress: unknown[] = [];
 	wire.onmessage = ( message: JSONRPCMessage ) => {
-		if ( 'method' in message ) {
+		if ( 'method' in message && message.method === 'notifications/progress' ) {
+			progress.push( message.params );
+		} else if ( 'method' in message ) {
 			notices.push( message.method );
 		} else {
 			answers.get( message.id as number )?.( message );
@@ -56,7 +59,10 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 			jsonrpc: '2.0',
 			id,
 			method,
-			params: revision === 'new' ? { ...params, _meta: envelope } : params,
+			params:
+				revision === 'new'
+					? { ...params, _meta: { ...( params._meta as object ), ...envelope } }
+					: params,
 		} );
 		const { result, error } = await answer;
 		if ( error ) {
@@ -74,6 +80,9 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	}
 	return {
 		notices,
+		progress,
+		call: ( name: string, args: object, _meta?: object ) =>
+			request( 'tools/call', { name, arguments: args, ...( _meta ? { _meta } : {} ) } ),
 		// Calls a tool without waiting for its answer, and returns what cancels the call.
 		callWithoutWaiting: ( name: string, args: object ) => {
 			void request( 'tools/call', { name, arguments: args } );
@@ -143,6 +152,27 @@ describe.each( [ 'old', 'new' ] as const )(
 
 			await cancel();
 			await vi.waitFor( () => expect( signal.aborted ).toBe( true ) );
+			await client.close();
+		} );
+
+		it( 'reports the progress of a tool to a client that asks for it', async () => {
+			vi.spyOn( cliAgentHost.sites, 'create' ).mockImplementation(
+				async ( _name, _path, onProgress ) => {
+					onProgress( 'Installing WordPress…' );
+					onProgress( 'Starting the site…' );
+					throw new Error( 'stopped' );
+				}
+			);
+			const client = await connect( revision, 'some-agent' );
+
+			await client.call( 'site_create', { name: 'Quiet' } );
+			expect( client.progress ).toEqual( [] );
+
+			await client.call( 'site_create', { name: 'Loud' }, { progressToken: 'token-1' } );
+			expect( client.progress ).toEqual( [
+				{ progressToken: 'token-1', progress: 1, message: 'Installing WordPress…' },
+				{ progressToken: 'token-1', progress: 2, message: 'Starting the site…' },
+			] );
 			await client.close();
 		} );
 

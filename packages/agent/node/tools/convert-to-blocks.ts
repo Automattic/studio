@@ -28,7 +28,7 @@ interface Conversion {
 	stylesheets: SupportStylesheet[];
 	diagnostics: Record< string, number >;
 	openAtEnd: number;
-	lost: { words: string[]; images: string[] };
+	lost: { words: string[]; images: string[]; blocks: string[] };
 	stylesheetDirectory: string;
 }
 
@@ -58,7 +58,8 @@ foreach ( $styles->to_do as $handle ) {
 // The global styles WordPress prints on every page (theme.json), and the block
 // gap its layouts space blocks with, which the converted blocks are given.
 $css .= wp_get_global_stylesheet() . "\\n";
-$options = array( 'static_css' => $css );
+// The blocks the content already has are kept as written; only HTML no block owns is converted.
+$options = array( 'static_css' => $css, 'preserve_block_markup' => true );
 $block_gap = wp_get_global_styles( array( 'spacing', 'blockGap' ) );
 if ( is_string( $block_gap ) && '' !== $block_gap ) {
 	$options['host_block_gap'] = $block_gap;
@@ -99,6 +100,19 @@ $open_at_end = $open > 1 ? $open : 0;
 list( $words_before, $images_before ) = $visible( $open_at_end ? $html : do_blocks( $original ) );
 list( $words_after, $images_after ) = $visible( do_blocks( $serialized ) );
 $lost = static fn( array $before, array $after ): array => array_keys( array_filter( $before, static fn( $count, $item ) => $count > ( $after[ $item ] ?? 0 ), ARRAY_FILTER_USE_BOTH ) );
+// Each block the content had (parse_blocks()), by name: the engine keeps them
+// as written unless block delimiters sit inside an HTML element, when it
+// converts the whole content as HTML and they are gone.
+$block_names = static function ( array $blocks ) use ( &$block_names ): array {
+	$names = array();
+	foreach ( $blocks as $block ) {
+		if ( isset( $block['blockName'] ) ) {
+			$names[] = $block['blockName'];
+		}
+		array_push( $names, ...$block_names( $block['innerBlocks'] ) );
+	}
+	return $names;
+};
 $diagnostics = array();
 foreach ( (array) ( $result['diagnostics'] ?? array() ) as $diagnostic ) {
 	$code = (string) ( $diagnostic['code'] ?? 'diagnostic' );
@@ -117,7 +131,11 @@ echo wp_json_encode( array(
 	'stylesheets' => $stylesheets,
 	'diagnostics' => (object) $diagnostics,
 	'openAtEnd' => $open_at_end,
-	'lost' => array( 'words' => $lost( $words_before, $words_after ), 'images' => $lost( $images_before, $images_after ) ),
+	'lost' => array(
+		'words' => $lost( $words_before, $words_after ),
+		'images' => $lost( $images_before, $images_after ),
+		'blocks' => $lost( array_count_values( $block_names( parse_blocks( $original ) ) ), array_count_values( $block_names( parse_blocks( $serialized ) ) ) ),
+	),
 	'stylesheetDirectory' => get_stylesheet_directory(),
 ) );`;
 
@@ -201,7 +219,7 @@ async function writeRefusal(
 
 export const convertToBlocksTool = defineTool(
 	'convert_to_blocks',
-	"Saves the HTML in a block markup file or a post as the editable blocks the block editor makes from it, with Blocks Engine, keeping the blocks it already has: write a page, template or template part as HTML, and this makes it blocks. It runs in the site's WordPress, styled by the active theme's stylesheets, saves the result, and adds the support stylesheets the conversion returns to the active theme. It saves nothing when the page would lose text or an image, and lists what would be lost.",
+	"Saves the HTML in a block markup file or a post as the editable blocks the block editor makes from it, with Blocks Engine, keeping as written each block it already has that no HTML element wraps: write a page, template or template part as HTML, and this makes it blocks. It runs in the site's WordPress, styled by the active theme's stylesheets, saves the result, and adds the support stylesheets the conversion returns to the active theme. It saves nothing when the page would lose text, an image or a block, and lists what would be lost.",
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 		file: Type.Optional(
@@ -257,13 +275,17 @@ export const convertToBlocksTool = defineTool(
 		]
 			.filter( Boolean )
 			.join( '\n' );
-		const { words, images } = conversion.lost;
-		if ( words.length || images.length ) {
+		const { words, images, blocks } = conversion.lost;
+		if ( words.length || images.length || blocks.length ) {
 			return textResult(
 				[
 					`${ label } is unchanged: converted, the page (do_blocks()) would lose ${ [
 						words.length && `${ words.length } word(s): ${ words.slice( 0, 30 ).join( ' ' ) }`,
 						images.length && `${ images.length } image(s): ${ images.join( ', ' ) }`,
+						blocks.length &&
+							`its ${ blocks.join(
+								', '
+							) } block(s), which sit inside an HTML element: Blocks Engine keeps a block as written when it is not inside one`,
 					]
 						.filter( Boolean )
 						.join( ', and ' ) }.`,

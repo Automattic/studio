@@ -27,6 +27,7 @@ vi.mock( '@studio/agent/node/block-validator', () => ( {
 	} ),
 } ) );
 vi.mock( '@studio/agent/node/block-validation-gate', () => ( {
+	blockEditorOf: () => undefined,
 	sitePresetValues: async () => ( { colors: [], fontSizes: [], spacingSizes: [] } ),
 	validateBlockMarkup: async ( _content: string, label: string ) => ( {
 		summary: `${ label }: not validated (no editor)`,
@@ -245,4 +246,26 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 		expect( report ).toContain( 'Ship log entry' );
 		expect( readFileSync( file, 'utf8' ) ).toBe( withForm );
 	}, 120_000 );
+
+	// A block written as block markup has nothing in its HTML to convert back from.
+	const SEARCH = '<!-- wp:search {"label":"Search the log","buttonText":"Search"} /-->';
+	it.each( [
+		[ 'keeps a block written among HTML as written', `${ CLASSIC }${ SEARCH }\n`, 'Saved' ],
+		[
+			'leaves the file unchanged when a block sits inside an HTML element',
+			`<section class="lantern-row"><h2>Night ferries</h2>${ SEARCH }</section>\n`,
+			'is unchanged',
+		],
+	] )(
+		'%s',
+		async ( _name, html, outcome ) => {
+			const file = path.join( theme, 'parts', 'section.html' );
+			writeFileSync( file, html );
+			const report = await convert( { file } );
+
+			expect( report ).toContain( outcome );
+			expect( readFileSync( file, 'utf8' ) ).toContain( SEARCH );
+		},
+		120_000
+	);
 } );

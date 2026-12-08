@@ -27,6 +27,7 @@ import type {
 	TracksSiteCreateFlowType,
 } from '@studio/common/lib/record-tracks-event';
 import type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
+import type { SiteAgentEvent, SiteAgentTurnRequest } from '@studio/providers/wpcom';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
@@ -247,6 +248,9 @@ interface ConnectorCapabilities {
 	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
 }
+
+export type { SiteAgentEvent };
+type SiteAgentTurnInput = Omit< SiteAgentTurnRequest, 'token' >;
 
 export interface Connector {
 	/**
@@ -720,6 +724,10 @@ export interface Connector {
 
 	// The plan and its receipts, on a host sold as a plan (Studio Cloud). Absent elsewhere.
 	getBilling?(): Promise< Billing >;
+
+	// Experimental live sites: sends one message to a WordPress.com site's own agent and streams
+	// its turn. Absent on hosts where the UI doesn't hold the WordPress.com token.
+	streamSiteAgentTurn?( request: SiteAgentTurnInput ): AsyncIterable< SiteAgentEvent >;
 
 	// Wapuu World easter-egg high score. Returns undefined when no score has
 	// been recorded yet; saving keeps only the highest score seen.

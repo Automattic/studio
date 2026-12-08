@@ -33,6 +33,7 @@ export type {
 	GlobalSkillSource,
 	SiteAgentFile,
 	SiteAgentFileKind,
+	SiteAgentEvent,
 	SkillDetails,
 	SkillDraft,
 	Snapshot,

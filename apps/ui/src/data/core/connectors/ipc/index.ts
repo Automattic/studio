@@ -17,6 +17,7 @@ import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assi
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
+import { streamSiteAgentTurn } from '@studio/providers/wpcom';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
@@ -462,6 +463,18 @@ export function createIpcConnector(): Connector {
 		): Promise< StudioAssistantTopUpPricing | null > {
 			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
 			return token ? fetchStudioAssistantTopUpPricing( token.accessToken, locale ) : null;
+		},
+
+		async *streamSiteAgentTurn( request ) {
+			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
+			if ( ! token ) {
+				yield {
+					type: 'failed' as const,
+					message: __( 'Log in to WordPress.com to talk to the site’s agent.' ),
+				};
+				return;
+			}
+			yield* streamSiteAgentTurn( { ...request, token: token.accessToken } );
 		},
 
 		async deleteAllSnapshots(): Promise< void > {

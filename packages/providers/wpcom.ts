@@ -10,3 +10,10 @@ export {
 	type SyncSite,
 	type SyncSupport,
 } from './wpcom/sites/site';
+export {
+	createSseParser,
+	parseSiteAgentEvent,
+	streamSiteAgentTurn,
+	type SiteAgentEvent,
+	type SiteAgentTurnRequest,
+} from './wpcom/site-agent';

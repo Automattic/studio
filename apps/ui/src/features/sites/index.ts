@@ -35,6 +35,7 @@ export {
 	useSiteHeader,
 } from './site-header-actions';
 export { SitePreview } from './site-preview';
+export { isElectron, WebviewSurface } from './site-preview/preview-surface';
 export { getSiteTool, useSiteToolActions } from './site-tools';
 export { usePreviewOpenTracks } from './site-preview/use-preview-open-tracks';
 export { StoppedSitePreview } from './stopped-site-preview';

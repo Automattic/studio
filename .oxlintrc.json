@@ -642,6 +642,7 @@
 				"packages/providers/*/descriptor.ts",
 				"packages/providers/*/config.ts",
 				"packages/providers/wpcom/sites/site.ts",
+				"packages/providers/wpcom/site-agent.ts",
 				"packages/providers/ssh/address.ts"
 			],
 			"rules": {
@@ -663,6 +664,7 @@
 									"packages/providers/*/descriptor.ts",
 									"packages/providers/*/config.ts",
 									"packages/providers/wpcom/sites/site.ts",
+									"packages/providers/wpcom/site-agent.ts",
 									"packages/providers/ssh/address.ts"
 								],
 								"from": [
@@ -681,6 +683,7 @@
 									"packages/providers/*/descriptor.ts",
 									"packages/providers/*/config.ts",
 									"packages/providers/wpcom/sites/site.ts",
+									"packages/providers/wpcom/site-agent.ts",
 									"packages/providers/ssh/address.ts"
 								],
 								"message": "The @studio/providers entry imports only the files it is made of."

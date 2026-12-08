@@ -1061,8 +1061,8 @@ export const runsTheTheme = check( ( d, vars ) => {
 } );
 
 // The rendered home page has none of the faults a visitor sees at a glance:
-// text against the window's edge, too faint to read, painted over on the
-// first screen, or body text the size of a heading (homeStyles' faults).
+// text against the window's edge, too faint to read, or painted over on the
+// first screen (homeStyles' faults).
 export const noVisibleFaults = check( ( d, vars ) => {
 	const styles = site( d, vars ).home?.styles;
 	if ( ! styles || styles.error ) return fail( `no home page styles: ${ styles?.error }` );

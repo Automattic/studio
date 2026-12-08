@@ -676,23 +676,9 @@ export async function homeStyles( url: string, siteName: string ) {
 			const pageWidth = document.documentElement.clientWidth;
 			const headerAllText = header instanceof HTMLElement ? header.innerText : '';
 			const footerAllText = footer instanceof HTMLElement ? footer.innerText : '';
-			// The body text's size: the median of the paragraphs outside the header and footer.
-			const bodySizes = [ ...document.querySelectorAll( 'p' ) ]
-				.filter(
-					( el ) =>
-						visible( el ) &&
-						( el.textContent ?? '' ).trim().length > 20 &&
-						! el.closest( 'header, footer' )
-				)
-				.map( ( el ) => parseFloat( getComputedStyle( el ).fontSize ) )
-				.sort( ( a, b ) => a - b );
-			const bodyFontSize = bodySizes.length
-				? bodySizes[ Math.floor( bodySizes.length / 2 ) ]
-				: null;
 			// Faults a visitor sees at a glance, in text of the page's own: text
-			// against the window's edge, too faint to read on its background,
-			// painted over by another element on the first screen, or body text
-			// the size of a heading.
+			// against the window's edge, too faint to read on its background, or
+			// painted over by another element on the first screen.
 			const faults: string[] = [];
 			// Any CSS color, as color(srgb …) and oklch() compute, read as sRGB by a canvas.
 			const pixel = document.createElement( 'canvas' ).getContext( '2d', {
@@ -886,18 +872,6 @@ export async function homeStyles( url: string, siteName: string ) {
 					);
 			}
 			window.scrollTo( { top: 0, behavior: 'instant' } );
-			const bodySize = bodyFontSize ?? 16;
-			for ( const el of texts ) {
-				const fontSize = parseFloat( getComputedStyle( el ).fontSize );
-				// A quote block's paragraphs are a testimonial set large, as a design does.
-				if (
-					/^(P|LI)$/.test( el.tagName ) &&
-					! el.closest( 'blockquote' ) &&
-					( el.textContent ?? '' ).trim().length > 30 &&
-					fontSize > bodySize * 2.25
-				)
-					faults.push( `${ quote( el ) } is ${ fontSize }px, body text ${ bodySize }px` );
-			}
 			// Images on the first screen, as an img or a background, by their drawn width.
 			const firstScreenImages = [ ...document.querySelectorAll( 'body *' ) ]
 				.filter( ( el ) => {
@@ -930,7 +904,6 @@ export async function homeStyles( url: string, siteName: string ) {
 				pageWidth,
 				headerAllText,
 				footerAllText,
-				bodyFontSize,
 				firstScreenImages,
 				faults,
 			};

@@ -76,7 +76,7 @@ Connecting a website replaces the one the local site publishes to now. WordPress
 
 When the local site is connected, the **Publish** panel shows the website’s details: its address with a **Site actions** (**⋯**) menu, **Who can view**, and the **Pull from live site…** and **Update…** buttons, with when you last published. Click the address to open the website.
 
-![The Publish panel in WordPress Studio for a connected WordPress.com site, with its address and Site actions menu, Who can view set to Everyone, the Pull from live site… and Update… buttons, and Last updated on Nov 22.](../../../screenshots/images/publish-site-details.webp)
+![The Publish panel in WordPress Studio for a connected WordPress.com site, with its address and Site actions menu, Who can view set to Everyone, the Pull from live site… and Update… buttons, and the date of the last update.](../../../screenshots/images/publish-site-details.webp)
 
 **Who can view** changes who can visit the website, right away: **Only you**, which shows visitors a Coming Soon page, or **Everyone**. For a site on a paid WordPress.com plan, **Plan** shows the plan’s name and opens that plan on WordPress.com. For a WordPress.com site, **Site actions** also has **Copy link**, **Manage on WordPress.com**, **Manage domains**, and **View backups**.
 
@@ -131,11 +131,11 @@ Publishing replaces the parts of the website you choose with the same parts of y
 5.  In the **Publish to** dialog, which names the website’s address, click **What to publish** and check what to send: **Everything**, or any of **Database**, **Plugins**, **Themes**, and **Uploads**.
 6.  Click **Publish changes**.
 
-![The Publish changes? dialog in WordPress Studio with What to publish open, listing Everything, Database (Posts, pages, and settings), Plugins, Themes, and Uploads, all checked, and Choose specific files, above the Cancel and Publish changes buttons.](../../../screenshots/images/publish-changes.webp)
+![The Publish to moirejournal.wpcomstaging.com? dialog in WordPress Studio, with a note that users aren’t published, and What to publish open, listing Everything, Database (Posts, pages, and settings), Plugins, Themes, and Uploads, all checked, and Choose specific files, above the Cancel and Publish changes buttons.](../../../screenshots/images/publish-changes.webp)
 
 To pick single folders and files, click **Choose specific files** under **What to publish**. In **Choose files**, expand folders such as `plugins`, `themes`, and `uploads` to pick individual items, then click **Save**.
 
-![The Choose files dialog in WordPress Studio, listing mu-plugins, plugins, themes, upgrade, uploads, and index.php with checkboxes, themes unchecked, and a Done button.](../../../screenshots/images/publish-choose-files.webp)
+![The Choose files dialog in WordPress Studio, listing mu-plugins, plugins, themes, upgrade, uploads, and index.php with checkboxes, themes unchecked, and Cancel and Save buttons.](../../../screenshots/images/publish-choose-files.webp)
 
 A **Publishing changes…** notification shows the progress, and you can cancel from it. If another update to the live site is already running, WordPress Studio waits for it to finish and then continues. It also rides out brief network drops while checking progress. When the publish is done, the notification says **Changes published**, with a **View site** button that opens the website. Publishing doesn’t send the `wp_users` and `wp_usermeta` tables, so Jetpack features on the website keep working. Posts by authors who aren’t users of the website are credited to you, and the dialog says so when **Database** is checked. Publishing also leaves the website’s `wp-config.php` as it is. See [Why don’t my local users appear on the WordPress.com site after publishing?](https://wordpress.studio/docs/frequently-asked-questions/#why-dont-my-local-users-appear-on-the-wordpresscom-site-after-publishing)
 
@@ -172,7 +172,7 @@ Pulling replaces the parts of your local site you choose with the same parts of 
 5.  In the **Replace content on** dialog, which names your local site, choose **Entire site**, **Files only**, **Content and settings only**, or **Choose files…**.
 6.  Click **Replace selected content**.
 
-![The Update local site from moirejournal.wpcomstaging.com? dialog in WordPress Studio with What to replace set to Choose files…, a file tree with themes and Content and settings checked, and Cancel and Replace selected content buttons.](../../../screenshots/images/pull-choose-files.webp)
+![The Replace content on Moire? dialog in WordPress Studio with What to replace set to Choose files…, a file tree with themes and Content and settings checked, and Cancel and Replace selected content buttons.](../../../screenshots/images/pull-choose-files.webp)
 
 A **Pulling changes…** notification shows the pull’s progress. It has a **Cancel** button until the pull starts changing your local site, so you can cancel from anywhere in the app. When you pull again into a site you pulled before, WordPress Studio keeps files you added locally. Once the pull is done, any missing thumbnail or image sizes are generated on request as pages load. The notification says **Changes pulled into** your site, with a **View site** button that opens it; if WordPress Studio couldn’t restart the site after the pull, click **Start site**.
 

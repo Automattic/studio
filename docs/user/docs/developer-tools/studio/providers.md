@@ -177,7 +177,7 @@ Open the model menu in the composer to choose a model for this chat. Pinned mode
 
 For models that support it, **Effort** controls how long the model thinks before answering. Choose **Off**, **Low**, **Medium**, or **High**. WordPress Studio defaults to **Medium** for hosted models and uses the server’s setting for local models. The composer shows the effort beside the model name when a saved pin or a choice in this chat overrides that default.
 
-![The composer model menu showing the selected model, pinned models and provider actions.](../../../screenshots/images/model-menu.webp)
+![The composer model menu showing the selected model, the other pinned models, and Other models.](../../../screenshots/images/model-menu.webp)
 
 When you choose a different model from another provider in a chat that already has messages, WordPress Studio asks whether to start a new chat. Your earlier chat stays in the sidebar.
 

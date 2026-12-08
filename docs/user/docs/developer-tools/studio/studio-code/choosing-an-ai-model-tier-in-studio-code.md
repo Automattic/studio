@@ -31,7 +31,7 @@ In the terminal, run `/model` and choose a tier.
 
 You can switch tiers at any point, even in the middle of a task. WordPress Studio Code uses the selected tier for each new message.
 
-![The WordPress Studio Code model menu open above the composer, with Fast selected and Connect providers below it.](../../../../screenshots/images/model-menu.webp)
+![The WordPress Studio Code model menu open above the composer, with Fast selected, Balanced and Strong marked with a warning icon, and Other models below them.](../../../../screenshots/images/model-menu.webp)
 
 ## Unlock Balanced and Strong
 

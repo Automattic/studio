@@ -59,7 +59,7 @@
 					"optional": true
 				},
 				{ "helper": "stubAgentRuns" },
-				{ "helper": "dragSeparator", "args": [ "Resize panel", 120 ] },
+				{ "helper": "dragSeparator", "args": [ "Resize panel", 200 ] },
 				{ "click": { "role": "combobox", "name": "Message WordPress Studio" } },
 				{
 					"helper": "typeText",

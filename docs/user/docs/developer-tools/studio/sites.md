@@ -19,7 +19,7 @@ To add a blank site:
 7.  (Optional) Click **Advanced** to change the settings listed below.
 8.  Click **Add site**. WordPress Studio creates the site, starts it, and opens it in the site preview.
 
-![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Home + Living, Food + Drink, and Digital Goods, and Categories on the left.](../../../screenshots/images/add-site.webp)
+![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Open Channel, Substrata, and Brute, and the Blueprints categories on the left.](../../../screenshots/images/add-site.webp)
 
 The left side of the **Add site** dialog lists the other ways to add a site: **New**, **Connect** (see [Publish and pull your site](https://wordpress.studio/docs/sync/)), and **Import** (see [Import and export sites](https://wordpress.studio/docs/import-export/) and [Blueprints](https://wordpress.studio/docs/blueprints/)), followed by **Blueprints**, the categories of the Blueprint Library. To start from a Blueprint instead of a blank site, click its card and then **Add site**.
 
@@ -59,7 +59,7 @@ To add a domain to an existing site, use **Local domain** in its [site settings]
 4.  Enter a **Site name**.
 5.  Click **Add site**.
 
-WordPress Studio keeps the folder’s WordPress core files and its WordPress version, and doesn’t turn on automatic WordPress updates for the site. To update WordPress later, set **WordPress version** to **Auto-update** in the site’s [settings](https://wordpress.studio/docs/sites/#site-settings).
+WordPress Studio keeps the folder’s WordPress core files and its WordPress version, and doesn’t turn on automatic WordPress updates for the site. To update WordPress later, set **WordPress version** to **Latest (automatic)** in the site’s [settings](https://wordpress.studio/docs/sites/#site-settings).
 
 In the desktop app, you can also choose **File → Open Folder…** (⌘O, or Ctrl+O on Windows and Linux) and select the folder. Adding an existing WordPress folder isn’t available in the `studio ui` browser app.
 
@@ -201,7 +201,7 @@ Each email is saved as an `.eml` file, which opens in your mail app. The folder 
 
 Choose **Change defaults…** at the bottom of **Open in** to pick a preferred editor, browser, or terminal under **Default apps** in **Settings → General**. If the site is stopped, **Browser**, **WordPress admin**, and **phpMyAdmin** start it first. For a site that uses an external MySQL server instead of SQLite, **phpMyAdmin** is unavailable, because WordPress Studio’s phpMyAdmin supports SQLite only. Use a separate database client for that site.
 
-![The site menu in WordPress Studio with its Open in submenu open, showing Browser, Finder, Terminal, and phpMyAdmin.](../../../screenshots/images/site-menu-open-in.webp)
+![The site menu in WordPress Studio with its Open in submenu open, showing Browser, Finder, Terminal, phpMyAdmin, and Change defaults….](../../../screenshots/images/site-menu-open-in.webp)
 
 WordPress Studio can open sites in the following code editors:
 
@@ -239,7 +239,7 @@ A site’s settings are grouped into these pages:
 
 -   **Site name**: Your local site’s name, as shown in WordPress Studio.
 -   **Site folder**: Choose **Open folder** to see the site’s files.
--   **WordPress version**: The WordPress release for this site. Choose **Auto-update** to keep WordPress updated, or select a specific release.
+-   **WordPress version**: The WordPress release for this site. Choose **Latest (automatic)** to keep WordPress updated, or select a specific release.
 -   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
 -   **WordPress credentials**: The **Username**, **Password**, and **Email** for the admin account, each with a copy button. You can use them to log into WP Admin on your local site and on your preview sites.
 
@@ -298,7 +298,7 @@ If WordPress Studio can’t move the files to the Trash, it removes the site any
 
 To delete several sites at once, select them in the sidebar, right-click the selection, and choose **Delete *N* sites**. To keep one of them, click **Exclude** (**×**) next to its name in the confirmation, then click **Remove sites**.
 
-![The confirmation WordPress Studio shows before removing a site, asking to remove the site and delete its chats and any shared preview sites, with an Also move files and database to Trash checkbox and Cancel and Remove site buttons.](../../../screenshots/images/delete-site-dialog.webp)
+![The confirmation WordPress Studio shows before removing a site, saying that removing the site deletes its chats and shared previews, with an Also move files and database to Trash checkbox and Cancel and Remove site buttons.](../../../screenshots/images/delete-site-dialog.webp)
 
 ## Troubleshooting
 

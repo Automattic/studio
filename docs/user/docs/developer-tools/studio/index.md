@@ -174,7 +174,7 @@ You can also log in from other places in WordPress Studio:
 -   **Connect** under **Do more with WordPress** in **Settings → General**
 -   **Connect to publish** or **Connect to share previews** in the **Publish** panel
 
-![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Models, Usage, Support, Settings, and Log out](../../../screenshots/images/account-menu.webp)
+![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Usage and the free credits left, Manage models, Support, Changelog, Settings, and Log out](../../../screenshots/images/account-menu.webp)
 
 ## Troubleshooting
 

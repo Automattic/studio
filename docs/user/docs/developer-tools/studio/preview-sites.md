@@ -38,7 +38,7 @@ Click a preview to open **Preview details**:
 -   **Expires** shows when the preview expires.
 -   The **Preview actions** (**⋯**) menu has **Copy link** and **Delete preview…**, and **Pull from preview…** when you can [pull from the preview](https://wordpress.studio/docs/preview-sites/#pull-changes-from-a-preview).
 
-![Preview details in the WordPress Studio Publish panel for the Autumn lookbook preview: its address with a Preview actions menu, Anyone with the link, the Update… button, and Expires Nov 30.](../../../screenshots/images/preview-details.webp)
+![Preview details in the WordPress Studio Publish panel for the Autumn lookbook preview: its address with a Preview actions menu, Anyone with the link, the Update… button, and its expiry date.](../../../screenshots/images/preview-details.webp)
 
 Previews of your sites that you created elsewhere with the same WordPress.com account, for example on another computer, are listed in **Settings → Previews**.
 

@@ -28,16 +28,16 @@ WordPress Studio Blueprints use the same format as [WordPress Playground](https:
 
 1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar. The **Add site** dialog opens on **New**, with **Blank site** and the Blueprints library under **Create a new WordPress**.
 
-![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Home + Living, Food + Drink, and Digital Goods, and Categories on the left.](../../../../screenshots/images/add-site.webp)
+![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Open Channel, Substrata, and Brute, and the Blueprints categories on the left.](../../../../screenshots/images/add-site.webp)
 
 2.  Find a Blueprint in the library, or pick one of the categories under **Blueprints** on the left. The categories and screenshots come from the Blueprint Library, so the list changes as the library does. To see every Blueprint again, click **New**.
 
-![The Business category of the Blueprints library in WordPress Studio's Add site dialog, showing the University Website, Non-profit Organization, and Quick Start Blueprints.](../../../../screenshots/images/blueprints-library.webp)
+![The Store category of the Blueprints library in WordPress Studio's Add site dialog, showing the Home + Living, Food + Drink, Digital Goods, and Beauty + Wellness Blueprints.](../../../../screenshots/images/blueprints-library.webp)
 
 3.  Click a Blueprint to see its screenshots. To try it first, click **Preview in browser**. To go back to the library, click **Blueprints** at the top of the dialog.
 4.  Click **Add site**. WordPress Studio creates the site with the Blueprint’s settings and opens it. It names the site after the Blueprint, adding a number if you already have a site with that name, and puts it in your **Default site folder**.
 
-![A larger preview of the University Website Blueprint in WordPress Studio's Add site dialog, with Preview in browser and Add site buttons at the top.](../../../../screenshots/images/blueprint-details.webp)
+![A larger preview of the Home + Living Blueprint in WordPress Studio's Add site dialog, with Preview in browser and Add site buttons at the top.](../../../../screenshots/images/blueprint-details.webp)
 
 Sometimes the **Add site** form opens instead, with the Blueprint under **Start from**. This happens when the Blueprint sets a custom domain or a multisite, when the site’s default folder isn’t available, or when creating the site fails. To finish:
 

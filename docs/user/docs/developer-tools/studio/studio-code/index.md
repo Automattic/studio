@@ -259,7 +259,7 @@ You can also ask the agent in your own words to report something to the WordPres
 
 In the desktop app, type `/` in the composer to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones in one list: **Add files** and the commands first, then the skills. With the list open, keep typing to filter it. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the composer; click one to see what the skill does.
 
-![The composer + menu open, listing Add files, Annotate, and Connect more providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
+![The composer + menu open, listing Add files, Annotate, Turn on Auto (skip confirmations), and Connect more providers, then Taxonomist, Performance audit, SEO audit, Liberate, Create skill, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
 
 | Command             | Description                                                                                                                                                                                                                                                                                                                      | Available in         |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -323,7 +323,7 @@ studio code --help                         # Show every option
 
 In WordPress Studio, a notice above the composer appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
 
-![WordPress Studio Settings → Usage showing the percentage and number of free credits left, a top-up amount selector, and the Buy credits button.](../../../../screenshots/images/settings-usage.webp)
+![WordPress Studio Settings → Usage showing the Free allowance with the percentage and number of credits left, and the Buy credits group with a top-up amount selector and the Buy credits button.](../../../../screenshots/images/settings-usage.webp)
 
 ### What happens when you reach the limit
 

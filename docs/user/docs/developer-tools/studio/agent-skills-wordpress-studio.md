@@ -36,7 +36,7 @@ An Agent Skill is a `SKILL.md` file that tells an agent how to approach one area
 3.  Switch between **WordPress Studio** (`~/.studio/skills`) and **Other agents** (`~/.agents/skills`, skills shared by your other coding agents). Turning on a skill under **Other agents** links it into `~/.studio/skills` so edits or deletions apply in both places.
 4.  Click **Add skill** to create a new global skill, or use the **Actions** (**⋯**) menu on any skill to **Edit**, **Open in**, or **Delete** it.
 
-![The Skills page of WordPress Studio Settings, showing Skills for all sites, Studio and Global tabs, Add skill, and a Skills for this site link.](../../../screenshots/images/settings-skills.webp)
+![The Skills page of WordPress Studio Settings, showing Skills for all sites, WordPress Studio and Other agents tabs, Add skill, and a Skills for this site link.](../../../screenshots/images/settings-skills.webp)
 
 ## Manage skills for one site
 

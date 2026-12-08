@@ -12,10 +12,16 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
-import { DESIGN_PICKER_URI } from 'cli/ai/runtimes/mcp/design-picker';
+import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
 import * as tracks from 'cli/lib/tracks';
 
 vi.mock( 'cli/lib/daemon-client' );
+// The design picker page comes from the apps/mcp-ui build, which the tests do not run.
+vi.mock( 'cli/ai/runtimes/mcp/design-picker', () => ( {
+	MCP_APP_MIME_TYPE: 'text/html;profile=mcp-app',
+	designPickerPage: vi.fn(),
+} ) );
+const DESIGN_PICKER_URI = 'ui://studio/design-picker-test.html';
 vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
@@ -120,6 +126,11 @@ beforeEach( async () => {
 	vi.stubEnv( 'STUDIO_MCP_CLIENT', '' );
 	vi.spyOn( os, 'homedir' ).mockReturnValue( directory );
 	sessionStart = vi.spyOn( tracks, 'recordTracksEvent' ).mockResolvedValue( undefined );
+	vi.mocked( designPicker.designPickerPage ).mockReturnValue( {
+		uri: DESIGN_PICKER_URI,
+		name: 'Design options',
+		text: '<!doctype html>',
+	} );
 } );
 
 afterEach( async () => {
@@ -296,6 +307,19 @@ describe.each( [ 'old', 'new' ] as const )(
 		} );
 	}
 );
+
+it( 'hands the design options to the agent when the picker page is not built', async () => {
+	vi.mocked( designPicker.designPickerPage ).mockReturnValue( null );
+	const client = await connect( 'new', 'some-agent', APPS );
+	const present = ( await client.tools() ).find(
+		( tool ) => tool.name === 'present_design_options'
+	);
+
+	expect( present?._meta ).toBeUndefined();
+	expect( present?.description ).not.toContain( 'clickable picker' );
+	expect( await client.resources() ).toEqual( [] );
+	await client.close();
+} );
 
 it( 'serves what fits a client on 2026-07-28 that does not name itself', async () => {
 	const client = await connect( 'new', undefined, APPS );

@@ -78,38 +78,3 @@ export const syncBackupResponseSchema = z.object( {
 	download_url: z.string().nullable().optional(),
 	percent: z.number(),
 } );
-
-// Push import API schemas
-const importFailedResponseSchema = z.object( {
-	status: z.literal( 'failed' ),
-	success: z.boolean(),
-	error: z.string(),
-	error_data: z
-		.object( {
-			vp_restore_status: z.string().nullable(),
-			vp_restore_message: z.string().nullable(),
-			vp_rewind_id: z.string().nullable(),
-		} )
-		.nullable(),
-} );
-
-const importWorkingResponseSchema = z.object( {
-	status: z.enum( [
-		'started',
-		'initial_backup_started',
-		'initial_backup_finished',
-		'archive_import_started',
-		'archive_import_finished',
-		'finished',
-	] ),
-	success: z.boolean(),
-	backup_progress: z.number().nullable(),
-	import_progress: z.number().nullable(),
-} );
-
-export const importResponseSchema = z.discriminatedUnion( 'status', [
-	importWorkingResponseSchema,
-	importFailedResponseSchema,
-] );
-
-export type ImportResponse = z.infer< typeof importResponseSchema >;

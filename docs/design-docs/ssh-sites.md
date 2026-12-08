@@ -97,6 +97,15 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
    - Swaps in every staging table with one `RENAME TABLE` and drops the tables they replaced. A failure before the swap leaves the live database as it was.
 4. **Finishing**: `wp cache flush`, then removes the unpacked copy.
 
+### WordPress.com sites
+
+The `wpcom` provider pushes with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user:
+
+- It turns SSH on for the site through the hosting API when the site allows only SFTP.
+- It generates an Ed25519 key in memory and sends the public half to `POST /sites/{id}/studio-app/ssh-key`, which only Studio's OAuth client can call. WordPress.com attaches the key to the site under an SSH user of its own, and answers with that user, the host and the port. The key expires two hours after it was added.
+- The private key goes to a temporary file that `ssh` reads with `IdentitiesOnly`, next to a known-hosts file holding ssh.wp.com's host key, so the user's keys, agent and `~/.ssh` aren't used or changed.
+- The site is `/srv/htdocs`; WordPress's own files are linked in from outside it. After the push, `wp edge-cache purge --domain --yes` clears the edge cache, then `DELETE /sites/{id}/studio-app/ssh-key` removes the key and its SSH user, and the files go.
+
 ## Pull
 
 `pull-archive.ts` is the archive engine of `studio pull`. It runs for WordPress.com's Jetpack Backup unless Reprint is on, and for any provider with `pullArchive`. Site loading, the selection, the import, activity, Tracks and remembering the connection are shared; only fetching the archive differs. A full pull starts the site, running or not, before it records the version Studio compares local changes against, so what the first start writes (the Studio admin user, the SQLite driver's schema) doesn't count as a change.

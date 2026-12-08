@@ -76,7 +76,7 @@ interface ConnectOptions {
 }
 
 function sshArgs(
-	{ destination, port }: SshHost,
+	{ destination, port, identity }: SshHost,
 	command: string,
 	{
 		acceptNewHostKey = false,
@@ -96,6 +96,13 @@ function sshArgs(
 		'RequestTTY=no',
 		'RemoteCommand=none',
 		'ClearAllForwardings=yes',
+		...( identity
+			? [
+					`IdentityFile="${ identity.key }"`,
+					'IdentitiesOnly=yes',
+					`UserKnownHostsFile="${ identity.knownHosts }"`,
+			  ]
+			: [] ),
 		...( control
 			? [ `ControlPath=${ control }`, `ControlMaster=${ master ? 'yes' : 'no' }` ]
 			: [] ),

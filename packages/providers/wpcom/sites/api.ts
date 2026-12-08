@@ -5,8 +5,6 @@ import {
 	sitesEndpointResponseSchema,
 	pullSiteResponseSchema,
 	syncBackupResponseSchema,
-	importResponseSchema,
-	type ImportResponse,
 } from './schemas';
 import { transformSitesResponse } from './transform';
 import type { SyncOption, SyncSite } from './site';
@@ -108,50 +106,11 @@ export async function pollBackupStatus(
 	};
 }
 
-export async function initiateImport(
-	token: string,
-	remoteSiteId: number,
-	attachmentId: string,
-	options?: { optionsToSync?: SyncOption[]; specificSelectionPaths?: string[] }
-): Promise< void > {
-	const wpcom = wpcomClient( token );
-
-	const formData: [ string, unknown, Record< string, string >? ][] = [];
-	formData.push( [ 'import_attachment_id', attachmentId ] );
-
-	if ( options?.specificSelectionPaths?.length ) {
-		formData.push( [ 'list_sync_items', options.specificSelectionPaths.join( ',' ) ] );
-	}
-
-	if ( options?.optionsToSync ) {
-		formData.push( [ 'options', options.optionsToSync.join( ',' ) ] );
-	}
-
-	await wpcom.req.post( {
-		path: `/sites/${ remoteSiteId }/studio-app/sync/import/initiate`,
-		apiNamespace: 'wpcom/v2',
-		formData,
-	} );
-}
-
 export async function launchSite( token: string, remoteSiteId: number ): Promise< void > {
 	await wpcomClient( token ).req.post( {
 		path: `/sites/${ remoteSiteId }/launch`,
 		apiVersion: '1.1',
 	} );
-}
-
-export async function pollImportStatus(
-	token: string,
-	remoteSiteId: number
-): Promise< ImportResponse > {
-	const wpcom = wpcomClient( token );
-
-	const rawResponse = await wpcom.req.get( `/sites/${ remoteSiteId }/studio-app/sync/import`, {
-		apiNamespace: 'wpcom/v2',
-	} );
-
-	return importResponseSchema.parse( rawResponse );
 }
 
 export async function checkBackupSize( url: string ): Promise< number > {
@@ -184,19 +143,6 @@ export async function fetchLatestRewindId(
 	}
 
 	return parsed.rewind_id;
-}
-
-// Jetpack gives these reasons when the site has no plan that includes Backup, or VaultPress has
-// never set the site up.
-export async function lacksJetpackBackup(
-	token: string,
-	remoteSiteId: number
-): Promise< boolean > {
-	const rawResponse = await wpcomClient( token ).req.get( `/sites/${ remoteSiteId }/rewind`, {
-		apiNamespace: 'wpcom/v2',
-	} );
-	const { reason } = z.object( { reason: z.string().optional() } ).parse( rawResponse );
-	return reason === 'missing_plan' || reason === 'no_site_found';
 }
 
 /** Raw contents of a remote backup directory (rewind backup `ls`), keyed by entry name. */

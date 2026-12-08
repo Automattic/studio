@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs, type PreviewTab } from '@/data/preview-tabs';
-import { useIsSiteBusy, useStopSite } from '@/data/queries/use-sites';
+import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
@@ -41,10 +41,12 @@ export function PreviewTabs( {
 	site,
 	liveUrl,
 	path,
+	onClosePanel,
 }: {
 	site: SiteDetails;
 	liveUrl?: string;
 	path: string;
+	onClosePanel: () => void;
 } ) {
 	const connector = useConnector();
 	const fileManager = getFileManager();
@@ -53,7 +55,6 @@ export function PreviewTabs( {
 	const restarting = useIsSiteRestarting( siteId );
 	const running = !! liveUrl || site.running || restarting;
 	const busy = useIsSiteBusy( site );
-	const stopSite = useStopSite();
 	const preview = useSessionPreviewUI();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( siteId );
 	const trackOpen = usePreviewOpenTracks();
@@ -179,10 +180,7 @@ export function PreviewTabs( {
 	const closeTabs = ( ids: string[] ) => {
 		const isLastTab = workspace.tabs.every( ( tab ) => ids.includes( tab.id ) );
 		closeMany( ids );
-		if ( isLastTab ) {
-			runLayoutTransition( () => preview.setOpen( false, { siteId, instant: true } ) );
-			if ( ! liveUrl && site.running && ! busy ) stopSite.mutate( siteId );
-		}
+		if ( isLastTab ) onClosePanel();
 		requestAnimationFrame( () => {
 			if ( isLastTab ) {
 				document.querySelector< HTMLElement >( '[data-workspace-layout="chat"]' )?.focus();

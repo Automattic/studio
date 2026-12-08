@@ -345,6 +345,9 @@ function DashboardLayout() {
 		},
 		[ setOpen, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
 	);
+	const closePanel = () => {
+		if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
+	};
 	const previousSite = useRef< {
 		id: string;
 		active: boolean;
@@ -551,7 +554,12 @@ function DashboardLayout() {
 										aria-hidden={ ! showPanel || undefined }
 										inert={ ! showPanel }
 									>
-										<PreviewTabs site={ routeSite } liveUrl={ liveUrl } path={ previewPath } />
+										<PreviewTabs
+											site={ routeSite }
+											liveUrl={ liveUrl }
+											path={ previewPath }
+											onClosePanel={ closePanel }
+										/>
 									</div>
 									<div
 										className={ styles.layoutControls }
@@ -586,10 +594,12 @@ function DashboardLayout() {
 		<PanelCommandContext.Provider
 			value={ {
 				siteId: routeSite?.id,
+				isLive: !! liveUrl,
+				close: closePanel,
 				chatHidden,
 				toggleChat: supportsPreview ? toggleChat : undefined,
 				toggle: () => {
-					if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
+					if ( panelVisible ) closePanel();
 					else setPanelFullscreen( false, { instant: true, userInitiated: true } );
 				},
 			} }

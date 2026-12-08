@@ -31,7 +31,7 @@ import {
 	useIsSiteStarting,
 	useIsSiteStopping,
 	useStartSite,
-	useStopSite,
+	useStopSiteAction,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -307,7 +307,7 @@ function SessionViewContent( {
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
 	const { mutate: startSitePreview } = useStartSiteWithChat();
-	const { mutate: stopSite } = useStopSite();
+	const stopSite = useStopSiteAction();
 	const isSiteStarting = useIsSiteStarting( ownerSite?.id );
 	const isSiteStopping = useIsSiteStopping( ownerSite?.id );
 	const preview = useOptionalSessionPreviewUI();

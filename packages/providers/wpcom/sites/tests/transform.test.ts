@@ -158,6 +158,23 @@ describe( 'transformSitesResponse', () => {
 
 		expect( result ).toMatchObject( { syncSupport: 'syncable', pushNeedsUpgrade } );
 	} );
+
+	it( 'marks staging sites whether or not the production site is in the response', () => {
+		const production = {
+			...atomicSite(),
+			options: { ...atomicSite().options, wpcom_staging_blog_ids: [ 4 ] },
+		};
+		const listedStaging = { ...atomicSite(), ID: 4 };
+		const orphanStaging = { ...atomicSite(), ID: 5, is_wpcom_staging_site: true };
+
+		const result = transformSitesResponse( [ production, listedStaging, orphanStaging ] );
+
+		expect( result.map( ( site ) => [ site.id, site.isStaging ] ) ).toEqual( [
+			[ 3, false ],
+			[ 4, true ],
+			[ 5, true ],
+		] );
+	} );
 } );
 
 describe( 'withWpcomDetails', () => {

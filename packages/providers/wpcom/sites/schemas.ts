@@ -19,6 +19,7 @@ export const sitesEndpointSiteSchema = z.object( {
 		.nullable()
 		.optional(),
 	is_a8c: z.boolean().optional(),
+	is_wpcom_staging_site: z.boolean().optional().catch( undefined ),
 	icon: z
 		.object( {
 			img: z.string(),

@@ -70,6 +70,8 @@ export function transformSitesResponse(
 		}
 	}, [] );
 
+	// A staging site the user can reach without access to its production site is only marked by
+	// its own flag, since the production site listing its staging IDs is missing from the response.
 	const allStagingSiteIds = validatedSites.flatMap(
 		( site ) => site.options?.wpcom_staging_blog_ids ?? []
 	);
@@ -82,7 +84,8 @@ export function transformSitesResponse(
 				( connectedSiteIds.length > 0 && connectedSiteIds.some( ( id ) => id === site.ID ) )
 		)
 		.map( ( site ) => {
-			const isStaging = allStagingSiteIds.includes( site.ID );
+			const isStaging =
+				site.is_wpcom_staging_site === true || allStagingSiteIds.includes( site.ID );
 			const syncSupport = getSyncSupport( site, connectedSiteIds, {
 				planRequired: options?.planRequired,
 			} );

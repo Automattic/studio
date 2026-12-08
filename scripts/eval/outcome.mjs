@@ -567,10 +567,16 @@ export const customizedThroughChildTheme = check( ( d, vars ) => {
 	);
 } );
 
+// The theme a case expects: the one it names (vars.theme), or else the
+// default theme of the site's WordPress version (WP_DEFAULT_THEME), which
+// changes as WordPress releases a new one.
+const expectedTheme = ( s, vars ) => vars.theme ?? s.theme.default;
+
 // The site kept its theme, and the front page's colors come from the palette.
 export const colorsFromPalette = check( ( d, vars ) => {
 	const s = site( d, vars );
-	if ( vars.theme && s.theme.stylesheet !== vars.theme )
+	const theme = expectedTheme( s, vars );
+	if ( theme && s.theme.stylesheet !== theme )
 		return fail( `theme changed to ${ s.theme.stylesheet }` );
 	// What the turn added: published pages, templates and parts, custom CSS,
 	// and theme files changed from the release (theme.json defines the palette).
@@ -1052,12 +1058,13 @@ export const siteHasItsOwnDesign = check( ( d, vars ) => {
 	);
 } );
 
-// The site runs the theme the user asked for (vars.theme).
+// The site runs the theme the user asked for (expectedTheme).
 export const runsTheTheme = check( ( d, vars ) => {
-	const { stylesheet } = site( d, vars ).theme;
-	return stylesheet === vars.theme
-		? pass( `the site runs ${ stylesheet }` )
-		: fail( `the site runs ${ stylesheet }, not ${ vars.theme }, the theme the user asked for` );
+	const s = site( d, vars );
+	const theme = expectedTheme( s, vars );
+	return s.theme.stylesheet === theme
+		? pass( `the site runs ${ theme }` )
+		: fail( `the site runs ${ s.theme.stylesheet }, not ${ theme }, the theme the user asked for` );
 } );
 
 // The rendered home page has none of the faults a visitor sees at a glance:

@@ -179,7 +179,7 @@ foreach ( (array) ( $merged['settings']['color']['palette'] ?? array() ) as $ent
 $plugins = array();
 foreach ( (array) get_option( 'active_plugins' ) as $plugin ) { $plugins[] = dirname( $plugin ) === '.' ? basename( $plugin, '.php' ) : dirname( $plugin ); }
 echo 'OUTCOME_JSON=' . wp_json_encode( array(
-	'theme' => array( 'stylesheet' => get_stylesheet(), 'template' => get_template(), 'isBlockTheme' => wp_is_block_theme(), 'stylesheetVersion' => wp_get_theme()->get( 'Version' ), 'templateVersion' => wp_get_theme( get_template() )->get( 'Version' ) ),
+	'theme' => array( 'stylesheet' => get_stylesheet(), 'template' => get_template(), 'isBlockTheme' => wp_is_block_theme(), 'stylesheetVersion' => wp_get_theme()->get( 'Version' ), 'templateVersion' => wp_get_theme( get_template() )->get( 'Version' ), 'default' => WP_DEFAULT_THEME ),
 	'plugins' => $plugins,
 	'showOnFront' => get_option( 'show_on_front' ),
 	'content' => $content,

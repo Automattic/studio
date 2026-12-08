@@ -1118,6 +1118,16 @@ describe( 'outcome site checks', () => {
 	} );
 } );
 
+// WordPress 7.2's default theme is Ipsum, where 7.1's was Twenty Twenty-Five.
+test.each( [
+	{ runs: 'ipsum', vars: {}, pass: true },
+	{ runs: 'twentytwentyfive', vars: {}, pass: false },
+	{ runs: 'twentytwentyfive', vars: { theme: 'twentytwentyfive' }, pass: true },
+] )( 'runsTheTheme: $runs, asked for $vars.theme', ( { runs, vars, pass } ) => {
+	const site = { ...workingSite, theme: { stylesheet: runs, default: 'ipsum' } };
+	expect( run( checks.runsTheTheme, outcome( site ), vars ).pass ).toBe( pass );
+} );
+
 describe( 'new-case checks', () => {
 	const homeFile = ( html ) => {
 		const file = path.join( dir, `home-${ count++ }.html` );

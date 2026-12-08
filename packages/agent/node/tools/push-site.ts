@@ -32,7 +32,8 @@ export const pushSiteTool = defineTool(
 				site,
 				args.options ?? 'all',
 				args.remoteSite,
-				context.onProgress
+				context.onProgress,
+				context.signal
 			);
 			return textResult(
 				remoteSite

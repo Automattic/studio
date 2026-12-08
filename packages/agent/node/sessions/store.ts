@@ -202,9 +202,8 @@ export interface CreateAiSessionOptions {
 		id?: string;
 		name: string;
 		path: string;
-		remote?: boolean;
+		remoteSite?: string;
 		url?: string;
-		wpcomSiteId?: number;
 	};
 }
 
@@ -249,9 +248,8 @@ export async function createAiSession(
 				siteName: options.site.name,
 				sitePath: options.site.path,
 				siteId: options.site.id,
-				remote: options.site.remote,
+				remoteSite: options.site.remoteSite,
 				url: options.site.url,
-				wpcomSiteId: options.site.wpcomSiteId,
 			},
 		};
 		entries.push( entry as SessionEntry );

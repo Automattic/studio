@@ -1,6 +1,7 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
+import { parseRemoteSite } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
-import { findSkill } from './skills';
+import { findLiveSkill } from './skills';
 import { BIG_LIVE_CHANGE } from './tools/confirm-action';
 import type { SiteInfo } from './types';
 
@@ -74,11 +75,13 @@ function buildActiveSiteSection(
 	if ( ! site ) {
 		return '';
 	}
-	// A WordPress.com site is live and changes only through wpcom_request, so
-	// its runbook comes with it rather than waiting for the agent to load it.
-	const runbook = site.remote ? findSkill( 'edit-manage-remote-site' )?.body : undefined;
+	// A live site changes only through its provider's tools, so its provider's
+	// runbook comes with it rather than waiting for the agent to load it.
+	const runbook = site.remoteSite
+		? findLiveSkill( parseRemoteSite( site.remoteSite ).provider )?.body
+		: undefined;
 	const confirmation =
-		site.remote && confirmBigLiveChanges
+		site.remoteSite && confirmBigLiveChanges
 			? `\n\nThis site is live. Call confirm_action before ${ BIG_LIVE_CHANGE }, even when the user asked for that change. Small edits they asked for, like a text fix or a new page, go ahead without a card.`
 			: '';
 	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath ) }${

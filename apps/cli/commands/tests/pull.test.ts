@@ -1675,16 +1675,11 @@ describe( 'CLI: studio pull "Before pull" checkpoint', () => {
 		expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'ready' );
 	} );
 
-	it.each( [
-		[ 'with --no-checkpoint', true, true ],
-		[ 'while checkpoints are off', false, false ],
-	] )( 'saves none %s', async ( _case, enabled, skipCheckpoint ) => {
-		const { runCommand, checkpoints } = await loadPull( enabled );
+	it( 'saves none while checkpoints are off', async () => {
+		const { runCommand, checkpoints } = await loadPull( false );
 
 		await expect(
-			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true }, undefined, {
-				skipCheckpoint,
-			} )
+			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true } )
 		).rejects.toThrow( 'stop after the download' );
 
 		expect( checkpoints.saveCheckpointBefore ).not.toHaveBeenCalled();

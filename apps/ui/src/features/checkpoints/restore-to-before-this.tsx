@@ -7,8 +7,9 @@ import { useSites } from '@/data/queries/use-sites';
 import { RestoreCheckpointDialog } from './checkpoint-dialogs';
 
 /**
- * A chat message's action that restores the site to the checkpoint saved as its prompt started.
- * Shows only while the site still has that checkpoint.
+ * A chat message's action that restores the site to the checkpoint its prompt recorded as it
+ * started: one saved for it, or the latest one when the site was unchanged since. Shows only while
+ * the site still has that checkpoint.
  */
 export function RestoreToBeforeThis( {
 	checkpoint,

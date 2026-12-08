@@ -336,7 +336,6 @@ export function createIpcConnector(): Connector {
 				showErrorModal: false,
 				showNotification: false,
 				suppressTracksEvent: options?.suppressTracksEvent ?? false,
-				skipCheckpoint: options?.skipCheckpoint ?? false,
 			} );
 		},
 

@@ -145,8 +145,6 @@ export function useConnectSite() {
 						provider,
 						siteId: localSiteId,
 						remoteSiteId: remote.id,
-						// The site was just created for the pull: there's nothing of the user's to keep.
-						options: { skipCheckpoint: true },
 					} );
 				},
 				startLocalSite: async ( localSiteId ) => {

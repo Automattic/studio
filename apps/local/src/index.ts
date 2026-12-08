@@ -219,7 +219,7 @@ import {
 	publishPreviewSite,
 	renamePreviewSite,
 } from '@studio/common/sites/snapshots';
-import { createSyncRunner, type PullSiteOptions } from '@studio/common/sites/sync';
+import { createSyncRunner } from '@studio/common/sites/sync';
 import { siteVisibilitySchema } from '@studio/common/types/site-visibility';
 import {
 	AI_PROVIDER_IDS,
@@ -260,7 +260,7 @@ import type {
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SkillDraft } from '@studio/common/lib/skill-draft';
 import type { UserPreferencesContext } from '@studio/common/lib/user-settings/user-preferences';
-import type { PushSyncOptions } from '@studio/common/types/sync';
+import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import type { Request, RequestHandler, Response } from 'express';
 
 const wpcomSites = getProviderServices( 'wpcom' ).sites!;
@@ -1815,7 +1815,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 							upload.path,
 							'--start-server',
 							...( req.body?.suppressTracksEvent === true ? [ '--suppress-tracks-event' ] : [] ),
-							...( req.body?.skipCheckpoint === true ? [ '--no-checkpoint' ] : [] ),
 						],
 						{ output: 'capture' }
 					);
@@ -2430,7 +2429,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( ! provider ) {
 				return;
 			}
-			const { options } = req.body as { options?: PushSyncOptions & PullSiteOptions };
+			const { options } = req.body as { options?: PushSyncOptions & PullSyncOptions };
 			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );

@@ -15,14 +15,9 @@ import { updateConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { vi, type Mock } from 'vitest';
-import type { AskUserQuestion, StudioAgentHost } from '@studio/agent/node';
+import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { JsonAdapter } from 'cli/ai/output-adapter';
-import { getActiveSlashCommands } from 'cli/ai/slash-commands';
-import { AiChatUI } from 'cli/ai/ui';
-import { runCommand as runImportCommand } from 'cli/commands/import';
-import { runCommand as runPullCommand } from 'cli/commands/pull';
-import { runCommand as runArchivePullCommand } from 'cli/commands/pull-archive';
 import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -99,11 +94,6 @@ vi.mock( '@studio/agent/node/runtime', () => ( {
 	} ) ),
 } ) );
 vi.mock( 'cli/ai/slash-commands', () => ( { getActiveSlashCommands: vi.fn( () => [] ) } ) );
-// The agent's pull and import tools reach these through the turn's host.
-vi.mock( 'cli/commands/site/create', () => ( { runCommand: vi.fn() } ) );
-vi.mock( 'cli/commands/import', () => ( { runCommand: vi.fn() } ) );
-vi.mock( 'cli/commands/pull', () => ( { runCommand: vi.fn() } ) );
-vi.mock( 'cli/commands/pull-archive', () => ( { runCommand: vi.fn() } ) );
 vi.mock( '@studio/agent/node/browser-utils', () => ( { closeSharedBrowser: vi.fn() } ) );
 vi.mock( 'cli/commands/auth/login', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/ai/ui', () => ( { AiChatUI: class AiChatUI {} } ) );
@@ -883,19 +873,16 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		}
 	);
 
-	it( 'saves none for an answer, a steered message, or the agent’s import and pull into the prompt’s site or a site it created in the turn', async () => {
+	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {
 		const adapter = new JsonAdapter();
 		adapter.permissionResponse = { 'Which color?': 'Blue' };
 		let finish!: () => void;
 		const steer = vi.fn().mockResolvedValue( true );
 		( runStudioAgentTurn as Mock ).mockImplementationOnce(
-			( host: StudioAgentHost, { onAskUser }: { onAskUser: AskUserCallback } ) => ( {
+			( _host: unknown, { onAskUser }: { onAskUser: AskUserCallback } ) => ( {
 				result: ( async () => {
+					fs.writeFileSync( path.join( site.path, 'wp-content/themes/theme/style.css' ), 'h1 {}' );
 					await onAskUser( [ { question: 'Which color?', options: [], multiSelect: false } ] );
-					await host.sites.import( toHostSite(), '/backups/site.zip', vi.fn() );
-					await host.sync.pull( toHostSite(), 'all', undefined, vi.fn() );
-					await host.sites.create( 'New Site', newSite().path, vi.fn() );
-					await host.sync.pull( newSite(), 'all', undefined, vi.fn() );
 					await new Promise< void >( ( resolve ) => ( finish = resolve ) );
 				} )(),
 				interrupt: vi.fn(),
@@ -922,90 +909,18 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		await command;
 
 		expect( await listCheckpoints( site.id ) ).toHaveLength( 1 );
-		expect( runImportCommand ).toHaveBeenCalledWith(
-			site.path,
-			'/backups/site.zip',
-			false,
-			false,
-			expect.anything(),
-			{ skipCheckpoint: true }
-		);
-		expect( pullOptions() ).toEqual( [ { skipCheckpoint: true }, { skipCheckpoint: true } ] );
 	} );
 
-	it.each( [
-		[ 'a site other than the one its prompt saved', () => {}, true, () => newSite() ],
-		[
-			'the chat’s site when its prompt saved no checkpoint',
-			() => fs.rmSync( site.path, { recursive: true } ),
-			true,
-			() => toHostSite(),
-		],
-		[ 'a site from a chat without a local site', () => {}, false, () => toHostSite() ],
-	] )(
-		'has the agent’s import and pull into %s save their own checkpoint',
-		async ( _, setUp, chatOnSite, target ) => {
-			setUp();
-			( runStudioAgentTurn as Mock ).mockImplementationOnce( ( host: StudioAgentHost ) => ( {
-				result: ( async () => {
-					await host.sites.import( target(), '/backups/site.zip', vi.fn() );
-					await host.sync.pull( target(), 'all', undefined, vi.fn() );
-				} )(),
-				interrupt: vi.fn(),
-				hasTool: () => true,
-			} ) );
+	it( 'records the most recent checkpoint, adding none, for a prompt on a site unchanged since it', async () => {
+		await prompt( 'Which color should the header be?' );
+		const [ asked ] = await listCheckpoints( site.id );
 
-			await runCommand( {
-				adapter: new JsonAdapter(),
-				initialMessage: 'Copy the live site',
-				activeSite: chatOnSite ? { name: site.name, path: site.path } : undefined,
-			} );
+		await prompt( 'Blue' );
 
-			expect( vi.mocked( runImportCommand ).mock.calls[ 0 ].at( -1 ) ).toEqual( {
-				skipCheckpoint: false,
-			} );
-			expect( pullOptions() ).toEqual( [ { skipCheckpoint: false } ] );
-		}
-	);
-
-	it( 'has the agent’s pull into a site it created in an earlier turn save its own checkpoint', async () => {
-		// A terminal chat runs all its turns in one process.
-		const inputs = [ 'Make a site for the bakery', 'Pull the live site into it', '/exit' ];
-		vi.mocked( getActiveSlashCommands ).mockReturnValue( [
-			{ name: 'exit', handler: () => 'break' },
-		] as never );
-		const terminal = Object.assign( new AiChatUI(), {
-			activeSite: undefined,
-			hasQueuedPrompts: false,
-			waitForInput: async () => inputs.shift()!,
-		} );
-		const adapter = new Proxy( terminal, {
-			get: ( target: Record< PropertyKey, unknown >, property ) =>
-				property in target ? target[ property ] : ( target[ property ] = vi.fn() ),
-		} );
-		const exit = vi.spyOn( process, 'exit' ).mockImplementation( ( () => undefined ) as never );
-		const agentTurn =
-			( run: ( host: StudioAgentHost ) => Promise< unknown > ) => ( host: StudioAgentHost ) => ( {
-				result: run( host ),
-				interrupt: vi.fn(),
-				hasTool: () => true,
-			} );
-		( runStudioAgentTurn as Mock )
-			.mockImplementationOnce(
-				agentTurn( ( host ) => host.sites.create( 'New Site', newSite().path, vi.fn() ) )
-			)
-			.mockImplementationOnce(
-				agentTurn( ( host ) => host.sync.pull( newSite(), 'all', undefined, vi.fn() ) )
-			);
-
-		try {
-			await runCommand( { adapter: adapter as never } );
-		} finally {
-			exit.mockRestore();
-		}
-
-		expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 2 );
-		expect( pullOptions() ).toEqual( [ { skipCheckpoint: false } ] );
+		expect( await listCheckpoints( site.id ) ).toEqual( [ asked ] );
+		const entry = await promptEntry();
+		expect( entry.checkpoint ).toEqual( { siteId: site.id, id: asked.id } );
+		expect( entry ).not.toHaveProperty( 'checkpointError' );
 	} );
 
 	it( 'runs the prompt and records why when its checkpoint can’t be saved', async () => {
@@ -1062,20 +977,4 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		expect( fs.existsSync( path.join( root, 'config', 'checkpoints' ) ) ).toBe( false );
 		expect( await promptEntry() ).not.toHaveProperty( 'checkpoint' );
 	} );
-
-	function toHostSite() {
-		return { ...site, url: 'http://localhost:8881' };
-	}
-
-	function newSite() {
-		return { ...toHostSite(), id: 'site-2', name: 'New Site', path: path.join( root, 'new-site' ) };
-	}
-
-	// The checkpoint option of each pull, whichever command ran it.
-	function pullOptions() {
-		return [
-			...vi.mocked( runPullCommand ).mock.calls,
-			...vi.mocked( runArchivePullCommand ).mock.calls,
-		].map( ( call ) => call.at( -1 ) );
-	}
 } );

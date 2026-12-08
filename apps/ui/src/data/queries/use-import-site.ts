@@ -6,7 +6,6 @@ interface ImportSiteInput {
 	siteId: string;
 	backupPath: string;
 	suppressTracksEvent?: boolean;
-	skipCheckpoint?: boolean;
 }
 
 // Imports a backup over an existing site, whether it was just created by the
@@ -17,8 +16,8 @@ export function useImportSite() {
 	const settleFromMutation = useSettleFromMutation();
 	const recordActivity = useSettleSync();
 	return useMutation< void, Error, ImportSiteInput >( {
-		mutationFn: ( { siteId, backupPath, suppressTracksEvent, skipCheckpoint } ) =>
-			connector.importSiteFromBackup( siteId, backupPath, { suppressTracksEvent, skipCheckpoint } ),
+		mutationFn: ( { siteId, backupPath, suppressTracksEvent } ) =>
+			connector.importSiteFromBackup( siteId, backupPath, { suppressTracksEvent } ),
 		onMutate: ( { siteId } ) => {
 			recordActivity( siteId, { kind: 'pending', direction: 'import' } );
 		},

@@ -4,7 +4,6 @@ import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
 
 export const builder = ( yargs: StudioArgv ) => {
-	// `--no-checkpoint` imports without saving a "Before import" checkpoint first.
 	return yargs
 		.positional( 'import-file', {
 			type: 'string',
@@ -23,11 +22,6 @@ export const builder = ( yargs: StudioArgv ) => {
 		.option( 'suppress-tracks-event', {
 			type: 'boolean',
 			default: false,
-			hidden: true,
-		} )
-		.option( 'checkpoint', {
-			type: 'boolean',
-			default: true,
 			hidden: true,
 		} );
 };

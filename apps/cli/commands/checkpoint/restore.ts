@@ -24,9 +24,10 @@ const logger = new Logger< LoggerAction >();
 
 /**
  * Returns the site's files and database to the checkpoint, holding the site so no other operation
- * runs meanwhile. The site's current state is saved first as a "Before restore" checkpoint, which
- * this returns; when that can't be saved, the site is left as it was. A site that was running is
- * stopped for the rewrite and started again after it.
+ * runs meanwhile. The site's current state is saved first as a "Before restore" checkpoint, or held
+ * by its latest checkpoint when unchanged since it; this returns that checkpoint, which undoes the
+ * restore. When it can't be saved, the site is left as it was. A site that was running is stopped
+ * for the rewrite and started again after it.
  */
 export async function runCommand(
 	siteFolder: string,
@@ -50,11 +51,11 @@ export async function runCommand(
 			}
 			try {
 				logger.reportStart( LoggerAction.RESTORE, __( 'Restoring checkpoint…' ) );
-				const beforeRestore = await restoreCheckpoint( site, checkpointId );
+				const undo = await restoreCheckpoint( site, checkpointId );
 				/* translators: %s: a checkpoint's id */
 				logger.reportSuccess( sprintf( __( 'Checkpoint %s restored' ), checkpointId ) );
-				logger.reportResult( beforeRestore );
-				return beforeRestore;
+				logger.reportResult( undo );
+				return undo;
 			} finally {
 				if ( wasRunning ) {
 					await keepSqliteIntegrationUpdated( site.path );

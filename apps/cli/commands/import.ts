@@ -279,26 +279,18 @@ export function handleImportEvents(
 }
 
 /**
- * Imports the backup into the site, first saving a "Before import" checkpoint of it unless
- * `skipCheckpoint` is set or the site gets no automatic checkpoints.
+ * Imports the backup into the site, first saving a "Before import" checkpoint of it when the site
+ * gets automatic checkpoints.
  */
 export async function runCommand(
 	siteFolder: string,
 	importFile: string,
 	alwaysStartServer = false,
 	suppressTracksEvent = false,
-	logger: Logger< LoggerAction > = defaultLogger,
-	{ skipCheckpoint = false }: { skipCheckpoint?: boolean } = {}
+	logger: Logger< LoggerAction > = defaultLogger
 ): Promise< void > {
 	return withSiteOperation( siteFolder, 'import', () =>
-		importBackup(
-			siteFolder,
-			importFile,
-			alwaysStartServer,
-			suppressTracksEvent,
-			logger,
-			skipCheckpoint
-		)
+		importBackup( siteFolder, importFile, alwaysStartServer, suppressTracksEvent, logger )
 	);
 }
 
@@ -307,8 +299,7 @@ async function importBackup(
 	importFile: string,
 	alwaysStartServer: boolean,
 	suppressTracksEvent: boolean,
-	logger: Logger< LoggerAction >,
-	skipCheckpoint: boolean
+	logger: Logger< LoggerAction >
 ): Promise< void > {
 	const startedAt = Date.now();
 	let site: ConfigSite | undefined;
@@ -337,7 +328,7 @@ async function importBackup(
 		// A backup unpacks to about twice its archive.
 		await assertStorageAvailable( () => fs.statSync( importFile ).size * 2, siteFolder );
 
-		if ( ! skipCheckpoint && ( await hasAutomaticCheckpoints( site ) ) ) {
+		if ( await hasAutomaticCheckpoints( site ) ) {
 			logger.reportStart( LoggerAction.SAVE_CHECKPOINT, __( 'Saving a checkpoint of the site…' ) );
 			await saveCheckpointBefore( site, 'import' );
 			logger.reportSuccess( __( 'Checkpoint saved' ) );
@@ -478,14 +469,7 @@ async function recordSiteImportEvent( props: {
 }
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	try {
-		await runCommand(
-			argv.path,
-			argv.importFile,
-			argv.startServer,
-			argv.suppressTracksEvent,
-			defaultLogger,
-			{ skipCheckpoint: ! argv.checkpoint }
-		);
+		await runCommand( argv.path, argv.importFile, argv.startServer, argv.suppressTracksEvent );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );

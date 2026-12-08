@@ -8,7 +8,10 @@ import type { Checkpoint } from '@studio/common/sites/checkpoints';
 
 const logger = new Logger< LoggerAction >();
 
-/** Saves a manual checkpoint of the site, which no cleanup ever deletes. */
+/**
+ * Saves a manual checkpoint of the site, which no cleanup ever deletes. When the site is unchanged
+ * since its latest checkpoint, that one becomes the manual one instead.
+ */
 export async function runCommand( siteFolder: string, name?: string ): Promise< Checkpoint > {
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportStart( LoggerAction.SAVE, __( 'Saving checkpoint…' ) );

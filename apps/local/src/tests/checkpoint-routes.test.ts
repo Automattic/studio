@@ -135,27 +135,3 @@ it( 'turns a site’s checkpoints on, off, or back to the app’s setting', asyn
 		( await request( '/sites/site-1/checkpoints-enabled', 'PATCH', { enabled: 'off' } ) ).status
 	).toBe( 400 );
 } );
-
-it( 'imports and pulls without a checkpoint when asked to', async () => {
-	const upload = await (
-		await fetch( `${ server.url }/api/uploads?name=backup.zip`, { method: 'POST', body: 'zip' } )
-	).json();
-
-	expect(
-		( await request( '/sites/site-1/import', 'POST', { path: upload.path, skipCheckpoint: true } ) )
-			.status
-	).toBe( 204 );
-	expect(
-		(
-			await request( '/sites/site-1/remote-sites/wpcom/42/pull', 'POST', {
-				options: { skipCheckpoint: true },
-			} )
-		).status
-	).toBe( 200 );
-
-	const [ importArgs, pullArgs ] = calls().filter(
-		( args ) => args[ 0 ] === 'import' || args[ 0 ] === 'pull'
-	);
-	expect( importArgs ).toContain( '--no-checkpoint' );
-	expect( pullArgs ).toContain( '--no-checkpoint' );
-} );

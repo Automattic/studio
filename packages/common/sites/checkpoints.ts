@@ -25,7 +25,7 @@ export type CheckpointOrigin = z.infer< typeof checkpointOriginSchema >;
 export const checkpointSchema = z.object( {
 	// Never reused for the site, even after its checkpoints are all deleted.
 	id: z.string(),
-	// ISO 8601.
+	// ISO 8601, when it was saved. A later save it serves, finding the site unchanged, leaves it.
 	createdAt: z.string(),
 	origin: checkpointOriginSchema,
 	// The bytes deleting it gives back: what no other checkpoint of the site holds.
@@ -77,7 +77,10 @@ export async function createCheckpoint(
 	);
 }
 
-/** Restores the site to the checkpoint, after saving its current state as "Before restore". */
+/**
+ * Restores the site to the checkpoint, after saving its current state as "Before restore" unless
+ * its latest checkpoint already holds it.
+ */
 export async function restoreCheckpoint(
 	executeCliCommand: ExecuteCliCommand,
 	siteId: string,

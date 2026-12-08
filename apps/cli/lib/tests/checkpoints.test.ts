@@ -130,7 +130,25 @@ describe( 'checkpoint store', () => {
 		expect( state() ).toEqual( changed );
 	} );
 
-	it( 'adds no data when nothing changed, and kilobytes for a small change to a file or the database', async () => {
+	it( 'lets the latest checkpoint undo a restore of a site unchanged since it, adding none', async () => {
+		const older = await saveCheckpoint( site, { kind: 'manual' } );
+		write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
+		query( "UPDATE wp_options SET option_value = 'Renamed' WHERE option_name = 'blogname'" );
+		const latest = await saveCheckpoint( site, { kind: 'pull' } );
+		const current = state();
+
+		const undo = await restoreCheckpoint( site, older.id );
+
+		expect( undo ).toEqual( latest );
+		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
+			latest.id,
+			older.id,
+		] );
+		await restoreCheckpoint( site, latest.id );
+		expect( state() ).toEqual( current );
+	} );
+
+	it( 'adds nothing when nothing changed, database included, and kilobytes for a small change to a file or the database', async () => {
 		// A database and uploads of a few megabytes, neither of which compresses.
 		query( 'CREATE TABLE wp_postmeta ( meta_id INTEGER PRIMARY KEY, meta_value BLOB )' );
 		const database = new DatabaseSync( at( DATABASE ) );
@@ -140,10 +158,12 @@ describe( 'checkpoint store', () => {
 		}
 		database.close();
 		write( 'wp-content/uploads/photo.jpg', randomBytes( 4 * MB ) );
-		await saveCheckpoint( site, { kind: 'manual' } );
+		const first = await saveCheckpoint( site, { kind: 'pull' } );
 
 		let before = storeSize();
-		await saveCheckpoint( site, { kind: 'manual' } );
+		const unchanged = await saveCheckpoint( site, { kind: 'import' } );
+		expect( unchanged ).toEqual( first );
+		expect( await listCheckpoints( site.id ) ).toEqual( [ first ] );
 		expect( storeSize() ).toBe( before );
 
 		before = storeSize();
@@ -215,8 +235,10 @@ describe( 'checkpoint store', () => {
 		vi.useFakeTimers( { toFake: [ 'Date' ] } );
 		vi.setSystemTime( new Date( '2026-01-01T00:00:00Z' ) );
 		const oldAutomatic = await saveCheckpoint( site, { kind: 'pull' } );
+		write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
 		const oldManual = await saveCheckpoint( site, { kind: 'manual' } );
 		vi.setSystemTime( new Date( '2026-01-09T00:00:00Z' ) );
+		write( 'wp-content/themes/theme/style.css', 'body { color: blue; }' );
 		const recent = await saveCheckpoint( site, { kind: 'import' } );
 
 		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
@@ -233,7 +255,60 @@ describe( 'checkpoint store', () => {
 		expect( await listCheckpoints( site.id ) ).toHaveLength( 2 );
 	} );
 
-	it( 'deletes the oldest automatic checkpoints past the storage cap, keeping manual ones and the one just saved, and records the notice once', async () => {
+	it( 'keeps an automatic checkpoint that serves a save for the retention counted from then', async () => {
+		await updateConfig( ( { preferences } ) => {
+			preferences.checkpointRetention = '7';
+		} );
+		vi.useFakeTimers( { toFake: [ 'Date' ] } );
+		vi.setSystemTime( new Date( '2026-01-01T00:00:00Z' ) );
+		const saved = await saveCheckpoint( site, { kind: 'pull' } );
+
+		vi.setSystemTime( new Date( '2026-01-09T00:00:00Z' ) );
+		const served = await saveCheckpoint( site, {
+			kind: 'prompt',
+			prompt: 'Make the header blue',
+			chatTitle: 'Header',
+		} );
+
+		expect( served ).toEqual( saved );
+		vi.setSystemTime( new Date( '2026-01-15T23:00:00Z' ) );
+		await pruneCheckpoints( site );
+		expect( await listCheckpoints( site.id ) ).toEqual( [ saved ] );
+		vi.setSystemTime( new Date( '2026-01-16T01:00:00Z' ) );
+		await pruneCheckpoints( site );
+		expect( await listCheckpoints( site.id ) ).toEqual( [] );
+	} );
+
+	it( 'makes the latest checkpoint manual, with the name given or its own, when saved by hand with nothing changed, so no cleanup deletes it', async () => {
+		await updateConfig( ( { preferences } ) => {
+			preferences.checkpointRetention = '7';
+		} );
+		vi.useFakeTimers( { toFake: [ 'Date' ] } );
+		vi.setSystemTime( new Date( '2026-01-01T00:00:00Z' ) );
+		const automatic = await saveCheckpoint( site, {
+			kind: 'prompt',
+			prompt: 'Make the header blue',
+			chatTitle: 'Header',
+		} );
+
+		const manual = await saveCheckpoint( site, { kind: 'manual', name: 'Before redesign' } );
+
+		expect( manual ).toEqual( {
+			...automatic,
+			origin: { kind: 'manual', name: 'Before redesign' },
+		} );
+		expect( await listCheckpoints( site.id ) ).toEqual( [ manual ] );
+		expect( await saveCheckpoint( site, { kind: 'manual' } ) ).toEqual( manual );
+		vi.setSystemTime( new Date( '2027-01-01T00:00:00Z' ) );
+		write( 'wp-content/uploads/photo.jpg', randomBytes( MB ) );
+		const next = await saveCheckpoint( site, { kind: 'pull' }, { storageCap: 1 } );
+		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
+			next.id,
+			manual.id,
+		] );
+	} );
+
+	it( 'deletes the oldest automatic checkpoints past the storage cap, keeping manual ones and the latest, and records the notice once', async () => {
 		const storageCap = 4.5 * MB;
 		const saveWithUpload = async ( kind: 'manual' | 'pull' ) => {
 			fs.rmSync( at( 'wp-content/uploads' ), { recursive: true, force: true } );
@@ -262,13 +337,18 @@ describe( 'checkpoint store', () => {
 			shown: false,
 		} );
 
-		// A site whose own files pass the cap keeps the checkpoint just saved.
+		// A site whose own files pass the cap keeps its latest checkpoint, after a save and on prune.
 		await updateConfig( ( { preferences } ) => {
 			preferences.checkpointCapNotice = { siteName: 'My Site', shown: true };
 		} );
 		write( 'wp-content/uploads/video.mp4', randomBytes( 3 * MB ) );
 		const large = ( await saveCheckpoint( site, { kind: 'pull' }, { storageCap } ) ).id;
 
+		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
+			large,
+			manual,
+		] );
+		await pruneCheckpoints( site, { storageCap } );
 		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
 			large,
 			manual,

@@ -10,7 +10,6 @@ import {
 	createAgent,
 	createTurnStatsTracker,
 	resolveResumeSessionContext,
-	type HostSite,
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
@@ -49,7 +48,6 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import {
@@ -78,7 +76,7 @@ import {
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
-import { cliAgentHost, importIntoSite, pullIntoSite } from 'cli/ai/host';
+import { cliAgentHost } from 'cli/ai/host';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
@@ -213,31 +211,8 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
-	// The sites the agent pulls or imports into without a checkpoint of their own in the current
-	// turn: the one its prompt's checkpoint holds, and those it created, which hold nothing of the
-	// user's. Any other site gets its own, as through `studio mcp`.
-	const turnSites: { checkpointedId?: string; createdPaths: string[] } = { createdPaths: [] };
-	const skipsCheckpoint = ( site: HostSite ) =>
-		site.id === turnSites.checkpointedId ||
-		turnSites.createdPaths.some( ( createdPath ) => arePathsEqual( createdPath, site.path ) );
 	const host: StudioAgentHost = {
 		...cliAgentHost,
-		sites: {
-			...cliAgentHost.sites,
-			create: async ( name, sitePath, onProgress ) => {
-				await cliAgentHost.sites.create( name, sitePath, onProgress );
-				turnSites.createdPaths.push( sitePath );
-			},
-			import: ( site, file, onProgress ) =>
-				importIntoSite( site, file, onProgress, { skipCheckpoint: skipsCheckpoint( site ) } ),
-		},
-		sync: {
-			...cliAgentHost.sync,
-			pull: ( site, options, remoteSite, onProgress ) =>
-				pullIntoSite( site, options, remoteSite, onProgress, {
-					skipCheckpoint: skipsCheckpoint( site ),
-				} ),
-		},
 		// Persist images next to the session file (`<session>.screenshots/`)
 		// so artifacts in the transcript keep rendering after OS temp cleanup;
 		// `deleteAiSession` removes the sidecar together with the session.
@@ -674,8 +649,6 @@ export async function runCommand( options: {
 		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
 		ui.beginAgentTurn( sessionId );
-		turnSites.checkpointedId = undefined;
-		turnSites.createdPaths = [];
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
@@ -727,7 +700,6 @@ export async function runCommand( options: {
 					chatTitle,
 				} );
 				checkpoint = { siteId: siteData.id, id: saved.id };
-				turnSites.checkpointedId = siteData.id;
 			} catch ( error ) {
 				checkpointError = getErrorMessage( error );
 				if ( ! isJsonMode ) {

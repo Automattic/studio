@@ -735,7 +735,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( {
 					path: backupPath,
 					suppressTracksEvent: options?.suppressTracksEvent,
-					skipCheckpoint: options?.skipCheckpoint,
 				} ),
 			} );
 		},

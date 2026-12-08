@@ -8,7 +8,6 @@ export const builder = async ( builderYargs: StudioArgv ) => {
 		import( 'cli/lib/sync-api' ),
 	] );
 	const reprint = isReprintPullEnabled();
-	// `--no-checkpoint` pulls without saving a "Before pull" checkpoint first.
 	return builderYargs
 		.option( 'remote-site', {
 			type: 'string',
@@ -64,11 +63,6 @@ export const builder = async ( builderYargs: StudioArgv ) => {
 			type: 'boolean',
 			describe: __( 'Show which site would be pulled and what it would replace, without pulling' ),
 			default: false,
-		} )
-		.option( 'checkpoint', {
-			type: 'boolean',
-			default: true,
-			hidden: true,
 		} );
 };
 

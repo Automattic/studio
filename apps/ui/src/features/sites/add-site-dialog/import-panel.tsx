@@ -124,8 +124,6 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				backupPath,
 				// `studio_site_imported` counts imports into existing sites only.
 				suppressTracksEvent: true,
-				// The site was just created for the import: there's nothing of the user's to keep.
-				skipCheckpoint: true,
 			} );
 			importCompleted = true;
 			await prompt.finish( site.id );

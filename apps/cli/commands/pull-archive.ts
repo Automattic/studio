@@ -166,11 +166,7 @@ export async function runCommand(
 	logger: Logger< LoggerAction > = defaultLogger,
 	confirmLargeBackup?: () => Promise< boolean >,
 	specificSelectionPaths?: string[],
-	{
-		dryRun = false,
-		review,
-		skipCheckpoint = false,
-	}: { dryRun?: boolean; review?: ReviewTransfer; skipCheckpoint?: boolean } = {}
+	{ dryRun = false, review }: { dryRun?: boolean; review?: ReviewTransfer } = {}
 ): Promise< PulledSite | undefined > {
 	const { provider, identifier } = parseRemoteSite( siteIdentifier );
 	let pullError: unknown;
@@ -296,7 +292,7 @@ export async function runCommand(
 			failurePhase = 'local_import';
 
 			await withSiteOperation( site.path, 'import', async () => {
-				if ( ! skipCheckpoint && ( await hasAutomaticCheckpoints( site ) ) ) {
+				if ( await hasAutomaticCheckpoints( site ) ) {
 					logger.reportStart(
 						LoggerAction.SAVE_CHECKPOINT,
 						__( 'Saving a checkpoint of the site…' )
@@ -499,7 +495,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 						} )
 				: undefined,
 			argv.only,
-			{ dryRun: argv.dryRun, review: reviewInTerminal, skipCheckpoint: ! argv.checkpoint }
+			{ dryRun: argv.dryRun, review: reviewInTerminal }
 		);
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {

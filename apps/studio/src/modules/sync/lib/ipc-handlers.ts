@@ -20,8 +20,8 @@ import {
 	runSitesAction as runProviderSitesAction,
 } from '@studio/common/sites/remote-sites';
 import { readSitePath } from '@studio/common/sites/site-path';
-import { createSyncRunner, type PullSiteOptions, type SyncResult } from '@studio/common/sites/sync';
-import { PushSyncOptions } from '@studio/common/types/sync';
+import { createSyncRunner, type SyncResult } from '@studio/common/sites/sync';
+import { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import {
 	normalizeProviderId,
 	SITES_PROVIDER_IDS,
@@ -173,7 +173,7 @@ export async function pullSite(
 	provider: string,
 	siteId: string,
 	remoteSiteId: string | number,
-	options?: PullSiteOptions
+	options?: PullSyncOptions
 ): Promise< SyncResult > {
 	const providerId = parseProvider( provider );
 	const sitePath = await requireSitePath( siteId );

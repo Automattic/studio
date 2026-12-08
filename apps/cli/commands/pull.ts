@@ -106,7 +106,6 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			{
 				dryRun: argv.dryRun,
 				review: reviewInTerminal,
-				skipCheckpoint: ! argv.checkpoint,
 			}
 		);
 		// The pulled site's server keeps handles open.
@@ -164,8 +163,6 @@ interface PullFlags {
 	// Says what the pull would do, then stops before changing anything.
 	dryRun?: boolean;
 	review?: ReviewTransfer;
-	// Pulls without saving a "Before pull" checkpoint of the site first.
-	skipCheckpoint?: boolean;
 }
 
 /** What a pull got to, for the activity and Tracks reports. */
@@ -196,7 +193,7 @@ export async function runCommand(
 	verbose = false,
 	cliSelection?: CliSelectionOptions,
 	onProgress?: ( message: string ) => void,
-	{ dryRun = false, review, skipCheckpoint = false }: PullFlags = {}
+	{ dryRun = false, review }: PullFlags = {}
 ): Promise< SyncSite | undefined > {
 	const startedAt = Date.now();
 	const run: PullRun = { localChangesApplied: false, completed: false };
@@ -211,7 +208,7 @@ export async function runCommand(
 			verbose,
 			cliSelection,
 			run,
-			{ dryRun, review, skipCheckpoint },
+			{ dryRun, review },
 			( siteId ) => {
 				if ( ! dryRun ) {
 					stopReportingProgress = reportPullProgress( siteId, () => run.remoteSite?.id );
@@ -300,7 +297,7 @@ async function pullSite(
 	verbose: boolean,
 	cliSelection: CliSelectionOptions | undefined,
 	run: PullRun,
-	{ dryRun, review, skipCheckpoint }: PullFlags,
+	{ dryRun, review }: PullFlags,
 	onSiteLoaded: ( siteId: string ) => void
 ): Promise< void > {
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
@@ -431,7 +428,7 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
-			if ( ! skipCheckpoint && ( await hasAutomaticCheckpoints( site ) ) ) {
+			if ( await hasAutomaticCheckpoints( site ) ) {
 				logger.reportStart(
 					LoggerAction.SAVE_CHECKPOINT,
 					__( 'Saving a checkpoint of the site…' )

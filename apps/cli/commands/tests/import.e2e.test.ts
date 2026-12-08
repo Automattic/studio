@@ -226,7 +226,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 	);
 
 	it(
-		'saves a "Before import" checkpoint of the site first, none with --no-checkpoint, and stops when it can’t save one',
+		'saves a "Before import" checkpoint of the site first, and stops when it can’t save one',
 		{ tags: [ 'e2e' ], timeout: 300_000 },
 		async () => {
 			if ( ! env ) {
@@ -278,14 +278,6 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 			expect(
 				( await wpLines( cliEnv, sitePath, 'option', 'get', 'blogname' ) ).at( -1 )
 			).not.toBe( FIXTURE_BLOGNAME );
-
-			const count = ( await checkpoints() ).length;
-			const unsaved = await runCli(
-				[ 'import', backup, '--path', sitePath, '--no-checkpoint' ],
-				cliEnv
-			);
-			expect( unsaved.code, unsaved.stderr ).toBe( 0 );
-			expect( await checkpoints() ).toHaveLength( count );
 		}
 	);
 

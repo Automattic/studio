@@ -261,6 +261,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () 
 		async () => {
 			const sitePath = await createSite( 'mysql-site', false );
 			await cli( 'checkpoint', 'create', '--path', sitePath );
+			fs.writeFileSync( path.join( sitePath, 'wp-content', 'notes.txt' ), 'A change' );
 			await cli( 'checkpoint', 'create', '--path', sitePath );
 			const [ latest, earliest ] = await list( sitePath );
 			// The FAQ's steps for running a site on MySQL.

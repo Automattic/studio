@@ -46,6 +46,8 @@ describe( 'Restore to before this', () => {
 	const entries = [
 		prompt( 'Add a menu page', savedFor( 'first' ) ),
 		prompt( 'Make the header brown', savedFor( 'second' ) ),
+		// Answers a question, leaving the site unchanged, so the same checkpoint serves it.
+		prompt( 'Dark brown', savedFor( 'second' ) ),
 		steer( 'Also the footer' ),
 		prompt( 'Use a serif font', savedFor( 'deleted' ) ),
 		prompt( 'Sent before checkpoints existed' ),
@@ -60,13 +62,12 @@ describe( 'Restore to before this', () => {
 			checkpoints,
 		} );
 
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 2 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
 		const message = ( text: string ) =>
 			screen.getByText( text ).closest< HTMLElement >( '[data-message-id]' )!;
-		expect( within( message( 'Add a menu page' ) ).getByRole( 'button', RESTORE ) ).toBeVisible();
-		expect(
-			within( message( 'Make the header brown' ) ).getByRole( 'button', RESTORE )
-		).toBeVisible();
+		for ( const text of [ 'Add a menu page', 'Make the header brown', 'Dark brown' ] ) {
+			expect( within( message( text ) ).getByRole( 'button', RESTORE ) ).toBeVisible();
+		}
 		for ( const text of [
 			'Also the footer',
 			'Use a serif font',
@@ -87,7 +88,7 @@ describe( 'Restore to before this', () => {
 			checkpoints,
 		} );
 
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 2 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
 	} );
 
 	it( 'hides while the chat’s agent works, and comes back when it stops', async () => {
@@ -95,7 +96,7 @@ describe( 'Restore to before this', () => {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 2 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
 		const run = ( event: Record< string, unknown > ) =>
 			act( () =>
 				connector.emit( 'onAgentEvent', {
@@ -111,7 +112,7 @@ describe( 'Restore to before this', () => {
 		);
 
 		run( { type: 'run.exited', status: 'success', code: 0 } );
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 2 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
 	} );
 
 	it( 'restores only once the user confirms, saying what it undoes and what it keeps', async () => {

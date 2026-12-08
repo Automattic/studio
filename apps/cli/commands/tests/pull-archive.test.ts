@@ -255,37 +255,20 @@ describe( 'CLI: studio pull', () => {
 		[
 			'saves a "Before pull" checkpoint under the operation before stopping the site',
 			true,
-			false,
 			[ 'hold import', 'checkpoint', 'stop', 'import', 'start', 'release' ],
-		],
-		[
-			'saves none with --no-checkpoint',
-			true,
-			true,
-			[ 'hold import', 'stop', 'import', 'start', 'release' ],
 		],
 		[
 			'saves none while checkpoints are off',
 			false,
-			false,
 			[ 'hold import', 'stop', 'import', 'start', 'release' ],
 		],
-	] )( '%s', async ( _case, enabled, skipCheckpoint, expected ) => {
+	] )( '%s', async ( _case, enabled, expected ) => {
 		vi.mocked( hasAutomaticCheckpoints ).mockResolvedValue( enabled );
 		vi.mocked( saveCheckpointBefore ).mockImplementation(
 			async () => void steps.push( 'checkpoint' )
 		);
 
-		await runCommand(
-			site.path,
-			[ 'all' ],
-			String( remoteSite.id ),
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{ skipCheckpoint }
-		);
+		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
 
 		expect( steps ).toEqual( expected );
 		if ( steps.includes( 'checkpoint' ) ) {

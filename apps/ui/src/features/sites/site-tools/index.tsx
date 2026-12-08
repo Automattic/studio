@@ -2,6 +2,7 @@ import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifact
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
 import { Button, Kbd, Menu } from '@studio/ds';
 import {
+	CodeIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	GlobeIcon,
@@ -19,7 +20,7 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
-import { getSiteUrl } from '@/features/sites/get-site-url';
+import { getPreviewHomePath, getSiteFrontendUrl, getSiteUrl } from '@/features/sites/get-site-url';
 import { getPhpMyAdminUnavailableReason } from '@/features/sites/phpmyadmin';
 import {
 	DATABASE_HOME_PATH,
@@ -31,9 +32,18 @@ import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
-export function getSiteTool( id: 'frontend' | 'admin' | 'database' | 'email' | 'design' ) {
+export function getSiteTool(
+	id: 'frontend-app' | 'frontend' | 'admin' | 'database' | 'email' | 'design'
+) {
 	return (
 		{
+			// A headless site's frontend project, beside WordPress.
+			'frontend-app': {
+				label: __( 'Frontend app' ),
+				Icon: CodeIcon,
+				shortcut: 'F',
+				action: 'openFrontendApp',
+			},
 			frontend: { label: __( 'Browser' ), Icon: GlobeIcon, shortcut: 'B', action: 'openBrowser' },
 			admin: { label: __( 'Admin' ), Icon: WordPressIcon, shortcut: 'A', action: 'openAdmin' },
 			database: {
@@ -87,6 +97,7 @@ export function useSiteToolActions(
 		} );
 	};
 	return {
+		openFrontendApp: () => void open( getPreviewHomePath( site ) ),
 		openBrowser: () => void open( '/' ),
 		openAdmin: () => void open( '/wp-admin/' ),
 		openDatabase: () => {
@@ -113,13 +124,22 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
+	const headless = ! live && !! getSiteFrontendUrl( site );
 	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
 	// dashboard opens in the user's browser.
-	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
+	return ( [ 'frontend-app', 'frontend', 'admin', 'design', 'database', 'email' ] as const )
+		.filter(
+			( id ) =>
+				( id !== 'frontend-app' || headless ) &&
+				( ! live || id === 'frontend' ) &&
+				( id !== 'design' || designAvailable )
+		)
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
+			// Beside a headless site's frontend app, the browser tool is WordPress's
+			// own front end.
+			...( id === 'frontend' && headless ? { label: __( 'WordPress' ) } : {} ),
 			disabled: id === 'database' && site.phpMyAdminSupported === false,
 		} ) );
 }
@@ -175,7 +195,7 @@ export function SiteToolLauncher( {
 			aria-label={ __( 'Project tools' ) }
 		>
 			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => {
-				const startsSite = id === 'frontend' && ! live && ! site.running;
+				const startsSite = id === tools[ 0 ].id && ! live && ! site.running;
 				const ToolIcon = startsSite ? PlayIcon : Icon;
 				return (
 					<Button

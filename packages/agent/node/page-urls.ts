@@ -1,4 +1,5 @@
 import { BlockList, isIP } from 'node:net';
+import { getFrontendUrl } from '@studio/common/lib/site-frontend';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
 // Loopback, private, link-local and shared address ranges: other software on
@@ -82,10 +83,14 @@ export function parseWebUrl( url: string ): URL {
  */
 async function getSiteOrigins( host: StudioAgentHost ): Promise< Set< string > > {
 	const sites = await host.sites.all();
+	// A headless site is served on two origins: WordPress, and the frontend app Studio runs beside it.
+	const urls = sites.flatMap( ( site ) =>
+		site.frontend ? [ site.url, getFrontendUrl( site.frontend ) ] : [ site.url ]
+	);
 	return new Set(
-		sites.flatMap( ( site ) => {
+		urls.flatMap( ( url ) => {
 			try {
-				return [ originKey( new URL( site.url ) ) ];
+				return [ originKey( new URL( url ) ) ];
 			} catch {
 				return [];
 			}

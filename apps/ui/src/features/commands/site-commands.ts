@@ -189,11 +189,14 @@ export function getSiteCommands( {
 				( destination ): PaletteCommand => ( {
 					id: `open-${ destination.id }`,
 					group: 'go-to',
-					label: sprintf(
-						/* translators: %s is the name of the app. E.g. "Open in Cursor" */
-						__( 'Open in %s' ),
-						destination.label
-					),
+					label:
+						destination.id === 'browser-wordpress'
+							? __( 'Open WordPress in browser' )
+							: sprintf(
+									/* translators: %s is the name of the app. E.g. "Open in Cursor" */
+									__( 'Open in %s' ),
+									destination.label
+							  ),
 					icon: destination.logo,
 					description,
 					keywords: keywords[ destination.id ],

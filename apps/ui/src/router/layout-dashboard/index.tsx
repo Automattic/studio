@@ -46,6 +46,7 @@ import {
 	useSidebarModeFollowsSite,
 } from '@/features/sidebar';
 import {
+	getPreviewHomePath,
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
 	SiteHeaderActions,
@@ -174,7 +175,11 @@ function DashboardLayout() {
 	}, [ previewSiteId, previewSite?.running, liveUrl, preview.siteId, setPreviewSite ] );
 	// Look up by the route's site so the path is right even before the
 	// `setPreviewSite` effect lands.
-	const previewPath = pathForSite( preview.pathsBySiteId, previewSiteId );
+	const previewPath = pathForSite(
+		preview.pathsBySiteId,
+		previewSiteId,
+		previewSite ? getPreviewHomePath( previewSite ) : undefined
+	);
 	// A site's own page always shows its preview.
 	const startPending = useIsSiteStarting( previewSite?.id );
 	const stopPending = useIsSiteStopping( previewSite?.id );

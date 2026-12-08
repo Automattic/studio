@@ -13,7 +13,7 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { addLiveSite, useLiveSitesEnabled, useLiveSitesState } from '@/data/live-sites';
-import { useAuthUser } from '@/data/queries/use-auth-user';
+import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
 import {
 	RemoteSiteCard,
@@ -30,6 +30,7 @@ export function LiveSitesPage() {
 	const navigate = useNavigate();
 	const isOffline = useOffline();
 	const { data: user } = useAuthUser();
+	const login = useLogin( { source: 'unknown' } );
 	const accountSites = useAccountSites( 'wpcom', { enabled } );
 	const open = ( blogId: number ) =>
 		void navigate( { to: '/live-sites/$blogId', params: { blogId: String( blogId ) } } );
@@ -82,9 +83,19 @@ export function LiveSitesPage() {
 				<section className={ styles.section }>
 					<h2 className={ styles.sectionTitle }>{ __( 'Add a live site' ) }</h2>
 					{ ! user ? (
-						<p className={ styles.muted }>
-							{ __( 'Log in to WordPress.com to add one of your sites.' ) }
-						</p>
+						<div className={ styles.signIn }>
+							<p className={ styles.muted }>
+								{ __( 'Log in to WordPress.com to add one of your sites.' ) }
+							</p>
+							{ login.error ? (
+								<p role="alert" className={ styles.error }>
+									{ login.error instanceof Error ? login.error.message : String( login.error ) }
+								</p>
+							) : null }
+							<Button loading={ login.isPending } onClick={ () => login.mutate() }>
+								{ __( 'Log in' ) }
+							</Button>
+						</div>
 					) : isOffline ? (
 						<p className={ styles.muted }>
 							{ __( 'Reconnect to load your WordPress.com sites.' ) }

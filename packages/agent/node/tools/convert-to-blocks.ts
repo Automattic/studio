@@ -8,17 +8,19 @@ import {
 } from '@studio/agent/node/block-validation-gate';
 import { validateBlocks } from '@studio/agent/node/block-validator';
 import {
+	blockShape,
 	convertWithBlocksEngine,
 	installSupportStylesheets,
 	writeRefusal,
 } from '@studio/agent/node/html-to-blocks';
+import { readPosts } from '@studio/agent/node/post-content-check';
 import { saveMarkup } from '@studio/agent/node/site-markup';
 import { defineTool, LOCAL_CHANGE } from '@studio/agent/node/tools/define-tool';
 import { failsAs, textResult } from '@studio/agent/node/tools/utils';
 
 export const convertToBlocksTool = defineTool(
 	'convert_to_blocks',
-	"Saves the HTML in a block markup file or a post as the editable blocks the block editor makes from it, with Blocks Engine, keeping as written each block it already has that no HTML element wraps: write a page, template or template part as HTML, and this makes it blocks. It runs in the site's WordPress, styled by the active theme's stylesheets, saves the result, and adds the support stylesheets the conversion returns to the active theme. It saves nothing when the page would lose text, an image or a block, and lists what would be lost.",
+	"Saves the HTML in a block markup file or a post as the editable blocks the block editor makes from it, with Blocks Engine, keeping as written each block it already has that no HTML element wraps: write a page, template or template part as HTML, and this makes it blocks. It runs in the site's WordPress, styled by the active theme's stylesheets, saves the result, and adds the support stylesheets the conversion returns to the active theme. It saves nothing when the page would lose text, an image or a block, and lists what would be lost, and leaves as it is content that holds only blocks, as Studio converts a template, part or post when it is saved.",
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 		file: Type.Optional(
@@ -50,13 +52,21 @@ export const convertToBlocksTool = defineTool(
 			}
 		}
 
-		const conversion = await convertWithBlocksEngine(
-			host,
-			site,
-			file ? { content: await readFile( file, 'utf8' ) } : { postId: args.postId! },
-			onProgress
-		);
 		const label = file ? path.relative( site.path, file ) : `post ${ args.postId }`;
+		const markup = file
+			? await readFile( file, 'utf8' )
+			: ( await readPosts( site.path, [ String( args.postId ) ] ) )[ 0 ]?.content;
+		if ( markup === undefined ) {
+			throw new Error( `${ site.name } has no post ${ args.postId }.` );
+		}
+		// What Studio converts as each is saved (convertLooseHtml()) is blocks already.
+		const shape = blockShape( markup );
+		if ( ! shape.looseHtml && ! shape.leftOpen ) {
+			return textResult(
+				`${ label } is unchanged: it holds only blocks, with no HTML outside them, as Studio converts the HTML outside blocks in a template, part or post when it is saved, and the next call's result reports it.`
+			);
+		}
+		const conversion = await convertWithBlocksEngine( host, site, markup, onProgress );
 		const { engine } = conversion;
 		if ( conversion.loss ) {
 			return textResult(

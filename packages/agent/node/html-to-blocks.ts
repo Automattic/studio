@@ -34,7 +34,7 @@ interface Conversion {
 	stylesheetDirectory: string;
 }
 
-// Converts `$data['content']`, or post `$data['post_id']`'s content, with the
+// Converts `$data['content']` with the
 // Blocks Engine PHP transformer in the site's WordPress, so core's block parser
 // and serializer build the result. The theme's own stylesheets, as WordPress
 // enqueues them on the front end, and its theme.json styles tell the
@@ -42,7 +42,7 @@ interface Conversion {
 // What the page shows before and after (do_blocks()) is compared word for word
 // and image for image.
 const CONVERT = `require_once $data['bootstrap'];
-$original = isset( $data['post_id'] ) ? (string) get_post_field( 'post_content', (int) $data['post_id'], 'raw' ) : (string) $data['content'];
+$original = (string) $data['content'];
 do_action( 'wp_enqueue_scripts' );
 $styles = wp_styles();
 $styles->all_deps( $styles->queue );
@@ -239,11 +239,11 @@ export interface ConvertedMarkup extends Conversion {
 	loss?: string;
 }
 
-/** Converts `content`, or post `postId`'s content, with Blocks Engine in the site's WordPress. */
+/** Converts `content` with Blocks Engine in the site's WordPress. */
 export async function convertWithBlocksEngine(
 	host: StudioAgentHost,
 	site: HostSite,
-	input: { content: string } | { postId: number },
+	content: string,
 	onProgress: ( message: string ) => void = () => {}
 ): Promise< ConvertedMarkup > {
 	if ( ! host.blocksEngine ) {
@@ -254,7 +254,7 @@ export async function convertWithBlocksEngine(
 	onProgress( `Converting with Blocks Engine ${ transformer.version }` );
 	const conversion = await wpEvalJson< Conversion >( host, site, CONVERT, {
 		bootstrap: transformer.bootstrap,
-		...( 'content' in input ? { content: input.content } : { post_id: input.postId } ),
+		content,
 	} );
 	const diagnostics = Object.entries( conversion.diagnostics )
 		.map( ( [ code, count ] ) => `${ code } ×${ count }` )
@@ -286,22 +286,25 @@ export async function convertWithBlocksEngine(
 
 /**
  * Whether block markup holds HTML outside every block, which a page shows as
- * written and the block editor opens as a Classic block.
+ * written and the block editor opens as a Classic block, and whether it ends
+ * with blocks open, whose content WordPress (WP_Block_Parser) shows more than once.
  */
-function hasLooseHtml( content: string ): boolean {
+export function blockShape( content: string ): { looseHtml: boolean; leftOpen: boolean } {
 	let depth = 0;
 	let from = 0;
+	let looseHtml = false;
 	for ( const match of content.matchAll( BLOCK_DELIMITER ) ) {
-		if ( depth === 0 && /<[a-z]/i.test( content.slice( from, match.index ) ) ) {
-			return true;
-		}
+		looseHtml ||= depth === 0 && /<[a-z]/i.test( content.slice( from, match.index ) );
 		const [ , closer, , , , , isVoid ] = match;
 		if ( ! isVoid ) {
 			depth = Math.max( 0, depth + ( closer ? -1 : 1 ) );
 		}
 		from = match.index + match[ 0 ].length;
 	}
-	return depth === 0 && /<[a-z]/i.test( content.slice( from ) );
+	return {
+		looseHtml: looseHtml || ( depth === 0 && /<[a-z]/i.test( content.slice( from ) ) ),
+		leftOpen: depth !== 0,
+	};
 }
 
 /**
@@ -316,10 +319,10 @@ export async function convertLooseHtml(
 	content: string,
 	label: string
 ): Promise< { content?: string; note: string } | undefined > {
-	if ( ! host.blocksEngine || ! hasLooseHtml( content ) ) {
+	if ( ! host.blocksEngine || ! blockShape( content ).looseHtml ) {
 		return undefined;
 	}
-	const conversion = await convertWithBlocksEngine( host, site, { content } );
+	const conversion = await convertWithBlocksEngine( host, site, content );
 	const refusal =
 		! conversion.loss && conversion.stylesheets.length
 			? await writeRefusal( host, path.join( conversion.stylesheetDirectory, 'functions.php' ) )

@@ -226,15 +226,15 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 		expect( report ).not.toContain( 'blocks open' );
 	}, 120_000 );
 
-	it( 'adds nothing to the theme when the blocks need no support stylesheets', async () => {
+	it( 'leaves a file that holds only blocks as it is', async () => {
 		writeFileSync( path.join( theme, 'functions.php' ), FUNCTIONS );
 		const file = path.join( theme, 'parts', 'section.html' );
-		writeFileSync( file, '<!-- wp:paragraph -->\n<p>Night ferries</p>\n<!-- /wp:paragraph -->\n' );
+		const blocks = '<!-- wp:paragraph -->\n<p>Night ferries</p>\n<!-- /wp:paragraph -->\n';
+		writeFileSync( file, blocks );
 		const report = await convert( { file } );
 
-		expect( report ).toContain(
-			`Saved wp-content/themes/${ THEME }/parts/section.html as blocks.`
-		);
+		expect( report ).toContain( 'is unchanged: it holds only blocks' );
+		expect( readFileSync( file, 'utf8' ) ).toBe( blocks );
 		expect( existsSync( path.join( theme, 'assets' ) ) ).toBe( false );
 		expect( readFileSync( path.join( theme, 'functions.php' ), 'utf8' ) ).toBe( FUNCTIONS );
 	}, 120_000 );

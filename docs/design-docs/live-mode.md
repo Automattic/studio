@@ -33,11 +33,11 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 
 - **Placement** has a remote variant, `{ kind: 'remote', siteId: '<provider>:<id>', siteName, url }` (`packages/common/lib/config/schema.ts`). Builds before it read it as no placement (`optional()` catches it), which the next rule recovers from.
 - **Owner**: a chat whose latest `studio.site_selected` is remote belongs to that remote site, unless its placement is remote (`hydrateAiSessionSummaryWithPlacement`, `packages/agent/node/sessions/placement.ts`). This moves old Live chats to their remote sites without rewriting a file. Summaries carry the remote site the latest selection names (`selectedRemoteSiteId`).
-- **Creating a chat**: `connector.createSession( undefined, { id, name, url } )`, through the IPC handler and `POST /sessions`, writes the remote placement and a `studio.site_selected` with `remote`, `url` and `wpcomSiteId`, which the agent already works on (`createHydratedAiSession`).
+- **Creating a chat**: `connector.createSession( undefined, { id, name, url } )`, through the IPC handler and `POST /sessions`, writes the remote placement and a `studio.site_selected` with `remoteSite` (`<provider>:<id>`) and `url`, which the agent works on (`createHydratedAiSession`). Old Live chats named their WordPress.com site with `remote` and `wpcomSiteId`; `remoteSiteIdOf` reads both.
 
 ### The agent
 
-Unchanged. For a remote active site the system prompt inlines the `edit-manage-remote-site` runbook, and the agent changes the site through `wpcom_request`.
+The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the system prompt states it with the provider's label. A provider's runbook is the skill whose frontmatter says `live: <provider>`, which the system prompt inlines for that provider's sites: `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`. A provider without one gets the active site and the rule to confirm big changes, and no runbook.
 
 ### Surfaces and older servers
 

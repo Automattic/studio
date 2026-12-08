@@ -39,18 +39,19 @@
 					}
 				},
 				{
-					"waitFor": { "role": "dialog", "name": "Welcome to WordPress Studio" },
-					"timeout": 180000
-				},
-				{ "press": "Escape" },
-				{ "waitFor": { "role": "dialog", "name": "Welcome to WordPress Studio" }, "hidden": true },
-				{
 					"waitFor": {
 						"css": "button[aria-label=\"Actions for My WordPress Website\"][data-state=\"running\"]",
 						"first": true
 					},
-					"timeout": 120000
+					"timeout": 180000
 				},
+				{
+					"waitFor": { "role": "dialog", "name": "Welcome to WordPress Studio" },
+					"timeout": 5000,
+					"optional": true
+				},
+				{ "press": "Escape" },
+				{ "waitFor": { "role": "dialog", "name": "Welcome to WordPress Studio" }, "hidden": true },
 				{
 					"waitFor": { "text": "Loading site preview" },
 					"hidden": true,
@@ -58,7 +59,7 @@
 					"optional": true
 				},
 				{ "helper": "stubAgentRuns" },
-				{ "helper": "dragSeparator", "args": [ "Resize panel", 260 ] },
+				{ "helper": "dragSeparator", "args": [ "Resize panel", 120 ] },
 				{ "click": { "role": "combobox", "name": "Message WordPress Studio" } },
 				{
 					"helper": "typeText",

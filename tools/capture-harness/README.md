@@ -154,7 +154,7 @@ npx studio-capture capture examples/moire-design-looks.json --look marketing-dar
 
 Each script launches Studio afresh, so its shots stand on their own; its shots run in order, each from where the last one's `after` left the window. A script says how Studio opens:
 
-- `firstRun`: an empty profile, on the Welcome dialog.
+- `firstRun`: an empty profile, on the Welcome dialog. The first-use tour is off, so its tips don't cover the screens.
 - `signedIn`: signed in to WordPress.com (see below). With `previewSites` or `connectedSites`, the scene's made-up preview sites or connected sites.
 - `chats`: conversations from the scene to open on.
 

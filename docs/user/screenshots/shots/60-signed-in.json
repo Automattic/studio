@@ -471,7 +471,7 @@
 		},
 		{
 			"name": "settings-provider-xai",
-			"description": "Connect to xAI dialog",
+			"description": "xAI API key dialog, from Connect on the xAI API row",
 			"meta": {
 				"pages": [ "providers.md" ]
 			},
@@ -492,15 +492,15 @@
 				},
 				{
 					"waitFor": {
-						"role": "button",
-						"name": "Sign in with Grok"
+						"role": "textbox",
+						"name": "xAI API key"
 					}
 				}
 			],
 			"capture": {
 				"target": {
 					"role": "dialog",
-					"name": "Connect to xAI",
+					"name": "xAI API key",
 					"exact": true
 				},
 				"pad": 32

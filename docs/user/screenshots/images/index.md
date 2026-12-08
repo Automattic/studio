@@ -1,6 +1,6 @@
 # Studio screenshots
 
-Captured from Studio 2.4.0 by `npm run screenshots`, signed out except the signed-in suites (`signedIn` in their JSON), which sign in as a made-up demo person.
+Captured from Studio 2.5.0 by `npm run screenshots`, signed out except the signed-in suites (`signedIn` in their JSON), which sign in as a made-up demo person.
 Upload to WordPress.com; a file named `<name>.webp` becomes `https://developer.wordpress.com/wp-content/uploads/YYYY/MM/<name>.webp`.
 Shots with annotations also have a `<name>-annotated.webp`.
 
@@ -8,7 +8,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | --- | --- | --- | --- | --- |
 | `welcome.webp` | first-run | First-run Welcome to WordPress Studio dialog | `index.md` | `2024/04/welcome.png` |
 | `add-site.webp` | first-run | Add site dialog: New / Connect / Import, Blueprint categories, and the Blueprints library | `sites.md`<br>`blueprints/index.md` | `2025/01/add-a-site.png` |
-| `blueprints-library.webp` | first-run | Add site → Blueprints → Business category | `blueprints/index.md` | `2025/10/blueprints-library.png` |
+| `blueprints-library.webp` | first-run | Add site → Blueprints → Store category | `blueprints/index.md` | `2025/10/blueprints-library.png` |
 | `blueprint-details.webp` | first-run | A Blueprint’s details, with Preview in browser and Use Blueprint | `blueprints/index.md` | `2025/10/create-site-from-blueprint.png` |
 | `add-site-import.webp` | first-run | Add site → Import: Drop your file here / Choose file, for Blueprints, backups and WordPress exports | `blueprints/index.md` | `2025/01/add-a-site-1.png` |
 | `create-site-advanced.webp` | first-run | Add site form → Advanced (WordPress and PHP versions, File access, WordPress credentials, Domain name and HTTPS) | `sites.md` | `2025/01/create-site-advanced.png` |
@@ -23,8 +23,8 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `site-menu.webp` | site-menu | The site menu, opened from the site’s name at the top of the chat | `sites.md` | `2025/01/sidebar-site-menu.png` |
 | `site-menu-open-in.webp` | site-menu | Site menu → Open in (browser, file manager, editor, terminal, phpMyAdmin, Change defaults…) | `sites.md` | — |
 | `delete-site-dialog.webp` | site-menu | Delete confirmation, with Also move files and database to Trash | `sites.md` | `2025/01/delete-site-dialog.png` |
-| `site-settings.webp` | site-settings | Settings dialog, Site scope → Settings (site name, WordPress version, local domain, credentials) | `sites.md` | `2025/01/site-settings.png` |
-| `site-settings-php.webp` | site-settings | Site settings → PHP (PHP version, File access) | `php-runtimes.md` | `2025/01/site-settings-php.png` |
+| `site-settings.webp` | site-settings | Settings dialog, Site scope → General (site name, WordPress version, local domain, credentials) | `sites.md` | `2025/01/site-settings.png` |
+| `site-settings-php.webp` | site-settings | Site settings → Development (PHP version, File access) | `php-runtimes.md` | `2025/01/site-settings-php.png` |
 | `settings-studio-cli.webp` | studio-settings | Settings → General → Enable the CLI in your terminal | `cli.md` | `2025/05/app-settings-account.png` |
 | `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, WordPress Studio and Other agents tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
 | `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
@@ -41,7 +41,6 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-usage.webp` | signed-in | Settings → Usage with the free allowance balance and Add credits controls | `studio-code/index.md` | — |
 | `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
 | `settings-ai-providers-signed-in.webp` | signed-in | Settings → Models, signed in: WordPress.com connected | `studio-code/index.md` | — |
-| `settings-provider-xai.webp` | signed-in | Connect to xAI dialog | `providers.md` | — |
 | `settings-provider-local-llm.webp` | signed-in | Connect to Local LLM dialog | `providers.md` | — |
 | `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites | `sync.md` | — |
 | `send-feedback.webp` | signed-in | Send feedback dialog, opened from the account menu → Support: Topic, Area, Message, Cancel and Send | `feedback/index.md` | — |
@@ -77,11 +76,12 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | `site-menu-export` | site-menu | Site menu → Export (Export site / Export database) |
 | `import-overwrite-dialog` | site-menu | Import a backup into an existing site: the overwrite confirmation |
 | `site-settings-domain` | site-settings | Site settings → Local domain with Use custom domain and Enable HTTPS (not saved) |
-| `site-settings-debug` | site-settings | Site settings → Debug with Xdebug turned on (not saved) |
+| `site-settings-debug` | site-settings | Site settings → Development with Xdebug turned on (not saved) |
 | `settings-general` | studio-settings | Settings dialog, App scope → General (language, default code editor, browser and terminal, …) |
 | `settings-ai-providers` | studio-settings | Settings → Models (WordPress.com and Anthropic) |
 | `settings-keyboard` | studio-settings | Settings → Keyboard (shortcuts) |
 | `annotate-toolbar` | signed-in | Annotate turned on above the site preview, before any note |
+| `settings-provider-xai` | signed-in | xAI API key dialog, from Connect on the xAI API row |
 | `blog-settings-appearance` | signed-in-blog | Settings → Appearance, signed in: Theme, Color, Intensity and Contrast over the demo site (the 2026 workspace announcement) |
 
 ## Kept by hand

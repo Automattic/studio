@@ -81,7 +81,7 @@
 		},
 		{
 			"name": "blueprints-library",
-			"description": "Add site → Blueprints → Business category",
+			"description": "Add site → Blueprints → Store category",
 			"meta": {
 				"pages": [ "blueprints/index.md" ],
 				"replaces": [ "2025/10/blueprints-library.png" ]
@@ -94,7 +94,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Business",
+						"name": "Store",
 						"exact": true
 					}
 				},
@@ -168,7 +168,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Business",
+						"name": "Store",
 						"exact": true
 					}
 				}

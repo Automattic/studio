@@ -1,4 +1,3 @@
-import { getCurrentUserId } from '@studio/common/lib/auth-token';
 import chalk from '@studio/common/lib/chalk';
 import { readConfig } from '@studio/common/lib/config/store';
 import { getLocalizedLink } from '@studio/common/lib/docs-links';
@@ -40,12 +39,19 @@ export async function maybeShowUsageNotice(
 		return;
 	}
 	try {
-		const { preferences } = await readConfig();
+		const { preferences, providers } = await readConfig();
 		if ( preferences.usageNoticeSeen === true || preferences.analyticsOptOut === true ) {
 			return;
 		}
-		if ( ! beforeLogin && ! ( await getCurrentUserId() ) ) {
-			return;
+		if ( ! beforeLogin ) {
+			if ( ! providers.configs.wpcom ) {
+				return;
+			}
+			// Loaded only here: it brings in the provider registry, which CLI startup keeps out.
+			const { getCurrentUserId } = await import( '@studio/common/lib/auth-token' );
+			if ( ! ( await getCurrentUserId() ) ) {
+				return;
+			}
 		}
 		render();
 		await writeUsageNoticeSeen();

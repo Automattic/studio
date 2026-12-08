@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { getProvider, parseRemoteSite } from '@studio/providers';
 import type { HeadlessSiteDetails } from './headless';
 import type { SiteInfo } from './types';
 
@@ -11,8 +12,11 @@ export function formatActiveSite(
 	emailPath?: string,
 	headless?: HeadlessSiteDetails
 ): string {
-	if ( site.remote && site.url ) {
-		return `"${ site.name }" (ID: ${ site.wpcomSiteId }) at ${ site.url } (WordPress.com)`;
+	if ( site.remoteSite ) {
+		const { provider, identifier } = parseRemoteSite( site.remoteSite );
+		return `"${ site.name }" (ID: ${ identifier }) at ${ site.url } (${
+			getProvider( provider ).label
+		})`;
 	}
 	const design = designPath ? `, design system: ${ designPath }` : '';
 	const email = emailPath ? `, email it sends: ${ emailPath } (one .eml file per message)` : '';
@@ -45,7 +49,7 @@ function formatHeadless( headless: HeadlessSiteDetails ): string {
 export async function findActiveSiteDesign(
 	site: SiteInfo | null | undefined
 ): Promise< string | undefined > {
-	if ( ! site || site.remote ) {
+	if ( ! site || site.remoteSite ) {
 		return undefined;
 	}
 	const designPath = path.join( site.path, 'DESIGN.md' );

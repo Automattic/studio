@@ -281,7 +281,7 @@ describe( 'headless site tools', () => {
 			await expect( findActiveSiteHeadlessDetails( host, activeSite ) ).resolves.toBeUndefined();
 
 			await expect(
-				findActiveSiteHeadlessDetails( host, { ...activeSite, remote: true } )
+				findActiveSiteHeadlessDetails( host, { ...activeSite, remoteSite: 'wpcom:123' } )
 			).resolves.toBeUndefined();
 
 			vi.mocked( host.sites.findByFolder ).mockRejectedValue( new Error( 'locked' ) );

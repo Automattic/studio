@@ -98,7 +98,7 @@ export async function findActiveSiteHeadlessDetails(
 	host: StudioAgentHost,
 	site: SiteInfo | null | undefined
 ): Promise< HeadlessSiteDetails | undefined > {
-	if ( ! site || site.remote || ! site.path ) {
+	if ( ! site || site.remoteSite || ! site.path ) {
 		return undefined;
 	}
 	try {

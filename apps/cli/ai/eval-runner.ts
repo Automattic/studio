@@ -30,7 +30,7 @@ import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access'
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
-import { SITES_PROVIDER_IDS } from '@studio/providers';
+import { formatRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { z } from 'zod';
 import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/eval-outcome';
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
@@ -344,7 +344,13 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 		inspect,
 		activeSitePath,
 		activeSite: remoteActiveSite
-			? { ...remoteActiveSite, path: '', running: false, remote: true }
+			? {
+					name: remoteActiveSite.name,
+					url: remoteActiveSite.url,
+					path: '',
+					running: false,
+					remoteSite: formatRemoteSite( 'wpcom', remoteActiveSite.wpcomSiteId ),
+			  }
 			: seededSite,
 	};
 }

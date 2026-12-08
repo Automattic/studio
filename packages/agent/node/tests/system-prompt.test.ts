@@ -43,15 +43,14 @@ describe( 'buildSystemPrompt', () => {
 		}
 	} );
 
-	it( 'carries the remote-site runbook only when a WordPress.com site is active', () => {
+	it( "carries the runbook of the active remote site's provider", () => {
 		const remote = buildSystemPrompt( {
 			activeSite: {
 				name: 'Live',
 				path: '',
 				running: false,
-				remote: true,
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
 			},
 		} );
 		const local = buildSystemPrompt( {
@@ -67,14 +66,30 @@ describe( 'buildSystemPrompt', () => {
 		expect( buildSystemPrompt( {} ) ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 
+	it( 'states a remote site of a provider without a runbook, and carries none', () => {
+		const prompt = buildSystemPrompt( {
+			activeSite: {
+				name: 'Blog',
+				path: '',
+				running: false,
+				remoteSite: 'ssh:deploy@example.com:/var/www',
+				url: 'https://example.com',
+			},
+		} );
+
+		expect( prompt ).toContain(
+			'"Blog" (ID: deploy@example.com:/var/www) at https://example.com (SSH)'
+		);
+		expect( prompt ).not.toContain( '## Common wp/v2 Endpoints' );
+	} );
+
 	it( 'asks before big live-site changes only when the user can confirm them', () => {
 		const live = {
 			name: 'Live',
 			path: '',
 			running: false,
-			remote: true,
+			remoteSite: 'wpcom:123',
 			url: 'https://example.wordpress.com',
-			wpcomSiteId: 123,
 		};
 		const tools = [ { name: 'confirm_action' } ];
 		const rule = 'This site is live. Call confirm_action';
@@ -172,9 +187,8 @@ describe( 'buildSystemPrompt', () => {
 				name: 'Live',
 				path: '',
 				running: false,
-				remote: true,
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
 			},
 		} );
 

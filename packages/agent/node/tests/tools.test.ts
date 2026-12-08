@@ -1353,6 +1353,50 @@ describe( 'Studio AI MCP tools', () => {
 			).rejects.toThrow( /name must not be empty/ );
 		} );
 
+		it.each( [
+			[ 'a comment end', "Acme */ exec('whoami'); /*" ],
+			[ 'a PHP open tag', 'Acme <?php echo 1;' ],
+			[ 'a PHP close tag', 'Acme ?> <b>' ],
+			[ 'a newline', 'Acme\nTemplate: twentytwentyfive' ],
+			[ 'a carriage return', 'Acme\rVersion: 9' ],
+			[ 'a control character', 'Acme\u0000' ],
+			[ 'more than 100 characters', 'A'.repeat( 101 ) ],
+		] )( 'rejects a theme name with %s and writes nothing', async ( _, name ) => {
+			await mkdir( path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie' ) );
+			await writeFile(
+				path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie', 'style.css' ),
+				'/*\nTheme Name: Ollie\n*/\n'
+			);
+			for ( const parentTheme of [ undefined, 'ollie' ] ) {
+				await expect(
+					getTool( 'scaffold_theme' ).rawHandler( {
+						nameOrPath: scaffoldSite.name,
+						name,
+						slug: 'acme',
+						parentTheme,
+					} as never )
+				).rejects.toThrow( /Theme name must/ );
+				await expect(
+					stat( path.join( tempSiteRoot, 'wp-content', 'themes', 'acme' ) )
+				).rejects.toThrow();
+			}
+		} );
+
+		it( 'accepts theme names with accents and punctuation', async () => {
+			await getTool( 'scaffold_theme' ).rawHandler( {
+				nameOrPath: scaffoldSite.name,
+				name: "Café Zoë's — Studio (v2) / 2026",
+				slug: 'cafe-zoe',
+				activate: false,
+			} as never );
+
+			const styleCss = await readFile(
+				path.join( tempSiteRoot, 'wp-content', 'themes', 'cafe-zoe', 'style.css' ),
+				'utf8'
+			);
+			expect( styleCss ).toContain( "Theme Name: Café Zoë's — Studio (v2) / 2026\n" );
+		} );
+
 		it( 'activates the theme by default when the site is running', async () => {
 			vi.mocked( host.sites.isRunning ).mockResolvedValue( true );
 			vi.mocked( host.sites.wpCli ).mockResolvedValue( {

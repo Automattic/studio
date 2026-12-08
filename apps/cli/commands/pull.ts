@@ -15,7 +15,7 @@ import { formatRemoteEnvironment } from '@studio/common/lib/sync/remote-environm
 import { PullCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
-import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { wpcomPreviews } from 'cli/lib/preview-sites';
@@ -64,7 +64,7 @@ import {
 import { chooseConnectedSite, connectedSites } from 'cli/lib/sync-site-picker';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
-import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { SyncSelectionProps } from '@studio/common/lib/sync/build-sync-event-props';
 import type { SyncFailurePhase } from '@studio/common/lib/sync/classify-sync-failure';
@@ -459,8 +459,23 @@ async function pullSite(
 			};
 
 			// Reprint downloads straight into the site folder, so every pull changes the site from
-			// its first step.
-			await startChangingSite( __( 'Pulling site…' ) );
+			// its first step. Windows refuses to move a folder while the site's server has a file in
+			// it open, so the server stops first; the pull starts it again once it succeeds. A failed
+			// pull leaves it stopped, as `studio site start` refuses a `pull-failed` site.
+			const stopsServer = wasRunning && movesSiteFolders( plan );
+			await startChangingSite(
+				stopsServer ? __( 'Stopping WordPress server…' ) : __( 'Pulling site…' )
+			);
+			if ( stopsServer ) {
+				try {
+					await stopWordPressServer( site.id );
+					await clearSiteLatestCliPid( site.id );
+				} finally {
+					await disconnectFromDaemon();
+				}
+				logger.reportSuccess( __( 'WordPress server stopped' ) );
+				logger.reportStart( LoggerAction.UPDATE_SITE, __( 'Pulling site…' ) );
+			}
 			await downloadReprintPull( plan );
 			run.failurePhase = 'local_import';
 			await applyReprintPull( plan );
@@ -762,28 +777,78 @@ function pullsWpContent( selection: PullSelection ): boolean {
 }
 
 /**
+ * Whether a first pull moves the site's wp-content aside. The pulled copy has to win over a blank
+ * install's, which `preserve-local` would keep, so it merges the site's back afterwards. A pull
+ * that stopped after the move left the site's wp-content aside already.
+ */
+function parksWpContent( plan: ReprintPullPlan ): boolean {
+	return (
+		plan.isFirstPull &&
+		pullsWpContent( plan.selection ) &&
+		! fs.existsSync( localWpContentDirectory( plan.metadata ) ) &&
+		fs.existsSync( path.join( plan.metadata.sitePath, 'wp-content' ) )
+	);
+}
+
+function downloadsFiles( plan: ReprintPullPlan ): boolean {
+	return (
+		! plan.selection.skipFiles && plan.filesArgs.length > 0 && ! hasPulledFiles( plan.metadata )
+	);
+}
+
+/** Whether the download sets the site's database aside, so the mirror doesn't delete it. */
+function keepsDatabase( plan: ReprintPullPlan ): boolean {
+	return (
+		downloadsFiles( plan ) &&
+		Boolean( plan.selection.skipDatabase ) &&
+		fs.existsSync( plan.sqlitePath )
+	);
+}
+
+/** Whether `downloadReprintPull` moves folders the site's running server may hold files open in. */
+function movesSiteFolders( plan: ReprintPullPlan ): boolean {
+	return parksWpContent( plan ) || keepsDatabase( plan );
+}
+
+/**
+ * Renames inside the site folder. Windows refuses while another program, such as an editor, has a
+ * file in the folder open, so that failure names `folder` and says what to close.
+ */
+function renameInSiteFolder( from: string, to: string, folder: string ): void {
+	try {
+		fs.renameSync( from, to );
+	} catch ( error ) {
+		const code = ( error as NodeJS.ErrnoException ).code;
+		if ( code === 'EPERM' || code === 'EBUSY' || code === 'EACCES' ) {
+			throw new LoggerError(
+				sprintf(
+					/* translators: %s: a folder inside the local site's folder */
+					__(
+						'Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.'
+					),
+					folder
+				)
+			);
+		}
+		throw error;
+	}
+}
+
+/**
  * Fetches the selected files and database into the site folder. A later pull keeps the files the
  * user added locally since, like a theme in progress, which a mirror would delete.
  */
 export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
-	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, filesArgs } = plan;
+	const { metadata, apiUrl, selection, sqlitePath, filesArgs } = plan;
 
-	// The pulled copy has to win over a blank install's, which `preserve-local` would keep. So a
-	// first pull moves the site's wp-content aside and merges it back afterwards. A pull that
-	// stopped after the move left the site's wp-content aside already.
-	const siteWpContent = path.join( metadata.sitePath, 'wp-content' );
-	const localWpContent = localWpContentDirectory( metadata );
-	if (
-		isFirstPull &&
-		pullsWpContent( selection ) &&
-		! fs.existsSync( localWpContent ) &&
-		fs.existsSync( siteWpContent )
-	) {
+	if ( parksWpContent( plan ) ) {
+		const siteWpContent = path.join( metadata.sitePath, 'wp-content' );
+		const localWpContent = localWpContentDirectory( metadata );
 		fs.mkdirSync( path.dirname( localWpContent ), { recursive: true } );
-		fs.renameSync( siteWpContent, localWpContent );
+		renameInSiteFolder( siteWpContent, localWpContent, siteWpContent );
 	}
 
-	if ( ! selection.skipFiles && filesArgs.length > 0 && ! hasPulledFiles( metadata ) ) {
+	if ( downloadsFiles( plan ) ) {
 		const pullFiles = () =>
 			runReprintStep( plan, __( 'Pulling files' ), [
 				'pull-files',
@@ -800,7 +865,7 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 			] );
 		// A mirror deletes the files a previous pull brought in that the remote no longer has, the
 		// local database among them.
-		await ( selection.skipDatabase && fs.existsSync( sqlitePath )
+		await ( keepsDatabase( plan )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
 		markFilesPulled( metadata );
@@ -875,7 +940,7 @@ function placePulledCore( metadata: PullSession ): void {
 		}
 		const target = path.join( metadata.sitePath, name );
 		fs.rmSync( target, { recursive: true, force: true } );
-		fs.renameSync( path.join( pulledCore, name ), target );
+		renameInSiteFolder( path.join( pulledCore, name ), target, target );
 	}
 	// Removes the pulled core folder and the parents it leaves empty.
 	fs.rmSync( pulledCore, { recursive: true, force: true } );
@@ -966,12 +1031,12 @@ async function keepingDatabase(
 		if ( fs.existsSync( keptDirectory ) ) {
 			fs.rmSync( databaseDirectory, { recursive: true, force: true } );
 			fs.mkdirSync( path.dirname( databaseDirectory ), { recursive: true } );
-			fs.renameSync( keptDirectory, databaseDirectory );
+			renameInSiteFolder( keptDirectory, databaseDirectory, databaseDirectory );
 		}
 	};
 	restore();
 	if ( fs.existsSync( databaseDirectory ) ) {
-		fs.renameSync( databaseDirectory, keptDirectory );
+		renameInSiteFolder( databaseDirectory, keptDirectory, databaseDirectory );
 	}
 	try {
 		await run();

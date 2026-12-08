@@ -1470,3 +1470,249 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		expect( sidecar.skipDatabase ).toBe( true );
 	} );
 } );
+
+describe( 'CLI: studio pull of a running site', () => {
+	let fakeHome: string;
+
+	afterEach( () => {
+		vi.restoreAllMocks();
+		vi.resetModules();
+		if ( fakeHome ) {
+			fs.rmSync( fakeHome, { recursive: true, force: true } );
+		}
+	} );
+
+	/**
+	 * Loads `pull` against a throwaway home, with the site's server running and the steps that
+	 * need a real server or network mocked. `events` records the server stop and the Reprint
+	 * commands in the order they ran.
+	 */
+	async function loadPullOfRunningSite() {
+		fakeHome = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-pull-running-' ) );
+
+		vi.resetModules();
+		vi.doMock( 'os', async () => {
+			const actual = await vi.importActual< typeof import('os') >( 'os' );
+			return {
+				...actual,
+				default: { ...actual, homedir: () => fakeHome },
+				homedir: () => fakeHome,
+			};
+		} );
+		vi.doMock( 'cli/lib/wordpress-server-manager', async ( importOriginal ) => ( {
+			...( await importOriginal< typeof import('cli/lib/wordpress-server-manager') >() ),
+			isServerRunning: vi.fn( async () => ( { pid: 123, status: 'online' } ) ),
+			stopWordPressServer: vi.fn(),
+		} ) );
+		vi.doMock( 'cli/lib/pull/pulled-site-server', () => ( { startPulledSite: vi.fn() } ) );
+		vi.doMock( 'cli/lib/preview-sites', () => ( {
+			wpcomPreviews: { list: vi.fn( async () => [] ) },
+		} ) );
+		vi.doMock( 'cli/lib/site-versions', () => ( { getSiteVersion: vi.fn( async () => 'v1' ) } ) );
+		vi.doMock( '@studio/common/lib/remote-sites', () => ( { rememberRemoteSite: vi.fn() } ) );
+
+		const pull = await import( '../pull' );
+		const server = await import( 'cli/lib/wordpress-server-manager' );
+		const { startPulledSite } = await import( 'cli/lib/pull/pulled-site-server' );
+		return { runCommand: pull.runCommand, server, startPulledSite };
+	}
+
+	function seedSite( over: Record< string, unknown > = {} ) {
+		const sitePath = path.join( fakeHome, 'Studio', 'Running-Site' );
+		seedConfigSites( fakeHome, [
+			makeSiteRecord( {
+				id: 'running-id',
+				name: 'Running Site',
+				path: sitePath,
+				latestCliPid: 123,
+				...over,
+			} ),
+		] );
+		fs.mkdirSync( path.join( fakeHome, '.studio', 'pulls', 'running-id', 'state' ), {
+			recursive: true,
+		} );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'database' ), { recursive: true } );
+		fs.writeFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'local-db' );
+		return sitePath;
+	}
+
+	async function stubReprintCommands(
+		sitePath: string,
+		events: string[],
+		{ failAt }: { failAt?: string } = {}
+	) {
+		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
+		return vi
+			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'preflight' ) {
+					return {
+						stdout: JSON.stringify( { data: { ok: true, php: { version: '8.3' } } } ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				if ( args[ 0 ] === 'pull-metadata' ) {
+					return {
+						stdout: JSON.stringify( knownContentDirMetadata ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				events.push( args[ 0 ] );
+				if ( args[ 0 ] === failAt ) {
+					throw new Error( `stop at ${ failAt }` );
+				}
+				if ( args[ 0 ] === 'pull-files' && args.some( ( arg ) => arg.endsWith( '=:wp-core:' ) ) ) {
+					writePulledCore( sitePath );
+				}
+				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+			} );
+	}
+
+	it( "stops a running site's server before a first pull moves its wp-content aside, and starts it at the end", async () => {
+		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
+		mockWpComPullSource();
+		const sitePath = seedSite();
+		const events: string[] = [];
+		vi.mocked( server.stopWordPressServer ).mockImplementation( async () => {
+			events.push(
+				fs.existsSync( path.join( sitePath, 'wp-content' ) ) ? 'stop' : 'stop after the move'
+			);
+		} );
+		vi.mocked( startPulledSite ).mockImplementation( async () => {
+			events.push( 'start' );
+		} );
+		await stubReprintCommands( sitePath, events );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, 'https://example.com', false, { only: [ 'themes' ] } );
+
+		expect( events ).toEqual( [ 'stop', 'pull-files', 'pull-db', 'merge-wp-content', 'start' ] );
+		expect( server.stopWordPressServer ).toHaveBeenCalledWith( 'running-id' );
+		expect( startPulledSite ).toHaveBeenCalledWith(
+			expect.objectContaining( { id: 'running-id' } ),
+			expect.anything(),
+			{ restart: true }
+		);
+		const record = readSeededConfig( fakeHome ).sites[ 0 ];
+		expect( record.status ).toBe( 'ready' );
+		expect( record.latestCliPid ).toBeUndefined();
+	} );
+
+	it( "leaves the server stopped when a first pull fails after stopping it, as a pull-failed site can't start", async () => {
+		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
+		mockWpComPullSource();
+		const sitePath = seedSite();
+		const events: string[] = [];
+		await stubReprintCommands( sitePath, events, { failAt: 'pull-files' } );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await expect(
+			runCommand( sitePath, 'https://example.com', false, { only: [ 'themes' ] } )
+		).rejects.toThrow( /stop at pull-files/ );
+
+		expect( server.stopWordPressServer ).toHaveBeenCalledOnce();
+		expect( startPulledSite ).not.toHaveBeenCalled();
+		expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'pull-failed' );
+	} );
+
+	it( 'keeps the server running through a re-pull, which moves nothing in the site folder', async () => {
+		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
+		mockWpComPullSource();
+		const sitePath = seedSite( { importComplete: true } );
+		const events: string[] = [];
+		await stubReprintCommands( sitePath, events );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, 'https://example.com', false );
+
+		expect( events ).toEqual( [ 'pull-files', 'pull-db' ] );
+		expect( server.stopWordPressServer ).not.toHaveBeenCalled();
+		expect( startPulledSite ).toHaveBeenCalledWith( expect.anything(), expect.anything(), {
+			restart: false,
+		} );
+	} );
+
+	it( "stops the server for a re-pull that sets the site's database aside, and starts it at the end", async () => {
+		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
+		mockWpComPullSource();
+		const sitePath = seedSite( { importComplete: true } );
+		const events: string[] = [];
+		vi.mocked( server.stopWordPressServer ).mockImplementation( async () => {
+			events.push( 'stop' );
+		} );
+		vi.mocked( startPulledSite ).mockImplementation( async () => {
+			events.push( 'start' );
+		} );
+		await stubReprintCommands( sitePath, events );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, 'https://example.com', false, { skipDatabase: true } );
+
+		expect( events ).toEqual( [ 'stop', 'pull-files', 'start' ] );
+		// Not running once stopped, so `startPulledSite` starts it.
+		expect( startPulledSite ).toHaveBeenCalledWith( expect.anything(), expect.anything(), {
+			restart: false,
+		} );
+		expect(
+			fs.readFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'utf8' )
+		).toBe( 'local-db' );
+	} );
+} );
+
+describe( 'CLI: studio pull when a file in the site folder is open', () => {
+	afterEach( () => {
+		vi.restoreAllMocks();
+	} );
+
+	it.each( [ 'EPERM', 'EBUSY', 'EACCES' ] )(
+		'says what to close when moving wp-content aside fails with %s',
+		async ( code ) => {
+			const technicalSiteDirectory = fs.mkdtempSync(
+				path.join( os.tmpdir(), 'studio-import-pull-locked-' )
+			);
+			const sitePath = path.join( technicalSiteDirectory, 'site' );
+			fs.mkdirSync( path.join( sitePath, 'wp-content', 'plugins' ), { recursive: true } );
+			const reprint = stubReprint( sitePath );
+			vi.spyOn( fs, 'renameSync' ).mockImplementation( () => {
+				throw Object.assign( new Error( `${ code }: operation not permitted, rename` ), {
+					code,
+				} );
+			} );
+
+			try {
+				const plan = planReprintPull(
+					{
+						sitePath,
+						technicalSiteDirectory,
+						rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
+						stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+						localUrl: 'http://localhost:8881',
+					} as never,
+					'https://example.com/?reprint-api-jetpack',
+					false,
+					true,
+					{},
+					knownContentDirMetadata
+				);
+				const error = await downloadReprintPull( plan ).catch( ( caught: Error ) => caught );
+
+				expect( ( error as Error ).message ).toBe(
+					`Could not move ${ path.join(
+						sitePath,
+						'wp-content'
+					) }. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.`
+				);
+				expect( reprint ).not.toHaveBeenCalled();
+			} finally {
+				vi.restoreAllMocks();
+				fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+			}
+		}
+	);
+} );

@@ -65,7 +65,7 @@ it.each( [ true, false ] )(
 );
 
 it.each( [ 'Split view', 'Panel' ] as const )(
-	'uses the %s startup setting and preserves it on stop',
+	'uses the %s startup setting and shows chat on stop',
 	async ( layout ) => {
 		const connector = createFakeConnector(
 			{
@@ -88,11 +88,9 @@ it.each( [ 'Split view', 'Panel' ] as const )(
 		);
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: /^(Show|Hide) panel$/ } ) ).toHaveAttribute(
-				'data-workspace-layout',
-				layout === 'Panel' ? 'panel' : 'split'
-			)
+		expect( await screen.findByRole( 'button', { name: 'Show panel' } ) ).toHaveAttribute(
+			'data-workspace-layout',
+			'chat'
 		);
 	}
 );

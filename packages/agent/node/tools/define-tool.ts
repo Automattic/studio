@@ -107,6 +107,10 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 };
 
 export interface ToolOptions extends ToolPromptOptions {
+	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
+	// For the tools a person asks for or approves, not for the agent's own steps. A function, so
+	// that it is translated when the tools are listed.
+	title?: () => string;
 	// The shape of the tool's `structuredContent`, for MCP clients that call tools from code.
 	// A client rejects a result that does not match it, so require only what is always there.
 	outputSchema?: TObject;
@@ -156,6 +160,7 @@ export interface AnyStudioAgentTool {
 	executionMode?: unknown;
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
+	title?: () => string;
 	outputSchema?: unknown;
 	annotations: ToolAnnotations;
 }
@@ -174,6 +179,7 @@ export function defineTool< TProps extends TProperties >(
 		label: name,
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
+		...( options.title ? { title: options.title } : {} ),
 		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		annotations: options.annotations,
 		handler,

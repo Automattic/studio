@@ -279,6 +279,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		return {
 			tools: tools.map( ( { tool, listing } ) => ( {
 				name: tool.name,
+				title: tool.title?.(),
 				description: tool.description,
 				inputSchema: tool.parameters as unknown as Tool[ 'inputSchema' ],
 				...( tool.outputSchema

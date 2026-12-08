@@ -9,6 +9,7 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { readCachedSessionSummary } from './summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
@@ -103,36 +104,28 @@ async function readAiSessionSummaries( filePaths: string[] ): Promise< AiSession
 	const worker = async () => {
 		while ( next < filePaths.length ) {
 			const index = next++;
-			summaries[ index ] = await readAiSessionSummary( filePaths[ index ] ).catch(
-				() => undefined
-			);
+			summaries[ index ] = await readCachedSessionSummary(
+				filePaths[ index ],
+				readAiSessionSummary
+			).catch( () => undefined );
 		}
 	};
 	await Promise.all( Array.from( { length: SUMMARY_READ_CONCURRENCY }, worker ) );
-	return summaries.filter( ( session ): session is AiSessionSummary => !! session );
+	return summaries
+		.filter( ( session ): session is AiSessionSummary => !! session )
+		.sort( ( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt ) );
 }
 
-// File names carry the session id, so only the matching files are parsed; the
-// full scan remains for files that don't follow the naming contract.
-async function findSessionsByIdOrPrefix(
-	rootDirectory: string,
-	sessionIdOrPrefix: string
-): Promise< AiSessionSummary[] > {
-	const matchingFiles = ( await listSessionFilesRecursively( rootDirectory ) ).filter(
-		( filePath ) => extractAiSessionIdFromFilePath( filePath ).startsWith( sessionIdOrPrefix )
+function matchingSessionFiles( filePaths: string[], sessionIdOrPrefix: string ): string[] {
+	return filePaths.filter( ( filePath ) =>
+		extractAiSessionIdFromFilePath( filePath ).startsWith( sessionIdOrPrefix )
 	);
-	if ( matchingFiles.length === 0 ) {
-		return listAiSessions( rootDirectory );
-	}
-	const summaries = await Promise.all( matchingFiles.map( readAiSessionSummary ) );
-	return summaries.filter( ( session ): session is AiSessionSummary => !! session );
 }
 
-async function resolveSessionByIdOrPrefix(
-	rootDirectory: string,
+function selectSessionByIdOrPrefix(
+	sessions: AiSessionSummary[],
 	sessionIdOrPrefix: string
-): Promise< AiSessionSummary > {
-	const sessions = await findSessionsByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+): AiSessionSummary {
 	const exactMatch = sessions.find( ( session ) => session.id === sessionIdOrPrefix );
 	const candidates = exactMatch
 		? [ exactMatch ]
@@ -155,6 +148,35 @@ async function resolveSessionByIdOrPrefix(
 	}
 
 	return candidates[ 0 ];
+}
+
+// Names normally identify the candidates. Older file names fall back to checking
+// the summary from each file.
+async function resolveSessionFromFiles(
+	filePaths: string[],
+	matchingFiles: string[],
+	sessionIdOrPrefix: string
+): Promise< AiSessionSummary > {
+	if ( matchingFiles.length === 0 ) {
+		return selectSessionByIdOrPrefix(
+			await readAiSessionSummaries( filePaths ),
+			sessionIdOrPrefix
+		);
+	}
+	const summaries = await Promise.all( matchingFiles.map( readAiSessionSummary ) );
+	return selectSessionByIdOrPrefix(
+		summaries.filter( ( session ): session is AiSessionSummary => !! session ),
+		sessionIdOrPrefix
+	);
+}
+
+async function resolveSessionByIdOrPrefix( rootDirectory: string, sessionIdOrPrefix: string ) {
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	return resolveSessionFromFiles(
+		filePaths,
+		matchingSessionFiles( filePaths, sessionIdOrPrefix ),
+		sessionIdOrPrefix
+	);
 }
 
 async function pruneEmptySessionDirectories(
@@ -183,16 +205,25 @@ async function pruneEmptySessionDirectories(
 }
 
 export async function listAiSessions( rootDirectory: string ): Promise< AiSessionSummary[] > {
-	const sessionFiles = await listSessionFilesRecursively( rootDirectory );
-	const sessions = await readAiSessionSummaries( sessionFiles );
-	return sessions.sort( ( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt ) );
+	return readAiSessionSummaries( await listSessionFilesRecursively( rootDirectory ) );
 }
 
 export async function loadAiSession(
 	rootDirectory: string,
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
-	const summary = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	const matchingFiles = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+	if ( matchingFiles.length === 1 ) {
+		const [ filePath ] = matchingFiles;
+		const entries = await readPiFileEntries( filePath );
+		const summary = await readAiSessionSummaryFromEntries( filePath, entries );
+		return {
+			summary: selectSessionByIdOrPrefix( summary ? [ summary ] : [], sessionIdOrPrefix ),
+			entries,
+		};
+	}
+	const summary = await resolveSessionFromFiles( filePaths, matchingFiles, sessionIdOrPrefix );
 	const entries = await readPiFileEntries( summary.filePath );
 	return { summary, entries };
 }

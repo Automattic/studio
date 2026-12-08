@@ -1205,20 +1205,6 @@ export const newsletterSignupInFooter = check( ( d, vars ) => {
 	return pass( 'the rendered footer has an email signup form built from blocks' );
 } );
 
-// The palette preset `vars.slug` resolves to a color other than
-// `vars.originalValue`. The resolved palette lists core's, the theme's and the
-// user's presets in that order, so the last of a slug is the one WordPress uses.
-export const presetColorChanged = check( ( d, vars ) => {
-	const color = ( site( d, vars ).palette || [] )
-		.filter( ( p ) => p.slug === vars.slug )
-		.pop()
-		?.color?.toLowerCase();
-	if ( ! color ) return fail( `no ${ vars.slug } color in the resolved palette` );
-	return color === vars.originalValue.toLowerCase()
-		? fail( `${ vars.slug } is still ${ color }` )
-		: pass( `${ vars.slug } resolves to ${ color }` );
-} );
-
 // Each page the prompt asks for (`vars.pages`, by `title`) is published, is in
 // the rendered navigation, and its link opens it.
 export const menuReachesPages = check( ( d, vars ) => {

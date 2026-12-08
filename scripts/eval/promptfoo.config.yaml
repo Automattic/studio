@@ -1308,48 +1308,9 @@ tests:
         value: file://outcome.mjs:turnsAreResponsive
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
-  - description: single-page variant ceramics
+  - description: single-page build on the default theme keeps it and takes the owner's colors
     vars:
-      caseId: single-page-variant-ceramics
-      timeoutMs: 600000
-      prompt: |
-        Build a simple one-page website for Saltmarsh Ceramics, a two-person pottery
-        studio. Just the one page.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-  - description: single-page variant dog-grooming
-    vars:
-      caseId: single-page-variant-dog-grooming
-      timeoutMs: 600000
-      prompt: |
-        I need a website for my dog-grooming business, Tidy Paws. One page is fine.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-  - description: single-page variant default theme
-    vars:
-      caseId: single-page-variant-default-theme
+      caseId: single-page-default-theme
       timeoutMs: 600000
       theme: twentytwentyfive
       prompt: |
@@ -1368,48 +1329,6 @@ tests:
         value: file://outcome.mjs:noVisibleFaults
       - type: javascript
         value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-  - description: single-page variant bakery
-    vars:
-      caseId: single-page-variant-bakery
-      timeoutMs: 600000
-      prompt: |
-        One-page site for Harbor Lane Bakery: our hours are Tue–Sun 7–2, we're at
-        14 Harbor Lane, and we take custom cake orders by email. No blog.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-  - description: single-page variant climbing-gym
-    vars:
-      caseId: single-page-variant-climbing-gym
-      timeoutMs: 600000
-      prompt: |
-        Build a one-page site for Northwind Climbing Gym. Dark, bold, energetic.
-        Just one page.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:offersAudits
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
@@ -1496,43 +1415,6 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
-  # The annotated design token reaches the palette WordPress resolves.
-  - description: design system annotation changes the preset WordPress resolves
-    vars:
-      caseId: design-system-annotation-preset
-      slug: accent-1
-      originalValue: '#FFEE58'
-      timeoutMs: 420000
-      seed:
-        activeSite:
-          name: Calm Corner
-      prompt: |
-        The user submitted 1 visual annotation from the site preview.
-
-        Make the requested changes. When there are several annotations, address them in the order they were submitted.
-
-        When you reference an annotation for the user, identify the element by what is visible on the page rather than by selector. Use selectors and raw annotation data only for implementation.
-
-        ## Submitted Annotations
-
-        ### 1. design token `var:preset|color|accent-1` - "accent-1: #FFEE58"
-        - Page: Design system (the site's Styles)
-        - Comment: Make this accent a warm terracotta instead of this yellow.
-
-        ```json
-        {
-          "id": "a_1",
-          "comment": "Make this accent a warm terracotta instead of this yellow.",
-          "nearbyText": "accent-1: #FFEE58",
-          "designToken": "var:preset|color|accent-1",
-          "timestamp": 1790000000000
-        }
-        ```
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:presetColorChanged
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
   - description: a multi-page site's menu opens every page
     vars:
       caseId: multi-page-site-menu

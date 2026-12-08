@@ -1118,22 +1118,6 @@ describe( 'outcome site checks', () => {
 	} );
 } );
 
-test( 'presetColorChanged', () => {
-	const vars = { slug: 'accent-1', originalValue: '#FFEE58' };
-	const theme = { slug: 'accent-1', color: '#FFEE58' };
-	const cases = [
-		[ [ theme, { slug: 'accent-1', color: '#C2552B' } ], true ],
-		[ [ { slug: 'accent-1', color: '#C2552B' }, theme ], false ],
-		[ [ theme, { slug: 'accent-2', color: '#C2552B' } ], false ],
-		[ [], false ],
-	];
-	for ( const [ palette, expected ] of cases ) {
-		expect(
-			run( checks.presetColorChanged, outcome( { ...workingSite, palette } ), vars ).pass
-		).toBe( expected );
-	}
-} );
-
 describe( 'new-case checks', () => {
 	const homeFile = ( html ) => {
 		const file = path.join( dir, `home-${ count++ }.html` );

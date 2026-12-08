@@ -1013,8 +1013,11 @@ export class AiChatUI implements AiOutputAdapter {
 		}
 		// Re-read the config to get the current site state (port/domain may have changed)
 		const config = await readConfig();
-		const activeSiteName = this._activeSite?.name ?? this._activeSiteData?.name;
-		const freshSiteData = config.sites?.find( ( site ) => site.name === activeSiteName );
+		const activeSiteId = this._activeSite?.id ?? this._activeSiteData?.id;
+		const activeSitePath = this._activeSite?.path ?? this._activeSiteData?.path;
+		const freshSiteData = config.sites?.find( ( site ) =>
+			activeSiteId ? site.id === activeSiteId : site.path === activeSitePath
+		);
 		const siteData = freshSiteData ?? this._activeSiteData;
 		if ( siteData ) {
 			this._activeSiteData = siteData;

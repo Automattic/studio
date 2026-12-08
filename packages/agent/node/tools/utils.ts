@@ -13,6 +13,11 @@ export async function runWpCli(
 	return stdout;
 }
 
+// A result as JSON text and as the same data, for a tool with an `outputSchema`.
+export function dataResult( data: Record< string, unknown >, space?: number ) {
+	return { ...textResult( JSON.stringify( data, null, space ) ), structuredContent: data };
+}
+
 export function textResult( text: string ) {
 	return {
 		content: [ { type: 'text' as const, text } ],

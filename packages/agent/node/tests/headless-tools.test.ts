@@ -1,5 +1,7 @@
 import os from 'os';
 import path from 'path';
+import { type TSchema } from 'typebox';
+import { Value } from 'typebox/value';
 import { vi } from 'vitest';
 import { findActiveSiteHeadlessDetails } from '@studio/agent/node/headless';
 import { openPage } from '@studio/agent/node/pages';
@@ -124,6 +126,21 @@ describe( 'headless site tools', () => {
 				},
 			} );
 			expect( text ).not.toContain( 'secret' );
+		} );
+
+		it( "returns a headless site's data in the shape its output schema gives", async () => {
+			useHeadlessSite();
+			const tool = getTool( 'site_info' );
+
+			const result = await tool.rawHandler( { nameOrPath: 'My Site' } as never );
+
+			expect( result.structuredContent ).toMatchObject( {
+				headless: true,
+				frontend: { frontendUrl: 'http://localhost:3000' },
+			} );
+			expect( [
+				...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ),
+			] ).toEqual( [] );
 		} );
 
 		it( 'says a classic site is not headless', async () => {

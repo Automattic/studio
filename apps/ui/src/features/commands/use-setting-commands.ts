@@ -67,16 +67,6 @@ function useSettingToggles(): SettingToggles {
 				? __( 'Automatic sidebar collapsing disabled.' )
 				: __( 'Automatic sidebar collapsing enabled.' )
 		),
-		'auto-start-site': toggle(
-			'autoStartSiteOnChat',
-			preferences.autoStartSiteOnChat,
-			preferences.autoStartSiteOnChat
-				? __( 'Disable automatic site start on prompt' )
-				: __( 'Enable automatic site start on prompt' ),
-			preferences.autoStartSiteOnChat
-				? __( 'Automatic site start on prompt disabled.' )
-				: __( 'Automatic site start on prompt enabled.' )
-		),
 		'batch-notes': toggle(
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,

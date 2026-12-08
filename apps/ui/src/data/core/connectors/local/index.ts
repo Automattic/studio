@@ -245,6 +245,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		branchSession?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
+		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
 	} = {};
@@ -276,6 +277,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
 		skillEditing: ! remote,
+		remoteChats: ! remote,
 	};
 
 	return {
@@ -291,6 +293,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
+				capabilities.remoteChats = serverCapabilities.remoteChats === true;
 				if ( ! isSupportedServerVersion( version ) ) {
 					throw new UnsupportedServerError( version );
 				}
@@ -915,10 +918,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( patch ),
 			} );
 		},
-		async createSession( siteId ): Promise< AiSessionSummary > {
+		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
 			return api< AiSessionSummary >( '/sessions', {
 				method: 'POST',
-				body: JSON.stringify( { siteId } ),
+				body: JSON.stringify( { siteId, remoteSite } ),
 			} );
 		},
 		get branchSession() {
@@ -962,12 +965,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			}
 		},
 		setSessionThinking,
-		async setSessionEnvironment( sessionId, environment ) {
-			await api( `/sessions/${ encodeURIComponent( sessionId ) }/environment`, {
-				method: 'POST',
-				body: JSON.stringify( { environment } ),
-			} );
-		},
 		get steerAgentRun() {
 			return agentSteering
 				? (

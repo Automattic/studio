@@ -125,11 +125,13 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 		}
 	}, [ design ] );
 	const headless = ! live && !! getSiteFrontendUrl( site );
+	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
+	// dashboard opens in the user's browser.
 	return ( [ 'frontend-app', 'frontend', 'admin', 'design', 'database', 'email' ] as const )
 		.filter(
 			( id ) =>
 				( id !== 'frontend-app' || headless ) &&
-				( ! live || id === 'frontend' || id === 'admin' ) &&
+				( ! live || id === 'frontend' ) &&
 				( id !== 'design' || designAvailable )
 		)
 		.map( ( id ) => ( {

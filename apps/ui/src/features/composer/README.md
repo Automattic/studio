@@ -6,15 +6,13 @@ The composer command tray shows actions and skills above the chat input. **Add**
 
 - Give the title a short, sentence-case label without a period. Start actions with a verb where it reads naturally, as in **Add files**. Reuse the established name and icon when the same action appears elsewhere.
 - Write the title first and leave the description empty by default. Read the row with the description removed. What would someone lose that matters before they choose it? If the answer is nothing, ship the title alone. If a detail matters, write just that detail in one short sentence ending in a period.
-- For **Start site on next send**, drop “Start this site when you send your next message.” The title already gives both the action and its timing. **Auto-start** benefits from a description because its title leaves the trigger unclear.
 - Use words someone would type to find the command. Search matches the command name, title, and description. Check the wording against what the action actually does and the terms used on its destination screen. For product terminology and voice, see the [WordPress Studio messaging framework](https://fieldguide.automattic.com/wordpress-com-messaging-guide/wordpress-studio-messaging-framework/).
 
-| Title                  | Description                          | Why                                    |
-| ---------------------- | ------------------------------------ | -------------------------------------- |
-| Start site             |                                      | The title already names the action.    |
-| Auto-start             | Start sites when you send a message. | Explains when it happens.              |
-| Connect more providers | Use a subscription or API key.       | Names the connection options.          |
-| Performance audit      | Find what slows a page down.         | Explains what the audit helps uncover. |
+| Title                  | Description                    | Why                                    |
+| ---------------------- | ------------------------------ | -------------------------------------- |
+| Start site             |                                | The title already names the action.    |
+| Connect more providers | Use a subscription or API key. | Names the connection options.          |
+| Performance audit      | Find what slows a page down.   | Explains what the audit helps uncover. |
 
 ## Adding or changing a command
 

@@ -876,6 +876,7 @@ describe( 'Add site › frontend', () => {
 					localMachine: false,
 					globalSkills: true,
 					skillEditing: true,
+					remoteChats: true,
 				},
 			}
 		);

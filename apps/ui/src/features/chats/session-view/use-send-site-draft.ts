@@ -9,11 +9,14 @@ import { useConnector } from '@/data/core';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import type { SendMessageOptions } from '@/data/agent-runs/store';
-import type { AiModelId, LoadedAiSession } from '@/data/core';
+import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import type { AiModelId, LoadedAiSession, SiteDetails } from '@/data/core';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { ProviderId } from '@studio/providers';
 
-export function useSendSiteDraft( siteId: string | undefined ) {
+// A live site's chat works on it directly; a local site's is placed under it.
+export function useSendSiteDraft( site: SiteDetails | undefined ) {
+	const siteId = site?.id;
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const router = useRouter();
@@ -35,13 +38,22 @@ export function useSendSiteDraft( siteId: string | undefined ) {
 			try {
 				let session: LoadedAiSession;
 				try {
-					const sessionId = draft.sessionId ?? ( await connector.createSession( siteId ) ).id;
+					const sessionId =
+						draft.sessionId ??
+						(
+							await ( isLiveSiteId( siteId )
+								? connector.createSession( undefined, {
+										id: siteId,
+										name: site!.name,
+										url: site!.url ?? '',
+								  } )
+								: connector.createSession( siteId ) )
+						).id;
 					update( { sessionId } );
 					await connector.setSessionProvider( sessionId, provider, model );
 					if ( thinking ) {
 						await connector.setSessionThinking( sessionId, model, thinking );
 					}
-					await connector.setSessionEnvironment( sessionId, draft.activeEnvironment );
 					session = await connector.getSession( sessionId );
 					queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], session );
 				} catch ( error ) {
@@ -58,6 +70,6 @@ export function useSendSiteDraft( siteId: string | undefined ) {
 				update( { pendingPrompt: undefined } );
 			}
 		},
-		[ connector, queryClient, router, siteId, startRun, update ]
+		[ connector, queryClient, router, site, siteId, startRun, update ]
 	);
 }

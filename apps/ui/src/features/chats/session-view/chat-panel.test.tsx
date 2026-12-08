@@ -116,17 +116,6 @@ async function setupChat( {
 			},
 		}
 	);
-	connector.getRemoteSites.mockResolvedValue( [
-		{ id: 42, localSiteId: SITE_ID, name: 'Hosted example', url: 'https://example.com' },
-	] as never );
-	connector.setSessionEnvironment.mockImplementation( async ( id, environment ) => {
-		const loaded = connector.state.sessions.find( ( entry ) => entry.summary.id === id )!;
-		loaded.summary = {
-			...loaded.summary,
-			activeEnvironment: environment,
-			lastSelectedWpcomSiteId: 42,
-		};
-	} );
 	const view = renderApp( { connector, path: '/sessions/chat' } );
 	await waitFor( () => expect( connector.getAiSettings ).toHaveBeenCalled() );
 	if ( signedIn ) {
@@ -615,24 +604,6 @@ describe( 'Chat target selection', () => {
 	afterEach( () => {
 		const request = pendingProviderConnection.getSnapshot();
 		if ( request ) pendingProviderConnection.clear( request );
-	} );
-
-	it( 'hides the auto-start chip while the site runs and restores it when stopped', async () => {
-		const { connector } = await setupChat();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Auto-start / } ) );
-		await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
-
-		await act( async () => connector.startSite( SITE_ID ) );
-		await waitFor( () =>
-			expect(
-				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-			).not.toBeInTheDocument()
-		);
-		expect( connector.state.preferences.autoStartSiteOnChat ).toBe( true );
-
-		await act( async () => connector.stopSite( SITE_ID ) );
-		expect( await screen.findByRole( 'button', { name: 'Remove Auto-start' } ) ).toBeVisible();
 	} );
 
 	it.each( [

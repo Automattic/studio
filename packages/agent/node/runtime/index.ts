@@ -393,6 +393,7 @@ async function createStudioAgentSession(
 			? getSiteEmailDirectory( config.activeSite.id )
 			: undefined,
 		activeSiteHeadless,
+		autoMode,
 	} );
 
 	const pendingWork = getPendingWork( config.session );

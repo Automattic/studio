@@ -566,6 +566,32 @@ describe( 'command palette', () => {
 		);
 	} );
 
+	it( 'keeps generic terms from surfacing unrelated actions', async () => {
+		await renderPalette();
+		await openPalette();
+		search( 'backup' );
+		expect( option( /^Import backup/ ) ).toBeVisible();
+		expect( option( /^Export site/ ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: /^Duplicate site/ } ) ).not.toBeInTheDocument();
+		search( 'download' );
+		expect( screen.queryByRole( 'option', { name: /^Publish/ } ) ).not.toBeInTheDocument();
+		search( 'team' );
+		expect( screen.queryByRole( 'option', { name: 'Send feedback' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'finds the settings destinations without matching every setting', async () => {
+		await renderPalette();
+		await openPalette();
+		search( 'settings' );
+		const rows = screen.getAllByRole( 'option' );
+		expect( rows ).toHaveLength( 2 );
+		expect( rows[ 0 ] ).toHaveAccessibleName( 'Settings' );
+		expect( rows[ 0 ] ).toHaveAttribute( 'aria-selected', 'true' );
+		expect( rows[ 1 ] ).toHaveAccessibleName( 'Site settings Test site' );
+		search( 'reset interface' );
+		expect( option( 'Reset interface' ) ).toBeVisible();
+	} );
+
 	it( 'searches both settings panels and individual controls', async () => {
 		await renderPalette();
 		await openPalette();

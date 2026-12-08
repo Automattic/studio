@@ -198,7 +198,7 @@ export function getAppCommands( {
 			label: __( 'Send feedback' ),
 			icon: MessageSquareTextIcon,
 			aliases: [ __( 'Feedback' ) ],
-			keywords: [ __( 'Report a bug' ), __( 'Feature request' ), __( 'WordPress Studio team' ) ],
+			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
 			run: openFeedback,
 		},
 		...( collapseAll
@@ -273,22 +273,11 @@ export function getSettingCommands( {
 						group: 'go-to',
 						label: section.label,
 						aliases: [
-							section.label,
-							sprintf(
-								/* translators: %s: the name of a settings section. */
-								__( 'Open %s settings' ),
-								section.label
-							),
 							...( section.aliases ?? [] ),
 							...folded.flatMap( ( entry ) => [ entry.title, ...( entry.aliases ?? [] ) ] ),
 						],
 						icon: section.icon,
 						description: site?.name,
-						keywords: [
-							scope === 'site' ? __( 'Site settings' ) : __( 'App settings' ),
-							...( scope === 'studio' ? [ 'WordPress Studio' ] : [] ),
-							...folded.map( ( entry ) => entry.description ),
-						],
 						run: () => {
 							const focus = folded.find( ( entry ) => entry.id )?.id;
 							if ( focus ) openSettings( section.id, site?.id, focus );
@@ -300,16 +289,7 @@ export function getSettingCommands( {
 		return [
 			...navigation,
 			...section.settings.flatMap(
-				( {
-					id,
-					title,
-					description,
-					icon,
-					providerLogo,
-					appIcon,
-					aliases,
-					palette,
-				} ): PaletteCommand[] => {
+				( { id, title, icon, providerLogo, appIcon, aliases, palette } ): PaletteCommand[] => {
 					if ( palette !== 'navigate' && palette !== 'action' ) return [];
 					const toggle =
 						palette === 'action' && scope === 'studio' && id ? toggles[ id ] : undefined;
@@ -329,20 +309,7 @@ export function getSettingCommands( {
 										title
 								  )
 								: action?.label ?? title,
-							aliases: [
-								title,
-								...( palette === 'navigate'
-									? [
-											sprintf(
-												/* translators: %s: the name of a setting. */
-												__( 'Open %s settings' ),
-												title
-											),
-									  ]
-									: [] ),
-								...( aliases ?? [] ),
-								...( action?.aliases ?? [] ),
-							],
+							aliases: [ title, ...( aliases ?? [] ), ...( action?.aliases ?? [] ) ],
 							icon: appIcon
 								? createElement( AppIcon, {
 										app: appIcon,
@@ -350,7 +317,6 @@ export function getSettingCommands( {
 								  } )
 								: logo ?? icon ?? section.icon,
 							description: site?.name,
-							keywords: [ section.label, description ],
 							run: toggle?.run ?? action?.run ?? ( () => openSettings( section.id, site?.id, id ) ),
 						},
 					];

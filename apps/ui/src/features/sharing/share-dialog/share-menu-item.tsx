@@ -28,6 +28,7 @@ function PreviewLink( {
 	if ( ! visit ) {
 		return (
 			<CopyLinkMenuItem
+				showCopyNotice
 				url={ url }
 				label={ label }
 				onCopy={ () => trackPreviewLink( connector, snapshot, 'copy', 'share_menu' ) }

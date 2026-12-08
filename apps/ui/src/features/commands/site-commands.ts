@@ -233,11 +233,7 @@ export function getSiteCommands( {
 			label: __( 'Publish' ),
 			icon: PublishIcon,
 			description,
-			keywords: [
-				__( 'publish site sync push pull upload download' ),
-				__( 'Share' ),
-				__( 'preview link' ),
-			],
+			keywords: [ __( 'Share' ), __( 'Preview link' ) ],
 			run: () => openHeaderPanel( { panel: 'publish', siteId: site.id, view: 'publish' } ),
 		},
 		{
@@ -271,7 +267,8 @@ export function getSiteCommands( {
 							: action.label,
 					icon: action.icon,
 					description,
-					keywords: [ __( 'Backup' ) ],
+					keywords:
+						action.id === 'export' || action.id === 'export-db' ? [ __( 'Backup' ) ] : undefined,
 					run: action.run,
 				} )
 			),

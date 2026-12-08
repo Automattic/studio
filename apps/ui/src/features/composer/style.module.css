@@ -309,6 +309,10 @@
 	color: var( --foreground );
 }
 
+.modelPin > svg {
+	color: inherit;
+}
+
 @media ( hover: hover ) {
 	.modelPin:hover {
 		outline-color: transparent;

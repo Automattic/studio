@@ -94,7 +94,7 @@ const evalSeedSchema = z.object( {
 		.object( {
 			name: z.string(),
 			url: z.string(),
-			wpcomSiteId: z.number(),
+			wpcomSiteId: z.coerce.number().int().positive(),
 		} )
 		.optional(),
 } );

@@ -18,6 +18,7 @@
 	.popup {
 		--popup-inset: var( --space-menu-inset );
 		--item-leading-padding: var( --space-control-inline );
+		--item-detail-foreground: var( --muted-foreground );
 		--radius-popup: calc( var( --radius-menu-row ) + var( --popup-inset ) );
 
 		border-radius: var( --radius-popup );
@@ -131,6 +132,11 @@
 
 	.item:has( > [data-icon='inline-end']:last-child ) {
 		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.item > [data-icon='inline-end'] {
+		color: var( --item-detail-foreground, var( --muted-foreground ) );
+		pointer-events: none;
 	}
 
 	.item svg {

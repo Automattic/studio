@@ -22,7 +22,6 @@ function Sample( { sample }: { sample: ChatSample } ) {
 						filePath: '',
 						createdAt: '',
 						updatedAt: '',
-						activeEnvironment: 'local',
 						eventCount: sample.entries.length,
 					},
 					entries: sample.entries,

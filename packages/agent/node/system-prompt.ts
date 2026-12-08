@@ -1,6 +1,7 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
 import { formatActiveSite } from './site-selection';
 import { findSkill } from './skills';
+import { BIG_LIVE_CHANGE } from './tools/confirm-action';
 import type { HeadlessSiteDetails } from './headless';
 import type { SiteInfo } from './types';
 
@@ -36,6 +37,8 @@ export interface BuildSystemPromptOptions {
 	activeSiteDesignPath?: string;
 	// The folder where Studio saves the email the active site sends.
 	activeSiteEmailPath?: string;
+	// The user's Auto setting.
+	autoMode?: boolean;
 }
 
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
@@ -61,7 +64,8 @@ ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildActiv
 		options.activeSite,
 		options.activeSiteDesignPath,
 		options.activeSiteEmailPath,
-		options.activeSiteHeadless
+		options.activeSiteHeadless,
+		! options.autoMode && !! options.tools?.some( ( tool ) => tool.name === 'confirm_action' )
 	) }${ buildUserInstructionsSection( options.userInstructions ) }
 `;
 }
@@ -70,7 +74,8 @@ function buildActiveSiteSection(
 	site?: SiteInfo | null,
 	designPath?: string,
 	emailPath?: string,
-	headless?: HeadlessSiteDetails
+	headless?: HeadlessSiteDetails,
+	confirmBigLiveChanges?: boolean
 ): string {
 	if ( ! site ) {
 		return '';
@@ -78,9 +83,13 @@ function buildActiveSiteSection(
 	// A WordPress.com site is live and changes only through wpcom_request, so
 	// its runbook comes with it rather than waiting for the agent to load it.
 	const runbook = site.remote ? findSkill( 'edit-manage-remote-site' )?.body : undefined;
+	const confirmation =
+		site.remote && confirmBigLiveChanges
+			? `\n\nThis site is live. Call confirm_action before ${ BIG_LIVE_CHANGE }, even when the user asked for that change. Small edits they asked for, like a text fix or a new page, go ahead without a card.`
+			: '';
 	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath, headless ) }${
 		runbook ? `\n\n${ runbook }` : ''
-	}`;
+	}${ confirmation }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {

@@ -1249,6 +1249,31 @@ describe( 'Studio AI MCP tools', () => {
 			expect( files[ file ] ).toBe( '<!-- wp:separator {"opacity":"css"} /-->' );
 		} );
 
+		it( 'inspects its pages even at an address on this machine', async () => {
+			const { live } = memoryLive();
+			const page = {
+				emulateMedia: vi.fn(),
+				goto: vi.fn(),
+				url: () => 'about:blank',
+				route: vi.fn(),
+				frames: vi.fn( () => [] ),
+				waitForLoadState: vi.fn().mockResolvedValue( undefined ),
+				evaluate: vi.fn().mockResolvedValue( [] ),
+				close: vi.fn(),
+			};
+			vi.mocked( getSharedBrowser ).mockResolvedValue( {
+				newPage: vi.fn().mockResolvedValue( page ),
+			} as never );
+
+			const result = await getTool( 'inspect_design', {
+				...live,
+				url: 'http://localhost:64655',
+			} ).rawHandler( { url: 'http://localhost:64655/', selectors: [ 'h1' ] } as never );
+
+			expect( getTextContent( result ) ).not.toContain( 'is not a Studio site' );
+			expect( page.goto ).toHaveBeenCalledWith( 'http://localhost:64655/', expect.anything() );
+		} );
+
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {
 			const { live, wpCli } = memoryLive();
 			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
@@ -1347,7 +1372,7 @@ describe( 'Studio AI MCP tools', () => {
 			);
 			expect( getTextContent( result ) ).toContain( 'wp theme activate acme-studio' );
 			expect( getTextContent( result ) ).toContain(
-				`<file path="${ path.join( 'templates', 'page-no-title.html' ) }">\n${ pageNoTitle }</file>`
+				`<file path="templates/page-no-title.html">\n${ pageNoTitle }</file>`
 			);
 		} );
 

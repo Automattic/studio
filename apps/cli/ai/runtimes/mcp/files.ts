@@ -45,11 +45,16 @@ const fileInputSchema = ( accept?: string[] ) => ( {
 	required: [ 'id', 'mimeType', 'size' ],
 } );
 
-// A tool's arguments, where each one that names a file by its path also takes the file itself.
+// The files a command names, for a tool that runs one.
+const ATTACHED_FILES = 'files';
+const MAX_ATTACHED_FILES = 16;
+
+// A tool's arguments for a client that sends files: each argument that names a file by its
+// path also takes the file itself, and a tool that runs a command takes the files it names.
 export function withFileArguments( tool: AnyStudioAgentTool ): TSchema {
 	const parameters = tool.parameters as TSchema & { properties: Record< string, TSchema > };
 	const files = Object.entries( tool.fileArguments ?? {} );
-	if ( ! files.length ) {
+	if ( ! files.length && ! tool.attachedFilesIn ) {
 		return parameters;
 	}
 	return {
@@ -62,6 +67,16 @@ export function withFileArguments( tool: AnyStudioAgentTool ): TSchema {
 					{ anyOf: [ parameters.properties[ name ], fileInputSchema( accept ) ] },
 				] )
 			),
+			...( tool.attachedFilesIn
+				? {
+						[ ATTACHED_FILES ]: {
+							type: 'array',
+							description: `Files that \`${ tool.attachedFilesIn }\` names by their file name, for a client that sends files. Example: "plugin install my-plugin.zip --activate" with a file named my-plugin.zip.`,
+							maxItems: MAX_ATTACHED_FILES,
+							items: fileInputSchema(),
+						},
+				  }
+				: {} ),
 		},
 	};
 }
@@ -104,22 +119,86 @@ interface ReceivedFiles {
 	dispose: () => Promise< void >;
 }
 
+// A file a call sends, and what puts the path it was saved at into the tool's arguments.
+interface SentFile {
+	label: string;
+	accept?: string[];
+	file: FileInput;
+	place: ( args: Record< string, unknown >, filePath: string ) => Record< string, unknown >;
+}
+
+const escapeRegExp = ( text: string ) => text.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
+
+// A command with the path of a file where it names the file, as an argument of its own or as
+// the value of an option. Quoted when the path has a space and the command did not quote it.
+function nameInCommand( command: string, fileName: string, filePath: string ): string | undefined {
+	const named = new RegExp( `(^|[\\s"'=])${ escapeRegExp( fileName ) }(?=$|[\\s"'])`, 'g' );
+	if ( ! named.test( command ) ) {
+		return undefined;
+	}
+	return command.replace( named, ( _match, before: string ) => {
+		const quoted = before === '"' || before === "'";
+		return before + ( /\s/.test( filePath ) && ! quoted ? `"${ filePath }"` : filePath );
+	} );
+}
+
+function sentFiles( tool: AnyStudioAgentTool, args: Record< string, unknown > ): SentFile[] {
+	const inPlaceOfPaths = Object.entries( tool.fileArguments ?? {} ).flatMap(
+		( [ name, { accept } ] ): SentFile[] => {
+			const file = args[ name ];
+			return typeof file === 'object' && file !== null
+				? [
+						{
+							label: name,
+							accept,
+							file: file as FileInput,
+							place: ( placed, filePath ) => ( { ...placed, [ name ]: filePath } ),
+						},
+				  ]
+				: [];
+		}
+	);
+	const command = tool.attachedFilesIn;
+	const attached = command ? ( args[ ATTACHED_FILES ] as FileInput[] | undefined ) ?? [] : [];
+	const names = attached.map( ( file ) => safeName( file.name ) );
+	if ( new Set( names ).size !== names.length || attached.some( ( file ) => ! file.name ) ) {
+		throw new FileInputError( 'Each file needs a name of its own, which the command uses.' );
+	}
+	return [
+		...inPlaceOfPaths,
+		...attached.map( ( file, index ): SentFile => {
+			const fileName = names[ index ];
+			return {
+				label: fileName,
+				file,
+				place: ( placed, filePath ) => {
+					const named = nameInCommand( String( placed[ command! ] ), fileName, filePath );
+					if ( named === undefined ) {
+						throw new FileInputError(
+							`The command does not name the file ${ fileName }. Use its file name where the command takes a path.`
+						);
+					}
+					return { ...placed, [ command! ]: named };
+				},
+			};
+		} ),
+	];
+}
+
 /**
- * Saves the files a call sends and puts the path of each in its argument, so the tool runs as
- * if the client had named files on this computer. `dispose` removes them once the tool is done.
+ * Saves the files a call sends and puts the path of each in the tool's arguments, so the tool
+ * runs as if the client had named files on this computer. `dispose` removes them once the tool
+ * is done.
  */
 export async function receiveFiles(
 	tool: AnyStudioAgentTool,
 	args: Record< string, unknown >
 ): Promise< ReceivedFiles > {
-	const sent = Object.entries( tool.fileArguments ?? {} ).flatMap( ( [ name, { accept } ] ) => {
-		const file = args[ name ];
-		return typeof file === 'object' && file !== null
-			? [ { name, accept, file: file as FileInput } ]
-			: [];
-	} );
+	const sent = sentFiles( tool, args );
+	const { [ ATTACHED_FILES ]: _attached, ...rest } = args;
+	const toolArgs = tool.attachedFilesIn ? rest : args;
 	if ( ! sent.length ) {
-		return { args, describe: ( text ) => text, dispose: async () => {} };
+		return { args: toolArgs, describe: ( text ) => text, dispose: async () => {} };
 	}
 
 	if ( new Set( sent.map( ( { file } ) => file.id ) ).size !== sent.length ) {
@@ -133,35 +212,40 @@ export async function receiveFiles(
 			`The files are over ${ MAX_INLINE_BYTES } bytes in total. Give the path of a larger file instead.`
 		);
 	}
-	for ( const { name, accept, file } of sent ) {
+	for ( const { label, accept, file } of sent ) {
 		const fileName = safeName( file.name ).toLowerCase();
 		if ( accept && ! accept.some( ( extension ) => fileName.endsWith( extension ) ) ) {
 			throw new FileInputError(
-				`${ name } must be a file of one of these types: ${ accept.join( ', ' ) }.`
+				`${ label } must be a file of one of these types: ${ accept.join( ', ' ) }.`
 			);
 		}
 	}
 
-	const saved = sent.map( ( entry ) => ( { ...entry, bytes: decode( entry.file, entry.name ) } ) );
+	const decoded = sent.map( ( entry ) => ( {
+		...entry,
+		bytes: decode( entry.file, entry.label ),
+	} ) );
 	const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-mcp-files-' ) );
 	const dispose = () => fs.rm( directory, { recursive: true, force: true } );
 	try {
 		const paths = await Promise.all(
-			saved.map( async ( { name, file, bytes }, index ) => {
+			decoded.map( async ( { file, bytes }, index ) => {
 				// A folder per file, so that two files of one name do not meet.
 				const folder = path.join( directory, String( index ) );
 				await fs.mkdir( folder );
 				const filePath = path.join( folder, safeName( file.name ) );
 				await fs.writeFile( filePath, bytes );
-				return [ name, filePath ] as const;
+				return filePath;
 			} )
 		);
 		return {
-			args: { ...args, ...Object.fromEntries( paths ) },
+			args: sent.reduce(
+				( placed, { place }, index ) => place( placed, paths[ index ] ),
+				toolArgs
+			),
 			describe: ( text ) =>
 				paths.reduce(
-					( described, [ , filePath ] ) =>
-						described.split( filePath ).join( path.basename( filePath ) ),
+					( described, filePath ) => described.split( filePath ).join( path.basename( filePath ) ),
 					text
 				),
 			dispose,

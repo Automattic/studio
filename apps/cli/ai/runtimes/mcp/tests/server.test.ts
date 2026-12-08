@@ -495,6 +495,135 @@ describe.each( [ 'old', 'new' ] as const )(
 	}
 );
 
+describe.each( [ 'old', 'new' ] as const )(
+	'the files of a command on the %s protocol revisions',
+	( revision ) => {
+		const FILES = { extensions: { 'io.modelcontextprotocol/files': {} } };
+		const plugin = Buffer.from( 'a plugin' );
+		const file = ( name: string, changes: object = {} ) => ( {
+			id: name,
+			name,
+			mimeType: 'application/zip',
+			size: plugin.length,
+			data: plugin.toString( 'base64' ),
+			...changes,
+		} );
+		// The commands WP-CLI was given, with what the files they name held while it ran.
+		let commands: { args: string[]; files: string[] }[];
+
+		beforeEach( () => {
+			commands = [];
+			vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+				id: 'site-1',
+				name: 'Shop',
+				path: '/sites/shop',
+				url: 'http://localhost:8881',
+			} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+			vi.spyOn( cliAgentHost.sites, 'wpCli' ).mockImplementation( async ( _site, args ) => {
+				const paths = args.filter( ( arg ) => path.isAbsolute( arg ) );
+				const files = await Promise.all( paths.map( ( arg ) => fs.readFile( arg, 'utf8' ) ) );
+				commands.push( { args, files } );
+				return { exitCode: 0, stdout: `Installed ${ paths.join( ' ' ) }`, stderr: '' };
+			} );
+		} );
+
+		it( 'offers the files of a command only to a client that sends files', async () => {
+			const plain = await connect( revision, 'claude-code' );
+			const sender = await connect( revision, 'claude-code', FILES );
+			const properties = async ( client: typeof plain ) =>
+				( await client.tools() ).find( ( tool ) => tool.name === 'wp_cli' )?.inputSchema.properties;
+
+			expect( await properties( plain ) ).not.toHaveProperty( 'files' );
+			expect( await properties( sender ) ).toMatchObject( {
+				files: { type: 'array', items: { 'x-mcp-file': {} } },
+			} );
+			await plain.close();
+			await sender.close();
+		} );
+
+		it( 'runs the command on the files it names, then removes them', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			const result = await client.call( 'wp_cli', {
+				nameOrPath: 'Shop',
+				command: 'plugin install my-plugin.zip second.zip --activate',
+				files: [ file( 'my-plugin.zip' ), file( 'second.zip' ) ],
+			} );
+
+			const [ { args, files } ] = commands;
+			expect( args.map( ( arg ) => path.basename( arg ) ) ).toEqual( [
+				'plugin',
+				'install',
+				'my-plugin.zip',
+				'second.zip',
+				'--activate',
+			] );
+			expect( files ).toEqual( [ 'a plugin', 'a plugin' ] );
+			await expect( fs.access( args[ 2 ] ) ).rejects.toThrow();
+			// The answer names the files as the client did, not where they were saved.
+			expect( result.content[ 0 ].text ).toBe( 'Installed my-plugin.zip second.zip' );
+			await client.close();
+		} );
+
+		it( 'names a file that is the value of an option', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			await client.call( 'wp_cli', {
+				nameOrPath: 'Shop',
+				command: 'media import "team photo.jpg" --featured_image --post_id=4',
+				files: [ file( 'team photo.jpg' ) ],
+			} );
+
+			expect( path.basename( commands[ 0 ].args[ 2 ] ) ).toBe( 'team photo.jpg' );
+			expect( commands[ 0 ].files ).toEqual( [ 'a plugin' ] );
+			await client.close();
+		} );
+
+		it( 'runs a command with no files as before', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			await client.call( 'wp_cli', { nameOrPath: 'Shop', command: 'plugin list' } );
+
+			expect( commands ).toEqual( [ { args: [ 'plugin', 'list' ], files: [] } ] );
+			await client.close();
+		} );
+
+		it.each( [
+			[ 'the command does not name', 'plugin list', [ file( 'my-plugin.zip' ) ], /does not name/ ],
+			[
+				'has the name of another file',
+				'plugin install a.zip',
+				[ file( 'a.zip' ), file( 'a.zip', { id: 'other' } ) ],
+				/a name of its own/,
+			],
+			[
+				'has no name',
+				'plugin install a.zip',
+				[ file( 'a.zip', { name: undefined } ) ],
+				/a name of its own/,
+			],
+			[
+				'has no data',
+				'plugin install a.zip',
+				[ file( 'a.zip', { data: undefined } ) ],
+				/only in the call itself/,
+			],
+		] )(
+			'does not run the command for a file that %s',
+			async ( _case, command, files, message ) => {
+				const client = await connect( revision, 'claude-code', FILES );
+
+				const result = await client.call( 'wp_cli', { nameOrPath: 'Shop', command, files } );
+
+				expect( result ).toMatchObject( { isError: true } );
+				expect( result.content[ 0 ].text ).toMatch( message );
+				expect( commands ).toEqual( [] );
+				await client.close();
+			}
+		);
+	}
+);
+
 it( 'says in its capabilities how large a file in a call can be', async () => {
 	const client = await connect( 'new', 'claude-code' );
 

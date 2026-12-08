@@ -117,6 +117,9 @@ export interface ToolOptions extends ToolPromptOptions {
 	// The arguments that name a file by its path, each with the file name endings it takes.
 	// `studio mcp` lets a client that sends files send the file itself in their place.
 	fileArguments?: Record< string, { accept?: string[] } >;
+	// The argument that is a command, for a tool that runs one. `studio mcp` lets a client that
+	// sends files send the files the command names by their file name.
+	attachedFilesIn?: string;
 	annotations: ToolAnnotations;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
@@ -166,6 +169,7 @@ export interface AnyStudioAgentTool {
 	title?: () => string;
 	outputSchema?: unknown;
 	fileArguments?: Record< string, { accept?: string[] } >;
+	attachedFilesIn?: string;
 	annotations: ToolAnnotations;
 }
 
@@ -186,6 +190,7 @@ export function defineTool< TProps extends TProperties >(
 		...( options.title ? { title: options.title } : {} ),
 		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		...( options.fileArguments ? { fileArguments: options.fileArguments } : {} ),
+		...( options.attachedFilesIn ? { attachedFilesIn: options.attachedFilesIn } : {} ),
 		annotations: options.annotations,
 		handler,
 	};

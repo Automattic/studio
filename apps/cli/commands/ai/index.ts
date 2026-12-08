@@ -77,7 +77,6 @@ import {
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
 import { cliAgentHost } from 'cli/ai/host';
-import { denyPrompts } from 'cli/ai/deny-prompts';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
@@ -195,8 +194,6 @@ export async function runCommand( options: {
 	resumeSession?: LoadedAiSession;
 	resumeSessionId?: string;
 	showLegacyCommandNotice?: boolean;
-	// Declines what the agent asks rather than pausing the turn, for a run nobody is watching.
-	denyPrompts?: boolean;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -355,12 +352,6 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		fn( sm );
 	};
-
-	if ( ui instanceof JsonAdapter ) {
-		ui.onBeforeExit = async () => {
-			ui.stop();
-		};
-	}
 
 	// Omits `provider` on purpose: an entry carrying one is a user pin
 	// (persistProviderPin), and a per-turn write would overwrite it with the
@@ -607,8 +598,10 @@ export async function runCommand( options: {
 			);
 		}
 
+		// A declined question is not something the user said.
+		const unattended = ui instanceof JsonAdapter && ui.unattended;
 		const answers = await ui.askUser( questions );
-		for ( const question of questions ) {
+		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];
 			if ( typeof answer !== 'string' || ! answer.trim() ) {
 				continue;
@@ -731,7 +724,7 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
-			onAskUser: options.denyPrompts ? denyPrompts : askUserAndPersistAnswers,
+			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
@@ -1150,21 +1143,11 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					type: 'string',
 					hidden: true,
 					description: __( 'JSON-encoded permission response for a paused session' ),
-				} )
-				.option( 'deny-prompts', {
-					type: 'boolean',
-					default: false,
-					description: __(
-						'With --json, decline what the agent asks to confirm instead of pausing, for unattended runs'
-					),
 				} );
 
 			return chain.check( ( argv ) => {
 				if ( argv.json && ! argv.message ) {
 					throw new Error( __( '--json requires an initial message argument' ) );
-				}
-				if ( argv.denyPrompts && ! argv.json ) {
-					throw new Error( __( '--deny-prompts requires --json' ) );
 				}
 				return true;
 			} );
@@ -1176,7 +1159,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					json?: boolean;
 					resumeSession?: string;
 					permissionResponse?: string;
-					denyPrompts?: boolean;
 					siteName?: string;
 				};
 
@@ -1205,7 +1187,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					adapter,
 					initialMessage,
 					resumeSessionId: typedArgv.resumeSession,
-					denyPrompts: typedArgv.denyPrompts,
 					showLegacyCommandNotice: argv._[ 0 ] === 'ai',
 					activeSite,
 				} );

@@ -4,6 +4,7 @@ import {
 	type AiModelId,
 	type ProviderId,
 } from '@studio/providers';
+import { denyPrompts } from 'cli/ai/deny-prompts';
 import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
@@ -51,7 +52,6 @@ export class JsonAdapter implements AiOutputAdapter {
 	onInterrupt: ( () => void ) | null = null;
 	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
 		null;
-	onBeforeExit: ( () => Promise< void > ) | null = null;
 	permissionResponse: Record< string, string > | null = null;
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
@@ -211,10 +211,9 @@ export class JsonAdapter implements AiOutputAdapter {
 			} ) ),
 		} );
 
-		// When forked from the Studio main process, wait for answers to come
-		// back over the Node IPC channel. For standalone CLI `--json` use
-		// (piped through a shell) there's no parent, so fall back to the
-		// original "emit paused turn and halt" behavior.
+		// When forked from a Studio app, wait for answers to come back over the Node IPC
+		// channel. A standalone `--json` run (piped through a shell) has no one to answer,
+		// so the question is declined and the turn goes on.
 		if ( typeof process.send === 'function' ) {
 			return new Promise< Record< string, string > >( ( resolve ) => {
 				const onMessage = ( message: unknown ) => {
@@ -232,10 +231,12 @@ export class JsonAdapter implements AiOutputAdapter {
 			} );
 		}
 
-		this.emitTurnCompleted( 'paused', this.activeSessionId );
-		await this.onBeforeExit?.();
-		process.exitCode = 0;
-		return new Promise< Record< string, string > >( () => {} );
+		return denyPrompts( questions );
+	}
+
+	// No app is attached to answer what the agent asks, and no answer was passed in.
+	get unattended(): boolean {
+		return ! this.permissionResponse && typeof process.send !== 'function';
 	}
 
 	openActiveSiteInBrowser(): Promise< boolean > {

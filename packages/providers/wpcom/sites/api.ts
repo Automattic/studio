@@ -27,6 +27,7 @@ const SITE_FIELDS = [
 	'is_a8c',
 	'hosting_provider_guess',
 	'environment_type',
+	'is_wpcom_staging_site',
 ].join( ',' );
 
 export async function fetchSyncableSites(
@@ -43,7 +44,7 @@ export async function fetchSyncableSites(
 		{
 			fields: SITE_FIELDS,
 			filter: 'atomic,wpcom',
-			options: 'created_at,wpcom_staging_blog_ids',
+			options: 'created_at',
 			site_activity: 'active',
 		}
 	);

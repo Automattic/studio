@@ -40,8 +40,12 @@
 			"entry": [
 				"src/main.local.tsx",
 				"src/main.cloud.tsx",
-				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour}.tsx"
+				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour,free-credit-grant}.tsx"
 			],
+			"project": "src/**/*.{ts,tsx}"
+		},
+		"apps/mcp-ui": {
+			"entry": ["src/design-picker/main.ts"],
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/local": {

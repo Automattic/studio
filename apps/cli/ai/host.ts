@@ -41,7 +41,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
-import { recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
@@ -149,8 +149,8 @@ export const cliAgentHost: StudioAgentHost = {
 				},
 				new Logger( { onProgress } )
 			),
-		start: ( site, onProgress ) =>
-			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ) ),
+		start: ( site, onProgress, signal ) =>
+			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ), signal ),
 		stop: ( site, onProgress ) =>
 			runStopSiteCommand( StopMode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) ),
 		delete: ( site, deleteFiles, onProgress ) =>
@@ -169,14 +169,23 @@ export const cliAgentHost: StudioAgentHost = {
 				false,
 				new Logger( { onProgress } )
 			),
-		wpCli: ( site, args ) =>
+		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
+				signal?.throwIfAborted();
 				await using command = await runWpCliCommand( await getSiteByFolder( site.path ), args );
-				return {
-					exitCode: await command.response.exitCode,
-					stdout: await command.response.stdoutText,
-					stderr: await command.response.stderrText,
-				};
+				const stop = () => command[ Symbol.dispose ]();
+				signal?.addEventListener( 'abort', stop, { once: true } );
+				try {
+					const output = {
+						exitCode: await command.response.exitCode,
+						stdout: await command.response.stdoutText,
+						stderr: await command.response.stderrText,
+					};
+					signal?.throwIfAborted();
+					return output;
+				} finally {
+					signal?.removeEventListener( 'abort', stop );
+				}
 			} ),
 	},
 	previews: {
@@ -190,15 +199,22 @@ export const cliAgentHost: StudioAgentHost = {
 			}
 			return getSnapshotsFromConfig( token.id, site.path );
 		},
-		create: ( site, onProgress ) =>
-			runCreatePreviewCommand( site.path, undefined, new Logger( { onProgress } ) ),
-		update: ( site, hostname, overwrite, onProgress ) =>
-			runUpdatePreviewCommand( site.path, hostname, overwrite, new Logger( { onProgress } ) ),
-		delete: ( hostname, onProgress ) =>
-			runDeletePreviewCommand(
-				PreviewDeleteMode.DELETE_SINGLE_SNAPSHOT,
-				hostname,
-				new Logger( { onProgress } )
+		// The preview commands' events carry the agent session that made the change.
+		create: ( site, onProgress, tracks ) =>
+			withTracksProps( tracks, () =>
+				runCreatePreviewCommand( site.path, undefined, new Logger( { onProgress } ) )
+			),
+		update: ( site, hostname, overwrite, onProgress, tracks ) =>
+			withTracksProps( tracks, () =>
+				runUpdatePreviewCommand( site.path, hostname, overwrite, new Logger( { onProgress } ) )
+			),
+		delete: ( hostname, onProgress, tracks ) =>
+			withTracksProps( tracks, () =>
+				runDeletePreviewCommand(
+					PreviewDeleteMode.DELETE_SINGLE_SNAPSHOT,
+					hostname,
+					new Logger( { onProgress } )
+				)
 			),
 	},
 	sync: {

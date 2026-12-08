@@ -1,3 +1,4 @@
+import { findPortConflict, getPortConflictMessage } from '@studio/common/lib/port-holder';
 import { updateManagedInstructionFiles } from '@studio/common/lib/agent-skills';
 import { checkMaintenanceFile } from '@studio/common/lib/maintenance-file';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
@@ -20,10 +21,18 @@ export async function runCommand(
 	sitePath: string,
 	skipBrowser = false,
 	skipLogDetails = false,
-	logger: Logger< LoggerAction > = defaultLogger
+	logger: Logger< LoggerAction > = defaultLogger,
+	// Aborts when the caller of an in-process start cancels it.
+	cancelled?: AbortSignal
 ): Promise< void > {
 	return withSiteStart( sitePath, ( signal ) =>
-		startSite( sitePath, skipBrowser, skipLogDetails, logger, signal )
+		startSite(
+			sitePath,
+			skipBrowser,
+			skipLogDetails,
+			logger,
+			cancelled ? AbortSignal.any( [ signal, cancelled ] ) : signal
+		)
 	);
 }
 
@@ -123,7 +132,11 @@ async function startSite(
 			}
 		} catch ( error ) {
 			signal.throwIfAborted();
-			throw new LoggerError( __( 'Failed to start WordPress server' ), error );
+			const conflict = await findPortConflict( String( error ) );
+			throw new LoggerError(
+				conflict ? getPortConflictMessage( conflict ) : __( 'Failed to start WordPress server' ),
+				error
+			);
 		}
 	} finally {
 		await disconnectFromDaemon();

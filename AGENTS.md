@@ -21,7 +21,7 @@ Use **WordPress Studio** in full every time you name the app in user-facing copy
 - **Preview Sites**: See `apps/cli/commands/preview/`
 - **Local Sites**: See `apps/cli/commands/site/`
 - **Agentic UI (`apps/ui`)**: To verify UI changes, run `npm run cli:build:ui && node apps/cli/dist/cli/main.mjs ui --no-open`, then open http://localhost:8081 with a browser tool (Playwright/Chrome MCP) and check both light and dark themes. Note: plain `cli:build` does NOT rebuild `apps/ui` — use `cli:build:ui`. Default port 8081 (`--port` to override). In Amp orbs 8081 is already in use, so pass another port (e.g. `--port 8099`).
-- **MCP Apps (`apps/mcp-ui`)**: `npm run cli:build:mcp-ui` builds the page into the CLI; plain `cli:build` does NOT rebuild it. Verify it in an agent app that renders MCP Apps, in light and dark; the WordPress library opens from the ChatGPT app's sidebar once the Studio plugin is installed.
+- **MCP Apps (`apps/mcp-ui`)**: `npm run cli:build:mcp-ui` builds the pages into the CLI; plain `cli:build` does NOT rebuild them. Verify it in an agent app that renders MCP Apps, in light and dark; the WordPress library opens from the ChatGPT app's sidebar once the Studio plugin is installed.
 
 ## Capturing Studio (screenshots and video)
 
@@ -88,7 +88,9 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 **Tests**: Pick the level and place of a new test with [docs/testing.md](docs/testing.md#where-a-new-test-goes). In `apps/ui`, behavior tests render the real providers over the in-memory fake connector (`src/test/`), query by role and don't `vi.mock` app modules (Testing section of `apps/ui/README.md`).
 **UI primitives** (`packages/ds/primitives/`, imported from `@studio/ds`): Button, IconButton, Dialog, Menu, Select, Field, Tooltip… built on Base UI and styled with the theme tokens. Feature code uses these rather than Base UI directly wherever a primitive exists; `@wordpress/ui`, `@wordpress/components`, `@wordpress/dataviews` and `@wordpress/theme` are not used (lint-enforced). Primitives sit in the `ui` cascade layer, so a feature's CSS module overrides them without specificity tricks; change a button's resting fill with `--button-background`, not `background-color`. Primitives import nothing from app code (`data/`, `features/`, the router; lint-enforced). The primitives README (`packages/ds/primitives/README.md`) says which primitive fits a need and how to restyle one.
 **Settings**: Follow the [settings row guidelines](apps/ui/src/features/settings/README.md) when adding or editing a setting.
+**Menus and dropdowns**: Follow the [menu guidelines](packages/ds/primitives/menu/README.md) when adding or changing a dropdown. Apply the [shared control feedback rules](packages/ds/primitives/README.md#control-feedback) to buttons, triggers, and menu rows.
 **Composer commands**: Before adding or changing a command tray row, follow the [composer command tray guidelines](apps/ui/src/features/composer/README.md).
+**Copy actions**: Before adding a clipboard button or menu item, follow the [copy action guidelines](apps/ui/src/features/clipboard/README.md).
 **Notifications**: Before adding or changing a toast or persistent notification, follow the [notification pattern](apps/ui/src/features/notifications/README.md).
 **Dialogs**: Before adding or changing a dialog, follow the [dialog guidelines](packages/ds/primitives/dialog/README.md).
 **Icons**: `lucide-react`, or a custom glyph from `@studio/ds/icons`. A new generic glyph goes in `packages/ds/icons` as its own file (see its README), not as inline `<svg>`/`<path>` in feature code.

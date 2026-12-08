@@ -13,6 +13,7 @@ import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
+import { withTracksProps } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
@@ -37,6 +38,10 @@ vi.mock( 'cli/lib/daemon-client', () => ( {
 	disconnectFromDaemon: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
+vi.mock( 'cli/lib/tracks', async ( importActual ) => ( {
+	...( await importActual< typeof import('cli/lib/tracks') >() ),
+	withTracksProps: vi.fn(),
+} ) );
 const wpcomReq = vi.hoisted( () => ( { get: vi.fn() } ) );
 vi.mock( '@studio/common/lib/wpcom-factory', () => ( { default: () => ( { req: wpcomReq } ) } ) );
 
@@ -68,6 +73,7 @@ beforeEach( () => {
 	vi.resetAllMocks();
 	vi.mocked( readConfig ).mockResolvedValue( { sites: [ site ] } as never );
 	vi.mocked( getSiteByFolder ).mockResolvedValue( site );
+	vi.mocked( withTracksProps ).mockImplementation( ( _props, run ) => run() );
 } );
 
 describe( 'cliAgentHost', () => {
@@ -128,6 +134,26 @@ describe( 'cliAgentHost', () => {
 		);
 	} );
 
+	it( "records each preview command's events for the agent session that ran it", async () => {
+		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
+		const scopes: unknown[] = [];
+		vi.mocked( withTracksProps ).mockImplementation( ( props, run ) => {
+			scopes.push( props );
+			return run();
+		} );
+		vi.mocked( runCreatePreviewCommand ).mockResolvedValue( preview );
+		vi.mocked( runUpdatePreviewCommand ).mockResolvedValue( preview );
+
+		await cliAgentHost.previews.create( hostSite, vi.fn(), tracks );
+		await cliAgentHost.previews.update( hostSite, 'demo.wp.build', false, vi.fn(), tracks );
+		await cliAgentHost.previews.delete( 'demo.wp.build', vi.fn(), tracks );
+
+		expect( scopes ).toEqual( [ tracks, tracks, tracks ] );
+		expect( runCreatePreviewCommand ).toHaveBeenCalledOnce();
+		expect( runUpdatePreviewCommand ).toHaveBeenCalledOnce();
+		expect( runDeletePreviewCommand ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'returns the preview a command saved, and forwards its progress', async () => {
 		vi.mocked( runCreatePreviewCommand ).mockImplementation( async ( _path, _name, logger ) => {
 			logger?.reportStart( 'validate' as never, 'Creating preview…' );
@@ -172,6 +198,29 @@ describe( 'cliAgentHost', () => {
 		expect( runWpCliCommand ).toHaveBeenCalledWith( site, [ 'option', 'get' ] );
 		expect( connectToDaemon ).toHaveBeenCalled();
 		expect( disconnectFromDaemon ).toHaveBeenCalled();
+	} );
+
+	it( 'stops a WP-CLI command when its caller cancels it', async () => {
+		let exit: ( code: number ) => void = () => {};
+		const exitCode = new Promise< number >( ( resolve ) => ( exit = resolve ) );
+		const dispose = vi.fn( () => exit( 1 ) );
+		vi.mocked( runWpCliCommand ).mockResolvedValue( {
+			response: {
+				exitCode,
+				stdoutText: Promise.resolve( '' ),
+				stderrText: Promise.resolve( '' ),
+			},
+			[ Symbol.dispose ]: dispose,
+		} as never );
+		const caller = new AbortController();
+
+		const output = cliAgentHost.sites.wpCli( hostSite, [ 'search-replace' ], caller.signal );
+		await vi.waitFor( () => expect( runWpCliCommand ).toHaveBeenCalled() );
+		expect( dispose ).not.toHaveBeenCalled();
+		caller.abort();
+
+		await expect( output ).rejects.toThrow( /aborted/i );
+		expect( dispose ).toHaveBeenCalled();
 	} );
 
 	it( 'asks the user to log in before sending feedback while signed out', async () => {

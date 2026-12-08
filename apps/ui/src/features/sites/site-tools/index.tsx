@@ -94,8 +94,11 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		openPath: ( path: string ) => void open( path ),
 	};
 }
+
+type SiteToolActions = Omit< ReturnType< typeof useSiteToolActions >, 'openPath' >;
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	const { data: design } = useSiteDesign( site );
@@ -110,11 +113,10 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
+	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
+	// dashboard opens in the user's browser.
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter(
-			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) && ( id !== 'design' || designAvailable )
-		)
+		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
@@ -129,7 +131,7 @@ export function SiteToolLauncher( {
 	active = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	active?: boolean;
 } ) {
@@ -209,7 +211,7 @@ export function SiteToolMenuItems( {
 	includeAdmin = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	includeAdmin?: boolean;
 } ) {

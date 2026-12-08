@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { getSnapshotLink, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
@@ -41,6 +42,7 @@ export const listPreviewsTool = defineTool(
 		}
 	},
 	{
+		title: () => __( 'List preview sites' ),
 		annotations: READ_ONLY,
 		promptSnippet:
 			'List preview sites (temporary, expiring hosted previews) for a local site. These are NOT connected WordPress.com remote sites.',

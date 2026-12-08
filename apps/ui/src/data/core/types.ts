@@ -1,3 +1,4 @@
+import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
@@ -7,6 +8,7 @@ import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -33,6 +35,7 @@ import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
 import type { SnapshotUsage } from '@studio/common/lib/snapshots';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import type { StudioReferral } from '@studio/common/lib/studio-referral';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
@@ -40,8 +43,10 @@ import type { OnboardingHints } from '@studio/common/lib/user-settings/user-pref
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
+	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
+	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
@@ -98,6 +103,7 @@ export type { SupportedTerminal } from '@studio/common/lib/user-settings/termina
 export type { SupportedLocale } from '@studio/common/lib/locale';
 export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+export type { StudioReferral } from '@studio/common/lib/studio-referral';
 export type { SiteDesign } from '@studio/common/sites/site-design';
 export type {
 	SiteEmail,
@@ -111,12 +117,9 @@ export type InstalledApps = Record<
 	boolean
 > & { defaultBrowser?: SystemBrowser | null };
 
-interface AiSessionSitePlacement {
-	kind: 'site';
-	siteId: string;
-	sitePath: string;
-	siteName: string;
-}
+type AiSessionSitePlacement =
+	| { kind: 'site'; siteId: string; sitePath: string; siteName: string }
+	| { kind: 'remote'; siteId: string; siteName: string; url: string };
 
 export interface AiSessionPlacementUpdatedEvent {
 	sessionId: string;
@@ -160,6 +163,8 @@ export interface Billing {
 }
 
 export interface SiteDetails {
+	liveCreatedAt?: string;
+	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	id: string;
 	name: string;
 	path: string;
@@ -245,6 +250,9 @@ interface ConnectorCapabilities {
 	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
 	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
+	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
+	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
+	remoteChats: boolean;
 }
 
 export interface Connector {
@@ -292,8 +300,11 @@ export interface Connector {
 	// site id internally so callers stay simple.
 	copySite( sourceSiteId: string ): Promise< SiteDetails >;
 	// Resolve with the site as it is once the command finishes, or nothing when
-	// the caller has to read the list for it.
+	// the caller has to read the list for it. Rejects with a `PortConflictError`
+	// when another app holds a port the site's custom domain needs.
 	startSite( id: string ): Promise< SiteListItem | void >;
+	// Closes the app a `PortConflictError` named. Absent where the server can't.
+	closePortHolder?( port: number, pid: number ): Promise< void >;
 	stopSite( id: string ): Promise< SiteListItem | void >;
 	// Persists edits from the site-settings screen via the CLI-backed main
 	// process handler. `wpVersion` is only forwarded when the user explicitly
@@ -381,6 +392,9 @@ export interface Connector {
 	// pricing source) so callers can fall back to the single fixed top-up.
 	// Prices are formatted for `locale`.
 	getStudioAssistantTopUpPricing( locale?: string ): Promise< StudioAssistantTopUpPricing | null >;
+	// The signed-in account's invite link and what it has earned. `null` when signed out. Absent
+	// on a Studio Cloud machine whose Studio predates invites.
+	getStudioReferral?(): Promise< StudioReferral | null >;
 	deleteAllSnapshots(): Promise< void >;
 	// Asks the user to confirm deleting every preview site on their account.
 	// Resolves `true` only when they explicitly confirm.
@@ -531,8 +545,9 @@ export interface Connector {
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 
 	// Create an empty session file so it appears immediately. When `siteId`
-	// is omitted, the session is a user chat with no owner site.
-	createSession( siteId?: string ): Promise< AiSessionSummary >;
+	// is omitted, the session is a user chat with no owner site, unless it works on
+	// `remoteSite` directly.
+	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
@@ -558,15 +573,18 @@ export interface Connector {
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
-	setSessionProvider( sessionId: string, provider: ProviderId, model: AiModelId ): Promise< void >;
+	setSessionProvider(
+		sessionId: string,
+		provider: ProviderId,
+		model: AiModelId,
+		thinking?: ThinkingSetting
+	): Promise< void >;
 	// Set how much `model` thinks in the session, until it switches models.
 	setSessionThinking(
 		sessionId: string,
 		model: AiModelId,
 		thinking: ThinkingSetting
 	): Promise< void >;
-	// Point the session's next turn at its local site or its connected live site.
-	setSessionEnvironment( sessionId: string, environment: 'local' | 'live' ): Promise< void >;
 	steerAgentRun?(
 		runId: string,
 		id: string,
@@ -914,13 +932,22 @@ export interface UserPreferences {
 	// app never installs over or uninstalls — the settings toggle disables
 	// itself in that case.
 	studioCliExternallyManaged: boolean;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, Exclude< ThinkingSetting, 'default' > >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
+	sidebarLiveSections?: SidebarSection[];
+	sidebarLiveGroupOrder?: string[];
+	sidebarLiveSiteSort?: LiveSiteSort;
+	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
+	// Which sites the sidebar lists: the local ones, or the account's remote ones.
+	sidebarMode?: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -936,6 +963,9 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull?: boolean;
+	// Studio Code acts without asking, unless an action could do grave harm
+	// beyond a site. Absent when the server predates Auto.
+	agentAutoMode?: boolean;
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;
@@ -955,11 +985,19 @@ export interface AppGlobals {
 // translations for can be persisted.
 export type WritableUserPreferences = Omit<
 	UserPreferences,
-	'locale' | 'studioCliExternallyManaged' | 'sidebarSections'
+	| 'locale'
+	| 'studioCliExternallyManaged'
+	| 'sidebarSections'
+	| 'sidebarLiveSections'
+	| 'pinnedModelEfforts'
+	| 'pinnedModels'
 > & {
 	locale: SupportedLocale;
+	pinnedModelChange: PinnedModelChange;
+	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
+	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { useSyncExternalStore } from 'react';
+import type { ProviderId } from '@studio/providers';
 import type { Connector } from '@/data/core';
 
 type ToastIntent = 'success' | 'info' | 'warning' | 'error';
@@ -17,7 +18,7 @@ type ToastInput = {
 	// user can spam, like "Copied".
 	id?: string;
 	intent?: ToastIntent;
-	icon?: 'archive' | 'database' | 'map';
+	icon?: 'archive' | 'database' | 'map' | { provider: ProviderId; method?: string };
 	title: string;
 	description?: string;
 	action?: ToastAction;

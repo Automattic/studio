@@ -21,8 +21,7 @@
 		display: flex;
 		flex: none;
 		flex-direction: column;
-		width: 216px;
-		background-color: var( --chrome );
+		width: clamp( 216px, 26%, 224px );
 		box-shadow: inset calc( -1 * var( --hairline-width ) ) 0 var( --border );
 	}
 
@@ -52,8 +51,6 @@
 	}
 
 	.list[data-variant='sidebar'] {
-		--surface: var( --chrome );
-
 		flex-direction: column;
 		gap: var( --space-row-gap );
 		width: 100%;
@@ -64,6 +61,7 @@
 	.trigger {
 		composes: tab from '../control.module.css';
 		composes: navigationTab from '../../theme/recipes.module.css';
+		composes: control from '../focus.module.css';
 		position: relative;
 		display: inline-flex;
 		border-radius: var( --radius-control );
@@ -72,10 +70,6 @@
 		white-space: nowrap;
 		cursor: pointer;
 		outline: none;
-	}
-
-	.trigger:focus-visible {
-		box-shadow: inset 0 0 0 2px var( --ring );
 	}
 
 	.trigger:is( :disabled, [data-disabled] ) {

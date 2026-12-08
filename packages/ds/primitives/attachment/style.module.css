@@ -37,8 +37,6 @@
 	}
 
 	.remove:focus-visible .face {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: 2px;
 		transition: none;
 	}
 

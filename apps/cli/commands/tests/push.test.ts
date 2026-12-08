@@ -321,11 +321,11 @@ describe( 'CLI: studio push', () => {
 		);
 		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
 	} );
-	it( "keeps Studio's local wp-config.php constants out of the pushed archive", async () => {
+	it( 'leaves wp-config.php out of the pushed archive', async () => {
 		await runCommand( site.path, [ 'sqls' ], String( remoteSite.id ) );
 
 		expect( getExporter ).toHaveBeenCalledWith(
-			expect.objectContaining( { stripStudioWpConfigConstants: true } )
+			expect.objectContaining( { excludeWpConfig: true } )
 		);
 	} );
 

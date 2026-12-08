@@ -78,7 +78,7 @@ export function SkillsLibrary( {
 } ) {
 	return (
 		<div className={ styles.library } data-settings-target={ settingId }>
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Skill library' ) }>
 				<SettingsRow title={ title } description={ description } additionalContent={ link }>
 					{ onAdd ? (
 						<Button onClick={ onAdd }>
@@ -158,7 +158,7 @@ export function SkillsFilter< TValue extends string >( {
 
 /** The card of skill rows. */
 export function SkillsList( { children }: { children: ReactNode } ) {
-	return <SettingsGroup>{ children }</SettingsGroup>;
+	return <SettingsGroup title={ __( 'Skills list' ) }>{ children }</SettingsGroup>;
 }
 
 /** Marks a skill Studio links to in `~/.agents/skills`, where the other agents use it too. */

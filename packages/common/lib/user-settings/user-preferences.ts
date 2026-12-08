@@ -1,5 +1,12 @@
+import { pinnedModelChangeSchema, applyPinnedModelChange } from './pinned-models';
 import fs from 'node:fs/promises';
-import { SITES_PROVIDER_IDS, type SitesProviderId } from '@studio/providers';
+import {
+	getAiModels,
+	THINKING_LEVELS,
+	type ThinkingLevel,
+	SITES_PROVIDER_IDS,
+	type SitesProviderId,
+} from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isSupportedLocale } from '@studio/common/lib/locale';
@@ -15,8 +22,10 @@ import {
 	getColorTint,
 	getDefaultSidebarChatSort,
 	SIDEBAR_PINNED_SORTS,
+	LIVE_SITE_SORTS,
 	SIDEBAR_SITE_SORTS,
 	SIDEBAR_CHAT_SORTS,
+	SIDEBAR_MODES,
 	INTERFACE_PREFERENCE_DEFAULTS,
 	QUIT_SITES_BEHAVIORS,
 	SUPPORTED_COLOR_SCHEMES,
@@ -27,6 +36,7 @@ import {
 	applySidebarSectionChange,
 	applySidebarSiteOrder,
 	sidebarSectionChangeSchema,
+	sidebarSectionEditSchema,
 	sidebarSectionsSchema,
 	type SidebarSection,
 } from './sidebar-sections';
@@ -38,8 +48,10 @@ import type {
 	PreviewToolbarAction,
 	QuitSitesBehavior,
 	SidebarPinnedSort,
+	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
+	SidebarMode,
 } from '@studio/common/lib/user-settings/preferences';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
@@ -59,13 +71,21 @@ export interface UserPreferences extends ColorTint {
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
 	defaultHostingProvider: SitesProviderId | null;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, ThinkingLevel >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
 	sidebarSections: SidebarSection[];
+	sidebarLiveSections: SidebarSection[];
+	sidebarLiveGroupOrder: string[];
+	sidebarLiveSiteSort?: LiveSiteSort;
+	sidebarLiveSiteOrder: string[];
 	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarChatSort: SidebarChatSort;
+	sidebarMode: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -81,6 +101,9 @@ export interface UserPreferences extends ColorTint {
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
 	// Reprint pull isn't available.
 	reprintPull?: boolean;
+	// Studio Code acts without asking for confirmation, unless an action could do
+	// grave harm beyond a site. Off is Ask, the default.
+	agentAutoMode: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -109,6 +132,8 @@ const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
+const pinnedModelEffortsSchema = z.record( z.string(), z.enum( THINKING_LEVELS ) );
+
 export const userPreferencesPatchSchema = z.object( {
 	editor: editorSchema.nullish(),
 	browser: z.enum( SUPPORTED_BROWSERS ).nullish(),
@@ -120,14 +145,23 @@ export const userPreferencesPatchSchema = z.object( {
 	analyticsEnabled: z.boolean().nullish(),
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
+	pinnedEffortChange: z
+		.object( { key: z.string(), level: z.enum( THINKING_LEVELS ).nullable() } )
+		.optional(),
+	pinnedModelChange: pinnedModelChangeSchema.optional(),
 	sidebarPins: sidebarPinsSchema.nullish(),
 	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
+	sidebarLiveSectionChange: sidebarSectionEditSchema.optional(),
+	sidebarLiveGroupOrder: z.array( z.string() ).optional(),
+	sidebarLiveSiteSort: z.enum( LIVE_SITE_SORTS ).optional(),
+	sidebarLiveSiteOrder: z.array( z.string() ).optional(),
 	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
+	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	autoCollapseSites: z.boolean().nullish(),
@@ -136,6 +170,7 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
+	agentAutoMode: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -161,10 +196,14 @@ const STORED_KEYS = [
 	[ 'sidebarPins', 'sidebarPins' ],
 	[ 'previewToolbar', 'previewToolbar' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
+	[ 'sidebarLiveGroupOrder', 'sidebarLiveGroupOrder' ],
+	[ 'sidebarLiveSiteSort', 'sidebarLiveSiteSort' ],
+	[ 'sidebarLiveSiteOrder', 'sidebarLiveSiteOrder' ],
 	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
+	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
@@ -172,6 +211,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
+	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -179,6 +219,14 @@ const STORED_KEYS = [
 ] as const satisfies readonly ( readonly [ keyof UserPreferencesPatch, string ] )[];
 
 type Preferences = Record< string, unknown >;
+
+function readPinnedModels( config: Preferences ): string[] {
+	return z
+		.array( z.string() )
+		.default( () => getAiModels( 'wpcom' ).map( ( { id } ) => 'wpcom:' + id ) )
+		.catch( [] )
+		.parse( config.pinnedModels ?? config.favoriteModels );
+}
 
 function getDefaultSiteDirectory( config: Preferences, sitesRoot: string ): string {
 	return nonEmptyString.safeParse( config.defaultSiteDirectory ).data ?? sitesRoot;
@@ -220,11 +268,21 @@ export async function readUserPreferences( {
 			.nullable()
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
+		pinnedModelEfforts: pinnedModelEffortsSchema.catch( {} ).parse( config.pinnedModelEfforts ),
+		pinnedModels: readPinnedModels( config ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
 		previewToolbar: previewToolbarSchema
 			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
 			.parse( config.previewToolbar ),
 		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
+		sidebarLiveGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveGroupOrder ),
+		sidebarLiveSiteSort: z
+			.enum( LIVE_SITE_SORTS )
+			.optional()
+			.catch( undefined )
+			.parse( config.sidebarLiveSiteSort ),
+		sidebarLiveSiteOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveSiteOrder ),
+		sidebarLiveSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarLiveSections ),
 		sidebarSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
@@ -236,6 +294,7 @@ export async function readUserPreferences( {
 			.enum( SIDEBAR_CHAT_SORTS )
 			.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
 			.parse( config.sidebarChatSort ),
+		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z
@@ -248,6 +307,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
@@ -288,6 +348,11 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
 	} );
+}
+
+// Whether Studio Code runs in Auto rather than Ask.
+export async function readAgentAutoMode(): Promise< boolean > {
+	return ( await readConfig() ).preferences.agentAutoMode === true;
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {
@@ -374,27 +439,46 @@ export async function writeUserPreferences(
 				stored[ storedKey ] = value;
 			}
 		}
+		if ( patch.pinnedModelChange ) {
+			stored.pinnedModels = applyPinnedModelChange(
+				readPinnedModels( stored ),
+				patch.pinnedModelChange
+			);
+			delete stored.favoriteModels;
+		}
+		if ( patch.pinnedEffortChange ) {
+			const efforts = pinnedModelEffortsSchema.catch( {} ).parse( stored.pinnedModelEfforts );
+			const { key, level } = patch.pinnedEffortChange;
+			if ( level ) efforts[ key ] = level;
+			else delete efforts[ key ];
+			stored.pinnedModelEfforts = efforts;
+		}
 		if ( patch.sidebarPinToAdd ) {
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
 			if ( ! pins.includes( patch.sidebarPinToAdd ) )
 				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
-		if ( patch.sidebarSectionChange ) {
-			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
+		const change = patch.sidebarLiveSectionChange ?? patch.sidebarSectionChange;
+		if ( change ) {
+			const key = patch.sidebarLiveSectionChange ? 'sidebarLiveSections' : 'sidebarSections';
+			const sections = sidebarSectionsSchema.catch( [] ).parse( stored[ key ] );
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
-			const change = patch.sidebarSectionChange;
-			Object.assign(
-				stored,
-				change.type === 'reorderSite'
-					? applySidebarSiteOrder(
-							sites,
-							sections,
-							pins,
-							change,
-							stored.sidebarSiteSort !== 'status'
-					  )
-					: applySidebarSectionChange( sections, pins, change )
-			);
+			if ( change.type === 'reorderSite' ) {
+				Object.assign(
+					stored,
+					applySidebarSiteOrder(
+						sites,
+						sections,
+						pins,
+						change,
+						stored.sidebarSiteSort !== 'status'
+					)
+				);
+			} else {
+				const result = applySidebarSectionChange( sections, pins, change );
+				stored[ key ] = result.sidebarSections;
+				stored.sidebarPins = result.sidebarPins;
+			}
 		}
 		if ( typeof patch.analyticsEnabled === 'boolean' ) {
 			// The setting says stats are linked to the account, so turning it back on counts as

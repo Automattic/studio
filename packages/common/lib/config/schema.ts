@@ -130,12 +130,22 @@ export const configSiteSchema = siteDetailsSchema
 
 export type ConfigSite = z.infer< typeof configSiteSchema >;
 
-const sessionPlacementSchema = z.object( {
-	kind: z.literal( 'site' ),
-	siteId: z.string(),
-	sitePath: z.string(),
-	siteName: z.string(),
-} );
+const sessionPlacementSchema = z.discriminatedUnion( 'kind', [
+	z.object( {
+		kind: z.literal( 'site' ),
+		siteId: z.string(),
+		sitePath: z.string(),
+		siteName: z.string(),
+	} ),
+	// A remote site the chat works on directly: `siteId` is `formatRemoteSite`'s
+	// `<provider>:<id>`. Builds before it read the placement as missing.
+	z.object( {
+		kind: z.literal( 'remote' ),
+		siteId: z.string(),
+		siteName: z.string(),
+		url: z.string(),
+	} ),
+] );
 
 export type SessionPlacement = z.infer< typeof sessionPlacementSchema >;
 
@@ -145,7 +155,7 @@ const configSessionSchema = z.looseObject( {
 	title: optional( z.string() ),
 	// A turn finished that nobody has looked at yet.
 	unread: optional( z.boolean() ),
-	// The local site the session created or works on.
+	// The site the session created or works on.
 	placement: optional( sessionPlacementSchema ),
 } );
 

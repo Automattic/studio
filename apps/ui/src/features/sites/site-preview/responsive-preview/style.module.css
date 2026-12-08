@@ -30,10 +30,6 @@
 	overflow-x: auto;
 }
 
-.responsiveControls [data-dropdown-indicator] {
-	color: inherit;
-}
-
 .close {
 	grid-column: 3;
 	justify-self: center;

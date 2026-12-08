@@ -1,6 +1,6 @@
 import { toast } from '@/data/app-messages';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { getSyncType } from '@studio/common/lib/sync/sync-type';
+import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import {
 	AlertDialog,
 	Button,
@@ -65,7 +65,7 @@ export function DisconnectSiteDialog( {
 						loading={ disconnect.isPending }
 						onClick={ () => {
 							void connector.trackEvent( TRACKS_EVENTS.SYNC_DISCONNECT, {
-								sync_type: getSyncType( remote, provider ),
+								...getSyncSiteTracksProps( remote, provider ),
 							} );
 							void disconnect.mutateAsync( { provider, siteId, remoteSiteId: remote.id } ).then(
 								() => {

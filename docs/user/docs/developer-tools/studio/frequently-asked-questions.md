@@ -66,7 +66,7 @@ WordPress Studio’s phpMyAdmin supports SQLite only, so **Tools → Database** 
 Choose them when you create the site, under **Advanced** on the form where you name it. To change them later:
 
 1.  Choose **Settings** from the site menu.
-2.  Change the **WordPress version** on the **Settings** page, or the **PHP version** on the **PHP** page.
+2.  Change the **WordPress version** under **General**, or the **PHP version** under **Development → Runtime**.
 3.  Click **Save** at the top of the dialog.
 
 See [Edit a site](https://wordpress.studio/docs/sites/#edit-a-site).
@@ -123,7 +123,7 @@ Choose **Help → Open Application Logs** to open the current log file. When pub
 
 ### What usage data does WordPress Studio collect?
 
-WordPress Studio sends usage events, such as a site starting or a preview being created, to help improve the product. They never include your site names, URLs, file paths, or prompts. When you’re logged in to WordPress.com, they carry your WordPress.com user ID. To turn them off, open **Settings** and turn off **Improve WordPress Studio for everyone** on the **General** page. See [Telemetry in WordPress Studio](https://wordpress.studio/docs/telemetry/).
+WordPress Studio sends usage events, such as a site starting or a preview being created, to help improve the product. They never include your site names, URLs, file paths, or prompts. When you’re logged in to WordPress.com, they carry your WordPress.com user ID. To turn them off, open **Settings** and turn off **Help improve WordPress Studio** on the **General** page. See [Telemetry in WordPress Studio](https://wordpress.studio/docs/telemetry/).
 
 ### Where do emails sent by my site go?
 
@@ -197,7 +197,7 @@ You can talk with WordPress Studio Code in any language you prefer.
 
 ### Can I use WordPress Studio Code without a WordPress.com account?
 
-Yes, with another AI provider, such as your own Anthropic API key. Connect **Anthropic**, **OpenAI**, **Google Gemini**, **GitHub Copilot**, **Meta**, **xAI**, **OpenRouter**, or **Local LLM** in **Settings → Providers** in the desktop app, or use `/connect` in the terminal. That provider or plan bills you. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
+Yes, with another AI provider, such as your own Anthropic API key. Connect **Anthropic**, **OpenAI**, **Google Gemini**, **GitHub Copilot**, **Meta**, **xAI**, **OpenRouter**, or **Local LLM** in **Settings → Models** in the desktop app, or use `/connect` in the terminal. That provider or plan bills you. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 Some features still need a WordPress.com login. These are WordPress.com AI credits, [image generation](https://wordpress.studio/docs/studio-code/image-generation/) with WordPress.com, previews, and publishing to WordPress.com. See [Connect to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom).
 

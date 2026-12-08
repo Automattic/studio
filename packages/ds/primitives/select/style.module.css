@@ -90,6 +90,7 @@
 
 	.indicator {
 		position: absolute;
+		color: var( --foreground );
 		inset-inline-end: var( --control-icon-padding );
 		display: flex;
 		align-items: center;

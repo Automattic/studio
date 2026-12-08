@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
+	readConfigFile,
 	runCli,
 	setupCliEnv,
 	type CliEnv,
@@ -102,6 +103,35 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
 		}
 	);
+
+	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
+		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
+		const local = `http://localhost:${ site?.port }`;
+		await wp( 'option', 'update', 'siteurl', 'http://stale.test' );
+		await wp(
+			'post',
+			'create',
+			'--post_title=Linked',
+			'--post_status=publish',
+			`--post_content=<a href="${ local }/about/">About</a>`
+		);
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		const content = onServer( 'acme-wp post list --title=Linked --field=post_content' );
+		expect( content ).toContain( 'http://acme.test/about/' );
+		expect( content ).not.toContain( local );
+	} );
+
+	it( 'gives links in pushed theme files the server’s URL', TEST, async () => {
+		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
+		const local = `http://localhost:${ site?.port }`;
+		const header = path.join( sitePath, 'wp-content/themes/acme-theme/parts/header.html' );
+		fs.mkdirSync( path.dirname( header ), { recursive: true } );
+		fs.writeFileSync( header, `<!-- wp:navigation-link {"url":"${ local }/about/"} /-->\n` );
+		expect( await sync( 'push', 'themes' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'cat /var/www/html/wp-content/themes/acme-theme/parts/header.html' ) ).toBe(
+			'<!-- wp:navigation-link {"url":"http://acme.test/about/"} /-->\n'
+		);
+	} );
 
 	it( 'pushes only the plugins when asked, leaving the database alone', TEST, async () => {
 		await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );

@@ -67,6 +67,7 @@ describe( 'Studio AI MCP tools', () => {
 	} ) => ( {
 		emulateMedia: vi.fn(),
 		goto: vi.fn(),
+		url: () => 'about:blank',
 		route: vi.fn(),
 		frames: vi.fn( () => [] ),
 		waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -436,6 +437,7 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			url: () => 'about:blank',
 			route: vi.fn(),
 			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -469,6 +471,7 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			url: () => 'about:blank',
 			route: vi.fn(),
 			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -499,6 +502,7 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			url: () => 'about:blank',
 			route: vi.fn(),
 			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -644,10 +648,61 @@ describe( 'Studio AI MCP tools', () => {
 			warnings: [ 'The site files could not be moved to trash.' ],
 		} );
 
-		const result = await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
+		const result = await getTool( 'site_delete' ).rawHandler( {
+			nameOrPath: 'My Site',
+			deleteFiles: true,
+		} as never );
 
 		expect( host.sites.delete ).toHaveBeenCalledWith( mockSite, true, expect.any( Function ) );
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
+	} );
+
+	describe( 'confirm_action', () => {
+		const onAskUser = vi.fn();
+		const getConfirmAction = ( { autoMode = false, canAsk = true } = {} ) =>
+			resolveConversationTools( host, {
+				onAskUser: canAsk ? onAskUser : undefined,
+				autoMode,
+				tracks: {} as never,
+			} ).find( ( tool ) => tool.name === 'confirm_action' );
+		const action = 'Push “My Site” to myprod.wordpress.com';
+		const confirm = () =>
+			getConfirmAction()!.rawHandler( {
+				action,
+				details: [ 'Replaces the remote site’s database.' ],
+			} as never );
+
+		it( 'is offered only when the user can be asked', () => {
+			expect( getConfirmAction( { canAsk: false } ) ).toBeUndefined();
+			expect( getConfirmAction() ).toBeDefined();
+		} );
+
+		it( 'shows the card and approves only on the approve option', async () => {
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
+			expect( getTextContent( await confirm() ) ).toBe( 'Approved.' );
+			expect( onAskUser ).toHaveBeenCalledWith( [
+				{
+					question: action,
+					options: [
+						{ label: 'Approve', description: '' },
+						{ label: 'Decline', description: '' },
+					],
+					confirmation: { details: [ 'Replaces the remote site’s database.' ] },
+				},
+			] );
+
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Push to staging instead' } );
+			expect( getTextContent( await confirm() ) ).toMatch(
+				/^Not approved\. The user answered: "Push to staging instead"\. Do not run it/
+			);
+			onAskUser.mockResolvedValueOnce( {} );
+			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
+		} );
+
+		it( 'asks only about grave harm in Auto', () => {
+			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
+			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );
+		} );
 	} );
 
 	it( 'lists previews as JSON for a resolved local site', async () => {
@@ -807,6 +862,31 @@ describe( 'Studio AI MCP tools', () => {
 		expect( host.sync.pull ).not.toHaveBeenCalled();
 	} );
 
+	it.each( [
+		[ 'site_list', {} ],
+		[ 'site_info', { nameOrPath: 'My Site' } ],
+	] )( 'returns the data of %s in the shape its output schema gives', async ( name, args ) => {
+		vi.mocked( host.sites.list ).mockResolvedValue( [
+			{
+				id: 'site-123',
+				name: 'My Site',
+				path: '/sites/my-site',
+				url: 'http://localhost:8888',
+				port: 8888,
+				phpVersion: '8.4',
+				running: true,
+			},
+		] );
+		const tool = getTool( name );
+
+		const result = await tool.rawHandler( args as never );
+
+		expect( result.structuredContent ).toEqual( JSON.parse( getTextContent( result )! ) );
+		expect( [ ...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ) ] ).toEqual(
+			[]
+		);
+	} );
+
 	describe( 'site_list', () => {
 		beforeEach( () => {
 			vi.mocked( host.sites.list ).mockResolvedValue( [
@@ -872,10 +952,38 @@ describe( 'Studio AI MCP tools', () => {
 			mockSite,
 			'demo.wp.build',
 			true,
-			expect.any( Function )
+			expect.any( Function ),
+			undefined
 		);
 		expect( getTextContent( result ) ).toBe(
 			'Preview site "My Site Preview 1" updated from "My Site": https://demo.wp.build'
+		);
+	} );
+
+	it( 'passes the agent session to the host for the events of a preview change', async () => {
+		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
+		const tool = ( name: string ) =>
+			resolveStudioTools( host, { tracks } ).find( ( candidate ) => candidate.name === name )!;
+
+		await tool( 'preview_create' ).rawHandler( { nameOrPath: 'My Site' } as never );
+		await tool( 'preview_update' ).rawHandler( {
+			nameOrPath: 'My Site',
+			host: 'demo.wp.build',
+		} as never );
+		await tool( 'preview_delete' ).rawHandler( { host: 'demo.wp.build' } as never );
+
+		expect( host.previews.create ).toHaveBeenCalledWith( mockSite, expect.any( Function ), tracks );
+		expect( host.previews.update ).toHaveBeenCalledWith(
+			mockSite,
+			'demo.wp.build',
+			false,
+			expect.any( Function ),
+			tracks
+		);
+		expect( host.previews.delete ).toHaveBeenCalledWith(
+			'demo.wp.build',
+			expect.any( Function ),
+			tracks
 		);
 	} );
 
@@ -888,7 +996,11 @@ describe( 'Studio AI MCP tools', () => {
 			} as never )
 		).rejects.toThrow( 'Failed to delete preview site: Preview site not found.' );
 
-		expect( host.previews.delete ).toHaveBeenCalledWith( 'demo.wp.build', expect.any( Function ) );
+		expect( host.previews.delete ).toHaveBeenCalledWith(
+			'demo.wp.build',
+			expect.any( Function ),
+			undefined
+		);
 	} );
 
 	it.each( [
@@ -1255,6 +1367,50 @@ describe( 'Studio AI MCP tools', () => {
 					name: '   ',
 				} as never )
 			).rejects.toThrow( /name must not be empty/ );
+		} );
+
+		it.each( [
+			[ 'a comment end', "Acme */ exec('whoami'); /*" ],
+			[ 'a PHP open tag', 'Acme <?php echo 1;' ],
+			[ 'a PHP close tag', 'Acme ?> <b>' ],
+			[ 'a newline', 'Acme\nTemplate: twentytwentyfive' ],
+			[ 'a carriage return', 'Acme\rVersion: 9' ],
+			[ 'a control character', 'Acme\u0000' ],
+			[ 'more than 100 characters', 'A'.repeat( 101 ) ],
+		] )( 'rejects a theme name with %s and writes nothing', async ( _, name ) => {
+			await mkdir( path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie' ) );
+			await writeFile(
+				path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie', 'style.css' ),
+				'/*\nTheme Name: Ollie\n*/\n'
+			);
+			for ( const parentTheme of [ undefined, 'ollie' ] ) {
+				await expect(
+					getTool( 'scaffold_theme' ).rawHandler( {
+						nameOrPath: scaffoldSite.name,
+						name,
+						slug: 'acme',
+						parentTheme,
+					} as never )
+				).rejects.toThrow( /Theme name must/ );
+				await expect(
+					stat( path.join( tempSiteRoot, 'wp-content', 'themes', 'acme' ) )
+				).rejects.toThrow();
+			}
+		} );
+
+		it( 'accepts theme names with accents and punctuation', async () => {
+			await getTool( 'scaffold_theme' ).rawHandler( {
+				nameOrPath: scaffoldSite.name,
+				name: "Café Zoë's — Studio (v2) / 2026",
+				slug: 'cafe-zoe',
+				activate: false,
+			} as never );
+
+			const styleCss = await readFile(
+				path.join( tempSiteRoot, 'wp-content', 'themes', 'cafe-zoe', 'style.css' ),
+				'utf8'
+			);
+			expect( styleCss ).toContain( "Theme Name: Café Zoë's — Studio (v2) / 2026\n" );
 		} );
 
 		it( 'activates the theme by default when the site is running', async () => {

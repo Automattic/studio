@@ -178,18 +178,15 @@ async function createRemoteAiSession(
 	rootDirectory: string,
 	{ id, name, url }: RemoteSessionSite
 ): Promise< AiSessionSummary > {
-	const { provider, identifier } = parseRemoteSite( String( id ) );
-	const wpcomSiteId = Number( identifier );
 	if (
-		provider !== 'wpcom' ||
-		! Number.isInteger( wpcomSiteId ) ||
+		! parseRemoteSite( String( id ) ).identifier ||
 		typeof name !== 'string' ||
 		typeof url !== 'string'
 	) {
 		throw new Error( `Unsupported remote site: ${ id }` );
 	}
 	const created = await createAiSession( rootDirectory, {
-		site: { id, name, path: '', remote: true, url, wpcomSiteId },
+		site: { id, name, path: '', remoteSite: id, url },
 	} );
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );

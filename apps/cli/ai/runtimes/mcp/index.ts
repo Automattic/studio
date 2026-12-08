@@ -24,11 +24,7 @@ import {
 } from '@studio/agent/node';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import {
-	DESIGN_PICKER_HTML,
-	DESIGN_PICKER_URI,
-	MCP_APP_MIME_TYPE,
-} from 'cli/ai/runtimes/mcp/design-picker';
+import { designPickerPage, MCP_APP_MIME_TYPE } from 'cli/ai/runtimes/mcp/design-picker';
 import { mcpAgentHost, stopSyncs } from 'cli/ai/runtimes/mcp/host';
 import { type AppPage, createLibraryTools, libraryPage } from 'cli/ai/runtimes/mcp/library';
 import { runServedTool } from 'cli/ai/runtimes/mcp/served-tool';
@@ -85,11 +81,12 @@ function createTools(
 	hostSkills?: HostSkills,
 	tracks?: DesignTracksContext
 ): ServedTool[] {
+	const picker = client.apps ? designPickerPage() : null;
 	const tools = agent.tools( {
 		imageGeneration: imageGeneration && ! client.ownImageTool,
 		canAskUser: true,
 		imageLink: ( file ) => ( client.fileImageLinks ? pathToFileURL( file ).href : file ),
-		picker: client.apps,
+		picker: Boolean( picker ),
 		hostSkills,
 		tracks,
 		wpcomRequest: client.wpcomRequest,
@@ -99,8 +96,8 @@ function createTools(
 		...tools.map( ( tool ) => ( {
 			tool,
 			listing:
-				client.apps && tool.name === 'present_design_options'
-					? { _meta: { ui: { resourceUri: DESIGN_PICKER_URI } } }
+				picker && tool.name === 'present_design_options'
+					? { _meta: { ui: { resourceUri: picker.uri } } }
 					: undefined,
 		} ) ),
 		...( library
@@ -112,13 +109,9 @@ function createTools(
 	];
 }
 
-// The MCP App pages: the design picker, and the WordPress library once built.
+// The MCP App pages that are built: the design picker and the WordPress library.
 function appPages(): AppPage[] {
-	const library = libraryPage();
-	return [
-		{ uri: DESIGN_PICKER_URI, name: 'Design options', text: DESIGN_PICKER_HTML },
-		...( library ? [ library ] : [] ),
-	];
+	return [ designPickerPage(), libraryPage() ].filter( ( page ) => page !== null );
 }
 
 // The skills for hosts with the Skills extension: the ones users ask Studio for directly, and

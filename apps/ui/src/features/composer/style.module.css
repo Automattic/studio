@@ -10,6 +10,12 @@
 	--surface: var( --popover );
 
 	position: relative;
+	isolation: isolate;
+}
+
+/* Paint the full focus ring over the adjoining edge of the command tray. */
+.root[data-tray-open] > .shell {
+	z-index: calc( var( --z-popover ) + 1 );
 }
 
 .root[data-tray-open]::before {

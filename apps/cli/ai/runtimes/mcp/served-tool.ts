@@ -9,7 +9,12 @@ export async function runServedTool(
 ) {
 	try {
 		const result = await tool.rawHandler( args as never, context );
-		return { content: result.content, _meta: result._meta, isError: false };
+		return {
+			content: result.content,
+			structuredContent: result.structuredContent,
+			_meta: result._meta,
+			isError: false,
+		};
 	} catch ( error ) {
 		const message = error instanceof Error ? error.message : String( error );
 		return {

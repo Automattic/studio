@@ -33,7 +33,8 @@ export const pushSiteTool = defineTool(
 				site,
 				args.options ?? 'all',
 				args.remoteSite,
-				context.onProgress
+				context.onProgress,
+				context.signal
 			);
 			return textResult(
 				remoteSite
@@ -52,6 +53,7 @@ export const pushSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Push a local site to one of its remote sites: WordPress.com (requires signing in), or another provider such as Spacefast. Specify the remote site and sync options (all, sqls, uploads, plugins, themes, contents).',
+		title: () => __( 'Push a site' ),
 		annotations: REMOTE_OVERWRITE,
 		confirmation: async ( args, host ) => {
 			const site = await host.sites.resolve( args.nameOrPath );

@@ -31,6 +31,9 @@ export interface ToolResult {
 	// Data for the host's MCP App, kept out of the model's context. Not
 	// `structuredContent`: Claude Code gives that to the model instead of `content`.
 	_meta?: Record< string, unknown >;
+	// The result as data, for a tool with an `outputSchema`. It says the same as `content`: an
+	// MCP client gives the model one or the other.
+	structuredContent?: Record< string, unknown >;
 	// Work the tool leaves running after it returns, settling with an optional
 	// report for the agent. A runtime that cannot wait for it later awaits it
 	// before answering.
@@ -104,6 +107,13 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 };
 
 export interface ToolOptions< TProps extends TProperties = TProperties > extends ToolPromptOptions {
+	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
+	// For the tools a person asks for or approves, not for the agent's own steps. A function, so
+	// that it is translated when the tools are listed.
+	title?: () => string;
+	// The shape of the tool's `structuredContent`, for MCP clients that call tools from code.
+	// A client rejects a result that does not match it, so require only what is always there.
+	outputSchema?: TObject;
 	annotations: ToolAnnotations;
 	// The question to ask the user before the tool runs, in their language, for a runtime that
 	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
@@ -154,6 +164,8 @@ export interface AnyStudioAgentTool {
 	executionMode?: unknown;
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
+	title?: () => string;
+	outputSchema?: unknown;
 	annotations: ToolAnnotations;
 	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
 }
@@ -172,6 +184,8 @@ export function defineTool< TProps extends TProperties >(
 		label: name,
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
+		...( options.title ? { title: options.title } : {} ),
+		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		annotations: options.annotations,
 		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		handler,

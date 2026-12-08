@@ -31,6 +31,7 @@ export const deleteSiteTool = defineTool(
 	},
 	{
 		promptSnippet: 'Delete a site from Studio and optionally move its files to trash',
+		title: () => __( 'Delete a site' ),
 		annotations: LOCAL_OVERWRITE,
 		confirmation: async ( args, host ) => {
 			const site = await host.sites.resolve( args.nameOrPath );

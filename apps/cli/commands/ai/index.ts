@@ -77,6 +77,7 @@ import {
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
 import { cliAgentHost } from 'cli/ai/host';
+import { denyPrompts } from 'cli/ai/deny-prompts';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
@@ -194,6 +195,8 @@ export async function runCommand( options: {
 	resumeSession?: LoadedAiSession;
 	resumeSessionId?: string;
 	showLegacyCommandNotice?: boolean;
+	// Declines what the agent asks rather than pausing the turn, for a run nobody is watching.
+	denyPrompts?: boolean;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -728,7 +731,7 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
-			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			onAskUser: options.denyPrompts ? denyPrompts : askUserAndPersistAnswers,
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
@@ -1147,11 +1150,21 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					type: 'string',
 					hidden: true,
 					description: __( 'JSON-encoded permission response for a paused session' ),
+				} )
+				.option( 'deny-prompts', {
+					type: 'boolean',
+					default: false,
+					description: __(
+						'With --json, decline what the agent asks to confirm instead of pausing, for unattended runs'
+					),
 				} );
 
 			return chain.check( ( argv ) => {
 				if ( argv.json && ! argv.message ) {
 					throw new Error( __( '--json requires an initial message argument' ) );
+				}
+				if ( argv.denyPrompts && ! argv.json ) {
+					throw new Error( __( '--deny-prompts requires --json' ) );
 				}
 				return true;
 			} );
@@ -1163,6 +1176,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					json?: boolean;
 					resumeSession?: string;
 					permissionResponse?: string;
+					denyPrompts?: boolean;
 					siteName?: string;
 				};
 
@@ -1191,6 +1205,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					adapter,
 					initialMessage,
 					resumeSessionId: typedArgv.resumeSession,
+					denyPrompts: typedArgv.denyPrompts,
 					showLegacyCommandNotice: argv._[ 0 ] === 'ai',
 					activeSite,
 				} );

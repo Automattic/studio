@@ -30,6 +30,7 @@ export const deleteSiteTool = defineTool(
 	},
 	{
 		promptSnippet: 'Delete a site from Studio and optionally move its files to trash',
+		title: 'Delete a site',
 		annotations: LOCAL_OVERWRITE,
 	}
 );

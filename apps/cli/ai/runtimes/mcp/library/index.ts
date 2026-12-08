@@ -62,7 +62,7 @@ export function createLibraryTools( uri: string ) {
 						_meta: { image: await capturePreview( site.url ) },
 					};
 				},
-				{ annotations: READ_ONLY }
+				{ title: 'Read a site preview', annotations: READ_ONLY }
 			),
 			listing: { _meta: pageOnly },
 		},
@@ -75,7 +75,7 @@ export function createLibraryTools( uri: string ) {
 					const revision = await waitForSiteChanges( since );
 					return { ...textResult( `Revision ${ revision }.` ), _meta: { revision } };
 				},
-				{ annotations: READ_ONLY }
+				{ title: 'Wait for site changes', annotations: READ_ONLY }
 			),
 			listing: { _meta: pageOnly },
 		},
@@ -89,7 +89,7 @@ export function createLibraryTools( uri: string ) {
 					...textResult( 'WordPress.com sites.' ),
 					_meta: { wpcom: await readWpcomSites() },
 				} ),
-				{ annotations: REMOTE_READ }
+				{ title: 'Read WordPress.com sites', annotations: REMOTE_READ }
 			),
 			listing: { _meta: pageOnly },
 		},

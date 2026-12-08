@@ -243,6 +243,7 @@ export const generateImagesTool = defineTool(
 	{
 		promptSnippet:
 			'Generate AI images (WebP) from text specs into a site: images under its wp-content/uploads/ are added to the media library, others (theme imagery) stay files. Batch all the images a page needs into one call. Load the `imagery` skill first for spec-writing rules and file placement.',
+		title: 'Generate images',
 		annotations: REMOTE_CHANGE,
 	}
 );

@@ -67,6 +67,7 @@ export const createSiteTool = defineTool(
 	},
 	{
 		promptSnippet: 'Create a new WordPress site (name only — handles everything automatically)',
+		title: 'Create a site',
 		annotations: LOCAL_CHANGE,
 	}
 );

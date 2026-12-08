@@ -259,6 +259,7 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 		{
 			promptSnippet:
 				'Manage a WordPress.com site through WordPress REST API and WordPress.com REST API endpoints, passing its ID as siteId.',
+			title: 'Send a WordPress.com request',
 			annotations: REMOTE_OVERWRITE,
 		}
 	);

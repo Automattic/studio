@@ -21,7 +21,7 @@ vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
 
 interface Listing {
-	tools: { name: string; description: string; _meta?: unknown }[];
+	tools: { name: string; title?: string; description: string; _meta?: unknown }[];
 	resources: { uri: string }[];
 	skills: { frontmatter: { name: string } }[];
 }
@@ -110,6 +110,15 @@ afterEach( async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	await fs.rm( directory, { recursive: true, force: true } );
+} );
+
+it( 'gives each tool a title for agent apps to show', async () => {
+	const client = await connect( 'new', 'some-agent', APPS );
+	const tools = await client.tools();
+
+	expect( tools.filter( ( tool ) => ! tool.title ).map( ( tool ) => tool.name ) ).toEqual( [] );
+	expect( tools.find( ( tool ) => tool.name === 'site_create' )?.title ).toBe( 'Create a site' );
+	await client.close();
 } );
 
 describe.each( [ 'old', 'new' ] as const )(

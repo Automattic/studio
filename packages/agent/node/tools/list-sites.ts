@@ -38,6 +38,7 @@ export const listSitesTool = defineTool(
 	},
 	{
 		promptSnippet: 'List local and WordPress.com sites with their status',
+		title: 'List sites',
 		annotations: REMOTE_READ,
 	}
 );

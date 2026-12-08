@@ -59,5 +59,5 @@ export const saveSkillTool = defineTool(
 		const id = await createSiteSkill( site.path, draft, RESERVED_SKILL_NAMES );
 		return saved( `on ${ site.name }`, id, path.join( site.path, '.agents', 'skills', id ) );
 	},
-	{ annotations: LOCAL_CHANGE }
+	{ title: 'Save a skill', annotations: LOCAL_CHANGE }
 );

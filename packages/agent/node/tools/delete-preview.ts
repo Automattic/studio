@@ -18,5 +18,9 @@ export const deletePreviewTool = defineTool(
 			return `Preview site "${ normalizedHost }" deleted.`;
 		}, 'Failed to delete preview site' );
 	},
-	{ promptSnippet: 'Delete a preview site by hostname', annotations: REMOTE_OVERWRITE }
+	{
+		promptSnippet: 'Delete a preview site by hostname',
+		title: 'Delete a preview site',
+		annotations: REMOTE_OVERWRITE,
+	}
 );

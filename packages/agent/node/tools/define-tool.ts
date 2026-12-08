@@ -102,6 +102,8 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 };
 
 export interface ToolOptions extends ToolPromptOptions {
+	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
+	title?: string;
 	annotations: ToolAnnotations;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
@@ -148,6 +150,7 @@ export interface AnyStudioAgentTool {
 	executionMode?: unknown;
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
+	title?: string;
 	annotations: ToolAnnotations;
 }
 
@@ -165,6 +168,7 @@ export function defineTool< TProps extends TProperties >(
 		label: name,
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
+		...( options.title ? { title: options.title } : {} ),
 		annotations: options.annotations,
 		handler,
 	};

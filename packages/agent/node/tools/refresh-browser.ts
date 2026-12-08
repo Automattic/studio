@@ -11,6 +11,7 @@ export const refreshBrowserTool = defineTool(
 	},
 	{
 		promptSnippet: 'Reload the in-app site preview so the user sees your latest changes',
+		title: 'Refresh the site preview',
 		annotations: READ_ONLY,
 	}
 );

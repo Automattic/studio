@@ -39,6 +39,7 @@ export const sendFeedbackTool = defineTool(
 	},
 	{
 		promptSnippet: 'Send the user’s feedback about WordPress Studio to the WordPress Studio team.',
+		title: 'Send feedback',
 		annotations: REMOTE_CHANGE,
 	}
 );

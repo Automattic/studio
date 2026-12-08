@@ -46,6 +46,7 @@ export const exportSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Export a local site to a backup file. Supports full-site (.zip, .tar.gz) or database-only (.sql) exports.',
+		title: 'Export a site',
 		annotations: LOCAL_OVERWRITE,
 	}
 );

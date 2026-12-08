@@ -49,5 +49,5 @@ export const openAnnotationBrowserTool = defineTool(
 			);
 		}
 	},
-	{ annotations: LOCAL_CHANGE }
+	{ title: 'Open the annotation browser', annotations: LOCAL_CHANGE }
 );

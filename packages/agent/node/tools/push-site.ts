@@ -51,6 +51,7 @@ export const pushSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Push a local site to one of its remote sites: WordPress.com (requires signing in), or another provider such as Spacefast. Specify the remote site and sync options (all, sqls, uploads, plugins, themes, contents).',
+		title: 'Push a site',
 		annotations: REMOTE_OVERWRITE,
 	}
 );

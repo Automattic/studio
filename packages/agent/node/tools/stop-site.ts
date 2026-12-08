@@ -19,5 +19,5 @@ export const stopSiteTool = defineTool(
 			);
 		}
 	},
-	{ promptSnippet: 'Stop a running site', annotations: LOCAL_CHANGE }
+	{ promptSnippet: 'Stop a running site', title: 'Stop a site', annotations: LOCAL_CHANGE }
 );

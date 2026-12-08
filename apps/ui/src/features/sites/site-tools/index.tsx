@@ -123,10 +123,12 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
+	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
+	// dashboard opens in the user's browser.
 	return ( [ 'frontend', 'admin', 'staff', 'design', 'database', 'email' ] as const )
 		.filter(
 			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) &&
+				( ! live || id === 'frontend' ) &&
 				( id !== 'design' || designAvailable ) &&
 				( id !== 'staff' || !! site.staffAdmin )
 		)

@@ -9,33 +9,18 @@ const names = ( commands: { name: string }[] ) => commands.map( ( command ) => c
 
 describe( 'getComposerCommands', () => {
 	const base = {
-		canAutoStart: false,
-		autoStartOn: false,
 		canChooseModel: false,
-		environment: 'local' as const,
-		canChangeEnvironment: false,
 	};
 
 	it( 'always offers attachments and connecting a provider', () => {
 		expect( names( getComposerCommands( base ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
 	} );
 
-	it( 'offers auto-start until it is on, and the model when it can be chosen', () => {
-		expect(
-			names( getComposerCommands( { ...base, canAutoStart: true, canChooseModel: true } ) )
-		).toEqual( [ 'add-files', 'auto-start', 'model', 'connect-provider' ] );
-		expect(
-			names( getComposerCommands( { ...base, canAutoStart: true, autoStartOn: true } ) )
-		).toEqual( [ 'add-files', 'connect-provider' ] );
-	} );
-
-	it( 'offers switching back to the local site from the live one', () => {
-		const local = { ...base, canChangeEnvironment: true };
-		expect( names( getComposerCommands( local ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( names( getComposerCommands( { ...local, environment: 'live' } ) ) ).toEqual( [
+	it( 'offers the model when it can be chosen', () => {
+		expect( names( getComposerCommands( { ...base, canChooseModel: true } ) ) ).toEqual( [
 			'add-files',
+			'model',
 			'connect-provider',
-			'local',
 		] );
 	} );
 } );

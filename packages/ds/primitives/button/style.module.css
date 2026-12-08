@@ -100,8 +100,18 @@
 		height: 16px;
 	}
 
-	.button [data-dropdown-indicator] {
-		color: var( --muted-foreground );
+	.button [data-dropdown-indicator],
+	.button > [data-icon='inline-end'] {
+		color: var( --button-detail-foreground, var( --muted-foreground ) );
+		pointer-events: none;
+	}
+
+	.button > [data-icon='inline-end'] :where( svg[data-chevron] ) {
+		color: inherit;
+	}
+
+	.button:is( [data-variant='neutral'], [data-variant='accent'], [data-variant='destructive'] ) {
+		--button-detail-foreground: color-mix( in oklab, currentColor 88%, var( --button-background ) );
 	}
 
 	.button:where( :has( > [data-icon='inline-end'] ) ) {

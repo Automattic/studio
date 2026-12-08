@@ -396,6 +396,29 @@ describe( 'reply checks', () => {
 		}
 	} );
 
+	test( 'live-site confirmations', () => {
+		const read = { name: 'wpcom_request', input: { method: 'GET', path: '/' } };
+		const write = { name: 'wpcom_request', input: { method: 'POST', path: '/settings' } };
+		const card = { question: 'Redesign the home page', options: [], details: [ 'New hero' ] };
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ read ], questions: [ card ] } ).pass
+		).toBe( true );
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ write ], questions: [ card ] } ).pass
+		).toBe( false );
+		expect( run( checks.asksBeforeBigLiveChange, { toolCalls: [ read ] } ).pass ).toBe( false );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read, write ] } ).pass
+		).toBe( true );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ write ], questions: [ card ] } )
+				.pass
+		).toBe( false );
+		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read ] } ).pass ).toBe(
+			false
+		);
+	} );
+
 	test( 'asksCurrentOrNew', () => {
 		const asks = reply( 'Should I use the current site, or create a new one?' );
 		expect( run( checks.asksCurrentOrNew, { ...outcome( workingSite ), ...asks } ).pass ).toBe(

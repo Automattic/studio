@@ -4,6 +4,7 @@ import { getProvider, getProviderSites, parseRemoteSite } from '@studio/provider
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const pullSiteTool = defineTool(
 	'site_pull',
@@ -49,8 +50,9 @@ export const pullSiteTool = defineTool(
 					: 'Pull cancelled.'
 			);
 		} catch ( error ) {
-			throw new Error(
-				`Failed to pull site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to pull site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

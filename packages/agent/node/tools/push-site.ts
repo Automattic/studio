@@ -3,6 +3,7 @@ import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environmen
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const pushSiteTool = defineTool(
 	'site_push',
@@ -45,8 +46,9 @@ export const pushSiteTool = defineTool(
 					: 'Push cancelled.'
 			);
 		} catch ( error ) {
-			throw new Error(
-				`Failed to push site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to push site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

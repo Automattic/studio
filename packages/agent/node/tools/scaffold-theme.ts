@@ -8,6 +8,7 @@ import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { runWpCli, textResult } from './utils';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import { ToolError } from './tool-error';
 
 async function activateTheme(
 	host: StudioAgentHost,
@@ -590,8 +591,9 @@ export const scaffoldThemeTool = defineTool(
 
 			return textResult( summaryLines.join( '\n' ) );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to scaffold theme: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to scaffold theme: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

@@ -3,6 +3,7 @@ import { formatRemoteSite, getProvider, getProviderSites } from '@studio/provide
 import { Type } from 'typebox';
 import { defineTool, REMOTE_READ } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const listConnectedRemoteSitesTool = defineTool(
 	'site_connected_remote_sites',
@@ -41,10 +42,11 @@ export const listConnectedRemoteSitesTool = defineTool(
 			} );
 			return textResult( JSON.stringify( summary, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to list connected remote sites: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

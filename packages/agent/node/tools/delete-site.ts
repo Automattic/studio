@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const deleteSiteTool = defineTool(
 	'site_delete',
@@ -24,8 +25,9 @@ export const deleteSiteTool = defineTool(
 			);
 			return textResult( [ `Site "${ site.name }" deleted.`, ...warnings ].join( '\n' ) );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to delete site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to delete site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

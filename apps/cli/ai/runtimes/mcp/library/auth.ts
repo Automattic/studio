@@ -71,7 +71,7 @@ export function createLibraryAuthTools() {
 				await storeAuthToken( token.trim(), attempt );
 				return textResult( 'Logged in.' );
 			},
-			{ title: 'Log in to WordPress.com', annotations: REMOTE_CHANGE }
+			{ annotations: REMOTE_CHANGE }
 		),
 		defineTool(
 			'wpcom_login_event',
@@ -94,7 +94,7 @@ export function createLibraryAuthTools() {
 				}
 				return textResult( 'Recorded.' );
 			},
-			{ title: 'Record a WordPress.com login event', annotations: READ_ONLY }
+			{ annotations: READ_ONLY }
 		),
 	];
 }

@@ -42,6 +42,6 @@ export function createAskUserQuestionTool(
 				content: [ { type: 'text' as const, text: JSON.stringify( answers ) } ],
 			};
 		},
-		{ title: 'Ask the user a question', annotations: READ_ONLY }
+		{ annotations: READ_ONLY }
 	);
 }

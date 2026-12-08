@@ -78,6 +78,6 @@ export function createStudioInstructionsTool(
 				} )
 			);
 		},
-		{ title: 'Read the Studio instructions', annotations: READ_ONLY }
+		{ annotations: READ_ONLY }
 	);
 }

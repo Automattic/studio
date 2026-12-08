@@ -97,7 +97,7 @@ export function createPickDesignTool( {
 			}
 			return textResult( sections.join( '\n\n---\n\n' ) );
 		},
-		{ title: 'Read the design catalogs', annotations: READ_ONLY }
+		{ annotations: READ_ONLY }
 	);
 }
 

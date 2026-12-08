@@ -69,6 +69,6 @@ export function createSkillTool(
 			};
 			return { content: [ { type: 'text' as const, text } ], details: { skill } };
 		},
-		{ title: 'Load a skill', annotations: READ_ONLY }
+		{ annotations: READ_ONLY }
 	);
 }

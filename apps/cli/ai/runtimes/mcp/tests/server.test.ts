@@ -112,12 +112,14 @@ afterEach( async () => {
 	await fs.rm( directory, { recursive: true, force: true } );
 } );
 
-it( 'gives each tool a title for agent apps to show', async () => {
-	const client = await connect( 'new', 'some-agent', APPS );
-	const tools = await client.tools();
+it( 'gives the tools that people act on a title for agent apps to show', async () => {
+	const client = await connect( 'new', 'some-agent' );
+	const titles = new Map( ( await client.tools() ).map( ( tool ) => [ tool.name, tool.title ] ) );
 
-	expect( tools.filter( ( tool ) => ! tool.title ).map( ( tool ) => tool.name ) ).toEqual( [] );
-	expect( tools.find( ( tool ) => tool.name === 'site_create' )?.title ).toBe( 'Create a site' );
+	expect( titles.get( 'site_create' ) ).toBe( 'Create a site' );
+	expect( titles.get( 'site_connected_remote_sites' ) ).toBe( 'List connected remote sites' );
+	// The agent's own steps keep their names.
+	expect( titles.get( 'studio_instructions' ) ).toBeUndefined();
 	await client.close();
 } );
 

@@ -34,5 +34,5 @@ export const installTaxonomyScriptsTool = defineTool(
 			);
 		}
 	},
-	{ title: 'Install the Taxonomist scripts', annotations: LOCAL_CHANGE }
+	{ annotations: LOCAL_CHANGE }
 );

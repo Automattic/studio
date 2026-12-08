@@ -64,7 +64,6 @@ export function createConfirmActionTool(
 			);
 		},
 		{
-			title: 'Confirm an action',
 			annotations: READ_ONLY,
 			promptSnippet: 'Ask the user to approve an action on a confirmation card',
 		}

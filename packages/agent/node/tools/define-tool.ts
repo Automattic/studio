@@ -103,6 +103,7 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 
 export interface ToolOptions extends ToolPromptOptions {
 	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
+	// For the tools a person asks for or approves, not for the agent's own steps.
 	title?: string;
 	annotations: ToolAnnotations;
 	// The tool renders the site, so it runs only once the pending work of

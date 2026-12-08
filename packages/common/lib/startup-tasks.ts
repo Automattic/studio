@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getLegacyAppDataDirectory } from './config/legacy-import';
 import { hideDirectoryOnWindows, isDirectoryHiddenOnWindows } from './hide-dir-windows';
+import { moveSecretsToKeychain } from './provider-config';
 import { getCertificatesPath, getConfigDirectory, getServerFilesPath } from './well-known-paths';
 
 /**
@@ -105,6 +106,7 @@ const STARTUP_TASKS = [
 	hideConfigDirectoryOnWindows,
 	renameProcessManagerHome,
 	removeObsoleteServerFiles,
+	moveSecretsToKeychain,
 ];
 
 // Runs the shared tasks, then the app's own. Stops at the first one that fails.

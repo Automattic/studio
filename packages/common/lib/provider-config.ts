@@ -1,42 +1,178 @@
 import path from 'path';
 import {
 	getProvider,
+	getSecretFields,
 	NotConnectedError,
+	PROVIDER_IDS,
 	type ProviderConfigs,
 	type ProviderId,
 	type ProviderServices,
 } from '@studio/providers';
-import { readConfig, updateConfig } from './config/store';
+import { isRecord, readConfig, updateConfig } from './config/store';
+import { getKeychain, stopUsingKeychain, type Keychain } from './keychain';
 import { lockFileAsync, unlockFileAsync } from './lockfile';
 import { getConfigDirectory } from './well-known-paths';
 import type { Config } from './config/schema';
+import type { StartupTask } from './startup-tasks';
 
 /**
  * Each provider's config, validated against its descriptor's schema and kept in the `providers`
  * section of the config file. The WordPress.com config is the Studio sign-in.
+ *
+ * Its credentials, the fields its schema makes with `secret()`, go to the system's keychain where
+ * there is one (`./keychain.ts`), one entry each. The config file then keeps the rest, with
+ * `keychain` set to an id that changes with each write.
  */
 
-// The provider's config in `config`, or undefined when it has none or the one it has expired.
-export function providerConfigFrom< Id extends ProviderId >(
-	config: Config,
-	provider: Id
+const KEYCHAIN_FIELD = 'keychain';
+
+function secretFieldsOf( provider: ProviderId ): string[] {
+	const { account } = getProvider( provider );
+	return account ? getSecretFields( account.configSchema ) : [];
+}
+
+function keychainIdOf( stored: unknown ): string | undefined {
+	return isRecord( stored ) && typeof stored[ KEYCHAIN_FIELD ] === 'string'
+		? stored[ KEYCHAIN_FIELD ]
+		: undefined;
+}
+
+function hasSecretsInFile(
+	provider: ProviderId,
+	stored: unknown
+): stored is Record< string, unknown > {
+	return (
+		isRecord( stored ) &&
+		! keychainIdOf( stored ) &&
+		secretFieldsOf( provider ).some( ( field ) => typeof stored[ field ] === 'string' )
+	);
+}
+
+// `value` as a config of the provider, or undefined when it isn't one or it expired.
+function parseProviderConfig< Id extends ProviderId >(
+	provider: Id,
+	value: unknown
 ): ProviderConfigs[ Id ] | undefined {
 	const { account } = getProvider( provider );
-	if ( ! account ) {
+	const parsed = account?.configSchema.safeParse( value );
+	if ( ! parsed?.success ) {
 		return undefined;
 	}
-	const parsed = account.configSchema.safeParse( config.providers.configs[ provider ] );
-	if ( ! parsed.success ) {
-		return undefined;
-	}
-	const expiresAt = account.expiresAt?.( parsed.data );
+	const expiresAt = account!.expiresAt?.( parsed.data );
 	return expiresAt !== undefined && expiresAt <= Date.now() ? undefined : parsed.data;
+}
+
+/**
+ * The provider's config in `config` without its credentials, for what they don't decide, such as
+ * the account it signs in as. Undefined when it has none or the one it has expired.
+ */
+export function providerAccountFrom( config: Config, provider: ProviderId ): object | undefined {
+	const stored = config.providers.configs[ provider ];
+	const fields = secretFieldsOf( provider );
+	const placeholders = keychainIdOf( stored )
+		? Object.fromEntries( fields.map( ( field ) => [ field, KEYCHAIN_FIELD ] ) )
+		: {};
+	const parsed = parseProviderConfig( provider, { ...( stored as object ), ...placeholders } );
+	return (
+		parsed &&
+		Object.fromEntries( Object.entries( parsed ).filter( ( [ key ] ) => ! fields.includes( key ) ) )
+	);
+}
+
+// Each process reads a provider's credentials once per write.
+const secretsCache = new Map< ProviderId, { id: string; secrets: Record< string, string > } >();
+
+function keychainName( provider: ProviderId, field: string ) {
+	return `${ provider }.${ field }`;
+}
+
+async function readSecrets( provider: ProviderId, id: string ) {
+	const cached = secretsCache.get( provider );
+	if ( cached?.id === id ) {
+		return cached.secrets;
+	}
+	const keychain = await getKeychain();
+	if ( ! keychain ) {
+		return {};
+	}
+	try {
+		const entries = await Promise.all(
+			secretFieldsOf( provider ).map(
+				async ( field ) =>
+					[ field, await keychain.read( keychainName( provider, field ) ) ] as const
+			)
+		);
+		const secrets = Object.fromEntries(
+			entries.filter( ( entry ): entry is [ string, string ] => entry[ 1 ] !== undefined )
+		);
+		secretsCache.set( provider, { id, secrets } );
+		return secrets;
+	} catch ( error ) {
+		console.warn( `Could not read the ${ provider } credentials from the keychain:`, error );
+		return {};
+	}
+}
+
+// What the config file keeps of `config`: all of it, unless the keychain took its credentials.
+async function storeSecrets(
+	provider: ProviderId,
+	config: Record< string, unknown >,
+	keychain: Keychain | undefined
+): Promise< Record< string, unknown > > {
+	const fields = secretFieldsOf( provider );
+	if ( ! keychain || fields.length === 0 ) {
+		return config;
+	}
+	const secrets = Object.fromEntries(
+		fields.flatMap( ( field ) =>
+			typeof config[ field ] === 'string' ? [ [ field, config[ field ] as string ] ] : []
+		)
+	);
+	try {
+		await Promise.all(
+			fields.map( ( field ) =>
+				field in secrets
+					? keychain.write( keychainName( provider, field ), secrets[ field ] )
+					: keychain.remove( keychainName( provider, field ) )
+			)
+		);
+	} catch {
+		// A locked keychain no one is there to unlock, as over SSH: the file keeps them.
+		stopUsingKeychain();
+		return config;
+	}
+	const id = crypto.randomUUID();
+	secretsCache.set( provider, { id, secrets } );
+	return {
+		...Object.fromEntries(
+			Object.entries( config ).filter( ( [ key ] ) => ! fields.includes( key ) )
+		),
+		[ KEYCHAIN_FIELD ]: id,
+	};
+}
+
+async function removeSecrets( provider: ProviderId, keychain: Keychain | undefined ) {
+	secretsCache.delete( provider );
+	try {
+		await Promise.all(
+			secretFieldsOf( provider ).map(
+				( field ) => keychain?.remove( keychainName( provider, field ) )
+			)
+		);
+	} catch ( error ) {
+		console.warn( `Could not remove the ${ provider } credentials from the keychain:`, error );
+	}
 }
 
 export async function readProviderConfig< Id extends ProviderId >(
 	provider: Id
 ): Promise< ProviderConfigs[ Id ] | undefined > {
-	return providerConfigFrom( await readConfig(), provider );
+	const stored = ( await readConfig() ).providers.configs[ provider ];
+	const id = keychainIdOf( stored );
+	return parseProviderConfig(
+		provider,
+		id ? { ...( stored as object ), ...( await readSecrets( provider, id ) ) } : stored
+	);
 }
 
 // Removes the config when `config` is undefined.
@@ -49,16 +185,50 @@ export async function writeProviderConfig< Id extends ProviderId >(
 	if ( provider === 'wpcom' && valid && ! ( valid as ProviderConfigs[ 'wpcom' ] ).user ) {
 		throw new Error( 'Signing in to Studio needs the WordPress.com account.' );
 	}
-	await updateConfig( ( { providers } ) => {
+	const keychain = await getKeychain();
+	await updateConfig( async ( { providers } ) => {
 		beforeSave?.();
 		if ( valid === undefined ) {
+			await removeSecrets( provider, keychain );
 			delete providers.configs[ provider ];
 		} else {
-			providers.configs[ provider ] = valid;
+			providers.configs[ provider ] = await storeSecrets( provider, valid, keychain );
 		}
 		delete providers.remembered[ provider ];
 	} );
 }
+
+// Moves the credentials earlier builds kept in the config file to the keychain. Credentials left
+// in the file still work, so a failure only waits for the next start.
+export const moveSecretsToKeychain: StartupTask = {
+	needsToRun: async () => {
+		try {
+			const { configs } = ( await readConfig() ).providers;
+			return (
+				PROVIDER_IDS.some( ( provider ) => hasSecretsInFile( provider, configs[ provider ] ) ) &&
+				!! ( await getKeychain() )
+			);
+		} catch {
+			// The surface reports a config it can't read when it reads it.
+			return false;
+		}
+	},
+	run: async () => {
+		const keychain = await getKeychain();
+		try {
+			await updateConfig( async ( { providers } ) => {
+				for ( const provider of PROVIDER_IDS ) {
+					const stored = providers.configs[ provider ];
+					if ( hasSecretsInFile( provider, stored ) ) {
+						providers.configs[ provider ] = await storeSecrets( provider, stored, keychain );
+					}
+				}
+			} );
+		} catch ( error ) {
+			console.warn( 'Could not move credentials to the keychain:', error );
+		}
+	},
+};
 
 // What the provider keeps from `config` once it rejects it.
 function rememberFrom( provider: ProviderId, config: unknown ) {

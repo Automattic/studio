@@ -1,6 +1,7 @@
 import { Kbd, KbdGroup } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
+import { KEYBOARD_SETTINGS_SHORTCUT_KEY } from '@/data/use-open-settings';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 
@@ -25,6 +26,8 @@ function getShortcutKeyAriaLabel( key: string ): string {
 			return __( 'Escape' );
 		case ',':
 			return __( 'Comma' );
+		case '/':
+			return __( 'Slash' );
 		case '[':
 			return __( 'Left bracket' );
 		case ']':
@@ -49,6 +52,10 @@ function getShortcutSections( isApple: boolean ): ShortcutSection[] {
 			shortcuts: [
 				{ label: __( 'Open command palette' ), keys: [ modifierKey, 'K' ] },
 				{ label: __( 'Open settings' ), keys: [ modifierKey, ',' ] },
+				{
+					label: __( 'Open keyboard shortcuts' ),
+					keys: [ modifierKey, KEYBOARD_SETTINGS_SHORTCUT_KEY ],
+				},
 				{ label: __( 'Add site' ), keys: [ modifierKey, 'N' ] },
 				{ label: __( 'Toggle sidebar' ), keys: [ modifierKey, 'B' ] },
 				{ label: __( 'Close dialog or menu' ), keys: [ 'Esc' ] },

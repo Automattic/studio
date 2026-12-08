@@ -6,9 +6,11 @@ import type { ProviderId } from '@studio/providers';
 
 export function ModelProviderIcon( {
 	provider,
+	method,
 	className,
 }: {
 	provider: ProviderId;
+	method?: string;
 	className?: string;
 } ) {
 	return (
@@ -16,7 +18,7 @@ export function ModelProviderIcon( {
 			{ provider === 'wpcom' ? (
 				<img alt="" src={ wordpressComIcon } className={ styles.tile } />
 			) : (
-				<DefaultProviderLogo provider={ provider } />
+				<DefaultProviderLogo provider={ provider } method={ method } />
 			) }
 		</span>
 	);

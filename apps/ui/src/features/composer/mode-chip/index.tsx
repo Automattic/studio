@@ -17,7 +17,7 @@ export function ModeChip( {
 	disabled?: boolean;
 } ) {
 	const removeLabel = sprintf(
-		/* translators: %s: name of a composer mode, e.g. "Auto-start". */
+		/* translators: %s: name of a composer mode, e.g. "Auto". */
 		__( 'Remove %s' ),
 		label
 	);

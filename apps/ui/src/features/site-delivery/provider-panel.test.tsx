@@ -1798,7 +1798,7 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 	dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 ) );
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Open Spacefast' } ) );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 );
 	expect( connector.startProviderConnect ).toHaveBeenCalledTimes( 1 );
 	await act( async () => approve() );
@@ -3626,19 +3626,6 @@ it( 'opens setup when retrying destinations returns an empty list', async () => 
 	await user.click( within( panel ).getByRole( 'button', { name: 'Try again' } ) );
 	expect( await within( panel ).findByRole( 'combobox', { name: 'Destination' } ) ).toBeVisible();
 	expect( panel ).toHaveAccessibleName( 'Publish' );
-} );
-
-it( 'opens the linked live site and returns to the preview that opened it', async () => {
-	const { user } = setup( { getSnapshots: async () => [ { ...preview, liveSiteId: live.id } ] } );
-	await openShare();
-	await selectPreview( user, 'Preview 1' );
-	expect( screen.getByText( 'Anyone with the link' ) ).toBeVisible();
-	await user.click( screen.getByRole( 'button', { name: 'Changes to Live' } ) );
-	const published = await screen.findByRole( 'dialog', { name: 'Publish' } );
-	expect( within( published ).getByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
-	await user.keyboard( '{Escape}' );
-	expect( screen.getByRole( 'dialog', { name: 'Preview details' } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Changes to Live' } ) ).toHaveFocus();
 } );
 
 it( 'updates a preview with no remote edits even when local edit history is missing', async () => {

@@ -15,7 +15,7 @@ Turn on Xdebug for a WordPress Studio site to set breakpoints, step through PHP 
 <span id="enabling-xdebug"></span>To turn on Xdebug in the app:
 
 1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
-2.  Select the **Debug** page.
+2.  Select **Development**, then find **Debugging**.
 3.  Turn on **Xdebug**.
 4.  Click **Save** at the top of the dialog. An Xdebug icon replaces the globe icon next to the site in the sidebar. If the site is running, it restarts with Xdebug loaded.
 
@@ -25,7 +25,7 @@ To turn on Xdebug from the terminal, run this from the site’s directory:
 studio config set --xdebug
 ```
 
-To turn it off, turn off **Xdebug** on the **Debug** page and click **Save**, or run `studio config set --no-xdebug`.
+To turn it off, turn off **Xdebug** on the **Development** page and click **Save**, or run `studio config set --no-xdebug`.
 
 You can enable Xdebug on multiple sites at once. Each site's PHP process connects to your editor on port `9003`. Configure your editor to accept multiple debug connections and include each site's files in your workspace.
 
@@ -61,7 +61,7 @@ You can enable Xdebug on multiple sites at once. Each site's PHP process connect
 
 <span id="phpstorm-setup"></span>To debug a site in PhpStorm:
 
-1.  Go to **Settings → PHP → Debug**.
+1.  In PhpStorm, go to **Settings → PHP → Debug**.
 2.  Under **Xdebug**, check that **Debug port** is `9003`.
 3.  Turn off **Force break at first line when no path mapping specified**.
 4.  Turn off **Force break at first line when a script is outside the project**.
@@ -87,7 +87,7 @@ Check each of these:
 
 ### Why are pages slow?
 
-Xdebug is on. Turn it off on the **Debug** page when you aren’t debugging.
+Xdebug is on. Turn it off on the **Development** page when you aren’t debugging.
 
 ## Related
 

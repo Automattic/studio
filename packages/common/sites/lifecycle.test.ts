@@ -51,7 +51,8 @@ describe( 'startSite', () => {
 		);
 
 		await expect( start ).rejects.toBeInstanceOf( SiteStartRefusedError );
-		await expect( start ).rejects.toThrow( 'Another app is using port 443' );
+		await expect( start ).rejects.toMatchObject( { conflict: { port: 443 } } );
+		await expect( start ).rejects.toThrow( 'is using port 443' );
 	} );
 
 	it( 'refuses a site WordPress is updating without running the command', async () => {

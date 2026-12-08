@@ -166,24 +166,8 @@ body {
 	}
 }
 
-svg[data-chevron] {
-	color: var( --muted-foreground );
-}
-
-:where(
-		button,
-		a,
-		summary,
-		[role='menuitem'],
-		[role='option'],
-		[role='button'],
-		[role='combobox'],
-		[data-chevron-control]
-	):is( :hover, :focus-visible, [data-highlighted] ):not(
-		:disabled,
-		[data-disabled],
-		[aria-disabled='true']
-	)
+@layer base {
 	svg[data-chevron] {
-	color: var( --foreground );
+		color: var( --muted-foreground );
+	}
 }

@@ -96,10 +96,6 @@
 		color: var( --destructive );
 	}
 
-	.trigger .chevron[data-dropdown-indicator] {
-		color: inherit;
-	}
-
 	.chevron {
 		flex: none;
 		rotate: -90deg;

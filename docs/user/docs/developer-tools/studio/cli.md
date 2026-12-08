@@ -305,7 +305,7 @@ studio config set --environment-type staging
 studio config get xdebug
 ```
 
-`studio config set` accepts these debug options. Each one matches a setting on the **Debug** page of the site’s settings in the app.
+`studio config set` accepts these debug options. Each one matches a setting on the **Development** page of the site’s settings in the app.
 
 | Option                      | What it sets                                                                                                                                      |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

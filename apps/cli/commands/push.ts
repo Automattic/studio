@@ -662,7 +662,7 @@ async function exportArchive(
 		splitDatabaseDumpByTable: true,
 		specificSelectionPaths,
 		ignoreFilter: deployIgnore,
-		stripStudioWpConfigConstants: true,
+		excludeWpConfig: true,
 	} );
 
 	if ( ! exporter ) {

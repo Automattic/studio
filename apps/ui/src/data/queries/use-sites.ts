@@ -6,9 +6,10 @@ import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels'
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
@@ -18,6 +19,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
+import { PanelCommandContext } from '@/data/use-panel-command';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
@@ -206,7 +208,8 @@ export const useExportDatabase = () => useExportSite( true );
 export function useStartSite() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	return useMutation( {
+	const retry = useRef< ( id: string ) => void >( undefined );
+	const mutation = useMutation( {
 		mutationKey: START_SITE_MUTATION_KEY,
 		// Returns false when the start was skipped, so nothing keyed off success
 		// claims a site came up.
@@ -233,6 +236,26 @@ export function useStartSite() {
 				showBusyNotice( queryClient, id, __( 'Try starting the site again when this finishes.' ) )
 			)
 				return;
+			const holder = error instanceof PortConflictError ? error.conflict.holder : undefined;
+			if ( holder && connector.closePortHolder ) {
+				const { port } = ( error as PortConflictError ).conflict;
+				const title = holder.isStudioSite
+					? __( 'Another site is blocking startup' )
+					: /* translators: 1: app name, 2: port number. */
+					  sprintf( __( '%1$s is using port %2$d' ), holder.name, port );
+				toast.error( title, {
+					id: `start-${ id }`,
+					durationMs: 0,
+					action: {
+						label: holder.isStudioSite ? __( 'Try again' ) : __( 'Close and retry' ),
+						onClick: async () => {
+							await connector.closePortHolder?.( port, holder.pid );
+							retry.current?.( id );
+						},
+					},
+				} );
+				return;
+			}
 			toast.error( __( 'Failed to start site' ), {
 				id: `start-${ id }`,
 				description: getErrorMessage( error ),
@@ -240,6 +263,10 @@ export function useStartSite() {
 			} );
 		},
 	} );
+	useEffect( () => {
+		retry.current = mutation.mutate;
+	} );
+	return mutation;
 }
 
 // A click can arrive before the start command has claimed the site. Wait for
@@ -287,6 +314,15 @@ export function useStopSite() {
 			} );
 		},
 	} );
+}
+
+export function useStopSiteAction() {
+	const { mutate } = useStopSite();
+	const panel = useContext( PanelCommandContext );
+	return ( siteId: string ) => {
+		if ( panel?.siteId === siteId && ! panel.isLive ) panel.close();
+		mutate( siteId );
+	};
 }
 
 function latestSiteStop( queryClient: QueryClient, siteId: string ) {

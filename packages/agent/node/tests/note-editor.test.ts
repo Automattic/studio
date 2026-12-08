@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	NOTE_EDITOR_BINDING,
-	NOTE_EDITOR_EVENT,
-	NOTE_EDITOR_SCRIPT,
-} from '@studio/agent/node/inspector/note-editor';
+import { noteEditorScript } from '@studio/agent/node/inspector/note-editor';
+
+const BINDING = '__studioNoteEditor';
+const EVENT = '__studio-note-editor-test';
 
 const labels = {
 	placeholder: 'Leave a note…',
@@ -14,7 +13,7 @@ const labels = {
 
 function mount() {
 	const binding = vi.fn();
-	vi.stubGlobal( NOTE_EDITOR_BINDING, binding );
+	vi.stubGlobal( BINDING, binding );
 	vi.stubGlobal( 'requestAnimationFrame', () => 0 );
 	vi.stubGlobal(
 		'ResizeObserver',
@@ -22,10 +21,13 @@ function mount() {
 			observe() {}
 		}
 	);
-	new Function( NOTE_EDITOR_SCRIPT )();
-	const root = document.getElementById( '__studio-note-editor' )?.shadowRoot as ShadowRoot;
+	// The editor's root is closed, so the test keeps it as it is made.
+	const attachShadow = vi.spyOn( Element.prototype, 'attachShadow' );
+	new Function( noteEditorScript( BINDING, EVENT ) )();
+	const root = attachShadow.mock.results[ 0 ].value as ShadowRoot;
+	attachShadow.mockRestore();
 	const publish = ( detail: Record< string, unknown > ) =>
-		window.dispatchEvent( new CustomEvent( NOTE_EDITOR_EVENT, { detail } ) );
+		window.dispatchEvent( new CustomEvent( EVENT, { detail } ) );
 	return { binding, root, publish };
 }
 
@@ -52,12 +54,17 @@ describe( 'annotation browser note editor', () => {
 		input.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Enter', cancelable: true } ) );
 		( root.querySelector( '.send' ) as HTMLButtonElement ).click();
 
-		expect( binding.mock.calls.map( ( [ action ] ) => action ) ).toEqual( [
+		expect( binding.mock.calls.map( ( [ action ] ) => JSON.parse( action ) ) ).toEqual( [
 			{ type: 'change', id: 'n1', comment: 'Make this bigger' },
 			{ type: 'save' },
 			{ type: 'send' },
 		] );
 		expect( root.querySelector( '.status' )?.textContent ).toBe( '1 annotation' );
+	} );
+
+	it( "hides its controls from the page's scripts", () => {
+		mount();
+		expect( document.getElementById( '__studio-note-editor' )?.shadowRoot ).toBeNull();
 	} );
 
 	it( 'closes the editor and keeps Send disabled without notes', () => {

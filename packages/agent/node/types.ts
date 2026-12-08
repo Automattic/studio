@@ -19,7 +19,7 @@ export interface SiteInfo {
 	name: string;
 	path: string;
 	running: boolean;
-	remote?: boolean;
+	// A remote site the agent works on directly, as `<provider>:<id>`.
+	remoteSite?: string;
 	url?: string;
-	wpcomSiteId?: number;
 }

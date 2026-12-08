@@ -149,6 +149,7 @@ export function createIpcConnector(): Connector {
 			interactiveTour: true,
 			globalSkills: true,
 			skillEditing: true,
+			remoteChats: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -636,8 +637,8 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
 		},
 
 		async branchSession( sessionId, entryId ) {
@@ -664,10 +665,6 @@ export function createIpcConnector(): Connector {
 
 		async setSessionThinking( sessionId, model, thinking ) {
 			await ipcApi.setAiSessionThinking( sessionId, model, thinking );
-		},
-
-		async setSessionEnvironment( sessionId, environment ) {
-			await ipcApi.setAiSessionEnvironment( sessionId, environment );
 		},
 
 		async steerAgentRun( runId, id, payload ) {

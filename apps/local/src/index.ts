@@ -4,9 +4,7 @@ import {
 	deleteHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
 	searchSessionMessages,
-	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -235,7 +233,7 @@ import {
 } from './open-in-os';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata } from '@studio/agent/protocol/sessions/types';
+import type { AiSessionMetadata, RemoteSessionSite } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -659,6 +657,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,
+				remoteChats: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
@@ -2463,8 +2462,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			// Bind the new chat to the requested local site (the same way the
-			// desktop does), so "new chat" on a site is placed under it.
-			const { siteId } = req.body as { siteId?: string };
+			// desktop does), so "new chat" on a site is placed under it, or to
+			// the remote site it works on directly.
+			const { siteId, remoteSite } = req.body as {
+				siteId?: string;
+				remoteSite?: RemoteSessionSite;
+			};
 			let site;
 			if ( siteId ) {
 				const found = ( await listSites( execute ) ).find( ( s ) => s.id === siteId );
@@ -2472,13 +2475,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					site = { id: found.id, name: found.name, path: found.path };
 				}
 			}
-			const summary = await createHydratedAiSession( sessionsRoot, { site } );
+			let summary;
+			try {
+				summary = await createHydratedAiSession( sessionsRoot, {
+					site,
+					remoteSite,
+				} );
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+				return;
+			}
 			res.json( summary );
 
 			// Created in-process here, as in the desktop's Main.
 			trackEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 				...getAiTracksIdentity( summary.id ),
-				has_site: Boolean( site ),
+				has_site: Boolean( site || remoteSite ),
 			} );
 		} )
 	);
@@ -2606,19 +2618,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/sessions/:id/environment',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const { environment } = req.body as { environment?: string };
-			if ( environment !== 'local' && environment !== 'live' ) {
-				res.status( 400 ).json( { error: `Unknown environment: ${ environment }` } );
-				return;
-			}
-			await setSessionEnvironment( sessionsRoot, req.params.id, environment );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	api.post(
 		'/sessions/:id/messages',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const { prompt, displayMessage, visualAnnotations } = req.body as {
@@ -2643,7 +2642,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			await reconcileSessionEnvironment( sessionsRoot, req.params.id );
 			const { runId } = runManager.startAgentRun( {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),

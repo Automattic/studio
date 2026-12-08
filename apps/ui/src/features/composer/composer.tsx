@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, UnlockIcon } from '@studio/ds/icons';
+import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -134,9 +134,8 @@ interface ComposerProps {
 	annotationDisabled?: boolean;
 	siteActionDisabled?: boolean;
 	isSiteStarting?: boolean;
-	// The site the chat works on; a chat on the live site can switch back to local.
+	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
-	onEnvironmentChange?: ( environment: 'local' | 'live' ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -188,7 +187,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		isSiteStarting = false,
 		environment = 'local',
-		onEnvironmentChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -267,7 +265,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
 	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
 
-	// A chat on the live site doesn't work in the local site's folder.
+	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
 		isField || environment === 'live' ? undefined : ownerSiteId
 	);
@@ -282,14 +280,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canAutoMode,
 			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
-			environment,
-			canChangeEnvironment: !! onEnvironmentChange,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( name === 'auto' && ( ! preferences || savePreferences.isPending ) ) ||
-			( ( name === 'live' || name === 'local' ) && busy ),
+			( name === 'auto' && ( ! preferences || savePreferences.isPending ) ),
 	} );
 
 	const addSearch = sheet.addSearch;
@@ -327,8 +322,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				pendingCommandRef.current = () => setModelOpen( true );
 			} else if ( name === 'connect-provider' ) {
 				openSettings( 'providers', undefined, 'ai-providers' );
-			} else if ( name === 'local' ) {
-				onEnvironmentChange?.( name );
 			} else if ( name === 'panel' ) {
 				panelCommand?.run();
 			} else if ( name === 'auto' ) {
@@ -846,14 +839,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								icon={ UnlockIcon }
 								label={ __( 'Auto' ) }
 								onRemove={ () => setAutoMode( false ) }
-							/>
-						) : null }
-						{ environment === 'live' ? (
-							<ModeChip
-								icon={ GlobeIcon }
-								label={ __( 'Live' ) }
-								disabled={ busy || draftEdit.editing }
-								onRemove={ () => onEnvironmentChange?.( 'local' ) }
 							/>
 						) : null }
 						<input

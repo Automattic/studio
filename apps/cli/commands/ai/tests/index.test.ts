@@ -413,16 +413,15 @@ describe( 'AI runCommand — active site banner running state', () => {
 			activeSite: {
 				name: 'Live',
 				path: '',
-				remote: true,
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
 			},
 		} );
 
 		expect( findSiteByFolder ).not.toHaveBeenCalled();
 		expect( isSiteRunning ).not.toHaveBeenCalled();
 		expect( dispatched().prompt ).toBe( 'hello' );
-		expect( dispatched().activeSite ).toMatchObject( { remote: true, wpcomSiteId: 123 } );
+		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 	} );
 } );
 

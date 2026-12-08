@@ -54,7 +54,12 @@ describe( 'native workspace startup', () => {
 		expect( document.querySelector( 'aside [data-slot="skeleton"]' ) ).toBeNull();
 	} );
 
-	it( 'keeps the logo visible in the root fallback until both lists resolve', async () => {
+	it( 'keeps the sidebar skeleton visible on wide windows until both lists resolve', async () => {
+		const matchMedia = window.matchMedia;
+		vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
+			...matchMedia( query ),
+			matches: query.startsWith( '(min-width:' ) || matchMedia( query ).matches,
+		} ) );
 		const site = makeSite();
 		const sites = deferred< ( typeof site )[] >();
 		const sessions = deferred< [] >();
@@ -65,10 +70,10 @@ describe( 'native workspace startup', () => {
 		expect(
 			await screen.findByRole( 'status', { name: 'Loading WordPress Studio…' } )
 		).toBeVisible();
-		expect( screen.queryByRole( 'complementary' ) ).not.toBeInTheDocument();
+		expect( document.querySelector( '[data-slot=skeleton]' ) ).toBeVisible();
 		await act( async () => sites.resolve( [ site ] ) );
 		expect( screen.getByRole( 'status', { name: 'Loading WordPress Studio…' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'complementary' ) ).not.toBeInTheDocument();
+		expect( document.querySelector( '[data-slot=skeleton]' ) ).toBeVisible();
 		await act( async () => sessions.resolve( [] ) );
 		await waitFor( () =>
 			expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBeVisible()

@@ -9,7 +9,6 @@ import {
 	SidebarMenuButton,
 	SidebarMenuLabel,
 	SidebarMenuItem,
-	SidebarMenuSkeleton,
 	Spinner,
 	ThumbnailPreviewCard,
 	ThumbnailTooltipImage,
@@ -55,6 +54,7 @@ import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
+import { SiteListSkeleton } from './site-list-skeleton';
 import { LiveSiteSection } from './live-site-section';
 import { useProvideCollapseAll } from './collapse-all';
 import {
@@ -511,15 +511,7 @@ export function SiteList( {
 	};
 	let listContent: ReactNode;
 	if ( sitesLoading ) {
-		listContent = (
-			<SidebarMenu className={ styles.loadingMenu } aria-hidden="true">
-				{ [ '65%', '48%', '72%', '56%', '62%', '43%' ].map( ( width ) => (
-					<SidebarMenuItem key={ width }>
-						<SidebarMenuSkeleton width={ width } />
-					</SidebarMenuItem>
-				) ) }
-			</SidebarMenu>
-		);
+		listContent = <SiteListSkeleton />;
 	} else if ( rows.length === 0 ) {
 		if ( live ) {
 			listContent = <p className={ styles.empty }>{ __( 'No sites in your account' ) }</p>;
@@ -556,10 +548,6 @@ export function SiteList( {
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
 	if ( ! sections ) {
-		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
-	}
-
-	if ( sitesLoading ) {
 		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
 	}
 

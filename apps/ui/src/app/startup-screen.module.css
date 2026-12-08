@@ -1,24 +1,30 @@
 .root {
 	position: fixed;
 	inset: 0;
-	display: grid;
-	place-items: center;
-	color: var( --foreground );
+	display: flex;
+	background: var( --chat );
 	-webkit-app-region: drag;
 }
 
-.content {
-	display: grid;
-	justify-items: center;
-	gap: var( --space-4 );
+.sidebar {
+	flex-shrink: 0;
+	padding: calc( var( --band-height ) + var( --band-inset ) + 1px ) var( --space-3 ) 0;
+	background: var( --sidebar-surface );
+	border-inline-end: var( --border-width ) solid var( --border );
 }
 
-.root svg {
-	opacity: 0.5;
+.sidebar > ul {
+	margin-block-start: var( --space-row-gap );
+}
+
+.sectionLabel {
+	width: 3rem;
+	height: var( --space-2_5 );
+	margin-inline-start: var( --space-2 );
 }
 
 .message {
-	margin: 0;
+	margin: auto;
 	color: var( --muted-foreground );
 	font-size: var( --text-sm );
 }

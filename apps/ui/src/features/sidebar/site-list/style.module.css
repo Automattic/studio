@@ -235,11 +235,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	}
 }
 
-.loadingMenu {
-	gap: var( --space-row-gap );
-	padding-block-start: var( --space-3 );
-}
-
 .cancelStartIcon,
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
 	display: none;

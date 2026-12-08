@@ -207,12 +207,13 @@
 		display: flex;
 		align-items: center;
 		height: var( --control-size );
+		padding-inline: var( --space-2 );
+		padding-inline-start: calc( var( --space-2 ) + 16px + var( --space-control-gap ) );
 	}
 
 	.skeletonLabel {
 		flex: 1;
 		max-width: var( --skeleton-width );
-		height: 100%;
-		border-radius: var( --radius-lg );
+		height: var( --space-2_5 );
 	}
 }

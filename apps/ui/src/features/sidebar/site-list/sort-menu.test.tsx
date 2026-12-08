@@ -155,8 +155,8 @@ it( 'sorts live sites and searches the remote site palette by domain', async () 
 		}
 	);
 	renderApp( { connector, path: '/sites/a' } );
-	const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
-	await group.findByRole( 'button', { name: 'Zeta' } );
+	await screen.findByRole( 'button', { name: 'Zeta' } );
+	const group = within( screen.getByRole( 'group', { name: 'Sites' } ) );
 	expect(
 		group
 			.getAllByRole( 'button' )

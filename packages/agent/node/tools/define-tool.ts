@@ -106,7 +106,7 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 	openWorldHint: true,
 };
 
-export interface ToolOptions extends ToolPromptOptions {
+export interface ToolOptions< TProps extends TProperties = TProperties > extends ToolPromptOptions {
 	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
 	// For the tools a person asks for or approves, not for the agent's own steps. A function, so
 	// that it is translated when the tools are listed.
@@ -121,6 +121,10 @@ export interface ToolOptions extends ToolPromptOptions {
 	// sends files send the files the command names by their file name.
 	attachedFilesIn?: string;
 	annotations: ToolAnnotations;
+	// The question to ask the user before the tool runs, in their language, for a runtime that
+	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
+	// confirm_action instead.
+	confirmation?( args: Static< TObject< TProps > >, host: StudioAgentHost ): Promise< string >;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
 	settlesPendingWork?: boolean;
@@ -128,7 +132,7 @@ export interface ToolOptions extends ToolPromptOptions {
 
 // A tool as defined: everything but the host it runs against.
 export interface StudioToolDefinition< TProps extends TProperties = TProperties >
-	extends ToolOptions {
+	extends ToolOptions< TProps > {
 	name: string;
 	description: string;
 	label: string;
@@ -141,7 +145,7 @@ export interface StudioToolDefinition< TProps extends TProperties = TProperties 
 export type StudioAgentTool< TProps extends TProperties = TProperties > = AgentTool<
 	TObject< TProps >
 > &
-	ToolOptions & {
+	ToolOptions< TProps > & {
 		rawHandler: (
 			args: Static< TObject< TProps > >,
 			context?: CallContext
@@ -171,6 +175,7 @@ export interface AnyStudioAgentTool {
 	fileArguments?: Record< string, { accept?: string[] } >;
 	attachedFilesIn?: string;
 	annotations: ToolAnnotations;
+	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
 }
 
 export function defineTool< TProps extends TProperties >(
@@ -178,7 +183,7 @@ export function defineTool< TProps extends TProperties >(
 	description: string,
 	properties: TProps,
 	handler: ToolHandler< TProps >,
-	options: ToolOptions
+	options: ToolOptions< TProps >
 ): StudioToolDefinition< TProps > {
 	return {
 		name,
@@ -192,6 +197,7 @@ export function defineTool< TProps extends TProperties >(
 		...( options.fileArguments ? { fileArguments: options.fileArguments } : {} ),
 		...( options.attachedFilesIn ? { attachedFilesIn: options.attachedFilesIn } : {} ),
 		annotations: options.annotations,
+		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		handler,
 	};
 }

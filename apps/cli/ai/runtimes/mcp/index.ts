@@ -5,6 +5,8 @@ import {
 	CLIENT_INFO_META_KEY,
 	McpServer,
 	ResourceNotFoundError,
+	inputRequired,
+	inputResponse,
 	type ClientCapabilities,
 	type Implementation,
 	type ServerContext,
@@ -23,11 +25,7 @@ import {
 	type StudioAgentHost,
 } from '@studio/agent/node';
 import { Value } from 'typebox/value';
-import {
-	DESIGN_PICKER_HTML,
-	DESIGN_PICKER_URI,
-	MCP_APP_MIME_TYPE,
-} from 'cli/ai/runtimes/mcp/design-picker';
+import { designPickerPage, MCP_APP_MIME_TYPE } from 'cli/ai/runtimes/mcp/design-picker';
 import {
 	FILES_CAPABILITY,
 	FILES_EXTENSION_ID,
@@ -53,6 +51,9 @@ interface ClientSupport {
 	// Shows a local image in its conversation only from a file:// link; Claude's
 	// desktop app blocks those and opens a bare path in its side panel instead.
 	fileImageLinks: boolean;
+	// Shows the user a form and returns the answer, which is how a tool asks before it deletes
+	// or overwrites.
+	forms: boolean;
 	// Makes images with a tool of its own, on the user's plan, which the
 	// runbooks use when generate_images is left out.
 	ownImageTool: boolean;
@@ -69,11 +70,14 @@ interface ClientSupport {
 function describeClient( info?: Implementation, capabilities?: ClientCapabilities ): ClientSupport {
 	const codex = info?.name === 'codex-mcp-client';
 	const extensions = capabilities?.extensions;
+	const elicitation = capabilities?.elicitation;
 	return {
 		// Codex renders MCP Apps without declaring the extension.
 		apps: codex || Boolean( extensions?.[ 'io.modelcontextprotocol/ui' ] ),
 		fileImageLinks: codex,
 		files: Boolean( extensions?.[ FILES_EXTENSION_ID ] ),
+		// A client that declares elicitation without a mode has forms.
+		forms: Boolean( elicitation && ( elicitation.form || ! elicitation.url ) ),
 		ownImageTool: codex,
 		skills: Boolean( extensions?.[ SKILLS_EXTENSION_ID ] ),
 		wpcomRequest: ! codex,
@@ -94,11 +98,12 @@ function createTools(
 	hostSkills?: HostSkills,
 	tracks?: DesignTracksContext
 ): ServedTool[] {
+	const picker = client.apps ? designPickerPage() : null;
 	const tools = agent.tools( {
 		imageGeneration: imageGeneration && ! client.ownImageTool,
 		canAskUser: true,
 		imageLink: ( file ) => ( client.fileImageLinks ? pathToFileURL( file ).href : file ),
-		picker: client.apps,
+		picker: Boolean( picker ),
 		hostSkills,
 		tracks,
 		wpcomRequest: client.wpcomRequest,
@@ -108,8 +113,8 @@ function createTools(
 		...tools.map( ( tool ) => ( {
 			tool,
 			listing:
-				client.apps && tool.name === 'present_design_options'
-					? { _meta: { ui: { resourceUri: DESIGN_PICKER_URI } } }
+				picker && tool.name === 'present_design_options'
+					? { _meta: { ui: { resourceUri: picker.uri } } }
 					: undefined,
 		} ) ),
 		...( library
@@ -121,13 +126,9 @@ function createTools(
 	];
 }
 
-// The MCP App pages: the design picker, and the WordPress library once built.
+// The MCP App pages that are built: the design picker and the WordPress library.
 function appPages(): AppPage[] {
-	const library = libraryPage();
-	return [
-		{ uri: DESIGN_PICKER_URI, name: 'Design options', text: DESIGN_PICKER_HTML },
-		...( library ? [ library ] : [] ),
-	];
+	return [ designPickerPage(), libraryPage() ].filter( ( page ) => page !== null );
 }
 
 // The skills for hosts with the Skills extension: the ones users ask Studio for directly, and
@@ -175,6 +176,44 @@ function progressReporter( context: ServerContext ): ( ( message: string ) => vo
 				params: { progressToken, progress: ++progress, message },
 			} )
 			.catch( () => undefined );
+}
+
+const CONFIRMATION = 'confirmation';
+
+// Asks the user the tool's question when the client shows forms, on the first round of the
+// call. The client then calls again with the answer, and the arguments, so no state is kept.
+// Returns what to answer in place of running the tool, if anything.
+async function confirmCall(
+	tool: AnyStudioAgentTool,
+	args: Record< string, unknown >,
+	host: StudioAgentHost,
+	context: ServerContext
+) {
+	const answer = inputResponse( context.mcpReq.inputResponses, CONFIRMATION );
+	if ( answer.kind === 'elicit' ) {
+		return answer.action === 'accept'
+			? undefined
+			: {
+					content: [
+						{
+							type: 'text' as const,
+							text: 'Not approved: the user declined, so nothing was changed. Do not reach the same result another way. Tell the user it was not run, and ask them what they want to do instead.',
+						},
+					],
+			  };
+	}
+	// A tool that can not word its question, as for a site that does not exist, fails on its own.
+	const message = await tool.confirmation?.( args as never, host ).catch( () => undefined );
+	return message
+		? inputRequired( {
+				inputRequests: {
+					[ CONFIRMATION ]: inputRequired.elicit( {
+						message,
+						requestedSchema: { type: 'object', properties: {} },
+					} ),
+				},
+		  } )
+		: undefined;
 }
 
 interface Session {
@@ -329,6 +368,10 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				],
 				isError: true,
 			};
+		}
+		const unconfirmed = client.forms && ( await confirmCall( tool, args, host, context ) );
+		if ( unconfirmed ) {
+			return unconfirmed;
 		}
 		let files;
 		try {

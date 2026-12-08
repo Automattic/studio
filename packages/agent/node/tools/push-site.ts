@@ -1,8 +1,8 @@
-import { __ } from '@wordpress/i18n';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { textResult } from './utils';
+import { describeRemoteSite, textResult } from './utils';
 
 export const pushSiteTool = defineTool(
 	'site_push',
@@ -55,5 +55,14 @@ export const pushSiteTool = defineTool(
 			'Push a local site to one of its remote sites: WordPress.com (requires signing in), or another provider such as Spacefast. Specify the remote site and sync options (all, sqls, uploads, plugins, themes, contents).',
 		title: () => __( 'Push a site' ),
 		annotations: REMOTE_OVERWRITE,
+		confirmation: async ( args, host ) => {
+			const site = await host.sites.resolve( args.nameOrPath );
+			return sprintf(
+				// translators: %1$s is the name of a local site, %2$s the name and address of a remote site.
+				__( 'Push "%1$s" to %2$s? This replaces what is on the remote site.' ),
+				site.name,
+				await describeRemoteSite( host, site, args.remoteSite )
+			);
+		},
 	}
 );

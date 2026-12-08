@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
@@ -33,5 +33,16 @@ export const deleteSiteTool = defineTool(
 		promptSnippet: 'Delete a site from Studio and optionally move its files to trash',
 		title: () => __( 'Delete a site' ),
 		annotations: LOCAL_OVERWRITE,
+		confirmation: async ( args, host ) => {
+			const site = await host.sites.resolve( args.nameOrPath );
+			return sprintf(
+				args.deleteFiles ?? true
+					? // translators: %s is the name of a site.
+					  __( 'Delete the site "%s" and move its files to the trash?' )
+					: // translators: %s is the name of a site.
+					  __( 'Remove the site "%s" from WordPress Studio? Its files stay on your computer.' ),
+				site.name
+			);
+		},
 	}
 );

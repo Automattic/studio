@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
@@ -197,7 +198,7 @@ export const runWpCliTool = defineTool(
 	},
 	{
 		promptSnippet: 'Run WP-CLI commands on a running site',
-		title: 'Run a WP-CLI command',
+		title: () => __( 'Run a WP-CLI command' ),
 		annotations: REMOTE_OVERWRITE,
 	}
 );

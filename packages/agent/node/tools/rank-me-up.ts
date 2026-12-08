@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { auditSeo } from '@studio/agent/node/seo-audit';
 import { defineTool, READ_ONLY } from './define-tool';
@@ -47,7 +48,7 @@ export const auditSeoTool = defineTool(
 		}
 	},
 	{
-		title: 'Audit page SEO',
+		title: () => __( 'Audit page SEO' ),
 		annotations: READ_ONLY,
 		promptSnippet:
 			'Run an on-page SEO audit (title/meta tags, headings, image alt text, OpenGraph/Twitter cards, JSON-LD structured data, robots.txt and sitemap.xml availability) for a running site. Use this to identify on-page SEO issues and guide fixes.',

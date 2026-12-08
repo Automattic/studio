@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { formatRemoteSite, getProvider, getProviderSites } from '@studio/providers';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_READ } from './define-tool';
@@ -48,7 +49,7 @@ export const listConnectedRemoteSitesTool = defineTool(
 		}
 	},
 	{
-		title: 'List connected remote sites',
+		title: () => __( 'List connected remote sites' ),
 		annotations: REMOTE_READ,
 		promptSnippet:
 			'List the durable remote sites (WordPress.com, or another provider such as Spacefast) a local site is connected to for publishing. These are distinct from temporary preview sites (preview_list). Call this before site_push to decide how to ask the user which remote site to target.',

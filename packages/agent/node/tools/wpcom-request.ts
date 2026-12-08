@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type, type Static, type TObjectOptions, type TSchema } from 'typebox';
@@ -259,7 +260,7 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 		{
 			promptSnippet:
 				'Manage a WordPress.com site through WordPress REST API and WordPress.com REST API endpoints, passing its ID as siteId.',
-			title: 'Send a WordPress.com request',
+			title: () => __( 'Send a WordPress.com request' ),
 			annotations: REMOTE_OVERWRITE,
 		}
 	);

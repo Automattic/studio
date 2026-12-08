@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
@@ -20,7 +21,7 @@ export const getSiteInfoTool = defineTool(
 	},
 	{
 		promptSnippet: 'Get details about a specific site (path, URL, admin username, running status)',
-		title: 'Get site details',
+		title: () => __( 'Get site details' ),
 		annotations: READ_ONLY,
 	}
 );

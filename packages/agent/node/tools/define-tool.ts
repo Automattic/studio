@@ -103,8 +103,9 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 
 export interface ToolOptions extends ToolPromptOptions {
 	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
-	// For the tools a person asks for or approves, not for the agent's own steps.
-	title?: string;
+	// For the tools a person asks for or approves, not for the agent's own steps. A function, so
+	// that it is translated when the tools are listed.
+	title?: () => string;
 	annotations: ToolAnnotations;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
@@ -151,7 +152,7 @@ export interface AnyStudioAgentTool {
 	executionMode?: unknown;
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
-	title?: string;
+	title?: () => string;
 	annotations: ToolAnnotations;
 }
 

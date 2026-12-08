@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -142,7 +143,7 @@ function baseThemeJson(): ThemeJson {
 		customTemplates: [
 			{
 				name: 'page-no-title',
-				title: 'Page (no title)',
+				title: () => __( 'Page (no title)' ),
 				postTypes: [ 'page' ],
 			},
 		],
@@ -595,7 +596,7 @@ export const scaffoldThemeTool = defineTool(
 		}
 	},
 	{
-		title: 'Scaffold a theme',
+		title: () => __( 'Scaffold a theme' ),
 		annotations: LOCAL_CHANGE,
 		promptSnippet:
 			"Scaffold a minimal block theme (style.css, theme.json, functions.php with frontend + editor enqueue, default templates and parts, empty assets/fonts and patterns dirs) into a site, activate it, and return every file's content; when the site has a DESIGN.md, theme.json is filled from its tokens under the same names and its Google Fonts are downloaded into the theme. Use as the first step when starting a new custom theme; the agent fills design-specific content afterwards. Pass parentTheme with an installed theme's slug to scaffold a child theme instead of editing that theme's files. Block themes only.",

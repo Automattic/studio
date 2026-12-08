@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
@@ -51,7 +52,7 @@ export const pushSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Push a local site to one of its remote sites: WordPress.com (requires signing in), or another provider such as Spacefast. Specify the remote site and sync options (all, sqls, uploads, plugins, themes, contents).',
-		title: 'Push a site',
+		title: () => __( 'Push a site' ),
 		annotations: REMOTE_OVERWRITE,
 	}
 );

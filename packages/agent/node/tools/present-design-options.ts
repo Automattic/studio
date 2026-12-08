@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -321,6 +322,10 @@ export function createPresentDesignOptionsTool( {
 					: `The user picked option ${ picked + 1 }: ${ answer }`
 			);
 		},
-		{ settlesPendingWork: true, title: 'Present design options', annotations: LOCAL_CHANGE }
+		{
+			settlesPendingWork: true,
+			title: () => __( 'Present design options' ),
+			annotations: LOCAL_CHANGE,
+		}
 	);
 }

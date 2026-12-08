@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
@@ -296,7 +297,7 @@ export function createTakeScreenshotTool( {
 		},
 		{
 			settlesPendingWork: true,
-			title: 'Take a screenshot',
+			title: () => __( 'Take a screenshot' ),
 			annotations: LOCAL_CHANGE,
 			promptSnippet: visionEnabled
 				? 'Take a full-page screenshot of a URL, or of a local site via `nameOrPath` and an optional `path` (supports desktop, mobile, or `viewport: "all"` for both). Use this to visually check the site after building it.'

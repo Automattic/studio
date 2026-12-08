@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
@@ -243,7 +244,7 @@ export const generateImagesTool = defineTool(
 	{
 		promptSnippet:
 			'Generate AI images (WebP) from text specs into a site: images under its wp-content/uploads/ are added to the media library, others (theme imagery) stay files. Batch all the images a page needs into one call. Load the `imagery` skill first for spec-writing rules and file placement.',
-		title: 'Generate images',
+		title: () => __( 'Generate images' ),
 		annotations: REMOTE_CHANGE,
 	}
 );

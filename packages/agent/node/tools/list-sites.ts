@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { defineTool, REMOTE_READ } from './define-tool';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
@@ -38,7 +39,7 @@ export const listSitesTool = defineTool(
 	},
 	{
 		promptSnippet: 'List local and WordPress.com sites with their status',
-		title: 'List sites',
+		title: () => __( 'List sites' ),
 		annotations: REMOTE_READ,
 	}
 );

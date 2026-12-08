@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
@@ -20,7 +21,7 @@ export const deletePreviewTool = defineTool(
 	},
 	{
 		promptSnippet: 'Delete a preview site by hostname',
-		title: 'Delete a preview site',
+		title: () => __( 'Delete a preview site' ),
 		annotations: REMOTE_OVERWRITE,
 	}
 );

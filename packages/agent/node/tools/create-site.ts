@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
@@ -67,7 +68,7 @@ export const createSiteTool = defineTool(
 	},
 	{
 		promptSnippet: 'Create a new WordPress site (name only — handles everything automatically)',
-		title: 'Create a site',
+		title: () => __( 'Create a site' ),
 		annotations: LOCAL_CHANGE,
 	}
 );

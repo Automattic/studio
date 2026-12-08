@@ -177,6 +177,17 @@ const REQUIRE_LOADER = `require_once __DIR__ . '/${ SUPPORT_LOADER }';`;
  * target in the engine's order, and has the theme's functions.php load them.
  * Returns the files written, relative to the theme.
  */
+// Writes `text` to `file` unless it already holds it, so a conversion that
+// returns the stylesheets an earlier one installed changes no theme file, and
+// the checks of a changed theme's PHP do not run again. Whether it wrote.
+async function writeChanged( file: string, text: string ): Promise< boolean > {
+	if ( ( await readFile( file, 'utf8' ).catch( () => undefined ) ) === text ) {
+		return false;
+	}
+	await writeFile( file, text );
+	return true;
+}
+
 export async function installSupportStylesheets(
 	themeDirectory: string,
 	stylesheets: SupportStylesheet[]
@@ -195,11 +206,13 @@ export async function installSupportStylesheets(
 		const css = contents.join( '\n' );
 		const hash = createHash( 'sha256' ).update( css ).digest( 'hex' ).slice( 0, 16 );
 		const file = `${ SUPPORT_DIRECTORY }/${ key }.${ hash }.css`;
-		await writeFile( path.join( themeDirectory, file ), css );
-		written.push( file );
+		if ( await writeChanged( path.join( themeDirectory, file ), css ) ) {
+			written.push( file );
+		}
 	}
-	await writeFile( path.join( themeDirectory, SUPPORT_LOADER ), SUPPORT_LOADER_PHP );
-	written.push( SUPPORT_LOADER );
+	if ( await writeChanged( path.join( themeDirectory, SUPPORT_LOADER ), SUPPORT_LOADER_PHP ) ) {
+		written.push( SUPPORT_LOADER );
+	}
 	const functionsPath = path.join( themeDirectory, 'functions.php' );
 	const functions = await readFile( functionsPath, 'utf8' ).catch( () => undefined );
 	if ( ! functions?.includes( REQUIRE_LOADER ) ) {

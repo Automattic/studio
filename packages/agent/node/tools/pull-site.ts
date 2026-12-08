@@ -36,7 +36,8 @@ export const pullSiteTool = defineTool(
 				site,
 				args.options ?? 'all',
 				identifier,
-				context.onProgress
+				context.onProgress,
+				context.signal
 			);
 			return textResult(
 				remoteSite

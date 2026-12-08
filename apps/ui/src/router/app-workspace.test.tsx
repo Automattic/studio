@@ -62,10 +62,10 @@ function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
 		sessions,
 		preferences: { sidebarMode: 'live' } as FakeConnectorState[ 'preferences' ],
 		overrides: {
-			listAccountSites: async () =>
-				[
-					{ id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' },
-				] as never,
+			listAccountSites: async ( provider: string ) =>
+				( provider === 'wpcom'
+					? [ { id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' } ]
+					: [] ) as never,
 		},
 	};
 }

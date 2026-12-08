@@ -74,6 +74,7 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	}
 	return {
 		notices,
+		request,
 		tools: async () => ( await request< Listing >( 'tools/list' ) ).tools,
 		resources: async () =>
 			( await request< Listing >( 'resources/list' ) ).resources.map( ( { uri } ) => uri ),
@@ -101,6 +102,24 @@ afterEach( async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	await fs.rm( directory, { recursive: true, force: true } );
+} );
+
+it( 'lets a client keep the MCP App pages for a time, and no other answer', async () => {
+	const client = await connect( 'new', 'some-agent', APPS );
+	const fresh = { ttlMs: 0, cacheScope: 'private' };
+
+	// The tools change when the client asks for the skills.
+	expect( await client.request( 'tools/list' ) ).toMatchObject( fresh );
+	expect( ( await client.request< Listing >( 'resources/list' ) ).resources ).toHaveLength( 1 );
+	expect( await client.request( 'resources/list' ) ).toMatchObject( {
+		ttlMs: 600_000,
+		cacheScope: 'private',
+	} );
+	expect( await client.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).toMatchObject( {
+		ttlMs: 86_400_000,
+		cacheScope: 'private',
+	} );
+	await client.close();
 } );
 
 describe.each( [ 'old', 'new' ] as const )(

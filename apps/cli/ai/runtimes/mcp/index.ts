@@ -145,6 +145,12 @@ interface ClientEnvelope {
 	[ CLIENT_CAPABILITIES_META_KEY ]?: ClientCapabilities;
 }
 
+// How long a client on the 2026-07-28 revision may keep an answer before it asks again. A page's
+// URI holds a hash of its content, so the page at a URI never changes. The list of pages changes
+// with a new build of Studio.
+const PAGE_CACHE_HINT = { ttlMs: 24 * 60 * 60 * 1000, cacheScope: 'private' } as const;
+const PAGE_LIST_CACHE_HINT = { ttlMs: 10 * 60 * 1000, cacheScope: 'private' } as const;
+
 interface Session {
 	agent: StudioAgent;
 	host: StudioAgentHost;
@@ -162,6 +168,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		{
 			instructions:
 				'WordPress Studio builds and manages local WordPress sites. Before any WordPress site task, call studio_instructions and follow what it returns.',
+			cacheHints: { 'resources/list': PAGE_LIST_CACHE_HINT },
 		}
 	);
 	const server = mcp.server;
@@ -183,9 +190,12 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 
 	// The MCP App pages, hidden until a client that renders MCP Apps is known.
 	const pages = appPages().map( ( { uri, name, text, _meta } ) =>
-		mcp.registerResource( name, uri, { mimeType: MCP_APP_MIME_TYPE, _meta }, () => ( {
-			contents: [ { uri, mimeType: MCP_APP_MIME_TYPE, text, _meta } ],
-		} ) )
+		mcp.registerResource(
+			name,
+			uri,
+			{ mimeType: MCP_APP_MIME_TYPE, _meta, cacheHint: PAGE_CACHE_HINT },
+			() => ( { contents: [ { uri, mimeType: MCP_APP_MIME_TYPE, text, _meta } ] } )
+		)
 	);
 	pages.forEach( ( page ) => page.disable() );
 

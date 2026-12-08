@@ -27,7 +27,12 @@ import { useConnector } from '@/data/core';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { useIsSiteBusy, useSites, useStopSite, useRestartSite } from '@/data/queries/use-sites';
+import {
+	useIsSiteBusy,
+	useSites,
+	useStopSiteAction,
+	useRestartSite,
+} from '@/data/queries/use-sites';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
@@ -78,7 +83,7 @@ export function useSiteActions(
 	const openSettings = useOpenSettings();
 	const { data: sites } = useSites();
 	const startSite = useStartSiteWithChat();
-	const stopSite = useStopSite();
+	const stopSite = useStopSiteAction();
 	const restartSite = useRestartSite();
 	const busy = useIsSiteBusy( site );
 	const { isPinned, togglePin } = useSidebarPins();
@@ -97,7 +102,7 @@ export function useSiteActions(
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const toggleRunning = () => {
 		if ( site.running ) {
-			stopSite.mutate( site.id );
+			stopSite( site.id );
 			return;
 		}
 		startSite.mutate( site.id );
@@ -127,7 +132,7 @@ export function useSiteActions(
 		togglePin: togglePinned,
 		toggleRunning,
 		stop: ( stopping: SiteDetails[] ) =>
-			stopping.forEach( ( candidate ) => stopSite.mutate( candidate.id ) ),
+			stopping.forEach( ( candidate ) => stopSite( candidate.id ) ),
 		restart: () => restartSite.mutate( site.id ),
 		...toolActions,
 		openImport: () => importInputRef.current?.click(),

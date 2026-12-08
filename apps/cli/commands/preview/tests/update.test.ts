@@ -184,6 +184,27 @@ describe( 'Preview Update Command', () => {
 		expect( mockReportSuccess ).toHaveBeenCalledWith( expect.stringContaining( shareUrl ) );
 		expect( result ).toBe( newSnapshot );
 		expect( mockReportError ).not.toHaveBeenCalled();
+		// The preview's site is now the new WordPress.com one.
+		expect( recordTracksEvent ).toHaveBeenCalledWith(
+			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
+			expect.objectContaining( { success: true, blog_id: 999 } )
+		);
+	} );
+
+	it( 'omits blog_id when a Jurassic Ninja preview fails before it moves to WordPress.com', async () => {
+		const jurassicNinjaHost = 'test-preview.wp.build';
+		vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [
+			{ ...mockSnapshot, url: jurassicNinjaHost, shareUrl: undefined },
+		] );
+		vi.mocked( buildPreviewSite ).mockRejectedValueOnce( new Error( 'Upload failed' ) );
+
+		await expect( runCommand( mockFolder, jurassicNinjaHost, false ) ).rejects.toThrow();
+
+		const props = vi
+			.mocked( recordTracksEvent )
+			.mock.calls.find( ( [ event ] ) => event === TRACKS_EVENTS.PREVIEW_SITE_UPDATE )?.[ 1 ];
+		expect( props ).toMatchObject( { success: false } );
+		expect( props?.blog_id ).toBeUndefined();
 	} );
 
 	it( 'records a successful preview_site_update Tracks event', async () => {
@@ -192,6 +213,7 @@ describe( 'Preview Update Command', () => {
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
 			expect.objectContaining( {
+				blog_id: mockAtomicSiteId,
 				success: true,
 				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
@@ -207,6 +229,7 @@ describe( 'Preview Update Command', () => {
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
 			expect.objectContaining( {
+				blog_id: mockAtomicSiteId,
 				success: false,
 				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',

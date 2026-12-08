@@ -30,6 +30,7 @@ import {
 import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { type UserSkill } from '@studio/common/lib/user-skills';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/chat-artifacts';
@@ -356,17 +357,25 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath, userSkills ] = await Promise.all( [
-		readGlobalInstructions(),
-		config.host.imageGenerator?.().then( Boolean ) ?? false,
-		findActiveSiteDesign( config.activeSite ),
-		// A WordPress.com site has no folder of its own skills, only the global ones.
-		readSkillsForAgent(
-			config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
-		),
-	] );
+	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode ] =
+		await Promise.all( [
+			readGlobalInstructions(),
+			config.host.imageGenerator?.().then( Boolean ) ?? false,
+			findActiveSiteDesign( config.activeSite ),
+			// A WordPress.com site has no folder of its own skills, only the global ones.
+			readSkillsForAgent(
+				config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
+			),
+			readAgentAutoMode(),
+		] );
 
-	const tools = buildAgentTools( config, imageGenerationEnabled, visionEnabled, userSkills );
+	const tools = buildAgentTools(
+		config,
+		imageGenerationEnabled,
+		visionEnabled,
+		userSkills,
+		autoMode
+	);
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
@@ -375,6 +384,7 @@ async function createStudioAgentSession(
 		activeSiteEmailPath: config.activeSite?.id
 			? getSiteEmailDirectory( config.activeSite.id )
 			: undefined,
+		autoMode,
 	} );
 
 	const pendingWork = getPendingWork( config.session );
@@ -579,7 +589,8 @@ function buildAgentTools(
 	config: ResolvedStudioAgentTurnConfig,
 	imageGenerationEnabled: boolean,
 	visionEnabled: boolean,
-	userSkills: UserSkill[]
+	userSkills: UserSkill[],
+	autoMode: boolean
 ): AgentToolAny[] {
 	const { host } = config;
 
@@ -602,6 +613,7 @@ function buildAgentTools(
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,
 	} ) as unknown as AgentToolAny[];

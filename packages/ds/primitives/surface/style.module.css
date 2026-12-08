@@ -1,31 +1,10 @@
 @layer ui {
-	.commandGeometry[data-slot],
-	.commands[data-slot] {
-		--command-inset: var( --space-command-inset );
-		--radius-command-surface: var( --radius-3xl );
-		--radius-command-inset: max(
-			0px,
-			calc( var( --radius-command-surface ) - var( --command-inset ) )
-		);
-
-		overflow: hidden;
-		padding: var( --command-inset );
-		border-radius: var( --radius-command-surface );
-	}
-
-	.commands[data-slot] {
-		font-size: var( --text-sm );
-		line-height: var( --text-sm--line-height );
-	}
-
-	.floating,
-	.commands[data-slot] {
+	.floating {
 		--surface: var( --popover );
 	}
 
 	.raised,
-	.floating,
-	.commands[data-slot] {
+	.floating {
 		--surface-shadow: var( --shadow-floating );
 
 		background-color: var( --surface );
@@ -39,6 +18,7 @@
 	.popup {
 		--popup-inset: var( --space-menu-inset );
 		--item-leading-padding: var( --space-control-inline );
+		--item-detail-foreground: var( --muted-foreground );
 		--radius-popup: calc( var( --radius-menu-row ) + var( --popup-inset ) );
 
 		border-radius: var( --radius-popup );
@@ -56,6 +36,11 @@
 
 	.padded {
 		padding: var( --popup-inset, var( --space-menu-inset ) );
+	}
+
+	.commandPopup {
+		composes: popup padded;
+		--popup-inset: var( --composer-chat-action-inset );
 	}
 
 	.motion {
@@ -147,6 +132,11 @@
 
 	.item:has( > [data-icon='inline-end']:last-child ) {
 		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.item > [data-icon='inline-end'] {
+		color: var( --item-detail-foreground, var( --muted-foreground ) );
+		pointer-events: none;
 	}
 
 	.item svg {

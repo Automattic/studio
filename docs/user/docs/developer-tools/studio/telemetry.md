@@ -77,7 +77,7 @@ Emails about WordPress Studio have their own setting, separate from usage statis
 The usage statistics setting turns off every usage event, logged in or not. You can change it at any time:
 
 - **During onboarding:** clear the **Share usage statistics** checkbox in the **Welcome to WordPress Studio** dialog.
-- **In Settings:** open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, turn off **Improve WordPress Studio for everyone**. WordPress Studio UI (`studio ui`) has the same setting.
+- **In Settings:** open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, turn off **Help improve WordPress Studio**. WordPress Studio UI (`studio ui`) has the same setting.
 - **To turn it back on:** use the same option, or the command for it in the command palette (⌘K, or Ctrl+K on Windows and Linux).
 
 The app and the CLI read the same setting from `~/.studio/config.json`, so turning it off in one turns it off in the other. The CLI has no command or flag of its own for it. If you only use the CLI, run `studio ui` and change it in **Settings**.

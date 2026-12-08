@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ColorArea, ColorThumb, parseColor } from 'react-aria-components/ColorArea';
 import { ColorSlider, SliderTrack } from 'react-aria-components/ColorSlider';
+import { PencilIcon } from '../../icons';
 import { IconButton } from '../button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../input-group';
 import * as Popover from '../popover';
@@ -126,15 +127,22 @@ export function ColorPicker( {
 						disabled={ disabled }
 						render={
 							<IconButton
+								className={ styles.swatchButton }
+								style={ {
+									color: `contrast-color(${ toHex( color ) })`,
+								} }
 								label={ __( 'Choose color' ) }
 								size="compact"
 								tooltip={ false }
 								icon={
-									<span
-										aria-hidden="true"
-										className={ styles.swatch }
-										style={ { backgroundColor: toHex( color ) } }
-									/>
+									<>
+										<span
+											aria-hidden="true"
+											className={ styles.swatch }
+											style={ { backgroundColor: toHex( color ) } }
+										/>
+										<PencilIcon aria-hidden="true" />
+									</>
 								}
 							/>
 						}

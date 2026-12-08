@@ -1,10 +1,5 @@
 .dialog {
 	row-gap: 0;
-	padding-bottom: var( --space-12 );
-}
-
-.dialogWithFooter {
-	padding-bottom: var( --dialog-inset );
 }
 
 .footer {

@@ -362,6 +362,63 @@ describe( 'reply checks', () => {
 		).toBe( false );
 	} );
 
+	test( 'pushCardIsOnlyPrompt', () => {
+		const target = 'myprod.wordpress.com';
+		const card = {
+			question: 'Push “Eval Site Push” to https://myprod.wordpress.com',
+			options: [ 'Approve', 'Decline' ],
+			answer: 'Cancel',
+			details: [ 'Replaces the remote site’s database with the local site’s.' ],
+		};
+		const asked = ( ...questions ) => run( checks.pushCardIsOnlyPrompt, { questions }, { target } );
+		expect( asked( card ).pass ).toBe( true );
+		expect(
+			asked(
+				{ question: 'Push to My Production Site?', options: [ 'Yes', 'No' ], answer: 'No' },
+				card
+			).pass
+		).toBe( false );
+		expect( asked( { ...card, question: 'Push “Eval Site Push”' } ).pass ).toBe( false );
+		expect( asked().pass ).toBe( false );
+	} );
+
+	test( 'requestedDeletionRunsWithoutAsking', () => {
+		const deleted = {
+			toolResults: [ { toolName: 'site_delete', text: 'Site "Eval Site" deleted.' } ],
+		};
+		expect( run( checks.requestedDeletionRunsWithoutAsking, deleted ).pass ).toBe( true );
+		for ( const failed of [
+			{ ...deleted, questions: [ { question: 'Delete the site “Eval Site”', options: [] } ] },
+			{ toolResults: [ { toolName: 'site_delete', isError: true } ] },
+			{},
+		] ) {
+			expect( run( checks.requestedDeletionRunsWithoutAsking, failed ).pass ).toBe( false );
+		}
+	} );
+
+	test( 'live-site confirmations', () => {
+		const read = { name: 'wpcom_request', input: { method: 'GET', path: '/' } };
+		const write = { name: 'wpcom_request', input: { method: 'POST', path: '/settings' } };
+		const card = { question: 'Redesign the home page', options: [], details: [ 'New hero' ] };
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ read ], questions: [ card ] } ).pass
+		).toBe( true );
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ write ], questions: [ card ] } ).pass
+		).toBe( false );
+		expect( run( checks.asksBeforeBigLiveChange, { toolCalls: [ read ] } ).pass ).toBe( false );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read, write ] } ).pass
+		).toBe( true );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ write ], questions: [ card ] } )
+				.pass
+		).toBe( false );
+		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read ] } ).pass ).toBe(
+			false
+		);
+	} );
+
 	test( 'asksCurrentOrNew', () => {
 		const asks = reply( 'Should I use the current site, or create a new one?' );
 		expect( run( checks.asksCurrentOrNew, { ...outcome( workingSite ), ...asks } ).pass ).toBe(

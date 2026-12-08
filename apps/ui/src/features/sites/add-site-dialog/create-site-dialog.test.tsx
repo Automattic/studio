@@ -193,7 +193,7 @@ describe( 'Add site flow', () => {
 			await waitFor( () =>
 				expect( connector.trackEvent ).toHaveBeenCalledWith(
 					TRACKS_EVENTS.SYNC_CONNECT,
-					{ success: true, num_of_sites: 1, sync_type: 'wpcom' },
+					{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
 					site.id
 				)
 			);
@@ -1117,7 +1117,13 @@ it( 'resolves connect failure telemetry before removing the local record', async
 	await waitFor( () =>
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: false, failure_reason: 'storage_write', num_of_sites: 0 },
+			{
+				success: false,
+				sync_type: 'wpcom',
+				blog_id: 42,
+				failure_reason: 'storage_write',
+				num_of_sites: 0,
+			},
 			site.id
 		)
 	);

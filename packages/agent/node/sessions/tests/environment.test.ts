@@ -8,10 +8,9 @@ import {
 	loadAiSession,
 } from '@studio/agent/node/sessions/store';
 import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
-import { deriveEffectiveEnvironment } from '@studio/agent/protocol/sessions/effective-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
-describe( 'site.selected — environment flips', () => {
+describe( 'site.selected', () => {
 	let rootDirectory: string | undefined;
 
 	afterEach( async () => {
@@ -21,16 +20,15 @@ describe( 'site.selected — environment flips', () => {
 		}
 	} );
 
-	it( 'summary defaults activeEnvironment to "local" when no flip has happened', async () => {
+	it( 'summary names no remote site for a local selection', async () => {
 		rootDirectory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-env-' ) );
 		const summary = await createAiSession( rootDirectory, {
 			site: { name: 'My Site', path: '/tmp/my-site' },
 		} );
-		expect( summary.activeEnvironment ).toBe( 'local' );
-		expect( summary.lastSelectedWpcomSiteId ).toBeUndefined();
+		expect( summary.selectedRemoteSiteId ).toBeUndefined();
 	} );
 
-	it( 'summary reflects the latest studio.site_selected flipping to live', async () => {
+	it( 'summary names the remote site the latest studio.site_selected selects', async () => {
 		rootDirectory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-env-' ) );
 		const created = await createAiSession( rootDirectory, {
 			site: { name: 'My Site', path: '/tmp/my-site' },
@@ -45,8 +43,7 @@ describe( 'site.selected — environment flips', () => {
 		} );
 
 		const { summary } = await loadAiSession( rootDirectory, created.id );
-		expect( summary.activeEnvironment ).toBe( 'live' );
-		expect( summary.lastSelectedWpcomSiteId ).toBe( 42 );
+		expect( summary.selectedRemoteSiteId ).toBe( 'wpcom:42' );
 		expect( summary.ownerSitePath ).toBeUndefined();
 	} );
 
@@ -124,40 +121,5 @@ describe( 'site.selected — environment flips', () => {
 			url: undefined,
 			wpcomSiteId: undefined,
 		} );
-	} );
-} );
-
-describe( 'deriveEffectiveEnvironment', () => {
-	it( 'returns local for local sessions', () => {
-		expect( deriveEffectiveEnvironment( { activeEnvironment: 'local' }, () => true ) ).toBe(
-			'local'
-		);
-	} );
-
-	it( 'returns live when the connection still exists', () => {
-		expect(
-			deriveEffectiveEnvironment(
-				{ activeEnvironment: 'live', lastSelectedWpcomSiteId: 42 },
-				( blogId ) => blogId === 42
-			)
-		).toBe( 'live' );
-	} );
-
-	it( 'falls back to local when the live connection is gone', () => {
-		expect(
-			deriveEffectiveEnvironment(
-				{ activeEnvironment: 'live', lastSelectedWpcomSiteId: 42 },
-				() => false
-			)
-		).toBe( 'local' );
-	} );
-
-	it( 'falls back to local when activeEnvironment is live but no wpcomSiteId is recorded', () => {
-		expect(
-			deriveEffectiveEnvironment(
-				{ activeEnvironment: 'live', lastSelectedWpcomSiteId: undefined },
-				() => true
-			)
-		).toBe( 'local' );
 	} );
 } );

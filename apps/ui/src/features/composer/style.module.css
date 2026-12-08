@@ -5,25 +5,45 @@
 	flex-direction: column;
 }
 
-/* Continue the tray behind the composer's rounded top corners. */
+/* Continue the tray surface behind the composer's rounded top corners. */
 .root[data-tray-open] {
-	background: linear-gradient(
-		var( --composer-tray-surface ) var( --radius-composer ),
-		transparent var( --radius-composer )
-	);
+	--surface: var( --popover );
+
+	position: relative;
 }
 
-.traySurface {
-	--surface: var( --composer-tray-surface );
-	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
+.root[data-tray-open]::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: var( --radius-composer );
+	border-inline: var( --hairline-width ) solid var( --popover-border );
 	background-color: var( --surface );
+	pointer-events: none;
 }
 
 .commandTray {
-	composes: traySurface;
-	--tray-radius: calc( var( --radius-menu-row ) + var( --command-inset ) );
-	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
+	position: relative;
+	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
 	box-shadow: none;
+}
+
+.commandTray::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: var( --hairline-width ) solid var( --popover-border );
+	border-block-end: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.traySurface {
+	--tray-inset: var( --space-command-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
+	--surface: var( --composer-tray-surface );
+	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
+	background-color: var( --surface );
 }
 
 .shell {
@@ -139,15 +159,6 @@
 	text-wrap: pretty;
 }
 
-.flyoutChevron {
-	color: var( --muted-foreground );
-	rotate: -90deg;
-}
-
-.flyoutChevron:dir( rtl ) {
-	rotate: 90deg;
-}
-
 .replyContext {
 	max-width: none;
 	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
@@ -169,6 +180,7 @@
 .skillEditor :global( .cm-scroller ) {
 	font: inherit;
 	max-height: calc( 6lh + 24px );
+	overflow-x: hidden;
 	overflow-y: auto;
 }
 @media ( forced-colors: none ) {
@@ -191,17 +203,16 @@
 	max-width: 100%;
 	align-items: baseline;
 	gap: var( --space-1 );
+	margin-inline-end: var( --space-1 );
 	padding: 0;
 	border: 0;
 	background: transparent;
 	font: inherit;
-	font-weight: 500;
+	font-weight: var( --font-weight-medium );
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }
 .skillLabel svg {
-	width: 1em;
-	height: 1em;
 	align-self: center;
 	flex-shrink: 0;
 }
@@ -212,4 +223,113 @@
 	max-height: var( --available-height );
 	overflow: auto;
 	overflow-wrap: anywhere;
+}
+
+.modelMenu {
+	min-width: min( 12.5rem, var( --available-width ) );
+}
+
+.searchableModelMenu {
+	inline-size: min( 17rem, var( --available-width ) );
+	min-inline-size: 0;
+}
+
+.modelResults {
+	overflow-y: auto;
+	max-height: min( 22rem, 45vh );
+}
+.searchableModelMenu .modelResults {
+	margin-block-start: var( --space-1 );
+}
+.modelDetail {
+	color: var( --muted-foreground );
+}
+
+.modelMenu [data-locked] {
+	color: var( --muted-foreground );
+}
+
+.lockedIcon {
+	margin-inline-start: auto;
+	color: var( --destructive );
+}
+
+.modelEmpty {
+	composes: modelDetail;
+	padding: var( --space-4 ) var( --space-5 );
+	font-size: var( --text-xs );
+	text-align: center;
+}
+
+.effortValue {
+	composes: modelDetail;
+	flex: 1;
+	text-align: end;
+}
+
+.catalogRow {
+	display: grid;
+	grid-template-columns: auto minmax( 0, 1fr ) auto;
+	padding-inline-end: var( --control-icon-padding );
+}
+.catalogRow > .modelDetail {
+	margin-inline-start: var( --space-2_5 );
+	text-align: end;
+}
+
+.modelChoice {
+	position: relative;
+	border-radius: var( --radius-menu-row );
+}
+
+.modelChoice:is( :hover, :focus-within, :has( [data-highlighted] ) ) {
+	background-color: var( --hover );
+}
+
+.modelChoice > [data-highlighted] {
+	background-color: transparent;
+}
+
+.modelChoice > [role='menuitemradio'] {
+	padding-inline-end: var( --control-size );
+}
+
+.modelPin {
+	composes: control from '@studio/ds/focus.module.css';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	width: var( --control-size );
+	justify-content: center;
+	padding: 0;
+	color: var( --muted-foreground );
+}
+
+.modelPin[data-highlighted] {
+	color: var( --foreground );
+}
+
+.modelPin > svg {
+	color: inherit;
+}
+
+@media ( hover: hover ) {
+	.modelPin:hover {
+		outline-color: transparent;
+	}
+
+	.modelChoice > [role='menuitemradio'][aria-checked='true'] {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.modelChoice:is( :hover, :has( .modelPin:focus-visible ) )
+		> [role='menuitemradio']
+		> [data-icon='inline-end'] {
+		visibility: hidden;
+	}
+
+	.modelChoice:not( :hover, :has( .modelPin:focus-visible ) ) > .modelPin {
+		opacity: 0;
+		pointer-events: none;
+	}
 }

@@ -118,7 +118,10 @@ test.describe( 'Publish', () => {
 		);
 		const previewRow = dialog.getByRole( 'group', { name: 'Preview: Client review', exact: true } );
 		await previewRow.getByRole( 'button', { name: 'Preview actions', exact: true } ).click();
-		await page.getByRole( 'menuitem', { name: 'Copy link', exact: true } ).click();
+		const copyLink = page.getByRole( 'menuitem', { name: 'Copy link', exact: true } );
+		await copyLink.click();
+		await expect( copyLink.getByRole( 'status' ) ).toHaveText( 'Copied' );
+		await page.keyboard.press( 'Escape' );
 		await expect
 			.poll( () =>
 				session.electronApp.evaluate(

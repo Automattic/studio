@@ -63,8 +63,10 @@ describe( 'skills for all sites', () => {
 		expect( toggle( 'Client handoff' ) ).not.toBeChecked();
 		expect( screen.queryByText( '/changelog' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Skills for all sites' ) ).toBeVisible();
-		expect( screen.getByText( 'Skills that work on every site.', { exact: false } ) ).toBeVisible();
-		expect( screen.getByRole( 'tab', { name: 'Studio 2' } ) ).toHaveAttribute(
+		expect(
+			screen.getByText( 'Agents use these skills in any site’s chat.', { exact: false } )
+		).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'WordPress Studio 2' } ) ).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
@@ -88,7 +90,7 @@ describe( 'skills for all sites', () => {
 	it( 'shows the skills found on this computer, off until switched on, and never deletes them', async () => {
 		const { connector } = setup();
 		await screen.findByText( '/brand-voice' );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Global 1' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Other agents 1' } ) );
 		expect( screen.getByText( '/changelog' ) ).toBeVisible();
 		expect( screen.queryByText( '/brand-voice' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( /Skills in ~\/\.agents\/skills/ ) ).toBeVisible();
@@ -159,7 +161,7 @@ describe( 'skills for all sites', () => {
 		expect( screen.getAllByRole( 'img', { name: 'Linked from ~/.agents/skills' } ) ).toHaveLength(
 			1
 		);
-		expect( screen.getByRole( 'tab', { name: 'Studio 2' } ) ).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'WordPress Studio 2' } ) ).toBeVisible();
 
 		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for Changelog' } ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Edit' } ) ).toBeVisible();
@@ -177,7 +179,7 @@ describe( 'skills for all sites', () => {
 
 	it( "never offers to change another agent's skill here", async () => {
 		setup();
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'Global 1' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Other agents 1' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Changelog' } ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Open in' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'menuitem', { name: 'Edit' } ) ).not.toBeInTheDocument();
@@ -196,14 +198,14 @@ describe( 'skills for all sites', () => {
 		setup( { initial: [] } );
 		expect( await screen.findByText( 'No skills for all sites yet' ) ).toBeVisible();
 		expect( screen.getByRole( 'textbox', { name: 'Search skills' } ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Global 0' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Other agents 0' } ) );
 		expect( screen.getByText( 'No skills found on this computer' ) ).toBeVisible();
 	} );
 
 	it( "leaves out another computer's skills and folders", async () => {
 		setup( { capabilities: { localMachine: false } } );
 		await screen.findByText( '/brand-voice' );
-		expect( screen.queryByRole( 'tab', { name: /Global/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'tab', { name: /Other agents/ } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for Brand voice' } ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Delete' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'menuitem', { name: 'Open in' } ) ).not.toBeInTheDocument();

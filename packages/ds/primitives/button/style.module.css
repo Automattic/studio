@@ -16,6 +16,21 @@
 		transition-timing-function: ease;
 	}
 
+	.radioButton {
+		position: relative;
+		cursor: pointer;
+	}
+
+	.radioButton > input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: inherit;
+	}
+
 	.toolbarButton {
 		font-weight: var( --font-weight-normal );
 	}
@@ -85,8 +100,18 @@
 		height: 16px;
 	}
 
-	.button [data-dropdown-indicator] {
-		color: var( --muted-foreground );
+	.button [data-dropdown-indicator],
+	.button > [data-icon='inline-end'] {
+		color: var( --button-detail-foreground, var( --muted-foreground ) );
+		pointer-events: none;
+	}
+
+	.button > [data-icon='inline-end'] :where( svg[data-chevron] ) {
+		color: inherit;
+	}
+
+	.button:is( [data-variant='neutral'], [data-variant='accent'], [data-variant='destructive'] ) {
+		--button-detail-foreground: color-mix( in oklab, currentColor 88%, var( --button-background ) );
 	}
 
 	.button:where( :has( > [data-icon='inline-end'] ) ) {
@@ -100,7 +125,7 @@
 	/* Variants. Hover only applies to enabled buttons. */
 	.button:is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .radioButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {
@@ -157,7 +182,7 @@
 
 	.button:is( [data-variant='outline'], [data-variant='segmented'] ):is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .radioButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {
@@ -278,7 +303,7 @@
 		text-underline-offset: 2px;
 	}
 
-	.button:is( [data-variant='inline-link'], [data-variant='inline-text'] ):focus-visible {
+	.button[data-variant='inline-link']:focus-visible {
 		color: var( --accent-text );
 	}
 

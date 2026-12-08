@@ -1,8 +1,9 @@
 import { DiscardChangesDialog } from '@/features/dialogs';
-import { getProvider, type ProviderId } from '@studio/providers';
+import type { ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	IconButton,
+	SidebarIconButton,
 	Dialog,
 	DialogContent,
 	DialogPanel,
@@ -20,7 +21,7 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { ChevronLeftIcon, SearchIcon, XIcon } from '@studio/ds/icons';
+import { WorkspaceNavigationIcon, SearchIcon, XIcon } from '@studio/ds/icons';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut, isKeyboardEvent } from '@wordpress/keycodes';
@@ -30,17 +31,18 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useConnectProvider, useSpacefastConnection } from '@/data/queries/use-ai-settings';
+import { useSpacefastConnection } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useSites } from '@/data/queries/use-sites';
 import {
+	findSettingId,
 	getSections,
 	isSiteSection,
 	resolveSettingsLink,
 	searchSettings,
 } from '@/data/settings-sections';
-import { ProviderConnectDialog, SpacefastConnectDialog } from '@/features/account';
+import { SpacefastConnectDialog } from '@/features/account';
 import { pendingComposerDraftSlot } from '@/features/composer';
 import {
 	ProvidersPanel,
@@ -53,9 +55,9 @@ import {
 	SkillsPanel,
 	UsagePanel,
 } from '@/features/settings/settings-view';
-import { ProviderLogo } from '@/features/settings/settings-view/provider-logo';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
+import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
 import { SiteSkillsLibrary } from './site-skills-library';
@@ -65,61 +67,7 @@ import type { SkillDraft } from '@/data/core';
 import type { SearchResult, SettingsScope, SettingsSectionId } from '@/data/settings-sections';
 import type { SpacefastConnectControl } from '@/features/settings/settings-view/spacefast-provider-row';
 
-function ProviderSignIn( {
-	provider,
-	method,
-	onClose,
-	onConnected,
-}: {
-	provider: ProviderId;
-	method: string;
-	onClose: () => void;
-	onConnected?: () => void;
-} ) {
-	const { mutate, cancel, pending, isPending, error, confirmBrowserOpened } = useConnectProvider(
-		provider,
-		{ openBrowser: false, waitForBrowser: true }
-	);
-	const start = useCallback(
-		() =>
-			mutate(
-				{ method },
-				{
-					onSuccess: () => {
-						onClose();
-						onConnected?.();
-					},
-				}
-			),
-		[ method, mutate, onClose, onConnected ]
-	);
-	useEffect( () => {
-		start();
-		return cancel;
-	}, [ start, cancel ] );
-	const names: Partial< Record< ProviderId, string > > = {
-		openai: 'ChatGPT',
-		xai: 'Grok',
-		'github-copilot': 'GitHub',
-	};
-	return (
-		<ProviderConnectDialog
-			open
-			explicitCancel
-			icon={ <ProviderLogo provider={ provider } /> }
-			provider={ provider }
-			service={ names[ provider ] ?? getProvider( provider ).label }
-			pending={ pending }
-			isPending={ isPending }
-			error={ error?.message }
-			onRetry={ start }
-			onClose={ onClose }
-			onBrowserOpened={ confirmBrowserOpened }
-		/>
-	);
-}
-
-const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'debugging', 'php' ];
+const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'development' ];
 
 function StudioSection( {
 	id,
@@ -142,8 +90,10 @@ function StudioSection( {
 		case 'sharing':
 			return <SharingPanel />;
 		case 'providers':
+		case 'hosting':
 			return (
 				<ProvidersPanel
+					section={ id }
 					onManageCredits={ () => onNavigate( 'usage' ) }
 					onResumeTour={ onClose }
 					spacefast={ spacefast }
@@ -205,7 +155,7 @@ function findRow( root: HTMLElement, target: string ) {
 function focusControl( row: HTMLElement ) {
 	const control =
 		row.querySelector< HTMLElement >(
-			'input:not(:disabled):not([type="hidden"]):not([aria-hidden="true"]), textarea:not(:disabled), [role="switch"]:not([data-disabled]), [role="combobox"]:not(:disabled)'
+			'input:not(:disabled):not([type="hidden"]):not([aria-hidden="true"]):not([type="radio"]:not(:checked)), textarea:not(:disabled), [role="switch"]:not([data-disabled]), [role="combobox"]:not(:disabled)'
 		) ?? row.querySelector< HTMLElement >( '[data-settings-control] button:not(:disabled)' );
 	control?.focus( { preventScroll: true } );
 	if ( control instanceof HTMLInputElement ) {
@@ -215,7 +165,7 @@ function focusControl( row: HTMLElement ) {
 
 /**
  * Studio and site settings in one dialog, opened over the current screen by the
- * `settings` search param (`?settings=php`). `settingsSite` picks a site other
+ * `settings` search param (`?settings=development`). `settingsSite` picks a site other
  * than the current one, and `settingsFocus` a setting, by link id or title.
  */
 export function SettingsDialog() {
@@ -235,14 +185,19 @@ export function SettingsDialog() {
 	}
 	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
 	const { localMachine, loopbackSignIn, globalSkills } = connector.capabilities;
+	const focusId =
+		settingsFocus === 'automatic-updates'
+			? 'wordpress-version'
+			: settingsFocus && ( findSettingId( settingsFocus ) ?? settingsFocus );
+	const providerTarget =
+		focusId && ( settings === 'providers' || settings === 'ai' )
+			? resolveSettingsLink( focusId )
+			: undefined;
 	const linkedSection =
-		settings === 'ai' || ( settings === 'mcp' && ! localMachine )
+		providerTarget === 'hosting' || ( providerTarget === 'mcp' && localMachine )
+			? providerTarget
+			: settings === 'ai' || ( settings === 'mcp' && ! localMachine )
 			? 'providers'
-			: settings === 'providers' &&
-			  localMachine &&
-			  settingsFocus &&
-			  resolveSettingsLink( settingsFocus ) === 'mcp'
-			? 'mcp'
 			: undefined;
 	const requested =
 		linkedSection ??
@@ -264,22 +219,28 @@ export function SettingsDialog() {
 	const [ history, setHistory ] = useState( { entries: [] as SettingsSectionId[], index: -1 } );
 	const [ query, setQuery ] = useState( '' );
 	// The setting to reveal, by link id or title.
-	const [ target, setTarget ] = useState< string | null >( null );
+	const [ target, setTarget ] = useState< { id: string; focus: boolean } | null >( null );
 	const [ dirty, setDirty ] = useState( false );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
-	const restoreProviderFocus = useRef< ProviderId | null >( null );
+	const restoreProviderFocus = useRef< string | null >( null );
 	const [ providerSignIn, setProviderSignIn ] = useState< {
 		provider: ProviderId;
 		method: string;
 		onConnected?: () => void;
 	} | null >( null );
 	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [] );
-	const providerSignInOpen = !! settings && section === 'providers' && providerSignIn !== null;
+	const providerSection = section === 'providers' || section === 'hosting';
+	const providerSignInOpen = !! settings && providerSection && providerSignIn !== null;
 	if ( providerSignIn && ! providerSignInOpen ) setProviderSignIn( null );
 	const spacefast = useSpacefastConnection( () => setShowingSpacefast( false ) );
-	const spacefastOpen = !! settings && section === 'providers' && showingSpacefast;
+	const spacefastOpen = !! settings && section === 'hosting' && showingSpacefast;
 	const connectionOpen = spacefastOpen || providerSignInOpen;
+	const nestedProviderSignIn =
+		providerSignIn?.provider === 'github-copilot' ||
+		providerSignIn?.method === 'grok' ||
+		providerSignIn?.method === 'chatgpt';
+	const hideSettings = providerSignInOpen && ! nestedProviderSignIn;
 	if ( showingSpacefast && ! spacefastOpen ) {
 		setShowingSpacefast( false );
 	}
@@ -303,7 +264,7 @@ export function SettingsDialog() {
 	useEffect( () => {
 		if ( settingsFocus || linkedSection ) {
 			setQuery( '' );
-			setTarget( settingsFocus ?? null );
+			setTarget( focusId ? { id: focusId, focus: true } : null );
 			void navigate( {
 				to: '.',
 				state: true,
@@ -314,7 +275,7 @@ export function SettingsDialog() {
 				replace: true,
 			} );
 		}
-	}, [ settings, settingsFocus, linkedSection, navigate ] );
+	}, [ settingsFocus, focusId, linkedSection, navigate ] );
 
 	// Every section shown joins the history, unless Back or Forward led there.
 	useEffect( () => {
@@ -389,7 +350,7 @@ export function SettingsDialog() {
 		if ( connectionOpen || ! restoreProviderFocus.current ) {
 			return;
 		}
-		if ( ! settings || section !== 'providers' ) {
+		if ( ! settings || ! providerSection ) {
 			restoreProviderFocus.current = null;
 		} else if ( content ) {
 			const frame = requestAnimationFrame( () => {
@@ -402,9 +363,9 @@ export function SettingsDialog() {
 			} );
 			return () => cancelAnimationFrame( frame );
 		}
-	}, [ content, section, settings, connectionOpen ] );
+	}, [ content, providerSection, settings, connectionOpen ] );
 
-	// Reveals and focuses the setting a link or search result points at.
+	// Reveals the setting a link or search result points at.
 	useEffect( () => {
 		const root = content;
 		if ( ! target || ! root || connectionOpen ) {
@@ -413,7 +374,7 @@ export function SettingsDialog() {
 		let row: HTMLElement | undefined;
 		let frame = 0;
 		const reveal = () => {
-			row = findRow( root, target );
+			row = findRow( root, target.id );
 			if ( ! row ) {
 				return;
 			}
@@ -424,7 +385,7 @@ export function SettingsDialog() {
 			}
 			row.scrollIntoView?.( { block: 'center' } );
 			row.setAttribute( 'data-settings-match', '' );
-			frame = requestAnimationFrame( () => row && focusControl( row ) );
+			if ( target.focus ) frame = requestAnimationFrame( () => row && focusControl( row ) );
 		};
 		const observer = new MutationObserver( reveal );
 		observer.observe( root, { childList: true, subtree: true } );
@@ -470,23 +431,26 @@ export function SettingsDialog() {
 	const open = ( result: SearchResult ) => {
 		go( result.section.id );
 		if ( result.setting ) {
-			setTarget( result.setting.id ?? result.setting.title );
+			setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
 		}
 	};
 	const sections = getSections( scope, { signedIn, localMachine, loopbackSignIn, globalSkills } );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
 
+	const providerSignInDialog = providerSignInOpen && providerSignIn && (
+		<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
+	);
 	const settingsDialog = (
 		<Dialog
 			replaceable
-			open={ !! settings && ! connectionOpen }
+			open={ !! settings && ! hideSettings }
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 		>
 			<DialogContent
 				className={ confirmingDiscard ? styles.confirmingDiscard : undefined }
 				layout="settings"
-				finalFocus={ connectionOpen ? false : undefined }
-				motion={ connectionOpen ? 'none' : 'default' }
+				finalFocus={ hideSettings ? false : undefined }
+				motion={ hideSettings ? 'none' : 'default' }
 				onInputCapture={ () => {
 					pendingExit.current = null;
 				} }
@@ -509,24 +473,33 @@ export function SettingsDialog() {
 					onValueChange={ ( next: SettingsSectionId ) => go( next ) }
 				>
 					<TabsSidebar>
-						<Tabs
-							value={ scope }
-							onValueChange={ ( next: SettingsScope ) =>
-								go( next === 'site' ? siteSection : 'general' )
-							}
-						>
-							<TabsList
-								variant="scope"
-								aria-label={ __( 'Settings scope' ) }
-								className={ styles.scopes }
+						<div className={ styles.sidebarHeader }>
+							<Tabs
+								value={ scope }
+								onValueChange={ ( next: SettingsScope ) =>
+									go( next === 'site' ? siteSection : 'general' )
+								}
 							>
-								<TabsTrigger value="studio">{ __( 'App' ) }</TabsTrigger>
-								<TabsTrigger value="site" disabled={ ! site }>
-									{ __( 'Site' ) }
-								</TabsTrigger>
-								<TabsScopeIndicator />
-							</TabsList>
-						</Tabs>
+								<TabsList variant="scope" aria-label={ __( 'Settings scope' ) }>
+									<TabsTrigger value="studio">{ __( 'App' ) }</TabsTrigger>
+									<TabsTrigger value="site" disabled={ ! site }>
+										{ __( 'Site' ) }
+									</TabsTrigger>
+									<TabsScopeIndicator />
+								</TabsList>
+							</Tabs>
+							<SidebarIconButton
+								tooltipSide="bottom"
+								icon={ <WorkspaceNavigationIcon glyph="back" /> }
+								label={ __( 'Back in settings' ) }
+								shortcut={ {
+									displayShortcut: displayShortcut.primary( '[' ),
+									ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
+								} }
+								disabled={ history.index < 1 }
+								onClick={ () => traverse( -1 ) }
+							/>
+						</div>
 						<InputGroup className={ styles.search }>
 							<InputGroupInput
 								placeholder={ __( 'Search' ) }
@@ -610,19 +583,6 @@ export function SettingsDialog() {
 						scrollRef={ setContent }
 						header={
 							<PanelHeader
-								leading={
-									<IconButton
-										variant="segmented"
-										icon={ <ChevronLeftIcon /> }
-										label={ __( 'Back in settings' ) }
-										shortcut={ {
-											displayShortcut: displayShortcut.primary( '[' ),
-											ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
-										} }
-										disabled={ history.index < 1 }
-										onClick={ () => traverse( -1 ) }
-									/>
-								}
 								title={ current.label }
 								actions={ <div ref={ setActions } className={ styles.actions } /> }
 								onClose={ close }
@@ -635,7 +595,8 @@ export function SettingsDialog() {
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
 										value={ ( provider, method, onConnected ) => {
-											restoreProviderFocus.current = provider;
+											restoreProviderFocus.current =
+												method === 'grok' || method === 'chatgpt' ? method : provider;
 											setProviderSignIn( { provider, method, onConnected } );
 										} }
 									>
@@ -680,18 +641,22 @@ export function SettingsDialog() {
 												styles.hidden
 										) }
 									>
-										<SiteSettingsForm
-											key={ site.id }
-											site={ site }
-											section={ formSection }
-											active={ scope === 'site' && SITE_FORM_SECTIONS.includes( section ) }
-										/>
+										<SiteSettingsForm key={ site.id } site={ site } section={ formSection } />
 									</div>
 								</>
 							) : null }
 						</SettingsDialogContext.Provider>
 					</DialogPanel>
 				</Tabs>
+				{ nestedProviderSignIn && providerSignInDialog }
+				<SpacefastConnectDialog
+					open={ spacefastOpen }
+					pending={ spacefast.pending }
+					isPending={ spacefast.isPending }
+					error={ spacefast.error?.message }
+					onRetry={ spacefast.start }
+					onClose={ () => setShowingSpacefast( false ) }
+				/>
 			</DialogContent>
 
 			<DiscardChangesDialog
@@ -709,18 +674,7 @@ export function SettingsDialog() {
 	return (
 		<>
 			{ settingsDialog }
-			{ providerSignInOpen && providerSignIn && (
-				<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
-			) }
-			<SpacefastConnectDialog
-				open={ spacefastOpen }
-				icon={ <ProviderLogo provider="spacefast" /> }
-				pending={ spacefast.pending }
-				isPending={ spacefast.isPending }
-				error={ spacefast.error?.message }
-				onRetry={ spacefast.start }
-				onClose={ () => setShowingSpacefast( false ) }
-			/>
+			{ ! nestedProviderSignIn && providerSignInDialog }
 		</>
 	);
 }

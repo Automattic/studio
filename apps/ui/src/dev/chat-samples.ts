@@ -474,6 +474,31 @@ The columns stack naturally on smaller screens.`
 		} ),
 	},
 	{
+		title: 'Pending confirmation card',
+		running: true,
+		pendingQuestions: [ 'Push “Bistro” to https://bistro.wordpress.com' ],
+		entries: transcript( ( t ) => {
+			t.prompt( 'Publish my site.' );
+			t.assistant( 'Bistro has one connected site. I’ll confirm it before publishing.' );
+			t.question(
+				'Push “Bistro” to https://bistro.wordpress.com',
+				[
+					{ label: 'Approve', description: '' },
+					{ label: 'Decline', description: '' },
+				],
+				{
+					confirmation: {
+						details: [
+							'Replaces the remote site’s database with the local site’s.',
+							'Overwrites files in the remote site’s wp-content with the local site’s, including the custom “bistro-lune” theme at /Users/demo/Studio/bistro/wp-content/themes/bistro-lune.',
+							'The remote site keeps its domain and its users.',
+						],
+					},
+				}
+			);
+		} ),
+	},
+	{
 		title: 'Skipped question',
 		entries: transcript( ( t ) => {
 			t.question(

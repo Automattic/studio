@@ -20,3 +20,33 @@ export function getSyncType(
 	}
 	return 'isPressable' in site && site.isPressable ? 'pressable' : provider;
 }
+
+/**
+ * The `blog_id` Tracks prop for a sync: the connected site's WordPress.com site ID. Only a site on
+ * WordPress.com has one; a Pressable site, another provider's site, or an unknown one sends none.
+ */
+export function getSyncBlogId(
+	site: object | undefined,
+	provider: SitesProviderId = 'wpcom'
+): number | undefined {
+	if ( ! site || getSyncType( site, provider ) !== 'wpcom' || ! ( 'id' in site ) ) {
+		return undefined;
+	}
+	const id = Number( site.id );
+	return Number.isSafeInteger( id ) && id > 0 ? id : undefined;
+}
+
+/**
+ * The connected-site props shared by the sync events: `sync_type`, and `blog_id` when the site is on
+ * WordPress.com.
+ */
+export function getSyncSiteTracksProps(
+	site: object | undefined,
+	provider: SitesProviderId = 'wpcom'
+): { sync_type: TracksSyncType; blog_id?: number } {
+	const blogId = getSyncBlogId( site, provider );
+	return {
+		sync_type: getSyncType( site, provider ),
+		...( blogId === undefined ? {} : { blog_id: blogId } ),
+	};
+}

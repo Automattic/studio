@@ -116,17 +116,6 @@ async function setupChat( {
 			},
 		}
 	);
-	connector.getRemoteSites.mockResolvedValue( [
-		{ id: 42, localSiteId: SITE_ID, name: 'Hosted example', url: 'https://example.com' },
-	] as never );
-	connector.setSessionEnvironment.mockImplementation( async ( id, environment ) => {
-		const loaded = connector.state.sessions.find( ( entry ) => entry.summary.id === id )!;
-		loaded.summary = {
-			...loaded.summary,
-			activeEnvironment: environment,
-			lastSelectedWpcomSiteId: 42,
-		};
-	} );
 	const view = renderApp( { connector, path: '/sessions/chat' } );
 	await waitFor( () => expect( connector.getAiSettings ).toHaveBeenCalled() );
 	if ( signedIn ) {

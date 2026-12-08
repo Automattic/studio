@@ -114,6 +114,9 @@ export interface ToolOptions extends ToolPromptOptions {
 	// The shape of the tool's `structuredContent`, for MCP clients that call tools from code.
 	// A client rejects a result that does not match it, so require only what is always there.
 	outputSchema?: TObject;
+	// The arguments that name a file by its path, each with the file name endings it takes.
+	// `studio mcp` lets a client that sends files send the file itself in their place.
+	fileArguments?: Record< string, { accept?: string[] } >;
 	annotations: ToolAnnotations;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
@@ -162,6 +165,7 @@ export interface AnyStudioAgentTool {
 	settlesPendingWork?: boolean;
 	title?: () => string;
 	outputSchema?: unknown;
+	fileArguments?: Record< string, { accept?: string[] } >;
 	annotations: ToolAnnotations;
 }
 
@@ -181,6 +185,7 @@ export function defineTool< TProps extends TProperties >(
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
 		...( options.title ? { title: options.title } : {} ),
 		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
+		...( options.fileArguments ? { fileArguments: options.fileArguments } : {} ),
 		annotations: options.annotations,
 		handler,
 	};

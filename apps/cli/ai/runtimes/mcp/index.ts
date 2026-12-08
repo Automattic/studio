@@ -22,13 +22,19 @@ import {
 	type StudioAgent,
 	type StudioAgentHost,
 } from '@studio/agent/node';
-import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import {
 	DESIGN_PICKER_HTML,
 	DESIGN_PICKER_URI,
 	MCP_APP_MIME_TYPE,
 } from 'cli/ai/runtimes/mcp/design-picker';
+import {
+	FILES_CAPABILITY,
+	FILES_EXTENSION_ID,
+	FileInputError,
+	receiveFiles,
+	withFileArguments,
+} from 'cli/ai/runtimes/mcp/files';
 import { mcpAgentHost, stopSyncs } from 'cli/ai/runtimes/mcp/host';
 import { type AppPage, createLibraryTools, libraryPage } from 'cli/ai/runtimes/mcp/library';
 import { runServedTool } from 'cli/ai/runtimes/mcp/served-tool';
@@ -50,6 +56,8 @@ interface ClientSupport {
 	// Makes images with a tool of its own, on the user's plan, which the
 	// runbooks use when generate_images is left out.
 	ownImageTool: boolean;
+	// Sends a file in a tool call in place of the path of one (the File Uploads extension).
+	files: boolean;
 	// Offers the skills this server serves and loads them itself. A host need not declare the
 	// Skills extension, so one that asks for the skills counts too.
 	skills: boolean;
@@ -65,6 +73,7 @@ function describeClient( info?: Implementation, capabilities?: ClientCapabilitie
 		// Codex renders MCP Apps without declaring the extension.
 		apps: codex || Boolean( extensions?.[ 'io.modelcontextprotocol/ui' ] ),
 		fileImageLinks: codex,
+		files: Boolean( extensions?.[ FILES_EXTENSION_ID ] ),
 		ownImageTool: codex,
 		skills: Boolean( extensions?.[ SKILLS_EXTENSION_ID ] ),
 		wpcomRequest: ! codex,
@@ -193,7 +202,11 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		}
 	);
 	const server = mcp.server;
-	server.registerCapabilities( { tools: { listChanged: true }, resources: {} } );
+	server.registerCapabilities( {
+		tools: { listChanged: true },
+		resources: {},
+		extensions: { [ FILES_EXTENSION_ID ]: FILES_CAPABILITY },
+	} );
 	let client = describeClient();
 	let known = false;
 	let tracks: DesignTracksContext | undefined;
@@ -281,7 +294,10 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				name: tool.name,
 				title: tool.title?.(),
 				description: tool.description,
-				inputSchema: tool.parameters as unknown as Tool[ 'inputSchema' ],
+				// A client that does not send files could not fill in a file argument.
+				inputSchema: ( client.files
+					? withFileArguments( tool )
+					: tool.parameters ) as unknown as Tool[ 'inputSchema' ],
 				...( tool.outputSchema
 					? { outputSchema: tool.outputSchema as Tool[ 'outputSchema' ] }
 					: {} ),
@@ -298,7 +314,8 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 			throw new Error( `Unknown tool: ${ request.params.name }` );
 		}
 		const args = request.params.arguments ?? {};
-		const schema = tool.parameters as TSchema;
+		// A file in the call is taken from any client: a small one needs no declaration.
+		const schema = withFileArguments( tool );
 		if ( ! Value.Check( schema, args ) ) {
 			const problems = [ ...Value.Errors( schema, args ) ]
 				.slice( 0, 3 )
@@ -313,10 +330,30 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				isError: true,
 			};
 		}
-		return runServedTool( tool, args, {
-			onProgress: progressReporter( context ),
-			signal: context.mcpReq.signal,
-		} );
+		let files;
+		try {
+			files = await receiveFiles( tool, args );
+		} catch ( error ) {
+			if ( ! ( error instanceof FileInputError ) ) {
+				throw error;
+			}
+			return { content: [ { type: 'text' as const, text: error.message } ], isError: true };
+		}
+		try {
+			const { describe } = files;
+			const result = await runServedTool( tool, files.args, {
+				onProgress: progressReporter( context ),
+				signal: context.mcpReq.signal,
+			} );
+			return {
+				...result,
+				content: result.content.map( ( block ) =>
+					block.type === 'text' ? { ...block, text: describe( block.text ) } : block
+				),
+			};
+		} finally {
+			await files.dispose();
+		}
 	} );
 
 	return mcp;

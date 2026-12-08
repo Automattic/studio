@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getLegacyAppDataDirectory } from './config/legacy-import';
 import { hideDirectoryOnWindows, isDirectoryHiddenOnWindows } from './hide-dir-windows';
-import { moveSecretsToKeychain } from './provider-config';
+import { isRecord, readConfig } from './config/store';
+import { getKeychain } from './keychain';
 import { getCertificatesPath, getConfigDirectory, getServerFilesPath } from './well-known-paths';
 
 /**
@@ -98,6 +99,23 @@ const removeObsoleteServerFiles: StartupTask = {
 			await fs.promises.rm( file, { recursive: true, force: true } );
 		}
 	},
+};
+
+// Loads the provider catalog only when a config written before the keychain may hold credentials.
+const moveSecretsToKeychain: StartupTask = {
+	needsToRun: async () => {
+		try {
+			const { configs } = ( await readConfig() ).providers;
+			return (
+				Object.values( configs ).some( ( config ) => isRecord( config ) && ! config.keychain ) &&
+				!! ( await getKeychain() ) &&
+				( await import( './provider-config' ) ).moveSecretsToKeychain.needsToRun()
+			);
+		} catch {
+			return false;
+		}
+	},
+	run: async () => ( await import( './provider-config' ) ).moveSecretsToKeychain.run(),
 };
 
 const STARTUP_TASKS = [

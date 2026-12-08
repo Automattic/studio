@@ -10,18 +10,31 @@ import {
 	type JSONRPCMessage,
 } from '@modelcontextprotocol/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
-import { DESIGN_PICKER_URI } from 'cli/ai/runtimes/mcp/design-picker';
+import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
 import * as tracks from 'cli/lib/tracks';
 
 vi.mock( 'cli/lib/daemon-client' );
+// The design picker page comes from the apps/mcp-ui build, which the tests do not run.
+vi.mock( 'cli/ai/runtimes/mcp/design-picker', () => ( {
+	MCP_APP_MIME_TYPE: 'text/html;profile=mcp-app',
+	designPickerPage: vi.fn(),
+} ) );
+const DESIGN_PICKER_URI = 'ui://studio/design-picker-test.html';
 vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
 
 interface Listing {
-	tools: { name: string; description: string; _meta?: unknown }[];
+	tools: {
+		name: string;
+		title?: string;
+		description: string;
+		outputSchema?: object;
+		_meta?: unknown;
+	}[];
 	resources: { uri: string }[];
 	skills: { frontmatter: { name: string } }[];
 }
@@ -33,8 +46,21 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	const connection = await serveMcp( serverSide );
 	const answers = new Map< number, ( message: { result?: unknown; error?: unknown } ) => void >();
 	const notices: string[] = [];
+	const progress: unknown[] = [];
+	// How the user answers a form the server sends on the 2025 revisions.
+	let formAnswer = 'accept';
+	const questions: string[] = [];
 	wire.onmessage = ( message: JSONRPCMessage ) => {
-		if ( 'method' in message ) {
+		if ( 'method' in message && message.method === 'notifications/progress' ) {
+			progress.push( message.params );
+		} else if (
+			'id' in message &&
+			'method' in message &&
+			message.method === 'elicitation/create'
+		) {
+			questions.push( ( message.params as { message: string } ).message );
+			void wire.send( { jsonrpc: '2.0', id: message.id, result: { action: formAnswer } } );
+		} else if ( 'method' in message ) {
 			notices.push( message.method );
 		} else {
 			answers.get( message.id as number )?.( message );
@@ -56,7 +82,10 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 			jsonrpc: '2.0',
 			id,
 			method,
-			params: revision === 'new' ? { ...params, _meta: envelope } : params,
+			params:
+				revision === 'new'
+					? { ...params, _meta: { ...( params._meta as object ), ...envelope } }
+					: params,
 		} );
 		const { result, error } = await answer;
 		if ( error ) {
@@ -74,6 +103,46 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	}
 	return {
 		notices,
+		request,
+		progress,
+		call: ( name: string, args: object, _meta?: object ) =>
+			request< { content: { text: string }[]; structuredContent?: unknown } >( 'tools/call', {
+				name,
+				arguments: args,
+				...( _meta ? { _meta } : {} ),
+			} ),
+		// Calls a tool that asks the user first, and answers its question. On the 2025 revisions
+		// the server sends the form itself; on 2026-07-28 it answers the call with the form, and
+		// the client calls again with the user's answer.
+		callAndAnswer: async ( name: string, args: object, action: 'accept' | 'decline' ) => {
+			formAnswer = action;
+			const first = await request< {
+				resultType?: string;
+				inputRequests?: Record< string, { params: { message: string } } >;
+				content?: { text: string }[];
+			} >( 'tools/call', { name, arguments: args } );
+			if ( first.resultType !== 'input_required' ) {
+				return { question: questions.at( -1 ), text: first.content?.[ 0 ].text };
+			}
+			const [ [ key, form ] ] = Object.entries( first.inputRequests ?? {} );
+			const second = await request< { content: { text: string }[] } >( 'tools/call', {
+				name,
+				arguments: args,
+				inputResponses: { [ key ]: { action } },
+			} );
+			return { question: form.params.message, text: second.content[ 0 ].text };
+		},
+		// Calls a tool without waiting for its answer, and returns what cancels the call.
+		callWithoutWaiting: ( name: string, args: object ) => {
+			void request( 'tools/call', { name, arguments: args } );
+			const requestId = lastId;
+			return () =>
+				wire.send( {
+					jsonrpc: '2.0',
+					method: 'notifications/cancelled',
+					params: { requestId, ...( revision === 'new' ? { _meta: envelope } : {} ) },
+				} );
+		},
 		tools: async () => ( await request< Listing >( 'tools/list' ) ).tools,
 		resources: async () =>
 			( await request< Listing >( 'resources/list' ) ).resources.map( ( { uri } ) => uri ),
@@ -95,6 +164,11 @@ beforeEach( async () => {
 	vi.stubEnv( 'STUDIO_MCP_CLIENT', '' );
 	vi.spyOn( os, 'homedir' ).mockReturnValue( directory );
 	sessionStart = vi.spyOn( tracks, 'recordTracksEvent' ).mockResolvedValue( undefined );
+	vi.mocked( designPicker.designPickerPage ).mockReturnValue( {
+		uri: DESIGN_PICKER_URI,
+		name: 'Design options',
+		text: '<!doctype html>',
+	} );
 } );
 
 afterEach( async () => {
@@ -103,9 +177,216 @@ afterEach( async () => {
 	await fs.rm( directory, { recursive: true, force: true } );
 } );
 
+it( 'gives the tools that people act on a title for agent apps to show', async () => {
+	const client = await connect( 'new', 'some-agent' );
+	const titles = new Map( ( await client.tools() ).map( ( tool ) => [ tool.name, tool.title ] ) );
+
+	expect( titles.get( 'site_create' ) ).toBe( 'Create a site' );
+	expect( titles.get( 'site_connected_remote_sites' ) ).toBe( 'List connected remote sites' );
+	// The agent's own steps keep their names.
+	expect( titles.get( 'studio_instructions' ) ).toBeUndefined();
+	await client.close();
+} );
+
+it( "gives the titles in the user's language", async () => {
+	setLocaleData( { 'Create a site': [ 'Créer un site' ] } );
+	try {
+		const client = await connect( 'new', 'some-agent' );
+		const tools = await client.tools();
+		expect( tools.find( ( tool ) => tool.name === 'site_create' )?.title ).toBe( 'Créer un site' );
+		await client.close();
+	} finally {
+		resetLocaleData();
+	}
+} );
+
+it( 'lets a client keep what a build of Studio fixes, and not the tools', async () => {
+	const client = await connect( 'new', 'some-agent', APPS );
+	const fresh = { ttlMs: 0, cacheScope: 'private' };
+
+	expect( await client.request( 'server/discover' ) ).toMatchObject( {
+		ttlMs: 600_000,
+		cacheScope: 'private',
+	} );
+
+	// The tools change when the client asks for the skills.
+	expect( await client.request( 'tools/list' ) ).toMatchObject( fresh );
+	expect( ( await client.request< Listing >( 'resources/list' ) ).resources ).toHaveLength( 1 );
+	expect( await client.request( 'resources/list' ) ).toMatchObject( {
+		ttlMs: 600_000,
+		cacheScope: 'private',
+	} );
+	expect( await client.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).toMatchObject( {
+		ttlMs: 86_400_000,
+		cacheScope: 'private',
+	} );
+	await client.close();
+} );
+
+it( 'serves a page to a client that asks for it before it lists the tools', async () => {
+	const apps = await connect( 'new', 'some-agent', APPS );
+	const read = await apps.request< { contents: { uri: string }[] } >( 'resources/read', {
+		uri: DESIGN_PICKER_URI,
+	} );
+	expect( read.contents[ 0 ].uri ).toBe( DESIGN_PICKER_URI );
+	await apps.close();
+
+	const plain = await connect( 'new', 'some-agent' );
+	await expect( plain.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).rejects.toThrow(
+		/not found/i
+	);
+	await plain.close();
+} );
+
+describe.each( [ 'old', 'new' ] as const )(
+	'the data of a tool on the %s protocol revisions',
+	( revision ) => {
+		it( 'goes to the client as text and in the shape the tool list gives', async () => {
+			const client = await connect( revision, 'some-agent' );
+			const tools = await client.tools();
+			expect( tools.find( ( tool ) => tool.name === 'site_list' )?.outputSchema ).toMatchObject( {
+				type: 'object',
+				required: [ 'local', 'wordpressCom' ],
+			} );
+			expect( tools.find( ( tool ) => tool.name === 'site_start' )?.outputSchema ).toBeUndefined();
+
+			const result = await client.call( 'site_list', {} );
+
+			expect( result.structuredContent ).toEqual( {
+				local: [],
+				wordpressCom: { signedIn: false, sites: [] },
+			} );
+			expect( JSON.parse( result.content[ 0 ].text ) ).toEqual( result.structuredContent );
+			await client.close();
+		} );
+	}
+);
+
 describe.each( [ 'old', 'new' ] as const )(
 	'studio mcp on the %s protocol revisions',
 	( revision ) => {
+		describe( 'a tool that deletes or overwrites', () => {
+			let remove: ReturnType< typeof vi.spyOn >;
+
+			beforeEach( () => {
+				vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+					id: 'site-1',
+					name: 'My Blog',
+					path: '/sites/my-blog',
+					url: 'http://localhost:8881',
+				} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+				remove = vi.spyOn( cliAgentHost.sites, 'delete' ).mockResolvedValue( { warnings: [] } );
+			} );
+
+			it( 'runs once the user of a client with forms approves', async () => {
+				const client = await connect( revision, 'claude-code', { elicitation: {} } );
+
+				const { question, text } = await client.callAndAnswer(
+					'site_delete',
+					{ nameOrPath: 'My Blog' },
+					'accept'
+				);
+
+				expect( question ).toBe( 'Delete the site "My Blog" and move its files to the trash?' );
+				expect( text ).toBe( 'Site "My Blog" deleted.' );
+				expect( remove ).toHaveBeenCalledTimes( 1 );
+				await client.close();
+			} );
+
+			it( 'does not run when the user declines', async () => {
+				const client = await connect( revision, 'claude-code', { elicitation: { form: {} } } );
+
+				const { text } = await client.callAndAnswer(
+					'site_delete',
+					{ nameOrPath: 'My Blog', deleteFiles: false },
+					'decline'
+				);
+
+				expect( text ).toMatch( /^Not approved/ );
+				expect( remove ).not.toHaveBeenCalled();
+				await client.close();
+			} );
+
+			it( 'names the remote site that a push replaces', async () => {
+				vi.spyOn( cliAgentHost.sync, 'connectedSites' ).mockResolvedValue( [
+					{ provider: 'wpcom', site: { id: 123, name: 'Live Blog', url: 'https://example.com' } },
+				] as Awaited< ReturnType< typeof cliAgentHost.sync.connectedSites > > );
+				const push = vi.spyOn( cliAgentHost.sync, 'push' );
+				const client = await connect( revision, 'claude-code', { elicitation: {} } );
+
+				const { question } = await client.callAndAnswer(
+					'site_push',
+					{ nameOrPath: 'My Blog', remoteSite: 'https://example.com' },
+					'decline'
+				);
+
+				expect( question ).toBe(
+					'Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.'
+				);
+				expect( push ).not.toHaveBeenCalled();
+				await client.close();
+			} );
+
+			it( 'runs without a question for a client without forms', async () => {
+				const client = await connect( revision, 'claude-code' );
+
+				const result = await client.call( 'site_delete', { nameOrPath: 'My Blog' } );
+
+				expect( result ).toMatchObject( { content: [ { text: 'Site "My Blog" deleted.' } ] } );
+				await client.close();
+			} );
+		} );
+
+		it( 'stops the work of a tool call that the client cancels', async () => {
+			vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+				id: 'site-1',
+				name: 'Slow',
+				path: '/sites/slow',
+				url: 'http://localhost:8881',
+			} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+			let onStart: ( signal: AbortSignal ) => void = () => {};
+			const started = new Promise< AbortSignal >( ( resolve ) => ( onStart = resolve ) );
+			vi.spyOn( cliAgentHost.sites, 'start' ).mockImplementation(
+				( _site, _onProgress, signal ) => {
+					onStart( signal as AbortSignal );
+					return new Promise(
+						( _resolve, reject ) =>
+							signal?.addEventListener( 'abort', () => reject( signal.reason ) )
+					);
+				}
+			);
+			const client = await connect( revision, 'some-agent' );
+
+			const cancel = client.callWithoutWaiting( 'site_start', { nameOrPath: 'Slow' } );
+			const signal = await started;
+			expect( signal.aborted ).toBe( false );
+
+			await cancel();
+			await vi.waitFor( () => expect( signal.aborted ).toBe( true ) );
+			await client.close();
+		} );
+
+		it( 'reports the progress of a tool to a client that asks for it', async () => {
+			vi.spyOn( cliAgentHost.sites, 'create' ).mockImplementation(
+				async ( _name, _path, onProgress ) => {
+					onProgress( 'Installing WordPress…' );
+					onProgress( 'Starting the site…' );
+					throw new Error( 'stopped' );
+				}
+			);
+			const client = await connect( revision, 'some-agent' );
+
+			await client.call( 'site_create', { name: 'Quiet' } );
+			expect( client.progress ).toEqual( [] );
+
+			await client.call( 'site_create', { name: 'Loud' }, { progressToken: 'token-1' } );
+			expect( client.progress ).toEqual( [
+				{ progressToken: 'token-1', progress: 1, message: 'Installing WordPress…' },
+				{ progressToken: 'token-1', progress: 2, message: 'Starting the site…' },
+			] );
+			await client.close();
+		} );
+
 		it( 'serves the tools and pages that fit the client', async () => {
 			const plain = await connect( revision, 'some-agent' );
 			const plainTools = await plain.tools();
@@ -159,6 +440,19 @@ describe.each( [ 'old', 'new' ] as const )(
 		} );
 	}
 );
+
+it( 'hands the design options to the agent when the picker page is not built', async () => {
+	vi.mocked( designPicker.designPickerPage ).mockReturnValue( null );
+	const client = await connect( 'new', 'some-agent', APPS );
+	const present = ( await client.tools() ).find(
+		( tool ) => tool.name === 'present_design_options'
+	);
+
+	expect( present?._meta ).toBeUndefined();
+	expect( present?.description ).not.toContain( 'clickable picker' );
+	expect( await client.resources() ).toEqual( [] );
+	await client.close();
+} );
 
 it( 'serves what fits a client on 2026-07-28 that does not name itself', async () => {
 	const client = await connect( 'new', undefined, APPS );

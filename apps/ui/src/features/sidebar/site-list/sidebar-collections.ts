@@ -81,15 +81,15 @@ export function getActiveSiteKeys(
 		pathname,
 	}: { activeSessionId?: string; activeSiteId?: string; pathname: string }
 ): { chat?: string; context?: string } {
+	// A live site's id has a colon, which the path may carry encoded.
+	const path = decodeURIComponent( pathname );
 	const chat =
 		( activeSessionId ? findSessionSiteRow( rows, activeSessionId )?.site.id : undefined ) ||
-		( activeSiteId && pathname === `/sites/${ activeSiteId }/new` ? activeSiteId : undefined );
-	// Site ids are UUIDs, so no URL decoding is needed to compare the path.
+		( activeSiteId && path === `/sites/${ activeSiteId }/new` ? activeSiteId : undefined );
 	const settings =
-		activeSiteId && pathname === `/sites/${ activeSiteId }/settings` ? activeSiteId : undefined;
+		activeSiteId && path === `/sites/${ activeSiteId }/settings` ? activeSiteId : undefined;
 	const context =
-		settings ??
-		( activeSiteId && pathname === `/sites/${ activeSiteId }` ? activeSiteId : undefined );
+		settings ?? ( activeSiteId && path === `/sites/${ activeSiteId }` ? activeSiteId : undefined );
 	return { chat, context };
 }
 

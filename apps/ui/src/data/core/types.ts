@@ -8,6 +8,7 @@ import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -41,8 +42,10 @@ import type { OnboardingHints } from '@studio/common/lib/user-settings/user-pref
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
+	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
+	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
@@ -112,12 +115,9 @@ export type InstalledApps = Record<
 	boolean
 > & { defaultBrowser?: SystemBrowser | null };
 
-interface AiSessionSitePlacement {
-	kind: 'site';
-	siteId: string;
-	sitePath: string;
-	siteName: string;
-}
+type AiSessionSitePlacement =
+	| { kind: 'site'; siteId: string; sitePath: string; siteName: string }
+	| { kind: 'remote'; siteId: string; siteName: string; url: string };
 
 export interface AiSessionPlacementUpdatedEvent {
 	sessionId: string;
@@ -161,6 +161,8 @@ export interface Billing {
 }
 
 export interface SiteDetails {
+	liveCreatedAt?: string;
+	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	id: string;
 	name: string;
 	path: string;
@@ -246,6 +248,9 @@ interface ConnectorCapabilities {
 	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
 	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
+	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
+	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
+	remoteChats: boolean;
 }
 
 export interface Connector {
@@ -535,8 +540,9 @@ export interface Connector {
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 
 	// Create an empty session file so it appears immediately. When `siteId`
-	// is omitted, the session is a user chat with no owner site.
-	createSession( siteId?: string ): Promise< AiSessionSummary >;
+	// is omitted, the session is a user chat with no owner site, unless it works on
+	// `remoteSite` directly.
+	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
@@ -574,8 +580,6 @@ export interface Connector {
 		model: AiModelId,
 		thinking: ThinkingSetting
 	): Promise< void >;
-	// Point the session's next turn at its local site or its connected live site.
-	setSessionEnvironment( sessionId: string, environment: 'local' | 'live' ): Promise< void >;
 	steerAgentRun?(
 		runId: string,
 		id: string,
@@ -929,10 +933,16 @@ export interface UserPreferences {
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
+	sidebarLiveSections?: SidebarSection[];
+	sidebarLiveGroupOrder?: string[];
+	sidebarLiveSiteSort?: LiveSiteSort;
+	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
+	// Which sites the sidebar lists: the local ones, or the account's remote ones.
+	sidebarMode?: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -973,6 +983,7 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
+	| 'sidebarLiveSections'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
 > & {
@@ -981,6 +992,7 @@ export type WritableUserPreferences = Omit<
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
+	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

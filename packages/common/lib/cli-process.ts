@@ -352,8 +352,11 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 	return { executeCliCommand, killAll } as CliRunner;
 }
 
-const cliResultMessageSchema = z.object( { action: z.literal( 'result' ), value: z.unknown() } );
-const cliProgressMessageSchema = z.object( {
+export const cliResultMessageSchema = z.object( {
+	action: z.literal( 'result' ),
+	value: z.unknown(),
+} );
+export const cliProgressMessageSchema = z.object( {
 	status: z.literal( 'inprogress' ),
 	message: z.string(),
 } );

@@ -89,6 +89,28 @@ describe( 'AiChatUI.openActiveSiteInBrowser', () => {
 		expect( opened ).toBe( true );
 		expect( openBrowser ).toHaveBeenCalledWith( 'http://localhost:8080' );
 	} );
+	it( 'opens the active site, not another local site with the same name', async () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			openActiveSiteInBrowser: () => Promise< boolean >;
+			[ key: string ]: unknown;
+		};
+		ui._activeSite = { name: 'twin', path: '/Users/test/Studio/twin-2', running: true };
+		ui._activeSiteData = null;
+
+		vi.mocked( readConfig ).mockResolvedValue( {
+			sites: [
+				{ name: 'twin', path: '/Users/test/Studio/twin-1', port: 8081 },
+				{ name: 'twin', path: '/Users/test/Studio/twin-2', port: 8082 },
+			],
+		} as never );
+		vi.mocked( getSiteUrl ).mockImplementation(
+			( site ) => `http://localhost:${ ( site as { port: number } ).port }`
+		);
+
+		await ui.openActiveSiteInBrowser();
+
+		expect( openBrowser ).toHaveBeenCalledWith( 'http://localhost:8082' );
+	} );
 } );
 
 describe( 'AiChatUI auto site selection', () => {

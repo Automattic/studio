@@ -1,13 +1,13 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 export interface ResolvedActiveSite {
 	id?: string;
 	name: string;
 	path: string;
-	remote: boolean;
+	remoteSite?: string;
 	url?: string;
-	wpcomSiteId?: number;
 }
 
 // The most recent `studio.site_selected` wins. Used by the JSON adapter to
@@ -25,9 +25,8 @@ export function resolveActiveSiteFromEntries(
 			id: data.siteId,
 			name: data.siteName,
 			path: data.sitePath,
-			remote: data.remote === true,
+			remoteSite: remoteSiteIdOf( data ),
 			url: data.url,
-			wpcomSiteId: data.wpcomSiteId,
 		};
 	}
 

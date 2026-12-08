@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { openPage, pageBrowserCheck } from '@studio/agent/node/pages';
@@ -279,6 +280,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		},
 		{
 			settlesPendingWork: true,
+			title: () => __( 'Inspect a page design' ),
 			annotations: REMOTE_READ,
 			promptSnippet: visionEnabled
 				? 'Inspect the rendered DOM and computed styles of a page by CSS selector to root-cause visual issues. Pair with take_screenshot when verifying or polishing a design.'

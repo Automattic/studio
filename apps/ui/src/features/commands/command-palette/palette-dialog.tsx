@@ -13,7 +13,7 @@ import {
 	getActiveCommand,
 	handleCommandKey,
 } from '@studio/ds';
-import { SearchIcon } from '@studio/ds/icons';
+import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -23,14 +23,26 @@ import { groupCommands, matchCommands } from '@/features/commands/command-search
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 
+const REMOTE_SITE_PAGE_SIZE = 20;
+const MORE_SITES = 'more-remote-sites';
+
 export type PaletteProps = {
+	remoteSites?: boolean;
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
 	chats: PaletteChat[];
 };
 
-export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteProps ) {
+export function PaletteDialog( {
+	open,
+	onOpenChange,
+	commands,
+	chats,
+	remoteSites,
+}: PaletteProps ) {
+	const searchLabel = remoteSites ? __( 'Search remote sites' ) : __( 'Search commands' );
+	const [ remoteLimit, setRemoteLimit ] = useState( REMOTE_SITE_PAGE_SIZE );
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
@@ -83,10 +95,25 @@ export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteP
 		}
 		return matches;
 	}, [ commands, query, results, searching ] );
-	const groups = useMemo( () => groupCommands( matches ), [ matches ] );
+	const groups = useMemo( () => {
+		const groups = groupCommands( remoteSites ? matches.slice( 0, remoteLimit ) : matches );
+		if ( remoteSites && matches.length > remoteLimit ) {
+			groups[ 0 ].items.push( {
+				value: MORE_SITES,
+				label: __( 'Show more' ),
+				icon: ChevronDownIcon,
+			} );
+		}
+		return groups;
+	}, [ matches, remoteSites, remoteLimit ] );
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
+		if ( id === MORE_SITES ) {
+			setHighlight( matches[ remoteLimit ]?.id );
+			setRemoteLimit( remoteLimit + REMOTE_SITE_PAGE_SIZE );
+			return;
+		}
 		// Restore the dialog’s accessibility attributes before a command hides another pane.
 		flushSync( () => onOpenChange( false ) );
 		matches.find( ( command ) => command.id === id )?.run();
@@ -115,11 +142,12 @@ export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteP
 						aria-expanded
 						aria-controls={ listId }
 						aria-activedescendant={ active ? `${ listId }-${ active.value }` : undefined }
-						placeholder={ __( 'Search commands' ) }
-						aria-label={ __( 'Search commands' ) }
+						placeholder={ searchLabel }
+						aria-label={ searchLabel }
 						value={ query }
 						onChange={ ( event ) => {
 							setQuery( event.target.value );
+							setRemoteLimit( REMOTE_SITE_PAGE_SIZE );
 							setHighlight( undefined );
 						} }
 						onKeyDown={ ( event ) =>
@@ -133,7 +161,7 @@ export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteP
 				<CommandList
 					className={ styles.list }
 					id={ listId }
-					label={ __( 'Commands' ) }
+					label={ remoteSites ? __( 'Remote sites' ) : __( 'Commands' ) }
 					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
@@ -147,12 +175,18 @@ export function PaletteDialog( { open, onOpenChange, commands, chats }: PaletteP
 						) : (
 							<div className={ styles.empty }>
 								<p role="status" className={ styles.emptyLabel }>
-									{ __( 'Nothing found.' ) }
+									{ remoteSites ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
 								</p>
-								<hr className={ styles.divider } aria-hidden="true" />
-								<p className={ styles.haiku }>
-									{ __( 'From many, one tool.\nFind strength in community\nfor a better web.' ) }
-								</p>
+								{ ! remoteSites && (
+									<>
+										<hr className={ styles.divider } aria-hidden="true" />
+										<p className={ styles.haiku }>
+											{ __(
+												'From many, one tool.\nFind strength in community\nfor a better web.'
+											) }
+										</p>
+									</>
+								) }
 							</div>
 						)
 					}

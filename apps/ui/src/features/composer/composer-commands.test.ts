@@ -10,8 +10,6 @@ const names = ( commands: { name: string }[] ) => commands.map( ( command ) => c
 describe( 'getComposerCommands', () => {
 	const base = {
 		canChooseModel: false,
-		environment: 'local' as const,
-		canChangeEnvironment: false,
 	};
 
 	it( 'always offers attachments and connecting a provider', () => {
@@ -23,16 +21,6 @@ describe( 'getComposerCommands', () => {
 			'add-files',
 			'model',
 			'connect-provider',
-		] );
-	} );
-
-	it( 'offers switching back to the local site from the live one', () => {
-		const local = { ...base, canChangeEnvironment: true };
-		expect( names( getComposerCommands( local ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( names( getComposerCommands( { ...local, environment: 'live' } ) ) ).toEqual( [
-			'add-files',
-			'connect-provider',
-			'local',
 		] );
 	} );
 } );

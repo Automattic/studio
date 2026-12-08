@@ -12,13 +12,15 @@ import os from 'os';
 import path from 'path';
 import { convertToBlocksTool } from '@studio/agent/node/tools/convert-to-blocks';
 import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { createSiteNotes } from '@studio/agent/node/site-notes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
 // The block editor is not served here: the conversion's validation reports
 // what it was given, and is tested where the editor runs.
-vi.mock( '@studio/agent/node/block-validator', () => ( {
+vi.mock( '@studio/agent/node/block-validator', async ( importOriginal ) => ( {
+	...( await importOriginal< object >() ),
 	validateBlocks: async () => ( {
 		error: 'no editor',
 		invalidBlocks: 0,
@@ -26,7 +28,8 @@ vi.mock( '@studio/agent/node/block-validator', () => ( {
 		results: [],
 	} ),
 } ) );
-vi.mock( '@studio/agent/node/block-validation-gate', () => ( {
+vi.mock( '@studio/agent/node/block-validation-gate', async ( importOriginal ) => ( {
+	...( await importOriginal< object >() ),
 	blockEditorOf: () => undefined,
 	sitePresetValues: async () => ( { colors: [], fontSizes: [], spacingSizes: [] } ),
 	validateBlockMarkup: async ( _content: string, label: string ) => ( {
@@ -268,4 +271,16 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 		},
 		120_000
 	);
+
+	it( 'converts a template part written with HTML as it is written', async () => {
+		const file = path.join( theme, 'parts', 'section.html' );
+		writeFileSync( file, `${ CLASSIC }${ SEARCH }\n` );
+		const notes = await createSiteNotes( host ).afterWrite( file );
+
+		expect( notes.join( '\n' ) ).toContain( 'Studio converted the HTML in' );
+		const saved = readFileSync( file, 'utf8' );
+		expect( saved ).toMatch( /^<!-- wp:group/ );
+		expect( saved ).toContain( 'Boats leave the harbor every hour.' );
+		expect( saved ).toContain( SEARCH );
+	}, 120_000 );
 } );

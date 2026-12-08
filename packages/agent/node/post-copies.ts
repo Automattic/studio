@@ -35,6 +35,7 @@ import {
 	stateResolvedStyles,
 	themeGlobalStyles,
 } from '@studio/agent/node/global-styles';
+import { convertLooseHtml } from '@studio/agent/node/html-to-blocks';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import {
 	POST_VERSION,
@@ -354,6 +355,34 @@ export async function pagesFact(
 	return [ ...listed, ...takenPageSlugs( site ) ];
 }
 
+/**
+ * Converts the HTML that no block holds in a post's copy to blocks before it is
+ * saved, writing the converted content to the copy (convertLooseHtml()).
+ * Returns the copy's new hash, when it changed, and what to report.
+ */
+async function convertCopy(
+	host: StudioAgentHost,
+	site: HostSite,
+	file: string
+): Promise< { hash?: string; notes: { summary?: string; problems: string[] } } > {
+	const content = ( await readCopy( file ) ) ?? '';
+	const converted = await convertLooseHtml( host, site, content, file );
+	if ( ! converted ) {
+		return { notes: { problems: [] } };
+	}
+	if ( converted.content === undefined ) {
+		return { notes: { problems: [ converted.note ] } };
+	}
+	await writeCopy( file, converted.content );
+	return {
+		hash: hash( converted.content ),
+		notes: {
+			summary: `${ converted.note }\n${ file } now holds the blocks: read it before editing it.`,
+			problems: [],
+		},
+	};
+}
+
 export const postCopies: SiteChangeSource = {
 	name: 'post copies',
 	saves: true,
@@ -441,6 +470,7 @@ export const postCopies: SiteChangeSource = {
 			const file = path.join( workspace, key );
 			const slug = slugOf( name )!;
 			try {
+				const converted = await convertCopy( host, site, file );
 				const { id, link } = await createPost( host, site, {
 					type,
 					slug,
@@ -461,9 +491,15 @@ export const postCopies: SiteChangeSource = {
 				reports.push( {
 					key: `new ${ key }`,
 					post: String( id ),
-					summary: `Studio created ${ type } ${ id } "${ titleOf(
-						slug
-					) }" (${ pathname }${ search }) from ${ file }; its content is now in ${ copy }.`,
+					summary: [
+						`Studio created ${ type } ${ id } "${ titleOf(
+							slug
+						) }" (${ pathname }${ search }) from ${ file }; its content is now in ${ copy }.`,
+						converted.notes.summary,
+					]
+						.filter( Boolean )
+						.join( ' ' ),
+					problem: converted.notes.problems.join( '\n' ) || undefined,
 				} );
 			} catch ( error ) {
 				reports.push( {
@@ -526,10 +562,14 @@ export const postCopies: SiteChangeSource = {
 				continue;
 			}
 			let resolved: { summary?: string; problems: string[] } = { problems: [] };
+			let saved = copyHash;
 			try {
 				if ( type === GLOBAL_STYLES ) {
 					resolved = await saveStylesCopy( host, site, file );
 				} else {
+					const converted = await convertCopy( host, site, file );
+					saved = converted.hash ?? copyHash;
+					resolved = converted.notes;
 					await savePosts( host, site, [ { id: Number( id ), file } ] );
 				}
 			} catch ( error ) {
@@ -542,14 +582,14 @@ export const postCopies: SiteChangeSource = {
 				} );
 				continue;
 			}
-			const saved = await readWordPressSite( site.path, ( wp ) =>
-				readPosts( wp ).find( ( post ) => String( post.id ) === id )
+			const post = await readWordPressSite( site.path, ( wp ) =>
+				readPosts( wp ).find( ( each ) => String( each.id ) === id )
 			);
-			if ( type === GLOBAL_STYLES && saved ) {
-				stateResolvedStyles( site.path, saved.version );
+			if ( type === GLOBAL_STYLES && post ) {
+				stateResolvedStyles( site.path, post.version );
 			}
-			manifest[ id ] = { type, post: saved?.version ?? postVersion, file: copyHash ?? '' };
-			next[ id ] = `${ type } ${ manifest[ id ].post } ${ copyHash }`;
+			manifest[ id ] = { type, post: post?.version ?? postVersion, file: saved ?? '' };
+			next[ id ] = `${ type } ${ manifest[ id ].post } ${ saved }`;
 			reports.push( {
 				key: `copy ${ id }`,
 				post: id,

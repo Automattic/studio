@@ -20,6 +20,7 @@ import fs from 'fs';
 import path from 'path';
 import { createBlockExampleNotes } from '@studio/agent/node/block-examples';
 import { rewriteNotes } from '@studio/agent/node/file-rewrites';
+import { convertWrittenTemplate } from '@studio/agent/node/html-to-blocks';
 import { repeatedStyleValueNotes } from '@studio/agent/node/repeated-style-values';
 import { savedCopyNotes } from '@studio/agent/node/saved-copies';
 import { createSharedBlockClassNotes } from '@studio/agent/node/shared-block-classes';
@@ -129,6 +130,7 @@ function sources(
 		// In order: each sees the file as the ones before it left it, and the
 		// write sources see it as these leave it.
 		fix: {
+			'html to blocks': ( file ) => convertWrittenTemplate( host, file ),
 			'full width blocks': freeFullWidthBlocks,
 			'font family names': quoteFontFamilies,
 			'theme fonts': selfHostFonts,

@@ -723,7 +723,7 @@ export async function stopWordPressServer( siteId: string ): Promise< void > {
 	}
 }
 
-const PROCESS_EXIT_POLL_INTERVAL = 100;
+const PROCESS_EXIT_POLL_INTERVAL = 20;
 const PROCESS_EXIT_TIMEOUT = 5000;
 
 /**

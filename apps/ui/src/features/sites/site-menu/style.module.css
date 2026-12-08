@@ -9,6 +9,8 @@
 .siteName {
 	composes: siteHeaderTitle truncate from '@studio/ds/theme/recipes.module.css';
 	min-width: 0;
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 }
 
 .items {
@@ -17,7 +19,6 @@
 
 .externalIndicator {
 	margin-inline-start: auto;
-	color: var( --muted-foreground );
 }
 
 .stopLabel::before {

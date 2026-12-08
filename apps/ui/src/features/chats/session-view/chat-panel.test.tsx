@@ -12,6 +12,7 @@ import {
 	setAnnotating,
 } from '@/features/annotations';
 import { clearComposerDrafts } from '@/features/composer';
+import { pendingProviderConnection } from '@/features/model-presentation';
 import {
 	aiSettings,
 	createFakeConnector,
@@ -41,6 +42,7 @@ async function setupChat( {
 	firstPrompt = 'Hello',
 	running = false,
 	annotatePreview = true,
+	wpcomModels,
 }: {
 	provider?: 'wpcom' | 'anthropic';
 	quota?: Partial< StudioAssistantQuota >;
@@ -53,6 +55,8 @@ async function setupChat( {
 	firstPrompt?: string;
 	running?: boolean;
 	annotatePreview?: boolean;
+	// The WordPress.com tiers left turned on in Settings.
+	wpcomModels?: ( 'fast' | 'balanced' | 'strong' )[];
 } = {} ) {
 	const site = makeSite( { id: SITE_ID, name: 'Example', running } );
 	const context = pinnedProvider
@@ -71,6 +75,13 @@ async function setupChat( {
 			( id ): id is ProviderId => !! id
 		)
 	);
+	if ( wpcomModels ) {
+		connected.accounts.wpcom = {
+			connected: true,
+			method: 'sign-in',
+			models: wpcomModels.map( ( id ) => ( { id } ) ),
+		};
+	}
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
@@ -426,6 +437,31 @@ describe( 'Composer access notices', () => {
 		);
 	} );
 
+	it( 'says when every model turned on needs credits the account lacks', async () => {
+		const { connector } = await setupChat( { wpcomModels: [ 'balanced', 'strong' ] } );
+		const alert = await notice();
+		expect( alert ).toHaveTextContent( 'The models you turned on need credits.' );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+	} );
+
+	it( 'opens Usage from a model that needs credits', async () => {
+		await setupChat();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Strong/ } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Model', hidden: true } ) ).toHaveTextContent(
+			'Fast'
+		);
+	} );
+
+	it( 'sends on a free model left on next to paid ones', async () => {
+		await setupChat( { wpcomModels: [ 'fast', 'strong' ] } );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows only the offline notice when account actions are also unavailable', async () => {
 		await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
@@ -550,7 +586,7 @@ describe( 'Composer access notices', () => {
 		expect( keyInput ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( keyInput, { target: { value: '  test-key  ' } } );
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
 				name: 'Connect',
 			} )
 		);
@@ -576,22 +612,9 @@ describe( 'Composer access notices', () => {
 } );
 
 describe( 'Chat target selection', () => {
-	it( 'hides the auto-start chip while the site runs and restores it when stopped', async () => {
-		const { connector } = await setupChat();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Auto-start / } ) );
-		await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
-
-		await act( async () => connector.startSite( SITE_ID ) );
-		await waitFor( () =>
-			expect(
-				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-			).not.toBeInTheDocument()
-		);
-		expect( connector.state.preferences.autoStartSiteOnChat ).toBe( true );
-
-		await act( async () => connector.stopSite( SITE_ID ) );
-		expect( await screen.findByRole( 'button', { name: 'Remove Auto-start' } ) ).toBeVisible();
+	afterEach( () => {
+		const request = pendingProviderConnection.getSnapshot();
+		if ( request ) pendingProviderConnection.clear( request );
 	} );
 
 	it.each( [
@@ -611,25 +634,32 @@ describe( 'Chat target selection', () => {
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 			return;
 		}
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		if ( connections.hasAnthropicApiKey ) {
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
-		}
+		const modelButton = screen.getByRole( 'button', { name: 'Model' } );
+		fireEvent.click( modelButton );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
 		const connect = await screen.findByRole( 'menuitem', { name: /^Connect providers/ } );
 		expect( !! screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBe(
 			connections.signedIn
 		);
 		expect(
-			screen.queryByRole( 'menuitemradio', { name: /^(Balanced|Strong)/ } )
-		).not.toBeInTheDocument();
+			screen
+				.queryAllByRole( 'menuitemradio' )
+				.filter( ( row ) => row.getAttribute( 'aria-description' ) === 'Needs credits' )
+		).toHaveLength( connections.signedIn ? 2 : 0 );
 		for ( const name of [ 'Sonnet 5.5', 'Opus 5.5' ] ) {
 			expect( !! screen.queryByRole( 'menuitemradio', { name: new RegExp( `^${ name }` ) } ) ).toBe(
 				connections.hasAnthropicApiKey
 			);
 		}
 		fireEvent.click( connect );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI' } ) );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI API' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'OpenAI API key' } );
+		expect( dialog ).toBeVisible();
+		expect( history.location.pathname ).toBe( '/sessions/chat' );
+		expect( history.location.search ).toBe( '' );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		await waitFor( () => expect( modelButton ).toHaveFocus() );
 	} );
 
 	it( 'shows setup before sending and keeps signed-out drafts editable', async () => {

@@ -81,6 +81,25 @@ describe( 'models', () => {
 			'claude-sonnet-5-5'
 		);
 	} );
+
+	it( 'offers enabled WordPress.com tiers while keeping other tiers runnable in existing chats', async () => {
+		const services = getProviderServices( 'wpcom' ).ai!;
+		const config = { token: 'test-token' };
+		const catalog = await services.listModels!( config );
+		expect( catalog.map( ( { id } ) => id ) ).toEqual( [ 'fast', 'balanced', 'strong' ] );
+		const selected = await services.selectModels!(
+			config,
+			catalog.filter( ( { id } ) => id === 'strong' )
+		);
+		const account = { connected: true, ...getProvider( 'wpcom' ).account!.describe( selected ) };
+		expect( account.models ).toEqual( [ { id: 'strong' } ] );
+		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: true } ) ).toBe( 'strong' );
+		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: false } ) ).toBe( 'strong' );
+		expect( servesAiModel( 'wpcom', 'balanced' ) ).toBe( true );
+		await expect( services.selectModels!( config, [] ) ).rejects.toThrow(
+			'Pick at least one model.'
+		);
+	} );
 } );
 
 describe( 'connecting', () => {

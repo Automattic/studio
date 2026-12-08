@@ -67,6 +67,7 @@ describe( 'Studio AI MCP tools', () => {
 	} ) => ( {
 		emulateMedia: vi.fn(),
 		goto: vi.fn(),
+		url: () => 'about:blank',
 		route: vi.fn(),
 		frames: vi.fn( () => [] ),
 		waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -436,6 +437,7 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			url: () => 'about:blank',
 			route: vi.fn(),
 			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -469,6 +471,7 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			url: () => 'about:blank',
 			route: vi.fn(),
 			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
@@ -499,6 +502,7 @@ describe( 'Studio AI MCP tools', () => {
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
+			url: () => 'about:blank',
 			route: vi.fn(),
 			frames: vi.fn( () => [] ),
 			waitForLoadState: vi.fn().mockResolvedValue( undefined ),

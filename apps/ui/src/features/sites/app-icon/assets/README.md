@@ -21,7 +21,7 @@ GitHub Copilot uses the installed macOS app’s icon, exported with `sips` at 25
 
 Gemini, Spacefast, and WordPress.com use the supplied icon artwork, exported at 128 pixels.
 
-Grok Build uses the Grok logo from
+Grok Build uses the [shared Grok logo](../../../../lib/icons/grok.svg) from
 [SVGL](https://github.com/pheralb/svgl/blob/main/static/library/grok-dark.svg),
 downloaded on November 3, 2026, as white on a dark tile with the margin of the
 macOS app icons, kept as an SVG.

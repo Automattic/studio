@@ -122,14 +122,14 @@ describe( 'AccountMenu', () => {
 		).toBeVisible();
 	} );
 
-	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
+	it.each( [ 'Docs', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',
 		async ( label ) => {
 			const { user, connector, history } = setup( TEST_USER );
 			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 			await user.click( await screen.findByRole( 'menuitem', { name: 'Support' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
-			if ( label === 'Help Center' ) {
+			if ( label === 'Docs' ) {
 				expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 					'https://wordpress.studio/docs/'
 				);
@@ -142,6 +142,15 @@ describe( 'AccountMenu', () => {
 			}
 		}
 	);
+
+	it( 'opens the changelog from the account menu', async () => {
+		const { connector, user } = setup();
+		await user.click( await screen.findByRole( 'button', { name: 'Account' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Changelog' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.studio/changelog/'
+		);
+	} );
 
 	it.each( [ 'retry', 'background' ] )(
 		'clears account errors after %s recovery',
@@ -323,11 +332,15 @@ describe( 'AccountMenu', () => {
 		expect( screen.queryByText( 'Login failed' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens Models from the account menu', async () => {
+	it( 'opens the top-level Models panel from below Usage in the account menu', async () => {
 		const { history } = setup( TEST_USER );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Models' } ) );
+		const usage = await screen.findByRole( 'menuitem', { name: /^Usage/ } );
+		const connect = screen.getByRole( 'menuitem', { name: 'Manage models' } );
+		expect( usage.nextElementSibling ).toBe( connect );
+		fireEvent.click( connect );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+		expect( new URLSearchParams( history.location.search ).has( 'settingsFocus' ) ).toBe( false );
 	} );
 
 	it( 'reports a failed logout in a toast', async () => {

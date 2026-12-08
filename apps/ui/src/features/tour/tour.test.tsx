@@ -132,7 +132,7 @@ describe( 'interactive tour', () => {
 		expect( screen.queryByRole( 'status' ) ).not.toBeInTheDocument();
 		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
 		await screen.findByRole( 'dialog', { name: 'Keep creating' } );
-		await user.click( screen.getByRole( 'button', { name: 'Done' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Done, thanks!' } ) );
 		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toHaveFocus();
 		expect( onAction ).not.toHaveBeenCalled();
@@ -152,22 +152,18 @@ describe( 'interactive tour', () => {
 		);
 	} );
 
-	it.each( [ 'Add site', 'Done' ] )(
-		'closes the tour with %s after publishing',
-		async ( action ) => {
-			const { connector, readProgress } = setup( { step: 'publish' } );
-			const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
-			const publish = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
-			await user.click( within( publish ).getByRole( 'button', { name: 'Next' } ) );
-			const tip = await screen.findByRole( 'dialog', { name: 'Keep creating' } );
-			await user.click( within( tip ).getByRole( 'button', { name: action } ) );
-			await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
-			expect( connector.continueSession ).not.toHaveBeenCalled();
-			expect( !! screen.queryByRole( 'dialog', { name: 'Add site' } ) ).toBe(
-				action === 'Add site'
-			);
-		}
-	);
+	it( 'finishes the tour after publishing without opening Add site', async () => {
+		const { connector, readProgress } = setup( { step: 'publish' } );
+		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
+		const publish = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
+		await user.click( within( publish ).getByRole( 'button', { name: 'Next' } ) );
+		const tip = await screen.findByRole( 'dialog', { name: 'Keep creating' } );
+		expect( within( tip ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		await user.click( within( tip ).getByRole( 'button', { name: 'Done, thanks!' } ) );
+		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+	} );
 
 	it.each( [ 'try-chat', 'share' ] as const )(
 		'resumes the retired %s step at Publish',
@@ -182,7 +178,7 @@ describe( 'interactive tour', () => {
 		}
 	);
 
-	it( 'explains the dock after Make a change and closes annotation mode with Next', async () => {
+	it( 'explains the dock after Make a change and closes annotation mode with Continue tour', async () => {
 		const { connector, readProgress } = setup( { step: 'annotate' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
@@ -199,7 +195,7 @@ describe( 'interactive tour', () => {
 			'true'
 		);
 		expect( tools ).toBeVisible();
-		await user.click( within( tools ).getByRole( 'button', { name: 'Next' } ) );
+		await user.click( within( tools ).getByRole( 'button', { name: 'Continue tour' } ) );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
 			'aria-pressed',
 			'false'
@@ -234,13 +230,13 @@ describe( 'interactive tour', () => {
 		expect( await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } ) ).toBeVisible();
 	} );
 
-	it( 'leaves annotation mode open with Got it and explains a note added to the draft', async () => {
+	it( 'leaves annotation mode open with Try it and explains a note added to the draft', async () => {
 		const { connector } = setup( { step: 'annotate' } );
 		const { user } = renderWithProviders( <InteractiveTargets />, { connector } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
 		const tools = await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } );
-		await user.click( within( tools ).getByRole( 'button', { name: 'Got it' } ) );
+		await user.click( within( tools ).getByRole( 'button', { name: 'Try it' } ) );
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toHaveAttribute(
 			'aria-pressed',
 			'true'
@@ -262,7 +258,7 @@ describe( 'interactive tour', () => {
 		const tip = await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Make a change' } ) );
 		const tools = await screen.findByRole( 'dialog', { name: 'Point, select, or draw' } );
-		await user.click( within( tools ).getByRole( 'button', { name: 'Got it' } ) );
+		await user.click( within( tools ).getByRole( 'button', { name: 'Try it' } ) );
 		await user.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } ) ).toBeVisible();
 	} );
@@ -923,20 +919,37 @@ describe( 'interactive tour', () => {
 		}
 	);
 
-	it.each( [ 'Done', 'Add site' ] )(
-		'keeps the final %s action usable in the sidebar flyout',
+	it( 'finishes the tour from the sidebar flyout', async () => {
+		vi.stubGlobal( 'innerWidth', 800 );
+		localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
+		const { connector, readProgress } = setup( { step: 'more-sites' } );
+		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
+		const open = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
+		within( open ).getByRole( 'button', { name: 'Show sidebar' } ).focus();
+		await user.keyboard( '{Enter}' );
+		const final = await screen.findByRole( 'dialog', { name: 'Keep creating' } );
+		await waitFor( () => expect( document.activeElement ).toHaveAccessibleName( 'Add site' ) );
+		await user.click( within( final ).getByRole( 'button', { name: 'Done, thanks!' } ) );
+		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
+	} );
+
+	it.each( [ 'close sidebar', 'finish tour' ] )(
+		'never returns to the sidebar prompt after the final tip (%s)',
 		async ( action ) => {
-			vi.stubGlobal( 'innerWidth', 800 );
-			localStorage.setItem( 'studio-ui-sidebar-collapsed', 'true' );
 			const { connector, readProgress } = setup( { step: 'more-sites' } );
 			const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
-			const open = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
-			await user.click( within( open ).getByRole( 'button', { name: 'Show sidebar' } ) );
 			const final = await screen.findByRole( 'dialog', { name: 'Keep creating' } );
-			await user.click( within( final ).getByRole( 'button', { name: action } ) );
+			if ( action === 'finish tour' ) {
+				await user.click( within( final ).getByRole( 'button', { name: 'Done, thanks!' } ) );
+				await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
+			}
+			await user.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
 			await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
-			if ( action === 'Add site' )
-				expect( await screen.findByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+			await user.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
+			expect( screen.queryByRole( 'dialog', { name: 'Keep creating' } ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'dialog', { name: 'Open the sidebar' } )
+			).not.toBeInTheDocument();
 		}
 	);
 
@@ -973,6 +986,10 @@ describe( 'interactive tour', () => {
 			const { connector } = setup( { step: 'composer' }, { signedIn: false } );
 			connector.connectProvider.mockImplementation( async () => {
 				const connected = aiSettings( 'openai', [ 'openai' ] );
+				connected.accounts.openai = {
+					connected: true,
+					method: method === 'API key' ? 'api-key' : 'chatgpt',
+				};
 				connector.getAiSettings.mockResolvedValue( connected );
 				return connected;
 			} );
@@ -983,13 +1000,12 @@ describe( 'interactive tour', () => {
 				name: 'Connect with WordPress.com',
 			} );
 			await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
-			const provider = screen
-				.getByText( 'OpenAI', { exact: true } )
-				.closest< HTMLElement >( '[data-setting-id]' )!;
-			await user.click( within( provider ).getByRole( 'button', { name: 'Connect' } ) );
+			const provider = screen.getByRole( 'group', {
+				name: method === 'API key' ? 'OpenAI API' : 'ChatGPT',
+			} );
 			await user.click(
-				await screen.findByRole( 'button', {
-					name: method === 'API key' ? 'Use an API key' : 'Use ChatGPT',
+				within( provider ).getByRole( 'button', {
+					name: method === 'API key' ? 'Connect' : 'Sign in with ChatGPT',
 				} )
 			);
 			if ( method === 'API key' ) {
@@ -998,12 +1014,10 @@ describe( 'interactive tour', () => {
 					'test-provider-key'
 				);
 				await user.click(
-					within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+					within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 						name: 'Connect',
 					} )
 				);
-			} else {
-				await user.click( await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } ) );
 			}
 			await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 			expect(

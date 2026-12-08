@@ -75,7 +75,6 @@ export const ToolUseRow = memo( function ToolUseRow( {
 
 	return (
 		<TraceCollapsible
-			className={ styles.tool }
 			data-trace-row
 			open={ hasExpandableDetails && expanded }
 			onOpenChange={ setToggledOpen }

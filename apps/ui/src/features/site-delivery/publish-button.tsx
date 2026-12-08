@@ -881,7 +881,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			ref={ addDestinationTrigger }
 			icon={ <PlusIcon /> }
 			label={ __( 'Publish somewhere else' ) }
-			trailing={ <ChevronRightIcon data-navigation-chevron /> }
+			trailing={ <ChevronRightIcon /> }
 			disabled={ disabled }
 			onClick={ showDestinationSetup }
 		/>
@@ -891,7 +891,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			ref={ connectExistingSiteTrigger }
 			icon={ <PlugsConnectedIcon /> }
 			label={ __( 'Connect to an existing site' ) }
-			trailing={ <ChevronRightIcon data-navigation-chevron /> }
+			trailing={ <ChevronRightIcon /> }
 			disabled={ disabled }
 			onClick={ () => showExistingSite() }
 		/>

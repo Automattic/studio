@@ -4,6 +4,8 @@ import { setProviderIntent } from '@/data/account-analytics';
 import { useConnector } from '@/data/core';
 import type { SettingsSectionId } from '@/data/settings-sections';
 
+export const KEYBOARD_SETTINGS_SHORTCUT_KEY = '/';
+
 // Opens the settings dialog over the current screen, focusing the control of
 // the setting titled `focus` when given.
 export function useOpenSettings() {

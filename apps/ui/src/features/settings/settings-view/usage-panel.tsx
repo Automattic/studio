@@ -19,6 +19,7 @@ import {
 	FieldTitle,
 	Button,
 	IconButton,
+	Skeleton,
 } from '@studio/ds';
 import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -97,11 +98,20 @@ function MeterRow( {
 	);
 }
 
-function CreditPurchaseRow() {
+function CreditPurchaseRow( {
+	awaitingEligibility,
+	expirationNoteId,
+}: {
+	awaitingEligibility: boolean;
+	expirationNoteId: string;
+} ) {
 	const locale = useUserLocale();
 	const openCheckout = useOpenAiCreditsCheckout();
-	const { data: pricing, isLoading } = useStudioAssistantTopUpPricing();
-	const options = pricing?.options ?? [];
+	const { data: pricing, isLoading: isPricingLoading } = useStudioAssistantTopUpPricing( {
+		enabled: ! awaitingEligibility,
+	} );
+	const isLoading = awaitingEligibility || isPricingLoading;
+	const options = isLoading ? [] : pricing?.options ?? [];
 	const groupId = useId();
 	const packTitle = __( 'Top up your credits' );
 	const selectedPack = useRef< HTMLInputElement >( null );
@@ -116,22 +126,19 @@ function CreditPurchaseRow() {
 	}, [ isLoading ] );
 
 	return (
-		<SettingsRow
-			stacked
-			settingId="add-credits"
-			title={ packTitle }
-			description={
-				<>
-					<span id={ groupId }>{ __( 'Purchased credits never expire.' ) }</span>{ ' ' }
-					<SettingsHelpLink docsLinksKey="docsAiCredits" />
-				</>
-			}
-		>
+		<SettingsRow stacked settingId="add-credits" title={ packTitle }>
 			<div className={ styles.creditPurchase }>
+				{ isLoading && (
+					<div className={ styles.creditPacks } aria-hidden="true">
+						{ [ 1, 2, 3, 4 ].map( ( slot ) => (
+							<Skeleton key={ slot } className={ styles.creditPackPlaceholder } />
+						) ) }
+					</div>
+				) }
 				{ options.length > 0 && (
 					<div
 						role="radiogroup"
-						aria-describedby={ groupId }
+						aria-describedby={ expirationNoteId }
 						aria-label={ packTitle }
 						className={ styles.creditPacks }
 					>
@@ -165,7 +172,8 @@ function CreditPurchaseRow() {
 						variant="neutral"
 						aria-describedby={ checkoutDescriptionId }
 						ref={ checkoutButton }
-						loading={ isLoading }
+						disabled={ isLoading }
+						focusableWhenDisabled
 						onClick={ () => openCheckout( selected?.credits ) }
 					>
 						{ __( 'Buy credits' ) }
@@ -232,9 +240,23 @@ function AiCreditsRows( {
 
 	if ( isLoading ) {
 		return (
-			<MeterRow label={ __( 'Loading…' ) }>
-				<UsageProgressBar fraction={ 0 } />
-			</MeterRow>
+			<Field
+				className={ styles.creditBalance }
+				role="status"
+				aria-label={ __( 'Loading AI credit balance…' ) }
+			>
+				<FieldContent>
+					<FieldTitle>{ __( 'Free allowance' ) }</FieldTitle>
+					<div
+						className={ clsx( styles.meterSummary, styles.creditBalancePlaceholderSummary ) }
+						aria-hidden="true"
+					>
+						<Skeleton />
+						<Skeleton />
+					</div>
+				</FieldContent>
+				<Skeleton className={ styles.creditBalancePlaceholderMeter } aria-hidden="true" />
+			</Field>
 		);
 	}
 	if ( isError ) {
@@ -538,6 +560,7 @@ function SiteLimitsUsage() {
 }
 
 export function UsagePanel() {
+	const expirationNoteId = useId();
 	// Same signed-out/offline split the rest of the app banners use. Either way
 	// the figures can't be read or refreshed, so the meters go disabled rather
 	// than presenting a stale number as current.
@@ -563,43 +586,57 @@ export function UsagePanel() {
 		accessState === 'available' &&
 		( ( showsCreditBalances && quota.hasPaymentMethod ) || creditStatus?.state === 'empty' );
 
+	const awaitingEligibility = ! unavailable && isLoading;
+	const showsAllowanceDescription =
+		awaitingEligibility || ( showsCreditBalances && quota.allowanceRemaining !== undefined );
+
 	return (
 		<div className={ clsx( styles.preferencesPanel, unavailable && styles.usageDisabled ) }>
 			{ reason === 'offline' ? <OfflineNotice /> : null }
 			{ reason === 'signed-out' ? <SigninNotice source="settings" /> : null }
-			{ ( unavailable || ! showsCreditBalances ) && (
-				<SettingsGroup settingId="ai-credits" title={ __( 'WordPress.com AI' ) }>
-					{ unavailable ? (
-						<Field>
-							<UnavailableMeter />
-						</Field>
-					) : (
-						<AiCreditsRows query={ query } accessState={ accessState } />
-					) }
-				</SettingsGroup>
-			) }
-			{ ! unavailable && showsCreditBalances && (
+			<SettingsGroup
+				settingId="ai-credits"
+				title={ __( 'WordPress.com AI credits' ) }
+				description={
+					showsAllowanceDescription || ( showsCreditBalances && ! canAddCredits ) ? (
+						<>
+							{ showsAllowanceDescription &&
+								__( 'Your one-time free allowance is used before any credits you buy.' ) }{ ' ' }
+							{ ! awaitingEligibility && ! canAddCredits && (
+								<SettingsHelpLink docsLinksKey="docsAiCredits" />
+							) }
+						</>
+					) : undefined
+				}
+			>
+				{ unavailable ? (
+					<Field>
+						<UnavailableMeter />
+					</Field>
+				) : showsCreditBalances ? (
+					getAiCreditPools( quota ).map( ( pool ) => (
+						<CreditBalance key={ pool.kind } pool={ pool } />
+					) )
+				) : (
+					<AiCreditsRows query={ query } accessState={ accessState } />
+				) }
+			</SettingsGroup>
+			{ ! unavailable && ( awaitingEligibility || canAddCredits ) ? (
 				<SettingsGroup
-					settingId="ai-credits"
-					title={ __( 'WordPress.com AI credits' ) }
+					title={ __( 'Buy credits' ) }
 					description={
-						quota.allowanceRemaining !== undefined || ! canAddCredits ? (
-							<>
-								{ quota.allowanceRemaining !== undefined &&
-									__( 'Your one-time free allowance is used before any credits you buy.' ) }{ ' ' }
-								{ ! canAddCredits && <SettingsHelpLink docsLinksKey="docsAiCredits" /> }
-							</>
-						) : undefined
+						<>
+							<span id={ expirationNoteId }>
+								{ __( 'Purchased WordPress.com AI credits never expire.' ) }
+							</span>{ ' ' }
+							<SettingsHelpLink docsLinksKey="docsAiCredits" />
+						</>
 					}
 				>
-					{ getAiCreditPools( quota ).map( ( pool ) => (
-						<CreditBalance key={ pool.kind } pool={ pool } />
-					) ) }
-				</SettingsGroup>
-			) }
-			{ ! unavailable && canAddCredits ? (
-				<SettingsGroup title={ __( 'Buy credits' ) }>
-					<CreditPurchaseRow />
+					<CreditPurchaseRow
+						awaitingEligibility={ awaitingEligibility }
+						expirationNoteId={ expirationNoteId }
+					/>
 				</SettingsGroup>
 			) : null }
 			<PlanUsage />

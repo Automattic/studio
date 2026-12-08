@@ -490,7 +490,8 @@ The columns stack naturally on smaller screens.`
 					confirmation: {
 						details: [
 							'Replaces the remote site’s database with the local site’s.',
-							'Overwrites files in the remote site’s wp-content with the local site’s.',
+							'Overwrites files in the remote site’s wp-content with the local site’s, including the custom “bistro-lune” theme at /Users/demo/Studio/bistro/wp-content/themes/bistro-lune.',
+							'The remote site keeps its domain and its users.',
 						],
 					},
 				}

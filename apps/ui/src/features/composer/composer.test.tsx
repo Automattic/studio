@@ -296,7 +296,7 @@ describe( 'Chat composer', () => {
 	);
 
 	it( 'restores the notice and queue after switching between composer trays', async () => {
-		const { user } = await setup( {
+		const { input, user } = await setup( {
 			notice: { message: 'Connect a provider to continue.' },
 			queue: <section aria-label="Queued messages">Update the heading</section>,
 		} );
@@ -305,9 +305,7 @@ describe( 'Chat composer', () => {
 		const model = await modelButton();
 
 		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await waitFor( () =>
-			expect( screen.getByRole( 'listbox', { name: 'Commands' } ) ).toHaveFocus()
-		);
+		await waitFor( () => expect( input ).toHaveFocus() );
 		expect( notice ).not.toBeVisible();
 		expect( queue ).not.toBeVisible();
 
@@ -647,6 +645,43 @@ describe( 'Chat composer', () => {
 		expect( files ).toHaveAttribute( 'aria-selected', 'true' );
 	} );
 
+	it( 'filters the Add tray from the keyboard and inserts a skill into the existing draft', async () => {
+		const { input, user, onSend } = await setup();
+		setComposerText( input, 'Keep this draft' );
+		const add = screen.getByRole( 'button', { name: 'Add' } );
+		await user.click( add );
+		await waitFor( () => expect( input ).toHaveFocus() );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+		expect( screen.queryByRole( 'combobox', { name: 'Search commands' } ) ).not.toBeInTheDocument();
+
+		await user.keyboard( 'zzzz' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( composerText( input ) ).toBe( 'Keep this draft zzzz' );
+		await user.keyboard( '{Backspace}{Backspace}{Backspace}{Backspace}' );
+		expect( await screen.findByRole( 'listbox' ) ).toBeVisible();
+		await user.keyboard( 'zzzz' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+
+		await user.click( add );
+		await waitFor( () => expect( input ).toHaveFocus() );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+		await user.keyboard( 'taxonomist' );
+		const result = screen.getByRole( 'option', { name: /^Taxonomist/ } );
+		expect( screen.getAllByRole( 'option' ) ).toEqual( [ result ] );
+		expect( result ).toHaveAttribute( 'aria-selected', 'true' );
+		await user.keyboard( '{Enter}' );
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( composerText( input ) ).toBe( 'Keep this draft /taxonomist ' );
+		expect( onSend ).not.toHaveBeenCalled();
+		act( () => {
+			undo( composerEditor( input ) );
+		} );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+	} );
+
 	it( 'reopens autocomplete when the same slash fragment is typed again', async () => {
 		const { input, onSend } = await setup();
 		setComposerText( input, 'Please /ann' );
@@ -745,7 +780,7 @@ describe( 'Chat composer', () => {
 	it( 'answers a pending question without submitting a prompt while auto-start is on', async () => {
 		const onAnswer = vi.fn();
 		const { input, onSend } = await setup(
-			{ onAnswer, canAutoStart: true },
+			{ onAnswer },
 			createFakeConnector( {
 				preferences: { autoStartSiteOnChat: true } as never,
 			} )
@@ -771,34 +806,21 @@ describe( 'Composer parity', () => {
 		expect( screen.queryByRole( 'option', { name: 'Stop site' } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'hides Auto-start while its chip is active and restores the command after removal', async () => {
-		const { input, onSend } = await setup( { canAutoStart: true } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		const option = await screen.findByRole( 'option', { name: /^Auto-start / } );
-		await waitFor( () => expect( option ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.click( option );
-		await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect( screen.queryByRole( 'option', { name: /^Auto-start / } ) ).not.toBeInTheDocument();
-		fireEvent.keyDown( input, { key: 'Escape' } );
-		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
-		setComposerText( input, '/auto' );
-		expect( screen.queryByRole( 'option', { name: /^Auto-start / } ) ).not.toBeInTheDocument();
-		setComposerText( input, '' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Auto-start' } ) );
-		await waitFor( () =>
+	it.each( [ false, true ] )(
+		'omits the Auto-start command and chip for a stopped site with the preference set to %s',
+		async ( autoStartSiteOnChat ) => {
+			await setup(
+				{ onStartSite: vi.fn() },
+				createFakeConnector( { preferences: { autoStartSiteOnChat } } )
+			);
+			fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+			expect( await screen.findByRole( 'option', { name: 'Start site' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'option', { name: /^Auto-start\b/ } ) ).not.toBeInTheDocument();
 			expect(
 				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-			).not.toBeInTheDocument()
-		);
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		expect( await screen.findByRole( 'option', { name: /^Auto-start / } ) ).not.toHaveAttribute(
-			'aria-disabled',
-			'true'
-		);
-		expect( onSend ).not.toHaveBeenCalled();
-	} );
+			).not.toBeInTheDocument();
+		}
+	);
 
 	it( 'switches to Auto from its command and back to Ask from its chip', async () => {
 		const connector = createFakeConnector();
@@ -824,11 +846,12 @@ describe( 'Composer parity', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
-	it( 'switches Auto both ways, leaving Auto-start as it is, when /auto is typed and Enter pressed', async () => {
+	it( 'switches Auto both ways when /auto is typed and Enter pressed', async () => {
 		const connector = createFakeConnector();
-		const { input, onSend } = await setup( { canAutoStart: true }, connector );
+		const { input, onSend } = await setup( {}, connector );
 		setComposerText( input, '/auto' );
-		await screen.findByRole( 'option', { name: /^Auto-start / } );
+		await screen.findByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } );
+		expect( screen.queryByRole( 'option', { name: /^Auto-start\b/ } ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await screen.findByRole( 'button', { name: 'Remove Auto' } );
 
@@ -843,8 +866,6 @@ describe( 'Composer parity', () => {
 			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
 		);
 		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto-start' } ) ).not.toBeInTheDocument();
-		expect( ( await connector.getUserPreferences() ).autoStartSiteOnChat ).not.toBe( true );
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
@@ -889,12 +910,11 @@ describe( 'Composer parity', () => {
 		expect( composerText( input ) ).toBe( '/local' );
 	} );
 
-	it( 'shows only the active Live chip and returns to local', async () => {
+	it( 'returns to local when removing the Live chip', async () => {
 		const change = vi.fn();
 		await setup( { environment: 'live', onEnvironmentChange: change } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Live' } ) );
 		expect( change ).toHaveBeenCalledWith( 'local' );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto-start' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'restores text and files after a rejected send', async () => {

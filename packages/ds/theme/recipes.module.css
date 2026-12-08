@@ -15,7 +15,7 @@
 
 	.siteHeaderTitle {
 		composes: navigationLabel;
-		font-weight: 500;
+		font-weight: var( --font-weight-normal );
 	}
 
 	/* One line of text, cut with an ellipsis. */

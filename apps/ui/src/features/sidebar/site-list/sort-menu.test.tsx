@@ -36,7 +36,11 @@ it( 'defaults Pinned to Type, restores manual order, and keeps the menu choices 
 			.filter( ( button ) => [ 'Beta', 'Older chat' ].includes( button.textContent ?? '' ) )
 			.map( ( button ) => button.textContent );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Beta', 'Older chat' ] ) );
-	fireEvent.click( group.getByRole( 'button', { name: 'Sort by' } ) );
+	fireEvent.click( group.getByRole( 'button', { name: 'Options for Pinned' } ) );
+	const menu = within( await screen.findByRole( 'menu', { name: 'Options for Pinned' } ) );
+	expect( menu.getByRole( 'menuitem', { name: 'New section' } ) ).toBeInTheDocument();
+	expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument();
+	fireEvent.click( menu.getByRole( 'menuitem', { name: 'Sort pinned by' } ) );
 	expect( await screen.findByRole( 'menuitemradio', { name: 'Type' } ) ).toBeChecked();
 	expect( screen.getAllByRole( 'menuitemradio' ).map( ( item ) => item.textContent ) ).toEqual( [
 		'Type',

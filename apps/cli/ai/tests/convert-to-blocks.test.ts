@@ -12,6 +12,7 @@ import os from 'os';
 import path from 'path';
 import { convertToBlocksTool } from '@studio/agent/node/tools/convert-to-blocks';
 import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { postContentChanges } from '@studio/agent/node/post-content-check';
 import { createSiteNotes } from '@studio/agent/node/site-notes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
@@ -279,6 +280,26 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 
 		expect( notes.join( '\n' ) ).toContain( 'Studio converted the HTML in' );
 		const saved = readFileSync( file, 'utf8' );
+		expect( saved ).toMatch( /^<!-- wp:group/ );
+		expect( saved ).toContain( 'Boats leave the harbor every hour.' );
+		expect( saved ).toContain( SEARCH );
+	}, 120_000 );
+
+	it( 'converts a post saved with HTML by any route', async () => {
+		const before = await postContentChanges.read( site.path, undefined, host );
+		const { DatabaseSync } = await import( 'node:sqlite' );
+		const db = new DatabaseSync( path.join( site.path, 'wp-content/database/.ht.sqlite' ) );
+		db.prepare( 'UPDATE wp_posts SET post_content = ? WHERE ID = 1' ).run(
+			`${ CLASSIC }${ SEARCH }`
+		);
+		db.close();
+		const after = await postContentChanges.read( site.path, before, host );
+		const { reports } = await postContentChanges.check( site, before, after, host );
+
+		expect( reports.map( ( report ) => report.summary ).join( '\n' ) ).toContain(
+			'Studio converted the HTML in'
+		);
+		const saved = await postContent();
 		expect( saved ).toMatch( /^<!-- wp:group/ );
 		expect( saved ).toContain( 'Boats leave the harbor every hour.' );
 		expect( saved ).toContain( SEARCH );

@@ -4,8 +4,8 @@
  * content already has is kept as written, unless an HTML element wraps it.
  *
  * The convert_to_blocks tool converts a file or post on request; a theme
- * template or part, or a post's copy, written with HTML that no block holds is
- * converted as it is written (convertLooseHtml()).
+ * template or part written with HTML that no block holds, and a post saved with
+ * it by any route, is converted as it is written (convertLooseHtml()).
  */
 import { createHash } from 'crypto';
 import { readFile, writeFile, mkdir } from 'fs/promises';

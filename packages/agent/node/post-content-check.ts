@@ -15,11 +15,18 @@ import {
 	sitePresetValues,
 	validateBlockMarkup,
 } from '@studio/agent/node/block-validation-gate';
+import { convertLooseHtml } from '@studio/agent/node/html-to-blocks';
 import { imagePlaceholderNotes } from '@studio/agent/node/image-placeholders';
 import { navigationEntityLinkReport } from '@studio/agent/node/navigation-entity-links';
 import { repeatedPostStyleNotes } from '@studio/agent/node/repeated-style-values';
 import { readWordPressSite } from '@studio/agent/node/site-database';
-import { POST_VERSION, RENDERED, RENDERED_TYPES, savePosts } from '@studio/agent/node/site-markup';
+import {
+	POST_VERSION,
+	RENDERED,
+	RENDERED_TYPES,
+	saveMarkup,
+	savePosts,
+} from '@studio/agent/node/site-markup';
 import { validationSummary } from '@studio/agent/node/studio-message';
 import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
 import type { PresetValues } from '@studio/agent/node/block-validator';
@@ -347,6 +354,37 @@ async function validatePost(
 	};
 }
 
+// The HTML that no block holds in each post, converted to blocks and saved to
+// the post (convertLooseHtml()), one post after another as each conversion can
+// add support stylesheets to the theme. Each post then holds what was saved.
+async function convertPosts(
+	host: StudioAgentHost,
+	site: HostSite,
+	posts: Row[]
+): Promise< ChangeReport[] > {
+	const reports: ChangeReport[] = [];
+	for ( const post of posts ) {
+		const converted = await convertLooseHtml( host, site, post.content, labelOf( site, post ) );
+		if ( ! converted ) {
+			continue;
+		}
+		if ( converted.content !== undefined ) {
+			await saveMarkup( host, site.path, [
+				{ item: { post: post.id, content: post.content }, content: converted.content },
+			] );
+			post.content = converted.content;
+		}
+		reports.push( {
+			key: `html of ${ post.id }`,
+			post: post.id,
+			...( converted.content === undefined
+				? { problem: converted.note }
+				: { summary: converted.note } ),
+		} );
+	}
+	return reports;
+}
+
 export const postContentChanges: SiteChangeSource = {
 	name: 'posts',
 	saves: true,
@@ -392,6 +430,11 @@ export const postContentChanges: SiteChangeSource = {
 					changed.filter( ( id ) => ! theirs( id ) )
 			  )
 			: [];
+		if ( save ) {
+			const converted = await convertPosts( host, site, posts );
+			saved = converted.length > 0;
+			reports.push( ...converted );
+		}
 		const validated = await validatePosts( host, site, posts, save, ( post, run ) =>
 			run().catch( ( error: unknown ) => ( {
 				summary: `${ site.name } ${ post.type } ${ post.id }: not validated (${

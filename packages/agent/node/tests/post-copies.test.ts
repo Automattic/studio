@@ -99,7 +99,6 @@ it( 'publishes a new file named for a slug as a page, and makes it its copy', as
 	wp.save( 2, 'page', 'sample', '<p>Sample</p>', 1, 'publish', 'Sample' );
 	// wp_insert_post(), as WordPress runs it: the data Studio gives it, saved.
 	const inserted: unknown[] = [];
-	const ABOUT = '<!-- wp:paragraph --><p>About</p><!-- /wp:paragraph -->';
 	vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
 		const given = args.at( -1 )!.match( /base64_decode\( '([^']+)'/ )?.[ 1 ];
 		if ( ! given || postSaves( args ).length ) {
@@ -131,7 +130,7 @@ it( 'publishes a new file named for a slug as a page, and makes it its copy', as
 		};
 		const file = path.join( workspace, 'page/about-us.html' );
 		const copy = path.join( workspace, 'page/15.html' );
-		const { reports, next } = await call( () => writeFileSync( file, ABOUT ) );
+		const { reports, next } = await call( () => writeFileSync( file, '<p>About</p>' ) );
 		expect( inserted ).toEqual( [ { type: 'page', slug: 'about-us', title: 'About Us', file } ] );
 		expect( reports ).toEqual( [
 			{
@@ -140,11 +139,11 @@ it( 'publishes a new file named for a slug as a page, and makes it its copy', as
 				summary: `Studio created page 15 "About Us" (/about-us/) from ${ file }; its content is now in ${ copy }.`,
 			},
 		] );
-		expect( readFileSync( copy, 'utf8' ) ).toBe( ABOUT );
+		expect( readFileSync( copy, 'utf8' ) ).toBe( '<p>About</p>' );
 		expect( existsSync( file ) ).toBe( false );
 		expect( Object.keys( next! ) ).toEqual( [ '2', '15' ] );
 		// Its copy now saves to it as any other's does, and makes no second page.
-		await call( () => writeFileSync( copy, ABOUT.replace( 'About', 'About us' ) ) );
+		await call( () => writeFileSync( copy, '<p>About us</p>' ) );
 		expect( inserted ).toHaveLength( 1 );
 	} finally {
 		vi.unstubAllEnvs();

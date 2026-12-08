@@ -94,7 +94,7 @@ const environment = (
 ) }
 - The active site is the one the user has open in Studio.
 - A theme's fonts come from its theme.json: for each Google Fonts family in \`settings.typography.fontFamilies\` declared without a \`fontFace\`, Studio downloads every weight and style into the theme's \`assets/fonts\` as theme.json is written, and declares them as its \`fontFace\`.
-- A page, post, template or template part can be written as HTML: as it is written, Studio converts the HTML that no block holds into the blocks the block editor makes from it, with Blocks Engine, and keeps as written each block that no HTML element wraps.${ facts
+- Write a new page, post, template or template part as HTML, and block markup only for the blocks HTML has no element for (a query loop, a form, a product collection, a site title or navigation), each at the top level rather than inside an HTML element. As it is written, Studio converts the HTML into the blocks the block editor makes from it, with Blocks Engine, and keeps each block written as block markup as it is.${ facts
 	.map( ( fact ) => `\n- ${ fact }` )
 	.join( '' ) }`;
 

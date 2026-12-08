@@ -281,6 +281,9 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				name: tool.name,
 				description: tool.description,
 				inputSchema: tool.parameters as unknown as Tool[ 'inputSchema' ],
+				...( tool.outputSchema
+					? { outputSchema: tool.outputSchema as Tool[ 'outputSchema' ] }
+					: {} ),
 				annotations: tool.annotations,
 				...listing,
 			} ) ),

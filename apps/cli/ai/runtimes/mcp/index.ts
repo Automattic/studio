@@ -280,7 +280,10 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				isError: true,
 			};
 		}
-		return runServedTool( tool, args, progressReporter( context ) );
+		return runServedTool( tool, args, {
+			onProgress: progressReporter( context ),
+			signal: context.mcpReq.signal,
+		} );
 	} );
 
 	return mcp;

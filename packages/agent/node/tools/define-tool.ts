@@ -47,13 +47,15 @@ export interface StudioToolResultDetails {
 interface ToolContext {
 	host: StudioAgentHost;
 	onProgress: ( message: string, update?: boolean ) => void;
+	// Aborts when the caller cancels the call. A tool passes it to the work that can stop.
+	signal?: AbortSignal;
 	// The agent session calling the tool, for the Tracks events its change records; absent until
 	// an MCP client is known.
 	tracks?: TracksAiIdentity;
 }
 
 // What a caller of a bound tool passes; the host is already bound.
-type CallContext = Pick< ToolContext, 'onProgress' >;
+type CallContext = Partial< Pick< ToolContext, 'onProgress' | 'signal' > >;
 
 export type ToolHandler< TProps extends TProperties > = (
 	args: Static< TObject< TProps > >,
@@ -178,11 +180,17 @@ export function bindTool< TProps extends TProperties >(
 	return {
 		...tool,
 		rawHandler: ( args, context ) =>
-			handler( args, { host, tracks, onProgress: context?.onProgress ?? ( () => {} ) } ),
-		execute: async ( _toolCallId, params, _signal, onUpdate ) => {
+			handler( args, {
+				host,
+				tracks,
+				onProgress: context?.onProgress ?? ( () => {} ),
+				signal: context?.signal,
+			} ),
+		execute: async ( _toolCallId, params, signal, onUpdate ) => {
 			const context: ToolContext = {
 				host,
 				tracks,
+				signal,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };
 					onUpdate?.( { content: [], details } );

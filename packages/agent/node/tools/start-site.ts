@@ -11,7 +11,7 @@ export const startSiteTool = defineTool(
 	async ( args, context ) => {
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			await context.host.sites.start( site, context.onProgress );
+			await context.host.sites.start( site, context.onProgress, context.signal );
 			return textResult( `Site "${ site.name }" started at ${ site.url }` );
 		} catch ( error ) {
 			throw new Error(

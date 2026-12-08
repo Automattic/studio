@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
@@ -204,12 +205,13 @@ export const runWpCliTool = defineTool(
 	async ( args, context ) => {
 		const site = await context.host.sites.resolve( args.nameOrPath );
 		const text = await runCommand( args.command, ( wpCliArgs ) =>
-			context.host.sites.wpCli( site, wpCliArgs )
+			context.host.sites.wpCli( site, wpCliArgs, context.signal )
 		);
 		return { content: [ { type: 'text' as const, text } ] };
 	},
 	{
 		promptSnippet: 'Run WP-CLI commands on a running site',
+		title: () => __( 'Run a WP-CLI command' ),
 		annotations: REMOTE_OVERWRITE,
 	}
 );

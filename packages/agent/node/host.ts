@@ -11,7 +11,7 @@ import type {
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
-import type { ProviderSites, SitesProviderId } from '@studio/providers';
+import type { LiveSiteAccess, ProviderSites, SitesProviderId } from '@studio/providers';
 
 type ProgressCallback = ( message: string, update?: boolean ) => void;
 
@@ -177,6 +177,9 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
+	// and its files; nothing for another provider's. The file tools and wp_cli then work there.
+	openLiveSite?( remoteSite: string ): Promise< LiveSiteAccess | undefined >;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

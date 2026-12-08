@@ -6,7 +6,7 @@ How WordPress Studio lets the user work on their remote sites directly: the side
 
 ## Decisions
 
-- **Providers**: WordPress.com sites, Pressable's among them, since the agent changes those through `wpcom_request`. The plumbing names no provider, so SSH can follow once the agent can run commands on an SSH site.
+- **Providers**: WordPress.com sites, Pressable's among them, which the agent changes through `wpcom_request`, and SSH sites, which it changes with WP-CLI and their files on the server. The plumbing names no provider.
 - **Entry**: a Remote sites group in the sidebar, after Sites and the user's sections, next to the local sites rather than behind a switch.
 - **Which sites**: every site the account manages that the agent can work on, and the sidebar's pins and chats as for local sites. No filter for now.
 - **Old Live chats**: a chat left on the old switch belongs to its remote site and shows under it in Remote sites.
@@ -27,7 +27,7 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 ### Listing live sites
 
 - `ProviderSitesInfo.live( site )` (`packages/providers/types.ts`) says whether the agent works on one of the provider's sites directly. WordPress.com's leaves out deleted sites, those the user can't manage, and Jetpack sites WordPress.com doesn't host.
-- The list is the account's sites, `SitesServices.list` through `listAccountSites`, which the publish panel reads too: `useLiveSites` (`apps/ui/src/data/queries/use-live-sites.ts`) shares its query and keeps the sites `live` keeps.
+- The list is the account's sites, `SitesServices.list` through `listAccountSites`, which the publish panel reads too: `useLiveSites` (`apps/ui/src/data/queries/use-live-sites.ts`) shares its query and keeps the sites `live` keeps. A provider without an account, such as SSH, has the sites the user connected to any local site: `listAccountSites` adds them, once each.
 
 ### Who a chat belongs to
 
@@ -37,7 +37,15 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 
 ### The agent
 
-The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the system prompt states it with the provider's label. A provider's runbook is the skill whose frontmatter says `live: <provider>`, which the system prompt inlines for that provider's sites: `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`. A provider without one gets the active site and the rule to confirm big changes, and no runbook.
+The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the system prompt states it with the provider's label. A provider's runbook is the skill whose frontmatter says `live: <provider>`, which the system prompt inlines for that provider's sites: `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`, and `edit-manage-ssh-site` (`live: ssh`). A provider without one gets the active site and the rule to confirm big changes, and no runbook. The rule that block content passes `validate_blocks` is left out on live sites: that tool checks content in a local site's editor.
+
+### Working on the server
+
+A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection.
+
+- **A turn.** The runtime opens the active site through `host.openLiveSite` when the turn starts and closes it when the turn ends. Opening fails the turn with the provider's error, such as a key the server refused.
+- **Tools.** pi's Read, Write, Edit, Ls and Glob take the access's operations, rooted at the site's folder, and Grep runs on the server. There is no Bash. `wp_cli` takes only a command, which runs on the server. Everything else, such as `take_screenshot`, is as on WordPress.com sites.
+- **Safety.** Paths stay in the site's folder and the drafts folder, and WordPress itself (`wp-admin/`, `wp-includes/`, the root `wp-*.php` files with `wp-config.php`) is read-only.
 
 ### Surfaces and older servers
 
@@ -51,6 +59,6 @@ Gone: `activeEnvironment` and `lastSelectedWpcomSiteId` on session summaries, `s
 
 1. **Signing the preview in.** The preview and `take_screenshot` (anonymous) see a private or coming-soon site's gate, and the site's admin asks for a login. A login in the Desktop app's preview lasts; in `studio ui` the preview frames the site, and WordPress.com's login page refuses that. Should the preview and screenshots sign in with the Studio token? A provider that can would say so through `sites.live`, then an object with the site filter and what its preview offers, such as Admin.
 2. **Annotate on live sites**, which needs the inspector in a remote page.
-3. **SSH sites**, once the agent can run WP-CLI on them.
+3. **Undo**: checkpoints that take back the agent's changes, on local and live sites alike.
 4. **Finding a site** in a long account: a filter, or a search shared with the command palette.
 5. **Tracks**: the site kind on chat events.

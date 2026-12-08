@@ -11,8 +11,8 @@ import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import { getAiPayloadsPath } from '@studio/common/lib/well-known-paths';
 import wpcomFactory from '@studio/common/lib/wpcom-factory';
 import wpcomXhrRequest from '@studio/common/lib/wpcom-xhr-request-factory';
-import { listAccountSites } from '@studio/common/sites/remote-sites';
-import { getProviderSites, SITES_PROVIDER_IDS } from '@studio/providers';
+import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-sites';
+import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
@@ -124,6 +124,10 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
+	openLiveSite: async ( remoteSite ) => {
+		const { provider, identifier } = parseRemoteSite( remoteSite );
+		return identifier ? openLiveSite( getProviderServices( provider ), identifier ) : undefined;
+	},
 	sites: {
 		resolve: async ( nameOrPath ) => toHostSite( await resolveSite( nameOrPath ) ),
 		findByFolder: async ( folder ) => {

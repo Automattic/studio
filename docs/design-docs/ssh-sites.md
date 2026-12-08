@@ -125,6 +125,10 @@ The form picks a host from the user's SSH config: Studio lists the `Host` names 
 
 The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed: the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
 
+## Live mode
+
+A connected SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar, where a chat changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
+
 ## Security
 
 - No password, passphrase or key is stored or typed into Studio.

@@ -426,6 +426,51 @@ export interface PreviewOptions {
 // A site to connect: by its id, or by the values of the provider's `sites.connect` form.
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
 
+// A search of a live site's files, as the agent's Grep asks for it.
+export interface LiveSiteGrep {
+	pattern: string;
+	// The file or folder to search, the site's folder when absent.
+	path?: string;
+	// Only files whose name matches, such as `*.php`.
+	glob?: string;
+	ignoreCase?: boolean;
+	// The pattern is plain text, not a regular expression.
+	literal?: boolean;
+	// Lines shown around each match.
+	context?: number;
+	limit: number;
+}
+
+// The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
+export interface LiveSiteFiles {
+	read( file: string ): Promise< Buffer >;
+	write( file: string, content: string ): Promise< void >;
+	// Throws when the file can't be read, or with `write`, changed.
+	check( file: string, write?: boolean ): Promise< void >;
+	mkdir( folder: string ): Promise< void >;
+	// Undefined when nothing is there.
+	type( file: string ): Promise< 'file' | 'directory' | undefined >;
+	list( folder: string ): Promise< string[] >;
+	glob(
+		pattern: string,
+		folder: string,
+		options: { ignore: string[]; limit: number }
+	): Promise< string[] >;
+	// The matching lines, as `grep -n` prints them, with paths from the site's folder.
+	grep( search: LiveSiteGrep ): Promise< string >;
+}
+
+// The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.
+export interface LiveSiteAccess {
+	// The site's folder on the server.
+	path: string;
+	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
+	drafts: string;
+	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	files: LiveSiteFiles;
+	close(): Promise< void >;
+}
+
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
@@ -497,6 +542,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onProgress: ( percent: number ) => void,
 		signal?: AbortSignal
 	): Promise< void >;
+	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there.
+	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.

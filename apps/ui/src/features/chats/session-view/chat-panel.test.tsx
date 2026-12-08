@@ -765,9 +765,12 @@ describe( 'Chat target selection', () => {
 			const picker = await screen.findByRole( 'button', { name: 'Model' } );
 			expect( picker ).toHaveTextContent( 'Low' );
 			fireEvent.click( picker );
-			fireEvent.click(
-				await screen.findByRole( 'menuitemradio', { name: /Sonnet 5.5 GitHub Copilot/ } )
-			);
+			const copilot = await screen.findByRole( 'menuitemradio', {
+				name: 'Sonnet 5.5',
+				checked: false,
+			} );
+			expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
+			fireEvent.click( copilot );
 			await waitFor( () =>
 				expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 					'chat',

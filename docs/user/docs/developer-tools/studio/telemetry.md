@@ -23,7 +23,7 @@ Linking only applies going forward:
 - Events sent while you’re logged in don’t carry the random install ID, so your earlier anonymous usage is never joined to your account.
 - Nothing is linked until you’ve seen this explained. On a new install, that’s during onboarding. If you already use WordPress Studio, it’s once you dismiss a one-time notice in the app.
 
-**CLI only:** if you use the WordPress Studio CLI without the app, events stay anonymous for now, even when you’re logged in with `studio auth login`.
+**CLI only:** if you use the WordPress Studio CLI without the app, it shows the same notice once in your terminal. You see it when you run `studio auth login`, or the next time you run a command while logged in. Scripts and agent apps that run the CLI without a terminal can’t show it, so their events stay anonymous until you’ve seen the notice in the app or in a terminal.
 
 ## What’s collected
 
@@ -78,9 +78,10 @@ The usage statistics setting turns off every usage event, logged in or not. You 
 
 - **During onboarding:** clear the **Share usage statistics** checkbox in the **Welcome to WordPress Studio** dialog.
 - **In Settings:** open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, turn off **Help improve WordPress Studio**. WordPress Studio UI (`studio ui`) has the same setting.
+- **From the terminal:** run `studio telemetry off`. `studio telemetry on` turns it back on, and `studio telemetry` shows the current setting.
 - **To turn it back on:** use the same option, or the command for it in the command palette (⌘K, or Ctrl+K on Windows and Linux).
 
-The app and the CLI read the same setting from `~/.studio/config.json`, so turning it off in one turns it off in the other. The CLI has no command or flag of its own for it. If you only use the CLI, run `studio ui` and change it in **Settings**.
+The app and the CLI read the same setting from `~/.studio/config.json`, so turning it off in one turns it off in the other.
 
 ### What the setting doesn’t cover
 

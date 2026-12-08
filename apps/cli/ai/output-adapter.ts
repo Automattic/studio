@@ -6,6 +6,7 @@ import {
 } from '@studio/providers';
 import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
+import { formatUsageNoticeLines } from 'cli/lib/usage-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
@@ -22,6 +23,7 @@ export interface AiOutputAdapter {
 	stop(): void;
 	showWelcome(): void;
 	showTosNotice(): void;
+	showUsageNotice(): void;
 	showOnboarding(): void;
 	showCapabilities(): void;
 	showSuccess( message: string ): void;
@@ -113,6 +115,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		// Plain stderr keeps the NDJSON stdout stream clean; the caller already
 		// gates on IPC mode, where the desktop app shows its own disclaimer.
 		process.stderr.write( '\n' + formatTosNoticeLines().join( '\n' ) + '\n\n' );
+	}
+
+	showUsageNotice(): void {
+		process.stderr.write( '\n' + formatUsageNoticeLines().join( '\n' ) + '\n\n' );
 	}
 
 	showOnboarding(): void {

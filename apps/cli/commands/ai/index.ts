@@ -87,6 +87,7 @@ import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
+import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
 import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -297,6 +298,7 @@ export async function runCommand( options: {
 	ui.showWelcome();
 
 	await maybeShowTosNotice( () => ui.showTosNotice() );
+	await maybeShowUsageNotice( () => ui.showUsageNotice() );
 
 	if ( options.showLegacyCommandNotice && ! isJsonMode ) {
 		ui.showInfo( __( 'ⓘ The "studio ai" command is now "studio code".' ) );

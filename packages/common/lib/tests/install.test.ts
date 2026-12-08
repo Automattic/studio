@@ -24,8 +24,6 @@ async function setUp( {
 	} );
 }
 
-const linked = { linkAccount: true };
-
 let configDir: string;
 
 beforeEach( () => {
@@ -54,7 +52,7 @@ it( 'attributes events to the WordPress.com user once the usage notice is seen, 
 	const installId = await getOrCreateAnalyticsInstallId();
 	await setUp();
 
-	const { identity, props } = await identifyTracksEvent( { channel: 'studio-ui' }, linked );
+	const { identity, props } = await identifyTracksEvent( { channel: 'studio-ui' } );
 
 	expect( identity ).toEqual( { type: 'wpcom:user_id', id: '123' } );
 	expect( props ).toEqual( { channel: 'studio-ui' } );
@@ -64,7 +62,7 @@ it( 'attributes events to the WordPress.com user once the usage notice is seen, 
 it( 'keeps events anonymous when logged out', async () => {
 	await setUp( { loggedIn: false } );
 
-	const { identity } = await identifyTracksEvent( {}, linked );
+	const { identity } = await identifyTracksEvent( {} );
 
 	expect( identity ).toEqual( { type: 'anon', id: ( await readConfig() ).install.analyticsId } );
 } );
@@ -72,7 +70,7 @@ it( 'keeps events anonymous when logged out', async () => {
 it( 'keeps events anonymous when the token has expired', async () => {
 	await setUp( { expired: true } );
 
-	const { identity } = await identifyTracksEvent( {}, linked );
+	const { identity } = await identifyTracksEvent( {} );
 
 	expect( identity ).toEqual( { type: 'anon', id: await getOrCreateAnalyticsInstallId() } );
 } );
@@ -80,21 +78,12 @@ it( 'keeps events anonymous when the token has expired', async () => {
 it( 'keeps logged-in events anonymous until the usage notice is seen', async () => {
 	await setUp( { noticeSeen: false } );
 
-	const { identity } = await identifyTracksEvent( {}, linked );
-
-	expect( identity ).toEqual( { type: 'anon', id: await getOrCreateAnalyticsInstallId() } );
-} );
-
-it( 'keeps logged-in events anonymous where the account is not linked, like the standalone CLI', async () => {
-	await setUp();
-
-	const { identity } = await identifyTracksEvent( {}, { linkAccount: false } );
+	const { identity } = await identifyTracksEvent( {} );
 
 	expect( identity ).toEqual( { type: 'anon', id: await getOrCreateAnalyticsInstallId() } );
 } );
 
 it( 'gives logged-in events their own join ids, so they never join the anonymous ones', async () => {
-	await setUp();
 	const props = {
 		site_id: 'site-uuid',
 		journey_id: 'journey-uuid',
@@ -103,9 +92,10 @@ it( 'gives logged-in events their own join ids, so they never join the anonymous
 		channel: 'studio-ui',
 	};
 
-	const anonymous = await identifyTracksEvent( props, { linkAccount: false } );
-	const first = await identifyTracksEvent( props, linked );
-	const second = await identifyTracksEvent( props, linked );
+	const anonymous = await identifyTracksEvent( props );
+	await setUp();
+	const first = await identifyTracksEvent( props );
+	const second = await identifyTracksEvent( props );
 
 	expect( anonymous.props ).toEqual( props );
 	expect( first.props.channel ).toBe( 'studio-ui' );
@@ -125,10 +115,10 @@ it( 'gives logged-in events their own join ids, so they never join the anonymous
 it( 'keeps tour activity before sign-in separate from the signed-in attempt', async () => {
 	await setUp( { loggedIn: false } );
 	const props = { attempt_id: 'tour-uuid' };
-	const before = await identifyTracksEvent( props, linked );
+	const before = await identifyTracksEvent( props );
 	await setUp();
-	const after = await identifyTracksEvent( props, linked );
-	const later = await identifyTracksEvent( props, linked );
+	const after = await identifyTracksEvent( props );
+	const later = await identifyTracksEvent( props );
 	expect( before.identity.type ).toBe( 'anon' );
 	expect( before.props.attempt_id ).toBe( props.attempt_id );
 	expect( after.identity.type ).toBe( 'wpcom:user_id' );
@@ -140,7 +130,7 @@ it( 'gives each account its own join ids, so two accounts on one computer never 
 	await setUp();
 	const props = { site_id: 'site-uuid', attempt_id: 'tour-uuid' };
 
-	const first = await identifyTracksEvent( props, linked );
+	const first = await identifyTracksEvent( props );
 	await updateConfig( ( { providers } ) => {
 		providers.configs.wpcom = {
 			token: 'token',
@@ -148,7 +138,7 @@ it( 'gives each account its own join ids, so two accounts on one computer never 
 			user: { id: 456, email: 'other@example.com', displayName: 'Other' },
 		};
 	} );
-	const other = await identifyTracksEvent( props, linked );
+	const other = await identifyTracksEvent( props );
 
 	expect( other.identity ).toEqual( { type: 'wpcom:user_id', id: '456' } );
 	expect( other.props.site_id ).not.toBe( first.props.site_id );

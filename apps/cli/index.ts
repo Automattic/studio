@@ -17,6 +17,7 @@ import { registerCommand as registerSiteListCommand } from 'cli/commands/site/li
 import { registerCommand as registerSiteStartCommand } from 'cli/commands/site/start.command';
 import { registerCommand as registerSiteStatusCommand } from 'cli/commands/site/status.command';
 import { registerCommand as registerSiteStopCommand } from 'cli/commands/site/stop.command';
+import { registerCommand as registerTelemetryCommand } from 'cli/commands/telemetry.command';
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
 import { recordLaunchStats } from 'cli/lib/bump-stat';
@@ -26,6 +27,7 @@ import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
 import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
+import { setupUsageNotice } from 'cli/lib/usage-notice';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
 
@@ -66,6 +68,7 @@ export async function main() {
 	}
 
 	await setupTosNotice();
+	await setupUsageNotice();
 
 	let showHelpOnFail = true;
 	const studioArgv: StudioArgv = yargs( process.argv.slice( 2 ) )
@@ -255,6 +258,7 @@ export async function main() {
 	registerUiCommand( studioArgv );
 	registerServeCommand( studioArgv );
 	registerUninstallCommand( studioArgv );
+	registerTelemetryCommand( studioArgv );
 
 	studioArgv.command( 'preview', __( 'Manage preview sites' ), async ( previewYargs ) => {
 		const [

@@ -29,7 +29,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - A choice: `Select`, `Combobox` to check several items in a long, searchable list, `Switch` for on/off, `Checkbox` in forms, `Tabs` for sections or a scope switch, `Slider`. A question with options: `Questionnaire`.
 - A color: `ColorPicker`, with a controlled six-digit hex `value`, `onValueChange` for live previews and `onValueCommitted` for saves. Its editable hex field opens a saturation/brightness and hue popover.
 - A modal: `Dialog` with `DialogContent`. All dialogs share the settings dialog’s popover surface, popover-border outline, small shadow, and rounding. Dialog sidebars use the same background as their content. Settings field groups share the same muted fill in both color schemes. Small info dialogs and forms: `layout="compact"` (16px leading inset, standard 12px padding elsewhere, and extra space above actions). Confirmations: `AlertDialog` with `layout="confirmation"` (the same spacing at a wider width). Two panes: `DialogPanel`. Its optional `footer` accepts a `DialogFooter` outside the scrolling body, using the standard dialog inset.
-- Menu text: Use `Menu.ItemLabel` for item text that should truncate instead of widening the menu.
+- Dropdowns and context menus follow the [menu guidelines](menu/README.md).
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
@@ -46,7 +46,9 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ## Button hierarchy
 
-- Use `accent` for the primary action on a screen, form, or dialog step, including **Save**, **Continue**, and **Done**. Use `destructive` for a primary action that deletes, discards, or overwrites work.
+- Reserve filled `accent` buttons for actions that create something, send something, or save changes. Examples include creating a site, sending a chat message or annotation, and saving a rename.
+- Review each button by what clicking it does. Use `outline` or `neutral` for **Copy link**, **Continue** when it only advances a step, and **Done** when it only dismisses a dialog. This applies even when the button is the only action in the footer.
+- Use `destructive` for a primary action that deletes, discards, or overwrites work.
 - Use `outline`, the default for `Button`, for supporting actions such as **Cancel** and **Resume**. The header **Publish** menu trigger uses the filled `neutral` variant.
 - Use `ToolbarButton` for labeled toolbar actions and `IconButton` for icon-only actions. Both default to ghost in the header, chat, browser and responsive toolbars. Use `SidebarIconButton` for sidebar actions such as Archive and More. It defaults to `muted-ghost`.
 - For a quiet destructive action, add the `destructive` prop to a quiet `Button` or `IconButton`. Its foreground changes on hover, press and keyboard focus. Use link variants in running text.
@@ -61,7 +63,7 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ### Inset and larger actions
 
-- Center a 24px inset action in its 32px parent. A password visibility toggle belongs in the input’s `endAdornment`. That slot, `InputGroupAddon` and `SidebarMenuActions` size their actions automatically.
+- Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`, with 2px between their click targets. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
 - Give independent actions separate click targets, as with a tab and its close button. A keyboard shortcut displayed inside a preview tool button uses `<Kbd variant="inset">` and shares the button’s target.
 - Set `data-control-size="compact"` once on a compact group or use `<IconButton size="compact">` for one inset action. The responsive preview toolbar uses the compact group for its pickers, dimension fields, rotate button and close button.
 - The Publish footer uses `data-control-size="lg"` for 36px buttons. Use `<Button size="xl">` for prominent 44px actions such as **Create account** and **Start here**.
@@ -78,6 +80,11 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 Use the same row styling for workspace sidebar items and vertical sidebar tabs. Their icon spacing, hover, keyboard focus and selected treatment match. The active row uses `--primary` text on the `--muted` background. Align sidebar section titles with the leading icons below them.
 
+## Control feedback
+
+- A button, trigger, or menu item has one hit area. Its icon, chevron, selection check, and shortcut hint are part of that area. Use the parent control’s shared hover, pressed, and keyboard states. Keep passive elements free of their own hover fill, ring, motion, or pointer target. Mark trailing icons with `data-icon="inline-end"` to get the shared muted foreground, including on highlighted rows. Selection checks use foreground. Filled buttons derive their trailing icon color from the button’s own foreground and fill.
+- Give an affordance that runs its own action a separate control with an accessible name and its own hover and focus states. Place it beside the primary action in the DOM, as with Copy and Show password in an input group. Keep both actions reachable by keyboard and touch.
+
 ## Spacing and corners
 
 - Use the theme's space and radius scales. Pick the component's `size`, `variant` or `layout` for its role. Menu, command, dialog, composer toolbar and notice insets have independent defaults.
@@ -91,6 +98,7 @@ Styles sit in the `ui` cascade layer, so a feature's CSS module overrides them w
 - Pick a `variant` and `size` first. If none matches, add one here. Fix shared sizing and appearance here so each caller picks them up.
 - From a feature, pass `className` for layout: placement, width, margins, grid and flex.
 - Use `--motion-duration-feedback` and `ease` for pointer-driven button color and fill changes. Keyboard focus, menu highlights, sidebar rows and segmented-tab labels respond immediately.
+- Compose the shared focus styles in `focus.module.css` for keyboard-focusable controls. Use the chat composer’s accent edge at the control’s perimeter, following its own corners. Accent, neutral and destructive buttons, checked switches, and checked or indeterminate checkboxes use the accent ring with a 1px gap. Slider thumbs fill that gap with the surrounding surface color so the track stays visually separate from the ring. Invalid inputs and textareas keep their destructive border color for the thicker inset focus ring. Grouped fields show one edge while editing, and actions inside the group show their own. Keep selection visible when focus moves. Menu and listbox options use their highlighted row to show the current keyboard target.
 - Change a button's fill with `--button-background`, `--button-hover-background` or `--button-hover-color`, not `background-color`.
 - Size a `LogoTile` with `--app-icon-size`, which app icons share, so a fallback tile matches the icon it stands in for.
 - Button size determines its corner radius. Shared primitives own exceptions such as circular buttons and concentric surfaces. Feature styles can read the control metrics for layout.

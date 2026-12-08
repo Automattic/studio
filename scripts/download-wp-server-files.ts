@@ -11,7 +11,7 @@ import { extractZip } from '../packages/common/lib/extract-zip.ts';
 import { fetch, sharedDispatcher, throwForHttpStatus, withRetry } from './lib/with-retry.ts';
 import { hashFile, listFiles, zipFiles } from './lib/zip-files.ts';
 
-const SQLITE_DATABASE_INTEGRATION_VERSION = 'v3.1.3';
+const SQLITE_DATABASE_INTEGRATION_VERSION = 'v3.2.0';
 const SQLITE_DATABASE_INTEGRATION_RELEASE_URL = `https://github.com/WordPress/sqlite-database-integration/releases/download/${ SQLITE_DATABASE_INTEGRATION_VERSION }/plugin-sqlite-database-integration.zip`;
 
 async function fetchWithRetry( name: string, url: string ): Promise< Buffer > {

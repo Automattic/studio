@@ -68,6 +68,8 @@ export async function resolveSiteTracksEventProps(
 		event !== TRACKS_EVENTS.SYNC_CONNECT &&
 		event !== TRACKS_EVENTS.SYNC_PUSH &&
 		event !== TRACKS_EVENTS.SITE_EXPORT &&
+		event !== TRACKS_EVENTS.SYNC_PUBLISH_SITE &&
+		event !== TRACKS_EVENTS.PREVIEW_SITE_OPEN &&
 		event !== TRACKS_EVENTS.WORKSPACE_LAYOUT_CHANGED
 	) {
 		return props;

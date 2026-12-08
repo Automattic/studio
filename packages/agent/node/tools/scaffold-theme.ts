@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -35,6 +36,22 @@ function deriveSlug( input: string ): string {
 		.toLowerCase()
 		.replace( /[^a-z0-9]+/g, '-' )
 		.replace( /^-+|-+$/g, '' );
+}
+
+const MAX_THEME_NAME_LENGTH = 100;
+
+// The name goes into the style.css header and the functions.php docblock, so
+// it must not end those comments, open PHP or add header lines.
+function validateThemeName( name: string ): void {
+	if ( name.length > MAX_THEME_NAME_LENGTH ) {
+		throw new Error( `Theme name must be at most ${ MAX_THEME_NAME_LENGTH } characters.` );
+	}
+	if (
+		/[\p{Cc}\p{Zl}\p{Zp}]/u.test( name ) ||
+		[ '*/', '<?', '?>' ].some( ( token ) => name.includes( token ) )
+	) {
+		throw new Error( 'Theme name must be plain text on one line, without "*/", "<?" or "?>".' );
+	}
 }
 
 function renderStyleCss( name: string, slug: string ): string {
@@ -126,7 +143,7 @@ function baseThemeJson(): ThemeJson {
 		customTemplates: [
 			{
 				name: 'page-no-title',
-				title: 'Page (no title)',
+				title: () => __( 'Page (no title)' ),
 				postTypes: [ 'page' ],
 			},
 		],
@@ -417,6 +434,7 @@ export const scaffoldThemeTool = defineTool(
 			if ( ! trimmedName ) {
 				throw new Error( 'Theme name must not be empty.' );
 			}
+			validateThemeName( trimmedName );
 
 			const slug = ( args.slug ?? deriveSlug( trimmedName ) ).trim();
 			if ( ! slug || ! /^[a-z0-9][a-z0-9-]*$/.test( slug ) ) {
@@ -578,6 +596,7 @@ export const scaffoldThemeTool = defineTool(
 		}
 	},
 	{
+		title: () => __( 'Scaffold a theme' ),
 		annotations: LOCAL_CHANGE,
 		promptSnippet:
 			"Scaffold a minimal block theme (style.css, theme.json, functions.php with frontend + editor enqueue, default templates and parts, empty assets/fonts and patterns dirs) into a site, activate it, and return every file's content; when the site has a DESIGN.md, theme.json is filled from its tokens under the same names and its Google Fonts are downloaded into the theme. Use as the first step when starting a new custom theme; the agent fills design-specific content afterwards. Pass parentTheme with an installed theme's slug to scaffold a child theme instead of editing that theme's files. Block themes only.",

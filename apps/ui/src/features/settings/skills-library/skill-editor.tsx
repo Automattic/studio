@@ -99,7 +99,7 @@ function EditorHeader( {
 	onBack: () => void;
 } ) {
 	return (
-		<SettingsGroup>
+		<SettingsGroup title={ __( 'Current skill' ) }>
 			<SettingsRow
 				icon={
 					<IconButton
@@ -221,7 +221,7 @@ function SkillForm( {
 				onBack={ leave }
 			/>
 			<div className={ styles.fields }>
-				<SettingsGroup>
+				<SettingsGroup title={ __( 'Skill details' ) }>
 					<Field>
 						<FieldLabel htmlFor={ `${ formId }-name` }>{ __( 'Name' ) }</FieldLabel>
 						<Input

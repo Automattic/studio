@@ -3,9 +3,7 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
 	searchSessionMessages,
-	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -113,6 +111,10 @@ import {
 	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import {
+	closePortHolder as closePortHolderProcess,
+	type PortConflictResult,
+} from '@studio/common/lib/port-holder';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
@@ -123,6 +125,7 @@ import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
+	PortConflictError,
 	SiteStartRefusedError,
 	startSite,
 	stopSite,
@@ -219,6 +222,7 @@ import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -352,7 +356,8 @@ export async function branchAiSession(
 
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
-	siteId?: string
+	siteId?: string,
+	remoteSite?: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -362,13 +367,14 @@ export async function createAiSession(
 
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
+		remoteSite,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
 	// `studio ui` emits the same event from its own session route.
 	await recordTracksEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 		...getAiTracksIdentity( summary.id ),
-		has_site: Boolean( site ),
+		has_site: Boolean( site || remoteSite ),
 	} );
 
 	return summary;
@@ -395,7 +401,6 @@ export async function continueAiSession(
 		visualAnnotations?: unknown;
 	} = {}
 ): Promise< { runId: string } > {
-	await reconcileSessionEnvironment( getSessionsDirectory(), sessionId );
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
@@ -440,7 +445,8 @@ export async function setAiSessionProvider(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
 	requested: string,
-	model: string
+	model: string,
+	thinking?: ThinkingSetting
 ): Promise< void > {
 	const provider = normalizeProviderId( requested );
 	if ( ! provider ) {
@@ -449,9 +455,13 @@ export async function setAiSessionProvider(
 	if ( ! servesAiModel( provider, model ) ) {
 		throw new Error( `Model ${ model } is not served by provider ${ provider }` );
 	}
+	if ( thinking !== undefined && ! THINKING_SETTINGS.includes( thinking ) ) {
+		throw new Error( `Unknown thinking level: ${ thinking }` );
+	}
 	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
 		provider: toStoredProviderId( provider ),
 		model,
+		thinking,
 	} );
 }
 
@@ -471,14 +481,6 @@ export async function setAiSessionThinking(
 		model,
 		thinking,
 	} );
-}
-
-export async function setAiSessionEnvironment(
-	_event: IpcMainInvokeEvent,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
 }
 
 export async function steerAiAgentRun(
@@ -787,7 +789,7 @@ export async function updateSite(
 export async function startServer(
 	event: IpcMainInvokeEvent,
 	id: string
-): Promise< SiteListItem | undefined > {
+): Promise< SiteListItem | PortConflictResult | undefined > {
 	// Starting only needs the path, which the config file has; the CLI's full details wait for a failure.
 	const site = await readSite( id );
 	if ( ! site ) {
@@ -807,6 +809,9 @@ export async function startServer(
 	} catch ( error ) {
 		// Too many running sites, a WordPress update or another operation on the site: expected, not a
 		// bug, and not the user's PHP either — skip Sentry and the error page
+		if ( error instanceof PortConflictError ) {
+			return error.result;
+		}
 		if ( error instanceof SiteStartRefusedError ) {
 			throw error;
 		}
@@ -876,6 +881,14 @@ export async function startServer(
 
 		throw error;
 	}
+}
+
+export async function closePortHolder(
+	_event: IpcMainInvokeEvent,
+	port: number,
+	pid: number
+): Promise< void > {
+	await closePortHolderProcess( port, pid );
 }
 
 export async function stopServer(

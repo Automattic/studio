@@ -1,6 +1,7 @@
 import { createRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useSites, SITES_QUERY_KEY } from '@/data/queries/use-sites';
+import { fetchLiveSite, isLiveSiteId, useSiteExists } from '@/data/queries/use-live-sites';
+import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { dashboardLayoutRoute } from '../layout-dashboard';
 import type { RouterContext } from '../layout-root';
 import type { SiteDetails } from '@/data/core';
@@ -8,8 +9,7 @@ import type { SiteDetails } from '@/data/core';
 // Leaves a site page whose site went away.
 function useLeaveDeletedSite( siteId: string ) {
 	const navigate = useNavigate();
-	const { data: sites } = useSites();
-	const siteExists = sites?.some( ( site ) => site.id === siteId ) ?? true;
+	const siteExists = useSiteExists( siteId ) ?? true;
 	useEffect( () => {
 		if ( ! siteExists ) {
 			void navigate( { to: '/' } );
@@ -18,6 +18,12 @@ function useLeaveDeletedSite( siteId: string ) {
 }
 
 export async function assertSiteExists( siteId: string, context: RouterContext ) {
+	if ( isLiveSiteId( siteId ) ) {
+		if ( ! ( await fetchLiveSite( context.queryClient, context.connector, siteId ) ) ) {
+			throw redirect( { to: '/' } );
+		}
+		return;
+	}
 	const cachedSites = context.queryClient.getQueryData< SiteDetails[] >( SITES_QUERY_KEY );
 	const sites = cachedSites?.some( ( site ) => site.id === siteId )
 		? cachedSites

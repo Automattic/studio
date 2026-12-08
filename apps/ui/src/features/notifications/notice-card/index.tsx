@@ -13,6 +13,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ProviderLogo } from '@/lib/provider-logo';
 import type { Notice, NoticeIntent } from '@/data/app-messages';
 import styles from './style.module.css';
 
@@ -47,10 +48,17 @@ function NoticeDescription( { notice }: { notice: Notice } ) {
 	const [ expandable, setExpandable ] = useState( false );
 	useLayoutEffect( () => {
 		const description = ref.current;
-		if ( ! description || ! clamped ) {
+		const summary = description?.parentElement;
+		if ( ! description || ! summary || ! clamped ) {
 			return;
 		}
-		const update = () => setExpandable( description.scrollHeight > description.clientHeight + 1 );
+		const update = () => {
+			// Measure at full width so the disclosure can't cause the overflow it detects.
+			summary.setAttribute( 'data-measuring', '' );
+			const overflows = description.scrollHeight > description.clientHeight + 1;
+			summary.removeAttribute( 'data-measuring' );
+			setExpandable( overflows );
+		};
 		update();
 		const observer = new ResizeObserver( update );
 		observer.observe( description );
@@ -140,6 +148,8 @@ export function NoticeCard( {
 				<span className={ styles.processing } aria-hidden="true">
 					<Spinner />
 				</span>
+			) : typeof notice.icon === 'object' ? (
+				<ProviderLogo { ...notice.icon } className={ styles.providerLogo } />
 			) : notice.icon ? (
 				<span className={ styles.status } aria-hidden="true">
 					{

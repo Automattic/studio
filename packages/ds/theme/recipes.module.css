@@ -15,7 +15,7 @@
 
 	.siteHeaderTitle {
 		composes: navigationLabel;
-		font-weight: 500;
+		font-weight: var( --font-weight-normal );
 	}
 
 	/* One line of text, cut with an ellipsis. */
@@ -38,23 +38,33 @@
 		);
 	}
 
+	.headerFadeMask {
+		--header-mask: linear-gradient(
+			to bottom,
+			transparent var( --header-clip, 0px ),
+			rgb( 0 0 0 / 0.65 ) calc( var( --header-clip, 0px ) + var( --header-fade, 0px ) * 0.35 ),
+			#000 calc( var( --header-clip, 0px ) + var( --header-fade, 0px ) )
+		);
+	}
+
+	.headerScrollFade {
+		composes: headerFadeMask;
+		mask-image: var( --header-mask );
+	}
+
 	.scrollFade {
-		mask-image: linear-gradient( to bottom, var( --surface-header-fade-stops ) ),
-			linear-gradient( #000, #000 ), linear-gradient( to top, var( --surface-fade-stops ) );
-		mask-size:
-			100% max( 0px, calc( var( --scroll-fade-top, 0px ) - var( --scroll-fade-top-inset, 0px ) ) ),
-			100%
-				max( 0px, calc( 100% - var( --scroll-fade-top, 0px ) - var( --scroll-fade-bottom, 0px ) ) ),
-			100%
-				max(
-					0px,
-					calc( var( --scroll-fade-bottom, 0px ) - var( --scroll-fade-bottom-inset, 0px ) )
-				);
-		mask-position:
-			left 0 top var( --scroll-fade-top-inset, 0px ),
-			left 0 top var( --scroll-fade-top, 0px ),
-			left 0 bottom var( --scroll-fade-bottom-inset, 0px );
-		mask-repeat: no-repeat;
+		composes: headerScrollFade;
+		--header-fade: var( --scroll-fade-top, 0px );
+		mask-image: var( --header-mask ),
+			linear-gradient(
+				to top,
+				transparent,
+				rgb( 0 0 0 / var( --surface-fade-low ) ) calc( var( --scroll-fade-bottom, 0px ) * 0.25 ),
+				rgb( 0 0 0 / var( --surface-fade-mid ) ) calc( var( --scroll-fade-bottom, 0px ) * 0.5 ),
+				rgb( 0 0 0 / var( --surface-fade-high ) ) calc( var( --scroll-fade-bottom, 0px ) * 0.75 ),
+				#000 var( --scroll-fade-bottom, 0px )
+			);
+		mask-composite: intersect;
 	}
 
 	.surfaceFade::before {
@@ -68,6 +78,12 @@
 	}
 
 	/* A hairline drawn inside an image's frame, so the image keeps its full size. */
+	.logoTileShape {
+		width: calc( var( --app-icon-size, 16px ) * 0.8 );
+		height: calc( var( --app-icon-size, 16px ) * 0.8 );
+		border-radius: 22.5%;
+	}
+
 	.imageOutline::after {
 		position: absolute;
 		inset: 0;

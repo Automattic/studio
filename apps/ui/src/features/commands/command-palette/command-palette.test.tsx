@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetAppMessagesForTests } from '@/data/app-messages';
+import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	createFakeConnector,
@@ -60,6 +60,21 @@ afterEach( () => vi.unstubAllGlobals() );
 
 describe( 'command palette', () => {
 	beforeEach( () => localStorage.clear() );
+
+	it.each( [ true, false ] )(
+		'leaves the unused sidebar unmounted (collapsed: %s)',
+		async ( collapsed ) => {
+			localStorage.setItem( 'studio-ui-sidebar-collapsed', String( collapsed ) );
+			renderApp( {
+				connector: createFakeConnector( { sites: [ testSite ] } ),
+				path: '/sites/one',
+			} );
+			await screen.findAllByRole( 'button', { name: /^(Show|Hide) sidebar$/ } );
+			await openPalette();
+			expect( document.querySelector( '[role="dialog"][aria-label="Sidebar"]' ) ).toBeNull();
+		}
+	);
+
 	it.each( [ true, false ] )(
 		'offers the database tool only when supported: %s',
 		async ( phpMyAdminSupported ) => {
@@ -185,7 +200,8 @@ describe( 'command palette', () => {
 		const { queryClient } = await renderPalette( { connector } );
 		await openPalette();
 		search( 'wool' );
-		await waitFor( () => expect( connector.searchMessages ).toHaveBeenCalled() );
+		expect( screen.getByRole( 'status', { name: 'Searching chats…' } ) ).toBeVisible();
+		expect( await screen.findByText( 'Nothing found.' ) ).toBeVisible();
 		connector.state.sessions[ 0 ].entries.push( promptEntry( 'Add wool texture' ) );
 		connector.state.sessions[ 0 ].summary = {
 			...connector.state.sessions[ 0 ].summary,
@@ -266,25 +282,26 @@ describe( 'command palette', () => {
 			expect( screen.queryByRole( 'option', { name: 'Usage' } ) !== null ).toBe( signedIn );
 			expect( screen.queryByRole( 'option', { name: /View AI usage/ } ) ).not.toBeInTheDocument();
 			search( 'Providers' );
-			expect( option( 'AI providers Providers' ) ).toBeVisible();
+			expect( option( 'Models' ) ).toBeVisible();
 		}
 	);
 
 	it.each( [
-		[ 'Providers', 'Providers', 'providers' ],
+		[ 'Providers', 'Models', 'providers' ],
 		[ 'MCP', 'Agents', 'mcp' ],
 		[ 'AI apps', 'Agents', 'mcp' ],
-		[ 'Codex', 'ChatGPT (Codex) Agents', 'mcp' ],
-		[ 'Spacefast', 'Spacefast Providers', 'providers' ],
-		[ 'Hosting providers', 'Hosting providers Providers', 'providers' ],
-		[ 'Connect', 'AI providers Providers', 'providers' ],
-		[ 'Connect provider', 'AI providers Providers', 'providers' ],
+		[ 'Codex', 'ChatGPT', 'mcp' ],
+		[ 'Spacefast', 'Spacefast', 'hosting' ],
+		[ 'Hosting providers', 'Hosting', 'hosting' ],
+		[ 'Model providers', 'Models', 'providers' ],
+		[ 'Connect', 'Models', 'providers' ],
+		[ 'Connect provider', 'Models', 'providers' ],
 		[ 'credits', 'Usage', 'usage' ],
 		[ 'AI credits', 'Usage', 'usage' ],
 		[ 'credit balance', 'Usage', 'usage' ],
-		[ 'Sharing', 'Sharing', 'sharing' ],
-		[ 'Previews', 'Sharing', 'sharing' ],
-		[ 'snapshots', 'Sharing', 'sharing' ],
+		[ 'Sharing', 'Previews', 'sharing' ],
+		[ 'Previews', 'Previews', 'sharing' ],
+		[ 'snapshots', 'Previews', 'sharing' ],
 	] )( 'searches for %s and opens its settings tab', async ( query, label, tab ) => {
 		const { history, user } = await renderPalette();
 		await openPalette();
@@ -327,7 +344,7 @@ describe( 'command palette', () => {
 		search( 'skills' );
 		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 2 );
 		await user.click(
-			within( screen.getByRole( 'group', { name: 'App settings' } ) ).getByRole( 'option', {
+			within( screen.getByRole( 'group', { name: 'Go to' } ) ).getByRole( 'option', {
 				name: 'Skills',
 			} )
 		);
@@ -364,7 +381,10 @@ describe( 'command palette', () => {
 		search( 'PHP version' );
 		await user.click( option( 'PHP version Test site' ) );
 		await waitFor( () =>
-			expect( searchParams( history ) ).toMatchObject( { settings: 'php', settingsSite: 'one' } )
+			expect( searchParams( history ) ).toMatchObject( {
+				settings: 'development',
+				settingsSite: 'one',
+			} )
 		);
 		await revealed( 'PHP version' );
 		await paletteClosed();
@@ -387,7 +407,7 @@ describe( 'command palette', () => {
 		await paletteClosed();
 		await openPalette();
 		search( 'zzzzzzzz' );
-		expect( await screen.findByText( 'No commands found.' ) ).toBeVisible();
+		expect( await screen.findByText( 'Nothing found.' ) ).toBeVisible();
 		fireEvent.keyDown( input(), { key: 'Escape' } );
 		await paletteClosed();
 	} );
@@ -467,6 +487,18 @@ describe( 'command palette', () => {
 		await waitFor( () => expect( searchParams( history ).addSite ).toBe( 'create' ) );
 	} );
 
+	it( 'lists site actions first and keeps the panel and sidebar controls together', async () => {
+		await renderPalette( { path: '/sites/one/new' } );
+		await openPalette();
+		const rows = within( screen.getByRole( 'group', { name: 'Commands' } ) ).getAllByRole(
+			'option'
+		);
+		expect( rows[ 0 ] ).toHaveAccessibleName( /Rename site/ );
+		expect( rows[ rows.indexOf( option( 'Hide sidebar' ) ) + 1 ] ).toHaveAccessibleName(
+			'Toggle panel'
+		);
+	} );
+
 	it( 'shows the available commands and settings destinations before typing', async () => {
 		await renderPalette();
 		await openPalette();
@@ -480,12 +512,28 @@ describe( 'command palette', () => {
 			'Use dark mode',
 			'Skills',
 			'Skills Test site',
-			'Language General',
-			'Reset appearance Appearance',
+			'Language',
+			'Reset appearance',
 		] ) {
 			expect( option( name ) ).toBeVisible();
 		}
 	} );
+
+	it.each( [ true, false ] )(
+		'orders New chat before the site action (running: %s)',
+		async ( running ) => {
+			await renderPalette( {
+				connector: createFakeConnector( { sites: [ { ...testSite, running } ] } ),
+			} );
+			await openPalette();
+			const quick = within( screen.getByRole( 'group', { name: 'Quick actions' } ) );
+			const rows = quick.getAllByRole( 'option' );
+			expect( rows[ 1 ] ).toHaveAccessibleName( 'New chat Test site' );
+			expect( rows[ 2 ] ).toHaveAccessibleName(
+				running ? 'Stop site Test site' : 'Start site Test site'
+			);
+		}
+	);
 
 	it.each( [ 'add', 'create', 'add site', 'add chat' ] )(
 		'keeps creation actions first when searching for %s',
@@ -509,17 +557,47 @@ describe( 'command palette', () => {
 	it( 'opens site settings for the active site', async () => {
 		const { history, user } = await renderPalette();
 		await openPalette();
-		await user.click( option( 'Site settings Test site' ) );
+		const settings = screen.getByRole( 'group', { name: 'Go to' } );
+		await user.click(
+			within( settings ).getByRole( 'option', { name: 'Site settings Test site' } )
+		);
 		await waitFor( () =>
 			expect( searchParams( history ) ).toMatchObject( { settings: 'site', settingsSite: 'one' } )
 		);
 	} );
 
+	it( 'keeps generic terms from surfacing unrelated actions', async () => {
+		await renderPalette();
+		await openPalette();
+		search( 'backup' );
+		expect( option( /^Import backup/ ) ).toBeVisible();
+		expect( option( /^Export site/ ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: /^Duplicate site/ } ) ).not.toBeInTheDocument();
+		search( 'download' );
+		expect( screen.queryByRole( 'option', { name: /^Publish/ } ) ).not.toBeInTheDocument();
+		search( 'team' );
+		expect( screen.queryByRole( 'option', { name: 'Send feedback' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'finds the settings destinations without matching every setting', async () => {
+		await renderPalette();
+		await openPalette();
+		search( 'settings' );
+		const rows = screen.getAllByRole( 'option' );
+		expect( rows ).toHaveLength( 2 );
+		expect( rows[ 0 ] ).toHaveAccessibleName( 'Settings' );
+		expect( rows[ 0 ] ).toHaveAttribute( 'aria-selected', 'true' );
+		expect( rows[ 1 ] ).toHaveAccessibleName( 'Site settings Test site' );
+		search( 'reset interface' );
+		expect( option( 'Reset interface' ) ).toBeVisible();
+	} );
+
 	it( 'searches both settings panels and individual controls', async () => {
 		await renderPalette();
 		await openPalette();
+		search( 'Development' );
+		expect( option( 'Development Test site' ) ).toBeVisible();
 		search( 'PHP' );
-		expect( option( 'PHP Test site' ) ).toBeVisible();
 		expect( option( 'PHP version Test site' ) ).toBeVisible();
 	} );
 
@@ -537,14 +615,16 @@ describe( 'command palette', () => {
 			connector: createFakeConnector( { sites: [ testSite ], sessions } ),
 		} );
 		await openPalette();
-		const recent = await screen.findByRole( 'group', { name: 'Recent chats' } );
+		const recent = await screen.findByRole( 'group', { name: 'Chats' } );
 		expect(
 			within( recent )
 				.getAllByRole( 'option' )
 				.map( ( row ) => row.textContent )
 		).toEqual( [ 6, 5, 4, 3, 2 ].map( ( index ) => `Conversation ${ index }Test site` ) );
 		search( 'Conversation 0' );
-		expect( screen.queryByRole( 'group', { name: 'Recent chats' } ) ).not.toBeInTheDocument();
+		expect(
+			within( screen.getByRole( 'group', { name: 'Chats' } ) ).getAllByRole( 'option' )
+		).toHaveLength( 1 );
 		expect( screen.getAllByRole( 'option', { name: 'Conversation 0 Test site' } ) ).toHaveLength(
 			1
 		);
@@ -555,7 +635,7 @@ describe( 'command palette', () => {
 	it( 'matches theme aliases and excludes secondary text and misspellings', async () => {
 		await renderPalette();
 		await openPalette();
-		for ( const query of [ 'light mode', 'dark mode' ] ) {
+		for ( const query of [ 'light', 'dark', 'light mode', 'dark mode' ] ) {
 			search( query );
 			expect( screen.getAllByRole( 'option' )[ 0 ] ).toHaveTextContent( 'Use dark mode' );
 			expect( option( 'Use dark mode' ) ).toHaveAttribute( 'aria-selected', 'true' );
@@ -563,7 +643,11 @@ describe( 'command palette', () => {
 		for ( const query of [ 'monthly', 'Test site', 'lght mode' ] ) {
 			search( query );
 			if ( query === 'Test site' ) {
-				expect( screen.getAllByRole( 'option' )[ 0 ] ).toHaveAccessibleName( 'Test site' );
+				expect(
+					within( screen.getByRole( 'listbox', { name: 'Commands' } ) ).getByRole( 'option', {
+						name: 'Test site',
+					} )
+				).toBeVisible();
 				for ( const name of [
 					'New chat Test site',
 					'Start site Test site',
@@ -572,7 +656,7 @@ describe( 'command palette', () => {
 					expect( screen.queryByRole( 'option', { name } ) ).not.toBeInTheDocument();
 				}
 			} else {
-				expect( screen.getByText( 'No commands found.' ) ).toBeVisible();
+				expect( screen.getByText( 'Nothing found.' ) ).toBeVisible();
 			}
 		}
 	} );
@@ -598,16 +682,16 @@ describe( 'command palette', () => {
 	} );
 
 	it.each( [
-		[ 'color', 'Accent Appearance', 'Accent' ],
-		[ 'colour', 'Accent Appearance', 'Accent' ],
-		[ 'tint intensity', 'Intensity Appearance', 'Intensity' ],
-	] )( 'finds appearance controls with %s', async ( query, label, setting ) => {
+		[ 'color', 'Accent color' ],
+		[ 'colour', 'Accent color' ],
+		[ 'tint intensity', 'Tint intensity' ],
+	] )( 'finds appearance controls with %s', async ( query, label ) => {
 		const { history, user } = await renderPalette();
 		await openPalette();
 		search( query );
 		await user.click( option( label ) );
 		await waitFor( () => expect( searchParams( history ).settings ).toBe( 'appearance' ) );
-		await revealed( setting );
+		await revealed( label );
 	} );
 } );
 
@@ -727,7 +811,7 @@ describe( 'Command palette in the Studio workspace', () => {
 		} );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		pressK();
-		const recentGroup = await screen.findByRole( 'group', { name: 'Recent chats' } );
+		const recentGroup = await screen.findByRole( 'group', { name: 'Chats' } );
 		expect(
 			within( recentGroup ).queryByRole( 'option', { name: /Archived|Missing/ } )
 		).not.toBeInTheDocument();
@@ -779,6 +863,25 @@ describe( 'Command palette in the Studio workspace', () => {
 		fireEvent.click( await screen.findByRole( 'option', { name: 'Open in Finder My site' } ) );
 		expect( connector.openSiteFolder ).toHaveBeenCalledWith( 'one' );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	} );
+
+	it( 'reports a failed site URL copy and lets the command run again', async () => {
+		const { connector } = setup( { sites: [ site( { running: true } ) ] } );
+		connector.copyText.mockRejectedValueOnce( new Error( 'Clipboard unavailable' ) );
+		await screen.findByRole( 'button', { name: 'Site menu' } );
+		await paletteCommand( 'copy site URL', /^Copy site URL/ );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Could not copy' } )
+			)
+		);
+		await paletteCommand( 'copy site URL', /^Copy site URL/ );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Site link copied' } )
+			)
+		);
+		expect( connector.copyText ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'executes palette site actions once and reuses import confirmation', async () => {
@@ -877,10 +980,10 @@ describe( 'Command palette in the Studio workspace', () => {
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		await openPalette();
 		search( 'Intensity' );
-		fireEvent.click( await screen.findByRole( 'option', { name: 'Intensity Appearance' } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Tint intensity' } ) );
 		await screen.findByRole( 'dialog', { name: 'Settings' } );
 		await waitFor( () =>
-			expect( screen.getByLabelText( 'Intensity', { selector: 'input' } ) ).toHaveFocus()
+			expect( screen.getByLabelText( 'Tint intensity', { selector: 'input' } ) ).toHaveFocus()
 		);
 	} );
 

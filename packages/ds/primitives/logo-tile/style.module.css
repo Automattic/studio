@@ -9,14 +9,11 @@
 	}
 
 	.tile {
-		composes: imageOutline from '../../theme/recipes.module.css';
+		composes: logoTileShape imageOutline from '../../theme/recipes.module.css';
 		position: relative;
 		display: grid;
 		place-items: center;
-		width: 80%;
-		height: 80%;
 		overflow: hidden;
-		border-radius: 22.5%;
 		background-color: var( --muted );
 		color: var( --muted-foreground );
 	}

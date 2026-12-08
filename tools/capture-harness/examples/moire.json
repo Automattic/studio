@@ -89,7 +89,7 @@
 				},
 				{
 					"waitFor": {
-						"role": "listbox",
+						"role": "menu",
 						"name": "Choose a model"
 					}
 				}
@@ -97,7 +97,7 @@
 			"capture": {
 				"target": [
 					{
-						"role": "dialog",
+						"role": "menu",
 						"name": "Choose a model"
 					},
 					{

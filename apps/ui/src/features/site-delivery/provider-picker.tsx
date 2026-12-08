@@ -84,7 +84,7 @@ export function ProviderPicker( {
 					<MapPinIcon />
 				</span>
 				<span className={ styles.accessTriggerLabel }>{ __( 'Destination' ) }</span>
-				<span className={ styles.accessTriggerEnd }>
+				<span className={ styles.accessTriggerEnd } data-icon="inline-end">
 					<SelectValue className={ styles.selectedProviderValue }>
 						<ProviderLogo provider={ selectedProvider } compact />
 						{ selected.label }

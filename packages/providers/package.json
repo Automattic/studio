@@ -3,6 +3,9 @@
 	"private": true,
 	"version": "1.0.0",
 	"type": "module",
+	"sideEffects": [
+		"*.css"
+	],
 	"description": "The services Studio holds an account with, such as WordPress.com and Anthropic",
 	"exports": {
 		".": "./index.ts",
@@ -14,7 +17,7 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
-		"@earendil-works/pi-ai": "1.7.0",
+		"@earendil-works/pi-ai": "1.8.0",
 		"@jsquash/jpeg": "^1.6.0",
 		"@jsquash/png": "^3.1.1",
 		"@jsquash/webp": "^1.5.0",

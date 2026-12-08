@@ -312,6 +312,15 @@ describe( 'Archive Module', () => {
 		} );
 	} );
 
+	describe( 'createArchive output errors', () => {
+		it( 'should reject if the archive file cannot be written', async () => {
+			// The parent folder does not exist, so the output stream emits 'error'.
+			await expect(
+				archiveSiteContent( mockSiteFolder, '/missing-folder/archive.zip', onWpcom )
+			).rejects.toThrow( 'Failed to create archive' );
+		} );
+	} );
+
 	describe( 'cleanup', () => {
 		beforeEach( () => {
 			vi.useFakeTimers();

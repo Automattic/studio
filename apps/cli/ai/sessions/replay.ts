@@ -8,6 +8,7 @@ import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import { __, sprintf } from '@wordpress/i18n';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import { AiChatUI } from 'cli/ai/ui';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -42,9 +43,8 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 							path: data.sitePath,
 							// Placeholder — turn dispatch resolves the live state before each prompt.
 							running: false,
-							remote: data.remote === true,
+							remoteSite: remoteSiteIdOf( data ),
 							url: data.url,
-							wpcomSiteId: data.wpcomSiteId,
 						},
 						{ announce: true, emitEvent: false }
 					);

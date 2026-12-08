@@ -1,10 +1,10 @@
 import {
-	formatCreditPercentage,
+	formatFreeAllowanceLeft,
 	getAiCreditStatus,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	creditNoticeDismissalKey,
 	useStudioAssistantQuota,
@@ -44,15 +44,16 @@ export function useLowCreditNotice(
 	if ( status.state !== 'low' ) {
 		return;
 	}
-	const percent = formatCreditPercentage( status.fraction, locale );
+	const isFree = status.pool.kind === 'free';
 	return {
-		remainingCreditFraction: status.fraction,
-		message:
-			status.pool.kind === 'free'
-				? /* translators: %s: percentage of the one-time free allowance left. */
-				  sprintf( __( '%s of your free WordPress.com allowance left.' ), percent )
-				: /* translators: %s: percentage of the purchased balance left since the last top-up. */
-				  sprintf( __( '%s of your purchased WordPress.com credits left.' ), percent ),
+		creditIndicator: isFree ? status.fraction : 'purchased',
+		message: isFree
+			? formatFreeAllowanceLeft( status.fraction, locale )
+			: /* translators: %s: number of purchased WordPress.com credits remaining. */
+			  sprintf(
+					_n( '%s credit', '%s credits', status.pool.remaining ),
+					new Intl.NumberFormat( locale ).format( status.pool.remaining )
+			  ),
 		action: { label: __( 'Add credits' ), onClick: addCredits },
 		onDismiss: () => queryClient.setQueryData( key, true ),
 	};

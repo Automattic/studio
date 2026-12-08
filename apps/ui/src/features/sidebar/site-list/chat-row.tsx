@@ -165,6 +165,7 @@ export function ChatRow( {
 							</SidebarMenuButton>
 							{ needsInput || isPreview ? null : (
 								<SidebarMenuActions
+									className={ styles.chatActions }
 									showOnHover={ ! actions.archiveBlocked && ( ! active || nested ) }
 									data-reorder-exclude
 								>

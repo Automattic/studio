@@ -89,6 +89,28 @@ describe( 'AiChatUI.openActiveSiteInBrowser', () => {
 		expect( opened ).toBe( true );
 		expect( openBrowser ).toHaveBeenCalledWith( 'http://localhost:8080' );
 	} );
+	it( 'opens the active site, not another local site with the same name', async () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			openActiveSiteInBrowser: () => Promise< boolean >;
+			[ key: string ]: unknown;
+		};
+		ui._activeSite = { name: 'twin', path: '/Users/test/Studio/twin-2', running: true };
+		ui._activeSiteData = null;
+
+		vi.mocked( readConfig ).mockResolvedValue( {
+			sites: [
+				{ name: 'twin', path: '/Users/test/Studio/twin-1', port: 8081 },
+				{ name: 'twin', path: '/Users/test/Studio/twin-2', port: 8082 },
+			],
+		} as never );
+		vi.mocked( getSiteUrl ).mockImplementation(
+			( site ) => `http://localhost:${ ( site as { port: number } ).port }`
+		);
+
+		await ui.openActiveSiteInBrowser();
+
+		expect( openBrowser ).toHaveBeenCalledWith( 'http://localhost:8082' );
+	} );
 } );
 
 describe( 'AiChatUI auto site selection', () => {
@@ -946,6 +968,61 @@ describe( 'AiChatUI.showTurnStats', () => {
 
 		expect( renderedContainerText( messages ) ).toContain( 'Thought for 5s · 1 turn' );
 		expect( renderedContainerText( messages ) ).not.toContain( 'credits left' );
+	} );
+} );
+
+describe( 'AiChatUI confirmation cards', () => {
+	it( 'shows a card with only its two options, and Escape declines it', async () => {
+		const ui = new AiChatUI();
+		const state = ui as unknown as {
+			optionPickerContainer: Container | null;
+			tui: { inputListeners: Set< ( data: string ) => unknown > };
+		};
+		const card = {
+			question: 'Delete the site “My Site”',
+			options: [
+				{ label: 'Approve', description: '' },
+				{ label: 'Decline', description: '' },
+			],
+			confirmation: {
+				details: [
+					'Deletes its chats and any preview sites it has.',
+					'Keeps its folder on disk: /sites/my-site',
+				],
+			},
+		};
+
+		const answers = ui.askUser( [ card ] );
+		await vi.waitFor( () => expect( state.optionPickerContainer ).not.toBeNull() );
+		const text = renderedContainerText( state.optionPickerContainer! );
+		for ( const line of [
+			'⚠ Delete the site “My Site”',
+			'Deletes its chats and any preview sites it has.',
+			'Keeps its folder on disk: /sites/my-site',
+			'1. Approve',
+			'2. Decline',
+		] ) {
+			expect( text ).toContain( line );
+		}
+		expect( text ).not.toContain( 'Other' );
+
+		for ( const listener of state.tui.inputListeners ) listener( '\x1b' );
+		await expect( answers ).resolves.toEqual( { [ card.question ]: 'Decline' } );
+	} );
+
+	it( 'shows Auto in the prompt area while it is on', () => {
+		const ui = new AiChatUI();
+		const prompt = () =>
+			stripAnsi(
+				( ui as unknown as { editor: { render: ( width: number ) => string[] } } ).editor
+					.render( 120 )
+					.join( '\n' )
+			);
+
+		ui.setAutoMode( true );
+		expect( prompt() ).toMatch( /Auto\s*$/ );
+		ui.setAutoMode( false );
+		expect( prompt() ).not.toContain( 'Auto' );
 	} );
 } );
 

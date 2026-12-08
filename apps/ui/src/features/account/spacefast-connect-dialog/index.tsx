@@ -6,37 +6,49 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	Spinner,
+	FieldError,
+	Skeleton,
+	VisuallyHidden,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { CheckIcon, DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
+import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
-import { ProviderLogo } from '@/features/account/provider-logo';
 import styles from './style.module.css';
 import type { PendingConnect, ProviderId } from '@studio/providers';
-import type { ReactNode } from 'react';
 
 function SignInCode( { code }: { code: string } ) {
-	const { copied, copy } = useCopyText( code );
+	const codeId = useId();
+	const { copied, feedbackSequence, copy } = useCopyText( code );
+	const Icon = copied ? CheckIcon : DuplicateIcon;
 	return (
-		<div className={ styles.codeRow }>
-			<code className={ styles.code }>{ code }</code>
-			<Button onClick={ copy }>
-				{ copied ? <CheckIcon /> : <DuplicateIcon /> }
-				<span aria-live="polite">{ copied ? __( 'Copied' ) : __( 'Copy code' ) }</span>
+		<>
+			<Button
+				className={ styles.codePanel }
+				aria-label={ __( 'Copy code' ) }
+				aria-describedby={ codeId }
+				onClick={ copy }
+			>
+				<code className={ styles.code } id={ codeId }>
+					{ code }
+				</code>
+				<Icon className={ styles.copyIcon } aria-hidden="true" />
 			</Button>
-		</div>
+			<VisuallyHidden role="status" aria-live="polite">
+				{ copied && <span key={ feedbackSequence }>{ __( 'Copied' ) }</span> }
+			</VisuallyHidden>
+		</>
 	);
 }
 
 export function ProviderConnectDialog( {
 	provider = 'spacefast',
 	service = 'Spacefast',
+	purpose,
 	onBrowserOpened,
 	explicitCancel = false,
 	open,
@@ -44,12 +56,12 @@ export function ProviderConnectDialog( {
 	pending,
 	isPending,
 	error,
-	icon,
 	onRetry,
 	onClose,
 }: {
 	provider?: ProviderId;
 	service?: string;
+	purpose?: string;
 	onBrowserOpened?: () => void;
 	explicitCancel?: boolean;
 	open: boolean;
@@ -57,7 +69,6 @@ export function ProviderConnectDialog( {
 	pending: PendingConnect | null;
 	isPending: boolean;
 	error?: string;
-	icon?: ReactNode;
 	onRetry: () => void;
 	onClose: () => void;
 } ) {
@@ -67,6 +78,8 @@ export function ProviderConnectDialog( {
 	const attempted = useRef< PendingConnect | null >( null );
 	const code = pending?.code;
 	const url = pending?.url;
+	const loadingCode = ! explicitCancel && isPending && ! url && ! error;
+	const compactLayout = ( !! code || loadingCode ) && ! error && ! explicitCancel;
 	const waiting = !! pending && pending === opened;
 	const openSignIn = useCallback(
 		( attempt: PendingConnect ) => {
@@ -94,73 +107,80 @@ export function ProviderConnectDialog( {
 		openSignIn( pending );
 	}, [ open, autoOpen, pending, offline, openSignIn ] );
 
+	const instructions =
+		code || loadingCode
+			? autoOpen || purpose
+				? __( 'Make sure the codes match in your browser, then approve the connection.' )
+				: __(
+						'Open the sign-in page in your browser. Make sure the codes match, then approve the connection.'
+				  )
+			: provider === 'openai'
+			? __( 'Sign in to ChatGPT in your browser, then return to WordPress Studio.' )
+			: __( 'Approve the connection in your browser.' );
 	return (
 		<Dialog open={ open } onOpenChange={ ( isOpen ) => ! isOpen && onClose() }>
-			<DialogContent
-				className={ styles.dialog }
-				layout="compact"
-				finalFocus={ false }
-				motion="none"
-			>
+			<DialogContent layout={ compactLayout ? 'compact' : undefined } finalFocus={ false }>
 				<DialogHeader>
-					<DialogTitle className={ styles.title }>
-						{ icon ?? <ProviderLogo provider={ provider } /> }
-						{ sprintf( __( 'Connect to %s' ), service ) }
-					</DialogTitle>
-					{ url ? (
+					<DialogTitle>{ sprintf( __( 'Connect to %s' ), service ) }</DialogTitle>
+					{ ( purpose || url || loadingCode ) && (
 						<DialogDescription>
-							{ code
-								? autoOpen
-									? __( 'Make sure the codes match in your browser, then approve the connection.' )
-									: __(
-											'Open the sign-in page in your browser. Make sure the codes match, then approve the connection.'
-									  )
-								: provider === 'openai'
-								? __( 'Sign in to ChatGPT in your browser, then return to WordPress Studio.' )
-								: __( 'Approve the connection in your browser.' ) }
+							{ [ purpose, url || loadingCode ? instructions : undefined ]
+								.filter( Boolean )
+								.join( ' ' ) }
 						</DialogDescription>
-					) : null }
+					) }
 				</DialogHeader>
 				{ error ? (
-					<p className={ styles.error } role="alert">
-						{ error }
-					</p>
+					<FieldError>{ error }</FieldError>
 				) : code ? (
 					<SignInCode key={ code } code={ code } />
+				) : loadingCode ? (
+					<>
+						<Button
+							className={ styles.codePanel }
+							disabled
+							disabledAppearance="outline"
+							aria-hidden="true"
+						>
+							<Skeleton className={ `${ styles.code } ${ styles.codeSkeleton }` } />
+						</Button>
+						<VisuallyHidden role="status">{ __( 'Getting your sign-in code…' ) }</VisuallyHidden>
+					</>
 				) : isPending && ! url ? (
-					<div className={ styles.status } role="status">
-						<Spinner aria-hidden="true" />
+					<div role="status">
 						{ explicitCancel ? __( 'Preparing sign-in…' ) : __( 'Getting your sign-in code…' ) }
 					</div>
 				) : null }
 				{ url && ! error && waiting && (
-					<div className={ styles.status } role="status">
-						<Spinner aria-hidden="true" />
-						{ __( 'Waiting for approval…' ) }
-					</div>
+					<VisuallyHidden role="status">{ __( 'Waiting for approval…' ) }</VisuallyHidden>
 				) }
-				{ url || error || explicitCancel ? (
-					<DialogFooter className={ styles.footer }>
+				{ url || error || explicitCancel || loadingCode ? (
+					<DialogFooter>
 						{ explicitCancel && (
 							<Button variant="outline" onClick={ onClose }>
 								{ __( 'Cancel' ) }
 							</Button>
 						) }
-						{ url && ! error ? (
+						{ ( url || loadingCode ) && ! error ? (
 							<Button
-								variant="accent"
-								disabled={ offline }
+								variant="neutral"
+								size={ explicitCancel ? undefined : 'xl' }
+								className={ explicitCancel ? undefined : styles.continueButton }
+								disabled={ offline || loadingCode }
 								onClick={ () => pending && openSignIn( pending ) }
 							>
 								{ explicitCancel
 									? waiting
-										? __( 'Reopen sign-in page' )
+										? __( 'Retry' )
 										: sprintf( __( 'Continue to %s' ), service )
-									: __( 'Open Spacefast' ) }
-								<ExternalLinkIcon data-icon="inline-end" />
+									: provider === 'github-copilot'
+									? __( 'Continue on GitHub' )
+									: provider === 'xai'
+									? __( 'Continue to Grok Build' )
+									: __( 'Continue on Spacefast' ) }
 							</Button>
 						) : error ? (
-							<Button variant="accent" disabled={ offline } onClick={ onRetry }>
+							<Button variant="neutral" disabled={ offline } onClick={ onRetry }>
 								{ __( 'Try again' ) }
 							</Button>
 						) : null }

@@ -62,12 +62,9 @@ describe( 'site skills library', () => {
 		expect( screen.getByText( 'Lay out a seasonal lookbook post.' ) ).toBeVisible();
 		expect( screen.getByRole( 'switch', { name: 'Lookbook post' } ) ).toBeChecked();
 		expect(
-			screen.getByText(
-				'Skills saved in the folder of Moiré Journal. They work on this site only.',
-				{
-					exact: false,
-				}
-			)
+			screen.getByText( 'These skills are available only on this site.', {
+				exact: false,
+			} )
 		).toBeVisible();
 	} );
 

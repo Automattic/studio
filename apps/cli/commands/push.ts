@@ -280,7 +280,7 @@ async function runPush(
 	}
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
-	if ( provider === 'wpcom' && pushesDatabase( optionsToSync ) ) {
+	if ( sites.content === 'archive' && pushesDatabase( optionsToSync ) ) {
 		logger.reportWarning( getPushUsersWarning() );
 	}
 

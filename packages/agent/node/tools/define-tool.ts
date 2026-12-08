@@ -31,6 +31,9 @@ export interface ToolResult {
 	// Data for the host's MCP App, kept out of the model's context. Not
 	// `structuredContent`: Claude Code gives that to the model instead of `content`.
 	_meta?: Record< string, unknown >;
+	// The result as data, for a tool with an `outputSchema`. It says the same as `content`: an
+	// MCP client gives the model one or the other.
+	structuredContent?: Record< string, unknown >;
 	// Work the tool leaves running after it returns, settling with an optional
 	// report for the agent. A runtime that cannot wait for it later awaits it
 	// before answering.
@@ -104,6 +107,9 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 };
 
 export interface ToolOptions extends ToolPromptOptions {
+	// The shape of the tool's `structuredContent`, for MCP clients that call tools from code.
+	// A client rejects a result that does not match it, so require only what is always there.
+	outputSchema?: TObject;
 	annotations: ToolAnnotations;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
@@ -150,6 +156,7 @@ export interface AnyStudioAgentTool {
 	executionMode?: unknown;
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
+	outputSchema?: unknown;
 	annotations: ToolAnnotations;
 }
 
@@ -167,6 +174,7 @@ export function defineTool< TProps extends TProperties >(
 		label: name,
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
+		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		annotations: options.annotations,
 		handler,
 	};

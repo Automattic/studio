@@ -392,7 +392,7 @@ function siteEmailDirectory( siteId: string ): string | undefined {
 // was typed: the post types, meta keys and options whose rows now hold its
 // marker, and the emails holding it. Search, comment, login and account forms
 // are left alone; they are core's, not the page's.
-export async function sendPageForms( sitePath: string, siteId: string, links: string[] ) {
+async function sendPageForms( sitePath: string, siteId: string, links: string[] ) {
 	const sent: Array< { page: string; marker: string; afterText: string; error?: string } > = [];
 	for ( const link of links ) {
 		const page = await openPage();
@@ -517,7 +517,7 @@ async function homeImageFrames( url: string ) {
 // styles: where the header sits after a scroll, the order of its menu and
 // title, the buttons' corners and colors, the headings' case, the footer's
 // text sizes and the palette's colors.
-export async function homeStyles( url: string, siteName: string ) {
+async function homeStyles( url: string, siteName: string ) {
 	return withHomePage( url, ( page ) =>
 		page.evaluate( async ( name ) => {
 			const visible = ( el: Element ) => {

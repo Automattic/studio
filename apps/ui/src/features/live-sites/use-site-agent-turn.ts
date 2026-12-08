@@ -1,3 +1,4 @@
+import { toImageDataUrl, type StudioChatImage } from '@studio/agent/protocol/chat-images';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +18,9 @@ import {
 export function useSiteAgentTurn( blogId: number, onCompleted: () => void ) {
 	const connector = useConnector();
 	const [ turn, setTurn ] = useState< TurnState | null >( null );
+	// Previews of the images sent in this window, by message id. They stay out of the stored
+	// history, which keeps only the count.
+	const [ imagePreviews, setImagePreviews ] = useState< Record< string, string[] > >( {} );
 	const controllerRef = useRef< AbortController | null >( null );
 	const onCompletedRef = useRef( onCompleted );
 	useEffect( () => {
@@ -25,11 +29,27 @@ export function useSiteAgentTurn( blogId: number, onCompleted: () => void ) {
 	useEffect( () => () => controllerRef.current?.abort(), [ blogId ] );
 
 	const send = useCallback(
-		async ( text: string ) => {
+		async ( text: string, images: StudioChatImage[] = [] ) => {
 			const stream = connector.streamSiteAgentTurn;
 			if ( ! stream || controllerRef.current ) return;
 			const { sessionId } = getLiveSiteConversation( blogId );
-			appendLiveSiteMessages( blogId, [ { id: crypto.randomUUID(), role: 'user', text } ] );
+			const messageId = crypto.randomUUID();
+			if ( images.length ) {
+				setImagePreviews( ( current ) => ( {
+					...current,
+					[ messageId ]: images.map( ( image ) =>
+						toImageDataUrl( image.mimeType, image.dataBase64 )
+					),
+				} ) );
+			}
+			appendLiveSiteMessages( blogId, [
+				{
+					id: messageId,
+					role: 'user',
+					text,
+					...( images.length ? { imageCount: images.length } : {} ),
+				},
+			] );
 			const controller = new AbortController();
 			controllerRef.current = controller;
 			let state = startTurn();
@@ -43,6 +63,7 @@ export function useSiteAgentTurn( blogId: number, onCompleted: () => void ) {
 					blogId,
 					sessionId,
 					text,
+					images,
 					signal: controller.signal,
 				} ) ) {
 					apply( event );
@@ -72,5 +93,5 @@ export function useSiteAgentTurn( blogId: number, onCompleted: () => void ) {
 
 	const cancel = useCallback( () => controllerRef.current?.abort(), [] );
 
-	return { turn, send, cancel };
+	return { turn, send, cancel, imagePreviews };
 }

@@ -12,6 +12,7 @@ export {
 } from './wpcom/sites/site';
 export {
 	createSseParser,
+	getSiteAgentImagesError,
 	parseSiteAgentEvent,
 	streamSiteAgentTurn,
 	type SiteAgentEvent,

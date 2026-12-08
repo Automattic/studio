@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 // Client for a WordPress.com site's own agent (the "site agent"), which runs on WordPress.com and
 // edits the production site. One call sends one user message and streams the agent's turn back
@@ -14,13 +14,69 @@ export type SiteAgentEvent =
 	// The turn ended any other way, or the server answered with an error.
 	| { type: 'failed'; message: string };
 
+// Shaped like Studio's chat images, so those can be passed as they are. The server keeps the bytes
+// but not the name.
+interface SiteAgentImage {
+	name: string;
+	mimeType: string;
+	// Base64, without the `data:` prefix.
+	dataBase64: string;
+}
+
 export interface SiteAgentTurnRequest {
 	token: string;
 	blogId: number;
 	// Stable per conversation: the server keeps the history under it.
 	sessionId: string;
+	// May be empty when images are attached.
 	text: string;
+	images?: SiteAgentImage[];
 	signal?: AbortSignal;
+}
+
+const SITE_AGENT_IMAGE_MIME_TYPES = [ 'image/png', 'image/jpeg', 'image/webp', 'image/gif' ];
+const SITE_AGENT_MAX_IMAGES = 4;
+const SITE_AGENT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function getDecodedBytes( dataBase64: string ): number {
+	const normalized = dataBase64.replace( /\s/g, '' );
+	const padding = normalized.endsWith( '==' ) ? 2 : normalized.endsWith( '=' ) ? 1 : 0;
+	return Math.max( 0, Math.floor( ( normalized.length * 3 ) / 4 ) - padding );
+}
+
+// Why the server would not take these images, or null when it would.
+export function getSiteAgentImagesError( images: SiteAgentImage[] = [] ): string | null {
+	if ( images.length > SITE_AGENT_MAX_IMAGES ) {
+		return sprintf(
+			/* translators: %d: maximum number of images. */
+			__( 'You can attach up to %d images per message.' ),
+			SITE_AGENT_MAX_IMAGES
+		);
+	}
+	for ( const image of images ) {
+		if ( ! SITE_AGENT_IMAGE_MIME_TYPES.includes( image.mimeType ) ) {
+			return __( 'Only PNG, JPEG, WebP and GIF images can be attached.' );
+		}
+		if ( getDecodedBytes( image.dataBase64 ) > SITE_AGENT_MAX_IMAGE_BYTES ) {
+			return __( 'Images must be 5 MB or smaller.' );
+		}
+	}
+	return null;
+}
+
+// The image travels as a data URI in `file.uri`: the server drops images sent in `file.bytes`.
+function buildMessageParts( text: string, images: SiteAgentImage[] ) {
+	return [
+		...( text || images.length === 0 ? [ { type: 'text', text } ] : [] ),
+		...images.map( ( image ) => ( {
+			type: 'file',
+			file: {
+				name: image.name,
+				mimeType: image.mimeType,
+				uri: `data:${ image.mimeType };base64,${ image.dataBase64 }`,
+			},
+		} ) ),
+	];
 }
 
 function getSiteAgentEndpoint( blogId: number ) {
@@ -135,9 +191,14 @@ async function readErrorResponse( response: Response ): Promise< string > {
 // `failed` event. Aborting the signal stops the request; no timeout applies, as a turn can run
 // for minutes.
 export async function* streamSiteAgentTurn(
-	{ token, blogId, sessionId, text, signal }: SiteAgentTurnRequest,
+	{ token, blogId, sessionId, text, images = [], signal }: SiteAgentTurnRequest,
 	fetchImpl: typeof fetch = fetch
 ): AsyncGenerator< SiteAgentEvent > {
+	const imagesError = getSiteAgentImagesError( images );
+	if ( imagesError ) {
+		yield { type: 'failed', message: imagesError };
+		return;
+	}
 	const response = await fetchImpl( getSiteAgentEndpoint( blogId ), {
 		method: 'POST',
 		headers: {
@@ -149,7 +210,7 @@ export async function* streamSiteAgentTurn(
 			jsonrpc: '2.0',
 			id: crypto.randomUUID(),
 			method: 'message/stream',
-			params: { sessionId, message: { role: 'user', parts: [ { type: 'text', text } ] } },
+			params: { sessionId, message: { role: 'user', parts: buildMessageParts( text, images ) } },
 		} ),
 		signal,
 	} );

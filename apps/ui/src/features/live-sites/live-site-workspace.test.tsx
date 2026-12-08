@@ -26,4 +26,31 @@ describe( 'a live site', () => {
 		expect( calls.map( ( [ request ] ) => request.blogId ) ).toEqual( [ 123, 123 ] );
 		expect( calls[ 1 ][ 0 ].sessionId ).toBe( calls[ 0 ][ 0 ].sessionId );
 	} );
+
+	it( 'sends attached images and keeps only their count in the stored history', async () => {
+		setLiveSitesEnabled( true );
+		addLiveSite( { blogId: 124, url: 'https://florist.example', name: 'Corner Florist' } );
+		const connector = createFakeConnector();
+		const { user } = renderApp( { connector, path: '/live-sites/124' } );
+
+		const image = new File( [ 'png-bytes' ], 'shot.png', { type: 'image/png' } );
+		await user.upload( await screen.findByLabelText( 'Upload images' ), image );
+		expect( await screen.findByRole( 'list', { name: 'Attachments' } ) ).toBeVisible();
+
+		await user.click( screen.getByRole( 'button', { name: 'Send' } ) );
+		expect( await screen.findByRole( 'img', { name: 'Attached image' } ) ).toBeVisible();
+
+		const [ [ request ] ] = vi.mocked( connector.streamSiteAgentTurn! ).mock.calls;
+		expect( request.text ).toBe( '' );
+		expect( request.images ).toEqual( [
+			expect.objectContaining( {
+				name: 'shot.png',
+				mimeType: 'image/png',
+				dataBase64: btoa( 'png-bytes' ),
+			} ),
+		] );
+		const stored = window.localStorage.getItem( 'studio-live-sites' ) ?? '';
+		expect( stored ).toContain( '"imageCount":1' );
+		expect( stored ).not.toContain( btoa( 'png-bytes' ) );
+	} );
 } );

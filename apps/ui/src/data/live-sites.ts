@@ -15,6 +15,8 @@ export interface LiveSiteMessage {
 	role: 'user' | 'agent';
 	text: string;
 	failed?: boolean;
+	// Images sent with a user message. Only the count is stored, not the image data.
+	imageCount?: number;
 }
 
 export interface LiveSiteConversation {

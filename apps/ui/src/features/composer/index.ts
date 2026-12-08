@@ -1,3 +1,4 @@
+export { AttachmentChips } from './attachment-chips';
 export { Composer, ComposerSkeleton } from './composer';
 export {
 	clearComposerDrafts,

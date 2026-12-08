@@ -105,4 +105,74 @@ describe( 'streamSiteAgentTurn', () => {
 		const events = await collect( fetchImpl );
 		expect( events.at( -1 )?.type ).toBe( 'failed' );
 	} );
+
+	it( 'sends attached images as file parts with a data URI, next to the text', async () => {
+		const fetchImpl = vi.fn().mockResolvedValue( sseResponse( [ COMPLETED ] ) );
+		const turn = streamSiteAgentTurn(
+			{
+				token: 'token',
+				blogId: 123,
+				sessionId: 'session-1',
+				text: 'What is in this screenshot?',
+				images: [ { name: 'shot.png', mimeType: 'image/png', dataBase64: 'iVBORw0KGgo=' } ],
+			},
+			fetchImpl
+		);
+		for await ( const _event of turn ) {
+			// Drain the turn.
+		}
+		expect( JSON.parse( fetchImpl.mock.calls[ 0 ][ 1 ].body ).params.message ).toEqual( {
+			role: 'user',
+			parts: [
+				{ type: 'text', text: 'What is in this screenshot?' },
+				{
+					type: 'file',
+					file: {
+						name: 'shot.png',
+						mimeType: 'image/png',
+						uri: 'data:image/png;base64,iVBORw0KGgo=',
+					},
+				},
+			],
+		} );
+	} );
+
+	it.each( [
+		[
+			'too many images',
+			Array.from( { length: 5 }, () => ( {
+				name: 'a.png',
+				mimeType: 'image/png',
+				dataBase64: 'AAAA',
+			} ) ),
+			'You can attach up to 4 images per message.',
+		],
+		[
+			'an image over 5 MB',
+			[
+				{
+					name: 'big.jpg',
+					mimeType: 'image/jpeg',
+					dataBase64: 'A'.repeat( Math.ceil( ( 5 * 1024 * 1024 * 4 ) / 3 ) + 4 ),
+				},
+			],
+			'Images must be 5 MB or smaller.',
+		],
+		[
+			'an unsupported type',
+			[ { name: 'doc.pdf', mimeType: 'application/pdf', dataBase64: 'AAAA' } ],
+			'Only PNG, JPEG, WebP and GIF images can be attached.',
+		],
+	] )( 'refuses %s without sending a request', async ( _case, images, message ) => {
+		const fetchImpl = vi.fn();
+		const events: SiteAgentEvent[] = [];
+		for await ( const event of streamSiteAgentTurn(
+			{ token: 'token', blogId: 123, sessionId: 'session-1', text: 'Look', images },
+			fetchImpl
+		) ) {
+			events.push( event );
+		}
+		expect( events ).toEqual( [ { type: 'failed', message } ] );
+		expect( fetchImpl ).not.toHaveBeenCalled();
+	} );
 } );

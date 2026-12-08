@@ -24,12 +24,12 @@ import {
 } from '@studio/agent/node';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import { cliAgentHost } from 'cli/ai/host';
 import {
 	DESIGN_PICKER_HTML,
 	DESIGN_PICKER_URI,
 	MCP_APP_MIME_TYPE,
 } from 'cli/ai/runtimes/mcp/design-picker';
+import { mcpAgentHost, stopSyncs } from 'cli/ai/runtimes/mcp/host';
 import { type AppPage, createLibraryTools, libraryPage } from 'cli/ai/runtimes/mcp/library';
 import { runServedTool } from 'cli/ai/runtimes/mcp/served-tool';
 import {
@@ -279,6 +279,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		return {
 			tools: tools.map( ( { tool, listing } ) => ( {
 				name: tool.name,
+				title: tool.title?.(),
 				description: tool.description,
 				inputSchema: tool.parameters as unknown as Tool[ 'inputSchema' ],
 				...( tool.outputSchema
@@ -323,7 +324,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 
 // Serves one client, over the process's stdio unless given another transport.
 export async function serveMcp( transport?: Transport ) {
-	const host = cliAgentHost;
+	const host = mcpAgentHost;
 	const session: Session = {
 		agent: createAgent( { host } ),
 		host,
@@ -343,6 +344,7 @@ export async function startMcpStdioServer(): Promise< void > {
 	process.env.STUDIO_TRACKS_ORIGIN = 'studio-mcp';
 	const connection = await serveMcp();
 	const shutdown = async () => {
+		stopSyncs();
 		await connection.close();
 		process.exit( 0 );
 	};

@@ -109,6 +109,7 @@ export interface HostRemoteSite {
 // Push and pull return the remote site they synced with, or nothing when the
 // user backed out. A remote site is named as `formatRemoteSite` writes it, or by
 // a WordPress.com site's URL or ID.
+// `signal` asks a sync to stop, which a host that can stop one does while stopping is safe.
 interface HostSync {
 	// The remote sites the local site is connected to, on every provider this
 	// host publishes to.
@@ -117,7 +118,8 @@ interface HostSync {
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
-		onProgress: ProgressCallback
+		onProgress: ProgressCallback,
+		signal?: AbortSignal
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
@@ -127,7 +129,8 @@ interface HostSync {
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
-		onProgress: ProgressCallback
+		onProgress: ProgressCallback,
+		signal?: AbortSignal
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )

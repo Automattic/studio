@@ -1,4 +1,5 @@
 import { getFrontendUrl } from '@studio/common/lib/site-frontend';
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { resolveHeadlessSite } from '@studio/agent/node/headless';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
@@ -31,6 +32,7 @@ export const frontendRestartTool = defineTool(
 	},
 	{
 		promptSnippet: "Restart a headless site's frontend dev server (never run it through Bash)",
+		title: () => __( 'Restart a frontend app' ),
 		annotations: LOCAL_CHANGE,
 	}
 );

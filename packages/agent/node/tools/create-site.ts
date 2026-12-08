@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { Type } from 'typebox';
 import { getHeadlessDetails } from '@studio/agent/node/headless';
@@ -99,6 +100,7 @@ export const createSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Create a new WordPress site (name only — handles everything automatically); `frontend` makes it headless, only when the user asks for that',
+		title: () => __( 'Create a site' ),
 		annotations: LOCAL_CHANGE,
 	}
 );

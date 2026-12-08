@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { getHeadlessDetails } from '@studio/agent/node/headless';
 import { defineTool, READ_ONLY } from './define-tool';
@@ -32,6 +33,7 @@ export const getSiteInfoTool = defineTool(
 	{
 		promptSnippet:
 			'Get details about a specific site (path, URL, admin username, running status; frontend and API endpoints for a headless site)',
+		title: () => __( 'Get site details' ),
 		outputSchema: Type.Object( {
 			url: Type.String(),
 			path: Type.String(),

@@ -41,6 +41,8 @@ export interface StudioAgentQuestionData {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
@@ -88,7 +90,7 @@ export interface StudioUserPromptData {
 	inputId?: string;
 	reply?: ReplyReference;
 	text: string;
-	source: 'prompt' | 'ask_user';
+	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];

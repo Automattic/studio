@@ -17,7 +17,7 @@ export function useSidebarWindowButtons( docked: boolean, open: boolean ) {
 		const popup = contents?.parentElement;
 		// In RTL the sidebar is on the right; macOS controls stay on the physical left.
 		if ( fullscreen || docked || ! popup || rtl ) {
-			const visible = ! fullscreen && ( docked || ( rtl && open ) );
+			const visible = fullscreen || docked || ( rtl && open );
 			const update = () => void setButtons( visible );
 			update();
 			if ( visible ) {

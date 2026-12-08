@@ -7,16 +7,16 @@ import { useSiteHeader } from '@/features/sites/site-header-actions';
 import { PreviewAddressBar } from '@/features/sites/site-preview/address-bar';
 import { BrowserHistoryButton } from './browser-history-button';
 import {
-	BrowserMenu,
+	type BrowserMenuItemsProps,
 	type PreviewBrowserActions,
 	type PreviewResponsiveActions,
 	type PreviewScreenshotActions,
 } from './browser-menu';
 import styles from './style.module.css';
+import { ToolbarActions } from './toolbar-actions';
 import type { SiteDetails } from '@/data/core';
 import type { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import type { BrowserNavigationState } from '@/features/sites/site-preview/browser-state';
-import type { PreviewThemeStyle } from '@/features/sites/site-preview/preview-theme';
 import type { useBrowserShortcuts } from '@/features/sites/site-preview/use-browser-shortcuts';
 import type { BrowserShortcutCommand } from '@studio/agent/protocol/inspector/page-script';
 
@@ -41,8 +41,7 @@ interface PreviewHeaderProps {
 	onExternalNavigate?: ( url: string ) => void;
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
-	annotation?: { active: boolean; disabled: boolean; disabledReason?: string; onClick: () => void };
-	themeStyle?: PreviewThemeStyle;
+	annotation?: BrowserMenuItemsProps[ 'annotation' ];
 }
 
 export function PreviewHeader( {
@@ -67,9 +66,8 @@ export function PreviewHeader( {
 	screenshot,
 	annotation,
 	inactive = false,
-	themeStyle,
 }: PreviewHeaderProps ) {
-	const { layout: headerLayout, attachAnnotationSpace, attachBrowserHeader } = useSiteHeader();
+	const { layout: headerLayout, attachBrowserHeader } = useSiteHeader();
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
 	const openSettings = useOpenSettings();
 	const disabled = ! canPreview || isStarting || isStopping;
@@ -88,7 +86,6 @@ export function PreviewHeader( {
 			onOpenSiteSettings={ live ? undefined : () => openSettings( 'site', site.id ) }
 			onExternalNavigate={ onExternalNavigate }
 			disabled={ ! canPreview || isStarting || isStopping }
-			themeStyle={ themeStyle }
 		/>
 	);
 
@@ -96,7 +93,6 @@ export function PreviewHeader( {
 		<div
 			ref={ inactive ? undefined : attachBrowserHeader }
 			data-preview-browser-controls
-			data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
 			data-site-header-layout={ headerLayout }
 			className={ styles.header }
 			style={
@@ -124,7 +120,6 @@ export function PreviewHeader( {
 						direction="back"
 						browserState={ browserState }
 						shortcut={ shortcuts.back }
-						themeStyle={ themeStyle }
 						disabled={ disabled }
 						onStep={ () => onBrowserCommand( 'back' ) }
 						onJump={ onJump }
@@ -134,7 +129,6 @@ export function PreviewHeader( {
 							direction="forward"
 							browserState={ browserState }
 							shortcut={ shortcuts.forward }
-							themeStyle={ themeStyle }
 							disabled={ disabled }
 							onStep={ () => onBrowserCommand( 'forward' ) }
 							onJump={ onJump }
@@ -153,26 +147,16 @@ export function PreviewHeader( {
 			<div className={ styles.browserLocation } data-site-header-address>
 				{ addressBar }
 			</div>
-			<div className={ styles.headerSide }>
-				<span
-					ref={ inactive ? undefined : attachAnnotationSpace }
-					className={ styles.previewActions }
-					data-site-header-annotation
-					hidden={ headerLayout === 'mobile-overflow' }
-				/>
-				{ canPreview && ( browserActions || adminBarActions || responsive || screenshot ) ? (
-					<BrowserMenu
-						runningSite={ ! live && site.running ? site : undefined }
-						themeStyle={ themeStyle }
-						actions={ browserActions }
-						adminBar={ adminBarActions }
-						responsive={ responsive }
-						screenshot={ screenshot }
-						annotation={ headerLayout === 'mobile-overflow' ? annotation : undefined }
-						disabled={ disabled }
-					/>
-				) : null }
-			</div>
+			<ToolbarActions
+				canPreview={ canPreview }
+				compact={ headerLayout === 'mobile-overflow' }
+				actions={ browserActions }
+				adminBar={ adminBarActions }
+				responsive={ responsive }
+				screenshot={ screenshot }
+				annotation={ annotation }
+				disabled={ disabled }
+			/>
 		</div>
 	);
 }

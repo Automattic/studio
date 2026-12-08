@@ -434,8 +434,7 @@ describe( 'annotation inspector', () => {
 		expect( events() ).toEqual( [
 			{
 				type: 'pick',
-				// The pending marker goes below the heading: there is no room above it.
-				anchor: { left: 110, top: 86, rect: { left: 10, top: 20, width: 200, height: 40 } },
+				anchor: { left: 110, top: 30 },
 				target: expect.objectContaining( {
 					selector: 'body > h1.hero',
 					tag: 'h1',
@@ -607,7 +606,7 @@ describe( 'annotation inspector', () => {
 		expect( marker ).toHaveAttribute( 'aria-label', 'Pending annotation' );
 		expect( marker ).toHaveAttribute( 'data-pending', 'true' );
 		expect( marker ).toHaveStyle( { left: '24px' } );
-		expect( marker ).toHaveStyle( { top: '86px' } );
+		expect( marker ).toHaveStyle( { top: '30px' } );
 		marker.dispatchEvent( new Event( 'animationend' ) );
 		marker.focus();
 
@@ -640,11 +639,7 @@ describe( 'annotation inspector', () => {
 		expect( events().at( -1 ) ).toEqual( {
 			type: 'edit',
 			id: note.id,
-			anchor: {
-				left: innerWidth - 24,
-				top: 24,
-				rect: { left: innerWidth - 4, top: 10, width: innerWidth, height: 40 },
-			},
+			anchor: { left: innerWidth - 24, top: 24 },
 		} );
 		bounds.mockReturnValue( new DOMRect( 100, innerHeight - 14, innerWidth, 40 ) );
 		update( false, note.id );
@@ -702,25 +697,6 @@ describe( 'annotation inspector', () => {
 		publish( { active: true, notes: [ note ] } );
 		expect( getComputedStyle( host ).display ).toBe( 'block' );
 		expect( root.querySelector( 'button' ) ).toBe( marker );
-	} );
-
-	it( 'briefly colors only the edited marker after rejecting another selection', () => {
-		vi.useFakeTimers();
-		document.body.innerHTML = '<h1>Welcome</h1><p>Other</p>';
-		mount();
-		const notes = [
-			{ id: 'one', number: 1, pending: true, selector: 'h1', url: location.href },
-			{ id: 'two', number: 2, selector: 'p', url: location.href },
-		];
-		publish( { active: true, notes, editingId: 'one', blockedNavigation: 0 } );
-		publish( { active: true, notes, editingId: 'one', blockedNavigation: 1 } );
-		const markers = document
-			.getElementById( '__studio-inspector-host' )!
-			.shadowRoot!.querySelectorAll( 'button' );
-		expect( markers[ 0 ] ).toHaveAttribute( 'data-feedback', 'error' );
-		expect( markers[ 1 ] ).not.toHaveAttribute( 'data-feedback' );
-		vi.advanceTimersByTime( 900 );
-		expect( markers[ 0 ] ).not.toHaveAttribute( 'data-feedback' );
 	} );
 
 	it( "ignores clicks in the host's own UI", () => {
@@ -830,18 +806,13 @@ describe( 'annotation inspector', () => {
 describe( 'parseInspectorMessage', () => {
 	const message = ( data: unknown ) => INSPECTOR_BRIDGE_PREFIX + JSON.stringify( data );
 
-	it( 'moves anchors and their target box into host coordinates', () => {
-		const rect = { left: 1, top: 2, width: 30, height: 40 };
+	it( 'moves anchors into host coordinates', () => {
 		expect(
-			parseInspectorMessage(
-				message( { type: 'edit', id: 'n1', anchor: { left: 5, top: 6, rect } } ),
-				{ left: 100, top: 50 }
-			)
-		).toEqual( {
-			type: 'edit',
-			id: 'n1',
-			anchor: { left: 105, top: 56, rect: { ...rect, left: 101, top: 52 } },
-		} );
+			parseInspectorMessage( message( { type: 'edit', id: 'n1', anchor: { left: 5, top: 6 } } ), {
+				left: 100,
+				top: 50,
+			} )
+		).toEqual( { type: 'edit', id: 'n1', anchor: { left: 105, top: 56 } } );
 	} );
 
 	it( 'keeps only well-formed, bounded target fields', () => {

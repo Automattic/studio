@@ -2,15 +2,15 @@ import { IconButton, Menu } from '@studio/ds';
 import {
 	DownloadIcon,
 	EllipsisVerticalIcon,
-	DuplicateIcon,
 	ExternalLinkIcon,
 	TrashIcon,
+	UnlinkIcon,
 } from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
-import { useCopyText } from '@/data/host/use-copy-text';
-import { DisconnectSiteIcon } from './connection-icons';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
+import { CopyLinkMenuItem } from '@/features/clipboard';
 import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
 import type { ComponentProps, ReactNode, Ref } from 'react';
@@ -28,13 +28,6 @@ function PublishMenuItem( {
 			{ icon }
 			{ label }
 		</Menu.Item>
-	);
-}
-
-function CopyLinkMenuItem( { url }: { url: string } ) {
-	const { copy } = useCopyText( url, __( 'Link copied' ) );
-	return (
-		<PublishMenuItem icon={ <DuplicateIcon /> } label={ __( 'Copy link' ) } onClick={ copy } />
 	);
 }
 
@@ -83,7 +76,14 @@ export function DestinationActionsMenu( {
 				aria-label={ selected.remote ? label : selected.label }
 				finalFocus={ openingDialog ? false : undefined }
 			>
-				<CopyLinkMenuItem url={ url } />
+				<CopyLinkMenuItem
+					url={ url }
+					onCopy={ () => {
+						if ( selected.snapshot ) {
+							trackPreviewLink( connector, selected.snapshot, 'copy', 'publish_panel' );
+						}
+					} }
+				/>
 				{ remote ? (
 					<>
 						{ hostingLinks.map( ( link ) => (
@@ -105,7 +105,7 @@ export function DestinationActionsMenu( {
 						) ) }
 						<Menu.Separator />
 						<PublishMenuItem
-							icon={ <DisconnectSiteIcon /> }
+							icon={ <UnlinkIcon /> }
 							label={ __( 'Disconnect site…' ) }
 							destructive
 							disabled={ disabled }

@@ -94,7 +94,7 @@ describe( 'site creation', () => {
 		const submit = within( dialog ).getByRole( 'button', { name: 'Add site' } );
 		await waitFor( () => expect( submit ).toBeEnabled() );
 		fireEvent.click( submit );
-		expect( await screen.findByText( 'Creation failed' ) ).toBeInTheDocument();
+		expect( await screen.findByText( 'Creation failed.' ) ).toBeInTheDocument();
 		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'New site' );
 	} );
 
@@ -120,20 +120,29 @@ describe( 'site creation', () => {
 		expect( await screen.findByRole( 'button', { name: 'Actions for New site' } ) ).toBeEnabled();
 	} );
 
-	it.each( [ false, true ] )(
-		'creates a site from its sidebar group (pinned: %s)',
-		async ( pinned ) => {
-			localStorage.setItem( 'studio-ui-sidebar-group-pinned', 'false' );
-			localStorage.setItem( 'studio-ui-sidebar-group-sites', 'false' );
+	it.each( [ 'sites', 'pinned', 'custom-client' ] )(
+		'creates a site from its sidebar group (%s)',
+		async ( groupId ) => {
+			localStorage.setItem( `studio-ui-sidebar-group-${ groupId }`, 'false' );
 			const { connector } = renderApp( {
 				connector: createFakeConnector( {
 					sites: [ mySite() ],
-					preferences: { sidebarPins: [ 'site:one' ] },
+					preferences: {
+						sidebarPins: [ 'site:one' ],
+						sidebarSections: [ { id: 'client', name: 'Client A', siteIds: [] } ],
+					},
 				} ),
 			} );
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			fireEvent.click(
-				screen.getByRole( 'button', { name: pinned ? 'Add pinned site' : 'Add site' } )
+				screen.getByRole( 'button', {
+					name:
+						groupId === 'custom-client'
+							? 'Add site to Client A'
+							: groupId === 'pinned'
+							? 'Add pinned site'
+							: 'Add site',
+				} )
 			);
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
 			await openBlankSetup( dialog );
@@ -158,18 +167,21 @@ describe( 'site creation', () => {
 			}`;
 			await waitFor( () =>
 				expect( connector.state.preferences.sidebarPins ).toEqual(
-					pinned ? [ 'site:one', created ] : [ 'site:one' ]
+					groupId === 'pinned' ? [ 'site:one', created ] : [ 'site:one' ]
 				)
 			);
 			expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeInTheDocument();
 			await waitFor( () =>
-				expect(
-					localStorage.getItem(
-						pinned ? 'studio-ui-sidebar-group-pinned' : 'studio-ui-sidebar-group-sites'
-					)
-				).toBe( 'true' )
+				expect( localStorage.getItem( `studio-ui-sidebar-group-${ groupId }` ) ).toBe( 'true' )
 			);
-			expect( screen.getByRole( 'button', { name: 'New site' } ) ).toBeVisible();
+			expect(
+				within(
+					screen.getByRole( 'group', {
+						name:
+							groupId === 'custom-client' ? 'Client A' : groupId === 'pinned' ? 'Pinned' : 'Sites',
+					} )
+				).getByRole( 'button', { name: 'New site' } )
+			).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Add pinned site' } ) ).toBeVisible();
 		}
 	);
@@ -256,7 +268,7 @@ describe( 'site creation', () => {
 		await waitFor( () =>
 			expect(
 				screen.getByText(
-					'This folder is already associated with another Studio site. Choose a different local folder.'
+					'Another WordPress Studio site already uses this folder. Choose a different local folder.'
 				)
 			).toBeVisible()
 		);

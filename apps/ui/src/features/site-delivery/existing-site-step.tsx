@@ -1,7 +1,7 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
-import { getSyncType } from '@studio/common/lib/sync/sync-type';
-import { Button, Badge, Spinner } from '@studio/ds';
+import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
+import { Button, Badge } from '@studio/ds';
 import {
 	getProvider,
 	getProviderSites,
@@ -11,12 +11,18 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
 	usePickableSitesByProvider,
 } from '@/data/queries/use-remote-sites';
-import { ConnectSiteForm, RemoteSitePicker, RemoteSiteCard } from '@/features/remote-site-picker';
+import {
+	ConnectSiteForm,
+	RemoteSitePicker,
+	RemoteSitePickerSkeleton,
+	RemoteSiteCard,
+} from '@/features/remote-site-picker';
 import styles from './existing-site-step.module.css';
 import { ProviderLogo } from './provider-logo';
 
@@ -58,7 +64,7 @@ export function ExistingSiteStep( {
 		onSuccess: async ( _, { provider, site } ) => {
 			void connector.trackEvent(
 				TRACKS_EVENTS.SYNC_CONNECT,
-				{ success: true, num_of_sites: 1, sync_type: getSyncType( site, provider ) },
+				{ success: true, num_of_sites: 1, ...getSyncSiteTracksProps( site, provider ) },
 				siteId
 			);
 			await Promise.all( [
@@ -74,7 +80,7 @@ export function ExistingSiteStep( {
 				TRACKS_EVENTS.SYNC_CONNECT,
 				{
 					success: false,
-					sync_type: getSyncType( site, provider ),
+					...getSyncSiteTracksProps( site, provider ),
 					failure_reason: classifySyncFailure( error ),
 				},
 				siteId
@@ -137,7 +143,9 @@ export function ExistingSiteStep( {
 					) ) }
 				</>
 			) }
-			{ loading && <Spinner aria-label={ __( 'Loading websites…' ) } /> }
+			{ loading && eligible.length === 0 && (
+				<RemoteSitePickerSkeleton compact label={ __( 'Loading websites…' ) } />
+			) }
 			{ failed.map( ( { provider } ) => (
 				<p role="alert" key={ provider }>
 					{ sprintf(
@@ -164,13 +172,13 @@ export function ExistingSiteStep( {
 					onRefresh={ refresh }
 					renderItem={ ( { provider, site, label, details, issue, refreshing } ) => (
 						<RemoteSiteCard
-							name={ site.name || new URL( site.url ).hostname }
+							name={ getRemoteSiteName( site ) }
 							url={ site.url }
 							icon={ <ProviderLogo provider={ provider } compact /> }
 							description={ label }
 							disabled={ connect.isPending || refreshing || !! issue }
 							onSelect={ () => connect.mutate( { provider, site } ) }
-							onOpen={ () => void connector.openExternalUrl( site.url ) }
+							onOpen={ site.url ? () => void connector.openExternalUrl( site.url ) : undefined }
 							badges={ details.map( ( detail ) => (
 								<Badge key={ detail.title } variant="secondary">
 									{ detail.value }

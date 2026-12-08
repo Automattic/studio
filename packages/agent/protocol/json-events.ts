@@ -11,6 +11,13 @@ export interface AgentMessageJsonEvent {
 
 export type JsonEvent =
 	| AgentMessageJsonEvent
+	| {
+			type: 'steer.result';
+			timestamp: string;
+			id: string;
+			delivered: boolean;
+			prompt?: import('./sessions/entry-types').StudioUserPromptData;
+	  }
 	| { type: 'info'; timestamp: string; message: string }
 	| { type: 'error'; timestamp: string; message: string }
 	| { type: 'chat.artifact'; timestamp: string; artifact: StudioChatArtifactData }
@@ -21,6 +28,8 @@ export type JsonEvent =
 				question: string;
 				options: Array< { label: string; description: string; image?: string } >;
 				multiSelect?: boolean;
+				// Studio's confirmation card: `options` are approve then decline.
+				confirmation?: { details: string[] };
 			} >;
 	  }
 	| { type: 'preview.reload'; timestamp: string }

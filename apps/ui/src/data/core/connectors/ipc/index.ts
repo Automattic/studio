@@ -1,3 +1,4 @@
+import { readTourProgress, tourProgressPatch } from '../tour-progress';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import {
 	getErrorMessage,
@@ -18,6 +19,7 @@ import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
+import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
@@ -48,7 +50,7 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
-import type { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -136,14 +138,18 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			messageReplies: true,
+			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			providerConnectCancellation: true,
 			localMachine: true,
+			interactiveTour: true,
 			globalSkills: true,
 			skillEditing: true,
+			remoteChats: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -185,6 +191,14 @@ export function createIpcConnector(): Connector {
 			analytics?: OnboardingAnalytics
 		): Promise< void > {
 			await ipcApi.saveOnboarding( completed, analytics );
+		},
+
+		async getUsageNoticePending(): Promise< boolean > {
+			return ipcApi.getUsageNoticePending();
+		},
+
+		async setUsageNoticeSeen(): Promise< void > {
+			await ipcApi.saveUsageNoticeSeen();
 		},
 
 		// Sites
@@ -325,7 +339,16 @@ export function createIpcConnector(): Connector {
 		},
 
 		async startSite( id ) {
-			return unwrapIpcError( ipcApi.startServer( id ) );
+			const started = await unwrapIpcError< SiteListItem | undefined >( ipcApi.startServer( id ) );
+			const conflict = toPortConflictError( started );
+			if ( conflict ) {
+				throw conflict;
+			}
+			return started;
+		},
+
+		async closePortHolder( port, pid ) {
+			await unwrapIpcError( ipcApi.closePortHolder( port, pid ) );
 		},
 
 		async stopSite( id ) {
@@ -614,8 +637,8 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
 		},
 
 		async branchSession( sessionId, entryId ) {
@@ -636,18 +659,17 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
-		async setSessionProvider( sessionId, provider, model ) {
-			await ipcApi.setAiSessionProvider( sessionId, provider, model );
+		async setSessionProvider( sessionId, provider, model, thinking ) {
+			await ipcApi.setAiSessionProvider( sessionId, provider, model, thinking );
 		},
 
 		async setSessionThinking( sessionId, model, thinking ) {
 			await ipcApi.setAiSessionThinking( sessionId, model, thinking );
 		},
 
-		async setSessionEnvironment( sessionId, environment ) {
-			await ipcApi.setAiSessionEnvironment( sessionId, environment );
+		async steerAgentRun( runId, id, payload ) {
+			return ( await ipcApi.steerAiAgentRun( runId, id, payload ) ) as boolean;
 		},
-
 		async interruptAgentRun( runId ) {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
@@ -842,6 +864,10 @@ export function createIpcConnector(): Connector {
 				throw new Error( 'Debug log not found.' );
 			}
 			ipcApi.openLocalPath( logPath );
+		},
+
+		prefetchBlueprintPackages( blueprint ) {
+			ipcApi.prefetchBlueprintPackages( blueprint );
 		},
 
 		async openStudioLogs(): Promise< void > {
@@ -1055,22 +1081,18 @@ export function createIpcConnector(): Connector {
 			return ipcListener.subscribe( 'ai-credits-purchased', () => listener() );
 		},
 
-		async getOnboardingHints() {
-			return ipcApi.getOnboardingHints();
+		async getTourProgress() {
+			return readTourProgress( await ipcApi.getOnboardingHints() );
 		},
 
-		async setOnboardingHints( partial ) {
-			await ipcApi.saveOnboardingHints( partial );
+		async updateTourProgress( patch ) {
+			await ipcApi.saveOnboardingHints( tourProgressPatch( patch ) );
 		},
 
-		onShowGettingStarted( listener ) {
+		onReplayTour( listener ) {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const ipcListener = ( window as any ).ipcListener;
-			return ipcListener.subscribe( 'show-getting-started', () => listener() );
-		},
-
-		onShowWhatsNew( listener ) {
-			return ipcListener.subscribe( 'show-whats-new', () => listener() );
+			return ipcListener.subscribe( 'replay-tour', () => listener() );
 		},
 
 		async getAppUpdateStatus() {

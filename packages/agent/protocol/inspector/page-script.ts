@@ -53,10 +53,10 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		'.highlight{position:fixed;pointer-events:none;box-sizing:border-box;border:2px solid var(--accent);box-shadow:0 0 0 0.5px color-mix(in srgb,var(--on-accent) 20%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}' +
 		'.highlight[data-region]{border:0;box-shadow:none}' +
 		'.highlight[data-region]::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:2px dashed var(--accent);filter:drop-shadow(0 0 0.5px color-mix(in srgb,var(--on-accent) 20%,transparent))}' +
-		'button{position:fixed;transform:translate(-50%,-50%);border:0;border-radius:50%;width:36px;height:36px;padding:0;font:500 12px var(--marker-font-family,system-ui);font-variant-numeric:tabular-nums;background:var(--marker) center/contain no-repeat;color:var(--on-accent);cursor:pointer;pointer-events:auto}' +
+		'button{position:fixed;transform:translate(-50%,-50%);border:0;border-radius:50%;width:40px;height:40px;padding:0;font:400 13px/1 var(--marker-font-family,system-ui);font-variant-numeric:tabular-nums;background:transparent;color:var(--on-accent);cursor:pointer;pointer-events:auto}' +
+		'button::before{content:"";position:absolute;inset:4px;border-radius:inherit;background:var(--accent)}' +
 		'button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}' +
-		'.enter{animation:marker-in 600ms linear(0 0%,.0325 2.5%,.1163 5%,.2331 7.5%,.6385 15%,.7594 17.5%,.8639 20%,.9497 22.5%,1.0164 25%,1.0648 27.5%,1.0966 30%,1.1142 32.5%,1.1172 37.5%,1.0941 42.5%,1.0178 55%,.9887 65%,.9858 72.5%,1 100%) both,marker-fade-in var(--motion-duration-feedback,100ms) ease-out both}' +
-		'button[data-feedback]{background-image:var(--marker-error);color:var(--on-error)}' +
+		'.enter{animation:marker-in 260ms var(--motion-ease-enter) both,marker-fade-in var(--motion-duration-feedback,100ms) ease-out both}' +
 		'.confirm{animation:marker-confirm 220ms ease-out both}' +
 		'.leave{animation:marker-out 120ms ease-in both;pointer-events:none}' +
 		'.plus,.number{position:absolute;inset:0;display:grid;place-items:center;transition:opacity 100ms var(--motion-ease-enter),transform var(--motion-duration-surface) var(--motion-ease-enter)}' +
@@ -64,7 +64,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		'.number{opacity:1;transform:translateY(0)}' +
 		'button[data-pending="true"] .plus{opacity:1;transform:scale(1)}' +
 		'button[data-pending="true"] .number{opacity:0;transform:translateY(2px)}' +
-		'@keyframes marker-in{from{transform:translate(-50%,-50%) scale(0)}to{transform:translate(-50%,-50%) scale(1)}}' +
+		'@keyframes marker-in{from{transform:translate(-50%,-50%) scale(.72)}55%{transform:translate(-50%,-50%) scale(1.05)}to{transform:translate(-50%,-50%) scale(1)}}' +
 		'@keyframes marker-confirm{from{transform:translate(-50%,-50%) scale(1)}25%{transform:translate(-50%,-50%) scale(.94)}65%{transform:translate(-50%,-50%) scale(1.06)}to{transform:translate(-50%,-50%) scale(1)}}' +
 		'@keyframes marker-fade-in{from{opacity:0}to{opacity:1}}' +
 		'@keyframes marker-out{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(-50%,-50%) scale(0);opacity:0}}' +
@@ -89,9 +89,6 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	let state = { active: false, notes: [], editingId: null };
 	let exiting = false;
 	let exitTimer = 0;
-	let errorTimer = 0;
-	let feedbackAnimation = null;
-	let errorId = null;
 	let replayEntry = false;
 	function finishExit() {
 		if (state.active) return;
@@ -115,7 +112,6 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	let replacementId = null;
 	const { pathData, recognizeEllipse } = (${ createDrawingGeometry.toString() })();
 	const annotationToolShortcut = (${ getAnnotationToolShortcut.toString() });
-	const placeOutsideTarget = (${ placeOutsideTarget.toString() });
 	function pathFor(points, color, width) {
 		const path = document.createElementNS(svg.namespaceURI, 'path');
 		path.setAttribute('fill', 'none');
@@ -236,10 +232,6 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			${ emit }
 		} catch {}
 	}
-	function art(accent, onAccent) {
-		const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs><filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.14"/></filter></defs><circle cx="16" cy="16" r="12" fill="' + accent + '" filter="url(#s)"/><circle cx="16" cy="16" r="11.5" fill="none" stroke="' + onAccent + '" stroke-opacity="0.06" stroke-width="1"/></svg>';
-		return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-	}
 	function drawingCursor() {
 		const path = '${ RENAME_ICON.path }';
 		const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="${
@@ -307,19 +299,15 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			return false;
 		}
 	}
-	// A pending note's marker sits outside its target, with room for the host's
-	// editor past it. The target's box rides along so the editor stays off it too.
-	function markerAnchor(point, r, pending) {
+	function markerAnchor(point) {
 		const width = Math.min(innerWidth, document.documentElement.clientWidth || innerWidth);
 		const height = Math.min(innerHeight, document.documentElement.clientHeight || innerHeight);
 		if (point.left < 0 || point.left > width || point.top < 0 || point.top > height) return null;
-		if (pending) point = placeOutsideTarget(point, r, { width, height }, 26, { width: 336, height: 136 });
 		const insetX = Math.min(24, width / 2);
 		const insetY = Math.min(24, height / 2);
 		return {
 			left: Math.max(insetX, Math.min(point.left, width - insetX)),
 			top: Math.max(insetY, Math.min(point.top, height - insetY)),
-			rect: { left: r.left, top: r.top, width: r.width, height: r.height },
 		};
 	}
 	function anchor(note) {
@@ -336,7 +324,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		return markerAnchor({
 			left: r.left + r.width * (note.point ? note.point.x : 1),
 			top: r.top + r.height * (note.point ? note.point.y : 0),
-		}, r, note.pending);
+		});
 	}
 	function render() {
 		frame = 0;
@@ -370,7 +358,9 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 				marker = document.createElement('button');
 				marker.type = 'button';
 				marker.className = 'enter';
-				marker.innerHTML = '<span class="plus" aria-hidden="true"><svg width="12" height="12" viewBox="${
+				marker.innerHTML = '<span class="plus" aria-hidden="true"><svg width="${
+					PLUS_ICON.size
+				}" height="${ PLUS_ICON.size }" viewBox="${
 					PLUS_ICON.viewBox
 				}" fill="currentColor"><path d="${
 					PLUS_ICON.path
@@ -394,10 +384,6 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 				marker.classList.add('confirm');
 			}
 			marker.hidden = false;
-			if (marker.dataset.feedback !== (errorId === note.id ? 'error' : '')) {
-				if (errorId === note.id) marker.dataset.feedback = 'error';
-				else delete marker.dataset.feedback;
-			}
 			marker.dataset.pending = String(Boolean(note.pending));
 			const number = marker.querySelector('.number');
 			if (number.textContent !== String(note.number)) number.textContent = String(note.number);
@@ -466,27 +452,11 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 				return;
 			}
 			const wasActive = state.active;
-			const previousAttempt = state.blockedNavigation;
 			const previousEditingId = state.editingId;
 			state = e.detail;
 			if (previousEditingId !== state.editingId || gesture && gesture.kind !== (state.tool === 'draw' ? 'drawing' : 'region')) clearSelection();
 			if (state.busy) { clearTimeout(holdTimer); holdTimer = 0; }
 			if (!state.active && (strokes.length || pendingSelection || gesture)) clearSelection();
-			if (!state.active || errorId !== state.editingId) { errorId = null; clearTimeout(errorTimer); feedbackAnimation?.cancel(); }
-			if (state.active && typeof state.blockedNavigation === 'number' && previousAttempt !== undefined && state.blockedNavigation !== previousAttempt) {
-				errorId = state.editingId;
-				feedbackAnimation?.cancel();
-				if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
-					feedbackAnimation = markerNodes.get(errorId)?.animate?.([
-						{ transform: 'translate(-50%,-50%) scale(1)', offset: 0 },
-						{ transform: 'translate(-50%,-50%) scale(.94)', offset: .25 },
-						{ transform: 'translate(-50%,-50%) scale(1.06)', offset: .65 },
-						{ transform: 'translate(-50%,-50%) scale(1)', offset: 1 }
-					], { duration: 220, easing: 'ease-out' });
-				}
-				clearTimeout(errorTimer);
-				errorTimer = setTimeout(() => { errorId = null; render(); }, 900);
-			}
 			if (state.active !== wasActive) {
 				clearTimeout(exitTimer);
 				exiting = !state.active && Array.from(markerNodes.values()).some((marker) => !marker.hidden);
@@ -497,9 +467,6 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			host.style.setProperty('--accent', state.accent);
 			host.style.setProperty('--on-accent', state.onAccent);
 			host.style.setProperty('--marker-font-family', state.fontFamily || 'system-ui');
-			host.style.setProperty('--marker', art(state.accent, state.onAccent));
-			host.style.setProperty('--marker-error', art(state.destructive || state.accent, state.onDestructive || state.onAccent));
-			host.style.setProperty('--on-error', state.onDestructive || state.onAccent);
 			host.style.setProperty('--motion-duration-surface', state.motionDuration || '180ms');
 			host.style.setProperty('--motion-ease-enter', state.motionEasing || 'cubic-bezier(.165,.84,.44,1)');
 			const cursor = state.tool === 'draw' ? drawingCursor() : 'crosshair';
@@ -594,7 +561,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			if (done.rect.width >= 2 && done.rect.height >= 2) emit({ type: 'selection', selection: selection(done.rect) });
 		} else if (done.element instanceof Element && done.element.isConnected) {
 			selected = hovered = done.element;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect(), true) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
 		}
 		schedule();
 	}, { capture: true, signal: abort.signal });
@@ -649,7 +616,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			if (!(e.target instanceof Element)) return;
 			selected = e.target;
 			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }, selected.getBoundingClientRect(), true) });
+			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -666,6 +633,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			if (state.active && e.key === 'Escape') {
 				e.preventDefault();
 				e.stopPropagation();
+				if (e.repeat || e.isComposing) return;
 				if (strokes.length || pendingSelection || gesture) { if (!state.busy) { clearSelection(); schedule(); } return; }
 				emit({ type: 'escape' });
 				return;
@@ -697,9 +665,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	mutation.observe(document.body || document.documentElement, { subtree: true, childList: true, attributes: true });
 	window[KEY] = () => {
 		abort.abort();
-		feedbackAnimation?.cancel();
 		clearTimeout(exitTimer);
-		clearTimeout(errorTimer);
 		resize.disconnect();
 		mutation.disconnect();
 		cancelAnimationFrame(frame);
@@ -737,86 +703,12 @@ interface Point {
 	top: number;
 }
 
-interface Rect extends Point {
-	width: number;
-	height: number;
-}
-
-// A marker point, plus the box of the target it marks when known.
-export interface InspectorAnchor extends Point {
-	rect?: Rect;
-}
-
-/**
- * Where a marker or an editor goes so it doesn't cover its target: just past
- * the target's top or bottom edge, else beside it, trying the edge nearest
- * `point` first. A spot needs `room` free past it and must be within 75px of
- * `point`, which is returned when no spot does or when it is off the target.
- * The page script embeds this function's source, so it must stand alone.
- */
-export function placeOutsideTarget(
-	point: Point,
-	rect: Rect,
-	view: { width: number; height: number },
-	gap: number,
-	room: { width: number; height: number }
-): Point {
-	const bottom = rect.top + rect.height;
-	const right = rect.left + rect.width;
-	if (
-		point.left <= rect.left ||
-		point.left >= right ||
-		point.top <= rect.top ||
-		point.top >= bottom
-	) {
-		return point;
-	}
-	const above = { left: point.left, top: rect.top - gap, free: rect.top - gap - room.height };
-	const below = {
-		left: point.left,
-		top: bottom + gap,
-		free: view.height - bottom - gap - room.height,
-	};
-	const before = { left: rect.left - gap, top: point.top, free: rect.left - gap - room.width };
-	const after = {
-		left: right + gap,
-		top: point.top,
-		free: view.width - right - gap - room.width,
-	};
-	const spot = [
-		...( point.top - rect.top <= bottom - point.top ? [ above, below ] : [ below, above ] ),
-		...( point.left - rect.left <= right - point.left ? [ before, after ] : [ after, before ] ),
-	].find(
-		( { left, top, free } ) => free >= 0 && Math.hypot( left - point.left, top - point.top ) <= 75
-	);
-	return spot ? { left: spot.left, top: spot.top } : point;
-}
-
-// Scales an anchor and its target box, then moves them by `offset`.
-export function transformAnchor(
-	anchor: InspectorAnchor,
-	offset: Point,
-	scale = { x: 1, y: 1 }
-): InspectorAnchor {
-	const move = ( point: Point ) => ( {
-		left: point.left * scale.x + offset.left,
-		top: point.top * scale.y + offset.top,
-	} );
-	const { rect } = anchor;
-	return {
-		...move( anchor ),
-		...( rect && {
-			rect: { ...move( rect ), width: rect.width * scale.x, height: rect.height * scale.y },
-		} ),
-	};
-}
-
 export type InspectorEvent =
 	| { type: 'selection'; selection: InspectorSelection | null }
 	| { type: 'annotation-tool'; tool: AnnotationTool }
-	| { type: 'pick'; target: VisualAnnotationTarget; anchor: InspectorAnchor }
-	| { type: 'edit'; id: string; anchor: InspectorAnchor }
-	| { type: 'anchor'; id: string; anchor: InspectorAnchor | null }
+	| { type: 'pick'; target: VisualAnnotationTarget; anchor: Point }
+	| { type: 'edit'; id: string; anchor: Point }
+	| { type: 'anchor'; id: string; anchor: Point | null }
 	| { type: 'escape' }
 	| { type: 'browser-command'; command: BrowserShortcutCommand };
 
@@ -829,6 +721,12 @@ const isNumber = ( value: unknown ): value is number =>
 const text = ( value: unknown, max: number ) =>
 	typeof value === 'string' ? value.slice( 0, max ) : '';
 
+function point( value: unknown, offset: Point ): Point | null {
+	return isData( value ) && isNumber( value.left ) && isNumber( value.top )
+		? { left: value.left + offset.left, top: value.top + offset.top }
+		: null;
+}
+
 function box( value: unknown ) {
 	return isData( value ) && [ value.left, value.top, value.width, value.height ].every( isNumber )
 		? {
@@ -838,12 +736,6 @@ function box( value: unknown ) {
 				height: value.height as number,
 		  }
 		: undefined;
-}
-
-function point( value: unknown, offset: Point ): InspectorAnchor | null {
-	return isData( value ) && isNumber( value.left ) && isNumber( value.top )
-		? transformAnchor( { left: value.left, top: value.top, rect: box( value.rect ) }, offset )
-		: null;
 }
 
 // The page can log anything, and a picked target ends up in the agent's

@@ -13,6 +13,8 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
+	shownQuestion,
+	onShowQuestion,
 	onAnswer,
 	onChooseFreeForm,
 	joinedAbove,
@@ -22,10 +24,11 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
 	freeFormQuestion: string | null;
+	shownQuestion: string | null;
+	onShowQuestion: ( question: string ) => void;
 	onAnswer: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 } & Joined ) {
-	const [ page, setPage ] = useState< number | null >( null );
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
 	const prefersReducedMotion = useReducedMotion();
 	const activeQuestionRef = useRef< HTMLFieldSetElement | null >( null );
@@ -40,7 +43,8 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		)
 		.filter( ( index ) => index !== -1 );
 	const isActive = unanswered.length > 0;
-	const activeIndex = isActive ? Math.min( page ?? unanswered[ 0 ], questions.length - 1 ) : -1;
+	const shownIndex = questions.findIndex( ( question ) => question.question === shownQuestion );
+	const activeIndex = isActive ? ( shownIndex === -1 ? unanswered[ 0 ] : shownIndex ) : -1;
 
 	useEffect( () => {
 		if ( activeIndex === -1 ) {
@@ -95,7 +99,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	const isLastQuestion = activeIndex === questions.length - 1;
 	const goToPage = ( index: number ) => {
 		shouldFocusActiveQuestionRef.current = true;
-		setPage( index );
+		onShowQuestion( questions[ index ].question );
 	};
 	const submit = ( answer: string ) => {
 		setDrafts( ( previous ) => {
@@ -107,7 +111,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		if ( ! isLastQuestion ) goToPage( activeIndex + 1 );
 	};
 
-	return (
+	const activeQuestion = (
 		<AgentQuestion
 			key={ question.key }
 			ref={ activeQuestionRef }
@@ -156,5 +160,10 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			joinedAbove={ joinedAbove }
 			joinedBelow={ joinedBelow }
 		/>
+	);
+	return (
+		<div className={ styles.questionBatch } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
+			{ activeQuestion }
+		</div>
 	);
 } );

@@ -1,6 +1,7 @@
 import http from 'http';
 import https from 'https';
 import { stat } from 'node:fs/promises';
+import type { Socket } from 'node:net';
 import { createSecureContext } from 'node:tls';
 import { domainToASCII } from 'node:url';
 import { getConfigPath, readConfig } from '@studio/common/lib/config/store';
@@ -8,9 +9,12 @@ import httpProxy from 'http-proxy';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-// Custom domains resolve to loopback through the hosts file, so the proxy listens there only:
+// Custom domains resolve to loopback through the hosts file, so the proxy answers only there:
 // on every interface, anyone on the network could reach the sites, which trust local callers.
+// macOS lets a user listen on ports below 1024 on every interface only, so there the proxy does
+// that and closes each connection that doesn't come from this computer.
 const LOOPBACK_HOSTS = [ '127.0.0.1', '::1' ];
+const LISTEN_ON_ALL_INTERFACES = process.platform === 'darwin';
 
 let httpProxyServers: http.Server[] = [];
 let httpsProxyServers: https.Server[] = [];
@@ -74,27 +78,48 @@ function handleHealthCheck( res: http.ServerResponse ) {
 	);
 }
 
-function listen( server: http.Server, port: number, host: string ): Promise< void > {
+function listen( server: http.Server, port: number, host?: string ): Promise< void > {
 	return new Promise( ( resolve, reject ) => {
 		server.once( 'error', reject );
-		server.listen( port, host, () => {
+		const onListening = () => {
 			server.off( 'error', reject );
 			resolve();
-		} );
+		};
+		if ( host ) {
+			server.listen( port, host, onListening );
+		} else {
+			server.listen( port, onListening );
+		}
+	} );
+}
+
+function isLoopbackAddress( address: string | undefined ): boolean {
+	return (
+		address === '::1' || !! address?.startsWith( '127.' ) || !! address?.startsWith( '::ffff:127.' )
+	);
+}
+
+// Prepended so the socket closes before the server parses HTTP or starts a TLS handshake.
+function closeNonLocalConnections( server: http.Server ): void {
+	server.prependListener( 'connection', ( socket: Socket ) => {
+		if ( ! isLoopbackAddress( socket.remoteAddress ) ) {
+			socket.destroy();
+		}
 	} );
 }
 
 /**
- * Listens on `port` on each loopback address, with a new server from `createServer` for each.
- * IPv4 is required; IPv6 is skipped where the system has no `::1`.
+ * Listens on `port` for connections from this computer only, with servers from `createServer`.
+ * On loopback, IPv4 is required; IPv6 is skipped where the system has no `::1`.
  */
-async function listenOnLoopback< T extends http.Server >(
+export async function listenLocalOnly< T extends http.Server >(
 	createServer: () => T,
 	port: number
 ): Promise< T[] > {
 	const servers: T[] = [];
-	for ( const host of LOOPBACK_HOSTS ) {
+	for ( const host of LISTEN_ON_ALL_INTERFACES ? [ undefined ] : LOOPBACK_HOSTS ) {
 		const server = createServer();
+		closeNonLocalConnections( server );
 		try {
 			await listen( server, port, host );
 			servers.push( server );
@@ -178,12 +203,12 @@ async function startHttpProxy(): Promise< void > {
 		return;
 	}
 
-	httpProxyServers = await listenOnLoopback(
+	httpProxyServers = await listenLocalOnly(
 		() => http.createServer( ( req, res ) => handleProxyRequest( req, res, false ) ),
 		80
 	);
 	isHttpProxyRunning = true;
-	console.log( '[Proxy] HTTP server started on loopback port 80' );
+	console.log( '[Proxy] HTTP server started on port 80' );
 }
 
 /**
@@ -221,13 +246,13 @@ async function startHttpsProxy(): Promise< void > {
 		},
 	};
 
-	httpsProxyServers = await listenOnLoopback(
+	httpsProxyServers = await listenLocalOnly(
 		() =>
 			https.createServer( defaultOptions, ( req, res ) => handleProxyRequest( req, res, true ) ),
 		443
 	);
 	isHttpsProxyRunning = true;
-	console.log( '[Proxy] HTTPS server started on loopback port 443' );
+	console.log( '[Proxy] HTTPS server started on port 443' );
 }
 
 /**

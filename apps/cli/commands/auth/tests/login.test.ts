@@ -204,7 +204,7 @@ describe( 'Auth Login Command', () => {
 			await runCommand();
 
 			expect( authEvents() ).toEqual( [
-				[ TRACKS_EVENTS.WPCOM_AUTH, { channel: 'studio-cli', source: 'cli', success: true } ],
+				[ TRACKS_EVENTS.WPCOM_AUTH, { source: 'cli', success: true } ],
 			] );
 		} );
 
@@ -268,7 +268,6 @@ describe( 'Auth Login Command', () => {
 						( [ event ] ) => event === TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED
 					)?.[ 1 ];
 					expect( exposure ).toEqual( {
-						channel: 'studio-cli',
 						source: 'cli',
 						placement: 'cli',
 						intent: 'account',
@@ -326,7 +325,6 @@ describe( 'Auth Login Command', () => {
 				[
 					TRACKS_EVENTS.WPCOM_AUTH,
 					{
-						channel: 'studio-cli',
 						source: 'cli',
 						success: false,
 						failure_reason: 'profile_fetch_failed',
@@ -341,10 +339,7 @@ describe( 'Auth Login Command', () => {
 			await runCommand();
 
 			expect( authEvents() ).toEqual( [
-				[
-					TRACKS_EVENTS.WPCOM_AUTH,
-					{ channel: 'studio-cli', source: 'cli', success: false, failure_reason: 'unknown' },
-				],
+				[ TRACKS_EVENTS.WPCOM_AUTH, { source: 'cli', success: false, failure_reason: 'unknown' } ],
 			] );
 		} );
 

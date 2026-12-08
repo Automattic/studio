@@ -72,9 +72,11 @@ The plugins are developed in [Automattic/studio](https://github.com/Automattic/s
 and published to [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins) with each
 Studio release, versioned as that release and with the Studio CLI inside (`cli.tar.br`). Each release
 replaces that repository's single commit, so cloning it never fetches older copies of the CLI. The
-`claude-directory` branch holds the plugin for Anthropic's directory, Grok Build and Antigravity's
-marketplace (which takes plugins up to 64 MiB), which downloads the CLI from the Studio release
-instead of carrying it. Open issues and pull requests in
+`claude-directory` branch holds the plugin for Anthropic's directory and Grok Build, which downloads
+the CLI from the Studio release instead of carrying it. The `antigravity` branch holds the same
+plugin with Antigravity's manifest alone, for Antigravity's marketplace, which takes plugins up to
+64 MiB: unlike the other branches, it keeps a commit per release. Its README is
+`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. Open issues and pull requests in
 Automattic/studio.
 
 To try your changes, add the marketplace from your checkout (`codex plugin marketplace add ./plugins`,
@@ -82,5 +84,5 @@ To try your changes, add the marketplace from your checkout (`codex plugin marke
 in `~/.cursor/plugins/local/WordPress-Studio`, as Cursor skips symlinks to folders outside it,
 `grok plugin install ./plugins/wp-studio --trust`, or `agy plugin install ./plugins/wp-studio`, after
 `agy plugin validate ./plugins/wp-studio`, whose one warning is about Codex's `.mcp.json`) and point the plugin at a Studio CLI build with
-`STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugin for
-Anthropic's directory, and the CLI download to attach to the release.
+`STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugins for
+Anthropic's directory and for Antigravity's marketplace, and the CLI download to attach to the release.

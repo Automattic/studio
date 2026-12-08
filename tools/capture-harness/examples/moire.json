@@ -89,7 +89,7 @@
 				},
 				{
 					"waitFor": {
-						"role": "listbox",
+						"role": "menu",
 						"name": "Choose a model"
 					}
 				}
@@ -97,7 +97,7 @@
 			"capture": {
 				"target": [
 					{
-						"role": "dialog",
+						"role": "menu",
 						"name": "Choose a model"
 					},
 					{
@@ -105,14 +105,8 @@
 						"name": "Send message"
 					}
 				],
-				"pad": [
-					100,
-					110
-				],
-				"reach": [
-					"left",
-					"bottom"
-				]
+				"pad": [ 100, 110 ],
+				"reach": [ "left", "bottom" ]
 			},
 			"after": [
 				{
@@ -422,18 +416,14 @@
 			"steps": [
 				{
 					"helper": "clickInPreview",
-					"args": [
-						"h1"
-					]
+					"args": [ "h1" ]
 				},
 				{
 					"wait": 600
 				},
 				{
 					"helper": "typeText",
-					"args": [
-						"Make the wordmark a touch smaller so more of the photo shows"
-					]
+					"args": [ "Make the wordmark a touch smaller so more of the photo shows" ]
 				},
 				{
 					"press": "Enter"
@@ -443,18 +433,14 @@
 				},
 				{
 					"helper": "clickInPreview",
-					"args": [
-						".wp-block-site-tagline"
-					]
+					"args": [ ".wp-block-site-tagline" ]
 				},
 				{
 					"wait": 600
 				},
 				{
 					"helper": "typeText",
-					"args": [
-						"Add 'Autumn edit' after the tagline"
-					]
+					"args": [ "Add 'Autumn edit' after the tagline" ]
 				},
 				{
 					"press": "Enter"
@@ -464,18 +450,14 @@
 				},
 				{
 					"helper": "clickInPreview",
-					"args": [
-						".wp-block-cover img, .wp-block-image img, img"
-					]
+					"args": [ ".wp-block-cover img, .wp-block-image img, img" ]
 				},
 				{
 					"wait": 600
 				},
 				{
 					"helper": "typeText",
-					"args": [
-						"Swap in the wool close-up"
-					]
+					"args": [ "Swap in the wool close-up" ]
 				},
 				{
 					"wait": 500
@@ -489,7 +471,7 @@
 					"press": "Escape"
 				},
 				{
-					"wait": 600
+					"waitFor": { "role": "button", "name": "Discard", "exact": true }
 				}
 			]
 		},
@@ -501,7 +483,7 @@
 				{
 					"click": {
 						"role": "button",
-						"name": "Delete annotation",
+						"name": "Discard",
 						"exact": true
 					}
 				},

@@ -1,15 +1,13 @@
-import { StrokeIcon } from './stroke-icon';
+import { Icon } from './icon';
 import type { ComponentProps } from 'react';
 
 export function CircleHelpIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<StrokeIcon { ...props }>
-			<circle cx="12" cy="12" r="10" vectorEffect="non-scaling-stroke" />
+		<Icon { ...props }>
 			<path
-				vectorEffect="non-scaling-stroke"
-				d="M10.125 8.875C10.125 7.83947 10.9645 7 12 7C13.0355 7 13.875 7.83947 13.875 8.875C13.875 9.56245 13.505 10.1635 12.9534 10.4899C12.478 10.7711 12 11.1977 12 11.75V13"
+				transform="translate(0.75, 0.75) scale(0.9375)"
+				d="M9.09009 9.00008C9.32519 8.33175 9.78924 7.76819 10.4 7.40921C11.0108 7.05024 11.729 6.91902 12.4273 7.03879C13.1255 7.15857 13.7589 7.52161 14.2152 8.06361C14.6714 8.60561 14.9211 9.2916 14.9201 10.0001C14.9201 12.0001 11.9201 13.0001 11.9201 13.0001M12 17H12.01M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
 			/>
-			<path vectorEffect="non-scaling-stroke" d="M12 16H12.0001" />
-		</StrokeIcon>
+		</Icon>
 	);
 }

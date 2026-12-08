@@ -30,11 +30,20 @@ export interface SignInUrlOptions {
 	state?: string;
 	// Create an account before approving access.
 	signup?: boolean;
+	// Which Studio prompt asked to sign in, such as `studio-mcp-library`, for WordPress.com to
+	// record where a sign-in or sign-up came from.
+	ref?: string;
 }
 
 // Signing in to Studio: the implicit grant, which sends the token back in the
 // redirect's fragment, with `expires_in` and the `state` it was given.
-export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlOptions ): string {
+export function getSignInUrl( {
+	redirectUri,
+	locale,
+	state,
+	signup,
+	ref,
+}: SignInUrlOptions ): string {
 	const url = new URL( 'https://public-api.wordpress.com/oauth2/authorize' );
 	url.searchParams.set( 'response_type', 'token' );
 	url.searchParams.set( 'client_id', CLIENT_ID );
@@ -44,6 +53,9 @@ export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlO
 	if ( state ) {
 		url.searchParams.set( 'state', state );
 	}
+	if ( ref ) {
+		url.searchParams.set( 'ref', ref );
+	}
 	if ( ! signup ) {
 		return url.toString();
 	}
@@ -51,6 +63,7 @@ export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlO
 	signupUrl.searchParams.set( 'oauth2_client_id', CLIENT_ID );
 	signupUrl.searchParams.set( 'oauth2_redirect', url.toString() );
 	signupUrl.searchParams.set( 'locale', locale );
+	// `ref` stays inside the authorize URL: on the signup page it would mark an add-a-new-site flow.
 	return signupUrl.toString();
 }
 
@@ -70,7 +83,13 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		configSchema: wpcomConfigSchema,
 		// Connecting is signing in to Studio.
 		methods: [ { id: 'sign-in', label: () => __( 'Log in' ), kind: 'redirect' } ],
-		describe: ( config ) => ( { method: 'sign-in', summary: config.user?.email } ),
+		describe: ( config ) => ( {
+			method: 'sign-in',
+			summary: config.user?.email,
+			models: WPCOM_AI_MODELS.filter(
+				( { id } ) => ! config.enabledModelIds || config.enabledModelIds.includes( id )
+			).map( ( { id } ) => ( { id } ) ),
+		} ),
 		expiresAt: ( config ) => config.expiresAt,
 		owner: ( config ) => config.user && String( config.user.id ),
 	},
@@ -87,9 +106,13 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 				{
 					value: 'coming-soon',
 					label: __( 'Only you' ),
-					description: __( 'Visitors see a coming soon page' ),
+					description: __( 'Visitors see a coming soon page.' ),
 				},
-				{ value: 'public', label: __( 'Everyone' ), description: __( 'Your WordPress is public' ) },
+				{
+					value: 'public',
+					label: __( 'Everyone' ),
+					description: __( 'Your WordPress is public.' ),
+				},
 				...( current === 'private'
 					? [
 							{
@@ -127,5 +150,10 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
+		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages.
+		live: ( site ) =>
+			site.syncSupport !== 'deleted' &&
+			site.syncSupport !== 'missing-permissions' &&
+			site.syncSupport !== 'unsupported',
 	},
 };

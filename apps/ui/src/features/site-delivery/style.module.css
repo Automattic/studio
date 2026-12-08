@@ -52,39 +52,6 @@
 	line-height: inherit;
 }
 
-.publishPopover .accessTriggerEnd {
-	color: var( --muted-foreground );
-}
-
-.publishPopover [data-dropdown-indicator] {
-	color: var( --foreground );
-}
-
-.publishPopover
-	:is( button, .destinationRowControl ):not( :hover, :focus-visible )
-	:is( [data-dropdown-indicator], [data-navigation-chevron] ) {
-	color: var( --muted-foreground );
-}
-
-.publishPopover
-	:is( button, .destinationRowControl ):is(
-		:hover,
-		:focus-visible,
-		[aria-expanded='true'],
-		:disabled,
-		[data-disabled]
-	)
-	:is(
-		.accessTriggerEnd,
-		.destinationRowDescription,
-		.chooserLive,
-		.addressExternalIcon,
-		[data-dropdown-indicator],
-		[data-navigation-chevron]
-	) {
-	color: inherit;
-}
-
 .chooserLive {
 	margin-inline-end: var( --space-2 );
 	color: var( --muted-foreground );
@@ -98,7 +65,7 @@
 
 .destinationLoading {
 	display: grid;
-	gap: var( --space-2 );
+	row-gap: 1px;
 }
 
 .destinationLoading > * {
@@ -107,6 +74,7 @@
 
 .publishRows {
 	display: grid;
+	row-gap: 1px;
 	grid-template-columns: minmax( 0, 1fr );
 }
 
@@ -341,12 +309,6 @@
 	color: var( --muted-foreground );
 }
 
-.publishConfirmationOptions {
-	display: grid;
-	gap: var( --space-2 );
-	color: var( --muted-foreground );
-}
-
 .publishFilesTrigger {
 	width: 100%;
 	justify-content: space-between;
@@ -385,10 +347,6 @@
 	align-items: center;
 	gap: var( --space-1 );
 	flex-shrink: 0;
-	color: var( --muted-foreground );
-}
-.destinationRowControl:hover:not( :disabled, [data-disabled] ) .addressExternalIcon {
-	color: var( --foreground );
 }
 
 .publishOptionsPopover {

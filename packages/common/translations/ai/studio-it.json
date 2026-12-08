@@ -2,32 +2,32 @@
 	"\"%s\" is not a Blueprint file, URL or Library slug.": [
 		"\"%s\" non è un file Blueprint, un URL o uno slug della libreria."
 	],
-	"$10 of AI credits every month": [
-		"10 $ di crediti IA ogni mese"
-	],
-	"$30 of AI credits every month": [
-		"30 $ di crediti IA ogni mese"
-	],
-	"%1$d of %2$d site": [
-		"%1$d su %2$d sito",
-		"%1$d su %2$d siti"
-	],
-	"%1$d of %2$d site running at once": [
-		"%1$d su %2$d sito in esecuzione contemporaneamente",
-		"%1$d su %2$d siti in esecuzione contemporaneamente"
+	"%1$s (did you mean %2$s?)": [
+		"%1$s (intendevi %2$s?)"
 	],
 	"%1$s / %2$s per million tokens": [
 		"%1$s / %2$s per milione di token"
 	],
-	"%1$s GB of %2$s GB of storage used": [
-		"%1$s GB su %2$s GB di spazio di archiviazione utilizzati"
+	"%1$s credits for %2$s": [
+		"%1$s crediti per %2$s"
 	],
-	"%1$s and %2$d other": [
-		"%1$s e %2$d altro",
-		"%1$s e altri %2$d"
+	"%1$s is now using port %2$d. Try again.": [
+		"%1$s sta ora usando la porta %2$d. Riprova."
 	],
-	"%1$s · %2$s context": [
-		"%1$s · contesto di %2$s"
+	"%1$s is using port %2$d": [
+		"%1$s sta usando la porta %2$d"
+	],
+	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
+		"%1$s sta usando la porta %2$d, necessaria a Studio per i domini personalizzati. Esegui la chiusura e riprova, oppure disattiva il dominio personalizzato per usare localhost"
+	],
+	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
+		"%1$s sta usando la porta %2$d, necessaria a questo sito. Esegui la chiusura e riprova"
+	],
+	"%1$s moved to position %2$d of %3$d.": [
+		"%1$s: nuova posizione %2$d di %3$d."
+	],
+	"%1$s of monthly limit left (resets on %2$s)": [
+		"%1$s del limite mensile rimanente (si azzera il %2$s)"
 	],
 	"%d B": [
 		"%d B"
@@ -40,9 +40,12 @@
 		"%d immagine",
 		"%d immagini"
 	],
-	"%d model": [
-		"%d modello",
-		"%d modelli"
+	"%d queued message": [
+		"%d messaggio in coda",
+		"%d messaggi in coda"
+	],
+	"%s (optional)": [
+		"%s (facoltativo)"
 	],
 	"%s (optional, saved for future use):": [
 		"%s (facoltativo, salvato per usi futuri):"
@@ -50,44 +53,94 @@
 	"%s KB": [
 		"%s KB"
 	],
-	"%s billed yearly": [
-		"%s fatturati annualmente"
+	"%s actions": [
+		"Azioni per %s"
+	],
+	"%s credit": [
+		"%s credito",
+		"%s crediti"
+	],
+	"%s credit left": [
+		"%s credito rimanente",
+		"%s crediti rimanenti"
+	],
+	"%s credit remaining": [
+		"%s credito rimanente",
+		"%s crediti rimanenti"
+	],
+	"%s free credit left": [
+		"%s credito gratuito rimanente",
+		"%s crediti gratuiti rimanenti"
+	],
+	"%s free left": [
+		"%s della quota gratuita rimanente"
 	],
 	"%s isn’t installed on this computer.": [
 		"%s non è installato su questo computer."
 	],
-	"%s models": [
-		"Modelli %s"
+	"%s left": [
+		"%s rimanente"
 	],
-	"%s only makes previews.": [
-		"%s crea solo anteprime."
+	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
+		"%s ha bisogno di Jetpack Backup per ricevere un push. Aggiungi al sito un piano Jetpack che includa Backup (VaultPress Backup, Jetpack Security o Jetpack Complete), quindi riprova."
 	],
-	"%s preview is ready": [
-		"L'anteprima di %s è pronta"
+	"%s of monthly limit left": [
+		"%s del limite mensile rimanente"
 	],
-	"%s · Live site": [
-		"%s · Sito live"
+	"%s purchased credit left": [
+		"%s credito acquistato rimanente",
+		"%s crediti acquistati rimanenti"
 	],
 	"%s · Local changes": [
 		"%s · Modifiche locali"
 	],
-	"30 GB of storage": [
-		"30 GB di spazio di archiviazione"
+	"%s.": [
+		"%s."
+	],
+	"/queue manage": [
+		"/queue gestisci"
 	],
 	"6 GB of storage": [
 		"6 GB di spazio di archiviazione"
 	],
+	"A WordPress site on your own server.": [
+		"Un sito WordPress sul tuo server."
+	],
+	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
+		"Un sito WordPress vuoto, pronto a diventare qualsiasi cosa tu abbia in mente. Hai già un sito? Connettilo o importa un backup."
+	],
 	"A code editor with a built-in AI agent.": [
 		"Un editor di codice con un agente IA integrato."
+	],
+	"A host from your SSH config.": [
+		"Un host dalla tua configurazione SSH."
+	],
+	"A section with this name already exists.": [
+		"Esiste già una sezione con questo nome."
 	],
 	"A static copy of your pages.": [
 		"Una copia statica delle tue pagine."
 	],
+	"AI is unavailable right now": [
+		"L'IA non è disponibile al momento"
+	],
 	"API key": [
 		"Chiave API"
 	],
+	"API key ending in %s": [
+		"Chiave API che termina con %s"
+	],
+	"Accent color": [
+		"Colore di accento"
+	],
 	"Access unknown": [
 		"Accesso sconosciuto"
+	],
+	"Across all sites": [
+		"Su tutti i siti"
+	],
+	"Act without asking, unless it could expose secrets or harm your computer.": [
+		"Agisci senza chiedere, a meno che l'azione non possa esporre dati segreti o danneggiare il tuo computer."
 	],
 	"Activate all plugins": [
 		"Attiva tutti i plugin"
@@ -95,20 +148,47 @@
 	"Activate plugin": [
 		"Attiva plugin"
 	],
+	"Add AI credits to keep the conversation going.": [
+		"Aggiungi crediti IA per continuare la conversazione."
+	],
+	"Add AI credits, or turn on another model in Settings.": [
+		"Aggiungi crediti IA oppure attiva un altro modello nelle Impostazioni."
+	],
+	"Add SSH host": [
+		"Aggiungi host SSH"
+	],
+	"Add SSH host…": [
+		"Aggiungi host SSH…"
+	],
+	"Add a description so agents know when to use it.": [
+		"Aggiungi una descrizione in modo che gli agenti sappiano quando usarla."
+	],
 	"Add a domain": [
 		"Aggiungi un dominio"
 	],
-	"Add or delete this annotation before starting another.": [
-		"Aggiungi o elimina questa annotazione prima di iniziarne un'altra."
+	"Add a new site": [
+		"Aggiungi un nuovo sito"
 	],
-	"Address to listen on": [
-		"Indirizzo su cui restare in ascolto"
+	"Add a payment method": [
+		"Aggiungi un metodo di pagamento"
 	],
-	"Admin bar hidden by default.": [
-		"Barra di amministrazione nascosta per impostazione predefinita."
+	"Add a skill here or place its folder in ~/.studio/skills.": [
+		"Aggiungi qui una competenza o inserisci la sua cartella in ~/.studio/skills."
 	],
-	"Admin bar shown by default.": [
-		"Barra di amministrazione mostrata per impostazione predefinita."
+	"Add anything else you’d like to change, then send your message.": [
+		"Aggiungi qualsiasi altra cosa tu voglia cambiare, quindi invia il messaggio."
+	],
+	"Add site to %s": [
+		"Aggiungi sito a %s"
+	],
+	"Add to %s": [
+		"Aggiungi a %s"
+	],
+	"Add to queue": [
+		"Aggiungi alla coda"
+	],
+	"Admin bar": [
+		"Barra di amministrazione"
 	],
 	"Agent apps": [
 		"App per agenti"
@@ -116,41 +196,56 @@
 	"Agents": [
 		"Agenti"
 	],
+	"Agents use these skills in any site’s chat.": [
+		"Gli agenti usano queste competenze nella chat di qualsiasi sito."
+	],
+	"All available model providers are connected.": [
+		"Tutti i fornitori di modelli disponibili sono connessi."
+	],
 	"All but %s": [
 		"Tutto tranne %s"
 	],
-	"All models": [
-		"Tutti i modelli"
-	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"Durante l'accesso, consenti a WordPress Studio di usare il tuo piano ChatGPT."
+	"All sites": [
+		"Tutti i siti"
 	],
 	"An error occurred while updating the WordPress Studio CLI. Please try again.": [
 		"Si è verificato un errore durante l'aggiornamento della CLI di WordPress Studio. Riprova."
 	],
+	"Annotate changes": [
+		"Annota le modifiche"
+	],
 	"Annotation tools": [
 		"Strumenti di annotazione"
+	],
+	"Annotations stay in the composer until you send them.": [
+		"Le annotazioni restano nel composer finché non le invii."
+	],
+	"Another WordPress Studio site": [
+		"Un altro sito di WordPress Studio"
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
+		"Un altro sito di WordPress Studio usa già questa cartella. Scegli una cartella locale diversa."
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
+		"Un altro sito di WordPress Studio usa già questa cartella. Scegli un nome del sito o una cartella locale diversi."
+	],
+	"Another app": [
+		"Un'altra app"
 	],
 	"Another operation is in progress.": [
 		"È in corso un'altra operazione."
 	],
-	"Answers right away, fastest": [
-		"Risponde subito, il più veloce"
-	],
-	"Anthropic rejected this API key. Check the key and try again.": [
-		"Anthropic ha rifiutato questa chiave API. Controlla la chiave e riprova."
-	],
-	"Anthropic rejected this token. Run claude setup-token again.": [
-		"Anthropic ha rifiutato questo token. Esegui di nuovo claude setup-token."
-	],
-	"Anyone can view your site": [
-		"Chiunque può vedere il tuo sito"
+	"Another site is blocking startup": [
+		"Un altro sito sta bloccando l'avvio"
 	],
 	"Anyone with the link": [
 		"Chiunque abbia il link"
 	],
-	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
-		"Chiunque abbia il link perderà l'accesso e l'operazione non può essere annullata. Il tuo WordPress locale non cambierà."
+	"Apply your guidance to new chats across all sites.": [
+		"Applica le tue indicazioni alle nuove chat su tutti i siti."
+	],
+	"Approve": [
+		"Approva"
 	],
 	"Approve the code %1$s at %2$s": [
 		"Approva il codice %1$s su %2$s"
@@ -158,20 +253,54 @@
 	"Approve the connection in your browser.": [
 		"Approva la connessione nel browser."
 	],
+	"Archived chat": [
+		"Chat archiviata",
+		"Chat archiviate"
+	],
+	"Ask before deleting or replacing work you didn’t ask for.": [
+		"Chiedi prima di eliminare o sostituire lavoro senza che tu l'abbia richiesto."
+	],
+	"Ask for approval": [
+		"Chiedi l'approvazione"
+	],
+	"Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"Chiedi è attivo: Studio Code chiede conferma prima di eliminare o sostituire lavoro senza che tu l'abbia richiesto."
+	],
 	"Ask user": [
 		"Chiedi all'utente"
+	],
+	"Asking for permission to use ports 80 and 443 for custom domains…": [
+		"Richiesta dell'autorizzazione a usare le porte 80 e 443 per i domini personalizzati…"
 	],
 	"At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
 		"È richiesta almeno un'opzione (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type)."
 	],
-	"Billed monthly, renews on %s": [
-		"Fatturazione mensile, si rinnova il %s"
+	"Attachment": [
+		"Allegato"
 	],
-	"Billed yearly, renews on %s": [
-		"Fatturazione annuale, si rinnova il %s"
+	"Authenticated": [
+		"Autenticato"
 	],
-	"Billing period": [
-		"Periodo di fatturazione"
+	"Auto": [
+		"Auto"
+	],
+	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
+		"Auto è attivo: Studio Code agisce senza chiedere, a meno che un'azione non possa esporre dati segreti o danneggiare il tuo computer. Esegui di nuovo /auto per tornare a Chiedi."
+	],
+	"Available": [
+		"Disponibili"
+	],
+	"Available model providers": [
+		"Fornitori di modelli disponibili"
+	],
+	"Batch changes": [
+		"Raggruppa le modifiche"
+	],
+	"Before your first prompt": [
+		"Prima del tuo primo prompt"
+	],
+	"Beta": [
+		"Beta"
 	],
 	"Birdland": [
 		"Birdland"
@@ -185,14 +314,23 @@
 	"Blue in Green": [
 		"Blue in Green"
 	],
+	"Blueprint contains invalid JSON": [
+		"Il Blueprint contiene JSON non valido"
+	],
 	"Blueprint preview": [
 		"Anteprima del Blueprint"
+	],
+	"Blueprint took too long to load": [
+		"Il caricamento del Blueprint ha richiesto troppo tempo"
 	],
 	"Blueprints, backups, and WordPress exports": [
 		"Blueprint, backup ed esportazioni di WordPress"
 	],
 	"Browse Blueprints": [
 		"Sfoglia i Blueprint"
+	],
+	"Browse designs": [
+		"Sfoglia i design"
 	],
 	"Browser could not load.": [
 		"Impossibile caricare il browser."
@@ -203,53 +341,65 @@
 	"Browsing data cleared": [
 		"Dati di navigazione cancellati"
 	],
-	"Can’t see screenshots": [
-		"Non vede gli screenshot"
+	"By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"Scegliendo una delle opzioni qui sotto, accetti i nostri <tos_link>Termini di servizio</tos_link> e confermi di aver letto la nostra <privacy_link>Privacy policy</privacy_link>."
 	],
-	"Changes on %s will be replaced with your local files and database.": [
-		"Le modifiche su %s verranno sostituite con i tuoi file e il tuo database locali."
+	"Can’t import %s files as backups": [
+		"Impossibile importare i file %s come backup"
+	],
+	"Change this for individual local sites in Browser options.": [
+		"Modifica questa impostazione per i singoli siti locali nelle opzioni del browser."
+	],
+	"Changelog": [
+		"Registro delle modifiche"
+	],
+	"Changes batched": [
+		"Modifiche raggruppate"
 	],
 	"Changes published": [
 		"Modifiche pubblicate"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"Modifiche inviate, ma non è stato possibile lanciare il sito. Controlla il tuo piano e le tue autorizzazioni, quindi pubblica di nuovo per riprovare il lancio."
+	"Changes pulled": [
+		"Pull delle modifiche eseguito"
 	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"Modifiche inviate, ma non è stato possibile lanciare il sito. Pubblica di nuovo per riprovare il lancio."
+	"Changes sent one at a time": [
+		"Modifiche inviate una alla volta"
 	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"Modifiche inviate, ma non è stato possibile lanciare il sito. Verifica la tua email, quindi pubblica di nuovo per riprovare il lancio."
+	"Chat encountered an error": [
+		"Si è verificato un errore nella chat"
 	],
-	"Changes to %s": [
-		"Modifiche a %s"
+	"Chat provider": [
+		"Fornitore della chat"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"Piano ChatGPT"
 	],
-	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"L'utilizzo del piano ChatGPT non è al momento disponibile. Riprova a breve."
-	],
 	"ChatGPT sent back an incomplete sign-in.": [
 		"ChatGPT ha restituito un accesso incompleto."
-	],
-	"ChatGPT sign-in could not be completed. Try again.": [
-		"Impossibile completare l'accesso a ChatGPT. Riprova."
 	],
 	"Check again": [
 		"Verifica di nuovo"
 	],
-	"Checking access…": [
-		"Verifica dell'accesso in corso…"
+	"Check that the backup is complete and in a supported format, then try again.": [
+		"Verifica che il backup sia completo e in un formato supportato, quindi riprova."
 	],
-	"Checking whether you can pull from this preview…": [
-		"Verifica della possibilità di estrarre da questa anteprima in corso…"
+	"Check that you have write permission for WordPress Studio in the Applications folder.": [
+		"Verifica di avere le autorizzazioni di scrittura per WordPress Studio nella cartella Applicazioni."
+	],
+	"Check your internet connection.": [
+		"Controlla la connessione a internet."
+	],
+	"Checking the host": [
+		"Verifica dell'host"
 	],
 	"Choose a Blueprint or backup": [
 		"Scegli un Blueprint o un backup"
 	],
-	"Choose a plan to make it live: %s": [
-		"Scegli un piano per renderlo live: %s"
+	"Choose a Blueprint, WordPress backup, or XML export": [
+		"Scegli un Blueprint, un backup di WordPress o un'esportazione XML"
 	],
 	"Choose a provider": [
 		"Scegli un fornitore"
@@ -263,26 +413,35 @@
 	"Choose a site with `--remote-site %s:<site>` (its ID or URL).": [
 		"Scegli un sito con `--remote-site %s:<site>` (il suo ID o URL)."
 	],
+	"Choose a supported backup file": [
+		"Scegli un file di backup supportato"
+	],
+	"Choose folder…": [
+		"Scegli cartella…"
+	],
 	"Choose specific files": [
 		"Scegli file specifici"
 	],
-	"Choose what powers chat in WordPress Studio.": [
-		"Scegli cosa alimenta la chat in WordPress Studio."
+	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
+		"Scegli i file che gli agenti usano su questo sito. Se disattivi un file, le tue modifiche vengono mantenute."
 	],
-	"Choose which live site this preview shows changes to.": [
-		"Scegli di quale sito live questa anteprima mostra le modifiche."
+	"Choose what powers AI features.": [
+		"Scegli cosa alimenta le funzionalità IA."
+	],
+	"Choose where to publish or share previews.": [
+		"Scegli dove pubblicare o condividere le anteprime."
 	],
 	"Choose your plan.": [
 		"Scegli il tuo piano."
 	],
-	"Claude subscription": [
-		"Abbonamento Claude"
-	],
-	"Claude subscription token": [
-		"Token dell'abbonamento Claude"
+	"Clear reply": [
+		"Cancella risposta"
 	],
 	"Click anything on the page to leave a note": [
 		"Fai clic su qualsiasi elemento della pagina per lasciare una nota"
+	],
+	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
+		"Fai clic in un punto qualsiasi, seleziona un'area o disegna direttamente sulla pagina. Aggiungi una nota su ciò che vorresti cambiare."
 	],
 	"Close %s": [
 		"Chiudi %s"
@@ -290,32 +449,42 @@
 	"Close all tabs": [
 		"Chiudi tutte le schede"
 	],
-	"Close other tabs": [
+	"Close and retry": [
+		"Chiudi e riprova"
+	],
+	"Close other tab": [
+		"Chiudi l'altra scheda",
 		"Chiudi le altre schede"
-	],
-	"Close tabs to the right": [
-		"Chiudi le schede a destra"
-	],
-	"Color may be adapted for your theme.": [
-		"Il colore potrebbe essere adattato al tuo tema."
 	],
 	"Color picker": [
 		"Selettore colore"
 	],
+	"Command:": [
+		"Comando:"
+	],
 	"Connect %s first.": [
 		"Connetti prima %s."
-	],
-	"Connect Spacefast to publish sites.": [
-		"Connetti Spacefast per pubblicare i siti."
 	],
 	"Connect a provider": [
 		"Connetti un fornitore"
 	],
-	"Connect a provider to see your existing sites.": [
-		"Connetti un fornitore per vedere i tuoi siti esistenti."
+	"Connect a provider to use its models in chat.": [
+		"Connetti un fornitore per usare i suoi modelli nella chat."
 	],
-	"Connect to Spacefast": [
-		"Connettiti a Spacefast"
+	"Connect a site": [
+		"Connetti un sito"
+	],
+	"Connect another MCP app to your local sites.": [
+		"Connetti un'altra app MCP ai tuoi siti locali."
+	],
+	"Connect more providers": [
+		"Connetti altri fornitori"
+	],
+	"Connect providers": [
+		"Connetti fornitori"
+	],
+	"Connect to Local LLM": [
+		"Connetti a LLM locale"
 	],
 	"Connect to an existing site": [
 		"Connettiti a un sito esistente"
@@ -323,17 +492,44 @@
 	"Connect to publish": [
 		"Connettiti per pubblicare"
 	],
-	"Connect to share previews": [
-		"Connettiti per condividere anteprime"
+	"Connect to your own model server.": [
+		"Connettiti al tuo server di modelli."
+	],
+	"Connect with WordPress.com": [
+		"Connetti con WordPress.com"
 	],
 	"Connect your WordPress": [
 		"Connetti il tuo WordPress"
 	],
-	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
-		"Collegando un sito esistente, la destinazione attuale verrà disconnessa da WordPress Studio. Il suo contenuto non cambierà."
+	"Connect your account to use its AI models in chat.": [
+		"Connetti il tuo account per usare i suoi modelli di IA nella chat."
+	],
+	"Connected to %s": [
+		"Connesso a %s"
+	],
+	"Connecting replaces the connected ChatGPT account.": [
+		"La connessione sostituisce l'account ChatGPT connesso."
+	],
+	"Connecting replaces the connected Grok Build account.": [
+		"La connessione sostituisce l'account Grok Build connesso."
+	],
+	"Connecting to the %s site…": [
+		"Connessione al sito %s…"
 	],
 	"Continue on %s": [
 		"Continua su %s"
+	],
+	"Continue on GitHub": [
+		"Continua su GitHub"
+	],
+	"Continue on Spacefast": [
+		"Continua su Spacefast"
+	],
+	"Continue to %s": [
+		"Continua su %s"
+	],
+	"Continue to Grok Build": [
+		"Continua su Grok Build"
 	],
 	"Continue to checkout": [
 		"Procedi al pagamento"
@@ -341,29 +537,35 @@
 	"Continue with GitHub": [
 		"Continua con GitHub"
 	],
+	"Continue?": [
+		"Continuare?"
+	],
 	"Cotton Tail": [
 		"Cotton Tail"
-	],
-	"Could not check Spacefast team access": [
-		"Impossibile verificare l'accesso del team Spacefast"
 	],
 	"Could not clear browsing data": [
 		"Impossibile cancellare i dati di navigazione"
 	],
-	"Could not connect to WordPress.com": [
-		"Impossibile connettersi a WordPress.com"
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Impossibile connettersi a %1$s tramite SSH: %2$s"
+	],
+	"Could not connect to the %s site": [
+		"Impossibile connettersi al sito %s"
+	],
+	"Could not continue the tour. Please try again.": [
+		"Impossibile continuare il tour. Riprova."
 	],
 	"Could not load %s sites.": [
 		"Impossibile caricare i siti %s."
 	],
+	"Could not open %s": [
+		"Impossibile aprire %s"
+	],
 	"Could not open DevTools": [
 		"Impossibile aprire DevTools"
 	],
-	"Could not open Spacefast": [
-		"Impossibile aprire Spacefast"
-	],
-	"Could not open the new preview. Please try again.": [
-		"Impossibile aprire la nuova anteprima. Riprova."
+	"Could not open WordPress.com sign-in": [
+		"Impossibile aprire l'accesso a WordPress.com"
 	],
 	"Could not open the setup page. Please try again.": [
 		"Impossibile aprire la pagina di configurazione. Riprova."
@@ -371,59 +573,50 @@
 	"Could not publish. Please try again.": [
 		"Impossibile pubblicare. Riprova."
 	],
-	"Could not reach Anthropic to verify the credential.": [
-		"Impossibile raggiungere Anthropic per verificare la credenziale."
+	"Could not read the WordPress site in %s.": [
+		"Impossibile leggere il sito WordPress in %s."
 	],
 	"Could not read the table prefix from wp-config.php": [
 		"Impossibile leggere il prefisso delle tabelle da wp-config.php"
 	],
-	"Could not read your settings": [
-		"Impossibile leggere le tue impostazioni"
-	],
-	"Could not reset appearance. Please try again.": [
-		"Impossibile ripristinare l'aspetto. Riprova."
-	],
-	"Could not reset interface. Please try again.": [
-		"Impossibile ripristinare l'interfaccia. Riprova."
+	"Could not search chats.": [
+		"Impossibile cercare nelle chat."
 	],
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"Impossibile impostare $table_prefix su \"%s\" in wp-config.php."
 	],
+	"Could not start the tour. Please try again.": [
+		"Impossibile avviare il tour. Riprova."
+	],
 	"Could not take screenshot": [
 		"Impossibile acquisire lo screenshot"
-	],
-	"Could not update settings. Please try again.": [
-		"Impossibile aggiornare le impostazioni. Riprova."
-	],
-	"Could not update the admin bar setting. Please try again.": [
-		"Impossibile aggiornare l'impostazione della barra di amministrazione. Riprova."
-	],
-	"Could not update your local site from this preview. Please try again.": [
-		"Impossibile aggiornare il sito locale da questa anteprima. Riprova."
-	],
-	"Could not verify the credential with Anthropic.": [
-		"Impossibile verificare la credenziale con Anthropic."
-	],
-	"Could not watch for your new site. Please try again.": [
-		"Impossibile monitorare la creazione del nuovo sito. Riprova."
 	],
 	"Couldn't load providers.": [
 		"Impossibile caricare i fornitori."
 	],
-	"Couldn’t change how much the model thinks": [
-		"Impossibile modificare quanto ragiona il modello"
+	"Couldn’t add the Blueprint": [
+		"Impossibile aggiungere il Blueprint"
 	],
-	"Couldn’t check for preview edits": [
-		"Impossibile verificare le modifiche all'anteprima"
+	"Couldn’t branch the chat": [
+		"Impossibile diramare la chat"
+	],
+	"Couldn’t capture the selected area": [
+		"Impossibile acquisire l'area selezionata"
 	],
 	"Couldn’t check previews.": [
 		"Impossibile verificare le anteprime."
 	],
-	"Couldn’t check whether you can pull from this preview.": [
-		"Impossibile verificare se puoi estrarre da questa anteprima."
+	"Couldn’t connect %s": [
+		"Impossibile connettere %s"
 	],
-	"Couldn’t check who can view new sites for this team.": [
-		"Impossibile verificare chi può vedere i nuovi siti di questo team."
+	"Couldn’t connect to %s": [
+		"Impossibile connettersi a %s"
+	],
+	"Couldn’t delete the skill": [
+		"Impossibile eliminare la competenza"
+	],
+	"Couldn’t disconnect the site": [
+		"Impossibile disconnettere il sito"
 	],
 	"Couldn’t load apps.": [
 		"Impossibile caricare le app."
@@ -431,8 +624,8 @@
 	"Couldn’t load publishing accounts": [
 		"Impossibile caricare gli account di pubblicazione"
 	],
-	"Couldn’t load your %s sites": [
-		"Impossibile caricare i tuoi siti %s"
+	"Couldn’t load the Blueprint": [
+		"Impossibile caricare il Blueprint"
 	],
 	"Couldn’t load your %s sites.": [
 		"Impossibile caricare i tuoi siti %s."
@@ -440,41 +633,110 @@
 	"Couldn’t load your previews.": [
 		"Impossibile caricare le tue anteprime."
 	],
+	"Couldn’t open the folder": [
+		"Impossibile aprire la cartella"
+	],
+	"Couldn’t open the instructions file": [
+		"Impossibile aprire il file delle istruzioni"
+	],
+	"Couldn’t open the new preview": [
+		"Impossibile aprire la nuova anteprima"
+	],
+	"Couldn’t open the skill": [
+		"Impossibile aprire la competenza"
+	],
+	"Couldn’t open the skill on GitHub": [
+		"Impossibile aprire la competenza su GitHub"
+	],
+	"Couldn’t open the source": [
+		"Impossibile aprire l'origine"
+	],
+	"Couldn’t publish the preview": [
+		"Impossibile pubblicare l'anteprima"
+	],
+	"Couldn’t reach your provider": [
+		"Impossibile raggiungere il tuo fornitore"
+	],
+	"Couldn’t read the Blueprint ZIP": [
+		"Impossibile leggere lo ZIP del Blueprint"
+	],
+	"Couldn’t read the Blueprint file": [
+		"Impossibile leggere il file Blueprint"
+	],
+	"Couldn’t rename the preview": [
+		"Impossibile rinominare l'anteprima"
+	],
+	"Couldn’t reset appearance": [
+		"Impossibile ripristinare l'aspetto"
+	],
+	"Couldn’t reset interface": [
+		"Impossibile ripristinare l'interfaccia"
+	],
+	"Couldn’t resume the message queue": [
+		"Impossibile riprendere la coda dei messaggi"
+	],
+	"Couldn’t save your settings": [
+		"Impossibile salvare le impostazioni"
+	],
+	"Couldn’t send feedback": [
+		"Impossibile inviare il feedback"
+	],
+	"Couldn’t send the annotations": [
+		"Impossibile inviare le annotazioni"
+	],
+	"Couldn’t send the answers": [
+		"Impossibile inviare le risposte"
+	],
+	"Couldn’t send the message": [
+		"Impossibile inviare il messaggio"
+	],
+	"Couldn’t send the queued message": [
+		"Impossibile inviare il messaggio in coda"
+	],
+	"Couldn’t start a new chat": [
+		"Impossibile avviare una nuova chat"
+	],
+	"Couldn’t start the chat": [
+		"Impossibile avviare la chat"
+	],
+	"Couldn’t stop the response": [
+		"Impossibile interrompere la risposta"
+	],
+	"Couldn’t update WordPress Studio": [
+		"Impossibile aggiornare WordPress Studio"
+	],
+	"Couldn’t watch for your new site": [
+		"Impossibile rilevare il tuo nuovo sito"
+	],
 	"Create %s": [
 		"Crea %s"
-	],
-	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
-		"Crea una chiave in [Google AI Studio](https://aistudio.google.com/apikey), quindi incollala qui sotto."
-	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"Crea una chiave nella scheda delle chiavi API della [dashboard di Meta Model API](https://dev.meta.ai), quindi incollala qui sotto."
-	],
-	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
-		"Crea una chiave nella [Claude Console](https://platform.claude.com/settings/keys), quindi incollala qui sotto."
-	],
-	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
-		"Crea una chiave nella [OpenAI Platform](https://platform.openai.com/api-keys), quindi incollala qui sotto."
-	],
-	"Create a key in the [xAI Console](https://console.x.ai), then paste it below.": [
-		"Crea una chiave nella [console xAI](https://console.x.ai), poi incollala qui sotto."
-	],
-	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
-		"Crea una chiave nelle tue [impostazioni di OpenRouter](https://openrouter.ai/settings/keys), poi incollala qui sotto."
 	],
 	"Create a new WordPress": [
 		"Crea un nuovo WordPress"
 	],
+	"Create in chat instead": [
+		"Crea invece nella chat"
+	],
+	"Create section": [
+		"Crea sezione"
+	],
 	"Create user": [
 		"Crea utente"
 	],
-	"Creating preview": [
-		"Creazione dell'anteprima"
+	"Credit balance unavailable.": [
+		"Saldo crediti non disponibile."
 	],
-	"Creating preview link…": [
-		"Creazione del link di anteprima in corso…"
+	"Current skill": [
+		"Competenza corrente"
+	],
+	"Currently using WordPress %s.": [
+		"Attualmente in uso: WordPress %s."
 	],
 	"Custom selection": [
 		"Selezione personalizzata"
+	],
+	"Customize toolbar": [
+		"Personalizza barra degli strumenti"
 	],
 	"Database only": [
 		"Solo database"
@@ -485,8 +747,17 @@
 	"Deactivate plugin": [
 		"Disattiva plugin"
 	],
+	"Decline": [
+		"Rifiuta"
+	],
+	"Default apps": [
+		"App predefinite"
+	],
 	"Default browser": [
 		"Browser predefinito"
+	],
+	"Default chat provider": [
+		"Fornitore della chat predefinito"
 	],
 	"Default code editor": [
 		"Editor di codice predefinito"
@@ -494,29 +765,47 @@
 	"Default hosting provider": [
 		"Fornitore di hosting predefinito"
 	],
+	"Default image generation provider": [
+		"Fornitore predefinito per la generazione di immagini"
+	],
 	"Default image provider": [
 		"Fornitore di immagini predefinito"
 	],
-	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"Auto"
+	],
+	"Default site folder": [
+		"Cartella predefinita dei siti"
 	],
 	"Default terminal app": [
 		"App terminale predefinita"
 	],
+	"Defaults": [
+		"Impostazioni predefinite"
+	],
 	"Delete %s": [
 		"Elimina %s"
 	],
-	"Delete a preview in Sharing settings to create another.": [
-		"Elimina un'anteprima nelle impostazioni di Condivisione per crearne un'altra."
+	"Delete a preview in Previews settings to create another.": [
+		"Elimina un'anteprima nelle impostazioni Anteprime per crearne un'altra."
 	],
 	"Delete a site to create a new one.": [
 		"Elimina un sito per crearne uno nuovo."
 	],
-	"Delete annotation: %s": [
-		"Elimina annotazione: %s"
+	"Delete annotation %1$d: %2$s": [
+		"Elimina annotazione %1$d: %2$s"
 	],
 	"Delete plugin": [
 		"Elimina plugin"
+	],
+	"Delete queued message": [
+		"Elimina messaggio in coda"
+	],
+	"Delete section": [
+		"Elimina sezione"
+	],
+	"Delete section?": [
+		"Eliminare la sezione?"
 	],
 	"Delete sites you no longer need to free up space.": [
 		"Elimina i siti che non ti servono più per liberare spazio."
@@ -526,6 +815,9 @@
 	],
 	"Delete user": [
 		"Elimina utente"
+	],
+	"Delivery not confirmed": [
+		"Consegna non confermata"
 	],
 	"Describe the change": [
 		"Descrivi la modifica"
@@ -539,32 +831,86 @@
 	"Destination": [
 		"Destinazione"
 	],
+	"Device toolbar": [
+		"Barra degli strumenti dispositivo"
+	],
 	"Directory to write the static site to": [
 		"Directory in cui scrivere il sito statico"
+	],
+	"Discard this annotation?": [
+		"Scartare questa annotazione?"
+	],
+	"Disconnect %s?": [
+		"Disconnettere %s?"
 	],
 	"Disconnect site": [
 		"Disconnetti sito"
 	],
-	"Disconnect site…": [
-		"Disconnetti sito…"
+	"Dismiss credit notice": [
+		"Ignora l'avviso sui crediti"
 	],
 	"Do more with WordPress": [
 		"Fai di più con WordPress"
 	],
+	"Docs": [
+		"Documentazione"
+	],
 	"Download WordPress Studio": [
 		"Scarica WordPress Studio"
 	],
-	"Ends on %s": [
-		"Scade il %s"
+	"Downloading site…": [
+		"Download del sito…"
+	],
+	"Downloading version %s": [
+		"Download della versione %s in corso"
+	],
+	"Drag to reorder, or use the Up and Down arrow keys.": [
+		"Trascina per riordinare oppure usa i tasti Freccia su e Freccia giù."
+	],
+	"Earlier messages stay in this chat. You can come back to it anytime.": [
+		"I messaggi precedenti restano in questa chat. Puoi tornarci in qualsiasi momento."
+	],
+	"Edit annotation %1$d: %2$s": [
+		"Modifica annotazione %1$d: %2$s"
+	],
+	"Edit connection…": [
+		"Modifica connessione…"
+	],
+	"Edit local connection": [
+		"Modifica connessione locale"
+	],
+	"Edit message": [
+		"Modifica messaggio"
+	],
+	"Effort": [
+		"Impegno"
+	],
+	"Effort for %s": [
+		"Impegno per %s"
+	],
+	"Enable the CLI in your terminal": [
+		"Abilita la CLI nel tuo terminale"
 	],
 	"Enter a folder name other than “.” or “..”.": [
 		"Inserisci un nome di cartella diverso da “.” o “..”."
 	],
-	"Enter a token from claude setup-token, not an API key.": [
-		"Inserisci un token di claude setup-token, non una chiave API."
+	"Enter a port number.": [
+		"Inserisci un numero di porta."
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Inserisci il comando che esegue PHP, ad esempio php o /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Inserisci la cartella in cui si trova WordPress, ad esempio /var/www/html."
 	],
 	"Enter the folder’s full path.": [
 		"Inserisci il percorso completo della cartella."
+	],
+	"Enter the path to a private key file.": [
+		"Inserisci il percorso di un file di chiave privata."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Inserisci l'utente e il server, ad esempio deploy@example.com."
 	],
 	"Everyone": [
 		"Tutti"
@@ -584,8 +930,8 @@
 	"Failed after %s": [
 		"Non riuscito dopo %s"
 	],
-	"Failed to create the Space": [
-		"Impossibile creare lo Space"
+	"Failed to download the site": [
+		"Impossibile scaricare il sito"
 	],
 	"Failed to fetch Blueprint: HTTP %d": [
 		"Impossibile recuperare il Blueprint: HTTP %d"
@@ -593,23 +939,14 @@
 	"Failed to find existing preview site in config": [
 		"Impossibile trovare il sito di anteprima esistente nella configurazione"
 	],
-	"Failed to find the preview site’s launch link": [
-		"Impossibile trovare il link di lancio del sito in anteprima"
-	],
 	"Failed to initiate import on remote site": [
 		"Impossibile avviare l'importazione sul sito remoto"
 	],
 	"Failed to load your Spacefast Spaces": [
 		"Impossibile caricare i tuoi Space di Spacefast"
 	],
-	"Failed to publish to Spacefast": [
-		"Impossibile pubblicare su Spacefast"
-	],
 	"Failed to save connected site": [
 		"Impossibile salvare il sito connesso"
-	],
-	"Failed to set up WordPress": [
-		"Impossibile configurare WordPress"
 	],
 	"Feedback areas": [
 		"Aree del feedback"
@@ -620,20 +957,23 @@
 	"Feedback type": [
 		"Tipo di feedback"
 	],
+	"Files": [
+		"File"
+	],
 	"Files could not be loaded.": [
 		"Impossibile caricare i file."
 	],
+	"Find a domain": [
+		"Trova un dominio"
+	],
+	"Find on-page SEO issues.": [
+		"Trova i problemi SEO on-page."
+	],
+	"Find what slows a page down.": [
+		"Scopri cosa rallenta una pagina."
+	],
 	"Finish activating hosting on WordPress.com before publishing.": [
 		"Completa l'attivazione dell'hosting su WordPress.com prima di pubblicare."
-	],
-	"Finish activating hosting on WordPress.com before pulling.": [
-		"Completa l'attivazione dell'hosting su WordPress.com prima di estrarre il sito."
-	],
-	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
-		"Completa il pagamento nella scheda di WordPress.com, poi torna qui. Il tuo spazio di lavoro si configura non appena il piano è attivo."
-	],
-	"First use": [
-		"Primo utilizzo"
 	],
 	"Flush cache": [
 		"Svuota la cache"
@@ -641,11 +981,17 @@
 	"Flush permalinks": [
 		"Rigenera i permalink"
 	],
-	"For generating images. Auto uses the AI provider when it can.": [
-		"Per generare immagini. Auto usa il fornitore di IA quando possibile."
+	"For this chat.": [
+		"Per questa chat."
 	],
-	"For working on sites.": [
-		"Per lavorare sui siti."
+	"Free allowance": [
+		"Quota gratuita"
+	],
+	"Free up disk space to export this database": [
+		"Libera spazio su disco per esportare questo database"
+	],
+	"Free up disk space to export this site": [
+		"Libera spazio su disco per esportare questo sito"
 	],
 	"Gemini API key": [
 		"Chiave API di Gemini"
@@ -653,8 +999,14 @@
 	"Generate images": [
 		"Genera immagini"
 	],
+	"Get ready to chat": [
+		"Preparati a chattare"
+	],
 	"Get site info": [
 		"Ottieni informazioni sul sito"
+	],
+	"Getting started": [
+		"Primi passi"
 	],
 	"Getting your sign-in code…": [
 		"Recupero del codice di accesso…"
@@ -665,26 +1017,50 @@
 	"GitHub sign-in was declined.": [
 		"L'accesso a GitHub è stato rifiutato."
 	],
-	"Google rejected this API key. Check the key and try again.": [
-		"Google ha rifiutato questa chiave API. Controlla la chiave e riprova."
+	"Give it a moment, then try again.": [
+		"Attendi un momento, quindi riprova."
+	],
+	"Google Gemini API key": [
+		"Chiave API di Google Gemini"
+	],
+	"Got it": [
+		"Ho capito"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
 	],
+	"Grok Build": [
+		"Grok Build"
+	],
 	"Grok sent back an incomplete sign-in.": [
 		"Grok ha restituito un accesso incompleto."
 	],
-	"Grok sign-in could not be started. Try again.": [
-		"Impossibile avviare l'accesso a Grok. Riprova."
+	"Group related sites in your sidebar.": [
+		"Raggruppa i siti correlati nella barra laterale."
 	],
-	"Grok sign-in was declined.": [
-		"L'accesso a Grok è stato rifiutato."
+	"Group sites by client or project.": [
+		"Raggruppa i siti per cliente o progetto."
 	],
-	"Hide admin bar by default": [
-		"Nascondi la barra di amministrazione per impostazione predefinita"
+	"Help improve WordPress Studio": [
+		"Aiuta a migliorare WordPress Studio"
+	],
+	"Herdr": [
+		"Herdr"
+	],
+	"Hide WordPress admin bar by default": [
+		"Nascondi la barra di amministrazione di WordPress per impostazione predefinita"
+	],
+	"Hide chat": [
+		"Nascondi chat"
 	],
 	"Hide chat when starting sites": [
 		"Nascondi la chat all'avvio dei siti"
+	],
+	"Host": [
+		"Host"
+	],
+	"Hosting": [
+		"Hosting"
 	],
 	"Hosting providers": [
 		"Fornitori di hosting"
@@ -692,17 +1068,29 @@
 	"Hostname of the preview site": [
 		"Nome host del sito di anteprima"
 	],
-	"How much should the model think?": [
-		"Quanto deve ragionare il modello?"
-	],
-	"How to connect": [
-		"Come connettersi"
+	"Hosts": [
+		"Host"
 	],
 	"Hue": [
 		"Tonalità"
 	],
+	"Image generation": [
+		"Generazione di immagini"
+	],
+	"Image generation provider": [
+		"Fornitore per la generazione di immagini"
+	],
+	"Import a database into %s?": [
+		"Importare un database in %s?"
+	],
 	"Import cancelled": [
 		"Importazione annullata"
+	],
+	"Import content into %s?": [
+		"Importare i contenuti in %s?"
+	],
+	"Import database": [
+		"Importa database"
 	],
 	"Import media": [
 		"Importa media"
@@ -713,8 +1101,8 @@
 	"Include this chat’s transcript": [
 		"Includi la trascrizione di questa chat"
 	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"Installa [Claude Code](https://code.claude.com/docs/en/setup), se non lo hai ancora."
+	"Insert a new line": [
+		"Inserisci una nuova riga"
 	],
 	"Install plugin": [
 		"Installa plugin"
@@ -725,6 +1113,12 @@
 	"Install the WordPress Studio CLI.": [
 		"Installa la CLI di WordPress Studio."
 	],
+	"Instruction files": [
+		"File di istruzioni"
+	],
+	"Instructions for new chats": [
+		"Istruzioni per le nuove chat"
+	],
 	"Interface theme": [
 		"Tema dell'interfaccia"
 	],
@@ -734,17 +1128,20 @@
 	"I’ve paid, continue": [
 		"Ho pagato, continua"
 	],
+	"Keep creating": [
+		"Continua a creare"
+	],
+	"Keep one site expanded at a time": [
+		"Mantieni espanso un solo sito alla volta"
+	],
 	"Kind of Blue": [
 		"Kind of Blue"
 	],
-	"Last updated %s": [
-		"Ultimo aggiornamento: %s"
-	],
-	"Last updated just now": [
-		"Aggiornato proprio ora"
-	],
 	"Last updated on %s": [
 		"Ultimo aggiornamento il %s"
+	],
+	"Latest (automatic)": [
+		"Ultima (automatica)"
 	],
 	"Launch a public site with a paid plan.": [
 		"Lancia un sito pubblico con un piano a pagamento."
@@ -752,14 +1149,23 @@
 	"Launch on %s": [
 		"Lancia su %s"
 	],
-	"Learn about Spacefast": [
-		"Scopri Spacefast"
+	"Learn more about SSH": [
+		"Scopri di più su SSH"
 	],
 	"Learn more at <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>.": [
 		"Scopri di più su <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>."
 	],
-	"Liberate": [
-		"Libera"
+	"Leave empty for 22.": [
+		"Lascia vuoto per 22."
+	],
+	"Less than %s": [
+		"Meno di %s"
+	],
+	"Lightweight": [
+		"Leggero"
+	],
+	"Linked from ~/.agents/skills": [
+		"Collegata da ~/.agents/skills"
 	],
 	"List connected remote sites": [
 		"Elenca i siti remoti connessi"
@@ -776,11 +1182,11 @@
 	"Load skill": [
 		"Carica competenza"
 	],
+	"Loading AI credit balance…": [
+		"Caricamento del saldo dei crediti IA…"
+	],
 	"Loading destinations": [
 		"Caricamento delle destinazioni"
-	],
-	"Loading models…": [
-		"Caricamento dei modelli in corso…"
 	],
 	"Local and preview changes": [
 		"Modifiche locali e dell'anteprima"
@@ -794,17 +1200,14 @@
 	"Log in to WordPress.com to sync sites.": [
 		"Accedi a WordPress.com per sincronizzare i siti."
 	],
+	"Lookbook post": [
+		"Articolo lookbook"
+	],
 	"Maiden Voyage": [
 		"Maiden Voyage"
 	],
-	"Make a preview site your live site": [
-		"Rendi un sito in anteprima il tuo sito live"
-	],
-	"Make it your live site: %s": [
-		"Rendilo il tuo sito live: %s"
-	],
-	"Make sure the codes match in your browser, then approve the connection.": [
-		"Verifica che i codici corrispondano nel browser, poi approva la connessione."
+	"Make a change": [
+		"Apporta una modifica"
 	],
 	"Manage cache": [
 		"Gestisci la cache"
@@ -817,6 +1220,12 @@
 	],
 	"Manage media": [
 		"Gestisci media"
+	],
+	"Manage models": [
+		"Gestisci modelli"
+	],
+	"Manage models…": [
+		"Gestisci modelli…"
 	],
 	"Manage on Spacefast": [
 		"Gestisci su Spacefast"
@@ -833,32 +1242,44 @@
 	"Manage site options": [
 		"Gestisci le opzioni del sito"
 	],
+	"Manage sites": [
+		"Gestisci siti"
+	],
+	"Manage sites and run WP-CLI from your terminal.": [
+		"Gestisci i siti ed esegui WP-CLI dal tuo terminale."
+	],
 	"Manage terms": [
 		"Gestisci termini"
 	],
 	"Manage these access rules on Spacefast.": [
 		"Gestisci queste regole di accesso su Spacefast."
 	],
-	"Manage usage": [
-		"Gestisci l'utilizzo"
-	],
 	"Manage visibility on Spacefast.": [
 		"Gestisci la visibilità su Spacefast."
+	],
+	"Manage your provider connections and choose which models to pin.": [
+		"Gestisci le connessioni ai fornitori e scegli quali modelli fissare."
 	],
 	"Manual MCP setup": [
 		"Configurazione manuale di MCP"
 	],
+	"Mark up a page in your browser.": [
+		"Annota una pagina nel browser."
+	],
 	"Medium": [
 		"Medio"
+	],
+	"Message actions": [
+		"Azioni del messaggio"
 	],
 	"Meta API key": [
 		"Chiave API di Meta"
 	],
-	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
-		"Meta sta limitando le richieste della tua chiave API. Riprova a breve o controlla i tuoi limiti su dev.meta.ai."
+	"Migrate a site to WordPress.": [
+		"Migra un sito su WordPress."
 	],
-	"Meta rejected this API key. Check the key and try again.": [
-		"Meta ha rifiutato questa chiave API. Controlla la chiave e riprova."
+	"Model providers": [
+		"Fornitori di modelli"
 	],
 	"Monthly": [
 		"Mensile"
@@ -866,11 +1287,35 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
-	"More room and more AI, for building every day.": [
-		"Più spazio e più IA, per creare ogni giorno."
+	"More chat actions": [
+		"Altre azioni della chat"
+	],
+	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
+		"Sposta WordPress Studio nella cartella Applicazioni per abilitare gli aggiornamenti automatici."
+	],
+	"Move down": [
+		"Sposta giù"
+	],
+	"Move up": [
+		"Sposta su"
+	],
+	"Needs credits": [
+		"Richiede crediti"
 	],
 	"New WordPress Studio Site": [
 		"Nuovo sito WordPress Studio"
+	],
+	"New chat in %s": [
+		"Nuova chat in %s"
+	],
+	"New chat ready": [
+		"Nuova chat pronta"
+	],
+	"New chats": [
+		"Nuove chat"
+	],
+	"New section": [
+		"Nuova sezione"
 	],
 	"New site \"%s\"": [
 		"Nuovo sito \"%s\""
@@ -878,14 +1323,11 @@
 	"New tab": [
 		"Nuova scheda"
 	],
+	"No WordPress.com AI credits left": [
+		"Nessun credito IA di WordPress.com rimanente"
+	],
 	"No design system is available for this theme.": [
 		"Nessun sistema di progettazione disponibile per questo tema."
-	],
-	"No files are available to choose.": [
-		"Nessun file disponibile da scegliere."
-	],
-	"No local server answered at %s. Check the address, and that your server is running.": [
-		"Nessun server locale ha risposto all'indirizzo %s. Controlla l'indirizzo e verifica che il server sia in esecuzione."
 	],
 	"No matching sites.": [
 		"Nessun sito corrispondente."
@@ -893,32 +1335,35 @@
 	"No models found.": [
 		"Nessun modello trovato."
 	],
+	"No queued messages. Use /queue followed by a message.": [
+		"Nessun messaggio in coda. Usa /queue seguito da un messaggio."
+	],
 	"No recipient": [
 		"Nessun destinatario"
+	],
+	"Not answered": [
+		"Senza risposta"
+	],
+	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
+		"Niente di cui eseguire il push in questi percorsi --include-only: %s. I percorsi sono relativi a wp-content, ad esempio themes/my-theme."
 	],
 	"One more step": [
 		"Ancora un passaggio"
 	],
-	"Only if your server asks for one.": [
-		"Solo se il server la richiede."
+	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
+		"Esegui il push solo di questi percorsi della selezione effettuata con --options, relativi a wp-content, ad esempio themes/my-theme"
 	],
 	"Only you": [
 		"Solo tu"
 	],
-	"Only you and people you invite can view.": [
-		"Possono vederlo solo tu e le persone che inviti."
-	],
 	"Open %s settings": [
 		"Apri le impostazioni di %s"
-	],
-	"Open Config File (dev only)": [
-		"Apri file di configurazione (solo sviluppo)"
 	],
 	"Open Folder…": [
 		"Apri cartella…"
 	],
-	"Open Spacefast": [
-		"Apri Spacefast"
+	"Open Settings": [
+		"Apri le impostazioni"
 	],
 	"Open a site or Blueprint": [
 		"Apri un sito o un Blueprint"
@@ -926,41 +1371,41 @@
 	"Open annotation browser": [
 		"Apri il browser delle annotazioni"
 	],
+	"Open chat": [
+		"Apri chat"
+	],
+	"Open folder": [
+		"Apri cartella"
+	],
+	"Open keyboard shortcuts": [
+		"Apri le scorciatoie da tastiera"
+	],
 	"Open on GitHub": [
 		"Apri su GitHub"
 	],
 	"Open preview: %s": [
 		"Apri anteprima: %s"
 	],
+	"Open the Publish panel to try the pull again.": [
+		"Apri il pannello Pubblica per riprovare il pull."
+	],
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Apri l'app WordPress Studio per aggiungere una cartella WordPress esistente."
+	],
+	"Open the sidebar": [
+		"Apri la barra laterale"
+	],
+	"Open the sidebar to find your sites and start your next idea.": [
+		"Apri la barra laterale per trovare i tuoi siti e dare il via alla tua prossima idea."
+	],
+	"OpenAI API": [
+		"API OpenAI"
 	],
 	"OpenAI API key": [
 		"Chiave API di OpenAI"
 	],
-	"OpenAI rejected this API key. Check the key and try again.": [
-		"OpenAI ha rifiutato questa chiave API. Controlla la chiave e riprova."
-	],
 	"OpenAI’s coding agent in the ChatGPT app.": [
 		"L'agente di programmazione di OpenAI nell'app ChatGPT."
-	],
-	"OpenRouter API key": [
-		"Chiave API di OpenRouter"
-	],
-	"OpenRouter is limiting requests on your key. Try again shortly.": [
-		"OpenRouter sta limitando le richieste sulla tua chiave. Riprova tra poco."
-	],
-	"OpenRouter is limiting requests right now. Wait a moment and try again.": [
-		"OpenRouter sta limitando le richieste in questo momento. Attendi un momento e riprova."
-	],
-	"OpenRouter rejected the API key. Connect OpenRouter again in Settings.": [
-		"OpenRouter ha rifiutato la chiave API. Connetti di nuovo OpenRouter nelle Impostazioni."
-	],
-	"OpenRouter rejected this API key. Check the key and try again.": [
-		"OpenRouter ha rifiutato questa chiave API. Controlla la chiave e riprova."
-	],
-	"OpenRouter sign-in could not be completed. Try again.": [
-		"Impossibile completare l'accesso a OpenRouter. Riprova."
 	],
 	"OpenRouter’s moderation refused this request.": [
 		"La moderazione di OpenRouter ha rifiutato questa richiesta."
@@ -968,44 +1413,80 @@
 	"Opening %s": [
 		"Apertura di %s"
 	],
+	"Options for %s": [
+		"Opzioni per %s"
+	],
+	"Options for Sites": [
+		"Opzioni per Siti"
+	],
+	"Original chat": [
+		"Chat originale"
+	],
+	"Other agents": [
+		"Altri agenti"
+	],
 	"Other files": [
 		"Altri file"
 	],
-	"Parent folder": [
-		"Cartella principale"
+	"Other models": [
+		"Altri modelli"
 	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"Incolla il token restituito dal comando. L'utilizzo viene conteggiato nel tuo piano Claude."
+	"Out of credits": [
+		"Crediti esauriti"
+	],
+	"Overwrite": [
+		"Sovrascrivi"
+	],
+	"PHP command": [
+		"Comando PHP"
+	],
+	"Paste API key": [
+		"Incolla la chiave API"
+	],
+	"Paste OAuth token": [
+		"Incolla il token OAuth"
+	],
+	"Pause queue": [
+		"Metti in pausa la coda"
 	],
 	"Pending annotation": [
 		"Annotazione in sospeso"
 	],
-	"Performance audit": [
-		"Analisi delle prestazioni"
+	"Pick at least one model.": [
+		"Scegli almeno un modello."
 	],
-	"Pick at least one model OpenRouter offers.": [
-		"Scegli almeno un modello offerto da OpenRouter."
+	"Pin %s": [
+		"Fissa %s"
 	],
-	"Pick at least one model your server offers.": [
-		"Scegli almeno un modello offerto dal tuo server."
+	"Pin %s to toolbar": [
+		"Fissa %s alla barra degli strumenti"
+	],
+	"Pinned models": [
+		"Modelli fissati"
 	],
 	"Plan": [
 		"Piano"
 	],
-	"Plan ended": [
-		"Piano scaduto"
-	],
 	"Point or draw to suggest a change.": [
 		"Indica o disegna per suggerire una modifica."
+	],
+	"Point out a change on the preview.": [
+		"Indica una modifica sull'anteprima."
+	],
+	"Point, select, or draw": [
+		"Indica, seleziona o disegna"
+	],
+	"Port": [
+		"Porta"
 	],
 	"Posts, pages, and settings": [
 		"Articoli, pagine e impostazioni"
 	],
+	"Powerful": [
+		"Potente"
+	],
 	"Preview creation cancelled": [
 		"Creazione dell'anteprima annullata"
-	],
-	"Preview creation is temporarily unavailable for your account.": [
-		"La creazione di anteprime non è temporaneamente disponibile per il tuo account."
 	],
 	"Preview details": [
 		"Dettagli dell'anteprima"
@@ -1013,23 +1494,29 @@
 	"Preview expiration": [
 		"Scadenza dell'anteprima"
 	],
-	"Preview has changes": [
-		"L'anteprima contiene modifiche"
-	],
-	"Preview limit reached": [
-		"Limite di anteprime raggiunto"
-	],
 	"Preview link is not available yet. Please try again.": [
 		"Il link di anteprima non è ancora disponibile. Riprova."
 	],
-	"Preview link ready": [
-		"Link di anteprima pronto"
+	"Preview links": [
+		"Link di anteprima"
 	],
-	"Preview sites are temporary. Updating your preview resets the expiration date.": [
-		"I siti in anteprima sono temporanei. Aggiornando l'anteprima, la data di scadenza viene reimpostata."
+	"Preview links expire after about a week without an update.": [
+		"I link di anteprima scadono dopo circa una settimana senza aggiornamenti."
+	],
+	"Preview of %s": [
+		"Anteprima di %s"
+	],
+	"Preview ready": [
+		"Anteprima pronta"
 	],
 	"Preview tabs": [
 		"Schede di anteprima"
+	],
+	"Preview updated": [
+		"Anteprima aggiornata"
+	],
+	"Previews": [
+		"Anteprime"
 	],
 	"Private sites and preview links": [
 		"Siti privati e link di anteprima"
@@ -1037,14 +1524,8 @@
 	"Project tools": [
 		"Strumenti del progetto"
 	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"Pubblica una copia statica del tuo sito in uno Space di Spacefast. Moduli, commenti e altre funzionalità che richiedono WordPress in esecuzione non funzioneranno nella copia."
-	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"Pubblica una copia statica dei tuoi siti in uno Space di Spacefast."
-	],
-	"Publish again?": [
-		"Pubblicare di nuovo?"
+	"Publish a static copy of your WordPress site.": [
+		"Pubblica una copia statica del tuo sito WordPress."
 	],
 	"Publish new sites or update existing ones on WordPress.com or Pressable.": [
 		"Pubblica nuovi siti o aggiorna quelli esistenti su WordPress.com o Pressable."
@@ -1052,20 +1533,26 @@
 	"Publish options could not be loaded.": [
 		"Impossibile caricare le opzioni di pubblicazione."
 	],
+	"Publish over SSH": [
+		"Pubblica tramite SSH"
+	],
 	"Publish somewhere else": [
 		"Pubblica altrove"
+	],
+	"Publish to %s again?": [
+		"Pubblicare di nuovo su %s?"
 	],
 	"Publish to %s to apply these changes.": [
 		"Pubblica su %s per applicare queste modifiche."
 	],
-	"Publish to %s.": [
-		"Pubblica su %s."
+	"Publish to %s?": [
+		"Pubblicare su %s?"
 	],
 	"Publish to Spacefast": [
 		"Pubblica su Spacefast"
 	],
-	"Publish to a site you already have.": [
-		"Pubblica su un sito che hai già."
+	"Publish to WordPress.com or Pressable.": [
+		"Pubblica su WordPress.com o Pressable."
 	],
 	"Published site actions": [
 		"Azioni del sito pubblicato"
@@ -1076,23 +1563,41 @@
 	"Publishing requires a supported plan.": [
 		"La pubblicazione richiede un piano supportato."
 	],
-	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
-		"La pubblicazione del database sostituisce le modifiche apportate al sito live, inclusi nuovi commenti o ordini."
+	"Pull %1$s into \"%2$s\"": [
+		"Pull di %1$s in \"%2$s\""
 	],
-	"Pull from live site…": [
-		"Estrai dal sito live…"
-	],
-	"Pull from preview…": [
-		"Estrai dall'anteprima…"
+	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
+		"Esegui il pull dei siti WordPress.com con Reprint. Disattiva questa opzione per eseguire invece il pull da un Jetpack Backup."
 	],
 	"Pull only the database (keeps the local files)": [
 		"Esegui il pull solo del database (mantiene i file locali)"
 	],
-	"Pull replaces your local copy. Update replaces the preview.": [
-		"Estrai sostituisce la tua copia locale. Aggiorna sostituisce l'anteprima."
+	"Pull with Reprint": [
+		"Esegui il pull con Reprint"
 	],
-	"Pulling from this preview is unavailable for this account.": [
-		"L'estrazione da questa anteprima non è disponibile per questo account."
+	"Purchased WordPress.com AI credits never expire.": [
+		"I crediti IA di WordPress.com acquistati non scadono mai."
+	],
+	"Purchased credits": [
+		"Crediti acquistati"
+	],
+	"Push \"%1$s\" to %2$s": [
+		"Push di \"%1$s\" su %2$s"
+	],
+	"Push and pull changes using your SSH key. The server must run PHP.": [
+		"Esegui il push e il pull delle modifiche usando la tua chiave SSH. Sul server deve essere in esecuzione PHP."
+	],
+	"Queue": [
+		"Metti in coda"
+	],
+	"Queue a message or manage queued work": [
+		"Metti in coda un messaggio o gestisci il lavoro in coda"
+	],
+	"Queue paused · /queue to manage": [
+		"Coda in pausa · /queue per gestirla"
+	],
+	"Queued message %d": [
+		"Messaggio in coda %d"
 	],
 	"Read %s": [
 		"Leggi %s"
@@ -1112,6 +1617,9 @@
 	"Recent pages": [
 		"Pagine recenti"
 	],
+	"Reconnect to send your first prompt.": [
+		"Riconnettiti per inviare il tuo primo prompt."
+	],
 	"Refresh preview": [
 		"Aggiorna anteprima"
 	],
@@ -1121,8 +1629,23 @@
 	"Remote environment: %s": [
 		"Ambiente remoto: %s"
 	],
-	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
-		"Rimuovere %s da WordPress Studio? Il sito pubblicato e il tuo WordPress locale non cambieranno."
+	"Remove %s?": [
+		"Rimuovere %s?"
+	],
+	"Remove expired preview?": [
+		"Rimuovere l'anteprima scaduta?"
+	],
+	"Remove reply": [
+		"Rimuovi risposta"
+	],
+	"Removing these sites deletes their chats and shared previews.": [
+		"La rimozione di questi siti elimina le relative chat e le anteprime condivise."
+	],
+	"Removing this site deletes its chats and shared previews.": [
+		"La rimozione di questo sito elimina le relative chat e le anteprime condivise."
+	],
+	"Rename section": [
+		"Rinomina sezione"
 	],
 	"Renew": [
 		"Rinnova"
@@ -1130,41 +1653,74 @@
 	"Renew your plan": [
 		"Rinnova il tuo piano"
 	],
-	"Replace local site": [
-		"Sostituisci sito locale"
+	"Reorder %s": [
+		"Riordina %s"
+	],
+	"Reorder queued message %d": [
+		"Riordina il messaggio in coda %d"
+	],
+	"Reorder the models you want quick access to in the composer.": [
+		"Riordina i modelli a cui vuoi accedere rapidamente nel composer."
+	],
+	"Replace %s?": [
+		"Sostituire %s?"
+	],
+	"Replace API key…": [
+		"Sostituisci chiave API…"
+	],
+	"Replace content on %s?": [
+		"Sostituire i contenuti di %s?"
 	],
 	"Replace preview": [
 		"Sostituisci anteprima"
 	],
-	"Replace preview changes?": [
-		"Sostituire le modifiche dell'anteprima?"
-	],
-	"Replace preview contents?": [
-		"Sostituire il contenuto dell'anteprima?"
-	],
 	"Replace selected content": [
 		"Sostituisci il contenuto selezionato"
+	],
+	"Replace token…": [
+		"Sostituisci token…"
+	],
+	"Replaces in the local site: %s": [
+		"Sostituisce nel sito locale: %s"
+	],
+	"Replaces on the remote site: %s": [
+		"Sostituisce sul sito remoto: %s"
+	],
+	"Reply": [
+		"Rispondi"
+	],
+	"Reply to a message": [
+		"Rispondi a un messaggio"
+	],
+	"Reply to an earlier message": [
+		"Rispondi a un messaggio precedente"
+	],
+	"Replying to: %s": [
+		"In risposta a: %s"
 	],
 	"Report an issue on GitHub": [
 		"Segnala un problema su GitHub"
 	],
-	"Request a feature or report a bug.": [
-		"Richiedi una funzionalità o segnala un bug."
-	],
 	"Reset folder name to match site name": [
 		"Reimposta il nome della cartella in base al nome del sito"
 	],
-	"Reset to recommended": [
-		"Ripristina i consigliati"
+	"Reset the theme, accent color, intensity, and contrast.": [
+		"Ripristina il tema, il colore di accento, l'intensità e il contrasto."
 	],
-	"Restart WordPress Studio to finish updating.": [
-		"Riavvia WordPress Studio per completare l'aggiornamento."
+	"Restart to finish updating": [
+		"Riavvia per completare l'aggiornamento"
 	],
-	"Restore the default interface theme, accent color, intensity, and contrast.": [
-		"Ripristina il tema dell'interfaccia, il colore di rifinitura, l'intensità e il contrasto predefiniti."
+	"Restart to update": [
+		"Riavvia per aggiornare"
 	],
 	"Restricted": [
 		"Limitato"
+	],
+	"Resume queue": [
+		"Riprendi coda"
+	],
+	"Retry queue": [
+		"Riprova la coda"
 	],
 	"Rotate to landscape": [
 		"Ruota in orizzontale"
@@ -1178,26 +1734,53 @@
 	"Run": [
 		"Esegui"
 	],
+	"Run %s to use it, so it updates with the app": [
+		"Esegui %s per usarlo, così si aggiorna insieme all'app"
+	],
 	"Run task": [
 		"Esegui attività"
 	],
 	"Run this in a terminal, then sign in with your Claude account:": [
 		"Esegui questo comando in un terminale, quindi accedi con il tuo account Claude:"
 	],
-	"SEO audit": [
-		"Analisi SEO"
+	"Runtime": [
+		"Runtime"
+	],
+	"SSH key": [
+		"Chiave SSH"
 	],
 	"Saturation and brightness": [
 		"Saturazione e luminosità"
 	],
+	"Save Image As…": [
+		"Salva immagine con nome…"
+	],
 	"Save annotation (Enter)": [
 		"Salva annotazione (Invio)"
+	],
+	"Save image": [
+		"Salva immagine"
+	],
+	"Save steps for a recurring task.": [
+		"Salva i passaggi per un'attività ricorrente."
+	],
+	"Screenshot": [
+		"Screenshot"
 	],
 	"Screenshots are available in the desktop app.": [
 		"Gli screenshot sono disponibili nell'app desktop."
 	],
 	"Search models": [
 		"Cerca modelli"
+	],
+	"Section": [
+		"Sezione"
+	],
+	"Section name": [
+		"Nome della sezione"
+	],
+	"Select a connected site": [
+		"Seleziona un sito connesso"
 	],
 	"Select an email to read it.": [
 		"Seleziona un'e-mail per leggerla."
@@ -1218,65 +1801,122 @@
 		"Invia %d annotazione",
 		"Invia %d annotazioni"
 	],
+	"Send annotations together": [
+		"Invia le annotazioni insieme"
+	],
+	"Send changes one at a time": [
+		"Invia le modifiche una alla volta"
+	],
+	"Send or remove an annotation to add another": [
+		"Invia o rimuovi un'annotazione per aggiungerne un'altra"
+	],
+	"Send your note": [
+		"Invia la tua nota"
+	],
+	"Sending message": [
+		"Invio del messaggio in corso"
+	],
+	"Sending…": [
+		"Invio in corso…"
+	],
+	"Server": [
+		"Server"
+	],
 	"Server address": [
 		"Indirizzo del server"
 	],
-	"Set STUDIO_SERVE_SECRET to serve beyond this computer.": [
-		"Imposta STUDIO_SERVE_SECRET per servire oltre questo computer."
-	],
-	"Set how much the model thinks in this chat": [
-		"Imposta quanto ragiona il modello in questa chat"
-	],
-	"Setting up WordPress…": [
-		"Configurazione di WordPress in corso…"
-	],
-	"Setting up your workspace…": [
-		"Configurazione dello spazio di lavoro in corso…"
+	"Setting up the pulled site…": [
+		"Configurazione del sito estratto…"
 	],
 	"Share a preview or publish your site": [
 		"Condividi un'anteprima o pubblica il tuo sito"
 	],
+	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
+		"Condividi un'anteprima per ricevere feedback oppure pubblica il tuo sito in modo che chiunque possa scoprirlo."
+	],
 	"Share a temporary preview link.": [
 		"Condividi un link di anteprima temporaneo."
 	],
-	"Share ideas and report problems directly to the Studio team.": [
-		"Condividi idee e segnala problemi direttamente al team di Studio."
+	"Share ideas and report problems with the WordPress Studio team.": [
+		"Condividi idee e segnala problemi al team di WordPress Studio."
 	],
-	"Show admin bar by default": [
-		"Mostra la barra di amministrazione per impostazione predefinita"
+	"Share ideas or report bugs.": [
+		"Condividi idee o segnala bug."
 	],
-	"Show chat beside the panel when starting a site.": [
-		"Mostra la chat accanto al pannello all'avvio di un sito."
+	"Share usage data": [
+		"Condividi i dati di utilizzo"
+	],
+	"Share usage statistics": [
+		"Condividi statistiche di utilizzo"
+	],
+	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
+		"Condividi statistiche di utilizzo sulle funzionalità che usi. Quando hai effettuato l'accesso a WordPress.com, queste statistiche vengono collegate al tuo account."
+	],
+	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
+		"Condividi statistiche di utilizzo. Quando hai effettuato l'accesso a WordPress.com, le statistiche vengono collegate al tuo account."
+	],
+	"Show WordPress admin bar by default": [
+		"Mostra la barra di amministrazione di WordPress per impostazione predefinita"
+	],
+	"Show chat when a site starts": [
+		"Mostra la chat all'avvio di un sito"
 	],
 	"Show chat when starting sites": [
 		"Mostra la chat all'avvio dei siti"
 	],
-	"Show or hide the panel beside your chat.": [
-		"Mostra o nascondi il pannello accanto alla chat."
+	"Show fewer": [
+		"Mostra meno"
+	],
+	"Show in site": [
+		"Mostra nel sito"
+	],
+	"Show or hide the side panel.": [
+		"Mostra o nascondi il pannello laterale."
+	],
+	"Show which site would be overwritten and with what, without pushing": [
+		"Mostra quale sito verrebbe sovrascritto e con cosa, senza eseguire il push"
+	],
+	"Show which site would be pulled and what it would replace, without pulling": [
+		"Mostra di quale sito verrebbe eseguito il pull e cosa verrebbe sostituito, senza eseguire il pull"
 	],
 	"Sign in at %s": [
 		"Accedi su %s"
 	],
+	"Sign in for free starter AI credits.": [
+		"Accedi per ricevere crediti IA iniziali gratuiti."
+	],
+	"Sign in or create a free account to start making changes to your site through chat.": [
+		"Accedi o crea un account gratuito per iniziare ad apportare modifiche al tuo sito tramite chat."
+	],
+	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
+		"Accedi a ChatGPT nel browser, quindi torna a WordPress Studio."
+	],
 	"Sign in to create a preview link.": [
 		"Accedi per creare un link di anteprima."
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"Accedi con ChatGPT o usa una chiave API di OpenAI."
+	"Sign in with ChatGPT": [
+		"Accedi con ChatGPT"
 	],
-	"Sign in with Grok": [
-		"Accedi con Grok"
+	"Sign in with Grok Build": [
+		"Accedi con Grok Build"
 	],
 	"Sign in with OpenRouter": [
 		"Accedi con OpenRouter"
 	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"Accedi con un account GitHub che abbia accesso a Copilot."
+	"Sign in with OpenRouter…": [
+		"Accedi con OpenRouter…"
 	],
-	"Sign in with an eligible Grok account or use an xAI API key.": [
-		"Accedi con un account Grok idoneo o usa una chiave API di xAI."
+	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
+		"Accedi con il tuo abbonamento IA o inizia con WordPress.com. Chatta per apportare modifiche."
 	],
 	"Sign out": [
 		"Esci"
+	],
+	"Signing in replaces the connected OpenAI API key.": [
+		"L'accesso sostituisce la chiave API di OpenAI connessa."
+	],
+	"Signing in replaces the connected xAI API key.": [
+		"L'accesso sostituisce la chiave API xAI connessa."
 	],
 	"Signing in took too long. Try again.": [
 		"L'accesso ha richiesto troppo tempo. Riprova."
@@ -1286,6 +1926,9 @@
 	],
 	"Signing in was started again.": [
 		"L'accesso è stato riavviato."
+	],
+	"Site details": [
+		"Dettagli del sito"
 	],
 	"Site exported": [
 		"Sito esportato"
@@ -1302,8 +1945,17 @@
 	"Site imported, but the WordPress server failed to start: %s": [
 		"Sito importato, ma non è stato possibile avviare il server WordPress: %s"
 	],
+	"Site link copied": [
+		"Link del sito copiato"
+	],
+	"Site setup didn’t finish": [
+		"La configurazione del sito non è stata completata"
+	],
 	"Site sources": [
 		"Origini del sito"
+	],
+	"Site start cancelled": [
+		"Avvio del sito annullato"
 	],
 	"Sites will start with chat.": [
 		"I siti si avvieranno con la chat."
@@ -1311,44 +1963,77 @@
 	"Sites will start with the panel expanded.": [
 		"I siti si avvieranno con il pannello espanso."
 	],
+	"Skill details": [
+		"Dettagli della competenza"
+	],
+	"Skill library": [
+		"Libreria delle competenze"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
+		"Competenze in ~/.agents/skills, la cartella usata dai tuoi altri agenti. Attivane una per aggiungerla a WordPress Studio."
+	],
+	"Skills list": [
+		"Elenco delle competenze"
+	],
+	"Skip tour": [
+		"Salta il tour"
+	],
+	"Skipped": [
+		"Saltata"
+	],
+	"Slash": [
+		"Barra"
+	],
 	"Some destinations could not be loaded": [
 		"Impossibile caricare alcune destinazioni"
 	],
 	"Source is a temporary preview site.": [
 		"L'origine è un sito di anteprima temporaneo."
 	],
-	"Spacefast is still applying the visibility change. Check access on Spacefast.": [
-		"Spacefast sta ancora applicando la modifica della visibilità. Controlla l'accesso su Spacefast."
-	],
 	"Spacefast sign-in was declined.": [
 		"L'accesso a Spacefast è stato rifiutato."
+	],
+	"Start a new chat with %s?": [
+		"Avviare una nuova chat con %s?"
 	],
 	"Start building with free AI credits.": [
 		"Inizia a creare con crediti IA gratuiti."
 	],
+	"Start from scratch": [
+		"Inizia da zero"
+	],
+	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
+		"Inizia da zero, prova un design o porta un sito esistente in WordPress Studio. Puoi esplorare senza creare un altro sito."
+	],
 	"Start here": [
 		"Inizia qui"
 	],
-	"Start signing in to Spacefast again.": [
-		"Ricomincia l'accesso a Spacefast."
+	"Start new chat": [
+		"Avvia nuova chat"
 	],
-	"Start signing in with ChatGPT again.": [
-		"Ricomincia l'accesso con ChatGPT."
+	"Start sites when you send a message.": [
+		"Avvia i siti quando invii un messaggio."
 	],
-	"Start signing in with GitHub again.": [
-		"Ricomincia l'accesso con GitHub."
+	"Start the site when you send a message": [
+		"Avvia il sito quando invii un messaggio"
 	],
-	"Start signing in with Grok again.": [
-		"Ricomincia l'accesso con Grok."
+	"Start with a blueprint": [
+		"Inizia con un Blueprint"
 	],
-	"Start signing in with OpenRouter again.": [
-		"Ricomincia l'accesso con OpenRouter."
+	"Start with this design, then tell WordPress Studio what you’d like to change.": [
+		"Inizia con questo design, poi di' a WordPress Studio cosa vorresti cambiare."
 	],
-	"Start this site.": [
-		"Avvia questo sito."
+	"Start with this site": [
+		"Inizia con questo sito"
 	],
-	"Start your model server with at least one model, then enter the address it listens on. Studio offers the models it serves.": [
-		"Avvia il tuo server di modelli con almeno un modello, poi inserisci l'indirizzo su cui resta in ascolto. Studio offre i modelli che fornisce."
+	"Start your model server with at least one model, then enter its address.": [
+		"Avvia il tuo server di modelli con almeno un modello, quindi inserisci il suo indirizzo."
+	],
+	"Starting and stopping sites": [
+		"Avvio e arresto dei siti"
+	],
+	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
+		"Pulizia di Static Site Importer non riuscita. Il sito importato e l'importazione preparata sono stati conservati."
 	],
 	"Static export failed: %s": [
 		"Esportazione statica non riuscita: %s"
@@ -1356,20 +2041,14 @@
 	"Static site exported to %s": [
 		"Sito statico esportato in %s"
 	],
+	"Steer": [
+		"Indirizza"
+	],
 	"Stop a site to start another.": [
 		"Arresta un sito per avviarne un altro."
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
-	],
-	"Studio Code sets how much %s thinks.": [
-		"Studio Code stabilisce quanto ragiona %s."
-	],
-	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
-		"Studio non può eseguire i tuoi siti perché uno dei suoi file è stato rimosso, spesso da un antivirus. Reinstalla WordPress Studio per ripristinarlo. Se succede di nuovo, consenti WordPress Studio nelle impostazioni dell'antivirus."
-	],
-	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
-		"Studio non può sapere se qualcuno ha modificato %s. Aggiornando l'anteprima, verrà sostituita con il tuo sito locale."
 	],
 	"Studio was updated, and the site \"%s\" could not be started again.": [
 		"Studio è stato aggiornato e non è stato possibile riavviare il sito \"%s\"."
@@ -1380,65 +2059,128 @@
 	"Swing Time": [
 		"Swing Time"
 	],
+	"Switch ChatGPT account…": [
+		"Cambia account ChatGPT…"
+	],
+	"Switch GitHub account…": [
+		"Cambia account GitHub…"
+	],
+	"Switch Grok Build account…": [
+		"Cambia account Grok Build…"
+	],
+	"Switch OpenRouter account…": [
+		"Cambia account OpenRouter…"
+	],
+	"Switch between Ask and Auto for actions that delete or replace your work": [
+		"Passa da Chiedi ad Auto e viceversa per le azioni che eliminano o sostituiscono il tuo lavoro"
+	],
+	"Switch providers": [
+		"Cambia fornitore"
+	],
+	"Switch to API key…": [
+		"Passa alla chiave API…"
+	],
+	"Switch to ChatGPT…": [
+		"Passa a ChatGPT…"
+	],
+	"Switch to Claude subscription…": [
+		"Passa all'abbonamento a Claude…"
+	],
+	"Switch to Grok Build…": [
+		"Passa a Grok Build…"
+	],
+	"Switch to your local copy.": [
+		"Passa alla tua copia locale."
+	],
+	"Sync your site with your own server.": [
+		"Sincronizza il tuo sito con il tuo server."
+	],
 	"Take Five": [
 		"Take Five"
 	],
-	"Taxonomist": [
-		"Tassonomista"
+	"Take a tour": [
+		"Fai un tour"
 	],
 	"Team": [
 		"Team"
 	],
+	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
+		"Di' a WordPress Studio cosa hai in mente e guardalo prendere forma. Aggiungi pagine, rinnova il design o aggiorna testi e immagini."
+	],
+	"Tell us what happened or what you’d like to improve.": [
+		"Raccontaci cosa è successo o cosa vorresti migliorare."
+	],
 	"The GitHub sign-in expired. Try again.": [
 		"L'accesso a GitHub è scaduto. Riprova."
 	],
-	"The Grok sign-in expired. Try again.": [
-		"L'accesso a Grok è scaduto. Riprova."
+	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
+		"Il token OAuth è valido per un anno. L'utilizzo viene conteggiato nel tuo abbonamento a Claude."
+	],
+	"The SSH connection to %s closed unexpectedly.": [
+		"La connessione SSH a %s si è chiusa in modo imprevisto."
+	],
+	"The SSH user and server.": [
+		"L'utente e il server SSH."
 	],
 	"The Spacefast sign-in expired. Try again.": [
 		"L'accesso a Spacefast è scaduto. Riprova."
 	],
-	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
-		"Il contesto con cui viene eseguito %s è troppo piccolo per Studio Code. Aumenta la lunghezza del contesto nelle impostazioni del server."
+	"The affected chats are still selected. Try updating them again.": [
+		"Le chat interessate sono ancora selezionate. Prova ad aggiornarle di nuovo."
 	],
-	"The default browser for your sites.": [
-		"Il browser predefinito per i tuoi siti."
+	"The description is too long.": [
+		"La descrizione è troppo lunga."
 	],
-	"The full WordPress, with a domain.": [
-		"WordPress completo, con un dominio."
+	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
+		"I file e il database di %s sovrascriveranno il tuo sito locale. Tutte le modifiche locali andranno perse."
 	],
-	"The local server at %s isn’t answering. Start it, then send your message again.": [
-		"Il server locale all'indirizzo %s non risponde. Avvialo, poi invia di nuovo il messaggio."
+	"The importer did not write a receipt.": [
+		"L'importatore non ha scritto alcuna ricevuta."
 	],
-	"The local server has no chat model yet. Add one to your server, then connect again.": [
-		"Il server locale non ha ancora un modello di chat. Aggiungine uno al server, poi connettiti di nuovo."
+	"The instructions are too long.": [
+		"Le istruzioni sono troppo lunghe."
 	],
-	"The local server refused the API key. Check the key, and connect again.": [
-		"Il server locale ha rifiutato la chiave API. Controlla la chiave e connettiti di nuovo."
+	"The models you turned on need credits.": [
+		"I modelli che hai attivato richiedono crediti."
+	],
+	"The name is too long.": [
+		"Il nome è troppo lungo."
+	],
+	"The name, the description and the instructions.": [
+		"Il nome, la descrizione e le istruzioni."
 	],
 	"The output directory %s is not empty.": [
 		"La directory di output %s non è vuota."
 	],
-	"The requested site is unavailable.": [
-		"Il sito richiesto non è disponibile."
+	"The preview link is invalid.": [
+		"Il link di anteprima non è valido."
 	],
-	"The site files could not be moved to trash. Delete them yourself: %s": [
-		"Impossibile spostare i file del sito nel cestino. Eliminali manualmente: %s"
+	"The preview site could not be built from the archive: %s": [
+		"Impossibile creare il sito di anteprima dall'archivio: %s"
 	],
-	"The site requested for this pull is unavailable.": [
-		"Il sito richiesto per questa estrazione non è disponibile."
+	"The selected changes will be visible on the live site.": [
+		"Le modifiche selezionate saranno visibili sul sito live."
+	],
+	"The site couldn’t restart.": [
+		"Impossibile riavviare il sito."
+	],
+	"The site was created, but its chat couldn’t start.": [
+		"Il sito è stato creato, ma non è stato possibile avviare la relativa chat."
+	],
+	"The site was removed from WordPress Studio. To finish, delete %s.": [
+		"Il sito è stato rimosso da WordPress Studio. Per completare l'operazione, elimina %s."
 	],
 	"The transfer could not be completed. Please try again.": [
 		"Impossibile completare il trasferimento. Riprova."
 	],
-	"The visibility change could not be applied. Check access on Spacefast.": [
-		"Impossibile applicare la modifica della visibilità. Controlla l'accesso su Spacefast."
-	],
 	"Themes": [
 		"Temi"
 	],
-	"Thinking: %s": [
-		"Ragionamento: %s"
+	"Themes and plugins can use the environment to adjust caching and debugging.": [
+		"Temi e plugin possono usare l'ambiente per adattare la cache e il debug."
+	],
+	"These skills are available only on this site.": [
+		"Queste competenze sono disponibili solo su questo sito."
 	],
 	"Thinks before answering": [
 		"Ragiona prima di rispondere"
@@ -1446,17 +2188,23 @@
 	"Thinks briefly": [
 		"Ragiona brevemente"
 	],
-	"Thinks longest, slowest": [
-		"Ragiona più a lungo, il più lento"
-	],
-	"This API key is blocked or disabled. Check it in the xAI Console.": [
-		"Questa chiave API è bloccata o disattivata. Controllala nella console xAI."
-	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"Questo account GitHub non ha un piano Copilot. Scegli un piano su github.com/features/copilot."
-	],
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
 		"Questo account Grok ha esaurito i crediti. Aggiungi crediti o passa a SuperGrok su grok.com."
+	],
+	"This SQL file can overwrite data in the site’s database.": [
+		"Questo file SQL può sovrascrivere i dati nel database del sito."
+	],
+	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
+		"Questa esportazione di WordPress aggiunge al tuo sito i suoi articoli, pagine, termini, autori e media."
+	],
+	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
+		"Questo rimuove anche la cartella collegata da ~/.agents/skills, dove la usano i tuoi altri agenti. L'operazione non può essere annullata."
+	],
+	"This backup will replace the site’s files and database.": [
+		"Questo backup sostituirà i file e il database del sito."
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Questo computer non conosce ancora la chiave host SSH di %s. Connetti nuovamente il sito."
 	],
 	"This destination cannot create a site from this panel yet.": [
 		"Questa destinazione non può ancora creare un sito da questo pannello."
@@ -1464,71 +2212,86 @@
 	"This email is gone.": [
 		"Questa e-mail non è più disponibile."
 	],
-	"This folder is already associated with another Studio site. Choose a different local folder.": [
-		"Questa cartella è già associata a un altro sito Studio. Scegli una cartella locale diversa."
+	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
+		"Questa anteprima usa i file originali del tema per %s. Per vedere in anteprima le tue modifiche, usa l'Editor del sito o un tema secondario."
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"Questa è una chiave di Anthropic. Aggiungila invece ad Anthropic."
+	"This removes the expired preview from your list.": [
+		"L'anteprima scaduta viene rimossa dal tuo elenco."
 	],
-	"This needs about %1$s GB of storage and your plan has %2$s GB left. Delete sites you no longer need, then try again.": [
-		"Servono circa %1$s GB di spazio di archiviazione e al tuo piano restano %2$s GB. Elimina i siti che non ti servono più, poi riprova."
-	],
-	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
-		"Questo sito in anteprima non può essere reso live: è stato acquistato, è scaduto o è stato eliminato, oppure mostra modifiche a un sito live."
-	],
-	"This provider doesn’t make previews.": [
-		"Questo fornitore non crea anteprime."
-	],
-	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
-		"Le parti selezionate del tuo sito locale verranno sostituite con il contenuto di %s. Le modifiche locali in quelle parti andranno perse."
-	],
-	"This replaces your local site with the preview. Any local changes will be lost.": [
-		"Il tuo sito locale verrà sostituito con l'anteprima. Le modifiche locali andranno perse."
+	"This sign-in is no longer active.": [
+		"Questo accesso non è più attivo."
 	],
 	"This site does not support pulling yet. Update Jetpack on the site to the latest version and try again.": [
 		"Questo sito non supporta ancora il pull. Aggiorna Jetpack sul sito all'ultima versione e riprova."
 	],
+	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
+		"Questo sito è connesso a più siti. Scegline uno con `--remote-site`: %s"
+	],
 	"This site is no longer available in WordPress Studio.": [
 		"Questo sito non è più disponibile in WordPress Studio."
+	],
+	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
+		"Questo sito supera i %d GB. Seleziona meno file quando lo pubblichi di nuovo su WordPress.com."
+	],
+	"This site will use PHP %s.": [
+		"Questo sito userà PHP %s."
 	],
 	"This website has been deleted. Choose another website.": [
 		"Questo sito web è stato eliminato. Scegli un altro sito web."
 	],
-	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
-		"Questo sito web richiede un piano di hosting che supporti l'estrazione in WordPress Studio."
+	"Tidy up post categories.": [
+		"Riordina le categorie degli articoli."
 	],
-	"This xAI account has no credits left. Add credits in the xAI Console.": [
-		"Questo account xAI ha esaurito i crediti. Aggiungi crediti nella console xAI."
+	"Tint intensity": [
+		"Intensità della tonalità"
 	],
 	"To %s": [
 		"A %s"
 	],
-	"Token is required": [
-		"Il token è obbligatorio"
+	"Top up your credits": [
+		"Ricarica i tuoi crediti"
 	],
-	"Try again to see where this WordPress is already connected.": [
-		"Riprova per vedere dove è già connesso questo WordPress."
+	"Tour guide": [
+		"Visita guidata tour guide"
 	],
-	"Twice the CPU for faster builds": [
-		"Il doppio della CPU per creazioni più veloci"
+	"Tour paused": [
+		"Tour in pausa"
+	],
+	"Try again. If it keeps failing, check your provider settings.": [
+		"Riprova. Se il problema persiste, controlla le impostazioni del fornitore."
+	],
+	"Try another search.": [
+		"Prova un'altra ricerca."
+	],
+	"Try starting the site again when this finishes.": [
+		"Prova ad avviare di nuovo il sito al termine dell'operazione."
+	],
+	"Try stopping the site again when this finishes.": [
+		"Prova a interrompere di nuovo il sito al termine dell'operazione."
+	],
+	"Turn off Auto (ask for confirmations)": [
+		"Disattiva Auto (chiedi conferma)"
+	],
+	"Turn on Auto (skip confirmations)": [
+		"Attiva Auto (salta le conferme)"
 	],
 	"Unable to open this folder.": [
 		"Impossibile aprire questa cartella."
 	],
-	"Unable to open this source.": [
-		"Impossibile aprire questa origine."
-	],
-	"Unknown level %1$s. Choose one of: %2$s.": [
-		"Livello %1$s sconosciuto. Scegline uno tra: %2$s."
-	],
 	"Unlimited sites, 5 running at once": [
 		"Siti illimitati, 5 in esecuzione contemporaneamente"
 	],
-	"Unsupported backup file": [
-		"File di backup non supportato"
+	"Unpin %s": [
+		"Non fissare più %s"
+	],
+	"Unpin %s from toolbar": [
+		"Rimuovi %s dalla barra degli strumenti"
 	],
 	"Unsupported visibility setting.": [
 		"Impostazione di visibilità non supportata."
+	],
+	"Up next · /queue to manage": [
+		"Prossimi in coda · /queue per gestirli"
 	],
 	"Up to 10 sites, 2 running at once": [
 		"Fino a 10 siti, 2 in esecuzione contemporaneamente"
@@ -1545,23 +2308,14 @@
 	"Update all plugins": [
 		"Aggiorna tutti i plugin"
 	],
-	"Update local site from %s?": [
-		"Aggiornare il sito locale da %s?"
-	],
 	"Update the Studio CLI with `%s`.": [
 		"Aggiorna la CLI di Studio con `%s`."
 	],
 	"Update user": [
 		"Aggiorna utente"
 	],
-	"Updating %s will replace any edits made on the preview with your local copy.": [
-		"Aggiornando %s, le modifiche apportate all'anteprima verranno sostituite con la tua copia locale."
-	],
-	"Updating your workspace…": [
-		"Aggiornamento dello spazio di lavoro in corso…"
-	],
-	"Usage is billed through your Anthropic account.": [
-		"L'utilizzo viene addebitato tramite il tuo account Anthropic."
+	"Usage data and your account": [
+		"Dati di utilizzo e il tuo account"
 	],
 	"Usage is billed through your Google AI Studio project.": [
 		"L'utilizzo viene addebitato tramite il tuo progetto Google AI Studio."
@@ -1569,50 +2323,104 @@
 	"Usage is billed through your Meta Model API account.": [
 		"L'utilizzo viene addebitato tramite il tuo account Meta Model API."
 	],
-	"Usage is billed through your OpenAI account.": [
-		"L'utilizzo viene addebitato tramite il tuo account OpenAI."
-	],
-	"Usage is billed through your xAI account.": [
-		"L'utilizzo viene fatturato tramite il tuo account xAI."
-	],
 	"Usage is paid with your OpenRouter credits.": [
 		"L'utilizzo viene pagato con i tuoi crediti OpenRouter."
 	],
-	"Use Gemini with a Gemini API key.": [
-		"Usa Gemini con una chiave API di Gemini."
+	"Use %s models in chat.": [
+		"Usa i modelli %s nella chat."
+	],
+	"Use Alt and the up or down arrow key to move this shortcut.": [
+		"Usa Alt e il tasto Freccia su o Freccia giù per spostare questa scorciatoia."
+	],
+	"Use ChatGPT": [
+		"Usa ChatGPT"
+	],
+	"Use ChatGPT or an OpenAI API key.": [
+		"Usa ChatGPT o una chiave API di OpenAI."
+	],
+	"Use Claude with your subscription or an API key.": [
+		"Usa Claude con il tuo abbonamento o una chiave API."
+	],
+	"Use Grok Build or an xAI API key.": [
+		"Usa Grok Build o una chiave API xAI."
+	],
+	"Use Grok models in chat with your Grok Build subscription.": [
+		"Usa i modelli Grok nella chat con il tuo abbonamento a Grok Build."
 	],
 	"Use Muse models with your Meta API key.": [
 		"Usa i modelli Muse con la tua chiave API di Meta."
 	],
+	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
+		"Usa Seleziona per fare clic su un elemento o trascinare su un'area. Passa a Disegna per cerchiare o abbozzare ciò che vorresti cambiare."
+	],
 	"Use WordPress Studio with your agents": [
 		"Usa WordPress Studio con i tuoi agenti"
 	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"Usa una chiave API di Anthropic o un token dell'abbonamento Claude."
+	"Use a Claude subscription": [
+		"Usa un abbonamento a Claude"
 	],
-	"Use models from many labs with your OpenRouter credits.": [
-		"Usa i modelli di molti laboratori con i tuoi crediti OpenRouter."
+	"Use a Claude token or an API key.": [
+		"Usa un token Claude o una chiave API."
 	],
-	"Use the models a server you run serves, such as on this computer.": [
-		"Usa i modelli forniti da un server che gestisci tu, ad esempio su questo computer."
+	"Use a GitHub account with Copilot access.": [
+		"Usa un account GitHub con accesso a Copilot."
 	],
-	"Using ChatGPT plan": [
-		"Piano ChatGPT in uso"
+	"Use a subscription or API key.": [
+		"Usa un abbonamento o una chiave API."
 	],
-	"Using Claude plan": [
-		"Piano Claude in uso"
+	"Use an API key": [
+		"Usa una chiave API"
 	],
-	"Using Copilot plan": [
-		"Piano Copilot in uso"
+	"Use an OpenAI API key.": [
+		"Usa una chiave API di OpenAI."
 	],
-	"Using Grok plan": [
-		"Piano Grok in uso"
+	"Use an xAI API key.": [
+		"Usa una chiave API xAI."
+	],
+	"Use custom instructions": [
+		"Usa istruzioni personalizzate"
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Usa lettere, numeri, punti, trattini e trattini bassi."
+	],
+	"Use models from your local server in chat.": [
+		"Usa nella chat i modelli del tuo server locale."
+	],
+	"Use preview version": [
+		"Usa la versione dell'anteprima"
+	],
+	"Use them to build and edit sites in WordPress Studio.": [
+		"Usali per creare e modificare siti in WordPress Studio."
+	],
+	"Use your ChatGPT plan.": [
+		"Usa il tuo piano ChatGPT."
+	],
+	"Use your Gemini API key.": [
+		"Usa la tua chiave API di Gemini."
+	],
+	"Use your Grok Build subscription.": [
+		"Usa il tuo abbonamento a Grok Build."
+	],
+	"Use your OpenRouter credits.": [
+		"Usa i tuoi crediti OpenRouter."
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to you.": [
+		"Gli utenti non vengono pubblicati: gli articoli di autori che non sono utenti del sito live vengono attribuiti a te."
+	],
+	"Using Grok Build": [
+		"Grok Build in uso"
+	],
+	"Using the preview will replace any edits on your local site.": [
+		"L'uso dell'anteprima sostituirà tutte le modifiche apportate al tuo sito locale."
+	],
+	"Versatile": [
+		"Versatile"
+	],
+	"View site": [
+		"Visualizza sito"
 	],
 	"View versions": [
 		"Visualizza versioni"
-	],
-	"Visibility could not be confirmed. Check access on Spacefast.": [
-		"Impossibile confermare la visibilità. Controlla l'accesso su Spacefast."
 	],
 	"Visibility settings are only available for WordPress.com sites.": [
 		"Le impostazioni di visibilità sono disponibili solo per i siti WordPress.com."
@@ -1620,11 +2428,17 @@
 	"Visit previews": [
 		"Visita le anteprime"
 	],
-	"Visitors see a coming soon page": [
-		"I visitatori vedono una pagina \"Prossimamente\""
+	"Visitors see a coming soon page.": [
+		"I visitatori vedono una pagina “Presto disponibile”."
 	],
 	"Visual Annotations": [
 		"Annotazioni visive"
+	],
+	"Wait for the current run to stop before resuming the queue.": [
+		"Attendi che l'esecuzione corrente si fermi prima di riprendere la coda."
+	],
+	"Waiting after an error": [
+		"In attesa dopo un errore"
 	],
 	"Waiting for approval…": [
 		"In attesa di approvazione…"
@@ -1632,11 +2446,17 @@
 	"What to replace": [
 		"Cosa sostituire"
 	],
-	"Where your server listens, as it prints it when it starts.": [
-		"L'indirizzo su cui il server resta in ascolto, come lo mostra all'avvio."
+	"When should agents use it?": [
+		"Quando dovrebbero usarla gli agenti?"
 	],
-	"Who can view": [
-		"Chi può vedere"
+	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
+		"Quando hai effettuato l'accesso a WordPress.com, WordPress Studio collega i nuovi dati di utilizzo al tuo account. Puoi disattivare la condivisione in qualsiasi momento in Impostazioni → Generale."
+	],
+	"Where the site is hosted": [
+		"Dove è ospitato il sito"
+	],
+	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
+		"WordPress Studio non può chiudere %s. Esegui tu la chiusura e riprova."
 	],
 	"WordPress Studio could not download this backup.": [
 		"WordPress Studio non è riuscito a scaricare questo backup."
@@ -1644,23 +2464,20 @@
 	"WordPress Studio could not open the email folder.": [
 		"WordPress Studio non è riuscito ad aprire la cartella delle e-mail."
 	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"WordPress Studio non è riuscito ad aprire la cartella. Riprova."
-	],
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio non è riuscito ad aprire il sito."
 	],
-	"WordPress Studio could not read its settings in %s. Restart WordPress Studio to try again. If this keeps happening, contact support with the details below.": [
-		"WordPress Studio non è riuscito a leggere le sue impostazioni in %s. Riavvia WordPress Studio per riprovare. Se il problema persiste, contatta l'assistenza con i dettagli riportati di seguito."
+	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
+		"WordPress Studio non è riuscito a verificare la presenza di modifiche in questa anteprima. Sostituendola, i suoi file e il suo database verranno sovrascritti con la tua copia locale."
+	],
+	"WordPress Studio has a newer studio command: %1$s → %2$s": [
+		"WordPress Studio ha un comando studio più recente: %1$s → %2$s"
 	],
 	"WordPress Studio is finishing an update": [
 		"WordPress Studio sta completando un aggiornamento"
 	],
-	"WordPress Studio is missing some of its files": [
-		"Mancano alcuni file di WordPress Studio"
-	],
-	"WordPress Studio is serving at:": [
-		"WordPress Studio è disponibile su:"
+	"WordPress Studio opens sites in this browser.": [
+		"WordPress Studio apre i siti in questo browser."
 	],
 	"WordPress Studio will create a local copy of this site in an empty folder.": [
 		"WordPress Studio creerà una copia locale di questo sito in una cartella vuota."
@@ -1668,14 +2485,35 @@
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio ripristinerà questo backup in una cartella vuota."
 	],
+	"WordPress admin bar hidden by default.": [
+		"Barra di amministrazione di WordPress nascosta per impostazione predefinita."
+	],
+	"WordPress admin bar shown by default.": [
+		"Barra di amministrazione di WordPress mostrata per impostazione predefinita."
+	],
 	"WordPress export": [
 		"Esportazione di WordPress"
+	],
+	"WordPress folder": [
+		"Cartella WordPress"
 	],
 	"WordPress set up": [
 		"WordPress configurato"
 	],
+	"WordPress.com AI access": [
+		"Accesso all'IA di WordPress.com"
+	],
+	"WordPress.com AI credits": [
+		"Crediti IA di WordPress.com"
+	],
+	"WordPress.com AI needs a payment method on file before you can send a message.": [
+		"L'IA di WordPress.com richiede un metodo di pagamento registrato prima che tu possa inviare un messaggio."
+	],
 	"WordPress.com API": [
 		"API di WordPress.com"
+	],
+	"WordPress.com account": [
+		"Account WordPress.com"
 	],
 	"WordPress.com does not support multisite. Publishing this network may cause problems.": [
 		"WordPress.com non supporta il multisito. La pubblicazione di questa rete potrebbe causare problemi."
@@ -1683,17 +2521,42 @@
 	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
 		"WordPress.com non ha ancora confermato la modifica della visibilità. Riprova."
 	],
+	"WordPress.com hosting actions": [
+		"Azioni di hosting WordPress.com"
+	],
+	"Work with your WordPress": [
+		"Lavora con il tuo WordPress"
+	],
+	"Works on every site.": [
+		"Funziona su ogni sito."
+	],
 	"Write": [
 		"Scrivi"
 	],
-	"Yearly, save 20%": [
-		"Annuale, risparmi il 20%"
+	"Write the instructions the agent must follow.": [
+		"Scrivi le istruzioni che l'agente deve seguire."
 	],
-	"You can attach up to %d images. Send or delete an annotation before capturing another area.": [
-		"Puoi allegare fino a %d immagini. Invia o elimina un'annotazione prima di acquisire un'altra area."
+	"Write the steps the agent must follow.": [
+		"Scrivi i passaggi che l'agente deve seguire."
+	],
+	"You": [
+		"Tu"
+	],
+	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
+		"Puoi anche iniziare con uno di questi design. Cambia tutto ciò che vuoi, dai testi e dalle foto fino al layout."
+	],
+	"You can attach up to %d images per message": [
+		"Puoi allegare fino a %d immagini per messaggio"
 	],
 	"You can close this tab and return to WordPress Studio.": [
 		"Puoi chiudere questa scheda e tornare a WordPress Studio."
+	],
+	"You can reconnect this site later. Its local and published content will stay as it is.": [
+		"Puoi riconnettere questo sito in seguito. I contenuti locali e quelli pubblicati resteranno invariati."
+	],
+	"You got %s free AI credit": [
+		"Hai ricevuto %s credito IA gratuito",
+		"Hai ricevuto %s crediti IA gratuiti"
 	],
 	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
 		"Hai raggiunto il limite di utilizzo del tuo piano ChatGPT. Gestisci l'utilizzo su chatgpt.com/settings/usage."
@@ -1701,32 +2564,11 @@
 	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
 		"Hai raggiunto il limite di utilizzo del tuo piano Copilot. Gestisci l'utilizzo su github.com/settings/copilot."
 	],
-	"You reached your Grok plan’s usage limit. Check your usage on grok.com.": [
-		"Hai raggiunto il limite di utilizzo del tuo piano Grok. Controlla il tuo utilizzo su grok.com."
-	],
 	"You stopped after %s": [
 		"Hai interrotto dopo %s"
 	],
-	"Your ChatGPT plan can’t be used in WordPress Studio.": [
-		"Il tuo piano ChatGPT non può essere usato in WordPress Studio."
-	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"Il tuo accesso a ChatGPT non funziona più. Connetti di nuovo ChatGPT in Impostazioni."
-	],
 	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
 		"Il tuo piano Copilot non include questo modello. Scegline un altro o attivalo su github.com/settings/copilot."
-	],
-	"Your Grok or X plan can’t be used in WordPress Studio.": [
-		"Il tuo piano Grok o X non può essere usato in WordPress Studio."
-	],
-	"Your Grok sign-in no longer works. Connect xAI again in Settings.": [
-		"Il tuo accesso a Grok non funziona più. Connetti di nuovo xAI nelle Impostazioni."
-	],
-	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
-		"I tuoi crediti OpenRouter sono esauriti oppure questa chiave ha raggiunto il limite di crediti. Aggiungi crediti su openrouter.ai."
-	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"Il tuo accesso a Spacefast non funziona più. Connetti di nuovo Spacefast."
 	],
 	"Your Studio, in the cloud.": [
 		"Il tuo Studio, nel cloud."
@@ -1734,24 +2576,39 @@
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"Il tuo WordPress supera il limite di pubblicazione di %s GB."
 	],
-	"Your WordPress is public": [
-		"Il tuo WordPress è pubblico"
+	"Your WordPress is public.": [
+		"Il tuo WordPress è pubblico."
 	],
-	"Your local server refused the request: %s.": [
-		"Il tuo server locale ha rifiutato la richiesta: %s."
+	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
+		"Il tuo fornitore attuale non è disponibile qui. Connettine un altro per continuare a modificare tramite chat."
+	],
+	"Your local files and database will replace the changes made on this preview.": [
+		"I tuoi file locali e il database sostituiranno le modifiche apportate a questa anteprima."
+	],
+	"Your local site and its %s connection were kept.": [
+		"Il tuo sito locale e la sua connessione a %s sono stati mantenuti."
+	],
+	"Your local site has unpublished changes": [
+		"Il tuo sito locale contiene modifiche non pubblicate"
+	],
+	"Your models need credits": [
+		"I tuoi modelli richiedono crediti"
+	],
+	"Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.": [
+		"La tua prossima idea inizia qui. Aggiungi un altro sito WordPress da zero, scegli un Blueprint o porta un sito che hai già."
+	],
+	"Your one-time free allowance is used before any credits you buy.": [
+		"La tua quota gratuita una tantum viene utilizzata prima dei crediti che acquisti."
 	],
 	"Your plan allows %d site. Delete a site to create a new one.": [
 		"Il tuo piano consente %d sito. Elimina un sito per crearne uno nuovo.",
 		"Il tuo piano consente %d siti. Elimina un sito per crearne uno nuovo."
 	],
-	"Your plan has ended.": [
-		"Il tuo piano è scaduto."
+	"Your preview has changes": [
+		"La tua anteprima contiene modifiche"
 	],
 	"Your preview moved to WordPress.com, so its link changed. New link: %s": [
 		"La tua anteprima è stata spostata su WordPress.com, quindi il suo link è cambiato. Nuovo link: %s"
-	],
-	"Your selected files are unavailable. Retry the backup check or choose another option to continue.": [
-		"I file selezionati non sono disponibili. Ripeti la verifica del backup o scegli un'altra opzione per continuare."
 	],
 	"Your server’s setting": [
 		"Impostazione del tuo server"
@@ -1759,20 +2616,14 @@
 	"Your settings were saved by a newer version of the Studio CLI. Update WordPress Studio to keep using them.": [
 		"Le tue impostazioni sono state salvate da una versione più recente della CLI di Studio. Aggiorna WordPress Studio per continuare a usarle."
 	],
-	"Your site is ready to publish": [
-		"Il tuo sito è pronto per essere pubblicato"
+	"Your site was created": [
+		"Il tuo sito è stato creato"
 	],
 	"Your site was created, but the AI chat could not start.": [
 		"Il tuo sito è stato creato, ma non è stato possibile avviare la chat IA."
 	],
-	"Your sites and Studio Code on a machine of your own, from any browser. Sign in with your WordPress.com account to open your workspace.": [
-		"I tuoi siti e Studio Code su una macchina tutta tua, da qualsiasi browser. Accedi con il tuo account WordPress.com per aprire il tuo spazio di lavoro."
-	],
-	"Your sites are kept until %s. Renew to pick up where you left off, or choose a plan below.": [
-		"I tuoi siti vengono conservati fino al %s. Rinnova per riprendere da dove avevi lasciato oppure scegli un piano qui sotto."
-	],
-	"Your team and people you give access to": [
-		"Il tuo team e le persone a cui dai accesso"
+	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
+		"I tuoi siti si trovano qui. Apri la barra laterale per scoprire come aggiungere un nuovo sito."
 	],
 	"Your team only allows restricted sites.": [
 		"Il tuo team consente solo siti ad accesso limitato."
@@ -1780,8 +2631,38 @@
 	"Your unsaved changes will be lost.": [
 		"Le modifiche non salvate andranno perse."
 	],
-	"Your workspace runs on a Studio Cloud plan. Checkout opens on WordPress.com, and your workspace is ready about a minute after you pay.": [
-		"Il tuo spazio di lavoro funziona con un piano Studio Cloud. Il pagamento si apre su WordPress.com e lo spazio di lavoro è pronto circa un minuto dopo il pagamento."
+	"You’ll complete your purchase on WordPress.com.": [
+		"Completerai l'acquisto su WordPress.com."
+	],
+	"You’re now sharing usage data": [
+		"Ora stai condividendo i dati di utilizzo"
+	],
+	"You’re offline": [
+		"Sei offline"
+	],
+	"You’re out of WordPress.com AI credits.": [
+		"Hai esaurito i crediti IA di WordPress.com."
+	],
+	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
+		"[Scopri di più](https://wordpress.studio/docs/providers/#anthropic)"
+	],
+	"cmux": [
+		"cmux"
+	],
+	"ctrl+enter steer": [
+		"ctrl+invio indirizza"
+	],
+	"enter queue": [
+		"invio metti in coda"
+	],
+	"enter save · esc cancel": [
+		"invio salva · esc annulla"
+	],
+	"files": [
+		"file"
+	],
+	"files and database": [
+		"file e database"
 	],
 	"media item": [
 		"elemento multimediale"
@@ -1813,19 +2694,16 @@
 	"uploads": [
 		"caricamenti"
 	],
-	"xAI API key": [
-		"Chiave API di xAI"
+	"wp-content files": [
+		"file di wp-content"
 	],
-	"xAI refused the API key. Check its permissions and credits in the xAI Console.": [
-		"xAI ha rifiutato la chiave API. Controlla i suoi permessi e crediti nella console xAI."
-	],
-	"xAI rejected the API key. Connect xAI again in Settings.": [
-		"xAI ha rifiutato la chiave API. Connetti di nuovo xAI nelle Impostazioni."
-	],
-	"xAI rejected this API key. Check the key and try again.": [
-		"xAI ha rifiutato questa chiave API. Controlla la chiave e riprova."
+	"xAI API": [
+		"API xAI"
 	],
 	"· %d%%": [
 		"· %d%%"
+	],
+	"“%s” will be removed. The sites in this section are kept.": [
+		"“%s” verrà rimossa. I siti in questa sezione vengono mantenuti."
 	]
 }

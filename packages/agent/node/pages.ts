@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { parseWebUrl } from '@studio/agent/node/page-urls';
-import type { Page } from 'playwright';
+import type { Page, Response } from 'playwright';
 
 export interface PageOptions {
 	viewport?: { width: number; height: number };
@@ -28,13 +28,69 @@ export interface PageOptions {
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
 const PAGE_SETTLE_TIMEOUT_MS = 2500;
+// Bot-protection pages such as Cloudflare's and Hostinger's, which reload into
+// the real page once the browser passes their check.
+const BROWSER_CHECK_PATTERN =
+	/checking your browser|just a moment\.\.\.|verify(ing)? you are (a )?human|attention required|ddos protection/i;
+const BROWSER_CHECK_POLL_MS = 500;
+const BROWSER_CHECK_POLLS = 20;
+
+// The address that signs into a Studio site as its administrator, then opens `url`.
+function autoLoginUrl( url: string ): string {
+	const { origin, pathname, search } = new URL( url );
+	return `${ origin }/studio-auto-login?redirect_to=${ encodeURIComponent( pathname + search ) }`;
+}
 
 const statuses = new WeakMap< Page, number >();
+const browserChecks = new WeakMap< Page, string >();
+
+// The line of the page's title or opening text that reads like a browser check.
+async function findBrowserCheck( page: Page ): Promise< string | undefined > {
+	const text = await page.evaluate(
+		() => `${ document.title }\n${ document.body?.innerText.slice( 0, 500 ) ?? '' }`
+	);
+	return text
+		.split( '\n' )
+		.map( ( line ) => line.trim() )
+		.find( ( line ) => BROWSER_CHECK_PATTERN.test( line ) );
+}
+
+// Waits for a browser check to reload into the page. Returns the check's text
+// if it stays, and the status of the page it reloaded into.
+async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; status?: number } > {
+	let check = await findBrowserCheck( page ).catch( () => undefined );
+	if ( ! check ) {
+		return {};
+	}
+	let status: number | undefined;
+	const onResponse = ( response: Response ) => {
+		if ( response.request().isNavigationRequest() && response.frame() === page.mainFrame() ) {
+			status = response.status();
+		}
+	};
+	page.on( 'response', onResponse );
+	try {
+		for ( let poll = 0; check && poll < BROWSER_CHECK_POLLS; poll++ ) {
+			await page.waitForTimeout( BROWSER_CHECK_POLL_MS );
+			// The page throws while it navigates away, which means the check is still finishing.
+			check = await findBrowserCheck( page ).catch( () => check );
+		}
+	} finally {
+		page.off( 'response', onResponse );
+	}
+	if ( ! check ) {
+		await page
+			.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
+			.catch( () => {} );
+	}
+	return { check, status };
+}
 
 /**
  * Opens a page in the shared browser and resolves once it has loaded. `signIn`
- * opens a site page as the site's administrator; `html` renders a document of
- * its own.
+ * opens a site page as the site's administrator; a Studio site page that sends
+ * the browser to its login form is opened that way too. `html` renders a
+ * document of its own.
  */
 export async function openPage(
 	target: { url: string; signIn?: boolean } | { html: string },
@@ -67,13 +123,8 @@ export async function openPage(
 			// document does not declare a charset.
 			await writeFile( documentFile, `\ufeff${ target.html }` );
 			url = pathToFileURL( documentFile ).href;
-		} else if ( target.signIn ) {
-			const { origin, pathname, search } = new URL( target.url );
-			url = `${ origin }/studio-auto-login?redirect_to=${ encodeURIComponent(
-				pathname + search
-			) }`;
 		} else {
-			url = target.url;
+			url = target.signIn ? autoLoginUrl( target.url ) : target.url;
 		}
 		// A rendered document's own file is always allowed.
 		const documentUrl = 'html' in target ? url : undefined;
@@ -89,14 +140,34 @@ export async function openPage(
 		if ( options.initScript ) {
 			await page.addInitScript( options.initScript );
 		}
-		const response = await page.goto( url, {
-			waitUntil: options.waitUntil ?? 'domcontentloaded',
-			timeout: PAGE_LOAD_TIMEOUT_MS,
-		} );
-		if ( options.waitUntil !== 'networkidle' ) {
-			await page
-				.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
-				.catch( () => {} );
+		const load = async ( address: string ) => {
+			const loaded = await page.goto( address, {
+				waitUntil: options.waitUntil ?? 'domcontentloaded',
+				timeout: PAGE_LOAD_TIMEOUT_MS,
+			} );
+			if ( options.waitUntil !== 'networkidle' ) {
+				await page
+					.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
+					.catch( () => {} );
+			}
+			return loaded;
+		};
+		let response = await load( url );
+		if (
+			'url' in target &&
+			! target.signIn &&
+			options.siteCertificate &&
+			new URL( page.url() ).pathname.endsWith( '/wp-login.php' )
+		) {
+			response = await load( autoLoginUrl( target.url ) );
+		}
+		let status = response?.status() ?? 0;
+		if ( 'url' in target && ! options.siteCertificate ) {
+			const browserCheck = await waitOutBrowserCheck( page );
+			status = browserCheck.status ?? status;
+			if ( browserCheck.check ) {
+				browserChecks.set( page, browserCheck.check );
+			}
 		}
 		// Routes miss the requests a redirect makes, so check where the page and its frames ended up.
 		const blocked = allowUrl && page.frames().find( ( frame ) => ! allowUrl( frame.url() ) );
@@ -105,7 +176,7 @@ export async function openPage(
 				`The page went to ${ new URL( blocked.url() ).origin }, which cannot be opened.`
 			);
 		}
-		statuses.set( page, response?.status() ?? 0 );
+		statuses.set( page, status );
 		return page;
 	} catch ( error ) {
 		await page.close().catch( () => {} );
@@ -116,6 +187,11 @@ export async function openPage(
 // The HTTP status of the page's own response; 0 for a rendered document.
 export function pageStatus( page: Page ): number {
 	return statuses.get( page ) ?? 0;
+}
+
+// The text of the browser check the page still showed once openPage gave up waiting on it.
+export function pageBrowserCheck( page: Page ): string | undefined {
+	return browserChecks.get( page );
 }
 
 // Fetches a text resource, such as a site's robots.txt, without a page.

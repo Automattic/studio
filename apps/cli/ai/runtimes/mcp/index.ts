@@ -38,7 +38,7 @@ import {
 	readServedSkillFile,
 	servedStudioSkills,
 } from 'cli/ai/runtimes/mcp/skills';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 
 interface ClientSupport {
 	// Renders MCP Apps, such as the design picker.
@@ -211,7 +211,6 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		};
 		tools = createClientTools();
 		void recordTracksEvent( TRACKS_EVENTS.MCP_SESSION_START, {
-			...getTracksOrigin(),
 			mcp_apps: client.apps,
 		} ).catch( () => undefined );
 	};
@@ -278,7 +277,9 @@ export async function serveMcp( transport?: Transport ) {
 		agent: createAgent( { host } ),
 		host,
 		id: randomUUID(),
-		imageGeneration: Boolean( await host.imageGenerator?.() ),
+		// Renewing the image provider's credential can fail, as when an agent app's sandbox keeps
+		// the CLI from writing to ~/.studio: serve without image generation rather than not at all.
+		imageGeneration: Boolean( await host.imageGenerator?.().catch( () => undefined ) ),
 	};
 	// The client picks the protocol revision when it connects. One that asks which revisions
 	// the server has gets a server of its own for the answer, hence a server per call.

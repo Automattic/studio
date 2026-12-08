@@ -4,6 +4,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
 import { sendStudioFeedback } from '@studio/common/lib/feedback';
+import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import { getRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
@@ -40,7 +41,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
-import { getTracksOrigin, recordTracksEvent } from 'cli/lib/tracks';
+import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
@@ -82,35 +83,33 @@ function toHostSite( site: ConfigSite ): HostSite {
 	};
 }
 
-async function findSiteByName( name: string ): Promise< ConfigSite | undefined > {
-	const config = await readConfig();
-	const sites = config.sites.filter( ( site ) => site.name.toLowerCase() === name.toLowerCase() );
-	if ( sites.length > 1 ) {
-		const paths = sites.map( ( site ) => site.path ).join( ', ' );
+async function resolveSite( nameOrPath: string ): Promise< ConfigSite > {
+	const { sites } = await readConfig();
+	const named = sites.filter( ( site ) => site.name.toLowerCase() === nameOrPath.toLowerCase() );
+	if ( named.length > 1 ) {
+		const paths = named.map( ( site ) => site.path ).join( ', ' );
 		throw new Error(
-			`${ sites.length } sites are named "${ name }". Pass the full path of the one you mean: ${ paths }`
+			`${ named.length } sites are named "${ nameOrPath }". Pass the full path of the one you mean: ${ paths }`
 		);
 	}
-	return sites[ 0 ];
-}
 
-async function resolveSite( nameOrPath: string ): Promise< ConfigSite > {
-	const siteByName = await findSiteByName( nameOrPath );
-	if ( siteByName ) {
-		return siteByName;
+	// The agent may pass just the folder name instead of the full path.
+	const site =
+		named[ 0 ] ??
+		( path.isAbsolute( nameOrPath )
+			? undefined
+			: sites.find( ( candidate ) => path.basename( candidate.path ) === nameOrPath ) ) ??
+		sites.find( ( candidate ) => arePathsEqual( candidate.path, nameOrPath ) );
+	if ( site ) {
+		return site;
 	}
 
-	// Also try matching by the last folder segment of the site path,
-	// since the agent may pass just the folder name instead of the full path.
-	if ( ! path.isAbsolute( nameOrPath ) ) {
-		const config = await readConfig();
-		const siteByFolder = config.sites.find( ( site ) => path.basename( site.path ) === nameOrPath );
-		if ( siteByFolder ) {
-			return siteByFolder;
-		}
-	}
-
-	return getSiteByFolder( nameOrPath );
+	const available = sites.length
+		? `Available sites: ${ sites.map( ( candidate ) => `"${ candidate.name }"` ).join( ', ' ) }`
+		: 'There are no Studio sites yet.';
+	throw new Error(
+		`No Studio site named "${ nameOrPath }" and no Studio site at that path. ${ available }`
+	);
 }
 
 async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
@@ -191,15 +190,22 @@ export const cliAgentHost: StudioAgentHost = {
 			}
 			return getSnapshotsFromConfig( token.id, site.path );
 		},
-		create: ( site, onProgress ) =>
-			runCreatePreviewCommand( site.path, undefined, new Logger( { onProgress } ) ),
-		update: ( site, hostname, overwrite, onProgress ) =>
-			runUpdatePreviewCommand( site.path, hostname, overwrite, new Logger( { onProgress } ) ),
-		delete: ( hostname, onProgress ) =>
-			runDeletePreviewCommand(
-				PreviewDeleteMode.DELETE_SINGLE_SNAPSHOT,
-				hostname,
-				new Logger( { onProgress } )
+		// The preview commands' events carry the agent session that made the change.
+		create: ( site, onProgress, tracks ) =>
+			withTracksProps( tracks, () =>
+				runCreatePreviewCommand( site.path, undefined, new Logger( { onProgress } ) )
+			),
+		update: ( site, hostname, overwrite, onProgress, tracks ) =>
+			withTracksProps( tracks, () =>
+				runUpdatePreviewCommand( site.path, hostname, overwrite, new Logger( { onProgress } ) )
+			),
+		delete: ( hostname, onProgress, tracks ) =>
+			withTracksProps( tracks, () =>
+				runDeletePreviewCommand(
+					PreviewDeleteMode.DELETE_SINGLE_SNAPSHOT,
+					hostname,
+					new Logger( { onProgress } )
+				)
 			),
 	},
 	sync: {
@@ -260,7 +266,7 @@ export const cliAgentHost: StudioAgentHost = {
 		},
 	},
 	tracks: {
-		record: ( event, props ) => recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		record: recordTracksEvent,
 	},
 	sendFeedback: async ( feedback ) => {
 		const token = await readAuthToken();

@@ -1,19 +1,21 @@
-import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
 import {
 	AttachmentChip,
 	AttachmentChipTrigger,
 	AttachmentRemoveButton,
-	Button,
 	IconButton,
+	Kbd,
 	Popover,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
+	SidebarMenu,
+	SidebarMenuActions,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuLabel,
 } from '@studio/ds';
 import { StickerIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { AnnotationInlineThumbnails } from './inline-thumbnail';
 import styles from './review-chip.module.css';
 import {
 	isAnnotationsBusy,
@@ -37,11 +39,12 @@ export function AnnotationReviewChip( {
 } ) {
 	const annotations = useSiteAnnotations( siteId );
 	const notes = annotations.notes.filter( isStagedAnnotation );
+	const image = notes.find( ( note ) => note.images.length )?.images[ 0 ];
 	const busy = isAnnotationsBusy( annotations );
 	const preview = useOptionalSessionPreviewUI();
 	const [ open, setOpen ] = useState( false );
 	const editing = useRef( false );
-	const list = useRef< HTMLDivElement >( null );
+	const list = useRef< HTMLUListElement >( null );
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ maxWidth, setMaxWidth ] = useState< number >();
 	useLayoutEffect( () => {
@@ -65,8 +68,26 @@ export function AnnotationReviewChip( {
 		observer.observe( chip );
 		return () => observer.disconnect();
 	}, [ open ] );
+	function reviewNote( id: string ) {
+		editing.current = true;
+		setOpen( false );
+		preview?.setOpen( true, { siteId } );
+		requestAnnotationReview( siteId, id );
+	}
+	const singleNote = notes.length === 1 && ! open ? notes[ 0 ] : undefined;
+	const chip = (
+		<AttachmentChipTrigger
+			ref={ trigger }
+			disabled={ busy }
+			aria-label={ label }
+			onClick={ singleNote ? () => reviewNote( singleNote.id ) : undefined }
+		>
+			{ image ? <AnnotationInlineThumbnails images={ [ image ] } /> : <StickerIcon /> }
+			<span className={ styles.label }>{ label }</span>
+		</AttachmentChipTrigger>
+	);
 	return (
-		<AttachmentChip render={ <li /> } aria-label={ description }>
+		<AttachmentChip variant="outline" render={ <li /> } aria-label={ description }>
 			<Popover.Root
 				open={ open }
 				onOpenChange={ ( next ) => {
@@ -74,14 +95,7 @@ export function AnnotationReviewChip( {
 					setOpen( next );
 				} }
 			>
-				<Popover.Trigger
-					render={
-						<AttachmentChipTrigger ref={ trigger } disabled={ busy } aria-label={ label } />
-					}
-				>
-					<StickerIcon />
-					<span className={ styles.label }>{ label }</span>
-				</Popover.Trigger>
+				{ singleNote ? chip : <Popover.Trigger render={ chip } /> }
 				<Popover.Popup
 					side="top"
 					className={ styles.popup }
@@ -99,7 +113,7 @@ export function AnnotationReviewChip( {
 					}
 					finalFocus={ () => ( editing.current ? false : trigger.current ?? false ) }
 				>
-					<div
+					<SidebarMenu
 						ref={ list }
 						className={ styles.notes }
 						onKeyDown={ ( event ) => {
@@ -124,85 +138,68 @@ export function AnnotationReviewChip( {
 						} }
 					>
 						{ notes.map( ( note ) => (
-							<div key={ note.id } className={ styles.row }>
-								<Button
+							<SidebarMenuItem key={ note.id } className={ styles.row }>
+								<SidebarMenuButton
 									data-annotation-edit
-									variant="ghost"
-									className={ styles.note }
 									disabled={ busy }
 									aria-label={ sprintf(
-										__( 'Edit annotation: %s' ),
+										__( 'Edit annotation %1$d: %2$s' ),
+										note.number,
 										note.comment || __( 'Image annotation' )
 									) }
-									onClick={ () => {
-										editing.current = true;
-										setOpen( false );
-										preview?.setOpen( true, { siteId } );
-										requestAnnotationReview( siteId, note.id );
-									} }
+									onClick={ () => reviewNote( note.id ) }
 								>
-									<span className={ styles.content }>
-										{ note.images.map( ( image ) => (
-											<Tooltip key={ image.id }>
-												<TooltipTrigger render={ <span className={ styles.thumbnail } /> }>
-													<img
-														src={ getComposerAttachmentImageSrc( image ) ?? undefined }
-														alt={ image.name }
-													/>
-												</TooltipTrigger>
-												<TooltipContent
-													side="right"
-													align="start"
-													className={ styles.imagePreview }
-													role="tooltip"
-													aria-label={ image.name }
-												>
-													<img src={ getComposerAttachmentImageSrc( image ) ?? undefined } alt="" />
-												</TooltipContent>
-											</Tooltip>
-										) ) }
-										<span className={ styles.label }>
-											{ note.comment || __( 'Image annotation' ) }
-										</span>
-									</span>
-								</Button>
-								<IconButton
-									variant="muted-ghost"
-									destructive
-									className={ styles.delete }
-									icon={ <TrashIcon /> }
-									size="compact"
-									tooltipSide="bottom"
-									label={ sprintf(
-										__( 'Delete annotation: %s' ),
-										note.comment || __( 'Image annotation' )
-									) }
-									disabled={ busy }
-									onClick={ ( event ) => {
-										const input = trigger.current
-											?.closest( '[data-slot="input-group"]' )
-											?.querySelector< HTMLElement >( '[role="combobox"]' );
-										const next = Array.from(
-											list.current?.querySelectorAll< HTMLButtonElement >(
-												'[data-annotation-edit]'
-											) ?? []
-										).find(
-											( button ) => button.parentElement !== event.currentTarget.parentElement
-										);
-										// Move focus before removal to avoid the popover's focus recovery.
-										( next ?? input )?.focus();
-										removeAnnotations( siteId, [ note.id ] );
-									} }
-								/>
-							</div>
+									<Kbd className={ styles.number } aria-hidden="true">
+										{ note.number }
+									</Kbd>
+									<AnnotationInlineThumbnails images={ note.images } />
+									<SidebarMenuLabel>{ note.comment || __( 'Image annotation' ) }</SidebarMenuLabel>
+								</SidebarMenuButton>
+								<SidebarMenuActions>
+									<IconButton
+										destructive="always"
+										icon={ <TrashIcon /> }
+										size="compact"
+										tooltipSide="bottom"
+										label={ sprintf(
+											__( 'Delete annotation %1$d: %2$s' ),
+											note.number,
+											note.comment || __( 'Image annotation' )
+										) }
+										disabled={ busy }
+										onClick={ ( event ) => {
+											const input = trigger.current
+												?.closest( '[data-slot="input-group"]' )
+												?.querySelector< HTMLElement >( '[role="combobox"]' );
+											const next = Array.from(
+												list.current?.querySelectorAll< HTMLButtonElement >(
+													'[data-annotation-edit]'
+												) ?? []
+											).find(
+												( button ) => button.closest( 'li' ) !== event.currentTarget.closest( 'li' )
+											);
+											// Move focus before removal to avoid the popover's focus recovery.
+											( next ?? input )?.focus();
+											removeAnnotations( siteId, [ note.id ] );
+										} }
+									/>
+								</SidebarMenuActions>
+							</SidebarMenuItem>
 						) ) }
-					</div>
+					</SidebarMenu>
 				</Popover.Popup>
 			</Popover.Root>
 			<AttachmentRemoveButton
+				variant="inset"
 				label={ __( 'Remove attachment' ) }
 				disabled={ busy }
-				onClick={ onRemove }
+				onClick={ () => {
+					trigger.current
+						?.closest( '[data-slot="input-group"]' )
+						?.querySelector< HTMLElement >( '[role="combobox"]' )
+						?.focus();
+					onRemove();
+				} }
 			/>
 		</AttachmentChip>
 	);

@@ -130,6 +130,7 @@ export interface SelectRowProps {
 export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	site: Site;
 	disabled: boolean;
+	run( action: string, input?: Record< string, string > ): Promise< unknown >;
 	openUrl( url: string ): void;
 	// The panel's own row, so a provider's rows look like the rest.
 	Row: ComponentType< SiteRowProps >;
@@ -262,6 +263,9 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	hasBackups?( site: Site ): boolean;
 	// Fills stored connections in from the account's current sites.
 	withDetails?< Connection extends Site >( connections: Connection[], sites: Site[] ): Connection[];
+	// Whether the agent works on the account's site directly, which live mode lists. Without it,
+	// live mode leaves the provider out.
+	live?( site: Site ): boolean;
 }
 
 // How a provider's account connects, and what surfaces show of it.

@@ -3,9 +3,7 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
 	searchSessionMessages,
-	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -108,17 +106,26 @@ import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import {
+	closePortHolder as closePortHolderProcess,
+	type PortConflictResult,
+} from '@studio/common/lib/port-holder';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
+import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
+import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
+	PortConflictError,
 	SiteStartRefusedError,
 	startSite,
 	stopSite,
@@ -193,6 +200,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
 	startAgentRun,
@@ -214,6 +222,7 @@ import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -347,7 +356,8 @@ export async function branchAiSession(
 
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
-	siteId?: string
+	siteId?: string,
+	remoteSite?: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -357,13 +367,14 @@ export async function createAiSession(
 
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
+		remoteSite,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
 	// `studio ui` emits the same event from its own session route.
 	await recordTracksEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 		...getAiTracksIdentity( summary.id ),
-		has_site: Boolean( site ),
+		has_site: Boolean( site || remoteSite ),
 	} );
 
 	return summary;
@@ -390,7 +401,6 @@ export async function continueAiSession(
 		visualAnnotations?: unknown;
 	} = {}
 ): Promise< { runId: string } > {
-	await reconcileSessionEnvironment( getSessionsDirectory(), sessionId );
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
@@ -435,7 +445,8 @@ export async function setAiSessionProvider(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
 	requested: string,
-	model: string
+	model: string,
+	thinking?: ThinkingSetting
 ): Promise< void > {
 	const provider = normalizeProviderId( requested );
 	if ( ! provider ) {
@@ -444,9 +455,13 @@ export async function setAiSessionProvider(
 	if ( ! servesAiModel( provider, model ) ) {
 		throw new Error( `Model ${ model } is not served by provider ${ provider }` );
 	}
+	if ( thinking !== undefined && ! THINKING_SETTINGS.includes( thinking ) ) {
+		throw new Error( `Unknown thinking level: ${ thinking }` );
+	}
 	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
 		provider: toStoredProviderId( provider ),
 		model,
+		thinking,
 	} );
 }
 
@@ -468,12 +483,13 @@ export async function setAiSessionThinking(
 	} );
 }
 
-export async function setAiSessionEnvironment(
+export async function steerAiAgentRun(
 	_event: IpcMainInvokeEvent,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return steerAgentRun( runId, id, payload );
 }
 
 export async function interruptAiAgentRun(
@@ -773,7 +789,7 @@ export async function updateSite(
 export async function startServer(
 	event: IpcMainInvokeEvent,
 	id: string
-): Promise< SiteListItem | undefined > {
+): Promise< SiteListItem | PortConflictResult | undefined > {
 	// Starting only needs the path, which the config file has; the CLI's full details wait for a failure.
 	const site = await readSite( id );
 	if ( ! site ) {
@@ -793,6 +809,9 @@ export async function startServer(
 	} catch ( error ) {
 		// Too many running sites, a WordPress update or another operation on the site: expected, not a
 		// bug, and not the user's PHP either — skip Sentry and the error page
+		if ( error instanceof PortConflictError ) {
+			return error.result;
+		}
 		if ( error instanceof SiteStartRefusedError ) {
 			throw error;
 		}
@@ -862,6 +881,14 @@ export async function startServer(
 
 		throw error;
 	}
+}
+
+export async function closePortHolder(
+	_event: IpcMainInvokeEvent,
+	port: number,
+	pid: number
+): Promise< void > {
+	await closePortHolderProcess( port, pid );
 }
 
 export async function stopServer(
@@ -1254,6 +1281,10 @@ export async function openLocalPath( _event: IpcMainInvokeEvent, path: string ) 
 	await shell.openPath( path );
 }
 
+export function prefetchBlueprintPackages( _event: IpcMainInvokeEvent, blueprint: Blueprint ) {
+	prefetchBlueprintPackagesViaCli( executeCliCommand, blueprint );
+}
+
 export async function openStudioLogs( _event: IpcMainInvokeEvent ) {
 	await shell.openPath( getLogsFilePath() );
 }
@@ -1295,6 +1326,14 @@ export async function saveOnboarding(
 			...onboardingAnalyticsSchema.safeParse( analytics ).data,
 		} );
 	}
+}
+
+export async function getUsageNoticePending( _event: IpcMainInvokeEvent ): Promise< boolean > {
+	return readUsageNoticePending();
+}
+
+export async function saveUsageNoticeSeen( _event: IpcMainInvokeEvent ): Promise< void > {
+	await writeUsageNoticeSeen();
 }
 
 export { getAppUpdateStatus, checkForAppUpdates, installAppUpdate } from 'src/updates';
@@ -1353,13 +1392,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 	void recordTracksEvent( TRACKS_EVENTS.SITE_OPEN_IN_TERMINAL, { terminal: preferredTerminal } );
 
 	if ( platform === 'darwin' ) {
-		const bundleIds = {
-			warp: 'dev.warp.Warp-Stable',
-			ghostty: 'com.mitchellh.ghostty',
-			iterm: 'com.googlecode.iterm2',
-			terminal: 'com.apple.Terminal',
-		};
-		return promiseExecFile( 'open', [ '-b', bundleIds[ preferredTerminal ], targetPath ] );
+		return openMacosTerminal( preferredTerminal, targetPath );
 	} else if ( platform === 'win32' ) {
 		const defaultShell = process.env.ComSpec || 'cmd.exe';
 
@@ -1589,7 +1622,12 @@ export function setTrafficLightState(
 	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
 	const win = BrowserWindow.fromWebContents( event.sender );
 	if ( ! win ) return;
-	if ( ! visible || win.isFullScreen() ) {
+	// In fullscreen, macOS shows the buttons in the title bar it reveals at the top of the screen.
+	if ( win.isFullScreen() ) {
+		win.setWindowButtonVisibility( true );
+		return;
+	}
+	if ( ! visible ) {
 		win.setWindowButtonVisibility( false );
 		return;
 	}

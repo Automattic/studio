@@ -4,6 +4,49 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 
 While you can always [view technical release notes on GitHub](https://github.com/Automattic/studio/releases), this page gives you the bigger picture: how each update helps you build faster, safer, and smarter with WordPress.
 
+## [2.5.0](#0-2-5-0)
+
+-   Publishing and SSH
+    -   Push to and pull from WordPress sites on your own server over SSH (Beta), including WordPress.com and Pressable SSH hosts, using your local SSH setup
+    -   Pick which Spacefast team a new Space goes in when your account belongs to more than one team, and publish to Spacefast even when Simply Static is already installed on the local site
+    -   Pushing waits when another import is already running on the live site and rides out brief network drops instead of failing
+    -   Missing image sizes on pulled WordPress.com sites are generated on request as pages load, and re-pulling keeps files you added locally
+    -   Interrupted pulls name the remote site in the resume command, replace the previous selection when you pass a new one, and share a single per-machine key
+    -   AI credit and Studio Cloud plan checkouts now open in the Studio-branded checkout
+-   Skills and coding agents
+    -   Create, edit, and organize custom skills for one site, for all sites (`~/.studio/skills`), or linked from other agents (`~/.agents/skills`), and click skill labels right in the composer
+    -   `studio mcp` serves your global skills over the MCP Skills extension on MCP SDK 2
+    -   Install the WordPress Studio plugin in Google Antigravity
+-   WordPress Studio Code
+    -   Reply to earlier messages, quote selected text in the composer, and jump back to the original message from the reply chip
+    -   Branch any completed turn into a new chat, with a divider that links back to the original conversation
+    -   Start a new chat from the composer with `/new`
+    -   Pick any model your AI provider account runs, including GPT-6.2 Sol and Fable 5.2, and connect browser-based AI providers through focused sign-in dialogs
+    -   Generated images are saved as WebP instead of full-size PNGs
+    -   Use **Select** and **Draw** annotations on Design System boards backed by Global Styles
+    -   WordPress Studio Code builds menus linked to their WordPress pages, prefers block settings over custom CSS, and stays out of `~/.studio` settings files
+-   Workspace and preview
+    -   Search chats by title or message content (including archived chats) in the command palette (`⌘K` / `Ctrl+K`)
+    -   Start and stop the active site right beside **Publish** in the site header (and cancel startup while it starts), or stop a running site from **Browser options**
+    -   **WordPress admin** moves to the top level of the site menu, **Show chat / Hide chat** appears in the site menu, and **Site settings** opens from the preview address bar
+    -   Preview inactive browser tabs and sidebar sites on hover, open same-site links in background tabs, and match preview browser colors to the site’s palette
+    -   Reveal a collapsed sidebar from the window edge, keep your preferred sidebar width across window resizes, and use action menus on sidebar rows
+-   Sites and PHP
+    -   WordPress Studio enables theme development mode (`WP_DEVELOPMENT_MODE='theme'`) when none is set, so new block theme patterns show up without clearing the cache
+    -   Updated PHP 8.2.36, 8.3.37, 8.4.28, and 8.5.13 runtimes
+    -   Improved Data Liberation media handling on import and better Add site fallbacks
+-   Other Fixes
+    -   Custom domain proxies listen on loopback addresses only, auto-login works only from the local computer, and sign-in links are verified against active sign-in attempts
+    -   Refreshed file locks and stale process cleanup prevent sites from getting stuck behind interrupted operations
+    -   Reopen WordPress Studio cleanly when launched while quitting, keep the welcome dialog closed after closing Settings, and keep the composer add menu from covering Settings
+    -   Refined saved site screenshot framing and smoother toast animations
+-   Updated multiple dependencies
+-   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v2.5.0)
+
+*December 2, 2026*
+
 ## [2.4.0](#0-2-4-0)
 
 -   AI providers

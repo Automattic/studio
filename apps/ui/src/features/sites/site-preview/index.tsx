@@ -1,9 +1,8 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
-import { TooltipAppearanceProvider, VisuallyHidden } from '@studio/ds';
+import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
@@ -32,7 +31,6 @@ import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
-import { useSiteHeader } from '@/features/sites/site-header-actions';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
 import { SiteContextMenu } from '@/features/sites/stopped-site-preview';
 import {
@@ -44,7 +42,6 @@ import {
 } from './address-bar';
 import { EMPTY_BROWSER_STATE, type BrowserNavigationState } from './browser-state';
 import { PreviewHeader } from './preview-header';
-import { AnnotateButton } from './preview-header/annotate-button';
 import { AnnotationTools } from './preview-header/annotation-tools';
 import {
 	FrameSurface,
@@ -58,8 +55,6 @@ import {
 	subscribePreviewOpenLink,
 	type WebviewTag,
 } from './preview-surface/webview';
-import { getPreviewThemeStyle } from './preview-theme';
-import themeStyles from './preview-theme.module.css';
 import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
@@ -124,7 +119,6 @@ function SitePreviewContent( {
 }: SitePreviewProps ) {
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
-	const { annotationSpace } = useSiteHeader();
 	const startSite = useStartSite();
 	const operation = useSiteOperation( site );
 	const startPending = useIsSiteStarting( site.id );
@@ -460,6 +454,7 @@ function SitePreviewContent( {
 	const annotate = showAnnotate
 		? {
 				annotationCount: batchNotes.length,
+				pageTools: pageTools && canAnnotate,
 				active: annotations.active,
 				disabled:
 					! canAnnotateSurface ||
@@ -481,21 +476,9 @@ function SitePreviewContent( {
 		  }
 		: undefined;
 
-	const themeStyle =
-		! responsiveEnabled && ! blank && canPreview && ! rendered && ! browserState.failed
-			? getPreviewThemeStyle( activeSurface?.themeColor ?? null )
-			: undefined;
-	const tooltipAppearance = themeStyle
-		? {
-				className: themeStyles.popup,
-				style: themeStyle,
-				colorScheme: themeStyle[ '--preview-theme-color-scheme' ],
-		  }
-		: undefined;
 	const header = (
 		<PreviewHeader
 			inactive={ inactive }
-			themeStyle={ themeStyle }
 			site={ site }
 			siteUrl={ siteUrl }
 			path={ safePath }
@@ -534,39 +517,29 @@ function SitePreviewContent( {
 		<aside
 			className={ styles.root }
 			data-browser-bar={ showBrowserBar || undefined }
-			style={ themeStyle }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ ! inactive && annotate && annotationSpace
-				? createPortal(
-						<TooltipAppearanceProvider value={ tooltipAppearance }>
-							<AnnotateButton
-								{ ...annotate }
-								annotationCount={ batchNotes.length }
-								pageTools={ pageTools && canAnnotate }
-							/>
-						</TooltipAppearanceProvider>,
-						annotationSpace
-				  )
-				: null }
-			<div className={ styles.chrome } data-preview-theme={ !! themeStyle || undefined }>
-				<TooltipAppearanceProvider value={ tooltipAppearance }>
-					{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
-				</TooltipAppearanceProvider>
-				{ showBrowserBar && responsiveEnabled ? (
-					<ResponsiveToolbar
-						siteId={ site.id }
-						settings={ responsiveSettings }
-						fitScale={ fitScale }
-						active={ responsiveActive }
-					/>
-				) : null }
-			</div>
+			{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
+			{ showBrowserBar && responsiveEnabled ? (
+				<ResponsiveToolbar
+					siteId={ site.id }
+					settings={ responsiveSettings }
+					fitScale={ fitScale }
+					active={ responsiveActive }
+				/>
+			) : null }
 			<div className={ styles.body }>
 				<div
 					ref={ viewportRef }
 					className={ styles.previewViewport }
-					onScrollCapture={ () => setAnnotationAnchor( null ) }
+					onScrollCapture={ ( event ) => {
+						if (
+							event.target instanceof Element &&
+							event.target.closest( '[data-annotation-overlay]' )
+						)
+							return;
+						setAnnotationAnchor( null );
+					} }
 				>
 					{ ! blank &&
 						canPreview &&
@@ -656,7 +629,6 @@ function SitePreviewContent( {
 											annotationTool={ annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
-											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onBrowserStateChange={ ( state ) => handleSurfaceBrowserState( key, state ) }
 											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
 											onAdminBarVisibilityChange={
@@ -675,8 +647,6 @@ function SitePreviewContent( {
 											src={ `${ siteUrl }${ surface.requestedPath }` }
 											title={ site.name }
 											browserCommand={ surface.browserCommand }
-											themeColorActive={ active && ! inactive && ! collapsed }
-											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live

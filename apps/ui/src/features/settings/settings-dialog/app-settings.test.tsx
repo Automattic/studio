@@ -128,7 +128,7 @@ it( 'offers installed browsers and saves or clears the site browser preference',
 	connector.getInstalledApps.mockResolvedValue( { ...installed, chrome: true, safari: false } );
 	renderApp( { connector } );
 	await openSettings();
-	const browser = await screen.findByRole( 'combobox', { name: 'Default browser' } );
+	const browser = await screen.findByRole( 'combobox', { name: 'Browser' } );
 	expect( browser ).toHaveTextContent( 'System' );
 	await userEvent.click( browser );
 	expect( await screen.findByRole( 'option', { name: 'Google Chrome' } ) ).toBeVisible();
@@ -137,7 +137,7 @@ it( 'offers installed browsers and saves or clears the site browser preference',
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith( { browser: 'chrome' }, undefined )
 	);
-	await userEvent.click( screen.getByRole( 'combobox', { name: 'Default browser' } ) );
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Browser' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'System' } ) );
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith( { browser: null }, undefined )

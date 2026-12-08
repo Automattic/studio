@@ -60,8 +60,7 @@ export type PushSyncOptions = {
 };
 /**
  * What a pull includes. By default, all files and the database. A pick of files is sent both as
- * Backup node ids for the Jetpack Backup pull and as paths for the Reprint pull
- * (`STUDIO_ENABLE_PULL_REPRINT`).
+ * Backup node ids for the Jetpack Backup pull and as paths for the Reprint pull.
  */
 export type PullSyncOptions = {
 	optionsToSync?: SyncOption[];
@@ -179,13 +178,17 @@ export function wpcomVisibilityLink( site: SyncSite ): SiteLink | undefined {
 		? undefined
 		: {
 				title: __( 'Manage on WordPress.com' ),
-				url: `https://wordpress.com/settings/general/${ site.id }`,
+				url: new URL( 'wp-admin/admin.php?page=jetpack_modules', site.url.replace( /\/?$/, '/' ) )
+					.href,
 		  };
 }
 
 // Where the site's paid plan is managed; undefined without one.
-export function wpcomPlanUrl( site: SyncSite ): string | undefined {
-	return site.hasPaidPlan === true && ! site.isPressable && URL.canParse( site.url )
-		? `https://wordpress.com/plans/my-plan/${ new URL( site.url ).hostname }`
-		: undefined;
+export function wpcomPlanUrl( site: SyncSite, purchaseId?: number | null ): string | undefined {
+	if ( site.hasPaidPlan !== true || site.isPressable || ! URL.canParse( site.url ) )
+		return undefined;
+	const hostname = new URL( site.url ).hostname;
+	return purchaseId
+		? `https://wordpress.com/purchases/subscriptions/${ hostname }/${ purchaseId }`
+		: `https://wordpress.com/plans/my-plan/${ hostname }`;
 }

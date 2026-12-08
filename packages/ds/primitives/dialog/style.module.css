@@ -1,4 +1,10 @@
 @layer ui {
+	/* Base UI mounts child floating surfaces in the nearest portal. */
+	.portal {
+		position: relative;
+		z-index: var( --z-dialog );
+	}
+
 	.content[hidden],
 	.overlay[hidden] {
 		display: none;
@@ -8,12 +14,24 @@
 		position: fixed;
 		inset: 0;
 		isolation: isolate;
-		z-index: var( --z-dialog );
+		z-index: 0;
 		transition: opacity var( --motion-duration-surface ) var( --motion-ease-enter );
 	}
 
 	.overlay[data-variant='dimmed'] {
 		background-color: var( --backdrop );
+	}
+
+	.overlay[data-variant='dimmed']:has( ~ .content[data-nested] ) {
+		backdrop-filter: blur( 2px );
+	}
+
+	.overlay::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: var( --band-height );
+		-webkit-app-region: drag;
 	}
 
 	.overlay:is( [data-starting-style], [data-ending-style] ) {
@@ -27,17 +45,18 @@
 	}
 
 	.content[data-slot='dialog-content'] {
-		--surface: var( --surface-1 );
+		--surface: var( --sidebar-surface );
+		--surface-shadow: var( --shadow-dialog );
 	}
 
 	.content {
 		--dialog-inset: var( --space-dialog-inset );
-		--radius-dialog: var( --radius-2xl );
+		--radius-dialog: calc( var( --radius-control ) + var( --dialog-inset ) );
 
 		position: fixed;
 		top: 50%;
 		left: 50%;
-		z-index: var( --z-dialog );
+		z-index: 0;
 		display: grid;
 		gap: var( --space-4 );
 		width: calc( 100% - 2rem );
@@ -52,10 +71,6 @@
 		transition-property: opacity, scale;
 		transition-duration: var( --motion-duration-surface ), var( --motion-duration-quick );
 		transition-timing-function: var( --motion-ease-enter );
-	}
-
-	.content [data-slot='tabs-sidebar'] {
-		background-color: transparent;
 	}
 
 	.content:is( [data-starting-style], [data-ending-style] ) {
@@ -99,11 +114,16 @@
 		transition: none;
 	}
 
-	.content:is( [data-layout='compact'], [data-layout='confirmation'] ) {
-		padding-inline-start: var( --space-dialog-inset-roomy );
+	.content[data-layout='compact'] {
+		row-gap: var( --dialog-inset );
 	}
 
-	.content:is( [data-layout='compact'], [data-layout='confirmation'] ) .footer {
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form )
+		> .header:has( > .description ):has( + :not( .footer, [hidden] ) ) {
+		margin-block-end: var( --space-2 );
+	}
+
+	.content[data-layout='confirmation'] .footer {
 		margin-block-start: var( --space-2 );
 	}
 
@@ -114,26 +134,19 @@
 	.content:is( [data-layout='settings'], [data-layout='creation'] ) {
 		display: flex;
 		flex-direction: column;
+		inset: var( --space-4 );
 		width: auto;
-		height: auto;
+		max-width: 896px;
+		height: calc( 100dvh - 2rem );
+		max-height: 624px;
 		margin: auto;
 		overflow: hidden;
 		padding: 0;
 		translate: none;
 	}
 
-	.content[data-layout='settings'] {
-		inset: 70px var( --space-4 );
-		max-width: 704px;
-		max-height: 640px;
-	}
-
 	.content[data-layout='creation'] {
-		inset: var( --space-4 );
 		gap: 0;
-		max-width: 896px;
-		height: calc( 100dvh - 2rem );
-		max-height: 624px;
 	}
 
 	.header,
@@ -160,6 +173,7 @@
 
 	.header > [data-slot='dialog-description'] {
 		grid-column: span 2;
+		padding-inline-end: var( --space-2_5 );
 	}
 
 	.headerClose {
@@ -169,12 +183,12 @@
 	}
 
 	.title {
-		font-weight: var( --font-weight-medium );
+		overflow-wrap: anywhere;
+		font-weight: 500;
 	}
 
 	[data-layout='settings'] .title {
 		overflow: hidden;
-		font-weight: var( --font-weight-medium );
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -182,6 +196,10 @@
 	.description {
 		color: var( --muted-foreground );
 		font-size: var( --text-sm );
+	}
+
+	:is( .title, .description ):lang( en ) {
+		text-wrap-style: balance;
 	}
 
 	.description p + p {
@@ -215,13 +233,17 @@
 	}
 
 	.panelTitle {
+		display: flex;
+		align-items: center;
+		gap: var( --space-2 );
 		flex: 1;
 		min-width: 0;
 	}
 
 	.panelTitle h1 {
+		min-width: 0;
 		font-size: var( --text-sm );
-		font-weight: var( --font-weight-medium );
+		font-weight: 500;
 		line-height: var( --text-sm--line-height );
 	}
 
@@ -245,6 +267,8 @@
 	}
 
 	.panelScroll {
+		min-height: 0;
+		overflow-y: auto;
 		position: relative;
 		flex: 1;
 		container-type: inline-size;
@@ -259,8 +283,18 @@
 			var( --dialog-inset, var( --space-dialog-inset ) );
 	}
 
+	.header,
+	.panelTitle {
+		padding-inline-start: var( --space-2_5 );
+	}
+
+	.content[data-layout='settings'] .panelTitle {
+		padding-inline-start: var( --space-fieldset-inset );
+	}
+
 	.content[data-layout='settings'] .panelBody {
-		padding-inline: var( --space-dialog-inset-roomy );
+		padding-inline: var( --dialog-inset );
+		padding-block-end: var( --dialog-inset );
 	}
 
 	.panelBody:has( > [data-slot='empty'] ),
@@ -270,20 +304,5 @@
 		padding-block-end: calc(
 			var( --control-size ) + 2 * var( --dialog-inset, var( --space-dialog-inset ) )
 		);
-	}
-
-	.scrollArea {
-		composes: scrollFade from '../../theme/recipes.module.css';
-		min-height: 0;
-		overflow-y: auto;
-	}
-
-	.content[data-layout='creation'] .scrollArea {
-		mask-image: none;
-	}
-
-	.content[data-layout='settings'] .scrollArea {
-		mask-image: linear-gradient( #000, #000 ), linear-gradient( #000, #000 ),
-			linear-gradient( to top, var( --surface-fade-stops ) );
 	}
 }

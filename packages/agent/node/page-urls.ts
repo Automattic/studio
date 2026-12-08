@@ -150,7 +150,10 @@ export async function isStudioSiteUrl( url: string, host: StudioAgentHost ): Pro
  * slash, whether or not the site URL already ends with one.
  */
 export function sitePageUrl( siteUrl: string, pagePath?: string ): string {
-	const base = siteUrl.replace( /\/+$/, '' );
+	let base = siteUrl;
+	while ( base.endsWith( '/' ) ) {
+		base = base.slice( 0, -1 );
+	}
 	const relative = ( pagePath ?? '' ).trim().replace( /^[/\\]+/, '' );
 	const url = `${ base }/${ relative }`;
 	if ( new URL( url ).origin !== new URL( siteUrl ).origin ) {

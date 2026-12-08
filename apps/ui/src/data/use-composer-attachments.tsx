@@ -15,9 +15,19 @@ import { useConnector } from '@/data/core';
 export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
 
-export function useComposerAttachments( initialAttachments: ComposerAttachment[] = [] ) {
+export function useComposerAttachments(
+	initialAttachments: ComposerAttachment[] = [],
+	onError?: () => void
+) {
 	const connector = useConnector();
-	const [ error, setError ] = useState< string | null >( null );
+	const [ error, setErrorMessage ] = useState< string | null >( null );
+	const setError = useCallback(
+		( message: string | null ) => {
+			setErrorMessage( message );
+			if ( message ) onError?.();
+		},
+		[ onError ]
+	);
 	const [ attachments, setAttachments ] = useState< ComposerAttachment[] >( initialAttachments );
 	const attachmentsRef = useRef< ComposerAttachment[] >( initialAttachments );
 
@@ -26,14 +36,17 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 		setAttachments( next );
 	}, [] );
 
-	const removeAttachment = useCallback( ( id: string ) => {
-		setError( null );
-		setAttachments( ( current ) => {
-			const next = current.filter( ( item ) => item.id !== id );
-			attachmentsRef.current = next;
-			return next;
-		} );
-	}, [] );
+	const removeAttachment = useCallback(
+		( id: string ) => {
+			setError( null );
+			setAttachments( ( current ) => {
+				const next = current.filter( ( item ) => item.id !== id );
+				attachmentsRef.current = next;
+				return next;
+			} );
+		},
+		[ setError ]
+	);
 
 	const restore = useCallback(
 		(
@@ -44,7 +57,7 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 				typeof items === 'function' ? items( attachmentsRef.current ) : items
 			);
 		},
-		[ setTrackedAttachments ]
+		[ setError, setTrackedAttachments ]
 	);
 
 	// `reserved` attachments travel in the same message from elsewhere, so they
@@ -61,7 +74,7 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 				fileAttachFailed: __( 'This file could not be attached' ),
 				maxImages: sprintf(
 					/* translators: %d: maximum number of images. */
-					__( 'You can attach up to %d images' ),
+					__( 'You can attach up to %d images per message' ),
 					STUDIO_CHAT_MAX_IMAGES
 				),
 				totalImagesTooLarge: __( 'Attached images are too large to send together' ),
@@ -77,10 +90,8 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 				messages,
 				existingAttachments: [ ...reserved, ...attachmentsRef.current ],
 			} );
-			if ( prepared.error ) {
-				setError( prepared.error );
-			}
 			if ( prepared.attachments.length === 0 ) {
+				if ( prepared.error ) setError( prepared.error );
 				return;
 			}
 
@@ -92,7 +103,7 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 			setError( merged.error ?? prepared.error ?? null );
 			setTrackedAttachments( merged.attachments.slice( reserved.length ) );
 		},
-		[ connector, setTrackedAttachments ]
+		[ connector, setError, setTrackedAttachments ]
 	);
 
 	const onPaste = useCallback(
@@ -122,7 +133,8 @@ export function useComposerAttachments( initialAttachments: ComposerAttachment[]
 // while the pointer crosses child elements; a drop or cancel anywhere resets it.
 export function useFileDrop(
 	target: HTMLElement | null,
-	onFiles: ( files: FileList, transfer: DataTransfer ) => void
+	onFiles: ( files: FileList, transfer: DataTransfer ) => void,
+	canDrop?: ( transfer: DataTransfer ) => boolean
 ) {
 	const [ isDragging, setIsDragging ] = useState( false );
 
@@ -131,8 +143,10 @@ export function useFileDrop(
 			return;
 		}
 		let depth = 0;
+		let isAllowed = true;
 		const reset = () => {
 			depth = 0;
+			isAllowed = true;
 			setIsDragging( false );
 		};
 		const onWindowKeyDown = ( event: KeyboardEvent ) => {
@@ -145,21 +159,25 @@ export function useFileDrop(
 		const onDragEnter = ( event: DragEvent ) => {
 			if ( hasFiles( event ) ) {
 				event.stopPropagation();
+				if ( depth === 0 && event.dataTransfer ) {
+					isAllowed = canDrop?.( event.dataTransfer ) ?? true;
+				}
 				depth += 1;
-				setIsDragging( true );
+				setIsDragging( isAllowed );
 			}
 		};
 		const onDragOver = ( event: DragEvent ) => {
 			if ( hasFiles( event ) ) {
 				event.stopPropagation();
 				event.preventDefault();
+				if ( ! isAllowed && event.dataTransfer ) event.dataTransfer.dropEffect = 'none';
 			}
 		};
 		const onDragLeave = ( event: DragEvent ) => {
 			if ( hasFiles( event ) ) {
 				event.stopPropagation();
 				depth = Math.max( 0, depth - 1 );
-				setIsDragging( depth > 0 );
+				setIsDragging( isAllowed && depth > 0 );
 			}
 		};
 		const onDrop = ( event: DragEvent ) => {
@@ -169,8 +187,9 @@ export function useFileDrop(
 			event.preventDefault();
 			event.stopPropagation();
 			reset();
-			if ( event.dataTransfer?.files.length ) {
-				onFiles( event.dataTransfer.files, event.dataTransfer );
+			const transfer = event.dataTransfer;
+			if ( transfer?.files.length && ( canDrop?.( transfer ) ?? true ) ) {
+				onFiles( transfer.files, transfer );
 			}
 		};
 		const listeners = {
@@ -194,7 +213,7 @@ export function useFileDrop(
 				window.removeEventListener( type, listener as EventListener );
 			}
 		};
-	}, [ target, onFiles ] );
+	}, [ target, onFiles, canDrop ] );
 
 	return isDragging;
 }

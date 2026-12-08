@@ -10,21 +10,26 @@
 .toolTrigger [data-dropdown-indicator] {
 	width: var( --space-3_5 );
 	height: var( --space-3_5 );
-	opacity: 0;
-}
-
-.tool:is( :hover, :focus-within ) > .toolTrigger [data-dropdown-indicator] {
-	opacity: 1;
-}
-
-@media ( hover: none ) {
-	.toolTrigger [data-dropdown-indicator] {
-		opacity: 1;
-	}
 }
 
 .activity {
 	gap: 0;
+}
+
+.activityHeading,
+.activityDetails {
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+
+/* Exclude the status line's leading from the gap after the previous message. */
+.withHeading:first-child {
+	margin-block-start: calc( ( 1cap - 1lh ) / 2 );
+}
+
+/* User actions sit beside the bubble. Match the space beneath an assistant action row. */
+[data-speaker='user'] + [data-speaker='assistant'] > .withHeading:first-child {
+	margin-block-start: calc( var( --control-size-compact ) + var( --chat-item-gap ) );
 }
 
 .toolOutput {

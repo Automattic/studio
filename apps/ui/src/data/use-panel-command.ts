@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react';
 
 export const PanelCommandContext = createContext< {
 	siteId?: string;
+	isLive: boolean;
+	close: () => void;
 	toggle: () => void;
 	chatHidden: boolean;
 	toggleChat?: () => void;
@@ -16,7 +18,7 @@ export function usePanelCommand( siteId?: string ) {
 	return {
 		name: 'panel',
 		displayName: __( 'Toggle panel' ),
-		description: __( 'Show or hide the panel beside your chat.' ),
+		description: __( 'Show or hide the side panel.' ),
 		icon: PanelRightIcon,
 		run: panel.toggle,
 	};

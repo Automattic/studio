@@ -1,7 +1,17 @@
 @layer ui {
 	/* A sheet grows with its commands, up to the room above its anchor. */
 	.sheet .list {
-		max-height: calc( var( --available-height ) - 2 * var( --command-inset ) );
+		max-height: calc( var( --available-height ) - 2 * var( --popup-inset ) );
+	}
+
+	.sheet .list,
+	.sheet .list > [role='group'] {
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr );
+	}
+
+	.sheet .text {
+		gap: var( --space-4 );
 	}
 
 	.list {
@@ -62,6 +72,16 @@
 	.list .menuItem {
 		height: var( --control-size );
 		border-radius: var( --radius-command-row );
+	}
+
+	span.icon {
+		display: grid;
+		place-items: center;
+	}
+
+	span.icon > :is( svg, img ) {
+		width: 100%;
+		height: 100%;
 	}
 
 	.icon {
@@ -126,6 +146,7 @@
 	}
 
 	.list[data-layout='palette'] .description {
+		flex: 0 1 auto;
 		max-width: 45%;
 		margin-inline-start: auto;
 		font-size: var( --text-xs );

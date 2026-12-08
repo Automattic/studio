@@ -229,7 +229,7 @@ describe( 'annotation inspector navigation', () => {
 		expect( getSiteAnnotations( site.id ).notes ).toMatchObject( [
 			{ comment: 'Keep this draft' },
 		] );
-		expect( getSiteAnnotations( site.id ).blockedNavigation ).toBeGreaterThan( 0 );
+		expect( getSiteAnnotations( site.id ).confirmingDiscard ).toBeTruthy();
 	} );
 
 	it( 'discards a capture completed after its page navigates', async () => {
@@ -351,7 +351,7 @@ describe( 'annotation inspector navigation', () => {
 		fireEvent.keyDown( document, { key: 'd' } );
 		expect( pageState( preview ).tool ).toBe( 'select' );
 		expect( getSiteAnnotations( site.id ).notes[ 0 ].comment ).toBe( 'vivid drawing' );
-		expect( getSiteAnnotations( site.id ).blockedNavigation ).toBeGreaterThan( 0 );
+		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
 	} );
 
 	it( 'discards saved annotations and the current draft from the toolbar and turns annotation mode off', async () => {
@@ -436,8 +436,9 @@ describe( 'annotation inspector navigation', () => {
 		fireEvent.change( input, { target: { value: 'Change the circled area' } } );
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		expect( input ).toBeVisible();
-		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Add or delete this annotation' );
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Discard this annotation?' );
 		expect( getSiteAnnotations( site.id ).notes[ 0 ].comment ).toBe( 'Change the circled area' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 		fireEvent.change( input, { target: { value: '   ' } } );
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		expect( getSiteAnnotations( site.id ) ).toMatchObject( {

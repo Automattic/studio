@@ -3,52 +3,58 @@ import {
 	getThinkingOptions,
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
-import { getStudioCodeAiAccessState } from '@studio/common/lib/studio-assistant-quota';
 import {
-	Badge,
 	Button,
-	CommandSheet,
+	IconButton,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
 	Menu,
-	Popover,
-	type Command,
-	type CommandGroup,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
 } from '@studio/ds';
 import {
 	BrainIcon,
+	SearchIcon,
 	ChevronDownIcon,
-	ExternalLinkIcon,
+	ModelsIcon,
 	PlusIcon,
-	ProvidersIcon,
+	PinIcon,
+	SettingsIcon,
+	TriangleAlertIcon,
+	XIcon,
 } from '@studio/ds/icons';
 import {
 	findAiModel,
 	getAiModels,
 	getProvider,
-	PROVIDER_IDS,
+	getProviderAccountLabel,
 	THINKING_LEVELS,
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { useId, useRef, useState, type ComponentType, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
+import { useLogin } from '@/data/queries/use-auth-user';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { ProviderLogo } from '@/features/account';
-import { getCreditsLabel, getModelDescription } from '@/features/composer/model-options';
+import {
+	compareProviders,
+	ModelProviderIcon,
+	useChangePinnedModels,
+	ConnectProviderItems,
+	getConnectableAiProviders,
+	getAvailableAiProviderOptions,
+	pendingProviderConnection,
+} from '@/features/model-presentation';
+import { getCreditsLabel } from '@/features/composer/model-options';
 import styles from './style.module.css';
 import type { AiModelId } from '@/data/core';
-
-const PROVIDER_ICONS = Object.fromEntries(
-	PROVIDER_IDS.map( ( id ) => [
-		id,
-		( { className }: { className?: string } ) => (
-			<ProviderLogo provider={ id } className={ className } />
-		),
-	] )
-) as Record< ProviderId, ComponentType< { className?: string } > >;
 
 interface ModelPickerProps {
 	open: boolean;
@@ -64,8 +70,11 @@ interface ModelPickerProps {
 	// How much the model thinks in this chat; without `onThinkingChange`, the menu doesn't offer it.
 	thinking?: ThinkingSetting;
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
-	onAddCredits: ( returnFocus: RefObject< HTMLElement | null > ) => void;
 }
+
+// Leave 4px of overlap across the parent popup’s 6px inset and 1px border.
+const MODEL_SUBMENU_OFFSET = 3;
+const MODEL_SEARCH_THRESHOLD = 5;
 
 export function ModelPicker( {
 	open,
@@ -79,14 +88,18 @@ export function ModelPicker( {
 	onChange,
 	thinking = 'default',
 	onThinkingChange,
-	onAddCredits,
 }: ModelPickerProps ) {
-	const [ highlight, setHighlight ] = useState< string >();
-	const [ thinkingOpen, setThinkingOpen ] = useState( false );
-	const listId = useId();
-	const listRef = useRef< HTMLDivElement | null >( null );
-	const triggerRef = useRef< HTMLButtonElement | null >( null );
+	const [ query, setQuery ] = useState( '' );
+	const triggerRef = useRef< HTMLButtonElement >( null );
+	const activeRowRef = useRef< HTMLDivElement >( null );
+	const manageModelsRef = useRef< HTMLDivElement >( null );
+	const pinFocus = useRef< { key: string; pinned: boolean; catalog: boolean } | null >( null );
+	const searchRef = useRef< HTMLInputElement >( null );
+	// Settings takes the focus when a locked model opens it, so the menu doesn't hand it back.
+	const leavingForSettings = useRef( false );
+	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
+	const login = useLogin( { source: 'assistant_tab' } );
 	const connector = useConnector();
 	const {
 		data: quota,
@@ -94,165 +107,262 @@ export function ModelPicker( {
 		refetch: refetchQuota,
 	} = useStudioAssistantQuota( { refetchOnWindowFocus: 'always' } );
 	const { data: preferences } = useUserPreferences();
+	const { ready: canChangePins, update: changePins } = useChangePinnedModels();
 	const { data: aiSettings } = useAiSettings();
 	const isWpcom = sessionProvider === 'wpcom';
 
-	const credits = getCreditsLabel( isQuotaError ? null : quota, preferences?.locale );
-	const canPurchaseCredits =
-		isWpcom &&
-		!! quota &&
-		credits.hasCredits &&
-		getStudioCodeAiAccessState( quota ) === 'available' &&
-		quota.hasPaymentMethod;
 	const account = aiSettings?.accounts[ sessionProvider ];
-	const { note, links = [] } = account?.connected ? account : {};
+	const note = account?.connected ? account.note : undefined;
 	// A provider whose plan decides which models it runs offers only those.
 	const modelsOf = ( provider: ProviderId ) => {
 		const account = aiSettings?.accounts[ provider ];
 		return getAiModels( provider, account?.connected ? account : undefined );
 	};
-	const labelOf = ( provider: ProviderId, id: string ) =>
-		(
-			modelsOf( provider ).find( ( item ) => item.id === id ) ?? findAiModel( id )?.model
-		)?.label() ?? id;
-	const modelLabel = labelOf( sessionProvider, model );
+	const activeModel =
+		modelsOf( sessionProvider ).find( ( item ) => item.id === model ) ??
+		findAiModel( model )?.model;
+	const modelLabel = activeModel?.label() ?? model;
+	const supportsThinking = activeModel?.thinking !== false;
 	const local = getProvider( sessionProvider ).ai?.local;
 	const thinkingOptions = getThinkingOptions( local );
 	// A model on the user's own server thinks as the server says until the chat picks a level.
 	const defaultThinking = local ? undefined : DEFAULT_THINKING_LEVEL;
 	const currentThinking = thinking === 'default' ? defaultThinking : thinking;
-	const modelDetails = [ modelLabel, getProvider( sessionProvider ).label ];
-	if ( thinking !== 'default' ) {
+	const effortLabel =
+		supportsThinking && currentThinking && currentThinking !== defaultThinking
+			? thinkingOptions[ currentThinking ].label
+			: undefined;
+	const modelDetails = [ modelLabel, getProviderAccountLabel( sessionProvider, account ) ];
+	if ( effortLabel ) {
 		modelDetails.push(
 			sprintf(
 				/* translators: %s: a thinking level, such as Off */
 				__( 'Thinking: %s' ),
-				thinkingOptions[ thinking ].label
+				effortLabel
 			)
 		);
 	}
 	if ( isWpcom ) {
-		modelDetails.push( credits.label );
+		modelDetails.push( getCreditsLabel( isQuotaError ? null : quota, preferences?.locale ) );
 	}
 	if ( note ) {
 		modelDetails.push( note );
 	}
-	const pickCommand = ( value: string ) => {
-		if ( value === 'thinking' ) {
-			setThinkingOpen( true );
-			return;
-		}
-		onOpenChange( false );
-		if ( value === 'get-credits' ) {
-			onAddCredits( triggerRef );
-		} else if ( value === 'connect-provider' ) {
-			openSettings( 'providers', undefined, 'ai-providers' );
-		} else if ( value.startsWith( 'link:' ) ) {
-			void connector.openExternalUrl( value.slice( 'link:'.length ) );
-		} else {
-			const provider = providers.find( ( id ) =>
-				modelsOf( id ).some( ( item ) => item.id === value )
-			);
-			if ( provider ) {
-				onChange( provider, value as AiModelId );
-			}
-		}
+	const providerMethod = ( provider: ProviderId ) => {
+		const providerAccount = aiSettings?.accounts[ provider ];
+		return providerAccount?.connected ? providerAccount.method : undefined;
 	};
-	const groups: CommandGroup[] = [
-		{
-			label: __( 'Models' ),
-			items: providers.flatMap( ( provider ) =>
-				modelsOf( provider ).map( ( { id, label: modelLabelOf } ): Command => {
-					const { label } = getProvider( provider );
-					const strengths = getModelDescription( id );
-					const description = strengths
-						? sprintf(
-								/* translators: 1: the model's provider, 2: what the model is good at. */
-								__( '%1$s · %2$s' ),
-								label,
-								strengths
-						  )
-						: label;
-					return {
-						value: id,
-						label: modelLabelOf(),
-						description: isModelLocked( id )
-							? `${ description } · ${ __( 'Purchased credits required' ) }`
-							: description,
-						icon: PROVIDER_ICONS[ provider ],
-						disabled: isModelLocked( id ),
-					};
-				} )
-			),
-		},
-		{
-			label: __( 'Thinking' ),
-			items:
-				onThinkingChange &&
-				modelsOf( sessionProvider ).find( ( { id } ) => id === model )?.thinking !== false
-					? [
-							{
-								value: 'thinking',
-								label: __( 'Thinking' ),
-								description: currentThinking
-									? thinkingOptions[ currentThinking ].label
-									: thinkingOptions.default.description,
-								icon: BrainIcon,
-								trailing: <ChevronDownIcon className={ styles.flyoutChevron } />,
-							},
-					  ]
-					: [],
-		},
-		{
-			label: __( 'Actions' ),
-			heading: __( 'Actions' ),
-			items: [
-				...( canPurchaseCredits
-					? [
-							{
-								value: 'get-credits',
-								label: __( 'Get more credits' ),
-								description: credits.label,
-								icon: PlusIcon,
-							},
-					  ]
-					: [] ),
-				...links.map( ( link ) => ( {
-					value: `link:${ link.url }`,
-					label: link.label,
-					description: note,
-					icon: ExternalLinkIcon,
-				} ) ),
-				{
-					value: 'connect-provider',
-					label: __( 'Connect AI providers' ),
-					description: __( 'Choose what powers chat in WordPress Studio.' ),
-					icon: ProvidersIcon,
-				},
-			],
-		},
-	];
+	const models = [ ...providers ]
+		.sort( ( a, b ) => compareProviders( a, b, aiSettings?.provider ) )
+		.flatMap( ( provider ) =>
+			modelsOf( provider ).map( ( item ) => ( {
+				provider,
+				id: item.id,
+				label: item.label(),
+				method: providerMethod( provider ),
+				key: provider + ':' + item.id,
+				// A paid model the account has no credits for: listed, and it leads to buying them.
+				locked: isModelLocked( item.id ),
+			} ) )
+		);
+	const current = models.find( ( item ) => item.id === model && item.provider === sessionProvider );
+	const pinnedModels = ( preferences?.pinnedModels ?? [] ).flatMap( ( key ) => {
+		const item = models.find( ( item ) => item.key === key );
+		return item && aiSettings?.accounts[ item.provider ]?.connected ? [ item ] : [];
+	} );
+	const mainModels =
+		current && ! pinnedModels.includes( current ) ? [ ...pinnedModels, current ] : pinnedModels;
+	const otherModels = models.filter( ( item ) => ! mainModels.includes( item ) );
+	const showSearch = otherModels.length > MODEL_SEARCH_THRESHOLD;
+	if ( ! showSearch && query ) setQuery( '' );
+	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
+	const { loopbackSignIn } = connector.capabilities;
+	const availableProviders = getAvailableAiProviderOptions(
+		getConnectableAiProviders( loopbackSignIn ),
+		loopbackSignIn,
+		aiSettings
+	);
+	const filtered = otherModels.filter( ( item ) =>
+		(
+			item.label +
+			' ' +
+			getProviderAccountLabel( item.provider, aiSettings?.accounts[ item.provider ] ) +
+			' ' +
+			item.key
+		)
+			.toLocaleLowerCase()
+			.includes( filter )
+	);
+	useLayoutEffect( () => {
+		const pending = pinFocus.current;
+		if ( ! pending || preferences?.pinnedModels?.includes( pending.key ) !== pending.pinned )
+			return;
+		pinFocus.current = null;
+		const frame = requestAnimationFrame( () => {
+			const target = pending.catalog
+				? searchRef.current ??
+				  catalogRef.current?.querySelector< HTMLElement >( '[role="menuitemradio"]' ) ??
+				  manageModelsRef.current
+				: activeRowRef.current;
+			const doc = target?.ownerDocument;
+			if ( doc && doc.activeElement === doc.body ) target?.focus();
+		} );
+		return () => cancelAnimationFrame( frame );
+	}, [ preferences?.pinnedModels ] );
 
-	return (
-		<Popover.Root
-			open={ open }
-			onOpenChange={ ( next ) => {
-				onOpenChange( next );
-				if ( next ) {
-					setHighlight( model );
-					setThinkingOpen( false );
-					if ( isWpcom ) {
-						void refetchQuota();
-					}
+	function togglePin( key: string, pinned: boolean, catalog: boolean ) {
+		pinFocus.current = key === current?.key ? null : { key, pinned, catalog };
+		changePins( { key, pinned } );
+	}
+
+	const modelRows = ( items: typeof models, catalog = false ) => (
+		<Menu.RadioGroup
+			value={ current?.key ?? '' }
+			onValueChange={ ( key: string ) => {
+				const item = models.find( ( item ) => item.key === key );
+				if ( item?.locked ) {
+					leavingForSettings.current = true;
+					openSettings( 'usage', undefined, 'add-credits' );
+				} else if ( item ) {
+					onChange( item.provider, item.id as AiModelId );
 				}
 			} }
 		>
-			<Popover.Trigger
+			{ items.map( ( item ) => {
+				const row = (
+					<Menu.RadioItem
+						ref={ ! catalog && item === current ? activeRowRef : undefined }
+						data-has-icon
+						className={ catalog ? styles.catalogRow : undefined }
+						data-locked={ item.locked || undefined }
+						aria-description={ item.locked ? __( 'Needs credits' ) : undefined }
+						key={ item.key }
+						value={ item.key }
+					>
+						<ModelProviderIcon provider={ item.provider } method={ item.method } />
+						<span>{ item.label }</span>
+						{ item.locked ? (
+							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
+						) : (
+							( catalog ||
+								items.some(
+									( other ) => other.key !== item.key && other.label === item.label
+								) ) && (
+								<span className={ styles.modelDetail }>
+									{ getProviderAccountLabel(
+										item.provider,
+										aiSettings?.accounts[ item.provider ]
+									) }
+								</span>
+							)
+						) }
+					</Menu.RadioItem>
+				);
+				// A locked model can't be used, so its row explains why in place of the pin.
+				if ( item.locked ) {
+					return (
+						<Tooltip key={ item.key }>
+							<TooltipTrigger render={ row } />
+							<TooltipContent side="inline-end">{ __( 'Needs credits' ) }</TooltipContent>
+						</Tooltip>
+					);
+				}
+				const action = row;
+				if ( ! preferences?.pinnedModels ) return action;
+				const pinned = preferences.pinnedModels.includes( item.key );
+				const pinLabel = sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), item.label );
+				return (
+					<Menu.Group key={ item.key } className={ styles.modelChoice }>
+						{ action }
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<Menu.CheckboxItem
+										className={ styles.modelPin }
+										aria-label={ pinLabel }
+										aria-description={ getProviderAccountLabel(
+											item.provider,
+											aiSettings?.accounts[ item.provider ]
+										) }
+										label={ pinLabel }
+										checked={ pinned }
+										showIndicator={ false }
+										closeOnClick={ false }
+										disabled={ ! canChangePins }
+										onCheckedChange={ ( next ) => togglePin( item.key, next, catalog ) }
+									/>
+								}
+							>
+								<PinIcon data-icon="inline-end" fill={ pinned ? 'currentColor' : 'none' } />
+							</TooltipTrigger>
+							<TooltipContent>{ pinLabel }</TooltipContent>
+						</Tooltip>
+					</Menu.Group>
+				);
+			} ) }
+		</Menu.RadioGroup>
+	);
+	const showEffort = supportsThinking && !! onThinkingChange;
+	const modelSettingsActions = (
+		<>
+			{ availableProviders.length > 0 && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<PlusIcon />
+						{ __( 'Connect providers' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup
+						sideOffset={ MODEL_SUBMENU_OFFSET }
+						alignOffset={ -3 }
+						container={ anchor?.ownerDocument.body }
+						aria-label={ __( 'Connect providers' ) }
+					>
+						<ConnectProviderItems
+							options={ availableProviders }
+							onConnect={ ( provider, method ) => {
+								if ( provider === 'wpcom' ) {
+									if ( ! login.isPending )
+										login.mutate( undefined, {
+											onError: ( error ) =>
+												toast.error( __( 'Could not open WordPress.com sign-in' ), {
+													description: errorMessage( error ),
+												} ),
+										} );
+									return;
+								}
+								pendingProviderConnection.set( {
+									provider,
+									method,
+									returnFocus: triggerRef.current,
+								} );
+							} }
+						/>
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
+			<Menu.Item ref={ manageModelsRef } onClick={ () => openSettings( 'providers' ) }>
+				<SettingsIcon />
+				{ __( 'Manage models…' ) }
+			</Menu.Item>
+		</>
+	);
+
+	return (
+		<Menu.Root
+			modal={ false }
+			open={ open }
+			onOpenChange={ ( next ) => {
+				if ( ! next ) pinFocus.current = null;
+				if ( next ) leavingForSettings.current = false;
+				onOpenChange( next );
+				if ( next && isWpcom ) void refetchQuota();
+			} }
+		>
+			<Menu.Trigger
 				render={
 					<Button
-						ref={ triggerRef }
 						variant="ghost"
-						shape="round"
+						ref={ triggerRef }
 						aria-label={ __( 'Model' ) }
 						aria-description={ modelDetails.join( ' · ' ) }
 						title={ modelDetails.join( ' · ' ) }
@@ -261,54 +371,130 @@ export function ModelPicker( {
 				}
 			>
 				<span>{ modelLabel }</span>
+				{ effortLabel && <span className={ styles.modelDetail }>{ effortLabel }</span> }
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
-			</Popover.Trigger>
-			<CommandSheet
-				label={ __( 'Choose a model' ) }
-				groups={ groups }
-				highlighted={ highlight }
-				onHighlight={ ( value, source ) => {
-					setHighlight( value );
-					if ( source === 'pointer' ) {
-						setThinkingOpen( value === 'thinking' );
-					}
-				} }
-				onSelect={ pickCommand }
-				listRef={ listRef }
-				id={ listId }
-				anchor={ anchor }
-				initialFocus={ listRef }
-				finalFocus={ triggerRef }
+			</Menu.Trigger>
+			<Menu.Popup
+				side="top"
+				align="start"
+				container={ anchor?.ownerDocument.body }
+				className={ styles.modelMenu }
+				finalFocus={ () =>
+					! leavingForSettings.current &&
+					pendingProviderConnection.getSnapshot()?.returnFocus !== triggerRef.current
+				}
+				aria-label={ __( 'Choose a model' ) }
 			>
-				<Menu.Root open={ thinkingOpen } onOpenChange={ setThinkingOpen } modal={ false }>
-					<Menu.SubmenuPopup
-						anchor={ () => document.getElementById( `${ listId }-thinking` ) }
-						// Beside the row, or above it when the window leaves no room on either side.
-						collisionAvoidance={ { side: 'flip', align: 'shift', fallbackAxisSide: 'start' } }
-						finalFocus={ listRef }
-					>
-						<Menu.RadioGroup
-							aria-label={ __( 'Thinking' ) }
-							value={ currentThinking ?? '' }
-							onValueChange={ ( picked: ThinkingSetting ) => {
-								onOpenChange( false );
-								onThinkingChange?.( picked );
-							} }
+				{ modelRows( mainModels ) }
+				{ mainModels.length > 0 && <Menu.Separator /> }
+				{ showEffort && (
+					<Menu.SubmenuRoot>
+						<Menu.SubmenuTrigger>
+							<BrainIcon />
+							{ __( 'Effort' ) }
+							<span className={ styles.effortValue }>
+								{ currentThinking
+									? thinkingOptions[ currentThinking ].label
+									: thinkingOptions.default.description }
+							</span>
+						</Menu.SubmenuTrigger>
+						<Menu.SubmenuPopup
+							container={ anchor?.ownerDocument.body }
+							sideOffset={ MODEL_SUBMENU_OFFSET }
+							alignOffset={ -3 }
 						>
-							{ THINKING_LEVELS.map( ( id ) => (
-								<Menu.RadioItem key={ id } value={ id }>
-									{ thinkingOptions[ id ].label }
-									{ id === defaultThinking ? (
-										<Badge size="xs" variant="muted">
-											{ __( 'Default' ) }
-										</Badge>
-									) : null }
-								</Menu.RadioItem>
-							) ) }
-						</Menu.RadioGroup>
+							<Menu.RadioGroup
+								aria-label={ __( 'Effort' ) }
+								value={ currentThinking ?? '' }
+								onValueChange={ ( picked: ThinkingSetting ) => {
+									onOpenChange( false );
+									onThinkingChange?.( picked );
+								} }
+							>
+								{ THINKING_LEVELS.map( ( id ) => (
+									<Menu.RadioItem key={ id } value={ id }>
+										{ thinkingOptions[ id ].label }
+									</Menu.RadioItem>
+								) ) }
+							</Menu.RadioGroup>
+						</Menu.SubmenuPopup>
+					</Menu.SubmenuRoot>
+				) }
+				<Menu.SubmenuRoot
+					onOpenChange={ ( next ) => {
+						if ( ! next ) setQuery( '' );
+					} }
+				>
+					<Menu.SubmenuTrigger>
+						<ModelsIcon />
+						{ __( 'Other models' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup
+						sideOffset={ MODEL_SUBMENU_OFFSET }
+						alignOffset={ -3 }
+						container={ anchor?.ownerDocument.body }
+						aria-label={ __( 'Other models' ) }
+						className={ showSearch ? styles.searchableModelMenu : undefined }
+					>
+						{ otherModels.length > 0 && (
+							<>
+								{ showSearch && (
+									<InputGroup>
+										<InputGroupInput
+											ref={ searchRef }
+											autoFocus
+											role="searchbox"
+											enterKeyHint="search"
+											aria-label={ __( 'Search models' ) }
+											placeholder={ __( 'Search' ) }
+											value={ query }
+											onChange={ ( e ) => setQuery( e.target.value ) }
+											onKeyDown={ ( e ) => {
+												if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
+													const first =
+														catalogRef.current?.querySelector< HTMLElement >(
+															'[role="menuitemradio"]'
+														);
+													e.preventDefault();
+													e.stopPropagation();
+													if ( e.key === 'Enter' ) first?.click();
+													else first?.focus();
+												} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
+											} }
+										/>
+										<InputGroupAddon>
+											<SearchIcon />
+										</InputGroupAddon>
+										{ query && (
+											<InputGroupAddon align="inline-end">
+												<IconButton
+													size="compact"
+													icon={ <XIcon /> }
+													label={ __( 'Clear search' ) }
+													onClick={ () => {
+														setQuery( '' );
+														searchRef.current?.focus();
+													} }
+												/>
+											</InputGroupAddon>
+										) }
+									</InputGroup>
+								) }
+								<div ref={ catalogRef } className={ styles.modelResults }>
+									{ modelRows( filtered, true ) }
+									{ ! filtered.length && (
+										<div role="status" className={ styles.modelEmpty }>
+											{ __( 'No models found.' ) }
+										</div>
+									) }
+								</div>
+								<Menu.Separator />
+							</>
+						) }
+						{ modelSettingsActions }
 					</Menu.SubmenuPopup>
-				</Menu.Root>
-			</CommandSheet>
-		</Popover.Root>
+				</Menu.SubmenuRoot>
+			</Menu.Popup>
+		</Menu.Root>
 	);
 }

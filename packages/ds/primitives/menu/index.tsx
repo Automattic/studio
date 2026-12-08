@@ -62,7 +62,8 @@ type ContextPopupProps = Omit<
 };
 
 type PopupProps = ContextPopupProps & {
-	/** Side relative to the trigger. Defaults to `top` (opens upward). */
+	container?: ComponentPropsWithoutRef< typeof BaseMenu.Portal >[ 'container' ];
+	/** Side relative to the trigger. Defaults to `bottom`. */
 	side?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'side' ];
 	anchor?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'anchor' ];
 	align?: 'start' | 'center' | 'end';
@@ -78,7 +79,8 @@ type PopupProps = ContextPopupProps & {
  */
 export function Popup( {
 	children,
-	side = 'top',
+	container,
+	side = 'bottom',
 	anchor,
 	align = 'start',
 	sideOffset = 4,
@@ -89,7 +91,7 @@ export function Popup( {
 }: PopupProps ) {
 	const collisionPadding = useContext( CollisionPaddingContext );
 	return (
-		<BaseMenu.Portal>
+		<BaseMenu.Portal container={ container }>
 			<BaseMenu.Positioner
 				collisionPadding={ collisionPadding }
 				side={ side }
@@ -173,7 +175,7 @@ export const Item = forwardRef< ElementRef< typeof BaseMenu.Item >, ItemProps >(
 	return (
 		<BaseMenu.Item
 			ref={ ref }
-			className={ clsx( surface.item, styles.item, destructive && styles.destructive, className ) }
+			className={ clsx( surface.item, destructive && styles.destructive, className ) }
 			{ ...props }
 		>
 			{ children }
@@ -190,7 +192,7 @@ export const SubmenuTrigger = forwardRef<
 	return (
 		<BaseMenu.SubmenuTrigger ref={ ref } className={ clsx( surface.item, className ) } { ...props }>
 			{ children }
-			<ChevronDownIcon className={ styles.submenuChevron } />
+			<ChevronDownIcon data-icon="inline-end" className={ styles.submenuChevron } />
 		</BaseMenu.SubmenuTrigger>
 	);
 } );
@@ -219,9 +221,33 @@ export const RadioItem = forwardRef<
 			{ ...props }
 		>
 			{ children }
-			<BaseMenu.RadioItemIndicator className={ styles.radioIndicator }>
+			<BaseMenu.RadioItemIndicator data-icon="inline-end" className={ styles.checkIndicator }>
 				<CheckIcon />
 			</BaseMenu.RadioItemIndicator>
 		</BaseMenu.RadioItem>
+	);
+} );
+
+export const CheckboxItem = forwardRef<
+	ElementRef< typeof BaseMenu.CheckboxItem >,
+	ComponentPropsWithoutRef< typeof BaseMenu.CheckboxItem > & { showIndicator?: boolean }
+>( function CheckboxItem( { className, children, showIndicator = true, ...props }, ref ) {
+	return (
+		<BaseMenu.CheckboxItem
+			ref={ ref }
+			className={ clsx( surface.item, styles.checkboxItem, className ) }
+			{ ...props }
+		>
+			{ children }
+			{ showIndicator ? (
+				<BaseMenu.CheckboxItemIndicator
+					keepMounted
+					data-icon="inline-end"
+					className={ styles.checkIndicator }
+				>
+					<CheckIcon />
+				</BaseMenu.CheckboxItemIndicator>
+			) : null }
+		</BaseMenu.CheckboxItem>
 	);
 } );

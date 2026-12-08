@@ -1,5 +1,16 @@
 import type { SessionEntry } from '@/data/core';
 
+export function modelChangeEntry( modelId: string ): SessionEntry {
+	return {
+		type: 'model_change',
+		id: `model-${ modelId }`,
+		parentId: null,
+		timestamp: '2026-06-05T12:00:00.000Z',
+		provider: 'wpcom',
+		modelId,
+	};
+}
+
 export function visualAnnotationsEntry(
 	visualAnnotations: Array< {
 		comment: string;

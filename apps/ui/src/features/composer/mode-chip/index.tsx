@@ -17,7 +17,7 @@ export function ModeChip( {
 	disabled?: boolean;
 } ) {
 	const removeLabel = sprintf(
-		/* translators: %s: name of a composer mode, e.g. "Auto-start". */
+		/* translators: %s: name of a composer mode, e.g. "Auto". */
 		__( 'Remove %s' ),
 		label
 	);
@@ -27,7 +27,6 @@ export function ModeChip( {
 				render={
 					<Button
 						variant="muted"
-						shape="round"
 						className={ styles.modeChip }
 						aria-label={ removeLabel }
 						disabled={ disabled }

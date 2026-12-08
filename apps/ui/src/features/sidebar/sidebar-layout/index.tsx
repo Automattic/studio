@@ -5,6 +5,7 @@ import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
 import { useSites } from '@/data/queries/use-sites';
 import {
@@ -22,8 +23,9 @@ import {
 	SidebarToggleContext,
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
-import { AppMessageCards, AppToasts } from '@/features/notifications';
+import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
+import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
@@ -41,17 +43,25 @@ const findToggle = () =>
 
 function SidebarContents( {
 	active,
+	flyout = false,
 	hasMacTitleBar,
 	onSiteOpen,
 	scrollRef,
 }: {
 	active: boolean;
+	// The flyout sidebar has no header, so its contents carry the mode switch.
+	flyout?: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
 		<>
+			{ flyout ? (
+				<div inert={ ! active }>
+					<SidebarModeSwitch placement="panel" />
+				</div>
+			) : null }
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
 				<Menu.CollisionPaddingContext.Provider
 					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
@@ -60,7 +70,6 @@ function SidebarContents( {
 				</Menu.CollisionPaddingContext.Provider>
 			</div>
 			<div className={ styles.sidebarFooter } inert={ ! active }>
-				{ active ? <AppMessageCards className={ styles.sidebarCards } /> : null }
 				<UserMenu />
 			</div>
 		</>
@@ -70,14 +79,21 @@ function SidebarContents( {
 export function SidebarLayout( {
 	children,
 	headerAction,
+	chatOnly = false,
 }: {
 	children: ReactNode;
 	headerAction?: ReactNode;
+	chatOnly?: boolean;
 } ) {
 	const connector = useConnector();
 	const fullscreen = useFullscreen();
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
+	const { data: progress } = useTourProgress();
+	const touringSites =
+		( progress?.step === 'intro' || progress?.step === 'more-sites' ) &&
+		! progress.pause &&
+		! hasOpenDialog;
 	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
 	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
 	const sidebarResize = useResizablePanel( {
@@ -91,6 +107,7 @@ export function SidebarLayout( {
 	const [ sidebarFlyoutState, setSidebarFlyoutState ] = useState< 'closed' | 'hover' | 'open' >(
 		'closed'
 	);
+	const [ retainFlyout, setRetainFlyout ] = useState( false );
 	const peek = sidebarFlyoutState === 'hover';
 	const sidebarFlyoutOpen = sidebarFlyoutState === 'open';
 	const focusDockedSidebar = useRef( false );
@@ -128,11 +145,15 @@ export function SidebarLayout( {
 		if ( hasOpenDialog ) {
 			pointerOnSidebarEdge.current = false;
 			setDockingFromPeek( false );
-			if ( sidebarFlyoutState !== 'closed' ) restoreSidebarDialogFocus.current = true;
+			if ( sidebarFlyoutState !== 'closed' ) {
+				setRetainFlyout( true );
+				restoreSidebarDialogFocus.current = true;
+			}
 			restoreSidebarFlyoutFocus.current = false;
 			closeSidebarFlyout();
 		} else if ( restoreSidebarDialogFocus.current ) {
 			restoreSidebarDialogFocus.current = false;
+			setRetainFlyout( false );
 			const frame = requestAnimationFrame( () => findToggle()?.focus( { preventScroll: true } ) );
 			return () => cancelAnimationFrame( frame );
 		}
@@ -277,7 +298,10 @@ export function SidebarLayout( {
 		setCollapsed,
 		clearHoverTimer,
 	] );
-	const sidebarStyle = { '--sidebar-width': `${ sidebarResize.width }px` } as CSSProperties;
+	const sidebarStyle = {
+		'--sidebar-width': `${ sidebarResize.width }px`,
+		'--docked-sidebar-width': docked ? 'var(--sidebar-width)' : '0px',
+	} as CSSProperties;
 
 	useEffect( () => connector.onToggleSidebar( toggleSidebar ), [ connector, toggleSidebar ] );
 
@@ -319,7 +343,7 @@ export function SidebarLayout( {
 									className={ styles.sidebarFlyoutAnchor }
 									aria-hidden
 								/>
-								{ ( ! docked || hasOpenDialog ) && (
+								{ ( ! docked || retainFlyout ) && (
 									<Popover.Root
 										open={ peek || sidebarFlyoutOpen }
 										onOpenChange={ ( next, details ) => {
@@ -342,8 +366,9 @@ export function SidebarLayout( {
 										} }
 									>
 										<Popover.Popup
+											preserveWindowDrag={ touringSites }
 											// Sidebar items own dialogs that must survive the flyout closing.
-											keepMounted={ hasOpenDialog }
+											keepMounted={ hasOpenDialog && ( sidebarFlyoutVisible || retainFlyout ) }
 											container={ workspaceRef }
 											anchor={ sidebarFlyoutAnchor }
 											side="bottom"
@@ -360,6 +385,14 @@ export function SidebarLayout( {
 											finalFocus={ () => {
 												if ( ! restoreSidebarFlyoutFocus.current ) return false;
 												restoreSidebarFlyoutFocus.current = false;
+												const focused = document.activeElement;
+												if (
+													focused &&
+													workspaceRef.current?.contains( focused ) &&
+													! focused.closest( `.${ styles.sidebarFlyout }` )
+												) {
+													return false;
+												}
 												return findToggle() ?? false;
 											} }
 											aria-label={ __( 'Sidebar' ) }
@@ -373,6 +406,7 @@ export function SidebarLayout( {
 											>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
+													flyout
 													hasMacTitleBar={ hasMacTitleBar }
 													onSiteOpen={ closeSidebarFlyout }
 													scrollRef={ ( node ) => {
@@ -436,7 +470,7 @@ export function SidebarLayout( {
 									{ children }
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
-								<AppToasts />
+								<AppToasts topCenter={ chatOnly } />
 							</div>
 						</SidebarHoverContext.Provider>
 					</SidebarToggleContext.Provider>

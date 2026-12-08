@@ -2,6 +2,7 @@ import { getSuggestedSiteNameFromBackupFilename } from '@studio/common/lib/backu
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers';
 import { useImportSite } from '@/data/queries/use-import-site';
@@ -50,9 +51,10 @@ function createFailure(
 export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) {
 	const connector = useConnector();
 	const {
+		isDialogOpen,
 		setProgress,
 		followSite,
-		pinNewSite,
+		placeNewSite,
 		formActions,
 		isBlueprintValid,
 		setupDraft,
@@ -66,7 +68,11 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 	const importSite = useImportSite();
 	const deleteSite = useDeleteSite();
 
-	const [ submitError, setSubmitError ] = useState< CreateSiteFormError | null >( null );
+	const [ submitError, setVisibleError ] = useState< CreateSiteFormError | null >( null );
+	const setSubmitError = ( error: CreateSiteFormError | null ) => {
+		if ( isDialogOpen() ) setVisibleError( error );
+		else if ( error ) toast.error( error.title, { description: error.message } );
+	};
 	const [ isWorking, setIsWorking ] = useState( false );
 	const isWorkingRef = useRef( false );
 	const prompt = useSetupPrompt( { busy: isWorking } );
@@ -109,7 +115,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				flowType: 'import',
 			} );
 			createdSiteId = site.id;
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			phase = 'importing';
 			setProgress( __( 'Importing backup…' ) );
 			followSite( site.id );

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { IconButton, Menu, Spinner } from '@studio/ds';
+import { SidebarIconButton, Menu, Spinner } from '@studio/ds';
 import { EllipsisVerticalIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useSiteLifecycleState } from '@/data/use-site-lifecycle-state';
+import { SiteSectionSubmenu } from './custom-sections';
 import { SiteMenuItems, type SiteActions } from '@/features/sites';
 import { getSiteStatus, getSiteStatusName } from './site-status';
 import styles from './style.module.css';
@@ -11,12 +12,15 @@ export function SiteStatusButton( {
 	actions,
 	isStarting,
 	isStopping,
+	menuOpen,
+	onMenuOpenChange,
 }: {
 	actions: SiteActions;
 	isStarting: boolean;
 	isStopping: boolean;
+	menuOpen: boolean;
+	onMenuOpenChange: ( open: boolean ) => void;
 } ) {
-	const [ menuOpen, setMenuOpen ] = useState( false );
 	const [ suppressCancelHover, setSuppressCancelHover ] = useState( false );
 	const { site } = actions;
 	const {
@@ -50,11 +54,10 @@ export function SiteStatusButton( {
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
-			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ setMenuOpen }>
+			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ onMenuOpenChange }>
 				<Menu.Trigger
 					render={
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							size="compact"
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Actions for %s' ), site.name ) }
@@ -65,16 +68,20 @@ export function SiteStatusButton( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } inSidebar />
+					<SiteMenuItems
+						closeMenu={ () => onMenuOpenChange( false ) }
+						actions={ actions }
+						inSidebar
+						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }
+					/>
 				</Menu.Popup>
 			</Menu.Root>
 		);
 	}
 
 	return (
-		<IconButton
+		<SidebarIconButton
 			className={ styles.statusButton }
-			variant="muted-ghost"
 			size="compact"
 			label={ visualBusy && ! canStopStart ? statusName : label }
 			aria-busy={ visualBusy || undefined }

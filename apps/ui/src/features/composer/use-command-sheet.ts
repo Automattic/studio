@@ -21,7 +21,11 @@ export function useCommandSheet( {
 	userSkills?: SkillSlashCommand[];
 	isDisabled: ( name: string ) => boolean;
 } ) {
-	const [ addOpen, setAddOpen ] = useState( false );
+	const [ addSearch, setAddSearch ] = useState< {
+		start: number;
+		end: number;
+		fragment: string;
+	} >();
 	const [ dismissedText, setDismissedText ] = useState< string | null >( null );
 	const [ highlight, setHighlight ] = useState< string >();
 	// Studio's names are reserved: a skill of the user's with one of them never loads.
@@ -35,38 +39,36 @@ export function useCommandSheet( {
 			( skill ) => ! commands.some( ( command ) => command.name === skill.name )
 		),
 	];
-	const suggestions = getSlashCommandMatches( value, null, commands, skills );
-	const open = addOpen || ( suggestions.open && dismissedText !== value );
+	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
+	const suggestions = getSlashCommandMatches( searchText, null, commands, skills );
+	const open = suggestions.open && ( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
-		addOpen,
-		commands,
+		addOpen: !! addSearch,
 		skills,
 		matches: suggestions.matches,
-		searching: ! addOpen && suggestions.open && ! value.endsWith( '/' ),
+		searching: suggestions.open && ! searchText.endsWith( '/' ),
 		isDisabled,
 	} );
 
 	return {
 		open,
-		addOpen,
+		addSearch,
+		openAdd( start: number, end: number ) {
+			setAddSearch( { start, end, fragment: '' } );
+			setHighlight( undefined );
+		},
+		updateAdd( fragment: string ) {
+			setAddSearch( ( current ) => current && { ...current, fragment } );
+			setHighlight( undefined );
+		},
 		skills,
 		groups,
 		highlight,
 		setHighlight,
 		activeCommand: open ? getActiveCommand( groups, highlight ) : undefined,
 		close() {
-			setAddOpen( false );
+			setAddSearch( undefined );
 			setDismissedText( value );
-		},
-		onOpenChange( next: boolean, details: { reason: string } ) {
-			if ( details.reason === 'trigger-press' && ! addOpen ) {
-				setAddOpen( true );
-				return;
-			}
-			setAddOpen( next );
-			if ( ! next ) {
-				setDismissedText( value );
-			}
 		},
 		onDraftChange( dismissed: string | null = null ) {
 			setDismissedText( dismissed );

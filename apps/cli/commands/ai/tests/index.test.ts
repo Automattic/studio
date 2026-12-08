@@ -1,11 +1,16 @@
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
+import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
 	createStudioSession,
 	listStudioSessionFiles,
 	openStudioSession,
 } from '@studio/agent/node/sessions/pi-session';
-import { persistSelectedAiProvider, readSelectedAiProvider } from '@studio/common/lib/ai-settings';
+import {
+	persistSelectedAiProvider,
+	readSelectedAiProvider,
+	describeAccount,
+} from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
@@ -68,6 +73,10 @@ vi.mock( '@studio/agent/node/sessions/pi-session', () => ( {
 	listStudioSessionFiles: vi.fn(),
 } ) );
 vi.mock( 'cli/ai/sessions/replay', () => ( { replaySessionHistory: vi.fn() } ) );
+vi.mock( '@studio/agent/node/sessions/manage', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/sessions/manage') >() ),
+	holdAiSession: vi.fn( () => vi.fn() ),
+} ) );
 vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/well-known-paths') >() ),
 	getSessionsDirectory: vi.fn(),
@@ -131,6 +140,64 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 			'studio.user_prompt',
 			expect.objectContaining( { text: 'Make it warmer', reply, inputId: expect.any( String ) } )
 		);
+	} );
+
+	it( 'acknowledges a correction only after the runtime consumes and records it', async () => {
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		const adapter = new JsonAdapter();
+		let finish!: () => void;
+		const result = new Promise< void >( ( resolve ) => {
+			finish = resolve;
+		} );
+		const steer = vi.fn().mockResolvedValue( true );
+		vi.mocked( runStudioAgentTurn ).mockReturnValueOnce( {
+			result,
+			interrupt: vi.fn(),
+			hasTool: () => true,
+			steer,
+		} );
+		const prompt = 'Check this image';
+		const command = runCommand( { adapter, initialMessage: prompt } );
+		await vi.waitFor( () => expect( adapter.onSteer ).toBeTypeOf( 'function' ) );
+		const image = {
+			id: 'img',
+			name: 'image.png',
+			size: 1,
+			mimeType: 'image/png' as const,
+			dataBase64: 'eA==',
+		};
+		const delivery = adapter.onSteer!( 'correction-id', { prompt, images: [ image ] } );
+		await vi.waitFor( () => expect( steer ).toHaveBeenCalled() );
+		const { onEvent } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+		const session = await ( createStudioSession as Mock ).mock.results.at( -1 )!.value;
+		onEvent( { type: 'message_start', message: { role: 'user', content: prompt, timestamp: 1 } } );
+		expect( session.appendCustomEntry ).not.toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( { source: 'steer' } )
+		);
+		onEvent( {
+			type: 'message_start',
+			message: {
+				role: 'user',
+				timestamp: 2,
+				content: [
+					{ type: 'text', text: prompt + '\n\n[Image resized to fit model limits]' },
+					{ type: 'image', mimeType: image.mimeType, data: image.dataBase64 },
+				],
+			},
+		} );
+		finish();
+		await command;
+		await expect( delivery ).resolves.toBe( true );
+		expect( session.appendCustomEntry ).toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( {
+				text: prompt,
+				source: 'steer',
+				inputId: 'correction-id',
+			} )
+		);
+		expect( adapter.onSteer ).toBeNull();
 	} );
 
 	it( 'defaults to the wpcom provider on first run when none is configured', async () => {
@@ -225,6 +292,31 @@ describe( 'AI runCommand — resume by id restores session model', () => {
 
 		expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'strong', expect.anything() );
+	} );
+
+	it( 'leaves a recorded model the account has turned off', async () => {
+		( describeAccount as Mock ).mockReturnValue( {
+			connected: true,
+			models: [ { id: 'balanced' } ],
+		} );
+		( listStudioSessionFiles as Mock ).mockResolvedValue( [ '/sessions/session-1.jsonl' ] );
+		( openStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'resume-id-123',
+			getEntries: () => [ { type: 'model_change', id: 'e1', parentId: null, modelId: 'strong' } ],
+		} );
+
+		try {
+			await runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: 'hello',
+				resumeSessionId: 'resume-id-123',
+			} );
+		} finally {
+			( describeAccount as Mock ).mockReturnValue( { connected: false } );
+		}
+
+		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'balanced', expect.anything() );
 	} );
 } );
 
@@ -660,5 +752,33 @@ describe( 'AI runCommand — a chat on a local server', () => {
 			} );
 		}
 		expect( JSON.stringify( calls ) ).not.toMatch( /gemma3|localhost/ );
+	} );
+} );
+
+describe( 'AI runCommand — session hold', () => {
+	beforeEach( () => {
+		vi.clearAllMocks();
+		( createStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [],
+		} );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+	} );
+
+	// Deleting the chat's own site mid-turn must not delete the session the turn writes to.
+	it( 'holds the session for the turn and releases it once a headless turn is over', async () => {
+		let releasedDuringTurn: boolean | undefined;
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => {
+			const release = ( holdAiSession as Mock ).mock.results.at( -1 )!.value as Mock;
+			releasedDuringTurn = release.mock.calls.length > 0;
+			return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
+		} );
+
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete this site' } );
+
+		expect( holdAiSession ).toHaveBeenCalledWith( 'session-id' );
+		expect( releasedDuringTurn ).toBe( false );
+		expect( ( holdAiSession as Mock ).mock.results.at( -1 )!.value ).toHaveBeenCalledOnce();
 	} );
 } );

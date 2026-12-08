@@ -1,17 +1,24 @@
 import { clsx } from 'clsx';
-import { useId } from 'react';
+import { isValidElement, useId } from 'react';
 import { MarqueeLabel } from '../marquee-label';
 import * as Popover from '../popover';
 import styles from './style.module.css';
-import type { ComponentProps, ComponentType, KeyboardEvent, ReactNode, Ref } from 'react';
+import type {
+	ComponentProps,
+	ComponentType,
+	KeyboardEvent,
+	ReactElement,
+	ReactNode,
+	Ref,
+} from 'react';
 
 export interface Command {
 	value: string;
 	label: string;
-	description?: string;
+	description?: ReactNode;
 	excerpt?: string;
 	trailing?: ReactNode;
-	icon: ComponentType< { className?: string } >;
+	icon: ComponentType< { className?: string } > | ReactElement;
 	disabled?: boolean;
 }
 
@@ -157,7 +164,13 @@ export function CommandList( {
 								onMouseDown={ ( event ) => event.preventDefault() }
 								onClick={ () => ! disabled && onSelect( value ) }
 							>
-								<Icon className={ styles.icon } />
+								{ isValidElement( Icon ) ? (
+									<span className={ styles.icon } data-icon="inline-start" aria-hidden="true">
+										{ Icon }
+									</span>
+								) : (
+									<Icon className={ styles.icon } />
+								) }
 								{ description ? (
 									<span className={ styles.text }>
 										<span className={ styles.label }>{ itemLabel }</span>
@@ -183,25 +196,33 @@ export function CommandList( {
  */
 export function CommandSheet( {
 	anchor,
+	container,
+	sideOffset,
+	popupClassName,
 	initialFocus,
 	finalFocus,
 	children,
 	...list
-}: ComponentProps< typeof CommandList > & {
-	anchor: ComponentProps< typeof Popover.Popup >[ 'anchor' ];
-	initialFocus?: ComponentProps< typeof Popover.Popup >[ 'initialFocus' ];
-	finalFocus?: ComponentProps< typeof Popover.Popup >[ 'finalFocus' ];
-	children?: ReactNode;
-} ) {
+}: ComponentProps< typeof CommandList > &
+	Pick<
+		ComponentProps< typeof Popover.Popup >,
+		'container' | 'sideOffset' | 'initialFocus' | 'finalFocus'
+	> & {
+		anchor: ComponentProps< typeof Popover.Popup >[ 'anchor' ];
+		popupClassName?: string;
+		children?: ReactNode;
+	} ) {
 	return (
 		<Popover.Popup
 			variant="commands"
 			side="top"
 			anchor={ anchor }
+			container={ container }
+			sideOffset={ sideOffset }
 			initialFocus={ initialFocus }
 			finalFocus={ finalFocus }
 			aria-label={ list.label }
-			className={ styles.sheet }
+			className={ clsx( styles.sheet, popupClassName ) }
 		>
 			<CommandList { ...list } />
 			{ children }

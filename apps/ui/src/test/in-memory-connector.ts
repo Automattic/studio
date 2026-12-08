@@ -1,8 +1,14 @@
+import { applyPinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
+import { DEFAULT_PREVIEW_TOOLBAR } from '@studio/common/lib/user-settings/preferences';
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
+import {
+	applySidebarSiteOrder,
+	applySidebarSectionChange,
+} from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import {
 	AI_PROVIDER_IDS,
@@ -22,6 +28,7 @@ import type {
 	LoadedAiSession,
 	SiteDetails,
 	SiteEmail,
+	TourProgress,
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
@@ -49,6 +56,7 @@ export interface FakeConnectorState {
 	sessions: LoadedAiSession[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
+	tourProgress: TourProgress;
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
@@ -82,7 +90,6 @@ export function makeSession( overrides: Partial< AiSessionSummary > = {} ): AiSe
 		filePath: `/sessions/${ id }.jsonl`,
 		createdAt: '2026-01-01T00:00:00.000Z',
 		updatedAt: '2026-01-01T00:00:00.000Z',
-		activeEnvironment: 'local',
 		eventCount: 0,
 		firstPrompt: overrides.title,
 		...overrides,
@@ -118,6 +125,12 @@ export function aiSettings(
 export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayName: 'Test User' };
 
 const defaultPreferences = (): UserPreferences => ( {
+	pinnedModels: [],
+	sidebarSections: [],
+	sidebarLiveSections: [],
+	sidebarLiveGroupOrder: [],
+	sidebarLiveSiteOrder: [],
+	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
 	terminal: 'terminal',
@@ -128,6 +141,8 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
+	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
+	agentAutoMode: false,
 } );
 
 const installedApps = () =>
@@ -152,6 +167,7 @@ export function createInMemoryConnector(
 		sessions: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
+		tourProgress: { step: 'ineligible' },
 		emails: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
@@ -207,7 +223,9 @@ export function createInMemoryConnector(
 		setOnboardingCompleted: async ( completed ) => {
 			state.onboardingCompleted = completed;
 		},
-		getSites: async () => state.sites,
+		getUsageNoticePending: async () => false,
+		setUsageNoticeSeen: async () => {},
+		getSites: async () => [ ...state.sites ],
 		createSite: async ( params ) => {
 			const site = makeSite( {
 				id: `created-${ nextId++ }`,
@@ -235,6 +253,7 @@ export function createInMemoryConnector(
 			return copy;
 		},
 		startSite: async ( id ) => updateSite( id, { running: true } ),
+		closePortHolder: async () => {},
 		stopSite: async ( id ) => updateSite( id, { running: false } ),
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
@@ -338,13 +357,13 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId ) => {
+		createSession: async ( siteId, remoteSite ) => {
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
-				ownerSiteId: site?.id,
+				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
-				ownerSiteName: site?.name,
+				ownerSiteName: remoteSite?.name ?? site?.name,
 			} );
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
@@ -383,18 +402,72 @@ export function createInMemoryConnector(
 		setSessionModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
-		setSessionEnvironment: async ( id, environment ) => {
-			const session = findSession( id );
-			session.summary = { ...session.summary, activeEnvironment: environment };
-		},
+		steerAgentRun: async () => false,
 		interruptAgentRun: async () => {},
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( partial ) => {
-			state.preferences = { ...state.preferences, ...partial };
+		setUserPreferences: async ( {
+			sidebarSectionChange,
+			sidebarLiveSectionChange,
+			sidebarPinToAdd,
+			pinnedModelChange,
+			pinnedEffortChange,
+			...partial
+		} ) => {
+			const preferences = { ...state.preferences, ...partial };
+			if ( pinnedModelChange && preferences.pinnedModels )
+				preferences.pinnedModels = applyPinnedModelChange(
+					preferences.pinnedModels,
+					pinnedModelChange
+				);
+			if ( pinnedEffortChange ) {
+				preferences.pinnedModelEfforts = { ...preferences.pinnedModelEfforts };
+				if ( pinnedEffortChange.level )
+					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
+				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
+			}
+			if ( sidebarPinToAdd )
+				preferences.sidebarPins = [
+					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
+				];
+			if ( sidebarLiveSectionChange ) {
+				const result = applySidebarSectionChange(
+					preferences.sidebarLiveSections ?? [],
+					preferences.sidebarPins ?? [],
+					sidebarLiveSectionChange
+				);
+				state.preferences = {
+					...preferences,
+					sidebarLiveSections: result.sidebarSections,
+					sidebarPins: result.sidebarPins,
+				};
+				return;
+			}
+			const sections = preferences.sidebarSections ?? [];
+			const pins = preferences.sidebarPins ?? [];
+			if ( sidebarSectionChange?.type === 'reorderSite' ) {
+				const sites = state.sites.map( ( site ) => ( { ...site } ) );
+				Object.assign(
+					preferences,
+					applySidebarSiteOrder(
+						sites,
+						sections,
+						pins,
+						sidebarSectionChange,
+						preferences.sidebarSiteSort !== 'status'
+					)
+				);
+				state.sites = sites;
+			} else if ( sidebarSectionChange ) {
+				Object.assign(
+					preferences,
+					applySidebarSectionChange( sections, pins, sidebarSectionChange )
+				);
+			}
+			state.preferences = preferences;
 		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
@@ -456,6 +529,7 @@ export function createInMemoryConnector(
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
+		prefetchBlueprintPackages: () => {},
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
@@ -502,13 +576,11 @@ export function createInMemoryConnector(
 		readyForDeeplinks: () => {},
 		onOpenSettings: subscribe( 'onOpenSettings' ),
 		onAiCreditsPurchased: subscribe( 'onAiCreditsPurchased' ),
-		getOnboardingHints: async () => ( {
-			tourDismissedVersion: Number.MAX_SAFE_INTEGER,
-			whatsNewSeenVersion: Number.MAX_SAFE_INTEGER,
-		} ),
-		setOnboardingHints: async () => {},
-		onShowGettingStarted: subscribe( 'onShowGettingStarted' ),
-		onShowWhatsNew: subscribe( 'onShowWhatsNew' ),
+		getTourProgress: async () => state.tourProgress,
+		updateTourProgress: async ( patch ) => {
+			state.tourProgress = { ...state.tourProgress, ...patch };
+		},
+		onReplayTour: subscribe( 'onReplayTour' ),
 		getAppUpdateStatus: async () => ( { state: 'idle', currentVersion: null } ),
 		installAppUpdate: async () => {},
 		checkForAppUpdates: async () => {},
@@ -528,8 +600,12 @@ export function createInMemoryConnector(
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
+			interactiveTour: true,
+			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			globalSkills: true,
 			skillEditing: true,
+			remoteChats: true,
 			...overrides.capabilities,
 		},
 		state,

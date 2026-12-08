@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { AnnotationOverlay, placeAnnotationEditor } from './overlay';
+import { AnnotationOverlay } from './overlay';
 import {
 	changeAnnotation,
 	getSiteAnnotations,
@@ -50,18 +50,48 @@ const image = ( id: string ): ComposerImageAttachment => ( {
 } );
 
 describe( 'AnnotationOverlay', () => {
-	it( 'keeps delete available for empty and started annotations', async () => {
+	it.each( [
+		{ batchAnnotations: true, label: 'Add annotation to batch' },
+		{ batchAnnotations: false, label: 'Send annotation' },
+	] )( 'offers $label as the single action in the note', async ( { batchAnnotations, label } ) => {
+		const onSend = vi.fn();
+		const connector = createFakeConnector( { preferences: { batchAnnotations } } );
+		renderWithProviders(
+			<AnnotationOverlay siteId={ SITE } anchor={ { left: 20, top: 20 } } onSend={ onSend } />,
+			{ connector }
+		);
+		annotate();
+		pick();
+		const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
+		const submit = await editor.findByRole( 'button', { name: label } );
+		expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
+		expect( submit ).toBeDisabled();
+		const noteId = getSiteAnnotations( SITE ).editingId;
+		fireEvent.change( editor.getByRole( 'textbox' ), { target: { value: 'Change this heading' } } );
+		fireEvent.click( submit );
+		expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
+		if ( batchAnnotations ) {
+			expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
+			expect( onSend ).not.toHaveBeenCalled();
+		} else {
+			expect( onSend ).toHaveBeenCalledWith( [ noteId ] );
+		}
+	} );
+
+	it( 'focuses the end of the comment when reopening a note', async () => {
 		await setup();
 		annotate();
 		pick();
-		expect( screen.getByRole( 'button', { name: 'Delete annotation' } ) ).toBeVisible();
-		const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );
-		fireEvent.change( input, { target: { value: 'Change this heading' } } );
-		expect( screen.getByRole( 'button', { name: 'Delete annotation' } ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
-		expect(
-			screen.queryByRole( 'textbox', { name: 'Describe the change' } )
-		).not.toBeInTheDocument();
+		const comment = 'Change this heading';
+		fireEvent.change( screen.getByRole( 'textbox' ), { target: { value: comment } } );
+		act( () => setAnnotating( SITE, false ) );
+		annotate();
+		const input = screen.getByRole< HTMLTextAreaElement >( 'textbox' );
+		expect( input ).toHaveFocus();
+		expect( [ input.selectionStart, input.selectionEnd ] ).toEqual( [
+			comment.length,
+			comment.length,
+		] );
 	} );
 
 	it.each( [ false, true ] )(
@@ -100,7 +130,7 @@ describe( 'AnnotationOverlay', () => {
 		'keeps the editor within the viewport and clear of the marker at the $name',
 		async ( { anchor, height } ) => {
 			const viewport = { width: 400, height: 300 };
-			const editorWidth = 320;
+			const editorWidth = 340;
 			const dimensions = [
 				vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( viewport.width ),
 				vi.spyOn( HTMLElement.prototype, 'clientHeight', 'get' ).mockReturnValue( viewport.height ),
@@ -178,7 +208,6 @@ describe( 'AnnotationOverlay', () => {
 			expect(
 				screen.queryByRole( 'button', { name: 'Remove attachment' } )
 			).not.toBeInTheDocument();
-			expect( screen.getByRole( 'button', { name: 'Delete annotation' } ) ).toBeVisible();
 		} );
 
 		it( 'hides the drawing capture while keeping reference images editable', async () => {
@@ -196,7 +225,9 @@ describe( 'AnnotationOverlay', () => {
 			const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );
 			fireEvent.keyDown( input, { key: 'Escape' } );
 			expect( input ).toBeVisible();
-			expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Add or delete this annotation' );
+			expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Discard this annotation?' );
+			expect( screen.getByRole( 'textbox' ) ).toHaveFocus();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
 			expect( getSiteAnnotations( SITE ).notes[ 0 ].images ).toEqual( [ image( 'capture' ) ] );
 			expect( screen.queryByRole( 'list', { name: 'Attachments' } ) ).not.toBeInTheDocument();
@@ -219,8 +250,10 @@ describe( 'AnnotationOverlay', () => {
 			return () =>
 				getSiteAnnotations( SITE ).notes.find( ( note ) => note.id === editing )?.images ?? [];
 		}
-		const upload = ( files: File[] ) =>
-			fireEvent.change( document.querySelector( 'input[type="file"]' )!, { target: { files } } );
+		const paste = ( files: File[] ) =>
+			fireEvent.paste( screen.getByRole( 'textbox', { name: 'Describe the change' } ), {
+				clipboardData: { files },
+			} );
 
 		it( 'keeps drop feedback across child elements, attaches the dropped image, and removes it', async () => {
 			const images = editNote();
@@ -253,7 +286,7 @@ describe( 'AnnotationOverlay', () => {
 		it( 'counts the other notes’ images against the message’s image limit', async () => {
 			const images = editNote( [ 'a', 'b', 'c' ].map( image ) );
 			await setup( { left: 10, top: 10 } );
-			upload( [
+			paste( [
 				new File( [ 'x' ], 'four.png', { type: 'image/png' } ),
 				new File( [ 'x' ], 'five.png', { type: 'image/png' } ),
 			] );
@@ -267,7 +300,7 @@ describe( 'AnnotationOverlay', () => {
 		it( 'rejects unsupported images instead of attaching them as filesystem paths', async () => {
 			const images = editNote();
 			const connector = await setup( { left: 10, top: 10 } );
-			upload( [ new File( [ '<svg />' ], 'reference.svg', { type: 'image/svg+xml' } ) ] );
+			paste( [ new File( [ '<svg />' ], 'reference.svg', { type: 'image/svg+xml' } ) ] );
 			await act( async () => {} );
 			expect( images() ).toHaveLength( 0 );
 			expect( connector.getFilePath ).not.toHaveBeenCalled();
@@ -285,28 +318,5 @@ describe( 'AnnotationOverlay', () => {
 		expect( screen.queryByRole( 'toolbar' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: /^Send/ } ) ).not.toBeInTheDocument();
 		expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
-	} );
-} );
-
-describe( 'placeAnnotationEditor', () => {
-	// The editor is 300 by 60 in an 800 by 600 view; by the marker it sits 8px down and right.
-	it.each( [
-		[ 'above a target whose top edge is nearest', 100, 100, [ 50, 80, 200, 60 ], 108, 12 ],
-		[ 'above a marker that is already over its target', 100, 154, [ 50, 180, 200, 60 ], 108, 86 ],
-		[ 'below a target with no room above it', 100, 30, [ 50, 20, 200, 40 ], 108, 68 ],
-		[ 'beside a target that fills the height', 230, 300, [ 50, 20, 200, 560 ], 258, 308 ],
-		[
-			'by the marker when the target is too big to clear',
-			100,
-			100,
-			[ 50, 50, 200, 400 ],
-			108,
-			108,
-		],
-	] )( 'sits %s', ( _name, left, top, [ x, y, width, height ], expectedLeft, expectedTop ) => {
-		const anchor = { left, top, rect: { left: x, top: y, width, height } };
-		expect(
-			placeAnnotationEditor( anchor, { width: 300, height: 60 }, { width: 800, height: 600 } )
-		).toMatchObject( { left: expectedLeft, top: expectedTop } );
 	} );
 } );

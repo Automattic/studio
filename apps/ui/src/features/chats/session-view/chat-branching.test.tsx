@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -67,6 +67,9 @@ it( 'keeps Copy directly available on a host that does not support branching', a
 	const { user, connector } = setup( false );
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	expect( screen.queryByRole( 'button', { name: 'Branch in new chat' } ) ).not.toBeInTheDocument();
-	await user.click( screen.getAllByRole( 'button', { name: 'Copy message' } )[ 1 ] );
+	const response = screen
+		.getByText( 'Good food. Familiar faces.' )
+		.closest< HTMLElement >( '[data-message-id]' )!;
+	await user.click( within( response ).getByRole( 'button', { name: 'Copy message' } ) );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'Good food. Familiar faces.' );
 } );

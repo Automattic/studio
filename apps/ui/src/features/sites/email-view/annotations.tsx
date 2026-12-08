@@ -1,4 +1,3 @@
-import { transformAnchor } from '@studio/agent/protocol/inspector/page-script';
 import {
 	useEffect,
 	useEffectEvent,
@@ -58,7 +57,6 @@ function pointOn( box: Box, point: VisualAnnotationTarget[ 'point' ] ): Annotati
 	return {
 		left: box.left + box.width * ( point?.x ?? 1 ),
 		top: box.top + box.height * ( point?.y ?? 0 ),
-		rect: box,
 	};
 }
 
@@ -133,7 +131,7 @@ function anchorFor( note: VisualAnnotation, root: HTMLElement | null ): Annotati
 		}
 		const offset = frame.getBoundingClientRect();
 		const anchor = pointOn( element.getBoundingClientRect(), note.point );
-		return transformAnchor( anchor, offset );
+		return { left: anchor.left + offset.left, top: anchor.top + offset.top };
 	}
 	const element = root.querySelector( `[${ PARAGRAPH_ATTRIBUTE }="${ note.email.paragraph }"]` );
 	return element ? pointOn( element.getBoundingClientRect(), note.point ) : null;
@@ -210,8 +208,6 @@ export function useEmailAnnotations( {
 		return note ? (
 			<AnnotationMarker
 				active={ picking }
-				blockedNavigation={ annotations.blockedNavigation }
-				editing={ note.id === editingId }
 				className={ styles.annotationMarker }
 				number={ note.number }
 			/>
@@ -230,22 +226,19 @@ export function useEmailAnnotations( {
 		event.preventDefault();
 		event.stopPropagation();
 		const paragraph = Number( element.getAttribute( PARAGRAPH_ATTRIBUTE ) );
-		const box = element.getBoundingClientRect();
 		pick(
 			{
 				email: { id: email.id, subject: email.subject, part: 'text', paragraph },
 				nearbyText: ( element.textContent ?? '' ).replace( /\s+/g, ' ' ).trim().slice( 0, 200 ),
-				point: pointIn( box, event.clientX, event.clientY ),
+				point: pointIn( element.getBoundingClientRect(), event.clientX, event.clientY ),
 			},
-			{ left: event.clientX, top: event.clientY, rect: box },
+			{ left: event.clientX, top: event.clientY },
 			`text:${ paragraph }`
 		);
 	};
 
 	const frame: EmailFrameAnnotations = {
 		active: picking,
-		blockedNavigation: annotations.blockedNavigation,
-		editingId,
 		notes: frameNotes,
 		onEscape: () => escapeAnnotations( siteId ),
 		onPick: ( picked, anchor ) => {
@@ -256,10 +249,7 @@ export function useEmailAnnotations( {
 			const offset = rootRef.current?.querySelector( 'iframe' )?.getBoundingClientRect();
 			pick(
 				{ ...described, email: { id: email.id, subject: email.subject, part: 'html' } },
-				transformAnchor(
-					{ ...anchor, rect: element.getBoundingClientRect() },
-					offset ?? { left: 0, top: 0 }
-				),
+				{ left: anchor.left + ( offset?.left ?? 0 ), top: anchor.top + ( offset?.top ?? 0 ) },
 				`html:${ described.selector }`
 			);
 		},
@@ -270,8 +260,6 @@ export function useEmailAnnotations( {
 
 export interface EmailFrameAnnotations {
 	active: boolean;
-	blockedNavigation?: number;
-	editingId?: string | null;
 	notes: FrameNote[];
 	onEscape: () => void;
 	// The anchor is in the frame's coordinates.
@@ -301,7 +289,7 @@ export function EmailFrameAnnotationLayer( {
 	loads: number;
 	annotations: EmailFrameAnnotations;
 } ) {
-	const { active, notes, blockedNavigation, editingId } = annotations;
+	const { active, notes } = annotations;
 	const [ hover, setHover ] = useState< Box | null >( null );
 	const [ layout, setLayout ] = useState( 0 );
 	const [ markers, setMarkers ] = useState< Array< FrameNote & { at: AnnotationAnchor } > >( [] );
@@ -341,7 +329,7 @@ export function EmailFrameAnnotationLayer( {
 		const onKeyDown = ( event: KeyboardEvent ) => {
 			if ( event.key === 'Escape' ) {
 				event.preventDefault();
-				latest.current.onEscape();
+				if ( ! event.repeat && ! event.isComposing ) latest.current.onEscape();
 			}
 		};
 		document.addEventListener( 'pointermove', onMove, true );
@@ -392,8 +380,6 @@ export function EmailFrameAnnotationLayer( {
 			{ markers.map( ( marker ) => (
 				<AnnotationMarker
 					active={ active }
-					blockedNavigation={ blockedNavigation }
-					editing={ marker.id === editingId }
 					key={ marker.id }
 					className={ styles.frameMarker }
 					style={ { left: marker.at.left, top: marker.at.top } }

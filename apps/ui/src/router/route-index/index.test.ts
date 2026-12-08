@@ -24,7 +24,6 @@ function createSession( overrides: Partial< AiSessionSummary > = {} ): AiSession
 		ownerSiteId: 'site-1',
 		ownerSitePath: '/Users/example/Studio/site-one',
 		ownerSiteName: 'Site One',
-		activeEnvironment: 'local',
 		eventCount: 1,
 		firstPrompt: 'Existing message',
 		...overrides,
@@ -34,11 +33,12 @@ function createSession( overrides: Partial< AiSessionSummary > = {} ): AiSession
 async function runBeforeLoad(
 	sites: SiteDetails[] | Error,
 	sessions: AiSessionSummary[],
-	search: Record< string, string > = {}
+	search: Record< string, string > = {},
+	sidebarMode: 'local' | 'live' = 'local'
 ) {
 	const context = {
 		queryClient: {
-			fetchQuery: ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
+			fetchQuery: async ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
 		},
 		connector: {
 			getSites: async () => {
@@ -46,6 +46,10 @@ async function runBeforeLoad(
 				return sites;
 			},
 			getSessions: async () => sessions,
+			getUserPreferences: async () => ( { sidebarMode } ),
+			listAccountSites: async () => [
+				{ id: 42, name: 'Live', url: 'https://live.example', syncSupport: 'syncable' },
+			],
 		},
 	};
 	try {
@@ -160,5 +164,28 @@ describe( 'indexRoute.beforeLoad', () => {
 		);
 		expect( redirect.to ).toBe( '/sites/$siteId/new' );
 		expect( redirect.params ).toEqual( { siteId: 'site-2' } );
+	} );
+
+	it( 'returns to the live site last visited in live mode', async () => {
+		rememberVisit( 'wpcom:42', 'live-chat' );
+		const redirect = await runBeforeLoad(
+			[ createSite() ],
+			[ createSession( { id: 'live-chat', ownerSiteId: 'wpcom:42', ownerSitePath: undefined } ) ],
+			{},
+			'live'
+		);
+		expect( redirect ).toMatchObject( {
+			to: '/sessions/$sessionId',
+			params: { sessionId: 'live-chat' },
+		} );
+	} );
+
+	it( 'opens the local sites when the last live site was visited before switching back', async () => {
+		rememberVisit( 'wpcom:42', 'live-chat' );
+		const redirect = await runBeforeLoad( [ createSite() ], [ createSession() ] );
+		expect( redirect ).toMatchObject( {
+			to: '/sessions/$sessionId',
+			params: { sessionId: 'session-1' },
+		} );
 	} );
 } );

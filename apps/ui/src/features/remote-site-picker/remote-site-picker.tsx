@@ -6,6 +6,7 @@ import {
 	InputGroupInput,
 	PreviewFrame,
 	PreviewImage,
+	Skeleton,
 } from '@studio/ds';
 import { ExternalLinkIcon, RotateCwIcon, SearchIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
@@ -77,6 +78,64 @@ export function RemoteSiteCard( {
 			) }
 			{ children }
 		</li>
+	);
+}
+
+// Varied widths, so the placeholder rows read as a list of different sites.
+const SKELETON_ROWS = [
+	{ name: '45%', url: '30%' },
+	{ name: '25%', url: '65%' },
+	{ name: '35%', url: '60%' },
+	{ name: '40%', url: '45%' },
+];
+
+/**
+ * Stands in for `RemoteSitePicker` while its sites load, in the same layout.
+ * `compact` matches the picker's `compactControls`, with provider logos and
+ * an open link on each row.
+ */
+export function RemoteSitePickerSkeleton( {
+	label,
+	compact = false,
+}: {
+	label: string;
+	compact?: boolean;
+} ) {
+	return (
+		<div
+			role="status"
+			aria-label={ label }
+			className={ compact ? styles.compactSections : styles.sections }
+		>
+			<div className={ compact ? styles.compactControls : styles.siteControls } aria-hidden="true">
+				<Skeleton className={ styles.skeletonSearch } />
+				<Skeleton className={ compact ? styles.skeletonIconButton : styles.skeletonLinks } />
+			</div>
+			<div className={ styles.section } aria-hidden="true">
+				{ ! compact && (
+					<div className={ styles.skeletonHeader }>
+						<Skeleton className={ styles.skeletonText } style={ { width: '35%' } } />
+						<Skeleton className={ styles.skeletonText } style={ { width: '55%' } } />
+					</div>
+				) }
+				<ul className={ styles.siteList }>
+					{ SKELETON_ROWS.map( ( row, index ) => (
+						<li key={ index } className={ styles.skeletonRow }>
+							<Skeleton className={ compact ? styles.skeletonLogo : styles.skeletonThumb } />
+							<span className={ styles.siteText }>
+								<Skeleton className={ styles.skeletonText } style={ { width: row.name } } />
+								<Skeleton className={ styles.skeletonText } style={ { width: row.url } } />
+							</span>
+							<span className={ styles.badges }>
+								<Skeleton className={ styles.skeletonBadge } />
+								<Skeleton className={ styles.skeletonBadge } />
+							</span>
+							{ compact && <Skeleton className={ styles.skeletonLinkIcon } /> }
+						</li>
+					) ) }
+				</ul>
+			</div>
+		</div>
 	);
 }
 

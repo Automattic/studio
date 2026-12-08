@@ -44,8 +44,14 @@ const installSchema = z.looseObject( {
 	// Anonymous Tracks install id. See `docs/design-docs/analytics-tracks.md`.
 	analyticsId: optional( z.string() ),
 	sentryUserId: optional( z.string() ),
+	// Keys the ids logged-in Tracks events carry in place of the anonymous ones. Never sent.
+	accountTracksKey: optional( z.string() ),
 	// The stable id providers' sign-ins name this computer with.
 	signInHostId: optional( z.string() ),
+	// The `studio` command the Desktop app installed: its version, and the launcher it runs, which
+	// goes away with the app. Other CLIs (e.g. an npm install that comes first on PATH) compare
+	// themselves with it.
+	desktopCli: optional( z.object( { version: z.string(), launcherPath: z.string() } ) ),
 } );
 
 const providersSchema = z.looseObject( {
@@ -67,7 +73,12 @@ const preferencesSchema = z.looseObject( {
 	selectedSkills: optional( z.array( z.string() ) ),
 	// False when the user switched their global agent instructions off.
 	globalInstructionsEnabled: optional( z.boolean() ),
+	// False when the user switched WordPress.com pulls back to a Jetpack Backup.
+	reprintPull: optional( z.boolean() ),
 	onboardingCompleted: optional( z.boolean() ),
+	// The person has seen that usage statistics are linked to their WordPress.com account, at
+	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
+	usageNoticeSeen: optional( z.boolean() ),
 	onboardingHints: optional( z.record( z.string(), z.unknown() ) ),
 } );
 
@@ -119,12 +130,22 @@ export const configSiteSchema = siteDetailsSchema
 
 export type ConfigSite = z.infer< typeof configSiteSchema >;
 
-const sessionPlacementSchema = z.object( {
-	kind: z.literal( 'site' ),
-	siteId: z.string(),
-	sitePath: z.string(),
-	siteName: z.string(),
-} );
+const sessionPlacementSchema = z.discriminatedUnion( 'kind', [
+	z.object( {
+		kind: z.literal( 'site' ),
+		siteId: z.string(),
+		sitePath: z.string(),
+		siteName: z.string(),
+	} ),
+	// A remote site the chat works on directly: `siteId` is `formatRemoteSite`'s
+	// `<provider>:<id>`. Builds before it read the placement as missing.
+	z.object( {
+		kind: z.literal( 'remote' ),
+		siteId: z.string(),
+		siteName: z.string(),
+		url: z.string(),
+	} ),
+] );
 
 export type SessionPlacement = z.infer< typeof sessionPlacementSchema >;
 
@@ -134,7 +155,7 @@ const configSessionSchema = z.looseObject( {
 	title: optional( z.string() ),
 	// A turn finished that nobody has looked at yet.
 	unread: optional( z.boolean() ),
-	// The local site the session created or works on.
+	// The site the session created or works on.
 	placement: optional( sessionPlacementSchema ),
 } );
 

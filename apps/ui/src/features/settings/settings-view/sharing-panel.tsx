@@ -1,28 +1,18 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
-import {
-	Button,
-	IconButton,
-	AlertDialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	Empty,
-	Field,
-} from '@studio/ds';
+import { Button, IconButton, Empty, Field } from '@studio/ds';
 import { PencilIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useConnector } from '@/data/core';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { useAuthUser } from '@/data/queries/use-auth-user';
-import { useDeleteSnapshot, useSnapshots } from '@/data/queries/use-snapshots';
+import { useSnapshots } from '@/data/queries/use-snapshots';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
-import { AccountPrompt, previewSiteImage } from '@/features/account';
+import { AccountPrompt } from '@/features/account';
 import { CopyButton } from '@/features/chats';
-import { previewExpiry, RenamePreview } from '@/features/sharing';
-import { SiteCard, getWebsiteThumbnailUrl } from '@/features/site-card';
+import { previewExpiry, RenamePreview, DeletePreviewDialog } from '@/features/sharing';
+
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 import { PreviewSitesUsage } from './usage-panel';
@@ -59,7 +49,10 @@ function PreviewRow( {
 							type="button"
 							className={ styles.previewLink }
 							title={ url }
-							onClick={ () => void connector.openExternalUrl( url ) }
+							onClick={ () => {
+								trackPreviewLink( connector, snapshot, 'open', 'settings' );
+								void connector.openExternalUrl( url );
+							} }
 						>
 							{ getSnapshotHostname( snapshot ) }
 						</button>
@@ -71,7 +64,12 @@ function PreviewRow( {
 			}
 		>
 			<div className={ styles.previewActions }>
-				<CopyButton text={ url } label={ __( 'Copy link' ) } disabled={ expired } />
+				<CopyButton
+					text={ url }
+					label={ __( 'Copy link' ) }
+					disabled={ expired }
+					onCopy={ () => trackPreviewLink( connector, snapshot, 'copy', 'settings' ) }
+				/>
 				{ expired ? null : (
 					<IconButton
 						variant="muted-ghost"
@@ -92,39 +90,16 @@ function PreviewRow( {
 	);
 }
 
-function PreviewsEmptyState() {
-	return (
-		<SettingsGroup>
-			<SettingsRow
-				title={ __( 'Share a preview of your site' ) }
-				description={ __(
-					'Start a site and click Share in the top right. Copy the preview link to share your work with anyone.'
-				) }
-			>
-				<div aria-hidden="true" className={ styles.previewIllustration }>
-					<div className={ styles.previewIllustrationBar }>
-						<span className={ styles.previewIllustrationButton }>{ __( 'Share' ) }</span>
-					</div>
-					<img src={ previewSiteImage } alt="" />
-				</div>
-			</SettingsRow>
-		</SettingsGroup>
-	);
-}
-
 export function SharingPanel() {
-	const connector = useConnector();
 	const user = useAuthUser();
 	const snapshots = useSnapshots( user.data?.id );
-	const remove = useDeleteSnapshot();
+
 	const [ deleting, setDeleting ] = useState< Snapshot | null >( null );
-	const [ deleteOpen, setDeleteOpen ] = useState( false );
+
 	const confirmDelete = ( snapshot: Snapshot ) => {
 		setDeleting( snapshot );
-		setDeleteOpen( true );
 	};
 	const [ showExpired, setShowExpired ] = useState( false );
-	const cancelRef = useRef< HTMLButtonElement >( null );
 
 	if ( user.isPending ) {
 		return <div className={ styles.state }>{ __( 'Loading…' ) }</div>;
@@ -151,27 +126,6 @@ export function SharingPanel() {
 	const expired = previews.filter( isSnapshotExpired );
 	return (
 		<div className={ styles.preferencesPanel }>
-			<SettingsGroup>
-				<SettingsRow
-					title={ __( 'Sharing previews on WordPress.com' ) }
-					description={
-						<>
-							{ __(
-								'Share a temporary copy of your local site with anyone. A preview site expires if it goes about a week without an update.'
-							) }{ ' ' }
-							<Button
-								variant="inline-accent"
-								size="inline"
-								onClick={ () =>
-									void connector.openExternalUrl( 'https://wordpress.studio/docs/preview-sites/' )
-								}
-							>
-								{ __( 'Learn more…' ) }
-							</Button>
-						</>
-					}
-				/>
-			</SettingsGroup>
 			<PreviewSitesUsage />
 			{ snapshots.error ? (
 				<div className={ styles.errorMessage }>{ snapshots.error.message }</div>
@@ -188,9 +142,7 @@ export function SharingPanel() {
 						/>
 					) ) }
 				</SettingsGroup>
-			) : (
-				<PreviewsEmptyState />
-			) }
+			) : null }
 			{ expired.length ? (
 				<div>
 					<Button
@@ -219,72 +171,10 @@ export function SharingPanel() {
 					) : null }
 				</div>
 			) : null }
-			<AlertDialog
-				open={ deleteOpen }
-				onOpenChange={ ( open ) => ! open && ! remove.isPending && setDeleteOpen( false ) }
-				onOpenChangeComplete={ ( open ) => {
-					if ( ! open ) {
-						setDeleting( null );
-						remove.reset();
-					}
-				} }
-			>
-				<DialogContent
-					layout="confirmation"
-					closeButtonDisabled={ remove.isPending }
-					initialFocus={ cancelRef }
-				>
-					<DialogHeader>
-						<DialogTitle>{ __( 'Delete preview' ) }</DialogTitle>
-						<DialogDescription render={ <div /> }>
-							<p>
-								{ sprintf(
-									/* translators: %s: preview name */
-									__(
-										'Are you sure you want to remove the preview for “%s” from WordPress Studio?'
-									),
-									deleting?.name || __( 'Preview site' )
-								) }
-							</p>
-							<p>
-								{ __(
-									'Anyone you’ve shared this preview with will no longer be able to view it. Your site will not be deleted.'
-								) }
-							</p>
-						</DialogDescription>
-					</DialogHeader>
-					{ deleting ? (
-						<SiteCard
-							title={ getSnapshotHostname( deleting ) }
-							thumbnailUrl={ getWebsiteThumbnailUrl( getSnapshotUrl( deleting ) ) }
-							updatedAt={ deleting.date }
-						/>
-					) : null }
-					{ remove.error ? <p className={ styles.dialogError }>{ remove.error.message }</p> : null }
-					<DialogFooter>
-						<Button
-							ref={ cancelRef }
-							disabled={ remove.isPending }
-							onClick={ () => setDeleteOpen( false ) }
-						>
-							{ __( 'Cancel' ) }
-						</Button>
-						<Button
-							variant="destructive"
-							loading={ remove.isPending }
-							onClick={ () =>
-								deleting &&
-								remove.mutate(
-									{ hostname: getSnapshotHostname( deleting ) },
-									{ onSuccess: () => setDeleteOpen( false ) }
-								)
-							}
-						>
-							{ __( 'Delete preview' ) }
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</AlertDialog>
+			{ deleting &&
+				previews.some( ( preview ) => preview.atomicSiteId === deleting.atomicSiteId ) && (
+					<DeletePreviewDialog snapshot={ deleting } onClose={ () => setDeleting( null ) } />
+				) }
 		</div>
 	);
 }

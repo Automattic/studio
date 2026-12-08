@@ -8,12 +8,12 @@ import {
 	useProposedSiteName,
 } from '@/data/queries/use-create-site-helpers';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useConnectSite } from './connect-site';
 import { useAddSite } from './context';
 import { SetupSourceField } from './setup-source-field';
-import { getRemoteSiteName } from './site-presentation';
 import { useSetupPrompt } from './use-setup-prompt';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormValues } from '@/features/sites/create-site-form';
@@ -48,7 +48,7 @@ export function mapBlueprintToFormValues(
 export function CreatePanel() {
 	const {
 		setProgress,
-		pinNewSite,
+		placeNewSite,
 		setupDraft,
 		setSetupDraft,
 		formActions,
@@ -112,7 +112,7 @@ export function CreatePanel() {
 				...( hasPrompt ? { flowType: 'ai' as const } : {} ),
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			await prompt.finish( site.id );
 		} catch {
 			setSubmittedInitialValues( null );

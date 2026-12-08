@@ -5,12 +5,13 @@ import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import type { AuthUser } from '@/data/core';
+import type { AppUpdateStatus, AuthUser } from '@/data/core';
 
 beforeEach( () => localStorage.clear() );
 
-function setup( user: AuthUser | null = null ) {
+function setup( user: AuthUser | null = null, updateStatus?: AppUpdateStatus ) {
 	const connector = createFakeConnector( { user } );
+	if ( updateStatus ) connector.getAppUpdateStatus.mockResolvedValue( updateStatus );
 	const view = renderWithProviders(
 		<>
 			<UserMenu />
@@ -37,14 +38,98 @@ async function openLoginDialog() {
 }
 
 describe( 'AccountMenu', () => {
-	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
+	it.each( [
+		[ 8, 0, 0, 'Usage 8% free left' ],
+		[ 0, 25, 50, 'Usage 25 credits left' ],
+		[ 8, 25, 50, 'Usage 8% free left' ],
+		[ 0, 0, 0, 'Usage 0 credits left' ],
+		[ 0, 25, undefined, 'Usage 25 credits left' ],
+		[ 0, 1, 50, 'Usage 1 credit left' ],
+		[ 8, undefined, undefined, 'Usage 8% free left' ],
+		[ 0, undefined, undefined, 'Usage' ],
+	] as const )(
+		'opens Usage for balances %s / %s (top-up %s)',
+		async ( allowanceRemaining, purchasedRemaining, purchasedAtTopUp, name ) => {
+			const { connector, user, history } = setup( TEST_USER );
+			connector.getStudioAssistantQuota.mockResolvedValue( {
+				costCap: 100,
+				costUsage: 0,
+				costResetDate: undefined,
+				emailVerified: true,
+				hasPaymentMethod: true,
+				studioCodeAiHasAccess: true,
+				studioCodeAiAccess: undefined,
+				allowanceRemaining,
+				purchasedRemaining,
+				purchasedAtTopUp,
+			} );
+			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
+			await user.click( await screen.findByRole( 'menuitem', { name } ) );
+			await waitFor( () => expect( history.location.search ).toContain( 'settings=usage' ) );
+		}
+	);
+
+	it.each( [
+		[ 'idle', 10, true, 'Add credits' ],
+		[ 'idle', 0, false, 'Add credits' ],
+		[ 'ready', 0, true, 'Restart to update' ],
+		[ 'idle', 11, true, null ],
+		[ 'idle', 10, false, null ],
+	] as const )(
+		'chooses one action for update %s and balance %s (payment method %s)',
+		async ( state, balance, hasPaymentMethod, action ) => {
+			const { connector, user, history } = setup( TEST_USER, {
+				state,
+				currentVersion: null,
+				newVersion: null,
+			} );
+			connector.getStudioAssistantQuota.mockResolvedValue( {
+				costCap: 100,
+				costUsage: 100 - balance,
+				costResetDate: undefined,
+				emailVerified: true,
+				hasPaymentMethod,
+				studioCodeAiHasAccess: true,
+				studioCodeAiAccess: undefined,
+				allowanceRemaining: balance,
+				purchasedRemaining: 0,
+				purchasedAtTopUp: undefined,
+			} );
+			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
+			await screen.findByRole( 'menuitem', {
+				name: balance ? `Usage ${ balance }% free left` : 'Usage 0 credits left',
+			} );
+			const actions = screen.queryAllByRole( 'menuitem', {
+				name: /Add credits|Restart to update/,
+			} );
+			expect( actions ).toHaveLength( action ? 1 : 0 );
+			if ( action ) expect( actions[ 0 ] ).toHaveAccessibleName( action );
+			if ( action === 'Add credits' ) {
+				await user.click( actions[ 0 ] );
+				await waitFor( () => expect( history.location.search ).toContain( 'add-credits' ) );
+			}
+		}
+	);
+
+	it.each( [
+		[ 'logged out', null, 'Account' ],
+		[ 'logged in', TEST_USER, TEST_USER.displayName ],
+	] as const )( 'names the account button in a tooltip when %s', async ( _, account, name ) => {
+		const { user } = setup( account );
+		await user.hover( await screen.findByRole( 'button', { name } ) );
+		expect(
+			await screen.findByText( name, { selector: '[data-slot=tooltip-content]' } )
+		).toBeVisible();
+	} );
+
+	it.each( [ 'Docs', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',
 		async ( label ) => {
 			const { user, connector, history } = setup( TEST_USER );
 			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 			await user.click( await screen.findByRole( 'menuitem', { name: 'Support' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
-			if ( label === 'Help Center' ) {
+			if ( label === 'Docs' ) {
 				expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 					'https://wordpress.studio/docs/'
 				);
@@ -57,6 +142,15 @@ describe( 'AccountMenu', () => {
 			}
 		}
 	);
+
+	it( 'opens the changelog from the account menu', async () => {
+		const { connector, user } = setup();
+		await user.click( await screen.findByRole( 'button', { name: 'Account' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Changelog' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.studio/changelog/'
+		);
+	} );
 
 	it.each( [ 'retry', 'background' ] )(
 		'clears account errors after %s recovery',
@@ -238,11 +332,15 @@ describe( 'AccountMenu', () => {
 		expect( screen.queryByText( 'Login failed' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens Providers from the account menu', async () => {
+	it( 'opens the top-level Models panel from below Usage in the account menu', async () => {
 		const { history } = setup( TEST_USER );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Providers' } ) );
+		const usage = await screen.findByRole( 'menuitem', { name: /^Usage/ } );
+		const connect = screen.getByRole( 'menuitem', { name: 'Manage models' } );
+		expect( usage.nextElementSibling ).toBe( connect );
+		fireEvent.click( connect );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+		expect( new URLSearchParams( history.location.search ).has( 'settingsFocus' ) ).toBe( false );
 	} );
 
 	it( 'reports a failed logout in a toast', async () => {
@@ -251,7 +349,7 @@ describe( 'AccountMenu', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Log out' } ) );
 		expect( await screen.findByText( 'Could not log out' ) ).toBeVisible();
-		expect( screen.getByText( 'Network down' ) ).toBeVisible();
+		expect( screen.getByText( 'Network down.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: TEST_USER.displayName } ) ).toBeVisible();
 	} );
 

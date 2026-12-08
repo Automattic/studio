@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { encodePassword } from '@studio/common/lib/passwords';
-import { getRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import {
 	buildSyncEventProps,
 	classifySyncSelection,
@@ -25,7 +25,9 @@ import {
 	type CliSelectionOptions,
 	pullSelectionFromSyncOptions,
 	clearPullSelection,
+	hasPulledFiles,
 	isFullPull,
+	markFilesPulled,
 	type PullSelection,
 } from 'cli/lib/pull/pull-selection';
 import { getPullSession, type PullSession, updateSiteRecord } from 'cli/lib/pull/pull-session';
@@ -51,8 +53,15 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
-import { exitOnCancel, reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
+import {
+	describePullSelection,
+	describeTransfer,
+	reviewInTerminal,
+	type ReviewTransfer,
+} from 'cli/lib/sync-review';
+import { chooseConnectedSite, connectedSites } from 'cli/lib/sync-site-picker';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
@@ -84,10 +93,20 @@ function cliSelectionFromArgs(
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const verbose = argv.verbose;
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 
 	try {
-		await runCommand( argv.path, argv.remoteSite, verbose, cliSelectionFromArgs( argv ) );
+		await runCommand(
+			argv.path,
+			argv.remoteSite,
+			verbose,
+			cliSelectionFromArgs( argv ),
+			undefined,
+			{
+				dryRun: argv.dryRun,
+				review: reviewInTerminal,
+			}
+		);
 		// The pulled site's server keeps handles open.
 		process.exit( 0 );
 	} catch ( error ) {
@@ -103,6 +122,8 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		} else {
 			logger.reportError( new LoggerError( __( 'Failed to pull site' ), error ) );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }
 
@@ -127,16 +148,6 @@ function getSiteKind( run: PullRun ): 'preview' | 'site' | 'unknown' {
 	return run.preview ? 'preview' : 'site';
 }
 
-/** The connected site this local site was last pulled from, so a repeat `studio pull` needs no site. */
-async function lastPulledFrom( localSiteId: string ): Promise< string | undefined > {
-	const pulled = ( await getRemoteSites( 'wpcom', localSiteId ) )
-		.filter( ( connected ) => connected.lastPullTimestamp )
-		.sort( ( a, b ) =>
-			String( b.lastPullTimestamp ).localeCompare( String( a.lastPullTimestamp ) )
-		);
-	return pulled[ 0 ]?.url;
-}
-
 /** A failure to reach the remote site, with details shown under `--verbose`. */
 class PullError extends LoggerError {
 	technicalDetails: string;
@@ -145,6 +156,12 @@ class PullError extends LoggerError {
 		super( userMessage );
 		this.technicalDetails = technicalDetails;
 	}
+}
+
+interface PullFlags {
+	// Says what the pull would do, then stops before changing anything.
+	dryRun?: boolean;
+	review?: ReviewTransfer;
 }
 
 /** What a pull got to, for the activity and Tracks reports. */
@@ -174,7 +191,8 @@ export async function runCommand(
 	remoteSite?: string,
 	verbose = false,
 	cliSelection?: CliSelectionOptions,
-	onProgress?: ( message: string ) => void
+	onProgress?: ( message: string ) => void,
+	{ dryRun = false, review }: PullFlags = {}
 ): Promise< SyncSite | undefined > {
 	const startedAt = Date.now();
 	const run: PullRun = { localChangesApplied: false, completed: false };
@@ -183,14 +201,31 @@ export async function runCommand(
 	let pullError: unknown;
 
 	try {
-		await pullSite( localPath, remoteSite, verbose, cliSelection, run, ( siteId ) => {
-			stopReportingProgress = reportPullProgress( siteId, () => run.remoteSite?.id );
-		} );
+		await pullSite(
+			localPath,
+			remoteSite,
+			verbose,
+			cliSelection,
+			run,
+			{ dryRun, review },
+			( siteId ) => {
+				if ( ! dryRun ) {
+					stopReportingProgress = reportPullProgress( siteId, () => run.remoteSite?.id );
+				}
+			}
+		);
 	} catch ( error ) {
 		pullError = error;
 	} finally {
 		stopReportingProgress();
 		stopForwardingProgress();
+	}
+
+	if ( dryRun ) {
+		if ( pullError !== undefined ) {
+			throw pullError;
+		}
+		return undefined;
 	}
 
 	if ( run.siteId ) {
@@ -221,7 +256,7 @@ export async function runCommand(
 					hint: { code: findFailureCode( pullError ), phase: run.failurePhase },
 				} ),
 				site_kind: getSiteKind( run ),
-				...getTracksOrigin(),
+				pull_engine: 'reprint',
 			} );
 		} catch {
 			// Best-effort telemetry: never fail the pull over it.
@@ -261,6 +296,7 @@ async function pullSite(
 	verbose: boolean,
 	cliSelection: CliSelectionOptions | undefined,
 	run: PullRun,
+	{ dryRun, review }: PullFlags,
 	onSiteLoaded: ( siteId: string ) => void
 ): Promise< void > {
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
@@ -269,11 +305,33 @@ async function pullSite(
 	run.siteId = site.id;
 	onSiteLoaded( site.id );
 
-	const sourceSite = await resolveSourceSite( remoteSite ?? ( await lastPulledFrom( site.id ) ) );
+	let identifier = remoteSite;
+	let pickedConnected = false;
+	if ( ! identifier ) {
+		const connected = await connectedSites( 'wpcom', site.id );
+		if ( connected.length ) {
+			const chosen = await chooseConnectedSite( 'wpcom', connected );
+			identifier = String( chosen.site.id );
+			pickedConnected = chosen.picked;
+		}
+	}
+	const sourceSite = await resolveSourceSite( identifier );
 	if ( ! sourceSite ) {
 		return;
 	}
 	run.remoteSite = sourceSite.wpComSite;
+	const describePull = ( selection: Parameters< typeof describePullSelection >[ 0 ] ) =>
+		describeTransfer( {
+			direction: 'pull',
+			provider: 'wpcom',
+			localSiteName: site.name,
+			remoteSite: sourceSite.wpComSite,
+			items: describePullSelection( selection ),
+		} );
+	if ( dryRun ) {
+		console.log( describePull( cliSelection ?? {} ) );
+		return;
+	}
 	run.failurePhase = 'remote_backup';
 	run.preview = await findPreview( sourceSite );
 	const environmentMessage = run.preview
@@ -355,7 +413,13 @@ async function pullSite(
 				);
 			},
 		} );
-		if ( ! selection ) {
+		if (
+			! selection ||
+			( review &&
+				! ( await review( describePull( selection ), {
+					picked: pickedConnected || sourceSite.picked,
+				} ) ) )
+		) {
 			console.log( __( 'Cancelled.' ) );
 			return;
 		}
@@ -363,24 +427,46 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
-			site.status = 'pulling';
-			await updateSiteRecord( site.id, ( record ) => {
-				record.status = 'pulling';
-			} );
-
-			run.localChangesApplied = true;
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
-			await runFullPull(
+			const plan = planReprintPull(
 				studioMetadata,
 				apiUrl,
 				verbose,
 				! isRepull,
 				selection,
-				reprintMetadata,
-				( phase ) => {
-					run.failurePhase = phase;
-				}
+				reprintMetadata
 			);
+
+			// Until the site is marked `pulling` it is as it was, so a pull that stops leaves nothing
+			// to undo. The logger action goes first: it is what stops the pull being cancelled
+			// (`canCancelPull`), so a cancel can't land once the site is marked.
+			const startChangingSite = async ( message: string ) => {
+				if ( isCancellingSync() ) {
+					// A cancel that landed while no step was running, so nothing failed. The cancel
+					// exits the process; the site must not change before it does.
+					await new Promise< never >( () => {} );
+				}
+				logger.reportStart( LoggerAction.UPDATE_SITE, message );
+				run.localChangesApplied = true;
+				site.status = 'pulling';
+				await updateSiteRecord( site.id, ( record ) => {
+					record.status = 'pulling';
+				} );
+			};
+
+			// A first pull downloads into Reprint's own folder, which the site doesn't run from yet,
+			// so the download can be cancelled. A re-pull's site already runs from that folder.
+			if ( isRepull ) {
+				await startChangingSite( __( 'Pulling site…' ) );
+			} else {
+				logger.reportStart( LoggerAction.DOWNLOAD_FILES, __( 'Pulling site…' ) );
+			}
+			await downloadReprintPull( plan );
+			run.failurePhase = 'local_import';
+			if ( ! isRepull ) {
+				await startChangingSite( __( 'Setting up the pulled site…' ) );
+			}
+			await applyReprintPull( plan );
 
 			// The site keeps its own wp-config.php, so point it at the pulled tables. A site created
 			// without starting has none yet; the database settings are unused, as the site runs on SQLite.
@@ -500,6 +586,11 @@ async function pullSite(
 			}
 		} );
 	} catch ( error ) {
+		if ( isCancellingSync() ) {
+			// The step failed because the cancel killed it. The cancel reports the outcome, then
+			// exits; reporting a failure here would race it.
+			await new Promise< never >( () => {} );
+		}
 		if ( site.status === 'pulling' ) {
 			site.status = 'pull-failed';
 			await updateSiteRecord( site.id, ( record ) => {
@@ -601,20 +692,31 @@ async function runPreflight(
 	);
 }
 
+interface ReprintPullPlan {
+	metadata: PullSession;
+	apiUrl: string;
+	verbose: boolean;
+	isFirstPull: boolean;
+	selection: PullSelection;
+	sqlitePath: string;
+	pullsCore: boolean;
+	filesArgs: string[];
+}
+
 /**
- * Pulls the selected files and database into the site directory and
- * generates its runtime configuration. Each step is a separate Reprint
- * command, so a selection can skip the database.
+ * Works out what a Reprint pull fetches and where. The pull runs in two halves:
+ * `downloadReprintPull` fetches the selected files and database into Reprint's own folder, and
+ * `applyReprintPull` sets the site up from them. Each step is a separate Reprint command, so a
+ * selection can skip the database.
  */
-export async function runFullPull(
+export function planReprintPull(
 	metadata: PullSession,
 	apiUrl: string,
 	verbose: boolean,
 	isFirstPull: boolean,
 	selection: PullSelection = {},
-	reprintMetadata: ReprintMetadata = emptyReprintMetadata,
-	onPhase?: ( phase: SyncFailurePhase ) => void
-): Promise< void > {
+	reprintMetadata: ReprintMetadata = emptyReprintMetadata
+): ReprintPullPlan {
 	// The database lives in the pulled wp-content, or in the local one when
 	// the remote's location is unknown and the database isn't pulled.
 	const contentDir = reprintMetadata.sourceSite.contentDirectory;
@@ -652,17 +754,35 @@ export async function runFullPull(
 		! canUseExistingCore( metadata.sitePath, reprintMetadata.sourceSite.wordpressVersion );
 	const filesArgs = filesSelectionArgs( selection, contentDir, pullsCore );
 
-	const runStep = ( progressLabel: string, args: string[] ) =>
-		runReprintCommandUntilComplete( args, ( progress ) => logger.reportProgress( progress ), {
-			progressLabel,
-			verboseCommands: verbose,
-		} );
+	return {
+		metadata,
+		apiUrl,
+		verbose,
+		isFirstPull,
+		selection,
+		sqlitePath,
+		pullsCore,
+		filesArgs,
+	};
+}
 
-	logger.reportStart( LoggerAction.DOWNLOAD_FILES, __( 'Pulling site…' ) );
+function runReprintStep( plan: ReprintPullPlan, progressLabel: string, args: string[] ) {
+	return runReprintCommandUntilComplete( args, ( progress ) => logger.reportProgress( progress ), {
+		progressLabel,
+		verboseCommands: plan.verbose,
+	} );
+}
 
-	if ( ! selection.skipFiles ) {
+/**
+ * Fetches the selected files and database into Reprint's own folder. A first pull's site doesn't
+ * run from that folder yet; a re-pull's does, so its download changes the site.
+ */
+export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
+	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, filesArgs } = plan;
+
+	if ( ! selection.skipFiles && ! hasPulledFiles( metadata ) ) {
 		const pullFiles = () =>
-			runStep( __( 'Pulling files' ), [
+			runReprintStep( plan, __( 'Pulling files' ), [
 				'pull-files',
 				apiUrl,
 				...filesArgs,
@@ -680,10 +800,11 @@ export async function runFullPull(
 		await ( selection.skipDatabase && sqlitePath.startsWith( metadata.rawDirectory + path.sep )
 			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
 			: pullFiles() );
+		markFilesPulled( metadata );
 	}
 
 	if ( ! selection.skipDatabase ) {
-		await runStep( __( 'Pulling database' ), [
+		await runReprintStep( plan, __( 'Pulling database' ), [
 			'pull-db',
 			apiUrl,
 			'--target-engine=sqlite',
@@ -695,8 +816,11 @@ export async function runFullPull(
 			`--fs-root=${ metadata.rawDirectory }`,
 		] );
 	}
+}
 
-	onPhase?.( 'local_import' );
+/** Sets the site up from what `downloadReprintPull` fetched. */
+export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void > {
+	const { metadata, apiUrl, isFirstPull, selection, sqlitePath, pullsCore } = plan;
 
 	// A pull without files leaves the layout as it is: the pulled tree has nothing new to link, and
 	// it may hold no core, or older core than the site's. A first pull always has files.
@@ -704,7 +828,7 @@ export async function runFullPull(
 		// Keeps the plugins, themes and uploads only the blank install has, which
 		// flat-docroot would otherwise replace. Later pulls have nothing to merge.
 		if ( isFirstPull ) {
-			await runStep( __( 'Merging local content' ), [
+			await runReprintStep( plan, __( 'Merging local content' ), [
 				'merge-wp-content',
 				apiUrl,
 				`--from=${ path.join( metadata.sitePath, 'wp-content' ) }`,
@@ -715,7 +839,7 @@ export async function runFullPull(
 
 		// `--force` replaces the blank install's wp-content on a first pull. Without it, a later pull
 		// never replaces the site's own files next to core.
-		await runStep( __( 'Flattening layout' ), [
+		await runReprintStep( plan, __( 'Flattening layout' ), [
 			'flat-docroot',
 			apiUrl,
 			`--flatten-to=${ metadata.sitePath }`,
@@ -728,7 +852,7 @@ export async function runFullPull(
 
 	// Last, so it picks up the database credentials pull-db stored. The SQLite
 	// target is passed explicitly for pulls that skipped the database.
-	await runStep( __( 'Preparing runtime' ), [
+	await runReprintStep( plan, __( 'Preparing runtime' ), [
 		'apply-runtime',
 		apiUrl,
 		'--runtime=nginx-fpm',

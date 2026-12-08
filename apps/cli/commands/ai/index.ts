@@ -1,5 +1,6 @@
 import {
 	formatReplyPrompt,
+	validateReplyReference,
 	getReplyMessages,
 	getMessagePreview,
 	type ReplyReference,
@@ -12,17 +13,27 @@ import {
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
-import { loadHydratedAiSession, branchSession } from '@studio/agent/node/sessions/manage';
+import {
+	loadHydratedAiSession,
+	branchSession,
+	holdAiSession,
+} from '@studio/agent/node/sessions/manage';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
 	buildAttachedFilesPromptBlock,
+	validateStudioChatFiles,
 	type StudioChatFileAttachment,
 } from '@studio/agent/protocol/chat-files';
-import { type StudioChatImage } from '@studio/agent/protocol/chat-images';
+import {
+	validateStudioChatImages,
+	type StudioChatImage,
+	type StudioAiSessionInputPayload,
+} from '@studio/agent/protocol/chat-images';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import {
+	offersSessionModel,
 	readRecordedSessionModel,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
@@ -76,12 +87,7 @@ import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
-import {
-	getTracksOrigin,
-	recordTracksEvent,
-	TRACKS_EVENTS,
-	type TracksEventName,
-} from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
@@ -148,6 +154,15 @@ async function readDefaultModel( provider: AiProviderId ): Promise< AiModelId > 
 	} );
 }
 
+// Whether a chat on the provider can run the model, among those its account offers.
+async function offersModel( provider: AiProviderId, model: string ): Promise< boolean > {
+	return offersSessionModel(
+		provider,
+		model,
+		describeAccount( provider, await readProviderConfig( provider ) )
+	);
+}
+
 async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	const token = await readAuthToken();
 	const quota = token
@@ -160,6 +175,10 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 		: null;
 	return getDefaultAiModel( DEFAULT_PROVIDER_ID, {
 		canUsePaidModels: canUsePaidAiModels( quota, token?.email ),
+		account: describeAccount(
+			DEFAULT_PROVIDER_ID,
+			await readProviderConfig( DEFAULT_PROVIDER_ID )
+		),
 	} );
 }
 
@@ -239,10 +258,10 @@ export async function runCommand( options: {
 	) {
 		currentProvider = DEFAULT_PROVIDER_ID;
 	}
-	// The recorded model only sticks when the provider still serves it — old
-	// wpcom sessions snap to the provider default instead.
+	// The recorded model only sticks when the provider still serves it and the
+	// account still has it turned on — otherwise it snaps to the provider default.
 	const recordedModel =
-		resumeContext.model && servesAiModel( currentProvider, resumeContext.model )
+		resumeContext.model && ( await offersModel( currentProvider, resumeContext.model ) )
 			? resumeContext.model
 			: undefined;
 	let currentModel: AiModelId = recordedModel ?? ( await readDefaultModel( currentProvider ) );
@@ -302,9 +321,9 @@ export async function runCommand( options: {
 						session = sm;
 						match = file;
 						// Adopt the recorded model only when the provider still
-						// serves it; otherwise keep the (quota-based) default.
+						// offers it; otherwise keep the (quota-based) default.
 						const sessionModel = readRecordedSessionModel( sm.getEntries() );
-						if ( sessionModel && servesAiModel( currentProvider, sessionModel ) ) {
+						if ( sessionModel && ( await offersModel( currentProvider, sessionModel ) ) ) {
 							quotaDefaultApplicable = false;
 							currentModel = sessionModel;
 							ui.currentModel = currentModel;
@@ -583,6 +602,7 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
+					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}
@@ -665,7 +685,6 @@ export async function runCommand( options: {
 		// the provider, model and outcome together. `channel` separates them.
 		const tracksProps = {
 			turn_id: z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID(),
-			...getTracksOrigin(),
 			...getAiTracksIdentity( sessionId ),
 			...( await getAiTurnTracksProps( currentProvider, currentModel ) ),
 			thinking: thinking ?? 'default',
@@ -699,6 +718,12 @@ export async function runCommand( options: {
 		let edits: number | undefined;
 		let statsComplete = true;
 
+		let initialPromptStarted = false;
+		const steering = new Map<
+			string,
+			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
+		>();
+		const releaseSession = holdAiSession( sessionId );
 		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
 			images,
@@ -708,6 +733,39 @@ export async function runCommand( options: {
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			onEvent: ( event ) => {
+				if ( event.type === 'message_start' && event.message.role === 'user' ) {
+					// Pi delivers the initial user message, then steers in submission order.
+					// It can rewrite their text when it resizes an attached image.
+					const queued = initialPromptStarted ? steering.values().next().value : undefined;
+					initialPromptStarted = true;
+					if ( queued ) {
+						const { payload, id } = queued;
+						steering.delete( id );
+						const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
+							text: payload.displayMessage ?? payload.prompt,
+							source: 'steer',
+							inputId: id,
+							reply: payload.reply,
+							sitePath: site?.path,
+							attachments: buildChatAttachmentSummaries(
+								payload.images ?? [],
+								payload.files ?? []
+							),
+							visualAnnotations: payload.visualAnnotations,
+						};
+						appendStudioEntry( sm, 'studio.user_prompt', data );
+						if ( ui instanceof JsonAdapter )
+							emitEvent( {
+								type: 'steer.result',
+								timestamp: new Date().toISOString(),
+								id,
+								delivered: true,
+								prompt: data,
+							} );
+						else ui.addUserMessage( data.text );
+						queued.resolve( true );
+					}
+				}
 				ui.handleEvent( event );
 				try {
 					turnStats.handleEvent( event );
@@ -731,6 +789,28 @@ export async function runCommand( options: {
 			},
 		} );
 
+		ui.onSteer = async ( id, payload ) => {
+			const images = validateStudioChatImages( payload.images );
+			const files = validateStudioChatFiles( payload.files );
+			const text =
+				formatReplyPrompt( payload.prompt, validateReplyReference( payload.reply ) ) +
+				( files.length ? buildAttachedFilesPromptBlock( files ) : '' );
+			return new Promise< boolean >( ( resolve, reject ) => {
+				steering.set( id, { id, payload, resolve } );
+				void agentQuery.steer( text, images ).then(
+					( accepted ) => {
+						if ( ! accepted ) {
+							steering.delete( id );
+							resolve( false );
+						}
+					},
+					( error ) => {
+						steering.delete( id );
+						reject( error );
+					}
+				);
+			} );
+		};
 		ui.onInterrupt = () => {
 			void agentQuery.interrupt();
 		};
@@ -754,6 +834,9 @@ export async function runCommand( options: {
 		try {
 			await consumeAgentTurnResult;
 		} finally {
+			ui.onSteer = null;
+			for ( const item of steering.values() ) item.resolve( false );
+			steering.clear();
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
@@ -762,6 +845,10 @@ export async function runCommand( options: {
 						: {} ),
 				} )
 			);
+			// A terminal chat stays open, so it keeps its session.
+			if ( isJsonMode ) {
+				await releaseSession();
+			}
 			// No `errorMessage`: raw error text can embed paths and site names.
 			await recordChatTracksEvent( TRACKS_EVENTS.CODE_TURN_COMPLETED, () => {
 				const stats = turnStats.getProps( {
@@ -779,6 +866,8 @@ export async function runCommand( options: {
 					edits,
 				};
 			} );
+			if ( ui instanceof AiChatUI && ui.hasQueuedPrompts && turnState.status !== 'success' )
+				ui.pauseQueue();
 			ui.endAgentTurn();
 		}
 

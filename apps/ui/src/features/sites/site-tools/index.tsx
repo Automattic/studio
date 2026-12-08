@@ -6,8 +6,10 @@ import {
 	DesignSystemIcon,
 	GlobeIcon,
 	PaperPlaneIcon,
+	PlayIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
+import recipes from '@studio/ds/theme/recipes.module.css';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
@@ -92,8 +94,11 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		openPath: ( path: string ) => void open( path ),
 	};
 }
+
+type SiteToolActions = Omit< ReturnType< typeof useSiteToolActions >, 'openPath' >;
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	const { data: design } = useSiteDesign( site );
@@ -108,11 +113,10 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
+	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
+	// dashboard opens in the user's browser.
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter(
-			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) && ( id !== 'design' || designAvailable )
-		)
+		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
@@ -127,7 +131,7 @@ export function SiteToolLauncher( {
 	active = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	active?: boolean;
 } ) {
@@ -170,21 +174,27 @@ export function SiteToolLauncher( {
 			role="group"
 			aria-label={ __( 'Project tools' ) }
 		>
-			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => (
-				<Button
-					key={ id }
-					variant="muted"
-					layout="inline"
-					disabled={ busy || disabled }
-					aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
-					onClick={ actions[ action ] }
-					aria-keyshortcuts={ shortcut }
-				>
-					<Icon data-icon="inline-start" />
-					<span>{ label }</span>
-					<Kbd className={ styles.shortcut }>{ shortcut }</Kbd>
-				</Button>
-			) ) }
+			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => {
+				const startsSite = id === 'frontend' && ! live && ! site.running;
+				const ToolIcon = startsSite ? PlayIcon : Icon;
+				return (
+					<Button
+						key={ id }
+						variant="muted"
+						layout="inline"
+						disabled={ busy || disabled }
+						aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
+						onClick={ actions[ action ] }
+						aria-keyshortcuts={ shortcut }
+					>
+						<ToolIcon data-icon="inline-start" />
+						<span className={ recipes.navigationLabel }>
+							{ startsSite ? __( 'Start site' ) : label }
+						</span>
+						<Kbd variant="inset">{ shortcut }</Kbd>
+					</Button>
+				);
+			} ) }
 			{ databaseReason && (
 				<p id={ databaseReasonId } className={ styles.databaseReason }>
 					{ databaseReason }
@@ -201,7 +211,7 @@ export function SiteToolMenuItems( {
 	includeAdmin = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	includeAdmin?: boolean;
 } ) {

@@ -168,7 +168,11 @@ export const runWpCliTool = defineTool(
 				throw new Error( unsupportedPostContentMessage );
 			}
 
-			const { exitCode, stdout, stderr } = await context.host.sites.wpCli( site, wpCliArgs );
+			const { exitCode, stdout, stderr } = await context.host.sites.wpCli(
+				site,
+				wpCliArgs,
+				context.signal
+			);
 
 			let output = '';
 			if ( stdout ) {

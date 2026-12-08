@@ -2,9 +2,13 @@ import type { AnyStudioAgentTool } from '@studio/agent/node';
 
 // Runs a served tool for an MCP call. MCP wants `{content, isError}`; pi-native
 // handlers throw — translate.
-export async function runServedTool( tool: AnyStudioAgentTool, args: Record< string, unknown > ) {
+export async function runServedTool(
+	tool: AnyStudioAgentTool,
+	args: Record< string, unknown >,
+	signal?: AbortSignal
+) {
 	try {
-		const result = await tool.rawHandler( args as never );
+		const result = await tool.rawHandler( args as never, { signal } );
 		return { content: result.content, _meta: result._meta, isError: false };
 	} catch ( error ) {
 		const message = error instanceof Error ? error.message : String( error );

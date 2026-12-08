@@ -74,6 +74,17 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	}
 	return {
 		notices,
+		// Calls a tool without waiting for its answer, and returns what cancels the call.
+		callWithoutWaiting: ( name: string, args: object ) => {
+			void request( 'tools/call', { name, arguments: args } );
+			const requestId = lastId;
+			return () =>
+				wire.send( {
+					jsonrpc: '2.0',
+					method: 'notifications/cancelled',
+					params: { requestId, ...( revision === 'new' ? { _meta: envelope } : {} ) },
+				} );
+		},
 		tools: async () => ( await request< Listing >( 'tools/list' ) ).tools,
 		resources: async () =>
 			( await request< Listing >( 'resources/list' ) ).resources.map( ( { uri } ) => uri ),
@@ -106,6 +117,35 @@ afterEach( async () => {
 describe.each( [ 'old', 'new' ] as const )(
 	'studio mcp on the %s protocol revisions',
 	( revision ) => {
+		it( 'stops the work of a tool call that the client cancels', async () => {
+			vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+				id: 'site-1',
+				name: 'Slow',
+				path: '/sites/slow',
+				url: 'http://localhost:8881',
+			} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+			let onStart: ( signal: AbortSignal ) => void = () => {};
+			const started = new Promise< AbortSignal >( ( resolve ) => ( onStart = resolve ) );
+			vi.spyOn( cliAgentHost.sites, 'start' ).mockImplementation(
+				( _site, _onProgress, signal ) => {
+					onStart( signal as AbortSignal );
+					return new Promise(
+						( _resolve, reject ) =>
+							signal?.addEventListener( 'abort', () => reject( signal.reason ) )
+					);
+				}
+			);
+			const client = await connect( revision, 'some-agent' );
+
+			const cancel = client.callWithoutWaiting( 'site_start', { nameOrPath: 'Slow' } );
+			const signal = await started;
+			expect( signal.aborted ).toBe( false );
+
+			await cancel();
+			await vi.waitFor( () => expect( signal.aborted ).toBe( true ) );
+			await client.close();
+		} );
+
 		it( 'serves the tools and pages that fit the client', async () => {
 			const plain = await connect( revision, 'some-agent' );
 			const plainTools = await plain.tools();

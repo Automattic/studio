@@ -4,6 +4,7 @@ import {
 	CLIENT_CAPABILITIES_META_KEY,
 	CLIENT_INFO_META_KEY,
 	McpServer,
+	ResourceNotFoundError,
 	type ClientCapabilities,
 	type Implementation,
 	type ServerContext,
@@ -184,11 +185,11 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		{
 			instructions:
 				'WordPress Studio builds and manages local WordPress sites. Before any WordPress site task, call studio_instructions and follow what it returns.',
-			cacheHints: { 'resources/list': PAGE_LIST_CACHE_HINT },
+			cacheHints: { 'resources/list': PAGE_LIST_CACHE_HINT, 'resources/read': PAGE_CACHE_HINT },
 		}
 	);
 	const server = mcp.server;
-	server.registerCapabilities( { tools: { listChanged: true } } );
+	server.registerCapabilities( { tools: { listChanged: true }, resources: {} } );
 	let client = describeClient();
 	let known = false;
 	let tracks: DesignTracksContext | undefined;
@@ -204,16 +205,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		createTools( agent, host, client, imageGeneration, hostSkills(), tracks );
 	let tools = createClientTools();
 
-	// The MCP App pages, hidden until a client that renders MCP Apps is known.
-	const pages = appPages().map( ( { uri, name, text, _meta } ) =>
-		mcp.registerResource(
-			name,
-			uri,
-			{ mimeType: MCP_APP_MIME_TYPE, _meta, cacheHint: PAGE_CACHE_HINT },
-			() => ( { contents: [ { uri, mimeType: MCP_APP_MIME_TYPE, text, _meta } ] } )
-		)
-	);
-	pages.forEach( ( page ) => page.disable() );
+	const pages = appPages();
 
 	const meetClient = ( context?: ServerContext ) => {
 		const envelope: ClientEnvelope | undefined = context?.mcpReq.envelope;
@@ -226,9 +218,6 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		}
 		known = true;
 		client = describeClient( info, capabilities );
-		if ( client.apps ) {
-			pages.forEach( ( page ) => page.enable() );
-		}
 		process.env.STUDIO_MCP_CLIENT = info?.name ?? '';
 		tracks = {
 			ai_session_id: id,
@@ -253,6 +242,32 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		if ( servedStudioSkills().length ) {
 			void server.sendToolListChanged().catch( () => undefined );
 		}
+	} );
+
+	// The MCP App pages, for a client that renders MCP Apps. Like the tools, they go through the
+	// low-level handlers, so that a request for a page can be the first to say what the client is.
+	server.setRequestHandler( 'resources/list', async ( _request, context ) => {
+		meetClient( context );
+		return {
+			resources: client.apps
+				? pages.map( ( { uri, name, _meta } ) => ( {
+						uri,
+						name,
+						mimeType: MCP_APP_MIME_TYPE,
+						_meta,
+				  } ) )
+				: [],
+		};
+	} );
+	server.setRequestHandler( 'resources/templates/list', async () => ( { resourceTemplates: [] } ) );
+	server.setRequestHandler( 'resources/read', async ( request, context ) => {
+		meetClient( context );
+		const page = client.apps && pages.find( ( { uri } ) => uri === request.params.uri );
+		if ( ! page ) {
+			throw new ResourceNotFoundError( request.params.uri );
+		}
+		const { uri, text, _meta } = page;
+		return { contents: [ { uri, mimeType: MCP_APP_MIME_TYPE, text, _meta } ] };
 	} );
 
 	server.setRequestHandler( 'tools/list', async ( _request, context ) => {

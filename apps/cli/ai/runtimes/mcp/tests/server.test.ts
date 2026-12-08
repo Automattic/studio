@@ -131,6 +131,21 @@ it( 'lets a client keep the MCP App pages for a time, and no other answer', asyn
 	await client.close();
 } );
 
+it( 'serves a page to a client that asks for it before it lists the tools', async () => {
+	const apps = await connect( 'new', 'some-agent', APPS );
+	const read = await apps.request< { contents: { uri: string }[] } >( 'resources/read', {
+		uri: DESIGN_PICKER_URI,
+	} );
+	expect( read.contents[ 0 ].uri ).toBe( DESIGN_PICKER_URI );
+	await apps.close();
+
+	const plain = await connect( 'new', 'some-agent' );
+	await expect( plain.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).rejects.toThrow(
+		/not found/i
+	);
+	await plain.close();
+} );
+
 describe.each( [ 'old', 'new' ] as const )(
 	'studio mcp on the %s protocol revisions',
 	( revision ) => {

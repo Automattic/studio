@@ -4,10 +4,11 @@
 	"version": "0.1.0",
 	"type": "module",
 	"scripts": {
-		"build": "vite build",
+		"build": "vite build && vite build --mode design-picker",
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
+		"@modelcontextprotocol/ext-apps": "^2.0.4",
 		"@tanstack/react-query": "^5.75.5",
 		"react": "^19.2.6",
 		"react-dom": "^19.2.6"

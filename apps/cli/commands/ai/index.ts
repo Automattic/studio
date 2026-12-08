@@ -198,9 +198,8 @@ export async function runCommand( options: {
 		id?: string;
 		name: string;
 		path: string;
-		remote?: boolean;
+		remoteSite?: string;
 		url?: string;
-		wpcomSiteId?: number;
 	};
 } ): Promise< void > {
 	const ui = options.adapter;
@@ -290,9 +289,8 @@ export async function runCommand( options: {
 			path: options.activeSite.path,
 			// Placeholder — turn dispatch resolves the live state before each prompt.
 			running: false,
-			remote: options.activeSite.remote,
+			remoteSite: options.activeSite.remoteSite,
 			url: options.activeSite.url,
-			wpcomSiteId: options.activeSite.wpcomSiteId,
 		};
 	}
 	ui.start();
@@ -393,9 +391,8 @@ export async function runCommand( options: {
 				siteName: site.name,
 				sitePath: site.path,
 				siteId: site.id,
-				remote: site.remote,
+				remoteSite: site.remoteSite,
 				url: site.url,
-				wpcomSiteId: site.wpcomSiteId,
 			} )
 		);
 	};
@@ -655,7 +652,7 @@ export async function runCommand( options: {
 		// Resolve by id when the session recorded one, so a folder reused by a
 		// newer site can't redirect the turn; the registry record also refreshes
 		// a moved site's current name/path. Old events only carry the path.
-		if ( site && ! site.remote ) {
+		if ( site && ! site.remoteSite ) {
 			const siteData = site.id
 				? await findSiteById( site.id )
 				: await findSiteByFolder( site.path );
@@ -1056,9 +1053,8 @@ export async function runCommand( options: {
 						siteName: site.name,
 						sitePath: site.path,
 						siteId: site.id,
-						remote: site.remote,
+						remoteSite: site.remoteSite,
 						url: site.url,
-						wpcomSiteId: site.wpcomSiteId,
 					} )
 				);
 			}

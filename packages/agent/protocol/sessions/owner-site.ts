@@ -26,9 +26,11 @@ export function findAiSessionOwnerSite< T extends { id: string; path?: string } 
 	return sites?.find( ( site ) => aiSessionBelongsToSite( session, site ) );
 }
 
-// The remote site a `studio.site_selected` entry names, as `<provider>:<id>`. Only
-// WordPress.com sites have been selected remotely.
+// The remote site a `studio.site_selected` entry names, as `<provider>:<id>`.
 export function remoteSiteIdOf( data: StudioSiteSelectedData ): string | undefined {
+	if ( data.remoteSite ) {
+		return data.remoteSite;
+	}
 	return data.remote && data.wpcomSiteId !== undefined
 		? formatRemoteSite( 'wpcom', data.wpcomSiteId )
 		: undefined;

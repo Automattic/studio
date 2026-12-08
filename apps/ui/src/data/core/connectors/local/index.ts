@@ -42,6 +42,7 @@ import type {
 	SnapshotUsage,
 	StudioAssistantQuota,
 	StudioAssistantTopUpPricing,
+	StudioReferral,
 	UserPreferences,
 } from '../../types';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
@@ -248,6 +249,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
+		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
@@ -714,6 +716,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// UI never holds the wpcom token.
 			const query = locale ? `?locale=${ encodeURIComponent( locale ) }` : '';
 			return api< StudioAssistantTopUpPricing | null >( `/top-up-pricing${ query }` );
+		},
+		get getStudioReferral() {
+			return serverCapabilities.studioReferral
+				? () => api< StudioReferral | null >( '/referral' )
+				: undefined;
 		},
 		async deleteAllSnapshots() {
 			await api( '/snapshots', { method: 'DELETE' } );

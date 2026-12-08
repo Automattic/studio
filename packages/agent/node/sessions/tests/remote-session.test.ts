@@ -37,17 +37,19 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		const { entries } = await loadAiSession( root, summary.id );
 		expect( resolveActiveSiteFromEntries( entries ) ).toMatchObject( {
 			name: 'Live',
-			remote: true,
+			remoteSite: 'wpcom:42',
 			url: 'https://live.example',
-			wpcomSiteId: 42,
 		} );
 	} );
 
-	it( 'refuses a site of another provider', async () => {
-		await expect(
-			createHydratedAiSession( root, {
-				remoteSite: { id: 'ssh:me@host:/srv', name: 'Server', url: 'https://server.example' },
-			} )
-		).rejects.toThrow( 'Unsupported remote site' );
+	it( 'works on a site of any provider', async () => {
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: { id: 'ssh:me@host:/srv', name: 'Server', url: 'https://server.example' },
+		} );
+
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( resolveActiveSiteFromEntries( entries ) ).toMatchObject( {
+			remoteSite: 'ssh:me@host:/srv',
+		} );
 	} );
 } );

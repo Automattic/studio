@@ -30,12 +30,16 @@ describe( 'deleteAiSession', () => {
 		await fs.mkdir( screenshotsDirectory, { recursive: true } );
 		await fs.writeFile( path.join( screenshotsDirectory, 'screenshot-desktop.jpg' ), 'jpeg' );
 		await fs.writeFile( `${ stem }.openai-state.json`, '{}' );
+		await listAiSessions( rootDirectory );
+		const cachedSummary = `${ stem }.studio-summary-v1.json`;
+		await expect( fs.access( cachedSummary ) ).resolves.toBeUndefined();
 
 		await deleteAiSession( rootDirectory, summary.id );
 
 		await expect( fs.access( summary.filePath ) ).rejects.toThrow();
 		await expect( fs.access( screenshotsDirectory ) ).rejects.toThrow();
 		await expect( fs.access( `${ stem }.openai-state.json` ) ).rejects.toThrow();
+		await expect( fs.access( cachedSummary ) ).rejects.toThrow();
 		await expect( listAiSessions( rootDirectory ) ).resolves.toEqual( [] );
 	} );
 } );

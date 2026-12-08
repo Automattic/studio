@@ -297,6 +297,7 @@ export function createInMemoryConnector(
 		getSnapshotUsage: async () => null,
 		getStudioAssistantQuota: async () => null,
 		getStudioAssistantTopUpPricing: async () => null,
+		getStudioReferral: async () => null,
 		deleteAllSnapshots: async () => {},
 		confirmDeleteAllPreviewSites: async () => true,
 		publishPreviewSite: async () => ( { url: 'preview.example.com' } ),

@@ -29,7 +29,6 @@ export const sitesEndpointSiteSchema = z.object( {
 	options: z
 		.object( {
 			created_at: z.string(),
-			wpcom_staging_blog_ids: z.array( z.number() ),
 			// WordPress.com only returns software_version for Atomic/Jetpack
 			// sites; Simple sites (e.g. Business plans not yet transferred to
 			// Atomic, or Free/Personal plans) omit it. Requiring it here would

@@ -44,7 +44,7 @@ export async function fetchSyncableSites(
 		{
 			fields: SITE_FIELDS,
 			filter: 'atomic,wpcom',
-			options: 'created_at,wpcom_staging_blog_ids',
+			options: 'created_at',
 			site_activity: 'active',
 		}
 	);

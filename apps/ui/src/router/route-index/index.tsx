@@ -39,29 +39,29 @@ export const indexRoute = createRoute( {
 
 		const sites = liveSite
 			? [ liveSite ]
-			: await context.queryClient
-					.fetchQuery( {
+			: await (
+					context.startupLists?.sites ??
+					context.queryClient.fetchQuery( {
 						queryKey: SITES_QUERY_KEY,
 						queryFn: () => context.connector.getSites(),
 					} )
-					.catch( () => null );
+			  ).catch( () => null );
 		// The empty workspace welcomes a first launch, or offers to load the sites again.
 		if ( ! sites?.length ) {
 			throw redirect( { to: '/sites', search } );
 		}
 
 		// Return the user to their last visited site (recorded by the dashboard
-		// layout), validating against live data so a stale id from a deleted
-		// site falls through to the sidebar's top site — not the raw fetch
-		// order. `sortSites` sorts in place, so sort a copy.
+		// layout), falling back to sidebar order. `sortSites` sorts in place.
 		const targetSite =
 			( lastVisited.siteId && sites.find( ( site ) => site.id === lastVisited.siteId ) ) ||
 			sortSites( [ ...sites ] )[ 0 ];
 
-		const sessions = await context.queryClient.fetchQuery( {
-			queryKey: SESSIONS_QUERY_KEY,
-			queryFn: () => context.connector.getSessions(),
-		} );
+		const sessions = await ( context.startupLists?.sessions ??
+			context.queryClient.fetchQuery( {
+				queryKey: SESSIONS_QUERY_KEY,
+				queryFn: () => context.connector.getSessions(),
+			} ) );
 
 		// Sessions arrive sorted newest-first, so without a chat to return to
 		// the site opens its most recently updated active one.

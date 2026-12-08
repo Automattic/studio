@@ -98,7 +98,8 @@ async function wpLines( env: CliEnv, sitePath: string, ...args: string[] ): Prom
 
 /**
  * The backup's database is the one WordPress reads (its blog name, active
- * theme, posts and pages), with its URLs rewritten to this site's.
+ * theme, posts and pages), with its URLs rewritten to this site's and its
+ * schema upgraded to the bundled WordPress.
  */
 async function assertImportedContent( env: CliEnv, sitePath: string ): Promise< void > {
 	const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
@@ -118,6 +119,13 @@ async function assertImportedContent( env: CliEnv, sitePath: string ): Promise< 
 	expect(
 		await wpLines( env, sitePath, 'post', 'list', '--post_type=page', '--field=post_title' )
 	).toEqual( expect.arrayContaining( [ 'Services', 'Contact' ] ) );
+	const coreDbVersion = ( await wpLines( env, sitePath, 'core', 'version', '--extra' ) )
+		.find( ( line ) => line.startsWith( 'Database revision:' ) )
+		?.split( ':' )[ 1 ]
+		.trim();
+	expect( ( await wpLines( env, sitePath, 'option', 'get', 'db_version' ) ).at( -1 ) ).toBe(
+		coreDbVersion
+	);
 }
 
 /** The backup's wp-content and database landed on disk. */

@@ -151,6 +151,22 @@ interface ClientEnvelope {
 const PAGE_CACHE_HINT = { ttlMs: 24 * 60 * 60 * 1000, cacheScope: 'private' } as const;
 const PAGE_LIST_CACHE_HINT = { ttlMs: 10 * 60 * 1000, cacheScope: 'private' } as const;
 
+// Sends a tool's progress messages to a client that asked for them with a progress token.
+function progressReporter( context: ServerContext ): ( ( message: string ) => void ) | undefined {
+	const progressToken = context.mcpReq._meta?.progressToken;
+	if ( progressToken === undefined ) {
+		return undefined;
+	}
+	let progress = 0;
+	return ( message ) =>
+		void context.mcpReq
+			.notify( {
+				method: 'notifications/progress',
+				params: { progressToken, progress: ++progress, message },
+			} )
+			.catch( () => undefined );
+}
+
 interface Session {
 	agent: StudioAgent;
 	host: StudioAgentHost;
@@ -274,7 +290,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				isError: true,
 			};
 		}
-		return runServedTool( tool, args );
+		return runServedTool( tool, args, progressReporter( context ) );
 	} );
 
 	return mcp;

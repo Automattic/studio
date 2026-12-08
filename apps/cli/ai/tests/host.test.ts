@@ -217,6 +217,29 @@ describe( 'cliAgentHost', () => {
 		expect( disconnectFromDaemon ).toHaveBeenCalled();
 	} );
 
+	it( 'stops a WP-CLI command when its caller cancels it', async () => {
+		let exit: ( code: number ) => void = () => {};
+		const exitCode = new Promise< number >( ( resolve ) => ( exit = resolve ) );
+		const dispose = vi.fn( () => exit( 1 ) );
+		vi.mocked( runWpCliCommand ).mockResolvedValue( {
+			response: {
+				exitCode,
+				stdoutText: Promise.resolve( '' ),
+				stderrText: Promise.resolve( '' ),
+			},
+			[ Symbol.dispose ]: dispose,
+		} as never );
+		const caller = new AbortController();
+
+		const output = cliAgentHost.sites.wpCli( hostSite, [ 'search-replace' ], caller.signal );
+		await vi.waitFor( () => expect( runWpCliCommand ).toHaveBeenCalled() );
+		expect( dispose ).not.toHaveBeenCalled();
+		caller.abort();
+
+		await expect( output ).rejects.toThrow( /aborted/i );
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
 	it( "maps a headless site's frontend", async () => {
 		vi.mocked( readConfig ).mockResolvedValue( { sites: [ headlessSite ] } as never );
 
@@ -276,6 +299,7 @@ describe( 'cliAgentHost', () => {
 		);
 		expect( readFrontendLogTail ).toHaveBeenCalledWith( 'site-123', 2 );
 	} );
+
 	it( 'asks the user to log in before sending feedback while signed out', async () => {
 		vi.mocked( readAuthToken ).mockResolvedValue( null );
 

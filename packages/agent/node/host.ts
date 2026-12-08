@@ -49,7 +49,8 @@ interface HostSites {
 		onProgress: ProgressCallback,
 		options?: { frontend?: FrontendCreateChoice }
 	): Promise< void >;
-	start( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
+	// `signal` stops a start that is still in progress.
+	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
 	// `warnings` names what the delete left behind, such as files it could not move to trash.
 	delete(
@@ -65,7 +66,8 @@ interface HostSites {
 		mode: 'full' | 'db',
 		onProgress: ProgressCallback
 	): Promise< void >;
-	wpCli( site: HostSite, args: string[] ): Promise< WpCliOutput >;
+	// `signal` stops the command while it runs.
+	wpCli( site: HostSite, args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
 	// Headless sites only: restarts the frontend process Studio supervises.
 	frontendRestart( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
 	// Headless sites only: the last `lines` lines of the frontend's output.

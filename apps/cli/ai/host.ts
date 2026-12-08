@@ -165,8 +165,8 @@ export const cliAgentHost: StudioAgentHost = {
 				},
 				new Logger( { onProgress } )
 			),
-		start: ( site, onProgress ) =>
-			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ) ),
+		start: ( site, onProgress, signal ) =>
+			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ), signal ),
 		stop: ( site, onProgress ) =>
 			runStopSiteCommand( StopMode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) ),
 		delete: ( site, deleteFiles, onProgress ) =>
@@ -185,14 +185,23 @@ export const cliAgentHost: StudioAgentHost = {
 				false,
 				new Logger( { onProgress } )
 			),
-		wpCli: ( site, args ) =>
+		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
+				signal?.throwIfAborted();
 				await using command = await runWpCliCommand( await getSiteByFolder( site.path ), args );
-				return {
-					exitCode: await command.response.exitCode,
-					stdout: await command.response.stdoutText,
-					stderr: await command.response.stderrText,
-				};
+				const stop = () => command[ Symbol.dispose ]();
+				signal?.addEventListener( 'abort', stop, { once: true } );
+				try {
+					const output = {
+						exitCode: await command.response.exitCode,
+						stdout: await command.response.stdoutText,
+						stderr: await command.response.stderrText,
+					};
+					signal?.throwIfAborted();
+					return output;
+				} finally {
+					signal?.removeEventListener( 'abort', stop );
+				}
 			} ),
 		frontendRestart: ( site, onProgress ) =>
 			withDaemon( async () => {

@@ -63,10 +63,18 @@ export async function runCommand(
 	sitePath: string,
 	skipBrowser = false,
 	skipLogDetails = false,
-	logger: Logger< LoggerAction > = defaultLogger
+	logger: Logger< LoggerAction > = defaultLogger,
+	// Aborts when the caller of an in-process start cancels it.
+	cancelled?: AbortSignal
 ): Promise< void > {
 	return withSiteStart( sitePath, ( signal ) =>
-		startSite( sitePath, skipBrowser, skipLogDetails, logger, signal )
+		startSite(
+			sitePath,
+			skipBrowser,
+			skipLogDetails,
+			logger,
+			cancelled ? AbortSignal.any( [ signal, cancelled ] ) : signal
+		)
 	);
 }
 

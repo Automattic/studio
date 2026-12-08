@@ -52,12 +52,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
 - A request works on exactly one site, settled before any change. Use the active site unless the prompt names another: find an existing site with site_list and select it with site_info, and call site_create only when the user asks for a new site. With no active site and nothing to go on, ask whether to use an existing site or create a new one. site_create, site_info, and site_start make the site they touch the active site.
-${
-	// validate_blocks checks content in a local site's editor, which a live site doesn't have.
-	options.activeSite?.remoteSite
-		? ''
-		: '- Any block content you generate MUST pass validate_blocks before it reaches the site. Never apply unvalidated block content.\n'
-}- Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
+- Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
 		options.tools ?? []
@@ -93,7 +88,7 @@ function buildActiveSiteSection(
 			? `\n\nThis site is live. Call confirm_action before ${ BIG_LIVE_CHANGE }, even when the user asked for that change. Small edits they asked for, like a text fix or a new page, go ahead without a card.`
 			: '';
 	const files = liveSite
-		? `\n\nThe file tools and wp_cli work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`
+		? `\n\nThe file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`
 		: '';
 	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath ) }${ files }${
 		runbook ? `\n\n${ runbook }` : ''

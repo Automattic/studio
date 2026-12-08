@@ -335,6 +335,7 @@ describe( 'pi runtime', () => {
 	it( 'works on a live site’s server, with no shell, and closes it after the turn', async () => {
 		const live = {
 			path: '/var/www',
+			url: 'https://example.com',
 			drafts: '/home/deploy/.studio-sync/drafts',
 			wpCli: vi.fn( async () => ( { exitCode: 0, stdout: 'Blog', stderr: '' } ) ),
 			files: {} as LiveSiteAccess[ 'files' ],
@@ -369,6 +370,7 @@ describe( 'pi runtime', () => {
 		expect( live.close ).toHaveBeenCalled();
 
 		const result = await getCreatedTool( 'wp_cli' ).execute( '1', {
+			nameOrPath: 'Blog',
 			command: 'option get blogname',
 		} );
 		expect( live.wpCli ).toHaveBeenCalledWith( [ 'option', 'get', 'blogname' ] );

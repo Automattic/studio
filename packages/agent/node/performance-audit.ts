@@ -6,7 +6,7 @@
  */
 
 import { sitePageUrl } from '@studio/agent/node/page-urls';
-import { openPage } from '@studio/agent/node/pages';
+import { openPage, type PageSignIn } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -207,19 +207,24 @@ const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
 /** Extra wait after networkidle for late LCP candidates and layout shifts. */
 const POST_LOAD_DELAY_MS = 2000;
 
-export async function auditPerformance( siteUrl: string, urlPath = '/' ): Promise< AuditResult > {
+// A Studio site's pages by default.
+export async function auditPerformance(
+	siteUrl: string,
+	urlPath = '/',
+	{ signIn = true, siteCertificate = true }: { signIn?: PageSignIn; siteCertificate?: boolean } = {}
+): Promise< AuditResult > {
 	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
 		// The observers go in before the page's own scripts so FCP/LCP/CLS are
 		// captured from the start; admin pages open signed in.
 		const page = await openPage(
-			{ url: targetUrl, signIn: urlPath.startsWith( '/wp-admin' ) },
+			{ url: targetUrl, signIn: urlPath.startsWith( '/wp-admin' ) && signIn },
 			{
 				viewport: AUDIT_VIEWPORT,
 				initScript: observerSetupScript,
 				waitUntil: 'networkidle',
-				siteCertificate: true,
+				siteCertificate,
 			}
 		);
 

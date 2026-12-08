@@ -34,7 +34,7 @@ export function isCoreFile( root: string, file: string ): boolean {
 
 const GLOB_LIMIT = 50000;
 
-export async function openLiveSite( site: SshConnection ): Promise< LiveSiteAccess > {
+export async function openLiveSite( site: SshConnection, url: string ): Promise< LiveSiteAccess > {
 	const ssh = await openSsh( site );
 	try {
 		const wpCli = await uploadWpCli( ssh, site );
@@ -43,7 +43,7 @@ ${ studioBase( site.path ) }
 mkdir -p "$base/.studio-sync/drafts"
 printf '%s\\n' "$base/.studio-sync/drafts"` );
 		const drafts = output.trim().split( '\n' ).pop()!;
-		return createLiveSite( site, ssh, wpCli, drafts );
+		return createLiveSite( site, url, ssh, wpCli, drafts );
 	} catch ( error ) {
 		await ssh.close();
 		throw error;
@@ -52,6 +52,7 @@ printf '%s\\n' "$base/.studio-sync/drafts"` );
 
 function createLiveSite(
 	site: SshConnection,
+	url: string,
 	ssh: Awaited< ReturnType< typeof openSsh > >,
 	wpCli: string,
 	drafts: string
@@ -104,7 +105,7 @@ function createLiveSite(
 f=${ shellQuote( target ) }
 mkdir -p "$(dirname "$f")"
 cat > "$f"`,
-				{ stdin: Readable.from( Buffer.from( content ) ) }
+				{ stdin: Readable.from( [ Buffer.from( content ) ] ) }
 			);
 		},
 		check: async ( file, write = false ) => {
@@ -199,6 +200,7 @@ done` );
 
 	return {
 		path: root,
+		url,
 		drafts,
 		files,
 		wpCli: async ( args ) => {

@@ -8,7 +8,7 @@ import { bindTool } from './define-tool';
 import { deletePreviewTool } from './delete-preview';
 import { deleteSiteTool } from './delete-site';
 import { exportSiteTool } from './export-site';
-import { generateImagesTool } from './generate-images';
+import { createGenerateImagesTool, generateImagesTool } from './generate-images';
 import { importSiteTool } from './import-site';
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { installTaxonomyScriptsTool } from './install-taxonomy-scripts';
@@ -34,7 +34,7 @@ import { createStudioInstructionsTool, type HostSkills } from './studio-instruct
 import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot';
 import { updatePreviewTool } from './update-preview';
 import { validateBlocksTool } from './validate-blocks';
-import { createLiveWpCliTool, runWpCliTool } from './wp-cli';
+import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { createWpcomRequestTool, WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
 	AnyStudioAgentTool,
@@ -98,7 +98,8 @@ export interface StudioToolsOptions {
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
 	imageLink?: ( file: string ) => string;
-	// The live site the chat works on, when the host opened it: wp_cli runs on its server.
+	// The live site the chat works on, when the host opened it: the tools that change a site change
+	// it, on its server.
 	liveSite?: LiveSiteAccess;
 }
 
@@ -124,7 +125,10 @@ export function resolveStudioTools(
 		}
 		let tool = candidate;
 		if ( candidate.name === runWpCliTool.name && options.liveSite ) {
-			tool = createLiveWpCliTool( options.liveSite );
+			tool = createWpCliTool( options.liveSite );
+		}
+		if ( candidate.name === generateImagesTool.name && options.liveSite ) {
+			tool = createGenerateImagesTool( true );
 		}
 		if ( candidate.name === takeScreenshotTool.name ) {
 			tool = createTakeScreenshotTool( {
@@ -142,7 +146,9 @@ export function resolveStudioTools(
 				tracks: options.tracks,
 			} );
 		}
-		return [ withChatArtifactEmission( bindTool( tool, host, options.tracks ), host.ui ) ];
+		return [
+			withChatArtifactEmission( bindTool( tool, host, options.tracks, options.liveSite ), host.ui ),
+		];
 	} );
 }
 
@@ -176,7 +182,14 @@ export function resolveConversationTools(
 			  ]
 			: [] ),
 		...( onAskUser && host.ui
-			? [ bindTool( createPresentDesignOptionsTool( { onAskUser, tracks } ), host ) ]
+			? [
+					bindTool(
+						createPresentDesignOptionsTool( { onAskUser, tracks } ),
+						host,
+						undefined,
+						options.liveSite
+					),
+			  ]
 			: [] ),
 		...( skillTool ? [ bindTool( skillTool, host ), bindTool( saveSkillTool, host ) ] : [] ),
 	] as AnyStudioAgentTool[];

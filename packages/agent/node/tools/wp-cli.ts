@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
+import { openSite } from '@studio/agent/node/site-access';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -190,49 +191,44 @@ const COMMAND_DESCRIPTION =
 const LITERAL_ARGUMENTS =
 	'The command takes literal arguments, not shell syntax — never use shell substitution or shell syntax such as `$(cat file)`, backticks, pipes, redirection, or environment variables to provide post content. ';
 
-export const runWpCliTool = defineTool(
-	'wp_cli',
+const LOCAL_DESCRIPTION =
 	'Runs a WP-CLI command on a specific WordPress site. The site must be running (site_start if needed). ' +
-		'Examples: "plugin install woocommerce --activate", "option get blogname", "user list". ' +
-		LITERAL_ARGUMENTS +
-		'For large post content, write the validated markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
-		'Studio sites store their data in SQLite behind a MySQL emulation layer (the database file is `<site-path>/wp-content/database/.ht.sqlite`), so `db query` takes regular MySQL queries, and `db tables` and `db search` work too. Table names start with the site prefix that `db prefix` prints. `db export` writes a SQLite file, not a MySQL dump: use site_export to get a `.sql` file for a MySQL host. ' +
-		'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS).',
-	{
-		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
-		command: Type.String( { description: COMMAND_DESCRIPTION } ),
-	},
-	async ( args, context ) => {
-		const site = await context.host.sites.resolve( args.nameOrPath );
-		const text = await runCommand( args.command, ( wpCliArgs ) =>
-			context.host.sites.wpCli( site, wpCliArgs, context.signal )
-		);
-		return { content: [ { type: 'text' as const, text } ] };
-	},
-	{
-		promptSnippet: 'Run WP-CLI commands on a running site',
-		title: () => __( 'Run a WP-CLI command' ),
-		annotations: REMOTE_OVERWRITE,
-	}
-);
+	'Examples: "plugin install woocommerce --activate", "option get blogname", "user list". ' +
+	LITERAL_ARGUMENTS +
+	'For large post content, write the validated markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
+	'Studio sites store their data in SQLite behind a MySQL emulation layer (the database file is `<site-path>/wp-content/database/.ht.sqlite`), so `db query` takes regular MySQL queries, and `db tables` and `db search` work too. Table names start with the site prefix that `db prefix` prints. `db export` writes a SQLite file, not a MySQL dump: use site_export to get a `.sql` file for a MySQL host. ' +
+	'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS).';
 
-// wp_cli on the server of the live site a chat works on.
-export function createLiveWpCliTool( live: LiveSiteAccess ) {
-	return defineTool(
+const liveDescription = ( drafts: string ) =>
+	'Runs a WP-CLI command on the live site, on its server, with its plugins and theme loaded. ' +
+	'Examples: "option get blogname", "post list --post_type=page", "plugin list". ' +
+	LITERAL_ARGUMENTS +
+	`For post content, write the markup with Write to a file in the drafts folder (${ drafts }) and pass its path to \`post create <file>\` (or \`post update <id> <file>\`). ` +
+	'The site runs MySQL or MariaDB.';
+
+// On a live site, the command runs on its server.
+export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
+	defineTool(
 		'wp_cli',
-		'Runs a WP-CLI command on the live site, on its server, with its plugins and theme loaded. ' +
-			'Examples: "option get blogname", "post list --post_type=page", "plugin list". ' +
-			LITERAL_ARGUMENTS +
-			`For post content, write the markup with Write to a file in the drafts folder (${ live.drafts }) and pass its path to \`post create <file>\` (or \`post update <id> <file>\`). ` +
-			'The site runs MySQL or MariaDB.',
-		{ command: Type.String( { description: COMMAND_DESCRIPTION } ) },
-		async ( args ) => {
-			const text = await runCommand( args.command, ( wpCliArgs ) => live.wpCli( wpCliArgs ) );
+		live ? liveDescription( live.drafts ) : LOCAL_DESCRIPTION,
+		{
+			nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
+			command: Type.String( { description: COMMAND_DESCRIPTION } ),
+		},
+		async ( args, context ) => {
+			const site = await openSite( context, args.nameOrPath );
+			const text = await runCommand( args.command, ( wpCliArgs ) =>
+				site.wpCli( wpCliArgs, context.signal )
+			);
 			return { content: [ { type: 'text' as const, text } ] };
 		},
 		{
-			promptSnippet: 'Run WP-CLI commands on the live site',
+			promptSnippet: live
+				? 'Run WP-CLI commands on the live site'
+				: 'Run WP-CLI commands on a running site',
+			title: () => __( 'Run a WP-CLI command' ),
 			annotations: REMOTE_OVERWRITE,
 		}
 	);
-}
+
+export const runWpCliTool = createWpCliTool();

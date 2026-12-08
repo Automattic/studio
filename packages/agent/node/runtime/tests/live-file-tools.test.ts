@@ -7,6 +7,7 @@ const describeOnPosix = process.platform === 'win32' ? describe.skip : describe;
 function fakeLive( files: Record< string, string > ) {
 	const live: LiveSiteAccess = {
 		path: '/var/www',
+		url: 'https://example.com',
 		drafts: '/home/deploy/.studio-sync/drafts',
 		wpCli: vi.fn(),
 		close: vi.fn(),

@@ -37,14 +37,14 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 
 ### The agent
 
-The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the system prompt states it with the provider's label. A provider's runbook is the skill whose frontmatter says `live: <provider>`, which the system prompt inlines for that provider's sites: `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`, and `edit-manage-ssh-site` (`live: ssh`). A provider without one gets the active site and the rule to confirm big changes, and no runbook. The rule that block content passes `validate_blocks` is left out on live sites: that tool checks content in a local site's editor.
+The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the system prompt states it with the provider's label. A provider's runbook is the skill whose frontmatter says `live: <provider>`, which the system prompt inlines for that provider's sites: `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`, and `edit-manage-ssh-site` (`live: ssh`). A provider without one gets the active site and the rule to confirm big changes, and no runbook.
 
 ### Working on the server
 
 A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection.
 
 - **A turn.** The runtime opens the active site through `host.openLiveSite` when the turn starts and closes it when the turn ends. Opening fails the turn with the provider's error, such as a key the server refused.
-- **Tools.** pi's Read, Write, Edit, Ls and Glob take the access's operations, rooted at the site's folder, and Grep runs on the server. There is no Bash. `wp_cli` takes only a command, which runs on the server. Everything else, such as `take_screenshot`, is as on WordPress.com sites.
+- **Tools.** pi's Read, Write, Edit, Ls and Glob take the access's operations, rooted at the site's folder, and Grep runs on the server. There is no Bash. Studio's tools that change a site reach it through one `SiteAccess` (`packages/agent/node/site-access.ts`): its files, WP-CLI, its address and how its pages sign in. `openSite` gives a local site's, or in a live chat the live site's, whatever site the call names, so `wp_cli`, `scaffold_theme`, `validate_blocks`, `generate_images`, `take_screenshot` and the audits work the same on both. Pages sign in to a live site with session cookies that WP-CLI makes for its first administrator, and end in 15 minutes. The tools that manage local sites (create, start, push, previews…) are unchanged, and `install_taxonomy_scripts` stays local: the taxonomist reads its exports from `/tmp`.
 - **Safety.** Paths stay in the site's folder and the drafts folder, and WordPress itself (`wp-admin/`, `wp-includes/`, the root `wp-*.php` files with `wp-config.php`) is read-only.
 
 ### Surfaces and older servers

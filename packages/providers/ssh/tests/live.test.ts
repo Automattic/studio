@@ -56,6 +56,10 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				await live.files.write( style, 'again' );
 				await live.files.write( added, '<p>new</p>' );
 				await live.files.write( path.join( live.drafts, 'page.html' ), '<p>draft</p>' );
+				const image = path.join( root(), 'wp-content/uploads/hero.webp' );
+				const bytes = Buffer.from( Array.from( { length: 256 }, ( _, index ) => index ) );
+				await live.files.write( image, bytes );
+				expect( readFileSync( image ) ).toEqual( bytes );
 
 				expect( readFileSync( style, 'utf8' ) ).toBe( 'again' );
 				expect( ( await live.files.read( added ) ).toString() ).toBe( '<p>new</p>' );

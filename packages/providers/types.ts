@@ -444,7 +444,7 @@ export interface LiveSiteGrep {
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
 	read( file: string ): Promise< Buffer >;
-	write( file: string, content: string ): Promise< void >;
+	write( file: string, content: string | Uint8Array ): Promise< void >;
 	// Throws when the file can't be read, or with `write`, changed.
 	check( file: string, write?: boolean ): Promise< void >;
 	mkdir( folder: string ): Promise< void >;
@@ -464,6 +464,8 @@ export interface LiveSiteFiles {
 export interface LiveSiteAccess {
 	// The site's folder on the server.
 	path: string;
+	// The site's address.
+	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
 	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;

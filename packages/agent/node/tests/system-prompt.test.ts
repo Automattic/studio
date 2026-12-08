@@ -65,14 +65,6 @@ describe( 'buildSystemPrompt', () => {
 		expect( buildSystemPrompt( {} ) ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 
-	it( 'asks for validate_blocks only on local sites, whose editor checks the content', () => {
-		const rule = 'MUST pass validate_blocks';
-		const live = { name: 'Live', path: '', running: false, remoteSite: 'ssh:acme:/var/www' };
-
-		expect( buildSystemPrompt( {} ) ).toContain( rule );
-		expect( buildSystemPrompt( { activeSite: live } ) ).not.toContain( rule );
-	} );
-
 	it( 'states an SSH site with its folders on the server, and carries its runbook', () => {
 		const prompt = buildSystemPrompt( {
 			activeSite: {

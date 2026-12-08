@@ -22,7 +22,13 @@ vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
 
 interface Listing {
-	tools: { name: string; title?: string; description: string; _meta?: unknown }[];
+	tools: {
+		name: string;
+		title?: string;
+		description: string;
+		outputSchema?: object;
+		_meta?: unknown;
+	}[];
 	resources: { uri: string }[];
 	skills: { frontmatter: { name: string } }[];
 }
@@ -81,9 +87,25 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 	}
 	return {
 		notices,
+		request,
 		progress,
 		call: ( name: string, args: object, _meta?: object ) =>
-			request( 'tools/call', { name, arguments: args, ...( _meta ? { _meta } : {} ) } ),
+			request< { content: { text: string }[]; structuredContent?: unknown } >( 'tools/call', {
+				name,
+				arguments: args,
+				...( _meta ? { _meta } : {} ),
+			} ),
+		// Calls a tool without waiting for its answer, and returns what cancels the call.
+		callWithoutWaiting: ( name: string, args: object ) => {
+			void request( 'tools/call', { name, arguments: args } );
+			const requestId = lastId;
+			return () =>
+				wire.send( {
+					jsonrpc: '2.0',
+					method: 'notifications/cancelled',
+					params: { requestId, ...( revision === 'new' ? { _meta: envelope } : {} ) },
+				} );
+		},
 		tools: async () => ( await request< Listing >( 'tools/list' ) ).tools,
 		resources: async () =>
 			( await request< Listing >( 'resources/list' ) ).resources.map( ( { uri } ) => uri ),
@@ -136,9 +158,100 @@ it( "gives the titles in the user's language", async () => {
 	}
 } );
 
+it( 'lets a client keep what a build of Studio fixes, and not the tools', async () => {
+	const client = await connect( 'new', 'some-agent', APPS );
+	const fresh = { ttlMs: 0, cacheScope: 'private' };
+
+	expect( await client.request( 'server/discover' ) ).toMatchObject( {
+		ttlMs: 600_000,
+		cacheScope: 'private',
+	} );
+
+	// The tools change when the client asks for the skills.
+	expect( await client.request( 'tools/list' ) ).toMatchObject( fresh );
+	expect( ( await client.request< Listing >( 'resources/list' ) ).resources ).toHaveLength( 1 );
+	expect( await client.request( 'resources/list' ) ).toMatchObject( {
+		ttlMs: 600_000,
+		cacheScope: 'private',
+	} );
+	expect( await client.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).toMatchObject( {
+		ttlMs: 86_400_000,
+		cacheScope: 'private',
+	} );
+	await client.close();
+} );
+
+it( 'serves a page to a client that asks for it before it lists the tools', async () => {
+	const apps = await connect( 'new', 'some-agent', APPS );
+	const read = await apps.request< { contents: { uri: string }[] } >( 'resources/read', {
+		uri: DESIGN_PICKER_URI,
+	} );
+	expect( read.contents[ 0 ].uri ).toBe( DESIGN_PICKER_URI );
+	await apps.close();
+
+	const plain = await connect( 'new', 'some-agent' );
+	await expect( plain.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).rejects.toThrow(
+		/not found/i
+	);
+	await plain.close();
+} );
+
+describe.each( [ 'old', 'new' ] as const )(
+	'the data of a tool on the %s protocol revisions',
+	( revision ) => {
+		it( 'goes to the client as text and in the shape the tool list gives', async () => {
+			const client = await connect( revision, 'some-agent' );
+			const tools = await client.tools();
+			expect( tools.find( ( tool ) => tool.name === 'site_list' )?.outputSchema ).toMatchObject( {
+				type: 'object',
+				required: [ 'local', 'wordpressCom' ],
+			} );
+			expect( tools.find( ( tool ) => tool.name === 'site_start' )?.outputSchema ).toBeUndefined();
+
+			const result = await client.call( 'site_list', {} );
+
+			expect( result.structuredContent ).toEqual( {
+				local: [],
+				wordpressCom: { signedIn: false, sites: [] },
+			} );
+			expect( JSON.parse( result.content[ 0 ].text ) ).toEqual( result.structuredContent );
+			await client.close();
+		} );
+	}
+);
+
 describe.each( [ 'old', 'new' ] as const )(
 	'studio mcp on the %s protocol revisions',
 	( revision ) => {
+		it( 'stops the work of a tool call that the client cancels', async () => {
+			vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+				id: 'site-1',
+				name: 'Slow',
+				path: '/sites/slow',
+				url: 'http://localhost:8881',
+			} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+			let onStart: ( signal: AbortSignal ) => void = () => {};
+			const started = new Promise< AbortSignal >( ( resolve ) => ( onStart = resolve ) );
+			vi.spyOn( cliAgentHost.sites, 'start' ).mockImplementation(
+				( _site, _onProgress, signal ) => {
+					onStart( signal as AbortSignal );
+					return new Promise(
+						( _resolve, reject ) =>
+							signal?.addEventListener( 'abort', () => reject( signal.reason ) )
+					);
+				}
+			);
+			const client = await connect( revision, 'some-agent' );
+
+			const cancel = client.callWithoutWaiting( 'site_start', { nameOrPath: 'Slow' } );
+			const signal = await started;
+			expect( signal.aborted ).toBe( false );
+
+			await cancel();
+			await vi.waitFor( () => expect( signal.aborted ).toBe( true ) );
+			await client.close();
+		} );
+
 		it( 'reports the progress of a tool to a client that asks for it', async () => {
 			vi.spyOn( cliAgentHost.sites, 'create' ).mockImplementation(
 				async ( _name, _path, onProgress ) => {

@@ -40,7 +40,8 @@ interface HostSites {
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;
 	create( name: string, sitePath: string, onProgress: ProgressCallback ): Promise< void >;
-	start( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
+	// `signal` stops a start that is still in progress.
+	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
 	// `warnings` names what the delete left behind, such as files it could not move to trash.
 	delete(
@@ -56,7 +57,8 @@ interface HostSites {
 		mode: 'full' | 'db',
 		onProgress: ProgressCallback
 	): Promise< void >;
-	wpCli( site: HostSite, args: string[] ): Promise< WpCliOutput >;
+	// `signal` stops the command while it runs.
+	wpCli( site: HostSite, args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
 }
 
 // Preview sites: temporary WordPress.com copies of a local site.

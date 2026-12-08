@@ -4,6 +4,7 @@ import {
 	CLIENT_CAPABILITIES_META_KEY,
 	CLIENT_INFO_META_KEY,
 	McpServer,
+	ResourceNotFoundError,
 	type ClientCapabilities,
 	type Implementation,
 	type ServerContext,
@@ -145,6 +146,12 @@ interface ClientEnvelope {
 	[ CLIENT_CAPABILITIES_META_KEY ]?: ClientCapabilities;
 }
 
+// How long a client on the 2026-07-28 revision may keep an answer before it asks again. A page's
+// URI holds a hash of its content, so the page at a URI never changes. The list of pages, and
+// what the server supports, change with a new build of Studio.
+const PAGE_CACHE_HINT = { ttlMs: 24 * 60 * 60 * 1000, cacheScope: 'private' } as const;
+const BUILD_CACHE_HINT = { ttlMs: 10 * 60 * 1000, cacheScope: 'private' } as const;
+
 // Sends a tool's progress messages to a client that asked for them with a progress token.
 function progressReporter( context: ServerContext ): ( ( message: string ) => void ) | undefined {
 	const progressToken = context.mcpReq._meta?.progressToken;
@@ -178,10 +185,15 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		{
 			instructions:
 				'WordPress Studio builds and manages local WordPress sites. Before any WordPress site task, call studio_instructions and follow what it returns.',
+			cacheHints: {
+				'server/discover': BUILD_CACHE_HINT,
+				'resources/list': BUILD_CACHE_HINT,
+				'resources/read': PAGE_CACHE_HINT,
+			},
 		}
 	);
 	const server = mcp.server;
-	server.registerCapabilities( { tools: { listChanged: true } } );
+	server.registerCapabilities( { tools: { listChanged: true }, resources: {} } );
 	let client = describeClient();
 	let known = false;
 	let tracks: DesignTracksContext | undefined;
@@ -197,13 +209,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		createTools( agent, host, client, imageGeneration, hostSkills(), tracks );
 	let tools = createClientTools();
 
-	// The MCP App pages, hidden until a client that renders MCP Apps is known.
-	const pages = appPages().map( ( { uri, name, text, _meta } ) =>
-		mcp.registerResource( name, uri, { mimeType: MCP_APP_MIME_TYPE, _meta }, () => ( {
-			contents: [ { uri, mimeType: MCP_APP_MIME_TYPE, text, _meta } ],
-		} ) )
-	);
-	pages.forEach( ( page ) => page.disable() );
+	const pages = appPages();
 
 	const meetClient = ( context?: ServerContext ) => {
 		const envelope: ClientEnvelope | undefined = context?.mcpReq.envelope;
@@ -216,9 +222,6 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		}
 		known = true;
 		client = describeClient( info, capabilities );
-		if ( client.apps ) {
-			pages.forEach( ( page ) => page.enable() );
-		}
 		process.env.STUDIO_MCP_CLIENT = info?.name ?? '';
 		tracks = {
 			ai_session_id: id,
@@ -245,6 +248,32 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		}
 	} );
 
+	// The MCP App pages, for a client that renders MCP Apps. Like the tools, they go through the
+	// low-level handlers, so that a request for a page can be the first to say what the client is.
+	server.setRequestHandler( 'resources/list', async ( _request, context ) => {
+		meetClient( context );
+		return {
+			resources: client.apps
+				? pages.map( ( { uri, name, _meta } ) => ( {
+						uri,
+						name,
+						mimeType: MCP_APP_MIME_TYPE,
+						_meta,
+				  } ) )
+				: [],
+		};
+	} );
+	server.setRequestHandler( 'resources/templates/list', async () => ( { resourceTemplates: [] } ) );
+	server.setRequestHandler( 'resources/read', async ( request, context ) => {
+		meetClient( context );
+		const page = client.apps && pages.find( ( { uri } ) => uri === request.params.uri );
+		if ( ! page ) {
+			throw new ResourceNotFoundError( request.params.uri );
+		}
+		const { uri, text, _meta } = page;
+		return { contents: [ { uri, mimeType: MCP_APP_MIME_TYPE, text, _meta } ] };
+	} );
+
 	server.setRequestHandler( 'tools/list', async ( _request, context ) => {
 		meetClient( context );
 		return {
@@ -253,6 +282,9 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				title: tool.title?.(),
 				description: tool.description,
 				inputSchema: tool.parameters as unknown as Tool[ 'inputSchema' ],
+				...( tool.outputSchema
+					? { outputSchema: tool.outputSchema as Tool[ 'outputSchema' ] }
+					: {} ),
 				annotations: tool.annotations,
 				...listing,
 			} ) ),
@@ -281,7 +313,10 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 				isError: true,
 			};
 		}
-		return runServedTool( tool, args, progressReporter( context ) );
+		return runServedTool( tool, args, {
+			onProgress: progressReporter( context ),
+			signal: context.mcpReq.signal,
+		} );
 	} );
 
 	return mcp;

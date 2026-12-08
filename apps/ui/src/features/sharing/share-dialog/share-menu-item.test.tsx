@@ -1,6 +1,6 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Menu } from '@studio/ds';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { SessionUIProvider } from '@/data/use-session-ui';
@@ -65,9 +65,9 @@ it( 'copies and visits previews and recovers from a failed copy', async () => {
 	fireEvent.keyDown( await screen.findByRole( 'menuitem', { name: 'Copy links' } ), {
 		key: 'ArrowRight',
 	} );
+	const item = await screen.findByRole( 'menuitem', { name: 'Design review' } );
 	expect( screen.queryByRole( 'menuitem', { name: 'Expired' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'menuitem', { name: 'Other site' } ) ).not.toBeInTheDocument();
-	const item = await screen.findByRole( 'menuitem', { name: 'Design review' } );
 	fireEvent.click( item );
 	expect( connector.trackEvent ).toHaveBeenCalledWith(
 		TRACKS_EVENTS.PREVIEW_SITE_OPEN,
@@ -79,33 +79,22 @@ it( 'copies and visits previews and recovers from a failed copy', async () => {
 		site.id
 	);
 	await waitFor( () =>
-		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Could not copy' )
+		expect( getVisibleToasts() ).toContainEqual(
+			expect.objectContaining( { title: 'Could not copy' } )
+		)
 	);
-	fireEvent.click( item );
-	await waitFor( () =>
-		expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
-	);
-	const firstAnnouncement = within( item ).getByText( 'Copied' );
-	fireEvent.click( item );
-	await waitFor( () => expect( firstAnnouncement ).not.toBeInTheDocument() );
-	expect( within( item ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' );
-	expect( item ).toBeVisible();
-	expect( copyText ).toHaveBeenCalledTimes( 3 );
-	expect( copyText ).toHaveBeenLastCalledWith( preview.shareUrl );
-	expect( getVisibleToasts() ).toHaveLength( 0 );
-
 	const pendingCopy = deferred< void >();
 	copyText.mockReturnValueOnce( pendingCopy.promise );
 	fireEvent.click( item );
-	fireEvent.keyDown( item, { key: 'ArrowLeft' } );
-	await waitFor( () =>
-		expect( item.closest( '[role="menu"]' ) ).not.toHaveAttribute( 'data-open' )
-	);
+	expect( copyText ).toHaveBeenLastCalledWith( preview.shareUrl );
+	expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( false );
 	await act( async () => pendingCopy.resolve() );
 	expect( getVisibleToasts() ).toContainEqual(
 		expect.objectContaining( { title: 'Link copied' } )
 	);
 
+	expect( screen.getByRole( 'menuitem', { name: 'Design review' } ) ).toBeVisible();
+	fireEvent.keyDown( item, { key: 'ArrowLeft' } );
 	fireEvent.keyDown( await screen.findByRole( 'menuitem', { name: 'Visit previews' } ), {
 		key: 'ArrowRight',
 	} );

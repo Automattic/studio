@@ -26,7 +26,6 @@
 	.submenuChevron {
 		flex-shrink: 0;
 		margin-inline-start: auto;
-		color: var( --muted-foreground );
 		rotate: -90deg;
 	}
 
@@ -35,6 +34,8 @@
 	}
 
 	.checkIndicator {
+		--item-detail-foreground: var( --foreground );
+
 		display: flex;
 		flex-shrink: 0;
 		margin-inline-start: auto;
@@ -47,12 +48,13 @@
 	.shortcut {
 		margin-inline-start: auto;
 		padding-inline-start: var( --space-3 );
-		color: var( --muted-foreground );
+		color: var( --item-detail-foreground, var( --muted-foreground ) );
 		font-size: var( --text-xs );
 		letter-spacing: 0.1em;
+		pointer-events: none;
 	}
 
-	.destructive :is( svg, .shortcut ) {
+	.destructive > svg:not( [data-icon='inline-end'] ) {
 		color: inherit;
 	}
 }

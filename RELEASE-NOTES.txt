@@ -1,6 +1,188 @@
 Unreleased
 ==========
 
+2.6.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Previews: discard a preview whose first build failed #6083
+* Strip line breaks and spaces from pasted Claude subscription tokens #6304
+* Group related sites into sidebar sections #6303
+* Refine sidebar pending-question indicators #6332
+* Add site: remove the nested scrollbars in the advanced settings #6335
+* Keep older CLIs from downgrading a site's SQLite driver, and point npm users to the app's newer studio #6336
+* Let the standalone CLI grant its Node ports 80 and 443 for custom domains on Linux #6337
+* Keep an existing WordPress folder's core files and version when creating a site from it #6338
+* Allow cancelling a Reprint pull while it downloads, and stop syncs gracefully on Windows #6287
+* Require a Studio secret for the site admin API #6310
+* Give each loopback sign-in its own callback path #6311
+* Check the Host header in the native PHP router #6312
+* Limit the agent's browser tools to web pages and Studio sites #6309
+* Don't fail the preview build when a site file disappears while it's being measured or archived #6334
+* Stop a push early with a clear message when the site has no Jetpack Backup #6343
+* Make the preview browser toolbar customizable #6331
+* Add editable chat queues and explicit steering #6270
+* Pull: Update reprint.phar to v0.11.12 #6346
+* Compose the Data Liberation and Static Site Importer CLIs in studio create --from #6345
+* Tracks: record which engine ran each pull #6348
+* Pull WordPress.com sites with Reprint by default, with a setting to turn it off #6294
+* Record the CLI's Tracks origin on every event it sends #6353
+* Add cmux to the terminals a site can open in #6349
+* Add Herdr to the terminals a site can open in #6350
+* Bump addressable from 2.9.1 to 2.10.0 #6354
+* Report a command that fails on the server over SSH with its own error #6355
+* Bump tar from 7.5.22 to 8.0.0 #6351
+* Start the custom-domain proxy on macOS again, answering only this computer #6357
+* Bump node-forge from 1.4.3 to 1.4.4 #6358
+* Bump ws from 8.21.0 to 8.23.1 #6360
+* Bump tar from 8.0.0 to 8.0.2 #6359
+* List the subscription before the API key for Anthropic, like OpenAI #6361
+* Revert "Place the annotation plus and editor outside the annotated element" #6364
+* Update the user docs and screenshots for WordPress Studio 2.5.0 #6341
+* Docs: date the 2.5.0 changelog and fix the annotation marker description #6367
+* Show the macOS window buttons in the fullscreen title bar #6369
+* Measure site creation from a Blueprint in CodeVitals #6352
+* Keep studio mcp's stdout for JSON-RPC so CI runs can build the plugin #6370
+* Stop the existing-site list from crashing on a site with no name and no valid address #6373
+* Create sites from Blueprints faster with a local plugin cache #6344
+* Resume an interrupted Reprint pull-db instead of re-running pull-files #6374
+* Refine search and chat activity icons #6380
+* Attach command and model pickers to the chat composer #6377
+* Refine chat message actions and reply and annotation chips #6378
+* Docs: add a setup page for each agent that connects to WordPress Studio over MCP #6375
+* Send analytics diagnostics to stderr so CLI stdout stays parseable in CI #6376
+* Refine chat scrolling and the jump to latest control #6379
+* Restore preview toolbar pins on interface reset and put Annotate first #6384
+* Start a chat for the current site from Recent #6385
+* Adjust sidebar heading and chat spacing #6386
+* Polish annotation caret, button focus, and working chat indicators #6387
+* Tighten sidebar spacing and give chat more room beside the preview #6391
+* Refine sidebar sections and spacing #6392
+* Restore saved replies before running queued chat messages #6393
+* Keep image drops inside Add site Instructions #6395
+* Use Blueprint Library categories and screenshots in the Add site gallery #6388
+* CLI: Exit as soon as a command finishes, and cache module compilation #6389
+* Load only the active CLI translation catalog #5913
+* Hide Stop in the menu for a stopped site #6397
+* Drag sites between sidebar sections with matching drop feedback #6398
+* Show a skeleton of the site list while remote sites load #6372
+* Update pi packages to 1.7.0 #6383
+* Start the MCP server without image generation when the image provider's credential can't be renewed #6401
+* Studio Code: Load the block-content skill before writing a new site's theme files #6404
+* Permanently delete eval fixture sites during cleanup #6400
+* Load only the code Studio needs to run WP-CLI #6405
+* Refine Studio’s drop zones #6394
+* Docs: Add a telemetry page #6155
+* Pin WP-CLI 3.0.1 and run WP-CLI without a memory limit #6412
+* Simplify the annotation note composer #6403
+* Stop eval daemons and their sites when an eval case is interrupted #6413
+* Publish the Antigravity plugin to its own branch of studio-plugins #6411
+* Bump glob, @sentry/node, @sentry/electron and @sentry/vite-plugin #6340
+* Release idle PHP workers so unused sites hold little memory #6414
+* Move the site-delivery icons into @studio/ds/icons #6416
+* Explain why a preview couldn't be published, and link the failure to the logs #6415
+* Move process manager log pruning into the daemon #6419
+* Keep short chat drafts on one line when they fit #6410
+* Give the Antigravity plugin its own README and the shared description #6417
+* Link Tracks events to the WordPress.com account going forward, after a usage notice #5938
+* Show AI credit warnings alongside other Studio notices #6421
+* Remove 'anonymous' from the usage statistics wording #6156
+* Show where sidebar items will land before dropping #6422
+* Clarify Publish access and paid plan links #6427
+* Simplify site operation notices #6429
+* Clarify site controls and restore the default chat width #6424
+* Show one composer action while drafting a follow-up #6430
+* Refine annotation drafting and review #6425
+* Refine composer focus and workspace surfaces #6423
+* Center notices above fullscreen chat #6431
+* Clarify the usage data notice #6444
+* CI: reuse job skip rules on trunk #5773
+* Keep the site preview visible over sidebar actions #6446
+* Unify active toolbar and drop target highlights #6447
+* Group publish confirmation details above the content selector #6448
+* Keep your place when sending chat follow-ups #6453
+* Clarify notification outcomes and recovery steps #6455
+* Match the shared 14 px line height to chat #6454
+* Standardize notification actions and document the recipe #6456
+* Show the sign of decreases and per-metric thresholds in the performance comment #6461
+* Show one spinner in the site header while a sync runs #6435
+* Config: Validate config sections only when they're read #6449
+* Keep PHP's realpath cache on for Site directory sites by setting open_basedir at runtime #6460
+* Document dialog guidelines for WordPress Studio #6464
+* Show remaining WordPress.com credits in the composer and Usage settings #6467
+* Apply the dialog guidelines across WordPress Studio #6465
+* Use a filled icon for the site Stop action #6477
+* Outline settings search matches with the standard focus ring #6478
+* Unify sizing and spacing for controls and navigation rows #6468
+* Refine the composer command tray #6481
+* Align composer and preview control density #6469
+* Keep sidebar site previews open between rows #6480
+* Place sites precisely across sidebar sections #6479
+* Document how to group and label settings #6482
+* Add an interactive tour to WordPress Studio #5766
+* Refine queued follow-up controls #6483
+* Fix SSH sites on hosts that rewrite commands (WP Engine) or use zsh #6402
+* CLI: Show the token prompt in studio auth login #6486
+* Test SSH sites against gateways, login shells and real servers of several kinds #6488
+* Test interactive CLI flows in a real terminal #6487
+* Document every kind of test in one testing guide #6489
+* Ship wp-cli-sqlite-command v1.1.13 so failed imports report the database error #6490
+* CLI: Stop studio push when an --include-only path is not in wp-content #6492
+* Fix Performance Metrics on trunk: mark the old baseline's onboarding guides as seen #6493
+* Studio Code: Tell the agent that db query works on SQLite sites #6494
+* STUDIO.md: Add the search-replace and Studio admin cleanup steps after a MySQL import #6497
+* Agent tools: name the site, not a directory, when no site matches #6495
+* CLI: Confirm before studio push or studio pull overwrites a site, and add --dry-run #6496
+* Studio Code: Wait out browser-check pages and warn when a capture shows one #6498
+* Studio Code: Save images from the chat #6500
+* Push: Say that users aren't published and their posts are credited to the person pushing #6499
+* Close question cards that can no longer be answered #6501
+* Show a tooltip on the account button in the sidebar footer #6502
+* Studio Code: Send a typed answer to the question on screen and move on #6503
+* Pull: Put Reprint back behind STUDIO_ENABLE_PULL_REPRINT while known issues are fixed #6504
+* Bump cross-spawn and @earendil-works/pi-coding-agent #6491
+* Unify keyboard focus across WordPress Studio controls #6485
+* Clarify settings groups and simplify preference labels #6484
+* Standardize inline feedback for copy actions #6505
+* Clarify when to use filled accent buttons #6506
+* Fade clipped input text and inset credential actions #6507
+* Bring WordPress.com AI credit purchases into Usage settings #6511
+* Send is_test on every Tracks event #6470
+* Send blog_id on preview events and record failed preview deletes #6471
+* Send blog_id on sync events for WordPress.com sites #6472
+* Record checkout opened for a preview's site, from the app and studio preview launch #6473
+* Say on the MCP library's sign-in link that it came from the MCP library #6476
+* Send the agent session on preview events an agent's tool records #6475
+* Record opening and copying a preview's link #6474
+* Organize settings and share pinned models with the composer #6512
+* Clarify free allowance and purchased credit balances #6513
+* Reject archiveSiteContent when the archive file cannot be written #6516
+* Ask for confirmation before Studio Code runs destructive actions #6433
+* Fix the error when Studio Code deletes the site its chat belongs to #6520
+* Fix the composer's height and corners in two visual glitches #6522
+* Bump blueprints.phar to php-toolkit v0.10.2 to fix intermittent plugin and theme install failures #6523
+* Remove the linked live site row from preview details #6524
+* Leave wp-config.php out of push archives so the host keeps its own #6528
+* Wait up to 90 minutes for npm before publishing Studio to the MCP Registry #6289
+* Turn sideways photos upright when making missing image sizes #6515
+* Bump the SQLite integration to v3.2.0 so mysqldump _binary and BIT values import #6530
+* Sign the agent's browser into Studio sites when a page needs a login #6527
+* Preview the free AI credit grant dialog #6514
+* Simplify Site settings and group development tools #6531
+* Strengthen accent highlights in light and dark mode #6533
+* CLI: Skip unpacking WordPress in the events relay and let unused provider code drop out #6440
+* Check more often while waiting for the daemon, locks, PHP workers and process exit #6437
+* Fix localhost links after pushing a site over SSH, in the database and in theme files #6525
+* Name the app that holds a port and offer to force close it #6526
+* Open chat links to WordPress Studio sites in the preview #6532
+* Refine workspace colors and accent highlights #6538
+* Separate the detail lines on the Studio Code confirmation card #6536
+* Refine the command tray and palette #6542
+* Remove site colors from the preview toolbar #6541
+* Match the account menu fallback avatar to its icons #6543
+* Polish settings, model controls, and credit loading #6535
+* @ofri-peretz made their first contribution in https://github.com/Automattic/studio/pull/6516
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.5.0...v2.6.0
+
 2.5.0
 =====
 * SSH Hosting (Beta): Push and pull WordPress sites on any server over SSH — including WordPress.com and Pressable — with automatic retries on network errors and clearer server error reporting #6119, #6285, #6210, #6208, #6355

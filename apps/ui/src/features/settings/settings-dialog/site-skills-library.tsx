@@ -139,11 +139,7 @@ export function SiteSkillsLibrary( {
 			query={ query }
 			onQueryChange={ setQuery }
 			title={ __( 'Skills on this site' ) }
-			description={ sprintf(
-				/* translators: %s: the site's name. */
-				__( 'Skills saved in the folder of %s. They work on this site only.' ),
-				site.name
-			) }
+			description={ __( 'These skills are available only on this site.' ) }
 			link={
 				globalSkills ? (
 					<SettingsSectionLink onClick={ onManageAll }>

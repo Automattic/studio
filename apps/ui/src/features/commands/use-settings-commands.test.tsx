@@ -49,26 +49,22 @@ it.each( [ false, true ] )(
 	}
 );
 
-it( 'uses direct actions once while keeping CLI and instructions as settings links', async () => {
+it( 'uses direct actions once while keeping Auto-start, CLI, and instructions as settings links', async () => {
 	const { connector, result } = setup( false );
-	await waitFor( () =>
-		expect(
-			result.current.find( ( entry ) => entry.id === 'settings-general-auto-start-site' )?.label
-		).toMatch( /^(Enable|Disable) automatic site start/ )
-	);
 	const find = ( id: string ) => result.current.find( ( entry ) => entry.id === id )!;
-	expect( result.current.filter( ( entry ) => entry.label === 'Reset appearance' ) ).toHaveLength(
-		1
+	await waitFor( () =>
+		expect( result.current.filter( ( entry ) => entry.label === 'Reset appearance' ) ).toHaveLength(
+			1
+		)
 	);
-	for ( const id of [
-		'settings-general-auto-start-site',
-		'settings-appearance-reset-appearance',
-		'settings-general-documentation',
-	] ) {
-		expect( find( id ).group ).toBe( 'commands' );
-	}
-	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'settings' );
-	expect( find( 'settings-instructions' ).group ).toBe( 'settings' );
+	expect( find( 'settings-appearance-reset-appearance' ).group ).toBe( 'commands' );
+	expect( find( 'settings-general-auto-start-site' ) ).toMatchObject( {
+		group: 'go-to',
+		label: 'Start the site when you send a message',
+	} );
+	expect( find( 'settings-general-documentation' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-instructions' ).group ).toBe( 'go-to' );
 	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'Enable the CLI in your terminal' );
 	expect( find( 'settings-instructions' ).label ).toBe( 'Instructions' );
 	act( () => find( 'settings-appearance-reset-appearance' ).run() );

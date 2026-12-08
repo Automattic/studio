@@ -194,6 +194,19 @@ afterEach( () => {
 } );
 
 describe( 'Studio workspace', () => {
+	it.each( [
+		[ 'MacIntel', { metaKey: true } ],
+		[ 'Win32', { ctrlKey: true } ],
+	] as const )(
+		'opens Keyboard settings with the primary slash shortcut on %s',
+		async ( platform, modifier ) => {
+			vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( platform );
+			const { history } = setup( { path: '/sites/one/new' } );
+			fireEvent.keyDown( await findComposer(), { key: '/', code: 'Slash', ...modifier } );
+			await waitFor( () => expect( history.location.search ).toContain( 'settings=keyboard' ) );
+		}
+	);
+
 	it( 'asks for a provider before entering annotations and preserves notes when opening provider settings', async () => {
 		desktopPreview();
 		const { history, connector } = setup( {
@@ -632,9 +645,10 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps a resolved live preview beside chat while the local site is stopped', async () => {
+	it( 'keeps a resolved live preview beside chat when the local site is stopped', async () => {
 		const { connector, refreshSessions, history } = setup( {
 			signedIn: true,
+			sites: [ site( { running: true } ) ],
 			overrides: {
 				getRemoteSites: async () =>
 					[ { id: 123, url: 'https://example.test', name: 'Live site' } ] as never,
@@ -658,6 +672,11 @@ describe( 'Studio workspace', () => {
 		await waitFor( () =>
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ) );
+		await screen.findByRole( 'button', { name: 'Start My site' } );
+		expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' );
+		expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
+		expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' );
 		expect( composer() ).toBeVisible();
 		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
@@ -1487,24 +1506,27 @@ describe( 'Studio workspace', () => {
 	it.each( [
 		{ path: '/sites/one/new', layout: 'split' },
 		{ path: '/sites/one', layout: 'panel' },
-	] as const )( 'stays on $path when stopping from the sidebar', async ( { path, layout } ) => {
-		const { connector, history } = setup( {
-			signedIn: true,
-			path,
-			sites: [ site( { running: true } ) ],
-		} );
-		await findLayoutControl( layout );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await screen.findByRole( 'button', { name: 'Start My site' } );
-		expect( connector.stopSite ).toHaveBeenCalledWith( 'one' );
-		if ( layout === 'split' ) expect( await findComposer() ).toBeVisible();
-		expect( await findLayoutControl( layout ) ).toBeVisible();
-		expect( localStorage.getItem( LEGACY_PANEL_LAYOUT_STORAGE_KEY ) ).toBeNull();
-		expect( history.location.pathname ).toBe( path );
-		expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBeVisible();
-		expect( connector.createSession ).not.toHaveBeenCalled();
-	} );
+	] as const )(
+		'shows chat on $path when stopping from the sidebar',
+		async ( { path, layout } ) => {
+			const { connector, history } = setup( {
+				signedIn: true,
+				path,
+				sites: [ site( { running: true } ) ],
+			} );
+			await findLayoutControl( layout );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
+			await screen.findByRole( 'button', { name: 'Start My site' } );
+			expect( connector.stopSite ).toHaveBeenCalledWith( 'one' );
+			expect( await findComposer() ).toBeVisible();
+			expect( await findLayoutControl( 'chat' ) ).toBeVisible();
+			expect( localStorage.getItem( LEGACY_PANEL_LAYOUT_STORAGE_KEY ) ).toBeNull();
+			expect( history.location.pathname ).toBe( '/sites/one/new' );
+			expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
+			expect( connector.createSession ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'preserves draft and attachments through external start and stop events', async () => {
 		const { connector } = setup( { signedIn: true } );
@@ -1655,28 +1677,24 @@ describe( 'Studio workspace', () => {
 			);
 		} );
 
-		it( 'enables through slash selection, preserves the prompt and synchronizes the removable chip with settings', async () => {
+		it( 'opens the auto-start setting from the command palette and saves it from the dialog', async () => {
 			const { connector, input } = await prepare( false );
-			setComposerText( input, 'Keep this text /auto-start' );
-			fireEvent.keyDown( input, { key: 'Enter' } );
-			const chip = await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
-			expect( composerText( input ) ).toBe( 'Keep this text ' );
+			setComposerText( input, 'Keep this text' );
+			await paletteCommand( 'Start the site when you send a message' );
+			const setting = await screen.findByRole( 'switch', {
+				name: 'Start the site when you send a message',
+			} );
+			expect( setting ).not.toBeChecked();
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+			fireEvent.click( setting );
+			await waitFor( () => expect( connector.state.preferences.autoStartSiteOnChat ).toBe( true ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
+			await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep this text' ) );
+			expect(
+				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
+			).not.toBeInTheDocument();
 			expect( connector.startSite ).not.toHaveBeenCalled();
 			expect( connector.continueSession ).not.toHaveBeenCalled();
-			fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
-			const setting = await screen.findByRole( 'switch', {
-				name: /Start the site when you send a message/,
-			} );
-			expect( setting ).toBeChecked();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
-			fireEvent.click( chip );
-			await waitFor( () =>
-				expect(
-					screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-				).not.toBeInTheDocument()
-			);
-			expect( connector.state.preferences.autoStartSiteOnChat ).toBe( false );
 		} );
 
 		it( 'restores a failed prompt even when site startup succeeds', async () => {
@@ -1721,21 +1739,20 @@ describe( 'Studio workspace', () => {
 		} );
 
 		it( 'keeps the preference disabled when saving fails', async () => {
-			const { connector, input } = await prepare( false );
+			const { connector } = await prepare( false );
 			connector.setUserPreferences.mockRejectedValue( new Error( 'Preference failed' ) );
-			setComposerText( input, '/auto-start' );
-			fireEvent.click( await screen.findByRole( 'option', { name: /auto-start/i } ) );
+			await paletteCommand( 'Start the site when you send a message' );
+			const setting = await screen.findByRole( 'switch', {
+				name: 'Start the site when you send a message',
+			} );
+			fireEvent.click( setting );
 			await waitFor( () =>
 				expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 					{ autoStartSiteOnChat: true },
 					undefined
 				)
 			);
-			await waitFor( () =>
-				expect(
-					screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-				).not.toBeInTheDocument()
-			);
+			await waitFor( () => expect( setting ).not.toBeChecked() );
 			expect( connector.startSite ).not.toHaveBeenCalled();
 		} );
 	} );

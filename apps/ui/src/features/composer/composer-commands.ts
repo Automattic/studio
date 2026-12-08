@@ -40,7 +40,6 @@ const COMMAND_ICONS: IconMap = {
 	start: PlayIcon,
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
-	'auto-start': PlayIcon,
 	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
@@ -55,8 +54,6 @@ export function getSkillIcon( name: string ) {
 
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
-	canAutoStart,
-	autoStartOn,
 	canAutoMode = false,
 	autoModeOn = false,
 	canChooseModel,
@@ -67,8 +64,6 @@ export function getComposerCommands( {
 	canAnnotate,
 	canStartNewChat,
 }: {
-	canAutoStart: boolean;
-	autoStartOn: boolean;
 	canAutoMode?: boolean;
 	autoModeOn?: boolean;
 	canChooseModel: boolean;
@@ -112,7 +107,6 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		// Before Auto-start, so `/auto` picks it.
 		...( canAutoMode
 			? [
 					autoModeOn
@@ -128,15 +122,6 @@ export function getComposerCommands( {
 									'Act without asking, unless it could expose secrets or harm your computer.'
 								),
 						  },
-			  ]
-			: [] ),
-		...( canAutoStart && ! autoStartOn
-			? [
-					{
-						name: 'auto-start',
-						displayName: __( 'Auto-start' ),
-						description: __( 'Start sites when you send a message.' ),
-					},
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),
@@ -169,14 +154,12 @@ export function getComposerCommands( {
 // The add menu offers common actions; a `/fragment` also finds utility commands.
 export function getCommandGroups( {
 	addOpen,
-	commands,
 	skills,
 	matches,
 	searching = false,
 	isDisabled,
 }: {
 	addOpen: boolean;
-	commands: SkillSlashCommand[];
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
@@ -195,12 +178,13 @@ export function getCommandGroups( {
 			disabled: isDisabled( command.name ),
 		};
 	};
-	const actions = ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
+	const actions = matches
+		.filter( ( command ) => ! isSkill( command ) )
 		.filter(
 			( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
 		)
 		.map( toCommand );
-	const skillItems = ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand );
+	const skillItems = matches.filter( isSkill ).map( toCommand );
 	if ( addOpen ) {
 		return [ { label: __( 'Commands' ), items: [ ...actions, ...skillItems ] } ];
 	}

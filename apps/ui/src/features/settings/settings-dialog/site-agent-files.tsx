@@ -40,45 +40,17 @@ export function SiteAgentFiles( {
 		connector.openSiteAgentFile( site.id, 'instructions', id, target ).catch( ( error: Error ) => {
 			toast.error( __( 'Couldn’t open the instructions file' ), { description: error.message } );
 		} );
-	const title = __( 'Agent instructions' );
 
 	return (
 		<div className={ styles.sections }>
 			{ update.error ? <p className={ styles.error }>{ update.error.message }</p> : null }
-			<SettingsGroup title={ __( 'Site instructions' ) }>
-				<SettingsRow
-					settingId="site-agent-instructions"
-					title={ title }
-					description={ __(
-						'Turn on agent instructions for this site. Manage individual files below. Turning instructions off keeps their files and edits.'
-					) }
-					additionalContent={
-						<SettingsSectionLink onClick={ onManageAll }>
-							{ __( 'Manage instructions for all sites' ) }
-						</SettingsSectionLink>
-					}
-				>
-					<SettingsToggle
-						label={ title }
-						checked={ files.some( ( file ) => file.enabled ) }
-						disabled={ update.isPending }
-						onChange={ ( enabled ) =>
-							update.mutate( {
-								ids: files
-									.filter( ( file ) => file.enabled !== enabled )
-									.map( ( file ) => file.id ),
-								enabled,
-							} )
-						}
-					/>
-				</SettingsRow>
-			</SettingsGroup>
 			<SettingsGroup
-				title={ __( 'Instructions installed on this site' ) }
+				settingId="site-agent-instructions"
+				title={ __( 'Instruction files' ) }
 				description={
 					<>
 						{ __(
-							'Instruction files guide AI agents working with this site. Changes here apply only to this site.'
+							'Choose the files agents use on this site. Turning a file off keeps your edits.'
 						) }{ ' ' }
 						<SettingsHelpLink docsLinksKey="docsCli" />
 					</>
@@ -114,6 +86,9 @@ export function SiteAgentFiles( {
 					</SettingsRow>
 				) ) }
 			</SettingsGroup>
+			<SettingsSectionLink onClick={ onManageAll }>
+				{ __( 'Manage instructions for all sites' ) }
+			</SettingsSectionLink>
 		</div>
 	);
 }

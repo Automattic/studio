@@ -2,20 +2,20 @@
 
 WordPress Studio has a debug log, error display, phpMyAdmin, and Xdebug built in, so you can debug a local site without installing anything.
 
-Most debug settings live on the **Debug** page of a site’s settings, and each one sets a WordPress constant for you. phpMyAdmin opens from the site preview, and Xdebug has its own page.
+Most debug settings live on the **Development** page of a site’s settings, and each one sets a WordPress constant for you. phpMyAdmin opens from the site preview, and Xdebug has its own page.
 
 **Applies to:** every local site, in the WordPress Studio app and WordPress Studio CLI. You don’t need a WordPress.com account.
 
 ## Open the Debug settings
 
-To open a site’s **Debug** page:
+To open a site’s **Development** page:
 
 1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
-2.  Select the **Debug** page.
+2.  Select **Development**, then find **Debugging**.
 
 Change any setting, then click **Save** at the top of the dialog. You can’t change these settings while a publish, pull, import, or export is running on the site.
 
-The **Debug** page has these settings:
+The **Development** page has these settings:
 
 | Setting | What it sets | What it does |
 | --- | --- | --- |
@@ -29,9 +29,9 @@ The **Debug** page has these settings:
 
 <span id="debug-log"></span><span id="enabling-the-debug-log"></span>The debug log saves PHP errors, notices, and warnings to `wp-content/debug.log` in the site’s folder.
 
-1.  Open the site’s **Debug** page.
+1.  Open the site’s **Development** page.
 2.  Turn on **Debug log**.
-3.  Click **Save**. Once the log file exists, an **Open log file** button appears under **Debug log**.
+3.  Click **Save**. Once the log file exists, an **Open logs** button appears beside **Debug log**.
 
 To turn it on from the terminal, run `studio config set --debug-log` from the site’s directory.
 
@@ -45,7 +45,7 @@ error_log( 'My value: ' . print_r( $my_variable, true ) );
 
 <span id="show-errors-in-browser"></span>**Show errors in browser** prints PHP errors and warnings in the page, so you see them as soon as you load it. Use it alongside the debug log, which keeps a record you can read later.
 
-To turn it on, turn on **Show errors in browser** on the site’s **Debug** page and click **Save**, or run `studio config set --debug-display`.
+To turn it on, turn on **Show errors in browser** on the site’s **Development** page and click **Save**, or run `studio config set --debug-display`.
 
 Turn it off before you share the site, for example as a [preview](https://wordpress.studio/docs/preview-sites/). Error messages can show file paths and other details about your code.
 
@@ -86,11 +86,11 @@ To set it up with Visual Studio Code or PhpStorm, see [Xdebug in WordPress Studi
 
 ### Why don’t my WP_DEBUG changes in wp-config.php stick?
 
-WordPress Studio writes `WP_DEBUG`, `WP_DEBUG_LOG`, `WP_DEBUG_DISPLAY`, `SCRIPT_DEBUG`, and `WP_ENVIRONMENT_TYPE` to the site’s `wp-config.php` each time the site starts, using the **Debug** page settings. Change them on the **Debug** page or with `studio config set` instead.
+WordPress Studio writes `WP_DEBUG`, `WP_DEBUG_LOG`, `WP_DEBUG_DISPLAY`, `SCRIPT_DEBUG`, and `WP_ENVIRONMENT_TYPE` to the site’s `wp-config.php` each time the site starts, using the **Development** page settings. Change them on the **Development** page or with `studio config set` instead.
 
 WordPress Studio also sets `WP_DEVELOPMENT_MODE` to `'theme'` in `wp-config.php` when none is set, so new block theme patterns show up right away without clearing the cache. Any `WP_DEVELOPMENT_MODE` value you set yourself is kept, and the default `'theme'` value is left out when you push or export.
 
-### Why is there no Open log file button?
+### Why is there no Open logs button?
 
 The button appears once `wp-content/debug.log` exists. WordPress creates the file the first time it logs something. Load a page of the site, then check again.
 

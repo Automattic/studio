@@ -82,7 +82,6 @@ export function ResponsiveToolbar( {
 			className={ styles.responsiveToolbar }
 			role="toolbar"
 			data-control-size="compact"
-			data-preview-device-controls
 			aria-label={ __( 'Responsive preview' ) }
 		>
 			<div className={ styles.responsiveControls }>

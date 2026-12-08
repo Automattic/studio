@@ -4,19 +4,33 @@ import {
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
 import { ModelProviderIcon, useChangePinnedModels } from '@/features/model-presentation';
-import { Button, FieldError, IconButton, Menu, Switch, ReorderableList } from '@studio/ds';
+import {
+	Button,
+	FieldError,
+	IconButton,
+	Menu,
+	Switch,
+	ReorderableList,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import { PinIcon, DragHandleIcon } from '@studio/ds/icons';
+import { PinIcon, DragHandleIcon, TriangleAlertIcon, UnpinIcon } from '@studio/ds/icons';
 import {
 	getAiModels,
 	THINKING_LEVELS,
 	getProvider,
+	getProviderAccountLabel,
 	AI_PROVIDER_IDS,
 	type CatalogModel,
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
+import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { useState, type ReactNode } from 'react';
+import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useAuthUser } from '@/data/queries/use-auth-user';
 import {
 	useAiSettings,
 	useProviderCatalog,
@@ -33,12 +47,14 @@ function ModelPinButton( {
 	label,
 	enable,
 	disabled,
+	showUnpinIcon,
 }: {
 	provider: ProviderId;
 	model: string;
 	label: string;
 	enable?: () => Promise< unknown >;
 	disabled?: boolean;
+	showUnpinIcon?: boolean;
 } ) {
 	const { data } = useUserPreferences();
 	const { ready, update } = useChangePinnedModels();
@@ -47,12 +63,17 @@ function ModelPinButton( {
 	const pinned = data.pinnedModels.includes( key );
 	return (
 		<IconButton
-			variant={ pinned ? 'ghost' : 'muted-ghost' }
+			variant="muted-ghost"
 			aria-description={ model }
-			tooltipLabel={ sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), label ) + ' · ' + model }
 			disabled={ disabled || ! ready }
 			label={ sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), label ) }
-			icon={ <PinIcon fill={ pinned ? 'currentColor' : 'none' } /> }
+			icon={
+				pinned && showUnpinIcon ? (
+					<UnpinIcon />
+				) : (
+					<PinIcon fill={ pinned ? 'currentColor' : 'none' } />
+				)
+			}
 			onClick={ async () => {
 				if ( pinned ) {
 					update( { key, pinned: false } );
@@ -72,11 +93,14 @@ function ModelRow( {
 	id,
 	label,
 	description,
+	needsCredits,
 	children,
 }: {
 	id: string;
 	label: string;
 	description?: string;
+	// A paid model the account has no credits for.
+	needsCredits?: boolean;
 	children: ReactNode;
 } ) {
 	return (
@@ -86,6 +110,22 @@ function ModelRow( {
 				title={ [ description, id ].filter( Boolean ).join( ' · ' ) }
 			>
 				{ label }
+				{ needsCredits && (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<span
+									role="img"
+									aria-label={ __( 'Needs credits' ) }
+									className={ styles.modelNeedsCredits }
+								/>
+							}
+						>
+							<TriangleAlertIcon />
+						</TooltipTrigger>
+						<TooltipContent>{ __( 'Needs credits' ) }</TooltipContent>
+					</Tooltip>
+				) }
 			</span>
 			{ children }
 		</div>
@@ -103,7 +143,10 @@ export function FixedProviderModels( {
 			className={ styles.providerModels }
 			data-setting-id={ provider + '-models' }
 			role="group"
-			aria-label={ sprintf( __( '%s models' ), getProvider( provider ).label ) }
+			aria-label={ sprintf(
+				__( '%s models' ),
+				getProviderAccountLabel( provider, account.method )
+			) }
 		>
 			<div>
 				{ getAiModels( provider, account ).map( ( model ) => (
@@ -134,6 +177,7 @@ function PinnedEffort( {
 	return (
 		<SettingsSelect
 			label={ sprintf( __( 'Effort for %s' ), label ) }
+			variant="ghost"
 			value={
 				data?.pinnedModelEfforts?.[ modelKey ] ?? ( local ? 'default' : DEFAULT_THINKING_LEVEL )
 			}
@@ -164,6 +208,8 @@ export function PinnedModels() {
 					supportsEffort: model.thinking !== false,
 					provider,
 					label: model.label(),
+					providerLabel: getProviderAccountLabel( provider, account.method ),
+					providerMethod: account.method,
 			  } ) )
 			: [];
 	} );
@@ -171,45 +217,65 @@ export function PinnedModels() {
 		( key ) => items.find( ( item ) => item.key === key ) ?? []
 	);
 	if ( ! visible.length ) return null;
+	const reorderable = ready && visible.length > 1;
+	const ModelLead = visible.length > 1 ? 'button' : 'div';
 	return (
-		<SettingsGroup title={ __( 'Pinned' ) }>
+		<SettingsGroup
+			title={ __( 'Pinned' ) }
+			description={ __( 'Reorder the models you want quick access to in the composer.' ) }
+		>
 			<ReorderableList
 				className={ styles.pinnedModels }
 				items={ visible }
 				getItemId={ ( item ) => item.key }
 				getItemLabel={ ( item ) => item.label }
-				disabled={ ! ready || visible.length < 2 }
+				disabled={ ! reorderable }
 				handleSelector="[data-model-handle]"
+				itemClassName={ styles.pinnedModelItem }
+				previewClassName={ styles.pinnedModelItem }
 				reorderOnDrag
+				portalPreview
 				onReorder={ ( order ) => update( { order } ) }
-				renderItem={ ( { key, id, provider, label, supportsEffort }, props ) => (
+				renderItem={ (
+					{ key, id, provider, label, providerLabel, providerMethod, supportsEffort },
+					props
+				) => (
 					<li key={ key } { ...props }>
-						<div data-has-icon className={ styles.pinnedModelRow }>
-							{ visible.length > 1 && (
-								<IconButton
-									data-model-handle
-									variant="muted-ghost"
-									icon={ <DragHandleIcon /> }
-									disabled={ ! ready }
-									label={ sprintf( __( 'Reorder %s' ), label ) }
-									aria-description={ __( 'Drag to reorder, or use the Up and Down arrow keys.' ) }
-								/>
-							) }
-							<ModelProviderIcon provider={ provider } />
-							<span
-								className={ styles.modelLabel }
-								title={ label + ' · ' + getProvider( provider ).label }
+						<div className={ styles.pinnedModelRow }>
+							<ModelLead
+								type={ visible.length > 1 ? 'button' : undefined }
+								disabled={ visible.length > 1 && ! ready }
+								className={ styles.pinnedModelLead }
+								data-model-handle={ reorderable || undefined }
+								aria-label={ visible.length > 1 ? sprintf( __( 'Reorder %s' ), label ) : undefined }
+								aria-description={
+									visible.length > 1
+										? __( 'Drag to reorder, or use the Up and Down arrow keys.' )
+										: undefined
+								}
+								aria-keyshortcuts={ reorderable ? 'ArrowUp ArrowDown' : undefined }
+								title={ label + ' · ' + providerLabel }
 							>
-								{ label }
-								<span className={ styles.modelProviderName }>
-									{ getProvider( provider ).label }
+								{ visible.length > 1 && (
+									<span className={ styles.pinnedModelGrip }>
+										<DragHandleIcon />
+									</span>
+								) }
+								<ModelProviderIcon
+									provider={ provider }
+									method={ providerMethod }
+									className={ styles.pinnedModelIcon }
+								/>
+								<span className={ styles.modelLabel }>
+									{ label }
+									<span className={ styles.modelProviderName }>{ providerLabel }</span>
 								</span>
-							</span>
+							</ModelLead>
 							<div className={ styles.modelActions }>
 								{ supportsEffort && (
 									<PinnedEffort provider={ provider } modelKey={ key } label={ label } />
 								) }
-								<ModelPinButton provider={ provider } model={ id } label={ label } />
+								<ModelPinButton provider={ provider } model={ id } label={ label } showUnpinIcon />
 							</div>
 						</div>
 					</li>
@@ -273,15 +339,23 @@ export function ProviderModels( {
 		);
 	const enabled = new Set( selected.map( ( model ) => model.id ) );
 	const available = models.filter( ( model ) => ! enabled.has( model.id ) );
+	const { data: quota } = useStudioAssistantQuota();
+	const { data: authUser } = useAuthUser();
+	// Until the quota loads, nothing is known to be out of reach.
+	const canUsePaidTiers = ! quota || canUsePaidAiModels( quota, authUser?.email );
 
-	const visible = [
+	const choices = [
 		...selected,
 		...available.filter( ( model ) => expanded || model.recommended ),
-	].sort(
-		( a, b ) =>
-			Number( !! byId.get( b.id )?.recommended ) - Number( !! byId.get( a.id )?.recommended ) ||
-			a.label.localeCompare( b.label )
-	);
+	];
+	const visible =
+		provider === 'wpcom' && models.length
+			? models
+			: choices.sort(
+					( a, b ) =>
+						Number( !! byId.get( b.id )?.recommended ) -
+							Number( !! byId.get( a.id )?.recommended ) || a.label.localeCompare( b.label )
+			  );
 	function save( next: CatalogModel[] ) {
 		setPending( next );
 		select.mutate( next, {
@@ -293,7 +367,10 @@ export function ProviderModels( {
 			className={ styles.providerModels }
 			data-setting-id={ provider + '-models' }
 			role="group"
-			aria-label={ sprintf( __( '%s models' ), getProvider( provider ).label ) }
+			aria-label={ sprintf(
+				__( '%s models' ),
+				getProviderAccountLabel( provider, account.method )
+			) }
 		>
 			<div>
 				{ visible.map( ( model ) => {
@@ -303,13 +380,22 @@ export function ProviderModels( {
 							key={ model.id }
 							id={ model.id }
 							label={ model.label }
-							description={ [
-								model.label,
-								model.details,
-								model.supportsImages ? '' : __( 'Can’t see screenshots' ),
-							]
-								.filter( Boolean )
-								.join( ' · ' ) }
+							needsCredits={
+								! canUsePaidTiers &&
+								!! getProvider( provider ).ai?.models.find( ( { id } ) => id === model.id )
+									?.requiresPaidAiCredits
+							}
+							description={
+								provider !== 'wpcom'
+									? [
+											model.label,
+											model.details,
+											model.supportsImages ? '' : __( 'Can’t see screenshots' ),
+									  ]
+											.filter( Boolean )
+											.join( ' · ' )
+									: undefined
+							}
 						>
 							<Switch
 								aria-label={ model.label }
@@ -342,6 +428,7 @@ export function ProviderModels( {
 						<Button
 							variant="inline-text"
 							size="inline"
+							highlightOnToggle={ false }
 							aria-expanded={ expanded }
 							onClick={ () => setExpanded( ! expanded ) }
 						>

@@ -9,8 +9,6 @@ const names = ( commands: { name: string }[] ) => commands.map( ( command ) => c
 
 describe( 'getComposerCommands', () => {
 	const base = {
-		canAutoStart: false,
-		autoStartOn: false,
 		canChooseModel: false,
 		environment: 'local' as const,
 		canChangeEnvironment: false,
@@ -20,13 +18,12 @@ describe( 'getComposerCommands', () => {
 		expect( names( getComposerCommands( base ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
 	} );
 
-	it( 'offers auto-start until it is on, and the model when it can be chosen', () => {
-		expect(
-			names( getComposerCommands( { ...base, canAutoStart: true, canChooseModel: true } ) )
-		).toEqual( [ 'add-files', 'auto-start', 'model', 'connect-provider' ] );
-		expect(
-			names( getComposerCommands( { ...base, canAutoStart: true, autoStartOn: true } ) )
-		).toEqual( [ 'add-files', 'connect-provider' ] );
+	it( 'offers the model when it can be chosen', () => {
+		expect( names( getComposerCommands( { ...base, canChooseModel: true } ) ) ).toEqual( [
+			'add-files',
+			'model',
+			'connect-provider',
+		] );
 	} );
 
 	it( 'offers switching back to the local site from the live one', () => {
@@ -50,9 +47,8 @@ describe( 'getCommandGroups', () => {
 	it( 'lists suggested commands and skills in the add menu', () => {
 		const groups = getCommandGroups( {
 			addOpen: true,
-			commands,
 			skills,
-			matches: [],
+			matches: [ ...commands, ...skills ],
 			isDisabled: () => false,
 		} );
 		expect( groups ).toHaveLength( 1 );
@@ -68,7 +64,6 @@ describe( 'getCommandGroups', () => {
 	it( 'splits slash matches into commands and skills', () => {
 		const [ actions, skillGroup ] = getCommandGroups( {
 			addOpen: false,
-			commands,
 			skills,
 			matches: [ command( 'liberate' ), command( 'model' ) ],
 			searching: true,
@@ -84,9 +79,8 @@ describe( 'getCommandGroups', () => {
 	it( 'keeps utilities out of default suggestions but includes their search matches', () => {
 		const utilities = [ command( 'stop' ), command( 'panel' ), command( 'new' ) ];
 		const options = {
-			commands: [ ...commands, ...utilities ],
 			skills,
-			matches: [ ...commands, ...utilities ],
+			matches: [ ...commands, ...utilities, ...skills ],
 			isDisabled: () => false,
 		};
 		for ( const addOpen of [ true, false ] ) {

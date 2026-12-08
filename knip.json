@@ -2,7 +2,7 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
 		".": {
-			"entry": ["scripts/**/*.{ts,mjs,cjs}"],
+			"entry": [ "scripts/**/*.{ts,mjs,cjs}" ],
 			"project": "scripts/**/*.{ts,mjs,cjs}"
 		},
 		"apps/studio": {
@@ -15,7 +15,7 @@
 				"e2e/**/*.test.ts"
 			],
 			"project": "{src,e2e}/**/*.{ts,tsx}",
-			"ignoreDependencies": ["ignore", "tus-js-client", "wpcom", "@wp-playground/blueprints"]
+			"ignoreDependencies": [ "ignore", "tus-js-client", "wpcom", "@wp-playground/blueprints" ]
 		},
 		"apps/cli": {
 			"entry": [
@@ -34,7 +34,12 @@
 			// Only bundled packages import these: pi, to resize images in its Read tool, and
 			// @studio/providers, to turn generated images into WebP. They stay installed because
 			// they read their .wasm files from their own folders.
-			"ignoreDependencies": ["@silvia-odwyer/photon-node", "@jsquash/jpeg", "@jsquash/png", "@jsquash/webp"]
+			"ignoreDependencies": [
+				"@silvia-odwyer/photon-node",
+				"@jsquash/jpeg",
+				"@jsquash/png",
+				"@jsquash/webp"
+			]
 		},
 		"apps/ui": {
 			"entry": [
@@ -45,11 +50,11 @@
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/mcp-ui": {
-			"entry": ["src/design-picker/main.ts"],
+			"entry": [ "src/design-picker/main.ts" ],
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/local": {
-			"entry": ["src/index.ts"],
+			"entry": [ "src/index.ts" ],
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"packages/agent": {
@@ -62,19 +67,26 @@
 			"project": "**/*.{ts,tsx}"
 		},
 		"packages/common": {
-			"entry": ["globals.ts"],
+			"entry": [ "globals.ts" ],
 			"project": "**/*.ts"
 		},
 		"tools/capture-harness": {
-			"entry": ["src/tests/*.test.ts"],
+			"entry": [ "src/tests/*.test.ts" ],
 			"project": "**/*.ts"
 		},
 		"tools/eslint-plugin-studio": {
 			"project": "**/*.{js,ts}"
 		}
 	},
-	"ignoreDependencies": [
-		"@automattic/wp-babel-makepot"
-	],
-	"ignoreBinaries": ["attrib", "apt-get", "Xvfb", "ditto", "dpkg-deb", "pgrep", "ssh-keyscan"]
+	"ignoreDependencies": [ "@automattic/wp-babel-makepot" ],
+	"ignoreBinaries": [
+		"attrib",
+		"apt-get",
+		"Xvfb",
+		"ditto",
+		"dpkg-deb",
+		"pgrep",
+		"ssh-keyscan",
+		"ssh-keygen"
+	]
 }

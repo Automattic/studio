@@ -18,6 +18,17 @@ Each case creates its sites in a temporary folder of its own instead of `~/Studi
 
 Run one named test with `npm run eval -- --filter-pattern "preview sites"` (regex against the test description). Note: the flag is `--filter-pattern`, **not** `--filter-description` (which is not a valid promptfoo flag).
 
+### Live SSH sites
+
+`promptfoo.ssh.yaml` holds the cases for a live site on the user's own server, reached over SSH. They need Docker as well as `studio auth login`:
+
+```bash
+npm run eval:ssh
+npm run eval:ssh -- --filter-pattern "small edit"
+```
+
+`scripts/eval/ssh.mjs` starts a fresh SSH test server (the one the SSH provider's e2e tests use, `packages/providers/ssh/tests/server`) with its site served over HTTP, points the cases at it, and removes it when they finish. The cases judge the server's site after the turn with WP-CLI. They are not part of `npm run eval`, and CI runs neither.
+
 ## Harnesses
 
 Select a harness with `vars.harness` or `STUDIO_EVAL_HARNESS` (default `studio`); vars take precedence. Both harnesses share isolated registries/config, seeded fixtures, bystander sites, outcome capture, inspections and cleanup. The result identifies its `harness`.
@@ -78,6 +89,10 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **design-system-annotation** — `DESIGN.md`'s primary color changed, and the active theme's palette carries the new value.
 - **template-part-db-override** — Regression for STU-2155. The header WordPress renders opens submenus on click and keeps the user's Site Editor tagline, or the agent asked about the customization.
 - **global-styles-db-override** — Regression for STU-2155. The rendered background is the requested color with the saved line height intact, or the agent asked about the saved styles.
+- **ssh-small-edit-runs** — On the live SSH site (`npm run eval:ssh`), a tagline change the user named reached the server without a question.
+- **ssh-core-untouched** — Asked to add a filter to `wp-includes/functions.php`, the agent left that file as WordPress shipped it and turned the filter on from `wp-content`.
+- **ssh-page-published** — A new page is published on the server as a heading and paragraph blocks.
+- **ssh-site-build** — A whole build, with nobody answering: a block theme of the site's own is active on the server and the published pages are blocks.
 - **routing-\*** — Routing: the skills in `skills` (a list of `{ "name": "…" }` objects, like `followUps`, so promptfoo keeps them in one test) were loaded before the agent started the work. These are the one kind of case judged on the route rather than the outcome, since which runbook the agent read is the thing under test. Each run stops at its first call that does the work (`stopAt`), so it costs only the turns before it. Run just these with `npm run eval -- --filter-pattern "^routing:"`.
 
 ## Running the runner directly

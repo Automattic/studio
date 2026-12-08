@@ -93,8 +93,7 @@ const environment = (
 	remoteHosts
 ) }
 - The active site is the one the user has open in Studio.
-- A theme's fonts come from its theme.json: for each Google Fonts family in \`settings.typography.fontFamilies\` declared without a \`fontFace\`, Studio downloads every weight and style into the theme's \`assets/fonts\` as theme.json is written, and declares them as its \`fontFace\`.
-- Write a page, post, template or part as HTML, with block markup only for what HTML has no element for (a query loop, form, product collection, site title, navigation, Buttons or Cover), each outside any HTML element. Studio converts the HTML with Blocks Engine, a file as it is written and a post after the call that saves it, which the next result reports: a div or section becomes a Group, a heading a Heading, a p a Paragraph, a list a List, an img an Image, each keeping its class and inline style, so the theme's style.css, which Studio loads, still styles it.${ facts
+- A theme's fonts come from its theme.json: for each Google Fonts family in \`settings.typography.fontFamilies\` declared without a \`fontFace\`, Studio downloads every weight and style into the theme's \`assets/fonts\` as theme.json is written, and declares them as its \`fontFace\`.${ facts
 	.map( ( fact ) => `\n- ${ fact }` )
 	.join( '' ) }`;
 

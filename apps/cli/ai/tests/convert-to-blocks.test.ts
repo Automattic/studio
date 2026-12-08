@@ -152,7 +152,11 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 			expect( saved ).toContain( 'Night ferries' );
 			expect( saved ).toContain( 'Meet at the pier at dusk.' );
 			expect( readFileSync( path.join( theme, 'functions.php' ), 'utf8' ) ).toBe( expected );
-			const sheets = readdirSync( path.join( theme, 'assets/css/blocks-engine' ) );
+			const sheetsOf = () =>
+				readdirSync( path.join( theme, 'assets/css/blocks-engine' ) ).filter( ( sheet ) =>
+					sheet.endsWith( '.css' )
+				);
+			const sheets = sheetsOf();
 			expect( sheets.length ).toBeGreaterThan( 0 );
 			sheets.forEach( ( sheet ) =>
 				expect( sheet ).toMatch(
@@ -160,10 +164,25 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 				)
 			);
 
-			// Converting again keeps one require.
-			writeFileSync( file, CLASSIC );
+			// Converting it again with other styles keeps one require, and
+			// replaces its stylesheets.
+			writeFileSync(
+				file,
+				CLASSIC.replace( '<section', '<section style="background-image:url(/b.jpg)"' )
+			);
 			await convert( { file } );
 			expect( readFileSync( path.join( theme, 'functions.php' ), 'utf8' ) ).toBe( expected );
+			const now = sheetsOf();
+			expect( now ).not.toEqual( sheets );
+			expect(
+				JSON.parse(
+					readFileSync( path.join( theme, 'assets/css/blocks-engine/sources.json' ), 'utf8' )
+				)
+			).toEqual( {
+				[ `wp-content/themes/${ THEME }/parts/section.html` ]: now.map(
+					( sheet ) => `assets/css/blocks-engine/${ sheet }`
+				),
+			} );
 		},
 		120_000
 	);
@@ -294,8 +313,20 @@ describe.runIf( WORDPRESS && TRANSFORMER )( 'convert_to_blocks', () => {
 		);
 		db.close();
 		const after = await postContentChanges.read( site.path, before, host );
-		const { reports } = await postContentChanges.check( site, before, after, host );
 
+		// The post's other checks still run when Blocks Engine cannot.
+		const offline = {
+			...host,
+			blocksEngine: async () => {
+				throw new Error( 'offline' );
+			},
+		};
+		const failed = await postContentChanges.check( site, before, after, offline );
+		const failure = failed.reports.map( ( report ) => report.problem ?? report.summary );
+		expect( failure.join( '\n' ) ).toContain( 'Blocks Engine failed (offline)' );
+		expect( failure.join( '\n' ) ).toContain( 'Block validation' );
+
+		const { reports } = await postContentChanges.check( site, before, after, host );
 		expect( reports.map( ( report ) => report.summary ).join( '\n' ) ).toContain(
 			'Studio converted the HTML in'
 		);

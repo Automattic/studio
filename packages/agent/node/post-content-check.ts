@@ -364,7 +364,13 @@ async function convertPosts(
 ): Promise< ChangeReport[] > {
 	const reports: ChangeReport[] = [];
 	for ( const post of posts ) {
-		const converted = await convertLooseHtml( host, site, post.content, labelOf( site, post ) );
+		const converted = await convertLooseHtml(
+			host,
+			site,
+			post.content,
+			labelOf( site, post ),
+			`post ${ post.id }`
+		);
 		if ( ! converted ) {
 			continue;
 		}

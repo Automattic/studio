@@ -8,7 +8,7 @@
  * it by any route, is converted as it is written (convertLooseHtml()).
  */
 import { createHash } from 'crypto';
-import { readFile, writeFile, mkdir } from 'fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import path from 'path';
 import { BLOCK_DELIMITER } from '@studio/agent/node/block-validator';
 import { readSiteFile, resolveSiteFile } from '@studio/agent/node/site-file';
@@ -172,12 +172,12 @@ add_action( 'enqueue_block_assets', static fn() => is_admin() && blocks_engine_s
 
 const REQUIRE_LOADER = `require_once __DIR__ . '/${ SUPPORT_LOADER }';`;
 
-/**
- * Writes the support stylesheets into the theme, one file per placement and
- * target in the engine's order, and has the theme's functions.php load them.
- * Returns the files written, relative to the theme.
- */
-// Writes `text` to `file` unless it already holds it, so a conversion that
+// Which support stylesheets each converted source (a post, or a file of the
+// theme) holds, so a source converted again replaces its own and a sheet no
+// source holds any longer leaves the theme, as the loader loads every sheet.
+const SUPPORT_MANIFEST = `${ SUPPORT_DIRECTORY }/sources.json`;
+
+// Writes \`text\` to \`file\` unless it already holds it, so a conversion that
 // returns the stylesheets an earlier one installed changes no theme file, and
 // the checks of a changed theme's PHP do not run again. Whether it wrote.
 async function writeChanged( file: string, text: string ): Promise< boolean > {
@@ -188,27 +188,55 @@ async function writeChanged( file: string, text: string ): Promise< boolean > {
 	return true;
 }
 
+/**
+ * Writes the support stylesheets of \`source\`'s conversion into the theme, one
+ * file per placement and target in the engine's order, removes the ones no
+ * source holds any longer, and has the theme's functions.php load them.
+ * Returns the files written, relative to the theme.
+ */
 export async function installSupportStylesheets(
 	themeDirectory: string,
-	stylesheets: SupportStylesheet[]
+	stylesheets: SupportStylesheet[],
+	source: string
 ): Promise< string[] > {
 	const groups = new Map< string, string[] >();
 	for ( const { placement, target, content } of stylesheets ) {
 		const key = `${ placement }.${ target }`;
 		groups.set( key, [ ...( groups.get( key ) ?? [] ), content ] );
 	}
-	const written: string[] = [];
-	if ( groups.size === 0 ) {
-		return written;
+	const manifestPath = path.join( themeDirectory, SUPPORT_MANIFEST );
+	const manifest = JSON.parse(
+		await readFile( manifestPath, 'utf8' ).catch( () => '{}' )
+	) as Record< string, string[] >;
+	if ( groups.size === 0 && ! manifest[ source ] ) {
+		return [];
 	}
 	await mkdir( path.join( themeDirectory, SUPPORT_DIRECTORY ), { recursive: true } );
+	const written: string[] = [];
+	const files: string[] = [];
 	for ( const [ key, contents ] of groups ) {
 		const css = contents.join( '\n' );
 		const hash = createHash( 'sha256' ).update( css ).digest( 'hex' ).slice( 0, 16 );
 		const file = `${ SUPPORT_DIRECTORY }/${ key }.${ hash }.css`;
+		files.push( file );
 		if ( await writeChanged( path.join( themeDirectory, file ), css ) ) {
 			written.push( file );
 		}
+	}
+	const held = new Set( Object.values( { ...manifest, [ source ]: files } ).flat() );
+	for ( const file of manifest[ source ] ?? [] ) {
+		if ( ! held.has( file ) ) {
+			await rm( path.join( themeDirectory, file ), { force: true } );
+		}
+	}
+	if ( files.length ) {
+		manifest[ source ] = files;
+	} else {
+		delete manifest[ source ];
+	}
+	await writeChanged( manifestPath, `${ JSON.stringify( manifest, null, '\t' ) }\n` );
+	if ( ! files.length ) {
+		return written;
 	}
 	if ( await writeChanged( path.join( themeDirectory, SUPPORT_LOADER ), SUPPORT_LOADER_PHP ) ) {
 		written.push( SUPPORT_LOADER );
@@ -317,19 +345,30 @@ export async function convertLooseHtml(
 	host: StudioAgentHost,
 	site: HostSite,
 	content: string,
-	label: string
+	label: string,
+	source: string
 ): Promise< { content?: string; note: string } | undefined > {
 	if ( ! host.blocksEngine || ! blockShape( content ).looseHtml ) {
 		return undefined;
 	}
-	const conversion = await convertWithBlocksEngine( host, site, content );
+	const unconverted = `${ label } holds HTML that no block holds, which the block editor opens as a Classic block. Studio did not convert it to blocks:`;
+	let conversion: ConvertedMarkup;
+	try {
+		conversion = await convertWithBlocksEngine( host, site, content );
+	} catch ( error ) {
+		return {
+			note: `${ unconverted } Blocks Engine failed (${
+				error instanceof Error ? error.message : String( error )
+			}).`,
+		};
+	}
 	const refusal =
 		! conversion.loss && conversion.stylesheets.length
 			? await writeRefusal( host, path.join( conversion.stylesheetDirectory, 'functions.php' ) )
 			: undefined;
 	if ( conversion.loss || refusal ) {
 		return {
-			note: `${ label } holds HTML that no block holds, which the block editor opens as a Classic block. Studio did not convert it to blocks: ${
+			note: `${ unconverted } ${
 				conversion.loss
 					? `converted, the page (do_blocks()) would lose ${ conversion.loss }`
 					: refusal
@@ -338,7 +377,8 @@ export async function convertLooseHtml(
 	}
 	const stylesheets = await installSupportStylesheets(
 		conversion.stylesheetDirectory,
-		conversion.stylesheets
+		conversion.stylesheets,
+		source
 	);
 	return {
 		content: conversion.serialized,
@@ -367,6 +407,7 @@ export async function convertWrittenTemplate(
 		host,
 		await host.sites.resolve( siteFile.siteRoot ),
 		readSiteFile( siteFile ),
+		siteFile.relativePath,
 		siteFile.relativePath
 	);
 	if ( converted?.content !== undefined ) {

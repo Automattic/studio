@@ -26,6 +26,8 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
@@ -85,6 +87,7 @@ import {
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -285,6 +288,7 @@ export interface LocalServerOptions {
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
+	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -1743,6 +1747,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			res.status( 204 ).end();
 		} )
 	);
+
+	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
+		// Browser drags can supply an image URL whose host restricts cross-origin reads.
+		api.post(
+			'/media/attach-image',
+			asyncHandler( async ( req: Request, res: Response ) => {
+				const image = await downloadImage( req.body?.url, {
+					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+				} );
+				if ( image === 'too-large' ) {
+					res.status( 413 ).end();
+					return;
+				}
+				if ( ! image ) {
+					res.status( 422 ).end();
+					return;
+				}
+				res
+					.set( 'Content-Type', image.mimeType )
+					.set( 'Cache-Control', 'no-store' )
+					.send( Buffer.from( image.data ) );
+			} )
+		);
+	}
 
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder

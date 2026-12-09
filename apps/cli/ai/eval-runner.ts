@@ -25,13 +25,19 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { CONFIG_VERSION } from '@studio/common/lib/config/schema';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { portFinder } from '@studio/common/lib/port-finder';
+import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { rememberRemoteSite, saveRemoteSite } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
 import { openLiveSite } from '@studio/common/sites/remote-sites';
-import { formatRemoteSite, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
+import {
+	formatRemoteSite,
+	parseRemoteSite,
+	PROVIDER_IDS,
+	SITES_PROVIDER_IDS,
+} from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { z } from 'zod';
 import {
@@ -173,6 +179,12 @@ const STUDIO_DOWNLOADS = [ 'server-files', 'php-bin', 'import-runtime', 'mu-plug
 async function prepareStudioConfig() {
 	const userDir = getConfigDirectory();
 	const { sites, providers, install } = await readConfig();
+	// With their credentials, which the eval's own config directory keeps in its file.
+	const configs = Object.fromEntries(
+		await Promise.all(
+			PROVIDER_IDS.map( async ( provider ) => [ provider, await readProviderConfig( provider ) ] )
+		)
+	);
 	const ports = sites.map( ( site ) => site.port );
 	for ( const entry of readdirSync( os.tmpdir() ) ) {
 		if ( ! entry.startsWith( CONFIG_PREFIX ) ) continue;
@@ -197,7 +209,7 @@ async function prepareStudioConfig() {
 		}
 		writeFileSync(
 			path.join( dir, 'config.json' ),
-			JSON.stringify( { version: CONFIG_VERSION, providers, install } ),
+			JSON.stringify( { version: CONFIG_VERSION, providers: { ...providers, configs }, install } ),
 			{ mode: 0o600 }
 		);
 	};

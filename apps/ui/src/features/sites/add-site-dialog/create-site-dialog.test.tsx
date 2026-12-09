@@ -524,7 +524,7 @@ describe( 'Add site flow', () => {
 		expect( dialog ).not.toHaveAttribute( 'data-dragging' );
 		fireEvent.drop( instructions, { dataTransfer: { ...dataTransfer, files: [ file ] } } );
 		expect(
-			await within( dialog ).findByRole( 'listitem', { name: 'reference.png' } )
+			await within( dialog ).findByRole( 'button', { name: 'Preview reference.png' } )
 		).toBeVisible();
 	} );
 

@@ -284,6 +284,7 @@ export function createInMemoryConnector(
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
+		downloadChatImage: async () => null,
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,
 			mimeType: 'image/png',

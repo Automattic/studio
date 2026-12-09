@@ -143,8 +143,10 @@
 }
 
 .briefAttachments {
+	container-type: inline-size;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
 	gap: var( --space-1 );
 	width: 100%;
 	padding: var( --space-2 ) var( --space-2 ) 0;

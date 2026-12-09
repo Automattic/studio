@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { secret } from '../secret';
 
 // A model picked from the server's list.
 const pickedModelSchema = z.object( {
@@ -12,7 +13,7 @@ export const localLlmConfigSchema = z.object( {
 	// The server's OpenAI-compatible API, ending in `/v1`.
 	baseUrl: z.string().min( 1 ),
 	// Sent as a Bearer token; absent for a server that takes none.
-	apiKey: z.string().min( 1 ).optional(),
+	apiKey: secret().optional(),
 	// The models chat offers; new chats start on the first.
 	models: z.array( pickedModelSchema ).min( 1 ),
 } );

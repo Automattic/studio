@@ -1,6 +1,7 @@
 import {
 	app,
 	BrowserWindow,
+	clipboard,
 	ipcMain,
 	session,
 	type IpcMainInvokeEvent,
@@ -118,16 +119,16 @@ function handleSitePreviewPopups( contents: WebContents ) {
 	contents.on( 'context-menu', ( _event, { linkURL } ) => {
 		const url = parseWebUrl( linkURL );
 		if ( ! url ) return;
-		Menu.buildFromTemplate(
+		Menu.buildFromTemplate( [
 			isOtherSiteThanPreview( contents, url )
-				? [
-						{
-							label: __( 'Open link in browser' ),
-							click: () => void shell.openExternal( url ).catch( () => undefined ),
-						},
-				  ]
-				: [ { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) } ]
-		).popup();
+				? {
+						label: __( 'Open link in browser' ),
+						click: () => void shell.openExternal( url ).catch( () => undefined ),
+				  }
+				: { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) },
+			{ type: 'separator' },
+			{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) },
+		] ).popup();
 	} );
 	contents.setWindowOpenHandler( ( details ) => {
 		const url = parseWebUrl( details.url );

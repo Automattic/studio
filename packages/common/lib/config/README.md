@@ -14,17 +14,17 @@ Nothing else writes the file.
 
 Each top-level key is a section with its own schema (`schema.ts`), parsed on its own. A section that doesn't parse is reported to Sentry and reads as empty, and it stays on disk as it was unless a write changes it. In `sites`, `snapshots` and `remoteSites`, an entry that doesn't parse is left out of what callers read and written back as it was.
 
-| Section          | Holds                                                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `install`        | This install's anonymous ids (Tracks, Sentry, provider sign-ins), and the `studio` command the Desktop app installed               |
-| `providers`      | The selected AI provider, each provider's config (the WordPress.com one is the Studio sign-in)                                     |
-| `preferences`    | The user's settings, onboarding state, selected skills                                                                             |
-| `sites`          | Each local site, with Studio's settings for it and the remote sites it syncs with (`connections`)                                  |
-| `snapshots`      | Preview metadata and local site associations. Transfer versions and times live on the corresponding site connection.               |
-| `remoteSites`    | Sites of providers without an account (SSH) the user added, which live mode lists whether or not a local site is connected to them |
-| `sessions`       | Studio Code sessions' titles, archived and unread state, and site                                                                  |
-| `stats`          | When each aggregated stat was last bumped                                                                                          |
-| `desktop`, `cli` | State only that app reads                                                                                                          |
+| Section          | Holds                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `install`        | This install's anonymous ids (Tracks, Sentry, provider sign-ins), and the `studio` command the Desktop app installed                                                       |
+| `providers`      | The selected AI provider, each provider's config (the WordPress.com one is the Studio sign-in) without its credentials, which the keychain keeps (`../provider-config.ts`) |
+| `preferences`    | The user's settings, onboarding state, selected skills                                                                                                                     |
+| `sites`          | Each local site, with Studio's settings for it and the remote sites it syncs with (`connections`)                                                                          |
+| `snapshots`      | Preview metadata and local site associations. Transfer versions and times live on the corresponding site connection.                                                       |
+| `remoteSites`    | Sites of providers without an account (SSH) the user keeps in live mode, whether or not a local site is connected to them                                                  |
+| `sessions`       | Studio Code sessions' titles, archived and unread state, and site                                                                                                          |
+| `stats`          | When each aggregated stat was last bumped                                                                                                                                  |
+| `desktop`, `cli` | State only that app reads                                                                                                                                                  |
 
 ## Changing the shape
 

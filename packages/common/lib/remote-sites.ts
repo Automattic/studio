@@ -1,6 +1,6 @@
 import { getProvider } from '@studio/providers';
 import { readConfig, updateConfig } from './config/store';
-import { providerConfigFrom } from './provider-config';
+import { providerAccountFrom } from './provider-config';
 import { destinationConnection, recordTransfer } from './site-connections';
 import type { Config, ConfigSite, SiteConnection } from './config/schema';
 import type { ProviderSites, SitesProviderId } from '@studio/providers';
@@ -28,7 +28,7 @@ function getAccount( config: Config, provider: SitesProviderId ): string | undef
 	if ( ! owner ) {
 		return undefined;
 	}
-	const providerConfig = providerConfigFrom( config, provider );
+	const providerConfig = providerAccountFrom( config, provider );
 	return ( providerConfig && owner( providerConfig ) ) || null;
 }
 

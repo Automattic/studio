@@ -2,6 +2,7 @@ import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-
 import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import {
 	aiSettings,
 	createFakeConnector,
@@ -73,6 +74,41 @@ async function createSite( dialog: HTMLElement, name = 'Add site' ) {
 }
 
 describe( 'Add site › blank setup', () => {
+	it( 'waits for a dropped image before submitting the setup brief', async () => {
+		const { connector, dialog } = await setup();
+		const download = deferred< Blob >();
+		connector.downloadChatImage.mockReturnValueOnce( download.promise );
+		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
+		const instructions = screen.getByRole( 'textbox', { name: 'Instructions' } );
+		fireEvent.change( instructions, { target: { value: 'Use this photo' } } );
+		const submit = within( dialog ).getByRole( 'button', { name: 'Add site' } );
+		await waitFor( () => expect( submit ).toBeEnabled() );
+
+		fireEvent.drop( instructions, {
+			dataTransfer: {
+				types: [ 'text/uri-list' ],
+				files: [],
+				getData: ( type: string ) =>
+					type === 'text/uri-list' ? 'https://example.test/photo.png' : '',
+			},
+		} );
+		expect( submit ).toBeDisabled();
+		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		fireEvent.submit( instructions.closest( 'form' )! );
+		expect( connector.createSite ).not.toHaveBeenCalled();
+
+		download.resolve( new Blob( [ 'image' ], { type: 'image/png' } ) );
+		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
+		await createSite( dialog );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.continueSession.mock.calls[ 0 ].slice( 1, 3 ) ).toEqual( [
+			'Use this photo',
+			expect.objectContaining( {
+				images: [ expect.objectContaining( { mimeType: 'image/png' } ) ],
+			} ),
+		] );
+	} );
+
 	it( 'shows only the selected source after choosing a Blueprint', async () => {
 		const { connector, dialog } = await setup();
 		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
@@ -730,6 +766,9 @@ describe( 'Add site › blank setup', () => {
 		const { connector } = await setup();
 		await uploadBlueprint( { steps: [] } );
 		await screen.findByRole( 'button', { name: 'Remove Blueprint' } );
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', '/sites/Network' )
+		);
 		connector.selectSiteFolder.mockResolvedValue( {
 			name: 'Destination',
 			path: '/projects/destination',

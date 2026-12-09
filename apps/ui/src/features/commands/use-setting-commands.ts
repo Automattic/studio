@@ -67,16 +67,6 @@ function useSettingToggles(): SettingToggles {
 				? __( 'Automatic sidebar collapsing disabled.' )
 				: __( 'Automatic sidebar collapsing enabled.' )
 		),
-		'auto-start-site': toggle(
-			'autoStartSiteOnChat',
-			preferences.autoStartSiteOnChat,
-			preferences.autoStartSiteOnChat
-				? __( 'Disable automatic site start on prompt' )
-				: __( 'Enable automatic site start on prompt' ),
-			preferences.autoStartSiteOnChat
-				? __( 'Automatic site start on prompt disabled.' )
-				: __( 'Automatic site start on prompt enabled.' )
-		),
 		'batch-notes': toggle(
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,
@@ -138,12 +128,14 @@ export function useSettingCommands(
 			},
 			'reset-interface': { run: resetInterface.reset },
 			documentation: {
+				group: 'go-to',
 				label: __( 'Open documentation' ),
 				run: () => {
 					void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) );
 				},
 			},
 			'report-issue': {
+				group: 'go-to',
 				run: () => {
 					void connector.openExternalUrl( REPORT_ISSUE_URL );
 				},

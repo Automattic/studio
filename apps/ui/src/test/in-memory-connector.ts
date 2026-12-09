@@ -93,7 +93,6 @@ export function makeSession( overrides: Partial< AiSessionSummary > = {} ): AiSe
 		filePath: `/sessions/${ id }.jsonl`,
 		createdAt: '2026-01-01T00:00:00.000Z',
 		updatedAt: '2026-01-01T00:00:00.000Z',
-		activeEnvironment: 'local',
 		eventCount: 0,
 		firstPrompt: overrides.title,
 		...overrides,
@@ -140,6 +139,9 @@ export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayN
 const defaultPreferences = (): UserPreferences => ( {
 	pinnedModels: [],
 	sidebarSections: [],
+	sidebarLiveSections: [],
+	sidebarLiveGroupOrder: [],
+	sidebarLiveSiteOrder: [],
 	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
@@ -236,7 +238,7 @@ export function createInMemoryConnector(
 		},
 		getUsageNoticePending: async () => false,
 		setUsageNoticeSeen: async () => {},
-		getSites: async () => state.sites,
+		getSites: async () => [ ...state.sites ],
 		createSite: async ( params ) => {
 			const site = makeSite( {
 				id: `created-${ nextId++ }`,
@@ -319,6 +321,7 @@ export function createInMemoryConnector(
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
+		downloadChatImage: async () => null,
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,
 			mimeType: 'image/png',
@@ -332,6 +335,7 @@ export function createInMemoryConnector(
 		getSnapshotUsage: async () => null,
 		getStudioAssistantQuota: async () => null,
 		getStudioAssistantTopUpPricing: async () => null,
+		getStudioReferral: async () => null,
 		deleteAllSnapshots: async () => {},
 		confirmDeleteAllPreviewSites: async () => true,
 		publishPreviewSite: async () => ( { url: 'preview.example.com' } ),
@@ -392,13 +396,13 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId ) => {
+		createSession: async ( siteId, remoteSite ) => {
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
-				ownerSiteId: site?.id,
+				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
-				ownerSiteName: site?.name,
+				ownerSiteName: remoteSite?.name ?? site?.name,
 			} );
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
@@ -437,10 +441,6 @@ export function createInMemoryConnector(
 		setSessionModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
-		setSessionEnvironment: async ( id, environment ) => {
-			const session = findSession( id );
-			session.summary = { ...session.summary, activeEnvironment: environment };
-		},
 		steerAgentRun: async () => false,
 		interruptAgentRun: async () => {},
 		answerAgentQuestion: async () => {},
@@ -450,6 +450,7 @@ export function createInMemoryConnector(
 		getUserPreferences: async () => state.preferences,
 		setUserPreferences: async ( {
 			sidebarSectionChange,
+			sidebarLiveSectionChange,
 			sidebarPinToAdd,
 			pinnedModelChange,
 			pinnedEffortChange,
@@ -471,6 +472,19 @@ export function createInMemoryConnector(
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
 				];
+			if ( sidebarLiveSectionChange ) {
+				const result = applySidebarSectionChange(
+					preferences.sidebarLiveSections ?? [],
+					preferences.sidebarPins ?? [],
+					sidebarLiveSectionChange
+				);
+				state.preferences = {
+					...preferences,
+					sidebarLiveSections: result.sidebarSections,
+					sidebarPins: result.sidebarPins,
+				};
+				return;
+			}
 			const sections = preferences.sidebarSections ?? [];
 			const pins = preferences.sidebarPins ?? [];
 			if ( sidebarSectionChange?.type === 'reorderSite' ) {
@@ -631,6 +645,7 @@ export function createInMemoryConnector(
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,
+			remoteChats: true,
 			...overrides.capabilities,
 		},
 		state,

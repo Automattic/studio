@@ -364,7 +364,7 @@ async function createStudioAgentSession(
 			findActiveSiteDesign( config.activeSite ),
 			// A WordPress.com site has no folder of its own skills, only the global ones.
 			readSkillsForAgent(
-				config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
+				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
 			),
 			readAgentAutoMode(),
 		] );
@@ -384,13 +384,14 @@ async function createStudioAgentSession(
 		activeSiteEmailPath: config.activeSite?.id
 			? getSiteEmailDirectory( config.activeSite.id )
 			: undefined,
+		autoMode,
 	} );
 
 	const pendingWork = getPendingWork( config.session );
 	const site = config.activeSite;
 	const notes = createResultNotes();
 	const resultNotes =
-		site && ! site.remote ? ( text: string ) => notes( site.path, text ) : undefined;
+		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const toolDefinitions = tools.map( ( tool ) =>
 		toToolDefinition( config.host, tool, pendingWork, resultNotes )
 	);

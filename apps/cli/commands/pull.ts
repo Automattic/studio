@@ -54,6 +54,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
+import { syncedSite } from '@studio/common/lib/sync/synced-site';
 import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
 import {
 	describePullSelection,
@@ -97,7 +98,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const stopListeningForCancel = exitOnCancel();
 
 	try {
-		await runCommand(
+		const remoteSite = await runCommand(
 			argv.path,
 			argv.remoteSite,
 			verbose,
@@ -108,6 +109,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 				review: reviewInTerminal,
 			}
 		);
+		logger.reportResult( remoteSite && syncedSite( remoteSite ) );
 		// The pulled site's server keeps handles open.
 		process.exit( 0 );
 	} catch ( error ) {

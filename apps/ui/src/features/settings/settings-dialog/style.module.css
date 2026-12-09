@@ -58,3 +58,36 @@
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 }
+
+.content :global( [data-variant='settings'] > [data-settings-match] ) {
+	position: relative;
+	outline: none;
+}
+
+.content :global( [data-variant='settings'] > [data-settings-match] ),
+.content :global( [data-variant='settings'] > [data-settings-match] + [data-settings-row] ) {
+	border-top-color: transparent;
+}
+
+.content :global( [data-variant='settings'] > [data-settings-match] )::after {
+	position: absolute;
+	inset-block: 0;
+	inset-inline: calc( -1 * var( --space-fieldset-inset ) );
+	border: var( --focus-width ) solid var( --ring );
+	pointer-events: none;
+	content: '';
+}
+
+.content :global( [data-variant='settings'] > [data-settings-match]:first-child )::after {
+	border-start-start-radius: var( --radius-xl );
+	border-start-end-radius: var( --radius-xl );
+}
+
+.content :global( [data-variant='settings'] > [data-settings-match]:last-child )::after {
+	border-end-start-radius: var( --radius-xl );
+	border-end-end-radius: var( --radius-xl );
+}
+
+.content :global( [data-variant='settings'] > [data-settings-match]:not( :first-child ) )::after {
+	inset-block-start: -1px;
+}

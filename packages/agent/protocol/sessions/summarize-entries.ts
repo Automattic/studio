@@ -1,4 +1,5 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 
@@ -80,8 +81,7 @@ export async function summarizeAiSessionEntries(
 	let firstPrompt: string | undefined;
 	let assistantReplyPreview: string | undefined;
 	let selectedSiteName: string | undefined;
-	let activeEnvironment: 'local' | 'live' = 'local';
-	let lastSelectedWpcomSiteId: number | undefined;
+	let selectedRemoteSiteId: string | undefined;
 	let endReason: 'error' | 'stopped' | undefined;
 	let entryCount = 0;
 
@@ -104,9 +104,7 @@ export async function summarizeAiSessionEntries(
 			const data = entry.data;
 			if ( ! data ) continue;
 			selectedSiteName = data.siteName;
-			const isLive = data.remote === true;
-			activeEnvironment = isLive ? 'live' : 'local';
-			lastSelectedWpcomSiteId = isLive ? data.wpcomSiteId : undefined;
+			selectedRemoteSiteId = remoteSiteIdOf( data );
 			continue;
 		}
 
@@ -144,8 +142,7 @@ export async function summarizeAiSessionEntries(
 		ownerSitePath: undefined,
 		ownerSiteName: undefined,
 		selectedSiteName,
-		activeEnvironment,
-		lastSelectedWpcomSiteId,
+		selectedRemoteSiteId,
 		endReason,
 		eventCount: entryCount,
 	};

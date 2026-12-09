@@ -52,39 +52,6 @@
 	line-height: inherit;
 }
 
-.publishPopover .accessTriggerEnd {
-	color: var( --muted-foreground );
-}
-
-.publishPopover [data-dropdown-indicator] {
-	color: var( --foreground );
-}
-
-.publishPopover
-	:is( button, .destinationRowControl ):not( :hover, :focus-visible )
-	:is( [data-dropdown-indicator], [data-navigation-chevron] ) {
-	color: var( --muted-foreground );
-}
-
-.publishPopover
-	:is( button, .destinationRowControl ):is(
-		:hover,
-		:focus-visible,
-		[aria-expanded='true'],
-		:disabled,
-		[data-disabled]
-	)
-	:is(
-		.accessTriggerEnd,
-		.destinationRowDescription,
-		.chooserLive,
-		.addressExternalIcon,
-		[data-dropdown-indicator],
-		[data-navigation-chevron]
-	) {
-	color: inherit;
-}
-
 .chooserLive {
 	margin-inline-end: var( --space-2 );
 	color: var( --muted-foreground );
@@ -380,10 +347,6 @@
 	align-items: center;
 	gap: var( --space-1 );
 	flex-shrink: 0;
-	color: var( --muted-foreground );
-}
-.destinationRowControl:hover:not( :disabled, [data-disabled] ) .addressExternalIcon {
-	color: var( --foreground );
 }
 
 .publishOptionsPopover {
@@ -407,6 +370,12 @@
 	font-size: var( --text-xxs );
 	line-height: var( --text-xxs--line-height );
 	color: var( --muted-foreground );
+}
+
+.publishedTime {
+	composes: footerNote;
+	width: fit-content;
+	margin-inline: auto;
 }
 
 .previewExpiry {

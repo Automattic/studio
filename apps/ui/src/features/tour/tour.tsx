@@ -93,7 +93,7 @@ function getStep(
 				description: __(
 					'Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.'
 				),
-				action: __( 'Next' ),
+				action: __( 'Continue tour' ),
 				next: 'publish' as const,
 			};
 		case 'annotation-context':
@@ -117,10 +117,8 @@ function getStep(
 				title: sidebarClosed ? __( 'Open the sidebar' ) : __( 'Keep creating' ),
 				description: sidebarClosed
 					? __( 'Open the sidebar to find your sites and start your next idea.' )
-					: __(
-							'Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.'
-					  ),
-				action: sidebarClosed ? __( 'Show sidebar' ) : __( 'Add site' ),
+					: __( 'You can add another site here anytime.' ),
+				action: sidebarClosed ? __( 'Show sidebar' ) : __( 'Done, thanks!' ),
 				next: 'completed' as const,
 			};
 
@@ -202,6 +200,7 @@ export function Tour( {
 	const focusNextAnchor = useRef( false );
 	const [ dismissedCreateStages, setDismissedCreateStages ] = useState< CreateStage[] >( [] );
 	const [ dismissedAnnotationTools, setDismissedAnnotationTools ] = useState( false );
+	const [ sawFinalTip, setSawFinalTip ] = useState( false );
 	const [ suspended, setSuspended ] = useState( false );
 	const [ composerBlocked, setComposerBlocked ] = useState( false );
 	const { welcome, settings, addSite } = useSearch( { strict: false } ) as {
@@ -232,6 +231,7 @@ export function Tour( {
 		const reset = () => {
 			setDismissedCreateStages( [] );
 			setDismissedAnnotationTools( false );
+			setSawFinalTip( false );
 			sawAnnotationMode.current = false;
 			showNextImmediately.current = false;
 			focusNextAnchor.current = false;
@@ -401,7 +401,9 @@ export function Tour( {
 		updateProgress,
 	] );
 
+	const closedFinalTip = step === 'more-sites' && sidebarClosed && sawFinalTip;
 	const eligible =
+		! closedFinalTip &&
 		!! anchor &&
 		anchor.isConnected &&
 		!! (
@@ -430,6 +432,11 @@ export function Tour( {
 		return () => window.clearTimeout( timer );
 	}, [ eligible, anchor ] );
 	const open = eligible && revealedAnchor === anchor;
+	useEffect( () => {
+		if ( closedFinalTip ) updateProgress( { step: 'completed' } );
+		else if ( step !== 'more-sites' ) setSawFinalTip( false );
+		else if ( open && ! sidebarClosed ) setSawFinalTip( true );
+	}, [ closedFinalTip, open, sidebarClosed, step, updateProgress ] );
 	useEffect( () => {
 		if ( ! anchor?.parentElement ) return;
 		const element = document.createElement( 'span' );
@@ -586,10 +593,10 @@ export function Tour( {
 			if ( sidebarClosed ) {
 				track( 'next' );
 				showNextImmediately.current = true;
+				focusNextAnchor.current = event.detail === 0;
 				anchor?.click();
 			} else {
-				finish( 'completed', 'add_site' );
-				anchor?.click();
+				finish( 'completed', 'finish' );
 			}
 			return;
 		}
@@ -610,7 +617,7 @@ export function Tour( {
 			  }
 			: blueprintDetails
 			? dismissCreateTip
-			: step === 'more-sites'
+			: step === 'more-sites' && sidebarClosed
 			? () => finish( 'completed', 'finish' )
 			: step === 'create' && ! blueprintDetails && ! firstStep && onContinue
 			? () => {
@@ -667,7 +674,7 @@ export function Tour( {
 						: anchor
 				}
 				side={
-					step === 'intro' || step === 'more-sites'
+					sidebarStep && ! sidebarClosed
 						? 'right'
 						: step === 'composer' || step === 'annotation-context' || step === 'create'
 						? 'top'
@@ -706,7 +713,9 @@ export function Tour( {
 								? __( 'Skip' )
 								: step === 'annotate' || ( step === 'create' && ! blueprintDetails && onContinue )
 								? __( 'Next' )
-								: blueprintDetails || step === 'annotate-tools'
+								: step === 'annotate-tools'
+								? __( 'Try it' )
+								: blueprintDetails
 								? __( 'Got it' )
 								: step === 'more-sites'
 								? __( 'Done' )

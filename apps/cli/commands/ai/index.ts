@@ -33,6 +33,7 @@ import {
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import {
+	offersSessionModel,
 	readRecordedSessionModel,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
@@ -156,6 +157,15 @@ async function readDefaultModel( provider: AiProviderId ): Promise< AiModelId > 
 	} );
 }
 
+// Whether a chat on the provider can run the model, among those its account offers.
+async function offersModel( provider: AiProviderId, model: string ): Promise< boolean > {
+	return offersSessionModel(
+		provider,
+		model,
+		describeAccount( provider, await readProviderConfig( provider ) )
+	);
+}
+
 async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	const token = await readAuthToken();
 	const quota = token
@@ -168,6 +178,10 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 		: null;
 	return getDefaultAiModel( DEFAULT_PROVIDER_ID, {
 		canUsePaidModels: canUsePaidAiModels( quota, token?.email ),
+		account: describeAccount(
+			DEFAULT_PROVIDER_ID,
+			await readProviderConfig( DEFAULT_PROVIDER_ID )
+		),
 	} );
 }
 
@@ -187,9 +201,8 @@ export async function runCommand( options: {
 		id?: string;
 		name: string;
 		path: string;
-		remote?: boolean;
+		remoteSite?: string;
 		url?: string;
-		wpcomSiteId?: number;
 	};
 } ): Promise< void > {
 	const ui = options.adapter;
@@ -247,10 +260,10 @@ export async function runCommand( options: {
 	) {
 		currentProvider = DEFAULT_PROVIDER_ID;
 	}
-	// The recorded model only sticks when the provider still serves it — old
-	// wpcom sessions snap to the provider default instead.
+	// The recorded model only sticks when the provider still serves it and the
+	// account still has it turned on — otherwise it snaps to the provider default.
 	const recordedModel =
-		resumeContext.model && servesAiModel( currentProvider, resumeContext.model )
+		resumeContext.model && ( await offersModel( currentProvider, resumeContext.model ) )
 			? resumeContext.model
 			: undefined;
 	let currentModel: AiModelId = recordedModel ?? ( await readDefaultModel( currentProvider ) );
@@ -279,9 +292,8 @@ export async function runCommand( options: {
 			path: options.activeSite.path,
 			// Placeholder — turn dispatch resolves the live state before each prompt.
 			running: false,
-			remote: options.activeSite.remote,
+			remoteSite: options.activeSite.remoteSite,
 			url: options.activeSite.url,
-			wpcomSiteId: options.activeSite.wpcomSiteId,
 		};
 	}
 	ui.start();
@@ -310,9 +322,9 @@ export async function runCommand( options: {
 						session = sm;
 						match = file;
 						// Adopt the recorded model only when the provider still
-						// serves it; otherwise keep the (quota-based) default.
+						// offers it; otherwise keep the (quota-based) default.
 						const sessionModel = readRecordedSessionModel( sm.getEntries() );
-						if ( sessionModel && servesAiModel( currentProvider, sessionModel ) ) {
+						if ( sessionModel && ( await offersModel( currentProvider, sessionModel ) ) ) {
 							quotaDefaultApplicable = false;
 							currentModel = sessionModel;
 							ui.currentModel = currentModel;
@@ -382,9 +394,8 @@ export async function runCommand( options: {
 				siteName: site.name,
 				sitePath: site.path,
 				siteId: site.id,
-				remote: site.remote,
+				remoteSite: site.remoteSite,
 				url: site.url,
-				wpcomSiteId: site.wpcomSiteId,
 			} )
 		);
 	};
@@ -645,7 +656,7 @@ export async function runCommand( options: {
 		// Resolve by id when the session recorded one, so a folder reused by a
 		// newer site can't redirect the turn; the registry record also refreshes
 		// a moved site's current name/path. Old events only carry the path.
-		if ( site && ! site.remote ) {
+		if ( site && ! site.remoteSite ) {
 			siteData = site.id ? await findSiteById( site.id ) : await findSiteByFolder( site.path );
 			if ( siteData ) {
 				site.id = siteData.id;
@@ -1068,9 +1079,8 @@ export async function runCommand( options: {
 						siteName: site.name,
 						sitePath: site.path,
 						siteId: site.id,
-						remote: site.remote,
+						remoteSite: site.remoteSite,
 						url: site.url,
-						wpcomSiteId: site.wpcomSiteId,
 					} )
 				);
 			}

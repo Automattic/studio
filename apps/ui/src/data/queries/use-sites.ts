@@ -6,7 +6,7 @@ import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels'
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
@@ -20,6 +20,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
+import { PanelCommandContext } from '@/data/use-panel-command';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
@@ -239,14 +240,15 @@ export function useStartSite() {
 			const holder = error instanceof PortConflictError ? error.conflict.holder : undefined;
 			if ( holder && connector.closePortHolder ) {
 				const { port } = ( error as PortConflictError ).conflict;
-				/* translators: 1: app name, 2: port number. */
-				toast.error( sprintf( __( '%1$s is using port %2$d' ), holder.name, port ), {
+				const title = holder.isStudioSite
+					? __( 'Another site is blocking startup' )
+					: /* translators: 1: app name, 2: port number. */
+					  sprintf( __( '%1$s is using port %2$d' ), holder.name, port );
+				toast.error( title, {
 					id: `start-${ id }`,
-					description: __( 'This site needs that port to start.' ),
 					durationMs: 0,
 					action: {
-						/* translators: %s: app name. */
-						label: sprintf( __( 'Close %s' ), holder.shortName ?? holder.name ),
+						label: holder.isStudioSite ? __( 'Try again' ) : __( 'Close and retry' ),
 						onClick: async () => {
 							await connector.closePortHolder?.( port, holder.pid );
 							retry.current?.( id );
@@ -313,6 +315,15 @@ export function useStopSite() {
 			} );
 		},
 	} );
+}
+
+export function useStopSiteAction() {
+	const { mutate } = useStopSite();
+	const panel = useContext( PanelCommandContext );
+	return ( siteId: string ) => {
+		if ( panel?.siteId === siteId && ! panel.isLive ) panel.close();
+		mutate( siteId );
+	};
 }
 
 function latestSiteStop( queryClient: QueryClient, siteId: string ) {

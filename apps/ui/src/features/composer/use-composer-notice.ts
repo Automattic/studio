@@ -106,4 +106,16 @@ export function useComposerNotice(
 			},
 		};
 	}
+	if ( reason === 'no-usable-model' ) {
+		return {
+			message: __( 'The models you turned on need credits.' ),
+			tourReason: 'credits',
+			tourTitle: __( 'Your models need credits' ),
+			tourDescription: __( 'Add AI credits, or turn on another model in Settings.' ),
+			action: {
+				label: __( 'Add credits' ),
+				onClick: () => openSettings( 'usage', undefined, 'add-credits' ),
+			},
+		};
+	}
 }

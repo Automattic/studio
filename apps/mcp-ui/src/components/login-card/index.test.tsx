@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { initialize } from '@/data/bridge';
 import { LoginCard } from './index';
 
 interface Request {
@@ -13,8 +14,9 @@ const requests: Request[] = [];
 let visible: IntersectionObserverCallback;
 let failToken: boolean;
 let failLink: boolean;
+let connected = false;
 
-beforeEach( () => {
+beforeEach( async () => {
 	requests.length = 0;
 	failToken = false;
 	failLink = false;
@@ -33,14 +35,22 @@ beforeEach( () => {
 		requests.push( request );
 		if ( request.id === undefined ) return;
 		const args = request.params?.arguments;
-		const result = args?.token
-			? failToken
-				? { isError: true, content: [ { type: 'text', text: 'That token did not work.' } ] }
-				: { content: [] }
-			: {
-					_meta: { url: 'https://example.com/authorize', authAttemptId: 'opaque-attempt' },
-					content: [],
-			  };
+		const result =
+			request.method === 'ui/initialize'
+				? {
+						protocolVersion: '2026-01-26',
+						hostInfo: { name: 'test-host', version: '1.0.0' },
+						hostCapabilities: {},
+						hostContext: {},
+				  }
+				: args?.token
+				? failToken
+					? { isError: true, content: [ { type: 'text', text: 'That token did not work.' } ] }
+					: { content: [] }
+				: {
+						_meta: { url: 'https://example.com/authorize', authAttemptId: 'opaque-attempt' },
+						content: [],
+				  };
 		queueMicrotask( () =>
 			window.dispatchEvent(
 				new MessageEvent( 'message', {
@@ -49,13 +59,19 @@ beforeEach( () => {
 						jsonrpc: '2.0',
 						id: request.id,
 						...( failLink && request.method === 'ui/open-link'
-							? { error: { message: 'Link unavailable' } }
+							? { error: { code: -32000, message: 'Link unavailable' } }
 							: { result } ),
 					},
 				} )
 			)
 		);
 	} );
+	// The page connects to its host once.
+	if ( ! connected ) {
+		await initialize();
+		connected = true;
+	}
+	requests.length = 0;
 } );
 
 afterEach( () => {

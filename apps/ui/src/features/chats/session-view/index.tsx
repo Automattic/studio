@@ -1,9 +1,9 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { useQueryClient } from '@tanstack/react-query';
-import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
 import {
 	getEffectiveSessionProvider,
+	offersSessionModel,
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
@@ -23,22 +23,15 @@ import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-setti
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
-import { useRemoteSites } from '@/data/queries/use-remote-sites';
-import {
-	useSession,
-	useSessionLiveSite,
-	useSessions,
-	useSetSessionEnvironment,
-	useSetSessionThinking,
-} from '@/data/queries/use-sessions';
+import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import {
 	useIsSiteBusy,
 	useIsSiteStarting,
 	useIsSiteStopping,
-	useSites,
 	useStartSite,
-	useStopSite,
+	useStopSiteAction,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -107,10 +100,9 @@ function SessionViewContent( {
 	const connector = useConnector();
 	const draftKey = sessionId ?? `site:${ siteId }`;
 	const { draft, update: updateDraft } = useSiteChatDraft( siteId );
-	const sendDraft = useSendSiteDraft( siteId );
 	const navigate = useNavigate();
 	const { data, isLoading, error, refetch } = useSession( sessionId );
-	const { data: sites } = useSites();
+	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
@@ -118,17 +110,14 @@ function SessionViewContent( {
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
+	const siteExists = useSiteExists( siteId );
 	useEffect( () => {
-		if ( ! sessionId && sites && ! ownerSite ) {
+		if ( ! sessionId && siteExists === false ) {
 			void navigate( { to: '/' } );
 		}
-	}, [ navigate, ownerSite, sessionId, sites ] );
-	const effectiveEnvironment = useSessionLiveSite(
-		sessionId ? sessionSummary : draft,
-		ownerSite?.id
-	)
-		? 'live'
-		: 'local';
+	}, [ navigate, sessionId, siteExists ] );
+	const sendDraft = useSendSiteDraft( ownerSite );
+	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
 	const {
 		isRunning,
 		hasActiveRun,
@@ -177,7 +166,13 @@ function SessionViewContent( {
 			} ),
 		[ data?.entries, sessionProvider, quota, authUser?.email, aiSettings ]
 	);
-	const currentModel = ( ! sessionId && draft.model ) || defaultModel;
+	const draftModel =
+		! sessionId &&
+		draft.model &&
+		offersSessionModel( sessionProvider, draft.model, aiSettings?.accounts[ sessionProvider ] )
+			? draft.model
+			: undefined;
+	const currentModel = draftModel || defaultModel;
 	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const sendMessage = useCallback(
@@ -312,7 +307,7 @@ function SessionViewContent( {
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
 	const { mutate: startSitePreview } = useStartSiteWithChat();
-	const { mutate: stopSite } = useStopSite();
+	const stopSite = useStopSiteAction();
 	const isSiteStarting = useIsSiteStarting( ownerSite?.id );
 	const isSiteStopping = useIsSiteStopping( ownerSite?.id );
 	const preview = useOptionalSessionPreviewUI();
@@ -344,9 +339,6 @@ function SessionViewContent( {
 	const selectionTime = useSiteSelectionTime( ownerSite?.id );
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
-	const { data: connectedSites } = useRemoteSites( 'wpcom', ownerSite?.id );
-	const liveSite = pickLiveSite( connectedSites ?? [] );
-	const { mutate: setEnvironment } = useSetSessionEnvironment( sessionId ?? '' );
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
 	const thinking = sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
@@ -590,7 +582,6 @@ function SessionViewContent( {
 						onSwitchSession={ switchSession }
 						placeholder={ composerPlaceholder }
 						placeholderBusy={ isSiteStarting || isSiteStopping }
-						canAutoStart={ canAutoStart && ! ownerSite?.running }
 						onStartSite={
 							canAutoStart && ( ! ownerSite.running || isSiteStarting || isSiteStopping )
 								? () => startSitePreview( ownerSite.id )
@@ -606,17 +597,6 @@ function SessionViewContent( {
 						}
 						isSiteStarting={ isSiteStarting }
 						environment={ effectiveEnvironment }
-						onEnvironmentChange={
-							ownerSite
-								? ( environment ) =>
-										sessionId
-											? setEnvironment( environment )
-											: updateDraft( {
-													activeEnvironment: environment,
-													lastSelectedWpcomSiteId: liveSite?.id,
-											  } )
-								: undefined
-						}
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }

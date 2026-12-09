@@ -41,6 +41,7 @@ export type {
 	StudioChatFileAttachment,
 	StudioChatImage,
 	StudioCustomEntry,
+	StudioReferral,
 	StudioVisualAnnotationSummary,
 	SupportedEditor,
 	SupportedLocale,

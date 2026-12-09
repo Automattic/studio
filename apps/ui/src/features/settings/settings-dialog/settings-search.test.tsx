@@ -55,7 +55,7 @@ describe( 'Settings search', () => {
 			fireEvent.change( input, { target: { value: query } } );
 			fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
 			await waitFor( () => expect( section() ).toBe( 'providers' ) );
-			const group = await screen.findByRole( 'group', { name: 'Available' } );
+			const group = await screen.findByRole( 'group', { name: 'Available model providers' } );
 			expect( group ).not.toHaveAttribute( 'data-settings-match' );
 			expect( group ).not.toHaveAttribute( 'tabindex' );
 		}
@@ -74,22 +74,21 @@ describe( 'Settings search', () => {
 		}
 	} );
 
-	it( 'temporarily highlights the whole field and restarts when selecting it again', async () => {
+	it( 'highlights the whole field without moving focus and restarts when selected again', async () => {
 		const { input, unmount } = await renderSearch();
+		input.focus();
 		fireEvent.change( input, { target: { value: 'theme' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Interface theme' } ) );
+		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( row( 'theme' ) ).toHaveAttribute( 'data-settings-match' ) );
 		const field = row( 'theme' )!;
-		const control = within( field as HTMLElement ).getByRole( 'combobox', {
-			name: 'Interface theme',
-		} );
+		expect( input ).toHaveFocus();
 		expect( within( field as HTMLElement ).getByText( 'Interface theme' ) ).not.toHaveAttribute(
 			'data-settings-match'
 		);
 		await waitFor( () => expect( field ).not.toHaveAttribute( 'data-settings-match' ), {
 			timeout: 4000,
 		} );
-		expect( control ).toHaveFocus();
+		expect( input ).toHaveFocus();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Interface theme' } ) );
 		await waitFor( () => expect( field ).toHaveAttribute( 'data-settings-match' ) );
 		unmount();

@@ -14,6 +14,7 @@ import {
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
@@ -52,6 +53,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ImageDownload } from '@studio/common/lib/download-image';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -151,6 +153,7 @@ export function createIpcConnector(): Connector {
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,
+			remoteChats: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -312,6 +315,12 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.getWpVersion( siteId ) ) as string;
 		},
 
+		async downloadChatImage( url ) {
+			const image: ImageDownload = await ipcApi.downloadChatImage( url );
+			return image && image !== 'too-large'
+				? new Blob( [ image.data ], { type: image.mimeType } )
+				: image;
+		},
 		async getFilePath( file ) {
 			// `webUtils.getPathForFile` is a synchronous preload-only API; the
 			// connector wraps it in a Promise to keep the surface uniform and
@@ -483,6 +492,11 @@ export function createIpcConnector(): Connector {
 		): Promise< StudioAssistantTopUpPricing | null > {
 			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
 			return token ? fetchStudioAssistantTopUpPricing( token.accessToken, locale ) : null;
+		},
+
+		async getStudioReferral() {
+			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
+			return token ? requestStudioReferral( token.accessToken ) : null;
 		},
 
 		async deleteAllSnapshots(): Promise< void > {
@@ -657,8 +671,8 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
 		},
 
 		async branchSession( sessionId, entryId ) {
@@ -685,10 +699,6 @@ export function createIpcConnector(): Connector {
 
 		async setSessionThinking( sessionId, model, thinking ) {
 			await ipcApi.setAiSessionThinking( sessionId, model, thinking );
-		},
-
-		async setSessionEnvironment( sessionId, environment ) {
-			await ipcApi.setAiSessionEnvironment( sessionId, environment );
 		},
 
 		async steerAgentRun( runId, id, payload ) {

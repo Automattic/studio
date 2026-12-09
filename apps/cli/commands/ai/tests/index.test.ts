@@ -9,7 +9,11 @@ import {
 	listStudioSessionFiles,
 	openStudioSession,
 } from '@studio/agent/node/sessions/pi-session';
-import { persistSelectedAiProvider, readSelectedAiProvider } from '@studio/common/lib/ai-settings';
+import {
+	persistSelectedAiProvider,
+	readSelectedAiProvider,
+	describeAccount,
+} from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
@@ -297,6 +301,31 @@ describe( 'AI runCommand — resume by id restores session model', () => {
 		expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'strong', expect.anything() );
 	} );
+
+	it( 'leaves a recorded model the account has turned off', async () => {
+		( describeAccount as Mock ).mockReturnValue( {
+			connected: true,
+			models: [ { id: 'balanced' } ],
+		} );
+		( listStudioSessionFiles as Mock ).mockResolvedValue( [ '/sessions/session-1.jsonl' ] );
+		( openStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'resume-id-123',
+			getEntries: () => [ { type: 'model_change', id: 'e1', parentId: null, modelId: 'strong' } ],
+		} );
+
+		try {
+			await runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: 'hello',
+				resumeSessionId: 'resume-id-123',
+			} );
+		} finally {
+			( describeAccount as Mock ).mockReturnValue( { connected: false } );
+		}
+
+		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'balanced', expect.anything() );
+	} );
 } );
 
 describe( 'AI runCommand — active site banner running state', () => {
@@ -392,16 +421,15 @@ describe( 'AI runCommand — active site banner running state', () => {
 			activeSite: {
 				name: 'Live',
 				path: '',
-				remote: true,
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
 			},
 		} );
 
 		expect( findSiteByFolder ).not.toHaveBeenCalled();
 		expect( isSiteRunning ).not.toHaveBeenCalled();
 		expect( dispatched().prompt ).toBe( 'hello' );
-		expect( dispatched().activeSite ).toMatchObject( { remote: true, wpcomSiteId: 123 } );
+		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 	} );
 } );
 
@@ -929,7 +957,7 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 	it.each( [
 		[
 			'a chat set to the live site',
-			{ name: 'Live', path: '', remote: true, url: 'https://example.com', wpcomSiteId: 1 },
+			{ name: 'Live', path: '', remoteSite: 'wpcom:1', url: 'https://example.com' },
 		],
 		[ 'a chat without a site', undefined ],
 	] )( 'saves none for %s', async ( _, activeSite ) => {

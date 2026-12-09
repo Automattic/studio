@@ -877,7 +877,8 @@ describe( 'interactive tour', () => {
 				{ sites: [ makeSite( { running: width === 500 } ) ] }
 			);
 			const { history, user } = renderApp( { connector, path: '/sites/site-1' } );
-			await waitFor( () => expect( connector.listenerCount( 'onReplayTour' ) ).toBe( 1 ) );
+			// A replay does nothing until the sites have loaded.
+			await screen.findAllByText( 'My site' );
 			act( () => connector.emit( 'onReplayTour' ) );
 			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
 			await waitFor( () =>

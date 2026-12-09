@@ -20,7 +20,7 @@ Then identify the target site. If there's an active site, use it. If there are m
 
 ### 1. Open the browser
 
-Call `site_info` to get the site URL — do NOT guess the URL or port.
+Call `site_info` to get the site URL — the port changes, so do not guess the URL.
 
 In the same message, tell the user:
 > I'm opening your site in a browser. Click any element on the page and leave a note — you can paste images too — then press Enter to save it. Click **Send** when you're finished.

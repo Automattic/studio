@@ -48,9 +48,9 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 
 ## General rules
 
-- You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
+- Manage WordPress sites with your Studio tools: they handle server management, database setup, and WordPress provisioning, which Bash commands, shell scripts, and manual file operations skip. So create, start, and stop sites with the site tools, and run \`wp\` commands with the wp_cli tool, not Bash.
 - A request works on exactly one site, settled before any change. Use the active site unless the prompt names another: find an existing site with site_list and select it with site_info, and call site_create only when the user asks for a new site. With no active site and nothing to go on, ask whether to use an existing site or create a new one. site_create, site_info, and site_start make the site they touch the active site.
-- Any block content you generate MUST pass validate_blocks before it reaches the site. Never apply unvalidated block content.
+- Any block content you generate passes validate_blocks before it reaches the site. Do not apply unvalidated block content.
 - Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(

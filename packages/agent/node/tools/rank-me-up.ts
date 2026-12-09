@@ -10,9 +10,9 @@ export const auditSeoTool = defineTool(
 		'canonical/robots/viewport tags, Open Graph and Twitter cards, heading structure, image alt-text ' +
 		'coverage, internal/external link counts, JSON-LD structured data, and robots.txt/sitemap.xml ' +
 		'availability. The site must be running. ' +
-		'CALL ONLY ON EXPLICIT USER REQUEST — when the user asks for an SEO audit, mentions ' +
-		'meta tags / OpenGraph / sitemap / search visibility, or invokes /rank-me-up. Do NOT call this as ' +
-		'part of a normal "build a site" or "design a page" workflow.',
+		'Use it when the user asks for an SEO audit, mentions meta tags / OpenGraph / sitemap / ' +
+		'search visibility, or invokes /rank-me-up. It is not part of a normal "build a site" or ' +
+		'"design a page" workflow.',
 	{
 		nameOrPath: Type.String( {
 			description: 'The site name or file system path — the site must be running',

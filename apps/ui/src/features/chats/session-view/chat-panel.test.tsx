@@ -177,12 +177,10 @@ describe( 'Composer site controls', () => {
 		}
 	);
 
-	it( 'disables preview annotation when the connector cannot annotate the site', async () => {
+	it( 'omits preview annotation when the connector cannot annotate the site', async () => {
 		const { connector, input } = await setupChat( { running: true, annotatePreview: false } );
 		setComposerText( input, '/annotate' );
-		const option = await screen.findByRole( 'option', { name: /^Annotate / } );
-		expect( option ).toHaveAttribute( 'aria-disabled', 'true' );
-		fireEvent.click( option );
+		expect( screen.queryByRole( 'option', { name: /^Annotate / } ) ).not.toBeInTheDocument();
 		expect( getSiteAnnotations( SITE_ID ).active ).toBe( false );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
@@ -265,9 +263,7 @@ describe( 'Composer site controls', () => {
 				await waitFor( () => expect( command ).toHaveBeenCalledExactlyOnceWith( SITE_ID ) );
 				expect( composerText( input ) ).toBe( useSlash ? 'Keep this draft ' : 'Keep this draft' );
 				setComposerText( input, `Keep this draft /${ action }` );
-				const pending = await screen.findByRole( 'option', { name: label } );
-				expect( pending ).toHaveAttribute( 'aria-disabled', 'true' );
-				fireEvent.click( pending );
+				expect( screen.queryByRole( 'option', { name: label } ) ).not.toBeInTheDocument();
 				expect( command ).toHaveBeenCalledOnce();
 				fireEvent.keyDown( input, { key: 'Escape' } );
 				await act( async () => finish() );
@@ -765,9 +761,12 @@ describe( 'Chat target selection', () => {
 			const picker = await screen.findByRole( 'button', { name: 'Model' } );
 			expect( picker ).toHaveTextContent( 'Low' );
 			fireEvent.click( picker );
-			fireEvent.click(
-				await screen.findByRole( 'menuitemradio', { name: /Sonnet 5.5 GitHub Copilot/ } )
-			);
+			const copilot = await screen.findByRole( 'menuitemradio', {
+				name: 'Sonnet 5.5',
+				checked: false,
+			} );
+			expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
+			fireEvent.click( copilot );
 			await waitFor( () =>
 				expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 					'chat',

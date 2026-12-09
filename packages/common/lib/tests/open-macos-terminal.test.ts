@@ -43,15 +43,18 @@ describe( 'openMacosTerminal', () => {
 		vi.useRealTimers();
 	} );
 
-	it( 'hands the folder to the terminal by bundle ID', async () => {
+	it.each( [
+		[ 'cmux', 'com.cmuxterm.app' ],
+		[ 'rex', 'com.superlogical.rex' ],
+	] as const )( 'hands the folder to %s by bundle ID', async ( terminal, bundleId ) => {
 		answerWith( '' );
 
-		await openMacosTerminal( 'cmux', SITE );
+		await openMacosTerminal( terminal, SITE );
 
 		expect( execFileMock ).toHaveBeenCalledTimes( 1 );
 		expect( execFileMock ).toHaveBeenCalledWith(
 			'open',
-			[ '-b', 'com.cmuxterm.app', SITE ],
+			[ '-b', bundleId, SITE ],
 			expect.any( Function )
 		);
 	} );

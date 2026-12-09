@@ -1362,6 +1362,9 @@ describe( 'Studio AI MCP tools', () => {
 			) as Record< string, unknown >;
 			expect( themeJson.version ).toBe( 3 );
 			expect( ( themeJson.settings as Record< string, unknown > ).appearanceTools ).toBe( true );
+			expect( themeJson.customTemplates ).toEqual( [
+				{ name: 'page-no-title', title: 'Page (no title)', postTypes: [ 'page' ] },
+			] );
 
 			const functionsPhp = await readFile( path.join( themeDir, 'functions.php' ), 'utf8' );
 			expect( functionsPhp ).toContain( "'acme-studio-style'" );

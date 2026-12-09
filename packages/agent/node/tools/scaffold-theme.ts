@@ -56,7 +56,7 @@ function renderStyleCss( name: string, slug: string ): string {
 Theme Name: ${ name }
 Description: A custom block theme scaffolded by Studio Code.
 Requires at least: 6.7
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.2
 Version: 0.1.0
 License: GNU General Public License v2 or later
@@ -95,7 +95,7 @@ Theme Name: ${ name }
 Description: A child theme of ${ parentSlug }, scaffolded by Studio Code.
 Template: ${ parentSlug }
 Requires at least: 6.7
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.2
 Version: 0.1.0
 License: GNU General Public License v2 or later
@@ -108,7 +108,7 @@ Tags: full-site-editing, block-patterns, block-styles, wide-blocks, accessibilit
 
 function baseThemeJson(): ThemeJson {
 	return {
-		$schema: 'https://schemas.wp.org/wp/6.7/theme.json',
+		$schema: 'https://schemas.wp.org/wp/7.2/theme.json',
 		version: 3,
 		settings: {
 			appearanceTools: true,
@@ -140,7 +140,7 @@ function baseThemeJson(): ThemeJson {
 		customTemplates: [
 			{
 				name: 'page-no-title',
-				title: () => __( 'Page (no title)' ),
+				title: 'Page (no title)',
 				postTypes: [ 'page' ],
 			},
 		],
@@ -149,7 +149,7 @@ function baseThemeJson(): ThemeJson {
 
 function childThemeJson(): ThemeJson {
 	return {
-		$schema: 'https://schemas.wp.org/wp/6.7/theme.json',
+		$schema: 'https://schemas.wp.org/wp/7.2/theme.json',
 		version: 3,
 	};
 }

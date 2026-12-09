@@ -91,13 +91,25 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		);
 	} );
 
-	it( 'pushes a new post, keeping the server’s uploads', TEST, async () => {
-		await wp( 'post', 'create', '--post_title=From Studio', '--post_status=publish' );
-		fs.rmSync( path.join( sitePath, 'wp-content/uploads/prod' ), { recursive: true } );
-		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
-		expect( onServer( 'acme-posts' ) ).toContain( 'From Studio' );
-		expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
-	} );
+	it(
+		'pushes a new post with the server’s URL and administrator, keeping its uploads',
+		TEST,
+		async () => {
+			// Studio's local admin isn't a user of the server, whose administrator, boss, is user 1.
+			const admin = ( await wp( 'user', 'get', 'admin', '--field=ID' ) ).stdout.trim();
+			await wp(
+				'post',
+				'create',
+				'--post_title=From Studio',
+				'--post_status=publish',
+				`--post_author=${ admin }`
+			);
+			fs.rmSync( path.join( sitePath, 'wp-content/uploads/prod' ), { recursive: true } );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-posts' ) ).toContain( '"From Studio",1,http://acme.test/' );
+			expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
+		}
+	);
 
 	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
 		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );

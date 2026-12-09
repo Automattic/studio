@@ -90,8 +90,9 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 2. **Backing up**: unpacks the archive and exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
 3. **Applying**:
    - Imports each table under the staging prefix `studio_new_`, after dropping any a failed push left. The SQLite export starts each statement on its own line and escapes newlines in values, so `sed` can rename tables by the start of the line.
-   - Replaces the local URL with the server's home on the staging tables only, in plain, URL-encoded and JSON-escaped forms, with `wp search-replace --all-tables --skip-columns=guid`.
+   - Replaces the local URL with the server's home on the staging tables only, in plain, URL-encoded and JSON-escaped forms, with `wp search-replace --all-tables`. GUIDs are included: posts pulled from the server already carry its URL, so only posts created locally change.
    - Keeps the server's own `home`, `siteurl`, `blog_public` and Jetpack connection options (`jetpack_options`, `jetpack_private_options`), as WordPress.com pushes do, and renames the roles option to the server's table prefix.
+   - Credits posts whose author isn't a user of the server to its first administrator, as WordPress.com credits them to the account that pushed, since users aren't pushed. Publish and `studio push` say so before a push that sends the database.
    - Replaces each pushed plugin and theme folder whole: it moves next to the live one, then two renames swap them, and the old one goes into the run folder. Uploads and other content merge, and nothing on the server is deleted. `wp-config.php` and the caching drop-ins (`advanced-cache.php`, `object-cache.php`) are never touched, as on WordPress.com.
    - Swaps in every staging table with one `RENAME TABLE` and drops the tables they replaced. A failure before the swap leaves the live database as it was.
 4. **Finishing**: `wp cache flush`, then removes the unpacked copy.
@@ -100,7 +101,7 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 `pull-archive.ts` is the archive engine of `studio pull`. It runs for WordPress.com's Jetpack Backup unless Reprint is on, and for any provider with `pullArchive`. Site loading, the selection, the import, activity, Tracks and remembering the connection are shared; only fetching the archive differs. A full pull starts the site, running or not, before it records the version Studio compares local changes against, so what the first start writes (the Studio admin user, the SQLite driver's schema) doesn't count as a change.
 
-On the server, a first call exports the site's own tables (`--all-tables-with-prefix`) and lists what was picked, in a folder where `wp-content` links to the site's content folder (a Bedrock `app` folder arrives as `wp-content`). It also measures the selection for progress. A second call streams it as an uncompressed tar, leaving out caches, backup-plugin folders, logs and the MySQL-bound drop-ins (`db.php`, `object-cache.php`, `advanced-cache.php`), then removes the folder, also when cancelled.
+On the server, a first call exports the site's own tables (`--all-tables-with-prefix`) and lists what was picked, in a folder where `wp-content` links to the site's content folder (a Bedrock `app` folder arrives as `wp-content`). It also measures the selection for progress. A second call streams it as an uncompressed tar, leaving out caches, backup-plugin folders, what Jetpack writes for the server (`jetpack-temp`, `jetpack-waf`), logs and the MySQL-bound drop-ins (`db.php`, `object-cache.php`, `advanced-cache.php`), then removes the folder, also when cancelled.
 
 Locally, the importer points `wp-config.php` at the imported tables' prefix, the shortest prefix of a table named `…options`, so a backup or `.sql` file whose tables aren't prefixed `wp_` imports too.
 

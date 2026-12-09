@@ -192,7 +192,7 @@ export function LiveSiteAction( {
 									{ __(
 										'Publishing the database replaces changes made on the live site, including new comments or orders.'
 									) }
-									{ provider === 'wpcom' && ` ${ getPushUsersWarning() }` }
+									{ ` ${ getPushUsersWarning() }` }
 								</p>
 							) }
 						</DialogDescription>

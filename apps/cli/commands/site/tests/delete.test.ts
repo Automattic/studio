@@ -7,6 +7,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
+import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import trash from 'trash';
 import { vi } from 'vitest';
 import { cleanupEvalSites } from 'cli/ai/eval-site-cleanup';
@@ -289,6 +290,17 @@ describe( 'CLI: studio site delete', () => {
 			expect( deleteAiSessionsForSite ).toHaveBeenCalledWith( expect.any( String ), {
 				id: testSite.id,
 				path: testSite.path,
+			} );
+		} );
+
+		it( 'removes the site’s checkpoints when deleting it, even when its files are kept', async () => {
+			const rmSync = vi.spyOn( fs, 'rmSync' );
+
+			await runCommand( testSiteFolder, false );
+
+			expect( rmSync ).toHaveBeenCalledWith( path.join( getCheckpointsDirectory(), testSite.id ), {
+				recursive: true,
+				force: true,
 			} );
 		} );
 

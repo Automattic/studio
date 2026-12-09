@@ -82,6 +82,7 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
+import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
 import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
@@ -95,9 +96,11 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
+	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
@@ -648,6 +651,7 @@ export async function runCommand( options: {
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
+		let siteData: ConfigSite | undefined;
 		// The stored running flag can be absent or stale — the session event log
 		// carries no running state, replay hardcodes false, and the site can be
 		// started/stopped mid-session — so ask the daemon before every turn.
@@ -655,9 +659,7 @@ export async function runCommand( options: {
 		// newer site can't redirect the turn; the registry record also refreshes
 		// a moved site's current name/path. Old events only carry the path.
 		if ( site && ! site.remoteSite ) {
-			const siteData = site.id
-				? await findSiteById( site.id )
-				: await findSiteByFolder( site.path );
+			siteData = site.id ? await findSiteById( site.id ) : await findSiteByFolder( site.path );
 			if ( siteData ) {
 				site.id = siteData.id;
 				site.name = siteData.name;
@@ -676,6 +678,28 @@ export async function runCommand( options: {
 		// its file tools (images travel separately as multimodal content blocks).
 		if ( files.length > 0 ) {
 			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
+		}
+
+		// Before the agent changes anything, so restoring it undoes the whole turn. A turn whose
+		// checkpoint fails still runs, noting why.
+		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
+		let checkpointError: string | undefined;
+		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+			try {
+				const saved = await saveCheckpoint( siteData, { kind: 'prompt', prompt: displayMessage } );
+				checkpoint = { siteId: siteData.id, id: saved.id };
+			} catch ( error ) {
+				checkpointError = getErrorMessage( error );
+				if ( ! isJsonMode ) {
+					ui.showInfo(
+						sprintf(
+							/* translators: %s: why the checkpoint couldn't be saved */
+							__( 'No checkpoint was saved for this prompt: %s' ),
+							checkpointError
+						)
+					);
+				}
+			}
 		}
 
 		await persistSessionContext();
@@ -707,6 +731,8 @@ export async function runCommand( options: {
 				sitePath: site?.path,
 				attachments: buildChatAttachmentSummaries( images, files ),
 				visualAnnotations,
+				...( checkpoint ? { checkpoint } : {} ),
+				...( checkpointError ? { checkpointError } : {} ),
 			} )
 		);
 

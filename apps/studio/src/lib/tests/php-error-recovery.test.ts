@@ -6,11 +6,15 @@ import nodePath from 'path';
 import nock from 'nock';
 import { vi } from 'vitest';
 import {
+	isIgnoredRecoveryFolder,
 	isInErrorRecovery,
 	isPhpUserError,
+	isRecoveryTrigger,
+	mayBeRemovedFolder,
 	parsePhpError,
 	startErrorRecovery,
 	stopErrorRecovery,
+	watchPhpChanges,
 } from 'src/lib/php-error-recovery';
 
 function getFreePort(): Promise< number > {
@@ -123,8 +127,241 @@ describe( 'parsePhpError', () => {
 	} );
 } );
 
+describe( 'isIgnoredRecoveryFolder', () => {
+	test( 'skips folders that hold no user PHP', () => {
+		for ( const folder of [
+			'wp-admin',
+			'wp-includes/blocks',
+			'wp-content/uploads',
+			'wp-content/uploads/2026/11',
+			'wp-content\\database',
+			'wp-content/cache/page',
+			'wp-content/upgrade',
+			'wp-content/plugins/example/node_modules/lib',
+			'.git/hooks',
+		] ) {
+			expect( isIgnoredRecoveryFolder( folder ) ).toBe( true );
+		}
+	} );
+
+	test( 'keeps the folders users edit PHP in', () => {
+		for ( const folder of [
+			'',
+			'.',
+			'wp-content',
+			'wp-content/plugins/example/includes',
+			'wp-content/themes/twentytwentyfive',
+			'wp-content/mu-plugins',
+			'wp-content/plugins/uploads-manager',
+		] ) {
+			expect( isIgnoredRecoveryFolder( folder ) ).toBe( false );
+		}
+	} );
+} );
+
+describe( 'isRecoveryTrigger', () => {
+	test( 'triggers on PHP files outside ignored folders', () => {
+		expect( isRecoveryTrigger( 'wp-config.php' ) ).toBe( true );
+		expect( isRecoveryTrigger( 'wp-content/plugins/example/example.php' ) ).toBe( true );
+		expect( isRecoveryTrigger( 'wp-content\\themes\\x\\functions.PHP' ) ).toBe( true );
+	} );
+
+	test( 'ignores other files and PHP in ignored folders', () => {
+		expect( isRecoveryTrigger( 'wp-content/themes/x/style.css' ) ).toBe( false );
+		expect( isRecoveryTrigger( 'wp-content/uploads/2026/11/shell.php' ) ).toBe( false );
+		expect( isRecoveryTrigger( 'wp-includes/version.php' ) ).toBe( false );
+		expect( isRecoveryTrigger( 'wp-content/database/.ht.sqlite' ) ).toBe( false );
+	} );
+} );
+
+describe( 'mayBeRemovedFolder', () => {
+	test( 'treats extensionless names and plugin and theme entries as possible folders', () => {
+		expect( mayBeRemovedFolder( 'wp-content/plugins/example/includes' ) ).toBe( true );
+		expect( mayBeRemovedFolder( 'wp-content\\plugins\\woocommerce.9.1.0' ) ).toBe( true );
+		expect( mayBeRemovedFolder( 'wp-content/themes/my-theme.v2' ) ).toBe( true );
+	} );
+
+	test( 'skips hidden files and files with an extension', () => {
+		expect( mayBeRemovedFolder( 'wp-content/plugins/example/.example.php.swp' ) ).toBe( false );
+		expect( mayBeRemovedFolder( 'wp-content/plugins/.DS_Store' ) ).toBe( false );
+		expect( mayBeRemovedFolder( 'wp-content/debug.log' ) ).toBe( false );
+		expect( mayBeRemovedFolder( 'wp-content/plugins/example/style.css' ) ).toBe( false );
+	} );
+} );
+
+const watchModes: { name: string; platform: NodeJS.Platform }[] = [
+	{ name: 'polling', platform: 'linux' },
+	...( process.platform === 'darwin' || process.platform === 'win32'
+		? [ { name: 'native', platform: process.platform } ]
+		: [] ),
+];
+
+describe.each( watchModes )( 'watchPhpChanges ($name)', ( { name, platform } ) => {
+	let dir: string;
+	let linkedTarget: string;
+
+	beforeEach( () => {
+		dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-watch-' ) );
+		linkedTarget = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-linked-' ) );
+		fs.mkdirSync( nodePath.join( dir, 'wp-content', 'plugins', 'example', 'includes' ), {
+			recursive: true,
+		} );
+		fs.writeFileSync(
+			nodePath.join( dir, 'wp-content', 'plugins', 'example', 'includes', 'a.php' ),
+			'<?php'
+		);
+		const uploads = nodePath.join( dir, 'wp-content', 'uploads', '2026' );
+		fs.mkdirSync( uploads, { recursive: true } );
+		fs.mkdirSync( nodePath.join( dir, 'wp-includes' ) );
+		for ( let i = 0; i < 40; i++ ) {
+			fs.writeFileSync( nodePath.join( uploads, `image-${ i }.jpg` ), 'x' );
+			fs.writeFileSync( nodePath.join( dir, 'wp-includes', `core-${ i }.php` ), '<?php' );
+			fs.writeFileSync(
+				nodePath.join( dir, 'wp-content', 'plugins', 'example', `${ i }.js` ),
+				'x'
+			);
+		}
+		// A linked plugin, as a junction on Windows, like a Reprint pull's wp-content.
+		fs.writeFileSync( nodePath.join( linkedTarget, 'linked.php' ), '<?php' );
+		fs.symlinkSync(
+			linkedTarget,
+			nodePath.join( dir, 'wp-content', 'plugins', 'linked' ),
+			'junction'
+		);
+	} );
+
+	afterEach( () => {
+		fs.rmSync( dir, { recursive: true, force: true } );
+		fs.rmSync( linkedTarget, { recursive: true, force: true } );
+	} );
+
+	// Counts only changes made once the watcher has settled: macOS's FSEvents can report the files
+	// `beforeEach` wrote just before watching started.
+	async function startWatching( onChange: () => void ) {
+		let settled = false;
+		const watcher = await watchPhpChanges( dir, () => settled && onChange(), platform );
+		if ( name === 'polling' ) {
+			// chokidar's initial scan isn't awaited; wait for it so writes below are seen as changes.
+			await vi.waitFor( () => expect( activeHandleNames() ).toContain( 'StatWatcher' ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+			await new Promise( ( resolve ) => setTimeout( resolve, 500 ) );
+		} else {
+			await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+		}
+		settled = true;
+		return watcher;
+	}
+
+	test( 'watches only what can trigger a retry', async () => {
+		const watcher = await startWatching( () => {} );
+		try {
+			const statWatchers = activeHandleNames().filter( ( handle ) => handle === 'StatWatcher' );
+			if ( name === 'polling' ) {
+				// The PHP files outside ignored folders and their folders, not the 120 other files.
+				expect( statWatchers.length ).toBeGreaterThan( 0 );
+				expect( statWatchers.length ).toBeLessThan( 15 );
+				expect( activeHandleNames() ).not.toContain( 'FSWatcher' );
+			} else {
+				expect( statWatchers ).toHaveLength( 0 );
+			}
+		} finally {
+			await watcher.close();
+		}
+	}, 20000 );
+
+	test( 'ignores other changes, then fires on a nested PHP change', async () => {
+		let changes = 0;
+		const watcher = await startWatching( () => changes++ );
+		try {
+			fs.writeFileSync( nodePath.join( dir, 'wp-content', 'uploads', '2026', 'image-1.jpg' ), 'y' );
+			fs.writeFileSync( nodePath.join( dir, 'wp-includes', 'core-1.php' ), '<?php // edit' );
+			fs.writeFileSync( nodePath.join( dir, 'wp-content', 'plugins', 'example', '1.js' ), 'y' );
+			await new Promise( ( resolve ) => setTimeout( resolve, 3000 ) );
+			expect( changes ).toBe( 0 );
+
+			fs.writeFileSync(
+				nodePath.join( dir, 'wp-content', 'plugins', 'example', 'includes', 'a.php' ),
+				'<?php // fixed'
+			);
+			await vi.waitFor( () => expect( changes ).toBeGreaterThan( 0 ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+		} finally {
+			await watcher.close();
+		}
+	}, 30000 );
+
+	// The usual way to disable a broken plugin. Native watchers report only the folder.
+	test( 'fires when a plugin folder is renamed', async () => {
+		let changes = 0;
+		const watcher = await startWatching( () => changes++ );
+		try {
+			fs.renameSync(
+				nodePath.join( dir, 'wp-content', 'plugins', 'example' ),
+				nodePath.join( dir, 'wp-content', 'plugins', 'example-off' )
+			);
+			await vi.waitFor( () => expect( changes ).toBeGreaterThan( 0 ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+		} finally {
+			await watcher.close();
+		}
+	}, 30000 );
+
+	test( 'ignores removed files, then fires when a plugin folder is moved out of the site', async () => {
+		let changes = 0;
+		const outside = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-moved-' ) );
+		const watcher = await startWatching( () => changes++ );
+		try {
+			const plugin = nodePath.join( dir, 'wp-content', 'plugins', 'example' );
+			const removed = [
+				nodePath.join( plugin, '.a.php.swp' ),
+				nodePath.join( dir, 'wp-content', 'plugins', '.DS_Store' ),
+				nodePath.join( dir, 'wp-content', 'debug.log' ),
+			];
+			for ( const file of removed ) {
+				fs.writeFileSync( file, 'x' );
+			}
+			await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+			for ( const file of removed ) {
+				fs.unlinkSync( file );
+			}
+			fs.unlinkSync( nodePath.join( plugin, '1.js' ) );
+			await new Promise( ( resolve ) => setTimeout( resolve, 3000 ) );
+			expect( changes ).toBe( 0 );
+
+			fs.renameSync( plugin, nodePath.join( outside, 'example' ) );
+			await vi.waitFor( () => expect( changes ).toBeGreaterThan( 0 ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+		} finally {
+			await watcher.close();
+			fs.rmSync( outside, { recursive: true, force: true } );
+		}
+	}, 30000 );
+
+	test( 'fires on a PHP change behind a symlinked folder', async () => {
+		let changes = 0;
+		const watcher = await startWatching( () => changes++ );
+		try {
+			fs.writeFileSync( nodePath.join( linkedTarget, 'linked.php' ), '<?php // fixed' );
+			await vi.waitFor( () => expect( changes ).toBeGreaterThan( 0 ), {
+				timeout: 10000,
+				interval: 100,
+			} );
+		} finally {
+			await watcher.close();
+		}
+	}, 30000 );
+} );
+
 describe( 'error recovery watcher', () => {
-	test( 'watches without holding file descriptors, and still detects a nested PHP change', async () => {
+	test( 'retries the start when a nested PHP file changes', async () => {
 		const port = await getFreePort();
 		const dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-watch-' ) );
 		// Plugin PHP sits several levels down, so the watcher has to recurse to reach it.
@@ -144,13 +381,8 @@ describe( 'error recovery watcher', () => {
 					startCalls++;
 				}
 			);
-			// startErrorRecovery does not await the initial scan; without this the assertion below
-			// samples an empty set and passes even against a descriptor-backed watcher.
-			await vi.waitFor( () => expect( activeHandleNames() ).toContain( 'StatWatcher' ), {
-				timeout: 10000,
-				interval: 100,
-			} );
-			expect( activeHandleNames() ).not.toContain( 'FSWatcher' );
+			// The polling watcher's initial scan is not awaited.
+			await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
 
 			fs.writeFileSync( pluginFile, '<?php // fixed' );
 			await vi.waitFor( () => expect( startCalls ).toBe( 1 ), { timeout: 15000, interval: 250 } );
@@ -198,4 +430,54 @@ describe( 'error recovery port lifecycle', () => {
 			fs.rmSync( dir, { recursive: true, force: true } );
 		}
 	} );
+
+	// The user stopping or starting the site calls `stopErrorRecovery` while recovery may still
+	// be setting up; recovery must not register afterwards and keep holding the port.
+	test( 'releases the port when stopped while still setting up', async () => {
+		const port = await getFreePort();
+		const dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-test-' ) );
+
+		try {
+			const starting = startErrorRecovery(
+				{ id: 'racing-site', port, path: dir },
+				'Fatal error: boom',
+				() => ( {} ),
+				async () => {}
+			);
+			// Microtasks only, so this stops recovery before it has finished listening and set up
+			// its watcher.
+			for ( let i = 0; i < 100 && ! isInErrorRecovery( 'racing-site' ); i++ ) {
+				await Promise.resolve();
+			}
+			expect( isInErrorRecovery( 'racing-site' ) ).toBe( true );
+			await stopErrorRecovery( 'racing-site' );
+			await starting;
+
+			expect( isInErrorRecovery( 'racing-site' ) ).toBe( false );
+			expect( isListeningInThisProcess( port ) ).toBe( false );
+		} finally {
+			await stopErrorRecovery( 'racing-site' );
+			fs.rmSync( dir, { recursive: true, force: true } );
+		}
+	} );
+
+	test.skipIf( process.platform !== 'darwin' && process.platform !== 'win32' )(
+		'fails, releasing the port, when the site folder cannot be watched',
+		async () => {
+			const port = await getFreePort();
+			const missing = nodePath.join( os.tmpdir(), `php-recovery-missing-${ Date.now() }` );
+
+			await expect(
+				startErrorRecovery(
+					{ id: 'missing-site', port, path: missing },
+					'Fatal error: boom',
+					() => ( {} ),
+					async () => {}
+				)
+			).rejects.toThrow();
+
+			expect( isInErrorRecovery( 'missing-site' ) ).toBe( false );
+			expect( isListeningInThisProcess( port ) ).toBe( false );
+		}
+	);
 } );

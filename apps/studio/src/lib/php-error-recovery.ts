@@ -1,17 +1,242 @@
+import fs from 'fs';
 import http from 'http';
+import nodePath from 'path';
 import { PROXY_PROCESS_NAME } from '@studio/common/constants';
-import { watch as watchPaths, FSWatcher } from 'chokidar';
+import { watch as watchPaths } from 'chokidar';
 
 const WATCH_POLL_INTERVAL_MS = 2000;
 
-const activeRecoveries = new Map<
-	string,
-	{
-		errorServer: http.Server;
-		watcher: FSWatcher;
-		debounceTimer?: ReturnType< typeof setTimeout >;
+interface PhpWatcher {
+	close: () => Promise< void >;
+}
+
+interface Recovery {
+	errorServer: http.Server;
+	// Unset while the watcher is being set up.
+	watcher?: PhpWatcher;
+	debounceTimer?: ReturnType< typeof setTimeout >;
+}
+
+const activeRecoveries = new Map< string, Recovery >();
+
+/**
+ * Whether the error recovery watcher skips a folder, given relative to the site root.
+ */
+export function isIgnoredRecoveryFolder( relativePath: string ): boolean {
+	// Folders that hold no PHP a user fixes: WordPress core (never edited in place), media, the
+	// SQLite database, caches and update scratch space. On a large site they hold most of the files.
+	const ignoredSiteFolders = [
+		'wp-admin',
+		'wp-includes',
+		'wp-content/uploads',
+		'wp-content/database',
+		'wp-content/cache',
+		'wp-content/upgrade',
+		'wp-content/upgrade-temp-backup',
+	];
+	const ignoredFolderNames = new Set( [ 'node_modules', '.git' ] );
+
+	const segments = relativePath
+		.split( /[\\/]+/ )
+		.filter( ( segment ) => segment && segment !== '.' );
+	if ( segments.some( ( segment ) => ignoredFolderNames.has( segment ) ) ) {
+		return true;
 	}
->();
+	const joined = segments.join( '/' ).toLowerCase();
+	return ignoredSiteFolders.some(
+		( folder ) => joined === folder || joined.startsWith( `${ folder }/` )
+	);
+}
+
+/**
+ * Whether a change to a path, given relative to the site root, retries the site start.
+ */
+export function isRecoveryTrigger( relativePath: string ): boolean {
+	return (
+		relativePath.toLowerCase().endsWith( '.php' ) &&
+		! isIgnoredRecoveryFolder( nodePath.dirname( relativePath ) )
+	);
+}
+
+/**
+ * Whether a path that no longer exists, given relative to the site root, may have been a folder.
+ * A native watcher reports only the folder when it is removed or moved away, but it reports a
+ * removed file the same way, and editors and Finder remove temporary and hidden files all the time.
+ */
+export function mayBeRemovedFolder( relativePath: string ): boolean {
+	const pluginAndThemeFolders = new Set( [
+		'wp-content/plugins',
+		'wp-content/themes',
+		'wp-content/mu-plugins',
+	] );
+
+	const segments = relativePath
+		.split( /[\\/]+/ )
+		.filter( ( segment ) => segment && segment !== '.' );
+	const name = segments.pop();
+	if ( ! name || name.startsWith( '.' ) ) {
+		return false;
+	}
+	// Plugin and theme folders are often named after a version, such as `woocommerce.9.1.0`.
+	return (
+		pluginAndThemeFolders.has( segments.join( '/' ).toLowerCase() ) || ! nodePath.extname( name )
+	);
+}
+
+/**
+ * Finds the symlinked folders (junctions, on Windows) that a native recursive watcher on the site
+ * folder can't see into, such as a Reprint pull's wp-content or a plugin linked in from elsewhere.
+ * Looks only at the entries of the folders where links are common, not the whole site, and
+ * returns each link's path relative to the site with the real folder it points to.
+ */
+async function findLinkedFolders(
+	root: string
+): Promise< { relativePath: string; target: string }[] > {
+	const parents = [
+		'',
+		'wp-content',
+		'wp-content/plugins',
+		'wp-content/themes',
+		'wp-content/mu-plugins',
+	];
+	const linked: { relativePath: string; target: string }[] = [];
+	for ( const parent of parents ) {
+		let entries: fs.Dirent[];
+		try {
+			entries = await fs.promises.readdir( nodePath.join( root, parent ), {
+				withFileTypes: true,
+			} );
+		} catch {
+			continue;
+		}
+		for ( const entry of entries ) {
+			const relativePath = parent ? `${ parent }/${ entry.name }` : entry.name;
+			if ( ! entry.isSymbolicLink() || isIgnoredRecoveryFolder( relativePath ) ) {
+				continue;
+			}
+			try {
+				const target = await fs.promises.realpath( nodePath.join( root, relativePath ) );
+				if ( ( await fs.promises.stat( target ) ).isDirectory() ) {
+					linked.push( { relativePath, target } );
+				}
+			} catch ( error ) {
+				// A dangling link has nothing to watch.
+				if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
+					console.error( `[PHP Recovery] Could not resolve ${ relativePath }:`, error );
+				}
+			}
+		}
+	}
+	return linked;
+}
+
+/**
+ * Watches with one native recursive watcher per tree (the site folder, plus each symlinked folder
+ * in it), so waiting costs nothing however large the site is. Used on macOS and Windows.
+ */
+async function watchPhpNative( root: string, onChange: () => void ): Promise< PhpWatcher > {
+	const watchers: fs.FSWatcher[] = [];
+	const close = async () => {
+		for ( const watcher of watchers ) {
+			watcher.close();
+		}
+	};
+	const watchTree = ( target: string, relativePrefix: string ) => {
+		const watcher = fs.watch( target, { recursive: true }, ( event, filename ) => {
+			if ( ! filename ) {
+				onChange();
+				return;
+			}
+			const relativePath = nodePath.join( relativePrefix, filename.toString() );
+			if ( isRecoveryTrigger( relativePath ) ) {
+				onChange();
+				return;
+			}
+			if (
+				event !== 'rename' ||
+				isIgnoredRecoveryFolder( relativePath ) ||
+				isIgnoredRecoveryFolder( nodePath.dirname( relativePath ) )
+			) {
+				return;
+			}
+			// Renaming, moving or removing a folder, the usual way to disable a broken plugin, is
+			// reported as the folder alone, with no event for the PHP files in it.
+			fs.promises.stat( nodePath.join( target, filename.toString() ) ).then(
+				( stats ) => stats.isDirectory() && onChange(),
+				() => mayBeRemovedFolder( relativePath ) && onChange()
+			);
+		} );
+		watcher.on( 'error', ( error ) => {
+			console.error( `[PHP Recovery] File watcher error on ${ target }:`, error );
+		} );
+		watchers.push( watcher );
+	};
+
+	// Without a watcher on the site folder nothing could trigger a retry, so that one must work.
+	watchTree( root, '' );
+	try {
+		for ( const { relativePath, target } of await findLinkedFolders( root ) ) {
+			try {
+				watchTree( target, relativePath );
+			} catch ( error ) {
+				console.error( `[PHP Recovery] Could not watch ${ relativePath }:`, error );
+			}
+		}
+	} catch ( error ) {
+		await close();
+		throw error;
+	}
+
+	return { close };
+}
+
+/**
+ * Watches by polling, for Linux, where recursive fs.watch is not reliable. Polling avoids one
+ * descriptor-backed watcher per file, which exhausts the main process's descriptors on a large
+ * site and breaks all later spawns with EBADF. Only PHP files outside the ignored folders are
+ * polled, so the cost follows the site's own PHP code rather than its media and core.
+ */
+function watchPhpPolling( root: string, onChange: () => void ): PhpWatcher {
+	const watcher = watchPaths( root, {
+		ignoreInitial: true,
+		persistent: true,
+		ignorePermissionErrors: true,
+		usePolling: true,
+		interval: WATCH_POLL_INTERVAL_MS,
+		binaryInterval: WATCH_POLL_INTERVAL_MS,
+		ignored: ( entryPath, stats ) => {
+			const relativePath = nodePath.relative( root, entryPath );
+			if ( stats?.isFile() ) {
+				return ! isRecoveryTrigger( relativePath );
+			}
+			return relativePath !== '' && isIgnoredRecoveryFolder( relativePath );
+		},
+	} );
+	watcher.on( 'error', ( error ) => {
+		console.error( `[PHP Recovery] File watcher error on ${ root }:`, error );
+	} );
+	watcher.on( 'all', ( _event, filename ) => {
+		if ( isRecoveryTrigger( nodePath.relative( root, filename ) ) ) {
+			onChange();
+		}
+	} );
+	return { close: () => watcher.close() };
+}
+
+/**
+ * Calls `onChange` when a PHP file in the site changes, outside the folders that hold no user PHP.
+ */
+export async function watchPhpChanges(
+	root: string,
+	onChange: () => void,
+	platform: NodeJS.Platform = process.platform
+): Promise< PhpWatcher > {
+	// chokidar 5 has no FSEvents backend, so it is used only where polling is the safe choice.
+	if ( platform === 'darwin' || platform === 'win32' ) {
+		return watchPhpNative( root, onChange );
+	}
+	return watchPhpPolling( root, onChange );
+}
 
 /**
  * Determines if an error from a site start failure is caused by user PHP code
@@ -104,66 +329,75 @@ export async function startErrorRecovery(
 		res.end( generateErrorPageHtml( errorMessage ) );
 	} );
 
-	await new Promise< void >( ( resolve, reject ) => {
-		errorServer.on( 'error', reject );
-		errorServer.listen( port, () => resolve() );
-	} );
+	// Registered before setup so that a stop or start arriving during it (which calls
+	// `stopErrorRecovery`) cancels this recovery instead of missing it.
+	const recovery: Recovery = { errorServer };
+	activeRecoveries.set( id, recovery );
+	const isStopped = () => activeRecoveries.get( id ) !== recovery;
+	const closeErrorServer = () =>
+		new Promise< void >( ( resolve ) => errorServer.close( () => resolve() ) );
 
 	let retrying = false;
-	// chokidar instead of fs.watch({ recursive: true }), which is not reliably supported on Linux
-	// (Studio ships a Linux build). chokidar v4+ dropped globs, so filter for `.php` on the path.
-	// Polling is required: chokidar 5 has no FSEvents backend, and one fs.watch per file exhausts
-	// the main process's descriptors on a large site, breaking all later spawns with EBADF.
-	const watcher = watchPaths( path, {
-		ignoreInitial: true,
-		persistent: true,
-		ignorePermissionErrors: true,
-		usePolling: true,
-		interval: WATCH_POLL_INTERVAL_MS,
-		binaryInterval: WATCH_POLL_INTERVAL_MS,
-		ignored: ( entryPath: string ) => /[\\/](node_modules|\.git)([\\/]|$)/.test( entryPath ),
-	} );
-	watcher.on( 'error', ( error ) => {
-		console.error( `[PHP Recovery - ${ id }] File watcher error:`, error );
-	} );
-	watcher.on( 'all', ( _event, filename ) => {
-		if ( ! filename.endsWith( '.php' ) || retrying ) {
+	const onPhpChange = () => {
+		if ( retrying || isStopped() ) {
 			return;
 		}
 
-		const recovery = activeRecoveries.get( id );
-		if ( recovery?.debounceTimer ) {
+		if ( recovery.debounceTimer ) {
 			clearTimeout( recovery.debounceTimer );
 		}
 
-		if ( recovery ) {
-			recovery.debounceTimer = setTimeout( () => {
-				void ( async () => {
-					retrying = true;
-					console.log( `[PHP Recovery - ${ id }] PHP file change detected, retrying...` );
-					// Tear down this recovery (frees the port, closes this watcher) before
-					// attempting the real start.
-					await stopErrorRecovery( id );
-					try {
-						await startSite();
-						console.log( `[PHP Recovery - ${ id }] Site recovered successfully` );
-					} catch {
-						// Still failing - re-serve the error page with the latest error and keep watching.
-						console.log( `[PHP Recovery - ${ id }] Retry failed, still watching...` );
-						const pm2Logs = readPm2Logs( id );
-						const logContent = [ ...( pm2Logs.stdout ?? [] ), ...( pm2Logs.stderr ?? [] ) ].join(
-							'\n'
-						);
-						await startErrorRecovery( site, parsePhpError( logContent ), readPm2Logs, startSite );
-					} finally {
-						retrying = false;
-					}
-				} )();
-			}, 500 );
-		}
-	} );
+		recovery.debounceTimer = setTimeout( () => {
+			void ( async () => {
+				retrying = true;
+				console.log( `[PHP Recovery - ${ id }] PHP file change detected, retrying...` );
+				// Tear down this recovery (frees the port, closes this watcher) before
+				// attempting the real start.
+				await stopErrorRecovery( id );
+				try {
+					await startSite();
+					console.log( `[PHP Recovery - ${ id }] Site recovered successfully` );
+				} catch {
+					// Still failing - re-serve the error page with the latest error and keep watching.
+					console.log( `[PHP Recovery - ${ id }] Retry failed, still watching...` );
+					const pm2Logs = readPm2Logs( id );
+					const logContent = [ ...( pm2Logs.stdout ?? [] ), ...( pm2Logs.stderr ?? [] ) ].join(
+						'\n'
+					);
+					await startErrorRecovery( site, parsePhpError( logContent ), readPm2Logs, startSite );
+				} finally {
+					retrying = false;
+				}
+			} )();
+		}, 500 );
+	};
 
-	activeRecoveries.set( id, { errorServer, watcher } );
+	try {
+		await new Promise< void >( ( resolve, reject ) => {
+			errorServer.on( 'error', reject );
+			// A stop can close the server before it emits `listening`, which it then never does.
+			errorServer.once( 'close', () => resolve() );
+			errorServer.listen( port, () => resolve() );
+		} );
+		if ( isStopped() ) {
+			await closeErrorServer();
+			return;
+		}
+
+		const watcher = await watchPhpChanges( path, onPhpChange );
+		if ( isStopped() ) {
+			await watcher.close();
+			await closeErrorServer();
+			return;
+		}
+		recovery.watcher = watcher;
+	} catch ( error ) {
+		if ( ! isStopped() ) {
+			activeRecoveries.delete( id );
+		}
+		await closeErrorServer();
+		throw error;
+	}
 }
 
 /**
@@ -180,7 +414,7 @@ export async function stopErrorRecovery( siteId: string ): Promise< void > {
 	if ( recovery.debounceTimer ) {
 		clearTimeout( recovery.debounceTimer );
 	}
-	await recovery.watcher.close();
+	await recovery.watcher?.close();
 	await new Promise< void >( ( resolve ) => recovery.errorServer.close( () => resolve() ) );
 }
 

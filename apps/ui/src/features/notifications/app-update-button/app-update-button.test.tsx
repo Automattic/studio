@@ -1,7 +1,7 @@
 import { Button, Menu } from '@studio/ds';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AppUpdateButton, AppToasts, AppUpdateDialog } from '@/features/notifications';
+import { AppUpdateButton, AppToasts } from '@/features/notifications';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import type { AppUpdateStatus } from '@/data/core';
@@ -92,61 +92,43 @@ describe( 'AppUpdateButton', () => {
 		expect( await screen.findByRole( 'button', { name: 'Update available' } ) ).toBeEnabled();
 	} );
 
-	it( 'waits for a click to download an update found on a network that saves data', async () => {
-		const { user, connector } = setup( {
-			state: 'available',
-			currentVersion: '2.0.0',
-			newVersion: '2.1.0',
-		} );
-		const download = await screen.findByRole( 'button', { name: 'Download update' } );
-		expect( connector.checkForAppUpdates ).not.toHaveBeenCalled();
-
-		await user.click( download );
-
-		expect( connector.checkForAppUpdates ).toHaveBeenCalledOnce();
-		expect( connector.installAppUpdate ).not.toHaveBeenCalled();
-	} );
-
-	describe( 'download dialog', () => {
+	describe( 'on a network that saves data', () => {
 		const available: AppUpdateStatus = {
 			state: 'available',
 			currentVersion: '2.0.0',
 			newVersion: '2.1.0',
 		};
 
-		function setupDialog() {
-			const connector = createFakeConnector( {}, { getAppUpdateStatus: async () => available } );
-			return renderWithProviders(
-				<>
-					<AppUpdateButton />
-					<AppUpdateDialog />
-				</>,
-				{ connector }
-			);
-		}
+		it( 'asks only after a click on the button, then downloads on confirmation', async () => {
+			const { user, connector } = setup( available );
+			const button = await screen.findByRole( 'button', { name: 'Download update' } );
+			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 
-		it( 'asks before downloading and downloads on confirmation', async () => {
-			const { user, connector } = setupDialog();
+			await user.click( button );
 			const dialog = await screen.findByRole( 'dialog', {
 				name: 'Download WordPress Studio 2.1.0?',
 			} );
 			expect( connector.checkForAppUpdates ).not.toHaveBeenCalled();
-
 			await user.click( within( dialog ).getByRole( 'button', { name: 'Download' } ) );
 
 			expect( connector.checkForAppUpdates ).toHaveBeenCalledOnce();
-			await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+			expect( connector.installAppUpdate ).not.toHaveBeenCalled();
+			await waitFor( () =>
+				expect(
+					screen.queryByRole( 'dialog', { name: 'Download WordPress Studio 2.1.0?' } )
+				).not.toBeInTheDocument()
+			);
 		} );
 
-		it( 'does not ask again for a declined version, and keeps the sidebar button', async () => {
-			const { user, connector } = setupDialog();
-			const dialog = await screen.findByRole( 'dialog' );
+		it( 'keeps the button and downloads nothing when the dialog is declined', async () => {
+			const { user, connector } = setup( available );
+			await user.click( await screen.findByRole( 'button', { name: 'Download update' } ) );
 
-			await user.click( within( dialog ).getByRole( 'button', { name: 'Not now' } ) );
+			await user.click(
+				within( await screen.findByRole( 'dialog' ) ).getByRole( 'button', { name: 'Not now' } )
+			);
+
 			await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-			await act( () => connector.emit( 'onAppUpdateStatusChanged', { ...available } ) );
-
-			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 			expect( connector.checkForAppUpdates ).not.toHaveBeenCalled();
 			expect( screen.getByRole( 'button', { name: 'Download update' } ) ).toBeEnabled();
 		} );

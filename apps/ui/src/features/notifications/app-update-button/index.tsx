@@ -3,9 +3,11 @@ import { UpdateIcon } from '@studio/ds/icons';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAppUpdateStatus, useRetryAppUpdate } from '@/data/queries/use-app-update';
+import { AppUpdateDialog } from '../app-update-dialog';
 import type { ReactNode } from 'react';
 import styles from './style.module.css';
 
@@ -21,6 +23,9 @@ export function AppUpdateButton( {
 	const connector = useConnector();
 	const { data: status, isPending } = useAppUpdateStatus();
 	const retry = useRetryAppUpdate();
+	const [ confirmingDownload, setConfirmingDownload ] = useState( false );
+	// Kept while the dialog animates closed.
+	const [ confirmVersion, setConfirmVersion ] = useState< string | null >( null );
 	const install = useMutation( {
 		mutationFn: () => connector.installAppUpdate(),
 		onError: ( error ) =>
@@ -60,41 +65,55 @@ export function AppUpdateButton( {
 		: __( 'Update available' );
 
 	return (
-		<IconButton
-			className={ clsx( styles.sidebarButton, className ) }
-			data-expandable={ expandable ? '' : undefined }
-			variant="accent"
-			icon={ <UpdateIcon /> }
-			label={ label }
-			tooltipLabel={
-				expandable && status.state === 'ready'
-					? status.newVersion
+		<>
+			<IconButton
+				className={ clsx( styles.sidebarButton, className ) }
+				data-expandable={ expandable ? '' : undefined }
+				variant="accent"
+				icon={ <UpdateIcon /> }
+				label={ label }
+				tooltipLabel={
+					expandable && status.state === 'ready'
+						? status.newVersion
+							? sprintf(
+									/* translators: %s: the new version of Studio. */
+									__( 'Update to %s' ),
+									status.newVersion
+							  )
+							: __( 'Update available' )
+						: expandable && available && status.newVersion
 						? sprintf(
 								/* translators: %s: the new version of Studio. */
-								__( 'Update to %s' ),
+								__( 'Download version %s' ),
 								status.newVersion
 						  )
-						: __( 'Update available' )
-					: expandable && available && status.newVersion
-					? sprintf(
-							/* translators: %s: the new version of Studio. */
-							__( 'Download version %s' ),
-							status.newVersion
-					  )
-					: undefined
-			}
-			loading={ checking || downloading || install.isPending }
-			loadingMode={ checking || downloading || install.isPending ? 'replace' : 'leading' }
-			onClick={ () => {
-				if ( failed || available ) retry.mutate();
-				else if ( status.state === 'ready' ) install.mutate();
-			} }
-		>
-			{ expandable ? (
-				<span className={ styles.label } aria-hidden="true">
-					{ available ? __( 'Download' ) : __( 'Update' ) }
-				</span>
-			) : null }
-		</IconButton>
+						: undefined
+				}
+				loading={ checking || downloading || install.isPending }
+				loadingMode={ checking || downloading || install.isPending ? 'replace' : 'leading' }
+				onClick={ () => {
+					if ( available ) {
+						setConfirmVersion( status.newVersion );
+						setConfirmingDownload( true );
+					} else if ( failed ) retry.mutate();
+					else if ( status.state === 'ready' ) install.mutate();
+				} }
+			>
+				{ expandable ? (
+					<span className={ styles.label } aria-hidden="true">
+						{ available ? __( 'Download' ) : __( 'Update' ) }
+					</span>
+				) : null }
+			</IconButton>
+			<AppUpdateDialog
+				open={ confirmingDownload && available }
+				version={ confirmVersion }
+				onClose={ () => setConfirmingDownload( false ) }
+				onConfirm={ () => {
+					setConfirmingDownload( false );
+					retry.mutate();
+				} }
+			/>
+		</>
 	);
 }

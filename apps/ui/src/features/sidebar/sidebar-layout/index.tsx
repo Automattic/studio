@@ -23,7 +23,7 @@ import {
 	SidebarToggleContext,
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
-import { AppToasts, AppUpdateDialog } from '@/features/notifications';
+import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
@@ -471,7 +471,6 @@ export function SidebarLayout( {
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
 								<AppToasts topCenter={ chatOnly } />
-								<AppUpdateDialog />
 							</div>
 						</SidebarHoverContext.Provider>
 					</SidebarToggleContext.Provider>

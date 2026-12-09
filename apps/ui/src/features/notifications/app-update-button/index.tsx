@@ -47,11 +47,13 @@ export function AppUpdateButton( {
 	const checking = status.state === 'checking' || retry.isPending;
 	const downloading = status.state === 'downloading';
 	const failed = status.state === 'error';
+	const available = status.state === 'available';
+	const expandable = ( status.state === 'ready' || available ) && ! install.isPending && ! checking;
 	const label = checking
 		? __( 'Checking for updates…' )
 		: downloading
 		? __( 'Downloading update…' )
-		: failed
+		: failed || available
 		? __( 'Download update' )
 		: install.isPending
 		? __( 'Updating…' )
@@ -60,12 +62,12 @@ export function AppUpdateButton( {
 	return (
 		<IconButton
 			className={ clsx( styles.sidebarButton, className ) }
-			data-expandable={ status.state === 'ready' && ! install.isPending ? '' : undefined }
+			data-expandable={ expandable ? '' : undefined }
 			variant="accent"
 			icon={ <UpdateIcon /> }
 			label={ label }
 			tooltipLabel={
-				status.state === 'ready' && ! install.isPending
+				expandable && status.state === 'ready'
 					? status.newVersion
 						? sprintf(
 								/* translators: %s: the new version of Studio. */
@@ -73,18 +75,24 @@ export function AppUpdateButton( {
 								status.newVersion
 						  )
 						: __( 'Update available' )
+					: expandable && available && status.newVersion
+					? sprintf(
+							/* translators: %s: the new version of Studio. */
+							__( 'Download version %s' ),
+							status.newVersion
+					  )
 					: undefined
 			}
 			loading={ checking || downloading || install.isPending }
 			loadingMode={ checking || downloading || install.isPending ? 'replace' : 'leading' }
 			onClick={ () => {
-				if ( failed ) retry.mutate();
+				if ( failed || available ) retry.mutate();
 				else if ( status.state === 'ready' ) install.mutate();
 			} }
 		>
-			{ status.state === 'ready' && ! install.isPending ? (
+			{ expandable ? (
 				<span className={ styles.label } aria-hidden="true">
-					{ __( 'Update' ) }
+					{ available ? __( 'Download' ) : __( 'Update' ) }
 				</span>
 			) : null }
 		</IconButton>

@@ -101,7 +101,7 @@ export function useSyncAppUpdateStatus(): void {
 			}
 			return;
 		}
-		if ( status.state === 'idle' ) {
+		if ( status.state === 'idle' || status.state === 'available' ) {
 			if ( processing.current ) {
 				processing.current = false;
 				clearToast( APP_UPDATE_NOTICE_ID );

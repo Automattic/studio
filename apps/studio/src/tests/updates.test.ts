@@ -14,6 +14,7 @@ import * as Sentry from '@sentry/electron/main';
 import { vi } from 'vitest';
 import { AUTO_UPDATE_INTERVAL_MS, NO_OUTPUT_UPDATE_RETRY_MS } from 'src/constants';
 import { sendIpcEventToRenderer, type AppUpdateStatus } from 'src/ipc-utils';
+import { isDataSavingNetwork } from 'src/lib/data-saving-network';
 import {
 	checkForAppUpdates,
 	manualCheckForUpdates,
@@ -38,6 +39,10 @@ vi.mock( 'src/main-window', () => ( {
 		isDestroyed: () => false,
 		webContents: { isDestroyed: () => false, send: vi.fn() },
 	} ),
+} ) );
+
+vi.mock( 'src/lib/data-saving-network', () => ( {
+	isDataSavingNetwork: vi.fn().mockResolvedValue( false ),
 } ) );
 
 vi.mock( 'src/ipc-utils', async ( importOriginal ) => ( {
@@ -388,6 +393,79 @@ describe( 'update status emissions', () => {
 			vi.clearAllTimers();
 			vi.useRealTimers();
 		}
+	} );
+
+	describe( 'on a network that saves data', () => {
+		const feedOffers = ( version: string ) =>
+			vi.fn().mockResolvedValue( {
+				status: 200,
+				ok: true,
+				json: async () => ( { version } ),
+			} as Response );
+
+		async function runAutomaticCheck() {
+			// A transient error is what queues the next automatic check outside a packaged build.
+			Object.defineProperty( process, 'platform', { value: 'win32', configurable: true } );
+			setupUpdates();
+			await getHandler( 'error' )?.( new Error( 'Invalid result:\n' ) );
+			vi.mocked( autoUpdater.checkForUpdates ).mockClear();
+			vi.mocked( sendIpcEventToRenderer ).mockClear();
+			await vi.advanceTimersByTimeAsync( AUTO_UPDATE_INTERVAL_MS );
+		}
+
+		beforeEach( () => {
+			vi.useFakeTimers();
+			vi.mocked( isDataSavingNetwork ).mockResolvedValue( true );
+		} );
+
+		afterEach( () => {
+			vi.mocked( isDataSavingNetwork ).mockResolvedValue( false );
+			vi.clearAllTimers();
+			vi.useRealTimers();
+		} );
+
+		it( 'reports the update without downloading it', async () => {
+			global.fetch = feedOffers( '1.9.0' );
+
+			await runAutomaticCheck();
+
+			expect( autoUpdater.checkForUpdates ).not.toHaveBeenCalled();
+			expect( getLastEmittedStatus() ).toEqual( {
+				state: 'available',
+				currentVersion: '1.8.2',
+				newVersion: '1.9.0',
+			} );
+		} );
+
+		it( 'downloads the update when the user asks for it', async () => {
+			global.fetch = feedOffers( '1.9.0' );
+			await runAutomaticCheck();
+
+			await manualCheckForUpdates();
+
+			expect( autoUpdater.checkForUpdates ).toHaveBeenCalledTimes( 1 );
+			await getHandler( 'update-available' )?.();
+			expect( getLastEmittedStatus() ).toMatchObject( { state: 'downloading' } );
+		} );
+
+		it( 'stays idle when the feed offers nothing', async () => {
+			global.fetch = vi.fn().mockResolvedValue( { status: 204, ok: true } as Response );
+
+			await runAutomaticCheck();
+
+			expect( autoUpdater.checkForUpdates ).not.toHaveBeenCalled();
+			expect( getLastEmittedStatus() ).toEqual( { state: 'idle', currentVersion: '1.8.2' } );
+		} );
+
+		it( 'downloads on the next automatic check once the network stops saving data', async () => {
+			global.fetch = feedOffers( '1.9.0' );
+			await runAutomaticCheck();
+			vi.mocked( isDataSavingNetwork ).mockResolvedValue( false );
+
+			await vi.advanceTimersByTimeAsync( AUTO_UPDATE_INTERVAL_MS );
+
+			expect( autoUpdater.checkForUpdates ).toHaveBeenCalledTimes( 1 );
+		} );
 	} );
 
 	it( 'leaves updates to the Microsoft Store in Store builds', () => {

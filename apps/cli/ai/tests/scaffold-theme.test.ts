@@ -108,7 +108,8 @@ describe.runIf( WORDPRESS )( 'scaffold_theme', () => {
 		expect( text ).toContain( 'theme.json wears look option 1, Coastal' );
 		for ( const style of [
 			'body{background-color: var(--wp--preset--color--base);color: var(--wp--preset--color--contrast);font-family: var(--wp--preset--font-family--body)',
-			'h1{font-size: clamp(2.25rem, 5.5vw, 4.5rem);}',
+			'h1{font-size: var(--wp--preset--font-size--display);}',
+			'h2{font-size: var(--wp--preset--font-size--xx-large);}',
 			'.wp-element-button, .wp-block-button__link){background-color: var(--wp--preset--color--accent-1)',
 		] ) {
 			expect( rendered[ 3 ] ).toContain( style );

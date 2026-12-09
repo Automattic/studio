@@ -107,8 +107,10 @@ export function drawDesign( random: () => number = Math.random, first?: string )
  * A look as theme.json settings and styles: its colors as palette presets
  * named by role, as Twenty Twenty-Five names them (base, contrast, accent-N),
  * so retuning a color keeps its slug true; its fonts as font family presets,
- * whose files Studio fetches; and the colors and type of the page, its
- * headings, links and buttons, by those presets.
+ * whose files Studio fetches; a type scale from the look's body size to its
+ * h1 size, and a spacing scale, with Twenty Twenty-Five's slugs; and the
+ * colors and type of the page, its headings, links and buttons, and the
+ * site title, by those presets.
  */
 export function lookThemeJson( theme: LookTheme ) {
 	const names = Object.keys( theme.palette );
@@ -131,7 +133,27 @@ export function lookThemeJson( theme: LookTheme ) {
 		...( letterSpacing && { letterSpacing } ),
 		...( textTransform && { textTransform } ),
 	} );
-	const { fontSize: headingSize, ...heading } = type( theme.headings );
+	const { fontSize: display, ...heading } = type( theme.headings );
+	const fontSizes = [
+		[ 'small', 'Small', '0.875rem' ],
+		[ 'medium', 'Medium', theme.body.size ],
+		[ 'large', 'Large', 'clamp(1.25rem, 2vw, 1.5rem)' ],
+		[ 'x-large', 'Extra Large', 'clamp(1.5rem, 3vw, 2.25rem)' ],
+		[ 'xx-large', 'Extra Extra Large', 'clamp(2rem, 4.5vw, 3.5rem)' ],
+		[ 'display', 'Display', display ],
+	].map( ( [ slug, name, size ] ) => ( { slug, name, size } ) );
+	const spacingSizes = [
+		[ '20', '2X-Small', '0.5rem' ],
+		[ '30', 'X-Small', '1rem' ],
+		[ '40', 'Small', 'clamp(1.5rem, 2.5vw, 2rem)' ],
+		[ '50', 'Medium', 'clamp(2rem, 4vw, 3rem)' ],
+		[ '60', 'Large', 'clamp(3rem, 6vw, 4.5rem)' ],
+		[ '70', 'X-Large', 'clamp(4rem, 8vw, 6.5rem)' ],
+		[ '80', '2X-Large', 'clamp(5.5rem, 11vw, 9rem)' ],
+	].map( ( [ slug, name, size ] ) => ( { slug, name, size } ) );
+	const sized = ( slug: string ) => ( {
+		typography: { fontSize: `var:preset|font-size|${ slug }` },
+	} );
 	return {
 		settings: {
 			color: {
@@ -147,17 +169,30 @@ export function lookThemeJson( theme: LookTheme ) {
 					name: font.split( ',' )[ 0 ],
 					fontFamily: font,
 				} ) ),
+				fontSizes,
 			},
+			spacing: { defaultSpacingSizes: false, spacingSizes },
 		},
 		styles: {
 			color: { background: color( theme.background ), text: color( theme.text ) },
-			typography: type( theme.body ),
+			typography: { ...type( theme.body ), fontSize: 'var:preset|font-size|medium' },
 			elements: {
 				heading: { typography: heading },
-				h1: { typography: { fontSize: headingSize } },
+				h1: sized( 'display' ),
+				h2: sized( 'xx-large' ),
+				h3: sized( 'x-large' ),
+				h4: sized( 'large' ),
+				h5: sized( 'medium' ),
+				h6: sized( 'small' ),
 				link: { color: { text: color( theme.link ) } },
 				button: {
 					color: { background: color( theme.button ), text: color( theme.buttonText ) },
+				},
+			},
+			blocks: {
+				'core/site-title': {
+					typography: { ...heading, fontSize: 'var:preset|font-size|large' },
+					elements: { link: { typography: { textDecoration: 'none' } } },
 				},
 			},
 		},

@@ -393,6 +393,10 @@ async function pullSite(
 			stateDirectory: studioMetadata.stateDirectory,
 			verbose,
 		} );
+		if ( ! reprintMetadata.sourceSite.contentDirectory ) {
+			// The pull may be refused for it, so the next one checks again a remote fixed since.
+			fs.rmSync( path.join( studioMetadata.stateDirectory, 'preflight.json' ), { force: true } );
+		}
 		// Asked before the site is marked `pulling`, so cancelling changes nothing.
 		const selection = await applySelection( {
 			session: studioMetadata,

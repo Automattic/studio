@@ -1495,6 +1495,56 @@ describe( 'CLI: studio pull first-pull selective sync', () => {
 		expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'ready' );
 	} );
 
+	it( 'checks the remote again on the next pull after refusing one for its unknown content dir', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Fixed-Remote-Site' );
+		seedConfigSites( fakeHome, [
+			makeSiteRecord( { id: 'fixed-id', name: 'Fixed Remote Site', path: sitePath } ),
+		] );
+		fs.mkdirSync( path.join( fakeHome, '.studio', 'pulls', 'fixed-id', 'state' ), {
+			recursive: true,
+		} );
+
+		// The remote loads WordPress again once it's fixed, which its next preflight reports.
+		let remoteFixed = false;
+		let preflightReport = emptyReprintMetadata;
+		const reprintClientMod = await import( 'cli/lib/pull/reprint-client' );
+		const reprintSpy = vi
+			.spyOn( reprintClientMod, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'preflight' ) {
+					preflightReport = remoteFixed ? knownContentDirMetadata : emptyReprintMetadata;
+					return {
+						stdout: JSON.stringify( { data: { ok: true, php: { version: '8.3' } } } ),
+						stderr: '',
+						exitCode: 0,
+					};
+				}
+				if ( args[ 0 ] === 'pull-metadata' ) {
+					return { stdout: JSON.stringify( preflightReport ), stderr: '', exitCode: 0 };
+				}
+				throw new Error( `stop at ${ args[ 0 ] }` );
+			} );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await expect( runCommand( sitePath, 'https://example.com', false ) ).rejects.toThrow(
+			"Could not determine the remote site's wp-content directory"
+		);
+		remoteFixed = true;
+		reprintSpy.mockClear();
+
+		await expect( runCommand( sitePath, 'https://example.com', false ) ).rejects.toThrow(
+			'stop at pull-files'
+		);
+		expect( reprintSpy.mock.calls.map( ( call ) => call[ 0 ][ 0 ] ) ).toEqual( [
+			'preflight',
+			'pull-metadata',
+			'pull-files',
+		] );
+	} );
+
 	it( 'accepts --only/--skip-database on a first pull, adds core, merges local content, and marks the site pulling before the download', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();

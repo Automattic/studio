@@ -34,6 +34,7 @@ While you can always [view technical release notes on GitHub](https://github.com
     -   A paid WordPress.com site shows its **Plan** in the Publish panel
     -   Sideways photos come out upright when missing image sizes are generated after a pull
     -   Imports handle `_binary` and `BIT` values from mysqldump files, and a failed import reports the database error
+    -   Importing or pulling a site made with an older WordPress upgrades its database, so wp-admin no longer opens on **Database Update Required**
 -   Sites
     -   The Add site gallery shows the Blueprint Library’s categories and screenshots
     -   Sites are created from Blueprints faster, with a local cache of plugins and themes

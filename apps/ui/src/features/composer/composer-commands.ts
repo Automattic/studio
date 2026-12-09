@@ -145,13 +145,11 @@ export function getCommandGroups( {
 	skills,
 	matches,
 	searching = false,
-	isDisabled,
 }: {
 	addOpen: boolean;
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
-	isDisabled: ( name: string ) => boolean;
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
@@ -163,7 +161,6 @@ export function getCommandGroups( {
 			icon: isSkill( command )
 				? getSkillIcon( command.name )
 				: COMMAND_ICONS[ command.name ] ?? SparklesIcon,
-			disabled: isDisabled( command.name ),
 		};
 	};
 	const actions = matches

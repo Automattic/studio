@@ -190,9 +190,13 @@ describe( 'Chat model picker', () => {
 		const { trigger, onModelChange } = await renderPicker( id, connector );
 		fireEvent.click( trigger );
 		const copilot = await screen.findByRole( 'menuitemradio', {
-			name: /Sonnet 5.5 GitHub Copilot/,
+			name: 'Sonnet 5.5',
+			checked: false,
 		} );
-		expect( screen.getByRole( 'menuitemradio', { name: /Sonnet 5.5 Anthropic/ } ) ).toBeChecked();
+		expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
+		expect(
+			screen.getByRole( 'menuitemradio', { name: 'Sonnet 5.5', checked: true } )
+		).toHaveAttribute( 'aria-description', 'Anthropic' );
 		fireEvent.click( copilot );
 		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
 	} );
@@ -277,8 +281,8 @@ describe( 'Chat model picker', () => {
 		expect( await screen.findByRole( 'menuitemradio', { name: /^Balanced/ } ) ).toBeChecked();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
 		const other = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
-		expect( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
-		expect( other.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toBeVisible();
+		expect( other.getByRole( 'menuitemradio', { name: 'Fast' } ) ).toBeVisible();
+		expect( other.getByRole( 'menuitemradio', { name: 'Strong' } ) ).toBeVisible();
 		expect( other.queryByRole( 'menuitemradio', { name: /^Balanced/ } ) ).not.toBeInTheDocument();
 		expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		fireEvent.click( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) );
@@ -286,7 +290,7 @@ describe( 'Chat model picker', () => {
 		await waitFor( () => expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument() );
 	} );
 
-	it( 'offers search above five models and clears the filter when a pin makes the list shorter', async () => {
+	it( 'keeps search available when pinning leaves five models in Other models', async () => {
 		const settings = aiSettings( 'wpcom', [ 'wpcom', 'anthropic' ] );
 		settings.accounts.anthropic = {
 			connected: true,
@@ -314,7 +318,11 @@ describe( 'Chat model picker', () => {
 		await user.type( other.getByRole( 'searchbox', { name: 'Search models' } ), 'wpcom:fast' );
 		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
 		await user.click( other.getByRole( 'menuitemcheckbox', { name: 'Pin Fast' } ) );
-		await waitFor( () => expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument() );
+		await waitFor( () => expect( other.queryAllByRole( 'menuitemradio' ) ).toHaveLength( 0 ) );
+		const search = other.getByRole( 'searchbox', { name: 'Search models' } );
+		expect( search ).toHaveValue( 'wpcom:fast' );
+		await user.click( other.getByRole( 'button', { name: 'Clear search' } ) );
+		expect( search ).toHaveValue( '' );
 		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 5 );
 	} );
 

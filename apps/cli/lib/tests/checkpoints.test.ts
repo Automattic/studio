@@ -155,9 +155,12 @@ describe( 'checkpoint store', () => {
 		query( 'CREATE TABLE wp_postmeta ( meta_id INTEGER PRIMARY KEY, meta_value BLOB )' );
 		const database = new DatabaseSync( at( DATABASE ) );
 		const insert = database.prepare( 'INSERT INTO wp_postmeta ( meta_value ) VALUES ( ? )' );
+		// One transaction: a commit per row syncs the disk each time, which is slow on CI.
+		database.exec( 'BEGIN' );
 		for ( let row = 0; row < 4000; row++ ) {
 			insert.run( randomBytes( 1000 ) );
 		}
+		database.exec( 'COMMIT' );
 		database.close();
 		write( 'wp-content/uploads/photo.jpg', randomBytes( 4 * MB ) );
 		const first = await saveCheckpoint( site, { kind: 'pull' } );

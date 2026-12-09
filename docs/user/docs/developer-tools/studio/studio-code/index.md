@@ -62,9 +62,9 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”
 
-The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. Before it deletes or replaces work you didn’t ask it to, it asks you to [approve the action](https://wordpress.studio/docs/studio-code/#approve-actions-before-they-run). After the agent builds a site, it suggests a performance audit and an SEO audit. WordPress Studio Code does not read or edit WordPress Studio’s settings folder (`~/.studio`, except `tmp`, `skills`, and `knowledge`), where sign-ins and API keys are stored.
+The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. Before it deletes or replaces work you didn’t ask it to, it asks you to [approve the action](https://wordpress.studio/docs/studio-code/#approve-actions-before-they-run). The agent’s own browser, which it uses for screenshots, design checks, and audits, opens only web pages and your WordPress Studio sites, not files or other local addresses. It signs in to a WordPress Studio site when a page needs a login, such as a WP Admin screen, and waits when a public page shows a browser check first. After the agent builds a site, it suggests a performance audit and an SEO audit. WordPress Studio Code does not read or edit WordPress Studio’s settings folder (`~/.studio`, except `tmp`, `skills`, and `knowledge`), where sign-ins and API keys are stored.
 
-To give the agent instructions for every new chat, across all your sites, add them under **Custom instructions** in **Settings → Instructions** in the desktop app. For example: “Always answer in French. My sites are for restaurants.” A site’s own instruction files, such as `AGENTS.md`, are listed on the **Instructions** page of that site’s settings.
+To give the agent instructions for every new chat, across all your sites, add them under **Instructions for new chats** in **Settings → Instructions** in the desktop app, and keep **Use custom instructions** turned on. For example: “Always answer in French. My sites are for restaurants.” A site’s own instruction files, such as `AGENTS.md`, are listed on the **Instructions** page of that site’s settings.
 
 ### Designing a site
 
@@ -86,6 +86,31 @@ The agent can also make images for your site. See [Image generation in WordPress
 - **Terminal:** drag files into the chat, or point to a local file or folder.
 
 The Fast tier reads text only. To send an image, choose Balanced or Strong, or another provider’s model, first.
+
+### Send messages while the agent is working
+
+You don’t have to wait for a reply to end before you write the next message.
+
+- **Desktop:** type the message and press Enter. While the agent is replying, the send button reads **Queue message**, and the message waits in a list above the composer. Queued messages are sent one at a time, in order, as each reply ends.
+- **Terminal:** type the message and press Enter. Queued messages show under **Up next**.
+
+To change the direction of the reply that’s running, steer it: the agent gets your message during the current reply instead of after it.
+
+- **Desktop:** press ⌘Enter (Ctrl+Enter on Windows and Linux) to send the draft right away, or click **Steer** beside a queued message.
+- **Terminal:** press Ctrl+Enter.
+
+In the desktop app, each queued message also has **Edit** (the pencil) and **Delete** (the trash can). **Edit** moves the message back into the composer; click **Save** to put it back in the queue or **Cancel** to leave it as it was. To change the order, drag a message, or focus its handle and press the Up and Down arrow keys.
+
+If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. Clear the composer and click **Resume queue** (**Retry queue** after an error) to continue.
+
+In the terminal, run `/queue` to manage the queue. Choose **Pause queue** or **Resume queue**, or pick a message and choose **Steer**, **Edit message**, **Move up**, **Move down**, or **Remove**. `/queue` followed by a message adds it to the queue, and `/queue pause` and `/queue resume` do the same as the menu.
+
+When the agent is waiting for your answer to a question, what you type answers the question on screen instead of joining the queue.
+
+### Open links and save images from a chat
+
+- **Links to your site:** while the site preview is open, a link in the chat to a page on that site opens in a new preview tab. Links to WP Admin pages sign you in. Links to other sites, including your other WordPress Studio sites, open in your browser, as does any link when the preview is hidden or you hold ⌘, Ctrl, Shift, or Alt as you click.
+- **Images:** hover over an image the agent shows in the chat and click **Save image**. In the desktop app, you can also right-click an image and choose **Save Image As…**.
 
 ## Annotate the site preview
 
@@ -195,7 +220,7 @@ With another provider, the model menu lists that provider’s models by name ins
 
 Set them up in **Settings → Models** in the desktop app, or with `/connect` in the terminal. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) has the steps for each one, including [your own Anthropic API key](https://wordpress.studio/docs/providers/#anthropic), the models each offers, and who bills you.
 
-**Chat provider**, at the top of **Settings → Models**, sets which connected provider new chats use. The composer’s model menu shows your pinned models first, followed by the active model if it’s unpinned. Open **Other models** to search the rest by name or provider. In the terminal, `/provider` switches providers and also changes **Chat provider**.
+**Chat provider**, at the top of **Settings → Models**, sets which connected provider new chats use. The composer’s model menu shows your pinned models first, followed by the active model if it’s unpinned. Open **Other models** to search the rest by name or provider. To pin or unpin a model, hover over it in the menu and click its pin; the menu and **Pinned** in **Settings → Models** show the same list. In the terminal, `/provider` switches providers and also changes **Chat provider**.
 
 ## Start a new chat
 
@@ -236,14 +261,15 @@ You can also ask the agent in your own words to report something to the WordPres
 
 ## Slash commands
 
-In the desktop app, type `/` in the composer to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones: **Add files** and the commands first, then the skills under **Skills**. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the composer; click one to see what the skill does.
+In the desktop app, type `/` in the composer to list the commands and skills that match (or type `$` to search skills only), or click **+** to see the common ones in one list: **Add files** and the commands first, then the skills. With the list open, keep typing to filter it. The desktop app shows commands and skills by name, for example **Choose model** for `/model`, **Performance audit** for `/need-for-speed`, **SEO audit** for `/rank-me-up`, and **Send feedback** for `/feedback`. Accepted skills appear as clickable labels in the composer; click one to see what the skill does.
 
-![The composer + menu open, listing Add files, Annotate, and Connect more providers, then Skills: Taxonomist, Performance audit, SEO audit, Liberate, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
+![The composer + menu open, listing Add files, Annotate, Turn on Auto (skip confirmations), and Connect more providers, then Taxonomist, Performance audit, SEO audit, Liberate, Create skill, and Send feedback.](../../../../screenshots/images/composer-add-menu.webp)
 
 | Command             | Description                                                                                                                                                                                                                                                                                                                      | Available in         |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
 | `/annotate`         | Open a visual inspector to annotate page elements and give the agent instructions                                                                                                                                                                                                                                                | Terminal and desktop |
 | `/auto`             | Switch between asking before the agent deletes or replaces work you didn’t ask it to, and acting without asking (shown as **Turn on Auto (skip confirmations)** or **Turn off Auto (ask for confirmations)**). See [Approve actions before they run](https://wordpress.studio/docs/studio-code/#approve-actions-before-they-run) | Terminal and desktop |
+| `/auto-start`       | Start stopped sites when you send a chat message (shown as **Auto-start** while it’s off)                                                                                                                                                                                                                                        | Desktop              |
 | `/branch`           | Branch from a completed turn into a new chat                                                                                                                                                                                                                                                                                     | Terminal             |
 | `/browser`          | Open the active site in your browser                                                                                                                                                                                                                                                                                             | Terminal             |
 | `/clear`            | Clear the conversation and start a new session                                                                                                                                                                                                                                                                                   | Terminal             |
@@ -264,6 +290,7 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/preview`          | Create or update a preview of the active site on WordPress.com                                                                                                                                                                                                                                                                   | Terminal             |
 | `/provider`         | Switch the AI provider, such as WordPress.com, Anthropic, or OpenAI                                                                                                                                                                                                                                                              | Terminal             |
 | `/publish`          | Publish the active site to WordPress.com                                                                                                                                                                                                                                                                                         | Terminal             |
+| `/queue`            | Queue a message, or pause, resume, and manage queued messages. See [Send messages while the agent is working](https://wordpress.studio/docs/studio-code/#send-messages-while-the-agent-is-working) | Terminal             |
 | `/rank-me-up`       | Run an on-page SEO audit on your site                                                                                                                                                                                                                                                                                            | Terminal and desktop |
 | `/reply`            | Reply to an earlier message in the conversation                                                                                                                                                                                                                                                                                  | Terminal             |
 | `/start`, `/stop`   | Start or stop the active site (shown as **Start site** and **Stop site**)                                                                                                                                                                                                                                                        | Desktop              |
@@ -295,18 +322,18 @@ studio code --help                         # Show every option
 
 ### Check your usage
 
-- **Desktop:** open **Settings → Usage**.
+- **Desktop:** open **Settings → Usage**, or choose **Usage** from the account menu at the bottom of the sidebar. **Free allowance** and **Purchased credits** each show the credits remaining. For a quick look, hover over the model button in the composer.
 - **Terminal:** the stats line at the end of each turn, and the `/credits` command.
 
 In WordPress Studio, a notice above the composer appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.
 
-![WordPress Studio Settings → Usage showing the percentage and number of free credits left, a top-up amount selector, and the Add credits button.](../../../../screenshots/images/settings-usage.webp)
+![WordPress Studio Settings → Usage showing the Free allowance with the percentage and number of credits left, and the Buy credits group with a top-up amount selector and the Buy credits button.](../../../../screenshots/images/settings-usage.webp)
 
 ### What happens when you reach the limit
 
 AI responses pause until you add more AI credits. Your local sites keep running, and only the agent is unavailable. You can:
 
-- **Buy more AI credits.** In the desktop app, open **Settings → Usage**, choose an amount, and click **Buy credits**. The **Add credits** shortcut in the composer’s low-credit notice takes you there too. In the terminal, run `/credits`.
+- **Buy more AI credits.** In the desktop app, open **Settings → Usage**, choose an amount under **Top up your credits**, and click **Buy credits**. You complete the purchase on WordPress.com in your browser. **Add credits**, in the composer’s credit notice and in the account menu when your balance is low or empty, takes you there too. In the terminal, run `/credits`.
 - **Connect another AI provider**, such as your own Anthropic API key or your ChatGPT plan. That provider bills you, and it doesn’t use AI credits. See [Providers in WordPress Studio](https://wordpress.studio/docs/providers/).
 
 ## Troubleshooting
@@ -321,11 +348,12 @@ AI responses pause until you add more AI credits. Your local sites keep running,
 | “Add a payment method to use WordPress.com AI.”                      | Click **Set up** to add one on WordPress.com. WordPress Studio checks again when you come back to the app.                                                        |
 | “Studio Code AI is currently available through limited beta access.” | Click **Learn more**.                                                                                                                                             |
 | “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Models**.                                                                                                                  |
-| “Add AI credits to send another message.”                            | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
+| “You’re out of WordPress.com AI credits.” | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
+| “The models you turned on need credits.” | Click **Add credits** to buy AI credits, or turn on **Fast** for WordPress.com in **Settings → Models**. |
 
 ### Why can’t I choose Balanced or Strong?
 
-Balanced and Strong need purchased AI credits. They appear in the desktop model menu and the terminal’s `/model` command after your first purchase.
+Balanced and Strong need purchased AI credits. Until your first purchase, the desktop model menu marks them with a warning icon and **Needs credits**, and choosing one opens **Settings → Usage** so you can buy credits. The terminal’s `/model` command lists them after your first purchase.
 
 ### Why doesn’t the agent see my image or screenshot?
 

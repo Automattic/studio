@@ -22,6 +22,8 @@ export function getSiteOperationLabel( kind: SiteOperationKind ): string {
 			return __( 'Importing' );
 		case 'export':
 			return __( 'Exporting' );
+		case 'restore':
+			return __( 'Restoring' );
 	}
 }
 
@@ -44,5 +46,7 @@ export function getSiteOperationNoun( kind: SiteOperationKind ): string {
 			return __( 'an import' );
 		case 'export':
 			return __( 'an export' );
+		case 'restore':
+			return __( 'a checkpoint restore' );
 	}
 }

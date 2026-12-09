@@ -3,6 +3,7 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
+	ClockIcon,
 	ExportIcon,
 	ExternalLinkIcon,
 	ChatIcon,
@@ -37,6 +38,7 @@ import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
+import { SaveCheckpointDialog } from '@/features/checkpoints';
 import { SiteShareMenuItem } from '@/features/sharing';
 import { DeleteSiteDialog } from '@/features/sites/delete-site-dialog';
 import {
@@ -88,6 +90,7 @@ export function useSiteActions(
 	const busy = useIsSiteBusy( site );
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ deleteOpen, setDeleteOpen ] = useState( false );
+	const [ saveCheckpointOpen, setSaveCheckpointOpen ] = useState( false );
 	const importInputRef = useRef< HTMLInputElement >( null );
 	const backupImport = useSiteBackupImport( site );
 	const running = ( sites ?? [] ).filter( ( candidate ) => candidate.running );
@@ -137,6 +140,7 @@ export function useSiteActions(
 		...toolActions,
 		openImport: () => importInputRef.current?.click(),
 		openDelete: () => setDeleteOpen( true ),
+		openSaveCheckpoint: () => setSaveCheckpointOpen( true ),
 		dialogs: (
 			<>
 				<input
@@ -159,6 +163,11 @@ export function useSiteActions(
 					onConfirm={ () => void backupImport.confirm() }
 				/>
 				<DeleteSiteDialog sites={ [ site ] } open={ deleteOpen } onOpenChange={ setDeleteOpen } />
+				<SaveCheckpointDialog
+					site={ site }
+					open={ saveCheckpointOpen }
+					onOpenChange={ setSaveCheckpointOpen }
+				/>
 			</>
 		),
 	};
@@ -340,6 +349,12 @@ export function SiteMenuItems( {
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
 			{ manageItem( manage.duplicate ) }
+			{ capabilities.checkpoints && (
+				<Menu.Item onClick={ actions.openSaveCheckpoint }>
+					<ClockIcon />
+					{ __( 'Save checkpoint…' ) }
+				</Menu.Item>
+			) }
 			<Menu.Item onClick={ actions.openSiteSettings }>
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }

@@ -28,6 +28,7 @@ import type {
 	AiSessionPlacementUpdatedEvent,
 	AppGlobals,
 	AuthUser,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LocalMediaFile,
@@ -151,6 +152,7 @@ export function createIpcConnector(): Connector {
 			interactiveTour: true,
 			globalSkills: true,
 			skillEditing: true,
+			checkpoints: true,
 			remoteChats: true,
 		},
 
@@ -373,6 +375,25 @@ export function createIpcConnector(): Connector {
 
 		async setSiteFrontendAdminBar( siteId, hidden ) {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
+		},
+
+		async getCheckpoints( siteId ) {
+			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
+		},
+		async createCheckpoint( siteId, name ) {
+			return unwrapIpcError( ipcApi.createCheckpoint( siteId, name ) ) as Promise< Checkpoint >;
+		},
+		async restoreCheckpoint( siteId, checkpointId ) {
+			await unwrapIpcError( ipcApi.restoreCheckpoint( siteId, checkpointId ) );
+		},
+		async deleteCheckpoint( siteId, checkpointId ) {
+			await unwrapIpcError( ipcApi.deleteCheckpoint( siteId, checkpointId ) );
+		},
+		async deleteAllCheckpoints( siteId ) {
+			await unwrapIpcError( ipcApi.deleteAllCheckpoints( siteId ) );
+		},
+		async getCheckpointStorage( siteId ) {
+			return ( await ipcApi.getCheckpointStorage( siteId ) ) as number;
 		},
 
 		async getSiteThumbnail( siteId ): Promise< string | null > {

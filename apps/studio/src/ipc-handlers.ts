@@ -32,7 +32,11 @@ import {
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
-import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
+	validateStudioChatImages,
+} from '@studio/agent/protocol/chat-images';
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
@@ -60,6 +64,7 @@ import {
 } from '@studio/common/lib/auth-tracks';
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { stripIpcErrorPrefix } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
 import {
@@ -251,6 +256,15 @@ export {
 	pullSite,
 	pushSite,
 } from 'src/modules/sync/lib/ipc-handlers';
+
+export {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {
 	deleteAllSnapshots,
@@ -1287,6 +1301,13 @@ export function prefetchBlueprintPackages( _event: IpcMainInvokeEvent, blueprint
 
 export async function openStudioLogs( _event: IpcMainInvokeEvent ) {
 	await shell.openPath( getLogsFilePath() );
+}
+
+export function downloadChatImage( _event: IpcMainInvokeEvent, url: string ) {
+	return downloadImage( url, {
+		mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+		maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+	} );
 }
 
 export async function readLocalMediaFile(

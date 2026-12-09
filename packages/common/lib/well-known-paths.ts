@@ -59,6 +59,11 @@ export function getAdminApiSecretPath(): string {
 	return path.join( getMuPluginsPath(), 'admin-api-secret' );
 }
 
+// Each site's checkpoints, in a folder named for the site's id.
+export function getCheckpointsDirectory(): string {
+	return path.join( getConfigDirectory(), 'checkpoints' );
+}
+
 export function getAiPayloadsPath(): string {
 	return path.join( getConfigDirectory(), 'tmp', 'ai-payloads' );
 }

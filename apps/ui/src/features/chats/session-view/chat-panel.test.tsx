@@ -2,6 +2,7 @@ import { composerText, setComposerText } from '@/test/composer-input';
 import { ADD_PAYMENT_METHOD_URL } from '@studio/common/lib/studio-assistant-quota';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import { createModelChangeEntry } from '@/data/queries/use-sessions';
 import {
 	changeAnnotation,
@@ -981,7 +982,13 @@ describe( 'Chat pane context menu', () => {
 } );
 
 describe( 'Chat attachment drop target', () => {
+	afterEach( () => clearComposerDrafts() );
 	const frame = () => document.querySelector( '[data-chat-transcript]' )!;
+	const browserDrag = ( html: string, url: string ) => ( {
+		types: [ 'text/html', 'text/uri-list' ],
+		files: [],
+		getData: ( type: string ) => ( type === 'text/html' ? html : url ),
+	} );
 
 	it( 'attaches a file once from the chat body and keeps it inside the composer', async () => {
 		const { input } = await setupChat();
@@ -1027,6 +1034,61 @@ describe( 'Chat attachment drop target', () => {
 			} );
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
 		}
+	} );
+
+	it( 'waits for a dragged web image before sending the draft with its attachment', async () => {
+		const { connector, input } = await setupChat( { provider: 'anthropic', running: true } );
+		const download = deferred< Blob >();
+		connector.downloadChatImage.mockReturnValueOnce( download.promise );
+		setComposerText( input, 'Describe this image' );
+		const source = 'https://images.example.com/photo.png';
+		const page = 'https://example.com/gallery';
+		const dataTransfer = browserDrag( `<a href="${ page }"><img src="${ source }"></a>`, page );
+		fireEvent.dragEnter( input, { dataTransfer } );
+		expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
+		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
+		const send = screen.getByRole( 'button', { name: 'Send message' } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+
+		download.resolve( new Blob( [ 'image' ], { type: 'image/png' } ) );
+		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
+		expect( send ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith( source );
+		expect( connector.getFilePath ).not.toHaveBeenCalled();
+		expect( composerText( input ) ).toBe( 'Describe this image' );
+		fireEvent.click( send );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.continueSession.mock.calls[ 0 ].slice( 1, 3 ) ).toEqual( [
+			'Describe this image',
+			expect.objectContaining( {
+				images: [ expect.objectContaining( { mimeType: 'image/png' } ) ],
+			} ),
+		] );
+	} );
+
+	it( 'attaches embedded image data directly and leaves ordinary links alone', async () => {
+		const { connector } = await setupChat();
+		const page = 'https://example.com/';
+		const link = browserDrag( `<a href="${ page }">Example</a>`, page );
+		expect( fireEvent.drop( frame(), { dataTransfer: link } ) ).toBe( true );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'data:image/gif;base64,R0lGODlh' ),
+		} );
+		expect( await screen.findByRole( 'listitem', { name: /^image.gif,/ } ) ).toBeVisible();
+		expect( connector.downloadChatImage ).not.toHaveBeenCalled();
+	} );
+
+	it( 'reports an oversized image supplied as a browser URL', async () => {
+		const { connector } = await setupChat();
+		connector.downloadChatImage.mockResolvedValueOnce( 'too-large' );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'https://example.com/photo.webp?size=original' ),
+		} );
+		expect( await screen.findByText( 'Images must be 5 MB or smaller' ) ).toBeVisible();
 	} );
 } );
 

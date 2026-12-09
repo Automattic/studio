@@ -80,6 +80,8 @@ const preferencesSchema = z.looseObject( {
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
 	usageNoticeSeen: optional( z.boolean() ),
 	onboardingHints: optional( z.record( z.string(), z.unknown() ) ),
+	// False when the user switched automatic checkpoints off for every site.
+	checkpointsEnabled: optional( z.boolean() ),
 } );
 
 export const siteConnectionSchema = z.looseObject( {

@@ -121,7 +121,7 @@ const CHROMELESS = `(() => {
 		}
 		const style = document.createElement( 'style' );
 		style.id = 'studio-capture-chromeless';
-		style.textContent = 'button[aria-label="Menu"]:has(svg.lucide-menu) { display: none !important; }';
+		style.textContent = 'button[aria-label="Menu"] { display: none !important; }';
 		document.head.appendChild( style );
 	};
 	if ( document.head ) {

@@ -4,7 +4,7 @@ Add WordPress Studio’s MCP server to Claude Desktop, Visual Studio Code, Winds
 
 The Model Context Protocol (MCP) is a standard way for AI agents to use outside tools. WordPress Studio’s MCP server, named `wordpress-studio`, runs on your computer as a local stdio server: the agent starts `studio mcp` and talks to it over standard input and output. This page covers agents that the WordPress Studio plugin doesn’t. For Claude Code, Codex, Cursor, Grok Build, and Google Antigravity, the plugin is quicker. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/#choose-your-agent).
 
-**Applies to:** any agent app that supports local stdio MCP servers, on the same computer as your sites. The steps match WordPress Studio 2.5.0. You need the WordPress Studio CLI. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** any agent app that supports local stdio MCP servers, on the same computer as your sites. The steps match WordPress Studio 2.6.0. You need the WordPress Studio CLI. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 

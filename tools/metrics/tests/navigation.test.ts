@@ -95,15 +95,22 @@ function seedChats( session: E2ESession, sites: Site[] ) {
 	} );
 }
 
+type NavigationTimes = { feedback: number; done: number };
+
 /**
- * Clicks the button with that name and returns the milliseconds until the app has rendered it
- * as the current one, or nothing when it already was. Timed in the page: a round trip through
- * Playwright takes longer than the navigation it would measure.
+ * Clicks the button with that name and returns the milliseconds until its list first rendered
+ * a change (`feedback`) and until the app has rendered the button as the current one (`done`),
+ * or nothing when it already was. Timed in the page: a round trip through Playwright takes
+ * longer than the navigation it would measure.
  */
-function timeNavigation( page: Page, container: string, name: string ): Promise< number | null > {
+function timeNavigation(
+	page: Page,
+	container: string,
+	name: string
+): Promise< NavigationTimes | null > {
 	return page.evaluate(
 		( [ containerSelector, buttonName ] ) =>
-			new Promise< number | null >( ( resolve, reject ) => {
+			new Promise< NavigationTimes | null >( ( resolve, reject ) => {
 				const button = [
 					...document.querySelectorAll< HTMLElement >( `${ containerSelector } button` ),
 				].find(
@@ -126,16 +133,20 @@ function timeNavigation( page: Page, container: string, name: string ): Promise<
 					observer.disconnect();
 					reject( new Error( `"${ buttonName }" never became the current one` ) );
 				}, 30_000 );
+				let feedback: number | undefined;
 				const observer = new MutationObserver( () => {
+					const elapsed = performance.now() - start;
+					feedback ??= elapsed;
 					if ( isCurrent() ) {
 						observer.disconnect();
 						clearTimeout( timeout );
-						resolve( performance.now() - start );
+						resolve( { feedback, done: elapsed } );
 					}
 				} );
-				observer.observe( button, {
+				observer.observe( button.closest( containerSelector ) ?? button, {
+					subtree: true,
+					childList: true,
 					attributes: true,
-					attributeFilter: [ 'aria-current', 'aria-selected' ],
 				} );
 				const start = performance.now();
 				button.click();
@@ -145,7 +156,11 @@ function timeNavigation( page: Page, container: string, name: string ): Promise<
 }
 
 test.describe( 'Navigation Metrics', () => {
-	const results: Record< string, number[] > = { settingsNavigation: [], siteNavigation: [] };
+	const results: Record< string, number[] > = {
+		siteNavigationFeedback: [],
+		siteNavigation: [],
+		settingsNavigation: [],
+	};
 	const session = new E2ESession();
 	let sites: Site[];
 
@@ -183,9 +198,10 @@ test.describe( 'Navigation Metrics', () => {
 			// The first visit to a site loads its data; later visits are what switching costs.
 			for ( let round = 0; round <= ROUNDS; round++ ) {
 				for ( const site of sites ) {
-					const duration = await timeNavigation( page, SIDEBAR, site.name );
-					if ( round > 0 && duration !== null ) {
-						results.siteNavigation.push( duration );
+					const times = await timeNavigation( page, SIDEBAR, site.name );
+					if ( round > 0 && times ) {
+						results.siteNavigationFeedback.push( times.feedback );
+						results.siteNavigation.push( times.done );
 					}
 					await page.waitForTimeout( 150 );
 				}
@@ -202,9 +218,9 @@ test.describe( 'Navigation Metrics', () => {
 
 			for ( let round = 0; round <= ROUNDS; round++ ) {
 				for ( const section of SETTINGS_SECTIONS ) {
-					const duration = await timeNavigation( page, SETTINGS_NAVIGATION, section );
-					if ( round > 0 && duration !== null ) {
-						results.settingsNavigation.push( duration );
+					const times = await timeNavigation( page, SETTINGS_NAVIGATION, section );
+					if ( round > 0 && times ) {
+						results.settingsNavigation.push( times.done );
 					}
 					await page.waitForTimeout( 150 );
 				}

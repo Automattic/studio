@@ -67,6 +67,8 @@ const CANCELLABLE_PULL_ACTIONS: string[] = [
 	// A first Reprint pull's download, into Reprint's own folder; a re-run resumes it. A re-pull's
 	// download and the steps after it report `UPDATE_SITE` instead, as they change the site.
 	PullCommandLoggerAction.DOWNLOAD_FILES,
+	// Saving the "Before pull" checkpoint, which reads the site and writes only outside it.
+	PullCommandLoggerAction.SAVE_CHECKPOINT,
 	// The Jetpack Backup pull: its first local write is `stopSite`.
 	SyncCommandLoggerAction.START_DAEMON,
 	SyncCommandLoggerAction.FETCH_REMOTE_SITES,

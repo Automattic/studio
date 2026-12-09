@@ -12,8 +12,8 @@ does Business include?", or "can I use custom CSS on Premium?".
 
 ## Hard rule: never answer from memory
 
-Plan names and feature-tier gating change, and your training data is stale. You
-MUST fetch current data with this skill before answering. Do not state a plan name
+Plan names and feature-tier gating change, and your training data is stale, so
+fetch current data with this skill before answering. Do not state a plan name
 or which tier unlocks a feature from memory — even if you are confident. If the
 fetch fails, say you can't verify current plan data right now and point the user to
 https://wordpress.com/pricing; do not guess.

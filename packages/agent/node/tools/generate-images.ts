@@ -87,7 +87,7 @@ foreach ( $data['failed'] as $id ) {
 export const generateImagesTool = defineTool(
 	'generate_images',
 	"Generate AI images (WebP) from text specs and write them to files inside a site. An image written under the site's wp-content/uploads/ is added to its media library; any other image, such as theme imagery in a theme's assets/images, stays where it is written. " +
-		'Load the `imagery` skill FIRST — it defines how to write subjects and page context, which aspect ratio fits which layout slot, and where generated images go (theme assets or the media library). ' +
+		'Load the `imagery` skill first: it defines how to write subjects and page context, which aspect ratio fits which layout slot, and where generated images go (theme assets or the media library). ' +
 		'Batch every image a page or site needs into as few calls as possible; each call accepts up to ' +
 		`${ MAX_IMAGES_PER_CALL } images and generates them concurrently. ` +
 		"The call returns at once with each image's path, and for the media library its attachment ID and URL, while the images are generated in the background: the tools that render the site wait for them, and any that failed is reported with a later tool result. " +
@@ -129,7 +129,7 @@ export const generateImagesTool = defineTool(
 		siteContext: Type.Optional(
 			Type.String( {
 				description:
-					"One sentence of subject matter steering shared by all images (e.g. 'A neighborhood bakery selling sourdough and pastries.'). NEVER include the site or business name — a name in the prompt is what painted-in fake wordmarks stand in for.",
+					"One sentence of subject matter steering shared by all images (e.g. 'A neighborhood bakery selling sourdough and pastries.'). Leave out the site or business name: a name in the prompt is what painted-in fake wordmarks stand in for.",
 			} )
 		),
 		imageGrade: Type.Optional(

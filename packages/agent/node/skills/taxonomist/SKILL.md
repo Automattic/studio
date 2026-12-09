@@ -29,14 +29,14 @@ This skill operates through an interactive, step-by-step process on a local Stud
 1. **Connect** — Identify the target local site and verify it's running
 2. **Export** — Download all posts (full content) and categories to local JSON
 3. **Backup** — Snapshot current taxonomy state before any changes
-4. **Analyze** — Use parallel sub-agents to analyze every post's content and suggest optimal categories
+4. **Analyze** — Analyze every post's content in batches and suggest optimal categories
 5. **Plan** — Present a comprehensive category plan with descriptions
 6. **Review** — Iterate with the user until the plan is approved
 7. **Apply descriptions** — Update category descriptions first
 8. **Apply categories** — Execute post re-categorization, logging every change
 9. **Verify** — Confirm site integrity
 
-**Steps 1-6 require NO write access to the site.** The site is only modified after explicit user approval.
+**Steps 1-6 need no write access to the site.** The site is only modified after explicit user approval.
 
 ## Working Directory
 
@@ -118,15 +118,15 @@ TAXONOMIST_OUTPUT={site_path}/taxonomist-data/backups/pre-analysis-{timestamp}.j
 
 ## Step 4: Analyze
 
-Split exported posts into batches and analyze each batch with a sub-agent.
+Split exported posts into batches and analyze each batch.
 
 ### Batch splitting
 
-Read `taxonomist-data/export/posts.json` and split into batch files of ~20-50 posts each (adjust based on average post length — aim for batches that fit within a single agent context). Write each batch to `taxonomist-data/batches/batch-NNN.json`.
+Read `taxonomist-data/export/posts.json` and split into batch files of ~20-50 posts each (adjust based on average post length, so that one batch is read in full in one pass). Write each batch to `taxonomist-data/batches/batch-NNN.json`.
 
-### Parallel analysis
+### Batch analysis
 
-For each batch, spawn a sub-agent (use the Agent tool with model "haiku" for efficiency) with this prompt:
+If you have a tool that starts sub-agents and there are several batches, give each batch to a sub-agent, in parallel, on a cheaper model where the tool lets you pick one: each batch needs only its own posts, so the work splits cleanly. Otherwise analyze the batches yourself, one at a time. Either way, each batch follows this brief:
 
 > Analyze these blog posts and suggest optimal category assignments.
 >
@@ -160,7 +160,7 @@ For each batch, spawn a sub-agent (use the Agent tool with model "haiku" for eff
 > **Batch data:**
 > {batch JSON content}
 
-Save each sub-agent's output to `taxonomist-data/results/batch-NNN-results.json`.
+Save each batch's output to `taxonomist-data/results/batch-NNN-results.json`.
 
 ### Aggregate results
 
@@ -192,7 +192,7 @@ Then show the **full dry run** — a table of every post that would change, show
 
 ## Step 6: Review
 
-**CRITICAL: You MUST use the `AskUserQuestion` tool here to get explicit approval before proceeding.** Do NOT continue to Step 7 without the user's explicit "yes" or approval.
+Steps 7 and 8 change the site, so get the user's explicit approval first, with the `AskUserQuestion` tool when you have it. Do not continue to Step 7 without the user's explicit "yes" or approval.
 
 Present the plan, then use `AskUserQuestion` with options like:
 - "Approve and apply changes"

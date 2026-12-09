@@ -21,7 +21,7 @@ Polish fixes **defects**, where the rendered page departs from what was intended
 
 The most important rule: **do not fix issues one at a time as you find them.** Fixing reactively makes you miss related issues, introduce regressions, and burn expensive screenshot passes. Take each page through these phases once.
 
-### Phase 1 — Diagnose (read-only — make NO edits in this phase)
+### Phase 1 — Diagnose (read-only: make no edits in this phase)
 
 1. Enumerate every section and component of the page (from the page markup you wrote, or by inspecting the top-level containers).
 2. If you can view images, take one `take_screenshot` with `viewport: "all"` (desktop + mobile). A model that cannot view images skips this step: `inspect_design` is then the whole diagnosis, so the sweep below must be complete rather than guided by what looks wrong.
@@ -73,7 +73,7 @@ For **global** button styling (consistent buttons site-wide), target `.wp-elemen
 Inspect BOTH selectors with `includeHover: true` and compare their computed styles:
 
 - If padding/background/border is set on BOTH the wrapper and the link, the button renders with **doubled padding and looks too big** — remove that styling from the wrapper (or its custom class) and put it on `.wp-element-button` / `.wp-block-button__link`.
-- There must be exactly ONE hover rule, on the inner element (`.wp-element-button:hover` or `.wp-block-button__link:hover`), never the `.wp-block-button` wrapper. If both have hover styles you get **two conflicting hover effects** — delete the wrapper hover. Use the `hover` block in the inspect output to confirm only the inner element changes.
+- There must be exactly one hover rule, on the inner element (`.wp-element-button:hover` or `.wp-block-button__link:hover`), never the `.wp-block-button` wrapper. If both have hover styles you get **two conflicting hover effects** — delete the wrapper hover. Use the `hover` block in the inspect output to confirm only the inner element changes.
 
 ### Text touches a background, border, or the viewport edge
 

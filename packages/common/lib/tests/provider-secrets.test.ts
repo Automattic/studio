@@ -12,20 +12,18 @@ import {
 
 const keychain = vi.hoisted( () => {
 	const entries = new Map< string, string >();
-	let failing = false;
+	let failing: string | undefined;
 	return {
 		entries,
-		available: true,
-		fail: () => ( failing = true ),
+		fail: ( provider: string ) => ( failing = `${ provider }.` ),
 		reset() {
 			entries.clear();
-			failing = false;
-			this.available = true;
+			failing = undefined;
 		},
 		store: {
 			read: async ( name: string ) => entries.get( name ),
 			write: async ( name: string, value: string ) => {
-				if ( failing ) {
+				if ( failing && name.startsWith( failing ) ) {
 					throw new Error( 'locked' );
 				}
 				entries.set( name, value );
@@ -36,8 +34,7 @@ const keychain = vi.hoisted( () => {
 } );
 
 vi.mock( '@studio/common/lib/keychain', () => ( {
-	getKeychain: async () => ( keychain.available ? keychain.store : undefined ),
-	stopUsingKeychain: () => ( keychain.available = false ),
+	getKeychain: async () => keychain.store,
 } ) );
 
 const signedIn = {
@@ -106,11 +103,27 @@ describe( 'provider credentials', () => {
 		await expect( moveSecretsToKeychain.needsToRun() ).resolves.toBe( false );
 	} );
 
-	it( 'leaves credentials in the config file when the keychain fails', async () => {
-		keychain.fail();
-		await writeProviderConfig( 'wpcom', signedIn );
+	it( 'leaves the credentials the keychain fails to take in the config file', async () => {
+		const { token, ...account } = signedIn;
+		keychain.entries.set( 'wpcom.token', token );
+		fs.writeFileSync(
+			getConfigPath(),
+			JSON.stringify( {
+				version: 1,
+				providers: {
+					configs: {
+						wpcom: { ...account, keychain: 'earlier-write' },
+						spacefast: { apiKey: 'space-key' },
+					},
+				},
+			} )
+		);
+		keychain.fail( 'spacefast' );
 
-		expect( readFile() ).toContain( 'wpcom-token' );
+		await moveSecretsToKeychain.run();
+
+		expect( readFile() ).toContain( 'space-key' );
+		await expect( readProviderConfig( 'spacefast' ) ).resolves.toEqual( { apiKey: 'space-key' } );
 		await expect( readProviderConfig( 'wpcom' ) ).resolves.toEqual( signedIn );
 	} );
 } );

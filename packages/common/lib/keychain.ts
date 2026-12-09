@@ -37,6 +37,8 @@ function runSecurity( args: string[], input = '' ) {
 }
 
 const ITEM_NOT_FOUND = 44;
+// `security -i` reads commands in lines of this many bytes, and cuts longer ones short.
+const MAX_COMMAND_BYTES = 4096;
 
 function quote( value: string ): string {
 	return `"${ value.replace( /[\\"]/g, '\\$&' ) }"`;
@@ -77,6 +79,9 @@ const macKeychain: Keychain = {
 			'-w',
 			Buffer.from( value ).toString( 'base64' ),
 		].join( ' ' );
+		if ( Buffer.byteLength( command ) >= MAX_COMMAND_BYTES ) {
+			throw new Error( `${ name } is too long for the keychain` );
+		}
 		const { code, stderr } = await runSecurity( [ '-i' ], `${ command }\n` );
 		if ( code !== 0 || stderr.trim() ) {
 			throw new Error( `Could not write ${ name } to the keychain: ${ stderr.trim() }` );
@@ -142,9 +147,4 @@ export function getKeychain(): Promise< Keychain | undefined > {
 	keychain ??=
 		process.platform === 'darwin' ? Promise.resolve( macKeychain ) : loadNativeKeychain();
 	return keychain;
-}
-
-// After a write fails, this process keeps secrets in the config file.
-export function stopUsingKeychain() {
-	keychain = Promise.resolve( undefined );
 }

@@ -9,7 +9,7 @@ import {
 	type ProviderServices,
 } from '@studio/providers';
 import { isRecord, readConfig, updateConfig } from './config/store';
-import { getKeychain, stopUsingKeychain, type Keychain } from './keychain';
+import { getKeychain, type Keychain } from './keychain';
 import { lockFileAsync, unlockFileAsync } from './lockfile';
 import { getConfigDirectory } from './well-known-paths';
 import type { Config } from './config/schema';
@@ -137,8 +137,8 @@ async function storeSecrets(
 			)
 		);
 	} catch {
-		// A locked keychain no one is there to unlock, as over SSH: the file keeps them.
-		stopUsingKeychain();
+		// A locked keychain no one is there to unlock, as over SSH, or a credential too long for it:
+		// the file keeps this provider's.
 		return config;
 	}
 	const id = crypto.randomUUID();

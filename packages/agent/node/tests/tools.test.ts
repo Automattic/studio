@@ -539,13 +539,17 @@ describe( 'Studio AI MCP tools', () => {
 		);
 		expect( tool ).toBeDefined();
 
-		const result = await executeTool( tool!, { name: 'My Site' } );
+		const result = await executeTool( tool!, {
+			name: 'My Site',
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
 
 		expect( host.sites.create ).toHaveBeenCalledWith(
 			'My Site',
 			path.join( os.tmpdir(), 'my-site' ),
 			expect.any( Function ),
-			{ wpVersion: undefined, phpVersion: undefined }
+			{ wpVersion: '6.7', phpVersion: '8.3' }
 		);
 		expect( ui.showArtifact ).toHaveBeenCalledWith(
 			expect.objectContaining( {
@@ -642,21 +646,6 @@ describe( 'Studio AI MCP tools', () => {
 			path: '/sites/my-site',
 			running: true,
 		} );
-	} );
-
-	it( 'creates the site on the WordPress and PHP versions it is given', async () => {
-		await getTool( 'site_create' ).rawHandler( {
-			name: 'My Site',
-			wpVersion: '6.7',
-			phpVersion: '8.3',
-		} as never );
-
-		expect( host.sites.create ).toHaveBeenCalledWith(
-			'My Site',
-			expect.any( String ),
-			expect.any( Function ),
-			{ wpVersion: '6.7', phpVersion: '8.3' }
-		);
 	} );
 
 	it( 'tells the agent when a deleted site left its files on disk', async () => {

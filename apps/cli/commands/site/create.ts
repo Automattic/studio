@@ -588,20 +588,24 @@ export async function commandHandler(
 			return;
 		}
 		// Resolve short versions to full versions (e.g. "6.7" → "6.7.2")
-		defaultLogger.reportSuccess(
-			resolvedVersion !== wpVersion
-				? sprintf(
-						/* translators: %1$s: requested version, %2$s: resolved version */
-						__( 'WordPress version: %1$s → %2$s' ),
-						wpVersion,
-						resolvedVersion
-				  )
-				: sprintf(
-						/* translators: %s: WordPress version */
-						__( 'WordPress version: %s' ),
-						wpVersion
-				  )
-		);
+		if ( resolvedVersion !== wpVersion ) {
+			defaultLogger.reportSuccess(
+				sprintf(
+					/* translators: %1$s: requested version, %2$s: resolved version */
+					__( 'WordPress version: %1$s → %2$s' ),
+					wpVersion,
+					resolvedVersion
+				)
+			);
+		} else {
+			defaultLogger.reportSuccess(
+				sprintf(
+					/* translators: %s: WordPress version */
+					__( 'WordPress version: %s' ),
+					wpVersion
+				)
+			);
+		}
 		wpVersion = resolvedVersion;
 	}
 

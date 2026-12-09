@@ -8,6 +8,7 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
@@ -44,7 +45,7 @@ interface HostSites {
 		name: string,
 		sitePath: string,
 		onProgress: ProgressCallback,
-		options?: { wpVersion?: string; phpVersion?: string }
+		options?: { wpVersion?: string; phpVersion?: SupportedPHPVersion }
 	): Promise< void >;
 	// `signal` stops a start that is still in progress.
 	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;

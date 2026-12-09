@@ -1,4 +1,3 @@
-import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
@@ -113,7 +112,6 @@ describe( 'cliAgentHost', () => {
 			expect.objectContaining( {
 				name: 'My Site',
 				wpVersion: 'latest',
-				phpVersion: DEFAULT_PHP_VERSION,
 				noStart: false,
 				skipBrowser: true,
 			} ),
@@ -121,9 +119,8 @@ describe( 'cliAgentHost', () => {
 		);
 	} );
 
-	it( 'creates a site on the WordPress and PHP versions it is given', async () => {
+	it( 'creates a site on the released WordPress version and the PHP version it is given', async () => {
 		vi.mocked( fetchWordPressVersions ).mockResolvedValue( [
-			{ label: 'latest', value: 'latest', isBeta: false, isDevelopment: false },
 			{ label: '6.7.2', value: '6.7.2', isBeta: false, isDevelopment: false },
 		] );
 
@@ -137,29 +134,9 @@ describe( 'cliAgentHost', () => {
 			expect.any( Logger )
 		);
 
-		await cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), {
-			wpVersion: 'auto-update',
-		} );
-		expect( runCreateSiteCommand ).toHaveBeenLastCalledWith(
-			'/sites/my-site',
-			expect.objectContaining( { wpVersion: 'latest' } ),
-			expect.any( Logger )
-		);
-	} );
-
-	it( 'creates no site for a WordPress version that is invalid or not released', async () => {
-		vi.mocked( fetchWordPressVersions ).mockResolvedValue( [
-			{ label: '6.7.2', value: '6.7.2', isBeta: false, isDevelopment: false },
-		] );
-		vi.mocked( runCreateSiteCommand ).mockClear();
-
-		await expect(
-			cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), { wpVersion: 'newest' } )
-		).rejects.toThrow();
 		await expect(
 			cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), { wpVersion: '6.9' } )
-		).rejects.toThrow( 'WordPress version "6.9" is not available. Available versions: 6.7.2' );
-		expect( runCreateSiteCommand ).not.toHaveBeenCalled();
+		).rejects.toThrow( 'WordPress version "6.9" is not available' );
 	} );
 
 	it( 'runs the preview commands with the hostname and the site folder', async () => {

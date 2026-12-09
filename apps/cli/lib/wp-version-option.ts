@@ -6,7 +6,7 @@ import {
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { __, sprintf } from '@wordpress/i18n';
 import { ValidationError } from 'cli/lib/validation-error';
-import { LoggerError } from 'cli/logger';
+import { LoggerError } from 'cli/lib/logger-error';
 
 /**
  * CLI-facing name for the auto-update mode, matching the "Auto-update" option in
@@ -74,10 +74,8 @@ export async function resolveReleasedWpVersion( version: string ): Promise< stri
 		return version;
 	}
 
-	let availableVersions: Awaited< ReturnType< typeof fetchWordPressVersions > >;
-	try {
-		availableVersions = await fetchWordPressVersions();
-	} catch {
+	const availableVersions = await fetchWordPressVersions().catch( () => undefined );
+	if ( ! availableVersions ) {
 		return version;
 	}
 

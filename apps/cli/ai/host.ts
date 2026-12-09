@@ -36,7 +36,6 @@ import { Mode as StopMode, runCommand as runStopSiteCommand } from 'cli/commands
 import { getWpComSites } from 'cli/lib/api';
 import { findSiteByFolder, getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
-import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { pullSelectionFromSyncOptions } from 'cli/lib/pull/pull-selection';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
@@ -144,9 +143,7 @@ export const cliAgentHost: StudioAgentHost = {
 					wpVersion: await resolveReleasedWpVersion(
 						coerceWpVersionOption( options.wpVersion ?? DEFAULT_WORDPRESS_VERSION )
 					),
-					phpVersion: options.phpVersion
-						? validateSupportedPhpVersion( options.phpVersion )
-						: DEFAULT_PHP_VERSION,
+					phpVersion: options.phpVersion ?? DEFAULT_PHP_VERSION,
 					fileAccess: SITE_FILE_ACCESS_ALL_FILES,
 					enableHttps: false,
 					noStart: false,

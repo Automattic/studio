@@ -20,15 +20,11 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 	};
 }
 
-function setup(
-	remoteSites: SyncSite[] = [],
-	{ signedIn = true, localMachine = true, siteAgentSites = [] as number[] } = {}
-) {
+function setup( remoteSites: SyncSite[] = [], { signedIn = true, localMachine = true } = {} ) {
 	const onConnect = vi.fn();
 	const onWorkLive = vi.fn();
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		listAccountSites: async () => remoteSites,
-		isSiteAgentAvailable: async ( blogId: number ) => siteAgentSites.includes( blogId ),
 		capabilities: {
 			nativeFolderPicker: true,
 			annotatePreview: true,
@@ -105,11 +101,9 @@ describe( 'ConnectPanel', () => {
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'offers working live only on sites whose agent WordPress.com makes available', async () => {
-		const live = site( 1, { name: 'Agent site' } );
-		const { onConnect, onWorkLive } = setup( [ live, site( 2, { name: 'Plain site' } ) ], {
-			siteAgentSites: [ 1 ],
-		} );
+	it( 'offers working live only on sites WordPress.com marks as having an agent for you', async () => {
+		const live = site( 1, { name: 'Agent site', siteAgent: true } );
+		const { onConnect, onWorkLive } = setup( [ live, site( 2, { name: 'Plain site' } ) ] );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Work on it live' } ) );
 		expect( onWorkLive ).toHaveBeenCalledWith( live );
 		expect( onConnect ).not.toHaveBeenCalled();

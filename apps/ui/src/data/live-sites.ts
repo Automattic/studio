@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { useConnector } from '@/data/core';
 
@@ -73,20 +72,6 @@ function subscribe( listener: () => void ) {
 
 export function useLiveSitesState(): LiveSitesState {
 	return useSyncExternalStore( subscribe, read, () => EMPTY );
-}
-
-// Whether the signed-in user can work on this WordPress.com site live: the server decides, by
-// whether they're an Automattician who manages it and whether it has an agent runtime.
-export function useSiteAgentAvailable( blogId: number, enabled = true ): boolean {
-	const connector = useConnector();
-	const check = connector.isSiteAgentAvailable;
-	const { data } = useQuery( {
-		queryKey: [ 'site-agent-available', blogId ],
-		queryFn: () => ( check ? check( blogId ) : false ),
-		enabled: enabled && !! check,
-		staleTime: 5 * 60 * 1000,
-	} );
-	return data === true;
 }
 
 export function addLiveSite( site: LiveSite ) {

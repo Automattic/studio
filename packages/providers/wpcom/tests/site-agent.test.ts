@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-	createSseParser,
-	isSiteAgentAvailable,
-	parseSiteAgentEvent,
-	streamSiteAgentTurn,
-} from '../site-agent';
+import { createSseParser, parseSiteAgentEvent, streamSiteAgentTurn } from '../site-agent';
 import type { SiteAgentEvent } from '../site-agent';
 
 // Recorded from the site agent endpoint, with identifiers replaced.
@@ -179,22 +174,5 @@ describe( 'streamSiteAgentTurn', () => {
 		}
 		expect( events ).toEqual( [ { type: 'failed', message } ] );
 		expect( fetchImpl ).not.toHaveBeenCalled();
-	} );
-} );
-
-describe( 'isSiteAgentAvailable', () => {
-	it.each( [
-		[ 'a ready site agent', 200, { state: 'ready', enabled: true }, true ],
-		[ 'a site with no runtime', 200, { state: 'none', enabled: false }, false ],
-		[ 'a refused user', 403, { code: 'rest_forbidden' }, false ],
-	] )( 'answers for %s', async ( _name, status, body, expected ) => {
-		const fetchImpl = vi.fn( async () => Response.json( body, { status } ) );
-		expect( await isSiteAgentAvailable( { token: 'token', blogId: 42 }, fetchImpl ) ).toBe(
-			expected
-		);
-		expect( fetchImpl ).toHaveBeenCalledWith(
-			'https://public-api.wordpress.com/wpcom/v2/sites/42/managed-agent-runtime/site-agent',
-			{ headers: { Authorization: 'Bearer token' } }
-		);
 	} );
 } );

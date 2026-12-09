@@ -129,6 +129,15 @@ describe( 'transformSitesResponse', () => {
 		expect( result.find( ( s ) => s.id === 2 )?.syncSupport ).toBe( 'needs-upgrade' );
 	} );
 
+	it( 'marks only the sites WordPress.com reports a site agent on', () => {
+		const [ withAgent, without ] = transformSitesResponse( [
+			{ ...simpleBusinessSite(), site_agent: true },
+			freeSite(),
+		] );
+		expect( withAgent.siteAgent ).toBe( true );
+		expect( without.siteAgent ).toBeUndefined();
+	} );
+
 	it( 'reports software_version as wpVersion when present, undefined when omitted', () => {
 		const result = transformSitesResponse( [ atomicSite(), simpleBusinessSite() ] );
 

@@ -24,6 +24,8 @@ export const syncSiteSchema = z.object( {
 	isStaging: z.boolean(),
 	isPressable: z.boolean(),
 	environmentType: z.string().nullable().optional(),
+	// Whether the user can work on the site live through its own agent, as WordPress.com reports it.
+	siteAgent: z.boolean().optional(),
 	syncSupport: z.enum( syncSupportValues ),
 	lastPullTimestamp: z.string().nullable(),
 	lastPushTimestamp: z.string().nullable(),

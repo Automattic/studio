@@ -26,6 +26,7 @@ function transformSingleSiteResponse(
 		isStaging,
 		isPressable: pressable,
 		environmentType: site.environment_type,
+		siteAgent: site.site_agent === true || undefined,
 		syncSupport,
 		lastPullTimestamp: null,
 		lastPushTimestamp: null,

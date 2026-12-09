@@ -13,7 +13,6 @@ export {
 export {
 	createSseParser,
 	getSiteAgentImagesError,
-	isSiteAgentAvailable,
 	parseSiteAgentEvent,
 	streamSiteAgentTurn,
 	type SiteAgentEvent,

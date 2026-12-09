@@ -27,6 +27,7 @@ const SITE_FIELDS = [
 	'is_a8c',
 	'hosting_provider_guess',
 	'environment_type',
+	'site_agent',
 ].join( ',' );
 
 export async function fetchSyncableSites(

@@ -529,7 +529,6 @@ export function createInMemoryConnector(
 			yield { type: 'progress', summary: 'Reading the site' };
 			yield { type: 'completed', text: `Done: ${ text }` };
 		},
-		isSiteAgentAvailable: async () => false,
 		popupAppMenu: async () => {},
 		getGlobalSkills: async () => [],
 		setGlobalSkillEnabled: async () => {},

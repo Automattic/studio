@@ -26,7 +26,6 @@ import { __, _x, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useSiteAgentAvailable } from '@/data/live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
@@ -78,23 +77,6 @@ function getSiteStatus( site: SyncSite, group: ConnectSiteGroup ): string {
 	return __( 'This site does not support pulling into WordPress Studio.' );
 }
 
-// Experimental: work on the site live through its own agent instead of pulling a copy. Offered only
-// when WordPress.com says this user can, which today means an Automattician on a site with an
-// agent runtime.
-function WorkLiveAction( { site, onWorkLive }: { site: SyncSite; onWorkLive: () => void } ) {
-	if ( ! useSiteAgentAvailable( site.id ) ) return null;
-	return (
-		<Button
-			type="button"
-			variant="inline-accent"
-			className={ styles.siteAction }
-			onClick={ onWorkLive }
-		>
-			{ __( 'Work on it live' ) }
-		</Button>
-	);
-}
-
 function RemoteSiteCard( {
 	site,
 	group,
@@ -127,8 +109,17 @@ function RemoteSiteCard( {
 			}
 		>
 			{ siteStatus && <p className={ styles.siteStatus }>{ siteStatus }</p> }
-			{ onWorkLive && isAvailable && ! site.isPressable && (
-				<WorkLiveAction site={ site } onWorkLive={ () => onWorkLive( site ) } />
+			{ /* Experimental: work on the site live through its own agent instead of pulling a copy.
+			WordPress.com marks the sites whose agent answers this user. */ }
+			{ onWorkLive && isAvailable && site.siteAgent && (
+				<Button
+					type="button"
+					variant="inline-accent"
+					className={ styles.siteAction }
+					onClick={ () => onWorkLive( site ) }
+				>
+					{ __( 'Work on it live' ) }
+				</Button>
 			) }
 			{ group === 'needs-transfer' && (
 				<Button

@@ -19,6 +19,8 @@ export const sitesEndpointSiteSchema = z.object( {
 		.nullable()
 		.optional(),
 	is_a8c: z.boolean().optional(),
+	// Present, and true, only on a site whose own agent answers the current user.
+	site_agent: z.boolean().optional(),
 	icon: z
 		.object( {
 			img: z.string(),

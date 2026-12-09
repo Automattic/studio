@@ -27,7 +27,7 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 ### Listing live sites
 
 - `ProviderSitesInfo.live( site )` (`packages/providers/types.ts`) says whether the agent works on one of the provider's sites directly. WordPress.com's leaves out deleted sites, those the user can't manage, and Jetpack sites WordPress.com doesn't host.
-- The list is the account's sites, `SitesServices.list` through `listAccountSites`, which the publish panel reads too: `useLiveSites` (`apps/ui/src/data/queries/use-live-sites.ts`) shares its query and keeps the sites `live` keeps. A provider without an account, such as SSH, has the sites the user added: `remoteSites` in the config keeps each one added with "Work on it live" in Add site or connected to a local site, so it stays listed when that local site disconnects or goes. "Remove from WordPress Studio" in its menu forgets it and disconnects its local sites. `listAccountSites` lists them, and the local sites' connections from before Studio kept them, once each.
+- The list is the account's sites, `SitesServices.list` through `listAccountSites`, which the publish panel reads too: `useLiveSites` (`apps/ui/src/data/queries/use-live-sites.ts`) shares its query and keeps the sites `live` keeps. A provider without an account, such as SSH, has the sites the user keeps in live mode, in `remoteSites` in the config: those added with the "+" next to Search, which makes no local copy, and those connected in Add site with "Also work on it live" checked. Connecting a local site from Publish doesn't add one. "Remove from WordPress Studio" in its menu takes it out of live mode and leaves local sites connected to it as they are.
 
 ### Who a chat belongs to
 

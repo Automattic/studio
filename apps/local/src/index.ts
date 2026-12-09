@@ -2174,7 +2174,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// A site of a provider without an account that the user added, which live mode lists.
+	// The sites of providers without an account that the user keeps in live mode.
 	api.post(
 		'/remote-sites/:provider',
 		asyncHandler( async ( req: Request, res: Response ) => {

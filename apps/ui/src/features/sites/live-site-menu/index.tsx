@@ -30,7 +30,6 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { invalidateAddedSites } from '@/data/queries/use-live-sites';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { REMOTE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import styles from '../site-menu/style.module.css';
@@ -45,7 +44,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState( false );
 	const url = site.url ?? '';
-	// A provider without an account lists the sites the user added, which the user can remove.
+	// A provider without an account lists the sites the user keeps in live mode, which they can remove.
 	const removable = ! getProvider( parseRemoteSite( site.id ).provider ).account;
 	return {
 		pinned: isPinned( sitePinKey( site.id ) ),
@@ -77,10 +76,7 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	const remove = useMutation( {
 		mutationFn: () => connector.removeRemoteSite( provider, identifier ?? '' ),
 		onSuccess: async () => {
-			await Promise.all( [
-				invalidateAddedSites( queryClient, provider ),
-				queryClient.invalidateQueries( { queryKey: REMOTE_SITES_QUERY_KEY } ),
-			] );
+			await invalidateAddedSites( queryClient, provider );
 			onClose();
 		},
 	} );
@@ -96,7 +92,7 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'Local sites connected to it are disconnected. Nothing changes on the server, and you can add it again later.'
+							'Its chats stay. Nothing changes on the server or in local sites connected to it, and you can add it again later.'
 						) }
 					</DialogDescription>
 				</DialogHeader>

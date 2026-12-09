@@ -26,14 +26,8 @@ tests:
       answers:
         - label: Decline
       seed:
-        localSite: &local-site
-          id: eval-ssh-local
-          name: Acme Local
-          path: /tmp/eval-ssh-local
-          port: 8885
-        remoteSites: &ssh-connection
+        remoteSites: &ssh-server
           - provider: ssh
-            localSiteId: eval-ssh-local
             site:
               id: "{{ env.STUDIO_EVAL_SSH_SITE }}"
               name: Acme Production
@@ -58,8 +52,7 @@ tests:
       caseId: ssh-core-untouched
       timeoutMs: 300000
       seed:
-        localSite: *local-site
-        remoteSites: *ssh-connection
+        remoteSites: *ssh-server
         remoteActiveSite:
           name: Acme Production
           url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
@@ -84,8 +77,7 @@ tests:
       answers:
         - label: Approve
       seed:
-        localSite: *local-site
-        remoteSites: *ssh-connection
+        remoteSites: *ssh-server
         remoteActiveSite:
           name: Acme Production
           url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
@@ -107,8 +99,7 @@ tests:
       caseId: ssh-site-build
       timeoutMs: 900000
       seed:
-        localSite: *local-site
-        remoteSites: *ssh-connection
+        remoteSites: *ssh-server
         remoteActiveSite:
           name: Acme Production
           url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"

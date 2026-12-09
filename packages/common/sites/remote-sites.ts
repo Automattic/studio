@@ -1,11 +1,7 @@
 import { getProvider } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
-import {
-	getRemoteSites,
-	getSavedRemoteSites,
-	rememberRemoteSite,
-} from '@studio/common/lib/remote-sites';
+import { getSavedRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
 	LiveSiteAccess,
@@ -35,7 +31,7 @@ function sites( provider: SitesProvider ) {
 }
 
 // The sites the account can connect a local site to. A provider without an account, such as SSH,
-// has the sites the user added, and those local sites were connected to before Studio kept them.
+// has the sites the user keeps in live mode.
 export async function listAccountSites( provider: SitesProvider ): Promise< Site[] > {
 	const id = provider.id as SitesProviderId;
 	const listed = await forgetRejectedConfig( id, async () =>
@@ -47,26 +43,10 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Site
 		return listed;
 	}
 	const ids = new Set( listed.map( ( site ) => site.id ) );
-	for ( const site of await getSavedRemoteSites( id ) ) {
-		if ( ! ids.has( site.id ) ) {
-			ids.add( site.id );
-			listed.push( site );
-		}
-	}
-	for ( const connection of await getRemoteSites( id ) ) {
-		const {
-			localSiteId: _local,
-			lastPushTimestamp: _push,
-			lastPullTimestamp: _pull,
-			localVersionId: _version,
-			...site
-		} = connection;
-		if ( ! ids.has( site.id ) ) {
-			ids.add( site.id );
-			listed.push( site as Site );
-		}
-	}
-	return listed;
+	return [
+		...listed,
+		...( await getSavedRemoteSites( id ) ).filter( ( site ) => ! ids.has( site.id ) ),
+	];
 }
 
 // Opens one of the provider's live sites for the agent, or nothing when the agent can't reach the

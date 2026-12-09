@@ -27,7 +27,7 @@ npm run eval:ssh
 npm run eval:ssh -- --filter-pattern "small edit"
 ```
 
-`scripts/eval/ssh.mjs` starts a fresh SSH test server (the one the SSH provider's e2e tests use, `packages/providers/ssh/tests/server`) with its site served over HTTP, points the cases at it, and removes it when they finish. The cases judge the server's site after the turn with WP-CLI. They are not part of `npm run eval`, and CI runs neither.
+`scripts/eval/ssh.mjs` starts a fresh SSH test server (the one the SSH provider's e2e tests use, `packages/providers/ssh/tests/server`) with its site served over HTTP, points the cases at it, and removes it when they finish. Each case seeds the server as one the user keeps in live mode (`remoteSites` with no `localSiteId`), with no local site. The cases judge the server's site after the turn with WP-CLI. They are not part of `npm run eval`, and CI runs neither.
 
 ## Harnesses
 

@@ -154,6 +154,8 @@ export interface ConnectFormProps {
 	onSubmit( input: Record< string, string > ): void;
 	// Runs one of the services' actions on the computer.
 	run( action: string, input?: Record< string, string > ): Promise< unknown >;
+	// What the site is for, in place of the form's own description.
+	description?: string;
 }
 
 // What surfaces show of a connected account; never the credential itself.

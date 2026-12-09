@@ -90,8 +90,7 @@ export function useLiveSites() {
 	};
 }
 
-// After the user added or removed a site of a provider without an account, whose sites are the
-// ones the user added.
+// After the user added a site of a provider without an account to live mode, or removed one.
 export async function invalidateAddedSites( queryClient: QueryClient, provider: SitesProviderId ) {
 	if ( getProvider( provider ).account ) return;
 	await Promise.all( [

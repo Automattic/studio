@@ -250,13 +250,15 @@ describe( 'Add site flow', () => {
 		} );
 	}
 
-	it( 'creates the local copy of a site it reaches over SSH', async () => {
+	it( 'creates the local copy of a site it reaches over SSH, and keeps it in live mode', async () => {
 		const { connector, site } = setup();
 		await connectOverSsh( connector );
+		expect( screen.getByRole( 'checkbox', { name: 'Also work on it live' } ) ).toBeChecked();
 
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
 		expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
+		expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', sshSite );
 		expect( connector.pullSite.mock.calls[ 0 ].slice( 0, 3 ) ).toEqual( [
 			'ssh',
 			site.id,
@@ -264,23 +266,16 @@ describe( 'Add site flow', () => {
 		] );
 	} );
 
-	it( 'works on a site it reaches over SSH live, with no local copy', async () => {
-		const { connector, history } = setup();
-		connector.addRemoteSite.mockImplementation( async () => {
-			connector.listAccountSites.mockImplementation( async ( provider ) =>
-				provider === 'ssh' ? [ sshSite ] : [ remote ]
-			);
-		} );
+	it( 'leaves a site it reaches over SSH out of live mode when asked', async () => {
+		const { connector, site } = setup();
 		await connectOverSsh( connector );
+		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Also work on it live' } ) );
 
-		fireEvent.click( screen.getByRole( 'button', { name: 'Work on it live' } ) );
+		await submit();
 		await waitFor( () =>
-			expect( decodeURIComponent( history.location.pathname ) ).toBe(
-				`/sites/ssh:${ sshSite.id }/new`
-			)
+			expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite )
 		);
-		expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', sshSite );
-		expect( connector.createSite ).not.toHaveBeenCalled();
+		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'retraces tab changes and closes from the initial screen', async () => {

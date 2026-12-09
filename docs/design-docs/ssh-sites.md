@@ -128,7 +128,7 @@ The form's values go to `Connector.resolveRemoteSite`, which reaches the server 
 
 ## Live mode
 
-An SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar once a local site connected to it, or once the user chose "Work on it live" after connecting it in Add site, which makes no local copy. A chat there changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
+An SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar once the user keeps it there: with the "+" next to Search in live mode, which makes no local copy, or with "Also work on it live", checked by default, when creating a local site from it in Add site. A chat there changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
 
 ## Security
 

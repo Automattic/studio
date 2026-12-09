@@ -53,7 +53,7 @@ import {
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
-import { useOpenAddSite } from '@/features/sites';
+import { AddLiveSiteDialog, useAddableLiveProviders, useOpenAddSite } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
 import { useProvideCollapseAll } from './collapse-all';
@@ -291,6 +291,8 @@ export function SiteList( {
 	);
 
 	const [ editor, setEditor ] = useState< SectionEditor | null >( null );
+	const [ addLiveProvider ] = useAddableLiveProviders();
+	const [ addingLiveSite, setAddingLiveSite ] = useState( false );
 	const sectionBySite = new Map(
 		customSections?.flatMap( ( section ) =>
 			section.siteIds.map( ( id ) => [ id, section.id ] as const )
@@ -671,11 +673,20 @@ export function SiteList( {
 						liveSiteSort={ live ? liveSiteSort : undefined }
 					/>
 					{ live ? (
-						<SidebarIconButton
-							icon={ <SearchIcon /> }
-							label={ __( 'Search remote sites' ) }
-							onClick={ () => setCommandPaletteOpen( 'remote-sites' ) }
-						/>
+						<>
+							<SidebarIconButton
+								icon={ <SearchIcon /> }
+								label={ __( 'Search remote sites' ) }
+								onClick={ () => setCommandPaletteOpen( 'remote-sites' ) }
+							/>
+							{ addLiveProvider && (
+								<SidebarIconButton
+									icon={ <PlusIcon /> }
+									label={ __( 'Add live site' ) }
+									onClick={ () => setAddingLiveSite( true ) }
+								/>
+							) }
+						</>
 					) : (
 						<SidebarIconButton
 							icon={ <PlusIcon /> }
@@ -834,6 +845,12 @@ export function SiteList( {
 						} }
 					/>
 				</SidebarSelection>
+				{ addingLiveSite && addLiveProvider && (
+					<AddLiveSiteDialog
+						provider={ addLiveProvider }
+						onClose={ () => setAddingLiveSite( false ) }
+					/>
+				) }
 				{ editor && (
 					<SectionDialog
 						editor={ editor }

@@ -96,8 +96,8 @@ export const siteConnectionSchema = z.looseObject( {
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;
 
-// A site of a provider without an account (SSH) that the user added, kept apart from local sites so
-// live mode lists it with no local site connected, or after the local site connected to it is gone.
+// A site of a provider without an account (SSH) the user keeps in live mode, whether or not a local
+// site is connected to it.
 const savedRemoteSiteSchema = z.looseObject( {
 	provider: z.string(),
 	site: z.record( z.string(), z.unknown() ),

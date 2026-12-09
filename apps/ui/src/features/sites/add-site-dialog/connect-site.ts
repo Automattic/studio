@@ -2,7 +2,6 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import {
-	formatRemoteSite,
 	getProvider,
 	getProviderSites,
 	type ProviderSites,
@@ -103,7 +102,8 @@ export function useConnectSite() {
 	return async (
 		provider: SitesProviderId,
 		remote: ProviderSites[ SitesProviderId ],
-		params: CreateSiteParams
+		params: CreateSiteParams,
+		{ live = false }: { live?: boolean } = {}
 	) => {
 		const { label } = getProvider( provider );
 		const journey = getAccountJourney( connector, 'connect_site' );
@@ -136,7 +136,10 @@ export function useConnectSite() {
 							.catch( () => undefined );
 						throw error;
 					}
-					void invalidateAddedSites( queryClient, provider );
+					if ( live ) {
+						await connector.addRemoteSite( provider, remote );
+						void invalidateAddedSites( queryClient, provider );
+					}
 					scopeAccountJourney( connector, journey, `${ localSiteId }:${ remote.id }` );
 					// The local site is created by this same flow, so it always ends up
 					// with exactly this one connection.
@@ -206,32 +209,13 @@ export function useConnectSite() {
 	};
 }
 
-/**
- * Adds a remote site the agent can work on directly, with no local copy, and opens a new chat on
- * it. Undefined when the provider's site can't be worked on that way, or the host makes no chats
- * that do.
- */
-export function useWorkOnSiteLive(
+// Whether the agent can work on the remote site directly, in live mode, on this host.
+export function useCanWorkOnSiteLive(
 	provider: SitesProviderId | undefined,
 	remote: ProviderSites[ SitesProviderId ] | undefined
-) {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	const navigate = useNavigate();
-	if (
-		! provider ||
-		! remote ||
-		! getProviderSites( provider ).live?.( remote ) ||
-		! connector.capabilities.remoteChats
-	) {
-		return undefined;
-	}
-	return async () => {
-		await connector.addRemoteSite( provider, remote );
-		await invalidateAddedSites( queryClient, provider );
-		await navigate( {
-			to: '/sites/$siteId/new',
-			params: { siteId: formatRemoteSite( provider, remote.id ) },
-		} );
-	};
+): boolean {
+	const { remoteChats } = useConnector().capabilities;
+	return (
+		!! provider && !! remote && remoteChats && !! getProviderSites( provider ).live?.( remote )
+	);
 }

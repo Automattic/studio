@@ -25,7 +25,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { CONFIG_VERSION } from '@studio/common/lib/config/schema';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { portFinder } from '@studio/common/lib/port-finder';
-import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { rememberRemoteSite, saveRemoteSite } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { snapshotSchema } from '@studio/common/types/snapshot';
@@ -68,12 +68,13 @@ const evalSeedSchema = z.object( {
 		} )
 		.optional(),
 	connectedWpcomSites: z.array( syncSiteSchema ).optional(),
-	// Sites on the other providers connected to a local site, such as Spacefast Spaces.
+	// Sites on the other providers connected to a local site, such as Spacefast Spaces, or kept
+	// in live mode, with no `localSiteId`, such as SSH servers.
 	remoteSites: z
 		.array(
 			z.object( {
 				provider: z.enum( SITES_PROVIDER_IDS ),
-				localSiteId: z.string(),
+				localSiteId: z.string().optional(),
 				site: z.record( z.string(), z.unknown() ),
 			} )
 		)
@@ -273,7 +274,9 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 		await rememberRemoteSite( 'wpcom', site.localSiteId, site );
 	}
 	for ( const { provider, localSiteId, site } of remoteSites ) {
-		await rememberRemoteSite( provider, localSiteId, site as never );
+		await ( localSiteId
+			? rememberRemoteSite( provider, localSiteId, site as never )
+			: saveRemoteSite( provider, site as never ) );
 	}
 
 	let seededSite: SiteInfo | undefined;

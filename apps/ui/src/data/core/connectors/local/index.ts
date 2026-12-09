@@ -672,17 +672,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		async deleteAllCheckpoints( siteId ) {
 			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, { method: 'DELETE' } );
 		},
-		async getCheckpointStorage() {
-			return ( await api< { bytes: number } >( '/checkpoints/storage' ) ).bytes;
-		},
-		async clearAllCheckpoints() {
-			await api( '/checkpoints', { method: 'DELETE' } );
-		},
-		async setSiteCheckpointsEnabled( siteId, enabled ) {
-			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints-enabled`, {
-				method: 'PATCH',
-				body: JSON.stringify( { enabled } ),
-			} );
+		async getCheckpointStorage( siteId ) {
+			return (
+				await api< { bytes: number } >(
+					`/sites/${ encodeURIComponent( siteId ) }/checkpoints/storage`
+				)
+			).bytes;
 		},
 		// Export downloads the archive in the browser (no native Save-As dialog).
 		async exportFullSite( siteId, options ): Promise< string | null > {

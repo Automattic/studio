@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import type { SiteDetails } from '@/data/core';
 
 const CHECKPOINTS_QUERY_KEY = [ 'checkpoints' ] as const;
@@ -20,17 +18,17 @@ export function useCheckpoints( siteId: string | undefined ) {
 	} );
 }
 
-/** The bytes every site's checkpoints use together. */
-export function useCheckpointStorage() {
+/** The bytes the site's checkpoints use. */
+export function useCheckpointStorage( siteId: string ) {
 	const connector = useConnector();
 	return useQuery( {
-		queryKey: CHECKPOINT_STORAGE_QUERY_KEY,
-		queryFn: () => connector.getCheckpointStorage(),
+		queryKey: [ ...CHECKPOINT_STORAGE_QUERY_KEY, siteId ],
+		queryFn: () => connector.getCheckpointStorage( siteId ),
 		enabled: !! connector.capabilities.checkpoints,
 	} );
 }
 
-// Every change to a site's checkpoints changes what they use together.
+// Every change to a site's checkpoints changes the space they use.
 function useRefreshCheckpoints() {
 	const queryClient = useQueryClient();
 	return () =>
@@ -99,58 +97,4 @@ export function useDeleteAllCheckpoints( siteId: string ) {
 		mutationFn: () => connector.deleteAllCheckpoints( siteId ),
 		onSuccess: refresh,
 	} );
-}
-
-export function useClearAllCheckpoints() {
-	const connector = useConnector();
-	const refresh = useRefreshCheckpoints();
-	return useMutation( {
-		mutationFn: () => connector.clearAllCheckpoints(),
-		onSuccess: refresh,
-	} );
-}
-
-/** Turns checkpoints on or off for the site; null follows the app's setting. */
-export function useSetSiteCheckpointsEnabled( siteId: string ) {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	return useMutation( {
-		mutationFn: ( enabled: boolean | null ) =>
-			connector.setSiteCheckpointsEnabled( siteId, enabled ),
-		onSuccess: ( _result, enabled ) => {
-			queryClient.setQueryData< SiteDetails[] >(
-				SITES_QUERY_KEY,
-				( sites ) =>
-					sites?.map( ( site ) =>
-						site.id === siteId ? { ...site, checkpointsEnabled: enabled ?? undefined } : site
-					)
-			);
-		},
-		onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
-	} );
-}
-
-/**
- * Says once that the storage limit deleted a site's oldest checkpoints. The CLI records the site
- * when it first happens, and the app marks it shown. Mount once near the app root.
- */
-export function useCheckpointCapNotice(): void {
-	const { data: preferences } = useUserPreferences();
-	const { mutate: savePreferences } = useSaveUserPreferences();
-	const notice = preferences?.checkpointCapNotice;
-	useEffect( () => {
-		if ( ! notice || notice.shown ) {
-			return;
-		}
-		toast.warning(
-			/* translators: %s: site name */
-			sprintf( __( 'Old checkpoints of %s were deleted' ), notice.siteName ),
-			{
-				description: __(
-					'Its checkpoints passed 5 GB, so the oldest automatic ones were deleted to make room.'
-				),
-			}
-		);
-		savePreferences( { checkpointCapNotice: { ...notice, shown: true } } );
-	}, [ notice, savePreferences ] );
 }

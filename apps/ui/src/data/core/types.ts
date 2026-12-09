@@ -39,7 +39,6 @@ import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-se
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type { OnboardingHints } from '@studio/common/lib/user-settings/user-preferences';
 import type {
-	CheckpointRetention,
 	PreviewToolbarAction,
 	SidebarPinnedSort,
 	SidebarSiteSort,
@@ -190,8 +189,6 @@ export interface SiteDetails {
 	// "Stop, restart on next launch" behavior; the renderer starts them on boot.
 	autoStart?: boolean;
 	hideFrontendAdminBar?: boolean;
-	// Automatic checkpoints on or off for the site; absent follows the app's setting.
-	checkpointsEnabled?: boolean;
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
@@ -318,20 +315,15 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
-	// Saves a manual checkpoint now, named `name` when given. A site unchanged since its latest
-	// checkpoint adds none: that one becomes the manual one and is returned.
+	// Saves a manual checkpoint now, named `name` when given.
 	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
 	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint
 	// already holds it, then restores this one.
 	restoreCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
 	deleteCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
 	deleteAllCheckpoints( siteId: string ): Promise< void >;
-	// The bytes every site's checkpoints use together.
-	getCheckpointStorage(): Promise< number >;
-	// Deletes every checkpoint of every site.
-	clearAllCheckpoints(): Promise< void >;
-	// Null follows the app's setting.
-	setSiteCheckpointsEnabled( siteId: string, enabled: boolean | null ): Promise< void >;
+	// The bytes the site's checkpoints use.
+	getCheckpointStorage( siteId: string ): Promise< number >;
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
@@ -977,12 +969,8 @@ export interface UserPreferences {
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
-	// Automatic checkpoints for the sites that use the app's setting, and how long they're kept.
-	// Absent when the server predates checkpoints.
+	// Checkpoints saved before each prompt, pull and import. Absent when the server predates them.
 	checkpointsEnabled?: boolean;
-	checkpointRetention?: CheckpointRetention;
-	// The site whose checkpoints first passed the storage cap, and whether the app has said so.
-	checkpointCapNotice?: { siteName: string; shown: boolean };
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;

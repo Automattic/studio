@@ -1,4 +1,4 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import CliTable3 from 'cli-table3';
 import { format } from 'date-fns/format';
 import { listCheckpoints } from 'cli/lib/checkpoints';
@@ -13,8 +13,7 @@ const logger = new Logger< string >();
 function describeOrigin( origin: Checkpoint[ 'origin' ] ): string {
 	switch ( origin.kind ) {
 		case 'prompt':
-			/* translators: 1: a Studio Code prompt, 2: the title of its chat */
-			return sprintf( __( '“%1$s” in %2$s' ), origin.prompt, origin.chatTitle );
+			return origin.prompt;
 		case 'manual':
 			return origin.name ?? __( 'Saved by hand' );
 		case 'pull':
@@ -24,20 +23,6 @@ function describeOrigin( origin: Checkpoint[ 'origin' ] ): string {
 		case 'restore':
 			return __( 'Before restore' );
 	}
-}
-
-function formatBytes( bytes: number ): string {
-	const [ unit, size ] =
-		bytes >= 1024 ** 3
-			? [ 'gigabyte', bytes / 1024 ** 3 ]
-			: bytes >= 1024 ** 2
-			? [ 'megabyte', bytes / 1024 ** 2 ]
-			: [ 'kilobyte', bytes / 1024 ];
-	return new Intl.NumberFormat( undefined, {
-		style: 'unit',
-		unit,
-		maximumFractionDigits: 1,
-	} ).format( size );
 }
 
 /** Prints the site's checkpoints, newest first, as a table or as JSON. */
@@ -54,10 +39,10 @@ export async function runCommand( siteFolder: string, outputFormat: 'table' | 'j
 		return;
 	}
 	const table = new CliTable3( {
-		head: [ __( 'ID' ), __( 'Date' ), __( 'Origin' ), __( 'Deleting it frees' ) ],
+		head: [ __( 'ID' ), __( 'Date' ), __( 'Origin' ) ],
 		wordWrap: true,
 		wrapOnWordBoundary: false,
-		colWidths: getColumnWidths( [ 0.14, 0.26, 0.34, 0.26 ] ),
+		colWidths: getColumnWidths( [ 0.14, 0.26, 0.6 ] ),
 		style: { head: [], border: [] },
 	} );
 	for ( const checkpoint of checkpoints ) {
@@ -65,7 +50,6 @@ export async function runCommand( siteFolder: string, outputFormat: 'table' | 'j
 			checkpoint.id,
 			format( new Date( checkpoint.createdAt ), 'yyyy-MM-dd HH:mm' ),
 			describeOrigin( checkpoint.origin ),
-			formatBytes( checkpoint.frees ),
 		] );
 	}
 	console.log( table.toString() );

@@ -50,7 +50,7 @@ export function PreviewTabs( {
 	const fileManager = getFileManager();
 	const browser = useOpenInDestinations( site ).find( ( entry ) => entry.id === 'browser' )!;
 	const { id: siteId, name: siteName } = site;
-	const restarting = useIsSiteRestarting( siteId );
+	const restarting = useIsSiteRestarting( site );
 	const running = !! liveUrl || site.running || restarting;
 	const busy = useIsSiteBusy( site );
 	const stopSite = useStopSite();

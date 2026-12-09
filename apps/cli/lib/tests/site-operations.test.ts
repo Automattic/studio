@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import {
 	getLiveSiteOperation,
+	markSiteRestarting,
 	withSiteStart,
 	withSiteOperation,
 	withSiteOperations,
@@ -107,6 +108,17 @@ describe( 'withSiteOperation', () => {
 			expect( getLiveSiteOperation( { ...site, operation } ) ).toEqual( operation );
 		} );
 
+		expect( await storedOperation() ).toBeUndefined();
+	} );
+
+	it( 'marks the operation it holds as a restart, and nothing on an idle site', async () => {
+		await markSiteRestarting( site.id );
+		expect( await storedOperation() ).toBeUndefined();
+
+		await withSiteOperation( site.path, 'import', async () => {
+			await markSiteRestarting( site.id );
+			expect( await storedOperation() ).toMatchObject( { kind: 'import', restarting: true } );
+		} );
 		expect( await storedOperation() ).toBeUndefined();
 	} );
 

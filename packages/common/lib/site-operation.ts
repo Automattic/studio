@@ -50,6 +50,9 @@ export const siteOperationSchema = z.object( {
 	bootTime: z.number().optional(),
 	// Present on starts that accept a stop while they are in flight.
 	cancelRequested: z.boolean().optional(),
+	// The operation stopped the site's server and starts it again when done, so the apps keep
+	// the site's preview open meanwhile.
+	restarting: z.boolean().optional(),
 } );
 
 export type SiteOperation = z.infer< typeof siteOperationSchema >;

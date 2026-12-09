@@ -9,7 +9,7 @@ import {
 	TEST_USER,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import type { Checkpoint, SessionEntry, SiteDetails } from '@/data/core';
+import type { Checkpoint, SessionEntry } from '@/data/core';
 import type { FakeConnectorInitialState } from '@/test/fake-connector';
 
 const SITE = makeSite( { id: 'site-1', name: 'Bakery' } );
@@ -165,35 +165,24 @@ describe( 'a site’s Checkpoints settings', () => {
 	const rows: Checkpoint[] = [
 		makeCheckpoint( {
 			id: 'prompt',
-			origin: { kind: 'prompt', prompt: 'Make the header brown', chatTitle: 'Homepage' },
-			frees: 12 * 1024,
+			origin: { kind: 'prompt', prompt: 'Make the header brown' },
 		} ),
 		makeCheckpoint( { id: 'named', origin: { kind: 'manual', name: 'Before redesign' } } ),
 		makeCheckpoint( { id: 'pull', origin: { kind: 'pull' } } ),
-		// A chat's first prompt, which also names the chat.
-		makeCheckpoint( {
-			id: 'first',
-			origin: { kind: 'prompt', prompt: 'Start a bakery site', chatTitle: 'Start a bakery site' },
-		} ),
 	];
 
-	it( 'lists each checkpoint with where it came from and what deleting it frees', async () => {
+	it( 'lists each checkpoint with where it came from', async () => {
 		const { connector } = setup( { checkpoints: { [ SITE.id ]: rows } }, { path: settings } );
 
 		const prompt = await screen.findByText( 'Make the header brown' );
 		// A long prompt is cut to two lines, so hovering shows all of it.
 		expect( prompt ).toHaveAttribute( 'title', 'Make the header brown' );
 		const prompted = prompt.closest< HTMLElement >( '[data-settings-row]' )!;
-		// Every row has the same buttons; its details tell them apart.
-		for ( const name of [ 'Restore', 'Delete checkpoint' ] ) {
-			expect( within( prompted ).getByRole( 'button', { name } ) ).toHaveAccessibleDescription(
-				/Deleting it frees 12 kB · Homepage$/
-			);
-		}
 		expect( screen.getByText( 'Before redesign' ) ).toBeVisible();
 		expect( screen.getByText( 'Before pull' ) ).toBeVisible();
-		// The chat's name isn't repeated when it is the prompt itself.
-		expect( screen.getAllByText( /Start a bakery site/ ) ).toHaveLength( 1 );
+		expect(
+			await screen.findByText( 'They use 3 kB, including the ones you saved yourself.' )
+		).toBeVisible();
 
 		fireEvent.click( within( prompted ).getByRole( 'button', { name: 'Delete checkpoint' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete checkpoint?' } );
@@ -230,15 +219,8 @@ describe( 'a site’s Checkpoints settings', () => {
 		);
 	} );
 
-	it( 'still lists and saves checkpoints on a site set to Off', async () => {
-		const site: SiteDetails = { ...SITE, checkpointsEnabled: false };
-		const { connector } = setup(
-			{ sites: [ site ], checkpoints: { [ SITE.id ]: rows } },
-			{ path: settings }
-		);
-		expect(
-			await screen.findByRole( 'combobox', { name: 'Save checkpoints automatically' } )
-		).toHaveTextContent( 'Off' );
+	it( 'saves a named checkpoint', async () => {
+		const { connector } = setup( { checkpoints: { [ SITE.id ]: rows } }, { path: settings } );
 		expect( await screen.findByText( 'Before redesign' ) ).toBeVisible();
 
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save checkpoint…' } ) );
@@ -252,27 +234,6 @@ describe( 'a site’s Checkpoints settings', () => {
 			expect( connector.createCheckpoint ).toHaveBeenCalledWith( SITE.id, 'Before launch' )
 		);
 		expect( await screen.findByText( 'Before launch' ) ).toBeVisible();
-	} );
-
-	it( 'turns checkpoints on or off for the site, or back to the app’s setting', async () => {
-		const { connector } = setup( {}, { path: settings } );
-		const choose = async ( option: string ) => {
-			fireEvent.click(
-				await screen.findByRole( 'combobox', { name: 'Save checkpoints automatically' } )
-			);
-			const item = await screen.findByRole( 'option', { name: option } );
-			fireEvent.pointerDown( item, { pointerType: 'mouse' } );
-			fireEvent.click( item );
-		};
-
-		await choose( 'Off' );
-		await waitFor( () =>
-			expect( connector.setSiteCheckpointsEnabled ).toHaveBeenLastCalledWith( SITE.id, false )
-		);
-		await choose( 'Use app setting (On)' );
-		await waitFor( () =>
-			expect( connector.setSiteCheckpointsEnabled ).toHaveBeenLastCalledWith( SITE.id, null )
-		);
 	} );
 } );
 
@@ -289,81 +250,19 @@ it( 'saves a checkpoint from the site menu, unnamed', async () => {
 	);
 } );
 
-describe( 'App settings → Usage', () => {
-	it( 'shows the checkpoint settings and storage to a signed-out user, and clears all after confirming', async () => {
-		const { connector } = setup(
-			{
-				user: null,
-				checkpoints: { [ SITE.id ]: [ makeCheckpoint( { frees: 2 * 1024 * 1024 } ) ] },
-			},
-			{ path: `/sites/${ SITE.id }?settings=usage` }
-		);
+it( 'turns automatic checkpoints off in General settings', async () => {
+	const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=general` } );
 
-		expect( await screen.findByRole( 'tab', { name: 'Usage', selected: true } ) ).toBeVisible();
-		expect( await screen.findByText( 'Every site’s checkpoints use 2 MB.' ) ).toBeVisible();
-		expect(
-			screen.getByRole( 'switch', { name: 'Save checkpoints automatically' } )
-		).toBeChecked();
-		expect( screen.getByRole( 'combobox', { name: 'Keep checkpoints for' } ) ).toHaveTextContent(
-			'30 days'
-		);
-
-		fireEvent.click( screen.getByRole( 'button', { name: 'Clear all' } ) );
-		const dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Delete every site’s checkpoints?',
-		} );
-		expect( connector.clearAllCheckpoints ).not.toHaveBeenCalled();
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Clear all' } ) );
-		await waitFor( () => expect( connector.clearAllCheckpoints ).toHaveBeenCalled() );
-		expect( await screen.findByText( 'Every site’s checkpoints use 0 kB.' ) ).toBeVisible();
-	} );
-
-	it( 'saves the app’s checkpoint settings', async () => {
-		const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=usage` } );
-
-		const toggle = await screen.findByRole( 'switch', { name: 'Save checkpoints automatically' } );
-		await waitFor( () => expect( toggle ).toBeEnabled() );
-		fireEvent.click( toggle );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ checkpointsEnabled: false },
-				undefined
-			)
-		);
-		fireEvent.click( screen.getByRole( 'combobox', { name: 'Keep checkpoints for' } ) );
-		const forever = await screen.findByRole( 'option', { name: 'Forever' } );
-		fireEvent.pointerDown( forever, { pointerType: 'mouse' } );
-		fireEvent.click( forever );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ checkpointRetention: 'forever' },
-				undefined
-			)
-		);
-	} );
-} );
-
-it( 'says once that the storage limit deleted a site’s old checkpoints', async () => {
-	const { connector } = setup(
-		{ preferences: { checkpointCapNotice: { siteName: 'Bakery', shown: false } } },
-		{ path: `/sites/${ SITE.id }` }
+	fireEvent.click(
+		await screen.findByRole( 'switch', { name: 'Save checkpoints automatically' } )
 	);
 
-	await waitFor( () =>
-		expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toEqual( [
-			'Old checkpoints of Bakery were deleted',
-		] )
-	);
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-			{ checkpointCapNotice: { siteName: 'Bakery', shown: true } },
+			{ checkpointsEnabled: false },
 			undefined
 		)
 	);
-	expect( connector.state.preferences.checkpointCapNotice ).toEqual( {
-		siteName: 'Bakery',
-		shown: true,
-	} );
 } );
 
 it( 'shows no checkpoint controls where the host has no checkpoints', async () => {

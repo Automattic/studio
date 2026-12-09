@@ -42,7 +42,6 @@ type ListedCheckpoint = {
 	id: string;
 	createdAt: string;
 	origin: { kind: string; name?: string };
-	frees: number;
 };
 
 describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () => {
@@ -196,11 +195,14 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () 
 
 			await cli( 'checkpoint', 'delete', named.id, '--path', sitePath );
 			expect( ( await list( sitePath ) ).map( ( { id } ) => id ) ).not.toContain( named.id );
+
+			await cli( 'checkpoint', 'delete', '--all', '--path', sitePath );
+			expect( await list( sitePath ) ).toEqual( [] );
 		}
 	);
 
 	it(
-		'lists each checkpoint’s id, date, origin and what deleting it frees, under both command names',
+		'lists each checkpoint’s id, date and origin',
 		{ tags: [ 'e2e' ], timeout: 180_000 },
 		async () => {
 			const sitePath = await createSite( 'listed-site', false );
@@ -212,14 +214,8 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () 
 					id: expect.stringMatching( /^[0-9a-f]{8}$/ ),
 					createdAt: expect.any( String ),
 					origin: { kind: 'manual' },
-					frees: expect.any( Number ),
 				},
 			] );
-			expect(
-				( await cli( 'site', 'checkpoint', 'list', '--path', sitePath, '--format', 'json' ) ).stdout
-			).toBe(
-				( await cli( 'checkpoint', 'list', '--path', sitePath, '--format', 'json' ) ).stdout
-			);
 			expect( ( await cli( '--help' ) ).stdout ).toMatch( /studio checkpoint/ );
 		}
 	);

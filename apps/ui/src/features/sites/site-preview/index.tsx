@@ -127,7 +127,7 @@ function SitePreviewContent( {
 	const stopPending = useIsSiteStopping( site.id );
 	const live = !! liveUrl;
 	// This window's own start or stop lands before the CLI records it.
-	const isRestarting = useIsSiteRestarting( site.id ) && ! live;
+	const isRestarting = useIsSiteRestarting( site ) && ! live;
 	const isStarting = ! live && ( isRestarting || startPending || operation === 'start' );
 	const isStopping = ! live && ! isRestarting && ( stopPending || operation === 'stop' );
 	const siteUrl = liveUrl ?? getSiteUrl( site );

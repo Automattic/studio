@@ -9,7 +9,7 @@ import {
 import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { confirm } from 'cli/lib/prompts';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import {
 	isServerRunning,
@@ -45,6 +45,7 @@ export async function runCommand(
 			const wasRunning = !! ( await isServerRunning( site.id ) );
 			if ( wasRunning ) {
 				logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+				await markSiteRestarting( site.id );
 				await stopWordPressServer( site.id );
 				await clearSiteLatestCliPid( site.id );
 				logger.reportSuccess( __( 'WordPress server stopped' ) );

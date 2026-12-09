@@ -256,9 +256,7 @@ export function SettingsDialog() {
 			: undefined;
 	const requested =
 		linkedSection ??
-		( shown === 'ai' ||
-		( shown === 'mcp' && ! localMachine ) ||
-		( shown === 'usage' && ! signedIn && ! checkpoints )
+		( shown === 'ai' || ( shown === 'mcp' && ! localMachine ) || ( shown === 'usage' && ! signedIn )
 			? 'providers'
 			: shown );
 	const scope: SettingsScope =

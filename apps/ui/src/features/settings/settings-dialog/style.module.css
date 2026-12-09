@@ -48,14 +48,6 @@
 	border-radius: var( --radius-control );
 }
 
-.checkpointDetails {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	overflow-wrap: anywhere;
-}
-
 .checkpointActions {
 	display: flex;
 	gap: var( --space-2 );

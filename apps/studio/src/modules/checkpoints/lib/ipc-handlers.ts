@@ -1,15 +1,13 @@
 import { IpcMainInvokeEvent } from 'electron';
 import {
-	clearAllCheckpoints as clearAllCheckpointFolders,
 	createCheckpoint as createCheckpointViaCli,
-	deleteAllCheckpoints as deleteAllCheckpointFolders,
+	deleteAllCheckpoints as deleteAllCheckpointsViaCli,
 	deleteCheckpoint as deleteCheckpointViaCli,
 	getCheckpoints as getCheckpointsFromCli,
 	getCheckpointStorage as measureCheckpointStorage,
 	restoreCheckpoint as restoreCheckpointViaCli,
 	type Checkpoint,
 } from '@studio/common/sites/checkpoints';
-import { setSiteCheckpointsEnabled as writeSiteCheckpointsEnabled } from '@studio/common/sites/metadata';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
 export async function getCheckpoints(
@@ -47,21 +45,12 @@ export async function deleteAllCheckpoints(
 	_event: IpcMainInvokeEvent,
 	siteId: string
 ): Promise< void > {
-	return deleteAllCheckpointFolders( siteId );
+	return deleteAllCheckpointsViaCli( executeCliCommand, siteId );
 }
 
-export async function getCheckpointStorage(): Promise< number > {
-	return measureCheckpointStorage();
-}
-
-export async function clearAllCheckpoints(): Promise< void > {
-	return clearAllCheckpointFolders();
-}
-
-export async function setSiteCheckpointsEnabled(
+export async function getCheckpointStorage(
 	_event: IpcMainInvokeEvent,
-	siteId: string,
-	enabled: boolean | null
-): Promise< void > {
-	return writeSiteCheckpointsEnabled( siteId, enabled );
+	siteId: string
+): Promise< number > {
+	return measureCheckpointStorage( siteId );
 }

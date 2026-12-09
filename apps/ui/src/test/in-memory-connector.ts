@@ -105,7 +105,6 @@ export function makeCheckpoint( overrides: Partial< Checkpoint > = {} ): Checkpo
 		id: 'checkpoint-1',
 		createdAt: '2026-01-01T00:00:00.000Z',
 		origin: { kind: 'manual' },
-		frees: 1024,
 		...overrides,
 	};
 }
@@ -293,15 +292,7 @@ export function createInMemoryConnector(
 		deleteAllCheckpoints: async ( siteId ) => {
 			delete state.checkpoints[ siteId ];
 		},
-		getCheckpointStorage: async () =>
-			Object.values( state.checkpoints )
-				.flat()
-				.reduce( ( total, checkpoint ) => total + checkpoint.frees, 0 ),
-		clearAllCheckpoints: async () => {
-			state.checkpoints = {};
-		},
-		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
-			updateSite( siteId, { checkpointsEnabled: enabled ?? undefined } ),
+		getCheckpointStorage: async ( siteId ) => ( state.checkpoints[ siteId ] ?? [] ).length * 1024,
 		updateSitesSortOrder: async ( updates ) => {
 			for ( const { siteId, sortOrder } of updates ) {
 				updateSite( siteId, { sortOrder } );

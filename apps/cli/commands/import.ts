@@ -14,7 +14,7 @@ import { getImportStatusMessage } from '@studio/common/lib/import-progress';
 import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import {
 	clearSiteLatestCliPid,
 	getSiteByFolder,
@@ -25,7 +25,7 @@ import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
 import { getBackupFileType } from 'cli/lib/import-export/utils';
 import { assertStorageAvailable } from 'cli/lib/site-capacity';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
@@ -328,16 +328,13 @@ async function importBackup(
 		// A backup unpacks to about twice its archive.
 		await assertStorageAvailable( () => fs.statSync( importFile ).size * 2, siteFolder );
 
-		if ( await hasAutomaticCheckpoints( site ) ) {
-			logger.reportStart( LoggerAction.SAVE_CHECKPOINT, __( 'Saving a checkpoint of the site…' ) );
-			await saveCheckpointBefore( site, 'import' );
-			logger.reportSuccess( __( 'Checkpoint saved' ) );
-		}
+		await saveCheckpointBefore( site, 'import', logger, LoggerAction.SAVE_CHECKPOINT );
 
 		wasServerRunning = !! ( await isServerRunning( site.id ) );
 
 		if ( wasServerRunning ) {
 			logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+			await markSiteRestarting( site.id );
 			await stopWordPressServer( site.id );
 			await clearSiteLatestCliPid( site.id );
 			logger.reportSuccess( __( 'WordPress server stopped' ) );

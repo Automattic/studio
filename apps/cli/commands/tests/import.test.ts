@@ -53,6 +53,7 @@ vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 
 vi.mock( 'cli/lib/sync-activity' );
 vi.mock( 'cli/lib/site-operations', () => ( {
+	markSiteRestarting: vi.fn(),
 	withSiteOperation: vi.fn( ( _folder: string, _kind: string, fn: () => unknown ) => fn() ),
 } ) );
 

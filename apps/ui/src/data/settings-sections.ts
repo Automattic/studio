@@ -125,14 +125,7 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-// The checkpoint settings in Usage, which need no WordPress.com account.
-const CHECKPOINT_SETTING_IDS = new Set( [
-	'checkpoints-enabled',
-	'checkpoint-retention',
-	'checkpoint-storage',
-] );
-
-function getStudioSections( signedIn: boolean, checkpoints = true ): Section[] {
+function getStudioSections( signedIn: boolean ): Section[] {
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -156,6 +149,15 @@ function getStudioSections( signedIn: boolean, checkpoints = true ): Section[] {
 					'language',
 					EarthIcon
 				),
+				{
+					...setting(
+						'navigate',
+						__( 'Save checkpoints automatically' ),
+						__( 'Save each site before a chat message, a pull or an import, so you can go back.' ),
+						'checkpoints-enabled'
+					),
+					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
+				},
 				setting(
 					'navigate',
 					__( 'Default code editor' ),
@@ -405,25 +407,6 @@ function getStudioSections( signedIn: boolean, checkpoints = true ): Section[] {
 					__( 'Get more WordPress.com AI credits to keep building.' ),
 					'add-credits'
 				),
-				{
-					...setting(
-						'navigate',
-						__( 'Save checkpoints automatically' ),
-						__( 'Save each site before a chat message, a pull or an import, so you can go back.' ),
-						'checkpoints-enabled'
-					),
-					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
-				},
-				setting( 'navigate', __( 'Keep checkpoints for' ), '', 'checkpoint-retention' ),
-				{
-					...setting(
-						'navigate',
-						__( 'Checkpoint storage' ),
-						__( 'The disk space every site’s checkpoints use together.' ),
-						'checkpoint-storage'
-					),
-					aliases: [ __( 'Clear all checkpoints' ) ],
-				},
 			],
 		},
 		{
@@ -528,22 +511,11 @@ function getStudioSections( signedIn: boolean, checkpoints = true ): Section[] {
 			aliases: [ __( 'Keyboard shortcuts' ) ],
 		},
 	];
-	return sections
-		.map( ( section ) =>
-			section.id === 'usage'
-				? {
-						...section,
-						settings: section.settings.filter( ( entry ) =>
-							CHECKPOINT_SETTING_IDS.has( entry.id ?? '' ) ? checkpoints : signedIn
-						),
-				  }
-				: section
-		)
-		.filter( ( section ) => section.id !== 'usage' || section.settings.length );
+	return sections.filter( ( section ) => signedIn || section.id !== 'usage' );
 }
 
-function getSiteSections( checkpoints = true ): Section[] {
-	const sections: Section[] = [
+function getSiteSections(): Section[] {
+	return [
 		{
 			command: 'site-settings',
 			id: 'site',
@@ -668,18 +640,9 @@ function getSiteSections( checkpoints = true ): Section[] {
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
 			icon: ClockIcon,
-			settings: [
-				setting(
-					'navigate',
-					__( 'Save checkpoints automatically' ),
-					__( 'Before each chat message, pull and import on this site.' ),
-					'site-checkpoints-enabled'
-				),
-				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
-			],
+			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
 		},
 	];
-	return sections.filter( ( section ) => checkpoints || section.id !== 'site-checkpoints' );
 }
 
 // Sections and settings for the apps, folders and network of the computer the app runs on, which
@@ -697,6 +660,8 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'https',
 	'xdebug',
 ] );
+
+const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
@@ -718,15 +683,14 @@ export function getSections(
 		checkpoints = true,
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections =
-		scope === 'studio'
-			? getStudioSections( signedIn, checkpoints )
-			: getSiteSections( checkpoints );
-	if ( localMachine && loopbackSignIn && globalSkills ) {
+	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	if ( localMachine && loopbackSignIn && globalSkills && checkpoints ) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
-		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) && ( globalSkills || id !== 'skills' );
+		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
+		( globalSkills || id !== 'skills' ) &&
+		( checkpoints || ! CHECKPOINT_IDS.has( id ) );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {

@@ -472,10 +472,8 @@ describe( 'createLocalConnector Connect contracts', () => {
 		await connector.restoreCheckpoint( 'site 1', 'a1b2' );
 		await connector.deleteCheckpoint( 'site 1', 'a1b2' );
 		await connector.deleteAllCheckpoints( 'site 1' );
-		await connector.setSiteCheckpointsEnabled( 'site 1', null );
-		await connector.clearAllCheckpoints();
 		fetchMock.mockResolvedValueOnce( Response.json( { bytes: 2048 } ) );
-		expect( await connector.getCheckpointStorage() ).toBe( 2048 );
+		expect( await connector.getCheckpointStorage( 'site 1' ) ).toBe( 2048 );
 
 		expect(
 			fetchMock.mock.calls.map( ( [ url, init ] ) => [ String( url ), init?.method ?? 'GET' ] )
@@ -483,9 +481,7 @@ describe( 'createLocalConnector Connect contracts', () => {
 			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2/restore', 'POST' ],
 			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2', 'DELETE' ],
 			[ 'http://localhost:8081/api/sites/site%201/checkpoints', 'DELETE' ],
-			[ 'http://localhost:8081/api/sites/site%201/checkpoints-enabled', 'PATCH' ],
-			[ 'http://localhost:8081/api/checkpoints', 'DELETE' ],
-			[ 'http://localhost:8081/api/checkpoints/storage', 'GET' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints/storage', 'GET' ],
 		] );
 	} );
 

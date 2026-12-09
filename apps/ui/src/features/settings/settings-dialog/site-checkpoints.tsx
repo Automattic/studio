@@ -2,9 +2,8 @@ import { Button, IconButton } from '@studio/ds';
 import { TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
-import { useCheckpoints, useSetSiteCheckpointsEnabled } from '@/data/queries/use-checkpoints';
+import { useCheckpoints, useCheckpointStorage } from '@/data/queries/use-checkpoints';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import {
 	DeleteAllCheckpointsDialog,
 	DeleteCheckpointDialog,
@@ -17,12 +16,9 @@ import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
-	SettingsSelect,
 } from '@/features/settings/settings-view/rows';
 import styles from './style.module.css';
 import type { Checkpoint, SiteDetails } from '@/data/core';
-
-type Setting = 'app' | 'on' | 'off';
 
 function CheckpointRow( {
 	checkpoint,
@@ -34,31 +30,14 @@ function CheckpointRow( {
 	onDelete: () => void;
 } ) {
 	const locale = useUserLocale();
-	const { origin } = checkpoint;
-	const details = [
-		new Date( checkpoint.createdAt ).toLocaleString( locale, {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		} ),
-		sprintf(
-			/* translators: %s: disk space, e.g. 12 kB */
-			__( 'Deleting it frees %s' ),
-			formatCheckpointSize( checkpoint.frees, locale )
-		),
-		// Last, as it can be as long as a prompt. An untitled chat is named by its first prompt.
-		origin.kind === 'prompt' && origin.chatTitle !== origin.prompt ? origin.chatTitle : undefined,
-	]
-		.filter( Boolean )
-		.join( ' · ' );
 	return (
 		<SettingsRow
 			title={ describeCheckpoint( checkpoint ) }
 			clampTitle
-			description={
-				<span className={ styles.checkpointDetails } title={ details }>
-					{ details }
-				</span>
-			}
+			description={ new Date( checkpoint.createdAt ).toLocaleString( locale, {
+				dateStyle: 'medium',
+				timeStyle: 'short',
+			} ) }
 		>
 			{ ( control ) => (
 				<div className={ styles.checkpointActions }>
@@ -79,19 +58,15 @@ function CheckpointRow( {
 	);
 }
 
-/** A site's checkpoints: whether it saves them automatically, and those it has. */
+/** A site's checkpoints, and saving one now. */
 export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 	const checkpoints = useCheckpoints( site.id );
-	const { data: preferences } = useUserPreferences();
-	const setEnabled = useSetSiteCheckpointsEnabled( site.id );
+	const storage = useCheckpointStorage( site.id );
+	const locale = useUserLocale();
 	const [ saving, setSaving ] = useState( false );
 	const [ restoring, setRestoring ] = useState< Checkpoint | null >( null );
 	const [ deleting, setDeleting ] = useState< Checkpoint | null >( null );
 	const [ deletingAll, setDeletingAll ] = useState( false );
-	let setting: Setting = 'app';
-	if ( site.checkpointsEnabled !== undefined ) {
-		setting = site.checkpointsEnabled ? 'on' : 'off';
-	}
 	return (
 		<div className={ styles.sections }>
 			<SettingsGroup
@@ -100,29 +75,6 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 					'A checkpoint saves the site’s files and database, so you can restore them later.'
 				) }
 			>
-				<SettingsRow
-					settingId="site-checkpoints-enabled"
-					title={ __( 'Save checkpoints automatically' ) }
-					description={ __( 'Before each chat message, pull and import on this site.' ) }
-				>
-					<SettingsSelect< Setting >
-						label={ __( 'Save checkpoints automatically' ) }
-						value={ setting }
-						disabled={ setEnabled.isPending }
-						options={ [
-							{
-								value: 'app',
-								label:
-									preferences?.checkpointsEnabled === false
-										? __( 'Use app setting (Off)' )
-										: __( 'Use app setting (On)' ),
-							},
-							{ value: 'on', label: __( 'On' ) },
-							{ value: 'off', label: __( 'Off' ) },
-						] }
-						onChange={ ( next ) => setEnabled.mutate( next === 'app' ? null : next === 'on' ) }
-					/>
-				</SettingsRow>
 				<SettingsRow
 					title={ __( 'Save a checkpoint now' ) }
 					description={ __( 'Checkpoints you save yourself are kept until you delete them.' ) }
@@ -151,7 +103,15 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 				{ checkpoints.data?.length ? (
 					<SettingsRow
 						title={ __( 'Delete all checkpoints' ) }
-						description={ __( 'Including the ones you saved yourself.' ) }
+						description={
+							storage.isSuccess
+								? sprintf(
+										/* translators: %s: disk space, e.g. 1.2 GB */
+										__( 'They use %s, including the ones you saved yourself.' ),
+										formatCheckpointSize( storage.data, locale )
+								  )
+								: __( 'Including the ones you saved yourself.' )
+						}
 					>
 						<Button onClick={ () => setDeletingAll( true ) }>{ __( 'Delete all' ) }</Button>
 					</SettingsRow>

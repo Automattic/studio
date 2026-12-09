@@ -770,7 +770,6 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		path: string;
 		port: number;
 		phpVersion: string;
-		checkpointsEnabled?: boolean;
 	};
 	let entries: unknown[];
 	let stdoutSpy: ReturnType< typeof vi.spyOn >;
@@ -825,53 +824,25 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		fs.rmSync( root, { recursive: true, force: true } );
 	} );
 
-	it.each( [
-		[ 'the prompt, for a chat’s first prompt', [], undefined, 'Make the header blue' ],
-		[
-			'the chat’s first prompt',
-			[
-				{
-					type: 'custom',
-					customType: 'studio.user_prompt',
-					data: { text: 'Build a homepage', source: 'prompt' },
-				},
-			],
-			undefined,
-			'Build a homepage',
-		],
-		[ 'the title the user gave the chat', [], 'Homepage', 'Homepage' ],
-	] )(
-		'saves a checkpoint before the agent runs, titled with %s, and records it on the prompt',
-		async ( _, earlierEntries, title, chatTitle ) => {
-			entries = earlierEntries;
-			if ( title ) {
-				await updateConfig( ( { sessions } ) => {
-					sessions[ 'session-id' ] = { title };
-				} );
-			}
-			let checkpointsWhenAgentRan: Awaited< ReturnType< typeof listCheckpoints > > = [];
-			( runStudioAgentTurn as Mock ).mockImplementationOnce( () => ( {
-				result: listCheckpoints( site.id ).then( ( checkpoints ) => {
-					checkpointsWhenAgentRan = checkpoints;
-				} ),
-				interrupt: vi.fn(),
-				hasTool: () => true,
-			} ) );
+	it( 'saves a checkpoint before the agent runs and records it on the prompt', async () => {
+		let checkpointsWhenAgentRan: Awaited< ReturnType< typeof listCheckpoints > > = [];
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => ( {
+			result: listCheckpoints( site.id ).then( ( checkpoints ) => {
+				checkpointsWhenAgentRan = checkpoints;
+			} ),
+			interrupt: vi.fn(),
+			hasTool: () => true,
+		} ) );
 
-			await prompt();
+		await prompt();
 
-			expect( checkpointsWhenAgentRan ).toHaveLength( 1 );
-			const [ checkpoint ] = checkpointsWhenAgentRan;
-			expect( checkpoint.origin ).toEqual( {
-				kind: 'prompt',
-				prompt: 'Make the header blue',
-				chatTitle,
-			} );
-			expect( await promptEntry() ).toMatchObject( {
-				checkpoint: { siteId: site.id, id: checkpoint.id },
-			} );
-		}
-	);
+		expect( checkpointsWhenAgentRan ).toHaveLength( 1 );
+		const [ checkpoint ] = checkpointsWhenAgentRan;
+		expect( checkpoint.origin ).toEqual( { kind: 'prompt', prompt: 'Make the header blue' } );
+		expect( await promptEntry() ).toMatchObject( {
+			checkpoint: { siteId: site.id, id: checkpoint.id },
+		} );
+	} );
 
 	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {
 		const adapter = new JsonAdapter();
@@ -936,32 +907,22 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 
 	it.each( [
 		[
-			'saves one for a site set to On while the app is off',
-			(): void => void ( site.checkpointsEnabled = true ),
-			false,
-			1,
-		],
-		[
-			'saves none for a site set to Off',
-			(): void => void ( site.checkpointsEnabled = false ),
-			true,
-			0,
+			'saves none when the app setting is off',
+			async () =>
+				updateConfig( ( { preferences } ) => {
+					preferences.checkpointsEnabled = false;
+				} ),
 		],
 		[
 			'saves none for a MySQL site',
-			(): void => fs.writeFileSync( path.join( site.path, 'wp-config.php' ), '<?php' ),
-			true,
-			0,
+			async () => fs.writeFileSync( path.join( site.path, 'wp-config.php' ), '<?php' ),
 		],
-	] as const )( '%s', async ( _, setUp, appEnabled, count ) => {
-		setUp();
-		await updateConfig( ( { preferences } ) => {
-			preferences.checkpointsEnabled = appEnabled;
-		} );
+	] as const )( '%s', async ( _, setUp ) => {
+		await setUp();
 
 		await prompt();
 
-		expect( await listCheckpoints( site.id ) ).toHaveLength( count );
+		expect( await listCheckpoints( site.id ) ).toHaveLength( 0 );
 		expect( ( await promptEntry() ).checkpointError ).toBeUndefined();
 	} );
 

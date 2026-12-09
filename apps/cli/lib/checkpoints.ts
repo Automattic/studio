@@ -6,7 +6,7 @@
  * checkpoints: from the first that has it up to the first that no longer does (open while the
  * latest one has it). File contents are stored once per chunk, keyed by hash. A save compares the
  * folder with what the latest checkpoint holds and stores only what changed. When nothing changed,
- * it adds nothing: the latest checkpoint serves it instead. Deleting a checkpoint drops the
+ * an automatic save adds nothing: the latest checkpoint serves it instead. Deleting a checkpoint drops the
  * versions and chunks no other checkpoint holds, and the file shrinks by them.
  *
  * Only this module reads or writes a store. It holds no site operation: its callers hold the one
@@ -16,8 +16,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { readConfig, updateConfig } from '@studio/common/lib/config/store';
-import { DEFAULT_CHECKPOINT_RETENTION } from '@studio/common/lib/user-settings/preferences';
+import { readConfig } from '@studio/common/lib/config/store';
 import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	checkpointOriginSchema,
@@ -29,9 +28,10 @@ import { isAlreadyCompressedFile } from 'cli/lib/already-compressed-file';
 import { LoggerError } from 'cli/lib/logger-error';
 import { needsSqliteSetup } from 'cli/lib/sqlite-integration';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
+import type { Logger } from 'cli/logger';
 import type { DatabaseSync } from 'node:sqlite';
 
-type StoreSite = Pick< ConfigSite, 'id' | 'name' | 'path' >;
+type StoreSite = Pick< ConfigSite, 'id' | 'path' >;
 
 const STORE_FILE = 'checkpoints.sqlite';
 const DATABASE_PATH = 'wp-content/database/.ht.sqlite';
@@ -46,6 +46,8 @@ const DATABASE_COMPANIONS = [ '-wal', '-shm', '-journal' ].map(
 // pages would spill every chunk into partly used overflow pages.
 const CHUNK_SIZE = 16 * 1024 - 64;
 const STORAGE_CAP = 5 * 1024 ** 3;
+// Automatic checkpoints are deleted this long after they were saved or last served a save.
+const RETENTION_DAYS = 30;
 // How long a save, a delete or a restore waits for another one on the same site.
 const BUSY_TIMEOUT_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -183,13 +185,12 @@ export function assertCheckpointsSupported( site: Pick< ConfigSite, 'path' > ): 
 }
 
 /**
- * Whether Studio saves checkpoints of the site before a prompt, a pull or an import: the site's
- * setting when it has one, else the app's, which is on by default. Never for a MySQL site.
+ * Whether Studio saves checkpoints of the site before a prompt, a pull or an import: the app's
+ * setting, which is on by default. Never for a MySQL site.
  */
 export async function hasAutomaticCheckpoints( site: ConfigSite ): Promise< boolean > {
 	const { preferences } = await readConfig();
-	const enabled = site.checkpointsEnabled ?? preferences.checkpointsEnabled ?? true;
-	return enabled && needsSqliteSetup( site.path );
+	return ( preferences.checkpointsEnabled ?? true ) && needsSqliteSetup( site.path );
 }
 
 function listFolder( root: string, databaseCopy: string | undefined ): Entry[] {
@@ -239,14 +240,6 @@ function* readChunks( file: string ): Generator< Buffer > {
 	}
 }
 
-function hashFile( file: string ): Buffer {
-	const hash = createHash( 'sha256' );
-	for ( const chunk of readChunks( file ) ) {
-		hash.update( chunk );
-	}
-	return hash.digest();
-}
-
 function isSameVersion( entry: Entry, hash: Buffer | null, version: Version ): boolean {
 	return (
 		entry.kind === version.kind &&
@@ -292,36 +285,47 @@ async function copyDatabase( sitePath: string, destination: string ): Promise< b
 	return true;
 }
 
-function storeFileContent( db: DatabaseSync, entry: Entry, versionId: number ): void {
+interface FileContent {
+	hash: Buffer;
+	chunkIds: number[];
+}
+
+/**
+ * Reads a file once, storing the chunks the store doesn't hold yet. Returns the file's hash and
+ * its chunks in order, so what is stored always matches the hash.
+ */
+function chunkStore( db: DatabaseSync ): ( entry: Entry ) => FileContent {
 	const findChunk = db.prepare( 'SELECT id FROM chunks WHERE hash = ?' );
 	const insertChunk = db.prepare(
 		'INSERT INTO chunks ( hash, compressed, data ) VALUES ( ?, ?, ? ) RETURNING id'
 	);
-	const insertVersionChunk = db.prepare(
-		'INSERT INTO version_chunks ( version_id, position, chunk_id ) VALUES ( ?, ?, ? )'
-	);
-	const skipCompression = isAlreadyCompressedFile( entry.path );
-	let position = 0;
-	for ( const chunk of readChunks( entry.source! ) ) {
-		const hash = createHash( 'sha256' ).update( chunk ).digest();
-		let chunkId = ( findChunk.get( hash ) as { id: number } | undefined )?.id;
-		if ( chunkId === undefined ) {
-			const compressed = skipCompression ? undefined : deflateRawSync( chunk );
-			const isSmaller = compressed !== undefined && compressed.length < chunk.length;
-			chunkId = (
-				insertChunk.get( hash, isSmaller ? 1 : 0, isSmaller ? compressed : chunk ) as {
-					id: number;
-				}
-			 ).id;
+	return ( entry ) => {
+		const skipCompression = isAlreadyCompressedFile( entry.path );
+		const fileHash = createHash( 'sha256' );
+		const chunkIds: number[] = [];
+		for ( const chunk of readChunks( entry.source! ) ) {
+			fileHash.update( chunk );
+			const hash = createHash( 'sha256' ).update( chunk ).digest();
+			let chunkId = ( findChunk.get( hash ) as { id: number } | undefined )?.id;
+			if ( chunkId === undefined ) {
+				const compressed = skipCompression ? undefined : deflateRawSync( chunk );
+				const isSmaller = compressed !== undefined && compressed.length < chunk.length;
+				chunkId = (
+					insertChunk.get( hash, isSmaller ? 1 : 0, isSmaller ? compressed : chunk ) as {
+						id: number;
+					}
+				 ).id;
+			}
+			chunkIds.push( chunkId );
 		}
-		insertVersionChunk.run( versionId, position++, chunkId );
-	}
+		return { hash: fileHash.digest(), chunkIds };
+	};
 }
 
 /**
  * Writes the folder's current state as a new checkpoint, storing only what changed since the
- * latest. When nothing changed, the latest serves instead and nothing is added: it records when it
- * served, and a manual save makes it manual, with the save's name if it gives one. Returns the
+ * latest. When nothing changed, an automatic save adds nothing: the latest serves instead and
+ * records when. A manual save always adds one, which then holds no data of its own. Returns the
  * checkpoint that holds the folder now.
  */
 async function addCheckpoint(
@@ -333,31 +337,28 @@ async function addCheckpoint(
 	try {
 		const hasDatabase = await copyDatabase( site.path, databaseCopy );
 		const entries = listFolder( site.path, hasDatabase ? databaseCopy : undefined );
-		const hashes = entries.map( ( entry ) =>
-			entry.kind === 'file' ? hashFile( entry.source! ) : null
+		const storeChunks = chunkStore( db );
+		const contents = entries.map( ( entry ) =>
+			entry.kind === 'file' ? storeChunks( entry ) : null
 		);
 		const previous = latestSeq( db );
 		const held = previous === undefined ? new Map() : versionsHeldBy( db, previous );
 
 		const unchanged =
+			origin.kind !== 'manual' &&
 			previous !== undefined &&
 			entries.length === held.size &&
 			entries.every( ( entry, index ) => {
 				const version = held.get( entry.path );
-				return version !== undefined && isSameVersion( entry, hashes[ index ], version );
+				return (
+					version !== undefined && isSameVersion( entry, contents[ index ]?.hash ?? null, version )
+				);
 			} );
 		if ( unchanged ) {
 			db.prepare( 'UPDATE checkpoints SET served_at = ? WHERE seq = ?' ).run(
 				new Date().toISOString(),
 				previous
 			);
-			if ( origin.kind === 'manual' ) {
-				// Given no name, a manual checkpoint keeps its own.
-				db.prepare(
-					`UPDATE checkpoints SET origin = ? WHERE seq = ?
-					AND ( ? IS NOT NULL OR json_extract( origin, '$.kind' ) <> 'manual' )`
-				).run( JSON.stringify( origin ), previous, origin.name ?? null );
-			}
 			return previous;
 		}
 
@@ -377,8 +378,12 @@ async function addCheckpoint(
 			`INSERT INTO versions ( path, kind, mode, target, hash, held_from )
 			VALUES ( ?, ?, ?, ?, ?, ? ) RETURNING id`
 		);
+		const insertVersionChunk = db.prepare(
+			'INSERT INTO version_chunks ( version_id, position, chunk_id ) VALUES ( ?, ?, ? )'
+		);
 		for ( const [ index, entry ] of entries.entries() ) {
-			const hash = hashes[ index ];
+			const content = contents[ index ];
+			const hash = content?.hash ?? null;
 			const version = held.get( entry.path );
 			held.delete( entry.path );
 			if ( version && isSameVersion( entry, hash, version ) ) {
@@ -399,8 +404,8 @@ async function addCheckpoint(
 				hash,
 				seq
 			) as { id: number };
-			if ( entry.kind === 'file' ) {
-				storeFileContent( db, entry, id );
+			for ( const [ position, chunkId ] of content?.chunkIds.entries() ?? [] ) {
+				insertVersionChunk.run( id, position, chunkId );
 			}
 		}
 		// What's left is gone from the folder.
@@ -435,51 +440,27 @@ function removeCheckpoints( db: DatabaseSync, seqs: number[] ): void {
 	dropUnheldData( db );
 }
 
-function toCheckpoint( row: CheckpointRow, frees: number ): Checkpoint {
+function toCheckpoint( row: CheckpointRow ): Checkpoint {
 	return {
 		id: row.id,
 		createdAt: row.created_at,
 		origin: checkpointOriginSchema.parse( JSON.parse( row.origin ) ),
-		frees,
 	};
 }
 
-// For each checkpoint, the bytes of the chunks only it holds: chunks whose every version is held
-// by that one checkpoint and no other.
+const CHECKPOINT_COLUMNS = 'SELECT seq, id, created_at, origin FROM checkpoints';
+
 function readCheckpoints( db: DatabaseSync ): Checkpoint[] {
-	const frees = db
-		.prepare(
-			`WITH holders AS (
-				SELECT versions.id AS version_id, MIN( checkpoints.seq ) AS seq, COUNT( * ) AS count
-				FROM versions JOIN checkpoints
-					ON checkpoints.seq >= versions.held_from
-					AND ( versions.held_until IS NULL OR checkpoints.seq < versions.held_until )
-				GROUP BY versions.id
-			),
-			chunk_holders AS (
-				SELECT version_chunks.chunk_id, MIN( holders.seq ) AS seq,
-					MAX( holders.seq ) AS last_seq, MAX( holders.count ) AS count
-				FROM version_chunks JOIN holders ON holders.version_id = version_chunks.version_id
-				GROUP BY version_chunks.chunk_id
-			)
-			SELECT chunk_holders.seq AS seq, SUM( LENGTH( chunks.data ) ) AS bytes
-			FROM chunk_holders JOIN chunks ON chunks.id = chunk_holders.chunk_id
-			WHERE chunk_holders.count = 1 AND chunk_holders.seq = chunk_holders.last_seq
-			GROUP BY chunk_holders.seq`
-		)
-		.all() as { seq: number; bytes: number }[];
-	const freesBySeq = new Map( frees.map( ( { seq, bytes } ) => [ seq, bytes ] ) );
 	const rows = db
-		.prepare( 'SELECT seq, id, created_at, origin FROM checkpoints ORDER BY seq DESC' )
+		.prepare( `${ CHECKPOINT_COLUMNS } ORDER BY seq DESC` )
 		.all() as unknown as CheckpointRow[];
-	return rows.map( ( row ) => toCheckpoint( row, freesBySeq.get( row.seq ) ?? 0 ) );
+	return rows.map( toCheckpoint );
 }
 
 function readCheckpoint( db: DatabaseSync, seq: number ): Checkpoint {
-	const { id } = db.prepare( 'SELECT id FROM checkpoints WHERE seq = ?' ).get( seq ) as {
-		id: string;
-	};
-	return readCheckpoints( db ).find( ( checkpoint ) => checkpoint.id === id )!;
+	return toCheckpoint(
+		db.prepare( `${ CHECKPOINT_COLUMNS } WHERE seq = ?` ).get( seq ) as unknown as CheckpointRow
+	);
 }
 
 /** The error for a checkpoint id the site doesn't have. */
@@ -488,85 +469,59 @@ export function checkpointNotFoundError(): LoggerError {
 }
 
 function findCheckpoint( db: DatabaseSync, id: string ): CheckpointRow {
-	const row = db
-		.prepare( 'SELECT seq, id, created_at, origin FROM checkpoints WHERE id = ?' )
-		.get( id ) as CheckpointRow | undefined;
+	const row = db.prepare( `${ CHECKPOINT_COLUMNS } WHERE id = ?` ).get( id ) as
+		| CheckpointRow
+		| undefined;
 	if ( ! row ) {
 		throw checkpointNotFoundError();
 	}
 	return row;
 }
 
-async function readRetentionDays(): Promise< number | undefined > {
-	const { preferences } = await readConfig();
-	const retention = preferences.checkpointRetention ?? DEFAULT_CHECKPOINT_RETENTION;
-	return retention === 'forever' ? undefined : Number( retention );
-}
-
 /**
- * Deletes the automatic checkpoints older than the retention setting, counting from when each last
- * served a save if that's later than when it was saved. Then, while the store is larger than the
- * storage cap, it deletes the oldest automatic ones but the latest, which the site's latest prompt,
- * pull, import or restore goes back to. Manual checkpoints are never deleted. The first time the
- * cap deletes any, it records the site for the app's notice.
+ * Deletes the automatic checkpoints older than the retention, counting from when each last served
+ * a save if that's later than when it was saved. Then, while the store is larger than the storage
+ * cap, it deletes the oldest automatic ones but the latest, which the site's latest prompt, pull,
+ * import or restore goes back to. Manual checkpoints are never deleted.
  */
-async function cleanUp(
-	db: DatabaseSync,
-	site: StoreSite,
-	storageCap: number
-): Promise< Checkpoint[] > {
-	const retentionDays = await readRetentionDays();
-	const deleted: Checkpoint[] = [];
-
-	if ( retentionDays !== undefined ) {
-		const cutoff = new Date( Date.now() - retentionDays * DAY_MS ).toISOString();
-		const expired = db
-			.prepare(
-				`SELECT seq, id, created_at, origin FROM checkpoints
-				WHERE json_extract( origin, '$.kind' ) <> 'manual'
-					AND COALESCE( served_at, created_at ) < ?`
+async function cleanUp( db: DatabaseSync, siteId: string, storageCap: number ): Promise< void > {
+	const cutoff = new Date( Date.now() - RETENTION_DAYS * DAY_MS ).toISOString();
+	const expired = db
+		.prepare(
+			`SELECT seq FROM checkpoints
+			WHERE json_extract( origin, '$.kind' ) <> 'manual'
+				AND COALESCE( served_at, created_at ) < ?`
+		)
+		.all( cutoff ) as { seq: number }[];
+	if ( expired.length ) {
+		await inTransaction( db, () =>
+			removeCheckpoints(
+				db,
+				expired.map( ( row ) => row.seq )
 			)
-			.all( cutoff ) as unknown as CheckpointRow[];
-		if ( expired.length ) {
-			await inTransaction( db, () =>
-				removeCheckpoints(
-					db,
-					expired.map( ( row ) => row.seq )
-				)
-			);
-			deleted.push( ...expired.map( ( row ) => toCheckpoint( row, 0 ) ) );
-		}
+		);
 	}
 
 	const oldestCappable = db.prepare(
-		`SELECT seq, id, created_at, origin FROM checkpoints
+		`SELECT seq FROM checkpoints
 		WHERE json_extract( origin, '$.kind' ) <> 'manual'
 			AND seq < ( SELECT MAX( seq ) FROM checkpoints )
 		ORDER BY seq LIMIT 1`
 	);
-	let cappedAny = false;
-	while ( fs.statSync( storeFile( site.id ) ).size > storageCap ) {
-		const oldest = oldestCappable.get() as CheckpointRow | undefined;
+	while ( fs.statSync( storeFile( siteId ) ).size > storageCap ) {
+		const oldest = oldestCappable.get() as { seq: number } | undefined;
 		if ( ! oldest ) {
 			break;
 		}
 		await inTransaction( db, () => removeCheckpoints( db, [ oldest.seq ] ) );
-		deleted.push( toCheckpoint( oldest, 0 ) );
-		cappedAny = true;
 	}
-	if ( cappedAny ) {
-		await updateConfig( ( { preferences } ) => {
-			preferences.checkpointCapNotice ??= { siteName: site.name, shown: false };
-		} );
-	}
-	return deleted;
 }
 
 /**
  * Saves the site's whole folder, its database included, as a checkpoint, then cleans up the site's
- * checkpoints by age and storage cap. When the site is unchanged since its latest checkpoint, that
- * one is returned instead, and a manual save makes it manual. The site keeps running: its database
- * is copied with SQLite's backup API. Two saves on one site run one after the other.
+ * checkpoints by age and storage cap. An automatic save on a site unchanged since its latest
+ * checkpoint returns that one instead. The site keeps running: its database is copied with SQLite's
+ * backup API. Two saves on one site run one after the other.
  */
 export async function saveCheckpoint(
 	site: StoreSite,
@@ -577,7 +532,7 @@ export async function saveCheckpoint(
 	const db = await openStore( site.id );
 	try {
 		const seq = await inTransaction( db, () => addCheckpoint( db, site, origin ) );
-		await cleanUp( db, site, storageCap );
+		await cleanUp( db, site.id, storageCap );
 		return readCheckpoint( db, seq );
 	} finally {
 		db.close();
@@ -586,13 +541,19 @@ export async function saveCheckpoint(
 
 /**
  * Saves the "Before pull" or "Before import" checkpoint of a site the pull or import is about to
- * overwrite, unless the site's latest checkpoint already holds it as it is. When it can't be saved,
- * it throws, so the caller stops before changing the site.
+ * overwrite, unless automatic checkpoints are off or the site's latest checkpoint already holds it
+ * as it is. When it can't be saved, it throws, so the caller stops before changing the site.
  */
-export async function saveCheckpointBefore(
-	site: StoreSite,
-	kind: 'pull' | 'import'
+export async function saveCheckpointBefore< T extends string >(
+	site: ConfigSite,
+	kind: 'pull' | 'import',
+	logger: Logger< T >,
+	action: T
 ): Promise< void > {
+	if ( ! ( await hasAutomaticCheckpoints( site ) ) ) {
+		return;
+	}
+	logger.reportStart( action, __( 'Saving a checkpoint of the site…' ) );
 	try {
 		await saveCheckpoint( site, { kind } );
 	} catch ( error ) {
@@ -602,9 +563,10 @@ export async function saveCheckpointBefore(
 			'checkpoint'
 		);
 	}
+	logger.reportSuccess( __( 'Checkpoint saved' ) );
 }
 
-/** The site's checkpoints, newest first, each with what deleting it frees. */
+/** The site's checkpoints, newest first. */
 export function listCheckpoints( siteId: string ): Promise< Checkpoint[] > {
 	return withExistingStore( siteId, [], readCheckpoints );
 }
@@ -620,12 +582,19 @@ export async function deleteCheckpoint( siteId: string, id: string ): Promise< v
 	}
 }
 
-/** Runs the age and storage-cap cleanup now, and returns the checkpoints it deleted. */
-export function pruneCheckpoints(
-	site: StoreSite,
-	{ storageCap = STORAGE_CAP }: { storageCap?: number } = {}
-): Promise< Checkpoint[] > {
-	return withExistingStore( site.id, [], ( db ) => cleanUp( db, site, storageCap ) );
+/** Deletes every checkpoint of the site, manual ones included, after a save that is running. */
+export async function deleteAllCheckpoints( siteId: string ): Promise< void > {
+	await withExistingStore( siteId, undefined, ( db ) =>
+		inTransaction( db, () => {
+			db.exec( 'DELETE FROM checkpoints' );
+			dropUnheldData( db );
+		} )
+	);
+}
+
+/** Removes the store of a site that is being deleted. */
+export function removeStore( siteId: string ): void {
+	fs.rmSync( storeFolder( siteId ), { recursive: true, force: true } );
 }
 
 function writeFileVersion( db: DatabaseSync, version: Version, file: string ): void {
@@ -691,7 +660,7 @@ export async function restoreCheckpoint( site: StoreSite, id: string ): Promise<
 				writeFileVersion( db, version, file );
 			}
 		}
-		await cleanUp( db, site, STORAGE_CAP );
+		await cleanUp( db, site.id, STORAGE_CAP );
 		return readCheckpoint( db, undo );
 	} finally {
 		db.close();

@@ -10,7 +10,6 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
-import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -65,7 +64,6 @@ function UsageMenuDetail() {
 }
 
 export function UserMenu() {
-	const connector = useConnector();
 	const { data: user } = useAuthUser();
 	const logout = useLogout();
 	const openSettingsDialog = useOpenSettings();
@@ -75,10 +73,9 @@ export function UserMenu() {
 		setPromptOpen( false );
 	}
 	const trigger = useRef< HTMLButtonElement >( null );
-	const sections = getSections( 'studio', {
-		signedIn: !! user,
-		checkpoints: connector.capabilities.checkpoints,
-	} ).filter( ( section ) => MENU_SECTIONS.includes( section.id ) );
+	const sections = getSections( 'studio', { signedIn: !! user } ).filter( ( section ) =>
+		MENU_SECTIONS.includes( section.id )
+	);
 
 	return (
 		<div className={ styles.root }>

@@ -236,7 +236,7 @@ A site’s settings are grouped into these pages:
 
 **Skills** and **Instructions:** the agent skills and instruction files installed on this site. See [Agent Skills in WordPress Studio](https://wordpress.studio/docs/agent-skills-wordpress-studio/).
 
-**Checkpoints:** the site’s checkpoints, and whether it saves them automatically. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+**Checkpoints:** the site’s checkpoints. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
 
 ### Edit a site
 
@@ -262,7 +262,7 @@ A checkpoint saves a site’s files and database together, so you can return the
 
 To save one yourself, choose **Save checkpoint…** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or click **Save checkpoint…** on the **Checkpoints** page of the site’s settings. You can give it a name, such as “Before redesign”.
 
-If the site hasn’t changed since its latest checkpoint, WordPress Studio doesn’t save a new one: the latest checkpoint already holds the site as it is, and it stands in for the new one. For example, when you answer a question the agent asked, your answer’s **Restore to before this** returns the site to that same checkpoint. If you save one yourself then, the latest checkpoint becomes one you saved, kept until you delete it. A name you give replaces its name; if you give none, a checkpoint you saved keeps its name.
+If the site hasn’t changed since its latest checkpoint, WordPress Studio doesn’t save a new one automatically: the latest checkpoint already holds the site as it is, and it stands in for the new one. For example, when you answer a question the agent asked, your answer’s **Restore to before this** returns the site to that same checkpoint. A checkpoint you save yourself is always added.
 
 If WordPress Studio can’t save the checkpoint for a chat message, the agent still answers it, and the message shows **No checkpoint was saved for this message.** If it can’t save the checkpoint before a pull or an import, the pull or import doesn’t start.
 
@@ -275,21 +275,15 @@ WordPress Studio asks you to confirm. A restore undoes every change made to the 
 
 ### Manage checkpoints
 
-The **Checkpoints** page of a site’s settings lists its checkpoints, newest first, with when each was saved and where it came from: the message and its chat, the name you gave it, or **Before pull**, **Before import**, or **Before restore**. A site’s checkpoints share whatever didn’t change between them, so each one shows how much space deleting it frees rather than its size. Click **Delete checkpoint** (the trash icon) to delete one, or **Delete all** to delete them all, including the ones you saved yourself.
+The **Checkpoints** page of a site’s settings lists its checkpoints, newest first, with when each was saved and where it came from: the message, the name you gave it, or **Before pull**, **Before import**, or **Before restore**. A site’s checkpoints share whatever didn’t change between them, so a checkpoint of a small change takes little space. Click **Delete checkpoint** (the trash icon) to delete one, or **Delete all** to delete them all, including the ones you saved yourself. The **Delete all checkpoints** row shows how much space the site’s checkpoints use.
 
 Checkpoints are kept in WordPress Studio’s settings folder (`~/.studio/checkpoints/`), not in the site’s files, so they aren’t exported, published, or shared with the site. Archiving or deleting a chat keeps its checkpoints. Deleting the site deletes them.
 
 ### Checkpoint settings
 
-In **Settings → Usage**, under **Checkpoints**, whether or not you’re logged in to WordPress.com:
+**Save checkpoints automatically**, in **Settings → General**, is on by default. Turn it off if your sites have very large uploads, where every checkpoint takes time and space. Sites keep their checkpoints, and you can still save and restore them.
 
--   **Save checkpoints automatically**: on by default, for every site that uses the app setting.
--   **Keep checkpoints for**: **7 days**, **30 days** (the default), **90 days**, or **Forever**. Older automatic checkpoints are deleted, counting from the last time each stood in for a new one. Checkpoints you saved yourself are kept until you delete them.
--   **Checkpoint storage**: how much space every site’s checkpoints use. **Clear all** deletes every checkpoint of every site.
-
-On a site’s **Checkpoints** page, **Save checkpoints automatically** is **Use app setting**, **On**, or **Off**. Turn it off for a site with very large uploads, where every checkpoint takes time and space. The site keeps its checkpoints, and you can still save and restore them.
-
-When a site’s checkpoints use more than 5 GB, WordPress Studio deletes its oldest automatic checkpoints until they fit, and tells you the first time it does. It never deletes the site’s latest checkpoint this way.
+Automatic checkpoints are deleted 30 days after they were saved, or after the last time they stood in for a new one. When a site’s checkpoints use more than 5 GB, WordPress Studio deletes its oldest automatic checkpoints until they fit, but never the site’s latest checkpoint. Checkpoints you saved yourself are kept until you delete them.
 
 Checkpoints aren’t available for sites that use an external MySQL server.
 

@@ -254,14 +254,12 @@ export {
 } from 'src/modules/sync/lib/ipc-handlers';
 
 export {
-	clearAllCheckpoints,
 	createCheckpoint,
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
 	getCheckpointStorage,
 	restoreCheckpoint,
-	setSiteCheckpointsEnabled,
 } from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {

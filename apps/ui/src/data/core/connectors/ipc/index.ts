@@ -383,14 +383,8 @@ export function createIpcConnector(): Connector {
 		async deleteAllCheckpoints( siteId ) {
 			await unwrapIpcError( ipcApi.deleteAllCheckpoints( siteId ) );
 		},
-		async getCheckpointStorage() {
-			return ( await ipcApi.getCheckpointStorage() ) as number;
-		},
-		async clearAllCheckpoints() {
-			await unwrapIpcError( ipcApi.clearAllCheckpoints() );
-		},
-		async setSiteCheckpointsEnabled( siteId, enabled ) {
-			await ipcApi.setSiteCheckpointsEnabled( siteId, enabled );
+		async getCheckpointStorage( siteId ) {
+			return ( await ipcApi.getCheckpointStorage( siteId ) ) as number;
 		},
 
 		async getSiteThumbnail( siteId ): Promise< string | null > {

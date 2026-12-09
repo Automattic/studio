@@ -52,10 +52,7 @@ const api: IpcApi = {
 	deleteCheckpoint: ( siteId, checkpointId ) =>
 		ipcRendererInvoke( 'deleteCheckpoint', siteId, checkpointId ),
 	deleteAllCheckpoints: ( siteId ) => ipcRendererInvoke( 'deleteAllCheckpoints', siteId ),
-	getCheckpointStorage: () => ipcRendererInvoke( 'getCheckpointStorage' ),
-	clearAllCheckpoints: () => ipcRendererInvoke( 'clearAllCheckpoints' ),
-	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
-		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
+	getCheckpointStorage: ( siteId ) => ipcRendererInvoke( 'getCheckpointStorage', siteId ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin } ),
 	openURL: ( url ) => ipcRendererSend( 'openURL', url ),

@@ -431,6 +431,32 @@ describe( 'site lifecycle and preview', () => {
 		expect( panelShown() ).toBe( true );
 	} );
 
+	it.each( [ true, false ] )(
+		'keeps the panel open while an operation restarts the site (marked as restarting: %s)',
+		async ( restarting ) => {
+			const { connector } = setup( [ site( { running: true } ) ], '/sessions/one-chat' );
+			await screen.findByRole( 'textbox', { name: 'Address' } );
+			const operation = { pid: 1, kind: 'restore' as const, restarting };
+			connector.state.sites = [ site( { running: true, operation } ) ];
+			await act( async () =>
+				connector.emit( 'onSiteEvent', {
+					event: SITE_EVENTS.OPERATIONS_CHANGED,
+					siteId: 'one',
+					running: true,
+				} )
+			);
+			connector.state.sites = [ site( { operation } ) ];
+			await act( async () =>
+				connector.emit( 'onSiteEvent', {
+					event: SITE_EVENTS.UPDATED,
+					siteId: 'one',
+					running: false,
+				} )
+			);
+			await waitFor( () => expect( panelShown() ).toBe( restarting ) );
+		}
+	);
+
 	it.each( [ false, true ] )(
 		'keeps the panel open for a later sidebar stop after a command stop (first stop fails: %s)',
 		async ( fails ) => {

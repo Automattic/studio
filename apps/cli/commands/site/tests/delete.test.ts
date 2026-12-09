@@ -293,18 +293,16 @@ describe( 'CLI: studio site delete', () => {
 			} );
 		} );
 
-		it.each( [ true, false ] )(
-			'removes the site’s checkpoints when deleting it (files deleted too: %s)',
-			async ( deleteFiles ) => {
-				const store = path.join( getCheckpointsDirectory(), testSite.id );
-				await mkdir( store, { recursive: true } );
-				await writeFile( path.join( store, 'checkpoints.sqlite' ), 'store' );
+		it( 'removes the site’s checkpoints when deleting it, even when its files are kept', async () => {
+			const rmSync = vi.spyOn( fs, 'rmSync' );
 
-				await runCommand( testSiteFolder, deleteFiles );
+			await runCommand( testSiteFolder, false );
 
-				await expect( stat( store ) ).rejects.toThrow( 'ENOENT' );
-			}
-		);
+			expect( rmSync ).toHaveBeenCalledWith( path.join( getCheckpointsDirectory(), testSite.id ), {
+				recursive: true,
+				force: true,
+			} );
+		} );
 
 		it( 'should proceed when deleting chat sessions fails', async () => {
 			vi.mocked( deleteAiSessionsForSite ).mockRejectedValue( new Error( 'delete failed' ) );

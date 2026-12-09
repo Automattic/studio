@@ -49,7 +49,6 @@ import {
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
-import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -92,11 +91,10 @@ import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
-import {
-	isStudioCustomEntryOfType,
-	type StudioCustomEntryDataMap,
-	type StudioCustomEntryType,
-	type StudioUserPromptData,
+import type {
+	StudioCustomEntryDataMap,
+	StudioCustomEntryType,
+	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -130,21 +128,6 @@ async function recordChatTracksEvent(
 	} catch {
 		// A lost analytics event must never break the chat.
 	}
-}
-
-// The chat's first typed prompt, which names the chat until the user gives it a title.
-function getFirstPrompt(
-	entries: ReturnType< SessionManager[ 'getEntries' ] >
-): string | undefined {
-	for ( const entry of entries ) {
-		if (
-			isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
-			entry.data?.source === 'prompt'
-		) {
-			return entry.data.text;
-		}
-	}
-	return undefined;
 }
 
 function isPromptAbortError( error: unknown ): boolean {
@@ -690,15 +673,7 @@ export async function runCommand( options: {
 		let checkpointError: string | undefined;
 		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
 			try {
-				const chatTitle =
-					( await readSessionMetadata( sessionId ) )?.title?.trim() ||
-					getFirstPrompt( sm.getEntries() ) ||
-					displayMessage;
-				const saved = await saveCheckpoint( siteData, {
-					kind: 'prompt',
-					prompt: displayMessage,
-					chatTitle,
-				} );
+				const saved = await saveCheckpoint( siteData, { kind: 'prompt', prompt: displayMessage } );
 				checkpoint = { siteId: siteData.id, id: saved.id };
 			} catch ( error ) {
 				checkpointError = getErrorMessage( error );

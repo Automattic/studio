@@ -1,5 +1,4 @@
 export {
-	ClearAllCheckpointsDialog,
 	DeleteAllCheckpointsDialog,
 	DeleteCheckpointDialog,
 	RestoreCheckpointDialog,

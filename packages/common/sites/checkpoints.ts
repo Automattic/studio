@@ -3,7 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
-import { readSitePath } from './site-path';
+import { readSite, readSitePath } from './site-path';
 
 /**
  * Checkpoints: save points of a local site's whole folder, database included, which the CLI keeps
@@ -120,9 +120,12 @@ export async function deleteAllCheckpoints(
 
 /** The bytes the site's checkpoints use. */
 export async function getCheckpointStorage( siteId: string ): Promise< number > {
-	// Also checks the id, which can come from a request, names a site.
-	await getSiteFolder( siteId );
-	const folder = path.join( getCheckpointsDirectory(), siteId );
+	// The folder is named after the stored site, never after the id as it came in a request.
+	const site = await readSite( siteId );
+	if ( ! site ) {
+		throw new Error( 'Site not found.' );
+	}
+	const folder = path.join( getCheckpointsDirectory(), site.id );
 	const names = await fs.readdir( folder ).catch( ( error: NodeJS.ErrnoException ) => {
 		if ( error.code === 'ENOENT' ) {
 			return [];

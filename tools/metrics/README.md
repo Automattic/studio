@@ -28,6 +28,8 @@ The performance tests simulate key user workflows and measure the time they take
 - **siteStartup**: How long it takes to restart an existing site
 - **siteEditorLoad**: How long it takes to load the site editor (from navigation until the first block appears)
 - **blueprintLightCold**, **blueprintLightWarm**, **blueprintHeavyCold** and **blueprintHeavyWarm**: How long it takes to create a site from a Blueprint with 2 small plugins (light) or with 4 large ones (heavy), the first time (cold) and again (warm)
+- **siteNavigation**: How long the app takes to show another site after a click on it in the sidebar, in a workspace of 12 stopped sites with 3 chats each
+- **settingsNavigation**: How long Settings takes to show another section after a click on it, in the same workspace
 
 Two suites measure something other than time:
 

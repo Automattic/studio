@@ -9,6 +9,9 @@ const BYTES_PER_MB = 1_048_576;
 const sizeFormatter = ( value: number ) => `${ ( value / BYTES_PER_MB ).toFixed( 2 ) } MB`;
 const timeFormatter = ( value: number ) => `${ value } ms`;
 
+// Switching views takes tens of milliseconds, so a small change is a real one.
+const NAVIGATION_THRESHOLD_MS = 10;
+
 // Site creation from a Blueprint downloads plugins, so its time moves with the network.
 const BLUEPRINT_THRESHOLD_MS = 1000;
 
@@ -16,6 +19,16 @@ const METRIC_CONFIG: Record< string, MetricConfig > = {
 	appSizeMac: { label: 'App Size (Mac)', format: sizeFormatter, threshold: BYTES_PER_MB },
 	memoryIdle: { label: 'Memory (Idle)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
 	memoryPeak: { label: 'Memory (Peak)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
+	siteNavigation: {
+		label: 'Switching sites',
+		format: timeFormatter,
+		threshold: NAVIGATION_THRESHOLD_MS,
+	},
+	settingsNavigation: {
+		label: 'Switching settings sections',
+		format: timeFormatter,
+		threshold: NAVIGATION_THRESHOLD_MS,
+	},
 	blueprintLightCold: {
 		label: 'Blueprint, light (first time)',
 		format: timeFormatter,

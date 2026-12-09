@@ -794,6 +794,16 @@ describe( 'Chat composer', () => {
 } );
 
 describe( 'Composer parity', () => {
+	it( 'omits unavailable annotations from Add and slash search', async () => {
+		const { input, user } = await setup( { onAnnotate: vi.fn(), annotationDisabled: true } );
+		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect( await screen.findByRole( 'option', { name: /^Add files/ } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: /^Annotate(?: |$)/ } ) ).not.toBeInTheDocument();
+		await user.keyboard( '{Escape}' );
+		setComposerText( input, '/annotate' );
+		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'omits local site controls when the chat targets the live site', async () => {
 		const onStartSite = vi.fn();
 		const onStopSite = vi.fn();

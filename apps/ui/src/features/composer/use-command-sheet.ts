@@ -40,14 +40,14 @@ export function useCommandSheet( {
 		),
 	];
 	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
-	const suggestions = getSlashCommandMatches( searchText, null, commands, skills );
+	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
+	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
 	const open = suggestions.open && ( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
 		addOpen: !! addSearch,
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
-		isDisabled,
 	} );
 
 	return {

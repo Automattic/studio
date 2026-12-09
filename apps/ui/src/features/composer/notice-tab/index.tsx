@@ -15,6 +15,7 @@ export interface ComposerNotice {
 		| 'quota_error'
 		| 'provider_blocked'
 		| 'beta_access'
+		| 'verify_email'
 		| 'payment_method'
 		| 'credits';
 	tourTitle?: string;

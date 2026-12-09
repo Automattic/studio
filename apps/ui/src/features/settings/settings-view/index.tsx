@@ -14,7 +14,6 @@ import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
-import { setLiveSitesEnabled, useLiveSitesState, useLiveSitesSupported } from '@/data/live-sites';
 import {
 	useAgentInstructionsEnabled,
 	useSetAgentInstructionsEnabled,
@@ -149,29 +148,6 @@ function isDefaultInterface( saved: UserPreferences ) {
 			}
 			return current === value;
 		} )
-	);
-}
-
-// Experimental, off by default: work on WordPress.com sites live through their own agent.
-function LiveSitesExperiment() {
-	const supported = useLiveSitesSupported();
-	const { enabled } = useLiveSitesState();
-	if ( ! supported ) return null;
-	return (
-		<SettingsGroup title={ __( 'Experiments' ) }>
-			<SettingsRow
-				title={ __( 'Work on WordPress.com sites live' ) }
-				description={ __(
-					'Chat with a WordPress.com site’s own agent, which changes the live site directly. Live sites appear in the sidebar.'
-				) }
-			>
-				<SettingsToggle
-					label={ __( 'Work on WordPress.com sites live' ) }
-					checked={ enabled }
-					onChange={ setLiveSitesEnabled }
-				/>
-			</SettingsRow>
-		</SettingsGroup>
 	);
 }
 
@@ -359,7 +335,6 @@ function PreferencesPanel( {
 					</Button>
 				</SettingsRow>
 			</SettingsGroup>
-			<LiveSitesExperiment />
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>

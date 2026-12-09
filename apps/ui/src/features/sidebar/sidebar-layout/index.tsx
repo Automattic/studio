@@ -1,25 +1,12 @@
-import {
-	Menu,
-	Popover,
-	ResizeHandle,
-	ResizeOverlay,
-	SidebarMenu,
-	SidebarMenuButton,
-	SidebarMenuItem,
-	SidebarMenuLabel,
-	useHasOpenDialog,
-} from '@studio/ds';
-import { GlobeIcon } from '@studio/ds/icons';
+import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
 import { useMediaQuery, useScrollFade, useStoredFlag } from '@studio/ds/hooks';
 import { getMotionDuration } from '@studio/ds/theme';
-import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
-import { useLiveSitesEnabled } from '@/data/live-sites';
 import { useSites } from '@/data/queries/use-sites';
 import {
 	PANEL_WIDTHS_RESET_EVENT,
@@ -53,30 +40,6 @@ const findToggle = () =>
 		( toggle ) => ! toggle.closest( '[inert], [aria-hidden="true"]' )
 	);
 
-// Experimental: the way to live sites, while they're turned on in Settings.
-function LiveSitesLink() {
-	const enabled = useLiveSitesEnabled();
-	const navigate = useNavigate();
-	const active = useRouterState( {
-		select: ( state ) => state.location.pathname.startsWith( '/live-sites' ),
-	} );
-	if ( ! enabled ) return null;
-	return (
-		<SidebarMenu>
-			<SidebarMenuItem>
-				<SidebarMenuButton
-					active={ active }
-					aria-current={ active ? 'page' : undefined }
-					onClick={ () => void navigate( { to: '/live-sites' } ) }
-				>
-					<GlobeIcon />
-					<SidebarMenuLabel>{ __( 'Live sites' ) }</SidebarMenuLabel>
-				</SidebarMenuButton>
-			</SidebarMenuItem>
-		</SidebarMenu>
-	);
-}
-
 function SidebarContents( {
 	active,
 	hasMacTitleBar,
@@ -98,7 +61,6 @@ function SidebarContents( {
 				</Menu.CollisionPaddingContext.Provider>
 			</div>
 			<div className={ styles.sidebarFooter } inert={ ! active }>
-				<LiveSitesLink />
 				<UserMenu />
 			</div>
 		</>

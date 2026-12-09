@@ -728,6 +728,8 @@ export interface Connector {
 	// Experimental live sites: sends one message to a WordPress.com site's own agent and streams
 	// its turn. Absent on hosts where the UI doesn't hold the WordPress.com token.
 	streamSiteAgentTurn?( request: SiteAgentTurnInput ): AsyncIterable< SiteAgentEvent >;
+	// Whether the signed-in user can work on this WordPress.com site live through its agent.
+	isSiteAgentAvailable?( blogId: number ): Promise< boolean >;
 
 	// Wapuu World easter-egg high score. Returns undefined when no score has
 	// been recorded yet; saving keeps only the highest score seen.

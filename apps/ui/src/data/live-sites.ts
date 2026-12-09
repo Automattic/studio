@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { useConnector } from '@/data/core';
 
@@ -26,13 +27,12 @@ export interface LiveSiteConversation {
 }
 
 interface LiveSitesState {
-	enabled: boolean;
 	sites: LiveSite[];
 	conversations: Record< string, LiveSiteConversation >;
 }
 
 const STORAGE_KEY = 'studio-live-sites';
-const EMPTY: LiveSitesState = { enabled: false, sites: [], conversations: {} };
+const EMPTY: LiveSitesState = { sites: [], conversations: {} };
 const listeners = new Set< () => void >();
 let cache: LiveSitesState | undefined;
 
@@ -75,20 +75,18 @@ export function useLiveSitesState(): LiveSitesState {
 	return useSyncExternalStore( subscribe, read, () => EMPTY );
 }
 
-// Whether the host can reach the site agent at all, so the opt-in setting can be offered.
-export function useLiveSitesSupported(): boolean {
-	return !! useConnector().streamSiteAgentTurn;
-}
-
-// Whether to show live sites: supported here and turned on in Settings.
-export function useLiveSitesEnabled(): boolean {
-	const supported = useLiveSitesSupported();
-	const { enabled } = useLiveSitesState();
-	return supported && enabled;
-}
-
-export function setLiveSitesEnabled( enabled: boolean ) {
-	write( ( state ) => ( { ...state, enabled } ) );
+// Whether the signed-in user can work on this WordPress.com site live: the server decides, by
+// whether they're an Automattician who manages it and whether it has an agent runtime.
+export function useSiteAgentAvailable( blogId: number, enabled = true ): boolean {
+	const connector = useConnector();
+	const check = connector.isSiteAgentAvailable;
+	const { data } = useQuery( {
+		queryKey: [ 'site-agent-available', blogId ],
+		queryFn: () => ( check ? check( blogId ) : false ),
+		enabled: enabled && !! check,
+		staleTime: 5 * 60 * 1000,
+	} );
+	return data === true;
 }
 
 export function addLiveSite( site: LiveSite ) {

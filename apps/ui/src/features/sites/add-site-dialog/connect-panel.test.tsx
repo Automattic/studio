@@ -20,10 +20,15 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 	};
 }
 
-function setup( remoteSites: SyncSite[] = [], { signedIn = true, localMachine = true } = {} ) {
+function setup(
+	remoteSites: SyncSite[] = [],
+	{ signedIn = true, localMachine = true, siteAgentSites = [] as number[] } = {}
+) {
 	const onConnect = vi.fn();
+	const onWorkLive = vi.fn();
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		listAccountSites: async () => remoteSites,
+		isSiteAgentAvailable: async ( blogId: number ) => siteAgentSites.includes( blogId ),
 		capabilities: {
 			nativeFolderPicker: true,
 			annotatePreview: true,
@@ -32,8 +37,11 @@ function setup( remoteSites: SyncSite[] = [], { signedIn = true, localMachine = 
 			localMachine,
 		},
 	} );
-	const view = renderWithProviders( <ConnectPanel onConnect={ onConnect } />, { connector } );
-	return { ...view, onConnect };
+	const view = renderWithProviders(
+		<ConnectPanel onConnect={ onConnect } onWorkLive={ onWorkLive } />,
+		{ connector }
+	);
+	return { ...view, onConnect, onWorkLive };
 }
 
 afterEach( () => vi.restoreAllMocks() );
@@ -95,6 +103,17 @@ describe( 'ConnectPanel', () => {
 		} );
 		expect( screen.getByText( 'Pressable store' ) ).toBeVisible();
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'offers working live only on sites whose agent WordPress.com makes available', async () => {
+		const live = site( 1, { name: 'Agent site' } );
+		const { onConnect, onWorkLive } = setup( [ live, site( 2, { name: 'Plain site' } ) ], {
+			siteAgentSites: [ 1 ],
+		} );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work on it live' } ) );
+		expect( onWorkLive ).toHaveBeenCalledWith( live );
+		expect( onConnect ).not.toHaveBeenCalled();
+		expect( screen.getAllByRole( 'button', { name: 'Work on it live' } ) ).toHaveLength( 1 );
 	} );
 
 	it( 'offers the providers that pull, leaving out SSH off the local machine', async () => {

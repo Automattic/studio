@@ -26,6 +26,7 @@ import { __, _x, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useSiteAgentAvailable } from '@/data/live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites, useSitesProviders } from '@/data/queries/use-remote-sites';
@@ -77,12 +78,31 @@ function getSiteStatus( site: SyncSite, group: ConnectSiteGroup ): string {
 	return __( 'This site does not support pulling into WordPress Studio.' );
 }
 
+// Experimental: work on the site live through its own agent instead of pulling a copy. Offered only
+// when WordPress.com says this user can, which today means an Automattician on a site with an
+// agent runtime.
+function WorkLiveAction( { site, onWorkLive }: { site: SyncSite; onWorkLive: () => void } ) {
+	if ( ! useSiteAgentAvailable( site.id ) ) return null;
+	return (
+		<Button
+			type="button"
+			variant="inline-accent"
+			className={ styles.siteAction }
+			onClick={ onWorkLive }
+		>
+			{ __( 'Work on it live' ) }
+		</Button>
+	);
+}
+
 function RemoteSiteCard( {
 	site,
 	group,
 	onSelect,
+	onWorkLive,
 }: ReturnType< typeof presentRemoteSites >[ number ] & {
 	onSelect: ( site: SyncSite ) => void;
+	onWorkLive?: ( site: SyncSite ) => void;
 } ) {
 	const connector = useConnector();
 	const isAvailable = group === 'available';
@@ -107,6 +127,9 @@ function RemoteSiteCard( {
 			}
 		>
 			{ siteStatus && <p className={ styles.siteStatus }>{ siteStatus }</p> }
+			{ onWorkLive && isAvailable && ! site.isPressable && (
+				<WorkLiveAction site={ site } onWorkLive={ () => onWorkLive( site ) } />
+			) }
 			{ group === 'needs-transfer' && (
 				<Button
 					type="button"
@@ -140,8 +163,10 @@ function RemoteSiteCard( {
 // The sites the user can create a local copy of: from each provider that pulls.
 export function ConnectPanel( {
 	onConnect,
+	onWorkLive,
 }: {
 	onConnect: ( provider: SitesProviderId, site: ProviderSites[ SitesProviderId ] ) => void;
+	onWorkLive?: ( site: SyncSite ) => void;
 } ) {
 	const providers = useSitesProviders( 'pull' );
 	const [ provider, setProvider ] = useState( providers[ 0 ] );
@@ -168,13 +193,22 @@ export function ConnectPanel( {
 					onSite={ ( site ) => onConnect( provider, site ) }
 				/>
 			) : (
-				<WpcomSites onConnect={ ( site ) => onConnect( 'wpcom', site ) } />
+				<WpcomSites
+					onConnect={ ( site ) => onConnect( 'wpcom', site ) }
+					onWorkLive={ onWorkLive }
+				/>
 			) }
 		</div>
 	);
 }
 
-function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) {
+function WpcomSites( {
+	onConnect,
+	onWorkLive,
+}: {
+	onConnect: ( site: SyncSite ) => void;
+	onWorkLive?: ( site: SyncSite ) => void;
+} ) {
 	const connector = useConnector();
 	const { data: user, isLoading: isAuthLoading } = useAuthUser();
 	const locale = useUserLocale();
@@ -307,7 +341,9 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 							.join( ' ' )
 					}
 					isAvailable={ ( entry ) => entry.group === 'available' }
-					renderItem={ ( entry ) => <RemoteSiteCard { ...entry } onSelect={ onConnect } /> }
+					renderItem={ ( entry ) => (
+						<RemoteSiteCard { ...entry } onSelect={ onConnect } onWorkLive={ onWorkLive } />
+					) }
 					refreshing={ remoteSites.isFetching }
 					onRefresh={ retry }
 					availableDescription={ __( 'Select a site to create its local copy.' ) }

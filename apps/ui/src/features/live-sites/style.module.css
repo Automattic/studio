@@ -46,56 +46,10 @@
 	margin-inline-start: auto;
 }
 
-.pageBody {
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-6 );
-	width: 100%;
-	max-width: 644px;
-	margin-inline: auto;
-	padding: var( --space-4 ) var( --space-5 ) var( --space-8 );
-	overflow-y: auto;
-}
-
-.intro,
 .muted {
 	margin: 0;
 	color: var( --muted-foreground );
 	font-size: var( --text-sm );
-}
-
-.signIn {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var( --space-3 );
-}
-
-.error {
-	margin: 0;
-	color: var( --destructive );
-	font-size: var( --text-sm );
-}
-
-.section {
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-3 );
-}
-
-.sectionTitle {
-	margin: 0;
-	font-size: var( --text-sm );
-	font-weight: var( --font-weight-medium );
-}
-
-.siteList {
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-2 );
-	margin: 0;
-	padding: 0;
-	list-style: none;
 }
 
 .workspace {

@@ -41,10 +41,12 @@ import {
 } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { addLiveSite } from '@/data/live-sites';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
 import { saveComposerDraft } from '@/features/composer';
@@ -656,6 +658,18 @@ export function AddSiteDialog() {
 							onConnect={ ( provider, remote ) => {
 								setSource( { type: 'connect', provider, remote } );
 								showSetup();
+							} }
+							onWorkLive={ ( remote ) => {
+								addLiveSite( {
+									blogId: remote.id,
+									url: remote.url,
+									name: getRemoteSiteName( remote ),
+								} );
+								activeVisit.current = null;
+								void navigate( {
+									to: '/live-sites/$blogId',
+									params: { blogId: String( remote.id ) },
+								} );
 							} }
 						/>
 					) : null }

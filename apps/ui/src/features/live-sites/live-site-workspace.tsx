@@ -12,7 +12,6 @@ import {
 	Textarea,
 } from '@studio/ds';
 import {
-	ArrowLeftIcon,
 	ArrowUpIcon,
 	ExternalLinkIcon,
 	FileImageIcon,
@@ -203,11 +202,6 @@ function Workspace( { site }: { site: LiveSite } ) {
 	return (
 		<div className={ styles.page }>
 			<LiveSitesHeader>
-				<IconButton
-					icon={ <ArrowLeftIcon /> }
-					label={ __( 'All live sites' ) }
-					onClick={ () => void navigate( { to: '/live-sites' } ) }
-				/>
 				<h1 className={ styles.headerTitle }>{ site.name }</h1>
 				<span className={ styles.headerUrl }>{ site.url.replace( /^https?:\/\//, '' ) }</span>
 				<span className={ styles.headerActions }>
@@ -224,7 +218,7 @@ function Workspace( { site }: { site: LiveSite } ) {
 						disabled={ !! turn }
 						onClick={ () => {
 							removeLiveSite( site.blogId );
-							void navigate( { to: '/live-sites' } );
+							void navigate( { to: '/' } );
 						} }
 					/>
 				</span>
@@ -342,8 +336,8 @@ export function LiveSiteWorkspace( { blogId }: { blogId: number } ) {
 						</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button onClick={ () => void navigate( { to: '/live-sites' } ) }>
-							{ __( 'All live sites' ) }
+						<Button onClick={ () => void navigate( { to: '/' } ) }>
+							{ __( 'Back to sites' ) }
 						</Button>
 					</EmptyContent>
 				</Empty>

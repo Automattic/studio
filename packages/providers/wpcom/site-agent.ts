@@ -83,6 +83,26 @@ function getSiteAgentEndpoint( blogId: number ) {
 	return `https://public-api.wordpress.com/wpcom/v2/sites/${ blogId }/ai/agent/site-agent`;
 }
 
+// Whether this user can work on the site live through its agent. The server answers only an
+// Automattician who manages the site, and reports `enabled` once the site has an agent runtime.
+// Any other answer, including a refusal, means no.
+export async function isSiteAgentAvailable(
+	{ token, blogId }: { token: string; blogId: number },
+	fetchImpl: typeof fetch = fetch
+): Promise< boolean > {
+	try {
+		const response = await fetchImpl(
+			`https://public-api.wordpress.com/wpcom/v2/sites/${ blogId }/managed-agent-runtime/site-agent`,
+			{ headers: { Authorization: `Bearer ${ token }` } }
+		);
+		if ( ! response.ok ) return false;
+		const status: unknown = await response.json();
+		return isRecord( status ) && status.enabled === true && status.state === 'ready';
+	} catch {
+		return false;
+	}
+}
+
 function isRecord( value: unknown ): value is Record< string, unknown > {
 	return typeof value === 'object' && value !== null && ! Array.isArray( value );
 }

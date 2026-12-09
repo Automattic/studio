@@ -17,7 +17,7 @@ import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assi
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
-import { streamSiteAgentTurn } from '@studio/providers/wpcom';
+import { isSiteAgentAvailable, streamSiteAgentTurn } from '@studio/providers/wpcom';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
@@ -475,6 +475,11 @@ export function createIpcConnector(): Connector {
 				return;
 			}
 			yield* streamSiteAgentTurn( { ...request, token: token.accessToken } );
+		},
+
+		async isSiteAgentAvailable( blogId ) {
+			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
+			return token ? isSiteAgentAvailable( { token: token.accessToken, blogId } ) : false;
 		},
 
 		async deleteAllSnapshots(): Promise< void > {

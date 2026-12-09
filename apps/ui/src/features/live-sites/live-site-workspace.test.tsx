@@ -1,12 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { addLiveSite, setLiveSitesEnabled } from '@/data/live-sites';
+import { addLiveSite } from '@/data/live-sites';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
 describe( 'a live site', () => {
 	it( 'continues one site agent session and reloads the preview after each reply', async () => {
-		setLiveSitesEnabled( true );
 		addLiveSite( { blogId: 123, url: 'https://bakery.example', name: 'Corner Bakery' } );
 		const connector = createFakeConnector();
 		const { user } = renderApp( { connector, path: '/live-sites/123' } );
@@ -28,7 +27,6 @@ describe( 'a live site', () => {
 	} );
 
 	it( 'sends attached images and keeps only their count in the stored history', async () => {
-		setLiveSitesEnabled( true );
 		addLiveSite( { blogId: 124, url: 'https://florist.example', name: 'Corner Florist' } );
 		const connector = createFakeConnector();
 		const { user } = renderApp( { connector, path: '/live-sites/124' } );

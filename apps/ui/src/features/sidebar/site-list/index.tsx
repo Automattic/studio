@@ -31,6 +31,7 @@ import {
 } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useLiveSitesState } from '@/data/live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
@@ -41,6 +42,7 @@ import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
 import { useOpenAddSite } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
+import { LiveSiteRows } from './live-site-rows';
 import { useProvideCollapseAll } from './collapse-all';
 import {
 	SiteSectionContext,
@@ -133,6 +135,7 @@ export function SiteList( {
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
 	const { data: sites, isLoading: sitesLoading } = useSites();
+	const liveSites = useLiveSitesState().sites;
 	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = useSessions();
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
@@ -553,6 +556,17 @@ export function SiteList( {
 		>
 			{ listContent }
 		</SiteListGroup>,
+		...( liveSites.length > 0
+			? [
+					<SiteListGroup
+						id="live"
+						title={ __( 'Live' ) }
+						itemKeys={ liveSites.map( ( site ) => String( site.blogId ) ) }
+					>
+						<LiveSiteRows sites={ liveSites } onOpen={ onSiteOpen } />
+					</SiteListGroup>,
+			  ]
+			: [] ),
 		...( customSections ?? [] ).map( ( section ) => {
 			const members = siteRows.filter( ( row ) => sectionBySite.get( row.site.id ) === section.id );
 			const ids = members.map( ( row ) => row.site.id );

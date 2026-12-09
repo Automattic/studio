@@ -19,6 +19,11 @@ const METRIC_CONFIG: Record< string, MetricConfig > = {
 	appSizeMac: { label: 'App Size (Mac)', format: sizeFormatter, threshold: BYTES_PER_MB },
 	memoryIdle: { label: 'Memory (Idle)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
 	memoryPeak: { label: 'Memory (Peak)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
+	siteNavigationFeedback: {
+		label: 'Switching sites (first response)',
+		format: timeFormatter,
+		threshold: NAVIGATION_THRESHOLD_MS,
+	},
 	siteNavigation: {
 		label: 'Switching sites',
 		format: timeFormatter,

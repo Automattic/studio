@@ -5,6 +5,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
 import { encodePassword } from '@studio/common/lib/passwords';
 import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import {
@@ -707,6 +708,9 @@ interface ReprintPullPlan {
 	sqlitePath: string;
 	pullsCore: boolean;
 	filesArgs: string[];
+	/** Where `pull-files` writes the remote's core in the site folder, or null when unknown. */
+	pulledCoreDirectory: string | null;
+	remoteWpVersion: string | null;
 }
 
 /**
@@ -740,6 +744,8 @@ export function planReprintPull(
 		sqlitePath: path.join( metadata.sitePath, 'wp-content', 'database', '.ht.sqlite' ),
 		pullsCore,
 		filesArgs: filesSelectionArgs( selection, pullsCore ),
+		pulledCoreDirectory: pulledCoreDirectory( metadata.sitePath, reprintMetadata ),
+		remoteWpVersion: reprintMetadata.sourceSite.wordpressVersion,
 	};
 }
 
@@ -908,7 +914,7 @@ export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void >
 	}
 
 	if ( pullsCore && ! selection.skipFiles ) {
-		placePulledCore( metadata );
+		placePulledCore( plan );
 	}
 
 	// The merge keeps the remote's wp-content/db.php, such as Query Monitor's, over the blank
@@ -925,57 +931,58 @@ const CORE_ENTRY =
 	/^(wp-admin|wp-includes|index\.php|xmlrpc\.php|license\.txt|readme\.html|wp-(?!config\.php$)[^/]+\.php)$/;
 
 /**
- * Moves the WordPress core the pull downloaded over the site's own. Reprint has no rule that
- * places core at the site root, so it lands at the remote's ABSPATH inside the site folder, such
- * as `<site>/wordpress/core/<version>` on WordPress.com.
+ * Where `pull-files` writes the remote's WordPress core: its ABSPATH, which no `--remap` rule
+ * covers, so Reprint keeps the remote spelling under the site folder, such as
+ * `<site>/wordpress/core/<version>` on WordPress.com. Null when the remote reported no ABSPATH, or
+ * one that isn't a folder inside the site folder.
  */
-function placePulledCore( metadata: PullSession ): void {
-	const pulledCore = findPulledCore( metadata.sitePath );
-	if ( ! pulledCore ) {
+function pulledCoreDirectory( sitePath: string, reprintMetadata: ReprintMetadata ): string | null {
+	const remoteAbspath = reprintMetadata.sourceSite.wordpressAbsolutePath;
+	if ( ! remoteAbspath ) {
+		return null;
+	}
+	const directory = path.join( sitePath, ...remoteAbspath.split( '/' ).filter( Boolean ) );
+	const relative = path.relative( sitePath, directory );
+	return relative && ! relative.startsWith( '..' ) ? directory : null;
+}
+
+/**
+ * Moves the WordPress core the pull downloaded over the site's own, then removes the folder the
+ * pull wrote it to and the parents that leaves empty.
+ */
+function placePulledCore( plan: ReprintPullPlan ): void {
+	const { sitePath } = plan.metadata;
+	const pulledCore = plan.pulledCoreDirectory;
+	if ( ! pulledCore || ! fs.existsSync( path.join( pulledCore, 'wp-includes', 'version.php' ) ) ) {
 		throw new LoggerError( __( 'The pulled WordPress core is incomplete.' ) );
+	}
+	const pulledVersion = getWordPressVersion( pulledCore );
+	if ( plan.remoteWpVersion && pulledVersion !== plan.remoteWpVersion ) {
+		throw new LoggerError(
+			sprintf(
+				/* translators: 1: a WordPress version, 2: the WordPress version the remote site runs */
+				__( 'The pulled WordPress core runs version %1$s instead of the remote site’s %2$s.' ),
+				pulledVersion,
+				plan.remoteWpVersion
+			)
+		);
 	}
 	for ( const name of fs.readdirSync( pulledCore ) ) {
 		if ( ! CORE_ENTRY.test( name ) ) {
 			continue;
 		}
-		const target = path.join( metadata.sitePath, name );
+		const target = path.join( sitePath, name );
 		fs.rmSync( target, { recursive: true, force: true } );
 		renameInSiteFolder( path.join( pulledCore, name ), target, target );
 	}
-	// Removes the pulled core folder and the parents it leaves empty.
 	fs.rmSync( pulledCore, { recursive: true, force: true } );
 	for (
 		let directory = path.dirname( pulledCore );
-		directory !== metadata.sitePath && fs.readdirSync( directory ).length === 0;
+		directory !== sitePath && fs.readdirSync( directory ).length === 0;
 		directory = path.dirname( directory )
 	) {
 		fs.rmdirSync( directory );
 	}
-}
-
-function findPulledCore( sitePath: string ): string | undefined {
-	const search = ( directory: string, depth: number ): string | undefined => {
-		for ( const entry of fs.readdirSync( directory, { withFileTypes: true } ) ) {
-			if ( ! entry.isDirectory() || ( depth === 0 && CORE_ENTRY.test( entry.name ) ) ) {
-				continue;
-			}
-			if ( depth === 0 && entry.name === 'wp-content' ) {
-				continue;
-			}
-			const child = path.join( directory, entry.name );
-			if ( fs.existsSync( path.join( child, 'wp-includes', 'version.php' ) ) ) {
-				return child;
-			}
-			if ( depth < 5 ) {
-				const found = search( child, depth + 1 );
-				if ( found ) {
-					return found;
-				}
-			}
-		}
-		return undefined;
-	};
-	return search( sitePath, 0 );
 }
 
 /** Reprint's selector for the WordPress core the remote runs, and only that version. */

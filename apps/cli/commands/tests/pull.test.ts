@@ -22,12 +22,14 @@ async function runFullPull( ...args: Parameters< typeof planReprintPull > ) {
 	await applyReprintPull( plan );
 }
 
-// Reprint metadata for a remote whose preflight reported where wp-content is.
+// Reprint metadata for a remote whose preflight reported where wp-content and core are, as on
+// WordPress.com.
 const knownContentDirMetadata = {
 	...emptyReprintMetadata,
 	sourceSite: {
 		...emptyReprintMetadata.sourceSite,
 		contentDirectory: '/srv/htdocs/wp-content',
+		wordpressAbsolutePath: '/wordpress/core/7.1.4/',
 	},
 };
 
@@ -371,7 +373,8 @@ describe( 'CLI: studio pull single pull phase', () => {
 			'https://example.com/?reprint-api-jetpack',
 			false,
 			false,
-			{ fileOnlyPaths: [ ':wp-plugins:', '/srv/htdocs/wp-content/plugins/akismet' ] }
+			{ fileOnlyPaths: [ ':wp-plugins:', '/srv/htdocs/wp-content/plugins/akismet' ] },
+			knownContentDirMetadata
 		);
 
 		const filesArgs = reprint.mock.calls[ 0 ][ 0 ] as string[];
@@ -429,6 +432,106 @@ describe( 'CLI: studio pull single pull phase', () => {
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
 
+	it( "places the core the pull wrote at the remote's ABSPATH, leaving other WordPress copies in the site folder", async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-abspath-' )
+		);
+		const sitePath = path.join( technicalSiteDirectory, 'site' );
+		const backup = path.join( sitePath, 'aaa-backup' );
+		fs.mkdirSync( path.join( backup, 'wp-includes' ), { recursive: true } );
+		fs.writeFileSync(
+			path.join( backup, 'wp-includes', 'version.php' ),
+			"<?php\n$wp_version = '6.0';\n"
+		);
+		fs.writeFileSync( path.join( backup, 'wp-login.php' ), '<?php // backup' );
+		fs.writeFileSync( path.join( sitePath, 'notes.txt' ), 'local notes' );
+		stubReprint( sitePath );
+
+		try {
+			await runFullPull(
+				{
+					sitePath,
+					technicalSiteDirectory,
+					stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+					localUrl: 'http://localhost:8881',
+				},
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				false,
+				{},
+				{
+					...knownContentDirMetadata,
+					sourceSite: {
+						...knownContentDirMetadata.sourceSite,
+						wordpressVersion: PULLED_CORE_VERSION,
+					},
+				}
+			);
+
+			expect(
+				fs.readFileSync( path.join( sitePath, 'wp-includes', 'version.php' ), 'utf8' )
+			).toContain( PULLED_CORE_VERSION );
+			expect( fs.readFileSync( path.join( sitePath, 'wp-login.php' ), 'utf8' ) ).toBe(
+				'<?php // pulled'
+			);
+			expect(
+				fs.readFileSync( path.join( backup, 'wp-includes', 'version.php' ), 'utf8' )
+			).toContain( "'6.0'" );
+			expect( fs.readFileSync( path.join( backup, 'wp-login.php' ), 'utf8' ) ).toBe(
+				'<?php // backup'
+			);
+			expect( fs.readFileSync( path.join( sitePath, 'notes.txt' ), 'utf8' ) ).toBe( 'local notes' );
+			expect( fs.existsSync( path.join( sitePath, 'wordpress' ) ) ).toBe( false );
+		} finally {
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
+	} );
+
+	it( "refuses to place pulled core that doesn't run the remote's version, changing nothing", async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-core-version-' )
+		);
+		const sitePath = path.join( technicalSiteDirectory, 'site' );
+		fs.mkdirSync( path.join( sitePath, 'wp-includes' ), { recursive: true } );
+		fs.writeFileSync(
+			path.join( sitePath, 'wp-includes', 'version.php' ),
+			"<?php\n$wp_version = '7.1.3';\n"
+		);
+		stubReprint( sitePath );
+
+		try {
+			await expect(
+				runFullPull(
+					{
+						sitePath,
+						technicalSiteDirectory,
+						stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+						localUrl: 'http://localhost:8881',
+					},
+					'https://example.com/?reprint-api-jetpack',
+					false,
+					false,
+					{},
+					{
+						...knownContentDirMetadata,
+						sourceSite: { ...knownContentDirMetadata.sourceSite, wordpressVersion: '7.1.5' },
+					}
+				)
+			).rejects.toThrow( 'The pulled WordPress core' );
+
+			expect(
+				fs.readFileSync( path.join( sitePath, 'wp-includes', 'version.php' ), 'utf8' )
+			).toContain( '7.1.3' );
+			expect(
+				fs.existsSync(
+					path.join( sitePath, 'wordpress', 'core', PULLED_CORE_VERSION, 'wp-login.php' )
+				)
+			).toBe( true );
+		} finally {
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
+	} );
+
 	describe( 'core selection', () => {
 		const remoteVersion = PULLED_CORE_VERSION;
 		let technicalSiteDirectory: string;
@@ -463,6 +566,7 @@ describe( 'CLI: studio pull single pull phase', () => {
 					sourceSite: {
 						...emptyReprintMetadata.sourceSite,
 						contentDirectory: '/srv/htdocs/wp-content',
+						wordpressAbsolutePath: '/wordpress/core/7.1.4/',
 						wordpressVersion: remoteVersion,
 					},
 				}
@@ -577,7 +681,8 @@ describe( 'CLI: studio pull single pull phase', () => {
 			'https://example.com/?reprint-api-jetpack',
 			false,
 			false,
-			{ fileOnlyPaths: [ ':wp-content:/plugins', ':wp-content:/themes' ] }
+			{ fileOnlyPaths: [ ':wp-content:/plugins', ':wp-content:/themes' ] },
+			knownContentDirMetadata
 		);
 
 		const filesArgs = reprint.mock.calls[ 0 ][ 0 ] as string[];
@@ -732,9 +837,11 @@ describe( 'CLI: studio pull single pull phase', () => {
 		it( 'still runs a database-only first pull, which pulls only core', async () => {
 			const reprint = stubReprint( sitePath() );
 
-			await runFullPull( session(), 'https://example.com/?reprint-api-jetpack', false, true, {
-				databaseOnly: true,
-			} );
+			await downloadReprintPull(
+				planReprintPull( session(), 'https://example.com/?reprint-api-jetpack', false, true, {
+					databaseOnly: true,
+				} )
+			);
 
 			const calls = reprint.mock.calls.map( ( call ) => call[ 0 ] as string[] );
 			expect( calls[ 0 ][ 0 ] ).toBe( 'pull-files' );

@@ -13,6 +13,7 @@ import {
 	assertEmailHidden,
 	captureFailure,
 	captureShot,
+	prepareFrame,
 	drawWindowControls,
 	tidyText,
 	type FileResult,
@@ -516,6 +517,8 @@ export async function runScripts( options: RunOptions ): Promise< RunResult > {
 								log( `  ${ label } ${ path.basename( file.file ) }${ percent }` );
 								result.summary[ file.status ]++;
 							}
+						} else if ( options.mode === 'capture' || options.mode === 'check' ) {
+							await prepareFrame( ctx, { ...script.capture, ...shot.capture } );
 						}
 						if ( wanted ) {
 							result.shots.push( shotResult );

@@ -34,7 +34,7 @@
 		},
 		{
 			"name": "site-menu-open-in",
-			"description": "Site menu → Open in (browser, file manager, editor, terminal, phpMyAdmin, Change defaults…)",
+			"description": "Site menu → Open in (browser, file manager, terminal, phpMyAdmin, Change defaults…; a code editor when one is installed)",
 			"meta": { "pages": [ "sites.md", "frequently-asked-questions.md" ] },
 			"steps": [
 				{

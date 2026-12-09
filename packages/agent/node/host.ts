@@ -39,7 +39,13 @@ interface HostSites {
 	all(): Promise< HostSite[] >;
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;
-	create( name: string, sitePath: string, onProgress: ProgressCallback ): Promise< void >;
+	// Without a version, the site gets the recommended PHP and an auto-updating WordPress.
+	create(
+		name: string,
+		sitePath: string,
+		onProgress: ProgressCallback,
+		options?: { wpVersion?: string; phpVersion?: string }
+	): Promise< void >;
 	// `signal` stops a start that is still in progress.
 	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;

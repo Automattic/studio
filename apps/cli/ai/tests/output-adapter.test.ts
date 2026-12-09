@@ -139,3 +139,42 @@ describe( 'JsonAdapter showTosNotice', () => {
 		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
 	} );
 } );
+
+describe( 'JsonAdapter with no app attached', () => {
+	let originalSend: typeof process.send;
+	let stdout: MockInstance;
+
+	beforeEach( () => {
+		originalSend = process.send;
+		( process as unknown as { send?: typeof process.send } ).send = undefined;
+		stdout = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
+	} );
+
+	afterEach( () => {
+		( process as unknown as { send?: typeof process.send } ).send = originalSend;
+		stdout.mockRestore();
+	} );
+
+	it( 'declines a confirmation and lets the turn go on', async () => {
+		const adapter = new JsonAdapter();
+
+		expect( adapter.unattended ).toBe( true );
+		const answers = await adapter.askUser( [
+			{ question: 'Delete “Blog”', options: [], confirmation: { details: [ 'Blog' ] } },
+		] );
+
+		expect( answers[ 'Delete “Blog”' ] ).toMatch( /^Denied: this run is unattended/ );
+		const events = stdout.mock.calls.map( ( [ line ] ) => JSON.parse( String( line ) ).type );
+		expect( events ).toEqual( [ 'question.asked' ] );
+	} );
+
+	it( 'uses an answer that was passed in', async () => {
+		const adapter = new JsonAdapter();
+		adapter.permissionResponse = { 'Delete “Blog”': 'Approve' };
+
+		expect( adapter.unattended ).toBe( false );
+		expect( await adapter.askUser( [ { question: 'Delete “Blog”', options: [] } ] ) ).toEqual( {
+			'Delete “Blog”': 'Approve',
+		} );
+	} );
+} );

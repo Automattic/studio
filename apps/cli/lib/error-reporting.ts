@@ -42,14 +42,42 @@ async function initSentry() {
 
 let sentry: ReturnType< typeof initSentry > | undefined;
 
-async function reportError( error: unknown, isCrash = false ): Promise< void > {
+/** Where a reported error happened. */
+interface ErrorOrigin {
+	tags?: Record< string, string >;
+	// The W3C `traceparent` of the request that failed, so the report joins its caller's trace.
+	traceparent?: string;
+}
+
+// A W3C `traceparent` as Sentry's `sentry-trace`: the trace, the parent span, and whether it
+// is sampled. `sentryTraceFromTraceparent` does this from @sentry/core 11.23.
+function toSentryTrace( traceparent?: string ): string | undefined {
+	const match = /^[\da-f]{2}-([\da-f]{32})-([\da-f]{16})-([\da-f]{2})$/.exec( traceparent ?? '' );
+	return match ? `${ match[ 1 ] }-${ match[ 2 ] }-${ parseInt( match[ 3 ], 16 ) & 1 }` : undefined;
+}
+
+async function reportError(
+	error: unknown,
+	isCrash = false,
+	{ tags = {}, traceparent }: ErrorOrigin = {}
+): Promise< void > {
 	try {
 		const sdk = await ( sentry ??= initSentry() );
 		if ( sdk ) {
-			sdk.captureException(
-				error,
-				isCrash ? { mechanism: { type: 'auto.node', handled: false } } : undefined
-			);
+			const capture = () =>
+				sdk.captureException(
+					error,
+					isCrash ? { mechanism: { type: 'auto.node', handled: false } } : undefined
+				);
+			const sentryTrace = toSentryTrace( traceparent );
+			sdk.withScope( ( scope ) => {
+				scope.setTags( tags );
+				if ( sentryTrace ) {
+					sdk.continueTrace( { sentryTrace, baggage: undefined }, capture );
+				} else {
+					capture();
+				}
+			} );
 			await sdk.flush( 2000 );
 		}
 	} catch {
@@ -68,5 +96,12 @@ export function setupErrorReporting(): void {
 export function reportCommandFailure( error: unknown, isCrash = false ): Promise< void > | void {
 	if ( __ENABLE_CLI_TELEMETRY__ && ! hostReportsFailures ) {
 		return reportError( error, isCrash );
+	}
+}
+
+/** Reports an error that a long-running command caught and carried on from. */
+export function reportHandledError( error: unknown, origin: ErrorOrigin ): void {
+	if ( __ENABLE_CLI_TELEMETRY__ ) {
+		void reportError( error, false, origin );
 	}
 }

@@ -353,12 +353,6 @@ export async function runCommand( options: {
 		fn( sm );
 	};
 
-	if ( ui instanceof JsonAdapter ) {
-		ui.onBeforeExit = async () => {
-			ui.stop();
-		};
-	}
-
 	// Omits `provider` on purpose: an entry carrying one is a user pin
 	// (persistProviderPin), and a per-turn write would overwrite it with the
 	// effective provider.
@@ -604,8 +598,10 @@ export async function runCommand( options: {
 			);
 		}
 
+		// A declined question is not something the user said.
+		const unattended = ui instanceof JsonAdapter && ui.unattended;
 		const answers = await ui.askUser( questions );
-		for ( const question of questions ) {
+		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];
 			if ( typeof answer !== 'string' || ! answer.trim() ) {
 				continue;

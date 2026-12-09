@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
 import { dataResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const getSiteInfoTool = defineTool(
 	'site_info',
@@ -14,8 +15,9 @@ export const getSiteInfoTool = defineTool(
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			return dataResult( { ...( await context.host.sites.status( site ) ) }, 2 );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to get site info: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to get site info: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

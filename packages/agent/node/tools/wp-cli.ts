@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
+import { ToolError } from './tool-error';
 
 // Split a shell-ish command into args, respecting quotes. Quotes are only
 // recognized at arg start or right after `=` so values like `Ember & Oak`
@@ -193,10 +194,11 @@ export const runWpCliTool = defineTool(
 				content: [ { type: 'text' as const, text: output || 'Command completed with no output.' } ],
 			};
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to run WP-CLI command: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

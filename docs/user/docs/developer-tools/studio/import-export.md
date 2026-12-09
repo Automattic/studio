@@ -123,7 +123,7 @@ Exports from WordPress Studio also have a `meta.json` file, which records the si
 
 ### What do I do when an import fails?
 
-WordPress Studio explains what went wrong and lets you try again. To see more detail, [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
+An **Import didn’t complete** notification asks you to check that the backup is complete and in a supported format, then try again. To see more detail, click **Open logs**, or [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
 
 ### Why can’t I add the site to this folder?
 

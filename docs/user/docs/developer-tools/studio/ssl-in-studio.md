@@ -8,7 +8,7 @@ WordPress Studio creates its own certificate authority (CA), which is the certif
 
 ## Before you start
 
-- The password for an administrator account on your computer. WordPress Studio asks for it to add the domain to your system’s hosts file, and on Windows and Linux to trust the WordPress Studio CA.
+- The password for an administrator account on your computer. WordPress Studio asks for it to add the domain to your system’s hosts file, and on Windows and Linux to trust the WordPress Studio CA. On Linux, a WordPress Studio CLI installed with the standalone installer also asks for it the first time a custom domain starts, to let WordPress Studio use ports 80 and 443.
 
 ## How HTTPS works in WordPress Studio
 
@@ -144,6 +144,14 @@ To trust the WordPress Studio CA in a Chromium-family browser:
 ### Why can’t I turn on HTTPS?
 
 HTTPS needs a custom domain. Turn on **Use custom domain** in the site’s settings, or enter a **Domain name** under **Advanced** when you create the site. The domain must end in `.local`.
+
+### Why can’t my site with a custom domain start?
+
+Another app, such as a local web server, may be using port 80 or 443, which WordPress Studio needs for custom domains. WordPress Studio names the app and offers **Close and retry**. See [What do I do when another app is using a port my site needs?](https://wordpress.studio/docs/sites/#what-do-i-do-when-another-app-is-using-a-port-my-site-needs)
+
+### Why does my custom domain not answer on Linux?
+
+Custom domains use ports 80 and 443, which Linux reserves for programs with a special permission. The WordPress Studio app’s installer grants it. A WordPress Studio CLI installed with the standalone installer shows “Asking for permission to use ports 80 and 443 for custom domains…” and asks for your password the first time it needs the ports. If you decline, or no password prompt can be shown, for example over SSH, the site doesn’t start, and the error ends with the `sudo setcap` command to run yourself. Run it, then start the site again.
 
 ## Related
 

@@ -37,7 +37,6 @@ export const siteDetailsSchema = z.object( {
 	enableScriptDebug: z.boolean().optional(),
 	environmentType: wpEnvironmentTypeSchema.optional(),
 	technicalSiteDirectory: z.string().optional(),
-	runtimeBlueprintPath: z.string().optional(),
 	landingPage: z.string().optional(),
 	// The in-flight Studio operation holding the site, if any. The UI disables
 	// the actions it blocks, so it stays correct even when the agent started it.

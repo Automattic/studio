@@ -511,14 +511,6 @@ async function pullSite(
 				}
 			}
 
-			// The pulled site runs like any other Studio site, on its own wp-config.php and Studio's
-			// SQLite drop-in. Sites pulled before kept a Reprint runtime that started them instead.
-			if ( site.runtimeBlueprintPath ) {
-				delete site.runtimeBlueprintPath;
-				await updateSiteRecord( site.id, ( record ) => {
-					delete record.runtimeBlueprintPath;
-				} );
-			}
 			logger.reportSuccess( `Site "${ site.name }" updated` );
 
 			run.warning = await getPushSizeWarning( site.path );

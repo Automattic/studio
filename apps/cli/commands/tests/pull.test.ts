@@ -304,22 +304,23 @@ describe( 'CLI: studio pull single pull phase', () => {
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
 
-	it( "keeps the site's database through a mirror pull that excludes it", async () => {
+	it( "leaves the site's database in place through a re-pull that excludes it", async () => {
 		const technicalSiteDirectory = fs.mkdtempSync(
 			path.join( os.tmpdir(), 'studio-import-pull-nodb-' )
 		);
 		const stateDirectory = path.join( technicalSiteDirectory, 'state' );
 		const sitePath = path.join( technicalSiteDirectory, 'site' );
 		fs.mkdirSync( stateDirectory, { recursive: true } );
-		fs.writeFileSync( path.join( stateDirectory, '.import-index.jsonl' ), '{"path":"a"}\n' );
 		const sqlitePath = path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' );
 		fs.mkdirSync( path.dirname( sqlitePath ), { recursive: true } );
 		fs.writeFileSync( sqlitePath, 'local database' );
 
-		// A mirror deletes the local files the remote doesn't have, the local database among them.
+		// Reprint's mirror deletes only paths an earlier pull wrote, and `pull-db` writes the database
+		// outside that index, so a pull killed during `pull-files` must find the database in place.
+		let databaseDuringPullFiles: string | undefined;
 		const reprint = stubReprint( sitePath, ( args ) => {
 			if ( args[ 0 ] === 'pull-files' ) {
-				fs.rmSync( path.dirname( sqlitePath ), { recursive: true, force: true } );
+				databaseDuringPullFiles = fs.readFileSync( sqlitePath, 'utf8' );
 			}
 		} );
 
@@ -340,6 +341,7 @@ describe( 'CLI: studio pull single pull phase', () => {
 		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
 		// A re-pull has no local wp-content to merge back.
 		expect( commands ).toEqual( [ 'pull-files' ] );
+		expect( databaseDuringPullFiles ).toBe( 'local database' );
 		expect( fs.readFileSync( sqlitePath, 'utf8' ) ).toBe( 'local database' );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
@@ -1625,25 +1627,19 @@ describe( 'CLI: studio pull of a running site', () => {
 		} );
 	} );
 
-	it( "stops the server for a re-pull that sets the site's database aside, and starts it at the end", async () => {
+	it( 'keeps the server running through a re-pull that excludes the database, leaving it in place', async () => {
 		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
 		mockWpComPullSource();
 		const sitePath = seedSite( { importComplete: true } );
 		const events: string[] = [];
-		vi.mocked( server.stopWordPressServer ).mockImplementation( async () => {
-			events.push( 'stop' );
-		} );
-		vi.mocked( startPulledSite ).mockImplementation( async () => {
-			events.push( 'start' );
-		} );
 		await stubReprintCommands( sitePath, events );
 		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
 		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
 
 		await runCommand( sitePath, 'https://example.com', false, { skipDatabase: true } );
 
-		expect( events ).toEqual( [ 'stop', 'pull-files', 'start' ] );
-		// Not running once stopped, so `startPulledSite` starts it.
+		expect( events ).toEqual( [ 'pull-files' ] );
+		expect( server.stopWordPressServer ).not.toHaveBeenCalled();
 		expect( startPulledSite ).toHaveBeenCalledWith( expect.anything(), expect.anything(), {
 			restart: false,
 		} );

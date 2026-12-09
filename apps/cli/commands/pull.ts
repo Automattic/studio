@@ -790,18 +790,9 @@ function downloadsFiles( plan: ReprintPullPlan ): boolean {
 	);
 }
 
-/** Whether the download sets the site's database aside, so the mirror doesn't delete it. */
-function keepsDatabase( plan: ReprintPullPlan ): boolean {
-	return (
-		downloadsFiles( plan ) &&
-		Boolean( plan.selection.skipDatabase ) &&
-		fs.existsSync( plan.sqlitePath )
-	);
-}
-
 /** Whether `downloadReprintPull` moves folders the site's running server may hold files open in. */
 function movesSiteFolders( plan: ReprintPullPlan ): boolean {
-	return parksWpContent( plan ) || keepsDatabase( plan );
+	return parksWpContent( plan );
 }
 
 /**
@@ -862,25 +853,21 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 	}
 
 	if ( downloadsFiles( plan ) ) {
-		const pullFiles = () =>
-			runReprintStep( plan, __( 'Pulling files' ), [
-				'pull-files',
-				apiUrl,
-				...filesArgs,
-				...REMAP_ARGS,
-				'--mode=mirror',
-				'--on-fs-root-nonempty=preserve-local',
-				'--exclude-host-plugins',
-				'--no-adaptive',
-				...reprintKeyArgs(),
-				`--state-dir=${ metadata.stateDirectory }`,
-				`--fs-root=${ metadata.sitePath }`,
-			] );
-		// A mirror deletes the files a previous pull brought in that the remote no longer has, the
-		// local database among them.
-		await ( keepsDatabase( plan )
-			? keepingDatabase( path.dirname( sqlitePath ), metadata.stateDirectory, pullFiles )
-			: pullFiles() );
+		// The mirror deletes only paths an earlier pull wrote. `pull-db` writes the database outside
+		// them, so a pull that excludes the database leaves it in place.
+		await runReprintStep( plan, __( 'Pulling files' ), [
+			'pull-files',
+			apiUrl,
+			...filesArgs,
+			...REMAP_ARGS,
+			'--mode=mirror',
+			'--on-fs-root-nonempty=preserve-local',
+			'--exclude-host-plugins',
+			'--no-adaptive',
+			...reprintKeyArgs(),
+			`--state-dir=${ metadata.stateDirectory }`,
+			`--fs-root=${ metadata.sitePath }`,
+		] );
 		markFilesPulled( metadata );
 	}
 
@@ -1027,34 +1014,6 @@ function assertRemoteContentDirectoryKnown(
 				"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again."
 			)
 		);
-	}
-}
-
-/**
- * Sets the local database directory aside while `run` runs and puts it back after, also when an
- * interrupted pull left it set aside.
- */
-async function keepingDatabase(
-	databaseDirectory: string,
-	stateDirectory: string,
-	run: () => Promise< unknown >
-): Promise< void > {
-	const keptDirectory = path.join( stateDirectory, 'kept-database' );
-	const restore = () => {
-		if ( fs.existsSync( keptDirectory ) ) {
-			fs.rmSync( databaseDirectory, { recursive: true, force: true } );
-			fs.mkdirSync( path.dirname( databaseDirectory ), { recursive: true } );
-			renameInSiteFolder( keptDirectory, databaseDirectory, databaseDirectory );
-		}
-	};
-	restore();
-	if ( fs.existsSync( databaseDirectory ) ) {
-		renameInSiteFolder( databaseDirectory, keptDirectory, databaseDirectory );
-	}
-	try {
-		await run();
-	} finally {
-		restore();
 	}
 }
 

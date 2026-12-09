@@ -48,6 +48,12 @@ import { buildSystemPrompt, type ToolPromptContribution } from '@studio/agent/no
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
+	describeTurnEndProblems,
+	getTurnEndChecks,
+	sitesOfCall,
+	type TurnEndChecks,
+} from '@studio/agent/node/turn-end-checks';
+import {
 	findLastAssistant,
 	getEmptyStopContinuation,
 	isEmptyStop,
@@ -64,6 +70,9 @@ type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
 
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
+const TURN_END_CHECKS_TYPE = 'studio.turn_end_checks';
+// pi's tools that change nothing on a site. Studio's tools declare it (readOnlyHint).
+const READ_ONLY_TOOLS = new Set( [ 'Read', 'Grep', 'Glob', 'Ls' ] );
 const STUDIO_COMPACTION_SETTINGS = {
 	enabled: true,
 	reserveTokens: 16_384,
@@ -287,26 +296,45 @@ async function runAgentSessionTurn(
 		session = await createStudioAgentSession( config );
 		setActiveSession( session );
 		let emptyStopContinues = 0;
-		let continueAfterEmptyStop = false;
-		let continuation = '';
+		let checked = false;
+		// The end of each run is held until it is known whether the turn continues:
+		// consumers wait for the turn's real end.
+		let heldEnd: AgentEndEvent | undefined;
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
-			if (
-				event.type === 'agent_end' &&
-				! event.willRetry &&
-				emptyStopContinues < MAX_EMPTY_STOP_CONTINUES
-			) {
-				const lastAssistant = findLastAssistant( event.messages );
-				if ( isEmptyStop( lastAssistant ) ) {
-					// Not final: consumers wait for the turn's real end.
-					continueAfterEmptyStop = true;
-					continuation = getEmptyStopContinuation( lastAssistant );
-					config.onEvent( { ...event, willRetry: true } );
-					return;
+			for ( const item of overflowEnding.handle( event ) ) {
+				if ( item.type === 'agent_end' && ! item.willRetry ) {
+					heldEnd = item;
+				} else {
+					config.onEvent( item );
 				}
 			}
-			overflowEnding.handle( event ).forEach( ( item ) => config.onEvent( item ) );
 		} );
+		const pendingWork = getPendingWork( config.session );
+		const turnEndChecks = getTurnEndChecks( config.session, config.host );
+		// What continues the turn after a run ends, if anything: a reply cut off
+		// before it said anything, then, once, what Studio's checks of the sites find.
+		const continuation = async (
+			end: AgentEndEvent
+		): Promise< { customType: string; content: string } | undefined > => {
+			const lastAssistant = findLastAssistant( end.messages );
+			if ( isEmptyStop( lastAssistant ) && emptyStopContinues < MAX_EMPTY_STOP_CONTINUES ) {
+				emptyStopContinues++;
+				return {
+					customType: EMPTY_STOP_CONTINUE_TYPE,
+					content: getEmptyStopContinuation( lastAssistant ),
+				};
+			}
+			if ( checked || lastAssistant?.stopReason !== 'stop' || controller.signal.aborted ) {
+				return undefined;
+			}
+			checked = true;
+			await pendingWork.settle();
+			const problems = await turnEndChecks.raise().catch( () => [] );
+			return problems.length
+				? { customType: TURN_END_CHECKS_TYPE, content: describeTurnEndProblems( problems ) }
+				: undefined;
+		};
 
 		if ( controller.signal.aborted ) {
 			await session.abort();
@@ -323,21 +351,19 @@ async function runAgentSessionTurn(
 				mimeType: image.mimeType,
 			} ) ),
 		} );
-		while ( continueAfterEmptyStop ) {
-			continueAfterEmptyStop = false;
+		for ( let end = heldEnd; end; end = heldEnd ) {
+			heldEnd = undefined;
+			const next = await continuation( end );
+			if ( ! next ) {
+				config.onEvent( end );
+				break;
+			}
+			config.onEvent( { ...end, willRetry: true } );
 			if ( controller.signal.aborted ) {
 				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
 				break;
 			}
-			emptyStopContinues++;
-			await session.sendCustomMessage(
-				{
-					customType: EMPTY_STOP_CONTINUE_TYPE,
-					content: continuation,
-					display: false,
-				},
-				{ triggerTurn: true }
-			);
+			await session.sendCustomMessage( { ...next, display: false }, { triggerTurn: true } );
 		}
 		overflowEnding.flush( controller.signal.aborted ).forEach( ( item ) => config.onEvent( item ) );
 		await getPendingWork( config.session ).settle();
@@ -392,8 +418,12 @@ async function createStudioAgentSession(
 	const notes = createResultNotes();
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
+	const checkedSites = {
+		checks: getTurnEndChecks( config.session, config.host ),
+		activeSitePath: site && ! site.remoteSite ? site.path : undefined,
+	};
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, tool, pendingWork, resultNotes )
+		toToolDefinition( config.host, tool, pendingWork, checkedSites, resultNotes )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -559,8 +589,12 @@ function toToolDefinition(
 	host: StudioAgentHost,
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
+	checkedSites: { checks: TurnEndChecks; activeSitePath?: string },
 	resultNotes?: ( text: string ) => Promise< string >
 ): ToolDefinition {
+	const readOnly =
+		READ_ONLY_TOOLS.has( tool.name ) ||
+		( tool as { annotations?: { readOnlyHint?: boolean } } ).annotations?.readOnlyHint === true;
 	return {
 		name: tool.name,
 		label: tool.label,
@@ -573,6 +607,15 @@ function toToolDefinition(
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 				resolveToolPath( host, file )
 			);
+			if ( ! readOnly ) {
+				// The sites as Studio first saw them, before the session changed them.
+				const sites = await sitesOfCall( host, params, checkedSites.activeSitePath, ( file ) =>
+					resolveToolPath( host, file )
+				);
+				await Promise.all(
+					sites.map( ( sitePath ) => checkedSites.checks.see( sitePath ).catch( () => undefined ) )
+				);
+			}
 			return runWithPendingWork(
 				{
 					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,

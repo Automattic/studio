@@ -4,6 +4,7 @@ import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
 import { createFakeHost } from '../../tests/fake-host';
+import { createWordPressSite } from '../../tests/wordpress-site';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
 import type { AiModelId } from '@studio/providers';
@@ -15,6 +16,7 @@ const mocks = vi.hoisted( () => ( {
 	continueEvents: [] as AgentSessionEvent[][],
 	customMessages: [] as Array< { message: unknown; options: unknown } >,
 	onCustomMessage: null as ( () => void ) | null,
+	onPrompt: null as ( () => Promise< void > ) | null,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -150,6 +152,7 @@ class FakeSession {
 	async prompt( _text: string ): Promise< void > {
 		const events = mocks.nextEvents ?? DEFAULT_MOCK_EVENTS;
 		mocks.nextEvents = null;
+		await mocks.onPrompt?.();
 		for ( const event of events ) {
 			this.listener?.( event );
 		}
@@ -261,6 +264,7 @@ describe( 'pi runtime', () => {
 		mocks.continueEvents = [];
 		mocks.customMessages = [];
 		mocks.onCustomMessage = null;
+		mocks.onPrompt = null;
 		mocks.createAgentSession.mockReset();
 		mocks.createAgentSession.mockImplementation( async ( options: CreateAgentSessionOptions ) => {
 			const session = new FakeSession( options );
@@ -486,6 +490,64 @@ describe( 'pi runtime', () => {
 			const ends = agentEnds( events );
 			expect( ends.map( ( event ) => event.willRetry ) ).toEqual( [ true, false ] );
 			expect( ends[ 1 ].messages[ 0 ] ).toMatchObject( { stopReason: 'aborted' } );
+		} );
+	} );
+
+	describe( 'the checks of the sites a turn changed', () => {
+		const done = assistantMessage( [ { type: 'text', text: 'Done.' } ] );
+		const runEndingWithDone = (): AgentSessionEvent[] => [
+			done,
+			{ type: 'agent_end', willRetry: false, messages: [ done.message ] },
+		];
+		const frontPageTemplate = '<!-- wp:heading --><h2>Welcome</h2><!-- /wp:heading -->';
+
+		it.each( [
+			{ name: 'a turn that leaves a problem gets one follow-up with it', leavesProblem: true },
+			{ name: 'a clean turn gets none', leavesProblem: false },
+		] )( '$name', async ( { leavesProblem } ) => {
+			const site = createWordPressSite();
+			try {
+				mocks.onPrompt = async () => {
+					await getCreatedTool( 'Bash' ).execute( 'call-1', { command: 'ls' } );
+					if ( leavesProblem ) {
+						site.themeFile( 'templates/front-page.html', frontPageTemplate );
+					}
+				};
+				mocks.nextEvents = runEndingWithDone();
+				// The follow-up leaves the problem as it was.
+				mocks.continueEvents = [ runEndingWithDone() ];
+
+				const events = await runRuntime( {
+					prompt: 'Make a front page',
+					model: 'fast',
+					session: newSession(),
+					activeSite: { name: 'Bakery', path: site.root, running: false },
+				} );
+
+				const ends = events
+					.filter( ( event ) => event.type === 'agent_end' )
+					.map( ( event ) => event.willRetry );
+				if ( leavesProblem ) {
+					expect( mocks.customMessages ).toEqual( [
+						{
+							message: {
+								customType: 'studio.turn_end_checks',
+								content: expect.stringMatching(
+									/^Studio checked the sites this turn changed\.[^]*\n- WordPress renders wp-content\/themes\/studio-theme\/templates\/front-page\.html at the front page /
+								),
+								display: false,
+							},
+							options: { triggerTurn: true },
+						},
+					] );
+					expect( ends ).toEqual( [ true, false ] );
+				} else {
+					expect( mocks.customMessages ).toEqual( [] );
+					expect( ends ).toEqual( [ false ] );
+				}
+			} finally {
+				site.remove();
+			}
 		} );
 	} );
 

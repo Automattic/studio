@@ -4,15 +4,13 @@ import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ConnectorProvider } from '@/data/core';
 import { createFakeConnector } from '@/test/fake-connector';
-import { remoteSitesQueryKey } from './use-remote-sites';
 import {
 	openNewSession,
 	primeSessionQueryData,
 	SESSIONS_QUERY_KEY,
-	useSessionLiveSite,
 	useSessions,
 } from './use-sessions';
-import type { AiSessionSummary, LoadedAiSession, SyncSite } from '@/data/core';
+import type { AiSessionSummary, LoadedAiSession } from '@/data/core';
 
 describe( 'primeSessionQueryData', () => {
 	it( 'upserts the summary into the sessions list newest-first', () => {
@@ -101,39 +99,6 @@ describe( 'openNewSession', () => {
 	} );
 } );
 
-describe( 'useSessionLiveSite', () => {
-	const production = { id: 1, url: 'https://example.wordpress.com' } as SyncSite;
-	const staging = { id: 2, url: 'https://staging.example.wordpress.com' } as SyncSite;
-
-	function getLiveSite( summary: Partial< AiSessionSummary > ) {
-		const connector = createFakeConnector();
-		const queryClient = new QueryClient();
-		queryClient.setQueryData( remoteSitesQueryKey( 'wpcom', 'site-1' ), [ production, staging ] );
-		return renderHook( () => useSessionLiveSite( createSummary( summary ), 'site-1' ), {
-			wrapper: ( { children }: { children: ReactNode } ) =>
-				createElement( ConnectorProvider, {
-					connector,
-					children: createElement( QueryClientProvider, { client: queryClient }, children ),
-				} ),
-		} ).result.current;
-	}
-
-	it( "resolves a Live chat's selected remote", () => {
-		expect( getLiveSite( { activeEnvironment: 'live', lastSelectedWpcomSiteId: 2 } ) ).toBe(
-			staging
-		);
-	} );
-
-	it( 'falls back to Local for a Local chat or a remote no longer connected', () => {
-		expect(
-			getLiveSite( { activeEnvironment: 'local', lastSelectedWpcomSiteId: 1 } )
-		).toBeUndefined();
-		expect(
-			getLiveSite( { activeEnvironment: 'live', lastSelectedWpcomSiteId: 3 } )
-		).toBeUndefined();
-	} );
-} );
-
 function createSummary( overrides: Partial< AiSessionSummary > = {} ): AiSessionSummary {
 	return {
 		id: 'session-1',
@@ -142,7 +107,6 @@ function createSummary( overrides: Partial< AiSessionSummary > = {} ): AiSession
 		updatedAt: '2026-06-26T11:00:00.000Z',
 		ownerSitePath: '/Users/example/Studio/example-site',
 		ownerSiteName: 'Example Site',
-		activeEnvironment: 'local',
 		eventCount: 1,
 		...overrides,
 	};

@@ -28,7 +28,10 @@ export const publishTargetQueryKey = ( siteId: string ) => [ 'publish-target', s
 export const remotePublishTargetKey = ( provider: SitesProviderId, id: string | number ) =>
 	`${ provider }:site:${ id }`;
 
-function accountSitesQuery< Id extends SitesProviderId >( connector: Connector, provider: Id ) {
+export function accountSitesQuery< Id extends SitesProviderId >(
+	connector: Connector,
+	provider: Id
+) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
 		queryFn: async () => ( await connector.listAccountSites( provider ) ) as ProviderSites[ Id ][],
@@ -88,21 +91,6 @@ function useProviderConnected( provider: SitesProviderId ): boolean | undefined 
 	const { data: authUser, isSuccess } = useAuthUser();
 	const settings = useAiSettings();
 	return isConnected( provider, isSuccess ? !! authUser : undefined, settings.data );
-}
-
-// The local site's connections to the provider's sites. The connector answers for any provider;
-// what it returns is the provider's own sites.
-export function useRemoteSites< Id extends SitesProviderId >(
-	provider: Id,
-	localSiteId: string | undefined
-) {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: remoteSitesQueryKey( provider, localSiteId ?? '' ),
-		queryFn: async () =>
-			( await connector.getRemoteSites( provider, localSiteId! ) ) as RemoteSiteConnection< Id >[],
-		enabled: !! localSiteId,
-	} );
 }
 
 // Every site the provider's account can connect a local site to.

@@ -105,7 +105,7 @@ export function buildMcpUiPlugin() {
 		name: 'build-mcp-ui',
 		apply: 'build' as const,
 		buildStart() {
-			execSync( 'npx vite build', { cwd: resolve( __dirname, '../mcp-ui' ), stdio: 'inherit' } );
+			execSync( 'npm run build', { cwd: resolve( __dirname, '../mcp-ui' ), stdio: 'inherit' } );
 			if ( ! existsSync( mcpUiDistPath ) ) {
 				throw new Error(
 					`The MCP Apps page build did not produce ${ mcpUiDistPath }; refusing to ship a CLI without it.`

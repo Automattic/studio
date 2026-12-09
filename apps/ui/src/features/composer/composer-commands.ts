@@ -57,8 +57,6 @@ export function getComposerCommands( {
 	canAutoMode = false,
 	autoModeOn = false,
 	canChooseModel,
-	environment,
-	canChangeEnvironment,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
@@ -67,8 +65,6 @@ export function getComposerCommands( {
 	canAutoMode?: boolean;
 	autoModeOn?: boolean;
 	canChooseModel: boolean;
-	environment: 'local' | 'live';
-	canChangeEnvironment: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
@@ -139,15 +135,6 @@ export function getComposerCommands( {
 			displayName: __( 'Connect more providers' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
-		...( canChangeEnvironment && environment === 'live'
-			? [
-					{
-						name: 'local',
-						displayName: __( 'Work on local site' ),
-						description: __( 'Switch to your local copy.' ),
-					},
-			  ]
-			: [] ),
 	];
 }
 
@@ -157,13 +144,11 @@ export function getCommandGroups( {
 	skills,
 	matches,
 	searching = false,
-	isDisabled,
 }: {
 	addOpen: boolean;
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
-	isDisabled: ( name: string ) => boolean;
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
@@ -175,7 +160,6 @@ export function getCommandGroups( {
 			icon: isSkill( command )
 				? getSkillIcon( command.name )
 				: COMMAND_ICONS[ command.name ] ?? SparklesIcon,
-			disabled: isDisabled( command.name ),
 		};
 	};
 	const actions = matches

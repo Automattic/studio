@@ -1,5 +1,5 @@
+import { parseRemoteSite } from '@studio/providers';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
-import { getRemoteSites } from '@studio/common/lib/remote-sites';
 import {
 	deleteSessionMetadata,
 	readSessionMetadata,
@@ -7,28 +7,23 @@ import {
 	updateSessionMetadata,
 	type SessionMetadata,
 } from '@studio/common/lib/session-metadata';
-import { readSites } from '@studio/common/sites/site-path';
 import {
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
 import {
-	appendStudioEntry,
 	createAiSession,
 	deleteAiSession,
 	listAiSessions,
 	loadAiSession,
 } from '@studio/agent/node/sessions/store';
-import {
-	deriveEffectiveEnvironment,
-	pickLiveSite,
-} from '@studio/agent/protocol/sessions/effective-site';
-import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
+import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
 export { searchSessionMessages } from './message-search';
 
@@ -130,7 +125,7 @@ export async function deleteAiSessionsForSite(
 	const sessionIds = Object.entries( await readSessionsMetadata() )
 		.filter(
 			( [ , { placement } ] ) =>
-				placement &&
+				placement?.kind === 'site' &&
 				( placement.siteId === site.id || arePathsEqual( placement.sitePath, site.path ) )
 		)
 		.map( ( [ sessionId ] ) => sessionId );
@@ -154,13 +149,16 @@ export async function deleteAiSessionsForSite(
 /**
  * Create a session. When a `site` is given, the session is bound to it
  * (recorded in the session file) and its placement is persisted so the UI shows
- * it under that site.
+ * it under that site. A remote site is a WordPress.com site the chat works on directly.
  */
 export async function createHydratedAiSession(
 	rootDirectory: string,
-	options: { site?: SessionSite } = {}
+	options: { site?: SessionSite; remoteSite?: RemoteSessionSite } = {}
 ): Promise< AiSessionSummary > {
-	const { site } = options;
+	const { site, remoteSite } = options;
+	if ( remoteSite ) {
+		return createRemoteAiSession( rootDirectory, remoteSite );
+	}
 	if ( ! site ) {
 		return hydrateAiSessionSummary( await createAiSession( rootDirectory ) );
 	}
@@ -176,73 +174,23 @@ export async function createHydratedAiSession(
 	return hydrateAiSessionSummary( created, { placement } );
 }
 
-/**
- * A session left on 'live' after its remote site was disconnected falls back to
- * its local owner site. The UI already derives that at render time; this records
- * it in the session so the CLI's next turn (prompt and tools) agrees.
- */
-export async function reconcileSessionEnvironment(
-	root: string,
-	sessionId: string
-): Promise< void > {
-	const { summary } = await loadHydratedAiSession( root, sessionId );
-	if ( summary.activeEnvironment !== 'live' ) {
-		return;
-	}
-	const ownerSite = findAiSessionOwnerSite( await readSites(), summary );
-	if ( ! ownerSite ) {
-		return;
-	}
-	const connectedIds = new Set(
-		( await getRemoteSites( 'wpcom', ownerSite.id ) ).map( ( site ) => site.id )
-	);
+async function createRemoteAiSession(
+	rootDirectory: string,
+	{ id, name, url }: RemoteSessionSite
+): Promise< AiSessionSummary > {
 	if (
-		deriveEffectiveEnvironment( summary, ( blogId ) => connectedIds.has( blogId ) ) === 'live'
+		! parseRemoteSite( String( id ) ).identifier ||
+		typeof name !== 'string' ||
+		typeof url !== 'string'
 	) {
-		return;
+		throw new Error( `Unsupported remote site: ${ id }` );
 	}
-	await appendStudioEntry( root, sessionId, 'studio.site_selected', {
-		siteName: ownerSite.name,
-		sitePath: ownerSite.path,
-		siteId: ownerSite.id,
+	const created = await createAiSession( rootDirectory, {
+		site: { id, name, path: '', remoteSite: id, url },
 	} );
-}
-
-/**
- * Points the chat's next turn at its owner site, locally or on its connected
- * WordPress.com site. Recorded as the same `studio.site_selected` entry the
- * agent writes, so the CLI resumes on it.
- */
-export async function setSessionEnvironment(
-	root: string,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	const { summary } = await loadHydratedAiSession( root, sessionId );
-	const ownerSite = findAiSessionOwnerSite( await readSites(), summary );
-	if ( ! ownerSite ) {
-		throw new Error( 'This chat is not attached to a site.' );
-	}
-	if ( environment === 'local' ) {
-		await appendStudioEntry( root, sessionId, 'studio.site_selected', {
-			siteName: ownerSite.name,
-			sitePath: ownerSite.path,
-			siteId: ownerSite.id,
-		} );
-		return;
-	}
-	const liveSite = pickLiveSite( await getRemoteSites( 'wpcom', ownerSite.id ) );
-	if ( ! liveSite ) {
-		throw new Error( 'This site is not connected to a WordPress.com site.' );
-	}
-	await appendStudioEntry( root, sessionId, 'studio.site_selected', {
-		siteName: ownerSite.name,
-		sitePath: ownerSite.path,
-		siteId: ownerSite.id,
-		remote: true,
-		url: liveSite.url,
-		wpcomSiteId: liveSite.id,
-	} );
+	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
+	await updateSessionMetadata( created.id, { placement } );
+	return hydrateAiSessionSummary( created, { placement } );
 }
 
 export { branchSession } from './branch';

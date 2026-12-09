@@ -9,7 +9,7 @@ import {
 } from 'react';
 import {
 	useComposerAttachments,
-	useFileDrop,
+	useComposerDrop,
 	type ComposerAttachment,
 } from '@/data/use-composer-attachments';
 import {
@@ -40,6 +40,8 @@ export function useDraftAttachments( {
 		error: attachmentError,
 		attachments,
 		addFiles,
+		addDroppedImage,
+		pendingDroppedImages,
 		removeAttachment,
 		restore: restoreAttachments,
 		pasteHandlers,
@@ -64,14 +66,12 @@ export function useDraftAttachments( {
 	const shownAttachments = annotationsAttachment
 		? [ annotationsAttachment, ...attachments ]
 		: attachments;
-	const dropFiles = useCallback(
-		( files: FileList ) => {
-			void addFiles( files );
-			textareaRef.current?.focus();
-		},
-		[ addFiles, textareaRef ]
-	);
-	const isDraggingFiles = useFileDrop( dropTarget, dropFiles );
+	const focusComposer = useCallback( () => textareaRef.current?.focus(), [ textareaRef ] );
+	const isDraggingFiles = useComposerDrop( dropTarget, {
+		addFiles,
+		addDroppedImage,
+		onDrop: focusComposer,
+	} );
 
 	useEffect( () => {
 		return watchComposerFilePaste( ( files ) => {
@@ -109,6 +109,7 @@ export function useDraftAttachments( {
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		pendingDroppedImages,
 		onFileInputChange,
 	};
 }

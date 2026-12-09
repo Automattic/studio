@@ -10,8 +10,6 @@ const names = ( commands: { name: string }[] ) => commands.map( ( command ) => c
 describe( 'getComposerCommands', () => {
 	const base = {
 		canChooseModel: false,
-		environment: 'local' as const,
-		canChangeEnvironment: false,
 	};
 
 	it( 'always offers attachments and connecting a provider', () => {
@@ -23,16 +21,6 @@ describe( 'getComposerCommands', () => {
 			'add-files',
 			'model',
 			'connect-provider',
-		] );
-	} );
-
-	it( 'offers switching back to the local site from the live one', () => {
-		const local = { ...base, canChangeEnvironment: true };
-		expect( names( getComposerCommands( local ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( names( getComposerCommands( { ...local, environment: 'live' } ) ) ).toEqual( [
-			'add-files',
-			'connect-provider',
-			'local',
 		] );
 	} );
 } );
@@ -49,7 +37,6 @@ describe( 'getCommandGroups', () => {
 			addOpen: true,
 			skills,
 			matches: [ ...commands, ...skills ],
-			isDisabled: () => false,
 		} );
 		expect( groups ).toHaveLength( 1 );
 		expect( values( groups[ 0 ] ) ).toEqual( [
@@ -67,11 +54,8 @@ describe( 'getCommandGroups', () => {
 			skills,
 			matches: [ command( 'liberate' ), command( 'model' ) ],
 			searching: true,
-			isDisabled: ( name ) => name === 'model',
 		} );
-		expect( actions.items ).toEqual( [
-			expect.objectContaining( { value: 'model', disabled: true } ),
-		] );
+		expect( values( actions ) ).toEqual( [ 'model' ] );
 		expect( values( skillGroup ) ).toEqual( [ 'liberate' ] );
 		expect( skillGroup.heading ).toBeUndefined();
 	} );
@@ -81,7 +65,6 @@ describe( 'getCommandGroups', () => {
 		const options = {
 			skills,
 			matches: [ ...commands, ...utilities, ...skills ],
-			isDisabled: () => false,
 		};
 		for ( const addOpen of [ true, false ] ) {
 			const [ actions ] = getCommandGroups( { ...options, addOpen } );

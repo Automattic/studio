@@ -190,6 +190,20 @@ export function PreviewTabs( {
 		} );
 	};
 	if ( ! running ) return null;
+	const newTabTrigger = (
+		<IconButton
+			ref={ newTabButton }
+			onClick={ liveUrl ? tools.openBrowser : undefined }
+			icon={ <PlusIcon /> }
+			shortcut={ {
+				displayShortcut: displayShortcut.primary( 't' ),
+				ariaKeyShortcut: ariaKeyShortcut.primary( 't' ),
+			} }
+			label={ __( 'New tab' ) }
+			tooltipSide="bottom"
+			disabled={ busy }
+		/>
+	);
 	return (
 		<div className={ styles.root } data-preview-tabs>
 			<Tabs
@@ -320,26 +334,16 @@ export function PreviewTabs( {
 					} ) }
 				</TabsList>
 			</Tabs>
-			<Menu.Root>
-				<Menu.Trigger
-					render={
-						<IconButton
-							ref={ newTabButton }
-							icon={ <PlusIcon /> }
-							shortcut={ {
-								displayShortcut: displayShortcut.primary( 't' ),
-								ariaKeyShortcut: ariaKeyShortcut.primary( 't' ),
-							} }
-							label={ __( 'New tab' ) }
-							tooltipSide="bottom"
-							disabled={ busy }
-						/>
-					}
-				/>
-				<Menu.Popup>
-					<SiteToolMenuItems site={ site } actions={ tools } live={ !! liveUrl } />
-				</Menu.Popup>
-			</Menu.Root>
+			{ liveUrl ? (
+				newTabTrigger
+			) : (
+				<Menu.Root>
+					<Menu.Trigger render={ newTabTrigger } />
+					<Menu.Popup>
+						<SiteToolMenuItems site={ site } actions={ tools } />
+					</Menu.Popup>
+				</Menu.Root>
+			) }
 			<VisuallyHidden role="status">{ reorder.announcement }</VisuallyHidden>
 			{ reorder.drag && draggedTab
 				? createPortal(

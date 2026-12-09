@@ -794,6 +794,16 @@ describe( 'Chat composer', () => {
 } );
 
 describe( 'Composer parity', () => {
+	it( 'omits unavailable annotations from Add and slash search', async () => {
+		const { input, user } = await setup( { onAnnotate: vi.fn(), annotationDisabled: true } );
+		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect( await screen.findByRole( 'option', { name: /^Add files/ } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: /^Annotate(?: |$)/ } ) ).not.toBeInTheDocument();
+		await user.keyboard( '{Escape}' );
+		setComposerText( input, '/annotate' );
+		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'omits local site controls when the chat targets the live site', async () => {
 		const onStartSite = vi.fn();
 		const onStopSite = vi.fn();
@@ -876,45 +886,6 @@ describe( 'Composer parity', () => {
 		expect(
 			screen.queryByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } )
 		).not.toBeInTheDocument();
-	} );
-
-	it.each( [ 'menu', 'slash' ] )(
-		'changes the target through %s without sending or losing the draft',
-		async ( source ) => {
-			const change = vi.fn();
-			const { input, onSend } = await setup( { environment: 'live', onEnvironmentChange: change } );
-			setComposerText( input, source === 'slash' ? 'Please /local' : 'Keep this draft' );
-			if ( source === 'slash' ) {
-				fireEvent.keyDown( input, { key: 'Enter' } );
-			} else {
-				fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-				fireEvent.click( await screen.findByRole( 'option', { name: /^Work on local site/ } ) );
-			}
-			expect( change ).toHaveBeenCalledWith( 'local' );
-			expect( onSend ).not.toHaveBeenCalled();
-			expect( composerText( input ) ).toBe( source === 'slash' ? 'Please ' : 'Keep this draft' );
-		}
-	);
-
-	it( 'keeps /local in the draft when Enter picks it while the chat is busy', async () => {
-		const change = vi.fn();
-		const { input, onSend } = await setup( {
-			busy: true,
-			environment: 'live',
-			onEnvironmentChange: change,
-		} );
-		setComposerText( input, '/local' );
-		fireEvent.keyDown( input, { key: 'Enter' } );
-		expect( change ).not.toHaveBeenCalled();
-		expect( onSend ).not.toHaveBeenCalled();
-		expect( composerText( input ) ).toBe( '/local' );
-	} );
-
-	it( 'returns to local when removing the Live chip', async () => {
-		const change = vi.fn();
-		await setup( { environment: 'live', onEnvironmentChange: change } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Live' } ) );
-		expect( change ).toHaveBeenCalledWith( 'local' );
 	} );
 
 	it( 'restores text and files after a rejected send', async () => {

@@ -49,8 +49,10 @@ import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-prefere
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
+	formatRemoteSite,
 	getDefaultAiModel,
 	getProvider,
+	parseRemoteSite,
 	type AiModelId,
 	type AiProviderId,
 } from '@studio/providers';
@@ -687,9 +689,8 @@ export class AiChatUI implements AiOutputAdapter {
 				name: site.name,
 				path: '',
 				running: false,
-				remote: true,
+				remoteSite: formatRemoteSite( 'wpcom', site.id ),
 				url: site.url,
-				wpcomSiteId: site.id,
 			} ) );
 			this.sitePickerRemoteLoading = false;
 			this.rebuildSitePickerList();
@@ -727,7 +728,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	private selectFilteredSite( site: SiteInfo ): void {
-		if ( site.remote ) {
+		if ( site.remoteSite ) {
 			this._activeSiteData = null;
 		} else {
 			const originalIndex = this.sitePickerItems.indexOf( site );
@@ -739,7 +740,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	private siteInfoToSelectItem( site: SiteInfo ): SelectItem {
-		if ( site.remote ) {
+		if ( site.remoteSite ) {
 			return {
 				value: site.url ?? site.name,
 				label: site.name,
@@ -837,11 +838,12 @@ export class AiChatUI implements AiOutputAdapter {
 		this._activeSite = site;
 		this.editor.activeSiteName = site.name;
 		this.refreshPromptChrome();
-		const label = site.remote
+		const label = site.remoteSite
 			? sprintf(
-					/* translators: %s: site name */
-					__( ' Selected site: %s (WordPress.com)' ),
-					site.name
+					/* translators: 1: site name, 2: hosting provider, such as WordPress.com */
+					__( ' Selected site: %1$s (%2$s)' ),
+					site.name,
+					getProvider( parseRemoteSite( site.remoteSite ).provider ).label
 			  )
 			: sprintf(
 					/* translators: %s: site name */
@@ -890,9 +892,9 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! a ) {
 			return false;
 		}
-		// Remote sites have no stable path, so never match them against local sites
-		if ( a.remote !== b.remote ) {
-			return false;
+		// Remote sites have no path: they match by id, and never a local site.
+		if ( a.remoteSite || b.remoteSite ) {
+			return a.remoteSite === b.remoteSite;
 		}
 		return a.path === b.path || a.name.toLowerCase() === b.name.toLowerCase();
 	}
@@ -985,7 +987,7 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! site ) {
 			return;
 		}
-		if ( site.remote && site.url ) {
+		if ( site.remoteSite && site.url ) {
 			await openBrowser( site.url );
 			return;
 		}
@@ -1004,7 +1006,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	async openActiveSiteInBrowser(): Promise< boolean > {
-		if ( this._activeSite?.remote && this._activeSite?.url ) {
+		if ( this._activeSite?.remoteSite && this._activeSite?.url ) {
 			await openBrowser( this._activeSite.url );
 			return true;
 		}
@@ -1013,8 +1015,11 @@ export class AiChatUI implements AiOutputAdapter {
 		}
 		// Re-read the config to get the current site state (port/domain may have changed)
 		const config = await readConfig();
-		const activeSiteName = this._activeSite?.name ?? this._activeSiteData?.name;
-		const freshSiteData = config.sites?.find( ( site ) => site.name === activeSiteName );
+		const activeSiteId = this._activeSite?.id ?? this._activeSiteData?.id;
+		const activeSitePath = this._activeSite?.path ?? this._activeSiteData?.path;
+		const freshSiteData = config.sites?.find( ( site ) =>
+			activeSiteId ? site.id === activeSiteId : site.path === activeSitePath
+		);
 		const siteData = freshSiteData ?? this._activeSiteData;
 		if ( siteData ) {
 			this._activeSiteData = siteData;

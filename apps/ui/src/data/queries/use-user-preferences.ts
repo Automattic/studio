@@ -111,6 +111,7 @@ export function useSaveUserPreferences() {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
+				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
 				'sidebarPinToAdd' in partial
@@ -155,6 +156,7 @@ export function useSaveUserPreferences() {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
+				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
 				'sidebarPinToAdd' in partial

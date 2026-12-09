@@ -372,6 +372,12 @@
 	color: var( --muted-foreground );
 }
 
+.publishedTime {
+	composes: footerNote;
+	width: fit-content;
+	margin-inline: auto;
+}
+
 .previewExpiry {
 	composes: footerNote;
 }

@@ -59,6 +59,8 @@ studio --help
 npm install -g wp-studio
 ```
 
+If you also have the WordPress Studio app, the npm copy usually comes first on your `PATH` and doesn’t update with the app. When the app has a newer `studio` command, the npm CLI tells you so and suggests `npm uninstall -g wp-studio`, so you use the app’s.
+
 ### Uninstall the CLI
 
 <span id="uninstall"></span>To remove a CLI installed with the standalone installer:
@@ -138,7 +140,7 @@ studio auth status     # Check which account is logged in
 studio auth logout     # Log out and clear stored credentials
 ```
 
-`studio auth login` opens WordPress.com in your browser. Approve the connection, then paste the authentication token it gives you into the terminal.
+`studio auth login` opens WordPress.com in your browser and prints the same address, so you can open it on another device. Approve the connection, then paste the token it gives you at the **Authentication token:** prompt.
 
 If you run a command that needs a login while logged out, the CLI asks “You’re not logged in to WordPress.com. Log in now?” Answer yes to log in and continue. If you answer no, or the command runs without a terminal, for example from a script, it stops and asks you to run `studio auth login`.
 
@@ -246,6 +248,8 @@ studio stop --all
 
 <span id="starting-and-stopping-sites"></span>Starting a site launches the local services it needs to open in a browser. Stopping it shuts them down.
 
+If another app already uses the port a site needs, `studio start` stops and names that app and the port, for example “nginx is using port 8881, which this site needs. Quit it and try again”. For ports 80 and 443, which custom domains use, you can also turn off the site’s custom domain to use `localhost`.
+
 ### Delete a site
 
 <span id="deleting-a-local-site"></span>`studio delete` removes a site from WordPress Studio.
@@ -264,7 +268,7 @@ studio delete /path/to/site-one /path/to/site-two
 studio delete /path/to/site-one --dry-run
 ```
 
-If the CLI can’t move a site’s files to the trash, it still removes the site and warns “The site files could not be moved to trash. Delete them yourself:”, followed by the folders to delete.
+If the CLI can’t move a site’s files to the trash, it still removes the site and warns “The site was removed from WordPress Studio. To finish, delete”, followed by the folders to delete.
 
 ### Change site settings
 
@@ -408,9 +412,9 @@ studio pull --remote-site ssh:acme-production:/var/www/html
 
 Without `--remote-site`, both commands use the local site’s connected website when it has only one. When it has several, they ask which one in a terminal and stop with the list of `--remote-site` values otherwise.
 
-Before replacing anything, both commands name the website, its environment, and what they replace. In a terminal they ask you to confirm, and the default answer is No, unless you just picked the website from a list. `--dry-run` shows the same summary and stops without pushing or pulling.
+Before replacing anything, both commands name the website, its environment, and what they replace. In a terminal they ask you to confirm, and the default answer is No, unless you just picked the website from a list. Without a terminal, for example in a script, they print the summary and continue. `--dry-run` shows the same summary and stops without pushing or pulling.
 
-If a WordPress.com pull fails mid-way, `studio pull` prints a resume command including `--remote-site`. Running `studio pull` again with a different selection replaces the interrupted selection.
+When a push to WordPress.com or Pressable includes the database, `studio push` warns that users aren’t published and that posts by authors who aren’t users of the live site are credited to you. The push leaves the website’s `wp-config.php` as it is.
 
 ## Import and export
 
@@ -445,7 +449,7 @@ Without `--base-url`, links are root-relative. If the folder isn’t empty, add 
 
 ## Run WP-CLI commands
 
-<span id="using-wp-cli-through-wordpress-studio"></span><span id="2-automated-debugging-and-wp-cli-operations"></span>`studio wp` runs [WP-CLI](https://developer.wordpress.org/cli/commands/) on a WordPress Studio site. You don’t need to install WP-CLI. WordPress Studio sets the environment, paths, and credentials for the site, so commands work on the right database and files.
+<span id="using-wp-cli-through-wordpress-studio"></span><span id="2-automated-debugging-and-wp-cli-operations"></span>`studio wp` runs [WP-CLI](https://developer.wordpress.org/cli/commands/) on a WordPress Studio site. You don’t need to install WP-CLI. WordPress Studio comes with WP-CLI 3.0.1 and sets the environment, paths, and credentials for the site, so commands work on the right database and files. WP-CLI runs without a PHP memory limit, so large imports and other long commands aren’t stopped by the 512 MB limit that applies to the site’s pages.
 
 ```bash
 studio wp [<wp-cli-command>] [<wp-cli-arguments>...]
@@ -532,11 +536,11 @@ When you work with an agent:
 
 ### Why does my terminal say studio isn’t found?
 
-After you install with the standalone installer, open a new terminal so `studio` is on your `PATH`. If you use the CLI that comes with the app, check that **WordPress Studio CLI for terminal** is turned on in **Settings → General**. The “not found” message comes from your shell, not from WordPress Studio.
+After you install with the standalone installer, open a new terminal so `studio` is on your `PATH`. If you use the CLI that comes with the app, check that **Enable the CLI in your terminal** is turned on in **Settings → General**. The “not found” message comes from your shell, not from WordPress Studio.
 
 ### Why can’t I turn off WordPress Studio CLI for terminal?
 
-You installed the CLI with the standalone installer, so the option stays on. Run `studio uninstall` to remove that CLI.
+You installed the CLI with the standalone installer, so **Enable the CLI in your terminal** stays on. Run `studio uninstall` to remove that CLI.
 
 ### Why does a command ask me to log in?
 

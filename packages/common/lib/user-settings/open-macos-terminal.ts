@@ -11,6 +11,7 @@ const MACOS_TERMINAL_BUNDLE_IDS: Record< SupportedTerminal, string > = {
 	ghostty: 'com.mitchellh.ghostty',
 	cmux: 'com.cmuxterm.app',
 	herdr: 'dev.herdr.app',
+	rex: 'com.superlogical.rex',
 };
 
 const HERDR_READY_TIMEOUT_MS = 10_000;

@@ -111,9 +111,13 @@ describe( 'isInstalled', () => {
 			expect( isInstalled( 'cmux' ) ).toBe( true );
 		} );
 
-		it( 'detects Herdr installed', () => {
-			mockPaths = [ '/Applications/Herdr.app' ];
-			expect( isInstalled( 'herdr' ) ).toBe( true );
+		it.each( [
+			[ 'herdr', '/Applications/Herdr.app' ],
+			[ 'rex', '/Applications/Rex.app' ],
+			[ 'rex', '/mock/home/path/Applications/Rex.app' ],
+		] as const )( 'detects %s installed at %s', ( app, appPath ) => {
+			mockPaths = [ appPath ];
+			expect( isInstalled( app ) ).toBe( true );
 		} );
 
 		it( 'returns false when cmux is not installed', () => {

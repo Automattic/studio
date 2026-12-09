@@ -20,7 +20,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
-import { PanelCommandContext } from '@/data/use-panel-command';
+import { CloseSitePanelContext } from '@/data/use-panel-command';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
@@ -319,9 +319,9 @@ export function useStopSite() {
 
 export function useStopSiteAction() {
 	const { mutate } = useStopSite();
-	const panel = useContext( PanelCommandContext );
+	const closeSitePanel = useContext( CloseSitePanelContext );
 	return ( siteId: string ) => {
-		if ( panel?.siteId === siteId && ! panel.isLive ) panel.close();
+		closeSitePanel?.( siteId );
 		mutate( siteId );
 	};
 }

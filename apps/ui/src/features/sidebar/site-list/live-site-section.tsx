@@ -23,6 +23,7 @@ import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
 import { SiteSectionSubmenu } from './custom-sections';
+import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
@@ -33,7 +34,7 @@ const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLE
 	event.stopPropagation();
 
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
-export function LiveSiteSection( {
+export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	rowLabel,
 	row,
 	chats,
@@ -55,8 +56,8 @@ export function LiveSiteSection( {
 	expanded: boolean;
 	loadError: boolean;
 	reorderable: boolean;
-	onOpen?: ( openSite?: () => void ) => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onOpen?: ( siteId: string, openSite?: () => void ) => void;
+	onReorderChats: ( row: SiteRow, ids: string[] ) => void;
 	onSiteOpen?: () => void;
 	itemProps?: ReorderableItemProps;
 } ) {
@@ -79,7 +80,7 @@ export function LiveSiteSection( {
 	const openSite = useOpenSite( { animateSelection: ! ( onOpen && isChatActive && expanded ) } );
 	const handleOpenSite = () => {
 		if ( onOpen ) {
-			onOpen( isChatActive ? undefined : () => openSite( site ) );
+			onOpen( site.id, isChatActive ? undefined : () => openSite( site ) );
 			return;
 		}
 		onSiteOpen?.();
@@ -188,9 +189,9 @@ export function LiveSiteSection( {
 						: undefined
 				}
 				onOpenDraft={ actions.newChat }
-				onReorderChats={ onReorderChats }
+				onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 				onSiteOpen={ onSiteOpen }
 			/>
 		</SidebarMenuItem>
 	);
-}
+} );

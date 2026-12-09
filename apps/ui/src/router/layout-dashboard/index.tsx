@@ -23,7 +23,7 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { CHAT_WIDTH_RESET_EVENT, NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { PanelCommandContext } from '@/data/use-panel-command';
+import { CloseSitePanelContext, PanelCommandContext } from '@/data/use-panel-command';
 import { pathForSite, useSessionPreviewUI } from '@/data/use-session-ui';
 import {
 	useWorkspaceLayoutTracks,
@@ -585,25 +585,32 @@ function DashboardLayout() {
 			/>
 		</SidebarLayout>
 	);
+	const panelCommand = {
+		siteId: routeSite?.id,
+		isLive: !! liveUrl,
+		close: closePanel,
+		chatHidden,
+		toggleChat: supportsPreview ? toggleChat : undefined,
+		toggle: () => {
+			if ( panelVisible ) closePanel();
+			else setPanelFullscreen( false, { instant: true, userInitiated: true } );
+		},
+	};
+	const shownPanel = useRef( panelCommand );
+	useLayoutEffect( () => {
+		shownPanel.current = panelCommand;
+	} );
+	const closeSitePanel = useCallback( ( siteId: string ) => {
+		const panel = shownPanel.current;
+		if ( panel.siteId === siteId && ! panel.isLive ) panel.close();
+	}, [] );
 	return (
-		<PanelCommandContext.Provider
-			value={ {
-				siteId: routeSite?.id,
-				isLive: !! liveUrl,
-				close: closePanel,
-				chatHidden,
-				toggleChat: supportsPreview ? toggleChat : undefined,
-				toggle: () => {
-					if ( panelVisible ) closePanel();
-					else setPanelFullscreen( false, { instant: true, userInitiated: true } );
-				},
-			} }
-		>
-			<WorkspaceLayoutTracksContext.Provider
-				value={ { siteId: routeSite?.id, run: runLayoutTransition } }
-			>
-				{ content }
-			</WorkspaceLayoutTracksContext.Provider>
+		<PanelCommandContext.Provider value={ panelCommand }>
+			<CloseSitePanelContext.Provider value={ closeSitePanel }>
+				<WorkspaceLayoutTracksContext.Provider value={ runLayoutTransition }>
+					{ content }
+				</WorkspaceLayoutTracksContext.Provider>
+			</CloseSitePanelContext.Provider>
 		</PanelCommandContext.Provider>
 	);
 }

@@ -5,6 +5,7 @@ import {
 	stripCliErrorEnvelope,
 	stripIpcErrorPrefix,
 } from '@studio/common/lib/error-formatting';
+import { isAutomatticianAccount } from '@studio/common/lib/automattician';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
 import {
@@ -73,6 +74,8 @@ function generateBackupFilename( siteName: string ): string {
 export function createIpcConnector(): Connector {
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const ipcApi = ( window as any ).ipcApi;
+	// Whether the signed-in account is an Automattician, asked once per login.
+	let automattician: { accessToken: string; result: Promise< boolean > } | undefined;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const ipcListener = ( window as any ).ipcListener;
 
@@ -479,7 +482,16 @@ export function createIpcConnector(): Connector {
 
 		async isSiteAgentAvailable( blogId ) {
 			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
-			return token ? isSiteAgentAvailable( { token: token.accessToken, blogId } ) : false;
+			if ( ! token ) return false;
+			// Only Automatticians can use a site agent for now, so everyone else asks no site about it.
+			if ( automattician?.accessToken !== token.accessToken ) {
+				automattician = {
+					accessToken: token.accessToken,
+					result: isAutomatticianAccount( token.accessToken ),
+				};
+			}
+			if ( ! ( await automattician.result ) ) return false;
+			return isSiteAgentAvailable( { token: token.accessToken, blogId } );
 		},
 
 		async deleteAllSnapshots(): Promise< void > {

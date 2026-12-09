@@ -1,6 +1,7 @@
 ---
 title: "Zine"
 description: "Cut and pasted: a white ground, torn-paper scraps in kraft and two loud colors, photographs with rough edges, stickers, stamps, and tape, three clashing typefaces — a heavy grotesk, a typewriter mono, a marker hand — and hand-drawn arrows around the words that matter. Every element looks made by hand and stuck down slightly crooked, whatever the page structure. For creative studios, festivals, record labels, cafés, and brands with a point of view."
+theme: {"palette": {"White": "#ffffff", "Black": "#111111", "Kraft": "#d9c3a5", "Red": "#e0301e", "Blue": "#1f3bd6"}, "background": "White", "text": "Black", "button": "Red", "buttonText": "White", "link": "Blue", "headings": {"font": "Archivo Black, sans-serif", "weight": "400", "size": "clamp(3rem, 10vw, 9rem)", "lineHeight": "0.95", "letterSpacing": "-0.01em"}, "body": {"font": "Archivo, sans-serif", "size": "1rem", "lineHeight": "1.5"}}
 ---
 Palette: white `#ffffff` as the desk, black `#111111` for ink, kraft `#d9c3a5` for paper scraps, and two loud colors — red `#e0301e` and blue `#1f3bd6`, or pink `#ff4fa3` and yellow `#ffd21f` — for stickers, highlighter strips behind key words, and one full-color section.
 Type: three faces with strong contrast — a heavy grotesk (Archivo Black or Anton) for headlines at `clamp(3rem, 10vw, 9rem)`, a typewriter mono (Courier Prime or Special Elite) for labels and captions, and a marker hand (Permanent Marker or Caveat) for annotations and arrows; body in a plain grotesk at 1rem/1.5; a headline may change size and face between its lines.

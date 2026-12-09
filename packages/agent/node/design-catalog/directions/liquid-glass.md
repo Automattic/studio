@@ -1,6 +1,7 @@
 ---
 title: "Liquid glass"
 description: "Light through glass: a deep field lit by one or two intense color sources, and a few thin, physical glass elements floating over it — a capsule navigation, the primary button, one hero card — with real blur, a bright refracted edge, and a highlight that moves. Everything else sits flat on the field. The glass is chrome over rich content, reserved for those few elements."
+theme: {"palette": {"Ink": "#0b0d14", "Electric blue": "#2f6bff", "Magenta": "#ff3d8a", "White": "#f4f5f8"}, "background": "Ink", "text": "White", "button": "Electric blue", "buttonText": "White", "link": "White", "headings": {"font": "Unbounded, sans-serif", "weight": "700", "size": "clamp(2.75rem, 7vw, 6.5rem)", "lineHeight": "0.95", "letterSpacing": "-0.04em"}, "body": {"font": "Albert Sans, sans-serif", "size": "1rem", "lineHeight": "1.55"}}
 ---
 Palette: near-black ink `#0b0d14` as the field, with one or two light sources at full saturation — electric blue `#2f6bff` and hot magenta `#ff3d8a`, or a single hue such as deep violet `#6d3dff` — as large blurred glows behind the content; white `#f4f5f8` for text; glass elements white at 8–12%. A light variant sits over a full-bleed photograph.
 Type: a tight heavy grotesk with character (Unbounded, Syne, or Space Grotesk at 700) for headlines at `clamp(2.75rem, 7vw, 6.5rem)` with `letter-spacing: -0.04em` and `line-height: 0.95`, set directly on the field; body in a plain sans (Albert Sans or Work Sans) at 1rem/1.55 in white at 75% opacity; small uppercase labels with wide tracking.

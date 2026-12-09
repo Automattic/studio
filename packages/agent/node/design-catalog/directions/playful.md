@@ -1,6 +1,7 @@
 ---
 title: "Playful"
 description: "Bright, rounded, and friendly: a white or pale ground, a candy palette of three or four saturated colors, a chunky rounded display face, blob and pill shapes, sticker badges, flat illustrations with thick outlines, and small bouncy motion. Fun for a kids' brand, an ice cream shop, a toy store, or a festival, while staying tidy and organized."
+theme: {"palette": {"White": "#ffffff", "Ink": "#22223b", "Coral": "#ff6b6b", "Sunflower": "#ffd93d", "Mint": "#6bcb77", "Sky": "#4d96ff"}, "background": "White", "text": "Ink", "button": "Coral", "buttonText": "White", "link": "Sky", "headings": {"font": "Fredoka, sans-serif", "weight": "700", "size": "clamp(2.5rem, 7vw, 6rem)", "lineHeight": "1", "letterSpacing": "0"}, "body": {"font": "Nunito, sans-serif", "size": "1.0625rem", "lineHeight": "1.6"}}
 ---
 Palette: ground `#ffffff`, ink `#22223b`, and three or four candy colors — coral `#ff6b6b`, sunflower `#ffd93d`, mint `#6bcb77`, sky `#4d96ff` — each section leading with one and using the others as accents; tints of them at 15% for backgrounds.
 Type: a chunky rounded display face (Fredoka, Baloo 2, or Nunito at 800–900) for headlines at `clamp(2.5rem, 7vw, 6rem)` with `line-height: 1`, often with one word in a second candy color; body in a rounded sans (Nunito or Quicksand) at 1.0625rem/1.6; labels in uppercase with wide tracking inside pills.

@@ -1,6 +1,7 @@
 ---
 title: "Lookbook"
 description: "The photographs are the design: a white ground, full-color photography left exactly as shot, one sans at two weights set small and quiet, and minimal chrome — just photographs, type, and white space. Whatever the pictures bring is the palette. For restaurants, architects, hotels, photographers, makers, and any business whose work is best seen."
+theme: {"palette": {"White": "#ffffff", "Near-black": "#151515", "Mid gray": "#767676"}, "background": "White", "text": "Near-black", "button": "Near-black", "buttonText": "White", "link": "Near-black", "headings": {"font": "Figtree, sans-serif", "weight": "500", "size": "clamp(1.75rem, 3.5vw, 2.75rem)", "lineHeight": "1.2", "letterSpacing": "-0.01em"}, "body": {"font": "Figtree, sans-serif", "size": "1rem", "lineHeight": "1.6"}}
 ---
 Palette: white `#ffffff`, near-black `#151515` for text, mid gray `#767676` for captions; the call to action is black on white or white on a photograph; a brand color from the brief appears once, on the primary button.
 Type: one sans (Figtree, DM Sans, or Inter Tight) at two weights: 500 for headlines at `clamp(1.75rem, 3.5vw, 2.75rem)` with `letter-spacing: -0.01em`, deliberately modest so the images stay the loudest thing on the page, and 400 for body at 1rem/1.6; labels uppercase at 0.6875rem with `letter-spacing: 0.12em`.

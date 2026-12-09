@@ -10,6 +10,30 @@ export interface DesignEntry {
 	name: string;
 	description: string;
 	details: string;
+	/** A look's theme.json values: its palette, the colors' roles, and its type. */
+	theme?: LookTheme;
+}
+
+interface LookType {
+	/** A CSS font family list, the font first. */
+	font: string;
+	size: string;
+	lineHeight: string;
+	weight?: string;
+	letterSpacing?: string;
+	textTransform?: string;
+}
+
+export interface LookTheme {
+	/** Color names to hex values; the roles name colors of it. */
+	palette: Record< string, string >;
+	background: string;
+	text: string;
+	button: string;
+	buttonText: string;
+	link: string;
+	headings: LookType;
+	body: LookType;
 }
 
 // The files' text, bundled with the code.
@@ -34,6 +58,7 @@ function parseEntry( contents: string ): DesignEntry | undefined {
 		return value ? String( JSON.parse( value ) ) : undefined;
 	};
 	const [ title, description ] = [ field( 'title' ), field( 'description' ) ];
+	const theme = match?.[ 1 ].match( /^theme: (\{.*\})$/m )?.[ 1 ];
 	// The body says what to build; its Avoid line, a list of what to leave out,
 	// stays in the catalog.
 	const details = match?.[ 2 ]
@@ -41,7 +66,9 @@ function parseEntry( contents: string ): DesignEntry | undefined {
 		.filter( ( line ) => ! /^(\*\*)?Avoid(\*\*)?:/.test( line ) )
 		.join( '\n' )
 		.trim();
-	return title && description && details ? { name: title, description, details } : undefined;
+	return title && description && details
+		? { name: title, description, details, ...( theme && { theme: JSON.parse( theme ) } ) }
+		: undefined;
 }
 
 export function designCatalog( kind: 'directions' | 'layouts' ): DesignEntry[] {
@@ -55,14 +82,84 @@ export function designCatalog( kind: 'directions' | 'layouts' ): DesignEntry[] {
 // The looks a new theme gets to choose from.
 const LOOK_OPTIONS = 3;
 
-/** Different looks to choose from and one layout, drawn at random. */
-export function drawDesign( random: () => number = Math.random ) {
-	const draw = ( kind: 'directions' | 'layouts', count: number ) => {
-		const entries = designCatalog( kind );
-		return Array.from(
+/**
+ * Different looks to choose from and one layout, drawn at random; the look
+ * named `first`, when the catalog has it, comes first.
+ */
+export function drawDesign( random: () => number = Math.random, first?: string ) {
+	const draw = ( entries: DesignEntry[], count: number ) =>
+		Array.from(
 			{ length: Math.min( count, entries.length ) },
 			() => entries.splice( Math.floor( random() * entries.length ), 1 )[ 0 ]
 		);
+	const directions = designCatalog( 'directions' );
+	const named = directions.findIndex(
+		( look ) => look.name.toLowerCase() === first?.trim().toLowerCase()
+	);
+	const chosen = named < 0 ? [] : directions.splice( named, 1 );
+	return {
+		looks: [ ...chosen, ...draw( directions, LOOK_OPTIONS - chosen.length ) ],
+		layout: draw( designCatalog( 'layouts' ), 1 )[ 0 ],
 	};
-	return { looks: draw( 'directions', LOOK_OPTIONS ), layout: draw( 'layouts', 1 )[ 0 ] };
+}
+
+/**
+ * A look as theme.json settings and styles: its colors as palette presets
+ * named by role, as Twenty Twenty-Five names them (base, contrast, accent-N),
+ * so retuning a color keeps its slug true; its fonts as font family presets,
+ * whose files Studio fetches; and the colors and type of the page, its
+ * headings, links and buttons, by those presets.
+ */
+export function lookThemeJson( theme: LookTheme ) {
+	const names = Object.keys( theme.palette );
+	const accents = names.filter( ( name ) => name !== theme.background && name !== theme.text );
+	const slugOf = ( name: string ) =>
+		name === theme.background
+			? 'base'
+			: name === theme.text
+			? 'contrast'
+			: `accent-${ accents.indexOf( name ) + 1 }`;
+	const color = ( name: string ) => `var:preset|color|${ slugOf( name ) }`;
+	const fonts = [ ...new Set( [ theme.headings.font, theme.body.font ] ) ];
+	const fontSlug = ( font: string ) =>
+		fonts.length === 1 ? 'body' : font === theme.headings.font ? 'heading' : 'body';
+	const type = ( { font, size, lineHeight, weight, letterSpacing, textTransform }: LookType ) => ( {
+		fontFamily: `var:preset|font-family|${ fontSlug( font ) }`,
+		fontSize: size,
+		lineHeight,
+		...( weight && { fontWeight: weight } ),
+		...( letterSpacing && { letterSpacing } ),
+		...( textTransform && { textTransform } ),
+	} );
+	const { fontSize: headingSize, ...heading } = type( theme.headings );
+	return {
+		settings: {
+			color: {
+				palette: [ theme.background, theme.text, ...accents ].map( ( name ) => ( {
+					slug: slugOf( name ),
+					name,
+					color: theme.palette[ name ],
+				} ) ),
+			},
+			typography: {
+				fontFamilies: fonts.map( ( font ) => ( {
+					slug: fontSlug( font ),
+					name: font.split( ',' )[ 0 ],
+					fontFamily: font,
+				} ) ),
+			},
+		},
+		styles: {
+			color: { background: color( theme.background ), text: color( theme.text ) },
+			typography: type( theme.body ),
+			elements: {
+				heading: { typography: heading },
+				h1: { typography: { fontSize: headingSize } },
+				link: { color: { text: color( theme.link ) } },
+				button: {
+					color: { background: color( theme.button ), text: color( theme.buttonText ) },
+				},
+			},
+		},
+	};
 }

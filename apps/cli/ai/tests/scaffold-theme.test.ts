@@ -46,7 +46,7 @@ describe.runIf( WORDPRESS )( 'scaffold_theme', () => {
 	let site: HostSite;
 	let host: StudioAgentHost;
 	let themes: string;
-	const make = ( args: { parentTheme?: string; name: string; slug?: string } ) =>
+	const make = ( args: { parentTheme?: string; name: string; slug?: string; look?: string } ) =>
 		bindTool( scaffoldThemeTool, host ).rawHandler( { nameOrPath: site.name, ...args } );
 	const active = async () =>
 		JSON.parse( await runWpCli( host, site, [ 'eval', ACTIVE ] ) ) as [ string, string, boolean ];
@@ -72,7 +72,7 @@ describe.runIf( WORDPRESS )( 'scaffold_theme', () => {
 		const open = createOpenProblems( host );
 		const changes = new SiteChanges( host, open, async () => [ site ] );
 		await changes.snapshot();
-		const made = await make( { name: 'Corner Bakehouse' } );
+		const made = await make( { name: 'Corner Bakehouse', look: 'coastal' } );
 		expect( ( await changes.settle() ).problems ).toEqual( [] );
 		// The result holds each file as written, for the agent to edit without reading it.
 		const text = made.content
@@ -104,6 +104,15 @@ describe.runIf( WORDPRESS )( 'scaffold_theme', () => {
 		expect( rendered[ 3 ] ).toContain(
 			'--wp--style--root--padding-left: var(--wp--preset--spacing--50)'
 		);
+		// theme.json wears the look named: its colors and fonts by role, on the page and its buttons.
+		expect( text ).toContain( 'theme.json wears look option 1, Coastal' );
+		for ( const style of [
+			'body{background-color: var(--wp--preset--color--base);color: var(--wp--preset--color--contrast);font-family: var(--wp--preset--font-family--body)',
+			'h1{font-size: clamp(2.25rem, 5.5vw, 4.5rem);}',
+			'.wp-element-button, .wp-block-button__link){background-color: var(--wp--preset--color--accent-1)',
+		] ) {
+			expect( rendered[ 3 ] ).toContain( style );
+		}
 		expect( rendered[ 1 ] ).toMatch(
 			/<header[^>]*wp-block-template-part[\s\S]*Sourdough[\s\S]*<footer[^>]*wp-block-template-part/
 		);

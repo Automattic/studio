@@ -1,6 +1,7 @@
 ---
 title: "Soft neutral"
 description: "The everyday product look of the 2020s, done with care: a warm off-white ground, layered muted neutrals, rounded corners, soft borders, a friendly humanist sans, and one quiet accent. Calm and tidy, with contrast coming from tone."
+theme: {"palette": {"Off-white": "#faf8f5", "Surface": "#f0ece6", "Stone": "#d9d3ca", "Ink": "#2b2a27", "Clay": "#c8724f"}, "background": "Off-white", "text": "Ink", "button": "Clay", "buttonText": "Off-white", "link": "Clay", "headings": {"font": "Instrument Sans, sans-serif", "weight": "500", "size": "clamp(2rem, 5vw, 4rem)", "lineHeight": "1.1", "letterSpacing": "-0.02em"}, "body": {"font": "Instrument Sans, sans-serif", "size": "1rem", "lineHeight": "1.6"}}
 ---
 Palette: off-white `#faf8f5`, surface `#f0ece6`, stone `#d9d3ca`, text `#2b2a27`, one accent (clay `#c8724f`, sage `#7d8f74`, or slate blue `#5b6e8c`).
 Type: one humanist or rounded sans (Instrument Sans, Plus Jakarta Sans, Manrope, or Nunito Sans) throughout; headlines at `clamp(2rem, 5vw, 4rem)`, weight 500–600, `letter-spacing: -0.02em`; body 1rem/1.6.

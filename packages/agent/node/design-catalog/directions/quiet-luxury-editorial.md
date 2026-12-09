@@ -1,6 +1,7 @@
 ---
 title: "Quiet luxury editorial"
 description: "The site reads like the pages of a fashion or hospitality magazine: warm cream paper, ink text, a high-contrast serif for headlines, tiny spaced capitals for labels, hairline rules, and a great deal of empty space. Restraint is the statement — few elements, each placed exactly."
+theme: {"palette": {"Cream": "#f4efe6", "Ink": "#1a1917", "Moss": "#5b6b4f"}, "background": "Cream", "text": "Ink", "button": "Ink", "buttonText": "Cream", "link": "Moss", "headings": {"font": "Playfair Display, serif", "weight": "400", "size": "clamp(2.5rem, 7vw, 6.5rem)", "lineHeight": "1.05", "letterSpacing": "-0.01em"}, "body": {"font": "Cormorant, serif", "size": "1.0625rem", "lineHeight": "1.6"}}
 ---
 Palette: cream `#f4efe6`, ink `#1a1917`, one muted accent (moss `#5b6b4f` or oxblood `#6b2f2f`) used only for links and a single rule.
 Type: a high-contrast serif (Playfair Display, Cormorant, or Fraunces at a high optical size) for headlines at `clamp(2.5rem, 7vw, 6.5rem)`, weight 400, `line-height: 1.05`; body in a quiet serif or humanist sans at 1.0625rem/1.6; labels uppercase at `0.75rem` with `letter-spacing: 0.18em`; italic serif for pull quotes.

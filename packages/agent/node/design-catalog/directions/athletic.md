@@ -1,6 +1,7 @@
 ---
 title: "Athletic"
 description: "Fast and hard: a white or black ground, one neon accent, condensed italic uppercase type at poster scale, diagonal cuts between sections, oversized numbers, and motion that actually moves — marquees, counters, slides. For gyms, sports clubs, races, energy drinks, and anything that sells intensity."
+theme: {"palette": {"White": "#ffffff", "Black": "#0c0c0c", "Volt": "#ccff00", "Gray": "#8c8c8c"}, "background": "White", "text": "Black", "button": "Volt", "buttonText": "Black", "link": "Black", "headings": {"font": "Barlow Condensed, sans-serif", "weight": "800", "size": "clamp(3.5rem, 11vw, 10rem)", "lineHeight": "0.85", "letterSpacing": "-0.02em", "textTransform": "uppercase"}, "body": {"font": "Barlow, sans-serif", "size": "1rem", "lineHeight": "1.5"}}
 ---
 Palette: white `#ffffff` with black `#0c0c0c` sections, or the reverse; one neon accent — volt `#ccff00`, signal orange `#ff4d00`, or electric cyan `#00e5ff` — for headline words, numbers, the primary button, and diagonal bands; gray `#8c8c8c` for secondary text; these four tones are the whole palette.
 Type: a condensed grotesk (Barlow Condensed, Oswald, or Anton) in uppercase italics at 700–900 for headlines at `clamp(3.5rem, 11vw, 10rem)` with `line-height: 0.85` and `letter-spacing: -0.02em`, the second line optionally outlined (`-webkit-text-stroke: 2px; color: transparent`); body in a plain grotesk (Barlow or Work Sans) at 1rem/1.5; stats as oversized numerals in the accent.

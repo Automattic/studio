@@ -7,6 +7,7 @@ import {
 	type SitesProviderId,
 } from '@studio/providers';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { __ } from '@wordpress/i18n';
 import { useMemo } from 'react';
 import { useConnector } from '@/data/core';
 import { accountSitesQuery, useConnectedHostingProviders } from '@/data/queries/use-remote-sites';
@@ -17,6 +18,10 @@ import type { Connector, SiteDetails } from '@/data/core';
 
 export function getLiveSiteDomain( site: SiteDetails ) {
 	return site.url && URL.canParse( site.url ) ? new URL( site.url ).hostname : '';
+}
+
+export function getLiveSiteName( site: SiteDetails ) {
+	return site.name.trim() || getLiveSiteDomain( site ) || __( 'Untitled site' );
 }
 
 // The providers whose sites the agent works on directly, which live mode lists.

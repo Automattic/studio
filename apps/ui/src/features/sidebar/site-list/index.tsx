@@ -35,6 +35,7 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
 	getLiveSiteDomain,
+	getLiveSiteName,
 	isLiveSiteId,
 	useLiveMode,
 	useLiveSites,
@@ -192,7 +193,16 @@ export function SiteList( {
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 
 	const orderedSites = useMemo( () => {
-		const sorted = sortSites( [ ...( sites ?? [] ) ] );
+		const siteList = sites ?? [];
+		if ( live && liveSiteSort === 'name' ) {
+			const collator = new Intl.Collator( undefined, { numeric: true, sensitivity: 'accent' } );
+			return siteList
+				.map( ( site ) => ( { site, label: getLiveSiteName( site ) } ) )
+				.sort( ( a, b ) => collator.compare( a.label, b.label ) )
+				.map( ( { site } ) => site );
+		}
+
+		const sorted = sortSites( [ ...siteList ] );
 		if ( ! live ) return sorted;
 		switch ( liveSiteSort ) {
 			case 'domain':
@@ -312,10 +322,12 @@ export function SiteList( {
 		return () => cancelAnimationFrame( frame );
 	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
 
-	const getRowLabel = ( row: SiteRow ) =>
-		live && ( liveSiteSort === 'domain' || ! row.site.name.trim() )
-			? getLiveSiteDomain( row.site ) || row.site.name
-			: row.site.name;
+	const getRowLabel = ( { site }: SiteRow ) => {
+		if ( ! live ) return site.name;
+		return liveSiteSort === 'domain'
+			? getLiveSiteDomain( site ) || getLiveSiteName( site )
+			: getLiveSiteName( site );
+	};
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const sectionProps: Omit< ComponentProps< typeof SiteSection >, 'thumbnailPreview' > = {
 			itemProps,

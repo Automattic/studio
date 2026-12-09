@@ -102,15 +102,10 @@ function DashboardLayout() {
 	useEffect( () => {
 		if ( hasProvider ) setProviderPromptOpen( false );
 	}, [ hasProvider ] );
-	const routePreviewContext = useRouterState( {
-		select: ( state ) => ( {
-			pathname: state.location.pathname,
-			sessionId: getRouteSessionId( state.location.pathname ),
-			homeSiteId: getRouteHomeSiteId( state.location.pathname ),
-			newSessionSiteId: getNewSessionSiteId( state.location.pathname ),
-		} ),
-	} );
-	const { sessionId, homeSiteId, newSessionSiteId } = routePreviewContext;
+	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
+	const sessionId = getRouteSessionId( pathname );
+	const homeSiteId = getRouteHomeSiteId( pathname );
+	const newSessionSiteId = getNewSessionSiteId( pathname );
 	const { data: sites } = useSites();
 	const workspaceSites = useWorkspaceSites();
 	const { data: sessionData } = useSession( sessionId );
@@ -523,7 +518,7 @@ function DashboardLayout() {
 			<SiteHeaderActionsProvider host={ panelExpanded ? 'panel' : 'chat' }>
 				<PanelSplitFrame
 					siteId={ previewSiteId }
-					navigationKey={ routeSite ? `/sites/${ routeSite.id }` : routePreviewContext.pathname }
+					navigationKey={ routeSite ? `/sites/${ routeSite.id }` : pathname }
 					panelOpen={ showPanel }
 					onPanelClose={ () => setPanelOpen( false, { userInitiated: true } ) }
 					onChatClose={ () => setPanelFullscreen( true, { userInitiated: true } ) }

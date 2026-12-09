@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { VisuallyHidden, Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useLocation, useParams, useRouter } from '@tanstack/react-router';
+import { useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -91,7 +91,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const anchor = useRef< string | null >( null );
 	const root = useRef< HTMLDivElement >( null );
 	const router = useRouter();
-	const href = useLocation( { select: ( location ) => location.href } );
+	// Where the user was when they asked to delete, to leave them be if they moved on since.
+	const deletingFrom = useRef< string | null >( null );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
@@ -119,6 +120,10 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 			const kept = current?.filter( ( key ) => ! keys.includes( key ) );
 			return kept?.length ? kept : null;
 		} );
+	}
+	function deleteSites( ids: string[] ) {
+		deletingFrom.current = router.state.location.href;
+		setDeleting( ids );
 	}
 	function reselect( keys: string[] ) {
 		if ( keys.length ) {
@@ -207,9 +212,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
 
 	return (
-		<SelectionContext.Provider
-			value={ { selection, clear, deselect, reselect, deleteSites: setDeleting } }
-		>
+		<SelectionContext.Provider value={ { selection, clear, deselect, reselect, deleteSites } }>
 			<div
 				ref={ root }
 				className={ styles.selection }
@@ -239,7 +242,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 							( site.id === params.siteId ||
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
-					if ( viewingDeleted && router.state.location.href === href ) {
+					if ( viewingDeleted && router.state.location.href === deletingFrom.current ) {
 						void router.navigate( { to: '/' } );
 					}
 				} }

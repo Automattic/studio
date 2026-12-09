@@ -1,10 +1,21 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SiteChanges, type SiteChangeSource } from '@studio/agent/node/site-changes';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
 import type { HostSite } from '@studio/agent/node/host';
+
+// A fingerprint a test gives a site, which otherwise has its own.
+const prints = vi.hoisted( () => new Map< string, string >() );
+vi.mock( '@studio/agent/node/site-fingerprint', async ( importOriginal ) => {
+	const { siteFingerprint } =
+		await importOriginal< typeof import('@studio/agent/node/site-fingerprint') >();
+	return {
+		siteFingerprint: ( sitePath: string, folders: string[] ) =>
+			prints.has( sitePath ) ? prints.get( sitePath ) : siteFingerprint( sitePath, folders ),
+	};
+} );
 
 const sites = [
 	{ path: '/a', name: 'A' },
@@ -56,6 +67,45 @@ describe( 'SiteChanges.settle', () => {
 			'end reader /a',
 		] );
 	} );
+
+	it.each( [
+		[
+			'leave the site as it was',
+			false,
+			[ 'start reader', 'start saver', 'end reader', 'end saver' ],
+		],
+		[
+			'change the site',
+			true,
+			[ 'start reader', 'start saver', 'end reader', 'end saver', 'start reader', 'end reader' ],
+		],
+	] )(
+		'checks the sources that only read while those that save run, and again when they %s',
+		async ( _name, saves, expected ) => {
+			const log: string[] = [];
+			const saver = source( 'saver', 20, log, true );
+			const check = saver.check;
+			saver.check = async ( ...args ) => {
+				const checked = await check( ...args );
+				if ( saves ) {
+					prints.set( '/a', 'saved' );
+				}
+				return checked;
+			};
+			const changes = new SiteChanges( createFakeHost(), undefined, async () => [ sites[ 0 ] ], [
+				source( 'reader', 1, log ),
+				saver,
+			] );
+			prints.set( '/a', 'before' );
+			await changes.snapshot();
+			prints.set( '/a', 'changed' );
+			const { summaries } = await changes.settle();
+			prints.clear();
+
+			expect( log.map( ( line ) => line.replace( / \/a$/, '' ) ) ).toEqual( expected );
+			expect( summaries ).toEqual( [ 'reader /a', 'saver /a' ] );
+		}
+	);
 
 	it( 'runs the checks that do not save, and the sites, together', async () => {
 		const { log } = await settle( ( log ) => [

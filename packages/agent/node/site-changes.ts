@@ -375,9 +375,12 @@ export class SiteChanges {
 		if ( same ) {
 			return this.sources.map( () => [] );
 		}
-		const settleSource = async ( source: SiteChangeSource ): Promise< ChangeReport[] > => {
+		// A source's reports, and the snapshot it leaves, set once kept.
+		const settleSource = async (
+			source: SiteChangeSource
+		): Promise< { reports: ChangeReport[]; keep: () => void } > => {
 			if ( ! this.readsOn( source, site ) ) {
-				return [];
+				return { reports: [], keep: () => undefined };
 			}
 			const key = `${ source.name } ${ site.path }`;
 			const before = this.snapshots.get( key );
@@ -390,18 +393,41 @@ export class SiteChanges {
 						source.check( site, before, after, this.host )
 				  )
 				: { reports: [], next: undefined };
-			this.snapshots.set( key, next ?? after );
-			return reports;
+			return { reports, keep: () => this.snapshots.set( key, next ?? after ) };
 		};
+		const settleAll = ( sources: SiteChangeSource[] ) =>
+			Promise.all(
+				sources.map( async ( source ) => {
+					const settled = await settleSource( source );
+					settled.keep();
+					reports.set( source, settled.reports );
+				} )
+			);
 		const reports = new Map< SiteChangeSource, ChangeReport[] >();
+		const reading = this.sources.filter( ( source ) => ! source.saves );
+		// The sources that only read are checked while those that save run, one
+		// after another: their checks hold when the saves left the site as it was
+		// (its fingerprint), as they mostly do, and run again on it when not.
+		const early =
+			print === undefined
+				? undefined
+				: Promise.all( reading.map( ( source ) => settleSource( source ) ) );
+		early?.catch( () => undefined );
 		for ( const source of this.sources.filter( ( source ) => source.saves ) ) {
-			reports.set( source, await settleSource( source ) );
+			const settled = await settleSource( source );
+			settled.keep();
+			reports.set( source, settled.reports );
 		}
-		await Promise.all(
-			this.sources
-				.filter( ( source ) => ! source.saves )
-				.map( async ( source ) => reports.set( source, await settleSource( source ) ) )
-		);
+		const unsaved = print !== undefined && ( await this.fingerprint( site ) ) === print;
+		const checked = await early?.catch( () => undefined );
+		if ( unsaved && checked ) {
+			checked.forEach( ( settled, i ) => {
+				settled.keep();
+				reports.set( reading[ i ], settled.reports );
+			} );
+		} else {
+			await settleAll( reading );
+		}
 		// Taken before the checks, so the snapshot after them reads what their fixes saved.
 		this.keepFingerprint( site, print );
 		return this.sources.map( ( source ) => reports.get( source ) ?? [] );

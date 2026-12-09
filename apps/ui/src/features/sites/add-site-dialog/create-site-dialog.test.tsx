@@ -221,14 +221,14 @@ describe( 'Add site flow', () => {
 		}
 	);
 
-	it( 'creates the local copy of a site it reaches over SSH', async () => {
-		const { connector, site } = setup();
-		const sshSite = {
-			id: 'deploy@acme.test:/srv/www',
-			name: 'Acme',
-			url: 'https://acme.test',
-			contentDir: '/srv/www/wp-content',
-		};
+	const sshSite = {
+		id: 'deploy@acme.test:/srv/www',
+		name: 'Acme',
+		url: 'https://acme.test',
+		contentDir: '/srv/www/wp-content',
+	};
+
+	async function connectOverSsh( connector: ReturnType< typeof setup >[ 'connector' ] ) {
 		connector.runSitesAction.mockResolvedValue( [ { name: 'acme' } ] );
 		connector.resolveRemoteSite.mockResolvedValue( sshSite );
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
@@ -248,6 +248,11 @@ describe( 'Add site flow', () => {
 			host: 'acme',
 			path: '/srv/www',
 		} );
+	}
+
+	it( 'creates the local copy of a site it reaches over SSH', async () => {
+		const { connector, site } = setup();
+		await connectOverSsh( connector );
 
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
@@ -257,6 +262,25 @@ describe( 'Add site flow', () => {
 			site.id,
 			sshSite.id,
 		] );
+	} );
+
+	it( 'works on a site it reaches over SSH live, with no local copy', async () => {
+		const { connector, history } = setup();
+		connector.addRemoteSite.mockImplementation( async () => {
+			connector.listAccountSites.mockImplementation( async ( provider ) =>
+				provider === 'ssh' ? [ sshSite ] : [ remote ]
+			);
+		} );
+		await connectOverSsh( connector );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Work on it live' } ) );
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe(
+				`/sites/ssh:${ sshSite.id }/new`
+			)
+		);
+		expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', sshSite );
+		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'retraces tab changes and closes from the initial screen', async () => {

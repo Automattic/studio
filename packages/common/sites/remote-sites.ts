@@ -1,7 +1,11 @@
 import { getProvider } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
-import { getRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import {
+	getRemoteSites,
+	getSavedRemoteSites,
+	rememberRemoteSite,
+} from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
 	LiveSiteAccess,
@@ -31,7 +35,7 @@ function sites( provider: SitesProvider ) {
 }
 
 // The sites the account can connect a local site to. A provider without an account, such as SSH,
-// has the sites the user connected.
+// has the sites the user added, and those local sites were connected to before Studio kept them.
 export async function listAccountSites( provider: SitesProvider ): Promise< Site[] > {
 	const id = provider.id as SitesProviderId;
 	const listed = await forgetRejectedConfig( id, async () =>
@@ -43,6 +47,12 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Site
 		return listed;
 	}
 	const ids = new Set( listed.map( ( site ) => site.id ) );
+	for ( const site of await getSavedRemoteSites( id ) ) {
+		if ( ! ids.has( site.id ) ) {
+			ids.add( site.id );
+			listed.push( site );
+		}
+	}
 	for ( const connection of await getRemoteSites( id ) ) {
 		const {
 			localSiteId: _local,

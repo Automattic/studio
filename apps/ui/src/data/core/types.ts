@@ -446,6 +446,15 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
+	// Adds a site of a provider without an account, which live mode then lists with no local site
+	// connected to it. Connecting a local site to one adds it too.
+	addRemoteSite(
+		provider: SitesProviderId,
+		site: ProviderSites[ SitesProviderId ]
+	): Promise< void >;
+	// Forgets a site the user added, and disconnects the local sites connected to it. The site
+	// itself is unchanged.
+	removeRemoteSite( provider: SitesProviderId, remoteSiteId: string | number ): Promise< void >;
 	// The site the values of the provider's `sites.connect` form describe, once the provider reached it.
 	resolveRemoteSite(
 		provider: SitesProviderId,

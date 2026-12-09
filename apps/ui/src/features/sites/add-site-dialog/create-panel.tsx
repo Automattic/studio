@@ -1,8 +1,10 @@
 import { inspectBlueprint } from '@studio/blueprints';
 import { generateCustomDomainFromSiteName } from '@studio/common/lib/domains';
 import { isSupportedPHPVersion } from '@studio/common/types/php-versions';
+import { Button } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import {
 	useExistingCustomDomains,
 	useProposedSiteName,
@@ -11,7 +13,7 @@ import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
-import { useConnectSite } from './connect-site';
+import { useConnectSite, useWorkOnSiteLive } from './connect-site';
 import { useAddSite } from './context';
 import { SetupSourceField } from './setup-source-field';
 import { useSetupPrompt } from './use-setup-prompt';
@@ -72,6 +74,7 @@ export function CreatePanel() {
 	);
 	const createSite = useCreateSite();
 	const connectSite = useConnectSite();
+	const workOnSiteLive = useWorkOnSiteLive( remote?.provider, remote?.remote );
 	const [ existing, setExisting ] = useState( false );
 	const [ submittedInitialValues, setSubmittedInitialValues ] =
 		useState< Partial< CreateSiteFormValues > | null >( null );
@@ -88,6 +91,22 @@ export function CreatePanel() {
 		} ),
 		[ remote, proposedName, selectedBlueprint ]
 	);
+
+	const handleWorkLive = async () => {
+		if ( ! workOnSiteLive || working.current ) return;
+		working.current = true;
+		setSubmittedInitialValues( initialValues );
+		try {
+			await workOnSiteLive();
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t add the site' ), {
+				description: error instanceof Error ? error.message : undefined,
+			} );
+			setSubmittedInitialValues( null );
+		} finally {
+			working.current = false;
+		}
+	};
 
 	const handleSubmit = async ( values: CreateSiteFormValues ) => {
 		if ( working.current || prompt.hasCreatedSite() ) return;
@@ -139,6 +158,17 @@ export function CreatePanel() {
 			}
 			requiresCustomDomain={ requiresCustomDomain }
 			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
+			alternativeAction={
+				workOnSiteLive && (
+					<Button
+						variant="ghost"
+						disabled={ submittedInitialValues !== null }
+						onClick={ () => void handleWorkLive() }
+					>
+						{ __( 'Work on it live' ) }
+					</Button>
+				)
+			}
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }
 			resetPathKey={ folderResetKey }

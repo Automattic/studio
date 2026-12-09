@@ -522,6 +522,12 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.listAccountSites( provider );
 		},
 
+		async addRemoteSite( provider, site ): Promise< void > {
+			await ipcApi.addRemoteSite( provider, site );
+		},
+		async removeRemoteSite( provider, remoteSiteId ): Promise< void > {
+			await ipcApi.removeRemoteSite( provider, remoteSiteId );
+		},
 		async connectRemoteSite( provider, localSiteId, site ): Promise< void > {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},

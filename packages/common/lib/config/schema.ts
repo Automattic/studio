@@ -96,6 +96,15 @@ export const siteConnectionSchema = z.looseObject( {
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;
 
+// A site of a provider without an account (SSH) that the user added, kept apart from local sites so
+// live mode lists it with no local site connected, or after the local site connected to it is gone.
+const savedRemoteSiteSchema = z.looseObject( {
+	provider: z.string(),
+	site: z.record( z.string(), z.unknown() ),
+} );
+
+export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
+
 /**
  * Health of a site's local install.
  *
@@ -210,6 +219,7 @@ const cliSchema = z.looseObject( {
 export const CONFIG_LISTS = {
 	sites: configSiteSchema,
 	snapshots: snapshotSchema.loose(),
+	remoteSites: savedRemoteSiteSchema,
 };
 
 export const CONFIG_SECTIONS = {
@@ -218,6 +228,7 @@ export const CONFIG_SECTIONS = {
 	preferences: preferencesSchema,
 	sites: tolerantArray( CONFIG_LISTS.sites ),
 	snapshots: tolerantArray( CONFIG_LISTS.snapshots ),
+	remoteSites: tolerantArray( CONFIG_LISTS.remoteSites ),
 	sessions: z.record( z.string(), configSessionSchema ),
 	stats: statsSchema,
 	desktop: desktopSchema,
@@ -236,6 +247,7 @@ export const EMPTY_SECTIONS: { [ Section in ConfigSectionName ]: unknown } = {
 	preferences: {},
 	sites: [],
 	snapshots: [],
+	remoteSites: [],
 	sessions: {},
 	stats: {},
 	desktop: {},

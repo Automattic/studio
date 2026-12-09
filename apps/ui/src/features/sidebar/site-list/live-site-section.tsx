@@ -174,6 +174,7 @@ export function LiveSiteSection( {
 					</Menu.Popup>
 				</Menu.Root>
 			</SidebarMenuActions>
+			{ actions.removeDialog }
 			<SiteChats
 				site={ site }
 				chats={ chats }

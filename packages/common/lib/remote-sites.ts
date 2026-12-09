@@ -79,13 +79,13 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 async function updateConnections(
 	provider: SitesProviderId,
 	localSiteId: string,
-	update: ( site: ConfigSite, account: string | undefined ) => void
+	update: ( site: ConfigSite, account: string | undefined, config: Config ) => void
 ): Promise< void > {
 	await updateConfig( ( config ) => {
 		const account = getAccount( config, provider );
 		const site = config.sites.find( ( candidate ) => candidate.id === localSiteId );
 		if ( site && account !== null ) {
-			update( site, account );
+			update( site, account, config );
 			if ( ! site.connections?.length ) {
 				delete site.connections;
 			}
@@ -119,10 +119,73 @@ export async function rememberRemoteSite< Id extends SitesProviderId >(
 	site: ProviderSites[ Id ],
 	{ synced, localVersionId }: { synced?: 'push' | 'pull'; localVersionId?: string | null } = {}
 ): Promise< void > {
-	await updateConnections( provider, localSiteId, ( local, account ) => {
+	await updateConnections( provider, localSiteId, ( local, account, config ) => {
 		const connection = destinationConnection( local, provider, account, site.id );
 		setRemoteSiteDetails( connection, provider, site );
 		if ( synced ) recordTransfer( connection, synced, localVersionId ?? null );
+		keepSite( config, provider, site );
+	} );
+}
+
+// A site of a provider without an account stays in `remoteSites` once the user added it, for live
+// mode to list apart from the local sites connected to it.
+function keepSite(
+	config: Config,
+	provider: SitesProviderId,
+	site: ProviderSites[ SitesProviderId ]
+) {
+	if ( getProvider( provider ).account ) {
+		return;
+	}
+	const {
+		localSiteId: _local,
+		localVersionId: _version,
+		lastPushTimestamp: _push,
+		lastPullTimestamp: _pull,
+		...details
+	} = withoutUndefined( site );
+	const saved = config.remoteSites.find(
+		( entry ) => entry.provider === provider && entry.site.id === details.id
+	);
+	if ( saved ) {
+		saved.site = details;
+	} else {
+		config.remoteSites.push( { provider, site: details } );
+	}
+}
+
+// The sites of a provider without an account that the user added.
+export async function getSavedRemoteSites< Id extends SitesProviderId >(
+	provider: Id
+): Promise< ProviderSites[ Id ][] > {
+	const { remoteSites } = await readConfig();
+	return remoteSites
+		.filter( ( entry ) => entry.provider === provider )
+		.map( ( entry ) => entry.site as ProviderSites[ Id ] );
+}
+
+export async function saveRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	site: ProviderSites[ Id ]
+): Promise< void > {
+	await updateConfig( ( config ) => keepSite( config, provider, site ) );
+}
+
+// Forgets a site the user added, and disconnects the local sites connected to it. The site itself
+// is unchanged.
+export async function removeRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	siteId: ProviderSites[ Id ][ 'id' ]
+): Promise< void > {
+	await updateConfig( ( config ) => {
+		const isSite = ( entry: { provider: string; site: Record< string, unknown > } ) =>
+			entry.provider === provider && entry.site.id === siteId;
+		config.remoteSites = config.remoteSites.filter( ( entry ) => ! isSite( entry ) );
+		for ( const local of config.sites ) {
+			if ( ! local.connections?.some( isSite ) ) continue;
+			local.connections = local.connections.filter( ( connection ) => ! isSite( connection ) );
+			if ( ! local.connections.length ) delete local.connections;
+		}
 	} );
 }
 
@@ -171,6 +234,7 @@ async function savePublishingSite< Id extends SitesProviderId >(
 		const published = localVersionId !== undefined;
 		const replacing = ! published || connection.site.launchAfterPush;
 		setRemoteSiteDetails( connection, provider, site );
+		keepSite( config, provider, site );
 		if ( published ) {
 			recordTransfer( connection, 'push', localVersionId );
 		}

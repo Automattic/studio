@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import { getRemoteSiteName } from '@/data/remote-site-name';
+import { invalidateAddedSites } from '@/data/queries/use-live-sites';
 import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
@@ -72,6 +73,7 @@ export function ExistingSiteStep( {
 					client.invalidateQueries( { queryKey: remoteSitesQueryKey( id, siteId ) } ),
 					client.invalidateQueries( { queryKey: remoteSitesQueryKey( id ) } ),
 				] ),
+				invalidateAddedSites( client, provider ),
 			] );
 			onConnected( provider, site.id );
 		},

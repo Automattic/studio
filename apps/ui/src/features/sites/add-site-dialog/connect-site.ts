@@ -1,12 +1,20 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
-import { getProvider, type ProviderSites, type SitesProviderId } from '@studio/providers';
+import {
+	formatRemoteSite,
+	getProvider,
+	getProviderSites,
+	type ProviderSites,
+	type SitesProviderId,
+} from '@studio/providers';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { getAccountJourney, scopeAccountJourney } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { invalidateAddedSites } from '@/data/queries/use-live-sites';
 import { useCreateSite, useDeleteSite, useStartSite } from '@/data/queries/use-sites';
 import { usePullSite } from '@/data/queries/use-sync-site';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
@@ -89,6 +97,7 @@ export function useConnectSite() {
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
+	const queryClient = useQueryClient();
 	const { isDialogOpen, setProgress, placeNewSite } = useAddSite();
 
 	return async (
@@ -127,6 +136,7 @@ export function useConnectSite() {
 							.catch( () => undefined );
 						throw error;
 					}
+					void invalidateAddedSites( queryClient, provider );
 					scopeAccountJourney( connector, journey, `${ localSiteId }:${ remote.id }` );
 					// The local site is created by this same flow, so it always ends up
 					// with exactly this one connection.
@@ -193,5 +203,35 @@ export function useConnectSite() {
 				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
 			}
 		}
+	};
+}
+
+/**
+ * Adds a remote site the agent can work on directly, with no local copy, and opens a new chat on
+ * it. Undefined when the provider's site can't be worked on that way, or the host makes no chats
+ * that do.
+ */
+export function useWorkOnSiteLive(
+	provider: SitesProviderId | undefined,
+	remote: ProviderSites[ SitesProviderId ] | undefined
+) {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	const navigate = useNavigate();
+	if (
+		! provider ||
+		! remote ||
+		! getProviderSites( provider ).live?.( remote ) ||
+		! connector.capabilities.remoteChats
+	) {
+		return undefined;
+	}
+	return async () => {
+		await connector.addRemoteSite( provider, remote );
+		await invalidateAddedSites( queryClient, provider );
+		await navigate( {
+			to: '/sites/$siteId/new',
+			params: { siteId: formatRemoteSite( provider, remote.id ) },
+		} );
 	};
 }

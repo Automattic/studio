@@ -78,6 +78,8 @@ interface CreateSiteFormProps {
 	children?: ReactNode;
 	sourceControl?: ReactNode;
 	actionsContainer?: HTMLElement | null;
+	// Another way to finish, shown before Cancel.
+	alternativeAction?: ReactNode;
 	// Whether the folder already holds a WordPress site, which Studio adds as it is.
 	onExistingChange?: ( existing: boolean ) => void;
 	// Refuses a folder holding a WordPress site, for a site whose files come from elsewhere.
@@ -104,6 +106,7 @@ export function CreateSiteForm( {
 	children,
 	sourceControl,
 	actionsContainer,
+	alternativeAction,
 	onExistingChange,
 	requiresEmptyPath,
 	requiresExistingPath,
@@ -530,6 +533,7 @@ export function CreateSiteForm( {
 	const actions = (
 		<>
 			{ advancedTrigger }
+			{ alternativeAction }
 			{ actionsContainer && (
 				<DialogClose render={ <Button /> } disabled={ isSubmitting }>
 					{ __( 'Cancel' ) }

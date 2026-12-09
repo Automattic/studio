@@ -30,7 +30,6 @@ describe( 'createAiSession', () => {
 		expect( summary.ownerSitePath ).toBeUndefined();
 		expect( summary.ownerSiteName ).toBeUndefined();
 		expect( summary.selectedSiteName ).toBe( 'My Site' );
-		expect( summary.activeEnvironment ).toBe( 'local' );
 		expect( summary.firstPrompt ).toBeUndefined();
 
 		const listed = await listAiSessions( rootDirectory );

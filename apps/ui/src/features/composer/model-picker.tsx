@@ -173,7 +173,7 @@ export function ModelPicker( {
 	const mainModels =
 		current && ! pinnedModels.includes( current ) ? [ ...pinnedModels, current ] : pinnedModels;
 	const otherModels = models.filter( ( item ) => ! mainModels.includes( item ) );
-	const showSearch = otherModels.length > MODEL_SEARCH_THRESHOLD;
+	const showSearch = otherModels.length > 0 && models.length > MODEL_SEARCH_THRESHOLD;
 	if ( ! showSearch && query ) setQuery( '' );
 	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
 	const { loopbackSignIn } = connector.capabilities;
@@ -229,32 +229,27 @@ export function ModelPicker( {
 			} }
 		>
 			{ items.map( ( item ) => {
+				const providerLabel = getProviderAccountLabel(
+					item.provider,
+					aiSettings?.accounts[ item.provider ]
+				);
+				const describeProvider =
+					catalog || items.some( ( other ) => other !== item && other.label === item.label );
 				const row = (
 					<Menu.RadioItem
 						ref={ ! catalog && item === current ? activeRowRef : undefined }
 						data-has-icon
-						className={ catalog ? styles.catalogRow : undefined }
 						data-locked={ item.locked || undefined }
-						aria-description={ item.locked ? __( 'Needs credits' ) : undefined }
+						aria-description={
+							item.locked ? __( 'Needs credits' ) : describeProvider ? providerLabel : undefined
+						}
 						key={ item.key }
 						value={ item.key }
 					>
 						<ModelProviderIcon provider={ item.provider } method={ item.method } />
-						<span>{ item.label }</span>
-						{ item.locked ? (
+						<span className={ styles.modelLabel }>{ item.label }</span>
+						{ item.locked && (
 							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
-						) : (
-							( catalog ||
-								items.some(
-									( other ) => other.key !== item.key && other.label === item.label
-								) ) && (
-								<span className={ styles.modelDetail }>
-									{ getProviderAccountLabel(
-										item.provider,
-										aiSettings?.accounts[ item.provider ]
-									) }
-								</span>
-							)
 						) }
 					</Menu.RadioItem>
 				);
@@ -280,10 +275,7 @@ export function ModelPicker( {
 									<Menu.CheckboxItem
 										className={ styles.modelPin }
 										aria-label={ pinLabel }
-										aria-description={ getProviderAccountLabel(
-											item.provider,
-											aiSettings?.accounts[ item.provider ]
-										) }
+										aria-description={ providerLabel }
 										label={ pinLabel }
 										checked={ pinned }
 										showIndicator={ false }

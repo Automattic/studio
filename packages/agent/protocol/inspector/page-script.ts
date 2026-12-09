@@ -32,7 +32,7 @@ export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';
 export const INSPECTOR_COMMAND_EVENT = '__studio-inspector-command';
 
 export const DESIGN_INSPECTOR_EVENT = '__studio-design-inspector';
-function inspectorScript( emit: string ) {
+function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT ) {
 	return String.raw`
 (() => {
 	const KEY = '__studioInspectorDispose';
@@ -444,7 +444,7 @@ function inspectorScript( emit: string ) {
 	}
 
 	window.addEventListener(
-		'${ INSPECTOR_COMMAND_EVENT }',
+		${ JSON.stringify( commandEvent ) },
 		(e) => {
 			if (!e.detail) return;
 			if (typeof e.detail.clearSelection === 'string') {
@@ -681,6 +681,17 @@ function inspectorScript( emit: string ) {
 export const INSPECTOR_PAGE_SCRIPT = inspectorScript(
 	'console.log(PREFIX + JSON.stringify(event));'
 );
+/**
+ * The inspector for an isolated world, where page scripts can't reach it: it
+ * reports through `binding` (a CDP binding that takes a string) and listens for
+ * commands on `commandEvent`, a name the page doesn't know.
+ */
+export function isolatedInspectorScript( binding: string, commandEvent: string ): string {
+	return inspectorScript(
+		`window[${ JSON.stringify( binding ) }]?.(PREFIX + JSON.stringify(event));`,
+		commandEvent
+	);
+}
 export const DESIGN_INSPECTOR_SCRIPT = inspectorScript(
 	`window.dispatchEvent(new CustomEvent('${ DESIGN_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
 );

@@ -222,6 +222,7 @@ You can also open your sites with several terminal applications:
 -   Ghostty (macOS and Linux)
 -   cmux (macOS)
 -   Herdr (macOS)
+-   Rex (macOS)
 
 To select a preferred code editor, browser, or terminal application, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, under **Default apps**, choose a **Code editor**, **Browser**, and **Terminal**. With **Browser** set to **System**, sites open in your computer’s default browser. You can choose another installed browser instead, such as Google Chrome, Safari, Firefox, Microsoft Edge, Brave, Arc, or LibreWolf.
 

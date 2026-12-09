@@ -25,14 +25,20 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { CONFIG_VERSION } from '@studio/common/lib/config/schema';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { portFinder } from '@studio/common/lib/port-finder';
+import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
-import { SITES_PROVIDER_IDS } from '@studio/providers';
+import { formatRemoteSite, PROVIDER_IDS, SITES_PROVIDER_IDS } from '@studio/providers';
 import { z } from 'zod';
-import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/eval-outcome';
+import {
+	captureHomeStyles,
+	captureTurnOutcome,
+	fingerprintSites,
+	type TurnOutcome,
+} from 'cli/ai/eval-outcome';
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
@@ -94,7 +100,7 @@ const evalSeedSchema = z.object( {
 		.object( {
 			name: z.string(),
 			url: z.string(),
-			wpcomSiteId: z.number(),
+			wpcomSiteId: z.coerce.number().int().positive(),
 		} )
 		.optional(),
 } );
@@ -156,6 +162,12 @@ const STUDIO_DOWNLOADS = [ 'server-files', 'php-bin', 'import-runtime', 'mu-plug
 async function prepareStudioConfig() {
 	const userDir = getConfigDirectory();
 	const { sites, providers, install } = await readConfig();
+	// With their credentials, which the eval's own config directory keeps in its file.
+	const configs = Object.fromEntries(
+		await Promise.all(
+			PROVIDER_IDS.map( async ( provider ) => [ provider, await readProviderConfig( provider ) ] )
+		)
+	);
 	const ports = sites.map( ( site ) => site.port );
 	for ( const entry of readdirSync( os.tmpdir() ) ) {
 		if ( ! entry.startsWith( CONFIG_PREFIX ) ) continue;
@@ -180,7 +192,7 @@ async function prepareStudioConfig() {
 		}
 		writeFileSync(
 			path.join( dir, 'config.json' ),
-			JSON.stringify( { version: CONFIG_VERSION, providers, install } ),
+			JSON.stringify( { version: CONFIG_VERSION, providers: { ...providers, configs }, install } ),
 			{ mode: 0o600 }
 		);
 	};
@@ -344,7 +356,13 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 		inspect,
 		activeSitePath,
 		activeSite: remoteActiveSite
-			? { ...remoteActiveSite, path: '', running: false, remote: true }
+			? {
+					name: remoteActiveSite.name,
+					url: remoteActiveSite.url,
+					path: '',
+					running: false,
+					remoteSite: formatRemoteSite( 'wpcom', remoteActiveSite.wpcomSiteId ),
+			  }
 			: seededSite,
 	};
 }
@@ -408,6 +426,9 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 	let inspections: Inspection[] = [];
 	let outcome: TurnOutcome | { error: string } | null = null;
 	let transcript: HarnessTranscript | undefined;
+	// The home page styles of the sites the turn created, after each turn
+	// followed by a follow-up, by site name.
+	const homeStylesByTurn: Array< Record< string, unknown > > = [];
 	try {
 		populateConfig();
 		await createBystanderSites( sitesRoot );
@@ -420,6 +441,9 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 					startedAt,
 					activeSite: seeded?.activeSite,
 					cwd: seeded?.activeSitePath ?? sitesRoot,
+					beforeFollowUp: async () => {
+						homeStylesByTurn.push( await captureHomeStyles( sitesBeforeTurn ) );
+					},
 					seededRemoteSites: Boolean(
 						input.seed?.connectedWpcomSites?.length ||
 							input.seed?.remoteSites?.length ||
@@ -443,6 +467,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 			timing: summarizeTiming( transcript.requests, transcript.toolEvents ),
 			inspections,
 			outcome,
+			homeStylesByTurn,
 		};
 	} finally {
 		await cleanupEvalSites( sitesRoot, input.seed?.localSite?.id ).catch( ( error ) => {

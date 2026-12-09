@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -37,12 +38,28 @@ function deriveSlug( input: string ): string {
 		.replace( /^-+|-+$/g, '' );
 }
 
+const MAX_THEME_NAME_LENGTH = 100;
+
+// The name goes into the style.css header and the functions.php docblock, so
+// it must not end those comments, open PHP or add header lines.
+function validateThemeName( name: string ): void {
+	if ( name.length > MAX_THEME_NAME_LENGTH ) {
+		throw new Error( `Theme name must be at most ${ MAX_THEME_NAME_LENGTH } characters.` );
+	}
+	if (
+		/[\p{Cc}\p{Zl}\p{Zp}]/u.test( name ) ||
+		[ '*/', '<?', '?>' ].some( ( token ) => name.includes( token ) )
+	) {
+		throw new Error( 'Theme name must be plain text on one line, without "*/", "<?" or "?>".' );
+	}
+}
+
 function renderStyleCss( name: string, slug: string ): string {
 	return `/*
 Theme Name: ${ name }
 Description: A custom block theme scaffolded by Studio Code.
 Requires at least: 6.7
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.2
 Version: 0.1.0
 License: GNU General Public License v2 or later
@@ -81,7 +98,7 @@ Theme Name: ${ name }
 Description: A child theme of ${ parentSlug }, scaffolded by Studio Code.
 Template: ${ parentSlug }
 Requires at least: 6.7
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.2
 Version: 0.1.0
 License: GNU General Public License v2 or later
@@ -94,7 +111,7 @@ Tags: full-site-editing, block-patterns, block-styles, wide-blocks, accessibilit
 
 function baseThemeJson(): ThemeJson {
 	return {
-		$schema: 'https://schemas.wp.org/wp/6.7/theme.json',
+		$schema: 'https://schemas.wp.org/wp/7.2/theme.json',
 		version: 3,
 		settings: {
 			appearanceTools: true,
@@ -135,7 +152,7 @@ function baseThemeJson(): ThemeJson {
 
 function childThemeJson(): ThemeJson {
 	return {
-		$schema: 'https://schemas.wp.org/wp/6.7/theme.json',
+		$schema: 'https://schemas.wp.org/wp/7.2/theme.json',
 		version: 3,
 	};
 }
@@ -376,7 +393,7 @@ export const scaffoldThemeTool = defineTool(
 		'a registered page-no-title template to assign to designed pages whose content carries its own heading, ' +
 		'header/footer parts, and empty assets/fonts and patterns directories. ' +
 		'The result holds the content of every file it wrote, so edit them without reading them first. ' +
-		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link and button styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +
+		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link, button and form field styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +
 		'Use when the user wants to start a new custom theme — the agent fills in design-specific content afterwards. ' +
 		'Pass parentTheme to scaffold a child theme of an installed theme instead — required when customizing a third-party theme, whose files must never be edited directly. ' +
 		'Block themes only; does not support classic (PHP template) themes. ' +
@@ -417,6 +434,7 @@ export const scaffoldThemeTool = defineTool(
 			if ( ! trimmedName ) {
 				throw new Error( 'Theme name must not be empty.' );
 			}
+			validateThemeName( trimmedName );
 
 			const slug = ( args.slug ?? deriveSlug( trimmedName ) ).trim();
 			if ( ! slug || ! /^[a-z0-9][a-z0-9-]*$/.test( slug ) ) {
@@ -578,6 +596,7 @@ export const scaffoldThemeTool = defineTool(
 		}
 	},
 	{
+		title: () => __( 'Scaffold a theme' ),
 		annotations: LOCAL_CHANGE,
 		promptSnippet:
 			"Scaffold a minimal block theme (style.css, theme.json, functions.php with frontend + editor enqueue, default templates and parts, empty assets/fonts and patterns dirs) into a site, activate it, and return every file's content; when the site has a DESIGN.md, theme.json is filled from its tokens under the same names and its Google Fonts are downloaded into the theme. Use as the first step when starting a new custom theme; the agent fills design-specific content afterwards. Pass parentTheme with an installed theme's slug to scaffold a child theme instead of editing that theme's files. Block themes only.",

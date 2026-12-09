@@ -4,11 +4,15 @@ import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool'
 import { textResult } from './utils';
 import type { AskUserHandler } from '@studio/agent/node/types';
 
+export const BIG_LIVE_CHANGE =
+	'the first write of a big change its visitors will see at once, such as a new theme, a redesigned page or template, or edits to many posts';
+
 const WHEN_TO_ASK =
 	'Call it right before you delete or overwrite anything the user did not name themselves, whatever it is and wherever it lives. ' +
 	'What matters is who chose the target: when the request is open-ended ("clean up", "free up space", "start over") or you picked what goes, ask, and list on the card exactly what will go. ' +
 	'Always call it before site_push or site_pull when the user did not name the remote site, even when the local site has only one, and name that site on the card. ' +
-	'Do not call it when the user named the exact thing to delete or replace, for files and content you created in this conversation, for the routine steps of a site build, or once they told you not to ask.';
+	`On a live site, also call it before ${ BIG_LIVE_CHANGE }, even when the user asked for that change, and list on the card what will change. ` +
+	'Otherwise, do not call it when the user named the exact thing to delete or replace, for small edits they asked for on a live site, like a text fix or a new page, for files and content you created in this conversation, for the routine steps of a local site build, or once they told you not to ask.';
 
 const WHEN_TO_ASK_IN_AUTO =
 	'Auto is on: the user lets you act without confirmation, so deleting, overwriting, pushing and pulling sites and their content run without a card. ' +

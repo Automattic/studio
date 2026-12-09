@@ -184,9 +184,6 @@
 	"%ds": [
 		"%d с"
 	],
-	"%s (optional)": [
-		"%s (необов’язково)"
-	],
 	"%s (optional):": [
 		"%s (необов’язково):"
 	],
@@ -204,9 +201,6 @@
 	],
 	"%s KB": [
 		"%s КБ"
-	],
-	"%s actions": [
-		"Дії: %s"
 	],
 	"%s billed yearly": [
 		"%s за оплати щороку"
@@ -708,9 +702,6 @@
 	"Audit performance": [
 		"Перевірити продуктивність"
 	],
-	"Authenticated": [
-		"Вхід виконано"
-	],
 	"Auto": [
 		"Авто"
 	],
@@ -743,9 +734,6 @@
 	],
 	"Automatically start stopped sites when you send a chat message.": [
 		"Автоматично запускати зупинені сайти, коли ви надсилаєте повідомлення в чаті."
-	],
-	"Available": [
-		"Доступні"
 	],
 	"Available model providers": [
 		"Доступні постачальники моделей"
@@ -1322,9 +1310,6 @@
 	"Connected live site ID, or none": [
 		"ID підключеного робочого сайту або none"
 	],
-	"Connected to %s": [
-		"Підключено: %s"
-	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"Після підключення наявного сайту поточне місце публікації буде відключено від WordPress Studio. Його вміст не зміниться."
 	],
@@ -1369,9 +1354,6 @@
 	],
 	"Continue with WordPress.com": [
 		"Продовжити з WordPress.com"
-	],
-	"Continue?": [
-		"Продовжити?"
 	],
 	"Control": [
 		"Control"
@@ -1889,9 +1871,6 @@
 	"Default terminal app": [
 		"Типовий термінал"
 	],
-	"Defaults": [
-		"Типові налаштування"
-	],
 	"Delete %d site": [
 		"Видалити %d сайт",
 		"Видалити %d сайти",
@@ -1997,9 +1976,6 @@
 	],
 	"Discard this annotation?": [
 		"Відкинути цю примітку?"
-	],
-	"Disconnect %s?": [
-		"Від’єднати %s?"
 	],
 	"Disconnect a provider": [
 		"Відключити постачальника"
@@ -3774,9 +3750,6 @@
 	"Preview updated": [
 		"Попередній перегляд оновлено"
 	],
-	"Previews": [
-		"Попередні перегляди"
-	],
 	"Previous option": [
 		"Попередній варіант"
 	],
@@ -4039,9 +4012,6 @@
 		"Вилучити %d сайт з WordPress Studio?",
 		"Вилучити %d сайти з WordPress Studio?",
 		"Вилучити %d сайтів з WordPress Studio?"
-	],
-	"Remove %s?": [
-		"Вилучити %s?"
 	],
 	"Remove Blueprint": [
 		"Вилучити Blueprint"
@@ -4471,9 +4441,6 @@
 	"Sending message": [
 		"Надсилання повідомлення"
 	],
-	"Sending…": [
-		"Надсилання…"
-	],
 	"Server": [
 		"Сервер"
 	],
@@ -4711,9 +4678,6 @@
 	"Site created: %s": [
 		"Сайт створено: %s"
 	],
-	"Site details": [
-		"Відомості про сайт"
-	],
 	"Site directory": [
 		"Каталог сайту"
 	],
@@ -4884,9 +4848,6 @@
 	],
 	"Start from preview": [
 		"Почати з попереднього перегляду"
-	],
-	"Start from scratch": [
-		"Почати з нуля"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Почніть з нуля, спробуйте готовий дизайн або перенесіть наявний сайт до WordPress Studio. Роздивитися можна й без створення ще одного сайту."
@@ -5953,9 +5914,6 @@
 	"View plans": [
 		"Переглянути тарифні плани"
 	],
-	"View site": [
-		"Переглянути сайт"
-	],
 	"View technical details": [
 		"Переглянути технічні подробиці"
 	],
@@ -6549,9 +6507,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter зберегти · esc скасувати"
-	],
-	"files": [
-		"файли"
 	],
 	"files and database": [
 		"файли та база даних"

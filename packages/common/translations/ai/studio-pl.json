@@ -86,9 +86,6 @@
 	"%1$s moved to position %2$d of %3$d": [
 		"%1$s przeniesiono na pozycję %2$d z %3$d"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"Przeniesiono „%1$s” na pozycję %2$d z %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"Pozostało %1$s miesięcznego limitu (zostanie zresetowany %2$s)"
 	],
@@ -174,9 +171,6 @@
 	"%s KB": [
 		"%s KB"
 	],
-	"%s actions": [
-		"Działania: %s"
-	],
 	"%s billed yearly": [
 		"%s rozliczane rocznie"
 	],
@@ -187,11 +181,6 @@
 		"%s kredyt",
 		"%s kredyty",
 		"%s kredytów"
-	],
-	"%s credit left": [
-		"Pozostał %s kredyt",
-		"Pozostały %s kredyty",
-		"Pozostało %s kredytów"
 	],
 	"%s credit remaining": [
 		"Pozostał %s kredyt",
@@ -451,9 +440,6 @@
 	"Adjust the strength of the color tint.": [
 		"Dostosuj siłę zabarwienia kolorem."
 	],
-	"Admin bar": [
-		"Pasek administracyjny"
-	],
 	"Admin password cannot be empty.": [
 		"Hasło administratora nie może być puste."
 	],
@@ -638,9 +624,6 @@
 	"Authenticated": [
 		"Uwierzytelniono"
 	],
-	"Auto": [
-		"Auto"
-	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"Tryb „Auto” jest włączony: Studio Code działa bez pytania, chyba że działanie mogłoby ujawnić poufne dane lub zaszkodzić komputerowi. Uruchom /auto ponownie, aby wrócić do trybu „Pytaj”."
 	],
@@ -670,9 +653,6 @@
 	],
 	"Automatically start stopped sites when you send a chat message.": [
 		"Automatycznie uruchamiaj zatrzymane witryny po wysłaniu wiadomości na czacie."
-	],
-	"Available": [
-		"Dostępni"
 	],
 	"Available model providers": [
 		"Dostępni dostawcy modeli"
@@ -1207,9 +1187,6 @@
 	"Connect to your own model server.": [
 		"Połącz się z własnym serwerem modeli."
 	],
-	"Connect with WordPress.com": [
-		"Połącz z WordPress.com"
-	],
 	"Connect your WordPress": [
 		"Połącz swój WordPress"
 	],
@@ -1221,9 +1198,6 @@
 	],
 	"Connected live site ID, or none": [
 		"ID połączonej witryny produkcyjnej lub none"
-	],
-	"Connected to %s": [
-		"Połączono z: %s"
 	],
 	"Connecting": [
 		"Łączenie"
@@ -1263,9 +1237,6 @@
 	],
 	"Continue with GitHub": [
 		"Kontynuuj z GitHub"
-	],
-	"Continue?": [
-		"Kontynuować?"
 	],
 	"Control": [
 		"Control"
@@ -1868,9 +1839,6 @@
 	"Discard this annotation?": [
 		"Odrzucić tę adnotację?"
 	],
-	"Disconnect %s?": [
-		"Odłączyć %s?"
-	],
 	"Disconnect a provider": [
 		"Odłącz dostawcę"
 	],
@@ -2353,9 +2321,6 @@
 	],
 	"Get started with a one-time free allowance, then buy more as you go. No API key required.": [
 		"Zacznij od jednorazowego darmowego limitu, a potem dokupuj więcej w miarę potrzeb. Klucz API nie jest wymagany."
-	],
-	"Getting started": [
-		"Pierwsze kroki"
 	],
 	"Getting your sign-in code…": [
 		"Pobieranie kodu logowania…"
@@ -2949,12 +2914,6 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Przenieś WordPress Studio do folderu Aplikacje, aby włączyć automatyczne aktualizacje."
 	],
-	"Move down": [
-		"Przenieś niżej"
-	],
-	"Move up": [
-		"Przenieś wyżej"
-	],
 	"Multiple WordPress.com sites are available. Re-run with `--remote-site <site-url-or-id>`.": [
 		"Dostępnych jest kilka witryn WordPress.com. Uruchom ponownie z `--remote-site <site-url-or-id>`."
 	],
@@ -3278,9 +3237,6 @@
 	],
 	"Other models": [
 		"Inne modele"
-	],
-	"Out of credits": [
-		"Brak kredytów"
 	],
 	"Output format (ignored when a key is provided)": [
 		"Format wyjściowy (ignorowany, gdy podano klucz)"
@@ -3736,9 +3692,6 @@
 		"Usunąć %d witrynę z WordPress Studio?",
 		"Usunąć %d witryny z WordPress Studio?",
 		"Usunąć %d witryn z WordPress Studio?"
-	],
-	"Remove %s?": [
-		"Usunąć %s?"
 	],
 	"Remove Blueprint": [
 		"Usuń Blueprint"
@@ -4450,9 +4403,6 @@
 	"Skills your other agents save in ~/.agents/skills show here.": [
 		"Pojawiają się tutaj umiejętności zapisane przez innych Twoich agentów w ~/.agents/skills."
 	],
-	"Skip tour": [
-		"Pomiń przewodnik"
-	],
 	"Skipped": [
 		"Pominięto"
 	],
@@ -4530,9 +4480,6 @@
 	],
 	"Start from preview": [
 		"Zacznij od podglądu"
-	],
-	"Start from scratch": [
-		"Zacznij od zera"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Zacznij od zera, wypróbuj gotowy projekt lub przenieś istniejącą witrynę do WordPress Studio. Możesz się rozejrzeć bez tworzenia kolejnej witryny."
@@ -5818,9 +5765,6 @@
 	"WordPress.com API": [
 		"API WordPress.com"
 	],
-	"WordPress.com account": [
-		"Konto WordPress.com"
-	],
 	"WordPress.com does not support multisite. Publishing this network may cause problems.": [
 		"WordPress.com nie obsługuje multisite. Publikowanie tej sieci może powodować problemy."
 	],
@@ -6129,9 +6073,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter zapisz · esc anuluj"
-	],
-	"files": [
-		"pliki"
 	],
 	"files and database": [
 		"pliki i baza danych"

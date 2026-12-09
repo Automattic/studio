@@ -30,9 +30,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s está usando el puerto %2$d, que este sitio necesita. Ciérralo e inténtalo de nuevo"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s se ha movido a la posición %2$d de %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s del límite mensual restante (se restablece el %2$s)"
 	],
@@ -52,9 +49,6 @@
 	],
 	"%s (optional):": [
 		"%s (opcional):"
-	],
-	"%s actions": [
-		"Acciones de %s"
 	],
 	"%s credit": [
 		"%s crédito",
@@ -202,9 +196,6 @@
 	"Address to listen on": [
 		"Dirección en la que escuchar"
 	],
-	"Admin bar": [
-		"Barra de administración"
-	],
 	"Agents": [
 		"Agentes"
 	],
@@ -290,17 +281,8 @@
 	"Attachment": [
 		"Adjunto"
 	],
-	"Authenticated": [
-		"Autenticado"
-	],
-	"Auto": [
-		"Auto"
-	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"El modo Auto está activado: Studio Code actúa sin preguntar, salvo que una acción pueda exponer secretos o dañar tu ordenador. Ejecuta /auto de nuevo para volver al modo Preguntar."
-	],
-	"Available": [
-		"Disponibles"
 	],
 	"Available model providers": [
 		"Proveedores de modelos disponibles"
@@ -530,9 +512,6 @@
 	"Connect to your own model server.": [
 		"Conéctate a tu propio servidor de modelos."
 	],
-	"Connect with WordPress.com": [
-		"Conectar con WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Conecta tu cuenta para usar sus modelos de IA en el chat."
 	],
@@ -571,9 +550,6 @@
 	],
 	"Continue with GitHub": [
 		"Continuar con GitHub"
-	],
-	"Continue?": [
-		"¿Continuar?"
 	],
 	"Copy links": [
 		"Copiar enlaces"
@@ -866,9 +842,6 @@
 	"Discard this annotation?": [
 		"¿Descartar esta anotación?"
 	],
-	"Disconnect %s?": [
-		"¿Desconectar %s?"
-	],
 	"Disconnect a provider": [
 		"Desconectar un proveedor"
 	],
@@ -1000,9 +973,6 @@
 	],
 	"File…": [
 		"Archivo…"
-	],
-	"Find a domain": [
-		"Buscar un dominio"
 	],
 	"Find on-page SEO issues.": [
 		"Encuentra problemas de SEO en la página."
@@ -1460,9 +1430,6 @@
 	"Other models": [
 		"Otros modelos"
 	],
-	"Out of credits": [
-		"Sin créditos"
-	],
 	"Overwrite": [
 		"Reemplazar"
 	],
@@ -1574,9 +1541,6 @@
 	"Publish to %s again?": [
 		"¿Publicar de nuevo en %s?"
 	],
-	"Publish to %s?": [
-		"¿Publicar en %s?"
-	],
 	"Publish to Spacefast": [
 		"Publicar en Spacefast"
 	],
@@ -1613,9 +1577,6 @@
 	"Push site": [
 		"Hacer push del sitio"
 	],
-	"Queue": [
-		"Poner en cola"
-	],
 	"Queue a message or manage queued work": [
 		"Poner un mensaje en cola o gestionar el trabajo en cola"
 	],
@@ -1645,12 +1606,6 @@
 	],
 	"Remote environment: %s": [
 		"Entorno remoto: %s"
-	],
-	"Remove %s?": [
-		"¿Eliminar %s?"
-	],
-	"Remove expired preview?": [
-		"¿Eliminar la vista previa caducada?"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"Al eliminar estos sitios se eliminan sus chats y sus vistas previas compartidas."
@@ -1729,9 +1684,6 @@
 	],
 	"Responsive preview": [
 		"Vista previa adaptable"
-	],
-	"Restart to finish updating": [
-		"Reinicia para terminar la actualización"
 	],
 	"Restart to update": [
 		"Reiniciar para actualizar"
@@ -2000,9 +1952,6 @@
 	"Skip tour": [
 		"Omitir visita guiada"
 	],
-	"Skipped": [
-		"Omitida"
-	],
 	"Slash": [
 		"Barra"
 	],
@@ -2020,9 +1969,6 @@
 	],
 	"Start from": [
 		"Empezar desde"
-	],
-	"Start from scratch": [
-		"Empezar desde cero"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Empieza desde cero, prueba un diseño o trae un sitio existente a WordPress Studio. Puedes explorar sin crear otro sitio."
@@ -2453,9 +2399,6 @@
 	"Visibility could not be confirmed. Check access on Spacefast.": [
 		"No se ha podido confirmar la visibilidad. Comprueba el acceso en Spacefast."
 	],
-	"Visitors see a coming soon page.": [
-		"Los visitantes ven una página de «Próximamente»."
-	],
 	"Visual Annotations": [
 		"Anotaciones visuales"
 	],
@@ -2598,9 +2541,6 @@
 	"Your Studio, in the cloud.": [
 		"Tu Studio, en la nube."
 	],
-	"Your WordPress is public.": [
-		"Tu WordPress es público."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Tu proveedor actual no está disponible aquí. Conecta otro para seguir editando mediante el chat."
 	],
@@ -2659,9 +2599,6 @@
 	"You’re now sharing usage data": [
 		"Ahora compartes datos de uso"
 	],
-	"You’re offline": [
-		"No tienes conexión"
-	],
 	"You’re out of WordPress.com AI credits.": [
 		"Te has quedado sin créditos de IA de WordPress.com."
 	],
@@ -2679,9 +2616,6 @@
 	],
 	"enter save · esc cancel": [
 		"Intro Guardar · Esc Cancelar"
-	],
-	"files": [
-		"archivos"
 	],
 	"files and database": [
 		"archivos y base de datos"

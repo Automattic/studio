@@ -40,14 +40,17 @@ const SelectionContext = createContext< {
 	deleteSites: () => {},
 } );
 
+// On its own, so rows render again when the selection changes and not when its provider does.
+const SelectedRowsContext = createContext< string[] | null >( null );
+
 /** Whether rows are being multi-selected, which holds off dragging them. */
 export function useIsSelecting() {
-	return !! useContext( SelectionContext ).selection;
+	return !! useContext( SelectedRowsContext );
 }
 
 /** Props for a selectable row: its key, and whether it's part of the selection. */
 export function useSelectableRow( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return {
 		[ KEY_ATTRIBUTE ]: key,
 		'data-selected': selection?.includes( key ) || undefined,
@@ -56,13 +59,13 @@ export function useSelectableRow( key: string ) {
 
 /** The row button's `aria-pressed` while rows are being multi-selected. */
 export function useRowPressed( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return selection ? selection.includes( key ) : undefined;
 }
 
 /** Whether right-clicking this row should act on a multi-row selection. */
 export function useIsBulkTarget( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return !! selection && selection.length > 1 && selection.includes( key );
 }
 
@@ -223,7 +226,9 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 					}
 				} }
 			>
-				{ children }
+				<SelectedRowsContext.Provider value={ selection }>
+					{ children }
+				</SelectedRowsContext.Provider>
 				<VisuallyHidden role="status">
 					{ selection ? describeSelection( selection ) : '' }
 				</VisuallyHidden>

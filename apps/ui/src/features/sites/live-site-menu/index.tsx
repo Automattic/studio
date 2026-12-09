@@ -13,7 +13,7 @@ import { __ } from '@wordpress/i18n';
 import { useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import styles from '../site-menu/style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -22,7 +22,7 @@ import type { SiteDetails } from '@/data/core';
 export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: () => void } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const { isPinned, togglePin } = useSidebarPins();
 	const url = site.url ?? '';

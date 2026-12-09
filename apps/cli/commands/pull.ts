@@ -796,9 +796,22 @@ function downloadsFiles( plan: ReprintPullPlan ): boolean {
 	);
 }
 
-/** Whether `downloadReprintPull` moves folders the site's running server may hold files open in. */
+/**
+ * Whether the pull places core over the site's: core it downloads, or core an interrupted pull left
+ * to place. Placing moves wp-includes, whose version.php marks the version, last.
+ */
+function replacesCore( plan: ReprintPullPlan ): boolean {
+	return (
+		! plan.selection.skipFiles &&
+		( plan.pullsCore ||
+			( plan.pulledCoreDirectory !== null &&
+				fs.existsSync( path.join( plan.pulledCoreDirectory, 'wp-includes', 'version.php' ) ) ) )
+	);
+}
+
+/** Whether the pull moves folders the site's running server may hold files open in. */
 function movesSiteFolders( plan: ReprintPullPlan ): boolean {
-	return parksWpContent( plan );
+	return parksWpContent( plan ) || replacesCore( plan );
 }
 
 /**
@@ -895,7 +908,7 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 
 /** Finishes the site from what `downloadReprintPull` fetched. */
 export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void > {
-	const { metadata, apiUrl, selection, pullsCore } = plan;
+	const { metadata, apiUrl, selection } = plan;
 
 	// Brings back the plugins, themes and uploads only the site had before its first pull. Where
 	// both have the same entry the pulled copy wins, and the site's is dropped with the folder.
@@ -913,7 +926,7 @@ export async function applyReprintPull( plan: ReprintPullPlan ): Promise< void >
 		fs.rmSync( localWpContent, { recursive: true, force: true } );
 	}
 
-	if ( pullsCore && ! selection.skipFiles ) {
+	if ( replacesCore( plan ) ) {
 		placePulledCore( plan );
 	}
 
@@ -967,10 +980,12 @@ function placePulledCore( plan: ReprintPullPlan ): void {
 			)
 		);
 	}
-	for ( const name of fs.readdirSync( pulledCore ) ) {
-		if ( ! CORE_ENTRY.test( name ) ) {
-			continue;
-		}
+	// wp-includes goes last: until it does, the site's version.php says core is still to place.
+	const entries = fs
+		.readdirSync( pulledCore )
+		.filter( ( name ) => CORE_ENTRY.test( name ) )
+		.sort( ( a, b ) => Number( a === 'wp-includes' ) - Number( b === 'wp-includes' ) );
+	for ( const name of entries ) {
 		const target = path.join( sitePath, name );
 		fs.rmSync( target, { recursive: true, force: true } );
 		renameInSiteFolder( path.join( pulledCore, name ), target, target );

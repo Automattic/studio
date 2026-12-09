@@ -532,6 +532,68 @@ describe( 'CLI: studio pull single pull phase', () => {
 		}
 	} );
 
+	it( 'finishes placing core on resume after a pull stopped partway through it', async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-core-resume-' )
+		);
+		const sitePath = path.join( technicalSiteDirectory, 'site' );
+		fs.mkdirSync( path.join( sitePath, 'wp-includes' ), { recursive: true } );
+		fs.writeFileSync(
+			path.join( sitePath, 'wp-includes', 'version.php' ),
+			"<?php\n$wp_version = '7.1.3';\n"
+		);
+		fs.writeFileSync( path.join( sitePath, 'wp-login.php' ), '<?php // old' );
+		stubReprint( sitePath );
+		const pull = () =>
+			runFullPull(
+				{
+					sitePath,
+					technicalSiteDirectory,
+					stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+					localUrl: 'http://localhost:8881',
+				},
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				false,
+				{},
+				{
+					...knownContentDirMetadata,
+					sourceSite: {
+						...knownContentDirMetadata.sourceSite,
+						wordpressVersion: PULLED_CORE_VERSION,
+					},
+				}
+			);
+		// The pull stops after it has moved some of the pulled core into place.
+		const rename = fs.renameSync;
+		let moves = 0;
+		const renameSpy = vi.spyOn( fs, 'renameSync' ).mockImplementation( ( from, to ) => {
+			if ( ++moves === 3 ) {
+				throw new Error( 'stopped' );
+			}
+			rename( from, to );
+		} );
+
+		try {
+			await expect( pull() ).rejects.toThrow( 'stopped' );
+			renameSpy.mockRestore();
+			await pull();
+
+			expect(
+				fs.readFileSync( path.join( sitePath, 'wp-includes', 'version.php' ), 'utf8' )
+			).toContain( PULLED_CORE_VERSION );
+			expect( fs.readFileSync( path.join( sitePath, 'wp-login.php' ), 'utf8' ) ).toBe(
+				'<?php // pulled'
+			);
+			expect( fs.readFileSync( path.join( sitePath, 'wp-admin', 'index.php' ), 'utf8' ) ).toBe(
+				'<?php // pulled'
+			);
+			expect( fs.existsSync( path.join( sitePath, 'wordpress' ) ) ).toBe( false );
+		} finally {
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
+	} );
+
 	describe( 'core selection', () => {
 		const remoteVersion = PULLED_CORE_VERSION;
 		let technicalSiteDirectory: string;
@@ -1614,8 +1676,17 @@ describe( 'CLI: studio pull of a running site', () => {
 		return { runCommand: pull.runCommand, server, startPulledSite };
 	}
 
-	function seedSite( over: Record< string, unknown > = {} ) {
+	// The site runs the remote's core unless `coreVersion` says otherwise.
+	function seedSite(
+		over: Record< string, unknown > = {},
+		{ coreVersion = PULLED_CORE_VERSION }: { coreVersion?: string } = {}
+	) {
 		const sitePath = path.join( fakeHome, 'Studio', 'Running-Site' );
+		fs.mkdirSync( path.join( sitePath, 'wp-includes' ), { recursive: true } );
+		fs.writeFileSync(
+			path.join( sitePath, 'wp-includes', 'version.php' ),
+			`<?php\n$wp_version = '${ coreVersion }';\n`
+		);
 		seedConfigSites( fakeHome, [
 			makeSiteRecord( {
 				id: 'running-id',
@@ -1651,7 +1722,13 @@ describe( 'CLI: studio pull of a running site', () => {
 				}
 				if ( args[ 0 ] === 'pull-metadata' ) {
 					return {
-						stdout: JSON.stringify( knownContentDirMetadata ),
+						stdout: JSON.stringify( {
+							...knownContentDirMetadata,
+							sourceSite: {
+								...knownContentDirMetadata.sourceSite,
+								wordpressVersion: PULLED_CORE_VERSION,
+							},
+						} ),
 						stderr: '',
 						exitCode: 0,
 					};
@@ -1753,6 +1830,32 @@ describe( 'CLI: studio pull of a running site', () => {
 		expect(
 			fs.readFileSync( path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' ), 'utf8' )
 		).toBe( 'local-db' );
+	} );
+	it( "stops a running site's server for a re-pull that replaces its core, and starts it at the end", async () => {
+		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
+		mockWpComPullSource();
+		const sitePath = seedSite( { importComplete: true }, { coreVersion: '7.1.3' } );
+		const events: string[] = [];
+		vi.mocked( server.stopWordPressServer ).mockImplementation( async () => {
+			events.push( 'stop' );
+		} );
+		vi.mocked( startPulledSite ).mockImplementation( async () => {
+			events.push( 'start' );
+		} );
+		await stubReprintCommands( sitePath, events );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, 'https://example.com', false );
+
+		expect( events ).toEqual( [ 'stop', 'pull-files', 'pull-db', 'start' ] );
+		expect(
+			fs.readFileSync( path.join( sitePath, 'wp-includes', 'version.php' ), 'utf8' )
+		).toContain( PULLED_CORE_VERSION );
+		// Not running once stopped, so `startPulledSite` starts it.
+		expect( startPulledSite ).toHaveBeenCalledWith( expect.anything(), expect.anything(), {
+			restart: false,
+		} );
 	} );
 } );
 

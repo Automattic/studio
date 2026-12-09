@@ -196,16 +196,9 @@ async function chooseSelection( params: {
 		if ( ! selection.skipDatabase ) {
 			return;
 		}
-		const contentDir = reprintMetadata.sourceSite.contentDirectory;
-		const rawContentPath = contentDir
-			? path.join( session.rawDirectory, ...contentDir.split( '/' ).filter( Boolean ) )
-			: path.join( session.rawDirectory, 'wp-content' );
-		const candidates = [
-			path.join( session.sitePath, 'wp-content', 'database', '.ht.sqlite' ),
-			path.join( rawContentPath, 'database', '.ht.sqlite' ),
-			path.join( session.rawDirectory, 'wp-content', 'database', '.ht.sqlite' ),
-		];
-		if ( ! candidates.some( ( candidate ) => fs.existsSync( candidate ) ) ) {
+		if (
+			! fs.existsSync( path.join( session.sitePath, 'wp-content', 'database', '.ht.sqlite' ) )
+		) {
 			throw new LoggerError(
 				__(
 					'The local site has no database yet (it is created the first time the site starts), so the database cannot be excluded from this pull. Include the database, or start the site once and pull again.'

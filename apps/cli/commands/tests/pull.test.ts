@@ -178,7 +178,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			path.join( os.tmpdir(), 'studio-import-pull-' )
 		);
 		const stateDirectory = path.join( technicalSiteDirectory, 'state' );
-		const rawDirectory = path.join( technicalSiteDirectory, 'raw' );
 		const sitePath = path.join( technicalSiteDirectory, 'site' );
 		const localWpContent = path.join( technicalSiteDirectory, 'local-wp-content' );
 		fs.mkdirSync( stateDirectory, { recursive: true } );
@@ -205,7 +204,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			siteName: 'example',
 			sitePath,
 			technicalSiteDirectory,
-			rawDirectory,
 			stateDirectory,
 			stage: 'initialized',
 			localUrl: 'http://localhost:8881',
@@ -329,7 +327,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			{
 				sitePath,
 				technicalSiteDirectory,
-				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 				stateDirectory,
 				localUrl: 'http://localhost:8881',
 			},
@@ -366,7 +363,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			{
 				sitePath,
 				technicalSiteDirectory,
-				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 				stateDirectory,
 				localUrl: 'http://localhost:8881',
 			},
@@ -405,7 +401,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			{
 				sitePath,
 				technicalSiteDirectory,
-				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 				stateDirectory: path.join( technicalSiteDirectory, 'state' ),
 				localUrl: 'http://localhost:8881',
 			},
@@ -454,7 +449,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 				{
 					sitePath,
 					technicalSiteDirectory,
-					rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 					stateDirectory: path.join( technicalSiteDirectory, 'state' ),
 					localUrl: 'http://localhost:8881',
 				},
@@ -574,7 +568,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		await runFullPull(
 			{
 				stateDirectory,
-				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 				sitePath,
 				technicalSiteDirectory,
 				localUrl: 'http://localhost:8881',
@@ -614,7 +607,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			{
 				sitePath,
 				technicalSiteDirectory,
-				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 				stateDirectory,
 				localUrl: 'http://localhost:8881',
 			},
@@ -664,7 +656,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			{
 				sitePath,
 				technicalSiteDirectory,
-				rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 				stateDirectory,
 				localUrl: 'http://localhost:8881',
 			},
@@ -690,7 +681,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		const session = () => ( {
 			sitePath: sitePath(),
 			technicalSiteDirectory,
-			rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 			stateDirectory: path.join( technicalSiteDirectory, 'state' ),
 			localUrl: 'http://localhost:8881',
 		} );
@@ -778,7 +768,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			siteName: 'example',
 			sitePath,
 			technicalSiteDirectory,
-			rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 			stateDirectory,
 			stage: 'initialized' as const,
 			localUrl: 'http://localhost:8881',
@@ -827,7 +816,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		const metadata = {
 			sitePath,
 			technicalSiteDirectory,
-			rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 			stateDirectory,
 			localUrl: 'http://localhost:8881',
 		};
@@ -1690,7 +1678,6 @@ describe( 'CLI: studio pull when a file in the site folder is open', () => {
 					{
 						sitePath,
 						technicalSiteDirectory,
-						rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 						stateDirectory: path.join( technicalSiteDirectory, 'state' ),
 						localUrl: 'http://localhost:8881',
 					} as never,

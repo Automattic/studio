@@ -13,7 +13,6 @@ export interface PullSession {
 	sitePath: string;
 	localUrl: string;
 	technicalSiteDirectory: string;
-	rawDirectory: string;
 	stateDirectory: string;
 }
 
@@ -44,7 +43,6 @@ export function getPullSession( site: ConfigSite ): PullSession {
 		sitePath: site.path,
 		localUrl: getSiteUrl( site ),
 		technicalSiteDirectory,
-		rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 		stateDirectory: path.join( technicalSiteDirectory, 'state' ),
 	};
 }

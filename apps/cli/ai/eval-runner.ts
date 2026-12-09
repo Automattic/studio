@@ -33,7 +33,12 @@ import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
 import { formatRemoteSite, PROVIDER_IDS, SITES_PROVIDER_IDS } from '@studio/providers';
 import { z } from 'zod';
-import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/eval-outcome';
+import {
+	captureHomeStyles,
+	captureTurnOutcome,
+	fingerprintSites,
+	type TurnOutcome,
+} from 'cli/ai/eval-outcome';
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
@@ -421,6 +426,9 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 	let inspections: Inspection[] = [];
 	let outcome: TurnOutcome | { error: string } | null = null;
 	let transcript: HarnessTranscript | undefined;
+	// The home page styles of the sites the turn created, after each turn
+	// followed by a follow-up, by site name.
+	const homeStylesByTurn: Array< Record< string, unknown > > = [];
 	try {
 		populateConfig();
 		await createBystanderSites( sitesRoot );
@@ -433,6 +441,9 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 					startedAt,
 					activeSite: seeded?.activeSite,
 					cwd: seeded?.activeSitePath ?? sitesRoot,
+					beforeFollowUp: async () => {
+						homeStylesByTurn.push( await captureHomeStyles( sitesBeforeTurn ) );
+					},
 					seededRemoteSites: Boolean(
 						input.seed?.connectedWpcomSites?.length ||
 							input.seed?.remoteSites?.length ||
@@ -456,6 +467,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 			timing: summarizeTiming( transcript.requests, transcript.toolEvents ),
 			inspections,
 			outcome,
+			homeStylesByTurn,
 		};
 	} finally {
 		await cleanupEvalSites( sitesRoot, input.seed?.localSite?.id ).catch( ( error ) => {

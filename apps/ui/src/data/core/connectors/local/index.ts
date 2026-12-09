@@ -42,6 +42,7 @@ import type {
 	SnapshotUsage,
 	StudioAssistantQuota,
 	StudioAssistantTopUpPricing,
+	StudioReferral,
 	UserPreferences,
 } from '../../types';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
@@ -248,6 +249,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
+		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
@@ -256,6 +258,15 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
 		} );
+	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async ( url ) => {
+		const response = await request( '/media/attach-image', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { url } ),
+		} );
+		if ( response.status === 413 ) return 'too-large';
+		return response.ok ? response.blob() : null;
+	};
 
 	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
 		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
@@ -665,6 +676,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file );
 		},
+		downloadChatImage: remote ? undefined : downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
 			const response = await request( `/media/read?path=${ encodeURIComponent( filePath ) }` );
 			if ( ! response.ok ) {
@@ -714,6 +726,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// UI never holds the wpcom token.
 			const query = locale ? `?locale=${ encodeURIComponent( locale ) }` : '';
 			return api< StudioAssistantTopUpPricing | null >( `/top-up-pricing${ query }` );
+		},
+		get getStudioReferral() {
+			return serverCapabilities.studioReferral
+				? () => api< StudioReferral | null >( '/referral' )
+				: undefined;
 		},
 		async deleteAllSnapshots() {
 			await api( '/snapshots', { method: 'DELETE' } );

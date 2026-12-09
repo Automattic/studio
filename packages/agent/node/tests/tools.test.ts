@@ -862,6 +862,31 @@ describe( 'Studio AI MCP tools', () => {
 		expect( host.sync.pull ).not.toHaveBeenCalled();
 	} );
 
+	it.each( [
+		[ 'site_list', {} ],
+		[ 'site_info', { nameOrPath: 'My Site' } ],
+	] )( 'returns the data of %s in the shape its output schema gives', async ( name, args ) => {
+		vi.mocked( host.sites.list ).mockResolvedValue( [
+			{
+				id: 'site-123',
+				name: 'My Site',
+				path: '/sites/my-site',
+				url: 'http://localhost:8888',
+				port: 8888,
+				phpVersion: '8.4',
+				running: true,
+			},
+		] );
+		const tool = getTool( name );
+
+		const result = await tool.rawHandler( args as never );
+
+		expect( result.structuredContent ).toEqual( JSON.parse( getTextContent( result )! ) );
+		expect( [ ...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ) ] ).toEqual(
+			[]
+		);
+	} );
+
 	describe( 'site_list', () => {
 		beforeEach( () => {
 			vi.mocked( host.sites.list ).mockResolvedValue( [
@@ -1182,6 +1207,9 @@ describe( 'Studio AI MCP tools', () => {
 			) as Record< string, unknown >;
 			expect( themeJson.version ).toBe( 3 );
 			expect( ( themeJson.settings as Record< string, unknown > ).appearanceTools ).toBe( true );
+			expect( themeJson.customTemplates ).toEqual( [
+				{ name: 'page-no-title', title: 'Page (no title)', postTypes: [ 'page' ] },
+			] );
 
 			const functionsPhp = await readFile( path.join( themeDir, 'functions.php' ), 'utf8' );
 			expect( functionsPhp ).toContain( "'acme-studio-style'" );

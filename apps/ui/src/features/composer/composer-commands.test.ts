@@ -37,7 +37,6 @@ describe( 'getCommandGroups', () => {
 			addOpen: true,
 			skills,
 			matches: [ ...commands, ...skills ],
-			isDisabled: () => false,
 		} );
 		expect( groups ).toHaveLength( 1 );
 		expect( values( groups[ 0 ] ) ).toEqual( [
@@ -55,11 +54,8 @@ describe( 'getCommandGroups', () => {
 			skills,
 			matches: [ command( 'liberate' ), command( 'model' ) ],
 			searching: true,
-			isDisabled: ( name ) => name === 'model',
 		} );
-		expect( actions.items ).toEqual( [
-			expect.objectContaining( { value: 'model', disabled: true } ),
-		] );
+		expect( values( actions ) ).toEqual( [ 'model' ] );
 		expect( values( skillGroup ) ).toEqual( [ 'liberate' ] );
 		expect( skillGroup.heading ).toBeUndefined();
 	} );
@@ -69,7 +65,6 @@ describe( 'getCommandGroups', () => {
 		const options = {
 			skills,
 			matches: [ ...commands, ...utilities, ...skills ],
-			isDisabled: () => false,
 		};
 		for ( const addOpen of [ true, false ] ) {
 			const [ actions ] = getCommandGroups( { ...options, addOpen } );

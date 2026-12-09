@@ -284,6 +284,7 @@ export function createInMemoryConnector(
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
+		downloadChatImage: async () => null,
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,
 			mimeType: 'image/png',
@@ -297,6 +298,7 @@ export function createInMemoryConnector(
 		getSnapshotUsage: async () => null,
 		getStudioAssistantQuota: async () => null,
 		getStudioAssistantTopUpPricing: async () => null,
+		getStudioReferral: async () => null,
 		deleteAllSnapshots: async () => {},
 		confirmDeleteAllPreviewSites: async () => true,
 		publishPreviewSite: async () => ( { url: 'preview.example.com' } ),

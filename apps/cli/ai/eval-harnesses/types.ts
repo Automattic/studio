@@ -19,6 +19,9 @@ export interface HarnessContext {
 	seededRemoteSites?: boolean;
 	activeSite?: SiteInfo;
 	cwd: string;
+	// Called once a turn ends and before each follow-up is sent, so the runner
+	// can record what that turn left for checks that judge later turns against it.
+	beforeFollowUp?: () => Promise< void >;
 }
 
 export interface HarnessTranscript {

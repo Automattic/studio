@@ -170,6 +170,10 @@ class FakeSession {
 	dispose(): void {
 		this.disposed = true;
 	}
+
+	get messages(): unknown[] {
+		return this.state.messages;
+	}
 }
 
 const newSession = () => SessionManager.inMemory( '/tmp/eval' );
@@ -554,6 +558,58 @@ describe( 'pi runtime', () => {
 			expect( ends.map( ( event ) => event.willRetry ) ).toEqual( [ true, false ] );
 			expect( ends[ 1 ].messages[ 0 ] ).toMatchObject( { stopReason: 'aborted' } );
 		} );
+	} );
+
+	it( 'states the active site before a turn only when it changed', async () => {
+		const session = newSession();
+		const mySite = { name: 'My Site', path: '/sites/my-site', running: true };
+		const contexts = () =>
+			mocks.customMessages.map(
+				( { message } ) => message as { customType: string; content: string }
+			);
+		const runOn = async ( activeSite: StudioAgentTurnConfig[ 'activeSite' ] ) => {
+			mocks.customMessages = [];
+			await runRuntime( { prompt: 'hi', model: 'fast', session, activeSite } );
+			// What pi records when it delivers the message with the next turn.
+			for ( const { customType, content } of contexts() ) {
+				session.appendCustomMessageEntry( customType, content, false );
+			}
+			return contexts();
+		};
+
+		const [ first ] = await runOn( mySite );
+		expect( first.customType ).toBe( 'studio.turn_context' );
+		expect( first.content ).toContain( '"My Site" at /sites/my-site (running)' );
+		expect( mocks.customMessages[ 0 ].options ).toEqual( { deliverAs: 'nextTurn' } );
+
+		expect( await runOn( mySite ) ).toEqual( [] );
+		expect( await runOn( { ...mySite, running: false } ) ).toHaveLength( 1 );
+		const [ none ] = await runOn( null );
+		expect( none.content ).toContain( 'No site is active.' );
+		expect( await runOn( null ) ).toEqual( [] );
+	} );
+
+	it( 'keeps the same system prompt whichever site is active', async () => {
+		const session = newSession();
+		const remote = {
+			name: 'Live',
+			path: '',
+			running: false,
+			remoteSite: 'wpcom:123',
+			url: 'https://example.wordpress.com',
+		};
+		for ( const activeSite of [
+			{ name: 'My Site', path: '/sites/my-site', running: true },
+			remote,
+		] ) {
+			await runRuntime( { prompt: 'hi', model: 'fast', session, activeSite } );
+		}
+
+		const [ local, live ] = mocks.createdSessions.map(
+			( created ) => created.options.resourceLoader?.getSystemPrompt()
+		);
+		expect( local ).toContain( '## Available tools' );
+		expect( live ).toBe( local );
 	} );
 
 	it( 'creates each AgentSession with the requested model', async () => {

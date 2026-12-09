@@ -1,6 +1,7 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { createContext, useCallback, useContext, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { useConnector } from '@/data/core';
+import { useWorkspaceCommands } from '@/data/use-session-ui';
 import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 
 interface LayoutState {
@@ -11,18 +12,11 @@ interface LayoutState {
 
 type LayoutUpdate = () => void | Promise< unknown >;
 
-export const WorkspaceLayoutTracksContext = createContext<
-	( ( update: LayoutUpdate, userInitiated?: boolean, siteId?: string ) => void ) | null
->( null );
-
 export function useUserWorkspaceLayoutTransition( siteId?: string ) {
-	const run = useContext( WorkspaceLayoutTracksContext );
+	const { runLayoutTransition } = useWorkspaceCommands();
 	return useCallback(
-		( update: LayoutUpdate, targetSiteId = siteId ) => {
-			if ( run && targetSiteId ) run( update, true, targetSiteId );
-			else void update();
-		},
-		[ run, siteId ]
+		( update: LayoutUpdate, targetSiteId = siteId ) => runLayoutTransition( update, targetSiteId ),
+		[ runLayoutTransition, siteId ]
 	);
 }
 

@@ -1,12 +1,15 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectorProvider } from '@/data/core';
 import {
 	SessionUIProvider,
 	useSessionPreviewUI,
 	useSessionUIDispatch,
+	useShowWorkspace,
+	useSiteWorkspace,
+	useWorkspaceCommands,
 } from '@/data/use-session-ui';
 import { createFakeConnector } from '@/test/fake-connector';
 import type { ReactNode } from 'react';
@@ -178,3 +181,37 @@ it.each( [ 'setOpen', 'toggle' ] as const )(
 		expect( view.result.current.chatHidden ).toBe( false );
 	}
 );
+
+it( 'gives the workspace on show to its own site only, and closes it for a local site', () => {
+	const commands = {
+		close: vi.fn(),
+		toggle: vi.fn(),
+		toggleChat: vi.fn(),
+		runLayoutTransition: vi.fn(),
+	};
+	const view = renderHook(
+		( { isLive } ) => {
+			useShowWorkspace(
+				{ siteId: 'one', isLive, chatHidden: true, canToggleChat: false },
+				commands
+			);
+			return {
+				one: useSiteWorkspace( 'one' ),
+				two: useSiteWorkspace( 'two' ),
+				commands: useWorkspaceCommands(),
+			};
+		},
+		{ wrapper, initialProps: { isLive: true } }
+	);
+	expect( view.result.current.two ).toBeUndefined();
+	expect( view.result.current.one ).toMatchObject( { chatHidden: true, toggleChat: undefined } );
+	view.result.current.one?.toggle();
+	expect( commands.toggle ).toHaveBeenCalled();
+
+	view.result.current.commands.closeSite( 'one' );
+	view.result.current.commands.closeSite( 'two' );
+	expect( commands.close ).not.toHaveBeenCalled();
+	view.rerender( { isLive: false } );
+	view.result.current.commands.closeSite( 'one' );
+	expect( commands.close ).toHaveBeenCalledTimes( 1 );
+} );

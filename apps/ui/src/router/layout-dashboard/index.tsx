@@ -23,12 +23,8 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { CHAT_WIDTH_RESET_EVENT, NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { CloseSitePanelContext, PanelCommandContext } from '@/data/use-panel-command';
-import { pathForSite, useSessionPreviewUI } from '@/data/use-session-ui';
-import {
-	useWorkspaceLayoutTracks,
-	WorkspaceLayoutTracksContext,
-} from '@/data/use-workspace-layout-tracks';
+import { pathForSite, useSessionPreviewUI, useShowWorkspace } from '@/data/use-session-ui';
+import { useWorkspaceLayoutTracks } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
 import {
 	getSiteAnnotations,
@@ -585,34 +581,24 @@ function DashboardLayout() {
 			/>
 		</SidebarLayout>
 	);
-	const panelCommand = {
-		siteId: routeSite?.id,
-		isLive: !! liveUrl,
-		close: closePanel,
-		chatHidden,
-		toggleChat: supportsPreview ? toggleChat : undefined,
-		toggle: () => {
-			if ( panelVisible ) closePanel();
-			else setPanelFullscreen( false, { instant: true, userInitiated: true } );
+	useShowWorkspace(
+		{
+			siteId: routeSite?.id,
+			isLive: !! liveUrl,
+			chatHidden,
+			canToggleChat: supportsPreview,
 		},
-	};
-	const shownPanel = useRef( panelCommand );
-	useLayoutEffect( () => {
-		shownPanel.current = panelCommand;
-	} );
-	const closeSitePanel = useCallback( ( siteId: string ) => {
-		const panel = shownPanel.current;
-		if ( panel.siteId === siteId && ! panel.isLive ) panel.close();
-	}, [] );
-	return (
-		<PanelCommandContext.Provider value={ panelCommand }>
-			<CloseSitePanelContext.Provider value={ closeSitePanel }>
-				<WorkspaceLayoutTracksContext.Provider value={ runLayoutTransition }>
-					{ content }
-				</WorkspaceLayoutTracksContext.Provider>
-			</CloseSitePanelContext.Provider>
-		</PanelCommandContext.Provider>
+		{
+			close: closePanel,
+			toggleChat,
+			toggle: () => {
+				if ( panelVisible ) closePanel();
+				else setPanelFullscreen( false, { instant: true, userInitiated: true } );
+			},
+			runLayoutTransition,
+		}
 	);
+	return content;
 }
 
 export const dashboardLayoutRoute = createRoute( {

@@ -75,9 +75,10 @@ export function useSiteToolActions(
 			return;
 		trackOpen( path );
 		runLayoutTransition( () => {
+			const shown = preview?.current().siteId;
 			preview?.setSite( site.id );
 			preview?.setOpen( true );
-			if ( preview?.current().siteId !== site.id ) {
+			if ( shown !== site.id ) {
 				return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
 			}
 		} );

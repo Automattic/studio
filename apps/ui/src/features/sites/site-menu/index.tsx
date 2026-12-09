@@ -22,7 +22,7 @@ import {
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useContext, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { useConnector } from '@/data/core';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
@@ -35,8 +35,8 @@ import {
 	useRestartSite,
 } from '@/data/queries/use-sites';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useSiteWorkspace } from '@/data/use-session-ui';
 import { useOpenNewChat } from '@/data/use-open-site';
-import { PanelCommandContext } from '@/data/use-panel-command';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { SaveCheckpointDialog } from '@/features/checkpoints';
 import { SiteShareMenuItem } from '@/features/sharing';
@@ -195,8 +195,7 @@ export function SiteMenuItems( {
 	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
-	const panel = useContext( PanelCommandContext );
-	const chatPanel = panel?.siteId === site.id ? panel : undefined;
+	const chatPanel = useSiteWorkspace( site.id );
 	const destinations = useOpenInDestinations( site );
 	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
 	const databaseReason = getPhpMyAdminUnavailableReason( site );

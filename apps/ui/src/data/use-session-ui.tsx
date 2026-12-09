@@ -2,16 +2,13 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
 	createContext,
-	useCallback,
 	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
-	useReducer,
-	useRef,
-	type Dispatch,
+	useState,
+	useSyncExternalStore,
 	type ReactNode,
-	type RefObject,
 } from 'react';
 import { useConnector } from '@/data/core';
 import { getDefaultPanelLayout, PANEL_WIDTHS_RESET_EVENT } from '@/data/resizable-panels';
@@ -53,8 +50,17 @@ export function pathForSite(
 	return siteId ? pathsBySiteId[ siteId ] ?? '/' : '/';
 }
 
+// The workspace the dashboard layout has on show.
+interface WorkspaceUIState {
+	siteId?: string;
+	isLive: boolean;
+	chatHidden: boolean;
+	canToggleChat: boolean;
+}
+
 interface SessionUIState {
 	preview: PreviewUIState;
+	workspace: WorkspaceUIState | null;
 }
 
 type SessionUIAction =
@@ -67,7 +73,8 @@ type SessionUIAction =
 	| { type: 'preview/update-path'; path: string }
 	| { type: 'preview/reset-site-path'; siteId: string }
 	| { type: 'preview/set-site'; siteId: string; running?: boolean }
-	| { type: 'preview/set-revealing'; siteId: string; value: boolean };
+	| { type: 'preview/set-revealing'; siteId: string; value: boolean }
+	| { type: 'workspace/set'; workspace: WorkspaceUIState | null };
 
 const INITIAL_STATE: SessionUIState = {
 	preview: {
@@ -80,6 +87,7 @@ const INITIAL_STATE: SessionUIState = {
 		pathsBySiteId: {},
 		revealingSiteId: null,
 	},
+	workspace: null,
 };
 
 function reducer( state: SessionUIState, action: SessionUIAction ): SessionUIState {
@@ -202,6 +210,19 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 				? state
 				: { ...state, preview: { ...state.preview, revealingSiteId } };
 		}
+		case 'workspace/set': {
+			const { workspace } = state;
+			const next = action.workspace;
+			const same =
+				workspace === next ||
+				( !! workspace &&
+					!! next &&
+					workspace.siteId === next.siteId &&
+					workspace.isLive === next.isLive &&
+					workspace.chatHidden === next.chatHidden &&
+					workspace.canToggleChat === next.canToggleChat );
+			return same ? state : { ...state, workspace: next };
+		}
 	}
 }
 
@@ -221,22 +242,47 @@ function rememberPath( preview: PreviewUIState, path: string ): Record< string, 
 	return { ...preview.pathsBySiteId, [ preview.siteId ]: path };
 }
 
-// Split contexts so that hooks which only need to dispatch (like
-// `useSessionCommands`) don't re-run on every state change.
-const SessionUIStateContext = createContext< SessionUIState | null >( null );
-const SessionUIDispatchContext = createContext< Dispatch< SessionUIAction > | null >( null );
-// The preview's state for event handlers, which read it without rendering on every change to it.
-const SessionUIPreviewRefContext = createContext< RefObject< SessionUIState[ 'preview' ] > | null >(
-	null
-);
+type LayoutUpdate = () => void | Promise< unknown >;
+
+// What the workspace on show can do. Its layout sets them; they change on every render of it,
+// so they stay out of the state.
+interface WorkspaceCommands {
+	close: () => void;
+	toggle: () => void;
+	toggleChat: () => void;
+	runLayoutTransition: ( update: LayoutUpdate, userInitiated?: boolean, siteId?: string ) => void;
+}
+
+function createSessionUIStore() {
+	let state = INITIAL_STATE;
+	let commands: WorkspaceCommands | null = null;
+	const listeners = new Set< () => void >();
+	return {
+		getState: () => state,
+		dispatch: ( action: SessionUIAction ) => {
+			const next = reducer( state, action );
+			if ( next === state ) return;
+			state = next;
+			listeners.forEach( ( listener ) => listener() );
+		},
+		subscribe: ( listener: () => void ) => {
+			listeners.add( listener );
+			return () => void listeners.delete( listener );
+		},
+		commands: () => commands,
+		setCommands: ( next: WorkspaceCommands | null ) => {
+			commands = next;
+		},
+	};
+}
+
+const SessionUIContext = createContext< ReturnType< typeof createSessionUIStore > | null >( null );
 
 export function SessionUIProvider( { children }: { children: ReactNode } ) {
 	// Views mount their own provider so they stay usable standalone (e.g. in
 	// tests), but when one is already mounted above — the root route —
 	// the nested provider reuses it instead of forking the state.
-	const parentState = useContext( SessionUIStateContext );
-	const parentDispatch = useContext( SessionUIDispatchContext );
-	if ( parentState && parentDispatch ) {
+	if ( useContext( SessionUIContext ) ) {
 		return <>{ children }</>;
 	}
 	return <SessionUIProviderRoot>{ children }</SessionUIProviderRoot>;
@@ -245,12 +291,12 @@ export function SessionUIProvider( { children }: { children: ReactNode } ) {
 function SessionUIProviderRoot( { children }: { children: ReactNode } ) {
 	const connector = useConnector();
 	const queryClient = useContext( QueryClientContext );
-	const [ state, dispatch ] = useReducer( reducer, INITIAL_STATE );
+	const [ store ] = useState( createSessionUIStore );
 	useEffect( () => {
-		const reset = () => dispatch( { type: 'panel/reset-layout' } );
+		const reset = () => store.dispatch( { type: 'panel/reset-layout' } );
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 		return () => window.removeEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
-	}, [] );
+	}, [ store ] );
 
 	useEffect(
 		() =>
@@ -260,34 +306,31 @@ function SessionUIProviderRoot( { children }: { children: ReactNode } ) {
 					event.running === false &&
 					! isSiteRestarting( queryClient, event.siteId )
 				) {
-					dispatch( { type: 'preview/reset-site-path', siteId: event.siteId } );
+					store.dispatch( { type: 'preview/reset-site-path', siteId: event.siteId } );
 				}
 			} ),
-		[ connector, queryClient ]
+		[ connector, queryClient, store ]
 	);
 
-	const preview = useRef( state.preview );
-	useLayoutEffect( () => {
-		preview.current = state.preview;
-	} );
+	return <SessionUIContext.Provider value={ store }>{ children }</SessionUIContext.Provider>;
+}
 
-	return (
-		<SessionUIDispatchContext.Provider value={ dispatch }>
-			<SessionUIPreviewRefContext.Provider value={ preview }>
-				<SessionUIStateContext.Provider value={ state }>
-					{ children }
-				</SessionUIStateContext.Provider>
-			</SessionUIPreviewRefContext.Provider>
-		</SessionUIDispatchContext.Provider>
+const noStore = () => () => {};
+
+// Renders its caller only when the slice it selects changes, so select a value the reducer keeps.
+function useSessionUIState< T >( select: ( state: SessionUIState ) => T ): T | null {
+	const store = useContext( SessionUIContext );
+	return useSyncExternalStore( store?.subscribe ?? noStore, () =>
+		store ? select( store.getState() ) : null
 	);
 }
 
-export function useSessionUIDispatch(): Dispatch< SessionUIAction > {
-	const value = useContext( SessionUIDispatchContext );
-	if ( ! value ) {
+export function useSessionUIDispatch(): ( action: SessionUIAction ) => void {
+	const store = useContext( SessionUIContext );
+	if ( ! store ) {
 		throw new Error( 'useSessionUIDispatch must be used within a SessionUIProvider' );
 	}
-	return value;
+	return store.dispatch;
 }
 
 interface SessionPreviewUI {
@@ -316,90 +359,62 @@ interface SessionPreviewUI {
  * `useOptionalSessionPreviewUI`, it doesn't render its caller again when the preview changes.
  */
 export function useSessionPreviewActions() {
-	const dispatch = useContext( SessionUIDispatchContext );
-	const preview = useContext( SessionUIPreviewRefContext );
-	const setOpen = useCallback(
-		( value: boolean, { instant = false, siteId }: { instant?: boolean; siteId?: string } = {} ) =>
-			dispatch?.( { type: 'panel/set-open', value, instant, siteId } ),
-		[ dispatch ]
-	);
-	const toggle = useCallback( () => dispatch?.( { type: 'panel/toggle' } ), [ dispatch ] );
-	const setChatHidden = useCallback(
-		( value: boolean, siteId?: string, options?: { instant?: boolean } ) =>
-			dispatch?.( { type: 'panel/set-fullscreen', value, siteId, instant: options?.instant } ),
-		[ dispatch ]
-	);
-	const navigate = useCallback(
-		( path: string ) => dispatch?.( { type: 'preview/navigate', path } ),
-		[ dispatch ]
-	);
-	const updatePath = useCallback(
-		( path: string ) => dispatch?.( { type: 'preview/update-path', path } ),
-		[ dispatch ]
-	);
-	const setSite = useCallback(
-		( siteId: string, options?: { running: boolean } ) =>
-			dispatch?.( { type: 'preview/set-site', siteId, running: options?.running } ),
-		[ dispatch ]
-	);
-	const setRevealing = useCallback(
-		( siteId: string, value: boolean ) =>
-			dispatch?.( { type: 'preview/set-revealing', siteId, value } ),
-		[ dispatch ]
-	);
+	const store = useContext( SessionUIContext );
 	return useMemo( () => {
-		if ( ! dispatch || ! preview ) {
+		if ( ! store ) {
 			return null;
 		}
-		return {
-			current: () => preview.current,
-			setOpen,
-			toggle,
-			setChatHidden,
-			navigate,
-			updatePath,
-			setSite,
-			setRevealing,
+		const { dispatch } = store;
+		const actions: Pick<
+			SessionPreviewUI,
+			| 'setOpen'
+			| 'toggle'
+			| 'setChatHidden'
+			| 'navigate'
+			| 'updatePath'
+			| 'setSite'
+			| 'setRevealing'
+		> = {
+			setOpen: ( value, { instant = false, siteId } = {} ) =>
+				dispatch( { type: 'panel/set-open', value, instant, siteId } ),
+			toggle: () => dispatch( { type: 'panel/toggle' } ),
+			setChatHidden: ( value, siteId, options ) =>
+				dispatch( { type: 'panel/set-fullscreen', value, siteId, instant: options?.instant } ),
+			navigate: ( path ) => dispatch( { type: 'preview/navigate', path } ),
+			updatePath: ( path ) => dispatch( { type: 'preview/update-path', path } ),
+			setSite: ( siteId, options ) =>
+				dispatch( { type: 'preview/set-site', siteId, running: options?.running } ),
+			setRevealing: ( siteId, value ) =>
+				dispatch( { type: 'preview/set-revealing', siteId, value } ),
 		};
-	}, [
-		dispatch,
-		preview,
-		setOpen,
-		toggle,
-		setChatHidden,
-		navigate,
-		updatePath,
-		setSite,
-		setRevealing,
-	] );
+		return { current: () => store.getState().preview, ...actions };
+	}, [ store ] );
 }
 
 // Like `useSessionPreviewUI`, but returns null when no SessionUIProvider is
 // mounted (standalone views, tests), so callers can fall
 // back to non-preview behavior (e.g. opening the external browser).
 export function useOptionalSessionPreviewUI(): SessionPreviewUI | null {
-	const state = useContext( SessionUIStateContext );
+	const preview = useSessionUIState( ( state ) => state.preview );
 	const actions = useSessionPreviewActions();
 	return useMemo( () => {
-		if ( ! state || ! actions ) {
+		if ( ! preview || ! actions ) {
 			return null;
 		}
 		return {
-			open: state.preview.open,
-			openBySiteId: state.preview.openBySiteId,
-			instant: state.preview.instant,
-			chatHidden:
-				state.preview.open &&
-				( state.preview.chatHiddenBySiteId[ state.preview.siteId ?? '' ] ?? false ),
-			chatHiddenBySiteId: state.preview.chatHiddenBySiteId,
-			path: pathForSite( state.preview.pathsBySiteId, state.preview.siteId ),
-			reloadNonce: state.preview.reloadNonce,
-			siteId: state.preview.siteId,
-			pathsBySiteId: state.preview.pathsBySiteId,
-			revealingSiteId: state.preview.revealingSiteId,
+			open: preview.open,
+			openBySiteId: preview.openBySiteId,
+			instant: preview.instant,
+			chatHidden: preview.open && ( preview.chatHiddenBySiteId[ preview.siteId ?? '' ] ?? false ),
+			chatHiddenBySiteId: preview.chatHiddenBySiteId,
+			path: pathForSite( preview.pathsBySiteId, preview.siteId ),
+			reloadNonce: preview.reloadNonce,
+			siteId: preview.siteId,
+			pathsBySiteId: preview.pathsBySiteId,
+			revealingSiteId: preview.revealingSiteId,
 			...actions,
 		};
-	}, [ state, actions ] );
+	}, [ preview, actions ] );
 }
 
 export function useSessionPreviewUI(): SessionPreviewUI {
@@ -408,4 +423,57 @@ export function useSessionPreviewUI(): SessionPreviewUI {
 		throw new Error( 'useSessionPreviewUI must be used within a SessionUIProvider' );
 	}
 	return ui;
+}
+
+/** The dashboard layout tells the store which workspace is on show and what it can do. */
+export function useShowWorkspace( workspace: WorkspaceUIState, commands: WorkspaceCommands ) {
+	const store = useContext( SessionUIContext );
+	useLayoutEffect( () => {
+		if ( ! store ) return;
+		store.setCommands( commands );
+		store.dispatch( { type: 'workspace/set', workspace } );
+	} );
+	useLayoutEffect(
+		() => () => {
+			if ( ! store ) return;
+			store.setCommands( null );
+			store.dispatch( { type: 'workspace/set', workspace: null } );
+		},
+		[ store ]
+	);
+}
+
+/** The workspace on show, when it is that site's. */
+export function useSiteWorkspace( siteId?: string ) {
+	const store = useContext( SessionUIContext );
+	const workspace = useSessionUIState( ( state ) => state.workspace );
+	return useMemo( () => {
+		if ( ! store || ! workspace || ! siteId || workspace.siteId !== siteId ) return undefined;
+		return {
+			chatHidden: workspace.chatHidden,
+			toggle: () => store.commands()?.toggle(),
+			toggleChat: workspace.canToggleChat ? () => store.commands()?.toggleChat() : undefined,
+		};
+	}, [ store, workspace, siteId ] );
+}
+
+/** Commands for event handlers, whatever workspace is on show: they never render their caller. */
+export function useWorkspaceCommands() {
+	const store = useContext( SessionUIContext );
+	return useMemo(
+		() => ( {
+			// Closes the panel when it shows that local site.
+			closeSite: ( siteId: string ) => {
+				const workspace = store?.getState().workspace;
+				if ( workspace?.siteId === siteId && ! workspace.isLive ) store?.commands()?.close();
+			},
+			// Runs a layout change the user asked for, tracked when it is for the site on show.
+			runLayoutTransition: ( update: LayoutUpdate, siteId?: string ) => {
+				const commands = store?.commands();
+				if ( commands && siteId ) commands.runLayoutTransition( update, true, siteId );
+				else void update();
+			},
+		} ),
+		[ store ]
+	);
 }

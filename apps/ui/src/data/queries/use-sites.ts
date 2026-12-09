@@ -6,7 +6,7 @@ import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels'
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
@@ -20,7 +20,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
-import { CloseSitePanelContext } from '@/data/use-panel-command';
+import { useWorkspaceCommands } from '@/data/use-session-ui';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
@@ -319,9 +319,9 @@ export function useStopSite() {
 
 export function useStopSiteAction() {
 	const { mutate } = useStopSite();
-	const closeSitePanel = useContext( CloseSitePanelContext );
+	const { closeSite } = useWorkspaceCommands();
 	return ( siteId: string ) => {
-		closeSitePanel?.( siteId );
+		closeSite( siteId );
 		mutate( siteId );
 	};
 }

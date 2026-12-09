@@ -36,13 +36,13 @@ export function AppUpdateDialog( {
 							: __( 'Download the WordPress Studio update?' ) }
 					</DialogTitle>
 					<DialogDescription>
-						{ __( 'Your network is set to save data, so the update is waiting for you.' ) }
+						{ __( 'Automatic downloads are paused on this connection to save data.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<DialogClose render={ <Button /> }>{ __( 'Not now' ) }</DialogClose>
 					<Button variant="neutral" onClick={ onConfirm }>
-						{ __( 'Download' ) }
+						{ __( 'Download update' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

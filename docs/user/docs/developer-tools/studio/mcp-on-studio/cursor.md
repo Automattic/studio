@@ -4,7 +4,7 @@ Install the WordPress Studio plugin in Cursor, and Cursor’s agent can create, 
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Cursor. It carries its own WordPress Studio CLI, so you don’t need anything else. Cursor shows the plugin as WordPress-Studio, after the folder it’s installed in.
 
-**Applies to:** the Cursor desktop app on macOS, Windows, or Linux. The steps match WordPress Studio 2.5.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** the Cursor desktop app on macOS, Windows, or Linux. The steps match WordPress Studio 2.6.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select **Agents**.
-3.  Next to **Cursor**, click **Install**. WordPress Studio copies the plugin to `~/.cursor/plugins/local/WordPress-Studio` and opens the plugin’s page in Cursor.
+3.  Next to **Cursor**, click **Add to Cursor**. WordPress Studio copies the plugin to `~/.cursor/plugins/local/WordPress-Studio` and opens the plugin’s page in Cursor.
 4.  Restart Cursor, or run **Developer: Reload Window** from the Command Palette.
 
 A plugin installed this way updates itself when WordPress Studio updates.

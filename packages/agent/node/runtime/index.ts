@@ -42,6 +42,7 @@ import {
 	runWithPendingWork,
 	type PendingWork,
 } from '@studio/agent/node/pending-work';
+import { getRenderCheck, type RenderCheck } from '@studio/agent/node/render-check';
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
 import { buildSystemPrompt, type ToolPromptContribution } from '@studio/agent/node/system-prompt';
@@ -64,6 +65,11 @@ type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
 
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
+const RENDER_CHECK_TYPE = 'studio.render_check';
+// The times a turn goes on to answer what the renders of its changes found broken.
+const MAX_RENDER_FOLLOW_UPS = 2;
+// pi's file tools that read only; Studio's own tools say so in their annotations.
+const READ_ONLY_FILE_TOOLS = new Set( [ 'Read', 'Grep', 'Glob', 'Ls' ] );
 const STUDIO_COMPACTION_SETTINGS = {
 	enabled: true,
 	reserveTokens: 16_384,
@@ -289,6 +295,11 @@ async function runAgentSessionTurn(
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
 		let continuation = '';
+		const renderCheck = renderedSitePath( config ) && getRenderCheck( config.session, config.host );
+		let renderFollowUps = 0;
+		// A turn's end held while the renders of its changes finish, to go on
+		// answering what they found broken.
+		let heldEnd: AgentEndEvent | undefined;
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
 			if (
@@ -304,6 +315,18 @@ async function runAgentSessionTurn(
 					config.onEvent( { ...event, willRetry: true } );
 					return;
 				}
+			}
+			if (
+				renderCheck &&
+				event.type === 'agent_end' &&
+				! event.willRetry &&
+				renderFollowUps < MAX_RENDER_FOLLOW_UPS &&
+				findLastAssistant( event.messages )?.stopReason === 'stop' &&
+				renderCheck.mayReport()
+			) {
+				heldEnd = event;
+				config.onEvent( { ...event, willRetry: true } );
+				return;
 			}
 			overflowEnding.handle( event ).forEach( ( item ) => config.onEvent( item ) );
 		} );
@@ -323,19 +346,35 @@ async function runAgentSessionTurn(
 				mimeType: image.mimeType,
 			} ) ),
 		} );
-		while ( continueAfterEmptyStop ) {
-			continueAfterEmptyStop = false;
+		while ( continueAfterEmptyStop || heldEnd ) {
 			if ( controller.signal.aborted ) {
 				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
 				break;
 			}
-			emptyStopContinues++;
+			if ( continueAfterEmptyStop ) {
+				continueAfterEmptyStop = false;
+				emptyStopContinues++;
+				await session.sendCustomMessage(
+					{
+						customType: EMPTY_STOP_CONTINUE_TYPE,
+						content: continuation,
+						display: false,
+					},
+					{ triggerTurn: true }
+				);
+				continue;
+			}
+			const end = heldEnd!;
+			heldEnd = undefined;
+			await getPendingWork( config.session ).settle();
+			const problems = renderCheck ? await renderCheck.settleProblems() : undefined;
+			if ( ! problems || controller.signal.aborted ) {
+				config.onEvent( end );
+				continue;
+			}
+			renderFollowUps++;
 			await session.sendCustomMessage(
-				{
-					customType: EMPTY_STOP_CONTINUE_TYPE,
-					content: continuation,
-					display: false,
-				},
+				{ customType: RENDER_CHECK_TYPE, content: problems, display: false },
 				{ triggerTurn: true }
 			);
 		}
@@ -392,8 +431,12 @@ async function createStudioAgentSession(
 	const notes = createResultNotes();
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
+	const renderedSite = renderedSitePath( config );
+	const renderCheck = renderedSite ? getRenderCheck( config.session, config.host ) : undefined;
+	const renders =
+		renderedSite && renderCheck ? { check: renderCheck, sitePath: renderedSite } : undefined;
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, tool, pendingWork, resultNotes )
+		toToolDefinition( config.host, tool, pendingWork, resultNotes, renders )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -555,12 +598,40 @@ function resolveToolPath( { sitesRoot }: StudioAgentHost, file: string ): string
 	return path.resolve( sitesRoot, expanded );
 }
 
+// The local site whose pages Studio renders after a call changes them: the active one.
+function renderedSitePath( config: ResolvedStudioAgentTurnConfig ): string | undefined {
+	const site = config.activeSite;
+	return site && ! site.remoteSite ? site.path : undefined;
+}
+
+// Whether a call of the tool can change what a site renders.
+function canChangeSite( tool: AgentToolAny ): boolean {
+	const annotations = ( tool as { annotations?: { readOnlyHint?: boolean } } ).annotations;
+	return ! READ_ONLY_FILE_TOOLS.has( tool.name ) && ! annotations?.readOnlyHint;
+}
+
 function toToolDefinition(
 	host: StudioAgentHost,
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
-	resultNotes?: ( text: string ) => Promise< string >
+	resultNotes?: ( text: string ) => Promise< string >,
+	renders?: { check: RenderCheck; sitePath: string }
 ): ToolDefinition {
+	const changes = !! renders && canChangeSite( tool );
+	// After the call: a render of what it changed starts, once the work it left
+	// running has settled, and the verdict of an earlier render is added.
+	const notes = renders
+		? async ( text: string ) => {
+				if ( changes ) {
+					await renders.check
+						.changed( renders.sitePath, () => pendingWork.settle() )
+						.catch( () => undefined );
+				}
+				return [ await resultNotes?.( text ), await renders.check.takeReports() ]
+					.filter( Boolean )
+					.join( '\n' );
+		  }
+		: resultNotes;
 	return {
 		name: tool.name,
 		label: tool.label,
@@ -573,11 +644,14 @@ function toToolDefinition(
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 				resolveToolPath( host, file )
 			);
+			if ( changes ) {
+				await renders.check.seen( renders.sitePath ).catch( () => undefined );
+			}
 			return runWithPendingWork(
 				{
 					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
 					pendingWork,
-					resultNotes,
+					resultNotes: notes,
 				},
 				() => tool.execute( toolCallId, params, signal, onUpdate )
 			);

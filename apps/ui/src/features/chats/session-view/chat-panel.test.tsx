@@ -136,6 +136,41 @@ async function setupChat( {
 const notice = () => screen.findByRole( 'alert' );
 const sendButton = () => screen.getByRole( 'button', { name: 'Send message' } );
 const COMPOSER = { name: 'Message WordPress Studio' };
+
+it( 'shows the run resuming next to the composer after a typed answer', async () => {
+	const question = 'Which layout?';
+	const { connector, input } = await setupChat( { running: true } );
+	const status = () => screen.getByRole( 'status', { name: 'Chat activity' } );
+	const timestamp = new Date().toISOString();
+	const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+		act( () => connector.emit( 'onAgentEvent', { sessionId: 'chat', runId, event } ) );
+
+	setComposerText( input, 'Redesign the page' );
+	fireEvent.click( sendButton() );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	const { runId } = await connector.continueSession.mock.results[ 0 ].value;
+	emit( { type: 'run.started', timestamp } );
+	emit( {
+		type: 'question.asked',
+		timestamp,
+		questions: [ { question, options: [ { label: 'Grid', description: '' } ] } ],
+	} );
+	expect( status() ).toBeEmptyDOMElement();
+
+	setComposerText( input, 'Two columns' );
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	await waitFor( () =>
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( runId, {
+			[ question ]: 'Two columns',
+		} )
+	);
+	expect( status() ).toHaveTextContent( 'Working' );
+	expect( status().closest( '[data-chat-transcript]' ) ).toBeNull();
+
+	emit( { type: 'run.exited', timestamp, status: 'success', code: 0 } );
+	expect( status() ).toBeEmptyDOMElement();
+} );
+
 const composerStartButton = () =>
 	within( screen.getByRole( 'combobox', COMPOSER ).closest( '[role="group"]' )! ).getByRole(
 		'button',

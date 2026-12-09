@@ -805,14 +805,20 @@ function movesSiteFolders( plan: ReprintPullPlan ): boolean {
 }
 
 /**
- * Renames inside the site folder. Windows refuses while another program, such as an editor, has a
- * file in the folder open, so that failure names `folder` and says what to close.
+ * Renames inside the site folder, or between it and the pull's folder in `~/.studio`. Windows
+ * refuses while another program, such as an editor, has a file in the folder open, so that failure
+ * names `folder` and says what to close.
  */
 function renameInSiteFolder( from: string, to: string, folder: string ): void {
 	try {
 		fs.renameSync( from, to );
 	} catch ( error ) {
 		const code = ( error as NodeJS.ErrnoException ).code;
+		if ( code === 'EXDEV' ) {
+			// The site is on another volume than `~/.studio`, such as an external disk.
+			moveAcrossVolumes( from, to );
+			return;
+		}
 		if ( code === 'EPERM' || code === 'EBUSY' || code === 'EACCES' ) {
 			throw new LoggerError(
 				sprintf(
@@ -826,6 +832,19 @@ function renameInSiteFolder( from: string, to: string, folder: string ): void {
 		}
 		throw error;
 	}
+}
+
+/**
+ * Moves `from` to `to` on another volume. The copy completes beside `to` before it takes that name,
+ * and `from` is deleted only after, so a move that stops partway loses nothing. Links are copied
+ * as links: wp-content holds relative ones into the pulled `wordpress` tree.
+ */
+function moveAcrossVolumes( from: string, to: string ): void {
+	const partial = `${ to }.partial`;
+	fs.rmSync( partial, { recursive: true, force: true } );
+	fs.cpSync( from, partial, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true } );
+	fs.renameSync( partial, to );
+	fs.rmSync( from, { recursive: true, force: true } );
 }
 
 /**

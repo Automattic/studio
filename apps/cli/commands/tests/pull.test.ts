@@ -1703,3 +1703,77 @@ describe( 'CLI: studio pull when a file in the site folder is open', () => {
 		}
 	);
 } );
+
+describe( 'CLI: studio pull of a site on another volume than ~/.studio', () => {
+	afterEach( () => {
+		vi.restoreAllMocks();
+	} );
+
+	it( "moves the site's wp-content aside by copying it, keeping its links as links", async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-exdev-' )
+		);
+		const sitePath = path.join( technicalSiteDirectory, 'site' );
+		const localWpContent = path.join( technicalSiteDirectory, 'local-wp-content' );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'plugins', 'local-plugin' ), {
+			recursive: true,
+		} );
+		fs.writeFileSync(
+			path.join( sitePath, 'wp-content', 'plugins', 'local-plugin', 'plugin.php' ),
+			'<?php // local'
+		);
+		fs.symlinkSync(
+			'../../srv/wordpress/plugins/akismet',
+			path.join( sitePath, 'wp-content', 'plugins', 'akismet' )
+		);
+		stubReprint( sitePath );
+		// A rename between the site folder and the pull's folder crosses volumes.
+		const rename = fs.renameSync;
+		const inSite = ( file: fs.PathLike ) =>
+			! path.relative( sitePath, String( file ) ).startsWith( '..' );
+		vi.spyOn( fs, 'renameSync' ).mockImplementation( ( from, to ) => {
+			if ( inSite( from ) !== inSite( to ) ) {
+				throw Object.assign( new Error( 'EXDEV: cross-device link not permitted, rename' ), {
+					code: 'EXDEV',
+				} );
+			}
+			rename( from, to );
+		} );
+
+		try {
+			await downloadReprintPull(
+				planReprintPull(
+					{
+						sitePath,
+						technicalSiteDirectory,
+						stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+						localUrl: 'http://localhost:8881',
+					},
+					'https://example.com/?reprint-api-jetpack',
+					false,
+					true,
+					{},
+					knownContentDirMetadata
+				)
+			);
+
+			expect( fs.existsSync( path.join( sitePath, 'wp-content' ) ) ).toBe( false );
+			expect(
+				fs.readFileSync(
+					path.join( localWpContent, 'plugins', 'local-plugin', 'plugin.php' ),
+					'utf8'
+				)
+			).toBe( '<?php // local' );
+			expect( fs.readlinkSync( path.join( localWpContent, 'plugins', 'akismet' ) ) ).toBe(
+				'../../srv/wordpress/plugins/akismet'
+			);
+			expect( fs.readdirSync( technicalSiteDirectory ).sort() ).toEqual( [
+				'local-wp-content',
+				'site',
+				'state',
+			] );
+		} finally {
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
+	} );
+} );

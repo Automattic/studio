@@ -20,11 +20,18 @@ import {
 	useSites,
 } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
-import { CHAT_WIDTH_RESET_EVENT, NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { pathForSite, useSessionPreviewUI, useShowWorkspace } from '@/data/use-session-ui';
-import { useWorkspaceLayoutTracks } from '@/data/use-workspace-layout-tracks';
+import {
+	pathForSite,
+	resolvePanel,
+	useSessionPreviewUI,
+	useShowWorkspace,
+	useWorkspacePanel,
+	type WorkspaceUIState,
+} from '@/data/use-session-ui';
+import { runLayoutTransition, useWorkspaceLayoutTracks } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
 import {
 	getSiteAnnotations,
@@ -176,6 +183,12 @@ function DashboardLayout() {
 	const previewStarting = restarting || startPending || previewOperation === 'start';
 	const previewStopping = ! restarting && ( stopPending || previewOperation === 'stop' );
 	const { setOpen, setChatHidden } = preview;
+	const {
+		setOpen: setPanelOpen,
+		setFullscreen: setPanelFullscreen,
+		changeFullscreen: changePanelFullscreen,
+		close: closePanel,
+	} = useWorkspacePanel();
 	const localPreviewStopping = previewStopping && ! liveUrl;
 	const siteActive =
 		! localPreviewStopping && ( !! liveUrl || !! previewSite?.running || previewStarting );
@@ -188,24 +201,24 @@ function DashboardLayout() {
 		siteId: undefined,
 		open: false,
 	} );
-	const keepPanelVisible = visiblePanel.siteId === previewSiteId && visiblePanel.open;
-	const showPanel =
-		( ! previewLoading || keepPanelVisible ) &&
-		supportsPreview &&
-		!! previewSite &&
-		( !! homeSiteId ||
-			( preview.siteId === previewSiteId
-				? preview.open
-				: preview.openBySiteId[ previewSiteId ?? '' ] ?? siteActive ) );
+	const workspaceState: WorkspaceUIState = {
+		routeSiteId: routeSite?.id,
+		previewSiteId,
+		homeSiteId,
+		supportsPreview,
+		isLive: !! liveUrl,
+		siteActive,
+		loading: previewLoading && ! ( visiblePanel.siteId === previewSiteId && visiblePanel.open ),
+		narrow,
+	};
+	useShowWorkspace( workspaceState );
+	const { visible: showPanel, chatHidden } = resolvePanel( preview, workspaceState );
 	if ( visiblePanel.siteId !== previewSiteId || visiblePanel.open !== showPanel ) {
 		setVisiblePanel( { siteId: previewSiteId, open: showPanel } );
 	}
 
-	const chatHidden =
-		showPanel &&
-		( narrow || !! homeSiteId || !! preview.chatHiddenBySiteId[ previewSiteId ?? '' ] );
 	const panelVisible = showPanel;
-	const runLayoutTransition = useWorkspaceLayoutTracks( {
+	useWorkspaceLayoutTracks( {
 		layout: ! panelVisible ? 'chat' : chatHidden ? 'panel' : 'split',
 		siteId: routeSite?.id,
 		narrow,
@@ -321,24 +334,7 @@ function DashboardLayout() {
 		preferences?.openChatOnSiteStart,
 		setChatHidden,
 		setOpen,
-		runLayoutTransition,
 	] );
-	const setPanelOpen = useCallback(
-		( open: boolean, options?: { instant?: boolean; userInitiated?: boolean } ) => {
-			runLayoutTransition(
-				() => {
-					setOpen( open, { siteId: previewSiteId, instant: options?.instant } );
-					if ( homeSiteId )
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-				},
-				options?.userInitiated
-			);
-		},
-		[ setOpen, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
-	);
-	const closePanel = () => {
-		if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
-	};
 	const previousSite = useRef< {
 		id: string;
 		active: boolean;
@@ -375,32 +371,6 @@ function DashboardLayout() {
 			void navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
 		}
 	}, [ homeSiteId, previewSiteId, siteActive, navigate, restarting, restartStates, queryClient ] );
-	const setPanelFullscreen = useCallback(
-		( fullscreen: boolean, options?: { instant?: boolean; userInitiated?: boolean } ) => {
-			runLayoutTransition(
-				() => {
-					setOpen( true, { instant: options?.instant } );
-					setChatHidden( fullscreen, previewSiteId, { instant: options?.instant } );
-					if ( homeSiteId ) {
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-					}
-				},
-				options?.userInitiated
-			);
-		},
-		[ setOpen, setChatHidden, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
-	);
-	const changePanelFullscreen = ( fullscreen: boolean ) => {
-		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
-		setPanelFullscreen( fullscreen, { instant: true, userInitiated: true } );
-	};
-	const toggleChat = () => {
-		if ( narrow ) {
-			setPanelOpen( ! panelVisible, { instant: true, userInitiated: true } );
-		} else {
-			changePanelFullscreen( ! chatHidden );
-		}
-	};
 	useEffect(
 		() =>
 			connector.onTogglePanel( () => {
@@ -580,23 +550,6 @@ function DashboardLayout() {
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>
-	);
-	useShowWorkspace(
-		{
-			siteId: routeSite?.id,
-			isLive: !! liveUrl,
-			chatHidden,
-			canToggleChat: supportsPreview,
-		},
-		{
-			close: closePanel,
-			toggleChat,
-			toggle: () => {
-				if ( panelVisible ) closePanel();
-				else setPanelFullscreen( false, { instant: true, userInitiated: true } );
-			},
-			runLayoutTransition,
-		}
 	);
 	return content;
 }

@@ -20,7 +20,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
-import { useWorkspaceCommands } from '@/data/use-session-ui';
+import { useWorkspacePanel } from '@/data/use-session-ui';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
@@ -319,7 +319,7 @@ export function useStopSite() {
 
 export function useStopSiteAction() {
 	const { mutate } = useStopSite();
-	const { closeSite } = useWorkspaceCommands();
+	const { closeSite } = useWorkspacePanel();
 	return ( siteId: string ) => {
 		closeSite( siteId );
 		mutate( siteId );

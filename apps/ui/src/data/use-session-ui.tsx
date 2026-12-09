@@ -1,5 +1,6 @@
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { QueryClientContext } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import {
 	createContext,
 	useContext,
@@ -11,8 +12,13 @@ import {
 	type ReactNode,
 } from 'react';
 import { useConnector } from '@/data/core';
-import { getDefaultPanelLayout, PANEL_WIDTHS_RESET_EVENT } from '@/data/resizable-panels';
+import {
+	CHAT_WIDTH_RESET_EVENT,
+	getDefaultPanelLayout,
+	PANEL_WIDTHS_RESET_EVENT,
+} from '@/data/resizable-panels';
 import { isSiteRestarting } from '@/data/site-restarts';
+import { runLayoutTransition } from '@/data/use-workspace-layout-tracks';
 
 // App-wide UI store (mounted once in the root route, shared by every route
 // and dialog under it). Holds the slices of UI state that the chat agent
@@ -50,12 +56,41 @@ export function pathForSite(
 	return siteId ? pathsBySiteId[ siteId ] ?? '/' : '/';
 }
 
-// The workspace the dashboard layout has on show.
-interface WorkspaceUIState {
-	siteId?: string;
+// What the dashboard layout knows about its route and the site on it. The panel's rules
+// (`resolvePanel`) and commands (`useWorkspacePanel`) work from these and the preview's state.
+export interface WorkspaceUIState {
+	// The site whose workspace is on show.
+	routeSiteId?: string;
+	// The site in the preview: the route's, or the last one while a route has none.
+	previewSiteId?: string;
+	// Set on a site's own page, which always shows its preview and no chat.
+	homeSiteId?: string;
+	supportsPreview: boolean;
 	isLive: boolean;
-	chatHidden: boolean;
-	canToggleChat: boolean;
+	siteActive: boolean;
+	// The preview is still loading behind a panel that was closed.
+	loading: boolean;
+	narrow: boolean;
+}
+
+export function resolvePanel( preview: PreviewUIState, workspace: WorkspaceUIState ) {
+	const { previewSiteId = '' } = workspace;
+	const visible =
+		! workspace.loading &&
+		workspace.supportsPreview &&
+		!! previewSiteId &&
+		( !! workspace.homeSiteId ||
+			( preview.siteId === previewSiteId
+				? preview.open
+				: preview.openBySiteId[ previewSiteId ] ?? workspace.siteActive ) );
+	return {
+		visible,
+		chatHidden:
+			visible &&
+			( workspace.narrow ||
+				!! workspace.homeSiteId ||
+				!! preview.chatHiddenBySiteId[ previewSiteId ] ),
+	};
 }
 
 interface SessionUIState {
@@ -217,10 +252,9 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 				workspace === next ||
 				( !! workspace &&
 					!! next &&
-					workspace.siteId === next.siteId &&
-					workspace.isLive === next.isLive &&
-					workspace.chatHidden === next.chatHidden &&
-					workspace.canToggleChat === next.canToggleChat );
+					Object.entries( next ).every(
+						( [ key, value ] ) => workspace[ key as keyof WorkspaceUIState ] === value
+					) );
 			return same ? state : { ...state, workspace: next };
 		}
 	}
@@ -242,20 +276,8 @@ function rememberPath( preview: PreviewUIState, path: string ): Record< string, 
 	return { ...preview.pathsBySiteId, [ preview.siteId ]: path };
 }
 
-type LayoutUpdate = () => void | Promise< unknown >;
-
-// What the workspace on show can do. Its layout sets them; they change on every render of it,
-// so they stay out of the state.
-interface WorkspaceCommands {
-	close: () => void;
-	toggle: () => void;
-	toggleChat: () => void;
-	runLayoutTransition: ( update: LayoutUpdate, userInitiated?: boolean, siteId?: string ) => void;
-}
-
 function createSessionUIStore() {
 	let state = INITIAL_STATE;
-	let commands: WorkspaceCommands | null = null;
 	const listeners = new Set< () => void >();
 	return {
 		getState: () => state,
@@ -268,10 +290,6 @@ function createSessionUIStore() {
 		subscribe: ( listener: () => void ) => {
 			listeners.add( listener );
 			return () => void listeners.delete( listener );
-		},
-		commands: () => commands,
-		setCommands: ( next: WorkspaceCommands | null ) => {
-			commands = next;
 		},
 	};
 }
@@ -425,55 +443,111 @@ export function useSessionPreviewUI(): SessionPreviewUI {
 	return ui;
 }
 
-/** The dashboard layout tells the store which workspace is on show and what it can do. */
-export function useShowWorkspace( workspace: WorkspaceUIState, commands: WorkspaceCommands ) {
-	const store = useContext( SessionUIContext );
-	useLayoutEffect( () => {
-		if ( ! store ) return;
-		store.setCommands( commands );
-		store.dispatch( { type: 'workspace/set', workspace } );
-	} );
+/** The dashboard layout reports what it knows about its route and the site on it. */
+export function useShowWorkspace( workspace: WorkspaceUIState ) {
+	const dispatch = useSessionUIDispatch();
+	useLayoutEffect( () => dispatch( { type: 'workspace/set', workspace } ) );
 	useLayoutEffect(
-		() => () => {
-			if ( ! store ) return;
-			store.setCommands( null );
-			store.dispatch( { type: 'workspace/set', workspace: null } );
-		},
-		[ store ]
+		() => () => dispatch( { type: 'workspace/set', workspace: null } ),
+		[ dispatch ]
 	);
 }
 
-/** The workspace on show, when it is that site's. */
-export function useSiteWorkspace( siteId?: string ) {
+/**
+ * The panel's commands for the workspace on show. They read the state when they run, so they
+ * never render their caller, and do nothing when no workspace is on show.
+ */
+export function useWorkspacePanel() {
 	const store = useContext( SessionUIContext );
-	const workspace = useSessionUIState( ( state ) => state.workspace );
+	const router = useRouter( { warn: false } );
 	return useMemo( () => {
-		if ( ! store || ! workspace || ! siteId || workspace.siteId !== siteId ) return undefined;
-		return {
-			chatHidden: workspace.chatHidden,
-			toggle: () => store.commands()?.toggle(),
-			toggleChat: workspace.canToggleChat ? () => store.commands()?.toggleChat() : undefined,
+		type Options = { instant?: boolean; userInitiated?: boolean };
+		const shown = () => {
+			const state = store?.getState();
+			return state?.workspace
+				? { ...state.workspace, ...resolvePanel( state.preview, state.workspace ) }
+				: undefined;
 		};
-	}, [ store, workspace, siteId ] );
-}
-
-/** Commands for event handlers, whatever workspace is on show: they never render their caller. */
-export function useWorkspaceCommands() {
-	const store = useContext( SessionUIContext );
-	return useMemo(
-		() => ( {
+		// A site's own page has no chat to show beside the panel.
+		const leaveHome = ( homeSiteId?: string ) =>
+			homeSiteId
+				? router.navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } )
+				: undefined;
+		const setOpen = ( open: boolean, options?: Options ) => {
+			const workspace = shown();
+			if ( ! store || ! workspace ) return;
+			runLayoutTransition(
+				() => {
+					store.dispatch( {
+						type: 'panel/set-open',
+						value: open,
+						siteId: workspace.previewSiteId,
+						instant: options?.instant ?? false,
+					} );
+					return leaveHome( workspace.homeSiteId );
+				},
+				options?.userInitiated
+			);
+		};
+		const setFullscreen = ( fullscreen: boolean, options?: Options ) => {
+			const workspace = shown();
+			if ( ! store || ! workspace ) return;
+			runLayoutTransition(
+				() => {
+					store.dispatch( {
+						type: 'panel/set-open',
+						value: true,
+						instant: options?.instant ?? false,
+					} );
+					store.dispatch( {
+						type: 'panel/set-fullscreen',
+						value: fullscreen,
+						siteId: workspace.previewSiteId,
+						instant: options?.instant,
+					} );
+					return leaveHome( workspace.homeSiteId );
+				},
+				options?.userInitiated
+			);
+		};
+		// The user's own change, which gives the chat its default width back.
+		const changeFullscreen = ( fullscreen: boolean ) => {
+			if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
+			setFullscreen( fullscreen, { instant: true, userInitiated: true } );
+		};
+		const close = () => {
+			if ( shown()?.visible ) setOpen( false, { instant: true, userInitiated: true } );
+		};
+		return {
+			setOpen,
+			setFullscreen,
+			changeFullscreen,
+			close,
+			toggle: () => {
+				if ( shown()?.visible ) close();
+				else setFullscreen( false, { instant: true, userInitiated: true } );
+			},
+			toggleChat: () => {
+				const workspace = shown();
+				if ( ! workspace ) return;
+				if ( workspace.narrow ) {
+					setOpen( ! workspace.visible, { instant: true, userInitiated: true } );
+				} else changeFullscreen( ! workspace.chatHidden );
+			},
 			// Closes the panel when it shows that local site.
 			closeSite: ( siteId: string ) => {
-				const workspace = store?.getState().workspace;
-				if ( workspace?.siteId === siteId && ! workspace.isLive ) store?.commands()?.close();
+				const workspace = shown();
+				if ( workspace?.routeSiteId === siteId && ! workspace.isLive ) close();
 			},
-			// Runs a layout change the user asked for, tracked when it is for the site on show.
-			runLayoutTransition: ( update: LayoutUpdate, siteId?: string ) => {
-				const commands = store?.commands();
-				if ( commands && siteId ) commands.runLayoutTransition( update, true, siteId );
-				else void update();
-			},
-		} ),
-		[ store ]
+		};
+	}, [ store, router ] );
+}
+
+/** Whether the chat is hidden in the workspace on show, or null when it isn't that site's. */
+export function useSiteChatHidden( siteId?: string ) {
+	return useSessionUIState( ( { preview, workspace } ) =>
+		siteId && workspace?.routeSiteId === siteId
+			? resolvePanel( preview, workspace ).chatHidden
+			: null
 	);
 }

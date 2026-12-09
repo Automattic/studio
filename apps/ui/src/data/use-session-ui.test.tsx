@@ -1,15 +1,15 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ConnectorProvider } from '@/data/core';
 import {
 	SessionUIProvider,
 	useSessionPreviewUI,
 	useSessionUIDispatch,
 	useShowWorkspace,
-	useSiteWorkspace,
-	useWorkspaceCommands,
+	useSiteChatHidden,
+	useWorkspacePanel,
 } from '@/data/use-session-ui';
 import { createFakeConnector } from '@/test/fake-connector';
 import type { ReactNode } from 'react';
@@ -182,36 +182,42 @@ it.each( [ 'setOpen', 'toggle' ] as const )(
 	}
 );
 
-it( 'gives the workspace on show to its own site only, and closes it for a local site', () => {
-	const commands = {
-		close: vi.fn(),
-		toggle: vi.fn(),
-		toggleChat: vi.fn(),
-		runLayoutTransition: vi.fn(),
+it( "applies the panel's commands to the workspace on show", () => {
+	const workspace = {
+		routeSiteId: 'one',
+		previewSiteId: 'one',
+		supportsPreview: true,
+		isLive: false,
+		siteActive: true,
+		loading: false,
+		narrow: false,
 	};
 	const view = renderHook(
-		( { isLive } ) => {
-			useShowWorkspace(
-				{ siteId: 'one', isLive, chatHidden: true, canToggleChat: false },
-				commands
-			);
+		() => {
+			useShowWorkspace( workspace );
 			return {
-				one: useSiteWorkspace( 'one' ),
-				two: useSiteWorkspace( 'two' ),
-				commands: useWorkspaceCommands(),
+				preview: useSessionPreviewUI(),
+				panel: useWorkspacePanel(),
+				one: useSiteChatHidden( 'one' ),
+				two: useSiteChatHidden( 'two' ),
 			};
 		},
-		{ wrapper, initialProps: { isLive: true } }
+		{ wrapper }
 	);
-	expect( view.result.current.two ).toBeUndefined();
-	expect( view.result.current.one ).toMatchObject( { chatHidden: true, toggleChat: undefined } );
-	view.result.current.one?.toggle();
-	expect( commands.toggle ).toHaveBeenCalled();
+	act( () => view.result.current.preview.setSite( 'one', { running: true } ) );
+	expect( view.result.current.preview.open ).toBe( true );
+	expect( view.result.current.one ).toBe( false );
+	expect( view.result.current.two ).toBeNull();
 
-	view.result.current.commands.closeSite( 'one' );
-	view.result.current.commands.closeSite( 'two' );
-	expect( commands.close ).not.toHaveBeenCalled();
-	view.rerender( { isLive: false } );
-	view.result.current.commands.closeSite( 'one' );
-	expect( commands.close ).toHaveBeenCalledTimes( 1 );
+	act( () => view.result.current.panel.toggleChat() );
+	expect( view.result.current.one ).toBe( true );
+
+	act( () => view.result.current.panel.closeSite( 'two' ) );
+	expect( view.result.current.preview.open ).toBe( true );
+	act( () => view.result.current.panel.closeSite( 'one' ) );
+	expect( view.result.current.preview.open ).toBe( false );
+
+	act( () => view.result.current.panel.toggle() );
+	expect( view.result.current.preview.open ).toBe( true );
+	expect( view.result.current.one ).toBe( false );
 } );

@@ -35,7 +35,7 @@ import {
 	useRestartSite,
 } from '@/data/queries/use-sites';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useSiteWorkspace } from '@/data/use-session-ui';
+import { useSiteChatHidden, useWorkspacePanel } from '@/data/use-session-ui';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { SaveCheckpointDialog } from '@/features/checkpoints';
@@ -195,7 +195,8 @@ export function SiteMenuItems( {
 	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
-	const chatPanel = useSiteWorkspace( site.id );
+	const chatHidden = useSiteChatHidden( site.id );
+	const { toggleChat } = useWorkspacePanel();
 	const destinations = useOpenInDestinations( site );
 	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
 	const databaseReason = getPhpMyAdminUnavailableReason( site );
@@ -230,10 +231,10 @@ export function SiteMenuItems( {
 						<SquarePenIcon />
 						{ __( 'New chat' ) }
 					</Menu.Item>
-					{ chatPanel?.toggleChat && (
-						<Menu.Item onClick={ chatPanel.toggleChat }>
-							{ chatPanel.chatHidden ? <ChatIcon /> : <ChatOffIcon /> }
-							{ chatPanel.chatHidden ? __( 'Show chat' ) : __( 'Hide chat' ) }
+					{ chatHidden !== null && (
+						<Menu.Item onClick={ toggleChat }>
+							{ chatHidden ? <ChatIcon /> : <ChatOffIcon /> }
+							{ chatHidden ? __( 'Show chat' ) : __( 'Hide chat' ) }
 						</Menu.Item>
 					) }
 					<Menu.Separator />
